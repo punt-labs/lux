@@ -30,6 +30,10 @@
   only from the session the request went to, and a session's end resolves its
   pending calls as lost. A client library built with `on_request` serves them; a
   client with no handler refuses each as `not_found`.
+- A **New terminal** entry in the Clients menu starts one more shell per click,
+  each in its own window. A window titled `Terminal N` takes the lowest number
+  no running terminal holds, and closes when its shell exits. One `luxd-pty`
+  daemon now holds many terminals.
 - Linux runtime packaging for Ethos handoff snapshots of `make check`.
   `make build-handoff-runtime` builds the offline bundle and
   `make handoff-runtime` installs it after verifying the pinned checksum.
