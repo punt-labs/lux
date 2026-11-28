@@ -7,6 +7,7 @@ from typing import Self
 
 from punt_lux.pty.peer import Peer
 from punt_lux.pty.repaint_failures import RepaintFailures
+from punt_lux.pty.session_refusal import SessionRejectedError
 from punt_lux.pty.viewer_flow import ViewerFlow
 
 
@@ -35,10 +36,10 @@ class ViewerBindings:
 
     def add(self, peer: Peer, session: str, cols: int, rows: int) -> Binding:
         if any(binding.peer is peer for binding in self.session(session)):
-            raise ValueError("peer already has this session attached")
+            raise SessionRejectedError("peer already has this session attached")
         channel = self._next_channel
         if channel >= 1 << 32:
-            raise ValueError("viewer channel ids exhausted; restart daemon")
+            raise SessionRejectedError("viewer channel ids exhausted; restart daemon")
         self._next_channel += 1
         flow = ViewerFlow(channel)
         flow.size.want((cols, rows))

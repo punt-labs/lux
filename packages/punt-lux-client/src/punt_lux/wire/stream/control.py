@@ -19,8 +19,9 @@ from punt_lux.wire.stream.session_requests import (
     ListRequest as ListRequest,
 )
 
-# Version 4: attach resumes only; sessions start with ``new``, and ``watch`` exists.
-WIRE_VERSION = 4
+# Attach resumes only, sessions start with ``new``, and a failure reply names its
+# ``code``.
+WIRE_VERSION = 5
 
 type Request = (
     HelloRequest | AttachRequest | ListRequest | KillRequest | NewRequest | WatchRequest

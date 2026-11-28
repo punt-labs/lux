@@ -31,7 +31,9 @@ def test_transient_failure_retries_with_capped_backoff_and_then_attaches() -> No
             ):
                 assert (
                     requests.receive(
-                        ReplyCodec.encode(FailureReply(request_id, "busy", True))
+                        ReplyCodec.encode(
+                            FailureReply(request_id, "busy", "rejected", True)
+                        )
                     )
                     is None
                 )
@@ -86,7 +88,9 @@ def test_invalid_request_remains_failed_across_reconnection() -> None:
     session = RemoteSession("shell", "", sent.append)
     try:
         requests.attach(1, session)
-        requests.receive(ReplyCodec.encode(FailureReply(1, "conflicting command")))
+        requests.receive(
+            ReplyCodec.encode(FailureReply(1, "conflicting command", "rejected"))
+        )
         assert session.phase is RemotePhase.FAILED
         assert requests.due() == ()
         requests.disconnect((session,), "connection lost")
@@ -101,4 +105,4 @@ def test_empty_queue_and_uncorrelated_reply() -> None:
     requests = AttachmentRequests(lambda _frame: None, lambda _channel: None)
     assert requests.due() == ()
     with pytest.raises(ValueError, match="unexpected"):
-        requests.receive(ReplyCodec.encode(FailureReply(99, "unexpected")))
+        requests.receive(ReplyCodec.encode(FailureReply(99, "unexpected", "fault")))

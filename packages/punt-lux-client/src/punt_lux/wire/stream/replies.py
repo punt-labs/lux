@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Self, cast
+from typing import TYPE_CHECKING, Self, cast
 
 from punt_lux.wire.stream.control_fields import ControlError
 from punt_lux.wire.stream.reply_envelope import ReplyEnvelope
+
+if TYPE_CHECKING:
+    from punt_lux.wire.stream.failure_code import FailureCode
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,23 +36,31 @@ class SuccessReply:
 
 @dataclass(frozen=True, slots=True)
 class FailureReply:
+    """A refused or failed request: its reason, its category and whether to retry.
+
+    ``retryable`` says the same request may succeed later; ``code`` says whether
+    the failed request already took effect.
+    """
+
     request_id: int
     error: str
+    code: FailureCode
     retryable: bool = False
 
     def to_dict(self) -> dict[str, object]:
-        fields: dict[str, object] = {
+        return {
             "id": self.request_id,
             "ok": False,
             "error": self.error,
+            "code": self.code,
+            "retryable": self.retryable,
         }
-        return dict(fields, retryable=self.retryable)
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, object]) -> Self:
         fields = ReplyEnvelope(raw)
-        retryable = fields.failure()
-        return cls(fields.request_id(), fields.text("error", 4096), retryable)
+        code, retryable = fields.failure()
+        return cls(fields.request_id(), fields.text("error", 4096), code, retryable)
 
 
 type Reply = SuccessReply | FailureReply

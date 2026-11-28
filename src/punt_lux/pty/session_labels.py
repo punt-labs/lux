@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Protocol, Self
 
+from punt_lux.pty.session_refusal import SessionRejectedError
+
 
 class Labelled(Protocol):
     """Something that holds a label on behalf of a session id."""
@@ -35,13 +37,13 @@ class SessionLabels:
         if not requested:
             return self._next_default()
         if requested in self._live:
-            raise ValueError(f"label {requested!r} is already in use")
+            raise SessionRejectedError(f"label {requested!r} is already in use")
         return requested
 
     def claim(self, holder: Labelled) -> None:
         """Record that ``holder`` holds its label."""
         if holder.label in self._live:
-            raise ValueError(f"label {holder.label!r} is already in use")
+            raise SessionRejectedError(f"label {holder.label!r} is already in use")
         self._live[holder.label] = holder.name
 
     def release(self, session: str) -> None:
