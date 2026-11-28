@@ -2,22 +2,40 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_lux.pty.fault import SessionFault
 from punt_lux.pty.live_sessions import LiveSessions
 from punt_lux.pty.process_factory import ProcessCreator, ProcessFactory
 from punt_lux.pty.process_retirement import ProcessRetirement
 from punt_lux.pty.session_birth import SessionBirth
+from punt_lux.pty.session_refusal import SessionNotFoundError
 
 if TYPE_CHECKING:
     from punt_lux.pty.session import TerminalSession
     from punt_lux.terminal.output import OutputChunk
+    from punt_lux.wire.stream.failure_code import FailureCode
     from punt_lux.wire.stream.new_request import NewRequest
 
 
 class SessionError(RuntimeError):
-    """A named-session operation could not be completed."""
+    """A named-session operation could not be completed; it may be retried.
+
+    ``CODE`` is ``rejected``: the daemon declined the operation and nothing ran.
+    """
+
+    CODE: ClassVar[FailureCode] = "rejected"
+
+    @property
+    def code(self) -> FailureCode:
+        """The category of this refusal."""
+        return self.CODE
+
+
+class UnknownSessionError(SessionError):
+    """The operation names a session the daemon does not hold."""
+
+    CODE: ClassVar[FailureCode] = "not_found"
 
 
 class SessionCore:
@@ -68,7 +86,7 @@ class SessionCore:
         try:
             return self._live.get(name)
         except KeyError as error:
-            raise SessionError(f"unknown terminal session {name}") from error
+            raise UnknownSessionError(f"unknown terminal session {name}") from error
 
     def pump(self) -> list[OutputChunk | SessionFault]:
         """Read every session regardless of which viewers are attached."""
@@ -105,7 +123,7 @@ class SessionCore:
         try:
             session = self._live.get(name)
         except KeyError as error:
-            raise ValueError(f"unknown terminal session {name}") from error
+            raise SessionNotFoundError(f"unknown terminal session {name}") from error
         process = session.close()
         self._live.remove(name)
         self._pending.add(name, process)

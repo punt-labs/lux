@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from punt_lux.pty.session_refusal import SessionNotFoundError
+
 if TYPE_CHECKING:
     from punt_lux.wire.stream.new_request import NewRequest
 
@@ -23,7 +25,7 @@ class SessionSpec:
 
     def __post_init__(self) -> None:
         if self.request.launcher:
-            raise ValueError(f"unknown launcher {self.request.launcher!r}")
+            raise SessionNotFoundError(f"unknown launcher {self.request.launcher!r}")
 
     @property
     def cols(self) -> int:

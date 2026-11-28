@@ -13,6 +13,7 @@ pytest.importorskip("pyghostty")
 from punt_lux.pty.current_shell import CurrentShell
 from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
 from punt_lux.wire.stream.control import ControlRequest
+from punt_lux.wire.stream.failure_code import FailureCode
 from punt_lux.wire.stream.replies import FailureReply, ReplyCodec, SuccessReply
 from tests.pty.scripted_daemon import ScriptedDaemon
 
@@ -22,12 +23,23 @@ def shell(daemon: ScriptedDaemon) -> CurrentShell:
 
 
 def test_a_refused_new_is_a_session_refusal() -> None:
-    refusal = ReplyCodec.encode(FailureReply(2, "terminal session limit reached"))
+    refusal = ReplyCodec.encode(
+        FailureReply(2, "terminal session limit reached", "rejected")
+    )
     with (
         ScriptedDaemon(refusal) as daemon,
-        pytest.raises(SessionRefusedError, match="limit"),
+        pytest.raises(SessionRefusedError, match="limit") as refused,
     ):
         shell(daemon).obtain()
+    assert refused.value.code == "rejected"
+
+
+@pytest.mark.parametrize("code", ["rejected", "invalid_request", "not_found", "fault"])
+def test_the_daemons_failure_code_reaches_the_helper(code: FailureCode) -> None:
+    reply = ReplyCodec.encode(FailureReply(2, "refused", code))
+    with ScriptedDaemon(reply) as daemon, pytest.raises(SessionRefusedError) as refused:
+        shell(daemon).obtain()
+    assert refused.value.code == code
 
 
 def test_an_unreadable_reply_is_a_session_refusal() -> None:
@@ -104,7 +116,7 @@ def test_a_release_after_a_corrupt_kill_reply_retries_the_kill() -> None:
 
 
 def test_a_kill_refused_as_unknown_forgets_the_shell() -> None:
-    current = held(ReplyCodec.encode(FailureReply(2, "no such session")))
+    current = held(ReplyCodec.encode(FailureReply(2, "no such session", "not_found")))
     current.release()
     assert current.session == ""
 
@@ -157,7 +169,7 @@ class RecordingExchange(DaemonExchange):
         payload = self._listed
         if op == "new":
             payload = ReplyCodec.encode(
-                FailureReply(2, "label 'Terminal' is already in use")
+                FailureReply(2, "label 'Terminal' is already in use", "rejected")
             )
         with ScriptedDaemon(payload) as daemon:
             return DaemonExchange(daemon.path).ask(request)
