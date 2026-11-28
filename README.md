@@ -140,7 +140,7 @@ Use one install method per machine. Homebrew and the `curl | sh` installer put `
 - **Session menus** --- the menu bar has one submenu per Claude Code session; each lux-enabled session gets a "Beads" entry that opens the issue board
 - **Agent menus** --- `menu_set` adds the calling session's own menus; an item either raises one of that session's frames or sends a `lux.menu` event the agent reads with `topic_recv`
 - **New content does not take focus** --- a new scene opens a frame if none exists, without taking focus or moving, docking, or reopening other frames
-- **Closed frames keep their content** --- closing a frame keeps its scenes, widget state, and selected tab; the dock, Expand All, and the Windows menu reopen it as it was
+- **Minimized frames keep their content** --- minimizing a frame to the dock keeps its scenes, widget state, and selected tab; the dock pill, Expand All, and the Windows menu restore it as it was
 - **Content is held while no window is connected** --- the Hub never starts or stops the window; while none is connected it holds new content, retries with backoff, and sends everything when a window connects; `lux display link` reports the link state
 - **Themes** --- 17 built-in themes, chosen by the user from the window's Settings menu; agents can read the active theme with `display_theme_get` but cannot change it
 
@@ -229,6 +229,9 @@ Clients use the stateful MCP `initialize` handshake; clients that support automa
 | `menu_ls()` | List the menu bar and its items |
 | `callback_register(callback_id, label)` | Register a menu entry owned by the calling connection; only a connection that holds a persistent listener connection (an applet) can register one |
 | `callback_pending()` | Show your pending menu-entry clicks without consuming them |
+| **Services** | |
+| `service_register(service)` | Register the service the calling connection serves, so the Hub can relay typed requests to it; like a callback, only a connection that holds a persistent listener connection can register one, and the registration ends with that connection |
+| `service_ls()` | List which hosts serve which services |
 | **Display (read-only; the user controls the window's settings)** | |
 | `display_info()` | Backend, resolution, frame rate, PID, and uptime |
 | `display_theme_get()` | Active theme and the available themes |
@@ -237,7 +240,7 @@ Clients use the stateful MCP `initialize` handshake; clients that support automa
 | `display_state_get()` | Widget and frame state for the scenes you own |
 | `display_link_get()` | Whether a window is connected and, if not, how many scenes the Hub is holding, the current retry delay, and the Hub's host and PID |
 | `display_screenshot()` | Capture the next painted frame to a PNG; returns its path on the display host |
-| `list_frames()` | The window's frames and whether each is on screen, docked, or closed |
+| `list_frames()` | The window's frames and whether each is on screen or docked |
 | **Introspection** | |
 | `scene_inspect(scene_id)` | Element tree of a scene you own |
 | `scene_ls()` | Active scenes and frames |
@@ -275,7 +278,7 @@ records first-paint durations without scene identifiers, separately in
 by default. Set `LUX_TELEMETRY=off` or `PUNT_TELEMETRY=off` in the daemons'
 environments to disable capture.
 
-Most commands take the form `lux <noun> <verb>` and use the same names as the MCP tools. Scene, frame, menu, session, and callback writes accept `--as`, `--kind`, `--name`, `--repo`, and `--agent` to set the caller's identity for that call. Most data commands accept `--json`, `--verbose`, and `--quiet`; service and plugin commands have their own options. Use `lux <noun> <verb> --help` for each command's flags.
+Most commands take the form `lux <noun> <verb>` and use the same names as the MCP tools. Scene, frame, menu, session, callback, and service writes accept `--as`, `--kind`, `--name`, `--repo`, and `--agent` to set the caller's identity for that call. Most data commands accept `--json`, `--verbose`, and `--quiet`; service and plugin commands have their own options. Use `lux <noun> <verb> --help` for each command's flags.
 
 | Noun | Verbs |
 |---|---|
@@ -287,6 +290,7 @@ Most commands take the form `lux <noun> <verb>` and use the same names as the MC
 | `lux event` | `ls` |
 | `lux error` | `ls` |
 | `lux callback` | `register` |
+| `lux service` | `register`, `ls` |
 
 | Service command | What it does |
 |---|---|
@@ -359,7 +363,7 @@ but unloads the launchd registration.
 | `lux beads` | Show the repository's beads issue board, with no agent involved (`--all` includes closed issues) |
 | `lux-beads` | The Beads menu applet; the plugin's session-start hook runs it for each session |
 
-The topic tools and `callback_pending` are MCP-only and have no CLI command.
+The topic tools and `callback_pending` are MCP-only and have no CLI command. `lux service register` succeeds only from a long-lived client that holds a listener connection; a one-shot command is refused with `push_required`.
 
 `/lux enable` and `/lux disable` use the same scopes. `/lux y` and `/lux n`
 change only your display preference in the main checkout; they do not change

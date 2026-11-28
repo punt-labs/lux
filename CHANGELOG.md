@@ -11,8 +11,25 @@
   permissions. Use `lux terminal install` and `lux terminal uninstall` for
   the machine's PTY service; the old terminal verbs are deprecated aliases.
 
+- A frame is on screen or docked; there is no closed state. The title-bar ✕ is
+  gone, because ending a frame's content is a separate gesture offered only to
+  frames whose owner registered an end handler. A frame the user minimizes keeps
+  its scenes, widget state and tab, and comes back unchanged from its dock pill
+  or from the Windows menu, which now lists the docked frames. `list_frames` and
+  `list_scenes` report `on_screen` or `docked` only: a caller that read
+  `"closed"` must drop that case. The frame lifecycle model
+  (`make check-models`) is re-verified with two states.
+  The Hub–Display ready version is 0.4: a Display started before the upgrade is
+  refused with a restart message instead of answering with the old states.
+
 ### Added
 
+- The listen leg carries typed requests: the Hub sends a request frame to the
+  client that serves a service, and the client answers with a reply or a refusal.
+  A call has one outcome (replied, refused, timed out or lost), a reply counts
+  only from the session the request went to, and a session's end resolves its
+  pending calls as lost. A client library built with `on_request` serves them; a
+  client with no handler refuses each as `not_found`.
 - Linux runtime packaging for Ethos handoff snapshots of `make check`.
   `make build-handoff-runtime` builds the offline bundle and
   `make handoff-runtime` installs it after verifying the pinned checksum.
