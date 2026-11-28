@@ -9,6 +9,7 @@ from typing import Self
 from punt_lux.pty.daemon_exchange import SessionRefusedError
 from punt_lux.pty.menu_clients import TerminalClients
 from punt_lux.pty.menu_projection import TerminalProjection
+from punt_lux.pty.terminal_requests import TerminalRequests
 
 logger = logging.getLogger(__name__)
 
@@ -16,17 +17,21 @@ logger = logging.getLogger(__name__)
 class TerminalMenu:
     _clients: TerminalClients
     _projection: TerminalProjection
+    _requests: TerminalRequests
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._clients = TerminalClients()
         self._projection = TerminalProjection(self._clients)
+        self._requests = TerminalRequests.local()
         return self
 
     async def serve(self) -> None:
         while True:
             try:
-                listener = self._clients.listener(self._clicked, self._connected)
+                listener = self._clients.listener(
+                    self._clicked, self._connected, self._requests.serve
+                )
                 await listener.listen()
             except OSError:
                 logger.debug(

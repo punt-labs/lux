@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from typing import cast
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, Mock, call, patch
 
 import pytest
 
@@ -45,6 +45,7 @@ class MenuDoubles:
     def clients() -> tuple[TerminalClients, Mock]:
         client = Mock()
         client.callback.register = AsyncMock(return_value=Mock())
+        client.service.register = AsyncMock(return_value=Mock())
         client.scene.show = AsyncMock(return_value=SceneShown(scene_id="terminal"))
         factory = Mock(spec=TerminalClients)
         factory.client.return_value = client
@@ -59,6 +60,31 @@ def test_registration_without_click_does_not_publish_a_shell_scene() -> None:
         "terminal", "Terminal", frame_id="terminal"
     )
     client.scene.show.assert_not_awaited()
+
+
+def test_connecting_registers_the_terminal_service_fresh_each_time() -> None:
+    factory, client = MenuDoubles.clients()
+    projection = MenuDoubles.projection(factory)
+    asyncio.run(projection.connected())
+    asyncio.run(projection.connected())
+    assert client.service.register.await_args_list == [
+        call("terminal"),
+        call("terminal"),
+    ]
+
+
+def test_a_refused_service_registration_is_logged_and_does_not_stop_the_menu(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    factory, client = MenuDoubles.clients()
+    client.service.register = AsyncMock(
+        return_value=OpError(code="rejected", reason="another connection serves it")
+    )
+    projection = MenuDoubles.projection(factory)
+    with caplog.at_level(logging.WARNING, logger="punt_lux.pty.menu_projection"):
+        asyncio.run(projection.connected())
+    assert "another connection serves it" in caplog.text
+    client.callback.register.assert_awaited_once()
 
 
 def test_registration_carries_the_frame_id_so_a_closed_frame_reopens() -> None:
@@ -247,3 +273,13 @@ def test_a_refused_reshow_does_not_kill_the_shell_the_user_is_using() -> None:
     asyncio.run(projection.connected())
     asyncio.run(projection.clicked("terminal"))
     assert daemon.killed == []
+
+
+def test_the_listener_hands_the_hub_the_request_handler() -> None:
+    """Relayed requests reach the helper only if its listener was given a handler."""
+    client = Mock()
+    clients = TerminalClients()
+    handler = Mock()
+    with patch("punt_lux.pty.menu_clients.LuxClient.for_identity", return_value=client):
+        clients.listener(Mock(), Mock(), handler)
+    assert client.listener.call_args.kwargs["on_request"] is handler

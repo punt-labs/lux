@@ -29,6 +29,9 @@ class TerminalProjection:
     async def connected(self) -> None:
         """Register fresh after every handshake; do not start an unsolicited shell.
 
+        The helper also registers the ``terminal`` service, so the Hub can relay
+        typed requests to it; the registration is withdrawn with the connection.
+
         The entry is registered with the terminal frame's id, so a repeat click
         on a frame the user closed is reopened by the display itself rather than
         routed here as a scene.show that no-ops against the still-installed
@@ -39,6 +42,9 @@ class TerminalProjection:
         )
         if isinstance(result, OpError):
             logger.warning("Terminal menu registration refused: %s", result.reason)
+        served = await self._clients.client().service.register("terminal")
+        if isinstance(served, OpError):
+            logger.warning("Terminal service registration refused: %s", served.reason)
         if await asyncio.to_thread(self._shell.resume):
             await self._show()
 
