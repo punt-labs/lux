@@ -9023,3 +9023,163 @@ Unit 3's contract carries this requirement and its design review includes
 - A provider that does not answer ties up one waiter thread for at most 15 s.
 - Until cross-Hub forwarding exists, `--host` reaches only the addressed Hub's
   own host.
+
+## DES-108: A Frame's Owner Declares Its Lifetime and What × Does
+
+**Status:** Accepted. Decided by the operator on 2026-11-28 in review of the
+frame lifecycle page (<https://claude.ai/artifact/G6ARLakRxeAwwLXhctC2rA>).
+Amends DES-103 decision 6. Builds on DES-065 (R8), DES-088, DES-057, DES-058,
+DES-101 and DES-107. Model: required, specified under "Formal model" below.
+
+**Problem.** PR #639 shipped the first half of DES-103 decision 6: a frame is
+`ON_SCREEN` or `DOCKED`, and the title-bar ✕ is gone. The second half, an ×
+that ends content, was never built, so a user cannot end any content from the
+Display; only Windows ▸ Clear All removes anything. Decision 6 also rested on
+two choices that do not survive review: × appeared only after an owner
+registered an end handler on its listen leg, and it asked for a confirm.
+Separately, the Hub never cleans up after an owner: when a client disconnects
+or its lease lapses, the Hub withdraws its menu callbacks and service
+registrations but keeps its scenes, so a daemon that dies for good leaves its
+content behind (`demo-1252` sits in the Hub today with an empty owner list).
+
+**Decision.**
+
+1. **Docking is a local Display action.** Dock (–) belongs with move and
+   resize: the Display handles it, it never reaches the Hub, and it never
+   touches content. DES-088's two axes stand: content events never change
+   visibility, and visibility events never change content.
+
+2. **Ending content is a business event, not window management.** × works as
+   any button does: the Display sends the event to the Hub through remote
+   dispatch (D21), and the Hub runs the frame's declared end action. There is
+   no confirm step.
+
+3. **The owner declares two properties when it shows the frame.** Both ride on
+   `FrameSpec` beside `frame_id` and `ttl_seconds`, so every door that shows a
+   scene carries them:
+
+   | Property | Value | Meaning |
+   |---|---|---|
+   | `lifetime` | `detached` (default) | the content outlives its creator; it stays until something ends it |
+   | | `owned` | the content lives only while its owner is connected |
+   | `end_action` | `hub_remove` (default) | × makes the Hub remove the frame's content itself |
+   | | `owner` | × routes to the owner, which ends what the content means and clears its scenes |
+   | | `none` | no × is shown; only dock (–) |
+
+   `end_action: owner` requires `lifetime: owned`, because an owner action
+   needs a connected owner; `detached` with `owner` is refused as
+   `invalid_request` at the front door. When the owner is gone, owned content
+   is already gone, so × never has to reach an absent owner.
+
+4. **The defaults keep today's content and restore ×.** A show that declares
+   nothing gets `detached` and `hub_remove`, which is how every scene behaves
+   today plus an × that removes it. Agent pushes (`scene_show`) and one-off
+   scripts (`lux scene show`) need no change.
+
+5. **Owned content is removed 5 minutes after its owner leaves.** When an
+   owner's connection departs (disconnect, supersession or lease lapse), the
+   Hub schedules removal of every frame that connection declared `owned`. A
+   reconnect of the same identity within 5 minutes cancels the removal and the
+   owner keeps its content, so a daemon restart does not wipe it. The period
+   is one fixed value; owners cannot change it. Normal endings are not
+   delayed: ×, the owner clearing its scenes, and a terminal's `exit` remove
+   content at once.
+
+6. **Declarations are per frame.** Every scene in a frame shares one lifetime
+   and one end action. The first show into a frame fixes them; a later show
+   into the same frame that declares different values is refused as
+   `rejected`, naming the frame and both values. A frame therefore never mixes
+   owned and detached content.
+
+7. **An owner action reaches the owner as a typed request.** The Hub relays the
+   end event to the frame's owning connection on its listen leg (DES-107),
+   service `frame`, operation `end`, payload the frame id. The owner ends what
+   the content means (the terminal helper kills the shell; vox stops the
+   player) and clears its scenes. A refusal or fault leaves the content in
+   place and is recorded in the Hub's error log, so × never silently lies.
+
+8. **`lux frame end` is the same event from the four doors.** CLI
+   `lux frame end <frame>`, MCP `frame_end`, REST and the library run the
+   frame's declared end action exactly as × does, through one command class
+   (DES-087). On a frame whose end action is `none` it is refused as
+   `rejected`.
+
+**By creator.**
+
+| Creator | Example | Lifetime | End action | × does |
+|---|---|---|---|---|
+| Daemon | vox Music, `lux-beads` | owned | owner | the daemon stops that content and clears it |
+| Terminal | Clients ▸ Terminal | owned | owner | the helper kills the shell; the window goes |
+| Menu chain | a click that starts a program that shows content | owned | owner | the event reaches whatever the chain registered |
+| Agent push | MCP `scene_show` | detached | hub_remove | the Hub removes the content |
+| One-off script | `lux scene show` | detached | hub_remove | the Hub removes the content |
+
+**Formal model.** Required: the owned-content removal is a stateful protocol
+with a timer, reconnects and supersession, the class CLAUDE.md names. The frame
+lifecycle model (`docs/frame-visibility-lifecycle.tex`) is extended with the
+two properties, the departure-scheduled removal, the cancelling reconnect and
+the fixed period. Invariants: detached content is never removed by a departure;
+owned content whose owner has been gone for the full period is gone; a
+reconnect within the period keeps the content; a frame's lifetime and end
+action never change after its first show; × on an `owner` frame never reaches
+an absent owner. Fidelity variants, each of which must fail on the named
+invariant: `detached_removed_on_departure_buggy`, `no_grace_buggy` (a restart
+wipes owned content), `reconnect_does_not_cancel_buggy`,
+`declaration_changes_buggy` (a second show rewrites the frame's lifetime),
+`owner_action_after_departure_buggy`.
+
+**Work units** (each ends mergeable; 1 first because it is the smallest change
+a user notices, then 2, 3 and 5 at once, then 4):
+
+1. **× ends content.** `lifetime` and `end_action` on `FrameSpec` with their
+   defaults and the pairing rule; the Display draws × for any frame whose end
+   action is not `none`; × sends the end event and the Hub runs `hub_remove`.
+   With the defaults this alone lets a user end every frame, beads and vox
+   included, until their owners declare `owned` and `owner`. A terminal ended
+   this way loses its window but its shell keeps running in `luxd-pty` until
+   unit 4.
+2. **Owned content is cleaned up.** The model and its variants, then the
+   departure-scheduled removal and the cancelling reconnect in
+   `ClientLifecycle` (DES-101 steps, under the store lock).
+3. **Owner action.** The `frame end` request relayed to the owning connection,
+   refusal and fault recorded, and the client library's handler for it.
+4. **Owners declare.** The terminal helper declares `owned` and `owner` and
+   kills the shell on `end`; `lux-beads` declares `owned`; vox's Music player
+   declares `owned` and `owner` (a change in the vox repo, coordinated with
+   its owner).
+5. **`lux frame end` on the four doors.**
+
+**Alternatives rejected.**
+
+- *× only with a registered end handler (DES-103 decision 6 as written).* It
+  needs every owner to register after each handshake, leaves agent pushes and
+  scripts with no ×, and puts a property of the content in the connection.
+- *A confirm before ending.* The operator rejected it: such dialogs are
+  annoying, and × ends content at once.
+- *Restoring `CLOSED` and the ✕.* Closed hid a frame whose content could never
+  be ended, which was the original bug; it gave the user a hiding place, not
+  an ending.
+- *Removing all content when its owner departs.* Agent pushes and scripts are
+  meant to outlive their creator; removing them would break every one-shot
+  show.
+- *An owner-chosen grace period.* One fixed value is simpler and the operator
+  chose 5 minutes.
+
+**Impacts on other ADRs.**
+
+- **DES-103 decision 6** — AMENDED. × is drawn from the frame's declared end
+  action, not from a registered end handler, and asks no confirm. – and the
+  two visibilities are unchanged.
+- **DES-065 R8, DES-088** — CONFIRMED. Content and visibility stay separate
+  axes; ending acts on content only.
+- **DES-057, DES-058, DES-101** — EXTENDED. A departure also schedules removal
+  of the connection's owned frames; a reconnect within the period cancels it.
+- **DES-107** — RELIED ON. The owner action is one more request on the relay.
+- **DES-087** — APPLIED. `frame end` ships on all four doors.
+
+**Consequences.**
+
+- `FrameSpec` gains two fields with defaults; existing callers are unchanged.
+- A crashed daemon's content stays for up to 5 minutes before the Hub removes
+  it.
+- Until unit 4, ending a terminal's window does not end its shell.
