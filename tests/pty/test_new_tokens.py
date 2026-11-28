@@ -264,3 +264,9 @@ def test_a_survivor_keeps_its_token_after_the_memory_dropped_it(
     ):
         daemon.core.close()
     assert "token a)" in " ".join(r.getMessage() for r in caplog.records)
+
+
+@pytest.mark.parametrize("cap", [0, -1])
+def test_a_memory_that_holds_no_entry_is_refused(cap: int) -> None:
+    with pytest.raises(ValueError, match="at least one entry"):
+        SessionCore(FakeFactory(), token_cap=cap)
