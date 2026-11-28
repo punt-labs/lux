@@ -9068,8 +9068,20 @@ content behind (`demo-1252` sits in the Hub today with an empty owner list).
 
    `end_action: owner` requires `lifetime: owned`, because an owner action
    needs a connected owner; `detached` with `owner` is refused as
-   `invalid_request` at the front door. When the owner is gone, owned content
-   is already gone, so × never has to reach an absent owner.
+   `invalid_request` at the front door. It also requires a live listen leg
+   when the frame is shown, the DES-061 `push_required` gate that `callback
+   register` applies: an owner that could never receive the end event cannot
+   declare it. Whenever the owner has no listen leg attached, whether its
+   socket dropped with the session kept or the grace period of decision 5 is
+   running, × and `lux frame end` on its frame run `hub_remove` at once, so
+   the user can always end what they see. The Hub then holds one owed end
+   notice for that frame and delivers it on the owner's next listen leg,
+   as a held menu click is delivered (DES-058), so the owner stops the content
+   (vox stops the player) instead of re-showing it on reconnect. Order matters:
+   the Hub sends owed end notices as the first frames on the new leg, and the
+   client library runs the owner's end handler for each of them before it
+   calls `on_connect`, so an owner that restores its content on reconnect
+   already knows which frames the user ended.
 
 4. **The defaults keep today's content and restore ×.** A show that declares
    nothing gets `detached` and `hub_remove`, which is how every scene behaves
@@ -9077,8 +9089,8 @@ content behind (`demo-1252` sits in the Hub today with an empty owner list).
    scripts (`lux scene show`) need no change.
 
 5. **Owned content is removed 5 minutes after its owner leaves.** When an
-   owner's connection departs (disconnect, supersession or lease lapse), the
-   Hub schedules removal of every frame that connection declared `owned`. A
+   owner's listen leg detaches (a dropped socket, supersession or lease lapse),
+   the Hub schedules removal of every frame that connection declared `owned`. A
    reconnect of the same identity within 5 minutes cancels the removal and the
    owner keeps its content, so a daemon restart does not wipe it. The period
    is one fixed value; owners cannot change it. Normal endings are not
@@ -9089,11 +9101,18 @@ content behind (`demo-1252` sits in the Hub today with an empty owner list).
    and one end action. The first show into a frame fixes them; a later show
    into the same frame that declares different values is refused as
    `rejected`, naming the frame and both values. A frame therefore never mixes
-   owned and detached content.
+   owned and detached content. An `owned` frame has exactly one owner, the
+   connection whose show created it: a show from any other connection into it
+   is refused as `rejected`. Detached frames keep today's rule and may compose
+   scenes from several connections, since `hub_remove` needs no owner.
 
-7. **An owner action reaches the owner as a typed request.** The Hub relays the
-   end event to the frame's owning connection on its listen leg (DES-107),
-   service `frame`, operation `end`, payload the frame id. The owner ends what
+7. **An owner action reaches the owner as a typed request.** The Hub sends the
+   end event to the frame's owning connection on that connection's own listen
+   leg, as a DES-107 request frame with service `frame`, operation `end` and
+   the frame id as payload. It is addressed to the connection directly, not
+   found through a `(service, host)` registration, so the owner registers no
+   service to receive it; the reply rules of DES-107 (one outcome, the
+   15-second deadline, `provider_lost` on departure) apply unchanged. The owner ends what
    the content means (the terminal helper kills the shell; vox stops the
    player) and clears its scenes. A refusal or fault leaves the content in
    place and is recorded in the Hub's error log, so × never silently lies.
@@ -9121,12 +9140,16 @@ two properties, the departure-scheduled removal, the cancelling reconnect and
 the fixed period. Invariants: detached content is never removed by a departure;
 owned content whose owner has been gone for the full period is gone; a
 reconnect within the period keeps the content; a frame's lifetime and end
-action never change after its first show; × on an `owner` frame never reaches
-an absent owner. Fidelity variants, each of which must fail on the named
+action never change after its first show; an owned frame has one owner; × on
+an `owner` frame never waits on an absent owner (it runs `hub_remove` while
+the owner has no listen leg); an end run that way is delivered to the owner,
+once, when its leg returns. Fidelity variants, each of which must fail on the named
 invariant: `detached_removed_on_departure_buggy`, `no_grace_buggy` (a restart
 wipes owned content), `reconnect_does_not_cancel_buggy`,
 `declaration_changes_buggy` (a second show rewrites the frame's lifetime),
-`owner_action_after_departure_buggy`.
+`owner_action_after_departure_buggy`, `owed_end_dropped_buggy` (an end run
+while the owner was away is never delivered, so the owner re-shows the
+content).
 
 **Work units** (each ends mergeable; 1 first because it is the smallest change
 a user notices, then 2, 3 and 5 at once, then 4):
@@ -9146,7 +9169,9 @@ a user notices, then 2, 3 and 5 at once, then 4):
 4. **Owners declare.** The terminal helper declares `owned` and `owner` and
    kills the shell on `end`; `lux-beads` declares `owned`; vox's Music player
    declares `owned` and `owner` (a change in the vox repo, coordinated with
-   its owner).
+   its owner). Every owner that restores content in `on_connect` must skip a
+   frame its end handler has just ended: vox's `on_connect` today reinstalls
+   the music scene unconditionally, and that change is part of this unit.
 5. **`lux frame end` on the four doors.**
 
 **Alternatives rejected.**
