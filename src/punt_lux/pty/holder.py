@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Self
 
 from punt_lux.pty.input_buffer import InputBuffer
 from punt_lux.pty.pty_spawn import PtySpawn
+from punt_lux.pty.spawn_failure import ProcessLeftBehindError
 
 if TYPE_CHECKING:
     from punt_lux.pty.terminal_child import TerminalChild
@@ -56,9 +57,12 @@ class PtyHolder:
         try:
             os.set_blocking(self._fd, False)
             self.resize(cols, rows)
-        except BaseException:
-            self.close()
-            self._child.finish()
+        except BaseException as error:
+            try:
+                self.close()
+                self._child.finish()
+            except (OSError, RuntimeError) as cleanup:
+                raise ProcessLeftBehindError(self._child.pid, str(cleanup)) from error
             raise
         return self
 

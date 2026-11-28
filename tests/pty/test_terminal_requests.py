@@ -139,6 +139,15 @@ def test_ls_returns_the_daemons_sessions() -> None:
     assert isinstance(daemon.asked[0], ListRequest)
 
 
+@pytest.mark.parametrize("payload", [{"x": 1}, {"session": "t0.1"}])
+def test_an_ls_carrying_any_field_is_invalid_and_never_reaches_the_daemon(
+    payload: dict[str, object],
+) -> None:
+    daemon = Daemon()
+    assert refusal_of(daemon, "ls", payload).code == "invalid_request"
+    assert daemon.asked == []
+
+
 def test_kill_asks_the_daemon_to_end_that_session() -> None:
     daemon = Daemon({})
     assert serve(daemon, "kill", {"session": "t0.1"}) == {}
