@@ -38,6 +38,10 @@ class ProcessRetirement:
         if self._processes[name].close():
             self.forget(name)
 
+    def survivors(self) -> dict[str, int]:
+        """Return each process still held, by session name, with its pid."""
+        return {name: process.pid for name, process in self._processes.items()}
+
     def describe(self) -> list[dict[str, object]]:
         return [
             {"session": name, "pid": process.pid, "cleanup_pending": True}

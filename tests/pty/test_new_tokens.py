@@ -1,0 +1,224 @@
+"""A `new` carrying a token never launches twice while the daemon remembers it.
+
+One test per partition of ``docs/new_tokens_coverage.md``, with the memory scaled
+from 256 entries to 2 so that three launches reach the bound.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import TYPE_CHECKING, Never
+
+import pytest
+
+pytest.importorskip("pyghostty")
+
+from punt_lux.pty.core import SessionCore
+from punt_lux.pty.process_port import ProcessPort
+from punt_lux.pty.session_refusal import SessionNotFoundError, SessionRejectedError
+from punt_lux.pty.session_roster import SessionRoster
+from punt_lux.pty.viewers import ViewerBindings
+from punt_lux.wire.stream.new_request import NewRequest
+from tests.pty.fake_process import FakeFactory
+
+if TYPE_CHECKING:
+    from pytest import LogCaptureFixture, MonkeyPatch
+
+CAP = 2
+
+
+class Daemon:
+    """A core and roster over fake processes, with a memory of ``CAP`` tokens."""
+
+    factory: FlakyFactory
+    core: SessionCore
+    roster: SessionRoster
+
+    def __init__(self) -> None:
+        self.factory = FlakyFactory()
+        self.core = SessionCore(self.factory, limit=16, token_cap=CAP)
+        self.roster = SessionRoster(self.core, ViewerBindings())
+
+    def new(self, token: str, label: str = "", launcher: str = "") -> str:
+        """Ask for a terminal under ``token`` and return the session id."""
+        request = NewRequest(1, label, launcher, token=token)
+        return str(self.roster.launch(request)["session"])
+
+    @property
+    def launches(self) -> int:
+        return len(self.factory.created)
+
+
+class FlakyFactory(FakeFactory):
+    """A factory whose next fork can be made to fail."""
+
+    fail_next: bool
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.fail_next = False
+
+    def __call__(self, request: NewRequest) -> ProcessPort:
+        if self.fail_next:
+            self.fail_next = False
+            raise OSError("fork failed")
+        return super().__call__(request)
+
+
+def break_session_setup(monkeypatch: MonkeyPatch) -> None:
+    """Make the session's construction fail after the process has forked."""
+
+    def fail(*_args: object) -> Never:
+        raise OSError("session setup failed")
+
+    monkeypatch.setattr("punt_lux.pty.session_birth.TerminalSession", fail)
+
+
+def test_nt1_a_first_new_launches_and_the_entry_holds_the_session() -> None:
+    daemon = Daemon()
+    first = daemon.new("a")
+    assert daemon.launches == 1
+    assert daemon.core.holds(first)
+
+
+def test_nt2_a_repeat_while_the_session_runs_returns_it() -> None:
+    daemon = Daemon()
+    first = daemon.new("a")
+    assert daemon.new("a") == first
+    assert daemon.launches == 1
+
+
+def test_nt3_a_repeat_after_the_session_exited_returns_the_original() -> None:
+    daemon = Daemon()
+    first = daemon.new("a", label="build")
+    daemon.roster.kill(first)
+    assert not daemon.core.holds(first)
+    assert daemon.new("a", label="build") == first
+    assert daemon.launches == 1
+
+
+def test_nt4_a_repeat_whose_session_was_never_recorded_is_rejected(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    daemon = Daemon()
+    break_session_setup(monkeypatch)
+    with pytest.raises(OSError, match="session setup failed"):
+        daemon.new("a")
+    with pytest.raises(
+        SessionRejectedError, match=r"token 'a' already started process 123"
+    ):
+        daemon.new("a")
+    assert daemon.launches == 1
+
+
+def test_nt5a_a_failed_fork_leaves_the_oldest_entry_held() -> None:
+    daemon = Daemon()
+    oldest = daemon.new("a")
+    daemon.new("b")
+    daemon.factory.fail_next = True
+    with pytest.raises(OSError, match="fork failed"):
+        daemon.new("c")
+    assert daemon.new("a") == oldest
+    assert daemon.launches == 2
+
+
+def test_nt5b_after_a_failed_fork_the_retry_launches_normally() -> None:
+    daemon = Daemon()
+    oldest = daemon.new("a")
+    daemon.new("b")
+    daemon.factory.fail_next = True
+    with pytest.raises(OSError, match="fork failed"):
+        daemon.new("c")
+    retried = daemon.new("c")
+    assert daemon.launches == 3
+    assert daemon.new("c") == retried
+    assert daemon.new("a") != oldest  # the retry's admission evicted the oldest
+
+
+def test_nt6_a_label_or_launcher_refusal_adds_no_entry() -> None:
+    daemon = Daemon()
+    daemon.new("a", label="build")
+    with pytest.raises(SessionRejectedError):
+        daemon.new("b", label="build")
+    with pytest.raises(SessionNotFoundError):
+        daemon.new("c", launcher="no-such-launcher")
+    assert daemon.new("b", label="other")
+    assert daemon.new("c")
+    assert daemon.launches == 3
+
+
+def test_nt7_refused_and_repeated_requests_do_not_age_entries() -> None:
+    daemon = Daemon()
+    oldest = daemon.new("a", label="one")
+    daemon.new("b", label="two")
+    with pytest.raises(SessionRejectedError):
+        daemon.new("c", label="one")
+    assert daemon.new("b", label="two")
+    assert daemon.new("a", label="one") == oldest
+    assert daemon.launches == 2
+
+
+def test_nt8_the_launch_past_the_bound_drops_exactly_the_oldest() -> None:
+    daemon = Daemon()
+    first = daemon.new("a")
+    second = daemon.new("b")
+    daemon.new("c")
+    assert daemon.new("b") == second
+    assert daemon.new("a") != first
+    assert daemon.launches == 4
+
+
+def test_nt9_a_setup_failure_after_the_fork_keeps_the_entry_and_refuses_the_retry(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    daemon = Daemon()
+    break_session_setup(monkeypatch)
+    with pytest.raises(OSError, match="session setup failed"):
+        daemon.new("a")
+    for _ in range(2):
+        with pytest.raises(SessionRejectedError, match="never recorded"):
+            daemon.new("a")
+    assert daemon.launches == 1
+
+
+def test_nt10_a_restart_clears_the_memory() -> None:
+    before = Daemon()
+    first = before.new("a")
+    after = Daemon()
+    assert after.new("a")
+    assert after.launches == 1
+    assert before.new("a") == first
+
+
+def test_nt11_a_survivor_of_shutdown_is_logged_with_its_token(
+    caplog: LogCaptureFixture,
+) -> None:
+    daemon = Daemon()
+    daemon.new("a")
+    daemon.factory.created[0].refuse_close = True
+    with (
+        caplog.at_level(logging.ERROR, logger="punt_lux.pty.core"),
+        pytest.raises(ExceptionGroup),
+    ):
+        daemon.core.close()
+    logged = " ".join(record.getMessage() for record in caplog.records)
+    assert "pid 123" in logged
+    assert "token a" in logged
+
+
+def test_nt12_survival_is_per_process_not_per_token() -> None:
+    daemon = Daemon()
+    first = daemon.new("a")
+    daemon.factory.created[0].refuse_close = True
+    with pytest.raises(ExceptionGroup):
+        daemon.core.close()
+    fresh = Daemon()
+    assert fresh.new("a") != first
+    fresh.core.close()
+    assert not fresh.core.holds(first)
+
+
+def test_a_request_without_a_token_is_never_remembered() -> None:
+    daemon = Daemon()
+    assert daemon.new("") != daemon.new("")
+    assert daemon.launches == 2

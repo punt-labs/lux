@@ -6,8 +6,9 @@ from typing import Self
 
 from punt_lux.pty.control_dispatch import ControlDispatch
 from punt_lux.pty.control_input import ControlInput
-from punt_lux.pty.core import SessionCore, SessionError
+from punt_lux.pty.core import SessionCore
 from punt_lux.pty.session_attach import SessionAttach
+from punt_lux.pty.session_refusal import SessionError
 from punt_lux.pty.session_roster import SessionRoster
 from punt_lux.pty.viewers import ViewerBindings
 from punt_lux.terminal.output import OutputChunk, SessionSnapshot

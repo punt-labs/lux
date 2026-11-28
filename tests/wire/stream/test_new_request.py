@@ -17,6 +17,7 @@ from punt_lux.wire.stream.new_request import NewRequest
         NewRequest(1),
         NewRequest(2, "work", "claude", 120, 40),
         NewRequest(3, "Terminal 3", "tail build log"),
+        NewRequest(4, token="9f2c.retry_1-a"),
     ],
 )
 def test_new_request_round_trips(message: NewRequest) -> None:
@@ -43,6 +44,7 @@ def _new(**overrides: object) -> dict[str, object]:
         "launcher": "",
         "cols": 80,
         "rows": 24,
+        "token": "",
     }
     fields.update(overrides)
     return fields
@@ -59,6 +61,12 @@ def _new(**overrides: object) -> dict[str, object]:
         _new(launcher="\x9b2J"),
         _new(launcher=5),
         _new(rows=513),
+        _new(token="x" * 65),
+        _new(token="a b"),
+        _new(token="a\nb"),
+        _new(token="\x9b2J"),
+        _new(token=5),
+        {k: v for k, v in _new().items() if k != "token"},
         _new(label=5),
         _new(cols=0),
         {k: v for k, v in _new().items() if k != "rows"},
@@ -84,6 +92,8 @@ def test_construction_validates() -> None:
         NewRequest(1, "work", "x" * 65)
     with pytest.raises(ControlError, match="cols"):
         NewRequest(1, "work", "", 0)
+    with pytest.raises(ControlError, match="token"):
+        NewRequest(1, token="not a token")
 
 
 def test_decoding_validates_each_field_once(
@@ -100,6 +110,14 @@ def test_decoding_validates_each_field_once(
     NewRequest.from_dict(NewRequest(1, "work", "claude").to_dict())
     calls.clear()
     NewRequest.from_dict(
-        {"id": 1, "op": "new", "label": "w", "launcher": "", "cols": 80, "rows": 24}
+        {
+            "id": 1,
+            "op": "new",
+            "label": "w",
+            "launcher": "",
+            "cols": 80,
+            "rows": 24,
+            "token": "",
+        }
     )
     assert calls == ["new"]

@@ -33,3 +33,23 @@ class SessionNotFoundError(SessionRefusalError):
     """The request names a session or launcher the daemon does not have."""
 
     CODE: ClassVar[FailureCode] = "not_found"
+
+
+class SessionError(RuntimeError):
+    """A named-session operation could not be completed; it may be retried.
+
+    ``CODE`` is ``rejected``: the daemon declined the operation and nothing ran.
+    """
+
+    CODE: ClassVar[FailureCode] = "rejected"
+
+    @property
+    def code(self) -> FailureCode:
+        """The category of this refusal."""
+        return self.CODE
+
+
+class UnknownSessionError(SessionError):
+    """The operation names a session the daemon does not hold."""
+
+    CODE: ClassVar[FailureCode] = "not_found"

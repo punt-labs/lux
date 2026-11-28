@@ -2,40 +2,28 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar, Self
+import logging
+from typing import TYPE_CHECKING, Self
 
 from punt_lux.pty.fault import SessionFault
 from punt_lux.pty.live_sessions import LiveSessions
+from punt_lux.pty.new_tokens import NewTokens
 from punt_lux.pty.process_factory import ProcessCreator, ProcessFactory
 from punt_lux.pty.process_retirement import ProcessRetirement
 from punt_lux.pty.session_birth import SessionBirth
-from punt_lux.pty.session_refusal import SessionNotFoundError
+from punt_lux.pty.session_refusal import (
+    SessionError,
+    SessionNotFoundError,
+    UnknownSessionError,
+)
 
 if TYPE_CHECKING:
     from punt_lux.pty.session import TerminalSession
     from punt_lux.terminal.output import OutputChunk
-    from punt_lux.wire.stream.failure_code import FailureCode
     from punt_lux.wire.stream.new_request import NewRequest
 
 
-class SessionError(RuntimeError):
-    """A named-session operation could not be completed; it may be retried.
-
-    ``CODE`` is ``rejected``: the daemon declined the operation and nothing ran.
-    """
-
-    CODE: ClassVar[FailureCode] = "rejected"
-
-    @property
-    def code(self) -> FailureCode:
-        """The category of this refusal."""
-        return self.CODE
-
-
-class UnknownSessionError(SessionError):
-    """The operation names a session the daemon does not hold."""
-
-    CODE: ClassVar[FailureCode] = "not_found"
+logger = logging.getLogger(__name__)
 
 
 class SessionCore:
@@ -44,6 +32,7 @@ class SessionCore:
     _live: LiveSessions
     _pending: ProcessRetirement
     _birth: SessionBirth
+    _tokens: NewTokens
     _limit: int
 
     def __new__(
@@ -51,6 +40,7 @@ class SessionCore:
         factory: ProcessCreator = ProcessFactory.start,
         *,
         limit: int = 16,
+        token_cap: int = 256,
     ) -> Self:
         if limit < 1:
             raise ValueError("session limit must be positive")
@@ -58,14 +48,24 @@ class SessionCore:
         self._live = LiveSessions()
         self._pending = ProcessRetirement()
         self._birth = SessionBirth(factory, self._pending)
+        self._tokens = NewTokens(token_cap)
         self._limit = limit
         return self
+
+    def repeat(self, request: NewRequest) -> dict[str, object] | None:
+        """Return the terminal ``request``'s token already started, if it did.
+
+        Raises:
+            SessionRejectedError: The token started a process with no session.
+        """
+        return self._tokens.repeat(request.token) if request.token else None
 
     def create(self, request: NewRequest) -> TerminalSession:
         """Start a new session under a fresh id and a unique label."""
         if len(self._live) + len(self._pending) >= self._limit:
             raise SessionError("terminal session limit reached")
-        session = self._birth.start(self._live.spec(request))
+        spec = self._live.spec(request)
+        session = self._birth.start(spec, self._tokens.admit(request.token))
         self._live.add(session)
         return session
 
@@ -138,5 +138,18 @@ class SessionCore:
             except (OSError, RuntimeError) as error:
                 failures.append(error)
         failures.extend(self._pending.close())
+        self._log_survivors()
         if failures:
             raise ExceptionGroup("terminal session shutdown failed", failures)
+
+    def _log_survivors(self) -> None:
+        """Name each shell that outlived shutdown, with the token that started it."""
+        survivors = self._pending.survivors()
+        survivors.update({session.name: session.pid for session in self._live})
+        for name, pid in survivors.items():
+            logger.error(
+                "terminal %s: pid %d survived shutdown (token %s)",
+                name,
+                pid,
+                self._tokens.token_of(pid) or "none",
+            )
