@@ -36,6 +36,9 @@ class TerminalProjection:
     async def connected(self) -> None:
         """Register fresh after every handshake; start no shell unasked.
 
+        The helper also registers the ``terminal`` service, so the Hub can relay
+        typed requests to it; the registration is withdrawn with the connection.
+
         The entry carries no frame id: a frame id would make the display raise
         an existing frame locally, and a repeat click would never reach here.
         """
@@ -44,6 +47,9 @@ class TerminalProjection:
         )
         if isinstance(result, OpError):
             logger.warning("Terminal menu registration refused: %s", result.reason)
+        served = await self._clients.client().service.register("terminal")
+        if isinstance(served, OpError):
+            logger.warning("Terminal service registration refused: %s", served.reason)
 
     async def clicked(self, callback: str) -> None:
         """Start a new shell on the daemon for each click on the entry.

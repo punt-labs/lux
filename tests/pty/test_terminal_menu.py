@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from typing import cast
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, Mock, call, patch
 
 import pytest
 
@@ -19,6 +19,7 @@ from punt_lux.pty.menu_entry import MenuEntryPoint
 from punt_lux.pty.menu_listener import TerminalMenu
 from punt_lux.pty.menu_process import MenuProcess
 from punt_lux.pty.menu_projection import TerminalProjection
+from punt_lux.wire.operations import OpError
 from tests.pty.fake_daemon import FakeDaemon
 
 
@@ -27,6 +28,7 @@ class MenuDoubles:
     def clients() -> tuple[TerminalClients, Mock]:
         client = Mock()
         client.callback.register = AsyncMock(return_value=Mock())
+        client.service.register = AsyncMock(return_value=Mock())
         factory = Mock(spec=TerminalClients)
         factory.client.return_value = client
         return cast("TerminalClients", factory), client
@@ -249,3 +251,36 @@ def test_unstarted_menu_process_close_is_safe() -> None:
     process = MenuProcess()
     process.close()
     process.close()
+
+
+def test_connecting_registers_the_terminal_service_fresh_each_time() -> None:
+    projection, client = MenuDoubles.projection(FakeDaemon())
+    asyncio.run(projection.connected())
+    asyncio.run(projection.connected())
+    assert client.service.register.await_args_list == [
+        call("terminal"),
+        call("terminal"),
+    ]
+
+
+def test_a_refused_service_registration_is_logged_and_does_not_stop_the_menu(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    projection, client = MenuDoubles.projection(FakeDaemon())
+    client.service.register = AsyncMock(
+        return_value=OpError(code="rejected", reason="another connection serves it")
+    )
+    with caplog.at_level(logging.WARNING, logger="punt_lux.pty.menu_projection"):
+        asyncio.run(projection.connected())
+    assert "another connection serves it" in caplog.text
+    client.callback.register.assert_awaited_once()
+
+
+def test_the_listener_hands_the_hub_the_request_handler() -> None:
+    """Relayed requests reach the helper only if its listener was given a handler."""
+    client = Mock()
+    clients = TerminalClients()
+    handler = Mock()
+    with patch("punt_lux.pty.menu_clients.LuxClient.for_identity", return_value=client):
+        clients.listener(Mock(), Mock(), handler)
+    assert client.listener.call_args.kwargs["on_request"] is handler
