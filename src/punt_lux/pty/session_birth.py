@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.pty.session import TerminalSession
+from punt_lux.pty.spawn_failure import ProcessLeftBehindError
 
 if TYPE_CHECKING:
     from punt_lux.pty.process_factory import ProcessCreator
@@ -26,11 +27,15 @@ class SessionBirth:
         """Fork ``spec``'s process and build its session, reporting to ``admission``.
 
         A fork that fails withdraws the admission: no process exists, so the
-        caller may retry. A session that fails after the fork leaves it held,
-        because the process may still be running.
+        caller may retry. A process that forked and could not be cleaned up, or a
+        session that fails after the fork, leaves it held, because the process may
+        still be running.
         """
         try:
             process = self._factory(spec.request)
+        except ProcessLeftBehindError as left:
+            admission.forked(left.pid)
+            raise
         except BaseException:
             admission.rollback()
             raise

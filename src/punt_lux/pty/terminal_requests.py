@@ -75,6 +75,8 @@ class TerminalRequests:
             if operation == "new":
                 return self._new(payload)
             if operation == "ls":
+                if payload:
+                    raise ControlError(f"ls: unexpected fields {sorted(payload)}")
                 return ListRequest(_REQUEST_ID)
             if operation == "kill":
                 return KillRequest.from_dict(

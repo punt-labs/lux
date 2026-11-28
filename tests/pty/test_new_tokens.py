@@ -17,6 +17,7 @@ from punt_lux.pty.core import SessionCore
 from punt_lux.pty.process_port import ProcessPort
 from punt_lux.pty.session_refusal import SessionNotFoundError, SessionRejectedError
 from punt_lux.pty.session_roster import SessionRoster
+from punt_lux.pty.spawn_failure import ProcessLeftBehindError
 from punt_lux.pty.viewers import ViewerBindings
 from punt_lux.wire.stream.new_request import NewRequest
 from tests.pty.fake_process import FakeFactory
@@ -222,3 +223,44 @@ def test_a_request_without_a_token_is_never_remembered() -> None:
     daemon = Daemon()
     assert daemon.new("") != daemon.new("")
     assert daemon.launches == 2
+
+
+class LeftBehindFactory(FlakyFactory):
+    """A factory whose fork succeeded and whose own cleanup then failed."""
+
+    def __call__(self, request: NewRequest) -> ProcessPort:
+        raise ProcessLeftBehindError(4242, "cleanup timed out")
+
+
+def test_a_setup_failure_whose_cleanup_also_failed_keeps_the_token_held() -> None:
+    daemon = Daemon()
+    daemon.core = SessionCore(LeftBehindFactory(), limit=16, token_cap=CAP)
+    daemon.roster = SessionRoster(daemon.core, ViewerBindings())
+    with pytest.raises(ProcessLeftBehindError):
+        daemon.new("a")
+    with pytest.raises(SessionRejectedError, match="process 4242"):
+        daemon.new("a")
+
+
+def test_a_repeat_while_the_session_runs_returns_its_live_description() -> None:
+    daemon = Daemon()
+    first = daemon.roster.launch(NewRequest(1, "build", token="a"))
+    again = daemon.roster.launch(NewRequest(1, "build", token="a"))
+    assert again == first
+    assert {"pid", "state", "ended", "position", "exit_code"} <= set(again)
+
+
+def test_a_survivor_keeps_its_token_after_the_memory_dropped_it(
+    caplog: LogCaptureFixture,
+) -> None:
+    daemon = Daemon()
+    daemon.new("a")
+    daemon.factory.created[0].refuse_close = True
+    for token in ("b", "c"):  # CAP is 2, so "a" is evicted from the memory
+        daemon.new(token)
+    with (
+        caplog.at_level(logging.ERROR, logger="punt_lux.pty.core"),
+        pytest.raises(ExceptionGroup),
+    ):
+        daemon.core.close()
+    assert "token a)" in " ".join(r.getMessage() for r in caplog.records)

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import logging
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.pty.fault import SessionFault
+from punt_lux.pty.launch_record import LaunchRecord
 from punt_lux.pty.live_sessions import LiveSessions
 from punt_lux.pty.new_tokens import NewTokens
 from punt_lux.pty.process_factory import ProcessCreator, ProcessFactory
@@ -23,9 +23,6 @@ if TYPE_CHECKING:
     from punt_lux.wire.stream.new_request import NewRequest
 
 
-logger = logging.getLogger(__name__)
-
-
 class SessionCore:
     """One authoritative map, with explicit session removal and bounded count."""
 
@@ -33,6 +30,7 @@ class SessionCore:
     _pending: ProcessRetirement
     _birth: SessionBirth
     _tokens: NewTokens
+    _record: LaunchRecord
     _limit: int
 
     def __new__(
@@ -49,6 +47,7 @@ class SessionCore:
         self._pending = ProcessRetirement()
         self._birth = SessionBirth(factory, self._pending)
         self._tokens = NewTokens(token_cap)
+        self._record = LaunchRecord()
         self._limit = limit
         return self
 
@@ -58,7 +57,13 @@ class SessionCore:
         Raises:
             SessionRejectedError: The token started a process with no session.
         """
-        return self._tokens.repeat(request.token) if request.token else None
+        if not request.token:
+            return None
+        original = self._tokens.repeat(request.token)
+        if original is None:
+            return None
+        name = str(original["session"])
+        return self.get(name).describe() if self.holds(name) else original
 
     def create(self, request: NewRequest) -> TerminalSession:
         """Start a new session under a fresh id and a unique label."""
@@ -67,6 +72,8 @@ class SessionCore:
         spec = self._live.spec(request)
         session = self._birth.start(spec, self._tokens.admit(request.token))
         self._live.add(session)
+        held = {s.name for s in self._live} | set(self._pending.survivors())
+        self._record.remember(session.name, request.token, held)
         return session
 
     def attach(self, name: str) -> TerminalSession:
@@ -138,18 +145,8 @@ class SessionCore:
             except (OSError, RuntimeError) as error:
                 failures.append(error)
         failures.extend(self._pending.close())
-        self._log_survivors()
-        if failures:
-            raise ExceptionGroup("terminal session shutdown failed", failures)
-
-    def _log_survivors(self) -> None:
-        """Name each shell that outlived shutdown, with the token that started it."""
         survivors = self._pending.survivors()
         survivors.update({session.name: session.pid for session in self._live})
-        for name, pid in survivors.items():
-            logger.error(
-                "terminal %s: pid %d survived shutdown (token %s)",
-                name,
-                pid,
-                self._tokens.token_of(pid) or "none",
-            )
+        self._record.log_survivors(survivors)
+        if failures:
+            raise ExceptionGroup("terminal session shutdown failed", failures)

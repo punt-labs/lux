@@ -89,13 +89,6 @@ class NewTokens:
             dropped = (oldest, self._entries.pop(oldest))
         return LaunchAdmission(self, token, entry, dropped)
 
-    def token_of(self, pid: int) -> str:
-        """Return the token that started process ``pid``, or empty if none did."""
-        for token, entry in self._entries.items():
-            if entry.pid == pid:
-                return token
-        return ""
-
     def withdraw(self, token: str, dropped: tuple[str, TokenEntry] | None) -> None:
         """Remove ``token``'s entry; restore the oldest entry its admission dropped."""
         del self._entries[token]
