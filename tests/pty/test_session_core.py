@@ -12,9 +12,10 @@ if TYPE_CHECKING:
 
 pytest.importorskip("pyghostty")
 
-from punt_lux.pty.core import SessionCore, SessionError
+from punt_lux.pty.core import SessionCore
 from punt_lux.pty.fault import SessionFault
 from punt_lux.pty.process_port import ProcessPort
+from punt_lux.pty.session_refusal import SessionError
 from punt_lux.pty.session_spec import SessionSpec
 from punt_lux.terminal.output import OutputChunk
 from punt_lux.terminal.snapshot import restore_binary

@@ -114,6 +114,11 @@ class TerminalSession:
             self._term.resize(cols, rows)
         return True
 
+    @property
+    def pid(self) -> int:
+        """The process id of the program this session runs."""
+        return self._process.pid
+
     def describe(self) -> dict[str, object]:
         return {
             **self._spec.identity(),

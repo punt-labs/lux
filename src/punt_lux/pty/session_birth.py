@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from punt_lux.pty.process_factory import ProcessCreator
     from punt_lux.pty.process_retirement import ProcessRetirement
     from punt_lux.pty.session_spec import SessionSpec
+    from punt_lux.pty.token_admission import Admission
 
 
 class SessionBirth:
@@ -21,8 +22,19 @@ class SessionBirth:
         self._factory, self._pending = factory, pending
         return self
 
-    def start(self, spec: SessionSpec) -> TerminalSession:
-        process = self._factory(spec.request)
+    def start(self, spec: SessionSpec, admission: Admission) -> TerminalSession:
+        """Fork ``spec``'s process and build its session, reporting to ``admission``.
+
+        A fork that fails withdraws the admission: no process exists, so the
+        caller may retry. A session that fails after the fork leaves it held,
+        because the process may still be running.
+        """
+        try:
+            process = self._factory(spec.request)
+        except BaseException:
+            admission.rollback()
+            raise
+        admission.forked(process.pid)
         self._pending.add(spec.name, process)
         try:
             session = TerminalSession(spec, process)
@@ -35,4 +47,5 @@ class SessionBirth:
                 ) from error
             raise
         self._pending.forget(spec.name)
+        admission.bind(spec.identity())
         return session

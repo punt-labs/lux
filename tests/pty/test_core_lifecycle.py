@@ -9,8 +9,9 @@ import pytest
 
 pytest.importorskip("pyghostty")
 
-from punt_lux.pty.core import SessionCore, SessionError
+from punt_lux.pty.core import SessionCore
 from punt_lux.pty.dispatch import SessionDispatch
+from punt_lux.pty.session_refusal import SessionError
 from punt_lux.pty.session_roster import SessionRoster
 from punt_lux.pty.viewers import ViewerBindings
 from punt_lux.terminal.snapshot import snapshot_version

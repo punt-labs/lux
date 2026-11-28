@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from punt_lux.pty.core import SessionError
-from punt_lux.pty.session_refusal import SessionRefusalError
+from punt_lux.pty.session_refusal import SessionError, SessionRefusalError
 from punt_lux.wire.stream.frames import Frame, FrameKind
 from punt_lux.wire.stream.replies import FailureReply, ReplyCodec
 

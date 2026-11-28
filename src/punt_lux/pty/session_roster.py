@@ -55,6 +55,17 @@ class SessionRoster:
         self._watchers.publish(SessionEvent("created", session.name, session.label))
         return session
 
+    def launch(self, request: NewRequest) -> dict[str, object]:
+        """Answer a `new`: the terminal its token already started, else a fresh one.
+
+        Raises:
+            SessionRejectedError: The token started a process with no session.
+        """
+        original = self._core.repeat(request)
+        if original is not None:
+            return original
+        return self.create(request).describe()
+
     def describe(self) -> list[dict[str, object]]:
         """List every session the daemon holds."""
         return self._core.describe()
