@@ -4,6 +4,13 @@
 
 ### Changed
 
+- `lux enable` and `lux disable` now control checkout integration through
+  personal or project markers, pinned guidance, and scoped Claude permissions.
+  Use `--scope project` for a shared change or committed opt-out.
+- `/lux y` and `/lux n` are personal display preferences and no longer change
+  permissions. Use `lux terminal install` and `lux terminal uninstall` for
+  the machine's PTY service; the old terminal verbs are deprecated aliases.
+
 - A frame is on screen or docked; there is no closed state. The title-bar ✕ is
   gone, because ending a frame's content is a separate gesture offered only to
   frames whose owner registered an end handler. A frame the user minimizes keeps
