@@ -44,7 +44,12 @@ class TerminalProjection:
             logger.warning("Terminal menu registration refused: %s", result.reason)
         served = await self._clients.client().service.register("terminal")
         if isinstance(served, OpError):
-            logger.warning("Terminal service registration refused: %s", served.reason)
+            logger.error(
+                "Terminal service registration refused, so relayed terminal requests "
+                "will not reach this daemon; another connection may hold the "
+                "service: %s",
+                served.reason,
+            )
         if await asyncio.to_thread(self._shell.resume):
             await self._show()
 
