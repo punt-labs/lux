@@ -12,6 +12,8 @@
   `list_scenes` report `on_screen` or `docked` only: a caller that read
   `"closed"` must drop that case. The frame lifecycle model
   (`make check-models`) is re-verified with two states.
+  The Hub–Display ready version is 0.4: a Display started before the upgrade is
+  refused with a restart message instead of answering with the old states.
 
 ### Added
 
