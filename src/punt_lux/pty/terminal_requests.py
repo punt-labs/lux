@@ -5,6 +5,12 @@ request again, whatever the front door did, then asks its own daemon, which stay
 the authority for sessions, ids, labels and launchers. A request that starts a
 terminal names a launcher and never carries a command line: an unknown field is
 refused here as well as at the front door and in the daemon's own request type.
+
+No rule here depends on who asked. Lux cannot tell a person's call from an agent's,
+the Hub requires only that a caller has identified itself, and identity is declared
+rather than proved (the same-user, loopback trust model). Each route is gated by
+what it can do, not by its caller: a ``new`` names a launcher and nothing else, and
+the daemon, not this helper, decides which launchers exist.
 """
 
 from __future__ import annotations

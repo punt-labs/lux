@@ -49,7 +49,12 @@ class TerminalProjection:
             logger.warning("Terminal menu registration refused: %s", result.reason)
         served = await self._clients.client().service.register("terminal")
         if isinstance(served, OpError):
-            logger.warning("Terminal service registration refused: %s", served.reason)
+            logger.error(
+                "Terminal service registration refused, so relayed terminal requests "
+                "will not reach this daemon; another connection may hold the "
+                "service: %s",
+                served.reason,
+            )
 
     async def clicked(self, callback: str) -> None:
         """Start a new shell on the daemon for each click on the entry.

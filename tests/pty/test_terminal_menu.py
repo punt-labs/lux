@@ -263,16 +263,17 @@ def test_connecting_registers_the_terminal_service_fresh_each_time() -> None:
     ]
 
 
-def test_a_refused_service_registration_is_logged_and_does_not_stop_the_menu(
+def test_a_refused_service_registration_is_an_error_and_does_not_stop_the_menu(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     projection, client = MenuDoubles.projection(FakeDaemon())
     client.service.register = AsyncMock(
         return_value=OpError(code="rejected", reason="another connection serves it")
     )
-    with caplog.at_level(logging.WARNING, logger="punt_lux.pty.menu_projection"):
+    with caplog.at_level(logging.ERROR, logger="punt_lux.pty.menu_projection"):
         asyncio.run(projection.connected())
     assert "another connection serves it" in caplog.text
+    assert "relayed terminal requests will not reach this daemon" in caplog.text
     client.callback.register.assert_awaited_once()
 
 
