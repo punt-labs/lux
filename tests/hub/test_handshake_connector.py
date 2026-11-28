@@ -108,7 +108,7 @@ class TestLazyHubIdentity:
 
 
 class TestDisplayCompatibility:
-    @pytest.mark.parametrize("version", ["0.1", "0.2", "", "9.0", None])
+    @pytest.mark.parametrize("version", ["0.1", "0.2", "0.3", "", "9.0", None])
     def test_an_incompatible_display_is_closed_before_identity_is_sent(
         self, version: str | None, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -125,7 +125,7 @@ class TestDisplayCompatibility:
             assert client.fileno() == -1
             display.settimeout(1)
             assert display.recv(1) == b""
-        assert "protocol 0.3" in caplog.text
+        assert "protocol 0.4" in caplog.text
         assert "make restart" in caplog.text
         assert "lux service restart" in caplog.text
 
@@ -135,7 +135,7 @@ class TestDisplayCompatibility:
         with client, display:
             send_message(display, ReadyMessage())
             result = connector.complete_handshake(client, "new-display", 1)
-            assert result.ready.version == "0.3"
+            assert result.ready.version == "0.4"
             assert result.sock is client
             assert isinstance(
                 recv_message(display, CLIENT_VOCABULARY, timeout=1), ConnectMessage

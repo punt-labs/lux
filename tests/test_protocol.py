@@ -337,7 +337,7 @@ class TestMessages:
 
     def test_ready_message(self):
         msg = ReadyMessage()
-        assert msg.version == "0.3"
+        assert msg.version == "0.4"
         assert msg.capabilities == []
 
     def test_ack_message(self):
