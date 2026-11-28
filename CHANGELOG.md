@@ -40,6 +40,16 @@
   `push_required`, and a frame's declaration cannot change while it holds any
   scene. An `owner` frame runs `hub_remove` until owner delivery ships. A terminal ended this way loses its window; its
   shell keeps running in `luxd-pty`.
+- The terminal helper serves the `terminal` service to the Hub: it registers the
+  service after every handshake and answers the relayed `new`, `ls` and `kill`
+  requests by asking its own daemon. A `new` carrying a command line or any
+  unknown field is refused before the daemon is asked.
+- A terminal `new` carries an optional retry `token`. The daemon remembers the
+  256 most recent launches it admitted, so a retry after a timeout, a lost
+  provider or a fault returns the original terminal instead of starting a second
+  shell. A repeat whose process never got a session is refused with the token and
+  process id. The memory is lost when the daemon restarts, and shutdown logs each
+  surviving shell with its token.
 - The listen leg carries typed requests: the Hub sends a request frame to the
   client that serves a service, and the client answers with a reply or a refusal.
   A call has one outcome (replied, refused, timed out or lost), a reply counts
@@ -62,6 +72,13 @@
   gets two ids; every client's connection id changes after upgrade and
   clients re-register on reconnect. `connection_for` is replaced by
   `ConnectionSeed`.
+
+### Changed
+
+- Every `luxd-pty` failure reply names a `code`: `rejected`, `invalid_request`
+  and `not_found` mean nothing ran, `fault` means the operation may have taken
+  effect. The daemon wire version is 5: restart `luxd-pty` (`make restart`) after
+  upgrading, because an older helper or Display is refused at the hello.
 
 ## [0.34.0] - 2026-11-25
 
