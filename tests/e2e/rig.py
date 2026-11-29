@@ -105,14 +105,26 @@ class InProcessLoop:
         graph, whose handlers are re-wrapped for remote dispatch through the
         Display's ``_emit_event``.
         """
-        self._scene_id = scene_id
         # Every concrete kind satisfies both the domain Protocol and the
         # protocol wire union; the cast bridges the two names at the codec seam.
         wire_roots = cast("list[WireElement]", list(roots))
         # Frame the scene by its own id — the Hub's default synthesis for a scene
         # whose caller named no frame — so the replica installs through the single
         # always-framed path the production Display uses.
-        outbound = SceneMessage(id=scene_id, elements=wire_roots, frame_id=scene_id)
+        self.push_framed(
+            SceneMessage(id=scene_id, elements=wire_roots, frame_id=scene_id)
+        )
+
+    def push_framed(self, outbound: SceneMessage) -> None:
+        """Install a scene message into the windowless Display, frame fields intact.
+
+        What the Hub's replicator sends: the message crosses the real wire codec
+        to produce a separate replica graph, whose handlers are re-wrapped for
+        remote dispatch through the Display's ``_emit_event``. An empty message
+        blanks its frame, as in production.
+        """
+        scene_id = outbound.id
+        self._scene_id = scene_id
         replica = message_from_dict(message_to_dict(outbound))
         assert isinstance(replica, SceneMessage)
         self._server._wrap_abc_elements(replica)
@@ -125,6 +137,33 @@ class InProcessLoop:
         # Render would set this before any click; the rig sets it so a
         # subsequently-fired interaction stamps the right scene_id.
         self._server._current_scene_id = scene_id
+
+    def holds_frame(self, frame_id: str) -> bool:
+        """Return whether the Display replica holds a window for ``frame_id``."""
+        return self._server._scenes.frame(frame_id) is not None
+
+    def close_offered(self, frame_id: str) -> bool:
+        """Return whether the replica's frame offers a close button."""
+        frame = self._server._scenes.frame(frame_id)
+        return frame is not None and frame.end_button.offered
+
+    def press_close(self, frame_id: str) -> None:
+        """Press the frame's close button the way the render loop does.
+
+        The render loop emits the invocation the frame's own ``FrameEndButton``
+        builds when the user ends the window; the rig emits the same one, so the
+        crossed invocation is built by production code, not by the test.
+
+        Raises:
+            LookupError: the replica holds no such frame.
+            ValueError: the frame offers no close button, so nothing can be pressed.
+        """
+        frame = self._server._scenes.frame(frame_id)
+        if frame is None:
+            raise LookupError(frame_id)
+        self._server._emit_event(
+            frame.end_button.request(frame.frame_id, frame.scene_order)
+        )
 
     def resolve_replica(self, element_id: str) -> AbcElement:
         """Return the replica element with ``element_id`` or raise.
@@ -226,8 +265,8 @@ class _HubRepushClient:
         return self
 
     def send_scene(self, message: SceneMessage) -> None:
-        """Re-install the message's elements into the replica (the re-push leg)."""
-        self._rig.push_scene(message.id, list(message.elements))
+        """Re-install the message into the replica, frame fields intact."""
+        self._rig.push_framed(message)
 
 
 class SyncReplicator:
@@ -236,7 +275,8 @@ class SyncReplicator:
     Stands in for the background worker so the click → handler → re-push leg runs
     in-process and deterministically, without a thread or a socket — it snapshots
     the mutated scene from the Hub store and re-installs it into the replica, the
-    exact effect the production replicator has once it drains the dirty scene.
+    exact effect the production replicator has once it drains the dirty scene,
+    including reclaiming the frame of a scene it found empty.
     """
 
     _rig: InProcessLoop
@@ -255,3 +295,10 @@ class SyncReplicator:
         roots = hub_display.scene_roots(scene_id)
         presentation = hub_display.frames.presentation_for(scene_id)
         presentation.push(self._rig.repush_client, scene_id, roots, ownership=UNOWNED)
+        if not roots:
+            # The production sender reclaims a blanked scene's frame after a clean
+            # cycle, so a later show may declare the frame afresh.
+            hub_display.reader.reclaim_if_rootless(scene_id)
+
+    def mark_menus(self) -> None:
+        """Do nothing: the windowless rig has no menu bar to re-read."""
