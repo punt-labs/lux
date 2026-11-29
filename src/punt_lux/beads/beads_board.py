@@ -8,6 +8,7 @@ from punt_lux.beads._beads_payload import BeadsPayloadBuilder
 from punt_lux.beads.beads_result import BeadsFailure, BeadsResult
 from punt_lux.kernel.repo_root import RepoRoot
 from punt_lux.wire.model import TextElement
+from punt_lux.wire.model.frame_ending import DEFAULT_ENDING, FrameEnding
 from punt_lux.wire.operations import FrameSpec, RenderRequest, RenderTableRequest
 
 # The board's table flags: borders and row striping, plus resize, sort, and
@@ -32,12 +33,16 @@ class BeadsBoard:
 
     _scene_id: str
     _title: str
-    __slots__ = ("_scene_id", "_title")
+    _ending: FrameEnding
+    __slots__ = ("_ending", "_scene_id", "_title")
 
-    def __new__(cls, scene_id: str, title: str) -> Self:
+    def __new__(
+        cls, scene_id: str, title: str, ending: FrameEnding = DEFAULT_ENDING
+    ) -> Self:
         self = super().__new__(cls)
         self._scene_id = scene_id
         self._title = title
+        self._ending = ending
         return self
 
     @classmethod
@@ -94,9 +99,12 @@ class BeadsBoard:
             detail=payload["detail"],
             flags=_BOARD_FLAGS,
             title=self._title,
-            frame_id=self._scene_id,
-            frame_title=self._title,
+            frame=self._frame(),
         )
+
+    def _frame(self) -> FrameSpec:
+        """Return the frame every request of this board names, with its ending."""
+        return FrameSpec.declaring(self._scene_id, self._title, self._ending)
 
     def failure(self, reason: str) -> RenderRequest:
         """Return a red message scene reporting why the board could not be shown."""
@@ -120,5 +128,5 @@ class BeadsBoard:
             scene_id=self._scene_id,
             elements=[element.to_dict()],
             title=self._title,
-            frame=FrameSpec(frame_id=self._scene_id, frame_title=self._title),
+            frame=self._frame(),
         )

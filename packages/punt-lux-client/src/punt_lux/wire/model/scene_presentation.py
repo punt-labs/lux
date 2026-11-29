@@ -22,6 +22,7 @@ from typing import (
 
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
+from punt_lux.wire.model.frame_ending import DEFAULT_ENDING, FrameEnding
 from punt_lux.wire.model.frame_ownership import UNOWNED, FrameOwnership
 from punt_lux.wire.model.ids import SceneId
 
@@ -62,6 +63,7 @@ class ScenePresentation:
     frame_size: tuple[int, int] | None = None
     frame_flags: Mapping[str, bool] | None = None
     frame_layout: Literal["tab", "stack"] | None = None
+    ending: FrameEnding = DEFAULT_ENDING
 
     def scoped(self, owner: ConnectionId) -> Self:
         """Return this presentation with its frame id namespaced to `owner`."""
@@ -93,6 +95,7 @@ class ScenePresentation:
                 dict(self.frame_flags) if self.frame_flags is not None else None
             ),
             frame_layout=self.frame_layout,
+            frame_end_action=self.ending.end_action,
             frame_owner_facts=ownership.rows,
             frame_scope_label=ownership.scope_label,
         )

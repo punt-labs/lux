@@ -10,8 +10,9 @@ the subtree remover (the teardown walk), the :class:`FrameExpiry` deadlines, and
 the store lock.
 
 A frame is torn down only by a caller *asking* to remove it (:meth:`remove_frame`),
-the client taking its content away (an empty push or manifest purge through
-:meth:`forget`), or its deadline passing (:meth:`expire_due`).
+the user pressing a frame's close button when its declaration allows it
+(:meth:`end_frame`), the client taking its content away (an empty push or
+manifest purge through :meth:`forget`), or its deadline passing (:meth:`expire_due`).
 
 Recording a presentation, arming a deadline, and sweeping expiry all take the same
 lock every store write takes, so a frame re-armed with a fresh TTL is never torn
@@ -24,9 +25,13 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Protocol, Self, final, runtime_checkable
 
+from punt_lux.hub.frame_end_outcome import FrameEnded, FrameEndRefused
 from punt_lux.kernel.programmer_error import ProgrammerError
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from punt_lux.hub.frame_end_outcome import FrameEndOutcome
     from punt_lux.hub.frame_expiry import FrameExpiry
     from punt_lux.hub.scene_presentation import ScenePresentationRegistry
     from punt_lux.hub.store_lock import StoreLock
@@ -59,7 +64,8 @@ class FrameLifecycle:
     _remover: SceneRootRemover
     _expiry: FrameExpiry
     _lock: StoreLock
-    __slots__ = ("_expiry", "_frames", "_lock", "_remover")
+    _holds_roots: Callable[[SceneId], bool]
+    __slots__ = ("_expiry", "_frames", "_holds_roots", "_lock", "_remover")
 
     def __new__(
         cls,
@@ -67,12 +73,14 @@ class FrameLifecycle:
         remover: SceneRootRemover,
         expiry: FrameExpiry,
         lock: StoreLock,
+        holds_roots: Callable[[SceneId], bool],
     ) -> Self:
         self = super().__new__(cls)
         self._frames = frames
         self._remover = remover
         self._expiry = expiry
         self._lock = lock
+        self._holds_roots = holds_roots
         return self
 
     def present(
@@ -92,6 +100,58 @@ class FrameLifecycle:
         with self._lock.write():
             self._frames.record(scene_id, presentation)
             self._expiry.set_deadline(presentation.frame_id, ttl_seconds)
+
+    def require_consistent_ending(self, presentation: ScenePresentation) -> None:
+        """Raise unless ``presentation``'s ending is the one its frame already holds.
+
+        Raises:
+            FrameEndingConflictError: the frame holds a different declaration.
+        """
+        with self._lock.read():
+            self._frames.require_ending(presentation, self._holds_roots)
+
+    def end_frame(self, frame_id: str, scene_id: SceneId) -> FrameEndOutcome:
+        """End ``frame_id`` on a close-button press and say what happened.
+
+        One write hold covers every check and the teardown, so the frame cannot
+        change between deciding it may end and ending it. The close button runs
+        ``hub_remove`` for every endable frame, an ``owner`` frame included.
+
+        Returns:
+            ``FrameEnded`` with the scenes removed, or ``FrameEndRefused`` when the
+            Hub holds no such frame, the scene is not one of its scenes, its end
+            action is ``none``, or the scene was cleared since the button was
+            drawn; a refusal removes nothing.
+        """
+        with self._lock.write():
+            scenes = self._frames.scenes_in_frame(frame_id)
+            if not any(map(self._holds_roots, scenes)):
+                return FrameEndRefused(
+                    frame_id, "the Hub holds no such frame", (scene_id,)
+                )
+            if scene_id not in scenes:
+                return FrameEndRefused(
+                    frame_id, f"scene {scene_id!r} is not in the frame", tuple(scenes)
+                )
+            if not self._holds_roots(scene_id):
+                return FrameEndRefused(
+                    frame_id,
+                    f"scene {scene_id!r} was cleared (stale close)",
+                    tuple(scenes),
+                )
+            ending = self._frames.ending_of(frame_id, self._holds_roots)
+            if not ending.endable:
+                return FrameEndRefused(
+                    frame_id,
+                    "the frame is not endable (end_action none)",
+                    tuple(scenes),
+                )
+            if ending.end_action == "owner":
+                logger.info(
+                    "frame %s declared action was owner; close ran hub_remove", frame_id
+                )
+            self._expiry.disarm(frame_id)
+            return FrameEnded(self._tear_down(frame_id))
 
     def record(self, scene_id: SceneId, presentation: ScenePresentation) -> None:
         """Remember how a scene is framed, without touching its TTL.
@@ -135,9 +195,9 @@ class FrameLifecycle:
     def remove_frame(self, frame_id: str) -> frozenset[SceneId]:
         """Remove ``frame_id`` outright: tear down scenes, disarm its TTL, return them.
 
-        Reached only by an explicit removal request (the ``frame_remove``/
-        ``remove_frame`` command) — never by a Display-originated event, which
-        DES-088 retired (see the module docstring). Each scene's roots are
+        Reached by an explicit removal request (the ``frame_remove``/
+        ``remove_frame`` command) and by the close button on an endable frame.
+        Each scene's roots are
         dropped whatever the (possibly departed) owner, so an orphaned frame
         is still removed, and the deadline is disarmed so a removed frame is
         never swept again.

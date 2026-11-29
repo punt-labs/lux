@@ -11,9 +11,9 @@
   permissions. Use `lux terminal install` and `lux terminal uninstall` for
   the machine's PTY service; the old terminal verbs are deprecated aliases.
 
-- A frame is on screen or docked; there is no closed state. The title-bar ✕ is
-  gone, because ending a frame's content is a separate gesture offered only to
-  frames whose owner registered an end handler. A frame the user minimizes keeps
+- A frame is on screen or docked; there is no closed state. The collapse
+  triangle docks a frame; the close button (×) ends its content, a separate
+  gesture described below. A frame the user minimizes keeps
   its scenes, widget state and tab, and comes back unchanged from its dock pill
   or from the Windows menu, which now lists the docked frames. `list_frames` and
   `list_scenes` report `on_screen` or `docked` only: a caller that read
@@ -24,6 +24,22 @@
 
 ### Added
 
+- The close button (×) on a frame ends its content again. The owner of a frame
+  declares per frame what × does with `end_action` — `hub_remove` (the Hub
+  removes the content; the default), `owner` (the owner is asked to end it), or
+  `none` (no ×) — and how long the content lives with `lifetime` — `detached`
+  (the default) or `owned`. `owner` requires `owned`. Every frame shown without
+  a declaration gets × and the Hub removes its content when it is pressed, so
+  beads, vox and terminal frames can be ended from the Display. A show into a
+  frame that declared differently is rejected. The `scene_show` MCP tool takes
+  `frame_end_action` and `frame_lifetime`; library and REST callers set
+  `end_action` and `lifetime` on the frame. `scene_table` and `scene_dashboard`
+  take one `frame` object (`frame_id`, `frame_title`, `lifetime`, `end_action`)
+  in place of the separate `frame_id` and `frame_title` parameters. A show
+  declaring `owned` from a connection with no listen leg is refused as
+  `push_required`, and a frame's declaration cannot change while it holds any
+  scene. An `owner` frame runs `hub_remove` until owner delivery ships. A terminal ended this way loses its window; its
+  shell keeps running in `luxd-pty`.
 - The listen leg carries typed requests: the Hub sends a request frame to the
   client that serves a service, and the client answers with a reply or a refusal.
   A call has one outcome (replied, refused, timed out or lost), a reply counts

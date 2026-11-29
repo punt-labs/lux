@@ -74,7 +74,7 @@ from punt_lux.wire.model.ids import ElementId, SceneId
 from punt_lux.wire.model.messages.observer import ObserverMessage
 from punt_lux.wire.model.scene_presentation import SceneLayout
 from punt_lux.wire.model.scope import Scope
-from punt_lux.wire.operations import OpError, SceneInspection, SceneList
+from punt_lux.wire.operations import FrameSpec, OpError, SceneInspection, SceneList
 
 
 class TestElementFromDict:
@@ -790,6 +790,24 @@ class TestShowTool:
 
 
 class TestShowTableTool:
+    def test_show_table_takes_one_frame_object_carrying_its_ending(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        factory = HubStoreFactory()
+        _bind_store(monkeypatch, factory)
+
+        result = show_table(
+            "t4",
+            columns=["A"],
+            rows=[["x"]],
+            frame=FrameSpec(frame_id="board", end_action="none"),
+        )
+
+        assert result == "shown:t4"
+        held = factory.display.frames.presentation_for(_scoped("t4"))
+        assert held.frame_id == str(_scoped("board"))
+        assert held.ending.end_action == "none"
+
     def test_show_table_minimal(self, monkeypatch: pytest.MonkeyPatch) -> None:
         factory = HubStoreFactory()
         store = factory.display

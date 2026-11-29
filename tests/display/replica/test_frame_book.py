@@ -385,3 +385,29 @@ class TestReadOnlyViews:
             book.scene_to_frame["s2"] = "f9"  # type: ignore[index]
         with pytest.raises(TypeError):
             book.scene_to_owner["s2"] = 7  # type: ignore[index]
+
+
+class TestEndAction:
+    """The frame records whether it offers a close button, as the Hub sent it."""
+
+    @staticmethod
+    def _with_action(action: str, scene_id: str = "s1") -> SceneMessage:
+        return SceneMessage(
+            id=scene_id,
+            elements=[TextElement(id="t1", content="Hi")],
+            frame_id="f1",
+            frame_end_action=action,  # type: ignore[arg-type]
+        )
+
+    def test_a_default_frame_is_endable(self) -> None:
+        assert FrameBook().ensure(_scene(), owner_fd=10).end_button.offered
+
+    def test_a_none_frame_is_not_endable(self) -> None:
+        frame = FrameBook().ensure(self._with_action("none"), owner_fd=10)
+        assert not frame.end_button.offered
+
+    def test_a_later_push_updates_the_end_action(self) -> None:
+        book = FrameBook()
+        book.ensure(self._with_action("none"), owner_fd=10)
+        frame = book.ensure(self._with_action("hub_remove", "s2"), owner_fd=10)
+        assert frame.end_button.offered

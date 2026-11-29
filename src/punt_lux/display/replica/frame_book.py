@@ -120,6 +120,7 @@ class FrameBook:
             flags=msg.frame_flags,
             layout=msg.frame_layout or "tab",
             scope_label=msg.frame_scope_label,
+            end_action=msg.frame_end_action,
         )
         self._frames.put(HubScopedKey(hub, frame_id), frame)
         return frame
@@ -132,6 +133,7 @@ class FrameBook:
             frame.hints.flags = msg.frame_flags
         if msg.frame_layout is not None:
             frame.hints.layout = msg.frame_layout
+        frame.end_button.adopt(msg.frame_end_action)
 
     def hub_count(self) -> int:
         return self._frames.hub_count()

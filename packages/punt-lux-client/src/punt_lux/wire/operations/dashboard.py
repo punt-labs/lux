@@ -55,8 +55,7 @@ class RenderDashboardRequest(BaseModel):
     charts: list[dict[str, object]] | None = None  # None omits the charts
     table: TableSection | None = None  # None omits the summary table
     title: str | None = None
-    frame_id: str | None = None
-    frame_title: str | None = None
+    frame: FrameSpec | None = None  # None frames the scene by its own id
 
     @classmethod
     def parse(cls, raw: Mapping[str, object]) -> RenderDashboardRequest | OpError:
@@ -96,7 +95,7 @@ class RenderDashboardRequest(BaseModel):
             scene_id=self.scene_id,
             elements=elements,
             title=self.title,
-            frame=FrameSpec(frame_id=self.frame_id, frame_title=self.frame_title),
+            frame=self.frame,
         )
 
     def _sections(self) -> list[list[dict[str, object]]]:

@@ -5,11 +5,15 @@ from __future__ import annotations
 from operator import attrgetter
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.hub.frame_ending_conflict import FrameEndingConflictError
 from punt_lux.wire.model import scene_presentation
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.kernel.connection_id import ConnectionId
+    from punt_lux.wire.model.frame_ending import FrameEnding
     from punt_lux.wire.model.ids import SceneId
 
 __all__ = ["ScenePresentationRegistry"]
@@ -62,6 +66,45 @@ class ScenePresentationRegistry:
         """Return every recorded scene shown in ``frame_id``, oldest entrant first."""
         here = filter(lambda e: e[1].frame_id == frame_id, self._presentations.items())
         return [scene_id for scene_id, _ in here]
+
+    def require_ending(
+        self,
+        presentation: scene_presentation.ScenePresentation,
+        holds_roots: Callable[[SceneId], bool],
+    ) -> None:
+        """Raise unless ``presentation`` declares the ending its frame already holds.
+
+        One frame has one lifetime and one close-button action, fixed by its first
+        show and unchangeable while the frame holds any scene, the offering scene's
+        own earlier entry included. A scene moving between frames is checked
+        against the frame it enters. A scene with no roots (cleared, its entry
+        kept only until the Display is told) no longer fixes the declaration.
+
+        Raises:
+            FrameEndingConflictError: the frame holds a different declaration.
+        """
+        for scene_id, held in self._presentations.items():
+            if (
+                held.frame_id == presentation.frame_id
+                and held.ending != presentation.ending
+                and holds_roots(scene_id)
+            ):
+                raise FrameEndingConflictError.of(
+                    presentation.frame_id, held.ending, presentation.ending
+                )
+
+    def ending_of(
+        self, frame_id: str, holds_roots: Callable[[SceneId], bool]
+    ) -> FrameEnding:
+        """Return the ending ``frame_id`` holds; every scene with roots shares it.
+
+        Raises:
+            LookupError: no scene of the frame holds roots.
+        """
+        for scene_id, held in self._presentations.items():
+            if held.frame_id == frame_id and holds_roots(scene_id):
+                return held.ending
+        raise LookupError(frame_id)
 
     def frame_id_for_local(
         self, local_id: str, *, connection: ConnectionId

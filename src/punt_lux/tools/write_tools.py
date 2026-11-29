@@ -97,6 +97,8 @@ def show(
     frame_flags: dict[str, bool] | None = None,
     frame_layout: Literal["tab", "stack"] | None = None,
     frame_ttl_seconds: float | None = None,
+    frame_lifetime: Literal["detached", "owned"] = "detached",
+    frame_end_action: Literal["hub_remove", "owner", "none"] = "hub_remove",
 ) -> str:
     r"""Display a scene in the Lux window.
 
@@ -165,6 +167,16 @@ def show(
       frame_ttl_seconds: positive lifetime after which the Hub removes the frame and
         its scenes, unless a re-show refreshes it; omit for a frame that never expires.
 
+    Frame ending (one declaration per frame, fixed by its first show; a show into a
+    frame that declared differently is rejected, naming both declarations):
+      frame_lifetime: "detached" (default) or "owned". An owned show requires the
+        calling connection to hold a listen leg and is refused as push_required
+        without one.
+      frame_end_action: what the frame's close button does: "hub_remove" (default),
+        "owner" or "none". "owner" requires frame_lifetime "owned". The button
+        removes the frame's content for every value except "none", which draws no
+        button; for "owner" the Hub logs that the declared action was "owner".
+
     Returns:
         ``"shown:<scene_id>"`` when the Hub accepts the scene, before it is drawn.
 
@@ -184,6 +196,8 @@ def show(
                 "flags": frame_flags,
                 "layout": frame_layout,
                 "ttl_seconds": frame_ttl_seconds,
+                "lifetime": frame_lifetime,
+                "end_action": frame_end_action,
             },
         }
     )

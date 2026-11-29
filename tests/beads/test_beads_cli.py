@@ -391,8 +391,9 @@ class TestBoardRequest:
         assert isinstance(request, RenderTableRequest)
         assert request.scene_id == self._SCENE
         assert request.title == self._TITLE
-        assert request.frame_id == self._SCENE
-        assert request.frame_title == self._TITLE
+        assert request.frame is not None
+        assert request.frame.frame_id == self._SCENE
+        assert request.frame.frame_title == self._TITLE
         assert request.columns == ["ID", "Title", "Status", "P", "Type"]
         assert len(request.rows) == 2
         # The search box and both status/type combos ride as filter data.
@@ -541,8 +542,9 @@ class TestBeadsBoard:
         assert isinstance(request, RenderTableRequest)
         assert request.scene_id == f"beads-{project}"
         assert request.title == f"Beads: {project}"
-        assert request.frame_id == f"beads-{project}"
-        assert request.frame_title == f"Beads: {project}"
+        assert request.frame is not None
+        assert request.frame.frame_id == f"beads-{project}"
+        assert request.frame.frame_title == f"Beads: {project}"
         assert note == "2 issues"
 
     def test_a_subdirectory_shows_the_repositorys_board_not_a_second_one(

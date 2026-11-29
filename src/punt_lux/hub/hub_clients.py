@@ -28,6 +28,7 @@ from punt_lux.hub.client_roster import ClientRoster
 from punt_lux.hub.client_session import ClientSession
 from punt_lux.hub.named_sessions import NamedSessions
 from punt_lux.hub.presence_writes import PresenceWrites
+from punt_lux.hub.push_required_error import PushRequiredError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -77,6 +78,16 @@ class HubClientRegistry:
         """Return the connection's raw session, or ``None``, with no lease filter."""
         with self._lock:
             return self._sessions.get(connection_id)
+
+    def require_listener(self, connection_id: ConnectionId) -> None:
+        """Raise unless the connection currently holds a listen leg.
+
+        Raises:
+            PushRequiredError: the connection has no session or no attached leg.
+        """
+        session = self.session_of(connection_id)
+        if session is None or session.listener is None:
+            raise PushRequiredError(str(connection_id))
 
     def identity_of(self, connection_id: ConnectionId) -> ClientIdentity | None:
         """Return the declared identity, or ``None`` for an anonymous session."""
