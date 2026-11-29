@@ -9117,9 +9117,12 @@ content behind (`demo-1252` sits in the Hub today with an empty owner list).
    terminal helper shows every shell as `terminal`), so a frame id alone
    cannot tell a replayed notice for an ended frame from the frame that
    replaced it. The Hub therefore gives each frame a generation when it is
-   first shown, returns it in the show's reply, and names it in the owed
-   notice; the owner's end handler acts only on a generation it still holds,
-   so a replay never ends the replacement.
+   first shown, increasing per frame id, returns it in the show's reply, and
+   names it in the owed notice. The owner's end handler skips a notice only
+   when it holds a later generation of that frame, so a replay never ends the
+   replacement, while an owner that restarted with no generation in hand (the
+   terminal helper before `CurrentShell.resume` adopts its surviving shell)
+   still ends what it would otherwise restore.
 
 4. **The defaults keep today's content and restore ×.** A show that declares
    nothing gets `detached` and `hub_remove`, which is how every scene behaves
@@ -9188,7 +9191,8 @@ that way stays owed until the owner acknowledges it, and is listed in every
 `ReadyFrame` the owner receives until then; an owner acknowledges a notice only
 after its end handler ran; an owner never restores a frame whose owed notice it
 has not yet handled; a replayed notice never ends a frame of a later
-generation. Fidelity variants, each of which
+generation, and an owner holding no later generation always acts on it.
+Fidelity variants, each of which
 must fail on the named invariant: `detached_removed_on_departure_buggy`,
 `no_grace_buggy` (a restart wipes owned content),
 `reconnect_does_not_cancel_buggy`, `declaration_changes_buggy` (a second show
@@ -9202,7 +9206,9 @@ with no listen leg is accepted, so its content is never cleaned up),
 drop between them loses the end), `restore_before_end_buggy` (the client runs
 `on_connect` before the owed handlers, so it re-shows an ended frame),
 `replay_ignores_generation_buggy` (a replayed notice ends the frame that
-replaced the ended one), `owned_gate_not_atomic_buggy` (a detach between the
+replaced the ended one), `restart_skips_notice_buggy` (an owner that restarted
+with no generation in hand skips the notice, so it restores the ended frame),
+`owned_gate_not_atomic_buggy` (a detach between the
 leg check and the frame write leaves an owned frame with no cleanup).
 
 **Work units** (each ends mergeable; 1 first because it is the smallest change
