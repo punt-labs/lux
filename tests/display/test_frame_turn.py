@@ -7,6 +7,8 @@ from unittest.mock import Mock
 
 import pytest
 
+from punt_lux.display.frame_meter import FrameMeter
+from punt_lux.display.frame_timing import FrameTiming
 from punt_lux.display.frame_turn import FrameTurn
 from punt_lux.display.paint_clock import PaintClock
 
@@ -40,6 +42,9 @@ class _Recorder:
     def clear_frame_deadline(self) -> None:
         self.calls.append("deadline-clear")
 
+    def serve_frame_perf(self, report: object) -> None:
+        self.calls.append("serve-frame-perf")
+
     def release_acks(self) -> None:
         self.calls.append("release-acks")
 
@@ -64,14 +69,21 @@ class _Recorder:
 
 
 def _turn(
-    rec: _Recorder, *, cross_host: bool = False, clock: bool = False
+    rec: _Recorder,
+    *,
+    cross_host: bool = False,
+    clock: bool = False,
+    meter: FrameMeter | None = None,
 ) -> FrameTurn:
     return FrameTurn(
         sockets=cast("SocketListener", rec),
         sender=cast("ClientSender", rec),
         cross_host=cast("CrossHostPump", rec) if cross_host else None,
-        paint_clock=cast("PaintClock", rec) if clock else PaintClock(),
         queries=cast("ClientQueries", rec),
+        timing=FrameTiming(
+            paint_clock=cast("PaintClock", rec) if clock else PaintClock(),
+            meter=meter or FrameMeter(idle_interval_ms=lambda: 33.3),
+        ),
     )
 
 
@@ -133,6 +145,20 @@ class TestWhatASwapReleases:
         assert rec.calls == ["capture", "swapped", "release-acks", "screenshot"]
 
 
+class TestTheFrameMeter:
+    def test_each_swap_is_one_frame_for_the_meter(self) -> None:
+        ticks = iter((1.0, 1.016, 1.033, 1.050))
+        meter = FrameMeter(clock=lambda: next(ticks), idle_interval_ms=lambda: 33.3)
+        turn = _turn(_Recorder(), meter=meter)
+
+        turn.after_swap()
+        turn.after_swap()
+        turn.after_swap()
+
+        # The fourth reading is the report's own "now".
+        assert meter.report()["frames"] == 2
+
+
 class TestTheFrameTimeline:
     def test_a_scene_received_and_painted_is_timed_at_the_swap(
         self, monkeypatch: pytest.MonkeyPatch
@@ -168,7 +194,7 @@ class TestShuttingDown:
 
 
 class TestTheStandardTurn:
-    def test_it_takes_its_turn_with_the_displays_own_paint_clock(self) -> None:
+    def test_it_takes_its_turn_with_the_displays_own_frame_timing(self) -> None:
         rec = _Recorder()
         turn = FrameTurn.standard(
             sockets=cast("SocketListener", rec),
@@ -180,4 +206,16 @@ class TestTheStandardTurn:
         turn.run(lambda: rec.calls.append("draw"))
 
         assert "draw" in rec.calls
-        assert isinstance(turn._paint_clock, PaintClock)  # test seam: built inside
+        assert isinstance(turn._timing, FrameTiming)  # test seam: built inside
+
+    def test_it_registers_the_frame_meters_readout_with_the_queries(self) -> None:
+        rec = _Recorder()
+
+        FrameTurn.standard(
+            sockets=cast("SocketListener", rec),
+            sender=cast("ClientSender", rec),
+            cross_host=None,
+            queries=cast("ClientQueries", rec),
+        )
+
+        assert rec.calls == ["serve-frame-perf"]

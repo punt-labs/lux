@@ -64,6 +64,7 @@ if TYPE_CHECKING:
     from punt_lux.wire.operations.display_frames import FrameStates
     from punt_lux.wire.operations.display_info import DisplayInfo
     from punt_lux.wire.operations.display_link import DisplayLinkState
+    from punt_lux.wire.operations.display_perf import DisplayPerf
     from punt_lux.wire.operations.display_probe import Pong, Screenshot
     from punt_lux.wire.operations.display_state import DisplayStateSnapshot
     from punt_lux.wire.operations.identity import Identified
@@ -288,6 +289,10 @@ class Operations:
     def list_errors(self, count: int) -> RecentErrors | OpError:
         """Return the display's recent errors, proxied."""
         return self._queries.list_errors(count)
+
+    def get_display_perf(self) -> DisplayPerf | OpError:
+        """Return the display's frame-smoothness readout, proxied."""
+        return self._display.get_display_perf()
 
     def get_display_state(self, *, scope: Scope) -> DisplayStateSnapshot | OpError:
         """Return the caller's own widget/frame state, proxied."""

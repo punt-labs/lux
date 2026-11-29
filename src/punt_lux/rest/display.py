@@ -24,11 +24,9 @@ from punt_lux.commands import (
     event_ls as event_ls_command,
     ping as ping_command,
 )
-from punt_lux.commands.display_state_get import display_state_get as state_get_command
-from punt_lux.rest.identity import CallerIdentity, OwningScope, WritingIdentity
+from punt_lux.rest.identity import CallerIdentity, WritingIdentity
 from punt_lux.wire.operations import (
     DisplayInfo,
-    DisplayStateSnapshot,
     FrameStates,
     Pong,
     RecentErrors,
@@ -42,9 +40,6 @@ if TYPE_CHECKING:
     from punt_lux.operations import Operations
     from punt_lux.rest.route_deps import RouteDeps
     from punt_lux.rest.status import HttpErrorMap
-    from punt_lux.wire.ops.display_state import DisplayStateOps
-
-# A scoped read (e.g. display state) gets the same 401 challenge a write gets.
 
 __all__ = ["DisplayRoutes"]
 
@@ -78,7 +73,6 @@ class DisplayRoutes:
         )
         router.add_api_route("/display/frames", self.list_frames, methods=["GET"])
         router.add_api_route("/display/screenshot", self.screenshot, methods=["GET"])
-        router.add_api_route("/display/state", self.get_display_state, methods=["GET"])
         router.add_api_route("/display/ping", self.ping, methods=["GET"])
         router.add_api_route("/events", self.list_recent_events, methods=["GET"])
         router.add_api_route("/errors", self.list_errors, methods=["GET"])
@@ -118,14 +112,6 @@ class DisplayRoutes:
         """
         ctx: CommandCtx[ScreenshotOps] = CommandCtx(ops=self._ops, identity=identity)
         result = asyncio.run(display_screenshot_command.execute(ctx))
-        return self._errors.respond(result)
-
-    def get_display_state(
-        self, identity: CallerIdentity, scope: OwningScope
-    ) -> DisplayStateSnapshot:
-        """Return the caller's own widget/frame state, proxied (DES-086 scoped)."""
-        ctx: CommandCtx[DisplayStateOps] = CommandCtx(ops=self._ops, identity=identity)
-        result = asyncio.run(state_get_command.execute(ctx, scope=scope))
         return self._errors.respond(result)
 
     async def ping(

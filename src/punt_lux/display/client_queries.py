@@ -38,6 +38,7 @@ from punt_lux.wire.model.elements.abc_kind_table import DEFAULT_ABC_REGISTRY
 
 if TYPE_CHECKING:
     import socket
+    from collections.abc import Callable
     from pathlib import Path
 
     from punt_lux.display.client_sender import ClientSender
@@ -105,6 +106,14 @@ class ClientQueries:
             self._query(sock, msg)
         elif isinstance(msg, UnknownMessage):
             logger.debug("Ignoring unknown message type %r", msg.raw_type)
+
+    def serve_frame_perf(self, report: Callable[[], dict[str, float | int]]) -> None:
+        """Answer the ``frame_perf`` query from the frame meter's readout."""
+
+        def answer(**_kwargs: object) -> dict[str, float | int]:
+            return report()
+
+        self._query_router.register_handler("frame_perf", answer)
 
     def before_swap(self) -> None:
         """Read the frame just drawn for the queued screenshot, if any."""

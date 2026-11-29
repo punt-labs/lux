@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, cast
 
 import typer
 
+from punt_lux.cli._connection import connect_perf
 from punt_lux.cli._shared import (
     JsonFlag,
     OutputFlags,
@@ -33,9 +34,11 @@ from punt_lux.commands import (
     display_screenshot,
     display_window_get,
 )
+from punt_lux.commands.display_perf import display_perf
 from punt_lux.commands.display_state_get import display_state_get
 
 if TYPE_CHECKING:
+    from punt_lux.wire.ops.display_perf import DisplayPerfOps
     from punt_lux.wire.ops.display_state import DisplayStateOps
 
 display_app = typer.Typer(
@@ -94,6 +97,24 @@ def state(
     flags = OutputFlags(json_out=json_out, verbose=verbose, quiet=quiet)
     ctx: Ctx[DisplayStateOps] = _ambient_ctx()
     run(display_state_get(ctx, scope=scope_for(ctx.identity)), flags)
+
+
+@display_app.command("perf")
+def perf(
+    *,
+    json_out: JsonFlag = False,
+    verbose: VerboseFlag = False,
+    quiet: QuietFlag = False,
+) -> None:
+    """Report frame intervals and slow frames for the display's last minute."""
+    flags = OutputFlags(json_out=json_out, verbose=verbose, quiet=quiet)
+    identity = identity_from_flags(
+        as_=None, kind=None, name=None, repo=None, agent=None
+    )
+    ctx: Ctx[DisplayPerfOps] = Ctx(
+        ops=connect_perf(identity=identity), identity=identity
+    )
+    run(display_perf(ctx), flags)
 
 
 DisplayModeCommand(lambda: _ambient_ctx(_protocol=DisplayModeOps)).register(display_app)

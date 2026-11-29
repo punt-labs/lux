@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from punt_lux.client._sync_ops import SyncOps
     from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.ops import ServiceOps
+    from punt_lux.wire.ops.display_perf import DisplayPerfOps
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +31,13 @@ def connect_service(
 ) -> ServiceOps:
     """Return the service operations for this identity, or report a CLI error."""
     return _connect(identity, timeout).service.sync
+
+
+def connect_perf(
+    *, identity: ClientIdentity | None = None, timeout: float = 2.0
+) -> DisplayPerfOps:
+    """Return the frame-readout operations for this identity, or exit the CLI."""
+    return _connect(identity, timeout).display.perf_sync
 
 
 def _connect(identity: ClientIdentity | None, timeout: float) -> LuxClient:

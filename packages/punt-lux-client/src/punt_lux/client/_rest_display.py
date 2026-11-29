@@ -16,6 +16,7 @@ from punt_lux.wire.operations import (
     ThemeState,
     WindowSettings,
 )
+from punt_lux.wire.operations.display_perf import DisplayPerf
 
 if TYPE_CHECKING:
     from punt_lux.client.rest_transport import HttpTransport
@@ -46,6 +47,11 @@ class _DisplayRestOps:
         """Return the Display's widget/frame state through ``GET /display/state``."""
         call = HttpCall.read("/display/state", self._headers)
         return RestReply(self._transport.request(call)).read(DisplayStateSnapshot)
+
+    def get_display_perf(self) -> DisplayPerf | OpError:
+        """Return the frame-smoothness readout through ``GET /display/perf``."""
+        call = HttpCall.read("/display/perf", self._headers)
+        return RestReply(self._transport.request(call)).read(DisplayPerf)
 
     def get_theme(self) -> ThemeState | OpError:
         """Return the active theme through ``GET /display/theme``."""
