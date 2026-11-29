@@ -33,8 +33,12 @@
   beads, vox and terminal frames can be ended from the Display. A show into a
   frame that declared differently is rejected. The `scene_show` MCP tool takes
   `frame_end_action` and `frame_lifetime`; library and REST callers set
-  `end_action` and `lifetime` on the frame. An `owner` frame runs `hub_remove`
-  until owner delivery ships. A terminal ended this way loses its window; its
+  `end_action` and `lifetime` on the frame. `scene_table` and `scene_dashboard`
+  take one `frame` object (`frame_id`, `frame_title`, `lifetime`, `end_action`)
+  in place of the separate `frame_id` and `frame_title` parameters. A show
+  declaring `owned` from a connection with no listen leg is refused as
+  `push_required`, and a frame's declaration cannot change while it holds any
+  scene. An `owner` frame runs `hub_remove` until owner delivery ships. A terminal ended this way loses its window; its
   shell keeps running in `luxd-pty`.
 - The listen leg carries typed requests: the Hub sends a request frame to the
   client that serves a service, and the client answers with a reply or a refusal.
