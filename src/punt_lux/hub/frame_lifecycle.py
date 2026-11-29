@@ -9,10 +9,10 @@ read or written half-applied. This component composes the presentation registry,
 the subtree remover (the teardown walk), the :class:`FrameExpiry` deadlines, and
 the store lock.
 
-A frame is torn down only by a caller *asking* to remove it (:meth:`remove_frame`,
-also run when the user presses a frame's close button and its declaration allows it),
-the client taking its content away (an empty push or manifest purge through
-:meth:`forget`), or its deadline passing (:meth:`expire_due`).
+A frame is torn down only by a caller *asking* to remove it (:meth:`remove_frame`),
+the user pressing a frame's close button when its declaration allows it
+(:meth:`end_frame`), the client taking its content away (an empty push or
+manifest purge through :meth:`forget`), or its deadline passing (:meth:`expire_due`).
 
 Recording a presentation, arming a deadline, and sweeping expiry all take the same
 lock every store write takes, so a frame re-armed with a fresh TTL is never torn
@@ -25,10 +25,11 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Protocol, Self, final, runtime_checkable
 
-from punt_lux.hub.write_refusals import FrameEndingConflictError
+from punt_lux.hub.frame_end_outcome import FrameEnded, FrameEndRefused
 from punt_lux.kernel.programmer_error import ProgrammerError
 
 if TYPE_CHECKING:
+    from punt_lux.hub.frame_end_outcome import FrameEndOutcome
     from punt_lux.hub.frame_expiry import FrameExpiry
     from punt_lux.hub.scene_presentation import ScenePresentationRegistry
     from punt_lux.hub.store_lock import StoreLock
@@ -95,26 +96,50 @@ class FrameLifecycle:
             self._frames.record(scene_id, presentation)
             self._expiry.set_deadline(presentation.frame_id, ttl_seconds)
 
-    def require_consistent_ending(
-        self, scene_id: SceneId, presentation: ScenePresentation
-    ) -> None:
-        """Raise unless ``presentation``'s ending matches its frame's other scenes.
+    def require_consistent_ending(self, presentation: ScenePresentation) -> None:
+        """Raise unless ``presentation``'s ending is the one its frame already holds.
 
         Raises:
-            FrameEndingConflictError: another scene in the frame declared a
-                different lifetime or close-button action.
+            FrameEndingConflictError: the frame holds a different declaration.
         """
         with self._lock.read():
-            if self._frames.ending_conflicts(scene_id, presentation):
-                raise FrameEndingConflictError(
-                    f"frame {presentation.frame_id!r} already declares a different "
-                    "lifetime or end_action; show into it with the same declaration"
-                )
+            self._frames.require_ending(presentation)
 
-    def endable(self, frame_id: str) -> bool:
-        """Return whether the close button may end ``frame_id``'s content; locked."""
-        with self._lock.read():
-            return self._frames.endable(frame_id)
+    def end_frame(self, frame_id: str, scene_id: SceneId) -> FrameEndOutcome:
+        """End ``frame_id`` on a close-button press and say what happened.
+
+        One write hold covers every check and the teardown, so the frame cannot
+        change between deciding it may end and ending it. The close button runs
+        ``hub_remove`` for every endable frame, an ``owner`` frame included.
+
+        Returns:
+            ``FrameEnded`` with the scenes removed, or ``FrameEndRefused`` when the
+            Hub holds no such frame, the scene is not one of its scenes, or its end
+            action is ``none``; a refusal removes nothing.
+        """
+        with self._lock.write():
+            scenes = self._frames.scenes_in_frame(frame_id)
+            if not scenes:
+                return FrameEndRefused(
+                    frame_id, "the Hub holds no such frame", (scene_id,)
+                )
+            if scene_id not in scenes:
+                return FrameEndRefused(
+                    frame_id, f"scene {scene_id!r} is not in the frame", tuple(scenes)
+                )
+            ending = self._frames.ending_of(frame_id)
+            if not ending.endable:
+                return FrameEndRefused(
+                    frame_id,
+                    "the frame is not endable (end_action none)",
+                    tuple(scenes),
+                )
+            if ending.end_action == "owner":
+                logger.info(
+                    "frame %s declared action was owner; close ran hub_remove", frame_id
+                )
+            self._expiry.disarm(frame_id)
+            return FrameEnded(self._tear_down(frame_id))
 
     def record(self, scene_id: SceneId, presentation: ScenePresentation) -> None:
         """Remember how a scene is framed, without touching its TTL.

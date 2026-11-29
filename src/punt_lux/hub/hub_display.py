@@ -352,11 +352,15 @@ class HubDisplay:
         ``ttl_seconds`` of None clears any prior deadline, making a re-show permanent.
 
         Raises:
-            FrameEndingConflictError: the frame's other scenes declared a different
-                ending; nothing is written.
+            FrameEndingConflictError: the frame holds a different ending; nothing is
+                written.
+            PushRequiredError: the ending is ``owned`` and the caller holds no
+                listen leg; nothing is written.
         """
         with self._lock.write():
-            self._frame_lifecycle.require_consistent_ending(scene_id, presentation)
+            if presentation.ending.lifetime == "owned":
+                self._clients.require_listener(scope.connection_id)
+            self._frame_lifecycle.require_consistent_ending(presentation)
             self.replace_scene(scope, scene_id, roots)
             self._frame_lifecycle.present(scene_id, presentation, ttl_seconds)
 

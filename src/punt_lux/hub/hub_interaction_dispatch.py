@@ -17,7 +17,9 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+from punt_lux.hub.frame_end_outcome import FrameEnded, FrameEndRefused
 from punt_lux.kernel.tracing import trace
+from punt_lux.wire.model.ids import SceneId
 
 if TYPE_CHECKING:
     from punt_lux.wire.model import RemoteEventHandlerInvocation
@@ -50,27 +52,36 @@ class HubInteractionDispatch:
             HubInteractionDispatch._dispatch_menu_click(msg)
             return
         if msg.action == "frame_end":
-            HubInteractionDispatch._end_frame(msg.element_id)
+            HubInteractionDispatch._end_frame(msg)
             return
         HubInteractionDispatch._fire_scene_element(msg)
 
     @staticmethod
-    def _end_frame(frame_id: str) -> None:
-        """Remove ``frame_id``'s content if its declaration lets close end it.
+    def _end_frame(msg: RemoteEventHandlerInvocation) -> None:
+        """End the frame a close-button press names, or resync the Display.
 
-        The Hub, not the Display, decides: a Display painting a stale close button for a
-        frame since re-declared ``none`` is dropped here. Until an owner action
-        can be delivered, the close button runs ``hub_remove`` for every endable frame.
+        The Hub, not the Display, decides: a Display painting a stale close button
+        for a frame since re-declared ``none``, or for one the Hub dropped, is
+        refused here. A refusal is logged and the affected scenes are marked dirty,
+        so the Display redraws from the Hub's truth; a scene the Hub no longer holds
+        resends empty, which blanks the Display's leftover window.
         """
         from punt_lux.hub import hub_display
         from punt_lux.hub.replicator_instance import hub_replicator
 
-        if not hub_display.frames.endable(frame_id):
-            logger.info("frame_end dropped: frame=%s not endable or gone", frame_id)
+        frame_id = msg.element_id
+        if msg.scene_id is None:
+            logger.warning("frame_end dropped: frame=%s names no scene", frame_id)
             return
-        for scene_id in hub_display.frames.remove_frame(frame_id):
-            hub_replicator.mark_dirty(scene_id)
-        logger.info("frame_end removed frame=%s", frame_id)
+        match hub_display.frames.end_frame(frame_id, SceneId(msg.scene_id)):
+            case FrameEnded(scenes=scenes):
+                for scene_id in scenes:
+                    hub_replicator.mark_dirty(scene_id)
+                logger.info("frame_end removed frame=%s", frame_id)
+            case FrameEndRefused() as refusal:
+                logger.warning("frame_end dropped: %s", refusal.describe())
+                for scene_id in refusal.resend:
+                    hub_replicator.mark_dirty(scene_id)
 
     @staticmethod
     def _fire_scene_element(msg: RemoteEventHandlerInvocation) -> None:
