@@ -128,7 +128,8 @@ def test_issues_are_pushed_through_the_table_route() -> None:
     assert client.scenes == []
     table = client.tables[0]
     assert table.scene_id == "beads-lux"  # the repository's one board
-    assert table.frame_id == "beads-lux"
+    assert table.frame is not None
+    assert table.frame.frame_id == "beads-lux"
     assert [row[0] for row in table.rows] == ["lux-1"]
 
 
@@ -279,7 +280,8 @@ def test_a_click_with_no_board_held_opens_one_before_asking_bd_anything() -> Non
     assert journal.steps == ("render", "load", "render_table")
     assert "Loading issues" in str(client.scenes[0].elements)
     assert client.scenes[0].frame is not None
-    assert client.scenes[0].frame.frame_id == client.tables[0].frame_id
+    assert client.tables[0].frame is not None
+    assert client.scenes[0].frame.frame_id == client.tables[0].frame.frame_id
 
 
 def test_a_prefetched_board_is_shown_before_the_fresh_load_begins() -> None:

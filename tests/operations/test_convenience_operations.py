@@ -106,3 +106,63 @@ def test_render_dashboard_passes_an_op_error_straight_through() -> None:
         _conveniences(HubStoreFactory().display).render_dashboard(error, scope=_LOCAL)
         is error
     )
+
+
+def _table(scene: str, **declaration: object) -> RenderTableRequest | OpError:
+    return RenderTableRequest.parse(
+        {
+            "scene_id": scene,
+            "columns": ["A"],
+            "rows": [["x"]],
+            "frame": {"frame_id": "board", **declaration},
+        }
+    )
+
+
+def test_a_table_into_a_frame_declared_differently_is_refused() -> None:
+    store = HubStoreFactory().display
+    conveniences = _conveniences(store)
+    first = conveniences.render_table(_table("t1"), scope=_LOCAL)
+
+    refused = conveniences.render_table(_table("t2", end_action="none"), scope=_LOCAL)
+
+    assert isinstance(first, SceneShown)
+    assert isinstance(refused, OpError)
+    assert refused.code == "rejected"
+    assert "frame 'board' declares" in refused.reason
+
+
+def test_a_table_into_a_frame_declared_the_same_is_accepted() -> None:
+    store = HubStoreFactory().display
+    conveniences = _conveniences(store)
+    conveniences.render_table(_table("t1", end_action="none"), scope=_LOCAL)
+
+    joined = conveniences.render_table(_table("t2", end_action="none"), scope=_LOCAL)
+
+    assert isinstance(joined, SceneShown)
+
+
+def test_a_table_declaring_owner_without_owned_is_invalid() -> None:
+    result = _table("t1", end_action="owner")
+
+    assert isinstance(result, OpError)
+    assert result.code == "invalid_request"
+
+
+def test_a_dashboard_carries_its_frame_declaration() -> None:
+    store = HubStoreFactory().display
+    conveniences = _conveniences(store)
+    request = RenderDashboardRequest.parse(
+        {
+            "scene_id": "d1",
+            "metrics": [{"label": "Total", "value": "1"}],
+            "frame": {"frame_id": "board", "end_action": "none"},
+        }
+    )
+    assert not isinstance(request, OpError)
+    conveniences.render_dashboard(request, scope=_LOCAL)
+
+    refused = conveniences.render_table(_table("t1"), scope=_LOCAL)
+
+    assert isinstance(refused, OpError)
+    assert "frame_end_action='none'" in refused.reason
