@@ -9091,7 +9091,10 @@ content behind (`demo-1252` sits in the Hub today with an empty owner list).
    `invalid_request` at the front door. `lifetime: owned`, with any end
    action, requires a live listen leg when the frame is shown, the DES-061
    `push_required` gate that `callback register` applies; a show without one
-   is refused as `push_required`. Owned content is cleaned up when that leg
+   is refused as `push_required`. As in `callback register`, the leg check and
+   the frame write happen under one hold of the store lock, so a detach cannot
+   fall between them and leave an owned frame that no cleanup will find. Owned
+   content is cleaned up when that leg
    detaches (decision 5), so an owner with no leg could never start its own
    cleanup, and an owner that could never receive the end event cannot
    declare `owner`. A REST app with no listen leg, whose `app` lease never
@@ -9102,15 +9105,21 @@ content behind (`demo-1252` sits in the Hub today with an empty owner list).
    The Hub then holds one owed end notice for that frame, so the owner stops
    the content (vox stops the player) instead of re-showing it on reconnect.
    The handshake carries the boundary: the `ReadyFrame` that completes the
-   owner's next listen-leg handshake lists the frame ids of every owed end
-   notice, and the client library runs the owner's end handler for each of
+   owner's next listen-leg handshake lists every owed end notice by frame id
+   and generation, and the client library runs the owner's end handler for each of
    them before it calls `on_connect`, so an owner that restores its content
    on reconnect already knows which frames the user ended. The Hub keeps each
    owed notice until the owner acknowledges it: the client library sends the
    acknowledgement after the end handler returns, and a notice whose leg
    drops first is listed again in the next `ReadyFrame`. Delivery is
    therefore at least once, so an end handler must be idempotent; ending a
-   frame that is already ended does nothing.
+   frame that is already ended does nothing. Owners reuse frame ids (the
+   terminal helper shows every shell as `terminal`), so a frame id alone
+   cannot tell a replayed notice for an ended frame from the frame that
+   replaced it. The Hub therefore gives each frame a generation when it is
+   first shown, returns it in the show's reply, and names it in the owed
+   notice; the owner's end handler acts only on a generation it still holds,
+   so a replay never ends the replacement.
 
 4. **The defaults keep today's content and restore ×.** A show that declares
    nothing gets `detached` and `hub_remove`, which is how every scene behaves
@@ -9167,14 +9176,19 @@ content behind (`demo-1252` sits in the Hub today with an empty owner list).
 with a timer, reconnects and supersession, the class CLAUDE.md names. The frame
 lifecycle model (`docs/frame-visibility-lifecycle.tex`) is extended with the
 two properties, the departure-scheduled removal, the cancelling reconnect and
-the fixed period. Invariants: detached content is never removed by a departure;
+the fixed period, and with the owner client's side of the owed-notice
+handshake: it receives the `ReadyFrame`, runs each end handler, acknowledges,
+then restores content in `on_connect`. Invariants: detached content is never removed by a departure;
 owned content whose owner has been gone for the full period is gone; a
 reconnect within the period keeps the content; a frame's lifetime and end
 action never change after its first show; an owned frame has one owner and
 was shown on a live listen leg; × on an `owner` frame never waits on an absent
 owner (it runs `hub_remove` while the owner has no listen leg); an end run
 that way stays owed until the owner acknowledges it, and is listed in every
-`ReadyFrame` the owner receives until then. Fidelity variants, each of which
+`ReadyFrame` the owner receives until then; an owner acknowledges a notice only
+after its end handler ran; an owner never restores a frame whose owed notice it
+has not yet handled; a replayed notice never ends a frame of a later
+generation. Fidelity variants, each of which
 must fail on the named invariant: `detached_removed_on_departure_buggy`,
 `no_grace_buggy` (a restart wipes owned content),
 `reconnect_does_not_cancel_buggy`, `declaration_changes_buggy` (a second show
@@ -9183,7 +9197,13 @@ rewrites the frame's lifetime), `owner_action_after_departure_buggy`,
 delivered, so the owner re-shows the content), `owed_end_cleared_on_send_buggy`
 (the Hub forgets an owed notice when it sends it, so a reconnect that drops
 before the handler runs loses it), `owned_without_leg_buggy` (an owned show
-with no listen leg is accepted, so its content is never cleaned up).
+with no listen leg is accepted, so its content is never cleaned up),
+`ack_on_receipt_buggy` (the client acknowledges before the handler runs, so a
+drop between them loses the end), `restore_before_end_buggy` (the client runs
+`on_connect` before the owed handlers, so it re-shows an ended frame),
+`replay_ignores_generation_buggy` (a replayed notice ends the frame that
+replaced the ended one), `owned_gate_not_atomic_buggy` (a detach between the
+leg check and the frame write leaves an owned frame with no cleanup).
 
 **Work units** (each ends mergeable; 1 first because it is the smallest change
 a user notices, then 2, 3 and 5 at once, then 4):
@@ -9200,8 +9220,8 @@ a user notices, then 2, 3 and 5 at once, then 4):
    `ClientLifecycle` (DES-101 steps, under the store lock).
 3. **Owner action.** The `frame end` request relayed to the owning connection,
    refusal and fault recorded, and the client library's handler for it; owed
-   end notices listed in `ReadyFrame`, run before `on_connect` and kept by the
-   Hub until acknowledged.
+   end notices listed in `ReadyFrame` by frame id and generation, run before
+   `on_connect` and kept by the Hub until acknowledged.
 4. **Owners declare.** The terminal helper declares `owned` and `owner` and
    kills the shell on `end`; `lux-beads` declares `owned`; vox's Music player
    declares `owned` and `owner` (a change in the vox repo, coordinated with
@@ -9245,6 +9265,8 @@ a user notices, then 2, 3 and 5 at once, then 4):
 - `FrameSpec` gains two fields with defaults; existing callers are unchanged.
 - `ReadyFrame` gains the list of owed end notices, and owner end handlers must
   be idempotent, since an owed notice can arrive more than once.
+- A show's reply gains the frame's generation, which an owner keeps to match
+  a replayed end notice to the frame it ended.
 - A client with no listen leg cannot show `owned` content.
 - A crashed daemon's content stays for up to 5 minutes before the Hub removes
   it.
