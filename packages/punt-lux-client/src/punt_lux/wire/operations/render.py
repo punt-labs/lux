@@ -6,7 +6,12 @@ from typing import TYPE_CHECKING, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from punt_lux.wire.model.frame_ending import EndAction, FrameEnding, FrameLifetime
+from punt_lux.wire.model.frame_ending import (
+    EndAction,
+    EndingPairingError,
+    FrameEnding,
+    FrameLifetime,
+)
 from punt_lux.wire.model.scene_presentation import SceneLayout, ScenePresentation
 from punt_lux.wire.operations.common import OpError
 
@@ -58,6 +63,18 @@ class FrameSpec(BaseModel):
         """Return the declared lifetime and close-button action as one value."""
         return FrameEnding(lifetime=self.lifetime, end_action=self.end_action)
 
+    @classmethod
+    def declaring(
+        cls, frame_id: str | None, frame_title: str | None, ending: FrameEnding
+    ) -> Self:
+        """Return the frame spec a convenience request names, with its ending."""
+        return cls(
+            frame_id=frame_id,
+            frame_title=frame_title,
+            lifetime=ending.lifetime,
+            end_action=ending.end_action,
+        )
+
 
 class RenderRequest(BaseModel):
     """Specify the scene ID, element tree, and frame to install."""
@@ -95,6 +112,9 @@ class RenderRequest(BaseModel):
             return "frame_size must be [width, height]"
         if loc == ("frame", "ttl_seconds"):
             return f"frame_ttl_seconds must be a positive number, got {value!r}"
+        pairing = err.get("ctx", {}).get("error")
+        if isinstance(pairing, EndingPairingError):
+            return pairing.reason
         return OpError.describe(err)
 
     def frame_ttl(self) -> float | None:

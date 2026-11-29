@@ -107,15 +107,20 @@ class SceneCodec:
     def _parse_end_action(raw: object) -> EndAction:
         """Return the frame's close-button action; absent means ``hub_remove``.
 
-        A present value outside the closed set is protocol skew and raises, so
-        a Display never guesses whether to offer the close button.
+        A value outside the closed set decodes to ``none``: raising would drop
+        the whole Hub connection, and offering no close button is the safe
+        direction.
         """
         if raw is None:
             return "hub_remove"
         for action in _END_ACTIONS:
             if raw == action:
                 return action
-        raise ValueError(f"frame_end_action must be hub_remove/owner/none, got {raw!r}")
+        logger.warning(
+            "frame_end_action %r is not hub_remove/owner/none; no close button offered",
+            raw,
+        )
+        return "none"
 
     @staticmethod
     def _parse_owner_facts(raw: object) -> tuple[tuple[str, str], ...] | None:

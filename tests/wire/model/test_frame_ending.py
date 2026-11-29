@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 import pytest
 
 from punt_lux.wire.model.frame_ending import FrameEnding
@@ -53,7 +55,10 @@ def test_render_request_refuses_owner_without_owned() -> None:
     result = _request({"end_action": "owner"})
     assert isinstance(result, OpError)
     assert result.code == "invalid_request"
-    assert "owned" in result.reason
+    assert result.reason == (
+        "frame_end_action 'owner' requires frame_lifetime 'owned', "
+        "got frame_lifetime='detached'"
+    )
 
 
 def test_render_request_refuses_an_unknown_end_action() -> None:
@@ -78,3 +83,18 @@ def test_scene_message_end_action_defaults_when_absent() -> None:
     wire = SceneMessage(id="s", elements=[], frame_id="f").to_dict()
     del wire["frame_end_action"]
     assert SceneMessage.from_dict(wire).frame_end_action == "hub_remove"
+
+
+def test_unknown_end_action_decodes_to_none_and_warns(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    wire = SceneMessage(id="s", elements=[], frame_id="f").to_dict()
+    wire["frame_end_action"] = "explode"
+
+    with caplog.at_level(logging.WARNING):
+        decoded = SceneMessage.from_dict(wire)
+
+    assert decoded.frame_end_action == "none"
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert "explode" in warnings[0].getMessage()
