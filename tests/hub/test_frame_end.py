@@ -314,3 +314,20 @@ def test_a_cleared_scene_does_not_make_a_none_frame_endable(
     _end(_scoped("board"), kept)
 
     assert store.scene_roots(kept) != []
+
+
+def test_a_close_naming_a_cleared_scene_does_not_end_its_replacement(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = HubStoreFactory().display
+    deps = SceneOperationsDeps(store, _Recorder(), hub_element_factory, Hub())
+    _show(store, "a", {"frame_id": "board"})
+    SceneOperations(deps).clear(scope=Scope.in_process(_OWNER))
+    _show(store, "b", {"frame_id": "board"})
+    recorder = _isolate(monkeypatch, store)
+    stale, kept = SceneId(_scoped("a")), SceneId(_scoped("b"))
+
+    _end(_scoped("board"), stale)
+
+    assert store.scene_roots(kept) != []
+    assert set(recorder.dirtied) == {stale, kept}

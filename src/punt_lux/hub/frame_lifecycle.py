@@ -119,8 +119,9 @@ class FrameLifecycle:
 
         Returns:
             ``FrameEnded`` with the scenes removed, or ``FrameEndRefused`` when the
-            Hub holds no such frame, the scene is not one of its scenes, or its end
-            action is ``none``; a refusal removes nothing.
+            Hub holds no such frame, the scene is not one of its scenes, its end
+            action is ``none``, or the scene was cleared since the button was
+            drawn; a refusal removes nothing.
         """
         with self._lock.write():
             scenes = self._frames.scenes_in_frame(frame_id)
@@ -131,6 +132,12 @@ class FrameLifecycle:
             if scene_id not in scenes:
                 return FrameEndRefused(
                     frame_id, f"scene {scene_id!r} is not in the frame", tuple(scenes)
+                )
+            if not self._holds_roots(scene_id):
+                return FrameEndRefused(
+                    frame_id,
+                    f"scene {scene_id!r} was cleared (stale close)",
+                    tuple(scenes),
                 )
             ending = self._frames.ending_of(frame_id, self._holds_roots)
             if not ending.endable:
