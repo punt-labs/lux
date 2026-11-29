@@ -13,7 +13,7 @@ import logging
 import socket
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Self, cast
+from typing import TYPE_CHECKING, Any, Literal, Self, cast
 
 from punt_lux.display.auto_click import AutoClicker
 from punt_lux.display.client_queries import ClientQueries
@@ -458,15 +458,9 @@ class RenderLoop:
         # reads (that query runs in poll_clients before the next render).
         self._imgui_renderer_factory.geometry.complete()
 
-    # Cascade layout: each new frame offsets from the previous one.
-    _CASCADE_BASE_X = 30.0
-    _CASCADE_BASE_Y = 40.0
-    _CASCADE_DX = 30.0
-    _CASCADE_DY = 30.0
     _FRAME_FILL = 0.75
 
     _resolve_frame_flags = staticmethod(FramePresentation.flags)
-    _cascaded_frame_size = staticmethod(FramePresentation.initial_size)
 
     def _apply_fit_all(self) -> bool:
         """Undock every frame and tile them."""
@@ -479,46 +473,50 @@ class RenderLoop:
 
     def _render_single_frame(
         self, frame: Frame, imgui: Any, placement: FramePlacement
-    ) -> tuple[str | None, bool]:
-        """Render a frame and return its minimize result and hover state."""
-        # A fit-all pass tiles this frame if it has a computed rect; else cascade.
-        tiled = placement.tile_layout.get(frame.frame_id) if placement.fitting else None
-        if tiled is not None:
-            cond = imgui.Cond_.always.value
-            x, y, fw, fh = tiled
-        else:
-            cond = imgui.Cond_.first_use_ever.value
-            x = self._CASCADE_BASE_X + frame.cascade_index * self._CASCADE_DX
-            y = self._CASCADE_BASE_Y + frame.cascade_index * self._CASCADE_DY
-            fw, fh = self._cascaded_frame_size(frame, placement.default_size)
-        imgui.set_next_window_pos((x, y), cond)
-        imgui.set_next_window_size((fw, fh), cond)
+    ) -> tuple[Literal["none", "minimized", "ended"], bool]:
+        """Render a frame; return the window gesture the user made and hover state."""
+        placement.place(frame, imgui)
         if self._scenes.consume_focus(frame.frame_id):
             imgui.set_next_window_focus()
             logger.info("raise frame=%s applied", frame.frame_id)
         win_flags = self._resolve_frame_flags(frame, imgui)
         label = self._addressing.frame_window_label(frame)
-        # No close button: a frame offers only the collapse gesture, which docks it.
-        expanded, _ = imgui.begin(label, None, win_flags)
+        # A close button only where the frame's declaration lets the user end
+        # it; the collapse triangle always docks.
+        p_open = True if frame.end_button.offered else None
+        expanded, still_open = imgui.begin(label, p_open, win_flags)
         hovered = imgui.is_window_hovered(
             imgui.HoveredFlags_.root_and_child_windows.value
         )
-        if not expanded:
-            # Collapse triangle clicked -- minimize to the dock bar, unless docked
-            # (ImGui transiently reports expanded=False mid-docking transition; a
-            # docked-collapsed frame still paints its tab, so it records below).
-            if not imgui.is_window_docked():
-                imgui.set_window_collapsed(False)
-                imgui.end()
-                return "minimized", hovered
-        else:
+        gesture = self._window_gesture(imgui, expanded=expanded, open_=still_open)
+        if gesture != "none":
+            imgui.end()
+            return gesture, hovered
+        if expanded:
             self._frame_info_button.render(frame, imgui)
             self._render_frame_contents(frame, imgui)
         # Record the painted rect after contents lay out, so an auto-resized frame
         # captures its final size, not a stale one. Display-local, never Hub state.
         self._imgui_renderer_factory.geometry.record_frame(frame.frame_id)
         imgui.end()
-        return None, hovered
+        return "none", hovered
+
+    @staticmethod
+    def _window_gesture(
+        imgui: Any, *, expanded: bool, open_: bool | None
+    ) -> Literal["none", "minimized", "ended"]:
+        """Read the title-bar gesture: close ends, the collapse triangle minimizes.
+
+        ``open_`` is None when no close button was drawn. ImGui transiently reports
+        ``expanded=False`` mid-docking; a docked-collapsed frame still paints
+        its tab, so it is not a minimize.
+        """
+        if open_ is False:
+            return "ended"
+        if not expanded and not imgui.is_window_docked():
+            imgui.set_window_collapsed(False)
+            return "minimized"
+        return "none"
 
     def _render_frames(self, imgui: Any) -> None:
         """Render each frame as an ImGui inner window."""
@@ -544,6 +542,8 @@ class RenderLoop:
             any_frame_hovered = any_frame_hovered or hovered
             if result == "minimized":
                 minimized_frames.append(frame.frame_id)
+            elif result == "ended":
+                self._emit_event(frame.end_request())
         for fid in minimized_frames:
             sm.minimize(fid)
         # Dock bar for docked frames.

@@ -69,8 +69,7 @@ Call the `scene_table` MCP tool with:
 
 - **`scene_id`**: `"beads-<project>"` where `<project>` is the current directory name (e.g. `"beads-lux"`, `"beads-quarry"`). This gives each project its own tab.
 - **`title`**: `"Beads: <project>"` (e.g. `"Beads: lux"`)
-- **`frame_id`**: `"beads-<project>"` — isolates the board in its own frame so it doesn't replace other content.
-- **`frame_title`**: `"Beads: <project>"` — display title for the frame tab.
+- **`frame`**: `{"frame_id": "beads-<project>", "frame_title": "Beads: <project>"}` — `frame_id` isolates the board in its own frame so it doesn't replace other content; `frame_title` is the display title for the frame tab.
 - **`columns`**: `["ID", "Title", "Status", "P", "Type"]`
 - **`rows`**: the main table rows from Step 2
 - **`filters`**:

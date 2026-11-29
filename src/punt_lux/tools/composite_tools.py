@@ -23,7 +23,11 @@ from punt_lux.commands import (
 from punt_lux.tools import tools as _core
 from punt_lux.tools._signal import signal
 from punt_lux.tools.server import mcp
-from punt_lux.wire.operations import RenderDashboardRequest, RenderTableRequest
+from punt_lux.wire.operations import (
+    FrameSpec,
+    RenderDashboardRequest,
+    RenderTableRequest,
+)
 
 __all__ = ["show_dashboard", "show_table"]
 
@@ -43,8 +47,7 @@ def show_table(
     key_column: int | str = 0,
     table_id: str | None = None,
     title: str | None = None,
-    frame_id: str | None = None,
-    frame_title: str | None = None,
+    frame: FrameSpec | None = None,  # None frames the scene by its own id
 ) -> str:
     """Display a filterable data table with optional detail panel.
 
@@ -85,8 +88,14 @@ def show_table(
         table_id: Identity of the composed table within the scene (default:
             "table"). Set a distinct id for each table when a scene holds
             more than one, so their synthesized control ids do not collide.
-        frame_id: Target frame for tab isolation (e.g., "beads-lux").
-        frame_title: Display title for the frame (e.g., "Beads: lux").
+        frame: The frame to show into, as one object. Omit it to frame the scene
+            by its own id. Fields: ``frame_id`` (target frame for tab isolation,
+            e.g. "beads-lux"), ``frame_title`` (display title, e.g. "Beads: lux"),
+            ``lifetime`` ("detached", default, or "owned": tied to this session,
+            needs a listen leg), ``end_action`` (what the close button does:
+            "hub_remove", default; "owner", which also removes and needs
+            lifetime "owned"; or "none", no close button). One declaration per
+            frame; a show that declares differently is rejected.
 
     Returns:
         ``"shown:<scene_id>"`` once the Hub accepts the table scene.
@@ -134,8 +143,7 @@ def show_table(
             "key_column": key_column,
             "table_id": table_id,
             "title": title,
-            "frame_id": frame_id,
-            "frame_title": frame_title,
+            "frame": frame,
         }
     )
     ctx: CommandCtx[SceneOps] = CommandCtx(
@@ -153,8 +161,7 @@ def show_dashboard(
     table_columns: list[str] | None = None,
     table_rows: list[list[Any]] | None = None,
     title: str | None = None,
-    frame_id: str | None = None,
-    frame_title: str | None = None,
+    frame: FrameSpec | None = None,  # None frames the scene by its own id
 ) -> str:
     """Display a dashboard with metric cards, charts, and a data table.
 
@@ -177,6 +184,8 @@ def show_dashboard(
             "scatter" (correlations).
         table_columns: Column headers for the summary table.
         table_rows: Rows for the summary table.
+        frame: The frame to show into, as one object, with the fields described
+            on ``scene_table``. Omit it to frame the scene by its own id.
 
     Returns:
         ``"shown:<scene_id>"`` once the Hub accepts the dashboard scene.
@@ -218,8 +227,7 @@ def show_dashboard(
             "table_columns": table_columns,
             "table_rows": table_rows,
             "title": title,
-            "frame_id": frame_id,
-            "frame_title": frame_title,
+            "frame": frame,
         }
     )
     ctx: CommandCtx[SceneOps] = CommandCtx(

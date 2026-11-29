@@ -1,0 +1,333 @@
+"""A frame's close button reaches the Hub as a frame-end event (DES-109)."""
+
+from __future__ import annotations
+
+import logging
+from typing import TYPE_CHECKING, Self
+
+from punt_lux.hub.hub import Hub
+from punt_lux.hub.hub_factory import hub_element_factory
+from punt_lux.hub.hub_interaction_dispatch import HubInteractionDispatch
+from punt_lux.hub.hub_store_factory import HubStoreFactory
+from punt_lux.kernel.client_host import UNOBSERVED
+from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.operations.scene_deps import SceneOperationsDeps
+from punt_lux.operations.scenes import SceneOperations
+from punt_lux.wire.model.client_identity import ClientIdentity
+from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
+from punt_lux.wire.model.ids import SceneId
+from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInvocation
+from punt_lux.wire.operations import OpError, RenderRequest, Scope
+
+if TYPE_CHECKING:
+    import pytest
+
+    from punt_lux.hub.hub_display import HubDisplay
+    from punt_lux.wire.operations.scene_results import SceneShown
+
+_OWNER = ConnectionId("agent-1")
+
+
+class _Recorder:
+    _dirtied: list[SceneId]
+    __slots__ = ("_dirtied",)
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self._dirtied = []
+        return self
+
+    @property
+    def dirtied(self) -> list[SceneId]:
+        return self._dirtied
+
+    def mark_dirty(self, scene_id: SceneId) -> None:
+        self._dirtied.append(scene_id)
+
+    def mark_menus(self) -> None:
+        """Unused: ending a frame never touches the menu bar."""
+
+
+def _show(
+    store: HubDisplay, scene: str, frame: dict[str, object]
+) -> SceneShown | OpError:
+    deps = SceneOperationsDeps(store, _Recorder(), hub_element_factory, Hub())
+    request = RenderRequest.parse(
+        {
+            "scene_id": scene,
+            "elements": [{"kind": "text", "id": "t", "content": "hi"}],
+            "frame": frame,
+        }
+    )
+    return SceneOperations(deps).render(request, scope=Scope.in_process(_OWNER))
+
+
+def _isolate(monkeypatch: pytest.MonkeyPatch, store: HubDisplay) -> _Recorder:
+    import punt_lux.hub as hub_module
+
+    recorder = _Recorder()
+    monkeypatch.setattr(hub_module, "hub_display", store)
+    monkeypatch.setattr("punt_lux.hub.replicator_instance.hub_replicator", recorder)
+    return recorder
+
+
+def _end(frame_id: str, scene_id: SceneId) -> None:
+    HubInteractionDispatch.dispatch(
+        RemoteEventHandlerInvocation(
+            element_id=frame_id,
+            action="frame_end",
+            event_kind="frame_end",
+            scene_id=str(scene_id),
+        )
+    )
+
+
+def _scoped(local: str) -> str:
+    return ConnectionScopedId.compose(_OWNER, local)
+
+
+def test_frame_end_removes_a_default_frame(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = HubStoreFactory().display
+    _show(store, "s1", {"frame_id": "board"})
+    recorder = _isolate(monkeypatch, store)
+    scene = SceneId(_scoped("s1"))
+
+    _end(_scoped("board"), scene)
+
+    assert store.scene_roots(scene) == []
+    assert recorder.dirtied == [scene]
+
+
+def test_frame_end_on_a_none_frame_is_dropped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = HubStoreFactory().display
+    _show(store, "s1", {"frame_id": "board", "end_action": "none"})
+    recorder = _isolate(monkeypatch, store)
+    scene = SceneId(_scoped("s1"))
+
+    _end(_scoped("board"), scene)
+
+    assert store.scene_roots(scene) != []
+    assert recorder.dirtied == [scene]
+
+
+def test_frame_end_for_an_unknown_frame_changes_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = HubStoreFactory().display
+    recorder = _isolate(monkeypatch, store)
+
+    scene = SceneId(_scoped("s1"))
+
+    _end(_scoped("ghost"), scene)
+
+    assert recorder.dirtied == [scene]
+
+
+def test_a_conflicting_declaration_into_one_frame_is_rejected() -> None:
+    store = HubStoreFactory().display
+    _show(store, "s1", {"frame_id": "board"})
+
+    result = _show(store, "s2", {"frame_id": "board", "end_action": "none"})
+
+    assert isinstance(result, OpError)
+    assert result.code == "rejected"
+    assert store.frames.scenes_in_frame(_scoped("board")) == [SceneId(_scoped("s1"))]
+
+
+def test_a_matching_declaration_joins_the_frame() -> None:
+    store = HubStoreFactory().display
+    _show(store, "s1", {"frame_id": "board", "end_action": "none"})
+
+    result = _show(store, "s2", {"frame_id": "board", "end_action": "none"})
+
+    assert not isinstance(result, OpError)
+    assert len(store.frames.scenes_in_frame(_scoped("board"))) == 2
+
+
+_BOARD_CONFLICT = (
+    "frame 'board' declares frame_lifetime='detached', "
+    "frame_end_action='hub_remove'; this show declares frame_end_action='none'"
+)
+
+
+def test_a_lone_scene_may_not_redeclare_its_own_frame() -> None:
+    store = HubStoreFactory().display
+    _show(store, "s1", {"frame_id": "board"})
+
+    result = _show(store, "s1", {"frame_id": "board", "end_action": "none"})
+
+    assert isinstance(result, OpError)
+    assert result.code == "rejected"
+    assert store.frames.presentation_for(SceneId(_scoped("s1"))).ending.endable
+
+
+def test_the_refusal_names_the_frame_and_both_declarations() -> None:
+    store = HubStoreFactory().display
+    _show(store, "s1", {"frame_id": "board"})
+
+    result = _show(store, "s2", {"frame_id": "board", "end_action": "none"})
+
+    assert isinstance(result, OpError)
+    assert result.reason == _BOARD_CONFLICT
+
+
+def test_a_scene_moving_into_a_differently_declared_frame_is_refused() -> None:
+    store = HubStoreFactory().display
+    _show(store, "s1", {"frame_id": "board"})
+    _show(store, "s2", {"frame_id": "other", "end_action": "none"})
+
+    result = _show(store, "s2", {"frame_id": "board", "end_action": "none"})
+
+    assert isinstance(result, OpError)
+    assert result.reason == _BOARD_CONFLICT
+    assert store.frames.scenes_in_frame(_scoped("board")) == [SceneId(_scoped("s1"))]
+
+
+def test_a_scene_moving_into_a_matching_frame_is_accepted() -> None:
+    store = HubStoreFactory().display
+    _show(store, "s1", {"frame_id": "board", "end_action": "none"})
+    _show(store, "s2", {"frame_id": "other"})
+
+    result = _show(store, "s2", {"frame_id": "board", "end_action": "none"})
+
+    assert not isinstance(result, OpError)
+
+
+def test_frame_end_naming_another_frames_scene_removes_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = HubStoreFactory().display
+    _show(store, "s1", {"frame_id": "board"})
+    _show(store, "s2", {"frame_id": "other"})
+    recorder = _isolate(monkeypatch, store)
+    board_scene = SceneId(_scoped("s1"))
+    other_scene = SceneId(_scoped("s2"))
+
+    _end(_scoped("board"), other_scene)
+
+    assert store.scene_roots(board_scene) != []
+    assert recorder.dirtied == [board_scene]
+
+
+def test_a_dropped_frame_end_warns_with_frame_and_reason(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    store = HubStoreFactory().display
+    _show(store, "s1", {"frame_id": "board", "end_action": "none"})
+    _isolate(monkeypatch, store)
+
+    with caplog.at_level(logging.WARNING):
+        _end(_scoped("board"), SceneId(_scoped("s1")))
+
+    warning = next(r for r in caplog.records if r.levelno == logging.WARNING)
+    assert _scoped("board") in warning.getMessage()
+    assert "not endable" in warning.getMessage()
+
+
+def test_an_owner_frame_end_logs_that_hub_remove_ran(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    factory = HubStoreFactory()
+    store = factory.display
+    factory.lifecycle.attach(
+        _OWNER, ClientIdentity(kind="app", name="owner"), _Leg(), UNOBSERVED
+    )
+    _show(
+        store, "s1", {"frame_id": "board", "lifetime": "owned", "end_action": "owner"}
+    )
+    _isolate(monkeypatch, store)
+    scene = SceneId(_scoped("s1"))
+
+    with caplog.at_level(logging.INFO):
+        _end(_scoped("board"), scene)
+
+    assert store.scene_roots(scene) == []
+    assert any(
+        "declared action was owner" in r.getMessage()
+        and _scoped("board") in r.getMessage()
+        for r in caplog.records
+    )
+
+
+class _Leg:
+    def wake(self) -> None:
+        """Occupies the listener slot only."""
+
+
+def test_owned_without_a_listen_leg_is_refused_as_push_required() -> None:
+    store = HubStoreFactory().display
+
+    result = _show(store, "s1", {"frame_id": "board", "lifetime": "owned"})
+
+    assert isinstance(result, OpError)
+    assert result.code == "push_required"
+    assert store.frames.scenes_in_frame(_scoped("board")) == []
+
+
+def test_owned_with_a_listen_leg_is_accepted() -> None:
+    factory = HubStoreFactory()
+    factory.lifecycle.attach(
+        _OWNER, ClientIdentity(kind="app", name="owner"), _Leg(), UNOBSERVED
+    )
+
+    result = _show(factory.display, "s1", {"frame_id": "board", "lifetime": "owned"})
+
+    assert not isinstance(result, OpError)
+
+
+def test_detached_needs_no_listen_leg() -> None:
+    store = HubStoreFactory().display
+
+    result = _show(store, "s1", {"frame_id": "board"})
+
+    assert not isinstance(result, OpError)
+
+
+def test_a_cleared_frame_may_be_declared_afresh_before_the_display_reclaims_it() -> (
+    None
+):
+    store = HubStoreFactory().display
+    deps = SceneOperationsDeps(store, _Recorder(), hub_element_factory, Hub())
+    operations = SceneOperations(deps)
+    _show(store, "s1", {"frame_id": "board"})
+    operations.clear(scope=Scope.in_process(_OWNER))
+    assert store.scene_roots(SceneId(_scoped("s1"))) == []
+
+    result = _show(store, "s2", {"frame_id": "board", "end_action": "none"})
+
+    assert not isinstance(result, OpError)
+
+
+def test_a_cleared_scene_does_not_make_a_none_frame_endable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = HubStoreFactory().display
+    deps = SceneOperationsDeps(store, _Recorder(), hub_element_factory, Hub())
+    _show(store, "s1", {"frame_id": "board"})
+    SceneOperations(deps).clear(scope=Scope.in_process(_OWNER))
+    _show(store, "s2", {"frame_id": "board", "end_action": "none"})
+    _isolate(monkeypatch, store)
+    kept = SceneId(_scoped("s2"))
+
+    _end(_scoped("board"), kept)
+
+    assert store.scene_roots(kept) != []
+
+
+def test_a_close_naming_a_cleared_scene_does_not_end_its_replacement(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = HubStoreFactory().display
+    deps = SceneOperationsDeps(store, _Recorder(), hub_element_factory, Hub())
+    _show(store, "a", {"frame_id": "board"})
+    SceneOperations(deps).clear(scope=Scope.in_process(_OWNER))
+    _show(store, "b", {"frame_id": "board"})
+    recorder = _isolate(monkeypatch, store)
+    stale, kept = SceneId(_scoped("a")), SceneId(_scoped("b"))
+
+    _end(_scoped("board"), stale)
+
+    assert store.scene_roots(kept) != []
+    assert set(recorder.dirtied) == {stale, kept}

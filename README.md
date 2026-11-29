@@ -131,6 +131,7 @@ Use one install method per machine. Homebrew and the `curl | sh` installer put `
 
 - **25 element kinds** --- text, buttons (arrow, small), images, sliders, checkboxes, combos, inputs (text, number), radios, color pickers (alpha, full picker), selectables, trees, tables, plots, progress bars, spinners, markdown, draw canvases, modals, dialogs, groups, tab bars, collapsing headers, windows, separators
 - **Frames** --- a scene can target a named inner window (a frame) with `frame_id`, with an initial size (`frame_size`), ImGui window flags (`frame_flags`), tab or stacked layout (`frame_layout`), and an optional lifetime (`frame_ttl_seconds`)
+- **Closing a frame** --- the collapse triangle docks a frame and keeps its content; the close button (×) ends the content. `frame_end_action` sets what × does: `hub_remove` (the default) removes the content, `owner` also removes it and needs `frame_lifetime` `owned`, and `none` draws no ×. `frame_lifetime` is `detached` (the default) or `owned`; an `owned` show needs a connection holding a listen leg and is refused as `push_required` without one. A frame has one declaration, fixed by its first show; a show that declares differently is rejected
 - **Nested layout** --- windows, tab bars, groups, and collapsing headers can contain any element, to any depth
 - **Incremental updates** --- `scene_update` changes individual elements by ID without resending the scene
 - **Tabs per scene** --- each `scene_show` call with a new `scene_id` adds a tab to its frame; the same `scene_id` replaces that tab's content; the user can close tabs
@@ -217,9 +218,9 @@ Clients use the stateful MCP `initialize` handshake; clients that support automa
 | Tool | What it does |
 |------|-------------|
 | **Scenes** | |
-| `scene_show(scene_id, elements)` | Show an element tree as a scene, replacing any scene with the same ID. Accepts `frame_id`, `frame_size`, `frame_flags`, `frame_layout`, and `frame_ttl_seconds` |
-| `scene_table(scene_id, columns, rows)` | Show a searchable, filterable table with an optional detail panel |
-| `scene_dashboard(scene_id, ...)` | Show a dashboard with metric cards, charts, and a table |
+| `scene_show(scene_id, elements)` | Show an element tree as a scene, replacing any scene with the same ID. Accepts `frame_id`, `frame_size`, `frame_flags`, `frame_layout`, `frame_ttl_seconds`, `frame_lifetime`, and `frame_end_action` |
+| `scene_table(scene_id, columns, rows)` | Show a searchable, filterable table with an optional detail panel. Takes one `frame` object (`frame_id`, `frame_title`, `lifetime`, `end_action`) |
+| `scene_dashboard(scene_id, ...)` | Show a dashboard with metric cards, charts, and a table. Takes the same `frame` object |
 | `scene_update(scene_id, patches)` | Change or remove elements by ID |
 | `scene_clear(scene_id)` | Remove one of your scenes; an unknown scene or one you do not own returns an error |
 | `scene_clear_all()` | Remove elements you currently own across scenes; retained, unowned content is not cleared |

@@ -43,8 +43,7 @@ class RenderTableRequest(BaseModel):
     key_column: int | str = 0  # the row-id source: a column index or its name
     table_id: str | None = None  # None synthesizes "table"; set it to coexist
     title: str | None = None
-    frame_id: str | None = None
-    frame_title: str | None = None
+    frame: FrameSpec | None = None  # None frames the scene by its own id
 
     @field_validator("key_column", mode="before")
     @classmethod
@@ -121,5 +120,5 @@ class RenderTableRequest(BaseModel):
             scene_id=self.scene_id,
             elements=[],
             title=self.title,
-            frame=FrameSpec(frame_id=self.frame_id, frame_title=self.frame_title),
+            frame=self.frame,
         )

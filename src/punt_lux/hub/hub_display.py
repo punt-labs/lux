@@ -148,7 +148,11 @@ class HubDisplay:
         self._lock = lock
         self._lifecycle = lifecycle
         self._frame_lifecycle = FrameLifecycle(
-            self._frames, self._eviction, FrameExpiry(clock), self._lock
+            self._frames,
+            self._eviction,
+            FrameExpiry(clock),
+            self._lock,
+            lambda scene_id: bool(self._index.scene_roots(scene_id)),
         )
         self._reader = SceneReader(self._index, self._frame_lifecycle, self._lock)
         self._reads = HubReads(self._index, self._owners, self._lock)
@@ -350,8 +354,17 @@ class HubDisplay:
         Both writes share one write lock, so a snapshot never pairs new roots with
         an old presentation and an expiry sweep never races the deadline arm. A
         ``ttl_seconds`` of None clears any prior deadline, making a re-show permanent.
+
+        Raises:
+            FrameEndingConflictError: the frame holds a different ending; nothing is
+                written.
+            PushRequiredError: the ending is ``owned`` and the caller holds no
+                listen leg; nothing is written.
         """
         with self._lock.write():
+            if presentation.ending.lifetime == "owned":
+                self._clients.require_listener(scope.connection_id)
+            self._frame_lifecycle.require_consistent_ending(presentation)
             self.replace_scene(scope, scene_id, roots)
             self._frame_lifecycle.present(scene_id, presentation, ttl_seconds)
 

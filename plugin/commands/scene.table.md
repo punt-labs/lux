@@ -16,4 +16,4 @@ Compose a searchable, filterable table with an optional drill-down detail panel 
 
 ## Implementation
 
-Parse `$ARGUMENTS` as a scene id, a columns list (JSON), a rows list (JSON), and optional `key=value` pairs (`filters`, `detail`, `flags`, `key_column`, `table_id`, `title`, `frame_id`, `frame_title`). Call the `scene_table` MCP tool. Report `"shown:<scene_id>"` on success. Filter and detail shapes: see the `scene_table` tool description.
+Parse `$ARGUMENTS` as a scene id, a columns list (JSON), a rows list (JSON), and optional `key=value` pairs (`filters`, `detail`, `flags`, `key_column`, `table_id`, `title`, `frame`, a JSON object with `frame_id`, `frame_title`, `lifetime` and `end_action`). Call the `scene_table` MCP tool. Report `"shown:<scene_id>"` on success. Filter and detail shapes: see the `scene_table` tool description.

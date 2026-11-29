@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.hub.frame_ending_conflict import FrameEndingConflictError
+from punt_lux.hub.push_required_error import PushRequiredError
 from punt_lux.hub.write_refusals import NestingExceededError
 from punt_lux.operations.composition_boundary import CompositionBoundary
 from punt_lux.wire.model.submission_gate import SubmissionGate
@@ -26,6 +28,14 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.scope import Scope
 
 __all__ = ["SceneInstaller"]
+
+_PUSH_REQUIRED = OpError(
+    code="push_required",
+    reason="frame_lifetime 'owned' needs a connection holding luxd's /ws listen leg, "
+    "since the content is cleaned up when that leg detaches; show it from a "
+    "session's applet or a client built with LuxClient.listener, or use "
+    "frame_lifetime 'detached'",
+)
 
 
 @final
@@ -72,9 +82,12 @@ class SceneInstaller:
                 ttl_seconds=scoped.ttl_seconds,
             )
         except (
-            NestingExceededError
+            NestingExceededError,
+            FrameEndingConflictError,
         ) as exc:  # the store refused it whole: nothing dropped
             return OpError(code="rejected", reason=exc.reason)
+        except PushRequiredError:
+            return _PUSH_REQUIRED
         self._replicator.mark_dirty(scoped.scene_id)
         self._resend_survivors(left, scoped.presentation.frame_id)
         return SceneShown(scene_id=submission.name)
