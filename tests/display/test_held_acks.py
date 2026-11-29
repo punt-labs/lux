@@ -14,6 +14,9 @@ import time
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
+import pytest
+from imgui_bundle import hello_imgui
+
 from punt_lux.display import client_sender
 from punt_lux.display.client_sender import ClientSender
 from punt_lux.wire.model import AckMessage, SceneMessage, TextElement
@@ -22,10 +25,16 @@ from tests.display.test_reply_discipline import _FD, _hub_client, _Peer
 if TYPE_CHECKING:
     import socket
 
-    import pytest
-
     from punt_lux.display import RenderLoop
     from punt_lux.display.client_host_port import ClientHost
+
+
+@pytest.fixture(autouse=True)
+def _runner_params(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The frame meter reads the runner's idling flag at each swap; no app runs
+    # here, so give it the parameters a running app would hold.
+    params = hello_imgui.RunnerParams()
+    monkeypatch.setattr(hello_imgui, "get_runner_params", lambda: params)
 
 
 def _scene(scene_id: str, frame_id: str | None = None) -> SceneMessage:

@@ -18,7 +18,7 @@ import logging
 import time
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.display.paint_telemetry import PaintClock, PaintTelemetry
+from punt_lux.display.frame_timing import FrameTiming
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -45,9 +45,9 @@ class FrameTurn:
     _sockets: SocketListener
     _sender: ClientSender
     _cross_host: CrossHostPump | None  # PY-TS-14 OK: the cross-host leg is opt-in
-    _paint_clock: PaintClock
+    _timing: FrameTiming
     _queries: ClientQueries
-    __slots__ = ("_cross_host", "_paint_clock", "_queries", "_sender", "_sockets")
+    __slots__ = ("_cross_host", "_queries", "_sender", "_sockets", "_timing")
 
     def __new__(
         cls,
@@ -56,13 +56,13 @@ class FrameTurn:
         sender: ClientSender,
         cross_host: CrossHostPump | None,
         queries: ClientQueries,
-        paint_clock: PaintClock,
+        timing: FrameTiming,
     ) -> Self:
         self = super().__new__(cls)
         self._sockets = sockets
         self._sender = sender
         self._cross_host = cross_host
-        self._paint_clock = paint_clock
+        self._timing = timing
         self._queries = queries
         return self
 
@@ -75,13 +75,15 @@ class FrameTurn:
         cross_host: CrossHostPump | None,
         queries: ClientQueries,
     ) -> Self:
-        """Build a frame turn using the display's paint clock."""
+        """Build a frame turn with the display's own frame timing."""
+        timing = FrameTiming.standard()
+        queries.serve_frame_perf(timing.perf_report)
         return cls(
             sockets=sockets,
             sender=sender,
             cross_host=cross_host,
             queries=queries,
-            paint_clock=PaintClock(),
+            timing=timing,
         )
 
     def run(self, *then: Callable[[], None]) -> None:
@@ -131,18 +133,18 @@ class FrameTurn:
 
     def scene_received(self, scene_id: str) -> None:
         """Start the clock on a scene that has just arrived."""
-        self._paint_clock.received(scene_id)
+        self._timing.scene_received(scene_id)
 
     def scene_painted(self, scene_id: str) -> None:
         """Note that a scene was drawn this frame: its swap is the one to time."""
-        self._paint_clock.painted(scene_id)
+        self._timing.scene_painted(scene_id)
 
     def before_swap(self) -> None:
         """Read the drawn frame while GL_BACK still holds it: a queued screenshot."""
         self._queries.before_swap()
 
     def after_swap(self) -> None:
-        """Flush what a completed swap releases: the acks, then the screenshot."""
-        PaintTelemetry.report_swap(self._paint_clock)
+        """Time the swap, then flush what it releases: the acks, then the screenshot."""
+        self._timing.swapped()
         self._sender.release_acks()
         self._queries.after_swap()

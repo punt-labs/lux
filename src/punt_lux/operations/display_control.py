@@ -21,6 +21,7 @@ from punt_lux.operations.display_reply import DisplayReplied
 from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.display_frames import FrameStates
 from punt_lux.wire.operations.display_info import DisplayInfo
+from punt_lux.wire.operations.display_perf import DisplayPerf
 from punt_lux.wire.operations.display_probe import Pong, Screenshot
 from punt_lux.wire.operations.display_write import (
     FrameStateAck,
@@ -58,6 +59,11 @@ class DisplayControlOperations:
                 {**reply.payload, "hub_connection_id": reply.connection}
             )
         return reply.resolve()
+
+    def get_display_perf(self) -> DisplayPerf | OpError:
+        """Return the display's frame-smoothness readout for its last minute."""
+        data = self._port.query("frame_perf", {}).resolve()
+        return data if isinstance(data, OpError) else DisplayPerf.from_payload(data)
 
     def get_theme(self) -> ThemeState | OpError:
         """Return the active theme and the themes available to switch to."""

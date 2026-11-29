@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.rest.config import DisplayModeRoutes
 from punt_lux.rest.display import DisplayRoutes
 from punt_lux.rest.display_link import DisplayLinkRoutes
+from punt_lux.rest.display_perf import DisplayPerfRoutes
+from punt_lux.rest.display_state import DisplayStateRoutes
 from punt_lux.rest.frame import FrameRoutes
 from punt_lux.rest.menus import MenuRoutes
 from punt_lux.rest.scenes import SceneRoutes
@@ -38,6 +40,8 @@ class RestRouters:
             SceneRoutes(ops, deps.errors).router,
             MenuRoutes(ops, deps.errors).router,
             DisplayRoutes(deps).router,
+            DisplayStateRoutes(deps).router,
+            DisplayPerfRoutes(deps).router,
             DisplayLinkRoutes(deps).router,
             FrameRoutes(deps).router,
             DisplayModeRoutes(ops, deps.errors).router,

@@ -10,7 +10,6 @@ elevation); :class:`OutputFlags` carries ``--json/--verbose/--quiet``.
 
 from __future__ import annotations
 
-import asyncio
 import json as _json
 import logging
 import sys
@@ -23,6 +22,7 @@ from punt_lux.cli._connection import (
     command_path,
     connect_client as connect_client,
     connect_service as connect_service,
+    drive,
 )
 from punt_lux.cli._identity_errors import describe_identity_error
 from punt_lux.client.cli_identity import CliIdentity
@@ -259,7 +259,7 @@ def run(
     goes to stdout when ``--json`` is set.
     """
     flags.apply_logging()
-    result = asyncio.run(coro)
+    result = drive(coro)
     message = (
         _json.dumps(result.json_data)
         if flags.json and result.json_data is not None

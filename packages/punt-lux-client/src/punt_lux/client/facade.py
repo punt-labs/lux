@@ -113,7 +113,7 @@ class LuxClient:
     @cached_property
     def display(self) -> DisplayAccessor:
         """The ``client.display.*`` verbs."""
-        return DisplayAccessor(self._transport, self._scope)
+        return DisplayAccessor.over(self._transport, self._scope)
 
     @cached_property
     def event(self) -> EventAccessor:

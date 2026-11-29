@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING, Protocol, Self, final, runtime_checkable
 
+from punt_lux.client._rest_display import _DisplayRestOps
 from punt_lux.wire.ops import (
     DisplayInfoOps,
     DisplayModeOps,
@@ -22,6 +23,7 @@ from punt_lux.wire.ops import (
 from punt_lux.wire.ops.display_state import DisplayStateOps
 
 if TYPE_CHECKING:
+    from punt_lux.client._rest_transport import _RestTransport
     from punt_lux.wire.operations import (
         DisplayInfo,
         DisplayModeState,
@@ -31,7 +33,9 @@ if TYPE_CHECKING:
         ThemeState,
         WindowSettings,
     )
+    from punt_lux.wire.operations.display_perf import DisplayPerf
     from punt_lux.wire.operations.display_probe import Screenshot
+    from punt_lux.wire.ops.display_perf import DisplayPerfOps
 
 
 @runtime_checkable
@@ -58,14 +62,30 @@ class DisplayAccessor:
 
     _ops: _DisplayOps
     _scope: Scope
-    __slots__ = ("_ops", "_scope")
+    _perf: DisplayPerfOps
+    __slots__ = ("_ops", "_perf", "_scope")
 
-    def __new__(cls, ops: _DisplayOps, scope: Scope) -> Self:
+    def __new__(cls, ops: _DisplayOps, scope: Scope, perf: DisplayPerfOps) -> Self:
         """Bind display operations to the caller's identity and scope."""
         self = super().__new__(cls)
         self._ops = ops
         self._scope = scope
+        self._perf = perf
         return self
+
+    @classmethod
+    def over(cls, rest: _RestTransport, scope: Scope) -> Self:
+        """Build the accessor over the REST transport a client composes.
+
+        The frame readout gets its own port, so the shared transport carries no
+        pass-through for it.
+        """
+        return cls(rest, scope, _DisplayRestOps(rest.http, rest.headers))
+
+    @property
+    def perf_sync(self) -> DisplayPerfOps:
+        """The synchronous frame readout, for callers that must not use a loop."""
+        return self._perf
 
     async def info(self) -> DisplayInfo | OpError:
         """Return the display's backend, geometry, frame rate, and identity."""
@@ -90,3 +110,7 @@ class DisplayAccessor:
     async def get_state(self) -> DisplayStateSnapshot | OpError:
         """Return your own widget/frame state, for Hub-vs-Display comparison."""
         return await asyncio.to_thread(self._ops.get_display_state, scope=self._scope)
+
+    async def perf(self) -> DisplayPerf | OpError:
+        """Return frame intervals and slow frames for the display's last minute."""
+        return await asyncio.to_thread(self._perf.get_display_perf)

@@ -1,0 +1,55 @@
+"""DisplayAccessor.perf -- the library door for the Display's frame readout."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import cast
+
+from punt_lux.client.display import DisplayAccessor, _DisplayOps
+from punt_lux.wire.operations import OpError, Scope
+from punt_lux.wire.operations.display_perf import DisplayPerf
+
+_PERF = DisplayPerf(
+    window_seconds=60.0,
+    frames=10,
+    p50_ms=16.0,
+    p95_ms=17.0,
+    p99_ms=18.0,
+    max_ms=19.0,
+    slow_frames=0,
+    fluid_threshold_ms=20.0,
+    fluid_active_pct=100.0,
+    below_active_pct=0.0,
+    idle_window_pct=0.0,
+    fps_per_second=[],
+)
+
+
+class _Ops:
+    def __init__(self, result: DisplayPerf | OpError) -> None:
+        self._result = result
+
+    def get_display_perf(self) -> DisplayPerf | OpError:
+        return self._result
+
+
+def _accessor(ops: _Ops) -> DisplayAccessor:
+    return DisplayAccessor(
+        cast("_DisplayOps", object()), cast("Scope", object()), perf=ops
+    )
+
+
+def test_perf_returns_the_readout_the_port_gave() -> None:
+    assert asyncio.run(_accessor(_Ops(_PERF)).perf()) == _PERF
+
+
+def test_perf_returns_a_fault_rather_than_an_empty_readout() -> None:
+    fault = OpError(code="display_unavailable", reason="down")
+
+    assert asyncio.run(_accessor(_Ops(fault)).perf()) == fault
+
+
+def test_perf_sync_is_the_port_itself() -> None:
+    ops = _Ops(_PERF)
+
+    assert _accessor(ops).perf_sync is ops
