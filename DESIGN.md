@@ -9101,10 +9101,11 @@ content behind (`demo-1252` sits in the Hub today with an empty owner list).
    and one end action. The first show into a frame fixes them; a later show
    into the same frame that declares different values is refused as
    `rejected`, naming the frame and both values. A frame therefore never mixes
-   owned and detached content. An `owned` frame has exactly one owner, the
-   connection whose show created it: a show from any other connection into it
-   is refused as `rejected`. Detached frames keep today's rule and may compose
-   scenes from several connections, since `hub_remove` needs no owner.
+   owned and detached content. Frame ids are scoped to the connection that
+   shows into them (DES-086), so every frame, owned or detached, has exactly
+   one creating connection, and an `owned` frame's owner is that connection.
+   Another connection that shows into the same `frame_id` gets a frame of its
+   own, with its own declarations.
 
 7. **An owner action reaches the owner as a typed request.** The Hub sends the
    end event to the frame's owning connection on that connection's own listen
@@ -9200,6 +9201,8 @@ a user notices, then 2, 3 and 5 at once, then 4):
 - **DES-057, DES-058, DES-101** — EXTENDED. A departure also schedules removal
   of the connection's owned frames; a reconnect within the period cancels it.
 - **DES-107** — RELIED ON. The owner action is one more request on the relay.
+- **DES-086** — RELIED ON. Frame ids are connection-scoped, so an owned frame
+  has exactly one owner.
 - **DES-087** — APPLIED. `frame end` ships on all four doors.
 
 **Consequences.**
@@ -9208,3 +9211,23 @@ a user notices, then 2, 3 and 5 at once, then 4):
 - A crashed daemon's content stays for up to 5 minutes before the Hub removes
   it.
 - Until unit 4, ending a terminal's window does not end its shell.
+
+## DES-109: Checkout integration is independent of the display and PTY service
+
+**Decision.** Use the Punt Labs enable/disable standard: a shared marker and
+local overrides determine whether Claude Code integration runs in a checkout.
+The CLI and MCP edit the same scoped state. A repo opt-out has precedence over
+both enabled markers. Hooks check before doing repository work and the Hub
+checks repo-bound MCP calls against the current markers, not the display
+preference. Production SessionStart installs the machine-local `/lux` alias
+before the repo gate so it can enable an off checkout; it writes only to
+`~/.claude/commands/`, not to the checkout.
+Standalone MCP clients without a checkout and explicit CLI rendering continue
+to work independently.
+
+The old display flag is not a legacy activation marker: it was a preference,
+and migrating it must not opt a repository in. Display mode is local to the
+main checkout, or the invoking worktree if the main repository is bare. A
+modern preference overrides the old file without rewriting it. The PTY
+supervisor is machine-scoped and is managed with `lux terminal
+install` and `lux terminal uninstall`, not repo enablement.
