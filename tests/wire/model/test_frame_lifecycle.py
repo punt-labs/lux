@@ -69,7 +69,11 @@ class _Remover:
 
 def _lifecycle(clock: FakeClock, remover: _Remover) -> FrameLifecycle:
     return FrameLifecycle(
-        ScenePresentationRegistry(), remover, FrameExpiry(clock), StoreLock()
+        ScenePresentationRegistry(),
+        remover,
+        FrameExpiry(clock),
+        StoreLock(),
+        lambda _scene: True,
     )
 
 

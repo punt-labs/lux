@@ -12,6 +12,7 @@ from punt_lux.display.replica.window_hints import WindowHints
 from punt_lux.wire.model import SceneMessage
 
 if TYPE_CHECKING:
+    from punt_lux.wire.model import RemoteEventHandlerInvocation
     from punt_lux.wire.model.frame_ending import EndAction
     from punt_lux.wire.model.identity import HubId
 
@@ -104,6 +105,16 @@ class Frame:
     def end_button(self) -> FrameEndButton:
         """The frame's close button: whether it is offered and what it sends."""
         return self._end_button
+
+    def end_request(self) -> RemoteEventHandlerInvocation:
+        """Return the close-button press as the event that asks this frame's Hub.
+
+        Raises:
+            ValueError: the frame offers no close button or holds no scene.
+        """
+        return self._end_button.request(
+            self._frame_id, self._scene_order, self._hub.wire_token
+        )
 
     @property
     def owner_fds(self) -> set[int]:

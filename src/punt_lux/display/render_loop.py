@@ -543,9 +543,7 @@ class RenderLoop:
             if result == "minimized":
                 minimized_frames.append(frame.frame_id)
             elif result == "ended":
-                self._emit_event(
-                    frame.end_button.request(frame.frame_id, frame.scene_order)
-                )
+                self._emit_event(frame.end_request())
         for fid in minimized_frames:
             sm.minimize(fid)
         # Dock bar for docked frames.

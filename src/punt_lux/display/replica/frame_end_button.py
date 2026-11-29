@@ -42,11 +42,13 @@ class FrameEndButton:
         self._end_action = end_action
 
     def request(
-        self, frame_id: str, scene_order: Sequence[str]
+        self, frame_id: str, scene_order: Sequence[str], hub_token: str
     ) -> RemoteEventHandlerInvocation:
         """Return the invocation that asks the owning Hub to end ``frame_id``.
 
-        It carries the frame's first scene so it routes to the Hub that owns it.
+        It names the frame's own Hub by ``hub_token``, since two Hubs can hold
+        the same local scene and frame ids, and carries the frame's first scene
+        for the Hub to check against its own frame.
 
         Raises:
             ValueError: no close button is offered, or the frame holds no scene
@@ -62,4 +64,5 @@ class FrameEndButton:
             event_kind="frame_end",
             ts=time.time(),
             scene_id=scene_order[0],
+            hub_token=hub_token,
         )

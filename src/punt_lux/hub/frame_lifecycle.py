@@ -29,6 +29,8 @@ from punt_lux.hub.frame_end_outcome import FrameEnded, FrameEndRefused
 from punt_lux.kernel.programmer_error import ProgrammerError
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.hub.frame_end_outcome import FrameEndOutcome
     from punt_lux.hub.frame_expiry import FrameExpiry
     from punt_lux.hub.scene_presentation import ScenePresentationRegistry
@@ -62,7 +64,8 @@ class FrameLifecycle:
     _remover: SceneRootRemover
     _expiry: FrameExpiry
     _lock: StoreLock
-    __slots__ = ("_expiry", "_frames", "_lock", "_remover")
+    _holds_roots: Callable[[SceneId], bool]
+    __slots__ = ("_expiry", "_frames", "_holds_roots", "_lock", "_remover")
 
     def __new__(
         cls,
@@ -70,12 +73,14 @@ class FrameLifecycle:
         remover: SceneRootRemover,
         expiry: FrameExpiry,
         lock: StoreLock,
+        holds_roots: Callable[[SceneId], bool],
     ) -> Self:
         self = super().__new__(cls)
         self._frames = frames
         self._remover = remover
         self._expiry = expiry
         self._lock = lock
+        self._holds_roots = holds_roots
         return self
 
     def present(
@@ -103,7 +108,7 @@ class FrameLifecycle:
             FrameEndingConflictError: the frame holds a different declaration.
         """
         with self._lock.read():
-            self._frames.require_ending(presentation)
+            self._frames.require_ending(presentation, self._holds_roots)
 
     def end_frame(self, frame_id: str, scene_id: SceneId) -> FrameEndOutcome:
         """End ``frame_id`` on a close-button press and say what happened.
@@ -119,7 +124,7 @@ class FrameLifecycle:
         """
         with self._lock.write():
             scenes = self._frames.scenes_in_frame(frame_id)
-            if not scenes:
+            if not any(map(self._holds_roots, scenes)):
                 return FrameEndRefused(
                     frame_id, "the Hub holds no such frame", (scene_id,)
                 )
@@ -127,7 +132,7 @@ class FrameLifecycle:
                 return FrameEndRefused(
                     frame_id, f"scene {scene_id!r} is not in the frame", tuple(scenes)
                 )
-            ending = self._frames.ending_of(frame_id)
+            ending = self._frames.ending_of(frame_id, self._holds_roots)
             if not ending.endable:
                 return FrameEndRefused(
                     frame_id,

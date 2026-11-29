@@ -127,6 +127,32 @@ class TestDeliver:
         ]
         assert sent_to == [a_sock]  # exactly hub-a's socket, never hub-b's
 
+    def test_a_frame_end_reaches_only_the_hub_of_the_clicked_frame(self) -> None:
+        # Two Hubs show the same local scene id, so the flattened scene map sends it
+        # to whichever Hub was recorded last (hub-b, fd 10). The close names its own
+        # Hub by token, and that, not the scene id, decides where it goes.
+        a_sock, b_sock = object(), object()
+        delivery, socket_listener = _build(
+            fd_to_client={9: a_sock, 10: b_sock},
+            scene_to_owner={"s1": 10},
+            hub_fds={"hub-a": 9, "hub-b": 10},
+        )
+        event = RemoteEventHandlerInvocation(
+            element_id="board",
+            action="frame_end",
+            event_kind="frame_end",
+            ts=1.0,
+            scene_id="s1",
+            hub_token="hub-a",
+        )
+
+        delivery.deliver([event])
+
+        sent_to = [
+            c.args[0] for c in socket_listener.sender.send_to_client.call_args_list
+        ]
+        assert sent_to == [a_sock]
+
     def test_a_scene_less_hub_less_event_is_dropped_not_held(self) -> None:
         # No scene, no declared Hub: unroutable now and forever, so dropped --
         # removed and compensated at once, never left stuck in the buffer.

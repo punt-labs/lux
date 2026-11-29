@@ -103,11 +103,15 @@ class InteractionDelivery:
         return "dropped"
 
     def _resolve_target(self, event: RemoteEventHandlerInvocation) -> int | None:
-        """Resolve the scene owner or the Hub named by the interaction token."""
-        if event.scene_id:
-            return self._scenes.scene_to_owner.get(event.scene_id)
+        """Resolve the Hub named by the interaction token, else the scene owner.
+
+        A token names one Hub unambiguously. A scene id does not: two Hubs can hold
+        the same local id, and the flattened scene map keeps one of them.
+        """
         if event.hub_token is not None:
             return self._socket_listener.fd_for_hub_token(event.hub_token)
+        if event.scene_id:
+            return self._scenes.scene_to_owner.get(event.scene_id)
         return None
 
     def compensate_evicted(self, evicted: Evictions) -> None:

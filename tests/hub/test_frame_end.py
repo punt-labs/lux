@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_factory import hub_element_factory
@@ -29,11 +29,20 @@ _OWNER = ConnectionId("agent-1")
 
 
 class _Recorder:
-    def __init__(self) -> None:
-        self.dirtied: list[SceneId] = []
+    _dirtied: list[SceneId]
+    __slots__ = ("_dirtied",)
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self._dirtied = []
+        return self
+
+    @property
+    def dirtied(self) -> list[SceneId]:
+        return self._dirtied
 
     def mark_dirty(self, scene_id: SceneId) -> None:
-        self.dirtied.append(scene_id)
+        self._dirtied.append(scene_id)
 
     def mark_menus(self) -> None:
         """Unused: ending a frame never touches the menu bar."""
@@ -274,3 +283,34 @@ def test_detached_needs_no_listen_leg() -> None:
     result = _show(store, "s1", {"frame_id": "board"})
 
     assert not isinstance(result, OpError)
+
+
+def test_a_cleared_frame_may_be_declared_afresh_before_the_display_reclaims_it() -> (
+    None
+):
+    store = HubStoreFactory().display
+    deps = SceneOperationsDeps(store, _Recorder(), hub_element_factory, Hub())
+    operations = SceneOperations(deps)
+    _show(store, "s1", {"frame_id": "board"})
+    operations.clear(scope=Scope.in_process(_OWNER))
+    assert store.scene_roots(SceneId(_scoped("s1"))) == []
+
+    result = _show(store, "s2", {"frame_id": "board", "end_action": "none"})
+
+    assert not isinstance(result, OpError)
+
+
+def test_a_cleared_scene_does_not_make_a_none_frame_endable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = HubStoreFactory().display
+    deps = SceneOperationsDeps(store, _Recorder(), hub_element_factory, Hub())
+    _show(store, "s1", {"frame_id": "board"})
+    SceneOperations(deps).clear(scope=Scope.in_process(_OWNER))
+    _show(store, "s2", {"frame_id": "board", "end_action": "none"})
+    _isolate(monkeypatch, store)
+    kept = SceneId(_scoped("s2"))
+
+    _end(_scoped("board"), kept)
+
+    assert store.scene_roots(kept) != []

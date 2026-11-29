@@ -6,6 +6,7 @@ import pytest
 
 from punt_lux.display.replica.frame_book import FrameBook
 from punt_lux.wire.model import SceneMessage, TextElement
+from punt_lux.wire.model.hub_id import HubId
 
 
 def _scene(scene_id: str) -> SceneMessage:
@@ -19,7 +20,7 @@ def test_the_invocation_names_the_frame_and_routes_by_its_first_scene() -> None:
     frame.scenes.update({"s1": _scene("s1"), "s2": _scene("s2")})
     frame.scene_order = ["s1", "s2"]
 
-    event = frame.end_button.request(frame.frame_id, frame.scene_order)
+    event = frame.end_request()
 
     assert event.action == "frame_end"
     assert event.event_kind == "frame_end"
@@ -30,7 +31,7 @@ def test_the_invocation_names_the_frame_and_routes_by_its_first_scene() -> None:
 def test_a_frame_without_scenes_cannot_be_ended() -> None:
     frame = FrameBook().ensure(_scene("s1"), owner_fd=3)
     with pytest.raises(ValueError, match="no scene"):
-        frame.end_button.request(frame.frame_id, frame.scene_order)
+        frame.end_request()
 
 
 def test_a_frame_without_a_close_button_cannot_be_ended() -> None:
@@ -44,4 +45,13 @@ def test_a_frame_without_a_close_button_cannot_be_ended() -> None:
     frame.scenes["s1"] = msg
     frame.scene_order = ["s1"]
     with pytest.raises(ValueError, match="no close button"):
-        frame.end_button.request(frame.frame_id, frame.scene_order)
+        frame.end_request()
+
+
+def test_the_invocation_names_the_frames_own_hub() -> None:
+    hub = HubId("voxd-host", 99)
+    frame = FrameBook().ensure(_scene("s1"), owner_fd=3, hub=hub)
+    frame.scenes["s1"] = _scene("s1")
+    frame.scene_order = ["s1"]
+
+    assert frame.end_request().hub_token == hub.wire_token
