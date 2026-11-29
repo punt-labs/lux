@@ -17,7 +17,9 @@ def _timing(ticks: list[float]) -> FrameTiming:
     readings = iter(ticks)
     return FrameTiming(
         paint_clock=PaintClock(clock=lambda: next(readings)),
-        meter=FrameMeter(clock=lambda: 10.0, idle_interval_ms=lambda: 33.3),
+        meter=FrameMeter(
+            clock=lambda: 10.0, idle_interval_ms=lambda: 33.3, is_idling=lambda: False
+        ),
     )
 
 

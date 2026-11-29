@@ -17,8 +17,12 @@ class _Clock:
         return self.now
 
 
-def _meter(clock: _Clock, idle_interval_ms: float = 33.3) -> FrameMeter:
-    return FrameMeter(clock=clock, idle_interval_ms=lambda: idle_interval_ms)
+def _meter(
+    clock: _Clock, idle_interval_ms: float = 33.3, *, idling: bool = False
+) -> FrameMeter:
+    return FrameMeter(
+        clock=clock, idle_interval_ms=lambda: idle_interval_ms, is_idling=lambda: idling
+    )
 
 
 def test_the_first_swap_has_no_interval() -> None:
@@ -76,3 +80,31 @@ def test_a_slow_user_chosen_idle_rate_does_not_make_every_frame_slow() -> None:
         meter.swapped()
 
     assert meter.report()["slow_frames"] == 0
+
+
+def test_frames_swapped_while_idling_are_the_idle_share() -> None:
+    clock = _Clock()
+    idle = _meter(clock, idling=True)
+    idle.swapped()
+    for _ in range(5):
+        clock.now += 0.0333
+        idle.swapped()
+
+    report = idle.report()
+
+    assert report["idle_window_pct"] == pytest.approx(100.0)
+    assert report["fluid_active_pct"] == 0.0
+
+
+def test_active_frames_over_the_fluid_threshold_are_below() -> None:
+    clock = _Clock()
+    meter = _meter(clock)
+    meter.swapped()
+    for step in (0.010, 0.030):
+        clock.now += step
+        meter.swapped()
+
+    report = meter.report()
+
+    assert report["fluid_active_pct"] == pytest.approx(25.0)
+    assert report["below_active_pct"] == pytest.approx(75.0)

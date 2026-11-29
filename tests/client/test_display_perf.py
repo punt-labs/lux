@@ -17,6 +17,11 @@ _PERF = DisplayPerf(
     p99_ms=18.0,
     max_ms=19.0,
     slow_frames=0,
+    fluid_threshold_ms=20.0,
+    fluid_active_pct=100.0,
+    below_active_pct=0.0,
+    idle_window_pct=0.0,
+    fps_per_second=[],
 )
 
 

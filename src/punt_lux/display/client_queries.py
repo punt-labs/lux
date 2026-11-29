@@ -107,10 +107,10 @@ class ClientQueries:
         elif isinstance(msg, UnknownMessage):
             logger.debug("Ignoring unknown message type %r", msg.raw_type)
 
-    def serve_frame_perf(self, report: Callable[[], dict[str, float | int]]) -> None:
+    def serve_frame_perf(self, report: Callable[[], dict[str, object]]) -> None:
         """Answer the ``frame_perf`` query from the frame meter's readout."""
 
-        def answer(**_kwargs: object) -> dict[str, float | int]:
+        def answer(**_kwargs: object) -> dict[str, object]:
             return report()
 
         self._query_router.register_handler("frame_perf", answer)

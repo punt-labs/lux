@@ -32,19 +32,22 @@ class FrameMeter:
 
     _clock: Callable[[], float]
     _idle_interval_ms: Callable[[], float]
+    _is_idling: Callable[[], bool]
     _window: FrameWindow
     _last_swap: float
-    __slots__ = ("_clock", "_idle_interval_ms", "_last_swap", "_window")
+    __slots__ = ("_clock", "_idle_interval_ms", "_is_idling", "_last_swap", "_window")
 
     def __new__(
         cls,
         *,
         clock: Callable[[], float] = time.perf_counter,
         idle_interval_ms: Callable[[], float],
+        is_idling: Callable[[], bool],
     ) -> Self:
         self = super().__new__(cls)
         self._clock = clock
         self._idle_interval_ms = idle_interval_ms
+        self._is_idling = is_idling
         self._window = FrameWindow()
         # Negative: no swap has happened, so the first one has no interval.
         self._last_swap = -1.0
@@ -53,7 +56,10 @@ class FrameMeter:
     @classmethod
     def standard(cls) -> Self:
         """Build a meter whose idle pacing is the live window's idle rate."""
-        return cls(idle_interval_ms=cls._live_idle_interval_ms)
+        return cls(
+            idle_interval_ms=cls._live_idle_interval_ms,
+            is_idling=cls._live_is_idling,
+        )
 
     def swapped(self) -> None:
         """Note that a buffer swap just completed."""
@@ -63,9 +69,14 @@ class FrameMeter:
         if last < 0:
             return
         interval_ms = (now - last) * 1000.0
-        self._window.record(now, interval_ms, slow=self._is_slow(interval_ms))
+        self._window.record(
+            now,
+            interval_ms,
+            slow=self._is_slow(interval_ms),
+            idle=self._is_idling(),
+        )
 
-    def report(self) -> dict[str, float | int]:
+    def report(self) -> dict[str, object]:
         """Return the readout for the last minute of frames."""
         return self._window.summary(self._clock()).to_payload()
 
@@ -79,3 +90,9 @@ class FrameMeter:
     @staticmethod
     def _live_idle_interval_ms() -> float:
         return 1000.0 / hello_imgui.get_runner_params().fps_idling.fps_idle
+
+    @staticmethod
+    def _live_is_idling() -> bool:
+        # The runner's own flag, not an inference from the interval: a slow active
+        # frame and an idle-paced one can be the same length.
+        return hello_imgui.get_runner_params().fps_idling.is_idling

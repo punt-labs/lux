@@ -43,6 +43,11 @@ _PAYLOAD = {
     "p99_ms": 33.4,
     "max_ms": 212.0,
     "slow_frames": 4,
+    "fluid_threshold_ms": 20.0,
+    "fluid_active_pct": 91.5,
+    "below_active_pct": 8.5,
+    "idle_window_pct": 40.0,
+    "fps_per_second": [60, 59, 0, 30],
 }
 _EXPECTED = {"kind": "ok", **_PAYLOAD}
 
@@ -122,6 +127,9 @@ def test_cli_text_names_the_percentiles_and_the_slow_count(
     assert "p99 33.4" in out
     assert "max 212.0" in out
     assert "slow frames: 4" in out
+    assert "91.5% fluid (<= 20 ms), 8.5% below" in out
+    assert "window time idle: 40.0%" in out
+    assert "60 59 0 30" in out
 
 
 def test_a_display_that_reports_an_error_is_a_failure_not_an_empty_readout(

@@ -82,7 +82,8 @@ def _turn(
         queries=cast("ClientQueries", rec),
         timing=FrameTiming(
             paint_clock=cast("PaintClock", rec) if clock else PaintClock(),
-            meter=meter or FrameMeter(idle_interval_ms=lambda: 33.3),
+            meter=meter
+            or FrameMeter(idle_interval_ms=lambda: 33.3, is_idling=lambda: False),
         ),
     )
 
@@ -148,7 +149,11 @@ class TestWhatASwapReleases:
 class TestTheFrameMeter:
     def test_each_swap_is_one_frame_for_the_meter(self) -> None:
         ticks = iter((1.0, 1.016, 1.033, 1.050))
-        meter = FrameMeter(clock=lambda: next(ticks), idle_interval_ms=lambda: 33.3)
+        meter = FrameMeter(
+            clock=lambda: next(ticks),
+            idle_interval_ms=lambda: 33.3,
+            is_idling=lambda: False,
+        )
         turn = _turn(_Recorder(), meter=meter)
 
         turn.after_swap()

@@ -47,6 +47,6 @@ class FrameTiming:
         self._meter.swapped()
         PaintTelemetry.report_swap(self._paint_clock)
 
-    def perf_report(self) -> dict[str, float | int]:
+    def perf_report(self) -> dict[str, object]:
         """Return the frame meter's readout for the last minute."""
         return self._meter.report()
