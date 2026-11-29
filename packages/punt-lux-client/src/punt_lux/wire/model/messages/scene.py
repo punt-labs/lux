@@ -15,6 +15,7 @@ from punt_lux.wire.model.messages.scene_codec import SceneCodec
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.elements import Element
+    from punt_lux.wire.model.frame_ending import EndAction
 
 __all__ = [
     "SceneMessage",
@@ -40,6 +41,7 @@ class SceneMessage:
     frame_size: tuple[int, int] | None = None
     frame_flags: dict[str, bool] | None = None
     frame_layout: Literal["tab", "stack"] | None = None
+    frame_end_action: EndAction = "hub_remove"
     # Absent = no change / owner unknown -- the display keeps its last cached
     # snapshot rather than blanking it (the departure guarantee, PY-TS-14).
     frame_owner_facts: tuple[tuple[str, str], ...] | None = None

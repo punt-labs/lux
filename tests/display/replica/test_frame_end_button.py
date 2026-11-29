@@ -1,0 +1,47 @@
+"""FrameEndButton.request: the close button becomes the frame-end event."""
+
+from __future__ import annotations
+
+import pytest
+
+from punt_lux.display.replica.frame_book import FrameBook
+from punt_lux.wire.model import SceneMessage, TextElement
+
+
+def _scene(scene_id: str) -> SceneMessage:
+    return SceneMessage(
+        id=scene_id, elements=[TextElement(id="t", content="hi")], frame_id="board"
+    )
+
+
+def test_the_invocation_names_the_frame_and_routes_by_its_first_scene() -> None:
+    frame = FrameBook().ensure(_scene("s1"), owner_fd=3)
+    frame.scenes.update({"s1": _scene("s1"), "s2": _scene("s2")})
+    frame.scene_order = ["s1", "s2"]
+
+    event = frame.end_button.request(frame.frame_id, frame.scene_order)
+
+    assert event.action == "frame_end"
+    assert event.event_kind == "frame_end"
+    assert event.element_id == "board"
+    assert event.scene_id == "s1"
+
+
+def test_a_frame_without_scenes_cannot_be_ended() -> None:
+    frame = FrameBook().ensure(_scene("s1"), owner_fd=3)
+    with pytest.raises(ValueError, match="no scene"):
+        frame.end_button.request(frame.frame_id, frame.scene_order)
+
+
+def test_a_frame_without_a_close_button_cannot_be_ended() -> None:
+    msg = SceneMessage(
+        id="s1",
+        elements=[TextElement(id="t", content="hi")],
+        frame_id="board",
+        frame_end_action="none",
+    )
+    frame = FrameBook().ensure(msg, owner_fd=3)
+    frame.scenes["s1"] = msg
+    frame.scene_order = ["s1"]
+    with pytest.raises(ValueError, match="no close button"):
+        frame.end_button.request(frame.frame_id, frame.scene_order)

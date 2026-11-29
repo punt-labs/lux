@@ -7,6 +7,9 @@ transaction that woke the observer rolls back and the agent is told why:
 - :class:`NestingExceededError` -- a write that would nest an element's wire form past
   the cap.
 - :class:`UnheldTargetError` -- a write to an element no scene the Hub holds contains.
+
+:class:`FrameEndingConflictError` is a show the Hub refuses because the target
+frame already carries a different lifetime or close-button action.
 """
 
 from __future__ import annotations
@@ -15,7 +18,7 @@ from typing import Self, final
 
 from punt_lux.wire.model.handler_writes import WriteRefusedError
 
-__all__ = ["NestingExceededError", "UnheldTargetError"]
+__all__ = ["FrameEndingConflictError", "NestingExceededError", "UnheldTargetError"]
 
 
 @final
@@ -92,3 +95,13 @@ class UnheldTargetError(WriteRefusedError, LookupError):
         return (
             f"write target {self._element_id!r} is installed in no scene the Hub holds"
         )
+
+
+@final
+class FrameEndingConflictError(ValueError):
+    """Raised when a show declares an ending its frame's other scenes do not share."""
+
+    @property
+    def reason(self) -> str:
+        """Why the show was refused, in the agent's terms."""
+        return str(self)

@@ -63,6 +63,29 @@ class ScenePresentationRegistry:
         here = filter(lambda e: e[1].frame_id == frame_id, self._presentations.items())
         return [scene_id for scene_id, _ in here]
 
+    def ending_conflicts(
+        self, scene_id: SceneId, presentation: scene_presentation.ScenePresentation
+    ) -> bool:
+        """Return whether another scene in the target frame declared a different ending.
+
+        One frame has one lifetime and one close-button action. A scene
+        re-shown alone in its frame may change the declaration; joining a frame
+        others hold may not.
+        """
+        return any(
+            held.ending != presentation.ending
+            for other, held in self._presentations.items()
+            if other != scene_id and held.frame_id == presentation.frame_id
+        )
+
+    def endable(self, frame_id: str) -> bool:
+        """Return whether the close button may end ``frame_id``'s content."""
+        return any(
+            held.ending.endable
+            for held in self._presentations.values()
+            if held.frame_id == frame_id
+        )
+
     def frame_id_for_local(
         self, local_id: str, *, connection: ConnectionId
     ) -> str | None:

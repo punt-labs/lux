@@ -350,8 +350,13 @@ class HubDisplay:
         Both writes share one write lock, so a snapshot never pairs new roots with
         an old presentation and an expiry sweep never races the deadline arm. A
         ``ttl_seconds`` of None clears any prior deadline, making a re-show permanent.
+
+        Raises:
+            FrameEndingConflictError: the frame's other scenes declared a different
+                ending; nothing is written.
         """
         with self._lock.write():
+            self._frame_lifecycle.require_consistent_ending(scene_id, presentation)
             self.replace_scene(scope, scene_id, roots)
             self._frame_lifecycle.present(scene_id, presentation, ttl_seconds)
 

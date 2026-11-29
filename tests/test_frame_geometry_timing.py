@@ -25,6 +25,8 @@ from punt_lux.wire.model.identity import HubId
 if TYPE_CHECKING:
     import pytest
 
+    from punt_lux.wire.model.frame_ending import EndAction
+
 _DEFAULT_SIZE = (800.0, 600.0)
 _PLACEMENT = FramePlacement(fitting=False, tile_layout={}, default_size=_DEFAULT_SIZE)
 
@@ -33,7 +35,7 @@ def _make_server() -> RenderLoop:
     return RenderLoop("/tmp/test-lux-frame-timing.sock")
 
 
-def _frame() -> Frame:
+def _frame(end_action: EndAction = "hub_remove") -> Frame:
     return Frame(
         hub=HubId.stub(),
         frame_id="f1",
@@ -41,6 +43,7 @@ def _frame() -> Frame:
         owner_fds=set(),
         scenes={},
         scene_order=[],
+        end_action=end_action,
     )
 
 
@@ -50,26 +53,44 @@ class _FakeImgui:
     _expanded: bool
     _docked: bool
     _order: list[str]
-    __slots__ = ("_docked", "_expanded", "_order")
+    _pressed_close: bool
+    offered_close: bool | None  # None: no close button was offered
+    __slots__ = ("_docked", "_expanded", "_order", "_pressed_close", "offered_close")
 
     Cond_ = SimpleNamespace(
         always=SimpleNamespace(value=0), first_use_ever=SimpleNamespace(value=0)
     )
     HoveredFlags_ = SimpleNamespace(root_and_child_windows=SimpleNamespace(value=0))
 
-    def __new__(cls, *, expanded: bool, docked: bool, order: list[str]) -> Self:
+    def __new__(
+        cls,
+        *,
+        expanded: bool,
+        docked: bool,
+        order: list[str],
+        pressed_close: bool = False,
+    ) -> Self:
         self = super().__new__(cls)
         self._expanded = expanded
         self._docked = docked
         self._order = order
+        self._pressed_close = pressed_close
+        self.offered_close = None
         return self
 
     def set_next_window_pos(self, _pos: object, _cond: int) -> None: ...
 
     def set_next_window_size(self, _size: object, _cond: int) -> None: ...
 
-    def begin(self, _title: str, still_open: bool, _flags: int) -> tuple[bool, bool]:
-        return self._expanded, still_open
+    def begin(
+        self, _title: str, p_open: bool | None, _flags: int
+    ) -> tuple[bool, bool | None]:
+        # ImGui draws a close button only when given a p_open; pressing it
+        # reports False.
+        self.offered_close = p_open
+        if p_open is None:
+            return self._expanded, None
+        return self._expanded, not self._pressed_close
 
     def is_window_hovered(self, _flags: int) -> bool:
         return False
@@ -114,7 +135,7 @@ def test_expanded_frame_records_after_contents_before_end(
 
     result, _hovered = server._render_single_frame(_frame(), fake, _PLACEMENT)
 
-    assert result is None
+    assert result == "none"
     # The contents lay out first, then the final rect is recorded, then the
     # window closes — recording before contents would capture a stale size.
     assert order == ["contents", "record", "end"]
@@ -130,7 +151,62 @@ def test_docked_collapsed_frame_records_before_end(
 
     result, _hovered = server._render_single_frame(_frame(), fake, _PLACEMENT)
 
-    assert result is None
+    assert result == "none"
     # A docked-but-collapsed frame paints no contents but still records its tab
     # rect before closing.
     assert order == ["record", "end"]
+
+
+def test_an_endable_frame_is_drawn_with_a_close_button(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _make_server()
+    order: list[str] = []
+    _spy(monkeypatch, server, order)
+    fake = _FakeImgui(expanded=True, docked=False, order=order)
+
+    server._render_single_frame(_frame(), fake, _PLACEMENT)
+
+    assert fake.offered_close is True
+
+
+def test_a_none_frame_is_drawn_without_a_close_button(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _make_server()
+    order: list[str] = []
+    _spy(monkeypatch, server, order)
+    fake = _FakeImgui(expanded=True, docked=False, order=order, pressed_close=True)
+
+    result, _hovered = server._render_single_frame(_frame("none"), fake, _PLACEMENT)
+
+    assert fake.offered_close is None
+    assert result == "none"
+
+
+def test_pressing_close_reports_ended_and_paints_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _make_server()
+    order: list[str] = []
+    _spy(monkeypatch, server, order)
+    fake = _FakeImgui(expanded=True, docked=False, order=order, pressed_close=True)
+
+    result, _hovered = server._render_single_frame(_frame(), fake, _PLACEMENT)
+
+    assert result == "ended"
+    assert order == ["end"]
+
+
+def test_collapsing_an_undocked_frame_reports_minimized(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _make_server()
+    order: list[str] = []
+    _spy(monkeypatch, server, order)
+    fake = _FakeImgui(expanded=False, docked=False, order=order)
+
+    result, _hovered = server._render_single_frame(_frame(), fake, _PLACEMENT)
+
+    assert result == "minimized"
+    assert order == ["end"]

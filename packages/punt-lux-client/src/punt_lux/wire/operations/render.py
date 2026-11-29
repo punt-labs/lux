@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from punt_lux.wire.model.frame_ending import EndAction, FrameEnding, FrameLifetime
 from punt_lux.wire.model.scene_presentation import SceneLayout, ScenePresentation
 from punt_lux.wire.operations.common import OpError
 
@@ -44,6 +45,18 @@ class FrameSpec(BaseModel):
     # None is the "permanent" state (PY-TS-14): the frame never expires unless a
     # re-show arms a TTL. A set value must be positive; zero/negative is rejected.
     ttl_seconds: float | None = Field(default=None, gt=0)
+    lifetime: FrameLifetime = "detached"
+    end_action: EndAction = "hub_remove"
+
+    @model_validator(mode="after")
+    def _paired(self) -> Self:
+        """Refuse an ending the pairing rule forbids, at the request boundary."""
+        self.ending()
+        return self
+
+    def ending(self) -> FrameEnding:
+        """Return the declared lifetime and close-button action as one value."""
+        return FrameEnding(lifetime=self.lifetime, end_action=self.end_action)
 
 
 class RenderRequest(BaseModel):
@@ -115,4 +128,5 @@ class RenderRequest(BaseModel):
             frame_size=frame.size,
             frame_flags=frame.flags.model_dump() if frame.flags is not None else None,
             frame_layout=frame.layout,
+            ending=frame.ending(),
         )

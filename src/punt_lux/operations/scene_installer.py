@@ -13,7 +13,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.hub.write_refusals import NestingExceededError
+from punt_lux.hub.write_refusals import (
+    FrameEndingConflictError,
+    NestingExceededError,
+)
 from punt_lux.operations.composition_boundary import CompositionBoundary
 from punt_lux.wire.model.submission_gate import SubmissionGate
 from punt_lux.wire.operations.common import OpError
@@ -72,7 +75,8 @@ class SceneInstaller:
                 ttl_seconds=scoped.ttl_seconds,
             )
         except (
-            NestingExceededError
+            NestingExceededError,
+            FrameEndingConflictError,
         ) as exc:  # the store refused it whole: nothing dropped
             return OpError(code="rejected", reason=exc.reason)
         self._replicator.mark_dirty(scoped.scene_id)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal, Self, final
 
+from punt_lux.display.replica.frame_end_button import FrameEndButton
 from punt_lux.display.replica.frame_heading import FrameHeading
 from punt_lux.display.replica.frame_placement import FramePlacement
 from punt_lux.display.replica.frame_visibility import FrameVisibility
@@ -11,6 +12,7 @@ from punt_lux.display.replica.window_hints import WindowHints
 from punt_lux.wire.model import SceneMessage
 
 if TYPE_CHECKING:
+    from punt_lux.wire.model.frame_ending import EndAction
     from punt_lux.wire.model.identity import HubId
 
 
@@ -32,7 +34,9 @@ class Frame:
     _scene_order: list[str]
     _placement: FramePlacement
     _hints: WindowHints
+    _end_button: FrameEndButton
     __slots__ = (
+        "_end_button",
         "_frame_id",
         "_heading",
         "_hints",
@@ -59,6 +63,7 @@ class Frame:
         flags: dict[str, bool] | None = None,
         layout: Literal["tab", "stack"] = "tab",
         scope_label: str | None = None,  # PY-TS-14: absence is the contract
+        end_action: EndAction = "hub_remove",
     ) -> Self:
         self = super().__new__(cls)
         self._hub = hub
@@ -71,6 +76,7 @@ class Frame:
             visibility=visibility, active_tab=active_tab, cascade_index=cascade_index
         )
         self._hints = WindowHints(initial_size=initial_size, flags=flags, layout=layout)
+        self._end_button = FrameEndButton(end_action)
         return self
 
     @property
@@ -93,6 +99,11 @@ class Frame:
     def hints(self) -> WindowHints:
         """The window's ImGui creation hints: flags and layout."""
         return self._hints
+
+    @property
+    def end_button(self) -> FrameEndButton:
+        """The frame's close button: whether it is offered and what it sends."""
+        return self._end_button
 
     @property
     def owner_fds(self) -> set[int]:

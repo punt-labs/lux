@@ -7,8 +7,9 @@ callback hold, and everything else to the scene-element fire on the Hub's
 authoritative copy. Kept out of the connection registry so "own the display
 connection" and "dispatch a display interaction" are each one responsibility.
 
-Closing a frame is not among them. Where a window sits is the Display's own
-business (DES-065 R8), so a close never reaches the Hub.
+A ``frame_end`` -- the user pressed a frame's close button -- ends that frame's
+content when the frame's declared end action allows it. Docking, by contrast, is where
+a window sits, the Display's own business (DES-065 R8), and never reaches the Hub.
 """
 
 from __future__ import annotations
@@ -41,13 +42,35 @@ class HubInteractionDispatch:
     def dispatch(msg: RemoteEventHandlerInvocation) -> None:
         """Route one display interaction by its action to the right Hub handler.
 
-        A ``menu`` launches the owning session's callback; everything else
-        fires the scene element on its authoritative copy.
+        A ``menu`` launches the owning session's callback, a ``frame_end``
+        ends the frame's content, and everything else fires the scene element
+        on its authoritative copy.
         """
         if msg.action == "menu":
             HubInteractionDispatch._dispatch_menu_click(msg)
             return
+        if msg.action == "frame_end":
+            HubInteractionDispatch._end_frame(msg.element_id)
+            return
         HubInteractionDispatch._fire_scene_element(msg)
+
+    @staticmethod
+    def _end_frame(frame_id: str) -> None:
+        """Remove ``frame_id``'s content if its declaration lets close end it.
+
+        The Hub, not the Display, decides: a Display painting a stale close button for a
+        frame since re-declared ``none`` is dropped here. Until an owner action
+        can be delivered, the close button runs ``hub_remove`` for every endable frame.
+        """
+        from punt_lux.hub import hub_display
+        from punt_lux.hub.replicator_instance import hub_replicator
+
+        if not hub_display.frames.endable(frame_id):
+            logger.info("frame_end dropped: frame=%s not endable or gone", frame_id)
+            return
+        for scene_id in hub_display.frames.remove_frame(frame_id):
+            hub_replicator.mark_dirty(scene_id)
+        logger.info("frame_end removed frame=%s", frame_id)
 
     @staticmethod
     def _fire_scene_element(msg: RemoteEventHandlerInvocation) -> None:

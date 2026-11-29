@@ -9,6 +9,7 @@ from punt_lux.wire.model.elements._util import strip_none
 from punt_lux.wire.model.messages.pickled_element_codec import PickledElementCodec
 
 if TYPE_CHECKING:
+    from punt_lux.wire.model.frame_ending import EndAction
     from punt_lux.wire.model.messages.scene import SceneMessage
 
 __all__ = ["SceneCodec"]
@@ -16,6 +17,7 @@ __all__ = ["SceneCodec"]
 logger = logging.getLogger(__name__)
 
 _ELEMENTS = PickledElementCodec()
+_END_ACTIONS: tuple[EndAction, ...] = ("hub_remove", "owner", "none")
 
 
 class SceneCodec:
@@ -44,6 +46,7 @@ class SceneCodec:
                 "frame_size": list(msg.frame_size) if msg.frame_size else None,
                 "frame_flags": msg.frame_flags,
                 "frame_layout": msg.frame_layout,
+                "frame_end_action": msg.frame_end_action,
                 "frame_owner_facts": (
                     [[label, value] for label, value in msg.frame_owner_facts]
                     if msg.frame_owner_facts is not None
@@ -71,6 +74,7 @@ class SceneCodec:
             frame_size=cls._parse_frame_size(d.get("frame_size")),
             frame_flags=cls._parse_frame_flags(d.get("frame_flags")),
             frame_layout=cls._parse_frame_layout(d.get("frame_layout")),
+            frame_end_action=cls._parse_end_action(d.get("frame_end_action")),
             frame_owner_facts=cls._parse_owner_facts(d.get("frame_owner_facts")),
             frame_scope_label=cls._parse_scope_label(d.get("frame_scope_label")),
         )
@@ -98,6 +102,20 @@ class SceneCodec:
     @staticmethod
     def _parse_frame_layout(raw: object) -> Literal["tab", "stack"] | None:
         return raw if raw in ("tab", "stack") else None
+
+    @staticmethod
+    def _parse_end_action(raw: object) -> EndAction:
+        """Return the frame's close-button action; absent means ``hub_remove``.
+
+        A present value outside the closed set is protocol skew and raises, so
+        a Display never guesses whether to offer the close button.
+        """
+        if raw is None:
+            return "hub_remove"
+        for action in _END_ACTIONS:
+            if raw == action:
+                return action
+        raise ValueError(f"frame_end_action must be hub_remove/owner/none, got {raw!r}")
 
     @staticmethod
     def _parse_owner_facts(raw: object) -> tuple[tuple[str, str], ...] | None:

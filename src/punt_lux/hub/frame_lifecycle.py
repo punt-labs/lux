@@ -9,7 +9,8 @@ read or written half-applied. This component composes the presentation registry,
 the subtree remover (the teardown walk), the :class:`FrameExpiry` deadlines, and
 the store lock.
 
-A frame is torn down only by a caller *asking* to remove it (:meth:`remove_frame`),
+A frame is torn down only by a caller *asking* to remove it (:meth:`remove_frame`,
+also run when the user presses a frame's close button and its declaration allows it),
 the client taking its content away (an empty push or manifest purge through
 :meth:`forget`), or its deadline passing (:meth:`expire_due`).
 
@@ -24,6 +25,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Protocol, Self, final, runtime_checkable
 
+from punt_lux.hub.write_refusals import FrameEndingConflictError
 from punt_lux.kernel.programmer_error import ProgrammerError
 
 if TYPE_CHECKING:
@@ -93,6 +95,27 @@ class FrameLifecycle:
             self._frames.record(scene_id, presentation)
             self._expiry.set_deadline(presentation.frame_id, ttl_seconds)
 
+    def require_consistent_ending(
+        self, scene_id: SceneId, presentation: ScenePresentation
+    ) -> None:
+        """Raise unless ``presentation``'s ending matches its frame's other scenes.
+
+        Raises:
+            FrameEndingConflictError: another scene in the frame declared a
+                different lifetime or close-button action.
+        """
+        with self._lock.read():
+            if self._frames.ending_conflicts(scene_id, presentation):
+                raise FrameEndingConflictError(
+                    f"frame {presentation.frame_id!r} already declares a different "
+                    "lifetime or end_action; show into it with the same declaration"
+                )
+
+    def endable(self, frame_id: str) -> bool:
+        """Return whether the close button may end ``frame_id``'s content; locked."""
+        with self._lock.read():
+            return self._frames.endable(frame_id)
+
     def record(self, scene_id: SceneId, presentation: ScenePresentation) -> None:
         """Remember how a scene is framed, without touching its TTL.
 
@@ -135,9 +158,9 @@ class FrameLifecycle:
     def remove_frame(self, frame_id: str) -> frozenset[SceneId]:
         """Remove ``frame_id`` outright: tear down scenes, disarm its TTL, return them.
 
-        Reached only by an explicit removal request (the ``frame_remove``/
-        ``remove_frame`` command) — never by a Display-originated event, which
-        DES-088 retired (see the module docstring). Each scene's roots are
+        Reached by an explicit removal request (the ``frame_remove``/
+        ``remove_frame`` command) and by the close button on an endable frame.
+        Each scene's roots are
         dropped whatever the (possibly departed) owner, so an orphaned frame
         is still removed, and the deadline is disarmed so a removed frame is
         never swept again.
