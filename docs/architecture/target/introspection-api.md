@@ -1,6 +1,6 @@
-# Lux Target Introspection API
+# Lux Introspection API
 
-**Status:** target verification and control surface.
+**Status:** verification and control surface.
 
 Start with [target.md](./target.md). This document explains how agents and
 operators inspect the live system and verify outcomes.
@@ -21,15 +21,19 @@ This is what makes "done" verifiable.
 
 The core read-only surface includes:
 
-- `inspect_scene`
-- `list_scenes`
-- `list_recent_events`
-- `list_errors`
-- `list_clients`
-- `list_menus`
-- `get_display_info`
-- `get_display_state`
-- `screenshot`
+- `scene_inspect`
+- `scene_ls`
+- `list_frames`
+- `event_ls`
+- `error_ls`
+- `session_ls`
+- `menu_ls`
+- `display_info`
+- `display_state_get`
+- `display_window_get`
+- `display_theme_get`
+- `display_link_get`
+- `display_screenshot`
 
 Together these let an agent confirm things like:
 
@@ -38,9 +42,9 @@ Together these let an agent confirm things like:
 - a scene changed after a handler ran
 - the display encountered or did not encounter an error
 
-### `inspect_scene` render fidelity
+### `scene_inspect` render fidelity
 
-Beyond scene structure, `inspect_scene` reports per element:
+Beyond scene structure, `scene_inspect` reports per element:
 
 - `resolved_props` — the element's full resolved state including defaults, so
   an agent can read back both what it sent and what Lux filled in.
@@ -60,7 +64,7 @@ what was wrong with its own tree and can correct it in one round, rather than
 rendering garbage and inspecting the damage afterward.
 
 The two surfaces compose: validation catches malformed input before render;
-read-only introspection (`inspect_scene`, `list_recent_events`, `list_errors`)
+read-only introspection (`scene_inspect`, `event_ls`, `error_ls`)
 confirms what the valid tree became once rendered.
 
 ## Control
@@ -76,15 +80,19 @@ The architectural split is:
 Control operations should be documented and gated separately from read-only
 inspection.
 
-### Repo-scoped display config (breaking change in v0.19.0)
+### Repo-scoped display config
 
-The display-mode control operations are scoped to a caller-supplied repository,
-not to server-global state. `display_mode` and `set_display_mode` now **require
-an absolute `repo` path** naming the caller's project; the config is read from
-and written to `<repo>/.punt-labs/lux.md`. luxd holds no display-config state of
-its own — it runs wherever launchd started it (typically `$HOME`), so every
-caller must say which project it means. A missing, relative, or non-existent
-`repo` argument is rejected with a `ValueError`.
+The display-mode operation is scoped to a caller-supplied repository, not to
+server-global state. The MCP tool `display_mode_get` requires an absolute
+`repo` path naming the caller's project. It reads the display preference from
+`.punt-labs/local/lux/display.local.md` in the repository's main checkout,
+falling back to the legacy `.punt-labs/lux.md` when the local file is absent.
+luxd holds no display-config state of its own — it runs wherever the service
+manager started it (typically `$HOME`), so every caller must say which project
+it means. A missing, relative, or non-existent
+`repo` argument is rejected with an `invalid_request` error. Changing the
+preference is a CLI and slash-command action (`lux display mode on|off --repo
+<path>`, `/lux y|n`), not an MCP tool.
 
 ## Scope
 
@@ -114,13 +122,12 @@ Introspection does not change the authoritative model:
 
 ## Implementation Note
 
-The generic query mechanism is shipped, not aspirational. The tool and REST
-query path resolves against `HubDisplay` through `QueryOperations`
-(`operations/queries.py`). Scenes, clients, and menus are answered
-Hub-authoritatively there — the Hub owns that state and reads it back directly.
-Display facts — recent events, errors, display info, theme, window settings,
-screenshot, and ping — are proxied over luxd's single bounded connection to the
-display, where a display-side `QueryDispatcher` still serves the render-side
-handlers that touch ImGui state. That routing is implementation detail. The
-architectural point that outlives it: Lux must expose a stable inspection
-surface for verification.
+The tool and REST query path resolves against `HubDisplay` through
+`QueryOperations` (`operations/queries.py`). Scenes, clients, and menus are
+answered Hub-authoritatively there — the Hub owns that state and reads it back
+directly. Display facts — recent events, errors, display info, theme, window
+settings, screenshot, and ping — are proxied over luxd's single bounded
+connection to the display, where a display-side `QueryRouter`
+(`display/query_dispatcher.py`) serves the render-side handlers that touch
+ImGui state. That routing is implementation detail. The architectural point
+that outlives it: Lux exposes a stable inspection surface for verification.

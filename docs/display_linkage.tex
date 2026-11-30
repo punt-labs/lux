@@ -8,13 +8,10 @@
 % HubReplicator (the content sender) and DisplayLiveness (the cheap,
 % frequent prober) -- coordinated by one shared reconnect signal.
 %
-% Models the DESIGN in
-% docs/architecture/display-presence-demand-driven.md, sections 4
-% (DisplayLinkage), 6.1 (the three-way cycle outcome), 6.2 (the two
-% independently-tuned backoff curves), 6.3 (the interruptible wait,
-% coordinated through ClientRegistry._reconnected and NOT holding
-% ClientRegistry._lock across it), and 6.4 (DisplayLiveness's two-speed
-% pacing).  It does not re-model the single-writer send/reap/reconnect/menu
+% Models DisplayLinkage, the three-way cycle outcome, the two
+% independently-tuned backoff curves, the interruptible wait (coordinated
+% through ClientRegistry._reconnected and NOT holding ClientRegistry._lock
+% across it), and DisplayLiveness's two-speed pacing.  It does not re-model the single-writer send/reap/reconnect/menu
 % discipline that docs/hub_replicator.tex already proves for one worker
 % against one display; see the note below on why this is a separate
 % specification rather than an extension of that one.
@@ -48,7 +45,7 @@ Closing the Lux window used to black-hole content: an idle, no-display Hub
 retried at a fixed, tight cadence forever, because the code could not tell
 ``no display has ever been connected'' apart from ``a connected display just
 misbehaved,'' and both conditions advanced the same short backoff.  The
-corrected design (\texttt{docs/architecture/display-presence-demand-driven.md})
+corrected design
 holds content safely in \texttt{HubDisplay} (unchanged), reconciles it the
 moment a display connects (unchanged, DES-068), and fixes the one thing that
 was actually broken: the retry \emph{cadence} when nothing is connected at
@@ -76,10 +73,7 @@ fresh, narrower specification --- cross-referencing
 \texttt{hub\_replicator.tex} for the reconciliation hook it already models
 (\texttt{Ensure}/\texttt{Remark}/\texttt{Reconn}'s re-mark, the concrete
 counterpart of this design's DES-068 connect-success reconcile) --- is more
-faithful to what changed and leaves the existing proof untouched.  (The
-mission brief cites this as ``\S10 item 13''; the design document's own
-numbering makes it item 13's cross-reference to item 11, the test list ---
-noted here since the two numbers do not otherwise agree.)
+faithful to what changed and leaves the existing proof untouched.
 
 \paragraph{Scope.} This model covers the connect/disconnect/backoff
 mechanism newly introduced by the design: \texttt{DisplayLinkage} as an
@@ -131,7 +125,7 @@ model's scope by construction, not by oversight, and an implementer
 reviewing the real \texttt{wait\_for\_reconnect} body should confirm that
 bound holds of the shipped code.
 
-Eight properties, drawn directly from \S12 of the design document, must hold
+Eight properties must hold
 across every interleaving of the two actors and the content-owning agents:
 
 \begin{description}

@@ -1,119 +1,95 @@
-# Terminal session lifecycle, namespace and menu
+# Terminal session lifecycle
 
-Status: ratified, revised by DES-103; the daemon unit it describes is
-implemented (PL-1217; epic PL-1213).
+Status: implemented; governed by DES-106 (the daemon's sessions) and DES-109
+(what a frame's × does).
 Formal model: [`docs/terminal_lifecycle.tex`](../terminal_lifecycle.tex), with
 four fidelity variants beside it.
 
 ## Abstract
 
 A terminal is a program held by `luxd-pty`, shown by a Hub scene, painted by a
-Display replica. Today nothing connects the three lifetimes: after `exit` the
-daemon's session is dead, the scene stays, and the Display's replica is cached
-forever by name. This document makes the lifecycle one state machine with one
-owner per transition, makes exit remove the session and its frame, makes
-"attach" mean resume only, and shows that N terminals on M hosts need no new
-menu and almost no new mechanism.
+Display replica. This document says which process owns each part of that life
+and what happens at each step, from the menu click that starts a shell to the
+removal of its window.
 
 ## Decisions consulted
 
 | ADR | How this design uses it |
 |---|---|
-| DES-022 | Frames and the World menu are the user's workspace; terminals are frames. Unchanged. |
-| DES-037 | Model style: z-spec, ProB, fidelity variant. Followed. |
-| DES-056 | A frame dies with its scene. Exit removes the scene, so the frame goes. Relied on. |
-| DES-058 | A menu item is a session's callback. Kept: the menu gets two static callbacks, nothing per-session. |
-| DES-059 | One menu model, two projections. Unchanged; no second menu source. |
-| DES-061 | Menu entries are push-reachable. The helper holds a listen leg; "New terminal" stays under 100 ms because creation is a local socket call. |
-| DES-063 | Applet species. Amended: the terminal helper is a machine-global applet that owns many scenes, created and removed at runtime. |
-| DES-064 | Clients menu. Amended: the helper's submenu is named for its host, not `luxd-pty`. |
-| DES-067 | Not affected (helper is kind `app`, no session pid). |
-| DES-086 | Scene and frame ids are connection-scoped, so two hosts' helpers cannot alias even with equal ids. |
-| DES-088 | Frame close is a visibility the user owns. Relied on: hiding a terminal does not end it. |
-| DES-099 | A repeat click must not no-op. "New terminal" always creates, so it carries no `frame_id`; each terminal has its own frame id. |
-| DES-100 | Frame titles read `<roster name> :: <title>`. With the helper named for the host, a terminal reads `pembroke :: Terminal 3`. |
-| DES-101 | Not affected. |
-| DES-107 | The Hub relays terminal commands to the helper and returns the reply; section 1 states what the Hub holds. |
-
-Supersedes commit `9fb923b7` (respawn on reattach): respawn in the attach path
-is exactly the silent swap that invariant I2 forbids.
+| DES-022 | Frames and the World menu are the user's workspace; terminals are frames. |
+| DES-037 | Model style: z-spec, ProB, fidelity variant. |
+| DES-056 | A frame dies with its scene. Exit removes the scene, so the frame goes. |
+| DES-058 | A menu item is a session's callback. The menu has one entry, `New terminal`. |
+| DES-059 | One menu model, two projections. No second menu source. |
+| DES-061 | Menu entries are push-reachable: the helper holds a listen leg. |
+| DES-099 | A repeat click must not no-op. `New terminal` registers no `frame_id`, so each click creates a fresh session and window. |
+| DES-106 | The daemon holds many sessions; `new` creates and `attach` resumes. |
+| DES-109 | Dock (–) is a local Display action; × runs the frame's declared end action through the Hub. |
 
 ## 1. Who owns what
 
 | Process | Owns |
 |---|---|
 | `luxd-pty` | Shells, session ids, labels, the state of each session, removal. |
-| Terminal helper (child of `luxd-pty`, a Hub client) | The Hub scenes and frames for terminals; the menu entries; the manager scene. Never touches a PTY. |
-| Hub | Stores the helper's scenes; delivers clicks; carries a terminal command from a caller to the helper and the helper's reply back (DES-107). Holds no terminal state: no session, id, label, launcher or list. |
+| Terminal helper (child of `luxd-pty`, a Hub client named `luxd-pty`) | The `New terminal` menu entry and the Hub scenes for terminal windows. Never touches a PTY. |
+| Hub | Stores the helper's scenes and delivers clicks. Holds no terminal state: no session, id or label. |
 | Display | One replica per terminal element. Never creates a session. |
 
 The helper is a *client* of its daemon, over the same local socket the Display
-uses, authenticated by same-user peer credentials.
-
-The Hub's part in a command is a relay. The helper registers the service
-`terminal` for its host. A caller's `new`, `ls`, `open`, `rename`, `kill` or
-launcher request is checked against its typed shape, sent to the helper over
-the helper's listen leg, and the helper's reply or refusal is returned. The
-helper asks its daemon; the daemon decides, including whether
-`allow_runtime_launchers` permits a launcher to be added. If the helper does
-not answer, the caller gets `timeout`, `provider_lost` or
-`provider_unavailable`, and no terminal state changes in the Hub, because it
-holds none. The relay core knows only a service name, an operation name and an
-opaque payload; the typed terminal request and reply shapes live in the
-`commands/` front door that DES-087 requires on every surface.
+uses, authenticated by same-user peer credentials. The Display reads terminal
+bytes straight from the daemon; the Hub carries scenes, not the stream.
 
 ## 2. Identity
 
-A session has an **id** and an optional **label**.
+A session has an **id** and a **label**.
 
 - The id is daemon-assigned and opaque: `t<boot>.<n>`, `boot` a random value
   fixed at daemon start, `n` a counter. An id is never reused, not even after a
-  daemon restart. It plays the role of `SHELL` in the model. The existing
-  session-name regex already admits it.
-- The label is what a person calls it: `work`, or `Terminal 3` by default.
-  Labels are unique among live sessions on a host. This is the operator's
-  "a name maps to at most one live shell per host", enforced where the shell
-  lives.
-- Every scene element, every `attach`, every replica is keyed by **id**.
-  Resolving a label to an id happens once, in the helper or CLI, at the moment
-  a person types it. After that a stale reference cannot name a different shell.
+  daemon restart.
+- The label is what a person calls the session, `Terminal <n>` by default.
+  Labels are unique among live sessions on the daemon.
+- Every scene element, every `attach`, every replica is keyed by the **id**, so
+  a stale reference cannot name a different shell.
 
 ## 3. State machine
 
-Session states in the daemon: `running` and `exited`, then removed. (The
-existing `failed` and `closed` states are internal cleanup states and stay.)
+Session states in the daemon: `running` and `exited`, then removed. (`failed`
+and `closed` are internal cleanup states.)
 
 | Transition | Trigger | Owner | Effect | Who learns, and how |
 |---|---|---|---|---|
-| new | `new` request (menu click, CLI, manager scene) | daemon | Spawn shell, assign id, register label. Fails if the label is live or the limit (16) is reached. | Watchers get `created`. The requester gets the id in the reply. |
-| show | `created` event | helper | Install scene `terminal-<id>` in frame `terminal-<id>`. | Hub pushes the scene; Display builds a replica and attaches. |
-| resume | Display (re)attaches by id | daemon | Attach a viewer to the running session; send snapshot. Refuses an unknown id. Never spawns. | Failure is non-retryable: the replica shows `unknown session` and stays until its scene goes. |
-| exit | shell ends, or `kill` | daemon | State `exited`; every viewer gets `CLOSE{reason: exited}`; watchers get `ended`. | Replica goes `EXITED` (today's behavior); helper acts next row. |
-| remove frame | `ended` event | helper | Clear scene `terminal-<id>`; DES-056 removes the frame. | Hub pushes the removal; Display drops the replica (section 5). |
-| remove session | every viewer has been sent `CLOSE` (or has gone) | daemon | Delete from the session map; the label is free. Does not wait for the helper. | Nobody needs to learn: the id is dead. |
-| hide | user clicks the frame close | Display | Visibility only (DES-088). The replica and the session stay. | None; the Windows menu lists the hidden frame. |
-| reopen | Windows menu, or manager scene `Open` | Display / helper | `raise_frame`. | None. |
-| viewer reconnect | socket drops and returns | Display | Replica goes `DISCONNECTED`, then re-attaches by id; if the session is gone, it fails as in resume. | Status line. |
-| watch lost | helper's watch socket drops or overflows | helper | Re-dial; reconcile (below). | None. |
-| daemon restart | supervisor | daemon, helper | Every shell the restart can end ends (SIGHUP, then SIGKILL to the shell's process group after a grace period); a shell that survives SIGKILL, such as a process in uninterruptible I/O, keeps running, and the daemon logs its pid and token and exits with a failure status (DES-107). New boot value. The helper restarts with the daemon. | Replicas go `DISCONNECTED`, then fail on re-attach (`unknown session`). Departure/lease expiry (30 s) releases old ownership but does not remove frames; old-instance removal is an implementation gap (section 7). |
+| new | A click on `New terminal` (a `new` request) | daemon | Spawn the login shell, assign an id and label. Fails when the daemon already holds 16 sessions or the label is live. | Watchers get `created`. The helper gets the id in the reply. |
+| show | `created` event | helper | Install scene `terminal-<id>`, titled with the label; the frame has the same id. | Hub pushes the scene; Display builds a replica and attaches. |
+| resume | Display (re)attaches by id | daemon | Attach a viewer to the running session; send a snapshot. Refuses an unknown, exited or failed id. Never spawns. | A refusal is not retried: the replica shows the failure until its scene goes. |
+| exit | The shell ends, or `kill` | daemon | State `exited`; every viewer gets `CLOSE{reason: exited}`; watchers get `ended`. | Replica goes `EXITED`; the helper acts next. |
+| remove window | `ended` event | helper | Clear scene `terminal-<id>`; DES-056 removes the frame. | Hub pushes the removal; the Display drops the replica (section 5). |
+| remove session | Every viewer has been sent `CLOSE`, or has gone, or 30 s have passed | daemon | Delete from the session map; the label is free. Does not wait for the helper. | Nobody needs to learn: the id is dead. |
+| dock | The user clicks – on the frame | Display | The frame is `DOCKED` instead of `ON_SCREEN`. Local; the Hub never hears of it, and content is untouched. | None. |
+| × | The user clicks × on the frame | Display, Hub | The Display sends the frame-end event to the Hub, which runs the frame's declared end action. A terminal window declares none, so the Hub removes the scene. The shell keeps running. | The Hub pushes the removal; the Display drops the replica. |
+| viewer reconnect | The socket drops and returns | Display | Replica goes `DISCONNECTED`, then re-attaches by id; if the session is gone it fails as in resume. | Status line. |
+| watch lost | The helper's watch socket drops or overflows | helper | Re-dial; reconcile (below). | None. |
+| Hub restart | The Hub loses its scenes | helper | Reconcile against the daemon's list. | Windows of running sessions reappear. |
+| daemon restart | supervisor | daemon, helper | Every shell the restart can end ends (SIGHUP, then SIGKILL to the shell's process group after a grace period). A shell that survives SIGKILL, such as a process in uninterruptible I/O, keeps running; the daemon logs its pid and exits with a failure status. New boot value. The helper restarts with the daemon. | Replicas go `DISCONNECTED`, then fail on re-attach (`unknown session`). |
 
-**Reconcile (`HelperList`, then `HelperSync`).** On every connect of the watch
-socket, and after every overflow, the helper sends `list` only after the daemon
-acknowledges its `watch` subscription, not merely after the socket connects.
-This subscription barrier prevents an exit between connect and subscribe from
-being missed. It buffers events while acquiring and applying the list.
-`HelperList` records a snapshot of the running sessions; creations and exits
-can occur before `HelperSync` applies it. Application adds buffered creations
-and removes buffered exits from that snapshot, releasing replicas whose scenes
-are gone or changed. An exit wins over a creation for the same id. The list is
-the authority at acquisition, not a live read at application; buffered events
-bring it up to date. Watch loss invalidates a pending snapshot and requires
-another reconcile. This is why a lost event cannot strand a frame.
+The shell does not end when its window's × is clicked. Making × end the shell
+needs the owner-declared end action of DES-109 (`end_action: owner`), which the
+terminal helper does not yet declare.
 
-**The watch.** A new control request `watch` turns a connection into an event
-subscriber. The daemon queues `created` and `ended` events per watcher with a
-bounded queue; overflow drops the watcher, which re-dials and reconciles. No
-event carries content, only `{event, session, label}`.
+**Reconcile.** On every connect of the watch socket, and after every overflow,
+the helper sends `list` only after the daemon acknowledges its `watch`
+subscription, not merely after the socket connects. This barrier prevents an
+exit between connect and subscribe from being missed. The helper buffers events
+while it acquires and applies the list. The list is a snapshot of the running
+sessions; applying it adds buffered creations and removes buffered exits, and an
+exit wins over a creation for the same id. Watch loss invalidates a pending
+snapshot and requires another reconcile. This is why a lost event cannot strand
+a window.
+
+**The watch.** A `watch` request turns a connection into an event subscriber.
+The daemon queues `created` and `ended` events per watcher in a bounded queue;
+overflow drops the watcher, which re-dials and reconciles. An event carries no
+content, only `{event, session, label}`. A watching connection cannot attach,
+and a connection with viewers cannot watch.
 
 ### Invariants
 
@@ -128,210 +104,47 @@ Numbers match the model.
   vanished id until its stream drops. This is allowed. What is not allowed is an
   exit leaving it, which `remove session` prevents by sending `CLOSE` first.
 - **I5.** No deadlock.
-- **I6.** No cached replica of a dead shell shadows a scene that names a live one. Ids are never reused and a replica is released when its element goes (section 5).
+- **I6.** No cached replica of a dead shell shadows a scene that names a live
+  one. Ids are never reused and a replica is released when its element goes
+  (section 5).
 
-## 4. Namespace and menu
-
-### Hosts
-
-Each `luxd-pty` generates a unique daemon instance id at startup and reports
-it in hello/list responses. Its helper includes that instance id in its Hub
-identity, alongside `kind=app` and `name=<host label>`, so distinct daemons get
-distinct connection ids even when their host labels match. The label is
-display-only: the Clients submenu name and frame-title prefix.
-
-Increment 2 must add the instance id to `ClientIdentity`, carry it through
-`ClientHeaders` serialization/parsing, and include it among the fields hashed
-by `ConnectionSeed` (`connection_identity.py`); declaration alone is not enough.
-Today that seed hashes `kind`, `name`, `host`, `repo` and `agent`.
-The helper uses REST for menu registration and scene writes (`LuxClient`)
-and the WebSocket `/ws` listen leg for callbacks, events and renewal
-(`LuxHubClient`), not MCP. Both legs must carry the same instance field:
-`RestCaller` and `HubListenTransport` already share `ConnectionSeed`.
-
-```text
-Clients
-  pembroke            <- helper of the luxd-pty on pembroke
-    New terminal
-    Terminals
-  local-mac           <- helper of the local luxd-pty
-    New terminal
-    Terminals
-```
-
-No new menu, no Hosts menu. DES-064's collision numbering can show
-`pembroke` and `pembroke (2)` only once the instance-bearing identities
-distinguish those connections; the shared label alone does not do that.
-The host label defaults to the machine hostname and is
-overridable (`LUX_PTY_HOST`). The frame title falls out of DES-100:
-`pembroke :: Terminal 3`.
-
-### Scenes and frames
+## 4. Scenes and menu
 
 | Thing | Value |
 |---|---|
-| scene id | `terminal-<id>` (stored as `<connection>\x1f<id>` per DES-086) |
+| scene id | `terminal-<id>` |
 | frame id | `terminal-<id>` |
-| element | `terminal` with `session=<id>`, and from increment 3 `host=<daemon instance id>` |
+| element | `terminal` with `session=<id>` |
 | title | the session label |
-| manager scene id | `terminals` (one per helper) |
 
-One terminal, one scene, one frame. `New terminal` registers no `frame_id`
-(DES-099): each click makes a fresh frame.
-
-### The `Terminals` manager
-
-A Hub-rendered table, one row per live session of that host: label, state,
-`Open` (raises the frame), `Close` (kills the session). The buttons publish
-topics (`terminal.open`, `terminal.close`, payload `{host, session}`, where
-`host` is the daemon instance id) that the
-helper subscribes to; the helper acts. This is the only place a user sees all
-sessions, including any whose frame is hidden, and the only UI path to `kill`.
-The table is rebuilt from the same list the helper reconciles from.
-
-### Hosts across daemons (increment 3)
-
-The element gains `host: str`, carrying the daemon instance id, never the host
-label (`""` selects the configured local daemon instance). The Display holds
-one `RemotePool` per instance, built from a Display-side map
-`daemon instance id -> socket path`
-(config file; the Hub never sends a path to the Display, since that would let
-the Hub name an arbitrary socket for the Display to connect to). Replica key is
-`(instance, session)`. A restart generates a new instance id; routing must
-learn that id rather than treating an old instance as the new daemon.
-Session ids are per-daemon and scenes are per-connection. These are design
-contracts for the later units, not wire-type changes in this PR.
+One terminal, one scene, one frame. The menu is the Clients menu's entry for
+the helper's identity, `luxd-pty`, holding one item, `New terminal`. The helper
+uses REST for menu registration and scene writes (`LuxClient`) and the
+WebSocket `/ws` listen leg for callbacks (`LuxHubClient`), not MCP. It
+registers the entry again after every handshake.
 
 ## 5. How the Display learns
 
-Today it learns only the stream's `CLOSE`. Two additions:
+The Display learns of an exit from the stream's `CLOSE` and then from the scene
+removal that follows `ended`. When a terminal element leaves the Display's
+scene replica, the pool releases its replica (`RemotePool.retain_only`), so a
+replica lives exactly as long as an element names it. When no replica is left,
+the idle connection to the daemon is closed, which frees every viewer bound to
+it. A replica in a terminal phase (`FAILED`, `CLOSED`) keeps its status on
+screen until its element goes; re-attaching is a new scene's job, never a retry
+loop's.
 
-1. The scene removal that follows `ended` is the signal. When a terminal
-   element leaves the Display's scene replica, the replica calls
-   `RemoteSessions.release(session)`, which closes and forgets the
-   `RemoteSession`. The pool is no longer immortal: a replica lives exactly as
-   long as an element names it.
-2. `RemotePool.get` stops resurrecting a cached replica in a terminal phase
-   (`FAILED`, `CLOSED`) for an element that is still present. It keeps the
-   failure status on screen. Re-attaching is a new scene's job, never a retry
-   loop's.
+A docked frame keeps its replica attached, so a live session keeps streaming
+and keeps its scrollback.
 
-A hidden (closed-by-user) frame keeps its replica attached; a live session
-keeps streaming and keeps its scrollback.
+## 6. Daemon CLI
 
-## 6. Daemon CLI against terminal CLI (PL-1219)
+`lux terminal install | uninstall | restart | status` manage the daemon on this
+machine. `install` registers and starts it with the supervisor; `uninstall`
+stops it and ends its shells; `restart` ends its shells; `status` reads state
+and starts nothing. There is no command to list or end single sessions.
 
-Mirror `lux hub` / `luxd-hub` and `lux display` / `luxd-display`:
-
-- `lux pty install | uninstall | start | stop | restart | status | doctor` —
-  the daemon, on this machine.
-- `lux terminal new [--label L] [--host H] | ls | open <label-or-id> | kill <label-or-id>` —
-  sessions.
-
-`lux terminal enable | disable | restart | status` are removed, not aliased
-(no shims on any surface). `install` replaces `enable` and `uninstall` replaces
-`disable`. `status` splits: `lux pty status` reports the daemon;
-`lux terminal ls` reports sessions.
-
-## 7. Increment 1 write set (PL-1214)
-
-The three code units are independent after the wire types land; run them in
-parallel worktrees.
-
-**Wire (first, small).** `wire/stream/new_request.py` holds `NewRequest`
-(label, launcher, cols, rows). It names a launcher and carries no command line
-(DES-103 decision 9); `wire/stream/launcher_name.py` validates the name.
-`wire/stream/session_events.py` holds `WatchRequest` and `SessionEvent`
-(frozen dataclasses, `to_dict` / `from_dict`). `wire/stream/control.py`
-registers the codecs.
-`AttachRequest` keeps its shape; its meaning becomes resume-only.
-
-**Daemon unit.**
-
-- `pty/core.py`: `acquire` is deleted. In its place `create(NewRequest)` and
-  `attach(id)`. The respawn branch goes.
-- New `pty/session_ids.py`: `SessionIds` (boot value plus counter, produces
-  ids).
-- New `pty/session_labels.py`: `SessionLabels` (uniqueness among live
-  sessions).
-- New `pty/session_watchers.py`: `SessionWatchers` (subscribed peers, bounded
-  queues, overflow drops).
-- New `pty/exited_sessions.py`: `ExitedSessions` (removes an exited session
-  once every binding has been sent `CLOSE`).
-- `pty/control_dispatch.py`: handles `new` and `watch`; attach no longer
-  creates.
-- `pty/stream_output.py`: calls `ExitedSessions` after a flush.
-- `pty/session.py` and `pty/session_state.py`: carry `label`; `describe()`
-  returns it.
-
-**Helper unit.**
-
-- New `pty/daemon_client.py`: `DaemonClient` (new, list, kill, watch over
-  `TerminalConnection`).
-- New `pty/session_watch.py`: `SessionWatch` (watch loop, reconnect, reconcile).
-- New `pty/terminal_scenes.py`: `TerminalScenes` (builds the `RenderRequest`
-  for one session, the scene id, frame id).
-- New `pty/terminal_manager.py`: `TerminalManager` (the `Terminals` table and
-  its button topics).
-- `pty/menu_projection.py`: shrinks to registering `New terminal` and
-  `Terminals`, and routing clicks; the hard-coded `luxd-pty-terminal` goes.
-- `pty/menu_clients.py`: identity name becomes the host label (new
-  `pty/host_label.py`, `HostLabel`).
-- `pty/menu_listener.py`: wires the watch.
-
-**Display unit.**
-
-- `display/terminal/remote_pool.py`: `release(name)`; terminal-phase replicas
-  are not resurrected.
-- `display/terminal/remote_sessions.py`: facade for `release`.
-- The scene replica's element-removal path (`display/replica/scene_replica.py`,
-  `scene_index.py`, `frame_book.py` forget paths) calls the release for
-  terminal elements. The implementer picks the one seam; it must cover scene
-  clear, frame dispose and replace.
-
-**Tests (written first; each fails on today's code).**
-
-- `tests/pty/test_core_lifecycle.py`: new, resume, unknown id refused, exit
-  removes after `CLOSE`, label unique, id never reused, limit.
-- `tests/pty/test_session_watchers.py`: events, overflow drops the watcher.
-- `tests/pty/test_session_watch_reconcile.py`: lost events then sync equals
-  the daemon's list.
-- `tests/pty/test_exit_removes_frame.py`: a real `luxd-pty` and a stub Hub;
-  `exit` leaves no scene (this is the user's reported defect, end to end).
-- `tests/display/terminal/test_remote_pool_release.py`: element removed means
-  replica released; a hidden frame keeps its replica.
-- Two regression tests replaying the model's fidelity traces (section 8).
-- The existing respawn-on-reattach tests are replaced, not kept.
-
-After a daemon restart, the new instance has a different helper connection id.
-`HubSceneWriter.clear` only removes elements owned by the caller, so the new
-helper's first reconcile cannot clear the old instance's frames. Today a
-WebSocket disconnect detaches the listen leg but retains the session lease;
-explicit departure or expiry of the helper's 30 s lease runs
-`ClientLifecycle.depart`/`depart_lapsed` and releases ownership, registry,
-callbacks and subscriptions. **That cleanup does not remove scenes or frames**:
-`OwnerTracker.release_all` discards ownership records and leaves elements
-installed (`hub/lifecycle.py`). Actual removal needs an explicit
-element removal or unowned-claim reclaim; neither is performed by the new
-helper's owner-scoped clear. Automatic removal of old-instance terminal
-frames therefore remains an implementation gap, not a guarantee of lease
-expiry or first reconcile. The later lifecycle unit must resolve it without
-aliasing instance identities.
-
-Increment 2 adds the daemon instance id (generated at daemon start and reported
-in hello/list), includes it in the helper's Hub identity, and extends
-`wire/model/client_identity.py`, `wire/model/identity_headers.py` (both directions), and
-`connection_identity.py`'s hashed fields so REST and WebSocket listen resolve
-the same instance-aware connection id. It adds the display-only host label
-and tests: two otherwise identical, same-labelled declarations with different
-instance ids yield distinct `ConnectionSeed` ids; the same instance round-trips
-over REST and WebSocket to the same id, and separate connections receive
-numbered Clients submenus. Increment 3 adds the
-instance-valued `host` field to the element, the Display's instance-to-socket
-map and per-instance pools, `(instance, session)` replica keys, and a
-same-labelled second-daemon routing test. The host label never keys routing.
-
-## 8. Formal model
+## 7. Formal model
 
 [`docs/terminal_lifecycle.tex`](../terminal_lifecycle.tex). Reproduce every
 result with `scripts/verify_terminal_model.sh` from the repo root (it runs fuzz
@@ -351,7 +164,7 @@ handlers wait until replay completes; daemon operations remain enabled.
 `HelperSubscribe` sends the request, `HelperWatchAck` acknowledges it, and
 only `wacked` buffers daemon events and enables `HelperList`. Initialization,
 watch loss and daemon restart require subscription and acknowledgment before
-listing again. The model covers one daemon, not cross-host/instance routing.
+listing again. The model covers one daemon.
 `stalled` holds the names of sessions that have a viewer which has stopped
 taking output. `ViewerStalls` adds a name. `DaemonRemove` refuses a stalled
 name, because CLOSE follows a viewer's last byte and cannot be sent while the
@@ -364,7 +177,6 @@ restart clears `stalled`.
 `ReplicaAttach` requires a running shell, and `ReplicaRefused` covers exited
 shells as well as absent or mismatched ids. `HelperLoseEvents` cannot fire
 when the watch is already lost and both event sets are empty.
-The intact model has 10278 states at set size 2 and no deadlock.
 
 Goals, each an unreachable bad state in the intact model:
 
@@ -394,44 +206,27 @@ atomically in this model. It catches an orphan without waiting for name reuse;
 
 | Variant | Removes | Goal reached |
 |---|---|---|
-| `terminal_lifecycle_cache_leak_buggy.tex` | Replica release, and the never-reuse guard | I6 (the operator's "exit, then nothing ever") and I8 |
+| `terminal_lifecycle_cache_leak_buggy.tex` | Replica release, and the never-reuse guard | I6 and I8 |
 | `terminal_lifecycle_exit_leak_buggy.tex` | Helper clears scene on `ended` | I1 |
 | `terminal_lifecycle_swap_buggy.tex` | Resume checks the shell, and the never-reuse guard | I2 and I6 |
 | `terminal_lifecycle_no_deadline_buggy.tex` | `FinishDeadline` (its guard is false) | L1 |
 
-Results from the last run: intact model, I1/I2/I3/I6/I7/I8 not found over all 10278
-states; L1 holds. Cache-leak I6 and I8 found; exit-leak I1 found; swap I2 and I6 found.
-No-deadline L1 fails: `DaemonNew`, `ShellExit`, `ViewerStalls` reach an exited
-session held by a stalled viewer with no transition that releases it, so a
-stalled viewer pins the session and its slot forever.
-I7 is also not found on all four fidelity variants. A local, uncommitted
-mutation that omits `createdEv` from `HelperSync` reaches I7: acquire an empty
-list, create a session, then apply the list without its buffered creation.
-A second local mutation removing the acknowledgment guard from `HelperList`
-also reaches I7: list before subscribing, create sessions without event
-buffering, then apply the stale snapshot.
-Deadlock check clean on all five files. State counts to the goal vary with
-search order.
-
-The latest cache-leak counterexample ends with an attached replica of `(n,s1)`:
-`HelperLoseEvents`, `HelperSubscribe`, `HelperWatchAck`, `HelperList`,
-`ShellExit(n)`, `ReplicaEnds(n,s1)`, `HelperSync` (scene cleared, replica
-kept), then `HelperLoseEvents`, `HelperSubscribe`, `HelperWatchAck`,
-`HelperList` (empty snapshot), `DaemonRemove(n)`, `DaemonNew(n,s2)`,
-`HelperSync` (buffered creation installs the new scene, old replica kept).
-The scene names a running shell and the
-cached replica of the dead one is still keyed to the name, so the Display
-shows the dead screen and never re-attaches. Today the name is the constant
-`luxd-pty-terminal`, so every second terminal reproduces it without a restart.
-The design closes it two ways, and the model needs both: ids are never reused
-(the `used` guard), and a replica is released when its element leaves the
-scene (section 5).
+The intact model reaches none of I1, I2, I3, I6, I7 and I8 and satisfies L1; each
+variant reaches its goal; the deadlock check is clean on all five files. The
+cache-leak variant shows why both halves of the design are needed: if a replica
+is kept after its scene is cleared and a name is reused, the scene names a
+running shell while the cached replica of the dead one is still keyed to the
+name, so the Display shows the dead screen and never re-attaches. Ids are never
+reused (the `used` guard), and a replica is released when its element leaves the
+scene (section 5). The no-deadline variant shows that without `FinishDeadline`
+a stalled viewer pins an exited session and its slot forever.
 
 Limits: `DaemonRemove`'s guards (no `ready` replica, no stalled viewer)
 abstract "`CLOSE` has been delivered to every viewer"; the daemon cannot see
 replica phase, it sees its own bindings. The model has one stalled flag per
-session, not one per viewer, and the 30 s grace is a guard, not a clock. The macOS child reap and the PTY itself are outside the
-model. Re-run the checks when the lifecycle code changes.
+session, not one per viewer, and the 30 s grace is a guard, not a clock. The
+macOS child reap and the PTY itself are outside the model. Re-run the checks
+when the lifecycle code changes.
 
 ### Releasing a replica on the shared connection
 
@@ -441,20 +236,19 @@ frames and attach replies in flight in one ordered stream. Its goals: R1, no
 unreleased replica is ever dropped because of a frame for another channel
 (`collateral/={}`); R2, no connection error at all (`health=failed`); and
 deadlock freedom. The intact model (released-channel memory, cancelled-attach
-memory, and a late attach reply that also marks its channel released) has 1194
-states and reaches neither goal. Three buggy variants reach both: no
+memory, and a late attach reply that also marks its channel released) reaches
+neither goal. Three buggy variants reach both: no
 released-channel memory (`terminal_release_channel_buggy.tex`), no
 cancelled-attach memory (`terminal_release_attach_buggy.tex`), and a late reply
 that closes the channel but does not remember it as released
-(`terminal_release_late_reply_buggy.tex`). The last is the first revision of
-the fix: the daemon queues snapshot data behind the attach reply, so those
-frames reach the Display after the late reply was consumed. Reproduce with
-`scripts/verify_terminal_model.sh`.
+(`terminal_release_late_reply_buggy.tex`). The daemon queues snapshot data
+behind the attach reply, so those frames reach the Display after a late reply
+was consumed. Reproduce with `scripts/verify_terminal_model.sh`.
 
 [`docs/terminal_reopen.tex`](../terminal_reopen.tex) adds the attach request
 queue, the daemon's one-viewer-per-session rule (`ViewerBindings.add`
 rejects a second attach of a name on a peer, non-retryably) and the idle
-pump, at set size 3. Goals: F, no replica ends stuck `failed` (a reopened
+pump. Goals: F, no replica ends stuck `failed` (a reopened
 name rejected as a duplicate while a cancelled attach for it is unanswered);
 O, no daemon viewer binding survives quiescence (last release with an
 unsent attach); C, no collateral disconnect; D, deadlock freedom. The
@@ -462,30 +256,4 @@ design the model proves safe closes the connection when the last replica is
 released, and holds a reopened name's attach back until the reply to its
 cancelled attach is read. Each measure alone fails: closing the idle
 connection alone reaches F, deferral alone reaches O, retrying the duplicate
-rejection alone reaches O, and the committed code reaches both.
-
-## 9. Working answers to the operator questions
-
-The design proceeds on these working answers, with Jim's explicit
-same-named-host decision recorded in item 2.
-
-1. **Frame close box hides the terminal.** The session lives and the Windows
-   menu reopens it (DES-088; tmux detach). The `Terminals` manager holds the
-   only kill, so one stray click cannot end a long job.
-2. **Hosts are Clients submenus named for the host**, not a new `Hosts` menu.
-   A second menu source is the divergence DES-059 exists to prevent.
-   Jim's decision: a unique daemon instance id distinguishes helper Hub
-   identities and keys Display socket routing and replicas; host labels are
-   display-only, including when two daemons share the same label.
-3. **After a Hub restart every running session's frame reappears.** The user
-   closes the ones they do not want. The alternative leaves a running shell
-   with no window.
-
-No question is asked about sequencing, CLI verb names, id format, wire shapes
-or module layout; those are decided above.
-
-## 10. ADR
-
-DES-106 in `DESIGN.md` records the daemon side of sections 2, 3 and 5. DES-103
-records the menu, naming, launcher and window decisions that revise sections 4
-and 6.
+rejection alone reaches O, and the code's design, both measures together, reaches neither.

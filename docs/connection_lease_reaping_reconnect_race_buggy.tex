@@ -1,9 +1,8 @@
 %
 % connection_lease_reaping_reconnect_race_buggy.tex
 %
-% FIDELITY CONTROL for round 3's Connect/Renew mutual-exclusion fix
-% (design document docs/architecture/lease-reap-cascade.md Section 4),
-% not the design. Changes only Connect and Renew: both drop the
+% FIDELITY CONTROL for the Connect/Renew mutual-exclusion guard, not the
+% design. Changes only Connect and Renew: both drop the
 % cascadeFor = {} guard the fixed spec adds, while every other schema --
 % including the TimedReapBegin/TimedReapEnd split itself -- is identical
 % to the fixed spec. This is the real-code counterpart of
@@ -39,10 +38,9 @@
 \section{Introduction}
 % ============================================================
 
-This is the fidelity control for the register\_client-vs-reap hazard
-\texttt{docs/architecture/lease-reap-cascade.md} Section~4 reports, and
-for the \texttt{Connect}/\texttt{Renew} mutual-exclusion fix
-\texttt{docs/connection\_lease\_reaping.tex} adds to close it. It removes
+This is the fidelity control for the register\_client-vs-reap hazard and
+for the \texttt{Connect}/\texttt{Renew} mutual-exclusion guard
+\texttt{docs/connection\_lease\_reaping.tex} states to close it. It removes
 only the \texttt{$cascadeFor = \emptyset$} guard the fixed spec's
 \texttt{Connect} and \texttt{Renew} carry: real
 \texttt{register\_client}/\texttt{identify\_client} do not take

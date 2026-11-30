@@ -69,5 +69,5 @@ The corrected model finds neither violation.
 Initial native unavailability/retry is integration evidence, not a temporal
 liveness proof in this model. Native resource limits, scheduler fairness,
 long-duration leak/soak, pixel fidelity and broader platform verification remain
-gaps; STEP4-REVIEW.md is the acceptance ledger. Codec tests alone are never
+gaps. Codec tests alone are never
 substituted for socket/process/window evidence.

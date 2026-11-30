@@ -4,80 +4,36 @@
 % A Z specification of the Hub's client-connection lease/reap lifecycle and
 % its coupling to scene and element ownership.
 %
-% REFINEMENT (round 2, bead lux-d84d). Round 1 of this model collapsed every
-% departure into one atomic Reap operation, guarded on the lease having
-% lapsed behind a dead transport. That abstraction type-checked and
-% model-checked clean, and the implementation built from it passed the full
-% suite -- but a four-way review of the shipped code found three ownership-
-% integrity holes the single-Reap abstraction could not see, because the
-% code does not have one departure path: it has three, and only one of them
-% was ever wired to release ownership. This round replaces the single Reap
-% with the code's actual shape -- a non-destructive read, a departure
-% coordinator, and a write path that must renew its own caller before it
-% sweeps anyone else -- and adds the two invariants (I5, I6) that state, in
-% general form, why each hole is now closed.
+% The model has the code's departure shape: a non-destructive Read, a
+% departure coordinator (Depart) reached by a graceful disconnect and by the
+% SDK's idle-reap, a Claim (the ownership-gated write path) that renews its
+% own caller before it sweeps any other lapsed connection, and a TimedReap
+% that discharges a lapsed lease with no other party's activity. TimedReap is
+% split into TimedReapBegin/TimedReapEnd around a cascadeFor flag so that a
+% same-identity reconnect landing inside a reap's cascade window is
+% expressible; Connect and Renew carry a precondition against cascadeFor,
+% the formal counterpart of register_client/identify_client taking the
+% store lock. Depart and Claim need no such split: their atomicity already
+% forecloses the hazard (see the Invariants section).
 %
-% ADDENDUM within round 2: the first cut of this round made every departure
-% pull-based -- discharged only by another connection's Claim or an external
-% Depart signal. The leader ruled that pull-based reaping cannot satisfy the
-% bead's own premise ("the 30s lease exists for this and is NOT firing" --
-% the connection persisted 25.79h with nobody else ever writing or
-% disconnecting it). TimedReap is added below: the same atomic
-% deregister-and-release step, but guarded only on a lapsed lease, so the
-% lease is a genuine background backstop and I1 no longer depends on any
-% other party's activity.
+% Departure clears the full cascade, however triggered: registry membership
+% and scene ownership, the connection's Hub subscriptions and writer binding
+% (Hub.on_disconnect), and its transport-owned sinks (inbox.drop_session, the
+% menu prune). Because ConnectionSeed derives a stable id from a client's
+% declared identity, a same-identity reconnect often reuses the identical
+% CONN value, so an unreleased writer binding would silently block a
+% legitimate reconnect's own ensure_writer call from installing a fresh one.
+% I7 states that departure releases the full cascade; it excludes a
+% connection currently inside its own TimedReapBegin/End window, the model's
+% acknowledgement that nothing can observe a real critical section from the
+% inside.
 %
-% ROUND 3 (bead lux-vvmt). Design: docs/architecture/lease-reap-cascade.md,
-% ratified by the operator. Round 2 modeled one leg of departure --
-% registry membership and scene ownership. The shipped code's departure
-% cascade is wider: a graceful Depart, via lifecycle.py, also drops the
-% connection's Hub subscriptions and writer binding (Hub.on_disconnect)
-% and fires its transport-owned sink (inbox.drop_session); TimedReap and
-% Claim's embedded sweep never reached either leg, so a timer-reaped or
-% swept-aside connection kept its subscriptions, writer binding, and inbox
-% queue forever. Worse, because ConnectionSeed derives a STABLE id from a
-% client's declared identity, a same-identity reconnect often reuses the
-% identical CONN value, so an unreleased writer binding silently blocks a
-% legitimate reconnect's own ensure_writer call from installing a fresh
-% one -- not a leak, a reconnecting client inheriting a stranger's state.
-% This round adds three new state components (hasSubs, hasWriter,
-% inboxNonEmpty) and I7, the general form of "leaving the registry
-% releases the FULL cascade, however triggered." Grounding the fix
-% surfaced a second hazard: register_client/identify_client (Connect/Renew
-% below) do not take the Hub's StoreLock, so a same-identity reconnect can
-% land inside the window between TimedReap's registry removal and its
-% (new) cascade tail, and have its fresh writer binding retroactively
-% wiped out by the stale reap's tail. Closing that hazard needs an
-% explicit mutual-exclusion device this round adds: TimedReap is split
-% into TimedReapBegin/TimedReapEnd around a new cascadeFor flag, and
-% Connect/Renew gain a precondition against it -- the formal counterpart
-% of bringing register_client/identify_client under StoreLock.write().
-% Depart and Claim need no such split: neither is implicated by any
-% reported race, and their existing round-2 atomicity already forecloses
-% one (see the Invariants section's discussion of why the split is scoped
-% to TimedReap alone). I7's statement is scoped accordingly: it excludes
-% a connection currently inside its own TimedReapBegin/End window, which
-% is not a weakening but the model's honest acknowledgement that nothing
-% can observe a real critical section from the inside -- the same
-% reasoning round 2 already gives informally for why no operation here
-% needs to represent being "mid-Depart" or "mid-Claim."
-%
-% Read first (round 3, in addition to the round-2 list below): the design
-% document's own "Read first" grounding at
-% docs/architecture/lease-reap-cascade.md Section 1 and Section 4 --
-% hub/hub_display.py (register_client, identify_client,
-% drop_connection, _depart_lapsed, apply), hub/lifecycle.py
-% (disconnect_connection), hub/hub.py (on_disconnect), and
-% hub/inbox.py (ensure_writer, drop_session).
-%
-% Read first: src/punt_lux/hub/hub_clients.py (HubClientRegistry --
-% named_sessions/live_sessions/repos as READS that must become
-% non-destructive; reap/_sweep_locked; record/_renewed; discard),
-% src/punt_lux/hub/hub_display.py (apply, drop_connection,
-% _reap_and_release), src/punt_lux/hub/owner_tracker.py, and the
-% graceful-departure path src/punt_lux/hub/session_cleanup.py ->
-% src/punt_lux/hub/lifecycle.py's disconnect_connection ->
-% HubDisplay.drop_connection, plus src/punt_lux/hub/session_lease.py.
+% Read first: src/punt_lux/hub/client_lifecycle.py (depart, depart_lapsed),
+% hub_clients.py (HubClientRegistry: named_sessions/live_sessions as
+% non-destructive reads), hub_display.py (apply), owner_tracker.py,
+% departure_cascade.py, lease_reap_sweep.py, hub.py (on_disconnect),
+% inbox.py (ensure_writer, drop_session), lifecycle.py
+% (disconnect_connection), session_cleanup.py, and session_lease.py.
 %
 % Type-check:  fuzz docs/connection_lease_reaping.tex
 % Model-check (see the Verification section for the exact goal predicates):
@@ -261,8 +217,8 @@ This round adds a seventh:
     modeled: no connection outside \texttt{registered}, and not currently
     inside its own \texttt{TimedReapBegin}/\texttt{TimedReapEnd} window,
     still shows a live subscription, a bound writer, or a non-empty
-    inbox. This is what closes the gap Section~1 of the design document
-    names: \texttt{Depart} already reached all four legs of the cascade
+    inbox. This is what keeps the cascade whole:
+    \texttt{Depart} reaches all four legs of the cascade
     via \texttt{lifecycle.py}; \texttt{TimedReap} and \texttt{Claim}'s
     embedded sweep reached only the first two (registry, ownership),
     leaving a timer-reaped or swept-aside connection's subscriptions,
@@ -278,22 +234,19 @@ that already zeroes \texttt{owner} -- textually the same kind of change both
 operations already carry from round 1 to round 2). \texttt{Renew} keeps its
 effect but gains a new guard. \texttt{Activate} is new: it models, as one
 abstract step, an already-connected client subscribing to a topic, having a
-writer bound, or writing to its own inbox -- the design document's own
-framing, "modeled abstractly," since this round's invariant needs only that
+writer bound, or writing to its own inbox -- modeled abstractly, since the
+invariant needs only that
 these three facts can become true, not which topic or which message.
 \texttt{TimedReap} is retired as a single schema and replaced by
 \texttt{TimedReapBegin}/\texttt{TimedReapEnd}, a two-step decomposition of
-what was previously one atomic predicate. This is the one place this round
-deviates from the design document's literal sketch, and the deviation is
-argued in full where \texttt{TimedReapBegin} is introduced below: reproducing
-the register\_client-vs-reap race the design document reports (its
-Section~4) is a mathematical impossibility under an unsplit, fully atomic
+what was previously one atomic predicate. The split is argued in full where \texttt{TimedReapBegin} is introduced below: reproducing
+the register\_client-vs-reap race is a mathematical impossibility under an unsplit, fully atomic
 \texttt{TimedReap}, because a Z operation's guard is evaluated fresh against
 the current state at the moment it is chosen to fire, and \texttt{Connect}
 always renews the lease it touches -- so no ordering of two atomic,
 guard-checked operations can ever place a stale reap decision's effect after
-a fresh reconnect's effect on the same connection. The design document itself
-says as much without naming the consequence: "the two operations' effects
+a fresh reconnect's effect on the same connection. As the cascade
+report put it: "the two operations' effects
 apply out of the order their real-world causes occurred in" is a
 non-sequentially-consistent execution, and a non-sequentially-consistent
 execution cannot be witnessed by any total ordering of whole, atomic steps.
@@ -448,7 +401,7 @@ whole of I4's argument.
 
 Two changes from round 1/2. First, the guard: \texttt{$cascadeFor = \emptyset$}
 is new -- the formal counterpart of bringing \texttt{register\_client} under
-\texttt{StoreLock.write()} (design document Section~4). Second, the effect:
+\texttt{StoreLock.write()}. Second, the effect:
 \texttt{$hasWriter' = hasWriter \oplus \{c? \mapsto fset\}$} models
 \texttt{inbox.ensure\_writer}'s net effect on any (re)connect -- either a
 genuinely fresh writer is bound because none existed, or one already did and
@@ -493,7 +446,7 @@ cannot renew this way either.
 
 One change: the same \texttt{$cascadeFor = \emptyset$} guard \texttt{Connect}
 gains, matching \texttt{identify\_client} joining \texttt{register\_client}
-under \texttt{StoreLock.write()} in the design document's Section~4 fix.
+under \texttt{StoreLock.write()}.
 \texttt{Renew} touches none of the three cascade-leg flags -- an explicit
 \texttt{identify} call is contact, not \texttt{ensure\_writer}, and does not
 by itself bind a writer.
@@ -505,8 +458,8 @@ New in round 3. Models, collapsed into a single step, whatever combination
 of a topic subscription, a writer binding, and an inbox write an ordinary
 connected client performs after connecting -- \texttt{SubscriptionRegistry.subscribe},
 \texttt{Hub.register\_writer}, and a peer's \texttt{publish} landing a
-message in \texttt{c?}'s own inbox queue. The design document frames this
-collapse explicitly ("modeled abstractly") for its cascade-incomplete
+message in \texttt{c?}'s own inbox queue. The collapse is deliberately
+abstract for the cascade-incomplete
 trace (Section~\ref{sec:fidelity-cascade-incomplete} below): I7 needs only
 that these three facts can become true together, never which topic or
 which message, so one schema setting all three suffices and no topic or
@@ -533,7 +486,7 @@ message carrier is introduced.
 contact-renews-lease operations in round 2's ruling, and keeping it inert on
 \texttt{lease} is what keeps \texttt{LeaseLapse} reachable immediately
 afterward in Section~\ref{sec:fidelity-cascade-incomplete}'s trace, exactly
-as the design document's own sketch lists it. Nor does it check or touch
+Nor does it check or touch
 \texttt{cascadeFor}: while \texttt{c?} is mid its own
 \texttt{TimedReapBegin}/\texttt{TimedReapEnd} window it has already left
 \texttt{registered}, so \texttt{Activate}'s own guard already excludes it,
@@ -647,9 +600,8 @@ reflecting the release.
 The three new lines are round 3's addition, in exactly the predicate that
 already zeroes \texttt{owner} -- one atomic step, all four cascade legs at
 once, matching \texttt{HubDisplay.drop\_connection} once it is fixed to run
-the coordinator's full cascade (design document Section~2) rather than only
-its first two legs. \texttt{Depart} needs no split: nothing in the design
-document's Section~4 finding implicates it, and Section~\ref{sec:inv}
+the coordinator's full cascade rather than only its first two legs.
+\texttt{Depart} needs no split: nothing about the reconnect hazard implicates it, and Section~\ref{sec:inv}
 argues why its round-2 atomicity already forecloses the hazard that
 motivates \texttt{TimedReap}'s split below.
 
@@ -677,7 +629,7 @@ did -- the registry-and-ownership removal, unchanged in shape from
 mid-cascade; \texttt{TimedReapEnd} performs the two new legs this round
 adds (subscriptions and writer, inbox) and clears the mark. This is not a
 cosmetic refactor. It is required to make the register\_client-vs-reap
-race the design document reports (its Section~4) reachable by \fuzz\ 's
+race reachable by \fuzz\ 's
 model at all -- the introduction above already argues why no ordering of
 two fully atomic, freshly-guard-checked operations could ever witness it.
 \texttt{Depart} and \texttt{Claim} are not split, because nothing reported
@@ -710,8 +662,8 @@ property (\texttt{ConnReg}'s own \texttt{$\#cascadeFor \leq 1$} axiom
 states the invariant this maintains). \texttt{hasSubs}, \texttt{hasWriter},
 and \texttt{inboxNonEmpty} are deliberately left untouched here -- this is
 the registry-and-ownership removal alone, matching real
-\texttt{\_depart\_lapsed}'s own first act (design document Section~1: ``C is
-popped from \texttt{\_sessions}. \texttt{StoreLock} is still held.'') --
+\texttt{\_depart\_lapsed}'s own first act (the session is
+popped from \texttt{\_sessions} with \texttt{StoreLock} still held) --
 the window this exposes, and what closes it, is the entire point of the
 split.
 
@@ -1039,9 +991,9 @@ than left implicit. The exemption is vacuous for every connection that
 ever departs via \texttt{Depart} or \texttt{Claim}'s sweep, since neither
 operation ever adds anything to \texttt{cascadeFor} -- \texttt{$c
 \notin cascadeFor$} is unconditionally true for them, so I7 binds on them
-with no relaxation at all. This is what closes the gap Section~1 of the
-design document names: \texttt{Depart} already reached all four cascade
-legs once fixed; \texttt{TimedReapBegin}/\texttt{TimedReapEnd} and
+with no relaxation at all. This is what keeps the cascade whole:
+\texttt{Depart} reaches all four cascade
+legs; \texttt{TimedReapBegin}/\texttt{TimedReapEnd} and
 \texttt{Claim}'s sweep now do too.
 
 \paragraph{The two-lock concern is moot by construction.}
@@ -1066,8 +1018,8 @@ update.
 \paragraph{Bringing \texttt{Connect}/\texttt{Renew} under the same
 discipline introduces no new lock-acquisition cycle.}
 \label{sec:storelock-nesting}
-The design document's Section~4 fix nests two real locks on a path that
-previously took only the inner one: \texttt{register\_client}/
+The store-lock guard nests two real locks on a path that
+would otherwise take only the inner one: \texttt{register\_client}/
 \texttt{identify\_client} currently take only \texttt{HubClientRegistry}'s
 own internal lock; the fix additionally wraps them in
 \texttt{HubDisplay.\_lock.write()} (\texttt{StoreLock}), so the call now
@@ -1197,15 +1149,14 @@ can, \texttt{hasWriter(c?)} is already settled at whatever
 \texttt{TimedReapEnd} left it (\texttt{fclear}) with nothing left in
 flight to overwrite. Section~\ref{sec:fidelity-reconnect-race}'s control
 removes exactly this one guard and shows the goal above becomes reachable
-in the shortest witness the design document's own trace names -- isolating
+in the shortest witness -- isolating
 the hazard to the missing guard alone, exactly as the fidelity-control
 discipline requires. This is the one place in round 3 where atomicity
 alone, the argument this whole section otherwise rests on, is not
 sufficient, and it is not sufficient for a reason worth stating plainly:
 \texttt{Connect}/\texttt{Renew} are the real code's one gap relative to
-its own stated discipline (design document Section~4, quoting
-\texttt{hub\_display.py}'s docstring: ``every write runs under
-\texttt{StoreLock}''), so they are the one pair this model must show a
+its own stated discipline (every write runs under
+\texttt{StoreLock}), so they are the one pair this model must show a
 race \emph{without} the fix and its absence \emph{with} it, rather than
 argue away structurally as it does for every other pair.
 
@@ -1382,8 +1333,7 @@ Round 2 closed three (H1--H3, below); round 3 adds two more --
 Section~\ref{sec:fidelity-cascade-incomplete}'s cascade-incomplete control,
 reproducing round 3's own newly-added gap, and
 Section~\ref{sec:fidelity-reconnect-race}'s reconnect-races-reap control,
-reproducing the register\_client-vs-reap hazard the design document's
-Section~4 reports.
+reproducing the register\_client-vs-reap hazard.
 
 \subsection{H1 --- destructive-read-sweep}
 \label{sec:fidelity-h1}
@@ -1570,9 +1520,8 @@ changes only \texttt{TimedReapEnd} and \texttt{Claim}: both omit the three
 new \(\oplus\) terms, leaving \texttt{hasSubs}/\texttt{hasWriter}/
 \texttt{inboxNonEmpty} exactly as they were rather than clearing them to
 \texttt{fclear}, while \texttt{Depart} is left correct -- the literal
-shape of the gap Section~1 of the design document reports:
-\texttt{HubDisplay.drop\_connection} already reaches all four cascade legs
-once fixed, but \texttt{\_depart\_lapsed} (\texttt{TimedReap}'s
+shape of a reap that skips the cascade:
+\texttt{ClientLifecycle.depart} reaches all four cascade legs, but \texttt{\_depart\_lapsed} (\texttt{TimedReap}'s
 realization) and \texttt{apply}'s embedded sweep (\texttt{Claim}) never
 called \texttt{Hub.on\_disconnect} or the transport sink at all.
 
@@ -1589,8 +1538,7 @@ called \texttt{Hub.on\_disconnect} or the transport sink at all.
   inboxNonEmpty' = inboxNonEmpty
 \end{verbatim}
 
-\paragraph{The trace}, matching the design document's own sketch (Section~5)
-almost verbatim.
+\paragraph{The trace.}
 \begin{enumerate}
   \item \texttt{Connect}(c1, i1): \texttt{registered = \{c1\}},
     \texttt{hasWriter(c1) = fset} (\texttt{Connect}'s own effect).
@@ -1638,8 +1586,7 @@ by this route too, with no \texttt{TimedReapBegin}/\texttt{TimedReapEnd}
 in the trace at all -- isolating \texttt{Claim}'s share of the hole from
 \texttt{TimedReap}'s.
 
-\subsection{Reconnect-races-reap --- the register\_client-vs-reap hazard
-(design document Section~4)}
+\subsection{Reconnect-races-reap --- the register\_client-vs-reap hazard}
 \label{sec:fidelity-reconnect-race}
 
 \texttt{docs/connection\_lease\_reaping\_reconnect\_race\_buggy.tex}
@@ -1666,8 +1613,7 @@ ignoring it.
   ... hasWriter' = hasWriter (+) {c? |-> fset} ...
 \end{verbatim}
 
-\paragraph{The trace}, the design document's own Section~5 sketch realized
-step for step.
+\paragraph{The trace.}
 \begin{enumerate}
   \item \texttt{Connect}(c1, i1): \texttt{registered = \{c1\}},
     \texttt{hasWriter(c1) = fset}, \texttt{lease(c1) = llive}.
@@ -1680,8 +1626,7 @@ step for step.
     control shows, but here that is not yet the bug: this connection's
     cascade has genuinely not finished.
   \item \texttt{Connect}(c1, i1) again -- \textbf{buggy}: a same-identity
-    reconnect, deriving the identical \texttt{c1} (design document
-    Section~1.1). The fixed spec's guard, \texttt{$cascadeFor =
+    reconnect, deriving the identical \texttt{c1}. The fixed spec's guard, \texttt{$cascadeFor =
     \emptyset$}, would refuse this step outright, since
     \texttt{cascadeFor = \{c1\}}; the buggy control has no such guard, so
     it fires: \texttt{registered = \{c1\}} again, \texttt{hasWriter(c1) =
@@ -1695,9 +1640,8 @@ step for step.
     step 3, finally lands. \texttt{hasWriter(c1) = fclear},
     \texttt{cascadeFor = \{\}}. The reconnect's fresh writer binding from
     step 4 is retroactively destroyed by a reap that was already stale by
-    the time its cascade tail ran -- exactly the design document's own
-    description, ``the two operations' effects apply out of the order
-    their real-world causes occurred in.''
+    the time its cascade tail ran -- the two operations' effects
+    apply out of the order their real-world causes occurred in.
 \end{enumerate}
 
 After step 5: \texttt{c1 \(\in\) registered} (from the buggy step-4

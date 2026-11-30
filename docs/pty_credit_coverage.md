@@ -7,8 +7,8 @@ it exceeds one window.
 
 ## Model
 
-Fuzz accepts `pty_credit.tex`. With two viewers, ProB checks all **1,024 states
-and 5,249 transitions** for both goals:
+Fuzz accepts `pty_credit.tex`. With two viewers, ProB visits every reachable
+state for both goals and finds no counterexample:
 
 ```sh
 timeout 30 fuzz -t docs/pty_credit.tex
@@ -43,6 +43,6 @@ The model proves finite-state safety, not network fairness or throughput.
 | Multiple viewers share one process and size | Two production replica pools converge without PID change |
 | Passive geometry does not fight active resize | View-sizing policy test |
 
-Wire generation is now version two. It adds SNAPSHOT_START metadata for
-repaint/resize resets. Version-one clients must be rejected by hello instead
-of silently interpreting the new stream incorrectly.
+SNAPSHOT_START carries metadata for repaint/resize resets. A client built for
+another wire generation is rejected by hello instead of silently interpreting
+the stream incorrectly.

@@ -6,7 +6,7 @@ allowed-tools: ["mcp__plugin_lux_lux__menu_set", "mcp__plugin_lux-dev_lux__menu_
 
 # /lux:menu.set
 
-Replace the caller's agent-defined menus on the Hub-owned menu bar. This is a full replace of the caller's slice, not an append — every prior menu this caller registered is dropped and the given list becomes the whole set. Each menu is `{"label": "...", "items": [{"label": "...", "id": "..."}]}`; a `"---"` label is a separator. Clicks arrive via `recv()` on the listener leg.
+Replace the caller's agent-defined menus on the Hub-owned menu bar. This is a full replace of the caller's slice, not an append — every prior menu this caller registered is dropped and the given list becomes the whole set. Each menu is `{"label": "...", "items": [{"label": "...", "id": "..."}]}`; a `"---"` label is a separator. A click on an item queues an event for the session; read it with the `topic_recv` MCP tool (`{"menu": ..., "item": "<id>"}` on the `lux.menu` topic).
 
 ## Usage
 
