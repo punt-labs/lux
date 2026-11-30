@@ -31,10 +31,15 @@ Install the CLI, the Hub, and the window renderer:
 uv tool install 'punt-lux[display]'
 ```
 
-Register and start the Hub and Display services:
+Register and start the Hub service:
 
 ```bash
 lux hub install
+```
+
+Register and start the Display service:
+
+```bash
 lux display install
 ```
 
@@ -69,15 +74,9 @@ Or add the library to a Python project:
 uv add punt-lux-client
 ```
 
-`punt-lux-client` is the independently installable headless SDK: client,
-wire contracts, kernel and generic applet helpers. It installs no Hub,
-Display, PTY, FastAPI or MCP stack. Import `punt_lux.client` and
-`punt_lux.wire.*` explicitly; `punt_lux` has no root exports.
-
-Daemon authors can instead `uv add punt-service` and import `punt_service`.
-It has no third-party or Lux dependencies. The full `punt-lux` distribution
-depends on both packages at its exact version; existing CLI entry points
-and the `[display]` extra remain on `punt-lux`.
+`punt-lux-client` is the Python client library on its own, without the Hub,
+the window, or the terminal service. The [Python Library Guide](docs/library.md)
+covers its packages.
 
 </details>
 
@@ -135,7 +134,7 @@ Use one install method per machine. Homebrew and the `curl | sh` installer put `
 - **Nested layout** --- windows, tab bars, groups, and collapsing headers can contain any element, to any depth
 - **Incremental updates** --- `scene_update` changes individual elements by ID without resending the scene
 - **Tabs per scene** --- each `scene_show` call with a new `scene_id` adds a tab to its frame; the same `scene_id` replaces that tab's content; the user can close tabs
-- **Composite views** --- `scene_table` builds a searchable, filterable table with a detail panel; `scene_dashboard` builds metric cards, charts, and a table
+- **Composite views** --- `scene_table` builds a searchable, filterable table with a detail panel; `scene_dashboard` builds charts and a summary table
 - **Interaction handling** --- clicks and value changes run their handlers on the Hub, not in the window; `event_ls` lists recent interactions
 - **App events** --- agents and apps exchange events on named topics with `topic_subscribe`, `topic_publish`, and `topic_recv`
 - **Session menus** --- the menu bar has one submenu per Claude Code session; each lux-enabled session gets a "Beads" entry that opens the issue board
@@ -144,20 +143,27 @@ Use one install method per machine. Homebrew and the `curl | sh` installer put `
 - **Minimized frames keep their content** --- minimizing a frame to the dock keeps its scenes, widget state, and selected tab; the dock pill, Expand All, and the Windows menu restore it as it was
 - **Content is held while no window is connected** --- the Hub never starts or stops the window; while none is connected it holds new content, retries with backoff, and sends everything when a window connects; `lux display link` reports the link state
 - **Themes** --- 17 built-in themes, chosen by the user from the window's Settings menu; agents can read the active theme with `display_theme_get` but cannot change it
+- **Applets** --- other programs hold a connection to the Hub, own menu entries, and draw their own windows; the vox music player and voice panel and the z-spec tutorial browser are applets
+- **Terminals** *(experimental)* --- `lux terminal install` adds a **New terminal** menu entry that opens a shell in its own window
+- **Smoothness readout** --- `lux display perf` reports frame times, slow frames, the share of time at or under 20 ms per frame, and frames per second for the last minute
 
 ## What It Looks Like
 
-*A Claude Code session showing a project's issue board. The agent reads the issues with `bd list --json` and sends one `scene_table` call. Filtering and row selection then run inside Lux, with no further tool calls from the agent.*
+*One Lux window. On the left, two terminals: one runs `lux display perf`, the other runs Claude Code, which has just written a summary of a week of pull requests. In the middle, the chart and list that the same session sent to Lux. On the right, the vox voice panel and music player.*
 
-![Beads issue board with filterable table and detail panel](docs/assets/beads-board.png)
+![Lux window with two terminals, an agent-made pull request chart, a voice control panel, and a music player](docs/assets/overview.png)
 
-*The same table and detail layout works for any tabular data: search, combo filters, scrolling, and a detail panel from one `scene_table` call.*
+*Claude Code running in a Lux terminal, opened from the **New terminal** menu entry, listing the Lux skills.*
 
-![Filterable data explorer with detail panel](docs/assets/data-explorer-filtered.png)
+![Claude Code running in a Lux terminal window, showing the list of Lux skills](docs/assets/terminal.png)
 
-*A dashboard of metric cards, charts, and a table. `scene_dashboard` lays it out from structured data, so the agent does not position elements by hand.*
+*Applets from other tools draw their own frames. The vox voice panel sets notifications, mic mode, and the voice engine; the vox music player plays and lists albums; the z-spec tutorial browser shows one lesson per tab with its typeset specification.*
 
-![Dashboard with metrics, charts, and data table](docs/assets/dashboard.png)
+![Vox voice control panel](docs/assets/vox-panel.png)
+
+![Vox music player with transport buttons and an album list](docs/assets/music-player.png)
+
+![Z notation tutorial with lesson tabs and a typeset specification](docs/assets/z-spec-tutorial.png)
 
 ### Show Text and a Button
 
@@ -220,7 +226,7 @@ Clients use the stateful MCP `initialize` handshake; clients that support automa
 | **Scenes** | |
 | `scene_show(scene_id, elements)` | Show an element tree as a scene, replacing any scene with the same ID. Accepts `frame_id`, `frame_size`, `frame_flags`, `frame_layout`, `frame_ttl_seconds`, `frame_lifetime`, and `frame_end_action` |
 | `scene_table(scene_id, columns, rows)` | Show a searchable, filterable table with an optional detail panel. Takes one `frame` object (`frame_id`, `frame_title`, `lifetime`, `end_action`) |
-| `scene_dashboard(scene_id, ...)` | Show a dashboard with metric cards, charts, and a table. Takes the same `frame` object |
+| `scene_dashboard(scene_id, ...)` | Show a dashboard of charts and a summary table. Takes the same `frame` object |
 | `scene_update(scene_id, patches)` | Change or remove elements by ID |
 | `scene_clear(scene_id)` | Remove one of your scenes; an unknown scene or one you do not own returns an error |
 | `scene_clear_all()` | Remove elements you currently own across scenes; retained, unowned content is not cleared |
@@ -269,15 +275,7 @@ Clients use the stateful MCP `initialize` handshake; clients that support automa
 
 All elements with an `id` accept an optional `tooltip` field (text shown on hover).
 
-## CLI Commands
-
-Lux writes diagnostics to the private rotating file
-`~/.punt-labs/lux/logs/lux.log`. Set `LUX_LOG_LEVEL=DEBUG` for more detail.
-The Hub records allowlisted operation durations and outcomes, and the Display
-records first-paint durations without scene identifiers, separately in
-`~/.punt-labs/lux/telemetry.db`, with 90-day retention and no network export
-by default. Set `LUX_TELEMETRY=off` or `PUNT_TELEMETRY=off` in the daemons'
-environments to disable capture.
+## Commands
 
 Most commands take the form `lux <noun> <verb>` and use the same names as the MCP tools. Scene, frame, menu, session, callback, and service writes accept `--as`, `--kind`, `--name`, `--repo`, and `--agent` to set the caller's identity for that call. Most data commands accept `--json`, `--verbose`, and `--quiet`; service and plugin commands have their own options. Use `lux <noun> <verb> --help` for each command's flags.
 
@@ -287,7 +285,7 @@ Most commands take the form `lux <noun> <verb>` and use the same names as the MC
 | `lux frame` | `remove` |
 | `lux menu` | `ls`, `set` |
 | `lux session` | `ls`, `inspect`, `identify` |
-| `lux display` | `info`, `theme`, `state`, `mode`, `window`, `link`, `screenshot` |
+| `lux display` | `info`, `theme`, `state`, `perf`, `mode`, `window`, `link`, `screenshot` |
 | `lux event` | `ls` |
 | `lux error` | `ls` |
 | `lux callback` | `register` |
@@ -302,54 +300,10 @@ Most commands take the form `lux <noun> <verb>` and use the same names as the MC
 | `lux display start`, `stop`, `restart`, `status` | Control and report on the window service |
 | `lux display doctor` | Find legacy registrations and port conflicts; `--fix` repairs them |
 | `lux display serve` | Run the window in the foreground (the service runs the same entry point) |
+| `lux terminal install`, `uninstall` | Register or remove the terminal service on this machine *(experimental)* |
+| `lux terminal restart`, `status` | Restart the terminal service (this ends its shells), or report its state |
 
-The installer runs `lux display install` for you. On macOS the window gets a Dock icon.
-
-`lux display restart` requires the new process and its owned socket, plus a
-successful Hub `GET /display` reply naming that same PID and its pinned
-`hub_connection_id`. It then requires matching replies on that same Hub dial
-and a live owned socket for three seconds, within the
-30-second readiness deadline. A crash during this window fails
-instead of accepting a replacement from a crash loop. The Hub must be reachable:
-start it first (`make restart` already does). A replacement Hub dial or a pending probe restarts the stability
-window; an inconclusive slow reply alone does not prove a crash. Hub restart
-readiness is unchanged.
-
-Local ownership probes make one connection within the remaining deadline.
-Hub probes share one budget across connection, headers, and body reads.
-The first reply starts a dial's stability window; later replies credit time only
-up to their request's send time, excluding response delivery and local-check time.
-
-Display readiness errors explain the missing connection or observed exit and,
-when available, include the last 12 lines (at most 4096 bytes) of
-`~/.punt-labs/lux/logs/luxd-display-stderr.log`, which can explain window startup
-failures such as an unavailable monitor while the screen is locked.
-This tail is best-effort and includes the file's modification time. Only stderr
-modified since the restart began is attached; older output is explicitly omitted.
-Generated launchd plists omit `StandardErrorPath`; this tail is available only
-with separately configured stderr redirection. Without a capture file the tail
-is omitted.
-Transport failures reset the stability window and remain pending until the deadline;
-timeout diagnostics include the last transport error.
-
-Restart readiness failures are recorded in `~/.punt-labs/lux/logs/lux.log`
-before the CLI reports failure. On macOS, the entry includes the service label
-and the exit status of a read-only `launchctl print gui/<uid>/<label>` probe,
-bounded to two seconds. A failed install bootstrap logs the label and plist path and
-leaves the requested configuration on disk. It does not automatically restore
-or boot out another job: bootstrap failure does not prove the replacement is
-unregistered. Inspect `launchctl print gui/$(id -u)/<label>` before choosing
-the appropriate service `start` or `install` command to retry.
-
-If restart's kickstart reports that the launchd service is missing (rc=113),
-Lux logs a warning and bootstraps the installed plist, then waits for the
-normal process and readiness witnesses. This recovery applies to both Hub
-and Display. A missing plist or any other kickstart failure still fails;
-restart never boots out another registration as a fallback.
-
-Every successful launchd bootout logs its service target at INFO, including
-explicit stop, uninstall, and changed-plist upgrades. Stop retains the plist
-but unloads the launchd registration.
+The installer runs `lux display install` for you. On macOS the window gets a Dock icon. `lux display restart` waits until the new window process answers the Hub and stays up for three seconds; the [user guide](docs/user-guide.md#service-restarts) describes the checks and what a failure reports.
 
 | Command | What it does |
 |---|---|
@@ -376,65 +330,30 @@ refreshing the pinned guide and recording a team opt-out.
 
 Python applications drive the Hub through `LuxClient`, a typed async client for `luxd`'s REST API. It applies the same validation and identity handling as the CLI and does not need the `[display]` extra. Long-running apps add `LuxHubClient` to receive menu clicks and topic events over a persistent connection. The [Python Library Guide](docs/library.md) has working examples.
 
-## Terminal spike (experimental)
+## Terminals (Experimental)
 
-The direct Display → `luxd-pty` Unix socket is a **latency baseline**, not the
-production transport design. Production terminal traffic goes through the Hub
-between the Display and `luxd-pty`. The branch retains the direct path to measure
-the cost of that Hub path; it does not implement the production relay yet.
-
-The spike branch provides a machine-enabled terminal owner, `luxd-pty`.
-After installing this branch with the `terminal` extra, the operator chooses
-which machines run it:
+Lux can host shells in its window. A per-machine service, `luxd-pty`, owns the
+shells; you choose which machines run it, and nothing starts it on a machine by
+itself. Install it on this machine:
 
 ```bash
-lux terminal install   # install/start the local launchd/systemd service
-lux terminal status    # read-only
-lux terminal uninstall # stop held programs and remove service registration
+lux terminal install
 ```
 
-The running daemon registers **New terminal** in Lux's Clients menu, like voxd
-Music. Each click starts one more shell in its own window, titled `Terminal N`
-with the lowest number no running terminal holds; a window closes when its shell
-exits. Registration alone starts no shell. `restart` explicitly restarts the
-owner and ends its programs. No Display or
-terminal element implicitly enables a daemon on a machine.
+The service adds **New terminal** under its entry in the Clients menu. Each
+click opens one more shell in its own window, titled `Terminal N`. A window
+closes when its shell exits, and shells survive a restart of the window.
+`lux terminal uninstall` stops the shells and removes the service. The
+[user guide](docs/user-guide.md#terminals) covers several viewers on one shell
+and running an isolated instance.
 
-The daemon needs the headless `terminal` extra, not GPU dependencies. For an
-isolated foreground debugging instance (no supervisor installation):
+## Logs and Telemetry
 
-```bash
-uv run --extra terminal luxd-pty --socket /tmp/private-lux-pty/p.sock
-```
-
-Supervisor enablement resolves the installed `~/.local/bin/luxd-pty`; do not run
-it against your normal installed main binary just to test this unmerged branch.
-
-It binds `~/.punt-labs/lux/pty/luxd-pty.sock` in a private directory. Use
-`--socket` for an isolated instance with a short Unix-socket pathname.
-Clients must have the same OS UID and negotiate matching wire/snapshot
-versions. Sessions survive client disconnects; stopping the daemon ends them.
-A lifetime OS claim arbitrates concurrent startup. Owned stale sockets are
-reclaimed under that claim; live listeners and non-socket nodes are preserved.
-
-The terminal element now attaches to this daemon instead of owning a PTY in
-the Display. If the owner is unavailable, the Display reports that this machine
-needs enablement; it never starts it implicitly. Set `LUX_PTY_SOCKET` on the
-Display to use an isolated endpoint. Display exit releases its replicas and
-connection, not the machine owner or held programs.
-
-Several viewers may attach to the same session. Output is credit-controlled
-per viewer; a stalled viewer receives a fresh snapshot instead of an
-unbounded backlog. The last viewer to type or request a resize sets the grid.
-Menu-enabled application lifetime stays available without sessions. Explicit
-`--no-menu` headless mode retains empty-only 30-second idle exit. Private reusable
-lock/log files intentionally persist. Hub I/O uses an owned, parent-watched helper
-process so the native `forkpty` owner stays single-threaded.
-See the [step-4 plan](spikes/terminal/STEP4-PLAN.md) and
-[measured evidence and remaining limits](spikes/terminal/STEP4-PERFORMANCE.md),
-and the [acceptance/merge review ledger](spikes/terminal/STEP4-REVIEW.md).
-The [final scheduled handoff](spikes/terminal/STEP4-HANDOFF.md) separates the
-demonstrated lifetime goal from incomplete product/merge acceptance.
+Lux writes diagnostics to `~/.punt-labs/lux/logs/lux.log`; set
+`LUX_LOG_LEVEL=DEBUG` for more detail. Operation and first-paint durations are
+kept locally in `~/.punt-labs/lux/telemetry.db` for 90 days and are not sent
+anywhere. Set `LUX_TELEMETRY=off` to turn capture off. The
+[user guide](docs/user-guide.md#logs-and-telemetry) lists what is recorded.
 
 ## Architecture
 
@@ -469,15 +388,6 @@ Rendering uses [Dear ImGui](https://github.com/ocornut/imgui), Omar Cornut's imm
 [PR/FAQ](prfaq.pdf) |
 [Contributing](CONTRIBUTING.md) |
 [Changelog](CHANGELOG.md)
-
-### Development and release checks
-
-The full `make check` gate, also used by release preflight, requires the `fuzz`
-Z typechecker and ProB's `probcli` in addition to the Python and Node tools.
-The [model CI workflow](.github/workflows/models.yml) records the pinned tool
-versions and installation recipe. Install these tools before running a release.
-ProB defaults to `~/Applications/ProB/probcli`; for an installation on `PATH`,
-run `PROBCLI="$(command -v probcli)" make check`.
 
 ## License
 
