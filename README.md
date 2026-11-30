@@ -153,7 +153,6 @@ something looks wrong:
 | `lux status` | Shows whether Lux is on for this project and the window is running |
 | `lux doctor` | Checks the installation |
 | `lux enable`, `lux disable` | Turns Lux on or off for this project |
-| `lux display perf` | Shows how smoothly the window has been drawing |
 | `lux terminal install` | Adds **New terminal** to the menu on this computer |
 
 The [command and tool reference](docs/reference.md) lists every command and
@@ -236,7 +235,7 @@ agents.
 [Python Library Guide](docs/library.md) |
 [Docs Guide](docs/README.md) |
 [Target Architecture](docs/architecture/target/target.md) |
-[Current Architecture](docs/architecture/system.tex) |
+[Current Architecture](docs/architecture/system.pdf) |
 [Design Log](DESIGN.md) |
 [PR/FAQ](prfaq.pdf) |
 [Privacy](PRIVACY.md) |
