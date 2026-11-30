@@ -25,8 +25,9 @@ from fastmcp.exceptions import ToolError
 
 from punt_lux.display import geometry_capture
 from punt_lux.display.render_loop import RenderLoop
+from punt_lux.display.renderers.imgui.bar_series_plotter import BarSeriesPlotter
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
-from punt_lux.display.renderers.imgui.plot import ImGuiPlotRenderer, _BarSeriesPlotter
+from punt_lux.display.renderers.imgui.plot import ImGuiPlotRenderer
 from punt_lux.hub.peripherals import DISPLAY, peripherals
 from punt_lux.tools import show
 from punt_lux.wire.model import SceneMessage
@@ -361,6 +362,7 @@ def test_plot_adapter_records_a_painted_rect(monkeypatch: pytest.MonkeyPatch) ->
 # -- silent-failure guards: no quiet data loss on the render path -----------
 
 _PLOT_MOD = "punt_lux.display.renderers.imgui.plot"
+_BAR_MOD = "punt_lux.display.renderers.imgui.bar_series_plotter"
 
 
 # The two plot_bars overloads imgui-bundle declares, as their doc-line signatures.
@@ -386,8 +388,8 @@ class TestBarSignatureProbe:
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
     ) -> None:
         implot = _implot_with_signature(_EXPLICIT_X_DOC)
-        monkeypatch.setattr(f"{_PLOT_MOD}.implot", implot)
-        plotter = _BarSeriesPlotter()
+        monkeypatch.setattr(f"{_BAR_MOD}.implot", implot)
+        plotter = BarSeriesPlotter()
         with caplog.at_level(logging.WARNING):
             plotter.plot("bars", np.array([10.0, 20.0]), np.array([1.0, 2.0]))
         assert not caplog.records
@@ -398,8 +400,8 @@ class TestBarSignatureProbe:
     ) -> None:
         implot = _implot_with_signature(_EXPLICIT_X_DOC)
         implot.plot_bars.side_effect = TypeError("genuine array error")
-        monkeypatch.setattr(f"{_PLOT_MOD}.implot", implot)
-        plotter = _BarSeriesPlotter()
+        monkeypatch.setattr(f"{_BAR_MOD}.implot", implot)
+        plotter = BarSeriesPlotter()
         with pytest.raises(TypeError, match="genuine array error"):
             plotter.plot("bad", np.array([1.0]), np.array([2.0]))
 
@@ -407,8 +409,8 @@ class TestBarSignatureProbe:
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
     ) -> None:
         implot = _implot_with_signature(_Y_ONLY_DOC)
-        monkeypatch.setattr(f"{_PLOT_MOD}.implot", implot)
-        plotter = _BarSeriesPlotter()
+        monkeypatch.setattr(f"{_BAR_MOD}.implot", implot)
+        plotter = BarSeriesPlotter()
         x = np.array([10.0, 20.0, 30.0])
         y = np.array([1.0, 2.0, 3.0])
         with caplog.at_level(logging.WARNING):
@@ -422,8 +424,8 @@ class TestBarSignatureProbe:
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
     ) -> None:
         implot = _implot_with_signature(_Y_ONLY_DOC)
-        monkeypatch.setattr(f"{_PLOT_MOD}.implot", implot)
-        plotter = _BarSeriesPlotter()
+        monkeypatch.setattr(f"{_BAR_MOD}.implot", implot)
+        plotter = BarSeriesPlotter()
         with caplog.at_level(logging.WARNING):
             plotter.plot("ramp", np.array([0.0, 1.0, 2.0]), np.array([5.0, 6.0, 7.0]))
         assert not caplog.records  # y-only faithfully renders an index ramp
@@ -432,9 +434,9 @@ class TestBarSignatureProbe:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         implot = _implot_with_signature("no signature here")
-        monkeypatch.setattr(f"{_PLOT_MOD}.implot", implot)
+        monkeypatch.setattr(f"{_BAR_MOD}.implot", implot)
         with pytest.raises(RuntimeError, match="cannot read implot"):
-            _BarSeriesPlotter()
+            BarSeriesPlotter()
 
 
 class TestRaggedSeriesIsLogged:
