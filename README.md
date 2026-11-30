@@ -1,6 +1,6 @@
 # lux
 
-> A window where your AI agent can show you things.
+> Terminals, live graphics, and controls for your AI agents, in one window.
 
 [![License](https://img.shields.io/github/license/punt-labs/lux)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/punt-labs/lux/test.yml?label=CI)](https://github.com/punt-labs/lux/actions/workflows/test.yml)
@@ -8,12 +8,19 @@
 [![Python](https://img.shields.io/pypi/pyversions/punt-lux)](https://pypi.org/project/punt-lux/)
 [![Working Backwards](https://img.shields.io/badge/Working%20Backwards-hypothesis-9E9E9E)](prfaq.pdf)
 
-Coding agents such as Claude Code answer in text. Lux gives them a window on
-your desktop as well. Ask for a chart, a table you can filter, or a form to
-fill in, and the agent draws it in Lux. When you click or type in it, the agent
-sees what you did. Other programs can use the same window: in the picture
-below, Lux is also showing two terminals, a music player, and a voice control
-panel.
+Lux is one window on your desktop where coding agents run and show their work.
+Agents such as Claude Code run in Lux terminals. Next to them, agents and other
+programs draw charts, tables, forms, and control panels that stay live: they
+update while you watch, and your clicks go back to whoever drew them. In the
+picture below, one Claude Code session has charted a week of pull requests,
+and vox, a text-to-speech tool, has added its voice controls and music player.
+
+Lux is multi-host and multi-agent by design. The background service that holds
+what is shown, the window that draws it, and the service that runs the
+terminals are separate processes that talk over a protocol. One window shows
+agents and programs running on several of your machines at once, and any
+number of them can draw in it. Lux is not multi-user yet: it is one person's
+window.
 
 **Platforms:** macOS, Linux
 
@@ -108,12 +115,13 @@ program.
 
 ## Features
 
-- **Charts, tables, and forms on request** --- ask the agent to show something and it appears in the window
+- **Agent terminals** --- run Claude Code or any shell in a Lux terminal; shells keep running when the window restarts
+- **Live graphics beside them** --- ask for a chart, a table, or a form and it appears next to the terminal, updating as the agent works
 - **You can answer back** --- buttons, checkboxes, sliders, text fields, and table rows you select all reach the agent
 - **Tables you can explore** --- search, filter, and open the details of a row without asking the agent again
+- **Apps from other tools** --- vox's voice controls and music player and z-spec's tutorials run in the same window
+- **Agents can read the screen** --- an agent can check exactly what Lux is showing, element by element, without a screenshot
 - **A tidy desktop** --- each result opens in its own frame; frames can be tabbed, minimized, and closed, and new ones never steal focus
-- **Shared by other tools** --- music players, tutorials, and control panels from other programs live in the same window
-- **Terminals** --- open a shell in a Lux frame from the menu
 - **Nothing lost on restart** --- if the window closes or crashes, everything comes back when it reopens
 - **Themes** --- 17 color themes, chosen from the menu
 
@@ -165,29 +173,62 @@ Python programs can draw in Lux too. The
 
 ## Privacy
 
-Lux runs on your computer. Its background service accepts connections only
-from your own machine, and the timing records it keeps stay on your machine.
-The [user guide](docs/user-guide.md#logs-and-telemetry) describes its log file
-and how to turn timing records off.
+Lux runs only on machines you own; there is no hosted service or account.
+Connections between your machines use mutual TLS with certificates you issue,
+and the timing records Lux keeps stay on the machine that made them. The
+[user guide](docs/user-guide.md#logs-and-telemetry) describes its log file and
+how to turn timing records off.
 
 ## How It Works
 
 ```text
-Agent or program
-  │ sends a description of what to show
-  ▼
-Lux background service
-  │ keeps everything shown and handles clicks
-  ▼
-Lux window
-  │ draws it
-  ▼
-Your screen
+ Machine A                          Machine B
+ agents, programs, terminals        agents, programs, terminals
+   │ describe what to show            │
+   ▼                                  ▼
+ Lux background service             Lux background service
+   │ keeps it and handles clicks      │
+   └──────────────┬───────────────────┘
+                  ▼
+             Lux window
+                  │ draws everything from every machine
+                  ▼
+             Your screen
 ```
 
-The background service holds everything that is on screen, so closing or
-restarting the window loses nothing. The [user guide](docs/user-guide.md)
-explains how sessions, menus, and services fit together.
+Each machine runs its own background service, which holds everything its
+agents and programs have shown and runs their click handlers. One window
+shows them all, and a click goes back to the machine that drew what you
+clicked. Closing or restarting the window loses nothing. The
+[user guide](docs/user-guide.md) explains how sessions, menus, and services
+fit together.
+
+## How Lux Compares
+
+[herdr](https://github.com/ogulcancelik/herdr) runs coding agents in the panes
+of a terminal multiplexer, shows which agents are working or waiting for you,
+and works from any terminal, including over SSH. Lux also runs agents in
+terminals and adds graphics, controls, and other programs' apps beside them.
+Lux needs a graphical desktop, and it does not yet show whether each agent is
+working or waiting.
+
+[Claude artifacts](https://code.claude.com/docs/en/artifacts),
+[MCP Apps](https://blog.modelcontextprotocol.io/posts/2026-01-26-mcp-apps/),
+and [Gemini Canvas](https://gemini.google.com/canvas) let an agent build a web
+page that you can share and comment on. What Lux shows stays on machines you
+own and cannot be shared with other people yet. In Lux, agents send a description of what to show
+rather than page code, so they can read back what is on screen and change one
+part of it, and several agents and programs share one window that they keep up
+to date.
+
+## Where Lux Is Going
+
+Lux, [vox](https://github.com/punt-labs/vox) (voice), and
+[biff](https://github.com/punt-labs/biff) (messaging between agents and people)
+are being integrated into one workspace for a team of agents. Agents will
+collaborate through shared, structured boards in Lux and messages in biff, and
+bring their questions to you by voice or on screen, across all of your
+machines. The [PR/FAQ](prfaq.pdf) describes that direction.
 
 ## Acknowledgements
 
