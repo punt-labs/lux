@@ -4,13 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final, final
 
-import numpy as np
 from imgui_bundle import ImVec2, implot
 
 from punt_lux.display.renderers.imgui.bar_series_plotter import BarSeriesPlotter
 
 if TYPE_CHECKING:
-    from punt_lux.display.perf_readout import PerfReadout
+    from punt_lux.display.perf_series import FpsSeries
 
 __all__ = ["FpsChart"]
 
@@ -26,23 +25,23 @@ class FpsChart:
 
     __slots__ = ()
 
-    def paint(self, readout: PerfReadout) -> None:
-        """Draw the chart inside the open window; a window with no frames has none."""
-        if readout.is_empty:
-            return
-        if not implot.begin_plot("##fps_history", ImVec2(-1, _HEIGHT)):
+    def paint(self, series: FpsSeries) -> None:
+        """Draw the chart inside the open window; no whole second means no chart."""
+        if not series or not implot.begin_plot("##fps_history", ImVec2(-1, _HEIGHT)):
             return
         try:
-            implot.setup_axes("seconds ago", "fps")
-            seconds_ago = readout.seconds_ago()
-            implot.setup_axis_limits(
-                implot.ImAxis_.x1, seconds_ago[0] - 1.0, 0.0, implot.Cond_.always
-            )
-            implot.setup_axis_limits(
-                implot.ImAxis_.y1, 0.0, readout.y_max(), implot.Cond_.always
-            )
-            x_data = np.array(seconds_ago, dtype=np.float64)
-            y_data = np.array(readout.fps(), dtype=np.float64)
-            BarSeriesPlotter.shared().plot("fps", x_data, y_data)
+            self._draw(series)
         finally:
             implot.end_plot()
+
+    @staticmethod
+    def _draw(series: FpsSeries) -> None:
+        plotter = BarSeriesPlotter.shared()
+        positioned = plotter.takes_explicit_x
+        implot.setup_axes("seconds ago" if positioned else "seconds", "fps")
+        x_lo, x_hi = series.x_limits(positioned=positioned)
+        implot.setup_axis_limits(implot.ImAxis_.x1, x_lo, x_hi, implot.Cond_.always)
+        implot.setup_axis_limits(
+            implot.ImAxis_.y1, 0.0, series.y_max, implot.Cond_.always
+        )
+        plotter.plot("fps", series.x_data, series.y_data)

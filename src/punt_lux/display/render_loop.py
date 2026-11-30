@@ -173,7 +173,7 @@ class RenderLoop:
             apply_theme=self._settings.apply_theme,
             identity=self._identity,
         )
-        # Inline import (like the factory wiring above) keeps this off efferent.
+        # Inline import keeps this off efferent coupling.
         from punt_lux.display.json_decode_sentinel import JsonDecodeSentinel
 
         self._luxd_factory = JsonDecodeSentinel.install()

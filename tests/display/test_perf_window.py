@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from punt_lux.display.frame_window import FrameSummary
-from punt_lux.display.perf_readout import PerfReadout
+from punt_lux.display.perf_series import FpsSeries
 from punt_lux.display.perf_window import PerfWindow
 
 
@@ -52,11 +52,11 @@ class _Source:
 
 class _Chart:
     def __init__(self, *, raises: bool = False) -> None:
-        self.painted: list[PerfReadout] = []
+        self.painted: list[FpsSeries] = []
         self._raises = raises
 
-    def paint(self, readout: PerfReadout) -> None:
-        self.painted.append(readout)
+    def paint(self, series: FpsSeries) -> None:
+        self.painted.append(series)
         if self._raises:
             msg = "chart failed"
             raise RuntimeError(msg)
@@ -139,14 +139,30 @@ class TestOpening:
         assert len(chart.painted) == 1
 
     def test_an_empty_summary_draws_one_plain_line_and_no_chart(self) -> None:
-        source = _Source(_summary(frames=0, fps=()))
-        window, _, chart, _ = _window(source=source)
+        chart = _Chart()
+        window = PerfWindow(
+            read_summary=lambda: _summary(frames=0, fps=()), chart=chart
+        )
         imgui = _ImGui()
 
         window.open()
         window.render(imgui)
 
         assert imgui.texts == ["No frames have been recorded yet."]
+        assert chart.painted == []
+
+    def test_frames_without_a_whole_second_draw_their_lines_but_no_chart(self) -> None:
+        chart = _Chart()
+        window = PerfWindow(
+            read_summary=lambda: _summary(frames=5, fps=()), chart=chart
+        )
+        imgui = _ImGui()
+
+        window.open()
+        window.render(imgui)
+
+        assert len(imgui.texts) == 3
+        assert "No frames" not in imgui.texts[0]
         assert chart.painted == []
 
 

@@ -54,31 +54,14 @@ class TestTheLines:
 
         assert PerfReadout(empty).lines() == ("No frames have been recorded yet.",)
 
-    def test_the_nothing_readout_says_the_same(self) -> None:
-        assert PerfReadout.nothing().lines() == ("No frames have been recorded yet.",)
 
+class TestTheFirstSecond:
+    def test_frames_without_a_whole_second_still_report_their_percentiles(
+        self,
+    ) -> None:
+        readout = PerfReadout(_summary(frames=5, fps_per_second=()))
 
-class TestTheChart:
-    def test_x_counts_seconds_ago_oldest_left_and_ends_at_minus_one(self) -> None:
-        readout = PerfReadout(_summary())
-
-        assert readout.seconds_ago() == (-3.0, -2.0, -1.0)
-
-    def test_y_is_the_frames_of_each_second_in_the_same_order(self) -> None:
-        readout = PerfReadout(_summary())
-
-        assert readout.fps() == (120.0, 119.0, 118.0)
-
-    def test_a_stalled_second_stays_in_the_series_as_zero(self) -> None:
-        readout = PerfReadout(_summary(fps_per_second=(120, 0, 118)))
-
-        assert readout.fps() == (120.0, 0.0, 118.0)
-
-    def test_the_y_axis_has_headroom_above_the_peak(self) -> None:
-        assert PerfReadout(_summary()).y_max() > 120.0
-
-    def test_an_empty_readout_has_no_chart(self) -> None:
-        readout = PerfReadout.nothing()
-
-        assert readout.is_empty
-        assert readout.fps() == ()
+        assert not readout.is_empty
+        assert "No frames" not in readout.lines()[0]
+        assert readout.lines()[0].startswith("5 frames in the last 60 s")
+        assert len(readout.lines()) == 3

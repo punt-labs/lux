@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Protocol, Self, final
 
 from punt_lux.display.perf_chart import FpsChart
 from punt_lux.display.perf_readout import PerfReadout
+from punt_lux.display.perf_series import FpsSeries
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -17,10 +18,10 @@ __all__ = ["PerfChart", "PerfWindow"]
 
 
 class PerfChart(Protocol):
-    """Something that draws a readout's fps series."""
+    """Something that draws the fps of each whole second."""
 
-    def paint(self, readout: PerfReadout) -> None:
-        """Draw the chart for *readout* inside the open window."""
+    def paint(self, series: FpsSeries) -> None:
+        """Draw the chart for *series* inside the open window."""
         ...
 
 
@@ -42,9 +43,9 @@ class PerfWindow:
     _chart: PerfChart
     _clock: Callable[[], float]
     _open: bool
-    _readout: PerfReadout
+    _shown: tuple[PerfReadout, FpsSeries]  # set by the refresh before any draw
     _read_at: float
-    __slots__ = ("_chart", "_clock", "_open", "_read_at", "_read_summary", "_readout")
+    __slots__ = ("_chart", "_clock", "_open", "_read_at", "_read_summary", "_shown")
 
     def __new__(
         cls,
@@ -58,7 +59,6 @@ class PerfWindow:
         self._chart = chart
         self._clock = clock
         self._open = False
-        self._readout = PerfReadout.nothing()
         self._read_at = float("-inf")
         return self
 
@@ -99,16 +99,18 @@ class PerfWindow:
         now = self._clock()
         if now - self._read_at < self.REFRESH_SECONDS:
             return
-        self._readout = PerfReadout(self._read_summary())
+        summary = self._read_summary()
+        self._shown = (PerfReadout(summary), FpsSeries.of(summary.fps_per_second))
         self._read_at = now
 
     def _draw_body(self, imgui: Any) -> None:
-        for line in self._readout.lines():
+        readout, series = self._shown
+        for line in readout.lines():
             imgui.text(line)
-        if self._readout.is_empty:
+        if not series:
             return
         imgui.separator()
-        self._chart.paint(self._readout)
+        self._chart.paint(series)
 
     @staticmethod
     def _flags(imgui: Any) -> int:

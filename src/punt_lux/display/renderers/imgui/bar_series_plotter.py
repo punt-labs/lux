@@ -51,6 +51,11 @@ class BarSeriesPlotter:
             plotter = cls._shared = cls()
         return plotter
 
+    @property
+    def takes_explicit_x(self) -> bool:
+        """Return whether bars land at the x positions the caller gives."""
+        return self._takes_x
+
     @staticmethod
     def _binding_takes_explicit_x() -> bool:
         """Return whether the installed plot_bars declares an explicit-x overload.
@@ -91,7 +96,8 @@ class BarSeriesPlotter:
 
     def _plot_y_only(self, label: str, x_data: Any, y_data: Any) -> None:
         """Draw with the y-only signature, warning once if x carried real positions."""
-        if not self._warned and not self._is_index_ramp(x_data, y_data):
+        ramp = np.arange(len(y_data), dtype=np.float64)
+        if not self._warned and not np.array_equal(x_data, ramp):
             logger.warning(
                 "implot.plot_bars on this imgui-bundle build takes no x argument; "
                 "bar series %r with explicit x renders at indices 0..%d",
@@ -100,9 +106,3 @@ class BarSeriesPlotter:
             )
             self._warned = True
         implot.plot_bars(label, y_data, 0.67)
-
-    @staticmethod
-    def _is_index_ramp(x_data: Any, y_data: Any) -> bool:
-        """Return whether x is the trivial 0..n-1 ramp the y-only form implies."""
-        ramp = np.arange(len(y_data), dtype=np.float64)
-        return bool(np.array_equal(x_data, ramp))

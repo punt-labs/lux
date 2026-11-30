@@ -79,7 +79,8 @@ class FrameMeter:
     def summary(self) -> FrameSummary:
         """Return the summary of the last minute of frames.
 
-        Sorts every live sample, so it belongs on a timer, never in the frame.
+        Sorts every live sample, so call it on a timer (the Performance window
+        reads it at most once a second), never once per frame.
         """
         return self._window.summary(self._clock())
 
