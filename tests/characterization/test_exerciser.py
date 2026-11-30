@@ -16,8 +16,12 @@ class TestResolve:
 class TestDisplayMode:
     def test_returns_off_when_unset(self, tmp_path: object) -> None:
         path = tmp_path  # pyright: ignore[reportUnknownVariableType]
+        # pytest's tmp_path may sit inside a checkout with its own display
+        # setting; standalone_repo stops the lookup from walking up into it.
         result = ToolExerciser.call(
-            "display_mode", {"repo": str(path)}, {"display_running": False}
+            "display_mode",
+            {"repo": str(path)},
+            {"display_running": False, "standalone_repo": True},
         )
         assert result == "display:off"
 
