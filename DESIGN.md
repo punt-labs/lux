@@ -3844,7 +3844,7 @@ settled by the operator; capturing them here prevents re-litigation.
 ### References
 
 - `src/punt_lux/tools/tools.py`, `tools/subscribe_tools.py`,
-  `tools/server.py`; `docs/architecture/skill-tool-reusability-audit.md`
+  `tools/server.py`; `docs/architecture/skill-tool-reusability-audit.md` (removed; in git history)
   (the audit that scoped this); `docs/architecture/target/ui-model.md`.
 
 ## DES-041: Migration Strategy — Fork, Don't Mix; Order by Testability
@@ -3852,7 +3852,7 @@ settled by the operator; capturing them here prevents re-litigation.
 **Date:** 2026-07-05
 **Status:** ACCEPTED
 **Decided by:** the operator
-**Companion doc:** `docs/architecture/migration/README.md`
+**Companion doc:** `docs/architecture/migration/README.md` (removed; in git history)
 **Supersedes:** the "incremental crossing, big-bang deletion" migration
 decision (prior `migration/README.md` §"Ratified design decisions" #2).
 
@@ -3929,7 +3929,7 @@ built**.
 - The render-path unification (the Template Method `Element.render()` engine +
   per-kind adapters) is the **fork's render engine** and the prerequisite for
   migrating any kind onto the new path (see
-  `docs/architecture/migration/render-path-unification-design.md`).
+  `docs/architecture/migration/render-path-unification-design.md` (removed; in git history)).
 - DES-039 stands: `validate()` rides with each element's migration.
 - The Element-ABC contract (DES-030+) and the "one `ElementABC` for everything"
   decision are unchanged; only the *coexistence and sequencing* strategy is
@@ -3937,7 +3937,7 @@ built**.
 
 ### References
 
-- `docs/architecture/migration/README.md` (the plan, reconciled to this ADR),
+- `docs/architecture/migration/README.md` (removed; in git history) (the plan, reconciled to this ADR),
   `render-path-unification-design.md`, `abc-baseline-debt-audit.md` (C3).
 
 ## DES-042: The Render Engine — `Element.render()` Is the Paint Path (Template Method + Per-Kind Adapters)
@@ -3945,7 +3945,7 @@ built**.
 **Date:** 2026-07-05
 **Status:** ACCEPTED
 **Decided by:** the operator
-**Companion doc:** `docs/architecture/migration/render-path-unification-design.md`
+**Companion doc:** `docs/architecture/migration/render-path-unification-design.md` (removed; in git history)
 **Implemented:** PR #239 (built on the DI-truth fix, PR #237)
 
 ### Problem
@@ -4501,7 +4501,7 @@ committed value, commit-time-Hub value):
 - [`docs/commit_on_idle_reconciliation.tex`](docs/commit_on_idle_reconciliation.tex)
   (the ProB-verified model + partition coverage), DES-046 (the locality
   principle this implements), DES-039 (the `validate()` boundary that discharges
-  the NaN precondition); `docs/architecture/migration/slider-element-design.md`,
+  the NaN precondition); `docs/architecture/migration/slider-element-design.md` (removed; in git history),
   `color-picker-element-design.md`; beads `lux-ociy`, `lux-2qay`, `lux-5nn0`.
 
 ## DES-049: The Shared `ContinuousEditArbiter` — One Verified Reconciler Behind a Value-Accessor Seam
@@ -4753,7 +4753,7 @@ named file would leave the disease.
 
 - `abc_registry.py`, `abc_kind_spec.py`, `abc_kind_specs.py`,
   `abc_kind_table.py`, `abc_kind_names.py`, `button_sugar.py`;
-  `docs/architecture/migration/element-factory-decomposition-design.md` (the
+  `docs/architecture/migration/element-factory-decomposition-design.md` (removed; in git history) (the
   design); DES-041 (the migration this un-ratchets); `tests/CLAUDE.md` (the
   half-migration regression class); bead `lux-xs7r.2`.
 
@@ -4852,7 +4852,7 @@ radio, each fully verified before the next.
 
 - `combo.py` / `radio.py` (elements), the `*_codec.py` / `standalone_*_handler.py`
   / `*_renderer.py` / `imgui/*.py` sets, `PatchField.as_int`;
-  `docs/architecture/migration/combo-radio-design.md` (the design); DES-051 (the
+  `docs/architecture/migration/combo-radio-design.md` (removed; in git history) (the design); DES-051 (the
   registry this lands through), DES-042 (transitional rendering), DES-039
   (self-validation), DES-041 (fork-don't-mix / minimal family); `checkbox` (the
   exemplar); beads `lux-qnyf`, `lux-r2ay`.
@@ -4938,7 +4938,7 @@ the shared handler with **zero** new handler code.
 
 - `selectable.py` / `selectable_codec.py` / `selectable_renderer.py` /
   `imgui/selectable.py`; `value_change_handlers.py` (the shared handler reused);
-  `docs/architecture/migration/selectable-element-design.md`; DES-052 (the dedup
+  `docs/architecture/migration/selectable-element-design.md` (removed; in git history); DES-052 (the dedup
   this pays off), DES-051 (the registry), DES-042 (transitional rendering),
   DES-039 (self-validation); `checkbox` (the exemplar); bead `lux-07f5`.
 
@@ -4948,7 +4948,7 @@ the shared handler with **zero** new handler code.
 `display/renderers/imgui/factory.py`, `display/renderers/tooltip_painter.py`,
 `display/renderers/imgui/__init__.py`,
 `display/renderers/{tree,plot,modal,leaf_widget}_renderer.py`. Design doc:
-`docs/architecture/migration/element-renderer-decomposition-design.md`.
+`docs/architecture/migration/element-renderer-decomposition-design.md` (removed; in git history).
 
 `element_renderer.py` was the worst-over-target module (467 lines) and, worse,
 it *grew* on every atomic-kind migration — each added a `_<kind>_renderer`
@@ -5035,7 +5035,7 @@ artifact, still 4× under the 4.0 threshold, on a file that shed 107 lines.)
 
 ### References
 
-`docs/architecture/migration/element-renderer-decomposition-design.md`;
+`docs/architecture/migration/element-renderer-decomposition-design.md` (removed; in git history);
 `element_renderer.py`, `imgui/factory.py`, `tooltip_painter.py`; DES-051 (the
 same duplicate-table lesson, one layer up), DES-042 (transitional rendering,
 strengthened here), DES-041 (fork-don't-mix); bead `lux-m4r8`.
@@ -6184,7 +6184,7 @@ settles this ADR. Full specification: the architecture lives in
 Topology"; the implementation plan lives in
 `docs/architecture/multi-hub-addressing-work.md` (removed; in git history). (The original design
 draft was drafted at `docs/architecture/target/addressing.md` and is now
-archived at `docs/archive/addressing.md` — its content was restructured
+archived at `docs/archive/addressing.md` (removed; in git history) — its content was restructured
 into those two documents per operator direction, 2026-09-04.) This entry supersedes
 every prior citation of "DES-089" as a bead-note working title (`lux-whb9`,
 `lux-81t3`, the `FrameRef` docstring, CHANGELOG 0.32.1) — those citations
@@ -6302,7 +6302,7 @@ how a remote Hub finds the Display's network endpoint, initiates the
 connection, and is authenticated — is explicitly out of this design's
 scope**, delegated to a companion transport-and-trust design, DES-090
 below (`djb`'s domain; original draft archived at
-`docs/archive/cross-host-transport.md`, restructured into
+`docs/archive/cross-host-transport.md` (removed; in git history), restructured into
 `docs/architecture/system.tex` §"Cross-Host Transport and Trust" and
 `docs/architecture/multi-hub-addressing-work.md` (removed; in git history)). What that layer must
 supply — a connection with an authenticated, reconnect-stable `HubId`
@@ -6423,7 +6423,7 @@ draft states the five-point contract this design satisfies in its
 specification: the architecture lives in `docs/architecture/system.tex`
 §"Cross-Host Transport and Trust"; the implementation plan lives in
 `docs/architecture/multi-hub-addressing-work.md` (removed; in git history). (The original design
-draft is archived at `docs/archive/cross-host-transport.md`.)
+draft is archived at `docs/archive/cross-host-transport.md` (removed; in git history).)
 
 **Problem.** The Hub-to-Display leg is, today, an `AF_UNIX` socket whose
 entire trust model is a filesystem permission: mode `0700` means "whoever
