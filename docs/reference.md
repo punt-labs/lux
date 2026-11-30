@@ -1,9 +1,30 @@
 # Lux Reference
 
-The first four sections are what you type: slash commands in Claude Code and
-`lux` commands in a shell. The last section is for agents and programs: the
-MCP tools, the JSON they send, and the element kinds a view is built from.
-Each operation is listed once. The [README](../README.md) gives the overview,
+## Just Ask, or Use the Menu
+
+Most of the time you type no command at all. For applets, open the **Clients**
+menu in the Lux window. It lists each Claude Code session and each program that
+added entries there, such as **Beads** for a session's issue board, **Vox** and
+**Music** from vox, **Z-Spec Tutorial** from z-spec, and **New terminal**.
+Clicking an entry opens its frame.
+
+For anything else, tell your agent what you want to see. It decides how to lay
+it out and sends it to Lux:
+
+- "Show me the open pull requests as a table I can filter."
+- "Chart how long each test took in the last run."
+- "Show this week's commits as a dashboard, using Lux."
+- "Keep that chart updated while the build runs."
+- "Put the three options in Lux and let me pick one."
+
+The agent can also check what it drew, by reading back what Lux is showing or
+taking a screenshot, and fix it. Ask for changes the same way: "make the
+failing rows red", "add a column for the author".
+
+The sections below are for when you want to be specific: slash commands in
+Claude Code and `lux` commands in a shell. The last section is for agents and
+programs: the MCP tools, the JSON they send, and the element kinds a view is
+built from. Each operation is listed once. The [README](../README.md) gives the overview,
 and the [user guide](user-guide.md) explains sessions, menus, permissions,
 services, and terminals.
 

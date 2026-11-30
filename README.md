@@ -143,10 +143,18 @@ Everything in these pictures is drawn by Lux. An agent or program sends Lux a
 description of what to show, such as "a chart with these bars" or "a table with
 these rows", and Lux draws it.
 
+## Using Lux
+
+Ask your agent to show you something: "show me the open pull requests as a
+table I can filter", or "chart how long each test took, using Lux". The agent
+decides how to lay it out, and you can ask for changes the same way. Programs
+that add their own windows, such as vox's music player or a new terminal, are
+in the **Clients** menu of the Lux window.
+
 ## Commands
 
-You rarely need to type anything: ask the agent. These commands help when
-something looks wrong:
+You rarely need to type anything. These commands help when something looks
+wrong:
 
 | Command | What it does |
 |---|---|
