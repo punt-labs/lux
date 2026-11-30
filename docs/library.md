@@ -20,18 +20,6 @@ helpers. It installs no Hub, window, terminal service, FastAPI or MCP stack.
 Import `punt_lux.client` and `punt_lux.wire.*` explicitly; `punt_lux` has no
 root exports.
 
-The `lux` CLI and `luxd-hub` come with `punt-lux`. Installed without the
-`[display]` extra, it drives a running `luxd` from the command line without the
-window renderer (imgui-bundle, numpy, Pillow, PyOpenGL):
-
-```bash
-uv tool install punt-lux
-```
-
-Daemon authors can instead `uv add punt-service` and import `punt_service`. It
-has no third-party or Lux dependencies. `punt-lux` depends on both packages at
-its exact version.
-
 ## `LuxClient` — the public facade
 
 `LuxClient` is the public Python library API of `luxd`. A downstream
