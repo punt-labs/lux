@@ -171,14 +171,6 @@ details.
 Python programs can draw in Lux too. The
 [Python Library Guide](docs/library.md) shows how.
 
-## Privacy
-
-Lux runs only on machines you own; there is no hosted service or account.
-Connections between your machines use mutual TLS with certificates you issue,
-and the timing records Lux keeps stay on the machine that made them. The
-[user guide](docs/user-guide.md#logs-and-telemetry) describes its log file and
-how to turn timing records off.
-
 ## How It Works
 
 ```text
@@ -247,6 +239,7 @@ agents.
 [Current Architecture](docs/architecture/system.tex) |
 [Design Log](DESIGN.md) |
 [PR/FAQ](prfaq.pdf) |
+[Privacy](PRIVACY.md) |
 [Contributing](CONTRIBUTING.md) |
 [Changelog](CHANGELOG.md)
 

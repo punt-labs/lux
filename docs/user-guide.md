@@ -106,13 +106,9 @@ which earlier versions added.
 
 ## Logs and Telemetry
 
-Lux writes diagnostics to the private rotating file
-`~/.punt-labs/lux/logs/lux.log`. Set `LUX_LOG_LEVEL=DEBUG` for more detail.
-The Hub records allowlisted operation durations and outcomes, and the Display
-records first-paint durations without scene identifiers, separately in
-`~/.punt-labs/lux/telemetry.db`, with 90-day retention and no network export
-by default. Set `LUX_TELEMETRY=off` or `PUNT_TELEMETRY=off` in the daemons'
-environments to disable capture.
+[PRIVACY.md](../PRIVACY.md) lists exactly what Lux records in its usage
+telemetry and its diagnostic log, where each is kept, and how to turn
+telemetry off.
 
 `lux display perf` reports how smoothly the window painted over the last 60
 seconds: the number of frames, the 50th, 95th and 99th percentile and maximum
