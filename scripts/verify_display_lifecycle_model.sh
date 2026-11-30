@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Verify the Display lifecycle model: singleton invariants, deadlock freedom, the SIGTERM restart contract and its fidelity variant.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+if [[ -n "${PROBCLI:-}" ]]; then
+  command -v "$PROBCLI" >/dev/null || {
+    echo "ERROR: PROBCLI is not executable: $PROBCLI" >&2
+    exit 1
+  }
+elif PROBCLI="$(command -v probcli)"; then
+  :
+elif [[ -x "$HOME/Applications/ProB/probcli" ]]; then
+  PROBCLI="$HOME/Applications/ProB/probcli"
+else
+  echo "ERROR: probcli not found; set PROBCLI, add it to PATH, or install ~/Applications/ProB/probcli." >&2
+  exit 1
+fi
+FUZZ="${FUZZ:-fuzz}"
+command -v "$FUZZ" >/dev/null
+mkdir -p "$ROOT/.tmp"
+LOG_DIR="$(mktemp -d "$ROOT/.tmp/display-lifecycle-model.XXXXXX")"
+echo "Verification logs: $LOG_DIR"
+
+INV1='card({a|a:AGENT & phase(a)=serving})>1'
+INV3='card({a|a:AGENT & phase(a):{bound,listening,serving}})>1'
+INV6='stopCause=sigtermStop & exitCode/=exitfail'
+INV7='stopCause=quitStop & exitCode/=exitok'
+# Non-vacuity: both stops, and the restart that follows a SIGTERM stop, happen.
+RV_SIGTERM='stopCause=sigtermStop & exitCode=exitfail'
+RV_QUIT='stopCause=quitStop & exitCode=exitok'
+
+fail() {
+  echo "FAIL: $1" >&2
+  cat "$2" >&2
+  exit 1
+}
+
+NO_CE='No counter ?-?example found'
+
+check_model() {
+  local model="$1" label="$2" expected="$3" goal="${4:-}"
+  local log="$LOG_DIR/${model%.tex}-$label.log"
+  local args=("docs/$model" -model_check -p DEFAULT_SETSIZE 2)
+  if [[ -n "$goal" ]]; then
+    args+=(-nodead -goal "$goal")
+  fi
+  local status=0
+  "$PROBCLI" "${args[@]}" >"$log" 2>&1 || status=$?
+  if [[ "$expected" == found ]]; then
+    if ! { grep -q '^Found GOAL in state id ' "$log" &&
+      grep -Eq '^! Total Errors: *1, *Warnings: *0$' "$log" &&
+      grep -q '^! goal_found$' "$log"; }; then
+      fail "$model $label: expected goal not found, or other errors" "$log"
+    fi
+  else
+    [[ "$status" -eq 0 ]] || fail "$model $label: ProB failed" "$log"
+    if grep -Eq '^! Total Errors: *[1-9]' "$log"; then
+      fail "$model $label: ProB reported model-check errors" "$log"
+    fi
+    if ! { grep -Eq "$NO_CE"'\. ALL states visited\.' "$log" &&
+      ! grep -q 'error occurred' "$log"; }; then
+      fail "$model $label: unexpected counterexample or incomplete search" "$log"
+    fi
+  fi
+  echo "PASS: $model $label $expected ($(sed -n 's/^States analysed: //p' "$log") states)"
+}
+
+for model in display_lifecycle.tex display_lifecycle_sigterm_exit_ok_buggy.tex; do
+  log="$LOG_DIR/${model%.tex}-fuzz.log"
+  "$FUZZ" -t "docs/$model" >"$log" 2>&1 || fail "$model: fuzz failed" "$log"
+  echo "PASS: $model fuzz"
+done
+
+# The fidelity variant must reach the violation it is named for.
+check_model display_lifecycle_sigterm_exit_ok_buggy.tex INV6 found "$INV6"
+
+# The intact model: every invariant holds over all states, with no deadlock.
+check_model display_lifecycle.tex deadlock 'not found'
+check_model display_lifecycle.tex INV1 'not found' "$INV1"
+check_model display_lifecycle.tex INV3 'not found' "$INV3"
+check_model display_lifecycle.tex INV6 'not found' "$INV6"
+check_model display_lifecycle.tex INV7 'not found' "$INV7"
+check_model display_lifecycle.tex RV_SIGTERM found "$RV_SIGTERM"
+check_model display_lifecycle.tex RV_QUIT found "$RV_QUIT"
+echo "display lifecycle model: all checks passed"

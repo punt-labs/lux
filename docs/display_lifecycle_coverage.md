@@ -17,6 +17,9 @@ Spec-operation → code mapping:
 | `Reap` / `ReapDead` | `DisplayPaths.reap` |
 | `AcquireBindLock` / `ReleaseBindLock` | `DisplayPaths.bind_lock` |
 | `AcquireSpawnLock` / `ReleaseSpawnLock` | `DisplayPaths._spawn_lock` (`ensure`, `reap`) |
+| `SigtermStop` | `ExitSignal._request_exit` (handler and `SignalWatcher`), `ExitSignal.finish` |
+| `QuitStop` | `WindowChrome.quit` |
+| `Restart` / `SettleQuit` | the supervisor (launchd `KeepAlive`, systemd `Restart=on-failure`), environmental |
 | `Crash` | environmental — simulated by stale sockets / `display.stop()` |
 | `Reset` | `ensure` re-entry |
 
@@ -221,3 +224,31 @@ exercises the **spawn** lock only.
 Gaps 1 and 2 are the merge-critical pair — they are the mechanism and the
 regression for the exact defect `fix/lux-h29e-bind-race` addresses. Gaps 3 and
 4 harden the two-lock discipline the model proves deadlock-free.
+
+## 4. Stop and supervisor partitions (Invariants 6 and 7)
+
+Model-checked by `scripts/verify_display_lifecycle_model.sh` (run by
+`make check-models`): both invariants hold over all 336 states at set size 2,
+both stops are reachable, and the variant
+`docs/display_lifecycle_sigterm_exit_ok_buggy.tex`, where a SIGTERM stop exits
+with status 0, reaches the Invariant 6 violation.
+
+### SigtermStop(a?) / QuitStop(a?)
+
+| # | Partition | Expected |
+|---|---|---|
+| T1 | SIGTERM, loop responsive (handler runs on the main thread) | exit status 143 |
+| T2 | SIGTERM, main thread stuck in native code (watcher thread acts) | exit status 143 after the grace |
+| T3 | SIGTERM, loop stops and the process ends at once | the signal is logged exactly once |
+| T4 | SIGTERM, handler and watcher both fire | the signal is logged exactly once |
+| T5 | loop stops with no SIGTERM (window closed) | `finish` returns, status 0 |
+| T6 | operator Quit (`WindowChrome.quit`) | `app_shall_exit` set, no SIGTERM sent, status 0 |
+
+| Partition | Covering test | Status |
+|---|---|---|
+| T1 | `tests/display/test_signal_watcher.py::test_a_loop_that_stops_after_sigterm_exits_as_a_failure_and_logs_it_once`, `tests/display/test_exit_signal.py::TestSignalRecord::test_finish_exits_with_the_sigterm_failure_status` | COVERED |
+| T2 | `tests/display/test_signal_watcher.py::test_a_display_stuck_in_native_code_logs_sigterm_and_exits` | COVERED |
+| T3 | `test_a_loop_that_stops_after_sigterm_exits_as_a_failure_and_logs_it_once`, `TestSignalRecord::test_the_handler_records_the_signal_before_asking_the_loop_to_stop` | COVERED |
+| T4 | `TestSignalRecord::test_the_handler_and_the_watcher_together_record_once` | COVERED |
+| T5 | `test_a_loop_that_stops_without_a_signal_returns_normally`, `TestSignalRecord::test_finish_returns_when_no_signal_arrived` | COVERED |
+| T6 | `tests/display/test_window_chrome_quit.py::test_quit_asks_the_loop_to_stop_without_sending_sigterm` | COVERED |
