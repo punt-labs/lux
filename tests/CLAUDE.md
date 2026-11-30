@@ -6,7 +6,8 @@
 |------|--------|------------|---------|----------------|
 | 1 — Unit | *(none)* | yes | `make test` | Protocol serialization, scene management, element builders, widget state, display client |
 | 2 — Integration | `@pytest.mark.integration` | yes (blocking) | `make test-integration` | Socket IPC, cross-component state, multi-element scenes, the tests/e2e/ business-event-loop harness |
-| 3 — E2E | `@pytest.mark.e2e` | no | `make test-e2e` | CLI args, process lifecycle, wire protocol end-to-end |
+| 3 — E2E | `@pytest.mark.e2e` | yes (macOS job, `e2e and not gui`) | `make test-e2e` | CLI args, process lifecycle, wire protocol end-to-end, with no window |
+| 3 — E2E, window | `@pytest.mark.e2e` and `@pytest.mark.gui` | no | `make test-e2e-gui` | Tests that spawn a real ImGui window |
 | 4 — Visual | manual | no | `lux display screenshot`, read the PNG | ImGui rendering correctness — needs a running display, read back from the capture |
 | Slow — Timing | `@pytest.mark.slow` | yes (non-blocking) | `make test-slow` | Latency/frame-budget smokes whose absolute wall-clock bound tracks machine load |
 
@@ -19,7 +20,8 @@ gate.
 CI runs tiers 1 and 2 as separate jobs in `.github/workflows/test.yml`. The
 `test` job runs the unit gate; the `integration` job runs `make test-integration`
 (`pytest -m integration`, including the tests/e2e/ business-event-loop harness)
-as a **blocking** check on the same `ubuntu-latest` runner. The slow class runs
+as a **blocking** check on the same `ubuntu-latest` runner. The `e2e-macos` job runs `make test-e2e` on a macOS runner, where the real
+launchd install path exists. The slow class runs
 in its own `slow` job (`make test-slow`) marked `continue-on-error: true`, so a
 timing hiccup on a loaded runner surfaces for visibility but the job is
 **non-gating in CI** and kept **non-required in branch protection**. The default `addopts` filter is
@@ -31,7 +33,8 @@ locally.
 ```bash
 make test                                           # tier 1 (unit), standard gate
 make test-integration                               # tier 2 only
-make test-e2e                                       # tier 3 (requires display running)
+make test-e2e                                       # tier 3, no GUI window needed
+make test-e2e-gui                                   # tier 3 tests that open a real window
 make test-slow                                      # slow / timing-sensitive class only
 make coverage                                       # tier 1 with HTML report in htmlcov/
 uv run --extra display pytest tests/test_foo.py -v  # single file, targeted
@@ -54,11 +57,10 @@ and `make check` never run them; they run in isolation via `make test-slow`.
 
 **What belongs here:** timing-, latency-, or concurrency-sensitive assertions
 whose result tracks whole-machine state rather than the code under test.
-Frame-budget smokes are the canonical case — keep the budget loose (the shipped
-one sits ~70x above its ~0.28 ms measured cost) so the guard catches only a
+Frame-budget smokes are the canonical case — keep the budget loose (far above the measured cost) so the guard catches only a
 catastrophic blow-up (an infinite loop, accidental per-element I/O, O(n^2) work)
 without flaking under load. A loose budget is not a 10x regression guard: a 10x
-slowdown still passes, and re-tightening toward 10x reintroduces the load
+slowdown still passes, and tightening toward 10x reintroduces the load
 sensitivity the loose bound exists to avoid.
 
 **What does not:** an absolute wall-clock bound must never sit in the default
@@ -107,7 +109,7 @@ interpreter. Legacy Hub pickle-name compatibility is covered by
 have a test that verifies the serialization roundtrip: build → serialize →
 deserialize → compare. Protocol changes without roundtrip tests are
 unshippable. This is Level 1 of the [Round-trip test
-procedure](#round-trip-test-procedure) below — the full migration gate runs
+procedure](#round-trip-test-procedure) below — the full acceptance gate runs
 Levels 1–5 against the real boundary, never a stub.
 
 **Scene tests verify composition.** Multi-element scenes, tab switching,
@@ -125,8 +127,8 @@ regression tests.
 ## Round-trip test procedure
 
 Every element kind must survive the full round trip — agent → wire → Hub →
-Display → (interaction) → Hub — verified at each level. This is the **migration
-gate**: an element kind is not "migrated" until every level passes and Level 6 is
+Display → (interaction) → Hub — verified at each level. This is the **acceptance
+gate**: an element kind is not accepted until every level passes and Level 6 is
 confirmed from the screenshot (and by the operator, for an element that takes
 input). Levels 1–2 are pure serialization roundtrips (unit tests, no
 process boundary); Levels 3–5 exercise the **real** Hub/Display boundary and must
@@ -158,19 +160,17 @@ non-list `columns`/`rows` (a present-but-`null` field decodes to `None` and
 must report, not crash); a tree validates non-mapping and label-less nodes. A
 structural guard test must fail if a new container kind omits `child_elements()`
 so nested elements can never silently skip the walk. An element kind is not
-"self-validating" — the migration gate — until these pass.
+"self-validating" — the acceptance gate — until these pass.
 
 ### Level 2 — Wire roundtrip (unit/integration)
 
 The Hub→Display wire is the `SceneMessage` codec (`wire/model/messages/scene.py`):
-it serializes to a dict, and each **ABC element** crosses as a base64-encoded
-pickled `_pickled` entry inside that dict, while legacy elements cross as plain
-dicts. Build a scene containing the element → serialize the scene message →
+it serializes to a dict, and each element crosses as a base64-encoded
+pickled `_pickled` entry inside that dict. Build a scene containing the element → serialize the scene message →
 deserialize → assert the element compares equal. This is a **different surface**
-from Level 1: an ABC kind's wire form is the pickled `_pickled` entry, its Level-1
-form is the plain JSON dict, and both must pass. (The `checkbox` half-migration
-slipped through because the pickle path was exercised while the JSON-encode
-asymmetry went untested.)
+from Level 1: an element kind's wire form is the pickled `_pickled` entry, its Level-1
+form is the plain JSON dict, and both must pass. A kind whose pickle path is exercised while its JSON encode path goes untested
+ships with a hidden asymmetry.
 
 ### Level 3 — Hub/Display crossing (integration)
 
@@ -191,8 +191,7 @@ prove. Assert: the handler ran exactly once, on the Hub's copy, and the re-push
 reflects the mutation.
 
 **The standing gate for this level is the business-event-loop harness**
-(`tests/e2e/`, `@pytest.mark.integration`, design of record
-`docs/architecture/e2e-harness-design.md`). It wires a windowless production
+(`tests/e2e/`, `@pytest.mark.integration`). It wires a windowless production
 `RenderLoop` to the production Hub dispatch across the shipped
 `InMemoryConnection` — the same `Connection` interface `LineSocket` implements —
 and proves the full bidirectional loop for a **composed** surface: an injected
@@ -201,21 +200,16 @@ Hub's authoritative `HubDisplay` copy, a business event a real subscriber
 receives is published, the simulated agent reacts by pushing a change back, and
 the re-pushed Display replica reflects it (invariants I1–I6). An interactive
 kind is **Level-4 green** when it has a passing `Scenario` in that harness;
-adding a migrated kind is one more `Scenario` value, not new assertion code. The
+adding a kind is one more `Scenario` value, not new assertion code. The
 harness injects by firing the replica's own wrapped handler — the exact call
 `ButtonRenderer.render` makes on a real click — so the crossed invocation is
 byte-identical to a real click's; only the GLFW pixel hit-test is deferred.
 
 ### Level 5 — Introspection verification (integration)
 
-`render_path` and `resolved_props` are the introspection primitive added by the
-migration work (bead lux-b5wy). The current `inspect_scene` returns only
-`{scene_id, elements}`, so this level becomes runnable once that primitive lands —
-building it is part of the first migration PR. Once present, query `inspect_scene`
-and assert, without looking at pixels: `render_path` is `"abc"` for the migrated
-element (`"legacy"` for a not-yet-migrated one), and `resolved_props` reads back
-the element's state including defaults. This is how each migration is verified
-programmatically rather than by eyeballing the window.
+Query `scene_inspect` and assert, without looking at pixels, that
+`resolved_props` reads back the element's state including defaults. This is how
+an element is verified programmatically rather than by eyeballing the window.
 Note: Hub-authoritative post-interaction state is a Batch-2 concern — the
 display-side query reads the display snapshot, not luxd's `HubDisplay`, so do not
 assert Hub authority from the display side.
@@ -225,8 +219,8 @@ assert Hub authority from the display side.
 `make restart`, render the element live, capture it with `lux display
 screenshot`, and read the PNG back against the written expectation.
 Introspection confirms the scene was received; the screenshot confirms
-fidelity. Capture the introspection snapshot (`inspect_scene`,
-`list_recent_events`) with it. For an element that takes input (a button, a
+fidelity. Capture the introspection snapshot (`scene_inspect`,
+`event_ls`) with it. For an element that takes input (a button, a
 checkbox, a dialog), the operator also drives the interaction and confirms its
 feel (`interactive(pr)` in `docs/WORKFLOW.md`); an element whose adapter reads
 no input (text, image, separator, progress, spinner) needs no operator step.
@@ -250,7 +244,7 @@ directory still present when the session ends (made by a module- or
 session-scoped fixture) fails the run.
 
 **No skipping without a reason.** `@pytest.mark.skip` and
-`@pytest.mark.xfail` must include a `reason=` and a bead ID for the fix.
+`@pytest.mark.xfail` must include a `reason=` and the tracker issue for the fix.
 Permanent skips are bugs.
 
 **Mirror source structure.** `src/punt_lux/display/replica/scene_replica.py` →
@@ -259,11 +253,12 @@ counterpart.
 
 ## Characterization tests
 
-The `tests/characterization/` package is the migration safety net introduced
-in PR #lux-edvm. Every MCP tool registered in `src/punt_lux/tools/tools.py`
-has at least one captured input/response snapshot in
-`tests/characterization/snapshots/`. The migration PRs (`lux-b14i` through
-`lux-uxvj`) verify byte-identical output by replaying the corpus.
+The `tests/characterization/` package pins each MCP tool's response. Every MCP
+tool defined in `src/punt_lux/tools/` (`read_tools.py`, `write_tools.py`,
+`composite_tools.py`, `display_write_tools.py`, `subscribe_tools.py`,
+`repo_tools.py`, `service_tools.py`) has at least one captured input/response
+snapshot in `tests/characterization/snapshots/`. Replaying the corpus verifies
+byte-identical output.
 
 **Run the gate**:
 
@@ -283,10 +278,9 @@ every PR is gated automatically.
   `REPO_ROOT_TOKEN` (the literal `<REPO_ROOT>`) stands in for the project
   root in inputs so the corpus is portable across checkouts.
 - `exerciser.py` — `ToolExerciser.call(tool, inputs, setup)` invokes a tool
-  under a stub configuration that patches `DisplayPaths.is_running` and
-  both `_get_client` lookups (`tools.tools._get_client` *and*
-  `tools.connection._get_client` — the `@_query_tool` family closes over
-  the latter). Returns the tool's response or raises `ToolCallError`; no
+  under a stub configuration that patches `DisplayPaths.is_running`, the
+  registered Display ask port (so a stub client answers every tool), and
+  `punt_lux.tools.tools.OPERATIONS`. Returns the tool's response or raises `ToolCallError`; no
   `T | None` on the value path (PY-EH-8).
 - `build_corpus.py` — every scenario lives in `SCENARIOS`. The build
   canonicalises each setup through JSON-sort-keys before recording so the
@@ -312,7 +306,7 @@ one byte of a tool's output — for example, edit `"shown:"` to `"SHOWN:"` in
 `show()` — and run `make snapshot-parity`. The `show*` snapshots fail with a
 unified diff each. Revert the production change; the gate returns to
 green. `test_parity.py`'s module docstring shows the exact diff format
-the migration PRs are reviewed against.
+reviewers compare against.
 
 **Adding a new tool to the corpus**: append a `Scenario(name=..., tool=...,
 inputs=..., setup=...)` to the relevant category in `build_corpus.py`,
@@ -325,8 +319,8 @@ audited by checking that every name in `punt_lux.tools.__all__` (minus
 `display/render_loop.py` and the rendering layer have no pixel-level automated
 tests. Correctness is verified two ways:
 
-**Introspection (partial, automatable).** The MCP tools `inspect_scene`,
-`list_scenes`, and `screenshot` let agents query what the display server
+**Introspection (partial, automatable).** The MCP tools `scene_inspect`,
+`scene_ls`, and `display_screenshot` let agents query what the display server
 has rendered — scene structure, element tree, and a PNG framebuffer
 capture. E2E tests in `test_e2e.py` use introspection to verify that
 scenes sent via the protocol appear correctly in the display's state.

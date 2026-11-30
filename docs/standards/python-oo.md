@@ -12,7 +12,7 @@ core runtime paths.
 
 ## Scope
 
-This standard applies to production Python in `src/punt_lux/`, and to tests
+This standard applies to production Python in `src/punt_lux/`, `packages/punt-lux-client/src/` and `packages/punt-service/src/` (the ratchet scans all three), and to tests
 that define or exercise runtime seams.
 
 It applies especially to:
@@ -153,7 +153,7 @@ This file is the repo-level standard for Lux.
 
 It complements:
 
-- `punt-labs/.claude/rules/python-*.md` — org-wide Python rules
+- `.claude/rules/python-*.md` — the repo-local Python rules
 - [../architecture/target/target.md](../architecture/target/target.md) — the
   rewrite target
 - [../architecture/target/ui-model.md](../architecture/target/ui-model.md) —
