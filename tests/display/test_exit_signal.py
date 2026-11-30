@@ -5,6 +5,8 @@ from __future__ import annotations
 import signal
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from punt_lux.display.exit_signal import ExitSignal
 
 
@@ -53,3 +55,47 @@ class TestExitSignal:
             ExitSignal(runner_params)
 
         assert sig.call_args[0][0] == signal.SIGTERM
+
+
+class TestSignalRecord:
+    # The loop can stop and the process end before the watcher thread runs, so the
+    # handler path must record the signal itself; the watcher path must not record
+    # it a second time.
+    def _armed(self) -> ExitSignal:
+        with (
+            patch("punt_lux.display.exit_signal.signal.signal"),
+            patch("punt_lux.display.exit_signal.SignalWatcher"),
+        ):
+            return ExitSignal(MagicMock())
+
+    def test_the_handler_records_the_signal_before_asking_the_loop_to_stop(
+        self,
+    ) -> None:
+        exit_signal = self._armed()
+        with patch("punt_lux.display.exit_signal.record_signal") as record:
+            exit_signal._request_exit(signal.SIGTERM, None)
+
+        record.assert_called_once_with(signal.SIGTERM)
+
+    def test_the_handler_and_the_watcher_together_record_once(self) -> None:
+        exit_signal = self._armed()
+        with patch("punt_lux.display.exit_signal.record_signal") as record:
+            exit_signal._request_exit(signal.SIGTERM, None)
+            exit_signal._request_exit()
+
+        record.assert_called_once()
+
+    def test_finish_exits_with_the_sigterm_failure_status(self) -> None:
+        exit_signal = self._armed()
+        with patch("punt_lux.display.exit_signal.record_signal"):
+            exit_signal._request_exit()
+
+        with pytest.raises(SystemExit) as stop:
+            exit_signal.finish()
+
+        assert stop.value.code == 128 + signal.SIGTERM
+
+    def test_finish_returns_when_no_signal_arrived(self) -> None:
+        exit_signal = self._armed()
+
+        exit_signal.finish()

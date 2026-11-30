@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import signal
+import threading
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.signal_watcher import SignalWatcher
+from punt_lux.kernel.logging_config import record_signal
 
 if TYPE_CHECKING:
     from imgui_bundle import hello_imgui
@@ -30,8 +32,9 @@ class ExitSignal:
     before that has nothing to set ``app_shall_exit`` on.
     """
 
-    __slots__ = ("_runner_params", "_terminated", "_watcher")
+    __slots__ = ("_recorded", "_runner_params", "_terminated", "_watcher")
 
+    _recorded: threading.Lock
     _runner_params: hello_imgui.RunnerParams
     _terminated: bool
     _watcher: SignalWatcher
@@ -40,6 +43,7 @@ class ExitSignal:
         self = super().__new__(cls)
         self._runner_params = runner_params
         self._terminated = False
+        self._recorded = threading.Lock()
         signal.signal(signal.SIGTERM, self._request_exit)
         self._watcher = SignalWatcher(self._request_exit)
         return self
@@ -48,8 +52,13 @@ class ExitSignal:
         """Ask the ImGui loop to stop at its next iteration.
 
         Both the signal handler, which receives the signal number and frame, and
-        the watcher thread, which receives nothing, call this.
+        the watcher thread, which receives nothing, call this. Whichever arrives
+        first logs the signal, before the loop is asked to stop, so a loop that
+        ends the process at once still leaves the entry; the other does not log
+        it again.
         """
+        if self._recorded.acquire(blocking=False):
+            record_signal(signal.SIGTERM)
         self._terminated = True
         self._runner_params.app_shall_exit = True
 

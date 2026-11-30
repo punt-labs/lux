@@ -76,7 +76,7 @@ with process_diagnostics("daemon", "probe display"):
 """
 
 
-def test_a_loop_that_stops_after_sigterm_ends_the_process_by_that_signal(
+def test_a_loop_that_stops_after_sigterm_exits_as_a_failure_and_logs_it_once(
     tmp_path: Path,
 ) -> None:
     result = subprocess.run(
@@ -88,8 +88,10 @@ def test_a_loop_that_stops_after_sigterm_ends_the_process_by_that_signal(
         env={**os.environ, "HOME": str(tmp_path), "LUX_LOG_LEVEL": "INFO"},
     )
 
-    assert result.returncode == -signal.SIGTERM
+    log = (tmp_path / ".punt-labs/lux/logs/lux.log").read_text()
+    assert result.returncode == 128 + signal.SIGTERM
     assert "survived" not in result.stdout
+    assert log.count("received SIGTERM") == 1
 
 
 def test_a_loop_that_stops_without_a_signal_returns_normally(tmp_path: Path) -> None:

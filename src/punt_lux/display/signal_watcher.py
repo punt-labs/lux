@@ -10,8 +10,6 @@ import threading
 import time
 from typing import TYPE_CHECKING, ClassVar, Self, final
 
-from punt_lux.kernel.logging_config import record_signal
-
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -29,9 +27,10 @@ class SignalWatcher:
     not visible, the handler never runs and a stop request goes unanswered until a
     supervisor sends SIGKILL, with nothing logged. The interpreter's own signal
     trip writes the signal number to a wakeup descriptor from whichever thread
-    receives it, so this thread reads that descriptor, logs the signal, asks the
-    loop to stop, and ends the process after a grace if the loop has not. The forced
-    exit status is 128 plus SIGTERM, a failure to a supervisor that restarts on failure.
+    receives it, so this thread reads that descriptor, asks the loop to stop (which
+    logs the signal), and ends the process after a grace if the loop has not. The
+    forced exit status is 128 plus SIGTERM, a failure to a supervisor that restarts
+    on failure.
 
     Construct on the main thread: ``signal.set_wakeup_fd`` allows no other.
     """
@@ -66,7 +65,6 @@ class SignalWatcher:
                 self._stop()
 
     def _stop(self) -> None:
-        record_signal(signal.SIGTERM)
         self._request_exit()
         time.sleep(self._grace_s)
         logger.error(
