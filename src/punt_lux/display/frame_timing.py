@@ -30,9 +30,9 @@ class FrameTiming:
         return self
 
     @classmethod
-    def standard(cls) -> Self:
-        """Build the Display's own paint clock and frame meter."""
-        return cls(paint_clock=PaintClock(), meter=FrameMeter.standard())
+    def standard(cls, meter: FrameMeter) -> Self:
+        """Build the Display's own paint clock around the shared frame *meter*."""
+        return cls(paint_clock=PaintClock(), meter=meter)
 
     def scene_received(self, scene_id: str) -> None:
         """Start the paint clock on a scene that has just arrived."""
@@ -46,7 +46,3 @@ class FrameTiming:
         """Close the frame: record its interval and report the scenes it painted."""
         self._meter.swapped()
         PaintTelemetry.report_swap(self._paint_clock)
-
-    def perf_report(self) -> dict[str, object]:
-        """Return the frame meter's readout for the last minute."""
-        return self._meter.report()

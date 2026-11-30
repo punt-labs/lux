@@ -24,6 +24,11 @@
 
 ### Added
 
+- Help > Performance opens a window showing how smoothly the Display paints:
+  frames per second, frame-time percentiles and slow frames over the last
+  minute, with a bar chart of fps per second. It reads the same frame meter as
+  `lux display perf` and refreshes about once a second while open.
+
 - The close button (×) on a frame ends its content again. The owner of a frame
   declares per frame what × does with `end_action` — `hub_remove` (the Hub
   removes the content; the default), `owner` (the owner is asked to end it), or

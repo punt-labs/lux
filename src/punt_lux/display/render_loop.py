@@ -13,7 +13,7 @@ import logging
 import socket
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, Self, cast
+from typing import TYPE_CHECKING, Any, Literal, Self
 
 from punt_lux.display.auto_click import AutoClicker
 from punt_lux.display.client_queries import ClientQueries
@@ -22,6 +22,7 @@ from punt_lux.display.dock_bar import DockBar
 from punt_lux.display.exit_signal import ExitSignal
 from punt_lux.display.frame_placement import FramePlacement
 from punt_lux.display.frame_presentation import FramePresentation
+from punt_lux.display.frame_smoothness import FrameSmoothness
 from punt_lux.display.frame_tiling import FrameTiling
 from punt_lux.display.frame_turn import FrameTurn
 from punt_lux.display.hub_reconciliation import HubReconciliation
@@ -50,7 +51,6 @@ from punt_lux.wire.model import (
     SceneMessage,
     ThemeMessage,
 )
-from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
 
 if TYPE_CHECKING:
     from punt_lux.display.client_sender import ClientSender
@@ -97,6 +97,7 @@ class RenderLoop:
     _content_gate: ContentMessageGate
     _exit_signal: ExitSignal
     _turn: FrameTurn
+    _smoothness: FrameSmoothness
 
     def __new__(
         cls,
@@ -112,12 +113,13 @@ class RenderLoop:
             on_scene_replaced=self._drain_stale_events,
             on_terminals_held=TerminalActivity.retain,
         )
-        # Inline import (like the factory wiring below) keeps this off efferent.
+        # Inline import keeps this off efferent coupling.
         from punt_lux.display.replica.address_rendering import AddressRendering
 
         self._addressing = AddressRendering()
         self._settings = WindowSettings()
         self._fit_all_frames = False
+        self._smoothness = FrameSmoothness.standard()
         self._menus = MenuReplica(
             emit_event=self._emit_event,
             on_raise_frame=self._raise_frame,
@@ -130,6 +132,7 @@ class RenderLoop:
                 on_clear_all=self._clear_all,
                 on_fit_all=self._request_fit_all,
                 on_raise_frame=self._raise_frame,
+                on_open_performance=self._smoothness.open_window,
                 chrome=WindowChrome(),
             ),
         )
@@ -170,28 +173,10 @@ class RenderLoop:
             apply_theme=self._settings.apply_theme,
             identity=self._identity,
         )
-        # Bind a fail-loud decode factory to the shared container-dispatch
-        # target. Inbound scenes cross as pickles (SceneCodec), so the display
-        # never JSON-decodes a tree and this is not on the scene path; it is the
-        # sentinel for any JSON element decode here. The Display may not own
-        # business publish, so a container decoded through it fails loud
-        # (RaisingRendererFactory + RaisingPublishSink), never running locally.
-        from punt_lux.display.replica.emit import NoOpEmit
-        from punt_lux.wire.model.element_factory import JsonElementFactory
-        from punt_lux.wire.model.elements.container_dispatch import (
-            dispatch as _container_dispatch,
-        )
-        from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
+        # Inline import (like the factory wiring above) keeps this off efferent.
+        from punt_lux.display.json_decode_sentinel import JsonDecodeSentinel
 
-        self._luxd_factory = JsonElementFactory(
-            renderer_factory=RaisingRendererFactory(),
-            emit=NoOpEmit(),
-            publish_sink=cast(
-                "Any",
-                RaisingPublishSink("RenderLoop._luxd_factory"),
-            ),
-        )
-        _container_dispatch.install_from_dict(self._luxd_factory.element_from_dict)
+        self._luxd_factory = JsonDecodeSentinel.install()
         self._event_queue = []
         self._pending = PendingInteractions()
         self._textures = TextureCache()
@@ -219,6 +204,7 @@ class RenderLoop:
             sender=self._sender,
             cross_host=cross_host_listener,
             queries=self._queries,
+            meter=self._smoothness.meter,
         )
         return self
 
@@ -445,6 +431,7 @@ class RenderLoop:
         # World menu: background click to toggle, floating panel.
         self._menus.check_world_menu_background_click(imgui)
         self._menus.render_world_panel(imgui)
+        self._smoothness.render_window(imgui)
 
         # Every scene renders inside a frame (workspace model); there is no
         # unframed scene surface — the Hub frames every scene at the boundary.

@@ -134,17 +134,17 @@ class TestMenuModelComposition:
         self,
         monkeypatch: MonkeyPatch,
     ) -> None:
-        import punt_lux.display.menus.own_menus as own_menus
+        import punt_lux.display.menus.help_menu as help_menu
 
-        expected = f"Lux v{own_menus._VERSION}"
+        expected = f"Lux v{help_menu.HelpMenu._VERSION}"
 
         def unavailable(_distribution: str) -> str:
             raise AssertionError("metadata read while painting")
 
-        monkeypatch.setattr(own_menus, "version", unavailable)
+        monkeypatch.setattr(help_menu, "version", unavailable)
         imgui = FakeImGui()
         _manager().render_bar(imgui)
-        assert imgui.labels_under("Help") == (expected,)
+        assert imgui.labels_under("Help")[-1] == expected
 
     def test_the_help_menu_names_the_running_version(self) -> None:
         from importlib import metadata
@@ -152,7 +152,7 @@ class TestMenuModelComposition:
         imgui = FakeImGui()
         _manager().render_bar(imgui)
 
-        assert imgui.labels_under("Help") == (f"Lux v{metadata.version('punt-lux')}",)
+        assert imgui.labels_under("Help")[-1] == f"Lux v{metadata.version('punt-lux')}"
 
     def test_a_callback_leafs_frame_raises_through_on_raise_frame(self) -> None:
         raised: list[str] = []

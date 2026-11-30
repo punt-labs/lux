@@ -8,7 +8,8 @@ knows nothing about the Hub, and the manager knows nothing about opacity presets
 
 The Windows menu is :class:`~punt_lux.display.menus.windows_menu.WindowsMenu`'s,
 composed here alongside the other two. Where a window sits has nothing to do
-with the theme it is painted in, so the two are not one object.
+with the theme it is painted in, so the two are not one object. The same goes
+for the Help menu, which is :class:`~punt_lux.display.menus.help_menu.HelpMenu`'s.
 
 Every item reads live state at the moment the menu is composed, so a preset shows
 as in effect according to how the display is right now rather than how it was
@@ -19,10 +20,10 @@ when the manager was built.
 
 from __future__ import annotations
 
-from importlib.metadata import version
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.menus.entries import MenuItem, MenuSeparator
+from punt_lux.display.menus.help_menu import HelpMenu
 from punt_lux.display.menus.model import Submenu
 from punt_lux.display.menus.windows_menu import WindowsMenu
 
@@ -40,7 +41,6 @@ if TYPE_CHECKING:
 
 __all__ = ["OwnMenus"]
 
-_VERSION = version("punt-lux")
 _FONT_STEP = 0.1
 _FONT_MIN = 0.5
 _FONT_MAX = 3.0
@@ -59,8 +59,9 @@ class OwnMenus:
 
     _settings: WindowPreferences
     _windows: WindowsMenu
+    _help: HelpMenu
     _chrome: WindowChromeCommands
-    __slots__ = ("_chrome", "_settings", "_windows")
+    __slots__ = ("_chrome", "_help", "_settings", "_windows")
 
     def __new__(
         cls,
@@ -72,6 +73,7 @@ class OwnMenus:
         on_clear_all: Callable[[], None],
         on_fit_all: Callable[[], None],
         on_raise_frame: Callable[[str, HubId], None],
+        on_open_performance: Callable[[], None],
         chrome: WindowChromeCommands,
     ) -> Self:
         self = super().__new__(cls)
@@ -85,6 +87,7 @@ class OwnMenus:
             on_raise_frame=on_raise_frame,
             chrome=chrome,
         )
+        self._help = HelpMenu(on_open_performance)
         self._chrome = chrome
         return self
 
@@ -99,7 +102,7 @@ class OwnMenus:
         sections between :meth:`lux_section` and these, so ``Clients`` reads
         second-from-left and window-chrome menus stay pinned to the right.
         """
-        return [self._windows.section(), self._help_menu()]
+        return [self._windows.section(), self._help.section()]
 
     def _lux_menu(self) -> Submenu:
         """Build the Lux menu: settings, font size, quit."""
@@ -160,10 +163,6 @@ class OwnMenus:
         return MenuItem.toggle(
             f"{percent}%", lambda: self._settings.set_opacity(value), checked=in_effect
         )
-
-    def _help_menu(self) -> Submenu:
-        """Build the Help menu: the running version, as a line to read."""
-        return Submenu("Help", [MenuItem.caption(f"Lux v{_VERSION}")])
 
     def _step_font(self, delta: float) -> None:
         """Step the font scale by *delta*, held inside the supported range."""
