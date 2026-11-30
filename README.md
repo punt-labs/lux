@@ -58,29 +58,6 @@ claude plugin install lux@punt-labs
 </details>
 
 <details>
-<summary>Lightweight install (no window renderer)</summary>
-
-The base package has the `lux` CLI, `luxd-hub`, the Python client library, and the JSON element types. It is enough to drive a running `luxd` from the command line or from Python. It does not include the window renderer (imgui-bundle, numpy, Pillow, PyOpenGL), which comes with the `[display]` extra.
-
-Install the CLI without the renderer:
-
-```bash
-uv tool install punt-lux
-```
-
-Or add the library to a Python project:
-
-```bash
-uv add punt-lux-client
-```
-
-`punt-lux-client` is the Python client library on its own, without the Hub,
-the window, or the terminal service. The [Python Library Guide](docs/library.md)
-covers its packages.
-
-</details>
-
-<details>
 <summary>Verify before running</summary>
 
 Download the installer:
