@@ -89,17 +89,11 @@ sh install.sh
 <details>
 <summary>Homebrew (Apple Silicon macOS)</summary>
 
-The Homebrew formula supports macOS on Apple Silicon (arm64) only. It pins a single macOS arm64 wheel of `imgui-bundle`, the ImGui binding Lux uses for drawing, and `imgui-bundle` publishes no Intel macOS wheel at the pinned version. On Linux or Intel macOS, use the installer above.
-
 ```bash
 brew install punt-labs/tap/lux
 ```
 
-`brew install` puts all four Lux executables on `PATH`: `lux` (CLI), `luxd-hub` (Hub service), `luxd-display` (window renderer), and `lux-beads` (the Beads menu applet).
-
-**Use the fully qualified name.** Homebrew Core has an unrelated formula also named `lux` (a Go video downloader). `brew install lux` without the `punt-labs/tap/` prefix installs that one instead, because Homebrew resolves unqualified names against Homebrew Core first.
-
-Use one install method per machine. Homebrew and the `curl | sh` installer put `lux` in different directories, and whichever comes first on `PATH` runs. `command -v lux` shows which one that is.
+Type the `punt-labs/tap/` prefix: `brew install lux` installs a different program. Apple Silicon Macs only; elsewhere, use the installer above.
 
 </details>
 
