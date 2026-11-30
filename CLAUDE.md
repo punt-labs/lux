@@ -111,8 +111,8 @@ the newer Hub/Display architecture. Some modules already reflect the new model;
 others are transitional or legacy. Agents must keep that distinction explicit.
 
 - The **target architecture** is documented in `docs/architecture/target/`.
-- The **current implementation** runs the Hub/Display split with all 25 wire
-  element kinds on the Element-ABC path; some target capabilities remain
+- The **current implementation** runs the Hub/Display split with every wire
+  element kind on the Element-ABC path; some target capabilities remain
   transitional or unwired.
 - The purpose of new work is generally to move the codebase toward the target,
   not to treat every current implementation detail as architecturally blessed.
@@ -193,8 +193,8 @@ This is the rewrite target, documented in
 Hub/Display split; the target also describes capabilities beyond the
 current entry-point wiring.
 
-The shipped core includes `HubDisplay`, Hub-scoped pub-sub, and all 25 wire
-element kinds on the ABC path with remote handler wrapping and Hub-side
+The shipped core includes `HubDisplay`, Hub-scoped pub-sub, and every wire
+element kind on the ABC path with remote handler wrapping and Hub-side
 re-dispatch.
 
 ### Key packages and modules
@@ -215,7 +215,7 @@ re-dispatch.
 | `display/replica/` | The Display's replica of what the Hub sent: `SceneReplica` (scene state, frame composition), `FrameBook`, `WidgetStateStore`, `MenuReplica` (the replicated menu state both menu surfaces render) |
 | `display/texture_cache.py` | Image texture upload with bounded LRU eviction (`TextureLru`) and a coupled data-key memo |
 | `display/idle_screen.py` | Idle splash when no scene is active |
-| `wire/model/elements/*.py` | JSON element types (25 kinds, all on the Element-ABC path — one module per kind with a sibling codec; the legacy family modules were deleted in B7) |
+| `wire/model/elements/*.py` | JSON element types, all on the Element-ABC path — one module per kind with a sibling codec; `AbcKindNames` lists every kind |
 | `wire/model/messages/*.py` | Wire message types across modules: lifecycle, scene, menu, introspect, `observer` (Agent Subscribe), `remote_invocation` (D21 `RemoteEventHandlerInvocation`), registry |
 | `operations/` | Hub-owned `Operations` facade, `HubPorts`, and concern classes; public request/result values live in `wire/operations/` |
 | `wire/operations/`, `wire/ops/` | Public operation requests/results and per-family operation Protocols, shared by SDK and commands without loading the Hub |
@@ -232,7 +232,7 @@ re-dispatch.
 | `beads/` | `lux-beads`, the first bundled applet: `applet.py`, its service, the `bd` runner and board |
 | `beads/browser.py` | `BeadsBrowser` — loads and orders beads issues; `beads/beads_board.py` builds requests and `wire/model/compositions/table_composition.py` builds the Hub-side table UI |
 
-25 wire element kinds covering ImGui's core primitives. Primary consumers: beads issue browser (`client.scene.table()`), dashboards (`client.scene.dashboard()`), custom rendering (`draw` element). `SplitPaneElement` is a `GroupElement` refinement with the same JSON kind, not a 26th wire kind.
+The wire element kinds cover ImGui's core primitives plus the `terminal` element. Primary consumers: beads issue browser (`client.scene.table()`), dashboards (`client.scene.dashboard()`), custom rendering (`draw` element). `SplitPaneElement` is a `GroupElement` refinement with the same JSON kind, not a separate wire kind.
 
 Start with `docs/architecture/target/target.md`. Use
 `docs/architecture/target/ui-model.md` for the authoritative UI model and
