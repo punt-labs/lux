@@ -50,11 +50,10 @@ class GlfwWindow:
         macOS, the window's *first* show after process creation cannot be
         suppressed through GLFW/HelloImGui at all — the OS activates a
         freshly-created process's first window via ``NSApplication`` before any
-        attribute this call sets takes effect (display-crash-quarantine.md
-        Question 3). Calling this from the Display's ``post_init`` — after
-        creation, before any later reshow — is the reachable knob: it cannot
-        stop the one unavoidable first-show grab, but it stops every focus
-        grab on a respawned display's later reshows.
+        attribute this call sets takes effect. Calling this from the Display's
+        ``post_init`` — after creation, before any later reshow — is the reachable
+        knob: it cannot stop the one unavoidable first-show grab, but it stops
+        every focus grab on a respawned display's later reshows.
         """
         self._library.set_window_attrib(
             self._address, self._GLFW_FOCUS_ON_SHOW, int(focus)

@@ -4,8 +4,7 @@ No platform split: unlike launchd/systemd, ``uv tool install``'s shim layout
 (``~/.local/bin/<name>`` -> ``<uv tool dir>/<package>/bin/<name>``) is uv's own
 behavior on both macOS and Linux, so this is the one and only implementation --
 composed directly by :class:`~punt_service.ServiceManager`, never routed
-through :func:`~punt_service._platform_dispatch.platform_classes`
-(``docs/architecture/binary-rename-migration.md`` §2.2).
+through :func:`~punt_service._platform_dispatch.platform_classes`.
 """
 
 from __future__ import annotations

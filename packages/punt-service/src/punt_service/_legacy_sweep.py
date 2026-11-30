@@ -2,8 +2,7 @@
 
 A rename leaves a service's old launchd label or systemd unit registered
 under its supervisor even after its plist/unit file is gone -- the exact
-failure this family exists to close out
-(``docs/architecture/service-lifecycle-migration.md``). :class:`LaunchdLegacySweep`
+failure this family exists to close out. :class:`LaunchdLegacySweep`
 and :class:`SystemdLegacySweep` satisfy this ``Protocol`` structurally; see
 ``punt-kit/standards/oo.md`` "Families share by protocol, not base class."
 """

@@ -44,7 +44,7 @@ class ShimOwnership:
         string prefix comparison -- ``str.startswith()`` would accept a
         sibling tool directory whose name merely starts with ours (e.g.
         ``punt-lux-devtools``), unlinking a completely different package's
-        shim. See ``docs/architecture/binary-rename-migration.md`` §2.4.
+        shim.
         """
         if not self._tool_root_resolved:
             self._tool_root = self._resolve_tool_root()
