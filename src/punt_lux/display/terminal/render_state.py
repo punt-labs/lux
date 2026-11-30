@@ -3,8 +3,7 @@ r"""Ghostty's render state, plus a per-row cache of built ``Row``\\ s.
 Each frame ``update()`` syncs the render state from the terminal, rebuilds
 only the rows Ghostty marks dirty (all of them when it reports a full
 redraw), records each row's selection range, and then clears the dirty flags.
-An idle terminal therefore costs a few FFI calls per frame (STEP1.md:
-0.03-0.06 ms).
+An idle terminal therefore costs a few FFI calls per frame.
 """
 
 from __future__ import annotations

@@ -2,9 +2,8 @@
 # pyright: reportUnknownArgumentType=false, reportMissingModuleSource=false
 """Capture the running lux-display window to a PNG on macOS, via ffmpeg.
 
-The terminal spike's external window capture (macOS). Kept here because the spike
-scripts raise and locate the Display window by PID, which the in-process
-`lux display screenshot` does not do. Same contract as the retired DES-091 tool:
+An external window capture (macOS) that locates and raises the Display window
+by PID, which the in-process `lux display screenshot` does not do. Its contract:
 
 - The window is resolved by PID: the on-screen, layer-0 window owned by a
   running ``luxd-display`` process. No title-only fallback, because this is
@@ -120,7 +119,10 @@ class Screen:
 
 def display_pids() -> list[int]:
     out = subprocess.run(
-        ["pgrep", "-x", "luxd-display"], capture_output=True, text=True, check=False
+        ["pgrep", "-x", "luxd-display"],  # noqa: S607 -- resolved via PATH; fixed argv
+        capture_output=True,
+        text=True,
+        check=False,
     ).stdout
     return [int(p) for p in out.split()]
 
@@ -185,7 +187,10 @@ def raise_window(pid: int) -> None:
         f"(first process whose unix id is {pid}) to true"
     )
     r = subprocess.run(
-        ["osascript", "-e", script], capture_output=True, text=True, check=False
+        ["osascript", "-e", script],  # noqa: S607 -- resolved via PATH; fixed argv
+        capture_output=True,
+        text=True,
+        check=False,
     )
     if r.returncode != 0:
         ak = _appkit()

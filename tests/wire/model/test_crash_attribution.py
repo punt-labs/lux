@@ -1,7 +1,7 @@
 """CrashAttribution — the windowed death tally, mode transitions, and exit.
 
 Drives the object directly against a fake port and a controllable clock, so
-each partition of display-crash-quarantine.md Question 1 is a deterministic
+each partition of the attribution rule is a deterministic
 unit test: batching's whole-batch attribution and mode switch, isolation's
 singleton attribution, the threshold quarantine, the window's age-out, and
 the stable-interval isolation exit (never on one clean pass).

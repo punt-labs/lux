@@ -4,7 +4,7 @@ Bundled into one value object so :class:`~punt_lux.hub.respawn_backoff.
 RespawnBackoff`'s constructor takes a single parameter instead of several, and
 so a second, independently-tuned instance — the disconnected-display backoff
 in :mod:`~punt_lux.hub.replicator`
-(docs/architecture/display-presence-demand-driven.md §6.2) — reads as one
+— reads as one
 named value rather than positional floats a caller could transpose.
 """
 

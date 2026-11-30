@@ -19,7 +19,7 @@ pytestmark = pytest.mark.integration
 
 PROOF = """
 import json, pathlib, subprocess, sys, tempfile, time
-from spikes.terminal.proof_signals import ProofSignals
+from tests.pty.proof_signals import ProofSignals
 from punt_lux.wire.stream.new_request import NewRequest
 from punt_lux.wire.stream.control import WIRE_VERSION
 from punt_lux.wire.stream.hello import HelloRequest

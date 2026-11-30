@@ -13,7 +13,7 @@ display raises ``BlockingIOError``, a dead peer raises ``OSError``, both handed
 to ``SendRecovery``. A third condition, no display connected at all
 (``DisplayNotConnectedError``), paces its own slower backoff (§6).
 
-The send loop also hosts the crash-loop quarantine (display-crash-quarantine.md):
+The send loop also hosts the crash-loop quarantine:
 normal replication is *batching* — every drained scene is sent, and a death
 anywhere is attributed to the whole batch, since a socket-level failure can't
 tell which render actually crashed. The first attributed death switches to

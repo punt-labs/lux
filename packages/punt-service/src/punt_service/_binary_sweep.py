@@ -4,11 +4,10 @@ A ``[project.scripts]`` rename leaves the old shim behind in
 ``~/.local/bin`` even after ``uv tool install --force`` writes the new one
 under the new name -- ``uv`` only reconciles entrypoints it currently
 declares, so it has no reason to remove a file it no longer manages
-(``docs/architecture/binary-rename-migration.md``). This is a sibling of
+(a renamed entrypoint). This is a sibling of
 :class:`~punt_service._legacy_sweep.LegacySweep`, not a subtype: a disk shim has
 no registration/config split to order around, and its central hazard is
-identity (is this file even ours?), not sequencing -- see
-``docs/architecture/binary-rename-migration.md`` §2.1.
+identity (is this file even ours?), not sequencing.
 Product-provided disk migration strategies satisfy this
 ``Protocol`` structurally; see ``punt-kit/standards/oo.md`` "Families share
 by protocol, not base class."

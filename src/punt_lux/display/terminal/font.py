@@ -3,8 +3,8 @@
 A terminal needs a strictly fixed-width font; Lux's UI font (Arial Unicode)
 is proportional. Inconsolata ships inside imgui-bundle, so it needs no
 download. Fallback fonts are merged into the same ImGui font so CJK, Hangul,
-symbols and emoji draw instead of "?" boxes (STEP2.md: the base fonts were
-missing all 24 such characters in the test sample).
+symbols and emoji draw instead of "?" boxes (the base fonts lack
+those characters).
 
 System fallbacks cover macOS and Linux; wide glyphs are not scaled to 2 cells.
 """

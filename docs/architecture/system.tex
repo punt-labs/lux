@@ -152,9 +152,6 @@ needs these implementation-status distinctions:
     implemented. Cross-host transport and trust components also exist, but
     the standard entry points still use the local Unix socket; the sections
     preserve the accepted transport design, not a claim of CLI wiring.
-    The full bead map and dependency order are in the companion
-    increment-of-work document,
-    \path{docs/architecture/multi-hub-addressing-work.md}.
 \end{itemize}
 
 \subsection{Companion Documents}
@@ -164,10 +161,6 @@ The sibling files provide narrower supporting views:
 \begin{itemize}
   \item \texttt{target/target.md} --- the canonical rewrite target.  Start
     there for design intent; return here for current behavior.
-  \item \texttt{one-code-path.md} --- the design of the operations layer,
-    the REST front door, the thin adapters, and the streamable-HTTP
-    transport.  It is the design record for most of what this document
-    now describes as shipped (ADR DES-055).
   \item \texttt{target/introspection-api.md} --- the verification and
     control surface an agent uses to inspect live Hub and Display state.
 \end{itemize}
@@ -1043,9 +1036,7 @@ ACCEPTED --- ratified by the operator 2026-09-05.  The addressing model
 below is implemented in \modpath{display/replica/lux_address.py},
 \modpath{display/replica/address_book.py}, and
 \modpath{wire/model/hub_scoped_store.py}. The listings are abbreviated
-implementation sketches, not complete source copies. The original
-implementation plan and bead map live in the companion historical document,
-\path{docs/architecture/multi-hub-addressing-work.md}.}
+implementation sketches, not complete source copies.}
 \end{quote}
 
 \subsection{Problem}
@@ -1715,7 +1706,7 @@ ACCEPTED --- ratified by the operator 2026-09-05.  Companion to
 this design satisfies.  The text below preserves the accepted transport design. Components now
 exist in \modpath{trust/}, \modpath{display/cross_host_listener.py}, and
 \modpath{hub/cross_host_connector.py}; standard entry points do not
-wire the network leg. The original bead map and dependency order live in \path{docs/architecture/multi-hub-addressing-work.md}.}
+wire the network leg.}
 \end{quote}
 
 Today the Hub-to-Display leg is a single mechanism doing two jobs at once:

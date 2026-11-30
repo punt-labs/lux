@@ -1,8 +1,8 @@
 """Tests for LaunchdLegacySweep / SystemdLegacySweep -- the cure/verify primitive.
 
 ``launchctl unload -w`` can silently leave a
-``bootstrap``-registered service, and the plist was deleted regardless
-(docs/architecture/service-lifecycle-migration.md §1, §7). These tests patch
+``bootstrap``-registered service, and the plist was deleted regardless.
+These tests patch
 the actual call site (``punt_service._launchctl.subprocess.run`` /
 ``punt_service._legacy_sweep_systemd.subprocess.run``), never a module-level
 ``subprocess`` re-import, per the existing pattern in test_service.py's

@@ -46,7 +46,7 @@ class CellGrid:
         1.1 a 7.5 px Inconsolata cell measured as 8 px. Text was drawn at
         7.5 px per column while the cursor and run starts used 8 px, a drift
         of 0.5 px per column (cursor ~10 px off by column 20; ``ls -F``
-        columns ragged). See STEP3.md.
+        columns ragged).
         """
         size = imgui.get_font_size()
         glyph = imgui.get_font().get_font_baked(size).find_glyph(ord("M"))
@@ -91,7 +91,7 @@ class Painter:
 
     @staticmethod
     def _fill_window(dl: imgui.ImDrawList, bg: RGB) -> None:
-        """Paint the whole child, so the terminal's extent is visible (STEP2.md)."""
+        """Paint the whole child, so the terminal's extent is visible."""
         pos, size = imgui.get_window_pos(), imgui.get_window_size()
         dl.add_rect_filled(pos, ImVec2(pos.x + size.x, pos.y + size.y), rgba(bg))
 

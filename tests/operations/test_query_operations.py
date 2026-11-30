@@ -1,6 +1,6 @@
 """QueryOperations — the reach-around removal.
 
-These tests encode the two corrections the one-code-path move lands.
+These tests encode the two corrections that remove the reach-around.
 ``inspect_scene`` and ``list_scenes`` must answer from ``HubDisplay`` — the
 authority — with no display round-trip: the injected port raises if touched, so a
 passing read proves it never reached around to the display. ``list_clients`` must

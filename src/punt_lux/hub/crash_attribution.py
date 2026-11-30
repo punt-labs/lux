@@ -1,6 +1,6 @@
 """CrashAttribution — the windowed death tally that quarantines a poison scene.
 
-Owns the whole attribution rule from display-crash-quarantine.md Question 1: the
+Owns the whole attribution rule: the
 per-scene windowed tally, the ``ATTRIBUTION_THRESHOLD``, the batching/isolation
 send mode, and the isolation-exit decision. Every Display death is attributed to
 its suspect set — the whole batch in batching mode, a probed singleton in

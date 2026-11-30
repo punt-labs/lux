@@ -4096,7 +4096,7 @@ lesson — formalize on the second repeat, not the fourth — is recorded.
 **Date:** 2026-07-06
 **Status:** ACCEPTED
 **Decided by:** the operator
-**Companion doc:** `docs/architecture/e2e-harness-design.md`
+**Companion doc:** `docs/architecture/e2e-harness-design.md` (removed; in git history)
 **Implemented:** PR #243
 
 ### Problem
@@ -4184,7 +4184,7 @@ is genuinely unstubbed.
 
 ### References
 
-- `docs/architecture/e2e-harness-design.md`, PR #243, `tests/CLAUDE.md`
+- `docs/architecture/e2e-harness-design.md` (removed; in git history), PR #243, `tests/CLAUDE.md`
   (Level 3–5 gate), DES-028; beads `lux-lodl`, `lux-gqai`, `lux-5zhw`,
   `lux-x8rb`.
 
@@ -5150,7 +5150,7 @@ not); permanent registrations (ghost menu entries from dead daemons).
 
 **Problem.** The menu bar needed dynamic entries from many live clients
 without luxd owning any client's behavior, and an earlier "capability"
-abstraction (docs/architecture/menu-capability-model.md, since rewritten)
+abstraction (docs/architecture/menu-capability-model.md (removed; in git history), since rewritten)
 over-modeled it.
 
 **Decision.** A menu item *is* a session's callback, nothing more. Each live
@@ -5741,7 +5741,7 @@ does not block it.
 
 **Status:** SETTLED (operator ratification 2026-08-29); implements
 R8 of DES-065, bead `lux-mxvy.8`. Design note:
-`docs/design-des065-visibility.md`. Formal model:
+`docs/design-des065-visibility.md` (removed; in git history). Formal model:
 `docs/frame-visibility-lifecycle.tex`, fuzz-clean and ProB
 model-checked (95 states, 845 transitions, all operations covered),
 with a fidelity control that reaches every property the intact
@@ -6182,7 +6182,7 @@ the operator's own ratification of the design as a whole, above, is what
 settles this ADR. Full specification: the architecture lives in
 `docs/architecture/system.tex` §"Identity, Addressing, and Multi-Hub
 Topology"; the implementation plan lives in
-`docs/architecture/multi-hub-addressing-work.md`. (The original design
+`docs/architecture/multi-hub-addressing-work.md` (removed; in git history). (The original design
 draft was drafted at `docs/architecture/target/addressing.md` and is now
 archived at `docs/archive/addressing.md` — its content was restructured
 into those two documents per operator direction, 2026-09-04.) This entry supersedes
@@ -6304,7 +6304,7 @@ scope**, delegated to a companion transport-and-trust design, DES-090
 below (`djb`'s domain; original draft archived at
 `docs/archive/cross-host-transport.md`, restructured into
 `docs/architecture/system.tex` §"Cross-Host Transport and Trust" and
-`docs/architecture/multi-hub-addressing-work.md`). What that layer must
+`docs/architecture/multi-hub-addressing-work.md` (removed; in git history)). What that layer must
 supply — a connection with an authenticated, reconnect-stable `HubId`
 delivered before any content is accepted — is stated precisely in
 `docs/architecture/system.tex` §"Reconciliation with Existing Design"
@@ -6409,7 +6409,7 @@ work the multi-Hub topology requires — `HubId` on the wire (dedicated
 component, the collision-regression
 test, and the menu-click routing fix — is listed, in dependency order, in
 the increment-of-work document,
-`docs/architecture/multi-hub-addressing-work.md`; the leader files beads
+`docs/architecture/multi-hub-addressing-work.md` (removed; in git history); the leader files beads
 against it. The cross-host transport-and-trust design itself is not a bead
 under this ADR — it is DES-090, a separate design mission in `djb`'s
 domain.
@@ -6422,7 +6422,7 @@ draft states the five-point contract this design satisfies in its
 "Dependencies on the cross-host transport layer" section. Full
 specification: the architecture lives in `docs/architecture/system.tex`
 §"Cross-Host Transport and Trust"; the implementation plan lives in
-`docs/architecture/multi-hub-addressing-work.md`. (The original design
+`docs/architecture/multi-hub-addressing-work.md` (removed; in git history). (The original design
 draft is archived at `docs/archive/cross-host-transport.md`.)
 
 **Problem.** The Hub-to-Display leg is, today, an `AF_UNIX` socket whose
@@ -6536,7 +6536,7 @@ Display storage" bead, decided by neither design unilaterally.
 **Resolution (restructuring mission, 2026-09-04):** preemption keys on
 `HubId`, never `ConnectMessage.name`. The owning bead (`W11`) and its
 dependency on the per-Hub-keyed-storage bead (`W3`) are recorded in
-`docs/architecture/multi-hub-addressing-work.md` §"The resolved
+`docs/architecture/multi-hub-addressing-work.md` (removed; in git history) §"The resolved
 coordination point," and `docs/architecture/system.tex`'s own preemption
 description has been corrected to state this as a required change rather
 than something the current code already gets right.
@@ -6600,7 +6600,7 @@ reconciliation paragraph added alongside Provider 2).
 
 **Implementation map.** Eight net-new beads, now consolidated with
 DES-089's into the single implementation plan
-`docs/architecture/multi-hub-addressing-work.md` (beads W1–W15, in
+`docs/architecture/multi-hub-addressing-work.md` (removed; in git history) (beads W1–W15, in
 dependency order): (1) close the
 pre-identification content gap — prerequisite, ships independently of
 cross-host; (2) personal CA and enrollment tooling; (3) the cross-host TLS
@@ -6636,7 +6636,7 @@ response finishes serializing.
 
 1. **A standalone `get_display_state` operation, not a flag on
    `inspect_scene`/`list_scenes`.** Those two answer from the Hub's
-   authoritative store with no display round-trip (`docs/architecture/one-code-path.md`);
+   authoritative store with no display round-trip (`docs/architecture/one-code-path.md` (removed; in git history));
    folding a display-proxied read behind a flag on either would put a
    network round-trip behind a call that today never makes one, and would
    conflate two different authorities (Hub content vs. Display-owned
@@ -6791,7 +6791,7 @@ deliberately kept out of `make check`; CI has no display to capture.
 ## DES-093: Display Linkage — the Hub Holds Content and Never Controls the Display
 
 **Status:** accepted; implemented (bead `lux-81t3.1`, epic `lux-81t3`).
-Full design: [`docs/architecture/display-presence-demand-driven.md`](docs/architecture/display-presence-demand-driven.md).
+Full design: `docs/architecture/display-presence-demand-driven.md` (removed; in git history).
 Formally verified: [`docs/display_linkage.tex`](docs/display_linkage.tex) +
 [coverage](docs/display_linkage_coverage.md) (ProB — 8 invariants + deadlock,
 setsize 2 and 3).
@@ -7135,7 +7135,7 @@ standing tax; this ADR is the standing answer, vetoable.
 
 **Status:** ACCEPTED (design) — bead `lux-m3xr` (P0), operator ruling "no half
 fix; we fix the issue." Full design:
-[docs/architecture/agent-menu-dispatch.md](docs/architecture/agent-menu-dispatch.md).
+`docs/architecture/agent-menu-dispatch.md` (removed; in git history).
 
 **Context.** An agent registers a menu with `menu_set`; the item shows, and a
 click does nothing, while an applet item (`lux-beads`' *Beads*) works. Two
@@ -7492,7 +7492,7 @@ folded into this data-plumbing fix.
 
 **Status:** SETTLED (operator ruling, 2026-10-22). Amends DES-089's elision
 rule for the connection rung only. Bead `lux-xrli`. Design:
-`docs/architecture/connection-rung-design.md`.
+`docs/architecture/connection-rung-design.md` (removed; in git history).
 
 **Problem.** Two sessions in one repo on one Hub produce frames with
 identical titles (`claude`, `Vox`). DES-089 specifies a connection rung
@@ -7541,7 +7541,7 @@ new interleaving, convergence by the existing dirty-then-fresh-read rule.
 
 **Status:** SETTLED (leader-ruled 2026-10-22; mission m-2026-10-22-034,
 evaluator rmh accepted). Bead `lux-ghhf`. Design:
-`docs/architecture/hub-display-narrowing.md`.
+`docs/architecture/hub-display-narrowing.md` (removed; in git history).
 
 **Context.** The menu-presence fix (`docs/menu_presence.tex`) made every
 change to who the Clients menu lists one `ClientLifecycle` step under the
@@ -7915,7 +7915,7 @@ written.
 three ratification decisions were ruled on 2026-08-15 (z-spec required;
 consolidate `SendRecovery._remark` onto the connect-success hook; sequence
 against `lux-mxvy` with a merge-time check). Design record:
-[`docs/architecture/hub-display-reconciliation-design.md`](docs/architecture/hub-display-reconciliation-design.md);
+`docs/architecture/hub-display-reconciliation-design.md` (removed; in git history);
 model: `docs/hub_display_reconciliation.tex`. Its single-owner preemption was
 re-keyed onto `HubId` by DES-090 (W11, `docs/crosshost_hubid_preemption.tex`).
 
@@ -7956,7 +7956,7 @@ business event).
 **Status:** SHIPPED (PR #354, merged 2026-08-16, bead `lux-88ka`). Designed
 and ProB-verified in mission `m-2026-07-27-012` (gvr ACCEPT, PR #285),
 deferred by operator ruling 2026-07-27, then built. Design record:
-[`docs/architecture/display-crash-quarantine.md`](docs/architecture/display-crash-quarantine.md);
+`docs/architecture/display-crash-quarantine.md` (removed; in git history);
 model: `docs/display_crash_loop.tex` with two fidelity controls. The
 attribution rules were later refined by DES-102's rulings T10 to T14
 (`docs/crash_attribution.tex`).
@@ -8012,7 +8012,7 @@ decisions operator-ruled 2026-08-16: extract `ID_SEPARATOR`; namespace
 documented; z-spec required (`docs/scene_id_namespacing.tex`); `inspect_scene`
 composes on the caller's connection only, with no `owner=` override. Design
 record:
-[`docs/architecture/scene-id-namespacing-design.md`](docs/architecture/scene-id-namespacing-design.md).
+`docs/architecture/scene-id-namespacing-design.md` (removed; in git history).
 
 **Problem.** `HubDisplay` stored every scene and frame under the literal
 string a client submitted, with no ownership check on the first write to a
@@ -8058,7 +8058,7 @@ to `frame remove`. Design mission
 `m-2026-08-18-002` (gvr; mdm evaluated). The epic's seven positions, the
 three grey-area rulings, Local Decisions A and B, and round-2 amendments F1 to
 F4 are ratified; no decision was left open. Design record:
-[`docs/architecture/client-surface-parity-design.md`](docs/architecture/client-surface-parity-design.md).
+`docs/architecture/client-surface-parity-design.md` (removed; in git history).
 The org rule it set is in punt-kit `standards/architecture.md` ("Vocabulary
 and Renames Across the Four Surfaces").
 
