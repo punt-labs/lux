@@ -1855,7 +1855,7 @@
 
 Every module above is a pure move and rename with no behavior change; the
 full design and rationale is
-`docs/architecture/scene-display-packaging-design.md`. Any code importing the
+`docs/architecture/scene-display-packaging-design.md` (removed; in git history). Any code importing the
 old paths or class names directly (outside this package) needs updating.
 
 ### Fixed
@@ -2279,7 +2279,7 @@ old paths or class names directly (outside this package) needs updating.
   merged. A callback lives on its session, so it leaves the menu the moment the
   session's lease lapses. A click routes to the owning session's bounded hold;
   the delivery legs that drain it, and the display rendering, arrive in the
-  following slices. See `docs/architecture/menu-capability-model.md`.
+  following slices. See `docs/architecture/menu-capability-model.md` (removed; in git history).
 - **Menu clicks are delivered to their owning session.** A click's held
   invocation reaches the session three ways, chosen by how the session connects,
   never by a client-kind branch: an MCP session polls the `pending_callbacks`
