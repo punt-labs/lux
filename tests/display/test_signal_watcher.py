@@ -19,7 +19,14 @@ import ctypes
 import signal
 from unittest.mock import MagicMock
 
+import functools
+
+import punt_lux.display.exit_signal as exit_module
 from punt_lux.display.exit_signal import ExitSignal
+from punt_lux.display.exit_deadline import ExitDeadline
+
+# A short grace keeps the probe fast.
+exit_module.ExitDeadline = functools.partial(ExitDeadline, grace_s=0.3)
 from punt_lux.kernel.logging_config import process_diagnostics
 
 with process_diagnostics("daemon", "probe display"):
@@ -28,7 +35,7 @@ with process_diagnostics("daemon", "probe display"):
     ExitSignal(runner)
     signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
     print("ready", flush=True)
-    ctypes.CDLL(None).sleep(120)
+    ctypes.CDLL(None).sleep(30)
 """
 
 
@@ -44,7 +51,7 @@ def test_a_display_stuck_in_native_code_logs_sigterm_and_exits(tmp_path: Path) -
         assert process.stdout is not None
         assert process.stdout.readline().strip() == "ready"
         process.send_signal(signal.SIGTERM)
-        code = process.wait(timeout=20)
+        code = process.wait(timeout=10)
     finally:
         if process.poll() is None:
             process.kill()
@@ -83,7 +90,7 @@ def test_a_loop_that_stops_after_sigterm_exits_as_a_failure_and_logs_it_once(
         [sys.executable, "-c", _CLEAN_RETURN],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=15,
         check=False,
         env={**os.environ, "HOME": str(tmp_path), "LUX_LOG_LEVEL": "INFO"},
     )
@@ -102,7 +109,7 @@ def test_a_loop_that_stops_without_a_signal_returns_normally(tmp_path: Path) -> 
         [sys.executable, "-c", script],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=15,
         check=False,
         env={**os.environ, "HOME": str(tmp_path), "LUX_LOG_LEVEL": "INFO"},
     )

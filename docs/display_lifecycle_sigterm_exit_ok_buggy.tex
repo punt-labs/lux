@@ -1,8 +1,8 @@
 %
 % display_lifecycle_sigterm_exit_ok_buggy.tex
 %
-% Fidelity variant of display_lifecycle.tex: a SIGTERM stop exits with status 0,
-% as the Display once did, so no supervisor restarts it.  Invariant 6 must fail.
+% Fidelity variant of display_lifecycle.tex: a SIGTERM stop exits with status 0, as the Display
+% once did, so no supervisor restarts it.  Invariant 6 must fail.
 %
 % display_lifecycle.tex
 %
@@ -121,17 +121,23 @@ it unchanged; the stop operations of Section~\ref{sec:stop} change it.
 
 \begin{zed}
   STOPCAUSE ::= nostop | sigtermStop | quitStop \\
-  EXITCODE ::= noexit | exitok | exitfail
+  EXITCODE ::= noexit | exitok | exitfail \\
+  RESTARTS ::= neverRestarted | hasRestarted
 \end{zed}
 
 \texttt{sigtermStop} is a stop requested from outside by SIGTERM (the Hub
 replacing an unresponsive Display); \texttt{quitStop} is the operator's
 Quit.  \texttt{exitok} is exit status~0 and \texttt{exitfail} is any
-nonzero status, such as 143.
+nonzero status, such as 143.  \texttt{hasRestarted} records that the
+supervisor has launched a replacement at least once; only \texttt{Restart}
+sets it.  \texttt{retired} names agents the operator quit: nothing but an
+explicit operator launch brings one back.
 
 \begin{schema}{Supervision}
   stopCause : STOPCAUSE \\
-  exitCode : EXITCODE
+  exitCode : EXITCODE \\
+  restarts : RESTARTS \\
+  retired : \power AGENT
 \end{schema}
 
 The state is flat: one schema, five components.  Its predicate carries
@@ -177,7 +183,9 @@ empty set stand for ``none'' without an extra sentinel value.
   bindLock' = \emptyset \\
   phase' = (\lambda a : AGENT @ idle) \\
   stopCause' = nostop \\
-  exitCode' = noexit
+  exitCode' = noexit \\
+  restarts' = neverRestarted \\
+  retired' = \emptyset
 \end{schema}
 
 A single initial state: no file, no locks held, every agent idle.
@@ -473,6 +481,7 @@ deadlocks, never mere termination:
   a? : AGENT
 \where
   phase~a? = exited \\
+  a? \notin retired \\
   a? \notin spawnLock \\
   a? \notin bindLock \\
   phase' = phase \oplus \{ a? \mapsto idle \} \\
@@ -497,7 +506,11 @@ stopped.
 A SIGTERM stop makes the loop leave, runs the exit cleanup, which unlinks
 the socket, and exits with status 143 (\texttt{128 + SIGTERM}), also when
 the render loop is stuck and the watcher thread forces the exit.  It must
-not exit by the signal itself, which systemd counts as clean:
+not exit by the signal itself, which systemd counts as clean.  The forced
+exit comes after a grace shorter than the Hub's reap timeout and only when the
+loop has not reported that it stopped; a slow clean stop within the grace is
+not forced.  Both end with status 143; they differ in what they leave behind.  A clean
+SIGTERM stop unlinks the socket:
 
 \begin{schema}{SigtermStop}
   \Delta Sys \\
@@ -512,7 +525,31 @@ not exit by the signal itself, which systemd counts as clean:
   bindLock' = bindLock \setminus \{ a? \} \\
   spawnLock' = spawnLock \\
   stopCause' = sigtermStop \\
-  exitCode' = exitok
+  exitCode' = exitok \\
+  restarts' = restarts \\
+  retired' = retired
+\end{schema}
+
+When the loop is stuck the watcher forces the exit and the cleanup that
+unlinks the socket never runs, so the socket file is left behind, stale, for
+the next start to clear.  The status is the same:
+
+\begin{schema}{SigtermForcedStop}
+  \Delta Sys \\
+  a? : AGENT
+\where
+  a? \in owner \\
+  phase~a? \in \{ listening, serving \} \\
+  stopCause = nostop \\
+  socketStatus' = sstale \\
+  owner' = \emptyset \\
+  phase' = phase \oplus \{ a? \mapsto exited \} \\
+  bindLock' = bindLock \setminus \{ a? \} \\
+  spawnLock' = spawnLock \\
+  stopCause' = sigtermStop \\
+  exitCode' = exitfail \\
+  restarts' = restarts \\
+  retired' = retired
 \end{schema}
 
 The operator's Quit does not send SIGTERM; it asks the loop to stop and
@@ -531,7 +568,9 @@ exits with status 0:
   bindLock' = bindLock \setminus \{ a? \} \\
   spawnLock' = spawnLock \\
   stopCause' = quitStop \\
-  exitCode' = exitok
+  exitCode' = exitok \\
+  restarts' = restarts \\
+  retired' = retired \cup \{ a? \}
 \end{schema}
 
 The supervisor's policy is the guard of \texttt{Restart}: it launches a
@@ -544,6 +583,8 @@ ordinary path (\texttt{Reset}, the locks, \texttt{Bind}):
   exitCode = exitfail \\
   stopCause' = nostop \\
   exitCode' = noexit \\
+  restarts' = hasRestarted \\
+  retired' = retired \\
   socketStatus' = socketStatus \\
   owner' = owner \\
   spawnLock' = spawnLock \\
@@ -551,8 +592,8 @@ ordinary path (\texttt{Reset}, the locks, \texttt{Bind}):
   phase' = phase
 \end{schema}
 
-After a clean exit the supervisor does nothing; the stop is simply
-forgotten so that the model stays live:
+After a clean exit the supervisor does nothing and the quit agent stays
+retired; only the stop itself is forgotten, so that the model stays live:
 
 \begin{schema}{SettleQuit}
   \Delta Sys
@@ -560,6 +601,8 @@ forgotten so that the model stays live:
   exitCode = exitok \\
   stopCause' = nostop \\
   exitCode' = noexit \\
+  restarts' = restarts \\
+  retired' = retired \\
   socketStatus' = socketStatus \\
   owner' = owner \\
   spawnLock' = spawnLock \\
@@ -567,12 +610,31 @@ forgotten so that the model stays live:
   phase' = phase
 \end{schema}
 
+Only the operator, starting the Display by hand, brings a quit agent back:
+
+\begin{schema}{OperatorLaunch}
+  \Delta Sys \\
+  a? : AGENT
+\where
+  a? \in retired \\
+  phase~a? = exited \\
+  retired' = retired \setminus \{ a? \} \\
+  stopCause' = stopCause \\
+  exitCode' = exitCode \\
+  restarts' = restarts \\
+  phase' = phase \oplus \{ a? \mapsto idle \} \\
+  socketStatus' = socketStatus \\
+  owner' = owner \\
+  spawnLock' = spawnLock \\
+  bindLock' = bindLock
+\end{schema}
+
 % ============================================================
 \section{Invariants}
 \label{sec:inv}
 % ============================================================
 
-Seven properties must hold across all reachable states.  They are stated
+Eight properties must hold across all reachable states.  They are stated
 here as predicates over \texttt{Sys}; how each is discharged is given in
 Section~\ref{sec:verify}.  None is placed in the \texttt{Sys} schema: a
 predicate placed there would be enforced as a guard on every successor,
@@ -635,6 +697,13 @@ A pending operator Quit carries a success status:
   stopCause = quitStop \implies exitCode = exitok.
 \]
 
+\paragraph{Invariant 8 --- a quit display stays quit.}
+An agent the operator quit is retired and stays in \texttt{exited}; only
+\texttt{OperatorLaunch} leaves that state:
+\[
+  retired \subseteq \{ a : AGENT | phase~a = exited \}.
+\]
+
 % ============================================================
 \section{Verification}
 \label{sec:verify}
@@ -670,6 +739,14 @@ Invariants 6 and 7 are state properties too:
   # Invariant 7 (must report: goal NOT found)
   probcli docs/display_lifecycle.tex -model_check -nodead \
     -goal "stopCause=quitStop & exitCode/=exitok" \
+    -p DEFAULT_SETSIZE 2
+\end{verbatim}
+
+Invariant 8 is a state property too:
+\begin{verbatim}
+  # Invariant 8 (must report: goal NOT found)
+  probcli docs/display_lifecycle.tex -model_check -nodead \
+    -goal "#a.(a:retired & phase(a)/=exited)" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
@@ -727,8 +804,14 @@ that the model detects the race the code was changed to prevent.
 The Display once ended a SIGTERM stop with status~0, so the supervisor did
 not restart it.  Changing \texttt{SigtermStop} to assign
 \texttt{exitCode' = exitok} (the buggy variant) makes the goal of
-Invariant~6 reachable in three steps --- bind, listen, \texttt{SigtermStop}
+Invariant~6 reachable by an ordinary run --- bind, listen, \texttt{SigtermStop}
 --- and the intact model reports \emph{goal not found}.  The repository
 runs both checks in \texttt{scripts/verify\_display\_lifecycle\_model.sh}.
+
+\paragraph{A quit display coming back.}
+Deleting the guard \texttt{a? $\notin$ retired} from \texttt{Reset} (the
+buggy variant \texttt{display\_lifecycle\_reset\_unguarded\_buggy.tex}) lets
+an exited agent return to \texttt{idle} with no authorisation, so a Quit
+Display comes back; Invariant~8 then has a counterexample.
 
 \end{document}

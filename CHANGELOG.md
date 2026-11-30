@@ -68,7 +68,8 @@
 - A Display the Hub stops with SIGTERM now exits as a failure, so launchd
   starts a new one instead of leaving the window gone. A Display stuck in
   native code with its window hidden also acts on SIGTERM: a watcher thread
-  logs the signal and ends the process after a two-second grace. The status
+  logs the signal and ends the process after a grace of 1.5 seconds, shorter
+  than the Hub's 2-second reap timeout, unless the loop has stopped by then. The status
   is 143 rather than a death by signal, which systemd counts as a clean exit.
   The operator's Quit no longer sends SIGTERM, so it stays a successful exit.
   The signal is logged once, before the loop is asked to stop.

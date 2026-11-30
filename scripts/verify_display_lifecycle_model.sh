@@ -27,9 +27,14 @@ INV1='card({a|a:AGENT & phase(a)=serving})>1'
 INV3='card({a|a:AGENT & phase(a):{bound,listening,serving}})>1'
 INV6='stopCause=sigtermStop & exitCode/=exitfail'
 INV7='stopCause=quitStop & exitCode/=exitok'
-# Non-vacuity: both stops, and the restart that follows a SIGTERM stop, happen.
+INV8='#a.(a:retired & phase(a)/=exited)'
+# Non-vacuity: both stops happen, and the supervisor's restart is reached only
+# through Restart, the one operation that sets restarts to hasRestarted. A
+# forced stop leaves a stale socket, and the operator can relaunch a quit agent.
 RV_SIGTERM='stopCause=sigtermStop & exitCode=exitfail'
 RV_QUIT='stopCause=quitStop & exitCode=exitok'
+RV_RESTART='restarts=hasRestarted'
+RV_FORCED='stopCause=sigtermStop & socketStatus=sstale'
 
 fail() {
   echo "FAIL: $1" >&2
@@ -67,7 +72,8 @@ check_model() {
   echo "PASS: $model $label $expected ($(sed -n 's/^States analysed: //p' "$log") states)"
 }
 
-for model in display_lifecycle.tex display_lifecycle_sigterm_exit_ok_buggy.tex; do
+for model in display_lifecycle.tex display_lifecycle_sigterm_exit_ok_buggy.tex \
+  display_lifecycle_reset_unguarded_buggy.tex; do
   log="$LOG_DIR/${model%.tex}-fuzz.log"
   "$FUZZ" -t "docs/$model" >"$log" 2>&1 || fail "$model: fuzz failed" "$log"
   echo "PASS: $model fuzz"
@@ -75,6 +81,7 @@ done
 
 # The fidelity variant must reach the violation it is named for.
 check_model display_lifecycle_sigterm_exit_ok_buggy.tex INV6 found "$INV6"
+check_model display_lifecycle_reset_unguarded_buggy.tex INV8 found "$INV8"
 
 # The intact model: every invariant holds over all states, with no deadlock.
 check_model display_lifecycle.tex deadlock 'not found'
@@ -82,6 +89,9 @@ check_model display_lifecycle.tex INV1 'not found' "$INV1"
 check_model display_lifecycle.tex INV3 'not found' "$INV3"
 check_model display_lifecycle.tex INV6 'not found' "$INV6"
 check_model display_lifecycle.tex INV7 'not found' "$INV7"
+check_model display_lifecycle.tex INV8 'not found' "$INV8"
 check_model display_lifecycle.tex RV_SIGTERM found "$RV_SIGTERM"
 check_model display_lifecycle.tex RV_QUIT found "$RV_QUIT"
+check_model display_lifecycle.tex RV_RESTART found "$RV_RESTART"
+check_model display_lifecycle.tex RV_FORCED found "$RV_FORCED"
 echo "display lifecycle model: all checks passed"

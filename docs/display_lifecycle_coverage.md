@@ -228,10 +228,12 @@ regression for the exact defect `fix/lux-h29e-bind-race` addresses. Gaps 3 and
 ## 4. Stop and supervisor partitions (Invariants 6 and 7)
 
 Model-checked by `scripts/verify_display_lifecycle_model.sh` (run by
-`make check-models`): both invariants hold over all 336 states at set size 2,
-both stops are reachable, and the variant
-`docs/display_lifecycle_sigterm_exit_ok_buggy.tex`, where a SIGTERM stop exits
-with status 0, reaches the Invariant 6 violation.
+`make check-models`): Invariants 6, 7 and 8 hold over all 852 states at set size 2, both stops, the
+forced stop and the supervisor's restart are reachable (the restart only through
+`Restart`), and two variants reach their violations:
+`display_lifecycle_sigterm_exit_ok_buggy.tex` (a SIGTERM stop exits with status 0,
+Invariant 6) and `display_lifecycle_reset_unguarded_buggy.tex` (a quit Display
+comes back without an operator launch, Invariant 8).
 
 ### SigtermStop(a?) / QuitStop(a?)
 
@@ -242,6 +244,11 @@ with status 0, reaches the Invariant 6 violation.
 | T3 | SIGTERM, loop stops and the process ends at once | the signal is logged exactly once |
 | T4 | SIGTERM, handler and watcher both fire | the signal is logged exactly once |
 | T5 | loop stops with no SIGTERM (window closed) | `finish` returns, status 0 |
+| T10 | forced exit while the log handler or `request_exit` blocks | the deadline runs on its own thread, the exit still happens |
+| T11 | forced exit | socket and pid files left stale (`SigtermForcedStop`) |
+| T7 | clean stop slower than the stop request but within the grace | no forced exit, no `did not exit` line |
+| T8 | `request_exit` raises in the watcher | logged, forced exit still happens |
+| T9 | grace versus the Hub reap timeout | grace is shorter |
 | T6 | operator Quit (`WindowChrome.quit`) | `app_shall_exit` set, no SIGTERM sent, status 0 |
 
 | Partition | Covering test | Status |
@@ -252,3 +259,8 @@ with status 0, reaches the Invariant 6 violation.
 | T4 | `TestSignalRecord::test_the_handler_and_the_watcher_together_record_once` | COVERED |
 | T5 | `test_a_loop_that_stops_without_a_signal_returns_normally`, `TestSignalRecord::test_finish_returns_when_no_signal_arrived` | COVERED |
 | T6 | `tests/display/test_window_chrome_quit.py::test_quit_asks_the_loop_to_stop_without_sending_sigterm` | COVERED |
+| T7 | `tests/display/test_exit_deadline.py::test_a_loop_that_stops_within_the_grace_is_not_forced` | COVERED |
+| T8 | `tests/display/test_signal_watcher_unit.py::test_a_request_exit_that_raises_is_logged_and_the_deadline_is_already_armed` | COVERED |
+| T9 | `tests/display/test_exit_deadline.py::test_the_grace_is_shorter_than_the_hub_reap_timeout` | COVERED |
+| T10 | `tests/display/test_exit_deadline.py::test_a_log_handler_that_blocks_does_not_defeat_the_forced_exit`, `tests/display/test_signal_watcher_unit.py::test_sigterm_arms_the_deadline_before_asking_the_loop_to_stop` | COVERED |
+| T11 | `tests/display/test_exit_deadline.py::test_a_stuck_loop_is_forced_to_exit_143_and_the_log_says_cleanup_is_skipped` | COVERED |

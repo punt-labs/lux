@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import signal
+import threading
+import time
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -71,11 +73,62 @@ class TestSignalRecord:
     def test_the_handler_records_the_signal_before_asking_the_loop_to_stop(
         self,
     ) -> None:
-        exit_signal = self._armed()
-        with patch("punt_lux.display.exit_signal.record_signal") as record:
+        order: list[str] = []
+
+        class Runner:
+            @property
+            def app_shall_exit(self) -> bool:
+                return False
+
+            @app_shall_exit.setter
+            def app_shall_exit(self, _value: bool) -> None:
+                order.append("stop")
+
+        with (
+            patch("punt_lux.display.exit_signal.signal.signal"),
+            patch("punt_lux.display.exit_signal.SignalWatcher"),
+        ):
+            exit_signal = ExitSignal(Runner())  # type: ignore[arg-type]
+
+        def record(_number: int) -> None:
+            order.append("record")
+
+        with patch("punt_lux.display.exit_signal.record_signal", record):
             exit_signal._request_exit(signal.SIGTERM, None)
 
-        record.assert_called_once_with(signal.SIGTERM)
+        assert order == ["record", "stop"]
+
+    def test_finish_waits_for_the_winner_of_the_race_to_write_the_log(self) -> None:
+        exit_signal = self._armed()
+        written: list[bool] = []
+        started = threading.Event()
+
+        def slow_record(_number: int) -> None:
+            started.set()
+            time.sleep(0.3)
+            written.append(True)
+
+        with patch("punt_lux.display.exit_signal.record_signal", slow_record):
+            winner = threading.Thread(target=exit_signal._request_exit)
+            winner.start()
+            started.wait(5)
+            exit_signal._request_exit()  # the loser returns at once
+            with pytest.raises(SystemExit):
+                exit_signal.finish()
+            assert written == [True]
+            winner.join()
+
+    def test_finish_tells_the_deadline_the_loop_has_stopped(self) -> None:
+        with (
+            patch("punt_lux.display.exit_signal.signal.signal"),
+            patch("punt_lux.display.exit_signal.SignalWatcher"),
+            patch("punt_lux.display.exit_signal.ExitDeadline") as deadline,
+        ):
+            exit_signal = ExitSignal(MagicMock())
+
+        exit_signal.finish()
+
+        deadline.return_value.loop_stopped.assert_called_once_with()
 
     def test_the_handler_and_the_watcher_together_record_once(self) -> None:
         exit_signal = self._armed()

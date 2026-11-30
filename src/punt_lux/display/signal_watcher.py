@@ -1,17 +1,19 @@
-"""Notice SIGTERM on a thread of its own and end the process if the loop cannot."""
+"""Notice SIGTERM on a thread of its own, even when the main thread is stuck."""
 
 from __future__ import annotations
 
 import logging
-import os
 import signal
 import socket
 import threading
-import time
-from typing import TYPE_CHECKING, ClassVar, Self, final
+from typing import TYPE_CHECKING, Self, final
+
+from punt_lux.kernel.programmer_error import ProgrammerError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from punt_lux.display.exit_deadline import ExitDeadline
 
 __all__ = ["SignalWatcher"]
 
@@ -27,29 +29,23 @@ class SignalWatcher:
     not visible, the handler never runs and a stop request goes unanswered until a
     supervisor sends SIGKILL, with nothing logged. The interpreter's own signal
     trip writes the signal number to a wakeup descriptor from whichever thread
-    receives it, so this thread reads that descriptor, asks the loop to stop (which
-    logs the signal), and ends the process after a grace if the loop has not. The
-    forced exit status is 128 plus SIGTERM, a failure to a supervisor that restarts
-    on failure.
+    receives it, so this thread reads that descriptor, arms the exit deadline, and
+    asks the loop to stop (which logs the signal).
 
     Construct on the main thread: ``signal.set_wakeup_fd`` allows no other.
     """
 
-    GRACE_S: ClassVar[float] = 2.0
+    __slots__ = ("_deadline", "_reader", "_request_exit", "_thread", "_writer")
 
-    __slots__ = ("_grace_s", "_reader", "_request_exit", "_thread", "_writer")
-
-    _grace_s: float
+    _deadline: ExitDeadline
     _reader: socket.socket
     _request_exit: Callable[[], None]
     _thread: threading.Thread
     _writer: socket.socket
 
-    def __new__(
-        cls, request_exit: Callable[[], None], grace_s: float = GRACE_S
-    ) -> Self:
+    def __new__(cls, request_exit: Callable[[], None], deadline: ExitDeadline) -> Self:
         self = super().__new__(cls)
-        self._request_exit, self._grace_s = request_exit, grace_s
+        self._request_exit, self._deadline = request_exit, deadline
         self._reader, self._writer = socket.socketpair()
         self._writer.settimeout(0.0)
         signal.set_wakeup_fd(self._writer.fileno(), warn_on_full_buffer=False)
@@ -60,15 +56,28 @@ class SignalWatcher:
         return self
 
     def _watch(self) -> None:
-        while data := self._reader.recv(1):
-            if data[0] == signal.SIGTERM:
-                self._stop()
+        try:
+            while data := self._reader.recv(1):
+                if data[0] == signal.SIGTERM:
+                    self._stop()
+                else:
+                    logger.warning(
+                        "signal watcher ignored %s; only SIGTERM is acted on here",
+                        signal.Signals(data[0]).name,
+                    )
+        except OSError:
+            logger.exception("signal watcher failed reading its descriptor")
+        logger.error(
+            "signal watcher stopped; SIGTERM to a stuck Display will not be answered"
+        )
 
     def _stop(self) -> None:
-        self._request_exit()
-        time.sleep(self._grace_s)
-        logger.error(
-            "Display did not exit %.1f s after SIGTERM; ending the process",
-            self._grace_s,
-        )
-        os._exit(128 + signal.SIGTERM)
+        # The deadline is armed first: asking the loop to stop logs, and a log
+        # handler can block on a lock the stuck main thread holds.
+        self._deadline.arm()
+        try:
+            self._request_exit()
+        except ProgrammerError:
+            raise
+        except Exception:
+            logger.exception("asking the loop to stop failed; the deadline still runs")
