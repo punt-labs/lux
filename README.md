@@ -149,9 +149,9 @@ Use one install method per machine. Homebrew and the `curl | sh` installer put `
 
 ## What It Looks Like
 
-*One Lux window. On the left, two terminals: one runs `lux display perf`, the other runs Claude Code, which has just written a summary of a week of pull requests. In the middle, the chart and list that the same session sent to Lux. On the right, the vox voice panel and music player.*
+*One Lux window. On the left, two terminals: one runs `lux display perf`, the other runs Claude Code, which has just written a summary of a week of pull requests. In the middle, the chart and list that the same session sent to Lux. On the right, the vox voice panel and music player, and the World menu, opened by clicking the background, with its theme list.*
 
-![Lux window with two terminals, an agent-made pull request chart, a voice control panel, and a music player](docs/assets/overview.png)
+![Lux window with two terminals, an agent-made pull request chart, a voice control panel, a music player, and the World menu's theme list](docs/assets/overview.png)
 
 *Claude Code running in a Lux terminal, opened from the **New terminal** menu entry, listing the Lux skills.*
 
