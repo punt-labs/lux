@@ -96,8 +96,7 @@ class BarSeriesPlotter:
 
     def _plot_y_only(self, label: str, x_data: Any, y_data: Any) -> None:
         """Draw with the y-only signature, warning once if x carried real positions."""
-        ramp = np.arange(len(y_data), dtype=np.float64)
-        if not self._warned and not np.array_equal(x_data, ramp):
+        if not self._warned and not self._is_index_ramp(x_data, y_data):
             logger.warning(
                 "implot.plot_bars on this imgui-bundle build takes no x argument; "
                 "bar series %r with explicit x renders at indices 0..%d",
@@ -106,3 +105,8 @@ class BarSeriesPlotter:
             )
             self._warned = True
         implot.plot_bars(label, y_data, 0.67)
+
+    @staticmethod
+    def _is_index_ramp(x_data: Any, y_data: Any) -> bool:
+        """Return whether x is the trivial 0..n-1 ramp the y-only form implies."""
+        return bool(np.array_equal(x_data, np.arange(len(y_data), dtype=np.float64)))

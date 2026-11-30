@@ -592,3 +592,5 @@
 {"ts":"2026-11-30T18:27:02Z","commit":"33aa4d3d","source":null,"files_scored":1,"files_improved":0,"files_regressed":0,"verdict":"rebaseline-files","reason":"Review fix: the Performance window builds a frozen FpsSeries beside its PerfReadout so per-frame drawing only reads stored values; one new collaborator, efferent coupling 2 to 3.","deltas":{},"improved":{}}
 {"ts":"2026-11-30T18:27:10Z","commit":"33aa4d3d","source":null,"files_scored":1059,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-11-30T18:27:11Z","commit":"33aa4d3d","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-11-30T19:20:26Z","commit":"727bd1ab","source":null,"files_scored":1059,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-11-30T19:20:27Z","commit":"727bd1ab","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

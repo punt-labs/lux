@@ -28,12 +28,19 @@ class TestTheSeries:
         assert not series
         assert series.y_max > 1.0
 
-    def test_the_arrays_are_float64_and_built_once(self) -> None:
+    def test_every_array_is_float64(self) -> None:
         series = FpsSeries.of((120, 119, 118))
 
         assert series.x_data.dtype == "float64"
-        assert series.x_data.tolist() == [-3.0, -2.0, -1.0]
-        assert series.y_data.tolist() == [120.0, 119.0, 118.0]
+        assert series.index_data.dtype == "float64"
+        assert series.y_data.dtype == "float64"
+
+    def test_the_arrays_are_read_only(self) -> None:
+        series = FpsSeries.of((120, 119, 118))
+
+        for array in (series.x_data, series.index_data, series.y_data):
+            with pytest.raises(ValueError, match="read-only"):
+                array[0] = 0.0
 
     def test_it_is_a_frozen_value(self) -> None:
         series = FpsSeries.of((1,))
@@ -48,3 +55,20 @@ class TestTheXSpan:
 
     def test_an_unpositioned_binding_spans_the_bar_indices(self) -> None:
         assert FpsSeries.of((1, 2, 3)).x_limits(positioned=False) == (-0.5, 2.5)
+
+    def test_an_empty_series_has_a_defined_positioned_span(self) -> None:
+        assert FpsSeries.of(()).x_limits(positioned=True) == (-1.0, 0.0)
+
+
+class TestTheXForABinding:
+    def test_a_positioned_binding_gets_seconds_ago(self) -> None:
+        series = FpsSeries.of((1, 2, 3))
+
+        assert series.x_for(positioned=True).tolist() == [-3.0, -2.0, -1.0]
+
+    def test_an_unpositioned_binding_gets_the_indices_it_would_draw_at_anyway(
+        self,
+    ) -> None:
+        series = FpsSeries.of((1, 2, 3))
+
+        assert series.x_for(positioned=False).tolist() == [0.0, 1.0, 2.0]

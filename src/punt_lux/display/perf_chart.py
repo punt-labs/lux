@@ -44,4 +44,4 @@ class FpsChart:
         implot.setup_axis_limits(
             implot.ImAxis_.y1, 0.0, series.y_max, implot.Cond_.always
         )
-        plotter.plot("fps", series.x_data, series.y_data)
+        plotter.plot("fps", series.x_for(positioned=positioned), series.y_data)

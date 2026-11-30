@@ -2,32 +2,31 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from unittest.mock import Mock
 
 from punt_lux.display.frame_meter import FrameMeter
 from punt_lux.display.frame_smoothness import FrameSmoothness
 from punt_lux.display.frame_timing import FrameTiming
 from punt_lux.display.frame_turn import FrameTurn
-from punt_lux.display.perf_series import FpsSeries
-from punt_lux.display.perf_window import PerfWindow
-from tests.display.test_perf_window import _ImGui
+from tests.display.imgui_doubles import FakeImGui
+
+if TYPE_CHECKING:
+    import pytest
 
 
-class _NoChart:
-    def paint(self, series: FpsSeries) -> None:
-        pass
-
-
-def _smoothness(ticks: list[float]) -> FrameSmoothness:
+def _standard_smoothness(
+    monkeypatch: pytest.MonkeyPatch, ticks: list[float]
+) -> FrameSmoothness:
+    """Build through ``standard()`` over a meter on an injected clock."""
     readings = iter(ticks)
     meter = FrameMeter(
         clock=lambda: next(readings),
         idle_interval_ms=lambda: 33.3,
         is_idling=lambda: False,
     )
-    window = PerfWindow(read_summary=meter.summary, chart=_NoChart())
-    return FrameSmoothness(meter=meter, window=window)
+    monkeypatch.setattr(FrameMeter, "standard", classmethod(lambda _cls: meter))
+    return FrameSmoothness.standard()
 
 
 def _turn_on(smoothness: FrameSmoothness) -> FrameTurn:
@@ -41,9 +40,11 @@ def _turn_on(smoothness: FrameSmoothness) -> FrameTurn:
     )
 
 
-def test_opening_the_window_through_the_owner_shows_it() -> None:
-    smoothness = _smoothness([1.0])
-    imgui = _ImGui()
+def test_opening_the_window_through_the_owner_shows_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    smoothness = _standard_smoothness(monkeypatch, [1.0])
+    imgui = FakeImGui()
 
     smoothness.open_window()
     smoothness.render_window(imgui)
@@ -51,11 +52,13 @@ def test_opening_the_window_through_the_owner_shows_it() -> None:
     assert imgui.titles == ["Performance###performance"]
 
 
-def test_the_window_shows_the_frames_the_turn_swapped() -> None:
+def test_the_standard_window_shows_the_frames_the_turn_swapped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # Three swaps are two intervals; the fourth reading is the summary's own "now".
-    smoothness = _smoothness([1.0, 1.016, 1.033, 1.050])
+    smoothness = _standard_smoothness(monkeypatch, [1.0, 1.016, 1.033, 1.050])
     turn = _turn_on(smoothness)
-    imgui = _ImGui()
+    imgui = FakeImGui()
 
     turn.after_swap()
     turn.after_swap()
