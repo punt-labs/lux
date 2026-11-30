@@ -21,6 +21,10 @@
   (`make check-models`) is re-verified with two states.
   The Hub–Display ready version is 0.4: a Display started before the upgrade is
   refused with a restart message instead of answering with the old states.
+- Every `luxd-pty` failure reply names a `code`: `rejected`, `invalid_request`
+  and `not_found` mean nothing ran, `fault` means the operation may have taken
+  effect. The daemon wire version is 5: restart `luxd-pty` (`make restart`) after
+  upgrading, because an older helper or Display is refused at the hello.
 
 ### Added
 
@@ -72,13 +76,6 @@
   gets two ids; every client's connection id changes after upgrade and
   clients re-register on reconnect. `connection_for` is replaced by
   `ConnectionSeed`.
-
-### Changed
-
-- Every `luxd-pty` failure reply names a `code`: `rejected`, `invalid_request`
-  and `not_found` mean nothing ran, `fault` means the operation may have taken
-  effect. The daemon wire version is 5: restart `luxd-pty` (`make restart`) after
-  upgrading, because an older helper or Display is refused at the hello.
 
 ## [0.34.0] - 2026-11-25
 
