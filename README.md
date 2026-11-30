@@ -143,13 +143,13 @@ Use one install method per machine. Homebrew and the `curl | sh` installer put `
 - **Minimized frames keep their content** --- minimizing a frame to the dock keeps its scenes, widget state, and selected tab; the dock pill, Expand All, and the Windows menu restore it as it was
 - **Content is held while no window is connected** --- the Hub never starts or stops the window; while none is connected it holds new content, retries with backoff, and sends everything when a window connects; `lux display link` reports the link state
 - **Themes** --- 17 built-in themes, chosen by the user from the window's Settings menu; agents can read the active theme with `display_theme_get` but cannot change it
-- **Applets** --- other programs hold a connection to the Hub, own menu entries, and draw their own windows; the vox music player and voice panel and the z-spec tutorial browser are applets
+- **Applets** --- other programs hold a connection to the Hub, own menu entries, and describe whole interfaces as element trees that Lux draws; the vox music player and voice panel and the z-spec tutorial browser are applets
 - **Terminals** *(experimental)* --- `lux terminal install` adds a **New terminal** menu entry that opens a shell in its own window
 - **Smoothness readout** --- `lux display perf` reports frame times, slow frames, the share of time at or under 20 ms per frame, and frames per second for the last minute
 
 ## What It Looks Like
 
-*One Lux window. On the left, two terminals: one runs `lux display perf`, the other runs Claude Code, which has just written a summary of a week of pull requests. In the middle, the chart and list that the same session sent to Lux. On the right, the vox voice panel and music player, and the World menu, opened by clicking the background, with its theme list.*
+*Lux drew everything in this window. Each frame is a tree of Lux elements that an agent or a program described and sent to the Hub; no frame contains its own drawing code. On the left, two terminals: one runs `lux display perf`, the other runs Claude Code, which has just written a summary of a week of pull requests. In the middle, the bar chart and list that the same Claude Code session described. On the right, the voice panel and music player that vox described, and Lux's own World menu, opened by clicking the background, with its theme list.*
 
 ![Lux window with two terminals, an agent-made pull request chart, a voice control panel, a music player, and the World menu's theme list](docs/assets/overview.png)
 
@@ -157,7 +157,7 @@ Use one install method per machine. Homebrew and the `curl | sh` installer put `
 
 ![Claude Code running in a Lux terminal window, showing the list of Lux skills](docs/assets/terminal.png)
 
-*Applets from other tools draw their own frames. The vox voice panel sets notifications, mic mode, and the voice engine; the vox music player plays and lists albums; the z-spec tutorial browser shows one lesson per tab with its typeset specification.*
+*Other tools describe their interfaces in the same element grammar, and Lux draws them and runs their handlers on the Hub. vox describes a voice panel (radio buttons and combos for notifications, mic mode, and the voice engine) and a music player (buttons and a sortable table). z-spec describes a tutorial browser: a tab bar with one tab per lesson, and each specification laid out in collapsing sections.*
 
 ![Vox voice control panel](docs/assets/vox-panel.png)
 
