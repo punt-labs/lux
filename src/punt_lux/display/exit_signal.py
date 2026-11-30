@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import signal
 from typing import TYPE_CHECKING, Self, final
 
@@ -55,12 +54,13 @@ class ExitSignal:
         self._runner_params.app_shall_exit = True
 
     def finish(self) -> None:
-        """End the process by SIGTERM when the loop stopped because of one.
+        """Exit with failure status when the loop stopped because of SIGTERM.
 
-        A supervisor that restarts only on failure treats a death by signal as a
-        failure, so a Hub that stops an unresponsive Display gets a new one. A loop
-        that stopped any other way, such as the window closing, returns normally.
+        A supervisor that restarts only on failure treats a nonzero status as a
+        failure, so a Hub that stops an unresponsive Display gets a new one. Exiting
+        by SIGTERM itself is not used: systemd counts that as a clean exit under
+        ``Restart=on-failure``. A loop that stopped any other way, such as the
+        window closing, returns normally.
         """
         if self._terminated:
-            signal.signal(signal.SIGTERM, signal.SIG_DFL)
-            os.kill(os.getpid(), signal.SIGTERM)
+            raise SystemExit(128 + signal.SIGTERM)
