@@ -1,32 +1,8 @@
 # Lux Reference
 
-## Just Ask, or Use the Menu
-
-Most of the time you type no command at all. For applets, open the **Clients**
-menu in the Lux window. It lists each Claude Code session and each program that
-added entries there, such as **Beads** for a session's issue board, **Vox** and
-**Music** from vox, **Z-Spec Tutorial** from z-spec, and **New terminal**.
-Clicking an entry opens its frame.
-
-For anything else, tell your agent what you want to see. It decides how to lay
-it out and sends it to Lux:
-
-- "Show me the open pull requests as a table I can filter."
-- "Chart how long each test took in the last run."
-- "Show this week's commits as a dashboard, using Lux."
-- "Keep that chart updated while the build runs."
-- "Put the three options in Lux and let me pick one."
-
-The agent can also check what it drew, by reading back what Lux is showing or
-taking a screenshot, and fix it. Ask for changes the same way: "make the
-failing rows red", "add a column for the author".
-
-The sections below are for when you want to be specific: slash commands in
-Claude Code and `lux` commands in a shell. The last section is for agents and
-programs: the MCP tools, the JSON they send, and the element kinds a view is
-built from. Each operation is listed once. The [README](../README.md) gives the overview,
-and the [user guide](user-guide.md) explains sessions, menus, permissions,
-services, and terminals.
+Every command, slash command, MCP tool, and element kind, for when you know
+what you want. Most of the time you just ask your agent or use the Clients
+menu; the [user guide](user-guide.md) explains that and how Lux works.
 
 ## Set Up and Check Lux
 
@@ -133,7 +109,7 @@ restarts after a crash.
 |---|---|
 | `lux display install`, `uninstall` | Registers and starts the window, or removes it. |
 | `lux display start`, `stop` | Starts or stops the window; stop keeps the registration. |
-| `lux display restart` | Restarts the window and returns once the new one has answered the background service and stayed up for three seconds. The [user guide](user-guide.md#service-restarts) describes the checks. |
+| `lux display restart` | Restarts the window and returns once the new one has answered the background service and stayed up for three seconds. [Service lifecycle internals](service-lifecycle.md) describe the checks. |
 | `lux display status` | Shows the window service state and process. |
 | `lux display doctor [--fix]` | Finds old registrations and port conflicts; `--fix` repairs them. |
 | `lux display serve` | Runs the window in the foreground instead of as a service. |
@@ -187,8 +163,8 @@ operations with `lux` commands or the [Python library](library.md).
 <details>
 <summary>Frames: where a scene appears and how it ends</summary>
 
-A frame is an inner window. Each scene is one tab in its frame: a new
-`scene_id` adds a tab, and the same `scene_id` replaces that tab's content.
+See [Scenes, Frames, and Tabs](user-guide.md#scenes-frames-and-tabs) for what
+these mean.
 
 | `scene_show` field | What it sets |
 |---|---|
@@ -207,26 +183,11 @@ ones is refused.
 
 </details>
 
-<details>
-<summary>What the window does with what you send</summary>
-
-- Clicks and value changes run their handlers in the background service, not
-  in the window; `event_ls` lists recent ones.
-- New content opens a frame if none exists, without taking focus or moving,
-  docking, or reopening other frames.
-- Minimizing a frame keeps its scenes, widget state, and selected tab.
-- While no window is connected, the background service holds new content,
-  retries with backoff, and sends everything when a window connects.
-- Themes are the user's choice; `display_theme_get` reads the active one but
-  nothing can change it.
-
-</details>
-
 ### Menus, Clicks, and Topics
 
-An MCP session cannot be interrupted, so clicks on its menu items and events
-on its topics wait in a queue until it reads them. Only a program holding a
-listener connection (an applet) can own a menu entry or a service.
+Clicks and topic events wait in a queue until the agent reads them, and only
+an applet can own a menu entry or a service; see
+[Sessions, Applets, and the Clients Menu](user-guide.md#sessions-applets-and-the-clients-menu).
 
 | MCP tool | Shell | Slash | What it does |
 |---|---|---|---|

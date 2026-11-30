@@ -515,14 +515,6 @@ Release scripts: `scripts/release-plugin.sh` (swap `lux-dev` → `lux`), `script
 - [`docs/architecture/target/element-contract.md`](docs/architecture/target/element-contract.md) — the Element-ABC contract every migrated kind satisfies.
 - [`docs/architecture/target/introspection-api.md`](docs/architecture/target/introspection-api.md) — introspection and control surface.
 
-**Element migration (completed 2026-07-27, epic `lux-xs7r`):**
-
-All 25 element kinds are on the Element-ABC / Hub-Display path; the legacy path is deleted. The design docs below stay as historical record:
-
-- [`docs/architecture/migration/README.md`](docs/architecture/migration/README.md) — the migration approach ([DES-041](DESIGN.md)): **fork, don't mix**, ordered by testability, per-element verify-as-you-go.
-- [`docs/architecture/element-migration-audit.md`](docs/architecture/element-migration-audit.md) — per-element map of all 25 kinds (all now migrated).
-- [`docs/architecture/migration/progress-element-design.md`](docs/architecture/migration/progress-element-design.md) — the display-only-leaf worked example for `progress`; read it for the leaf pattern.
-
 **Decisions, specs, product:**
 
 - [`DESIGN.md`](DESIGN.md) — ADR log (80+ entries, appended in order). **Consult it before proposing any design** — a design mission, a design review, or a naming/UX/architecture suggestion made directly to the operator. The ADR headings are the index: `grep '^## DES-' DESIGN.md`, pick every heading that touches the topic, read those entries in full, and cite the ones you built on (or supersede) in the proposal. A proposal that cites no ADR on a topic the log covers has skipped this step. Do not read the file start to finish; do not re-litigate a settled decision without new evidence. Append new ADRs at the end; do not reorganize existing ones.

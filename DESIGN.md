@@ -2609,7 +2609,7 @@ Three design questions need explicit resolution:
    Display, or many?
 
 The first two were converged in the io-model design discussion
-([`docs/architecture/archive/io-model.md`](docs/architecture/archive/io-model.md)). The third is
+(`docs/architecture/archive/io-model.md`, removed; in git history). The third is
 asymmetric in a way that affects the application wiring.
 
 ### Decision
@@ -4339,7 +4339,7 @@ The line is drawn by **kind of state**, not by widget:
 ## DES-047: Hub-Authoritative Write Path — One Contract, One Seam, Legacy by Value-Replacement
 
 **Status:** accepted (design-first; ratified with amendments). Full design in
-[`docs/architecture/migration/hub-write-path-design.md`](docs/architecture/migration/hub-write-path-design.md).
+`docs/architecture/migration/hub-write-path-design.md` (removed; in git history).
 
 A *write* mutates authoritative UI state — patch one field, remove an element and
 its subtree, or clear a client's scene. Install (`show`) and interaction dispatch
@@ -4411,7 +4411,7 @@ the pipeline the ratified legacy `replace()` seam builds on.
 
 ### References
 
-- [`docs/architecture/migration/hub-write-path-design.md`](docs/architecture/migration/hub-write-path-design.md)
+- `docs/architecture/migration/hub-write-path-design.md` (removed; in git history)
   (full design; author gvr, review rmh, ratified with amendments A1/A3/A4/A5/A6 +
   no-mixed-composites), `target.md` (Hub authority, replication policy),
   `element-contract.md` (validation contract, sub-element addressing),
@@ -4508,7 +4508,7 @@ committed value, commit-time-Hub value):
 
 **Status:** accepted. Extracted once three carriers existed (rule of three).
 Design:
-[`docs/architecture/migration/continuous-edit-extraction-design.md`](docs/architecture/migration/continuous-edit-extraction-design.md).
+`docs/architecture/migration/continuous-edit-extraction-design.md` (removed; in git history).
 
 The DES-048 mechanism was first shipped three times as bespoke arbiters —
 `InputTextArbiter` (str), `SliderArbiter` (float), `ColorPickerArbiter` (RGBA
@@ -4574,7 +4574,7 @@ abstraction.
 
 ### References
 
-- [`docs/architecture/migration/continuous-edit-extraction-design.md`](docs/architecture/migration/continuous-edit-extraction-design.md),
+- `docs/architecture/migration/continuous-edit-extraction-design.md` (removed; in git history),
   DES-048 (the mechanism unified here), `continuous_edit_selection.py` /
   `continuous_edit_accessors.py` (the shipped arbiter + accessors),
   `docs/commit_on_idle_reconciliation.tex` (governs all carriers unchanged); bead

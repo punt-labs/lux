@@ -33,9 +33,15 @@ If the question is "what does the code approximately do today?", use
   the persistent `LuxHubClient` listener, and connecting to `luxd`'s MCP
   endpoint directly. The [README](../README.md) is for users; this is the
   developer companion.
-- [user-guide.md](./user-guide.md) — how a session connects to `luxd`, how
-  session menus and the `lux-beads` applet work, and the permission rules
-  `lux enable` writes.
+- [user-guide.md](./user-guide.md) — how Lux works and how to use it:
+  asking the agent, the Clients menu, scenes and frames, applets, turning Lux
+  on for a repository, terminals, and what to do when something looks wrong.
+- [reference.md](./reference.md) — every command, slash command, MCP tool,
+  and element kind, for lookup.
+- [service-lifecycle.md](./service-lifecycle.md) — restart readiness checks,
+  launchd recovery, and terminal service wiring, for people working on the
+  services.
+- [../PRIVACY.md](../PRIVACY.md) — what Lux records in its telemetry and log.
 
 ## Terminal Spike (latency baseline)
 
@@ -149,56 +155,6 @@ the reference for how their subsystem is built.
   reconnect/reap exclusion (bead `lux-vvmt`; round 3 of
   `connection_lease_reaping.tex`; its §10 records a residual).
 
-## Element Migration (completed)
-
-The migration of all 25 element kinds onto the Element-ABC / Hub-Display path
-is **complete** (epic `lux-xs7r`, closed 2026-07-27; the legacy path is
-deleted). These documents are the historical record:
-
-- [architecture/migration/README.md](./architecture/migration/README.md) —
-  the plan and its per-element design documents (progress, slider, table,
-  composites, and the rest).
-- [architecture/element-migration-audit.md](./architecture/element-migration-audit.md)
-  — the per-element map the migration worked from.
-- [architecture/skill-tool-reusability-audit.md](./architecture/skill-tool-reusability-audit.md)
-  — the audit behind DES-040's tools-vs-skills split.
-
-Additional historical records not individually linked by the migration index:
-
-- [ABC baseline debt audit](./architecture/migration/abc-baseline-debt-audit.md)
-  — baseline cleanup inventory.
-- [Foundation audit](./architecture/migration/foundation-audit.md)
-  — the first four Element-ABC exemplars.
-- [Foundation review R1](./architecture/migration/foundation-review-r1.md)
-  and [R2](./architecture/migration/foundation-review-r2.md)
-  — exemplar hardening reviews.
-- [Hub write path](./architecture/migration/hub-write-path-design.md)
-  — Hub-authoritative write-path design.
-- [Factory decomposition](./architecture/migration/element-factory-decomposition-design.md)
-  — the ABC-kind registry design.
-- [Renderer decomposition](./architecture/migration/element-renderer-decomposition-design.md)
-  — extraction of per-kind renderers.
-- [Continuous-edit extraction](./architecture/migration/continuous-edit-extraction-design.md)
-  — the shared `ContinuousEditArbiter` design (`lux-ld6y`).
-- [Color picker](./architecture/migration/color-picker-element-design.md)
-  — element migration and continuous-edit extraction.
-- [Combo and radio](./architecture/migration/combo-radio-design.md)
-  — selection-widget migration.
-- [Composite kinds and Hub authority](./architecture/migration/composite-kinds-hub-design.md)
-  — composite migration design and correction.
-- [Group](./architecture/migration/group-element-design.md)
-  — the first container migration.
-- [Input number](./architecture/migration/input-number-element-design.md)
-  — numeric-input migration.
-- [Selectable](./architecture/migration/selectable-element-design.md)
-  — selectable-row migration.
-- [Simple composites](./architecture/migration/simple-composites-design.md)
-  — `tab_bar` and `collapsing_header` migration.
-- [Slider](./architecture/migration/slider-element-design.md)
-  — slider migration.
-- [Table](./architecture/migration/table-design.md)
-  — composed basic data-grid migration (B6).
-
 ## Current Architecture
 
 - [architecture/system.tex](./architecture/system.tex) →
@@ -264,43 +220,3 @@ architecture set.
 
 A comprehensive Dear ImGui / ImPlot widget and primitive reference. This is a
 timeless API reference, independent of Lux's architecture, and is kept current.
-
-## Archive
-
-- [archive/addressing.md](./archive/addressing.md) — superseded DES-089 draft;
-  folded into `system.tex` and the multi-Hub implementation plan.
-- [archive/cross-host-transport.md](./archive/cross-host-transport.md) —
-  superseded DES-090 draft; folded into the same architecture and work plan.
-- [archive/README.md](./archive/README.md)
-- [archive/claude-code-lux.tex](./archive/claude-code-lux.tex) →
-  [pdf](./archive/claude-code-lux.pdf)
-- [archive/coverage-audit.md](./archive/coverage-audit.md)
-
-Superseded documents retained for history. Each carries an archived banner.
-They do not describe the current system; see [`archive/README.md`](./archive/README.md)
-for why each was archived. Older migration notes and spike proof points not in
-the archive can be recovered from git history.
-
-## Alternative Concepts
-
-- [concepts/self-extending-display.md](./concepts/self-extending-display.md)
-- [concepts/extension-architecture.tex](./concepts/extension-architecture.tex) →
-  [pdf](./concepts/extension-architecture.pdf)
-- [concepts/pharo-inspiration.md](./concepts/pharo-inspiration.md)
-- [concepts/vox-rooms/](./concepts/vox-rooms/README.md) — Vox Rooms, a
-  November 2026 product concept: a keyboard-first, voice-forward workspace for
-  leading several coding agents across repos and machines. Holds a draft
-  PR/FAQ, a clickable prototype, thirteen mockups and the design notes behind
-  them. Brainstorm stage; likely to move to its own repository.
-
-These are not approved plans, are not the canonical Lux architecture, and are
-not under active development.
-
-## Product Thesis
-
-- [prfaq.tex](../prfaq.tex) → [prfaq.pdf](../prfaq.pdf)
-
-The Working-Backwards PR/FAQ (at the repo root, not under `concepts/`). Unlike
-the alternative concepts above, this is a living product-thesis document under
-the org's release workflow — it is updated when a change shifts product
-direction or validates a risk assumption, not an abandoned concept.
