@@ -1,0 +1,36 @@
+# Privacy
+
+Lux runs only on machines you own. There is no hosted service and no account.
+Connections between your machines use mutual TLS with certificates you issue.
+Lux keeps two kinds of records, both on the machine that made them.
+
+## Usage Telemetry
+
+Lux records exactly two measurements, as histograms, in
+`~/.punt-labs/lux/telemetry.db`:
+
+| Measurement | Recorded with it |
+|---|---|
+| How long a background-service operation took, in milliseconds | The operation's name, one of `render`, `update`, `clear`, `clear_scene`, `render_table`, `render_dashboard`, `list_frames`, `remove_frame`, `set_menu`, `register_callback`, `show_client_details`, and whether it ended `ok` or `error` |
+| How long the window took to first draw new content, in milliseconds | Nothing else |
+
+Nothing an agent or program sends is recorded: no scene, element, text,
+frame name, or session. Records are kept for 90 days. They are never sent over
+the network: the only network exporter needs consent written in the
+telemetry configuration, and Lux does not give it.
+
+To stop recording, set `LUX_TELEMETRY=off` (or `PUNT_TELEMETRY=off`) in the
+environment of the Lux services.
+
+## Diagnostic Log
+
+Lux writes diagnostics to `~/.punt-labs/lux/logs/lux.log`, a file only your
+user can read. It rotates at 5 MB and keeps five old files. At the default
+level it records what the services did: starts and stops, commands run,
+connections and disconnections, errors, and the IDs of frames and scenes they
+acted on. Set `LUX_LOG_LEVEL=DEBUG` for more detail.
+
+Lux's logging rule is to leave out credentials and the content of what agents
+show. As a second guard, every line is checked before it is written: passwords
+in URLs, URL query strings, and bearer tokens are masked, and your home
+directory is written as `~`.

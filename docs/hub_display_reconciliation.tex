@@ -1,15 +1,20 @@
 %
 % hub_display_reconciliation.tex
 %
-% A Z specification of the DES-068 reconciliation policy: single-owner
-% preemption of the Hub's declared identity on the Hub-Display socket leg,
-% and the manifest-driven purge that follows every fresh identify.
+% A Z specification of the Hub-Display reconciliation policy, as implemented by HubReconciliation
+% (display/hub_reconciliation.py), ManifestPurge
+% (display/replica/manifest_purge.py) and SceneReplica.departure
+% (display/replica/scene_replica.py): single-owner preemption of the Hub's
+% declared identity on the Hub-Display socket leg, and the manifest-driven
+% purge that follows every fresh identify.
 %
-% Models the DECISION in
-% docs/architecture/hub-display-reconciliation-design.md, section "Decision:
-% manifest-on-identify with single-owner preemption", as implemented by
-% HubReconciliation (display/hub_reconciliation.py) and SceneReplica
-% .departure (display/replica/scene_replica.py).
+% Scope: this model has one Hub, so a connection's identity is a bare
+% CONNECTION_ID. The shipped preemption is keyed on the connecting Hub's
+% HubId (hostname + pid), never on the declared ConnectMessage.name, and the
+% shipped purge is scoped to the sending Hub: it disowns what that Hub's
+% manifest omits from that Hub's own scenes and sweeps the scenes of Hubs no
+% longer live, never the scenes of another live Hub. The HubId-keyed
+% preemption of N Hubs is modelled in docs/crosshost_hubid_preemption.tex.
 %
 % Type-check:  fuzz docs/hub_display_reconciliation.tex
 % Model-check (see the Verification section for the exact goal predicates):
@@ -19,33 +24,7 @@
 % Formatting follows the fuzz house rules: \quad~ for continuation indent,
 % schema lines under 80 columns, predicates broken at \land/\lor/\implies.
 %
-% ------------------------------------------------------------------------
-% SUPERSEDED -- PENDING W12 (lux-833p) RE-MODEL
 %
-% As of W11 (lux-u9gb, merged), Hub-connection preemption keys on the
-% connecting Hub's HubId (hostname+pid) -- ClientRegistry.hub_fd_for /
-% SocketListener.hub_fd_for / HubReconciliation._preempt_stale_hub --
-% never on the declared ConnectMessage.name. This model still represents
-% a Hub connection's identity as a bare CONNECTION_ID with no name/HubId
-% distinction, and HI4 in hub_display_reconciliation_coverage.md ("two
-% kind="hub" identifies for two different declared names -- neither
-% preempts the other -- preemption scopes to the shared name") states the
-% PRE-W11 rule: it no longer reflects the code. Two connections sharing a
-% name but declaring distinct HubIds now correctly coexist (the bug W11
-% fixes -- every production Hub declares the identical hardcoded name), and
-% a reconnect under the SAME HubId still preempts its predecessor
-% regardless of a changed name. W12 (lux-833p) HAS landed:
-% docs/crosshost_hubid_preemption.tex re-models invariant 2 ("at most one
-% live connection per HubId") against the corrected HubId-keyed logic,
-% generalized from one Hub to N concurrently-reconnecting Hubs, with a
-% name-keyed fidelity control that reproduces the double-owner defect this
-% document's name-keyed clauses describe. Treat every clause below that
-% scopes preemption by name (HI4 above all) as a historical record of the
-% pre-W11 code; crosshost_hubid_preemption.tex is authoritative for
-% invariant 2 -- do not hand-edit this model to patch it.
-% ------------------------------------------------------------------------
-%
-
 \documentclass[a4paper,10pt,fleqn]{article}
 \usepackage[margin=1in]{geometry}
 \usepackage{fuzz}
@@ -54,27 +33,19 @@
 \begin{document}
 
 \title{Hub/Display Scene Reconciliation: a Z Specification}
-\author{Formal model of DES-068's single-owner preemption and manifest purge}
+\author{Formal model of single-owner preemption and the manifest purge}
 \date{August 2026}
 \maketitle
 
 \noindent\fbox{\parbox{\dimexpr\textwidth-2\fboxsep-2\fboxrule}{%
-\textbf{SUPERSEDED --- see \texttt{crosshost\_hubid\_preemption.tex}
-(W12, \texttt{lux-833p}).} As of
-W11 (\texttt{lux-u9gb}, merged), single-owner preemption is keyed on the
-connecting Hub's \texttt{HubId} (hostname + pid), never on the declared
-\texttt{ConnectMessage.name}. This model still treats a connection's
-identity as a bare \texttt{CONNECTION\_ID} with no name/\texttt{HubId}
-distinction, so \textbf{HI4} (\texttt{hub\_display\_reconciliation
-\_coverage.md}: ``two \texttt{kind="hub"} identifies for two different
-declared names -- neither preempts the other -- preemption scopes to the
-shared name'') and the \texttt{hubOwner}-keyed-by-name shape it stands in
-for no longer reflect the shipped code. W12 has landed:
-\texttt{crosshost\_hubid\_preemption.tex} re-models invariant 2
-(``at most one live connection per \texttt{HubId}'') against the
-corrected \texttt{HubId}-keyed logic, generalized to N Hubs, and is
-authoritative for that invariant. Read this document as a historical
-record of the pre-W11 design, not as a description of current behaviour.}}
+\textbf{Scope.} This model has one Hub, so a connection's identity is a bare
+\texttt{CONNECTION\_ID}. In the shipped code single-owner preemption is keyed
+on the connecting Hub's \texttt{HubId} (hostname + pid), never on the declared
+\texttt{ConnectMessage.name}: two connections sharing a name but declaring
+distinct \texttt{HubId}s coexist, and a reconnect under the same
+\texttt{HubId} preempts its predecessor whatever name it declares. The
+\texttt{HubId}-keyed invariant, at most one live connection per \texttt{HubId},
+over several Hubs is modelled in \texttt{crosshost\_hubid\_preemption.tex}.}}
 \vspace{1em}
 
 % ============================================================
@@ -85,7 +56,7 @@ Killing and restarting \texttt{luxd} drops its in-memory scene store
 entirely; the Display was never told to forget anything, so it keeps
 rendering the dead process's scenes forever --- a click on one dispatches
 into an owner file descriptor that maps to nothing and silently does
-nothing.  DES-068 closes this with two mechanisms working together: a
+nothing.  Two mechanisms work together to close this: a
 \texttt{kind="hub"} connection's identify forcibly evicts any predecessor
 declaring the same identity (\emph{single-owner preemption}), and every
 such connection sends a manifest of its complete live-scene set
@@ -269,12 +240,12 @@ one, mirroring the wire order (\texttt{ConnectMessage} then
 \subsection{HubManifest --- the purge}
 
 Only the current \texttt{hubOwner} may declare a manifest.  The purge is
-domain restriction: every scene kept is either named in the new manifest
-or still owned by \texttt{c?} itself (rule item 4 of the design ---
-ownership self-corrects on the Hub's own next resend, so a scene the
-manifest names but \texttt{c?} does not yet own is left exactly as it
-was, orphan or otherwise).  Every other scene --- including an orphan the
-manifest does not reclaim --- leaves the domain outright.
+domain restriction: the manifest is authoritative, so the only scenes kept
+are those it names.  A scene the manifest names but \texttt{c?} does not yet
+own is left exactly as it was, orphan or otherwise; ownership self-corrects
+on the Hub's own next resend.  Every other scene --- the sender's own
+just-pushed scene and an orphan the manifest does not reclaim alike ---
+leaves the domain outright.
 
 \begin{schema}{HubManifest}
   \Delta Recon \\
@@ -283,8 +254,7 @@ manifest does not reclaim --- leaves the domain outright.
 \where
   c? \in hubOwner \\
   manifested' = m? \\
-  sceneOwner' = \{ s : \dom sceneOwner | \\
-  \quad~ s \in m? \lor sceneOwner~s = conn(c?) \} \dres sceneOwner \\
+  sceneOwner' = m? \dres sceneOwner \\
   hubOwner' = hubOwner \\
   liveConns' = liveConns \\
   manifestDeclared' = set
@@ -366,10 +336,10 @@ in that manifest:
 \]
 \texttt{HubManifest}'s domain restriction is exactly this predicate's
 positive case, applied at every manifest: a scene surviving the purge is
-either owned by \texttt{c?} (the first disjunct, since
-\texttt{c? \in hubOwner} at that point) or named in \texttt{m?} (the
-second, once \texttt{manifested' = m?}) --- and \texttt{HubManifest} is the
-only operation that sets \texttt{manifestDeclared}.  Unlike a model whose
+named in \texttt{m?} (once \texttt{manifested' = m?}), and it is then either
+owned by the live \texttt{hubOwner} or an orphan still named in the manifest
+--- and \texttt{HubManifest} is the only operation that sets
+\texttt{manifestDeclared}.  Unlike a model whose
 \texttt{SceneInstall} is gated on \texttt{hubOwner} membership, gating it
 on \texttt{liveConns} instead means a genuinely stale install --- one from
 a connection \texttt{HubIdentify} has already evicted from
@@ -536,8 +506,7 @@ never closed and its scenes are never orphaned:
   sceneOwner' = sceneOwner           % no orphaning at all
 \end{verbatim}
 
-This is precisely the interleaving hazard Ground~1 of the design's z-spec
-section names: the old connection's socket --- and hence its ability to
+This is precisely the interleaving hazard single-owner preemption closes: the old connection's socket --- and hence its ability to
 still deliver a buffered message --- outlives the identify that was
 supposed to have superseded it.
 
@@ -553,9 +522,8 @@ supposed to have superseded it.
     (no orphaning ran).
   \item \texttt{HubManifest}(new, \{\}) --- \texttt{new} declares nothing
     live.  Correctly guarded (\texttt{new \in hubOwner}), so it fires.
-    The purge keeps \texttt{s1} only if \texttt{sceneOwner(s1) =
-    conn(new)}, which it is not, and \texttt{s1} is not in the empty
-    manifest --- so \texttt{s1} is purged.  \texttt{sceneOwner}'s domain
+    The purge keeps only the scenes the manifest names, and \texttt{s1} is
+    not in the empty manifest --- so \texttt{s1} is purged.  \texttt{sceneOwner}'s domain
     no longer contains \texttt{s1}.  \texttt{manifestDeclared = set}.
   \item \texttt{SceneInstall}(old, s1) --- the straggler, buffered from
     before step 4, is processed now.  Its guard is \texttt{old \in

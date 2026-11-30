@@ -1,6 +1,6 @@
 # Lux Target Element Contract
 
-**Status:** draft normative target for Lux elements. Review expected.
+**Status:** normative contract for Lux elements, in force.
 
 Start with [target.md](./target.md) and [ui-model.md](./ui-model.md). Those
 documents explain the overall Hub/Display architecture and UI object model.
@@ -10,8 +10,7 @@ This document narrows the scope to one question:
 - what an Element may support
 - what an Element must not support
 
-This is a target-architecture document. It does not claim every current
-implementation already satisfies the contract cleanly.
+Every registered element kind satisfies this contract.
 
 ## Scope
 
@@ -86,7 +85,7 @@ here, and not re-litigated per composite (see [DES-045](../../../DESIGN.md)).
 Apps and agents compose the standard Lux element catalog. They do not send
 custom element classes across the Hub/Display boundary.
 
-The main families today are:
+The families are:
 
 - basic display elements: `text`, `image`, `markdown`, `separator`,
   `progress`, `spinner`
@@ -94,33 +93,29 @@ The main families today are:
   `input_text`, `input_number`, `radio`, `color_picker`, `selectable`
 - composite/layout elements: `group`, `window`, `tab_bar`,
   `collapsing_header`, `tree`, `modal`, `dialog`
-- structured and richer display elements: `table`, `plot`, `draw`
+- structured and richer display elements: `table`, `plot`, `draw`,
+  `terminal` (shows a daemon session)
 
 The exact field schema of each kind may evolve, but the catalog itself is part
 of the contract. New kinds should be added deliberately; apps should not work
 around missing concepts by inventing their own cross-boundary classes.
 
-### Migration status
+### Element ABC
 
-The catalog holds 25 element kinds. Four have been migrated onto the Element
-ABC that gives this contract its behavioral teeth — `text`, `button`,
-`checkbox`, and `dialog`. These own data *and* behavior: a handler registry,
-the composite render template, and the property-observer surface. The
-remaining kinds are still frozen wire dataclasses and will migrate family by
-family.
+Every kind in the catalog is built on the Element ABC that gives this
+contract its behavioral teeth. Elements own data *and* behavior: a handler
+registry, the composite render template, and the property-observer surface.
+Each kind has a sibling codec, and the set of registered kinds is held in
+`AbcKindNames`.
 
-`checkbox` is the shipped interactive ABC element: a toggle fires
-`value_changed`, which routes to the Hub for authoritative dispatch. `button`
-carries the `button_clicked` interaction. `text` and `dialog` complete the
-migrated set as passive-display and composite exemplars respectively.
+`checkbox` is an interactive example: a toggle fires `value_changed`, which
+routes to the Hub for authoritative dispatch. `button` carries the
+`button_clicked` interaction. `text` and `dialog` are passive-display and
+composite examples respectively.
 
 Self-validation (see [Validation Contract](#validation-contract)) is part of
-what "migrated" means: each kind gains its component-appropriate `validate()`
-**as part of its migration** to the new design, not through a separate pass
-over legacy kinds. The contract was proven on `table` — itself still a
-not-yet-ABC-migrated wire dataclass — to lock the shape; from here `validate()`
-travels with each element's migration. New kinds land self-validating on the
-new path only after the current kinds migrate.
+the Element ABC: each kind has a component-appropriate `validate()`. A new
+kind is added on the ABC path and ships self-validating.
 
 ## Framing Contract
 
@@ -324,10 +319,8 @@ interactive element (an inert control that reports success), rather than
 leaving it a silent no-op (see [ui-model.md](./ui-model.md) and
 [DES-040](../../../DESIGN.md)).
 
-**Gate:** the current kinds migrate to the new design — each gaining its
-`validate()` as it crosses — before any new element kind is added. Validation
-travels with migration; there is no separate validation-only pass over legacy
-kinds.
+**Gate:** a new element kind is added on the Element ABC path with its own
+`validate()`; there is no other path.
 
 ## Related Target Docs
 

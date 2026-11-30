@@ -14,7 +14,7 @@ If cloned outside the workspace, these rules and configuration will not be prese
 Lux is a **visual output surface for Claude Code**. Vox gives agents a voice; Lux gives agents a screen. Clients submit UI to the Hub over MCP or REST; the Hub replicates element trees to the ImGui Display over Unix socket IPC.
 
 - **Package**: `punt-lux`
-- **Executables**: `lux` (CLI), `luxd-hub` (Hub daemon), `luxd-display` (Display renderer), `lux-beads` (beads applet)
+- **Executables**: `lux` (CLI), `luxd-hub` (Hub daemon), `luxd-display` (Display renderer), `luxd-pty` (terminal daemon), `lux-beads` (beads applet)
 - **MCP server**: `luxd` serves streamable HTTP at `/mcp`; the plugin connects directly (no per-session process)
 - **Python**: 3.13+, managed with `uv`
 
@@ -111,8 +111,8 @@ the newer Hub/Display architecture. Some modules already reflect the new model;
 others are transitional or legacy. Agents must keep that distinction explicit.
 
 - The **target architecture** is documented in `docs/architecture/target/`.
-- The **current implementation** runs the Hub/Display split with all 25 wire
-  element kinds on the Element-ABC path; some target capabilities remain
+- The **current implementation** runs the Hub/Display split with every wire
+  element kind on the Element-ABC path; some target capabilities remain
   transitional or unwired.
 - The purpose of new work is generally to move the codebase toward the target,
   not to treat every current implementation detail as architecturally blessed.
@@ -184,7 +184,7 @@ This separation means: protocol bugs break agents. Rendering bugs break the disp
 
 - **`luxd-display`** — ImGui renderer. Receives element objects from the Hub, wraps handlers with `remote_dispatch`, renders every frame. Native dependencies (`imgui-bundle`, `numpy`, `Pillow`) live here behind the `[display]` optional extra.
 - **`luxd-hub`** — Session hub. Fronts everything through the typed `Operations` facade (`operations/`); stores authoritative scenes in `HubDisplay`, menus in `HubMenuRegistry`, and sessions in `HubClientRegistry`; serves MCP (streamable HTTP) and REST (FastAPI, same port) as thin adapter surfaces; pushes replicas to the display via the HubReplicator; receives and dispatches remote handler invocations from display clicks. The CLI is a third thin client over REST (`LuxClient`). The plugin's MCP config connects directly to `http://127.0.0.1:8430/mcp` — no per-session process in the tool path.
-- **Lux applets** — standalone programs on the library client (REST + the WebSocket listen leg) that own menu entries and service clicks (DES-063). Species: machine-global daemon (vox's music player, in the vox repo), session-bound applet (`lux-beads`, spawned by the plugin's session-start hook, parent-pid watch, dies with the session), on-demand renderer (z-spec). Bundled applets live in `applets/`; each Punt Labs tool ships its own applet in its own repo.
+- **Lux applets** — standalone programs on the library client (REST + the WebSocket listen leg) that own menu entries and service clicks (DES-063). Species: machine-global daemon (vox's music player, in the vox repo), session-bound applet (`lux-beads`, spawned by the plugin's session-start hook, parent-pid watch, dies with the session), on-demand renderer (z-spec). Applet support code (`AppletLeg`, `SessionWatch`) lives in `packages/punt-lux-client/src/punt_lux/applets/`; the one bundled applet, `lux-beads`, lives in `src/punt_lux/beads/`. Each Punt Labs tool ships its own applet in its own repo.
 
 This is the rewrite target, documented in
 `docs/architecture/target/target.md`,
@@ -193,8 +193,8 @@ This is the rewrite target, documented in
 Hub/Display split; the target also describes capabilities beyond the
 current entry-point wiring.
 
-The shipped core includes `HubDisplay`, Hub-scoped pub-sub, and all 25 wire
-element kinds on the ABC path with remote handler wrapping and Hub-side
+The shipped core includes `HubDisplay`, Hub-scoped pub-sub, and every wire
+element kind on the ABC path with remote handler wrapping and Hub-side
 re-dispatch.
 
 ### Key packages and modules
@@ -210,12 +210,12 @@ re-dispatch.
 | `service/terminal_service.py`, `service/terminal_enablement.py` | Terminal supervisor registration and opt-in lifecycle, independent of PTY execution |
 | `commands/` | Separate shared execution/formatting layer allowed to import only kernel and wire; both Hub and CLI may import it |
 | `kernel/hub_paths.py`, `kernel/hub_defaults.py` | Process-independent Hub metadata paths, liveness checks and default port, shared by lifecycle and transport clients |
-| `display/render_loop.py` | `RenderLoop` — ImGui render loop and coordinator — **778 lines, still over the 300-line target; remaining debt from the original `display.py`** |
+| `display/render_loop.py` | `RenderLoop` — ImGui render loop and coordinator — still over the 300-line target; remaining debt from the original `display.py` |
 | `display/renderers/imgui/` | Per-element-kind ImGui adapters (one module per kind; every leaf inherits `LeafRenderer`) |
 | `display/replica/` | The Display's replica of what the Hub sent: `SceneReplica` (scene state, frame composition), `FrameBook`, `WidgetStateStore`, `MenuReplica` (the replicated menu state both menu surfaces render) |
 | `display/texture_cache.py` | Image texture upload with bounded LRU eviction (`TextureLru`) and a coupled data-key memo |
 | `display/idle_screen.py` | Idle splash when no scene is active |
-| `wire/model/elements/*.py` | JSON element types (25 kinds, all on the Element-ABC path — one module per kind with a sibling codec; the legacy family modules were deleted in B7) |
+| `wire/model/elements/*.py` | JSON element types, all on the Element-ABC path — one module per kind, each with a sibling `<kind>_codec.py` except `terminal`, whose codec is in `terminal.py`; `AbcKindNames` lists every kind |
 | `wire/model/messages/*.py` | Wire message types across modules: lifecycle, scene, menu, introspect, `observer` (Agent Subscribe), `remote_invocation` (D21 `RemoteEventHandlerInvocation`), registry |
 | `operations/` | Hub-owned `Operations` facade, `HubPorts`, and concern classes; public request/result values live in `wire/operations/` |
 | `wire/operations/`, `wire/ops/` | Public operation requests/results and per-family operation Protocols, shared by SDK and commands without loading the Hub |
@@ -228,10 +228,11 @@ re-dispatch.
 | `tools/server.py` | FastMCP instance and per-session identity binding; transport lifecycle lives in `hub/mcp_transport.py` and `hub/mcp_session.py` |
 | `tools/{read,write,composite,display_write,subscribe}_tools.py` | MCP tool definitions — zero-logic adapters over the `Operations` facade, split by concern |
 | `hub/display_link.py` | `DisplayLink` — the Hub's (luxd's) sole Unix-socket client to the display; constructed only in `hub/clients.py`, guard-enforced |
-| `applets/` | Lux applets (DES-063): `AppletLeg` (listener + register-on-connect + click servicing), `SessionWatch` (parent-pid lifetime), `beads/` (`lux-beads` — the first bundled applet: `applet.py`, its service, the `bd` runner and board) |
+| `applets/` (in `packages/punt-lux-client/src/punt_lux/`) | Lux applet support (DES-063): `AppletLeg` (listener + register-on-connect + click servicing), `SessionWatch` (parent-pid lifetime) |
+| `beads/` | `lux-beads`, the first bundled applet: `applet.py`, its service, the `bd` runner and board |
 | `beads/browser.py` | `BeadsBrowser` — loads and orders beads issues; `beads/beads_board.py` builds requests and `wire/model/compositions/table_composition.py` builds the Hub-side table UI |
 
-25 wire element kinds covering ImGui's core primitives. Primary consumers: beads issue browser (`client.scene.table()`), dashboards (`client.scene.dashboard()`), custom rendering (`draw` element). `SplitPaneElement` is a `GroupElement` refinement with the same JSON kind, not a 26th wire kind.
+The wire element kinds cover ImGui's core primitives plus the `terminal` element. Primary consumers: beads issue browser (`client.scene.table()`), dashboards (`client.scene.dashboard()`), custom rendering (`draw` element). `SplitPaneElement` is a `GroupElement` refinement with the same JSON kind, not a separate wire kind.
 
 Start with `docs/architecture/target/target.md`. Use
 `docs/architecture/target/ui-model.md` for the authoritative UI model and
@@ -243,7 +244,7 @@ Start with `docs/architecture/target/target.md`. Use
 
 **v2 (future):** **Full ImGui element coverage** — every ImGui widget available as a Lux element — evolving toward a Pharo-inspired live environment where MCP is the message bus and Lux is the Morphic rendering layer (agent introspects and reshapes UI at runtime; system browser, inspector, workspace).
 
-**Guiding constraint:** v1 hones the data-display core and the ask-user/get-response interaction loop. Completeness of the ImGui element set is a **v2 goal** — new element-kind work is tracked with the `v2` Linear label and does not block v1. **Lux applets are in scope** (operator ruling 2026-08-01, DES-063): external programs on the library client owning menu entries — bundled ones in `applets/` for software that is not Punt Labs-built (beads; top/clock/irc-class candidates), tool-shipped ones in each tool's own repo (vox's music player). What stays out of scope: applications running inside the display process, and in-display code execution.
+**Guiding constraint:** v1 hones the data-display core and the ask-user/get-response interaction loop. Completeness of the ImGui element set is a **v2 goal** — new element-kind work is tracked with the `v2` Linear label and does not block v1. **Lux applets are in scope** (operator ruling 2026-08-01, DES-063): external programs on the library client owning menu entries — bundled ones (`lux-beads`) for software that is not Punt Labs-built (beads; top/clock/irc-class candidates), tool-shipped ones in each tool's own repo (vox's music player). What stays out of scope: applications running inside the display process, and in-display code execution.
 
 ## Logging
 
@@ -284,7 +285,7 @@ Default Python — procedural functions operating on dataclasses, `| None` every
 
 ### Module-size constraints
 
-**`display/render_loop.py` (778 lines, `RenderLoop`, formerly `display/server.py`/`DisplayServer`) must be decomposed further** — it is over the 300-line target. Any PR that adds rendering logic to it without extracting existing code will be rejected. The original `display.py` was 4,208 lines; PR #158 split it into the `display/` package; `render_loop.py` still carries the bulk of the original mass. (`element_renderer.py` and the other legacy renderers were deleted with the legacy render path in B7.)
+**`display/render_loop.py` (`RenderLoop`) must be decomposed further** — it is over the 300-line target. Any PR that adds rendering logic to it without extracting existing code will be rejected. `render_loop.py` still carries the bulk of the mass of the original `display.py`, which was split into the `display/` package. (`element_renderer.py` and the other legacy renderers were deleted with the legacy render path in B7.)
 
 **Protocol codec debt — resolved by the element migration.** Every element kind now has a class-based codec beside its element module (`JsonXEncoder`/`JsonXDecoder`); the legacy family modules with module-level `_<kind>_to_dict` functions were deleted in B7. The remaining procedural corners live in `wire/model/messages/*.py` — fix a message codec onto its class when you touch the file.
 
@@ -411,7 +412,7 @@ Identity: `agent: claude` per `.punt-labs/ethos/ethos.yaml`. The registry at `.p
 
 All code delegation uses ethos missions. Every non-trivial delegation has two phases: (1) **design mission** — describes problem, constraints, and invariants but does NOT prescribe a write set; (2) **implementation mission** — uses the write set produced by the design phase. The design mission's output IS the write set — the specialist decides what to create, split, or extract.
 
-The COO must not read implementation files before writing the design spec. "Add a handler to `display/render_loop.py` at line 923" is a predetermined write set that prevents the specialist from making design decisions. "Add a query operation that returns display metadata — the codebase has a generic query infrastructure, the implementation must follow code quality standards" gives the specialist latitude to decompose and restructure. This is how the original `display.py` grew to 4,208 lines and `display/render_loop.py` is still ~1,100 — write sets were predetermined to existing files instead of letting the specialist extract.
+The COO must not read implementation files before writing the design spec. "Add a handler to `display/render_loop.py` at line 923" is a predetermined write set that prevents the specialist from making design decisions. "Add a query operation that returns display metadata — the codebase has a generic query infrastructure, the implementation must follow code quality standards" gives the specialist latitude to decompose and restructure. This is how the original `display.py` grew huge and `display/render_loop.py` stayed over the target — write sets were predetermined to existing files instead of letting the specialist extract.
 
 ### Why these pairings
 
@@ -424,7 +425,7 @@ Lux spans two domains that require distinct expertise: (1) **visual/UX** — ele
 | Python implementation (rendering, IPC, scenes) | `rmh` (Hettinger) | `gvr` (van Rossum) |
 | Protocol amendment (JSON patch, Unix-socket schema) | `gvr` | `rmh` |
 | CLI surface (`lux …` commands, plugin shell) | `mdm` (McIlroy) | `rop` (Pike) |
-| MCP tool surface (`show`, `update`, `clear`, etc.) | `mdm` | `rmh` |
+| MCP tool surface (`scene_show`, `scene_update`, `scene_clear`, etc.) | `mdm` | `rmh` |
 | GPU / perf-sensitive rendering paths | `kpz` (Karpathy) | `rmh` |
 | Security review (socket auth, IPC trust boundary) | `djb` (Bernstein) | `rmh` |
 | Release / packaging / hybrid plugin pipeline | `adb` (Lovelace) | `mdm` |
@@ -514,14 +515,6 @@ Release scripts: `scripts/release-plugin.sh` (swap `lux-dev` → `lux`), `script
 - [`docs/architecture/target/ui-model.md`](docs/architecture/target/ui-model.md) — authoritative UI model target.
 - [`docs/architecture/target/element-contract.md`](docs/architecture/target/element-contract.md) — the Element-ABC contract every migrated kind satisfies.
 - [`docs/architecture/target/introspection-api.md`](docs/architecture/target/introspection-api.md) — introspection and control surface.
-
-**Element migration (completed 2026-07-27, epic `lux-xs7r`):**
-
-All 25 element kinds are on the Element-ABC / Hub-Display path; the legacy path is deleted. The design docs below stay as historical record:
-
-- [`docs/architecture/migration/README.md`](docs/architecture/migration/README.md) — the migration approach ([DES-041](DESIGN.md)): **fork, don't mix**, ordered by testability, per-element verify-as-you-go.
-- [`docs/architecture/element-migration-audit.md`](docs/architecture/element-migration-audit.md) — per-element map of all 25 kinds (all now migrated).
-- [`docs/architecture/migration/progress-element-design.md`](docs/architecture/migration/progress-element-design.md) — the display-only-leaf worked example for `progress`; read it for the leaf pattern.
 
 **Decisions, specs, product:**
 

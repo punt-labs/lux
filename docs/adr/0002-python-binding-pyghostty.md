@@ -1,8 +1,8 @@
 # ADR-0002: Bind libghostty-vt with pyghostty, pinned exactly, behind one module
 
-- **Status:** Accepted (spike)
+- **Status:** Accepted
 - **Date:** 2026-11-15
-- **Evidence:** `spikes/terminal/STEP1.md`; `src/punt_lux/display/terminal/ffi.py`
+- **Evidence:** `src/punt_lux/terminal/ffi.py`
 
 ## Context
 
@@ -20,9 +20,10 @@ low-level layer (`ffi`/`lib`), plus two private helpers.
 
 ## Decision
 
-- Use **pyghostty 0.1.4**, **pinned exactly** in the `display` extra, because
+- Use **pyghostty 0.1.4**, **pinned exactly** in the `display` and `terminal` extras, because
   the code uses its low-level and private API.
-- Keep **every** touch of pyghostty internals in one module, `terminal/ffi.py`:
+- Keep **every** runtime import of pyghostty in one module,
+  `src/punt_lux/terminal/ffi.py`:
   - the raw terminal handle
   - the scroll call that passes a union by value
   - string reads
@@ -35,12 +36,11 @@ low-level layer (`ffi`/`lib`), plus two private helpers.
 ## Consequences
 
 - A pyghostty or Ghostty upgrade is checked in two places: `ffi.py`, plus
-  `cell_layout.py` for the manifest.
+  `display/terminal/cell_layout.py` for the manifest.
 - Type checking:
-  - pyghostty has no type stubs, so it is in mypy's `ignore_missing_imports`
-    list.
-  - The terminal modules turn off pyright's unknown-member reports at file
-    level, as Lux already does for `imgui_bundle`.
+  - pyghostty ships no type stubs, so Lux keeps its own in
+    `typings/pyghostty/`. mypy and pyright both read them, and the terminal
+    modules carry no file-level pyright directives.
 - Platforms: pyghostty has wheels for macOS (arm64, x86_64) and Linux (x86_64,
   aarch64), matching Lux's platforms (DES-001). There is no Windows wheel.
 - If pyghostty stalls, the C ABI is stable, so a fork or another binding only

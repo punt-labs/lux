@@ -2609,7 +2609,7 @@ Three design questions need explicit resolution:
    Display, or many?
 
 The first two were converged in the io-model design discussion
-([`docs/architecture/archive/io-model.md`](docs/architecture/archive/io-model.md)). The third is
+(`docs/architecture/archive/io-model.md`, removed; in git history). The third is
 asymmetric in a way that affects the application wiring.
 
 ### Decision
@@ -3844,7 +3844,7 @@ settled by the operator; capturing them here prevents re-litigation.
 ### References
 
 - `src/punt_lux/tools/tools.py`, `tools/subscribe_tools.py`,
-  `tools/server.py`; `docs/architecture/skill-tool-reusability-audit.md`
+  `tools/server.py`; `docs/architecture/skill-tool-reusability-audit.md` (removed; in git history)
   (the audit that scoped this); `docs/architecture/target/ui-model.md`.
 
 ## DES-041: Migration Strategy — Fork, Don't Mix; Order by Testability
@@ -3852,7 +3852,7 @@ settled by the operator; capturing them here prevents re-litigation.
 **Date:** 2026-07-05
 **Status:** ACCEPTED
 **Decided by:** the operator
-**Companion doc:** `docs/architecture/migration/README.md`
+**Companion doc:** `docs/architecture/migration/README.md` (removed; in git history)
 **Supersedes:** the "incremental crossing, big-bang deletion" migration
 decision (prior `migration/README.md` §"Ratified design decisions" #2).
 
@@ -3929,7 +3929,7 @@ built**.
 - The render-path unification (the Template Method `Element.render()` engine +
   per-kind adapters) is the **fork's render engine** and the prerequisite for
   migrating any kind onto the new path (see
-  `docs/architecture/migration/render-path-unification-design.md`).
+  `docs/architecture/migration/render-path-unification-design.md` (removed; in git history)).
 - DES-039 stands: `validate()` rides with each element's migration.
 - The Element-ABC contract (DES-030+) and the "one `ElementABC` for everything"
   decision are unchanged; only the *coexistence and sequencing* strategy is
@@ -3937,7 +3937,7 @@ built**.
 
 ### References
 
-- `docs/architecture/migration/README.md` (the plan, reconciled to this ADR),
+- `docs/architecture/migration/README.md` (removed; in git history) (the plan, reconciled to this ADR),
   `render-path-unification-design.md`, `abc-baseline-debt-audit.md` (C3).
 
 ## DES-042: The Render Engine — `Element.render()` Is the Paint Path (Template Method + Per-Kind Adapters)
@@ -3945,7 +3945,7 @@ built**.
 **Date:** 2026-07-05
 **Status:** ACCEPTED
 **Decided by:** the operator
-**Companion doc:** `docs/architecture/migration/render-path-unification-design.md`
+**Companion doc:** `docs/architecture/migration/render-path-unification-design.md` (removed; in git history)
 **Implemented:** PR #239 (built on the DI-truth fix, PR #237)
 
 ### Problem
@@ -4096,7 +4096,7 @@ lesson — formalize on the second repeat, not the fourth — is recorded.
 **Date:** 2026-07-06
 **Status:** ACCEPTED
 **Decided by:** the operator
-**Companion doc:** `docs/architecture/e2e-harness-design.md`
+**Companion doc:** `docs/architecture/e2e-harness-design.md` (removed; in git history)
 **Implemented:** PR #243
 
 ### Problem
@@ -4184,7 +4184,7 @@ is genuinely unstubbed.
 
 ### References
 
-- `docs/architecture/e2e-harness-design.md`, PR #243, `tests/CLAUDE.md`
+- `docs/architecture/e2e-harness-design.md` (removed; in git history), PR #243, `tests/CLAUDE.md`
   (Level 3–5 gate), DES-028; beads `lux-lodl`, `lux-gqai`, `lux-5zhw`,
   `lux-x8rb`.
 
@@ -4339,7 +4339,7 @@ The line is drawn by **kind of state**, not by widget:
 ## DES-047: Hub-Authoritative Write Path — One Contract, One Seam, Legacy by Value-Replacement
 
 **Status:** accepted (design-first; ratified with amendments). Full design in
-[`docs/architecture/migration/hub-write-path-design.md`](docs/architecture/migration/hub-write-path-design.md).
+`docs/architecture/migration/hub-write-path-design.md` (removed; in git history).
 
 A *write* mutates authoritative UI state — patch one field, remove an element and
 its subtree, or clear a client's scene. Install (`show`) and interaction dispatch
@@ -4411,7 +4411,7 @@ the pipeline the ratified legacy `replace()` seam builds on.
 
 ### References
 
-- [`docs/architecture/migration/hub-write-path-design.md`](docs/architecture/migration/hub-write-path-design.md)
+- `docs/architecture/migration/hub-write-path-design.md` (removed; in git history)
   (full design; author gvr, review rmh, ratified with amendments A1/A3/A4/A5/A6 +
   no-mixed-composites), `target.md` (Hub authority, replication policy),
   `element-contract.md` (validation contract, sub-element addressing),
@@ -4501,14 +4501,14 @@ committed value, commit-time-Hub value):
 - [`docs/commit_on_idle_reconciliation.tex`](docs/commit_on_idle_reconciliation.tex)
   (the ProB-verified model + partition coverage), DES-046 (the locality
   principle this implements), DES-039 (the `validate()` boundary that discharges
-  the NaN precondition); `docs/architecture/migration/slider-element-design.md`,
+  the NaN precondition); `docs/architecture/migration/slider-element-design.md` (removed; in git history),
   `color-picker-element-design.md`; beads `lux-ociy`, `lux-2qay`, `lux-5nn0`.
 
 ## DES-049: The Shared `ContinuousEditArbiter` — One Verified Reconciler Behind a Value-Accessor Seam
 
 **Status:** accepted. Extracted once three carriers existed (rule of three).
 Design:
-[`docs/architecture/migration/continuous-edit-extraction-design.md`](docs/architecture/migration/continuous-edit-extraction-design.md).
+`docs/architecture/migration/continuous-edit-extraction-design.md` (removed; in git history).
 
 The DES-048 mechanism was first shipped three times as bespoke arbiters —
 `InputTextArbiter` (str), `SliderArbiter` (float), `ColorPickerArbiter` (RGBA
@@ -4574,7 +4574,7 @@ abstraction.
 
 ### References
 
-- [`docs/architecture/migration/continuous-edit-extraction-design.md`](docs/architecture/migration/continuous-edit-extraction-design.md),
+- `docs/architecture/migration/continuous-edit-extraction-design.md` (removed; in git history),
   DES-048 (the mechanism unified here), `continuous_edit_selection.py` /
   `continuous_edit_accessors.py` (the shipped arbiter + accessors),
   `docs/commit_on_idle_reconciliation.tex` (governs all carriers unchanged); bead
@@ -4753,7 +4753,7 @@ named file would leave the disease.
 
 - `abc_registry.py`, `abc_kind_spec.py`, `abc_kind_specs.py`,
   `abc_kind_table.py`, `abc_kind_names.py`, `button_sugar.py`;
-  `docs/architecture/migration/element-factory-decomposition-design.md` (the
+  `docs/architecture/migration/element-factory-decomposition-design.md` (removed; in git history) (the
   design); DES-041 (the migration this un-ratchets); `tests/CLAUDE.md` (the
   half-migration regression class); bead `lux-xs7r.2`.
 
@@ -4852,7 +4852,7 @@ radio, each fully verified before the next.
 
 - `combo.py` / `radio.py` (elements), the `*_codec.py` / `standalone_*_handler.py`
   / `*_renderer.py` / `imgui/*.py` sets, `PatchField.as_int`;
-  `docs/architecture/migration/combo-radio-design.md` (the design); DES-051 (the
+  `docs/architecture/migration/combo-radio-design.md` (removed; in git history) (the design); DES-051 (the
   registry this lands through), DES-042 (transitional rendering), DES-039
   (self-validation), DES-041 (fork-don't-mix / minimal family); `checkbox` (the
   exemplar); beads `lux-qnyf`, `lux-r2ay`.
@@ -4938,7 +4938,7 @@ the shared handler with **zero** new handler code.
 
 - `selectable.py` / `selectable_codec.py` / `selectable_renderer.py` /
   `imgui/selectable.py`; `value_change_handlers.py` (the shared handler reused);
-  `docs/architecture/migration/selectable-element-design.md`; DES-052 (the dedup
+  `docs/architecture/migration/selectable-element-design.md` (removed; in git history); DES-052 (the dedup
   this pays off), DES-051 (the registry), DES-042 (transitional rendering),
   DES-039 (self-validation); `checkbox` (the exemplar); bead `lux-07f5`.
 
@@ -4948,7 +4948,7 @@ the shared handler with **zero** new handler code.
 `display/renderers/imgui/factory.py`, `display/renderers/tooltip_painter.py`,
 `display/renderers/imgui/__init__.py`,
 `display/renderers/{tree,plot,modal,leaf_widget}_renderer.py`. Design doc:
-`docs/architecture/migration/element-renderer-decomposition-design.md`.
+`docs/architecture/migration/element-renderer-decomposition-design.md` (removed; in git history).
 
 `element_renderer.py` was the worst-over-target module (467 lines) and, worse,
 it *grew* on every atomic-kind migration — each added a `_<kind>_renderer`
@@ -5035,7 +5035,7 @@ artifact, still 4× under the 4.0 threshold, on a file that shed 107 lines.)
 
 ### References
 
-`docs/architecture/migration/element-renderer-decomposition-design.md`;
+`docs/architecture/migration/element-renderer-decomposition-design.md` (removed; in git history);
 `element_renderer.py`, `imgui/factory.py`, `tooltip_painter.py`; DES-051 (the
 same duplicate-table lesson, one layer up), DES-042 (transitional rendering,
 strengthened here), DES-041 (fork-don't-mix); bead `lux-m4r8`.
@@ -5150,7 +5150,7 @@ not); permanent registrations (ghost menu entries from dead daemons).
 
 **Problem.** The menu bar needed dynamic entries from many live clients
 without luxd owning any client's behavior, and an earlier "capability"
-abstraction (docs/architecture/menu-capability-model.md, since rewritten)
+abstraction (docs/architecture/menu-capability-model.md (removed; in git history), since rewritten)
 over-modeled it.
 
 **Decision.** A menu item *is* a session's callback, nothing more. Each live
@@ -5741,7 +5741,7 @@ does not block it.
 
 **Status:** SETTLED (operator ratification 2026-08-29); implements
 R8 of DES-065, bead `lux-mxvy.8`. Design note:
-`docs/design-des065-visibility.md`. Formal model:
+`docs/design-des065-visibility.md` (removed; in git history). Formal model:
 `docs/frame-visibility-lifecycle.tex`, fuzz-clean and ProB
 model-checked (95 states, 845 transitions, all operations covered),
 with a fidelity control that reaches every property the intact
@@ -6182,9 +6182,9 @@ the operator's own ratification of the design as a whole, above, is what
 settles this ADR. Full specification: the architecture lives in
 `docs/architecture/system.tex` §"Identity, Addressing, and Multi-Hub
 Topology"; the implementation plan lives in
-`docs/architecture/multi-hub-addressing-work.md`. (The original design
+`docs/architecture/multi-hub-addressing-work.md` (removed; in git history). (The original design
 draft was drafted at `docs/architecture/target/addressing.md` and is now
-archived at `docs/archive/addressing.md` — its content was restructured
+archived at `docs/archive/addressing.md` (removed; in git history) — its content was restructured
 into those two documents per operator direction, 2026-09-04.) This entry supersedes
 every prior citation of "DES-089" as a bead-note working title (`lux-whb9`,
 `lux-81t3`, the `FrameRef` docstring, CHANGELOG 0.32.1) — those citations
@@ -6302,9 +6302,9 @@ how a remote Hub finds the Display's network endpoint, initiates the
 connection, and is authenticated — is explicitly out of this design's
 scope**, delegated to a companion transport-and-trust design, DES-090
 below (`djb`'s domain; original draft archived at
-`docs/archive/cross-host-transport.md`, restructured into
+`docs/archive/cross-host-transport.md` (removed; in git history), restructured into
 `docs/architecture/system.tex` §"Cross-Host Transport and Trust" and
-`docs/architecture/multi-hub-addressing-work.md`). What that layer must
+`docs/architecture/multi-hub-addressing-work.md` (removed; in git history)). What that layer must
 supply — a connection with an authenticated, reconnect-stable `HubId`
 delivered before any content is accepted — is stated precisely in
 `docs/architecture/system.tex` §"Reconciliation with Existing Design"
@@ -6409,7 +6409,7 @@ work the multi-Hub topology requires — `HubId` on the wire (dedicated
 component, the collision-regression
 test, and the menu-click routing fix — is listed, in dependency order, in
 the increment-of-work document,
-`docs/architecture/multi-hub-addressing-work.md`; the leader files beads
+`docs/architecture/multi-hub-addressing-work.md` (removed; in git history); the leader files beads
 against it. The cross-host transport-and-trust design itself is not a bead
 under this ADR — it is DES-090, a separate design mission in `djb`'s
 domain.
@@ -6422,8 +6422,8 @@ draft states the five-point contract this design satisfies in its
 "Dependencies on the cross-host transport layer" section. Full
 specification: the architecture lives in `docs/architecture/system.tex`
 §"Cross-Host Transport and Trust"; the implementation plan lives in
-`docs/architecture/multi-hub-addressing-work.md`. (The original design
-draft is archived at `docs/archive/cross-host-transport.md`.)
+`docs/architecture/multi-hub-addressing-work.md` (removed; in git history). (The original design
+draft is archived at `docs/archive/cross-host-transport.md` (removed; in git history).)
 
 **Problem.** The Hub-to-Display leg is, today, an `AF_UNIX` socket whose
 entire trust model is a filesystem permission: mode `0700` means "whoever
@@ -6536,7 +6536,7 @@ Display storage" bead, decided by neither design unilaterally.
 **Resolution (restructuring mission, 2026-09-04):** preemption keys on
 `HubId`, never `ConnectMessage.name`. The owning bead (`W11`) and its
 dependency on the per-Hub-keyed-storage bead (`W3`) are recorded in
-`docs/architecture/multi-hub-addressing-work.md` §"The resolved
+`docs/architecture/multi-hub-addressing-work.md` (removed; in git history) §"The resolved
 coordination point," and `docs/architecture/system.tex`'s own preemption
 description has been corrected to state this as a required change rather
 than something the current code already gets right.
@@ -6600,7 +6600,7 @@ reconciliation paragraph added alongside Provider 2).
 
 **Implementation map.** Eight net-new beads, now consolidated with
 DES-089's into the single implementation plan
-`docs/architecture/multi-hub-addressing-work.md` (beads W1–W15, in
+`docs/architecture/multi-hub-addressing-work.md` (removed; in git history) (beads W1–W15, in
 dependency order): (1) close the
 pre-identification content gap — prerequisite, ships independently of
 cross-host; (2) personal CA and enrollment tooling; (3) the cross-host TLS
@@ -6636,7 +6636,7 @@ response finishes serializing.
 
 1. **A standalone `get_display_state` operation, not a flag on
    `inspect_scene`/`list_scenes`.** Those two answer from the Hub's
-   authoritative store with no display round-trip (`docs/architecture/one-code-path.md`);
+   authoritative store with no display round-trip (`docs/architecture/one-code-path.md` (removed; in git history));
    folding a display-proxied read behind a flag on either would put a
    network round-trip behind a call that today never makes one, and would
    conflate two different authorities (Hub content vs. Display-owned
@@ -6791,7 +6791,7 @@ deliberately kept out of `make check`; CI has no display to capture.
 ## DES-093: Display Linkage — the Hub Holds Content and Never Controls the Display
 
 **Status:** accepted; implemented (bead `lux-81t3.1`, epic `lux-81t3`).
-Full design: [`docs/architecture/display-presence-demand-driven.md`](docs/architecture/display-presence-demand-driven.md).
+Full design: `docs/architecture/display-presence-demand-driven.md` (removed; in git history).
 Formally verified: [`docs/display_linkage.tex`](docs/display_linkage.tex) +
 [coverage](docs/display_linkage_coverage.md) (ProB — 8 invariants + deadlock,
 setsize 2 and 3).
@@ -7135,7 +7135,7 @@ standing tax; this ADR is the standing answer, vetoable.
 
 **Status:** ACCEPTED (design) — bead `lux-m3xr` (P0), operator ruling "no half
 fix; we fix the issue." Full design:
-[docs/architecture/agent-menu-dispatch.md](docs/architecture/agent-menu-dispatch.md).
+`docs/architecture/agent-menu-dispatch.md` (removed; in git history).
 
 **Context.** An agent registers a menu with `menu_set`; the item shows, and a
 click does nothing, while an applet item (`lux-beads`' *Beads*) works. Two
@@ -7492,7 +7492,7 @@ folded into this data-plumbing fix.
 
 **Status:** SETTLED (operator ruling, 2026-10-22). Amends DES-089's elision
 rule for the connection rung only. Bead `lux-xrli`. Design:
-`docs/architecture/connection-rung-design.md`.
+`docs/architecture/connection-rung-design.md` (removed; in git history).
 
 **Problem.** Two sessions in one repo on one Hub produce frames with
 identical titles (`claude`, `Vox`). DES-089 specifies a connection rung
@@ -7541,7 +7541,7 @@ new interleaving, convergence by the existing dirty-then-fresh-read rule.
 
 **Status:** SETTLED (leader-ruled 2026-10-22; mission m-2026-10-22-034,
 evaluator rmh accepted). Bead `lux-ghhf`. Design:
-`docs/architecture/hub-display-narrowing.md`.
+`docs/architecture/hub-display-narrowing.md` (removed; in git history).
 
 **Context.** The menu-presence fix (`docs/menu_presence.tex`) made every
 change to who the Clients menu lists one `ClientLifecycle` step under the
@@ -7915,7 +7915,7 @@ written.
 three ratification decisions were ruled on 2026-08-15 (z-spec required;
 consolidate `SendRecovery._remark` onto the connect-success hook; sequence
 against `lux-mxvy` with a merge-time check). Design record:
-[`docs/architecture/hub-display-reconciliation-design.md`](docs/architecture/hub-display-reconciliation-design.md);
+`docs/architecture/hub-display-reconciliation-design.md` (removed; in git history);
 model: `docs/hub_display_reconciliation.tex`. Its single-owner preemption was
 re-keyed onto `HubId` by DES-090 (W11, `docs/crosshost_hubid_preemption.tex`).
 
@@ -7956,7 +7956,7 @@ business event).
 **Status:** SHIPPED (PR #354, merged 2026-08-16, bead `lux-88ka`). Designed
 and ProB-verified in mission `m-2026-07-27-012` (gvr ACCEPT, PR #285),
 deferred by operator ruling 2026-07-27, then built. Design record:
-[`docs/architecture/display-crash-quarantine.md`](docs/architecture/display-crash-quarantine.md);
+`docs/architecture/display-crash-quarantine.md` (removed; in git history);
 model: `docs/display_crash_loop.tex` with two fidelity controls. The
 attribution rules were later refined by DES-102's rulings T10 to T14
 (`docs/crash_attribution.tex`).
@@ -8012,7 +8012,7 @@ decisions operator-ruled 2026-08-16: extract `ID_SEPARATOR`; namespace
 documented; z-spec required (`docs/scene_id_namespacing.tex`); `inspect_scene`
 composes on the caller's connection only, with no `owner=` override. Design
 record:
-[`docs/architecture/scene-id-namespacing-design.md`](docs/architecture/scene-id-namespacing-design.md).
+`docs/architecture/scene-id-namespacing-design.md` (removed; in git history).
 
 **Problem.** `HubDisplay` stored every scene and frame under the literal
 string a client submitted, with no ownership check on the first write to a
@@ -8058,7 +8058,7 @@ to `frame remove`. Design mission
 `m-2026-08-18-002` (gvr; mdm evaluated). The epic's seven positions, the
 three grey-area rulings, Local Decisions A and B, and round-2 amendments F1 to
 F4 are ratified; no decision was left open. Design record:
-[`docs/architecture/client-surface-parity-design.md`](docs/architecture/client-surface-parity-design.md).
+`docs/architecture/client-surface-parity-design.md` (removed; in git history).
 The org rule it set is in punt-kit `standards/architecture.md` ("Vocabulary
 and Renames Across the Four Surfaces").
 

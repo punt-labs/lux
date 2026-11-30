@@ -27,8 +27,9 @@ Beads belongs to this session, not to luxd: luxd runs under launchd with no
 `PATH`, no repository credentials, and no repository working directory, so it
 cannot run `bd`. This session has a repo shell, so it fetches the data.
 
-The menu entry is not your job. The session's own `lux-beads` applet — the
-same process serving these tools — already registered a "Beads" entry under this
+The menu entry is not your job. The session's own `lux-beads` applet — a
+separate process the plugin's session-start hook starts, not luxd, which serves
+the MCP tools — already registered a "Beads" entry under this
 session's submenu, and it services a click on that entry itself, in milliseconds,
 without a turn of yours. Do not register a callback and do not poll for clicks;
 just build the board when the user asks you for one.
@@ -96,12 +97,11 @@ Call the `scene_table` MCP tool with:
 
 ## Step 4: Tell the user
 
-After `scene_table` returns a value starting with `ack:`, the board is live. If it returns `timeout`, tell the user the display server did not respond. Otherwise, tell the user:
+`scene_table` returns `shown:<scene_id>` once the Hub accepts the board, and raises an error when it does not; report the error to the user. Otherwise, tell the user:
 
-- Search and filter dropdowns work instantly (no round trips)
-- Click any row to see its full details in the side panel
-- The result count updates automatically as filters narrow the view
+- The search box and filter dropdowns narrow the table; the Hub applies each change
+- Click any row to see its full details in the bottom pane, below the table
 
 ## Refreshing
 
-If the user asks to refresh, or after running any `bd` command (close, update, etc.), re-run `bd list --json` via the Bash tool and call `scene_table` again.
+If the user asks to refresh, or after running any `bd` command (close, update, etc.), re-run the Step 1 `bd list` command via the Bash tool and call `scene_table` again.

@@ -1,8 +1,7 @@
 """DisplayLinkOperations — the four-way DisplayLinkage classification.
 
 Every case is driven from fakes: no display fixture is required for either the
-connected or disconnected/held cases, because ``get_link`` never round-trips
-to the display (design display-presence-demand-driven.md §6).
+connected or disconnected/held cases, because ``get_link`` never round-trips.
 """
 
 from __future__ import annotations

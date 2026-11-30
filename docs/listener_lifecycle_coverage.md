@@ -4,9 +4,8 @@ Companion to [listener_lifecycle.tex](./listener_lifecycle.tex), the model of th
 Hub display link's reader thread, its socket, its reply sinks and the requests that
 wait on a sink. The model checks eleven invariants (L1 to L11, with L1 and L4 in two
 parts) and deadlock-freedom; this note derives the test partitions the model
-implies and records which tests cover them. The design is implemented (DES-102 and
-the generation work before it), so every row names the live tests that drive the real
-dial, reader, sink and request locks, and a row with no test says **GAP**. The names
+implies and records which tests cover them. Every row names the live tests that drive
+the real dial, reader, sink and request locks, and a row with no test says **GAP**. The names
 are checked against `tests/` whenever this note changes: a row that cites a test that
 does not exist is a defect of the note.
 
@@ -30,41 +29,6 @@ query that times out ends its generation, a ping or scene that times out does no
 and a budget that runs out waiting for the lock sends nothing and ends nothing. A display that cannot send a reply closes the connection (`Sever`); it never drops a reply on a live one.
 Test partitions follow the operations and the guards that choose between their
 outcomes.
-
-## Errata to the previous revision
-
-The round-2 revision of this note and of the specification said that retiring a
-generation on any request's timeout needed "no wire change and no assumption about
-the display". That was wrong: it assumed every write that elicits a reply is awaited
-(the replicator's `send_scene` is not; `listener_lifecycle_nowait_buggy.tex`
-reproduces the defect with no timeout at all), it assumed the display answers at
-most once, and its one-caller model hid the lock-wait case. Decision 5 of the
-specification is rewritten; rows F7, F7a, F7b, F7c, S9, M1 to M4, W1 to W3 and T6 below are
-new or changed. The round-2 rows are otherwise unchanged.
-
-A second errata, from the second round: assumption A1 (one ack per scene, none lost
-on a live connection) is false of the display as shipped. `_handle_scene` discards the
-result of `send_to_client`, which returns `False` when a send cannot complete before the
-frame deadline, leaves the client connected, and nothing resends. The ruling: the display
-never drops a reply on a live connection; when it cannot send one it closes that
-connection and the Hub redials (the model's `Sever`; `_lose` is the display as
-shipped). Three Hub-side failure-path rules (rows W1 to W3) and the mandatory `scene_id`
-cross-check (row M4) follow.
-
-A third errata, round 4 (mission m-2026-10-25-003). The specification said that
-`Close` was "the link closing the connection on purpose" and gave it no argument,
-and treated a retirement as one atomic step. Both were wrong of the code, and the
-model could not see the two defects that follow from them (final review, silent
-finding 2 and invariant finding F5): a caller's `drop()` after its own dial failed
-closed whatever dial was current, a successor included; and `close_if_current`
-marks the generation closed under the state lock and discards the sink only in
-`shut`, so a reader mid-chunk could still deliver in between. The connection is now
-three-valued (`hclear`, `hlive`, `hretiring`); `Close` carries the generation its
-caller holds and acts only on the current live one (R1); `Teardown` is the second
-step, and delivery requires `hlive` (R7). L1 and L2 are restated for the window
-(table below); L10 and L11 are new. Rows X1 to X8 are new. Neither ruling is
-unsound in the model: both hold at the existing bounds, and each control
-reproduces its defect.
 
 ## The invariants
 
@@ -95,7 +59,7 @@ control) is to come.
 
 Commands run from the repository root on scratch copies of the files under `docs/`
 (so that `probcli` wrote no `.fuzz` files beside them). `probcli` is
-`/home/jfreeman/Applications/ProB/probcli`. The z-spec MCP tools decline in this
+`~/Applications/ProB/probcli`. The z-spec MCP tools decline in this
 repository ("z-spec is not enabled here"), so `fuzz` and `probcli` were run
 directly. `T` (readers) and `C` (callers) are given sets, sized with `-card`.
 
@@ -132,16 +96,16 @@ probcli listener_lifecycle.tex -model_check -coverage -goal "<ALL>" \
 probcli listener_lifecycle.tex -model_check -coverage -goal "<ALL>" \
   -p MAX_OPERATIONS 200 -card T 2 -card C 1    -> 4950738 states, 37922025 transitions, no counter example, ALL states visited,
                                                   deadlocked:0, UNCOVERED_OPERATIONS (0) of 32  (90 min, 16 GB)
-probcli listener_lifecycle_g2.tex -model_check -coverage -goal "<ALL>" \
+probcli <scratch copy with maxGen = 2> -model_check -coverage -goal "<ALL>" \
   -p MAX_OPERATIONS 200 -card T 1 -card C 2    -> 2072834 states, 16691681 transitions, no counter example, ALL states visited,
                                                   deadlocked:0, UNCOVERED_OPERATIONS (0) of 32  (about 25 min, 8 GB)
 ```
 
 **The bounds, per invariant (round 4).** The first two runs are at the existing
 bounds (`maxGen` = 3, `maxReq` = 2, `maxBuf` = 1). The third, one reader with two
-callers, is at **`maxGen` = 2**: `listener_lifecycle_g2.tex` is
+callers, is at **`maxGen` = 2**: the run uses a scratch copy of
 `listener_lifecycle.tex` with the one line `maxGen = 3` changed to `maxGen = 2`
-(a scratch copy, not committed). The three-generation run (`-card T 1 -card C 2`) grew
+(not committed). The three-generation run (`-card T 1 -card C 2`) grew
 the state space past 8.3 million states and 28 GB at 86% and was stopped, on the
 coordinator's instruction, because the machine has 30 GB; it had found no
 counter example up to that point (7.16 million states checked). Why 2 is enough
@@ -261,14 +225,6 @@ waiting for a lock another holds. Every operation is covered in every shape
 (`UNCOVERED_OPERATIONS (0)`), including `RouteDeliver`, `RouteDrop`,
 `RouteDropAck`, `RepeatPong`, `LockExpire`, `TimeoutKeep` and `TimeoutRetire`.
 
-What round 3 changed, for the record: L7, L8 and L9 are new. `Send` became `Want`,
-`Send` and `SendNoWait` with typed sinks, one request lock per kind, and several
-callers; the ack ledger, `RepeatPong`, `LockExpire`, `TimeoutKeep` and the
-query-only `TimeoutRetire` replace round 2's single untyped sink and retire-on-any
-timeout; `StopJoined` and `StopTimeout` now close the live generation and
-`StartListener` is once per generation (Decision 9); the invariants are goals, not
-schema conjuncts (see the finding above).
-
 ## Partitions
 
 Each partition is a class of behaviour the model distinguishes. Each row spells out
@@ -299,7 +255,7 @@ the path of every test file it cites, so the name check can tie a test to its fi
 | R5 | a reader whose flag is set takes at most one more routing or reporting step, the one it held permission for; with no permission it takes none (L3) | CheckPermit guard, `afterStop <= 1` | `tests/wire/model/test_listener_thread.py::TestAStoppedReaderIsConfinedToItsOwnGeneration::test_the_step_a_stopped_reader_still_takes_lands_in_its_own_sink_only`, `::test_a_message_after_the_one_a_stopped_reader_held_is_not_routed` | covered |
 | R6 | the one permitted step after stop is confined: it cannot reach the replacement (L1, L2) | RouteDead or BrokenStale after StopTimeout | `tests/wire/model/test_listener_thread.py::TestAStoppedReaderIsConfinedToItsOwnGeneration::test_the_step_a_stopped_reader_still_takes_lands_in_its_own_sink_only`, `::test_a_read_that_fails_on_a_retired_dial_reports_nothing_and_closes_nothing` | covered |
 | R7 | a waiter on the new generation is never answered by an old generation's reply (L5, SF3-2 symptom) | RouteDeliver after RouteDead | `tests/wire/model/test_listener_thread.py::TestAStoppedReaderIsConfinedToItsOwnGeneration::test_the_new_dial_s_waiter_is_never_answered_by_the_old_dial_s_reply` | covered |
-| R8 | blocked route on message k of a chunk, stop times out, successor started, route released: message k+1 is not routed | RouteDead, buffered | `tests/wire/model/test_listener_thread.py::TestAStoppedReaderIsConfinedToItsOwnGeneration::test_a_message_after_the_one_a_stopped_reader_held_is_not_routed`; `tests/wire/model/test_link_generations.py::TestARetiredDialNeverDelivers::test_the_rest_of_a_chunk_is_not_routed_once_its_dial_is_retired` | covered |
+| R8 | blocked route on message k of a chunk, stop times out, successor started, route released: the stopped reader does not route message k+1; once its dial is retired the rest of the chunk is routed once, by the settle of that dial | RouteDead, buffered | `tests/wire/model/test_listener_thread.py::TestAStoppedReaderIsConfinedToItsOwnGeneration::test_a_message_after_the_one_a_stopped_reader_held_is_not_routed`; `tests/wire/model/test_link_generations.py::TestARetiredDialNeverDelivers::test_the_rest_of_a_chunk_is_routed_once_by_the_settle_of_its_retired_dial` | covered |
 
 ### Matching a reply to its request (M1 to M4)
 
@@ -368,8 +324,8 @@ closes or feeds its successor*, found again one layer up. Rulings R1 and R7.
 | X2 | **`drop(g)` with `g` retired and a successor `g+1` live closes nothing**: the successor stays open, its waiters wait, its manifest is not resent (L10) | DropStale; `_registry_drop` | `tests/wire/model/test_link_generations.py::TestDropNamesTheDialThatFailed::test_a_drop_for_a_replaced_dial_leaves_the_new_dial_open`; at the connection, `tests/wire/model/test_display_connection.py::TestCloseIfCurrent::test_a_replaced_generation_s_report_changes_nothing` and `tests/wire/model/test_listener_thread.py::TestAStaleReportCannotTouchTheReplacement::test_a_report_for_a_replaced_dial_leaves_the_replacement_and_its_waiter`; the dropping callers: `tests/operations/test_display_connection.py`, `tests/wire/model/test_recovery.py` | covered |
 | X3 | `drop(g)` with `g` retired and no successor is a no-op (the generation retired itself) | DropStale, `held /= hlive` | `tests/wire/model/test_display_connection.py::TestCloseIfCurrent::test_closing_twice_is_a_no_op_the_second_time` (the connection level: a retired dial, no successor, `close_if_current` returns false and changes nothing). There is no registry-level test of the same case | covered at the connection; the registry's `drop` delegates to it |
 | X4 | there is no `drop()` without a generation: a caller that holds none (the registry's redial after a failed manifest) takes the current one under the registry lock, once | the type of Close | `tests/test_client_registry.py::TestDropHasNoFormWithoutADial` (the dial is a required parameter; a drop naming nothing is refused) | covered |
-| X5 | **a reply is not parked once the generation is marked closed**, even when the reader had read the chunk before the mark and the sink is not yet discarded (L11) | RouteDead in the window; `_retire_split` | `tests/wire/model/test_link_generations.py::TestARetiredDialNeverDelivers` (`test_the_rest_of_a_chunk_is_not_routed_once_its_dial_is_retired`, and the inline-read form `test_the_rest_of_a_chunk_read_inline_is_not_routed_once_its_dial_is_retired`); at the sink, `tests/wire/model/test_reply_sink.py::TestARetiredDialNeverDelivers::test_a_reply_delivered_after_the_discard_answers_nobody_and_raises_nothing` | covered |
-| X6 | the reader leaves its loop when its generation is closed, not only when its stopping flag is set: the rest of an already-read chunk is dropped | RouteDead | `tests/wire/model/test_listener_thread.py::TestTheReaderLoopStopsOnItsDialsRetirement`; the business-event half in `tests/wire/model/test_link_generations.py::TestARetiredDialNeverDelivers::test_the_rest_of_a_chunk_is_not_routed_once_its_dial_is_retired` | covered |
+| X5 | **a reply is not parked once the generation is marked closed**, even when the reader had read the chunk before the mark and the sink is not yet discarded (L11) | RouteDead in the window; `_retire_split` | `tests/wire/model/test_link_generations.py::TestARetiredDialNeverDelivers` (`test_the_rest_of_a_chunk_is_routed_once_by_the_settle_of_its_retired_dial`, and the inline-read form `test_the_rest_of_a_chunk_read_inline_is_routed_once_by_the_settle_of_its_dial`); at the sink, `tests/wire/model/test_reply_sink.py::TestARetiredDialNeverDelivers::test_a_reply_delivered_after_the_discard_answers_nobody_and_raises_nothing` | covered |
+| X6 | the reader leaves its loop when its generation is closed, not only when its stopping flag is set: it routes none of the rest of an already-read chunk, which the settle of its retired dial routes once | RouteDead | `tests/wire/model/test_listener_thread.py::TestTheReaderLoopStopsOnItsDialsRetirement`; the business-event half in `tests/wire/model/test_link_generations.py::TestARetiredDialNeverDelivers::test_the_rest_of_a_chunk_is_routed_once_by_the_settle_of_its_retired_dial` | covered |
 | X7 | the closed flag `deliver` reads is written under the **sink** lock in the same hold as the mark, and read under the sink lock in the same hold as the put | the guard `held = hlive` of RouteDeliver, atomic with the put | at the dial, `tests/wire/model/test_link_generations.py::TestTheClosedMarkIsOneHoldWithTheSinkDiscard`; at the sink, `tests/wire/model/test_reply_sink.py::TestTheClosedFlagIsOneHoldWithTheDiscard`. No stress test and no AST guard was written; the deterministic lock-hold tests stand in for both | covered |
 | X8 | a reply parked before the mark is still delivered to its own waiter, who may consume it in the window; a waiter whose reply was not parked fails at teardown | Consume in `hretiring`; Teardown | `tests/wire/model/test_reply_sink.py::TestARetiredDialNeverDelivers::test_a_reply_that_arrived_before_the_discard_is_still_taken`; the teardown half in `tests/wire/model/test_reply_sink.py::TestWaiting::test_discarding_the_sink_fails_the_waiter_at_once` | covered |
 
@@ -391,16 +347,12 @@ Each invariant's status is read from the rows that carry it.
 | L11 | a retired generation parks no reply for a waiter | X5 to X8 | covered |
 | D | the lock graph: one request lock per kind, then the state lock, then a queue lock; a report never takes a request lock; a caller waiting for a request lock holds nothing | `tests/wire/model/test_dial_model_lock_discipline.py` (no module the model reaches names what sits above its locks; the slot's lock is private and its one wait is the listener's claim; the state lock never takes or waits on the slot); `tests/wire/model/test_display_connection.py::TestTheStateLockNeverWaitsOnTheReaderSlot`; `tests/wire/model/test_link_generations.py::TestRegistryLocksAreNotHeldUnderTheModelsLocks`, `::TestTheRegistryNeverWaitsOnTheReaderSlot`, `::TestRequestLocks::test_a_liveness_ping_is_not_held_behind_a_slow_query` | covered; the full order is argued in `docs/listener_locks.tex` |
 
-## What the implementation changed
+## Assumptions about the display
 
-Every gap this note listed against the earlier design is now a test. One existing test asserted behaviour the design reversed
-(T5, an event queued before a close survives it); it was rewritten with the fix. F7 and S9
-are behaviour changes for callers, not only internal ones: a query that times out costs
-the connection, and a library caller that stops its listener and starts another on one
-connection must redial. The assumptions A1 and A2 of the specification are statements
-about the display; F7c pins them. If the display may be another implementation (DES-090),
-they cannot be pinned, and the alternative is a request id on the wire (the
-specification's Options paragraph).
+The specification's assumptions A1 and A2 are statements about the display; F7c
+pins them. If the display may be another implementation (DES-090), they cannot be
+pinned, and the alternative is a request id on the wire (the specification's
+Options paragraph).
 
 Re-run `fuzz` and the model-check, and revisit this table, whenever the reader,
 the connection, the reply queues, the replicator's send path or the liveness probe

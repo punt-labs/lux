@@ -2,7 +2,7 @@
 
 Split from :mod:`punt_lux.rest.display` (one concern, one module): unlike the
 rest of that router, ``get_link`` never proxies to the display -- it is a
-pure Hub-local classification (design display-presence-demand-driven.md §6).
+pure Hub-local classification.
 """
 
 from __future__ import annotations

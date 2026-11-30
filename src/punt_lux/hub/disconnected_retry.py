@@ -3,7 +3,7 @@
 The one thing HubReplicator's disconnected branch needs, bundled: a backoff
 that grows toward a slow, minute-scale cap, a wait that any reconnect can
 break early, and a log line that states the condition once per transition
-instead of once per cycle (display-presence-demand-driven.md §6.3, §6.5).
+instead of once per cycle.
 """
 
 from __future__ import annotations

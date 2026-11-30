@@ -7,7 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from spikes.terminal.proof_signals import ProofSignals
+from tests.pty.proof_signals import ProofSignals
 
 
 def test_normal_exit_cleans_up_once_and_restores_handlers() -> None:

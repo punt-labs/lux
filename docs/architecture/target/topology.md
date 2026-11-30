@@ -1,6 +1,6 @@
 # Lux Target Topology
 
-**Status:** target process and deployment model for the rewrite.
+**Status:** process and deployment model.
 
 Start with [target.md](./target.md). This document goes deeper on process
 roles, connectivity, and replication.
@@ -48,7 +48,7 @@ once more than one is connected.
 
 ### Hub-local peripheral composition
 
-Each Hub currently registers one Display endpoint under the typed
+Each Hub registers one Display endpoint under the typed
 `display/ui-replica` key in `hub/peripherals.py`. `PeripheralRegistry` selects
 endpoints and starts/stops their bound workers; it does not route wire messages.
 Operations and the replicator resolve the same Display endpoint. Display workers
@@ -179,18 +179,15 @@ That can be added later only if needed.
 4. The Hub runs the real handler.
 5. If the UI changed, the Hub re-sends the full updated UI.
 
-## Current Demonstrated Slice
+## What Is Built
 
-The current code demonstrates only a narrow slice of this topology cleanly:
+The shipped code implements this topology for every element kind:
 
 - client-side UI submission into Hub-side indexing
-- Hub-side `HubDisplay` authority for the indexed slice
-- Display-side handler wrapping on the ABC button/dialog path
+- Hub-side `HubDisplay` authority
+- Display-side handler wrapping on the Element-ABC path
 - remote invocation back to the Hub
 - Hub-side handler execution and full-scene re-push
-
-That slice is enough to demonstrate the intended communication shape, but not
-enough to treat the entire codebase as already migrated.
 
 ## Deployment
 

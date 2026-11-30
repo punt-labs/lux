@@ -3,7 +3,7 @@
 :class:`SessionCallback` is a session's callback registration: an id it chose
 plus a label. A click fires a :class:`CallbackInvocation` naming the owning
 session and the callback, because the display can't infer which session a
-leaf id belongs to (menu-capability-model.md). Both the leaf-id rendering and
+leaf id belongs to. Both the leaf-id rendering and
 its parse live on ``CallbackInvocation`` so the encoding has one home.
 """
 

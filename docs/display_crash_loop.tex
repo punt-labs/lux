@@ -16,7 +16,7 @@
 % the model proves the loop still terminates and the innocent is never
 % quarantined.
 %
-% Source of record (proposed by docs/architecture/display-crash-quarantine.md):
+% Source of record:
 %   hub/recovery.py    -- SendRecovery: excludes quarantined scenes
 %                                from the post-crash re-mark; drives respawn
 %   hub/replicator.py  -- HubReplicator: batching/isolation send modes
@@ -317,7 +317,7 @@ The respawn backoff of the design --- which paces successive respawns so the
 pre-quarantine deaths are not a rapid focus-stealing burst --- is a timing
 policy, not a state-safety property: it changes \emph{when} \texttt{Respawn}
 fires, never \emph{whether} a reachable state violates an invariant.  It is
-specified in the design document, not modelled.
+not modelled.
 
 % ============================================================
 \section{Invariants}

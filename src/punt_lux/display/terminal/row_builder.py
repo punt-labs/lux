@@ -1,8 +1,7 @@
 """One terminal row → text runs and background spans (ADR-0003).
 
 The hot path of the whole renderer. A row of 200 cells could cost 200+ FFI
-calls if read cell by cell, which is too slow in Python under load (STEP1.md:
-up to 37 ms for a full redraw). Instead:
+calls if read cell by cell, which is too slow in Python under load. Instead:
 
 1. **One call per row** fetches all packed cells
    (``GHOSTTY_RENDER_STATE_ROW_DATA_CELLS_RAW``); numpy decodes the code
@@ -14,8 +13,8 @@ up to 37 ms for a full redraw). Instead:
    each distinct style (cached for the row, because style ids are
    page-local), grapheme clusters, wide cells and background-only cells.
 
-Correctness is checked against the straightforward per-cell reader in
-``spikes/terminal/check_fast.py`` on every recording (identical output).
+The tests check it against a straightforward per-cell reader on recorded
+screens (identical output).
 """
 
 from __future__ import annotations

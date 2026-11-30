@@ -1,8 +1,8 @@
 # ADR-0001: Use libghostty-vt as the terminal engine, not pyte
 
-- **Status:** Accepted (spike)
+- **Status:** Accepted
 - **Date:** 2026-11-15
-- **Evidence:** `spikes/terminal/STEP1.md`, `STEP2.md`, `STEP3.md`
+- **Evidence:** `src/punt_lux/terminal/ffi.py`, `src/punt_lux/display/terminal/`
 
 ## Context
 
@@ -28,14 +28,14 @@ two are interchangeable.
 
 ## Consequences
 
-Measured at 200×60 on an Apple M2 with Python 3.13:
+The comparison that decided it, at 200×60:
 
 | | pyte widget | Ghostty widget |
 |---|---|---|
-| Parse throughput | 0.2–1.5 MB/s | 300–720 MB/s |
-| `yes` flood, Python time per frame (p50) | 1,036 ms | 1.2 ms |
-| `vim` / `top`, render per frame (real window) | 17 / 10 ms | 0.3 / 0.3 ms |
-| Fidelity | wrong `ls -G` colours | pixel-identical on `vim`/`top`; correct `ls` colours |
+| Parse throughput | under 2 MB/s | hundreds of MB/s |
+| `yes` flood, Python time per frame | about a second | about a millisecond |
+| `vim` / `top`, render per frame | 10 ms or more | well under 1 ms |
+| Fidelity | wrong `ls -G` colours | correct colours; `vim` and `top` match a native terminal |
 
 - Ghostty also provides what a good terminal needs and pyte doesn't:
   - dirty-row render state
@@ -43,10 +43,9 @@ Measured at 200×60 on an Apple M2 with Python 3.13:
   - selection that follows scrolling
   - kitty keyboard and graphics protocols
   - reflow on resize
-  - whole-terminal snapshots, which step 4 needs
-- Jim, using it live inside Lux: "completely native… at least as snappy as
-  kitty". Typing, scrolling, colours, two terminals at once, and docking all
-  work.
+  - whole-terminal snapshots, which attaching a second viewer needs (ADR-0007)
+- Typing, scrolling, colours, two terminals at once, and docking all work in
+  the Lux window.
 - **Cost:** a native library dependency and a young Python binding (ADR-0002).
   libghostty-vt is MIT-licensed, with a stable C ABI from 1.0.
 

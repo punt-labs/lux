@@ -233,7 +233,7 @@ wire capabilities. Registration and worker binding freeze when lifecycle begins.
 
 Only endpoint selection and worker lifecycle are generic. Start follows endpoint
 registration order; stop reverses it. The Display endpoint retains lazy connect,
-manifest reconciliation, Ready 0.3, pickles, the single replication writer and
+manifest reconciliation, Ready 0.4, pickles, the single replication writer and
 menu-before-scene order. Screenshots, UI introspection, menus and restart readiness
 remain Display-only. There is no broadcast, discovery, multi-Display selection
 or aggregate connected state. A later audio endpoint can register its own typed
@@ -267,7 +267,7 @@ The following table names source layers, not PyPI distributions.
 | lux-wire | `punt_lux.wire` | Pure contracts: the UI model (elements, kinds, handlers), Hub-to-Display replica messages and codec, public request and result types, terminal stream frames; `facts/` and `mesh/` reserved |
 | lux-trust | `punt_lux.trust` | CA, enrollment, peer identity |
 | lux-service | `punt_lux.service` | Lux specs, readiness, migration ownership and logging policy, delegating generic supervisor lifecycle to `punt_service` |
-| lux-client | `punt_lux.client` | The spoke SDK: REST and listen legs, applet helpers, the Hub-carried terminal stream transport |
+| lux-client | `punt_lux.client` | The spoke SDK: REST and listen legs, applet helpers |
 | lux-terminal | `punt_lux.terminal` | Headless VT behind libghostty and the shared output and snapshot policy; no daemon code |
 | lux-commands | `punt_lux.commands` | Shared command execution and output formatting over kernel and wire contracts; no Hub or client implementation imports |
 | lux-hub | `punt_lux.hub` | The Hub: authoritative store, handlers, links, operations and front doors; `mesh/` reserved |
@@ -278,135 +278,82 @@ The following table names source layers, not PyPI distributions.
 
 ### Layer rules
 
-The first package move installs lifecycle code under `punt_lux.service`, with
-the service managers exported from its `__init__.py`. Private implementation
-modules retain their leading underscores. `HubPaths` and the default Hub port
-live in `punt_lux.kernel`, independent of either the Hub or client SDK.
-Local display-mode file I/O belongs to `service.display_mode_store`.
-Checkout integration belongs to `service.enablement`; the CLI delegates to it
-through `cli.repo_enablement`.
+Where things live:
 
-Step 3 merges shared domain and protocol definitions into `punt_lux.wire.model`;
-the Hub and `protocol.pty` were retained for later migrations. The merged
-facade exports the wire `Element` union and the structural `ElementProtocol`.
-`LeaseTerm` is a shared wire value, while `ConnectionId` and `ProgrammerError`
-belong to kernel. Display socket/process lifecycle, including protocol-aware
-readiness probing, belongs to `service.display_paths`, not kernel. Package moves
-must remove actual forbidden edges as well as update names in the shrinking
-ratchet baseline; the legacy package initializers do not alias moved models.
+- Lifecycle code is under `punt_lux.service`, with the service managers
+  exported from its `__init__.py`; private implementation modules keep their
+  leading underscores. `HubPaths` and the default Hub port live in
+  `punt_lux.kernel`, independent of both the Hub and the client SDK. Local
+  display-mode file I/O belongs to `service.display_mode_store`, and checkout
+  integration to `service.enablement`; the CLI delegates to it through
+  `cli.repo_enablement`.
+- Shared domain and protocol definitions live in `punt_lux.wire.model`. Its
+  facade exports the wire `Element` union and the structural
+  `ElementProtocol`. `LeaseTerm` is a shared wire value; `ConnectionId` and
+  `ProgrammerError` belong to kernel. Display socket and process lifecycle,
+  including protocol-aware readiness probing, belongs to
+  `service.display_paths`, not kernel.
+- The Hub lives in `punt_lux.hub`. Shared patch parsing and validation errors
+  live in `wire.model.patch_batch` and `wire.model.write_errors`, so the shared
+  request model has no Hub dependency. Published element handlers carry
+  `HubPublishSink` across the Hub-to-Display pickle boundary; the Display's
+  unpickler remaps the legacy `domain.hub` and `protocol.pty` names, and the
+  Ready handshake refuses a Display that still uses the old Hub namespace
+  before any scene is sent, with an actionable restart error.
+- The SDK lives in `punt_lux.client`: WebSocket access, the HTTP transport
+  contract and values, identity headers, and CLI identity resolution.
+  `client/rest_transport.py` owns the public transport contract;
+  `client/_rest_transport.py` is the private implementation. `ClientIdentity`
+  and applet-name formatting belong to `wire.model`, so clients, applets and
+  request models do not depend on Hub behavior.
+- The Beads applet lives in `punt_lux.beads`: the `lux-beads` program
+  (`beads/applet.py`), its service and source, the `bd` runner, and the board
+  that turns a load into a render request. The board builds requests from
+  `wire.operations`. Generic applet machinery (leg, claim, watch, board cache
+  and slots) stays in `punt_lux.applets`.
+- The PTY owner lives in `punt_lux.pty`, and its stream contracts in
+  `wire.stream`. `pty.menu_projection` imports `OpError` from
+  `wire.operations`. PTY control and stream frames use JSON and binary codecs,
+  not pickle.
+- Public operation requests and results live in `wire.operations`; the
+  per-family operation Protocols and the command context live in `wire.ops`.
+  Client accessors call their operation ports directly through
+  `asyncio.to_thread`; commands keep their MCP and CLI execution and
+  formatting. The operations package exports only `Operations` and `HubPorts`.
+  Client identity headers and their encoded values, pure menu and callback
+  values, connection-scoped IDs, frame ownership facts and scene presentations
+  live in `wire.model`; the mutable presentation registry is Hub-owned.
+- `punt_service.ServiceSpec` is public. Both supervisor backends can install a
+  non-Lux daemon without changing `HUB_SPEC` or `DISPLAY_SPEC`.
+- `kernel.display_defaults.DEFAULT_RECV_TIMEOUT` is the shared display-leg
+  budget, independent of the Hub. Terminal supervisor registration and opt-in
+  enablement live in `service.terminal_service` and
+  `service.terminal_enablement`. Foreground display lifecycle belongs to
+  `service.display_foreground`: `lux display serve` checks the display extra
+  and execs `python -P -m punt_lux.display` in the same environment,
+  retaining its PID, terminal and exit status without importing the renderer
+  into the CLI. The renderer entry point is `display.luxd_display`.
+- Commands are a separate layer that imports only kernel and wire. Both the
+  Hub and the CLI use it.
+- No old-path alias modules exist. Only `__init__.py` and `__main__.py` sit at
+  the package root of the layers that have them.
 
-Step 4 promotes the Hub to `punt_lux.hub` and removes the empty
-`punt_lux.domain` package, without import aliases. Shared patch parsing and
-validation errors move into `wire.model.patch_batch` and
-`wire.model.write_errors`, removing the shared request model's Hub dependencies.
-The Display's unpickler also remaps old `domain.hub` paths: published element
-handlers carry `HubPublishSink` across the Hub→Display pickle boundary.
-Ready version `0.3` refuses Displays still using the old Hub namespace before
-scenes are sent, with an actionable Display restart error.
-`protocol.pty` remains at this step until its step-7 migration.
-
-Step 5 consolidates the SDK under `punt_lux.client`: WebSocket access, the HTTP
-transport contract and values, identity headers, and CLI identity resolution.
-`client/rest_transport.py` owns the public transport contract;
-`client/_rest_transport.py` remains the distinct private implementation, without
-new facade re-exports. Shared `ClientIdentity` and applet-name formatting belong
-to `wire.model`, so clients, applets and request models do not depend on Hub
-behavior. Applets import operation values from `operations.models`, classified
-as wire, rather than the Hub-owned operations facade.
-The client facade's dependencies on `punt_lux.commands` remain baseline debt
-pending a design decision.
-The moved identity values do not occur in Hub-to-Display element pickles, so
-Ready remains `0.3` and the existing pickle remapping is unchanged.
-
-Step 6 folds the old `punt_lux.apps` package into `punt_lux.beads`,
-which now holds the whole Beads applet: the `lux-beads` program
-(`beads/applet.py`), its service and source, the `bd` runner, and the
-board that turns a load into a render request. The board builds those requests
-from `operations.models`, removing the last direct static applets-to-Hub edge.
-This does not yet isolate runtime imports: Python executes `operations/__init__.py`
-before loading `operations.models`, and that initializer eagerly loads the
-Hub-owned operations facade; the public root package imports operations too.
-Removing that transitive Hub load remains debt of
-the operations package, not part of this move. Generic
-applet machinery (leg, claim, watch, board cache and slots) stays in
-`punt_lux.applets`. No alias module remains at `punt_lux.apps`.
-
-Step 7 moves the PTY owner from `punt_lux.ptyd` to `punt_lux.pty`, including
-`process_group.py`, and moves its stream contracts from `protocol.pty` to
-`wire.stream`. The `luxd-pty` executable and wire formats are unchanged; no
-old-path aliases remain. Tests mirror `pty/` and `wire/stream/`.
-`pty.menu_projection` imports `OpError` from
-`operations.models`, removing the direct static PTY-to-Hub edge. The operations
-initializer and public root still eagerly load Hub code, as described in step 6;
-runtime import isolation remains operations-package debt.
-
-The pickle decoder maps old `protocol.pty` globals to `wire.stream` without
-making the old package importable. Ready remains `0.3`: terminal scene pickles
-contain model elements with primitive placement fields, not stream contracts or
-PTY execution objects. PTY control and stream frames use JSON/binary codecs,
-not pickle; no PTY execution pickle-name remapping is needed.
-
-Step 8 prepares extraction of `lux-service` and `lux-client`: public operation
-requests and results move from `operations.models` to `wire.operations`, and
-the per-family operation Protocols and command context move from `commands`
-to `wire.ops`. Client accessors call their operation ports directly through
-`asyncio.to_thread`; commands retain their MCP/CLI execution and formatting.
-Client identity headers and their encoded values now live in `wire.model`.
-Pure menu/callback values, connection-scoped IDs, frame ownership facts and
-scene presentations also live there; the mutable presentation registry remains
-Hub-owned. No old-path alias or compatibility facade is retained.
-
-The operations initializer exports only `Operations` and `HubPorts`. The root
-package no longer re-exports the Hub's `ping` command. Fresh-interpreter tests
-prove that importing `punt_lux`, `punt_lux.client` or `punt_lux.service` loads
-no Hub, commands, operations facade, Display or PTY modules. Client static
-layer violations are zero. `service.service_spec.ServiceSpec`, exported by
-`punt_lux.service`, is public; both existing supervisor backends can install
-a non-Lux daemon without changing `HUB_SPEC` or `DISPLAY_SPEC`.
-
-Ready remains `0.3`. Operation requests/results are REST/MCP JSON, menus are
-wire dictionaries, and presentation/ownership values become primitive scene
-fields. None of the moved classes is captured by the shipped element/handler
-pickles; `HubPublishSink` still reduces to its unchanged class and `ConnectionId`.
-Every element kind and a Hub-bound publish handler have regression coverage
-for the absence of moved globals. No new Display-unpickler remap is necessary.
-
-Step 9a prepares package-directory ownership for a uv workspace: all 34
-remaining top-level implementation modules move into their existing kernel,
-Hub, Display or CLI layer, preserving filenames without collisions. Only
-`__init__.py` and `__main__.py` remain at the root; `commands`, `operations`,
-`tools` and `rest` retain their paths. The tracked `protocol/__init__.py`
-remains an empty namespace, not an alias. Old implementation imports fail in
-fresh interpreters; entry points, tests and callers use the package-owned paths.
-
-`kernel.display_defaults.DEFAULT_RECV_TIMEOUT` is the shared display-leg
-budget, independent of the Hub. Terminal supervisor registration and opt-in
-enablement move from `pty.service` and `pty.enablement` into
-`service.terminal_service` and `service.terminal_enablement`. Foreground display
-lifecycle belongs to `service.display_foreground`: `lux display serve` checks
-the display extra and execs `python -P -m punt_lux.display` in the same environment,
-retaining its PID, terminal and exit status without importing the renderer
-into the CLI. The renderer entry point lives in `display.luxd_display`.
-
-Commands are now a separate layer, allowed to import only kernel and wire.
-Both Hub and CLI may use commands; command execution and MCP/CLI output remain
-unchanged. The runtime dependency baseline is empty. No moved implementation
-class occurs in shipped Hub-to-Display element/handler pickles or the Ready
-handshake, whose fields are wire values and primitives. Ready remains `0.3`;
-no additional pickle-name remap is needed.
+The Ready handshake and the Hub-to-Display pickles carry only wire values and
+primitives, so a move of an implementation class does not change the Ready
+version. Importing `punt_lux`, `punt_lux.client` or `punt_lux.service` loads
+no Hub, commands, operations facade, Display or PTY module; fresh-interpreter
+tests check it.
 
 A package may import only from itself and the packages listed for it.
 `tools/layer_contract.py` holds the same table and `make check-layers`
 reports every runtime import edge that breaks it. The checked-in
-`.layer-baseline.json` allows the known migration violations; new edges fail
+`.layer-baseline.json` lists the allowed violations; new edges fail
 `make check-layers` (also run by `make check` and CI). Stale entries fail too:
 after removing violations, run `make update-layers` and commit the shrinking
 baseline. The update target refuses to add new violations to an existing baseline.
 The check also rejects baseline additions relative to `BASE_REF` (by default,
 the merge base with `origin/main`, when available), so adding an import and its
-baseline entry together cannot bypass the gate. A base without the baseline file
-skips only this growth comparison, allowing the initial baseline to land. CI uses
-the PR merge base or the pre-push commit on main, with full git history.
+baseline entry together cannot bypass the gate.
 
 | Package | May import |
 |---|---|
@@ -419,20 +366,21 @@ the PR merge base or the pre-push commit on main, with full git history.
 | display | kernel, wire, trust, service, terminal |
 | pty | kernel, wire, trust, service, client, terminal |
 | applets | kernel, wire, trust, service, client |
-| cli | kernel, wire, trust, service, client, applets, commands |
+| beads | kernel, wire, trust, service, client, applets |
+| cli | kernel, wire, trust, service, client, applets, commands, beads |
 
 Display and pty may both use terminal's headless VT, but never each other.
 
 ### Terminal streams go through the Hub
 
-Terminal output, snapshots, input and resize travel Display → Hub → luxd-pty
-and back, like any other UI state and interaction. Today the Display opens a
-direct local socket to luxd-pty instead. That direct link is the latency
-baseline the Hub path is measured against, not the target.
+**Target, not yet built.** Terminal output, snapshots, input and resize travel
+Display → Hub → luxd-pty and back, like any other UI state and interaction.
+The Display dials luxd-pty directly over a local socket. That direct link is
+the latency baseline the Hub path is measured against, not the target.
 
 ### Mesh (reserved)
 
-Hubs will sometimes share state, for example a blackboard. Only the package
+**Target, not yet built.** Hubs will sometimes share state, for example a blackboard. Only the package
 slots are reserved; there is no protocol or conflict-handling design yet.
 
 - `wire/facts`: a log of tuples with a current-state query on top.

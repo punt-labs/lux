@@ -11,8 +11,8 @@ and renews its lease. Removing a frame's content is a distinct concern, not one 
 the caller's own scenes -- see :class:`~punt_lux.operations.frame_removal.FrameRemover`.
 
 A patch-style ``update`` against a quarantined scene is refused: the scene is
-unchanged, so nothing about it has become safe to render
-(display-crash-quarantine.md Question 2). ``render``/``install`` are the
+unchanged, so nothing about it has become safe to render.
+``render``/``install`` are the
 recovery path instead — a wholesale replace is a different tree, presumed
 fixed, and ``HubDisplay.replace_scene`` lifts the quarantine as part of
 installing it.

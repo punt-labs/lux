@@ -7,6 +7,19 @@ users.
 
 Run `make build-api-docs` to build the checked Python API reference locally.
 
+## Installing
+
+Add the client library to a Python project:
+
+```bash
+uv add punt-lux-client
+```
+
+`punt-lux-client` holds the client, the wire contracts and the generic applet
+helpers. It installs no Hub, window, terminal service, FastAPI or MCP stack.
+Import `punt_lux.client` and `punt_lux.wire.*` explicitly; `punt_lux` has no
+root exports.
+
 ## `LuxClient` — the public facade
 
 `LuxClient` is the public Python library API of `luxd`. A downstream

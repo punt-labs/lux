@@ -84,24 +84,27 @@ make check
 
 `make check` is authoritative; the `Makefile` is the source of truth for the
 exact chain. `uv sync` installs the pinned dev-only PyPI package
-`punt-oo-ratchet==0.6.0`, which supplies all three ratchets through the
+`punt-oo-ratchet` (pinned in `pyproject.toml`), which supplies the OO, coupling and suppression ratchets through the
 `oo-ratchet` CLI (no embedded tooling). It runs the OO ratchet (`make check-oo`),
 the coupling ratchet
 (`make check-coupling`), the suppression ratchet (`make check-suppressions`),
-`make lint`, `make type`, and `make test`. The OO ratchet compares OO scores
+the layer ratchet (`make check-layers`), the formal model checks
+(`make check-models`), `make lint`, `make type`, and `make test`. The OO ratchet compares OO scores
 against `.oo-baseline.json` and fails if any metric regresses on a touched
 file. After improving OO quality, run `make update-oo` and stage
 `.oo-baseline.json` and `.oo-audit.jsonl` in the same commit.
 
-Coupling uses Lux's broad stateless-value LCOM exemption, a default fan-out cap
-of 10, and three wiring-hub caps of 20, configured under `[tool.oo-ratchet.coupling]` in
+Coupling uses Lux's broad stateless-value LCOM exemption, a default fan-out cap,
+and higher caps for wiring hubs, configured under `[tool.oo-ratchet.coupling]` in
 `pyproject.toml`. Run `make update-coupling` after improvements. For an audited,
 bounded bless, pass repository-relative paths:
 `make bless-coupling FILES=src/punt_lux/a.py,src/punt_lux/b.py REASON="explanation"`;
 this refuses metrics that exceed both their configured cap and baseline.
 Stage `.oo-coupling-baseline.json` and `.oo-coupling-audit.jsonl` together.
 
-`make lint` runs these:
+`make lint` runs `make check-comments` (rejects commented-out code and tracker
+references in Python prose), `make check-docstrings` (public docstrings and
+documented argument names), and these:
 
 ```bash
 uv run --extra display ruff check .
@@ -119,15 +122,22 @@ npx markdownlint-cli2 "**/*.md" "#node_modules"
 bash scripts/check-plugin-surface.sh
 ```
 
-`make type` runs these. pyright runs through `npx` because the display extras
+The full `make check` gate, also used by release preflight, requires the `fuzz`
+Z typechecker and ProB's `probcli` in addition to the Python and Node tools.
+The [model CI workflow](.github/workflows/models.yml) records the pinned tool
+versions and installation recipe. Install these tools before running a release.
+ProB defaults to `~/Applications/ProB/probcli`; for an installation on `PATH`,
+set `PROBCLI` to its path when running `make check`.
+
+`make type` runs these over `src`, `packages` and `tests`. pyright runs through `npx` because the display extras
 confuse uv's pyright wrapper:
 
 ```bash
-uv run --extra display mypy src/ tests/
+uv run --extra display mypy src packages tests/
 ```
 
 ```bash
-npx pyright src/ tests/
+npx pyright src packages tests/
 ```
 
 ### Running Tests
@@ -222,7 +232,7 @@ The display cannot create its window while the screen is locked or asleep;
 ### What Makes a Good PR
 
 - Clear title and description explaining *why*, not just *what*.
-- Small, focused scope. One concern per PR.
+- Sized for throughput: batch related small changes, or take one coherent slice of a larger one. A PR must revert cleanly as a unit; it need not be pure, and an adjacent fix or cleanup may ride along. See [`docs/WORKFLOW.md`](docs/WORKFLOW.md).
 - Tests included for new behavior.
 - README updated if user-facing behavior changed.
 - CHANGELOG entry for notable changes.

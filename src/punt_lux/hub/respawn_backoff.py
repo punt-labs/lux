@@ -3,8 +3,8 @@
 A poison scene can crash the Display several times before
 :class:`~punt_lux.hub.crash_attribution.CrashAttribution` quarantines
 it. Each attributed death triggers a respawn, and each respawn opens a fresh
-window that steals macOS keyboard focus (display-crash-quarantine.md Question
-3/4) — this paces those into a slowing trickle, not a rapid burst.
+window that steals macOS keyboard focus — this paces those into a slowing
+trickle, not a rapid burst.
 
 Deliberately not the send-retry backoff already in
 :mod:`~punt_lux.hub.replicator` (reset on any clean *send*, which fires

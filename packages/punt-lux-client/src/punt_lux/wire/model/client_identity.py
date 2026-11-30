@@ -111,8 +111,8 @@ class ClientIdentity(BaseModel):
     def _validate_repo(cls, value: str | None) -> str | None:
         """Accept an absent repo or an absolute path; reject a relative or blank one.
 
-        A repository owner is an absolute path by definition (``one-code-path.md``),
-        so a relative or blank string — ``PurePath("").is_absolute()`` is false — is
+        A repository owner is an absolute path by definition, so a relative or
+        blank string — ``PurePath("").is_absolute()`` is false — is
         a malformed declaration, not a headless client.
         """
         if value is not None and not PurePath(value).is_absolute():

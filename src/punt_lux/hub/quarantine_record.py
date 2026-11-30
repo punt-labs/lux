@@ -36,8 +36,8 @@ class QuarantineRecord:
     # Populated when the Hub captured the exception that surfaced the death —
     # a renderer error the Display managed to flush, or a socket-level failure
     # (OSError/BlockingIOError) the send or liveness probe caught. Attribution
-    # never depends on one arriving (display-crash-quarantine.md Question 1 —
-    # a crash unwinds the frame with no reliable flush point), so None is a
+    # never depends on one arriving (a crash unwinds the frame with no
+    # reliable flush point), so None is a
     # normal outcome for a scene attributed to a purely correlational death.
     render_error: str | None = None
 

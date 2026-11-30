@@ -2,8 +2,7 @@
 % menu_lifecycle.tex
 %
 % A Z specification of the Hub's agent-menu ownership, inbox delivery, and
-% session-departure lifecycle -- the state machine behind bead lux-m3xr
-% (PR #495, design docs/architecture/agent-menu-dispatch.md, DES-098).
+% session-departure lifecycle.
 %
 % WHY THIS MODEL EXISTS. The design's own Section 6 named a tripwire: the
 % menu-event enqueue is safe only if it can be ordered by reusing the
@@ -45,8 +44,7 @@
 % _d3_buggy.tex), each of which makes the corresponding invariant's
 % negation FOUND when its guard/atomicity is removed.
 %
-% Read first: docs/architecture/agent-menu-dispatch.md (Sections 4-7),
-% docs/connection_lease_reaping.tex (the departure cascade this refines;
+% Read first: docs/connection_lease_reaping.tex (the departure cascade this refines;
 % I1/I5/I7), and the code: src/punt_lux/hub/inbox.py (offer,
 % drop_session, ensure_writer), menu_registry.py (set_menus, drop_session),
 % menu_event.py (MenuEventRouter.deliver), operations/menus.py

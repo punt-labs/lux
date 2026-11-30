@@ -1,85 +1,134 @@
 # Lux User Guide
 
-This guide covers details that the [README](../README.md) summarizes: how a
-Claude Code session connects to Lux, how session menu entries work, and which
-permission rules `lux enable` writes.
+How Lux works and how to use it, read top to bottom. The
+[README](../README.md) gives the overview; the [reference](reference.md) lists
+every command when you know what you want.
 
-## How a Session Connects
+## Using Lux
 
-The Lux plugin connects Claude Code directly to `luxd`, the Hub service, at
-its MCP endpoint. No extra process runs per session in that path:
+Most of the time you type no command at all.
 
-```json
-{
-  "mcpServers": {
-    "lux": { "type": "http", "url": "http://127.0.0.1:8430/mcp" }
-  }
-}
-```
+**Ask your agent.** Tell it what you want to see, and it decides how to lay it
+out and sends it to Lux:
 
-`luxd` listens only on loopback (`127.0.0.1`), so only programs on the same
-machine can reach it. The Hub sends scenes to the Lux window, and the window
-sends clicks and value changes back to the Hub. Restarting the window does not
-lose scenes, because the Hub holds them.
+- "Show me the open pull requests as a table I can filter."
+- "Chart how long each test took in the last run."
+- "Show this week's commits as a dashboard, using Lux."
+- "Keep that chart updated while the build runs."
+- "Put the three options in Lux and let me pick one."
+
+The agent can check what it drew, by reading back what Lux is showing or
+taking a screenshot, and fix it. Ask for changes the same way: "make the
+failing rows red", "add a column for the author".
+
+**Use the menu.** The **Clients** menu in the Lux window lists each Claude Code
+session and each program that added entries there, such as **Beads** for a
+session's issue board, **Vox** and **Music** from vox, **Z-Spec Tutorial** from
+z-spec, and **New terminal**. Clicking an entry opens its frame.
+
+## How Lux Fits Together
+
+Lux is three kinds of process:
+
+| Process | Runs | Does |
+|---|---|---|
+| Background service (`luxd`) | On every machine where agents or programs use Lux | Holds everything they have shown and runs their click handlers |
+| Window (`luxd-display`) | On the machine in front of you | Draws what the background services send and reports your clicks back |
+| Terminal service (`luxd-pty`) | On each machine whose shells you want in Lux | Runs those shells |
+
+Agents and programs talk only to the background service on their own machine.
+On Claude Code's side, the plugin connects to it at
+`http://127.0.0.1:8430/mcp`; no extra process runs per session. The background
+services on your machines connect to the one window over mutual TLS, so one
+window shows agents running on all of them, and each click goes back to the
+machine that drew what you clicked.
+
+The background service holds everything that is on screen. If the window
+closes or crashes, nothing is lost: while no window is connected, the service
+keeps new content, retries, and sends everything when a window connects.
 
 To configure a session by hand and check the connection, see
 [Connecting to `luxd`'s MCP endpoint directly](library.md#connecting-to-luxds-mcp-endpoint-directly).
 
-## Session Menus and Applets
+## Scenes, Frames, and Tabs
 
-The menu bar has one submenu per Claude Code session. A session's own MCP
-connection cannot receive menu clicks, so menu entries belong to **applets**:
-small programs that keep a persistent connection to `luxd` and handle clicks
-on their entries.
+- A **scene** is one piece of content an agent or program shows: a table, a
+  chart, a form. It is a tree of elements, and its sender **owns** it; only the
+  owner can change or remove it.
+- A **frame** is an inner window that holds scenes, one tab per scene. Showing
+  a scene with a new ID adds a tab; showing one with the same ID replaces that
+  tab's content.
+- New content opens its frame if needed, without taking focus or moving,
+  docking, or reopening other frames.
+- The collapse triangle **minimizes** a frame. A minimized frame keeps its
+  scenes, widget state, and selected tab; the dock, Expand All, and the Windows
+  menu bring it back as it was.
+- The close button (**×**) **ends** a frame's content. The owner decides what ×
+  does: by default it removes the content, an owner can be told instead, and
+  some frames have no × at all. A frame can also be set to disappear after a
+  number of seconds.
+- Clicks and value changes run their handlers in the background service, not
+  in the window. When an agent asks you something in Lux, your answer reaches
+  it this way.
 
-`lux-beads` is the applet that ships with Lux. The plugin's session-start hook
-starts one for each session, in that session's repository. It:
+## Sessions, Applets, and the Clients Menu
 
-- registers the session's "Beads" menu entry
-- loads the repository's issue board when the entry is registered, and shows
-  that board immediately when the entry is clicked
+Each Claude Code session connected to Lux gets its own submenu in the
+**Clients** menu, and so does each program that keeps a connection open.
+
+A session's MCP connection answers only when the agent calls a tool; it cannot
+be interrupted. So clicks on an agent's own menu items, and events on topics it
+subscribed to, wait in a queue until the agent reads them. Menu entries that
+must respond at once belong to **applets**: small programs that keep a
+connection to the background service open and handle clicks on their entries.
+vox's music player, z-spec's tutorial browser, and the terminal service are
+applets.
+
+`lux-beads` is the applet that ships with Lux. The plugin starts one for each
+session, in that session's repository. It:
+
+- adds the session's **Beads** entry
+- loads the repository's issue board, and shows it as soon as you click the
+  entry
 - reloads the board after each click and replaces it in place, without taking
   focus
 - keeps showing the last board if a reload fails, and writes the reason to its
   log
 - shows "Loading issues…" only if no board has loaded yet
-- checks every few seconds whether its session's process still exists, and
-  exits when it does not
+- exits when its session ends
 
-`luxd` refuses `callback_register` from a connection that has no persistent
-listener, because that connection could never receive the click. This is why
-the MCP tools a session uses cannot own menu entries. An agent can still add
-its own menus with `menu_set`; those items raise one of the agent's frames or
-send a `lux.menu` event that the agent reads with `topic_recv`.
+An agent can still add its own menus. Their items either raise one of the
+agent's frames or send the agent an event it reads on its next turn.
 
-## Repository Integration
+## Turning Lux On for a Repository
 
-Run `lux enable` in a git checkout to turn Lux on for yourself. It writes an
-ignored marker and guide under `.punt-labs/local/lux/` and imports the guide in
-`CLAUDE.local.md`. The repository must have the Punt Labs gitignore baseline
-covering these directories, `CLAUDE.local.md`, `.claude/settings.local.json`
-and sibling `.*.punt-import.lock` files.
+Run `lux enable` (or `/lux enable`) in a git checkout to turn Lux on for
+yourself. It writes an ignored marker and guide under `.punt-labs/local/lux/`
+and imports the guide in `CLAUDE.local.md`. The repository must have the Punt
+Labs gitignore baseline covering these directories, `CLAUDE.local.md`,
+`.claude/settings.local.json` and sibling `.*.punt-import.lock` files.
 
-Use `lux enable --scope project` to enable Lux for everyone and commit the
+Use `lux enable --scope project` to enable Lux for everyone, and commit the
 marker, guide, import, and settings in a reviewed change. Use
-`lux enable --refresh` (and the appropriate scope) to update a pinned guide;
-starting a session or upgrading Lux never rewrites it.
+`lux enable --refresh` (with the same scope) to update a pinned guide; starting
+a session or upgrading Lux never rewrites it.
 
-Personal `lux disable` turns off Lux in your checkout, even when it is
+A personal `lux disable` turns Lux off in your checkout, even when it is
 enabled for the project. It cannot unload the shared guide or withdraw shared
-permissions. Use `lux disable --scope project --opt-out` to record a repo-wide
-opt-out, and `lux enable --scope project --clear-opt-out` to undo it. Use
-`lux status` or `lux doctor` to see which file decides the current state.
+permissions. Use `lux disable --scope project --opt-out` to record a
+repository-wide opt-out, and `lux enable --scope project --clear-opt-out` to
+undo it. `lux status` and `lux doctor` show which file decides the current
+state.
 
-When integration is off, Lux hooks do not run applets and repo-bound MCP tools
-are dormant apart from status and enablement. The personal display preference
-is independent: `/lux y` and `/lux n` write
+When Lux is off, its hooks start no applets and its repository-bound tools do
+nothing apart from status and enablement. Your display preference is separate:
+`/lux y` and `/lux n` turn it on and off for you, in
 `.punt-labs/local/lux/display.local.md` in the main checkout (or in the
-invoking worktree if the main repository is bare). Lux reads the
-old `.punt-labs/lux.md` preference if no local preference exists; enabling
-copies the old value without changing the legacy file.
+invoking worktree if the main repository is bare). Lux reads the old
+`.punt-labs/lux.md` preference if no local preference exists; enabling copies
+the old value without changing the old file.
 
-## Permission Rules
+### Permission Rules
 
 `lux enable` adds these rules to the checkout's `.claude/settings.local.json`,
 or to `.claude/settings.json` with `--scope project`. `lux disable` removes
@@ -102,3 +151,31 @@ Each command is written as a `Bash(<command>:*)` rule, for example
 `Bash(lux hub restart:*)`. A command that starts with an option, such as
 `lux --version`, does not prompt. Both commands also remove `Bash(lux -*)`,
 which earlier versions added.
+
+## Terminals
+
+Run `lux terminal install` once on each machine whose shells you want in Lux.
+It starts the terminal service, which adds **New terminal** to the Clients
+menu. Each click opens one more shell in its own frame, titled `Terminal N`
+with the lowest number no running terminal holds. A frame closes when its
+shell exits.
+
+Shells keep running when the window restarts or closes; stopping the terminal
+service (`lux terminal uninstall` or `lux terminal restart`) ends them. Several
+windows can show the same shell, and the last one to type or resize it sets
+its size. `lux terminal status` shows the service state without starting
+anything.
+
+## When Something Looks Wrong
+
+| Symptom | Try |
+|---|---|
+| Nothing appears when the agent shows something | `lux status`, then `lux doctor`. `lux display link` shows whether a window is connected and what the background service is holding for it. |
+| The window is slow or jerky | `lux display perf` reports, for the last 60 seconds: frames drawn, the 50th, 95th and 99th percentile and longest time between frames, slow frames, the share of active time at or under 20 ms per frame, the share of time idle, and frames per second. `--json` prints the same as JSON. |
+| A frame shows something unexpected | Ask the agent to inspect it, or run `lux scene inspect <scene>` or `lux display screenshot`. |
+| A click seems to do nothing | `lux event ls` lists recent clicks and value changes; `lux error ls` lists recent errors. |
+| The window or background service is stuck | `lux display restart` or `lux hub restart`. Each waits until the new process is ready and reports why if it is not. |
+
+[PRIVACY.md](../PRIVACY.md) lists what Lux writes to its log and telemetry and
+where. [Service lifecycle internals](service-lifecycle.md) explain restart
+readiness checks for anyone debugging the services themselves.

@@ -53,5 +53,4 @@ attach/disconnect, idle exit and stale endpoint recovery. Actual-window evidence
 covers Display SIGKILL/restart with the same program and visible marker.
 Daemon crash recovery only reclaims the endpoint; it does not preserve programs.
 These are complementary observations, not additional claims proved by this
-child model. Native/OS soak, other platforms and full pixel fidelity remain gaps;
-see spikes/terminal/STEP4-REVIEW.md.
+child model. Native/OS soak, other platforms and full pixel fidelity remain gaps.
