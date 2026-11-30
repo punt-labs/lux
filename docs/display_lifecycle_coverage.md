@@ -104,9 +104,9 @@ Spec-operation → code mapping:
 
 | Partition | Covering test | Status |
 |---|---|---|
-| P1 | `test_paths.py::TestIsRunning::test_no_socket_file` | COVERED |
+| P1 | `tests/service/test_display_paths.py::TestIsRunning::test_no_socket_file` | COVERED |
 | P2 | `test_live_server_answers`, `test_probe_distinguishes_accepting_from_ready` | COVERED |
-| P3 | `test_bound_socket_without_handshake_is_alive`, `test_probe_silent_owner_is_fast_accepting` | COVERED |
+| P3 | `test_bound_socket_without_handshake_is_alive`, `test_probe_silent_owner_is_accepting` | COVERED |
 | P4 | `test_stale_socket_no_listener`, `test_probe_refused_socket_is_dead` | COVERED |
 | **P5** | — | **GAP-1** |
 | P6 | `test_probe_connect_timeout_is_accepting_and_preserves_socket` | COVERED |
@@ -119,7 +119,7 @@ Spec-operation → code mapping:
 | C3 | `test_clear_dead_files_removes_broken_symlink` | COVERED |
 | C4 | `test_preserves_live_socket` | COVERED |
 | C5 | `test_preserves_accepting_but_silent_socket` | COVERED |
-| C6 | `test_probe_connect_timeout...`, `test_probe_connect_resource_error...` (call `cleanup_stale`, assert `path.exists()`) | COVERED |
+| C6 | `test_probe_connect_timeout_is_accepting_and_preserves_socket`, `test_probe_connect_resource_error_is_accepting_and_preserves_socket` (call `cleanup_stale`, assert `path.exists()`) | COVERED |
 | C7 | `test_clear_dead_files_preserves_symlink_to_live_socket` | COVERED |
 | **C8** | partial — `test_bind_lock_blocks_concurrent_setup` (lock held, but holder binds nothing) | **GAP-2** |
 | B1 | `test_setup_creates_socket`, `test_returns_true_on_cold_bind` | COVERED |

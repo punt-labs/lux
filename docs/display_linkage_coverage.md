@@ -2,10 +2,8 @@
 
 Companion to `docs/display_linkage.tex`, following the same format as
 `docs/hub_replicator_coverage.md` and `docs/connection_lease_reaping_coverage.md`.
-`docs/architecture/display-presence-demand-driven.md` (bead `lux-81t3.1`) is
-**implemented**: every "Expected covering test" below names the actual test
-that satisfies the partition, per the design document's own §10 item 11
-("Tests"). Three partitions have no dedicated covering test yet — L22 (the
+The display-presence design is **implemented**: every "Expected covering
+test" below names the actual test that satisfies the partition. Three partitions have no dedicated covering test yet — L22 (the
 prober's independence from the replicator's own phase while both run
 concurrently against one registry), and L24/L25 (added in round 3 below,
 covering the two model gaps a PR review found); each gap is called out in
@@ -48,8 +46,7 @@ control (c), and the registry/`StoreLock` two-lock ordering is deferred to
 during PR review (findings #16 at line 616, `RHeal`; #18 at line 647,
 `LDialOk`/`LDialFail`). Both were adjudicated against the schemas and
 against `hub_replicator.tex`'s already-proven `Remark`/`Reconn` and the real
-`DisplayLiveness._probe()`/`check_once()` code in
-`docs/architecture/display-presence-demand-driven.md` §6.4, and both were
+`DisplayLiveness._probe()`/`check_once()` code, and both were
 **genuine**, not misreadings of a deliberate abstraction:
 
 - **`RHeal` (finding #16).** The schema left `dirty' = dirty` on every heal
@@ -94,8 +91,7 @@ Three other findings from the same PR review round were adjudicated as
 *not* spec defects and are not reflected in the `.tex`: the reconnect-wait
 model already matches the shipped generation-counter/`Condition` mechanism
 (recorded in the Implementer notes below, PR #465), and two findings
-concerned `docs/architecture/display-presence-demand-driven.md`/`DESIGN.md`
-prose drift, not this specification.
+concerned design-prose drift, not this specification.
 
 ## Spec operation → design element mapping
 

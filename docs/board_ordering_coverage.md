@@ -38,7 +38,7 @@ write, taken outside the slot's lock and never the other way round.
 ## Where the tests are
 
 Every partition below is covered by a test in
-[`tests/applets/test_board_ordering.py`](../tests/applets/test_board_ordering.py)
+[`tests/beads/test_board_ordering.py`](../tests/beads/test_board_ordering.py)
 unless the table says otherwise. The mapping:
 
 | Partition | Test |
@@ -52,7 +52,7 @@ unless the table says otherwise. The mapping:
 | P7 | `test_the_first_placeholder_of_a_session_still_appears` |
 | P8 | `test_the_failure_message_never_lands_over_a_board`, and at the service level `test_a_board_that_arrives_mid_click_outlives_the_click_that_failed` in [`test_beads_service.py`](../tests/beads/test_beads_service.py) |
 | P9 | `test_the_failure_message_appears_when_there_is_nothing_to_lose` |
-| P10 | `test_the_slot_keeps_the_board_whose_load_began_last`, over the slot's own contention in [`test_board_slot.py`](../tests/applets/test_board_slot.py) |
+| P10 | `test_the_slot_keeps_the_board_whose_load_began_last`, over the slot's own contention in [`test_board_slot.py`](../tests/beads/test_board_slot.py) |
 | P11 | `test_nothing_writes_the_display_from_outside_the_push_region` |
 | P12 | `test_a_store_landing_during_a_push_leaves_the_display_one_behind` |
 
@@ -111,7 +111,7 @@ pusher captured before a newer board landed) still holds, now by
 construction; the interleaving that remains reachable — two writers both
 inside `BoardGlass`'s lock — is P1's test. See the `# --- P2 ---` /
 `# --- P3 ---` comment blocks in
-[`test_board_ordering.py`](../tests/applets/test_board_ordering.py) for the
+[`test_board_ordering.py`](../tests/beads/test_board_ordering.py) for the
 full reasoning kept beside the code it concerns.
 
 ### P4 — Refresh: store before push (I4, obligation 2)
@@ -166,7 +166,7 @@ P6-shaped violation. Gating `pushes` this way reconstructs P12's scenario
 proves the earlier-decided value lands and a later store does not
 retroactively pre-empt it) — not a new one. See the `# --- P6 ---` comment
 block in
-[`test_board_ordering.py`](../tests/applets/test_board_ordering.py) for the
+[`test_board_ordering.py`](../tests/beads/test_board_ordering.py) for the
 full reasoning kept beside the code it concerns.
 
 ### P7 — The first placeholder still appears (liveness of the cold click)

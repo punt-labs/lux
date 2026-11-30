@@ -2,8 +2,8 @@
 
 The model describes empty-only headless lifetime (`--no-menu`). Subsequent
 operator-requested machine enablement/menu application lifetime is recorded in
-ADR-0008 and TERMINAL-LAUNCHER-RESULTS.md; it remains available without sessions
-and uses a parent-watched Hub helper. No supervised-app liveness proof is
+ADR-0008; it remains available without sessions and uses a parent-watched Hub
+helper. No supervised-app liveness proof is
 inferred from this original headless model.
 
 ## Lifetime arbitration

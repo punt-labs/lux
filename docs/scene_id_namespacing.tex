@@ -12,8 +12,7 @@
 % write to a given id.
 %
 % The operator required this model as an override of both the design author's
-% and the security reviewer's "not required" recommendation (Decision 4,
-% docs/architecture/scene-id-namespacing-design.md), given the project's
+% and the security reviewer's "not required" recommendation, given the project's
 % history of missed interleavings on DES-037/038. This model proves the
 % design's own "no new interleaving" argument by exhaustive search rather than
 % by taking it on the design's word: composition is a pure function of the
@@ -32,7 +31,7 @@
 % key entirely --- "composition omitted", the pre-DES-086 defect --- and the
 % identical goal check that is unreachable here becomes reachable there.
 %
-% Models the design in docs/architecture/scene-id-namespacing-design.md as
+% Models the scene-id namespacing design as
 % realised by src/punt_lux/hub/connection_scoped_id.py
 % (ConnectionScopedId.compose, the __post_init__ separator/blank guard) and
 % src/punt_lux/operations/scene_installer.py (the one choke point every scene

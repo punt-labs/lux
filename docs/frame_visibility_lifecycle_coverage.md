@@ -15,9 +15,9 @@ it.
 
 | Spec operation | Code |
 |---|---|
-| `PushNewFrame` | `FrameBook.ensure` (frame absent) + `SceneReplica.upsert_scene_in_frame` (`is_new`) |
-| `PushNewScene` | `FrameBook.ensure` (frame present) + `upsert_scene_in_frame` (`is_new`) |
-| `PushRepeat` | `upsert_scene_in_frame` (`not is_new`) |
+| `PushNewFrame` | `FrameBook.ensure` (frame absent) + `SceneReplica.handle_framed_scene` (`is_new`) |
+| `PushNewScene` | `FrameBook.ensure` (frame present) + `handle_framed_scene` (`is_new`) |
+| `PushRepeat` | `handle_framed_scene` (`not is_new`) |
 | `DisposeScene` | `SceneReplica.dismiss_framed_scene` (frame keeps other scenes) |
 | `DisposeFrame` | `dismiss_framed_scene` then `SceneReplica.dispose_frame` |
 | `RegisterEndHandler` | the client's end-handler registration for one frame |
