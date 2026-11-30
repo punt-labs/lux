@@ -188,45 +188,68 @@ JSON object; a refusal comes back as an error result, not an exception.
 
 ## Slash Commands
 
-A slash command is how you ask the agent. Most pass straight through to one
-MCP tool. The three marked *(skill)* take a description in plain words: the
-agent gathers the data and calls `scene_table` or `scene_dashboard` itself.
+You type a slash command in Claude Code to ask the agent for something. Most
+call one MCP tool with the operands you give. The three skills take a request
+in plain words instead: the agent gathers the data, lays it out, and calls the
+tools itself.
 
-```text
-/lux enable [project|local] | disable [project|local] | y | n
+### Setting Up
 
-/lux:scene.show <scene> <elements-json> [title=...] [layout=...]
-/lux:scene.table <scene> <columns-json> <rows-json> [filters=...] [detail=...]
-/lux:scene.update <scene> <patches-json>
-/lux:scene.clear <scene>
-/lux:scene.clear-all
-/lux:scene.inspect <scene> [want_geometry=true]
-/lux:scene.ls
-/lux:scene.beads                  (skill) the repository's issue board
-/lux:scene.dashboard <request>    (skill) metric cards, charts, and tables
-/lux:scene.data-explorer <request> (skill) filterable tables with detail panels
+| SLASH | DOES |
+|---|---|
+| `/lux` | Shows whether Lux is on for this checkout and whether your display preference is on. |
+| `/lux enable [local\|project]` | Turns Lux on for this checkout (`local`, the default) or for everyone in the repository (`project`). |
+| `/lux disable [local\|project]` | Turns Lux off in that scope. |
+| `/lux y`, `/lux n` | Turns your own display preference on or off. Changes nothing for the repository and starts or stops no service. |
 
-/lux:frame.remove <frame>
-/lux:menu.set <menus-json>
-/lux:menu.ls
-/lux:callback.pending
-/lux:session.ls
+### Asking for a View
 
-/lux:display.info
-/lux:display.screenshot
-/lux:event.ls [count]
-/lux:error.ls [count]
-/lux:ping
+| SLASH | DOES |
+|---|---|
+| `/lux:scene.beads` *(skill)* | Shows the repository's issue board: a table you can search and filter, with the selected issue's details below. |
+| `/lux:scene.dashboard <request>` *(skill)* | Builds a dashboard from your request, for example `/lux:scene.dashboard test results for the last five CI runs`: charts and a summary table. |
+| `/lux:scene.data-explorer <request>` *(skill)* | Builds a table you can search and filter, with a detail panel, from your request, for example `/lux:scene.data-explorer the largest files in this repo`. |
 
-/lux:topic.subscribe <topic>
-/lux:topic.unsubscribe <topic>
-/lux:topic.publish <topic> [<payload-json>]
-```
+### Showing and Changing Scenes Directly
 
-`/lux enable` and `/lux disable` use the same scopes as the CLI. `/lux y` and
-`/lux n` change only your display preference in the main checkout; they do
-not change repository integration or start or stop services. See
-[repository integration](user-guide.md#repository-integration).
+These take the JSON an MCP tool takes; they are for checking or demonstrating
+a specific layout.
+
+| SLASH | DOES |
+|---|---|
+| `/lux:scene.show <scene> <elements-json> [title=...] [layout=...]` | Shows the element tree as a scene, replacing any scene with that ID. |
+| `/lux:scene.table <scene> <columns-json> <rows-json> [filters=...] [detail=...]` | Shows a table with optional search and filters and a detail panel. |
+| `/lux:scene.update <scene> <patches-json>` | Changes or removes elements by ID without resending the scene. |
+| `/lux:scene.clear <scene>` | Removes one of your scenes and empties its frame. |
+| `/lux:scene.clear-all` | Removes every scene you own. |
+| `/lux:frame.remove <frame>` | Removes a frame and all of its scenes. |
+| `/lux:menu.set <menus-json>` | Replaces your session's own menus on the menu bar. |
+
+### Looking at What Is Shown
+
+| SLASH | DOES |
+|---|---|
+| `/lux:scene.ls` | Lists the scenes and frames the Hub holds. |
+| `/lux:scene.inspect <scene> [want_geometry=true]` | Shows the element tree of a scene you own; with `want_geometry=true`, also where each element was painted. |
+| `/lux:menu.ls` | Lists the menu bar and its items. |
+| `/lux:session.ls` | Lists the sessions connected to the Hub. |
+| `/lux:display.info` | Shows the window's backend, size, frame rate, process, and uptime. |
+| `/lux:display.screenshot` | Captures the window's next frame to a PNG and gives its path, so the agent can look at it. |
+| `/lux:event.ls [count]` | Lists recent clicks and value changes in the window. |
+| `/lux:error.ls [count]` | Lists recent errors and warnings from the window. |
+| `/lux:ping` | Measures the round trip to the window. |
+
+### Menu Clicks and Topics
+
+An agent cannot be interrupted, so clicks on its menu items and events on its
+topics wait in a queue until it reads them.
+
+| SLASH | DOES |
+|---|---|
+| `/lux:callback.pending` | Shows menu-entry clicks waiting for this session, without consuming them. |
+| `/lux:topic.subscribe <topic>` | Subscribes this session to an app topic; events then queue for it. |
+| `/lux:topic.unsubscribe <topic>` | Stops this session's subscription to a topic. |
+| `/lux:topic.publish <topic> [<payload-json>]` | Sends an event, with an optional JSON payload, to every subscriber of the topic. |
 
 ## Element Kinds
 
