@@ -1,9 +1,8 @@
 # ADR-0005: Measure the cell from the glyph advance, not `calc_text_size`
 
-- **Status:** Accepted (spike)
+- **Status:** Accepted
 - **Date:** 2026-11-15
-- **Evidence:** `spikes/terminal/STEP3.md` (found live by Jim);
-  `src/punt_lux/display/terminal/painter.py` (`CellGrid`)
+- **Evidence:** `src/punt_lux/display/terminal/painter.py` (`CellGrid`)
 
 ## Context
 
@@ -19,8 +18,8 @@ exact in the standalone demo, but not inside Lux:
 - ImGui drew text at 7.5 px per column, but the cursor and the start of each
   coloured run were placed every 8 px. That is 0.5 px of error per column.
 
-Jim saw both results: the cursor about 10 px to the right of where typing goes,
-and `ls -F` columns not lining up, so the font looked proportional.
+The visible results: the cursor lands about 10 px to the right of where typing
+goes, and `ls -F` columns do not line up, so the font looks proportional.
 
 ## Decision
 
@@ -33,9 +32,9 @@ and `ls -F` columns not lining up, so the font looked proportional.
 
 ## Consequences
 
-- Jim confirmed both problems gone.
-- Reproduced at scale 1.1: the glyph advance is 7.5, while `calc_text_size`
-  gives 8, 15, 23, 30… (rounded); the gap between the two is exactly the drift.
+- At scale 1.1 the glyph advance is 7.5, while `calc_text_size` gives 8, 15,
+  23, 30… (rounded); the gap between the two is exactly the drift. Measuring
+  the advance removes it.
 - Any font size or scale now lines up. That matters because font size is a user
   setting.
 - Each run is still one `add_text` call. With the grid on ImGui's own advance,

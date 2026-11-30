@@ -1,9 +1,9 @@
 # ADR-0004: Turn all input into bytes with Ghostty's own encoders
 
-- **Status:** Accepted (spike)
+- **Status:** Accepted
 - **Date:** 2026-11-15
-- **Evidence:** `spikes/terminal/STEP2.md` (15/15 live checks);
-  `src/punt_lux/display/terminal/input.py`, `keymap.py`, `selection.py`
+- **Evidence:** `src/punt_lux/display/terminal/input.py`, `keymap.py`,
+  `selection.py`
 
 ## Context
 
@@ -40,20 +40,20 @@ current modes.
 
 ## Consequences
 
-- **Verified live:**
+- Behaviour that follows:
   - Shell: typing, Ctrl-C, arrows (`cat -v` shows `^[[A`), paste, line wrap,
     resize.
   - vim: Shift keys, a mouse click moves the cursor, multi-line bracketed
     paste arrives intact.
   - top: `q` quits.
-- Encoder spot checks:
+- Encoder results:
   - Up is `\x1b[A`, and `\x1bOA` in application mode.
   - An SGR mouse click is `\x1b[<0;3;3M`.
   - Unbracketed paste turns newlines into CR and neutralises `ESC[201~`.
 - New protocols arrive with Ghostty upgrades; nothing here needs to change.
-- **Found live, and fixed:** ImGui's built-in Tab focus-cycling runs even
-  with keyboard navigation off, so Tab never reached the shell (no tab
-  completion). The terminal's child window now sets `no_nav_inputs`.
+- ImGui's built-in Tab focus-cycling runs even with keyboard navigation off,
+  so Tab would never reach the shell (no tab completion). The terminal's child
+  window sets `no_nav_inputs` to stop it.
 - **Open:** input-method composition (Chinese, Japanese) arrives only as
   committed text. The pre-edit (in-progress text) isn't shown.
 

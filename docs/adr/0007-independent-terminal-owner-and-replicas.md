@@ -1,27 +1,24 @@
 # ADR-0007: Independent terminal owner; Display holds replaceable replicas
 
-- **Status:** Accepted for `spike/terminal-ghostty`, not canonical Lux architecture.
-  The lazy-start operational policy below is superseded by
-  [ADR-0008](0008-machine-enabled-terminal-menu-launcher.md): machine enablement
-  controls the running owner and its Terminal menu registration.
+- **Status:** Accepted. The owner's start policy is
+  [ADR-0008](0008-machine-enabled-terminal-menu-launcher.md): the daemon is a
+  supervised service, and nothing starts it implicitly. How sessions are
+  created, identified and removed is DES-106.
 - **Date:** 2026-11-18
-- **Supersedes:** ADR-0006's Display-owned process lifetime and PTY pump. Its
-  `terminal` element/session naming decision remains.
-- **Evidence:** `spikes/terminal/STEP4-PLAN.md`, `STEP4-LIVE.md`,
-  `STEP4-PERFORMANCE.md`; `docs/pty_{attach,child,peer,credit,daemon}.tex` and
-  their coverage reports; `tests/pty/` and `tests/wire/stream/`.
+- **Evidence:** `docs/pty_{attach,child,peer,credit,daemon}.tex` and their
+  coverage reports; `src/punt_lux/pty/`, `src/punt_lux/terminal/`;
+  `tests/pty/` and `tests/wire/stream/`.
 
 ## Context
 
 A shell must survive Display restart, crash and upgrade. Display ownership
 cannot satisfy that goal. Owning PTYs in the Hub would merely move the
-failure boundary to Hub restart. Relaying terminal traffic through the Hub
-does not require it to own the PTYs: production uses that relay, while this
-spike's direct Display connection is only its latency baseline.
+failure boundary to Hub restart. The Display
+reads terminal bytes straight from the owner over a local socket; the Hub
+carries the scene that names the session, not the stream.
 
-The bounded task is local terminal lifetime separation, not a merger of Lux,
-Vox or biff, a distributed blackboard, a remote transport or an agent API.
-Exploratory architecture HTML/design notes are not authority for this decision.
+The scope is local terminal lifetime separation, not a merger of Lux, Vox or
+biff, a distributed blackboard, a remote transport or an agent API.
 
 ## Decision
 
@@ -31,16 +28,20 @@ Exploratory architecture HTML/design notes are not authority for this decision.
   authoritative Ghostty terminals. The default endpoint is per user. Explicit
   short socket paths permit isolated test instances, not multiple owners of
   the same endpoint.
-- In the latency baseline, Display attaches directly over a Unix socket. It owns
+- The Display attaches directly to `luxd-pty` over its Unix socket
+  (`display/terminal/remote_pool.py`, `terminal/connection.py`). It owns
   replaceable native screen replicas and render/input resources, never the
-  programs. Production terminal bytes and input go through the Hub between
-  Display and `luxd-pty`; that relay is not implemented here. The baseline Hub
-  still stores and replicates the element that names the session.
+  programs. The Hub stores and replicates the element that names the session;
+  it does not carry terminal bytes or input.
 - The daemon parses output even with no viewers. Only the authoritative parser
   answers automatic program queries; replicas do not duplicate those replies.
-- Named sessions start once. A conflicting explicit command is refused by the
-  daemon. A program that exits retains its screen/exit status and never respawns
-  because an element is repainted or a Display reconnects.
+- Only a `new` request creates a session, and its id has the form
+  `t<boot>.<n>` (DES-106). `attach` resumes a running session and never starts
+  a program, so repainting an element or reconnecting a Display cannot respawn
+  a shell.
+- When a program exits, every viewer is sent CLOSE and the session is removed
+  (`session_roster.py`); a finished session whose viewer never acknowledges is
+  abandoned after a grace period.
 - Viewer close/detach and scene removal do not imply kill. Explicit session kill
   or daemon shutdown terminates held processes with bounded cleanup/reaping.
   Display crash survival does **not** imply daemon crash/upgrade survival.
@@ -48,7 +49,8 @@ Exploratory architecture HTML/design notes are not authority for this decision.
 ### Attach and flow
 
 - Normal attach requires matching wire generation and Ghostty snapshot version.
-  The current wire generation is three; failure replies identify retryable
+  The current wire generation is `WIRE_VERSION` 4
+  (`wire/stream/control.py`); failure replies identify retryable
   operation faults separately from permanently invalid requests. A binary native snapshot carries both
   screens, bounded history and parser continuation. Its cut precedes all live
   tail bytes sent to that viewer.
@@ -66,8 +68,8 @@ Exploratory architecture HTML/design notes are not authority for this decision.
   a window without deadlock.
 - Unsent tail is bounded at 4 MiB. Overflow drops only unsent backlog and
   requests a fresh snapshot. Old in-flight debt survives reset. An unfinished
-  initial snapshot is not restarted by every output burst. Wire-v2
-  SNAPSHOT_START marks repaint/resize replacement metadata.
+  initial snapshot is not restarted by every output burst. SNAPSHOT_START
+  marks repaint/resize replacement metadata.
 - Multiple viewers share one process. The last viewer to type or request a
   resize sets the grid; all viewers receive authoritative size/snapshot state.
   Passive geometry preserves its desired grid and does not fight the active
@@ -76,12 +78,10 @@ Exploratory architecture HTML/design notes are not authority for this decision.
   pumps are byte/time bounded. A socket send coalesces at most 64 KiB of ordered
   frames, preserving partial-send tails and avoiding one tiny ACK per pump.
 
-### Lazy start and lifecycle
+### Start and lifecycle
 
-- First use starts a missing owner with the current interpreter, an argument
-  vector, posix_spawn/setsid and detached stdio. Display does not wait for
-  startup and never kills the owner on close. Startup children are polled with
-  WNOHANG, not a blocking wait; retries are bounded by a cooldown.
+- The owner is a supervised service (ADR-0008). Nothing starts it implicitly:
+  the Display neither starts it nor kills it on close.
 - A nonblocking lifetime flock precedes stale cleanup, bind and listen. It is
   retained through endpoint/session cleanup; the kernel releases it on crash.
   The reusable lock inode is never unlinked, avoiding old/new-inode split locks.
@@ -89,65 +89,50 @@ Exploratory architecture HTML/design notes are not authority for this decision.
   establish the local boundary. Stale cleanup removes only an owned refused
   socket with unchanged device/inode. Live listeners, symlinks and non-socket
   nodes are not silently removed. Other connection errors do not authorize unlink.
-- An empty owner exits after a continuous 30-second interval with no clients
-  **and no sessions**. Retained exited screens count as sessions until killed.
-  The socket is transient; private reusable lock/log files intentionally remain.
-  The early plan's literal “no file remains” is superseded by this inode-safe
-  runtime-state policy, not claimed as a completed zero-file cleanup result.
+- The supervised service runs until stopped. A headless owner started with
+  `--no-menu` exits after a continuous 30-second interval with no clients
+  **and no sessions**; exited sessions are removed, so they never hold it up.
+  The socket is transient; private reusable lock/log files intentionally remain
+  (inode-safe runtime state, not a zero-file cleanup).
 - Programs get HOME/USER/LOGNAME/SHELL from the user database and exclude
   Display-only runtime variables. An isolated Display HOME does not become a
   shell's login home.
 
 ### Security and resource scope
 
-Same UID is shell authority for this spike. It is not an agent capability,
+Same UID is shell authority. It is not an agent capability,
 consent check, per-room authorization, signed remote protocol or sandbox.
-Rendering a terminal command starts a program; product adoption must review
-who can cause that rendering and what namespace/lifetime policy applies.
-Do not infer consent merely from the daemon socket's UID check.
+A `new` request starts a program, so who may send one is a security
+question; do not infer consent merely from the daemon socket's UID check.
 
 The service caps sessions/peers and wire buffers. Native history is 10,000
 lines and encoded snapshots are capped at 16 MiB. These bounds are not a
 complete per-user memory budget, soak proof or log-rotation policy.
 
-## Consequences and measured limits
+## Consequences
 
-- Actual macOS windows demonstrate lazy start and visible restoration after
-  Display SIGKILL/restart. PID-selected screenshots and OCR verify the marker
-  after Hub replay; PID persistence alone is not repaint proof.
-- Direct-path replica warm attach median/p95 was 5.013/5.276 ms (10 samples).
-  Cold startup was 1,126.099 ms and includes the pool retry interval.
-- Bounded wire batching improved measured flooded-input p95 from 279.429 to
-  70.034 ms. Flooded input remains slower than quiet input. These finite local
-  observations do not establish maximum throughput or sub-50 ms flood latency.
-- The actual Hub/Display ping path remains responsive during the measured
-  paced burst. Ping is not keyboard-to-pixel or GPU FPS measurement.
+- A shell survives Display restart and SIGKILL: a restarted Display attaches by
+  id and receives a snapshot of the screen, bounded history and parser state.
+- A native snapshot attach is one local socket round trip once the connection
+  is up; the first attach also waits out the pool's retry interval.
+- Bounded wire batching keeps input latency low during output floods, but input
+  during a flood is slower than quiet input. The daemon's throughput ceiling is
+  not established.
 - Formal models check bounded attach, child ownership, peer authorization,
   credit/reset and claim/idle safety; deliberate mutations find violations.
   They do not prove native fidelity, scheduler fairness, OS behavior or absence
   of leaks over an unbounded run. Coverage reports state those gaps.
-- Focused automated checks, strict whole-repository typing/lint and all quality
-  ratchets pass without threshold relaxation or added source suppressions.
-  Broader macOS tests remain intentionally unrun under the operator constraint.
-  This is not an assertion that the branch is merge-ready.
 
 ## Alternatives considered
 
 - **Keep the program in Display:** cannot survive its crash; rejected.
 - **Move it into Hub:** couples program lifetime to Hub and expands scope;
-  rejected for this step.
-- **Route bytes through Hub:** required for production; not implemented by this
-  latency baseline. NATS/remote transport remains outside this spike's scope.
+  rejected.
+- **Route bytes through Hub:** would add a hop to every keystroke and frame;
+  the Display connects directly instead.
 - **Unbounded output queues or dropping bytes without reset:** memory growth or
   invalid replica state; rejected in favor of credit and authoritative repaint.
 - **ANSI repaint as complete persistence:** loses history/continuation and other
   native state; rejected as the normal matching-version attach path.
 - **Rust daemon first:** no evidence requires the rewrite. Python orchestration
-  plus native Ghostty remains the implementation; measurements constrain claims.
-
-## Adoption prerequisites
-
-See `spikes/terminal/STEP4-REVIEW.md` for the acceptance ledger, known limits,
-review findings and outstanding merge checks. No PR, rebase into main or merge
-is authorized by this ADR. Canonical Lux decisions still require DES entries
-and operator approval if this work is adopted.
+  plus native Ghostty remains the implementation.
