@@ -115,7 +115,7 @@ Type the `punt-labs/tap/` prefix: `brew install lux` installs a different progra
 - **Content is held while no window is connected** --- the Hub never starts or stops the window; while none is connected it holds new content, retries with backoff, and sends everything when a window connects; `lux display link` reports the link state
 - **Themes** --- 17 built-in themes, chosen by the user from the window's Settings menu; agents can read the active theme with `display_theme_get` but cannot change it
 - **Applets** --- other programs hold a connection to the Hub, own menu entries, and describe whole interfaces as element trees that Lux draws; the vox music player and voice panel and the z-spec tutorial browser are applets
-- **Terminals** *(experimental)* --- `lux terminal install` adds a **New terminal** menu entry that opens a shell in its own window
+- **Terminals** --- `lux terminal install` adds a **New terminal** menu entry that opens a shell in its own window
 - **Smoothness readout** --- `lux display perf` reports frame times, slow frames, the share of time at or under 20 ms per frame, and frames per second for the last minute
 
 ## What It Looks Like
@@ -271,7 +271,7 @@ Most commands take the form `lux <noun> <verb>` and use the same names as the MC
 | `lux display start`, `stop`, `restart`, `status` | Control and report on the window service |
 | `lux display doctor` | Find legacy registrations and port conflicts; `--fix` repairs them |
 | `lux display serve` | Run the window in the foreground (the service runs the same entry point) |
-| `lux terminal install`, `uninstall` | Register or remove the terminal service on this machine *(experimental)* |
+| `lux terminal install`, `uninstall` | Register or remove the terminal service on this machine |
 | `lux terminal restart`, `status` | Restart the terminal service (this ends its shells), or report its state |
 
 The installer runs `lux display install` for you. On macOS the window gets a Dock icon. `lux display restart` waits until the new window process answers the Hub and stays up for three seconds; the [user guide](docs/user-guide.md#service-restarts) describes the checks and what a failure reports.
@@ -301,7 +301,7 @@ refreshing the pinned guide and recording a team opt-out.
 
 Python applications drive the Hub through `LuxClient`, a typed async client for `luxd`'s REST API. It applies the same validation and identity handling as the CLI and does not need the `[display]` extra. Long-running apps add `LuxHubClient` to receive menu clicks and topic events over a persistent connection. The [Python Library Guide](docs/library.md) has working examples.
 
-## Terminals (Experimental)
+## Terminals
 
 Lux can host shells in its window. A per-machine service, `luxd-pty`, owns the
 shells; you choose which machines run it, and nothing starts it on a machine by
