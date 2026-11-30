@@ -184,7 +184,7 @@ This separation means: protocol bugs break agents. Rendering bugs break the disp
 
 - **`luxd-display`** — ImGui renderer. Receives element objects from the Hub, wraps handlers with `remote_dispatch`, renders every frame. Native dependencies (`imgui-bundle`, `numpy`, `Pillow`) live here behind the `[display]` optional extra.
 - **`luxd-hub`** — Session hub. Fronts everything through the typed `Operations` facade (`operations/`); stores authoritative scenes in `HubDisplay`, menus in `HubMenuRegistry`, and sessions in `HubClientRegistry`; serves MCP (streamable HTTP) and REST (FastAPI, same port) as thin adapter surfaces; pushes replicas to the display via the HubReplicator; receives and dispatches remote handler invocations from display clicks. The CLI is a third thin client over REST (`LuxClient`). The plugin's MCP config connects directly to `http://127.0.0.1:8430/mcp` — no per-session process in the tool path.
-- **Lux applets** — standalone programs on the library client (REST + the WebSocket listen leg) that own menu entries and service clicks (DES-063). Species: machine-global daemon (vox's music player, in the vox repo), session-bound applet (`lux-beads`, spawned by the plugin's session-start hook, parent-pid watch, dies with the session), on-demand renderer (z-spec). Bundled applets live in `packages/punt-lux-client/src/punt_lux/applets/` (the beads applet's code is in `src/punt_lux/beads/`); each Punt Labs tool ships its own applet in its own repo.
+- **Lux applets** — standalone programs on the library client (REST + the WebSocket listen leg) that own menu entries and service clicks (DES-063). Species: machine-global daemon (vox's music player, in the vox repo), session-bound applet (`lux-beads`, spawned by the plugin's session-start hook, parent-pid watch, dies with the session), on-demand renderer (z-spec). Applet support code (`AppletLeg`, `SessionWatch`) lives in `packages/punt-lux-client/src/punt_lux/applets/`; the one bundled applet, `lux-beads`, lives in `src/punt_lux/beads/`. Each Punt Labs tool ships its own applet in its own repo.
 
 This is the rewrite target, documented in
 `docs/architecture/target/target.md`,
@@ -215,7 +215,7 @@ re-dispatch.
 | `display/replica/` | The Display's replica of what the Hub sent: `SceneReplica` (scene state, frame composition), `FrameBook`, `WidgetStateStore`, `MenuReplica` (the replicated menu state both menu surfaces render) |
 | `display/texture_cache.py` | Image texture upload with bounded LRU eviction (`TextureLru`) and a coupled data-key memo |
 | `display/idle_screen.py` | Idle splash when no scene is active |
-| `wire/model/elements/*.py` | JSON element types, all on the Element-ABC path — one module per kind with a sibling codec; `AbcKindNames` lists every kind |
+| `wire/model/elements/*.py` | JSON element types, all on the Element-ABC path — one module per kind, each with a sibling `<kind>_codec.py` except `terminal`, whose codec is in `terminal.py`; `AbcKindNames` lists every kind |
 | `wire/model/messages/*.py` | Wire message types across modules: lifecycle, scene, menu, introspect, `observer` (Agent Subscribe), `remote_invocation` (D21 `RemoteEventHandlerInvocation`), registry |
 | `operations/` | Hub-owned `Operations` facade, `HubPorts`, and concern classes; public request/result values live in `wire/operations/` |
 | `wire/operations/`, `wire/ops/` | Public operation requests/results and per-family operation Protocols, shared by SDK and commands without loading the Hub |

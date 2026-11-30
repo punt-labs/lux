@@ -6,7 +6,7 @@
 |------|--------|------------|---------|----------------|
 | 1 — Unit | *(none)* | yes | `make test` | Protocol serialization, scene management, element builders, widget state, display client |
 | 2 — Integration | `@pytest.mark.integration` | yes (blocking) | `make test-integration` | Socket IPC, cross-component state, multi-element scenes, the tests/e2e/ business-event-loop harness |
-| 3 — E2E | `@pytest.mark.e2e` | yes (macOS job, `e2e and not gui`) | `make test-e2e` | CLI args, process lifecycle, wire protocol end-to-end, with no window |
+| 3 — E2E | `@pytest.mark.e2e` | yes (macOS job, `e2e and not gui`) | `make test-e2e` | CLI args, process lifecycle, the launchd install path, wire protocol end-to-end; no test opens its own window |
 | 3 — E2E, window | `@pytest.mark.e2e` and `@pytest.mark.gui` | no | `make test-e2e-gui` | Tests that spawn a real ImGui window |
 | 4 — Visual | manual | no | `lux display screenshot`, read the PNG | ImGui rendering correctness — needs a running display, read back from the capture |
 | Slow — Timing | `@pytest.mark.slow` | yes (non-blocking) | `make test-slow` | Latency/frame-budget smokes whose absolute wall-clock bound tracks machine load |
@@ -17,7 +17,7 @@
 are all opt-in — a machine-sensitive timing assertion can never fail the serial
 gate.
 
-CI runs tiers 1 and 2 as separate jobs in `.github/workflows/test.yml`. The
+CI runs tiers 1, 2 and 3 as separate jobs in `.github/workflows/test.yml`. The
 `test` job runs the unit gate; the `integration` job runs `make test-integration`
 (`pytest -m integration`, including the tests/e2e/ business-event-loop harness)
 as a **blocking** check on the same `ubuntu-latest` runner. The `e2e-macos` job runs `make test-e2e` on a macOS runner, where the real
@@ -33,7 +33,7 @@ locally.
 ```bash
 make test                                           # tier 1 (unit), standard gate
 make test-integration                               # tier 2 only
-make test-e2e                                       # tier 3, no GUI window needed
+make test-e2e                                       # tier 3 without gui tests; on macOS it reinstalls and restarts the live Hub and Display
 make test-e2e-gui                                   # tier 3 tests that open a real window
 make test-slow                                      # slow / timing-sensitive class only
 make coverage                                       # tier 1 with HTML report in htmlcov/
@@ -210,9 +210,8 @@ byte-identical to a real click's; only the GLFW pixel hit-test is deferred.
 Query `scene_inspect` and assert, without looking at pixels, that
 `resolved_props` reads back the element's state including defaults. This is how
 an element is verified programmatically rather than by eyeballing the window.
-Note: Hub-authoritative post-interaction state is a Batch-2 concern — the
-display-side query reads the display snapshot, not luxd's `HubDisplay`, so do not
-assert Hub authority from the display side.
+`scene_inspect` reads luxd's authoritative `HubDisplay`, not the Display's
+replica; to check what the Display holds, use `display_state_get`.
 
 ### Level 6 — Live visual confirmation (tier 4, required for rendering)
 
@@ -253,11 +252,12 @@ counterpart.
 
 ## Characterization tests
 
-The `tests/characterization/` package pins each MCP tool's response. Every MCP
-tool defined in `src/punt_lux/tools/` (`read_tools.py`, `write_tools.py`,
-`composite_tools.py`, `display_write_tools.py`, `subscribe_tools.py`,
-`repo_tools.py`, `service_tools.py`) has at least one captured input/response
-snapshot in `tests/characterization/snapshots/`. Replaying the corpus verifies
+The `tests/characterization/` package pins each text-response MCP tool's
+output. Every tool exported from `punt_lux.tools.__all__`, plus the
+`repo_tools.py` tools, has at least one captured input/response snapshot in
+`tests/characterization/snapshots/`. Tools that return a typed model
+(`STRUCTURED_TOOLS` in `test_parity.py`) are covered by `tests/operations/`
+instead. Replaying the corpus verifies
 byte-identical output.
 
 **Run the gate**:
@@ -311,8 +311,9 @@ reviewers compare against.
 **Adding a new tool to the corpus**: append a `Scenario(name=..., tool=...,
 inputs=..., setup=...)` to the relevant category in `build_corpus.py`,
 then `make snapshot-record` and `make snapshot-parity`. Coverage is
-audited by checking that every name in `punt_lux.tools.__all__` (minus
-`mcp`) has at least one snapshot whose `tool` field matches.
+audited by checking that every name in `punt_lux.tools.__all__` and in
+`ToolExerciser.repository_tools()`, minus `mcp` and `STRUCTURED_TOOLS`, has at
+least one snapshot whose `tool` field matches.
 
 ## Visual testing
 
