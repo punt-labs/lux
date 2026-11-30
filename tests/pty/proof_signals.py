@@ -11,7 +11,9 @@ from typing import Self
 class ProofSignals:
     _cleanup: Callable[[], None]
     _closed: bool
-    _previous: dict[signal.Signals, Callable[[int, FrameType | None], object] | int | None]
+    _previous: dict[
+        signal.Signals, Callable[[int, FrameType | None], object] | int | None
+    ]
 
     def __new__(cls, cleanup: Callable[[], None]) -> Self:
         self = super().__new__(cls)

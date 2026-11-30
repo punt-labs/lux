@@ -1,6 +1,6 @@
 """Structural guard: the Hub never spawns or controls the display process.
 
-Demand-driven presence (display-presence-demand-driven.md §4): the Hub only
+Demand-driven presence: the Hub only
 dials, holds content, and retries. Service lifecycle -- installing, starting,
 stopping the display's launchd/systemd unit -- is the display's own concern,
 never the Hub's. This grep-provable test pins that boundary so a future

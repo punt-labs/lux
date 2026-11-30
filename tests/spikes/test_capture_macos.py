@@ -1,8 +1,7 @@
-"""Evidence-integrity tests for spikes/terminal/capture_macos.py (no display needed).
+"""Evidence-integrity tests for tests/spikes/capture_macos.py (no display needed).
 
-The terminal spike's external window capture: the spike scripts locate and raise
-the Display window by PID, which the in-process ``lux display screenshot`` does
-not do, so the helper and these tests live on with the spike.
+The external window capture locates and raises the Display window by PID, which
+the in-process ``lux display screenshot`` does not do.
 """
 
 from __future__ import annotations
@@ -16,12 +15,7 @@ from typing import Any
 import pytest
 from PIL import Image
 
-_SCRIPT = (
-    Path(__file__).resolve().parent.parent.parent
-    / "spikes"
-    / "terminal"
-    / "capture_macos.py"
-)
+_SCRIPT = Path(__file__).resolve().parent / "capture_macos.py"
 _spec = importlib.util.spec_from_file_location("capture_macos", _SCRIPT)
 assert _spec is not None and _spec.loader is not None
 sm: Any = importlib.util.module_from_spec(_spec)

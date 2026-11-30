@@ -20,33 +20,19 @@ _SWEPT_DIRS = ("src", "tests", "scripts", "docs")
 # names the retired string in its own docstring and grep argument, so it is
 # exempt from its own sweep for the identical reason.
 #
-# - library-client-encapsulation.md is the design record for this exact
-#   rename; its rationale narrates the retired name throughout ("renamed
-#   from LuxRestClient", "today's LuxRestClient import" in a
-#   rejected-alternative). Substituting it out would corrupt sentences that
-#   are about the name.
 # - library.md's migration table maps each removed LuxRestClient method
 #   to its LuxClient replacement -- exactly the guard's own subject
 #   matter, not a regression of it.
-# - system.tex, client-identity.md, one-code-path.md, and
-#   client-surface-parity-design.md are historical architecture records
-#   that predate this migration and describe the codebase as it stood
-#   when written; rewriting their prose is out of this bead's scope
-#   (docs/README.md lists them as "current" and "delivered" records
-#   respectively, not concept docs, but neither is generated code this
-#   bead owns).
+# - system.tex describes the architecture across the migration and names
+#   the retired client where it explains the change.
 _EXEMPT_FILES = frozenset(
     {
         Path(__file__),
         *(
             _REPO_ROOT / "docs" / rel
             for rel in (
-                "architecture/library-client-encapsulation.md",
                 "library.md",
                 "architecture/system.tex",
-                "architecture/client-identity.md",
-                "architecture/one-code-path.md",
-                "architecture/client-surface-parity-design.md",
             )
         ),
     }

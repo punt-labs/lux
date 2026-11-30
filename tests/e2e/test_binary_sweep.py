@@ -7,7 +7,7 @@ scratch symlink shaped like ``~/.local/bin/luxd``, but pointed at a
 disposable file planted inside the REAL punt-lux uv tool directory this
 machine reports -- proving the sweep correctly recognizes and removes its
 own shim end to end. Never touches the operator's real
-``~/.local/bin/luxd`` (docs/architecture/binary-rename-migration.md §8.2).
+``~/.local/bin/luxd``.
 
 Run via ``make test-e2e`` -- excluded from the default ``make test`` gate.
 """

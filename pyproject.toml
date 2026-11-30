@@ -169,9 +169,7 @@ stateless-values = "any"
 [tool.ruff]
 line-length = 88
 target-version = "py313"
-# Spike directories are self-contained uv projects with their own pyproject.toml;
-# they should not be linted by the main project's ruff config.
-extend-exclude = ["spikes/", ".claude"]
+extend-exclude = [".claude"]
 
 [tool.ruff.lint]
 select = [

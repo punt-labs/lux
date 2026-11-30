@@ -1225,7 +1225,7 @@ def test_a_recovered_cycle_backs_off_and_a_clean_cycle_resets(
     assert repl._backoff == _BASE_BACKOFF_SECONDS
 
 
-# -- demand-driven display linkage (display-presence-demand-driven.md) ------
+# -- demand-driven display linkage ------
 
 
 def test_a_dial_failure_drives_the_disconnected_branch_not_the_wedged_backoff(
@@ -1626,7 +1626,7 @@ def test_restarting_a_stopped_replicator_raises() -> None:
         repl.start()
 
 
-# -- crash-loop quarantine (display-crash-quarantine.md) --------------------
+# -- crash-loop quarantine --------------------
 
 
 def _wait_until(predicate: Callable[[], bool], timeout: float = 3.0) -> bool:

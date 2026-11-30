@@ -1,5 +1,5 @@
 """DisconnectedRetry — the paced, logged wait HubReplicator's disconnected
-branch delegates to (display-presence-demand-driven.md §6.2, §6.3, §6.5)."""
+branch delegates to."""
 
 from __future__ import annotations
 

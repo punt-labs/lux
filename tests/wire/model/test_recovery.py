@@ -12,7 +12,7 @@ when the batch itself did. ``recover`` no longer enumerates live scenes itself
 tests verify it calls ``asks()`` right after ``drop()`` — the one connect-success
 hook — and re-queues only the failed batch's own scenes on top.
 
-Also covers the crash-quarantine wiring (display-crash-quarantine.md): ``recover``
+Also covers the crash-quarantine wiring: ``recover``
 charges the deaths on record to their own dials' ledgers through a real
 ``CrashAttribution`` before healing, and paces a wedged respawn through a real
 ``RespawnBackoff`` — both against a fake port and a settable clock, so pacing and
