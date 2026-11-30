@@ -162,9 +162,13 @@ def test_make_restart_restarts_pty_and_surfaces_failure(
         check=False,
     )
 
-    expected = ["hub restart", "display restart", probe]
+    # luxd-pty restarts first so no Display ever talks to an older daemon; a
+    # failed pty step stops the recipe before the Hub and Display restart.
+    expected = [probe]
     if running and installed:
         expected.append(restart)
+    if not error:
+        expected += ["hub restart", "display restart"]
     assert calls.read_text().splitlines() == expected
     if error:
         assert result.returncode != 0

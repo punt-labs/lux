@@ -171,10 +171,10 @@ install: build ## Build and install locally (with display extras)
 		--with "$$(ls dist/punt_service-*.whl)" \
 		"$$(ls dist/punt_lux-*.whl)[display]"
 
-restart: install ## Install + restart Hub, Display, and a running luxd-pty (ends its terminal sessions)
+restart: install ## Install + restart a running luxd-pty first, then the Hub and Display (ends terminal sessions)
+	@uv run --locked --extra display python scripts/restart_terminal.py || { echo "error: luxd-pty restart step failed — see output above" >&2; exit 1; }
 	@lux hub restart || { echo "error: 'lux hub restart' failed — see output above" >&2; exit 1; }
 	@lux display restart || { echo "error: 'lux display restart' failed — see output above" >&2; exit 1; }
-	@uv run --locked --extra display python scripts/restart_terminal.py || { echo "error: luxd-pty restart step failed — see output above" >&2; exit 1; }
 
 reload: install ## Install + restart luxd only (display keeps running)
 	@lux hub restart || { echo "error: 'lux hub restart' failed — see output above" >&2; exit 1; }

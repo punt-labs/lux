@@ -11,10 +11,9 @@ from typing import Self
 
 from punt_lux.kernel.credentials import PeerCredentials
 from punt_lux.pty.peer import Peer
-from punt_lux.terminal.snapshot import snapshot_version
-from punt_lux.wire.stream.control import WIRE_VERSION, ControlCodec, ControlRequest
+from punt_lux.terminal.hello_versions import HelloVersions
+from punt_lux.wire.stream.control import ControlCodec, ControlRequest
 from punt_lux.wire.stream.frames import Frame, FrameError, FrameKind
-from punt_lux.wire.stream.hello import HelloRequest
 from punt_lux.wire.stream.replies import FailureReply, ReplyCodec, SuccessReply
 
 SOCKET_ENVIRONMENT = "LUX_PTY_SOCKET"  # the daemon exports it in PtyServer
@@ -74,7 +73,7 @@ class DaemonExchange:
             sock.connect(str(self._path))
             PeerCredentials.require_same_user(sock)
             peer = Peer(sock)
-            self._converse(peer, HelloRequest(1, WIRE_VERSION, snapshot_version()))
+            self._converse(peer, HelloVersions.current().hello(1))
         except BaseException:
             sock.close()
             raise

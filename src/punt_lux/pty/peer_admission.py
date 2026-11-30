@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self
 
-from punt_lux.terminal.snapshot import snapshot_version
-from punt_lux.wire.stream.control import WIRE_VERSION
+from punt_lux.terminal.hello_versions import HelloVersions
 
 if TYPE_CHECKING:
     from punt_lux.pty.peer import Peer
@@ -15,18 +14,17 @@ if TYPE_CHECKING:
 class PeerAdmission:
     """Admit a peer on a matching hello and refuse requests from one that skipped it."""
 
-    _wire: int
-    _snapshot: str
+    _versions: HelloVersions
 
-    def __new__(cls, wire: int, snapshot: str) -> Self:
+    def __new__(cls, versions: HelloVersions) -> Self:
         self = super().__new__(cls)
-        self._wire, self._snapshot = wire, snapshot
+        self._versions = versions
         return self
 
     @classmethod
     def current(cls) -> Self:
         """Admit peers that speak this build's versions."""
-        return cls(WIRE_VERSION, snapshot_version())
+        return cls(HelloVersions.current())
 
     def admit(self, peer: Peer, hello: HelloRequest) -> dict[str, object]:
         """Mark ``peer`` ready and return the hello reply body.
@@ -34,10 +32,12 @@ class PeerAdmission:
         Raises:
             ValueError: The hello names other wire or snapshot versions.
         """
-        if (hello.version, hello.snapshot_version) != (self._wire, self._snapshot):
-            raise ValueError("wire/model/snapshot mismatch; restart client and daemon")
+        self._versions.require_peer(HelloVersions.of_hello(hello))
         peer.mark_ready()
-        return {"version": self._wire, "snapshot_version": self._snapshot}
+        return {
+            "version": self._versions.wire,
+            "snapshot_version": self._versions.snapshot,
+        }
 
     def require_ready(self, peer: Peer) -> None:
         """Refuse a session request from a peer that has not been admitted."""

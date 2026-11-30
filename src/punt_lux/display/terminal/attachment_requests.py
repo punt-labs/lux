@@ -10,10 +10,9 @@ from punt_lux.display.terminal.cancelled_attaches import CancelledAttaches
 from punt_lux.display.terminal.remote import RemoteSession
 from punt_lux.display.terminal.remote_phase import RemotePhase
 from punt_lux.display.terminal.retry_schedule import RetrySchedule
-from punt_lux.terminal.snapshot import snapshot_version
-from punt_lux.wire.stream.control import WIRE_VERSION, ControlCodec
+from punt_lux.terminal.hello_versions import HelloVersions
+from punt_lux.wire.stream.control import ControlCodec
 from punt_lux.wire.stream.frames import Frame, FrameKind
-from punt_lux.wire.stream.hello import HelloRequest
 from punt_lux.wire.stream.replies import FailureReply, ReplyCodec
 
 
@@ -43,7 +42,7 @@ class AttachmentRequests:
 
     def hello(self, request_id: int) -> None:
         self._hello_id = request_id
-        request = HelloRequest(request_id, WIRE_VERSION, snapshot_version())
+        request = HelloVersions.current().hello(request_id)
         self._send(Frame(0, FrameKind.DATA, ControlCodec.encode(request)))
 
     def attach(self, request_id: int, session: RemoteSession) -> None:
