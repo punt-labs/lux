@@ -9,17 +9,16 @@ from pathlib import Path
 from typing import Self
 
 from punt_lux.display.terminal.hello_refused_error import HelloRefusedError
-from punt_lux.display.terminal.remote import RemoteSession
+from punt_lux.display.terminal.remote import STATUS_LIMIT, RemoteSession
 from punt_lux.display.terminal.remote_phase import RemotePhase
 from punt_lux.kernel.first_report import FirstReport
 from punt_lux.terminal.connection import TerminalConnection
-from punt_lux.terminal.hello_versions import HelloVersions
+from punt_lux.terminal.peer_text import PeerText
 
 logger = logging.getLogger(__name__)
 
 RECONNECT_S = 1.0
 REFUSAL_RETRY_S = 30.0
-REASON_LIMIT = 300  # the daemon's refusal names both version pairs
 
 
 class RedialPolicy:
@@ -67,16 +66,17 @@ class RedialPolicy:
         other failure schedules a quick redial.
         """
         if isinstance(error, HelloRefusedError):
-            reason = HelloVersions.clip(str(error), REASON_LIMIT)
-            self._refuse(reason, sessions)
-            return reason
-        message = HelloVersions.clip(f"{self._path}: {error}", REASON_LIMIT)
-        self._first.report(message, "terminal daemon connection: %s", message)
+            self._refuse(str(error), sessions)
+            return str(error)
+        message = f"{self._path}: {error}"
+        shown = PeerText(message).clipped(STATUS_LIMIT)
+        self._first.report(shown, "terminal daemon connection: %s", shown)
         self._retry_at = time.monotonic() + RECONNECT_S
         return message
 
     def _refuse(self, reason: str, sessions: Iterable[RemoteSession]) -> None:
-        self._first.report(reason, "terminal daemon refused the hello: %s", reason)
+        shown = PeerText(reason).clipped(STATUS_LIMIT)
+        self._first.report(shown, "terminal daemon refused the hello: %s", shown)
         self._refused = tuple(
             s
             for s in sessions

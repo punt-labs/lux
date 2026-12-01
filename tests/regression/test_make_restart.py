@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import platform
 import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -282,3 +284,47 @@ def test_make_restart_names_the_marker_it_refuses_on(
     assert run.result.returncode != 0
     assert "from outside a Lux terminal" in run.result.stderr
     assert "LUX_IN_TERMINAL" in run.result.stderr
+
+
+def test_make_restart_refuses_in_a_shell_that_holds_the_supervised_socket(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A shell from a daemon started before the marker existed has no marker."""
+    # The harness entry point roots the supervised daemon under the home directory.
+    own_socket = tmp_path / "alternate-lux-root" / "pty" / "luxd-pty.sock"
+    run = _run_make_restart(
+        tmp_path, monkeypatch, extra_env={"LUX_PTY_SOCKET": str(own_socket)}
+    )
+    assert run.called == []
+    assert run.result.returncode != 0
+    assert "from outside a Lux terminal" in run.result.stderr
+
+
+def test_make_restart_keeps_working_with_an_override_elsewhere(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = _run_make_restart(
+        tmp_path, monkeypatch, extra_env={"LUX_PTY_SOCKET": str(tmp_path / "x.sock")}
+    )
+    assert "from outside a Lux terminal" not in run.result.stderr
+
+
+def _restart_terminal_module() -> ModuleType:
+    spec = importlib.util.spec_from_file_location(
+        "restart_terminal_under_test", _REPO_ROOT / "scripts" / "restart_terminal.py"
+    )
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_socket_identity_changes_when_the_node_is_touched(tmp_path: Path) -> None:
+    identity = _restart_terminal_module()._socket_identity
+    node = tmp_path / "pty.sock"
+    node.touch()
+    before = identity(node)
+    os.utime(node, ns=(1, 1))
+    assert identity(node) != before
+    assert identity(tmp_path / "absent.sock") is None

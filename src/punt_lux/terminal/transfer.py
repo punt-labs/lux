@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Self
 
 from punt_lux.terminal.ffi import Terminal
-from punt_lux.terminal.hello_versions import HelloVersions
 from punt_lux.terminal.output import SessionSnapshot
+from punt_lux.terminal.peer_text import PeerText
 from punt_lux.terminal.snapshot import snapshot_version
 from punt_lux.wire.stream.control_fields import ControlFields
 
@@ -38,11 +38,10 @@ class SnapshotTransfer:
         fields = ControlFields(metadata)
         want = (self._name, snapshot_version())
         if (got := (fields.session(), fields.text("snapshot_version"))) != want:
-            clip = HelloVersions.clip
+            shown = [PeerText(part).clipped() for part in (*want, *got)]
             raise ValueError(
                 "snapshot identity/version mismatch: "
-                f"want '{clip(want[0])}', '{clip(want[1])}'; "
-                f"got '{clip(got[0])}', '{clip(got[1])}'"
+                f"want '{shown[0]}', '{shown[1]}'; got '{shown[2]}', '{shown[3]}'"
             )
         self._channel = fields.integer("channel", 1, (1 << 32) - 1)
         self._size = fields.integer("size", 1, 16 * 1024 * 1024)

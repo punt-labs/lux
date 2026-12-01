@@ -33,9 +33,10 @@ class RefusalLog:
             # The pid is advisory: it names the process that connected, which
             # proves nothing about who wrote the text in the hello.
             pid = SocketOwner.peer_pid_of(peer.socket)
-            # The peer chooses the snapshot text, so the key is its capped form.
+            # The peer chooses the snapshot text, so it never forms part of the
+            # key: one warning per wire version, and one for any snapshot skew.
             self._first.report(
-                (theirs.wire, HelloVersions.clip(theirs.snapshot)),
+                (theirs.wire, theirs.snapshot != mine.snapshot),
                 "terminal client refused (advisory pid %s): %s",
                 "unknown" if pid is None else pid,
                 refusal,

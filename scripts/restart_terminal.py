@@ -11,7 +11,7 @@ from pathlib import Path
 from punt_lux.kernel.home_paths import LuxHome
 from punt_lux.kernel.logging_config import configure_logging
 from punt_lux.kernel.socket_owner import SocketOwner
-from punt_lux.pty.daemon_exchange import TERMINAL_MARKER_ENVIRONMENT
+from punt_lux.pty.daemon_exchange import SOCKET_ENVIRONMENT, TERMINAL_MARKER_ENVIRONMENT
 from punt_lux.service.terminal_service import TerminalService
 from punt_service import ServiceActionFailedError, ServiceNotInstalledError
 
@@ -63,21 +63,33 @@ def _await_replacement(
     return False
 
 
+def _inside_lux_terminal(supervised_socket: Path) -> bool:
+    """Tell whether this shell belongs to the daemon that would be restarted.
+
+    The daemon marks every shell it starts. A shell from a daemon that predates
+    the marker still holds that daemon's socket; the Display's documented
+    override names another socket and does not match.
+    """
+    if os.environ.get(TERMINAL_MARKER_ENVIRONMENT):
+        return True
+    held = os.environ.get(SOCKET_ENVIRONMENT)
+    return bool(held) and Path(held).absolute() == supervised_socket.absolute()
+
+
 def main() -> int:
     """Restart the running PTY service without starting it on inactive machines."""
     configure_logging("lux", "cli")
-    if os.environ.get(TERMINAL_MARKER_ENVIRONMENT):
-        # The daemon marks every shell it starts. Restarting it hangs this shell
-        # up, and with it make, before the Hub and Display steps.
+    # The supervisor starts luxd-pty without overriding its default socket.
+    path = LuxHome.resolve().pty_socket
+    if _inside_lux_terminal(path):
         print(
             "run make restart from outside a Lux terminal "
-            f"({TERMINAL_MARKER_ENVIRONMENT} is set in this shell)",
+            f"({TERMINAL_MARKER_ENVIRONMENT} or the supervised socket in "
+            f"{SOCKET_ENVIRONMENT} is set in this shell)",
             file=sys.stderr,
         )
         return 1
     service = TerminalService()
-    # The supervisor starts luxd-pty without overriding its default socket.
-    path = LuxHome.resolve().pty_socket
     owner = SocketOwner(path)
     if not service.is_active:
         # A daemon started by hand keeps the old build, so the Displays that

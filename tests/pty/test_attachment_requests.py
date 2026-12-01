@@ -113,3 +113,21 @@ def test_a_refused_hello_raises_hello_refused_with_the_daemons_reason() -> None:
             ReplyCodec.encode(FailureReply(1, "client speaks A, daemon B", False))
         )
     assert not requests.ready
+
+
+@pytest.mark.parametrize("retryable", [False, True])
+def test_a_hostile_per_session_failure_is_escaped_and_capped_on_the_status_line(
+    retryable: bool,
+) -> None:
+    sent: list[Frame] = []
+    requests = AttachmentRequests(sent.append, lambda _channel: None)
+    session = RemoteSession("shell", "", sent.append)
+    try:
+        requests.attach(1, session)
+        hostile = "bad\nsecond line\r" + "y" * 4000
+        requests.receive(ReplyCodec.encode(FailureReply(1, hostile, retryable)))
+        assert "\n" not in session.status
+        assert "\r" not in session.status
+        assert len(session.status) < 400
+    finally:
+        session.close()

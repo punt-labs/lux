@@ -5,12 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Self
 
+from punt_lux.terminal.peer_text import PeerText
 from punt_lux.terminal.snapshot import snapshot_version
 from punt_lux.wire.stream.control import WIRE_VERSION
 from punt_lux.wire.stream.hello import HelloRequest
-
-CLIP_LIMIT = 64
-_CUT_MARK = "\u2026"
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,19 +48,9 @@ class HelloVersions:
                 f"server speaks {self.quoted()}; restart client and daemon"
             )
 
-    @staticmethod
-    def clip(text: str, limit: int = CLIP_LIMIT) -> str:
-        """Return ``text`` cut to ``limit`` characters and escaped, marked if cut.
-
-        A peer chooses its own text, so none of it may reach a log line or a
-        screen with raw newlines or unbounded length.
-        """
-        shown = text[:limit].encode("unicode_escape").decode("ascii")
-        return shown + _CUT_MARK if len(text) > limit else shown
-
     def quoted(self) -> str:
         """Return the versions with the snapshot quoted, escaped and capped."""
-        return f"wire {self.wire}, snapshot '{self.clip(self.snapshot)}'"
+        return f"wire {self.wire}, snapshot '{PeerText(self.snapshot).clipped()}'"
 
     def __str__(self) -> str:
         return f"wire {self.wire}, snapshot {self.snapshot}"

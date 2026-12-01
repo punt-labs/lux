@@ -21,6 +21,13 @@ def no_normal_hub_menu(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LUX_PTY_NO_MENU", "1")
 
 
+@pytest.fixture(autouse=True)
+def no_leaked_terminal_markers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Undo what PtyServer exports, so no later test sees a daemon's markers."""
+    monkeypatch.setenv("LUX_PTY_SOCKET", "")
+    monkeypatch.setenv("LUX_IN_TERMINAL", "")
+
+
 @pytest.fixture
 def daemon() -> Iterator[Path]:
     temporary = tempfile.TemporaryDirectory(prefix="lxpty-", dir="/tmp")

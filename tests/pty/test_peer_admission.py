@@ -121,3 +121,15 @@ def test_refusals_differing_only_past_the_cap_count_as_one_pair(
         for number in range(5):
             _refuse(admission, HelloRequest(1, 5, "s" * 64 + str(number)))
     assert len(_warnings(caplog)) == 1
+
+
+def test_bogus_snapshots_do_not_use_up_the_budget_for_a_wire_skew(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    admission = PeerAdmission(HelloVersions(4, "snap-daemon"))
+    with caplog.at_level(logging.DEBUG):
+        for number in range(200):
+            _refuse(admission, HelloRequest(1, 4, f"bogus-{number}"))
+        _refuse(admission, HelloRequest(1, 9, "snap-daemon"))
+    assert len(_warnings(caplog)) == 2
+    assert "wire 9" in _warnings(caplog)[-1]
