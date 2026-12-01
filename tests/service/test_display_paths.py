@@ -454,6 +454,25 @@ class TestCleanupStale:
         assert not path.exists()
         assert not dp.pid_path.exists()
 
+    def test_returns_the_pid_of_a_display_that_ended_without_cleanup(
+        self, short_socket: Callable[[], Path]
+    ) -> None:
+        # A Display killed by SIGTERM runs no code of its own, so the next start
+        # needs to be told which pid it replaced.
+        path = short_socket()
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.bind(str(path))
+        s.close()
+        dp = DisplayPaths(path)
+        dp.pid_path.write_text("999999999")
+        assert dp.cleanup_stale() == 999999999
+
+    def test_returns_nothing_when_there_was_no_dead_socket(
+        self, short_socket: Callable[[], Path]
+    ) -> None:
+        dp = DisplayPaths(short_socket())
+        assert dp.cleanup_stale() is None
+
     def test_preserves_live_socket(self, short_socket: Callable[[], Path]) -> None:
         """A live display's socket and PID file are never removed."""
         path = short_socket()

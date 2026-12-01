@@ -133,10 +133,8 @@ class DisplayPaths:
 
     def _pid_hint(self) -> str:
         """Return ``' (pid N)'`` from the pid file, or ``' (pid unknown)'``."""
-        try:
-            return f" (pid {int(self.pid_path.read_text().strip())})"
-        except (OSError, ValueError):
-            return " (pid unknown)"
+        pid = self._read_pid(self.pid_path)
+        return " (pid unknown)" if pid is None else f" (pid {pid})"
 
     # -- spawn --------------------------------------------------------------
 
@@ -218,11 +216,15 @@ class DisplayPaths:
 
     # -- cleanup / reap -----------------------------------------------------
 
-    def cleanup_stale(self) -> None:
-        """Unlink the socket and PID file only when no owner accepts the socket."""
+    def cleanup_stale(self) -> int | None:
+        """Unlink the socket and PID file only when no owner accepts the socket.
+
+        Returns the pid recorded by the dead display whose socket was removed, or
+        ``None`` when nothing dead was found.
+        """
         if self.is_running():
-            return
-        self._clear_dead_files()
+            return None
+        return self._clear_dead_files()
 
     def reap(self, timeout: float = 5.0) -> None:
         """Terminate the socket's owner and clear its files; raise on failure.
@@ -257,15 +259,30 @@ class DisplayPaths:
         """
         return SocketOwner(self._socket_path).pid()
 
-    def _clear_dead_files(self) -> None:
-        """Unlink the dead display's socket (or stale file/symlink) and PID file."""
+    def _clear_dead_files(self) -> int | None:
+        """Unlink the dead display's socket (or stale file/symlink) and PID file.
+
+        Returns the pid the dead display recorded, or ``None`` when no dead socket
+        was removed or the pid file named no readable pid.
+        """
         if self.is_running():
-            return  # a live owner bound the socket after confirm-dead — leave it
+            return None  # a live owner bound the socket after confirm-dead
+        previous_pid = None
         if os.path.lexists(self._socket_path) and not self._socket_path.is_dir():
             # clear a leftover file or broken symlink too — it blocks a fresh bind()
             logger.warning("removing dead display socket %s", self._socket_path)
+            previous_pid = self._read_pid(self.pid_path)
             self._socket_path.unlink(missing_ok=True)
         self.remove_pid()
+        return previous_pid
+
+    @staticmethod
+    def _read_pid(path: Path) -> int | None:
+        """Return the pid written in ``path``; ``None`` when absent or unreadable."""
+        try:
+            return int(path.read_text().strip())
+        except (OSError, ValueError):
+            return None
 
     def _terminate(self, pid: int, timeout: float) -> None:
         """Terminate *pid* (SIGTERM→SIGKILL), confirming death; raise if it survives.

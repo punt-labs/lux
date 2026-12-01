@@ -36,6 +36,7 @@ DISPLAY_SPEC: punt_service.ServiceSpec = punt_service.ServiceSpec(
     cli_verb="display",
     process_name="luxd-display",
     restart_on_crash_only=True,
+    restart_after_signals=("SIGTERM", "SIGHUP"),
     cli_name="lux",
     log_path="~/.punt-labs/lux/logs/lux.log",
 )

@@ -65,10 +65,14 @@
 
 ### Fixed
 
-- SIGTERM now ends a stuck Display at once, and the supervisor restarts it. The
-  Display no longer handles the signal itself, so a hidden window that macOS has
-  stopped waking can no longer leave it running until the Hub's SIGKILL. The
-  operator's Quit exits cleanly and is not restarted.
+- SIGTERM and SIGHUP now end a stuck Display at once, and the supervisor
+  restarts it. The Display no longer handles those signals itself, so a hidden
+  window that macOS has stopped waking can no longer leave it running until the
+  Hub's SIGKILL. launchd restarts a Display that dies by a signal; the systemd
+  unit now sets `RestartForceExitStatus=SIGTERM SIGHUP`, because systemd counts
+  such a death as a clean exit, and an explicit `systemctl stop` is still not
+  restarted. The next start logs the pid of a Display that ended without
+  cleanup. The operator's Quit exits cleanly and is not restarted.
 
 ## [0.34.0] - 2026-11-25
 

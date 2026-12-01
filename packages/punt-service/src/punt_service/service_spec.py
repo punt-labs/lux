@@ -36,6 +36,9 @@ class ServiceSpec:
     health_port: int | None = None
     # A clean exit is operator-initiated; restart crashes, never a clean stop.
     restart_on_crash_only: bool = False
+    # Signals whose death systemd counts as clean and so would not restart; an
+    # explicit stop is still not restarted.
+    restart_after_signals: tuple[str, ...] = ()
     cli_name: str = "service"
     log_path: str | None = None
 

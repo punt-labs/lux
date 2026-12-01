@@ -23,11 +23,15 @@ if TYPE_CHECKING:
 # the socket through the real listener, then blocks in native code with SIGTERM
 # masked on its main thread. That is how a hidden window that macOS has stopped
 # waking leaves the main thread: the signal reaches another thread, so no Python
-# handler can run. Only the kernel's default action can end such a process.
+# handler can run. Only the kernel's default action can end such a process. The
+# stand-in starts a thread of its own to receive the signal, so the result does not
+# depend on any background thread that telemetry or logging may start.
 _STUCK_DISPLAY = """
 import ctypes
 import signal
 import sys
+import threading
+import time
 from pathlib import Path
 
 import punt_lux.display.luxd_display as entry
@@ -48,7 +52,8 @@ class StuckLoop:
             )
         )
         assert listener.setup(self._path)
-        signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
+        threading.Thread(target=time.sleep, args=(60,)).start()
+        signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGHUP})
         print("ready", flush=True)
         ctypes.CDLL(None).sleep(60)
 
@@ -72,7 +77,12 @@ def stuck_display(socket_path: Path, tmp_path: Path) -> Iterator[subprocess.Pope
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         text=True,
-        env={**os.environ, "HOME": str(tmp_path)},
+        env={
+            **os.environ,
+            "HOME": str(tmp_path),
+            "LUX_TELEMETRY": "off",
+            "PUNT_TELEMETRY": "off",
+        },
     )
     try:
         assert process.stdout is not None
@@ -84,13 +94,22 @@ def stuck_display(socket_path: Path, tmp_path: Path) -> Iterator[subprocess.Pope
         process.wait(timeout=10)
 
 
-def test_sigterm_ends_a_display_stuck_in_native_code(
-    stuck_display: subprocess.Popen[str],
+@pytest.mark.parametrize("number", [signal.SIGTERM, signal.SIGHUP])
+def test_a_terminating_signal_ends_a_display_stuck_in_native_code(
+    stuck_display: subprocess.Popen[str], number: signal.Signals
 ) -> None:
-    stuck_display.send_signal(signal.SIGTERM)
+    stuck_display.send_signal(number)
 
     # Death by the signal itself, within the Hub's two-second reap window.
-    assert stuck_display.wait(timeout=2) == -signal.SIGTERM
+    assert stuck_display.wait(timeout=2) == -number
+
+
+def test_the_display_log_says_that_the_signals_keep_their_default_action(
+    stuck_display: subprocess.Popen[str], tmp_path: Path
+) -> None:
+    log = (tmp_path / ".punt-labs/lux/logs/lux.log").read_text()
+
+    assert "SIGTERM and SIGHUP keep their default action" in log
 
 
 def test_the_next_start_clears_the_socket_the_stopped_display_left(

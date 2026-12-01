@@ -120,8 +120,8 @@ it unchanged; the stop operations of Section~\ref{sec:stop} change it.
   RESTARTS ::= neverRestarted | hasRestarted
 \end{zed}
 
-\texttt{sigtermStop} is a stop requested from outside by SIGTERM (the Hub
-replacing an unresponsive Display); \texttt{quitStop} is the operator's
+\texttt{sigtermStop} is a stop by SIGTERM from outside, either the Hub's
+reaper replacing an unresponsive Display or any other sender; \texttt{quitStop} is the operator's
 Quit.  \texttt{exitok} is exit status~0 and \texttt{exitfail} is any
 nonzero status or death by a signal.  \texttt{hasRestarted} records that the
 supervisor has launched a replacement at least once; only \texttt{Restart}
@@ -433,16 +433,20 @@ the agent, and only \texttt{Restart} does that:
 \end{schema}
 
 A reaper terminates the live owner under the spawn lock, then clears the
-files.  The file-clearing step needs the bind lock free (it mirrors
+files.  This is the Hub's own stop of an unresponsive Display, so the
+terminated owner is a SIGTERM stop: its failure exit is recorded for the
+supervisor, whose \texttt{Restart} may then run while the reaper still holds
+the spawn lock.  The file-clearing step needs the bind lock free (it mirrors
 \texttt{reap}'s \texttt{\_clear\_dead\_files\_locked}), so a concurrent
 binder is never unlinked mid-bind:
 
 \begin{schema}{Reap}
   \Delta Sys \\
-  \Xi Supervision \\
   a? : AGENT
 \where
   a? \in spawnLock \\
+  stopCause = nostop \\
+  exitCode = noexit \\
   phase~a? = hasSpawn \\
   socketStatus = slistening \\
   bindLock = \emptyset \\
@@ -452,7 +456,12 @@ binder is never unlinked mid-bind:
   socketStatus' = sabsent \\
   owner' = \emptyset \\
   spawnLock' = spawnLock \\
-  bindLock' = bindLock
+  bindLock' = bindLock \\
+  stopCause' = sigtermStop \\
+  exitCode' = exitfail \\
+  restarts' = restarts \\
+  retired' = retired \\
+  failed' = owner
 \end{schema}
 
 When there is no live owner, the reaper simply clears any dead file,
@@ -512,9 +521,13 @@ status~0 is a deliberate stop and stays stopped.
 
 The Display installs no handler for SIGTERM, so the kernel's default action
 ends the process at once, whether the render loop is running or stuck in
-native code.  No exit cleanup runs, so the socket file is left behind,
-stale, for the next start to clear (\texttt{CleanupStale}).  Ending by a
-signal is a failure to the supervisor:
+native code.  The Hub's reaper (\texttt{Reap}) kills the owner and then clears
+the socket itself.  \texttt{SigtermStop} is the same death delivered by
+anything else, such as \texttt{launchctl kickstart -k} or a \texttt{kill}
+from outside: no exit cleanup runs and nobody clears the socket, so it is left
+behind, stale, for the next start to clear (\texttt{CleanupStale}).  Ending
+by a signal is a failure to the supervisor (the systemd unit lists SIGTERM and
+SIGHUP in \texttt{RestartForceExitStatus} for the same reason):
 
 \begin{schema}{SigtermStop}
   \Delta Sys \\
@@ -778,8 +791,16 @@ Invariants 9 and 10 are state properties too:
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
-Invariant 2 is a transition property, so the script checks its premise
-statically: the set of schemas that assign \texttt{socketStatus' = sabsent}
+Invariant 2 is a transition property.  ProB checks its consequence on states:
+a live socket that is unlinked leaves an agent still listening or serving
+without a listening socket, a state no correct operation reaches:
+\begin{verbatim}
+  # Invariant 2 (must report: goal NOT found)
+  probcli docs/display_lifecycle.tex -model_check -nodead \
+    -goal "#a.(a:AGENT & phase(a):{listening,serving} & socketStatus/=slistening)" \
+    -p DEFAULT_SETSIZE 2
+\end{verbatim}
+The script also checks the premise statically: the set of schemas that assign \texttt{socketStatus' = sabsent}
 is exactly the five named in Invariant~2.
 
 Invariant 4 is the deadlock check over the full reachable state space:
@@ -839,6 +860,12 @@ supervisor.  Changing \texttt{SigtermStop} to assign
 Invariant~6 reachable by an ordinary run --- bind, listen, \texttt{SigtermStop}
 --- and the intact model reports \emph{goal not found}.  The repository
 runs both checks in \texttt{scripts/verify\_display\_lifecycle\_model.sh}.
+
+\paragraph{Unlinking a live socket.}
+Letting the guard of \texttt{CleanupStale} admit \texttt{slistening} (the buggy
+variant \texttt{display\_lifecycle\_cleanup\_live\_buggy.tex}) removes a live
+display's socket while its owner still listens; Invariant~2 then has a
+counterexample, which the text check of the schema names alone would not catch.
 
 \paragraph{A quit display coming back.}
 Deleting the guard \texttt{a? $\notin$ retired} from \texttt{Reset} (the

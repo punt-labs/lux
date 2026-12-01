@@ -184,6 +184,41 @@ class TestSystemdUnitContent:
         assert "luxd" in content
         assert "--port" in content
 
+    def test_display_unit_restarts_after_a_death_by_sigterm_or_sighup(
+        self, tmp_path: Path
+    ):
+        # systemd counts a death by SIGTERM or SIGHUP as a clean exit, which
+        # Restart=on-failure leaves stopped; the Display relies on the Hub killing
+        # it with SIGTERM and on the supervisor starting a new one.
+        fake_home = tmp_path / "home"
+        local_bin = fake_home / ".local" / "bin"
+        local_bin.mkdir(parents=True)
+        (local_bin / "luxd-display").touch()
+        (local_bin / "luxd-display").chmod(0o755)
+
+        with (
+            patch("punt_service._backend_systemd.Path.home", return_value=fake_home),
+            patch("punt_service.service_spec.Path.home", return_value=fake_home),
+        ):
+            content = SystemdBackend(DISPLAY_SPEC)._unit_content()
+
+        assert "RestartForceExitStatus=SIGTERM SIGHUP\n" in content
+
+    def test_hub_unit_does_not_force_a_restart_on_signals(self, tmp_path: Path):
+        fake_home = tmp_path / "home"
+        local_bin = fake_home / ".local" / "bin"
+        local_bin.mkdir(parents=True)
+        (local_bin / "luxd-hub").touch()
+        (local_bin / "luxd-hub").chmod(0o755)
+
+        with (
+            patch("punt_service._backend_systemd.Path.home", return_value=fake_home),
+            patch("punt_service.service_spec.Path.home", return_value=fake_home),
+        ):
+            content = SystemdBackend(HUB_SPEC)._unit_content()
+
+        assert "RestartForceExitStatus" not in content
+
     def test_display_spec_writes_display_unit_path(self, tmp_path: Path):
         fake_home = tmp_path / "home"
         with patch("punt_service._backend_systemd.Path.home", return_value=fake_home):

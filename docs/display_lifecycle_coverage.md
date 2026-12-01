@@ -17,7 +17,7 @@ Spec-operation → code mapping:
 | `Reap` / `ReapDead` | `DisplayPaths.reap` |
 | `AcquireBindLock` / `ReleaseBindLock` | `DisplayPaths.bind_lock` |
 | `AcquireSpawnLock` / `ReleaseSpawnLock` | `DisplayPaths._spawn_lock` (`ensure`, `reap`) |
-| `SigtermStop` | the kernel's default SIGTERM action; `DisplayEntryPoint.serve` leaves SIGTERM on `SIG_DFL` |
+| `SigtermStop` | a SIGTERM from outside (`kill`, `launchctl kickstart -k`): the kernel's default action; `DisplayEntryPoint.serve` leaves SIGTERM and SIGHUP on `SIG_DFL` |
 | `QuitStop` | `WindowChrome.quit` |
 | `Restart` / `SettleQuit` | the supervisor (launchd `KeepAlive`, systemd `Restart=on-failure`), environmental |
 | `Crash` | environmental — simulated by stale sockets / `display.stop()` |
@@ -228,14 +228,17 @@ regression for the exact defect `fix/lux-h29e-bind-race` addresses. Gaps 3 and
 ## 4. Stop and supervisor partitions (Invariants 6 to 10)
 
 Model-checked by `scripts/verify_display_lifecycle_model.sh` (run by
-`make check-models`): Invariants 1, 3 and 6 to 10 hold over all 533 states at
-set size 2, with no deadlock. Both stops, the stale socket a SIGTERM stop leaves,
+`make check-models`): Invariants 1 to 3 and 6 to 10 hold over all 533 states at
+set size 2, with no deadlock. Both stops, the Hub's reap as a SIGTERM stop, the stale socket an outside SIGTERM leaves,
 the supervisor's restart and the restarted Display listening again are
 reachable, the restart only through `Restart`, the one operation that relaunches
 an agent after a failure exit (a SIGTERM stop or a crash).
-Invariant 2 is a transition property: the script checks that only `Init`,
+Invariant 2 is a transition property: ProB checks its consequence on states
+(no agent listens or serves without a listening socket; the variant
+`display_lifecycle_cleanup_live_buggy.tex`, where `CleanupStale` admits a listening
+socket, reaches it), and the script also checks that only `Init`,
 `CleanupStale`, `Reap`, `ReapDead` and `QuitStop` assign
-`socketStatus' = sabsent`; `SigtermStop` leaves the socket stale. Four variants
+`socketStatus' = sabsent`; `SigtermStop` leaves the socket stale. Five variants
 reach their violations:
 `display_lifecycle_sigterm_exit_ok_buggy.tex` (a SIGTERM stop ends with status 0,
 Invariant 6), `display_lifecycle_reset_unguarded_buggy.tex` (a quit Display comes
@@ -245,16 +248,26 @@ idle without `Restart`, Invariant 9) and
 `display_lifecycle_restart_wrong_agent_buggy.tex` (the supervisor relaunches a lost
 racer instead of the agent that failed, Invariant 10).
 
-### SigtermStop(a?) / QuitStop(a?)
+### SigtermStop(a?) / Reap(a?) / QuitStop(a?)
+
+`Reap` is the Hub's own SIGTERM stop (`DisplayPaths.reap` kills the owner, then clears
+the socket itself under the bind lock). It records the failure exit, so `Restart`
+can run while the reaper still holds the spawn lock (`RV_REAP_RESTART`).
 
 | # | Partition | Expected |
 |---|---|---|
-| T1 | SIGTERM, main thread stuck in native code | the process dies by SIGTERM within the Hub's reap window |
-| T2 | the next start after a SIGTERM stop | `SocketListener.setup` clears the stale socket and binds |
+| T1 | SIGTERM or SIGHUP, main thread stuck in native code | the process dies by that signal within the Hub's reap window |
+| T2 | the next start after a stop that left the socket behind | `SocketListener.setup` clears the stale socket and binds (existing behavior, kept as a regression guard; it passes without the fix) |
 | T3 | operator Quit (`WindowChrome.quit`) | `app_shall_exit` set, no SIGTERM sent, status 0 |
+| T4 | the next start finds a stale pid file | it logs `previous Display pid=N ended without cleanup` |
+| T5 | the Display starts | it logs that SIGTERM and SIGHUP keep their default action |
+| T6 | the Display systemd unit | it carries `RestartForceExitStatus=SIGTERM SIGHUP`; the Hub unit does not |
 
 | Partition | Covering test | Status |
 |---|---|---|
-| T1 | `tests/display/test_sigterm_stop.py::test_sigterm_ends_a_display_stuck_in_native_code` | COVERED |
-| T2 | `tests/display/test_sigterm_stop.py::test_the_next_start_clears_the_socket_the_stopped_display_left` | COVERED |
+| T1 | `tests/display/test_sigterm_stop.py::test_a_terminating_signal_ends_a_display_stuck_in_native_code` (SIGTERM and SIGHUP) | COVERED |
+| T2 | `tests/display/test_sigterm_stop.py::test_the_next_start_clears_the_socket_the_stopped_display_left` | COVERED (regression guard) |
 | T3 | `tests/display/test_window_chrome_quit.py::test_quit_asks_the_loop_to_stop_without_sending_sigterm` | COVERED |
+| T4 | `tests/service/test_display_paths.py::TestCleanupStale::test_logs_the_pid_of_a_display_that_ended_without_cleanup` | COVERED |
+| T5 | `tests/display/test_sigterm_stop.py::test_the_display_log_says_that_the_signals_keep_their_default_action` | COVERED |
+| T6 | `tests/service/test_service.py::TestSystemdUnitContent::test_display_unit_restarts_after_a_death_by_sigterm_or_sighup`, `::test_hub_unit_does_not_force_a_restart_on_signals` | COVERED |

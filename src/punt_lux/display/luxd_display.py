@@ -42,8 +42,10 @@ class DisplayEntryPoint:
             # A Python handler runs only on the main thread, which sits in ImGui's
             # native loop and never reaches it while the window is hidden. Only the
             # kernel's default action can stop a stuck Display, so the logging
-            # runtime's SIGTERM handler is removed before the render loop starts.
-            signal.signal(signal.SIGTERM, signal.SIG_DFL)
+            # runtime's handlers are removed before the render loop starts.
+            for number in (signal.SIGTERM, signal.SIGHUP):
+                signal.signal(number, signal.SIG_DFL)
+            logger.info("SIGTERM and SIGHUP keep their default action")
             logger.info("Starting Display")
             RenderLoop(socket, test_auto_click=test_auto_click).run()
             logger.info("Display stopped")

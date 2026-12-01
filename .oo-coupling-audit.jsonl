@@ -603,3 +603,7 @@
 {"ts":"2026-11-30T22:58:50Z","commit":"713cd6ec","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-01T08:37:25Z","commit":"20ba0373","source":null,"files_scored":1050,"files_improved":1,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/display/render_loop.py":{"efferent_coupling":[28.0,27.0]}},"removed":["src/punt_lux/display/exit_signal.py"]}
 {"ts":"2026-12-01T08:37:26Z","commit":"20ba0373","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-01T13:35:41Z","commit":"ab0ef99a","source":null,"files_scored":1050,"files_improved":1,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/service/display_paths.py":{"max_lcom":[0.64,0.63],"avg_lcom":[0.64,0.63]}}}
+{"ts":"2026-12-01T13:35:41Z","commit":"ab0ef99a","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-01T13:36:17Z","commit":"ab0ef99a","source":null,"files_scored":1050,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-01T13:36:17Z","commit":"ab0ef99a","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

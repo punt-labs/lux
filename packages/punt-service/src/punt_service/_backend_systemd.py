@@ -148,6 +148,11 @@ class SystemdBackend(ServiceBackend):  # pylint: disable=too-few-public-methods
     def _unit_content(self) -> str:
         """Generate the systemd unit file content for the service."""
         exec_start = " ".join(map(self._escape_arg, self._spec.resolve_exec_args()))
+        force_restart = (
+            f"RestartForceExitStatus={' '.join(self._spec.restart_after_signals)}\n"
+            if self._spec.restart_after_signals
+            else ""
+        )
         return textwrap.dedent(f"""\
             [Unit]
             Description={self._spec.systemd_description}
@@ -156,7 +161,7 @@ class SystemdBackend(ServiceBackend):  # pylint: disable=too-few-public-methods
             [Service]
             ExecStart={exec_start}
             Restart=on-failure
-            RestartSec=5
+            {force_restart}RestartSec=5
 
             [Install]
             WantedBy=default.target

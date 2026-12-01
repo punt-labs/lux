@@ -7283,8 +7283,8 @@
     "efferent_coupling": 3.0,
     "public_names": 3.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.64,
-    "avg_lcom": 0.64
+    "max_lcom": 0.63,
+    "avg_lcom": 0.63
   },
   "src/punt_lux/service/display_preference.py": {
     "efferent_coupling": 2.0,
