@@ -797,8 +797,16 @@ Invariants 9 and 10 are state properties too:
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
-Invariant 2 is a transition property, so the script checks its premise
-statically: the set of schemas that assign \texttt{socketStatus' = sabsent}
+Invariant 2 is a transition property.  ProB checks its consequence on states:
+a live socket that is unlinked leaves an agent still listening or serving
+without a listening socket, a state no correct operation reaches:
+\begin{verbatim}
+  # Invariant 2 (must report: goal NOT found)
+  probcli docs/display_lifecycle.tex -model_check -nodead \
+    -goal "#a.(a:AGENT & phase(a):{listening,serving} & socketStatus/=slistening)" \
+    -p DEFAULT_SETSIZE 2
+\end{verbatim}
+The script also checks the premise statically: the set of schemas that assign \texttt{socketStatus' = sabsent}
 is exactly the five named in Invariant~2.
 
 Invariant 4 is the deadlock check over the full reachable state space:
@@ -858,6 +866,12 @@ supervisor.  Changing \texttt{SigtermStop} to assign
 Invariant~6 reachable by an ordinary run --- bind, listen, \texttt{SigtermStop}
 --- and the intact model reports \emph{goal not found}.  The repository
 runs both checks in \texttt{scripts/verify\_display\_lifecycle\_model.sh}.
+
+\paragraph{Unlinking a live socket.}
+Letting the guard of \texttt{CleanupStale} admit \texttt{slistening} (the buggy
+variant \texttt{display\_lifecycle\_cleanup\_live\_buggy.tex}) removes a live
+display's socket while its owner still listens; Invariant~2 then has a
+counterexample, which the text check of the schema names alone would not catch.
 
 \paragraph{A quit display coming back.}
 Deleting the guard \texttt{a? $\notin$ retired} from \texttt{Reset} (the

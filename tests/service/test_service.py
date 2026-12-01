@@ -18,6 +18,7 @@ from punt_service import (
     ServiceActionFailedError,
     ServiceManager,
     ServiceNotInstalledError,
+    ServiceSpec,
     detect_platform,
 )
 from punt_service._backend_launchd import LaunchdBackend
@@ -203,6 +204,51 @@ class TestSystemdUnitContent:
             content = SystemdBackend(DISPLAY_SPEC)._unit_content()
 
         assert "RestartForceExitStatus=SIGTERM SIGHUP\n" in content
+
+    @pytest.mark.parametrize("spec", [HUB_SPEC, DISPLAY_SPEC])
+    def test_unit_lines_start_in_column_zero(self, tmp_path: Path, spec: ServiceSpec):
+        # A unit file whose section headers are indented is not valid systemd syntax.
+        fake_home = tmp_path / "home"
+        local_bin = fake_home / ".local" / "bin"
+        local_bin.mkdir(parents=True)
+        (local_bin / spec.binary_name).touch()
+        (local_bin / spec.binary_name).chmod(0o755)
+
+        with (
+            patch("punt_service._backend_systemd.Path.home", return_value=fake_home),
+            patch("punt_service.service_spec.Path.home", return_value=fake_home),
+        ):
+            content = SystemdBackend(spec)._unit_content()
+
+        assert [line for line in content.splitlines() if line.startswith(" ")] == []
+
+    def test_display_unit_text_is_exact(self, tmp_path: Path):
+        fake_home = tmp_path / "home"
+        local_bin = fake_home / ".local" / "bin"
+        local_bin.mkdir(parents=True)
+        (local_bin / "luxd-display").touch()
+        (local_bin / "luxd-display").chmod(0o755)
+
+        with (
+            patch("punt_service._backend_systemd.Path.home", return_value=fake_home),
+            patch("punt_service.service_spec.Path.home", return_value=fake_home),
+        ):
+            content = SystemdBackend(DISPLAY_SPEC)._unit_content()
+
+        assert content == (
+            "[Unit]\n"
+            "Description=Lux display window server\n"
+            "After=network.target\n"
+            "\n"
+            "[Service]\n"
+            f'ExecStart="{local_bin / "luxd-display"}"\n'
+            "Restart=on-failure\n"
+            "RestartForceExitStatus=SIGTERM SIGHUP\n"
+            "RestartSec=5\n"
+            "\n"
+            "[Install]\n"
+            "WantedBy=default.target\n"
+        )
 
     def test_hub_unit_does_not_force_a_restart_on_signals(self, tmp_path: Path):
         fake_home = tmp_path / "home"

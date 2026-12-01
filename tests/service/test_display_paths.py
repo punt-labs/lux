@@ -467,6 +467,18 @@ class TestCleanupStale:
         dp.pid_path.write_text("999999999")
         assert dp.cleanup_stale() == 999999999
 
+    def test_logs_a_stale_pid_file_that_has_no_socket(
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        dp = DisplayPaths(short_socket())
+        dp.pid_path.write_text("999999999")
+        with caplog.at_level("WARNING", logger="punt_lux.service.display_paths"):
+            dp.cleanup_stale()
+        assert "stale pid file for pid=999999999 removed (no socket)" in caplog.text
+        assert not dp.pid_path.exists()
+
     def test_returns_nothing_when_there_was_no_dead_socket(
         self, short_socket: Callable[[], Path]
     ) -> None:

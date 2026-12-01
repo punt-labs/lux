@@ -37,7 +37,10 @@ class ServiceSpec:
     # A clean exit is operator-initiated; restart crashes, never a clean stop.
     restart_on_crash_only: bool = False
     # Signals whose death systemd counts as clean and so would not restart; an
-    # explicit stop is still not restarted.
+    # explicit stop is still not restarted. A service lists only the signals that
+    # can end it while it is stuck: SIGTERM and SIGHUP, since the Hub and the
+    # terminal send them. SIGKILL is already a failure to systemd, and SIGINT and
+    # SIGPIPE are never sent to it.
     restart_after_signals: tuple[str, ...] = ()
     cli_name: str = "service"
     log_path: str | None = None

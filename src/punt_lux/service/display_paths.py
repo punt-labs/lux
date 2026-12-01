@@ -267,12 +267,16 @@ class DisplayPaths:
         """
         if self.is_running():
             return None  # a live owner bound the socket after confirm-dead
-        previous_pid = None
+        previous_pid = self._read_pid(self.pid_path)
         if os.path.lexists(self._socket_path) and not self._socket_path.is_dir():
             # clear a leftover file or broken symlink too — it blocks a fresh bind()
             logger.warning("removing dead display socket %s", self._socket_path)
-            previous_pid = self._read_pid(self.pid_path)
             self._socket_path.unlink(missing_ok=True)
+        elif previous_pid is not None:
+            logger.warning(
+                "stale pid file for pid=%d removed (no socket)", previous_pid
+            )
+            previous_pid = None
         self.remove_pid()
         return previous_pid
 
