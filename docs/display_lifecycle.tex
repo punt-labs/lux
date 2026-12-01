@@ -60,7 +60,7 @@ defect fixed on branch \texttt{fix/lux-h29e-bind-race}.
 
 This document models the lifecycle as a finite state machine over a small
 fixed set of agents, so that ProB can enumerate every interleaving and
-either confirm the five invariants or produce the exact offending trace.
+either confirm the nine invariants or produce the exact offending trace.
 
 % ============================================================
 \section{Basic Types}
@@ -135,7 +135,7 @@ explicit operator launch brings one back.
   retired : \power AGENT
 \end{schema}
 
-The state is flat: one schema, five components.  Its predicate carries
+The state is flat: one schema, nine components.  Its predicate carries
 only \emph{structural} invariants --- cardinality bounds on the locks and
 owner, and the correspondence between the path's status and whether it
 has an owner.  These hold in every design, correct or buggy, so they act
@@ -407,20 +407,26 @@ A lost racer exits, changing nothing but its own phase:
 % ============================================================
 
 An owner may crash, leaving a stale file.  Killing the process releases
-any lock it held:
+any lock it held.  A crash is a failure exit, so the supervisor relaunches
+the agent, and only \texttt{Restart} does that:
 
 \begin{schema}{Crash}
   \Delta Sys \\
-  \Xi Supervision \\
   a? : AGENT
 \where
   a? \in owner \\
   phase~a? \in \{ listening, serving \} \\
+  stopCause = nostop \\
+  exitCode = noexit \\
   socketStatus' = sstale \\
   owner' = \emptyset \\
   phase' = phase \oplus \{ a? \mapsto exited \} \\
   bindLock' = bindLock \setminus \{ a? \} \\
-  spawnLock' = spawnLock
+  spawnLock' = spawnLock \\
+  stopCause' = nostop \\
+  exitCode' = exitfail \\
+  restarts' = restarts \\
+  retired' = retired
 \end{schema}
 
 A reaper terminates the live owner under the spawn lock, then clears the
@@ -468,7 +474,9 @@ again only with the bind lock free:
 An exited agent may re-enter as a fresh process.  This keeps the system
 live --- it never runs out of enabled operations at a benign terminal
 state --- so that the deadlock check reports only genuine lock
-deadlocks, never mere termination:
+deadlocks, never mere termination.  It is not a way back from a failure
+exit: while one is pending, \texttt{exitCode = exitfail}, only
+\texttt{Restart} relaunches, so \texttt{Reset} is disabled:
 
 \begin{schema}{Reset}
   \Delta Sys \\
@@ -477,6 +485,7 @@ deadlocks, never mere termination:
 \where
   phase~a? = exited \\
   a? \notin retired \\
+  exitCode \neq exitfail \\
   a? \notin spawnLock \\
   a? \notin bindLock \\
   phase' = phase \oplus \{ a? \mapsto idle \} \\
@@ -569,13 +578,18 @@ exits with status 0:
 \end{schema}
 
 The supervisor's policy is the guard of \texttt{Restart}: it launches a
-replacement only after a failure exit.  The replacement then runs the
-ordinary path (\texttt{Reset}, the locks, \texttt{Bind}):
+replacement of an exited agent only after a failure exit, and that launch
+is what clears the pending failure.  The replacement then runs the
+ordinary path (the locks, \texttt{Bind}):
 
 \begin{schema}{Restart}
-  \Delta Sys
+  \Delta Sys \\
+  a? : AGENT
 \where
   exitCode = exitfail \\
+  phase~a? = exited \\
+  a? \notin retired \\
+  phase' = phase \oplus \{ a? \mapsto idle \} \\
   stopCause' = nostop \\
   exitCode' = noexit \\
   restarts' = hasRestarted \\
@@ -583,8 +597,7 @@ ordinary path (\texttt{Reset}, the locks, \texttt{Bind}):
   socketStatus' = socketStatus \\
   owner' = owner \\
   spawnLock' = spawnLock \\
-  bindLock' = bindLock \\
-  phase' = phase
+  bindLock' = bindLock
 \end{schema}
 
 After a clean exit the supervisor does nothing and the quit agent stays
@@ -629,7 +642,7 @@ Only the operator, starting the Display by hand, brings a quit agent back:
 \label{sec:inv}
 % ============================================================
 
-Eight properties must hold across all reachable states.  They are stated
+Nine properties must hold across all reachable states.  They are stated
 here as predicates over \texttt{Sys}; how each is discharged is given in
 Section~\ref{sec:verify}.  None is placed in the \texttt{Sys} schema: a
 predicate placed there would be enforced as a guard on every successor,
@@ -644,18 +657,19 @@ At most one agent is in \texttt{serving}:
 
 \paragraph{Invariant 2 --- never unlink live.}
 No operation carries \texttt{socketStatus} from \texttt{slistening} to
-\texttt{sabsent} except a legitimate \texttt{Reap} of that owner.  This is
-a property of the transition relation, established by construction: the
+\texttt{sabsent} unless it also terminates the owner of that socket.  This
+is a property of the transition relation, established by construction: the
 only operations that assign \texttt{socketStatus' = sabsent} are
-\texttt{CleanupStale}, \texttt{Bind}'s pre-condition path, \texttt{Reap},
-and \texttt{ReapDead}.  Their guards are, respectively,
-\texttt{socketStatus} $\in$ \texttt{\{sstale, sbound\}}; a start from
-\texttt{sabsent}; \texttt{socketStatus = slistening}; and
-\texttt{socketStatus} $\neq$ \texttt{slistening}.  Of
-these, only \texttt{Reap} starts from \texttt{slistening}, and it does so
-only after terminating the owner.  \texttt{CleanupStale}'s guard
-excludes \texttt{slistening} outright, so a live socket is never
-unlinked.
+\texttt{Init}, \texttt{CleanupStale}, \texttt{Reap}, \texttt{ReapDead},
+\texttt{SigtermStop}, and \texttt{QuitStop}.  \texttt{CleanupStale} is
+guarded by \texttt{socketStatus} $\in$ \texttt{\{sstale, sbound\}} and
+\texttt{ReapDead} by \texttt{socketStatus} $\neq$ \texttt{slistening}, so
+neither touches a live socket.  \texttt{Reap} (the Hub terminating the
+owner), \texttt{SigtermStop} (the owner exiting on SIGTERM) and
+\texttt{QuitStop} (the owner exiting on Quit) start from
+\texttt{slistening}, and each sets \texttt{owner' = $\emptyset$} and moves
+the owner to \texttt{exited}.  \texttt{scripts/verify\_display\_lifecycle\_model.sh}
+fails if another operation assigns \texttt{sabsent}.
 
 \paragraph{Invariant 3 --- no two winners.}
 At most one agent holds a non-absent claim on the path:
@@ -698,6 +712,15 @@ An agent the operator quit is retired and stays in \texttt{exited}; only
 \[
   retired \subseteq \{ a : AGENT | phase~a = exited \}.
 \]
+
+\paragraph{Invariant 9 --- a failure exit is relaunched by Restart.}
+While a failure exit is pending, an exited agent awaits \texttt{Restart}:
+\[
+  exitCode = exitfail \implies
+    \exists a : AGENT | phase~a = exited \land a \notin retired.
+\]
+\texttt{Reset} is disabled while the failure is pending, so the agent
+cannot return to \texttt{idle} by any other operation.
 
 % ============================================================
 \section{Verification}
@@ -744,6 +767,18 @@ Invariant 8 is a state property too:
     -goal "#a.(a:retired & phase(a)/=exited)" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
+
+Invariant 9 is a state property too:
+\begin{verbatim}
+  # Invariant 9 (must report: goal NOT found)
+  probcli docs/display_lifecycle.tex -model_check -nodead \
+    -goal "exitCode=exitfail & !a.(a:AGENT => (phase(a)/=exited or a:retired))" \
+    -p DEFAULT_SETSIZE 2
+\end{verbatim}
+
+Invariant 2 is a transition property, so the script checks its premise
+statically: the set of schemas that assign \texttt{socketStatus' = sabsent}
+is exactly the six named in Invariant~2.
 
 Invariant 4 is the deadlock check over the full reachable state space:
 \begin{verbatim}
@@ -808,5 +843,12 @@ Deleting the guard \texttt{a? $\notin$ retired} from \texttt{Reset} (the
 buggy variant \texttt{display\_lifecycle\_reset\_unguarded\_buggy.tex}) lets
 an exited agent return to \texttt{idle} with no authorisation, so a Quit
 Display comes back; Invariant~8 then has a counterexample.
+
+\paragraph{A relaunch without Restart.}
+Deleting the guard \texttt{exitCode $\neq$ exitfail} from \texttt{Reset}
+(the buggy variant \texttt{display\_lifecycle\_restart\_unguarded\_buggy.tex})
+lets an exited agent return to \texttt{idle} while the failure is still
+pending, so the supervisor's \texttt{Restart} is never needed; Invariant~9
+then has a counterexample.
 
 \end{document}

@@ -28,9 +28,11 @@ INV3='card({a|a:AGENT & phase(a):{bound,listening,serving}})>1'
 INV6='stopCause=sigtermStop & exitCode/=exitfail'
 INV7='stopCause=quitStop & exitCode/=exitok'
 INV8='#a.(a:retired & phase(a)/=exited)'
+INV9='exitCode=exitfail & !a.(a:AGENT => (phase(a)/=exited or a:retired))'
 # Non-vacuity: both stops happen, and the supervisor's restart is reached only
-# through Restart, the one operation that sets restarts to hasRestarted. A
-# forced stop leaves a stale socket, and the operator can relaunch a quit agent.
+# through Restart, the one operation that sets restarts to hasRestarted and the
+# only one that relaunches an agent after a failure exit. A forced stop leaves
+# a stale socket, and the operator can relaunch a quit agent.
 RV_SIGTERM='stopCause=sigtermStop & exitCode=exitfail'
 RV_QUIT='stopCause=quitStop & exitCode=exitok'
 RV_RESTART='restarts=hasRestarted'
@@ -73,7 +75,8 @@ check_model() {
 }
 
 for model in display_lifecycle.tex display_lifecycle_sigterm_exit_ok_buggy.tex \
-  display_lifecycle_reset_unguarded_buggy.tex; do
+  display_lifecycle_reset_unguarded_buggy.tex \
+  display_lifecycle_restart_unguarded_buggy.tex; do
   log="$LOG_DIR/${model%.tex}-fuzz.log"
   "$FUZZ" -t "docs/$model" >"$log" 2>&1 || fail "$model: fuzz failed" "$log"
   echo "PASS: $model fuzz"
@@ -82,6 +85,21 @@ done
 # The fidelity variant must reach the violation it is named for.
 check_model display_lifecycle_sigterm_exit_ok_buggy.tex INV6 found "$INV6"
 check_model display_lifecycle_reset_unguarded_buggy.tex INV8 found "$INV8"
+check_model display_lifecycle_restart_unguarded_buggy.tex INV9 found "$INV9"
+
+# Invariant 2 is a property of the transition relation: only these operations
+# may assign socketStatus' = sabsent. Two never touch a live socket by guard;
+# three end the owner they unlink for.
+INV2_EXPECTED='CleanupStale Init QuitStop Reap ReapDead SigtermStop'
+INV2_ACTUAL="$(awk '
+  /\\begin\{schema\}\{/ { name = $0; sub(/.*\{schema\}\{/, "", name); sub(/\}.*/, "", name) }
+  /^  socketStatus. = sabsent/ { print name }
+' docs/display_lifecycle.tex | sort -u | tr '\n' ' ' | sed 's/ $//')"
+[[ "$INV2_ACTUAL" == "$INV2_EXPECTED" ]] || {
+  echo "FAIL: display_lifecycle.tex Invariant 2: operations assigning sabsent are '$INV2_ACTUAL', expected '$INV2_EXPECTED'" >&2
+  exit 1
+}
+echo "PASS: display_lifecycle.tex INV2 sabsent assigned only by: $INV2_EXPECTED"
 
 # The intact model: every invariant holds over all states, with no deadlock.
 check_model display_lifecycle.tex deadlock 'not found'
@@ -90,8 +108,10 @@ check_model display_lifecycle.tex INV3 'not found' "$INV3"
 check_model display_lifecycle.tex INV6 'not found' "$INV6"
 check_model display_lifecycle.tex INV7 'not found' "$INV7"
 check_model display_lifecycle.tex INV8 'not found' "$INV8"
+check_model display_lifecycle.tex INV9 'not found' "$INV9"
 check_model display_lifecycle.tex RV_SIGTERM found "$RV_SIGTERM"
 check_model display_lifecycle.tex RV_QUIT found "$RV_QUIT"
 check_model display_lifecycle.tex RV_RESTART found "$RV_RESTART"
 check_model display_lifecycle.tex RV_FORCED found "$RV_FORCED"
+rm -rf "$LOG_DIR"
 echo "display lifecycle model: all checks passed"

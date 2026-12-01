@@ -72,7 +72,7 @@
   than the Hub's 2-second reap timeout, unless the loop has stopped by then. The status
   is 143 rather than a death by signal, which systemd counts as a clean exit.
   The operator's Quit no longer sends SIGTERM, so it stays a successful exit.
-  The signal is logged once, before the loop is asked to stop.
+  The signal is logged once, and the line is written before the process exits.
 
 ## [0.34.0] - 2026-11-25
 

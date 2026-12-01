@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import signal
@@ -12,6 +13,12 @@ __all__ = ["ExitDeadline"]
 
 logger = logging.getLogger(__name__)
 
+# Written without the logging machinery when that machinery is blocked.
+_FIXED_LINE = (
+    b"lux: Display did not exit after SIGTERM; ending the process now, "
+    b"cleanup skipped, socket and pid files may be left\n"
+)
+
 
 @final
 class ExitDeadline:
@@ -20,10 +27,13 @@ class ExitDeadline:
     ``arm`` starts the clock on a thread of its own, so asking the loop to stop,
     which logs, cannot hold it up when a log handler blocks on a lock the stuck
     main thread holds. ``loop_stopped`` says the loop has stopped and cleaned up,
-    which cancels the forced exit. The grace is shorter than the Hub's reap
-    timeout (2 s), so the forced exit comes before the Hub's SIGKILL; a test holds
-    the two apart. The forced exit skips cleanup, so the socket and pid files are
-    left for the next start to clear.
+    which cancels the forced exit. The grace plus the wait for the log line is
+    shorter than the Hub's reap timeout (``punt_lux.hub.recovery._REAP_TIMEOUT``),
+    so the forced exit comes before the Hub's SIGKILL; a test holds the two apart.
+    The log line goes through a thread of its own; if it has not finished in time a
+    fixed line is written straight to standard error, which takes no Python lock.
+    The forced exit skips cleanup, so the socket and pid files may be left for the
+    next start to clear.
     """
 
     GRACE_S: ClassVar[float] = 1.5
@@ -57,12 +67,15 @@ class ExitDeadline:
         line = threading.Thread(target=self._log, daemon=True)
         line.start()
         line.join(self.LOG_WAIT_S)
+        if line.is_alive():
+            with contextlib.suppress(OSError):
+                os.write(2, _FIXED_LINE)
         os._exit(128 + signal.SIGTERM)
 
     def _log(self) -> None:
         logger.error(
             "Display did not exit %.1f s after SIGTERM; ending the process "
-            "now, so cleanup is skipped and the socket and pid files are left "
+            "now, so cleanup is skipped and the socket and pid files may be left "
             "for the next start to clear",
             self._grace_s,
         )

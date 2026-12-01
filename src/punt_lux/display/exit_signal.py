@@ -86,11 +86,12 @@ class ExitSignal:
         failure, so a Hub that stops an unresponsive Display gets a new one. Exiting
         by SIGTERM itself is not used: systemd counts that as a clean exit under
         ``Restart=on-failure``. A loop that stopped any other way, such as the
-        window closing, returns normally. It first tells the deadline the loop has
-        stopped, so no exit is forced, and then waits up to one second
-        for the SIGTERM log line to be written.
+        window closing, returns normally. After a SIGTERM it waits up to one second
+        for the log line to be written, and only then tells the deadline the loop
+        has stopped, so the deadline still bounds that wait.
         """
-        self._deadline.loop_stopped()
         if self._terminated:
             self._logged.wait(_LOG_WAIT_S)
+            self._deadline.loop_stopped()
             raise SystemExit(128 + signal.SIGTERM)
+        self._deadline.loop_stopped()

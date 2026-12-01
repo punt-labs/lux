@@ -4,12 +4,47 @@ from __future__ import annotations
 
 import signal
 import threading
-import time
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from punt_lux.display.exit_signal import ExitSignal
+
+
+class _Gate:
+    """Stands in for the ``logged`` event: waiting on it lets the writer finish."""
+
+    def __init__(self, release: threading.Event, writer: threading.Thread) -> None:
+        self._release = release
+        self._writer = writer
+
+    def wait(self, _timeout: float | None = None) -> bool:
+        self._release.set()
+        self._writer.join()
+        return True
+
+    def set(self) -> None:
+        pass
+
+
+class _BlockedWinner:
+    """The thread that wins the race to log and is held in the middle of it."""
+
+    def __init__(self, exit_signal: ExitSignal, order: list[str]) -> None:
+        self._order = order
+        self._release = threading.Event()
+        self._started = threading.Event()
+        self._thread = threading.Thread(target=exit_signal._request_exit)
+        self.gate = _Gate(self._release, self._thread)
+
+    def record(self, _number: int) -> None:
+        self._started.set()
+        self._release.wait()
+        self._order.append("logged")
+
+    def start(self) -> None:
+        self._thread.start()
+        self._started.wait()
 
 
 class TestExitSignal:
@@ -100,23 +135,39 @@ class TestSignalRecord:
 
     def test_finish_waits_for_the_winner_of_the_race_to_write_the_log(self) -> None:
         exit_signal = self._armed()
-        written: list[bool] = []
-        started = threading.Event()
+        order: list[str] = []
+        winner = _BlockedWinner(exit_signal, order)
+        exit_signal._logged = winner.gate  # type: ignore[assignment]
 
-        def slow_record(_number: int) -> None:
-            started.set()
-            time.sleep(0.3)
-            written.append(True)
-
-        with patch("punt_lux.display.exit_signal.record_signal", slow_record):
-            winner = threading.Thread(target=exit_signal._request_exit)
+        with patch("punt_lux.display.exit_signal.record_signal", winner.record):
             winner.start()
-            started.wait(5)
             exit_signal._request_exit()  # the loser returns at once
             with pytest.raises(SystemExit):
                 exit_signal.finish()
-            assert written == [True]
-            winner.join()
+
+        assert order == ["logged"]
+
+    def test_finish_cancels_the_deadline_only_after_the_log_line_is_written(
+        self,
+    ) -> None:
+        order: list[str] = []
+        with (
+            patch("punt_lux.display.exit_signal.signal.signal"),
+            patch("punt_lux.display.exit_signal.SignalWatcher"),
+            patch("punt_lux.display.exit_signal.ExitDeadline") as deadline,
+        ):
+            exit_signal = ExitSignal(MagicMock())
+        winner = _BlockedWinner(exit_signal, order)
+        exit_signal._logged = winner.gate  # type: ignore[assignment]
+        deadline.return_value.loop_stopped.side_effect = lambda: order.append("stopped")
+
+        with patch("punt_lux.display.exit_signal.record_signal", winner.record):
+            winner.start()
+            exit_signal._request_exit()  # the loser stops the loop at once
+            with pytest.raises(SystemExit):
+                exit_signal.finish()
+
+        assert order == ["logged", "stopped"]
 
     def test_finish_tells_the_deadline_the_loop_has_stopped(self) -> None:
         with (

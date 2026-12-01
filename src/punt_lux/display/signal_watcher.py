@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import signal
 import socket
 import threading
 from typing import TYPE_CHECKING, Self, final
-
-from punt_lux.kernel.programmer_error import ProgrammerError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -56,28 +55,53 @@ class SignalWatcher:
         return self
 
     def _watch(self) -> None:
+        # Nothing here may call into logging directly: a handler blocked on a lock
+        # the stuck main thread holds would keep this thread from arming the
+        # deadline, so every line goes through ``_say``.
         try:
             while data := self._reader.recv(1):
                 if data[0] == signal.SIGTERM:
                     self._stop()
                 else:
-                    logger.warning(
-                        "signal watcher ignored %s; only SIGTERM is acted on here",
-                        signal.Signals(data[0]).name,
+                    self._say(
+                        logging.WARNING,
+                        "signal watcher ignored signal %d; only SIGTERM is acted on",
+                        data[0],
                     )
-        except OSError:
-            logger.exception("signal watcher failed reading its descriptor")
-        logger.error(
-            "signal watcher stopped; SIGTERM to a stuck Display will not be answered"
-        )
+        except OSError as error:
+            self._say(
+                logging.ERROR,
+                "signal watcher failed reading its descriptor",
+                error=error,
+            )
+        finally:
+            self._say(
+                logging.ERROR,
+                "signal watcher stopped; SIGTERM to a stuck Display will not be "
+                "answered",
+            )
 
     def _stop(self) -> None:
         # The deadline is armed first: asking the loop to stop logs, and a log
         # handler can block on a lock the stuck main thread holds.
-        self._deadline.arm()
         try:
-            self._request_exit()
-        except ProgrammerError:
-            raise
-        except Exception:
-            logger.exception("asking the loop to stop failed; the deadline still runs")
+            self._deadline.arm()
+        except RuntimeError as error:
+            self._say(logging.ERROR, "the exit deadline could not start", error=error)
+        # An error from the request is not caught: the deadline is already armed,
+        # and the thread's default excepthook writes the traceback to standard
+        # error without taking a logging lock.
+        self._request_exit()
+
+    @staticmethod
+    def _say(
+        level: int, message: str, *args: object, error: BaseException | None = None
+    ) -> None:
+        """Log on a short-lived thread, or drop the line if no thread can start."""
+        with contextlib.suppress(RuntimeError):
+            threading.Thread(
+                target=logger.log,
+                args=(level, message, *args),
+                kwargs={"exc_info": error},
+                daemon=True,
+            ).start()

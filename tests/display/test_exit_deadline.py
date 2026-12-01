@@ -4,72 +4,110 @@ from __future__ import annotations
 
 import logging
 import signal
+import subprocess
+import sys
 import threading
-from typing import TYPE_CHECKING
 from unittest.mock import patch
+
+import pytest
 
 from punt_lux.display.exit_deadline import ExitDeadline
 from punt_lux.hub.recovery import _REAP_TIMEOUT
 
-if TYPE_CHECKING:
-    import pytest
 
-
-def _armed(deadline: ExitDeadline, wait_s: float) -> tuple[bool, list[int]]:
-    """Arm the deadline and report whether the process was forced to exit, and how."""
+def _enforced(deadline: ExitDeadline) -> list[int]:
+    """Run the enforcement on this thread; return the exit codes it used."""
     codes: list[int] = []
-    forced = threading.Event()
-
-    def record(code: int) -> None:
-        codes.append(code)
-        forced.set()
-
-    with patch("punt_lux.display.exit_deadline.os._exit", record):
-        deadline.arm()
-        return forced.wait(wait_s), codes
+    with patch("punt_lux.display.exit_deadline.os._exit", codes.append):
+        deadline._enforce()
+    return codes
 
 
 def test_the_grace_is_shorter_than_the_hub_reap_timeout() -> None:
     # The Hub sends SIGKILL when its reap timeout runs out; the forced exit must
     # come first or it never runs in the case the Hub triggers.
-    assert ExitDeadline.GRACE_S < _REAP_TIMEOUT
+    assert ExitDeadline.GRACE_S + ExitDeadline.LOG_WAIT_S < _REAP_TIMEOUT
 
 
 def test_a_loop_that_stops_within_the_grace_is_not_forced(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    deadline = ExitDeadline(grace_s=0.5)
-    threading.Timer(0.1, deadline.loop_stopped).start()
+    deadline = ExitDeadline(grace_s=30.0)
+    deadline.loop_stopped()  # the stop is reported before the grace could run out
 
-    was_forced, _ = _armed(deadline, wait_s=1.0)
+    codes = _enforced(deadline)
 
-    assert not was_forced
+    assert codes == []
     assert "did not exit" not in caplog.text
 
 
 def test_a_stuck_loop_is_forced_to_exit_143_and_the_log_says_cleanup_is_skipped(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    with caplog.at_level(logging.ERROR):
-        was_forced, codes = _armed(ExitDeadline(grace_s=0.05), wait_s=5.0)
+    with (
+        caplog.at_level(logging.ERROR),
+        patch.object(ExitDeadline, "LOG_WAIT_S", 5.0),  # a ceiling; the line ends it
+    ):
+        codes = _enforced(ExitDeadline(grace_s=0.0))
 
-    assert was_forced
     assert codes == [128 + signal.SIGTERM]
     assert "cleanup is skipped" in caplog.text
 
 
-def test_a_log_handler_that_blocks_does_not_defeat_the_forced_exit() -> None:
+def test_a_log_handler_that_blocks_still_gets_a_fixed_line_on_stderr_and_the_exit() -> (
+    None
+):
     release = threading.Event()
-    deadline = ExitDeadline(grace_s=0.05)
+    writes: list[tuple[int, bytes]] = []
 
     def blocked(_self: ExitDeadline) -> None:
         release.wait(30)
 
+    def record_write(fd: int, data: bytes) -> int:
+        writes.append((fd, data))
+        return len(data)
+
     try:
-        with patch.object(ExitDeadline, "_log", blocked):
-            was_forced, codes = _armed(deadline, wait_s=5.0)
+        with (
+            patch.object(ExitDeadline, "_log", blocked),
+            patch.object(ExitDeadline, "LOG_WAIT_S", 0.0),
+            patch("punt_lux.display.exit_deadline.os.write", record_write),
+        ):
+            codes = _enforced(ExitDeadline(grace_s=0.0))
     finally:
         release.set()
 
-    assert was_forced
     assert codes == [128 + signal.SIGTERM]
+    assert [fd for fd, _ in writes] == [2]
+    assert b"did not exit" in writes[0][1]
+
+
+_BLOCKED_LOG = """
+import threading
+import time
+
+import punt_lux.display.exit_deadline as module
+
+
+class Blocked:
+    def error(self, *_args, **_kwargs):
+        threading.Event().wait()
+
+
+module.logger = Blocked()
+module.ExitDeadline(grace_s=0.1).arm()
+time.sleep(20)
+"""
+
+
+@pytest.mark.slow
+def test_a_blocked_logger_still_leaves_a_line_on_stderr_and_exits_143() -> None:
+    result = subprocess.run(
+        [sys.executable, "-c", _BLOCKED_LOG],
+        capture_output=True,
+        timeout=15,
+        check=False,
+    )
+
+    assert result.returncode == 128 + signal.SIGTERM
+    assert b"did not exit" in result.stderr
