@@ -10,7 +10,6 @@
 - `/lux y` and `/lux n` are personal display preferences and no longer change
   permissions. Use `lux terminal install` and `lux terminal uninstall` for
   the machine's PTY service; the old terminal verbs are deprecated aliases.
-
 - A frame is on screen or docked; there is no closed state. The collapse
   triangle docks a frame; the close button (×) ends its content, a separate
   gesture described below. A frame the user minimizes keeps
@@ -37,8 +36,32 @@
   kind of refusal, naming the peer process and both version pairs; the Display
   logs the refusal once, shows its terminals as failed, and stops redialling
   every second until the daemon is replaced, retrying every 30 s.
+- A CLI command whose Hub stops answering part way through now prints the
+  Hub's error on one line and exits 1. It used to end with a traceback and no
+  message; `lux display perf`, `lux display info`, `lux ping` and every other
+  command that talks to the Hub had this defect.
 
 ### Added
+
+- `lux display perf` reports how smoothly the Display painted over the last
+  60 seconds: frame count, the p50, p95, p99 and longest frame interval, the
+  number of slow frames, the share of active time that ran fluid (50 frames a
+  second or better) or below it, the share spent idle, and frames per second
+  for each second of the window. A frame paced down on purpose while the
+  Display idles never counts as slow. `--json` prints the same fields; REST
+  callers use `GET /display/perf` and the library `client.display.perf()`.
+- Services: a client registers a service it serves with `lux service register`,
+  the `service_register` MCP tool, `client.service` in the library, or
+  `POST /services`; `lux service ls`, `service_ls` and `GET /services` list who
+  serves what on which host. The Hub relays a request for a service to the
+  client serving it (see the listen-leg entry below). Two new error codes
+  report a relay that found no provider (`provider_unavailable`, HTTP 503) or
+  lost it mid-call (`provider_lost`, HTTP 502). A REST error body now names
+  its exact code beside the reason, `{"detail": ..., "code": ...}`, because
+  several codes share one HTTP status.
+- Every Lux daemon logs its start and how it exited (normal return, exit
+  code, interrupt or error), and logs a SIGTERM or SIGHUP it received before
+  dying by it, so `lux.log` shows why a daemon stopped.
 
 - The close button (×) on a frame ends its content again. The owner of a frame
   declares per frame what × does with `end_action` — `hub_remove` (the Hub
