@@ -38,8 +38,8 @@
   every second until the daemon is replaced, retrying every 30 s.
 - A CLI command whose Hub stops answering part way through now prints the
   Hub's error on one line and exits 1. It used to end with a traceback and no
-  message; `lux display perf`, `lux display info`, `lux ping` and every other
-  command that talks to the Hub had this defect.
+  message; `lux display info`, `lux ping` and every other command that talks
+  to the Hub had this defect.
 
 ### Added
 
