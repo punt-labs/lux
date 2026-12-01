@@ -6,11 +6,11 @@ import logging
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.kernel.first_report import FirstReport
-from punt_lux.kernel.peer_process import PeerProcess
+from punt_lux.kernel.socket_owner import SocketOwner
+from punt_lux.terminal.hello_versions import HelloVersions
 
 if TYPE_CHECKING:
     from punt_lux.pty.peer import Peer
-    from punt_lux.terminal.hello_versions import HelloVersions
 
 logger = logging.getLogger(__name__)
 
@@ -30,14 +30,14 @@ class RefusalLog:
         try:
             mine.require_peer(theirs)
         except ValueError as refusal:
-            try:
-                who = str(PeerProcess.pid(peer.socket))
-            except OSError:
-                who = "unknown"  # the peer may already have gone
+            # The pid is advisory: it names the process that connected, which
+            # proves nothing about who wrote the text in the hello.
+            pid = SocketOwner.peer_pid_of(peer.socket)
+            # The peer chooses the snapshot text, so the key is its capped form.
             self._first.report(
-                theirs,
-                "terminal client refused (pid %s): %s",
-                who,
+                (theirs.wire, HelloVersions.clip(theirs.snapshot)),
+                "terminal client refused (advisory pid %s): %s",
+                "unknown" if pid is None else pid,
                 refusal,
             )
             raise

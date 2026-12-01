@@ -64,3 +64,18 @@ def test_refusal_names_client_and_server() -> None:
         "client speaks wire 4, snapshot 'snap-y', "
         "server speaks wire 5, snapshot 'snap-x'"
     ) in str(caught.value)
+
+
+def test_clip_escapes_caps_and_marks_the_cut() -> None:
+    shown = HelloVersions.clip("a\nb" + "z" * 500)
+    assert "\n" not in shown
+    assert shown.endswith("\u2026")
+    assert len(shown) <= 64 + 2
+
+
+def test_clip_leaves_short_text_unmarked() -> None:
+    assert HelloVersions.clip("snap-x") == "snap-x"
+
+
+def test_clip_honours_a_longer_limit() -> None:
+    assert len(HelloVersions.clip("z" * 500, 300)) == 301

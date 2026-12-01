@@ -140,6 +140,7 @@ def _run_make_restart(
     monkeypatch.setenv("LUX_FAIL", fail)
     # A developer's own Lux terminal exports this; the recipe refuses to run there.
     monkeypatch.delenv("LUX_PTY_SOCKET", raising=False)
+    monkeypatch.delenv("LUX_IN_TERMINAL", raising=False)
     for name, value in extra_env.items():
         monkeypatch.setenv(name, value)
 
@@ -264,12 +265,20 @@ def test_a_failed_later_step_says_what_state_is_left(
     assert recovery in run.result.stderr
 
 
-def test_make_restart_refuses_inside_a_lux_terminal(
+def test_make_restart_does_not_refuse_for_the_displays_socket_override(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     run = _run_make_restart(
         tmp_path, monkeypatch, extra_env={"LUX_PTY_SOCKET": "/tmp/lux-pty.sock"}
     )
+    assert "from outside a Lux terminal" not in run.result.stderr
+
+
+def test_make_restart_names_the_marker_it_refuses_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = _run_make_restart(tmp_path, monkeypatch, extra_env={"LUX_IN_TERMINAL": "1"})
     assert run.called == []
     assert run.result.returncode != 0
     assert "from outside a Lux terminal" in run.result.stderr
+    assert "LUX_IN_TERMINAL" in run.result.stderr

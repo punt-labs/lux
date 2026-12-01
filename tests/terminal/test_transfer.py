@@ -40,3 +40,11 @@ def test_a_snapshot_for_another_session_is_refused_naming_both_sessions() -> Non
         )
     assert "'shell'" in str(caught.value)
     assert "'other'" in str(caught.value)
+
+
+def test_a_hostile_snapshot_version_is_capped_and_escaped_in_the_error() -> None:
+    transfer = SnapshotTransfer("shell")
+    with pytest.raises(ValueError, match="mismatch") as caught:
+        transfer.begin({"session": "shell", "snapshot_version": "x\n" + "y" * 4000})
+    assert "\n" not in str(caught.value)
+    assert len(str(caught.value)) < 400

@@ -11,33 +11,33 @@ from pathlib import Path
 from punt_lux.kernel.home_paths import LuxHome
 from punt_lux.kernel.logging_config import configure_logging
 from punt_lux.kernel.socket_owner import SocketOwner
+from punt_lux.pty.daemon_exchange import TERMINAL_MARKER_ENVIRONMENT
 from punt_lux.service.terminal_service import TerminalService
 from punt_service import ServiceActionFailedError, ServiceNotInstalledError
 
 logger = logging.getLogger(__name__)
-_TERMINAL_ENVIRONMENT = "LUX_PTY_SOCKET"  # exported by luxd-pty to its shells
 _WAIT_SECONDS = 30.0
 _POLL_SECONDS = 0.5
 
 
 # The socket node can be absent between daemon instances.
-def _socket_identity(path: Path) -> tuple[int, int] | None:
+def _socket_identity(path: Path) -> tuple[int, int, int] | None:
     try:
         info = path.lstat()
     except FileNotFoundError:
         return None
-    return info.st_dev, info.st_ino
+    return info.st_dev, info.st_ino, info.st_mtime_ns
 
 
 def _await_replacement(
     owner: SocketOwner,
     before: int | None,  # No prior peer credential was readable.
     path: Path,
-    previous_socket: tuple[int, int] | None,  # No node existed before restart.
+    previous_socket: tuple[int, int, int] | None,  # No node existed before restart.
 ) -> bool:
     deadline = time.monotonic() + _WAIT_SECONDS
     pid: int | None = None  # No peer credential observed on the last poll.
-    candidate: tuple[int, int] | None = None  # No node sampled on the last poll.
+    candidate: tuple[int, int, int] | None = None  # No node sampled on the last poll.
     while time.monotonic() < deadline:
         if before is not None:
             pid = owner.pid()
@@ -66,10 +66,14 @@ def _await_replacement(
 def main() -> int:
     """Restart the running PTY service without starting it on inactive machines."""
     configure_logging("lux", "cli")
-    if os.environ.get(_TERMINAL_ENVIRONMENT):
-        # The daemon exports its socket to every shell it starts. Restarting it
-        # hangs this shell up, and with it make, before the Hub and Display steps.
-        print("run make restart from outside a Lux terminal", file=sys.stderr)
+    if os.environ.get(TERMINAL_MARKER_ENVIRONMENT):
+        # The daemon marks every shell it starts. Restarting it hangs this shell
+        # up, and with it make, before the Hub and Display steps.
+        print(
+            "run make restart from outside a Lux terminal "
+            f"({TERMINAL_MARKER_ENVIRONMENT} is set in this shell)",
+            file=sys.stderr,
+        )
         return 1
     service = TerminalService()
     # The supervisor starts luxd-pty without overriding its default socket.

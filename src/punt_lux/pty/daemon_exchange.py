@@ -17,6 +17,8 @@ from punt_lux.wire.stream.frames import Frame, FrameError, FrameKind
 from punt_lux.wire.stream.replies import FailureReply, ReplyCodec, SuccessReply
 
 SOCKET_ENVIRONMENT = "LUX_PTY_SOCKET"  # the daemon exports it in PtyServer
+# Set in every shell the daemon starts; marks a process as inside a Lux terminal.
+TERMINAL_MARKER_ENVIRONMENT = "LUX_IN_TERMINAL"
 TIMEOUT_S = 5.0
 
 

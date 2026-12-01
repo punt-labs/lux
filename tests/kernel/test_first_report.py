@@ -40,3 +40,15 @@ def test_forget_makes_the_next_report_warn(caplog: pytest.LogCaptureFixture) -> 
         report.forget()
         report.report("a", "x")
     assert _levels(caplog) == [logging.WARNING, logging.WARNING]
+
+
+def test_distinct_conditions_past_the_cap_are_debug_with_one_summary_warning(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    report = FirstReport(_LOGGER, limit=64)
+    with caplog.at_level(logging.DEBUG, logger=_LOGGER.name):
+        for number in range(10_000):
+            report.report(number, "condition %s", number)
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) <= 65
+    assert report.remembered == 64

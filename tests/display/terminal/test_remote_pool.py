@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import logging
+import os
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, PropertyMock, call, patch
 
 import pytest
@@ -231,11 +233,15 @@ class TestHelloRefusal:
     ) -> None:
         pool, requests, _connection, clock = clocked_pool
         requests.receive.side_effect = HelloRefusedError("mismatch")
-        pool.get("shell", "sh")
+        session = pool.get("shell", "sh")
         pool.pump()
+        failed_phase = session.phase
         clock.now += 31
+        requests.receive.side_effect = None
         pool.pump()
+        assert failed_phase is RemotePhase.FAILED
         assert requests.hello.call_count == 2
+        assert session.phase is RemotePhase.DISCONNECTED
 
     def test_a_replaced_socket_node_is_dialled_at_once_and_revives_sessions(
         self,
@@ -254,6 +260,53 @@ class TestHelloRefusal:
         pool.pump()
         assert requests.hello.call_count == 2
         assert session.phase is RemotePhase.DISCONNECTED
+
+
+class TestRefusalReason:
+    def test_a_hostile_refusal_reason_is_escaped_and_capped(
+        self,
+        clocked_pool: tuple[RemotePool, MagicMock, MagicMock, _Clock],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        pool, requests, _connection, _clock = clocked_pool
+        requests.receive.side_effect = HelloRefusedError(
+            "a\nWARNING forged" + "z" * 5000
+        )
+        session = pool.get("shell", "sh")
+        with caplog.at_level(logging.DEBUG):
+            pool.pump()
+        assert "\n" not in session.status
+        assert len(session.status) < 600
+        assert all("\n" not in r.getMessage() for r in caplog.records)
+
+    def test_a_socket_recreated_at_the_same_inode_counts_as_replaced(
+        self,
+        clocked_pool: tuple[RemotePool, MagicMock, MagicMock, _Clock],
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        pool, requests, _connection, clock = clocked_pool
+        requests.receive.side_effect = HelloRefusedError("mismatch")
+        pool.get("shell", "sh")
+        node = tmp_path / "pty.sock"
+        real_stat = Path.stat
+
+        def same_inode(path: Path, **kwargs: bool) -> SimpleNamespace | os.stat_result:
+            info = real_stat(path, **kwargs)
+            if path != node:
+                return info
+            # A filesystem may hand a just-freed inode to the new socket.
+            return SimpleNamespace(st_dev=1, st_ino=1, st_mtime_ns=info.st_mtime_ns)
+
+        monkeypatch.setattr(Path, "stat", same_inode)
+        pool.pump()
+        time.sleep(0.02)
+        node.unlink()
+        node.touch()
+        clock.now += 1
+        requests.receive.side_effect = None
+        pool.pump()
+        assert requests.hello.call_count == 2
 
 
 class TestDisconnectLogging:

@@ -50,7 +50,7 @@ def test_refusal_logs_one_warning_naming_the_peer_and_both_version_pairs(
     with caplog.at_level(logging.DEBUG):
         _refuse(admission, HelloRequest(1, 5, "snap-client"))
     expected = (
-        f"terminal client refused (pid {os.getpid()}): "
+        f"terminal client refused (advisory pid {os.getpid()}): "
         "wire/model/snapshot mismatch: client speaks wire 5, snapshot 'snap-client', "
         "server speaks wire 4, snapshot 'snap-daemon'; restart client and daemon"
     )
@@ -101,3 +101,23 @@ def test_a_hostile_snapshot_string_cannot_forge_a_log_line(
         assert "\n" not in text
         assert "\r" not in text
         assert len(text) < 400
+
+
+def test_ten_thousand_distinct_refused_snapshots_stay_bounded(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    admission = PeerAdmission(HelloVersions(4, "snap-daemon"))
+    with caplog.at_level(logging.DEBUG):
+        for number in range(10_000):
+            _refuse(admission, HelloRequest(1, 5, f"snap-{number}"))
+    assert len(_warnings(caplog)) <= 65
+
+
+def test_refusals_differing_only_past_the_cap_count_as_one_pair(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    admission = PeerAdmission(HelloVersions(4, "snap-daemon"))
+    with caplog.at_level(logging.DEBUG):
+        for number in range(5):
+            _refuse(admission, HelloRequest(1, 5, "s" * 64 + str(number)))
+    assert len(_warnings(caplog)) == 1

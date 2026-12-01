@@ -13,11 +13,13 @@ from punt_lux.display.terminal.remote import RemoteSession
 from punt_lux.display.terminal.remote_phase import RemotePhase
 from punt_lux.kernel.first_report import FirstReport
 from punt_lux.terminal.connection import TerminalConnection
+from punt_lux.terminal.hello_versions import HelloVersions
 
 logger = logging.getLogger(__name__)
 
 RECONNECT_S = 1.0
 REFUSAL_RETRY_S = 30.0
+REASON_LIMIT = 300  # the daemon's refusal names both version pairs
 
 
 class RedialPolicy:
@@ -32,7 +34,7 @@ class RedialPolicy:
     _first: FirstReport
     _retry_at: float
     _refused: tuple[RemoteSession, ...]  # sessions failed by the last refusal
-    _node: tuple[int, int] | None  # socket node at the refusal; none if absent
+    _node: tuple[int, int, int] | None  # socket node at the refusal; none if absent
     _refusing: bool
 
     def __new__(cls, path: Path) -> Self:
@@ -65,9 +67,10 @@ class RedialPolicy:
         other failure schedules a quick redial.
         """
         if isinstance(error, HelloRefusedError):
-            self._refuse(str(error), sessions)
-            return str(error)
-        message = f"{self._path}: {error}"
+            reason = HelloVersions.clip(str(error), REASON_LIMIT)
+            self._refuse(reason, sessions)
+            return reason
+        message = HelloVersions.clip(f"{self._path}: {error}", REASON_LIMIT)
         self._first.report(message, "terminal daemon connection: %s", message)
         self._retry_at = time.monotonic() + RECONNECT_S
         return message
@@ -88,9 +91,11 @@ class RedialPolicy:
         """Forget past failures so the next one is reported afresh."""
         self._first.forget()
 
-    def _node_now(self) -> tuple[int, int] | None:
+    def _node_now(self) -> tuple[int, int, int] | None:
         try:
             info = self._path.stat()
         except FileNotFoundError:
             return None
-        return info.st_dev, info.st_ino
+        # The modification time tells a new socket from the old one when the
+        # filesystem hands the new node a just-freed inode.
+        return info.st_dev, info.st_ino, info.st_mtime_ns
