@@ -40,3 +40,27 @@ def test_require_peer_accepts_equal_versions() -> None:
 def test_require_peer_refuses_other_versions() -> None:
     with pytest.raises(ValueError, match="mismatch"):
         HelloVersions(5, "snap-x").require_peer(HelloVersions(4, "snap-x"))
+
+
+def test_reply_announces_both_versions() -> None:
+    assert HelloVersions(5, "snap-x").reply() == {
+        "version": 5,
+        "snapshot_version": "snap-x",
+    }
+
+
+def test_quoted_escapes_control_characters_and_caps_the_snapshot() -> None:
+    shown = HelloVersions(5, "a\nb\r" + "z" * 500).quoted()
+    assert "\n" not in shown
+    assert "\r" not in shown
+    assert len(shown) < 100
+
+
+def test_refusal_names_client_and_server() -> None:
+    mine = HelloVersions(5, "snap-x")
+    with pytest.raises(ValueError) as caught:
+        mine.require_peer(HelloVersions(4, "snap-y"))
+    assert (
+        "client speaks wire 4, snapshot 'snap-y', "
+        "server speaks wire 5, snapshot 'snap-x'"
+    ) in str(caught.value)

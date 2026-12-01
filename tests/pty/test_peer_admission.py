@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import socket
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -32,19 +33,71 @@ def test_admit_marks_a_matching_peer_ready() -> None:
         assert peer.ready
 
 
-def test_refusal_logs_a_warning_naming_both_version_pairs(
+def _refuse(admission: PeerAdmission, hello: HelloRequest) -> ValueError:
+    with _peer() as peer, pytest.raises(ValueError, match="mismatch") as caught:
+        admission.admit(peer, hello)
+    return caught.value
+
+
+def _warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+
+
+def test_refusal_logs_one_warning_naming_the_peer_and_both_version_pairs(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     admission = PeerAdmission(HelloVersions(4, "snap-daemon"))
-    with (
-        _peer() as peer,
-        caplog.at_level(logging.WARNING),
-        pytest.raises(ValueError, match="mismatch"),
-    ):
-        admission.admit(peer, HelloRequest(1, 5, "snap-client"))
-    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
-    assert len(warnings) == 1
-    assert warnings[0].getMessage() == (
-        "terminal client refused: client speaks wire 5, snapshot snap-client, "
-        "this daemon speaks wire 4, snapshot snap-daemon"
+    with caplog.at_level(logging.DEBUG):
+        _refuse(admission, HelloRequest(1, 5, "snap-client"))
+    expected = (
+        f"terminal client refused (pid {os.getpid()}): "
+        "wire/model/snapshot mismatch: client speaks wire 5, snapshot 'snap-client', "
+        "server speaks wire 4, snapshot 'snap-daemon'; restart client and daemon"
     )
+    assert _warnings(caplog) == [expected]
+
+
+def test_refusal_text_names_both_version_pairs() -> None:
+    error = _refuse(
+        PeerAdmission(HelloVersions(4, "snap-daemon")),
+        HelloRequest(1, 5, "snap-client"),
+    )
+    assert str(error) == (
+        "wire/model/snapshot mismatch: client speaks wire 5, snapshot 'snap-client', "
+        "server speaks wire 4, snapshot 'snap-daemon'; restart client and daemon"
+    )
+
+
+def test_repeated_refusals_of_one_pair_warn_once(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    admission = PeerAdmission(HelloVersions(4, "snap-daemon"))
+    with caplog.at_level(logging.DEBUG):
+        for _ in range(5):
+            _refuse(admission, HelloRequest(1, 5, "snap-client"))
+    assert len(_warnings(caplog)) == 1
+    repeats = [r for r in caplog.records if r.levelno == logging.DEBUG]
+    assert len(repeats) == 4
+
+
+def test_a_different_refused_pair_warns_again(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    admission = PeerAdmission(HelloVersions(4, "snap-daemon"))
+    with caplog.at_level(logging.DEBUG):
+        _refuse(admission, HelloRequest(1, 5, "snap-client"))
+        _refuse(admission, HelloRequest(1, 3, "snap-client"))
+    assert len(_warnings(caplog)) == 2
+
+
+def test_a_hostile_snapshot_string_cannot_forge_a_log_line(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    admission = PeerAdmission(HelloVersions(4, "snap-daemon"))
+    hostile = "x\nWARNING forged entry\r" + "y" * 90
+    with caplog.at_level(logging.DEBUG):
+        error = _refuse(admission, HelloRequest(1, 4, hostile))
+    for text in (*_warnings(caplog), str(error)):
+        assert "\n" not in text
+        assert "\r" not in text
+        assert len(text) < 400

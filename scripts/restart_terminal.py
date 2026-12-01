@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
 import time
 from pathlib import Path
@@ -14,6 +15,7 @@ from punt_lux.service.terminal_service import TerminalService
 from punt_service import ServiceActionFailedError, ServiceNotInstalledError
 
 logger = logging.getLogger(__name__)
+_TERMINAL_ENVIRONMENT = "LUX_PTY_SOCKET"  # exported by luxd-pty to its shells
 _WAIT_SECONDS = 30.0
 _POLL_SECONDS = 0.5
 
@@ -64,13 +66,27 @@ def _await_replacement(
 def main() -> int:
     """Restart the running PTY service without starting it on inactive machines."""
     configure_logging("lux", "cli")
+    if os.environ.get(_TERMINAL_ENVIRONMENT):
+        # The daemon exports its socket to every shell it starts. Restarting it
+        # hangs this shell up, and with it make, before the Hub and Display steps.
+        print("run make restart from outside a Lux terminal", file=sys.stderr)
+        return 1
     service = TerminalService()
-    if not service.is_active:
-        print("luxd-pty is not running; skipping restart.")
-        return 0
     # The supervisor starts luxd-pty without overriding its default socket.
     path = LuxHome.resolve().pty_socket
     owner = SocketOwner(path)
+    if not service.is_active:
+        # A daemon started by hand keeps the old build, so the Displays that
+        # restart after this one would talk to it.
+        if (stray := owner.pid()) is not None:
+            print(
+                f"luxd-pty is not supervised but answers on its socket (pid {stray}); "
+                "stop it, then run make restart again.",
+                file=sys.stderr,
+            )
+            return 1
+        print("luxd-pty is not running; skipping restart.")
+        return 0
     # Retain the socket node as a witness if the old instance cannot answer.
     previous_socket = _socket_identity(path)
     before = owner.pid()

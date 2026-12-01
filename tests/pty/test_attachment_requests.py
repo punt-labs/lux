@@ -7,6 +7,7 @@ from unittest.mock import patch
 import pytest
 
 from punt_lux.display.terminal.attachment_requests import AttachmentRequests
+from punt_lux.display.terminal.hello_refused_error import HelloRefusedError
 from punt_lux.display.terminal.remote import RemoteSession
 from punt_lux.display.terminal.remote_phase import RemotePhase
 from punt_lux.terminal.snapshot import encode_binary, snapshot_version, tracked_terminal
@@ -102,3 +103,13 @@ def test_empty_queue_and_uncorrelated_reply() -> None:
     assert requests.due() == ()
     with pytest.raises(ValueError, match="unexpected"):
         requests.receive(ReplyCodec.encode(FailureReply(99, "unexpected")))
+
+
+def test_a_refused_hello_raises_hello_refused_with_the_daemons_reason() -> None:
+    requests = AttachmentRequests(lambda _frame: None, lambda _channel: None)
+    requests.hello(1)
+    with pytest.raises(HelloRefusedError, match="client speaks A"):
+        requests.receive(
+            ReplyCodec.encode(FailureReply(1, "client speaks A, daemon B", False))
+        )
+    assert not requests.ready

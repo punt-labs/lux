@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-import logging
 from dataclasses import dataclass
 from typing import Self
 
 from punt_lux.terminal.snapshot import snapshot_version
 from punt_lux.wire.stream.control import WIRE_VERSION
 from punt_lux.wire.stream.hello import HelloRequest
-
-logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,19 +31,29 @@ class HelloVersions:
         """Return the hello request that announces these versions."""
         return HelloRequest(request_id, self.wire, self.snapshot)
 
+    def reply(self) -> dict[str, object]:
+        """Return the hello reply body that announces these versions."""
+        return {"version": self.wire, "snapshot_version": self.snapshot}
+
     def require_peer(self, theirs: HelloVersions) -> None:
-        """Accept a peer announcing ``theirs``, or log both pairs and refuse.
+        """Accept a peer announcing ``theirs``, or refuse naming both pairs.
 
         Raises:
             ValueError: ``theirs`` differs from these versions.
         """
         if theirs != self:
-            logger.warning(
-                "terminal client refused: client speaks %s, this daemon speaks %s",
-                theirs,
-                self,
+            raise ValueError(
+                f"wire/model/snapshot mismatch: client speaks {theirs.quoted()}, "
+                f"server speaks {self.quoted()}; restart client and daemon"
             )
-            raise ValueError("wire/model/snapshot mismatch; restart client and daemon")
+
+    def quoted(self) -> str:
+        """Return the versions with the snapshot quoted, escaped and capped.
+
+        A peer chooses its snapshot string, so it must not reach a log line or
+        a screen with raw newlines or unbounded length.
+        """
+        return f"wire {self.wire}, snapshot {self.snapshot[:64]!r}"
 
     def __str__(self) -> str:
         return f"wire {self.wire}, snapshot {self.snapshot}"

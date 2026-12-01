@@ -35,11 +35,9 @@ class SnapshotTransfer:
 
     def begin(self, metadata: dict[str, object]) -> None:
         fields = ControlFields(metadata)
-        if (
-            fields.session() != self._name
-            or fields.text("snapshot_version") != snapshot_version()
-        ):
-            raise ValueError("snapshot identity/version mismatch")
+        want = (self._name, snapshot_version())
+        if (got := (fields.session(), fields.text("snapshot_version"))) != want:
+            raise ValueError(f"snapshot identity/version mismatch: {want} != {got}")
         self._channel = fields.integer("channel", 1, (1 << 32) - 1)
         self._size = fields.integer("size", 1, 16 * 1024 * 1024)
         self._metadata = metadata

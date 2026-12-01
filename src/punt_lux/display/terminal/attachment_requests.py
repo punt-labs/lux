@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Self
 
 from punt_lux.display.terminal.cancelled_attaches import CancelledAttaches
+from punt_lux.display.terminal.hello_refused_error import HelloRefusedError
 from punt_lux.display.terminal.remote import RemoteSession
 from punt_lux.display.terminal.remote_phase import RemotePhase
 from punt_lux.display.terminal.retry_schedule import RetrySchedule
@@ -32,8 +33,7 @@ class AttachmentRequests:
         self._pending = {}
         self._cancelled = CancelledAttaches(send, released)
         self._schedule = RetrySchedule()
-        self._hello_id = 0
-        self._ready = False
+        self._hello_id, self._ready = 0, False
         return self
 
     @property
@@ -69,7 +69,7 @@ class AttachmentRequests:
         reply = ReplyCodec.decode(data)
         if reply.request_id == self._hello_id:
             if isinstance(reply, FailureReply):
-                raise ConnectionError(reply.error)
+                raise HelloRefusedError(reply.error)
             self._ready = True
             return None
         if self._cancelled.consume(reply):
@@ -85,11 +85,11 @@ class AttachmentRequests:
         return session
 
     def _failed(self, session: RemoteSession, reply: FailureReply) -> None:
-        if not reply.retryable:
+        if reply.retryable:
+            self._schedule.failed(session, time.monotonic())
+            session.disconnected(reply.error)
+        else:
             session.fail(reply.error)
-            return
-        self._schedule.failed(session, time.monotonic())
-        session.disconnected(reply.error)
 
     def forget(self, session: RemoteSession) -> None:
         """Cancel every pending request and retry held for a released replica.

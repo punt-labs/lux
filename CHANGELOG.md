@@ -4,13 +4,6 @@
 
 ### Changed
 
-- `make restart` now restarts a running `luxd-pty` before the Hub and the
-  Display, so a new Display never talks to an older terminal daemon. When the
-  terminal wire or snapshot version changed, the old daemon used to refuse the
-  new Display and its open terminal windows then showed "unknown session". The
-  daemon now logs a warning naming both version pairs whenever it refuses a
-  hello, so a mismatch shows in `lux.log`.
-
 - `lux enable` and `lux disable` now control checkout integration through
   personal or project markers, pinned guidance, and scoped Claude permissions.
   Use `--scope project` for a shared change or committed opt-out.
@@ -28,6 +21,20 @@
   (`make check-models`) is re-verified with two states.
   The Hub–Display ready version is 0.4: a Display started before the upgrade is
   refused with a restart message instead of answering with the old states.
+
+### Fixed
+
+- `make restart` now restarts a running `luxd-pty` before the Hub and the
+  Display, so a new Display never talks to an older terminal daemon. When the
+  terminal wire or snapshot version changed, the old daemon used to refuse the
+  new Display and its open terminal windows then showed "unknown session". A
+  failed `luxd-pty` step now stops the recipe before the Hub and Display
+  restart, and a failed later step says that the terminal daemon was already
+  restarted and which commands finish the job. Run from inside a Lux terminal,
+  `make restart` now refuses instead of dying half way. The daemon logs one
+  warning per refused version pair, naming the peer process and both version
+  pairs; the Display logs the refusal once, shows its terminals as failed, and
+  stops redialling every second until the daemon is replaced.
 
 ### Added
 
