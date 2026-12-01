@@ -84,3 +84,65 @@ class TestBarSignatureProbe:
         monkeypatch.setattr(f"{_BAR_MOD}.implot", implot)
         with pytest.raises(RuntimeError, match="cannot read implot"):
             BarSeriesPlotter()
+
+
+class _ArangeSpy:
+    """Stands in for ``numpy`` in the plotter module, counting ramp builds."""
+
+    float64 = np.float64
+    array_equal = staticmethod(np.array_equal)
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def arange(self, *args: object, **kwargs: object) -> object:
+        self.calls += 1
+        return np.arange(*args, **kwargs)  # type: ignore[call-overload]
+
+
+class TestNoAllocationPerFrame:
+    def _plotter(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> tuple[BarSeriesPlotter, _ArangeSpy]:
+        monkeypatch.setattr(f"{_BAR_MOD}.implot", _implot_with_signature(_Y_ONLY_DOC))
+        spy = _ArangeSpy()
+        plotter = BarSeriesPlotter()
+        monkeypatch.setattr(f"{_BAR_MOD}.np", spy)
+        spy.calls = 0
+        return plotter, spy
+
+    def test_repeated_index_plots_of_one_length_build_the_ramp_once(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        plotter, spy = self._plotter(monkeypatch)
+        x = np.array([0.0, 1.0, 2.0])
+        y = np.array([5.0, 6.0, 7.0])
+
+        for _ in range(5):
+            plotter.plot("ramp", x, y)
+
+        assert spy.calls == 1
+
+    def test_a_new_length_builds_a_new_ramp(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        plotter, spy = self._plotter(monkeypatch)
+
+        plotter.plot("a", np.array([0.0, 1.0]), np.array([1.0, 2.0]))
+        plotter.plot("b", np.array([0.0, 1.0, 2.0]), np.array([1.0, 2.0, 3.0]))
+
+        assert spy.calls == 2
+
+    def test_after_the_warning_has_fired_no_ramp_is_built(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        plotter, spy = self._plotter(monkeypatch)
+        x = np.array([10.0, 20.0])
+        y = np.array([1.0, 2.0])
+        plotter.plot("first", x, y)
+        built = spy.calls
+
+        for _ in range(5):
+            plotter.plot("again", x, y)
+
+        assert spy.calls == built

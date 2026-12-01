@@ -35,12 +35,14 @@ class BarSeriesPlotter:
 
     _takes_x: bool
     _warned: bool
-    __slots__ = ("_takes_x", "_warned")
+    _ramp: Any  # the 0..n-1 comparison ramp, rebuilt only when n changes
+    __slots__ = ("_ramp", "_takes_x", "_warned")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._takes_x = cls._binding_takes_explicit_x()
         self._warned = False
+        self._ramp = np.arange(0, dtype=np.float64)
         return self
 
     @classmethod
@@ -106,7 +108,8 @@ class BarSeriesPlotter:
             self._warned = True
         implot.plot_bars(label, y_data, 0.67)
 
-    @staticmethod
-    def _is_index_ramp(x_data: Any, y_data: Any) -> bool:
+    def _is_index_ramp(self, x_data: Any, y_data: Any) -> bool:
         """Return whether x is the trivial 0..n-1 ramp the y-only form implies."""
-        return bool(np.array_equal(x_data, np.arange(len(y_data), dtype=np.float64)))
+        if len(self._ramp) != len(y_data):
+            self._ramp = np.arange(len(y_data), dtype=np.float64)
+        return bool(np.array_equal(x_data, self._ramp))

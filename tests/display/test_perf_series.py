@@ -72,3 +72,6 @@ class TestTheXForABinding:
         series = FpsSeries.of((1, 2, 3))
 
         assert series.x_for(positioned=False).tolist() == [0.0, 1.0, 2.0]
+
+    def test_an_empty_series_has_a_span_of_width_one_when_unpositioned(self) -> None:
+        assert FpsSeries.of(()).x_limits(positioned=False) == (-0.5, 0.5)

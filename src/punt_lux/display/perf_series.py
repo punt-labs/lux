@@ -69,4 +69,4 @@ class FpsSeries:
         """
         if positioned:
             return (float(self.x_data[0]) - 1.0 if len(self) else -1.0, 0.0)
-        return (-0.5, len(self) - 0.5)
+        return (-0.5, max(len(self), 1) - 0.5)
