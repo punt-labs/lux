@@ -65,14 +65,10 @@
 
 ### Fixed
 
-- A Display the Hub stops with SIGTERM now exits as a failure, so launchd
-  starts a new one instead of leaving the window gone. A Display stuck in
-  native code with its window hidden also acts on SIGTERM: a watcher thread
-  logs the signal and ends the process after a grace of 1.5 seconds, shorter
-  than the Hub's 2-second reap timeout, unless the loop has stopped by then. The status
-  is 143 rather than a death by signal, which systemd counts as a clean exit.
-  The operator's Quit no longer sends SIGTERM, so it stays a successful exit.
-  The signal is logged once, and the line is written before the process exits.
+- SIGTERM now ends a stuck Display at once, and the supervisor restarts it. The
+  Display no longer handles the signal itself, so a hidden window that macOS has
+  stopped waking can no longer leave it running until the Hub's SIGKILL. The
+  operator's Quit exits cleanly and is not restarted.
 
 ## [0.34.0] - 2026-11-25
 

@@ -17,7 +17,7 @@ Spec-operation → code mapping:
 | `Reap` / `ReapDead` | `DisplayPaths.reap` |
 | `AcquireBindLock` / `ReleaseBindLock` | `DisplayPaths.bind_lock` |
 | `AcquireSpawnLock` / `ReleaseSpawnLock` | `DisplayPaths._spawn_lock` (`ensure`, `reap`) |
-| `SigtermStop` | `ExitSignal._request_exit` (handler and `SignalWatcher`), `ExitSignal.finish` |
+| `SigtermStop` | the kernel's default SIGTERM action; `DisplayEntryPoint.serve` leaves SIGTERM on `SIG_DFL` |
 | `QuitStop` | `WindowChrome.quit` |
 | `Restart` / `SettleQuit` | the supervisor (launchd `KeepAlive`, systemd `Restart=on-failure`), environmental |
 | `Crash` | environmental — simulated by stale sockets / `display.stop()` |
@@ -225,48 +225,36 @@ Gaps 1 and 2 are the merge-critical pair — they are the mechanism and the
 regression for the exact defect `fix/lux-h29e-bind-race` addresses. Gaps 3 and
 4 harden the two-lock discipline the model proves deadlock-free.
 
-## 4. Stop and supervisor partitions (Invariants 6 to 9)
+## 4. Stop and supervisor partitions (Invariants 6 to 10)
 
 Model-checked by `scripts/verify_display_lifecycle_model.sh` (run by
-`make check-models`): Invariants 1, 3, 6, 7, 8 and 9 hold over all 545 states at
-set size 2, with no deadlock. Both stops, the forced stop and the supervisor's
-restart are reachable, the restart only through `Restart`, the one operation
-that relaunches an agent after a failure exit (a SIGTERM stop or a crash).
+`make check-models`): Invariants 1, 3 and 6 to 10 hold over all 533 states at
+set size 2, with no deadlock. Both stops, the stale socket a SIGTERM stop leaves,
+the supervisor's restart and the restarted Display listening again are
+reachable, the restart only through `Restart`, the one operation that relaunches
+an agent after a failure exit (a SIGTERM stop or a crash).
 Invariant 2 is a transition property: the script checks that only `Init`,
-`CleanupStale`, `Reap`, `ReapDead`, `SigtermStop` and `QuitStop` assign
-`socketStatus' = sabsent`. Three variants reach their violations:
-`display_lifecycle_sigterm_exit_ok_buggy.tex` (a SIGTERM stop exits with status 0,
+`CleanupStale`, `Reap`, `ReapDead` and `QuitStop` assign
+`socketStatus' = sabsent`; `SigtermStop` leaves the socket stale. Four variants
+reach their violations:
+`display_lifecycle_sigterm_exit_ok_buggy.tex` (a SIGTERM stop ends with status 0,
 Invariant 6), `display_lifecycle_reset_unguarded_buggy.tex` (a quit Display comes
 back without an operator launch, Invariant 8) and
 `display_lifecycle_restart_unguarded_buggy.tex` (an agent that failed returns to
-idle without `Restart`, Invariant 9).
+idle without `Restart`, Invariant 9) and
+`display_lifecycle_restart_wrong_agent_buggy.tex` (the supervisor relaunches a lost
+racer instead of the agent that failed, Invariant 10).
 
 ### SigtermStop(a?) / QuitStop(a?)
 
 | # | Partition | Expected |
 |---|---|---|
-| T1 | SIGTERM, loop responsive (handler runs on the main thread) | exit status 143 |
-| T2 | SIGTERM, main thread stuck in native code (watcher thread acts) | exit status 143 after the grace |
-| T3 | SIGTERM, loop stops and the process ends at once | the signal is logged exactly once |
-| T4 | SIGTERM, handler and watcher both fire | the signal is logged exactly once |
-| T5 | loop stops with no SIGTERM (window closed) | `finish` returns, status 0 |
-| T10 | forced exit while the log handler or `request_exit` blocks | the deadline runs on its own thread, the exit still happens |
-| T11 | forced exit | socket and pid files left stale (`SigtermForcedStop`) |
-| T7 | clean stop slower than the stop request but within the grace | no forced exit, no `did not exit` line |
-| T8 | `request_exit` raises in the watcher | the deadline is already armed, the forced exit still happens |
-| T9 | grace versus the Hub reap timeout | grace is shorter |
-| T6 | operator Quit (`WindowChrome.quit`) | `app_shall_exit` set, no SIGTERM sent, status 0 |
+| T1 | SIGTERM, main thread stuck in native code | the process dies by SIGTERM within the Hub's reap window |
+| T2 | the next start after a SIGTERM stop | `SocketListener.setup` clears the stale socket and binds |
+| T3 | operator Quit (`WindowChrome.quit`) | `app_shall_exit` set, no SIGTERM sent, status 0 |
 
 | Partition | Covering test | Status |
 |---|---|---|
-| T1 | `tests/display/test_exit_signal.py::TestSignalRecord::test_finish_exits_with_the_sigterm_failure_status` | COVERED |
-| T2 | `tests/display/test_signal_watcher.py::test_a_display_stuck_in_native_code_logs_sigterm_and_exits` | COVERED |
-| T3 | `TestSignalRecord::test_finish_waits_for_the_winner_of_the_race_to_write_the_log`, `TestSignalRecord::test_the_handler_records_the_signal_before_asking_the_loop_to_stop` | COVERED |
-| T4 | `TestSignalRecord::test_the_handler_and_the_watcher_together_record_once` | COVERED |
-| T5 | `TestSignalRecord::test_finish_returns_when_no_signal_arrived` | COVERED |
-| T6 | `tests/display/test_window_chrome_quit.py::test_quit_asks_the_loop_to_stop_without_sending_sigterm` | COVERED |
-| T7 | `tests/display/test_exit_deadline.py::test_a_loop_that_stops_within_the_grace_is_not_forced` | COVERED |
-| T8 | `tests/display/test_signal_watcher_unit.py::test_a_request_exit_that_raises_leaves_the_deadline_armed_and_the_end_logged` | COVERED |
-| T9 | `tests/display/test_exit_deadline.py::test_the_grace_is_shorter_than_the_hub_reap_timeout` | COVERED |
-| T10 | `tests/display/test_exit_deadline.py::test_a_log_handler_that_blocks_still_gets_a_fixed_line_on_stderr_and_the_exit`, `tests/display/test_exit_deadline.py::test_a_blocked_logger_still_leaves_a_line_on_stderr_and_exits_143` (subprocess, slow), `tests/display/test_signal_watcher_unit.py::test_a_blocked_log_call_does_not_stop_the_reader_from_arming_and_requesting`, `tests/display/test_signal_watcher_unit.py::test_sigterm_arms_the_deadline_before_asking_the_loop_to_stop` | COVERED |
-| T11 | `tests/display/test_exit_deadline.py::test_a_stuck_loop_is_forced_to_exit_143_and_the_log_says_cleanup_is_skipped` | COVERED |
+| T1 | `tests/display/test_sigterm_stop.py::test_sigterm_ends_a_display_stuck_in_native_code` | COVERED |
+| T2 | `tests/display/test_sigterm_stop.py::test_the_next_start_clears_the_socket_the_stopped_display_left` | COVERED |
+| T3 | `tests/display/test_window_chrome_quit.py::test_quit_asks_the_loop_to_stop_without_sending_sigterm` | COVERED |
