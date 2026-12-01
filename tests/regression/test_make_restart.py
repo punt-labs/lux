@@ -307,6 +307,8 @@ def test_make_restart_keeps_working_with_an_override_elsewhere(
         tmp_path, monkeypatch, extra_env={"LUX_PTY_SOCKET": str(tmp_path / "x.sock")}
     )
     assert "from outside a Lux terminal" not in run.result.stderr
+    assert run.result.returncode == 0
+    assert run.restart in run.called
 
 
 def _restart_terminal_module() -> ModuleType:
@@ -328,3 +330,40 @@ def test_socket_identity_changes_when_the_node_is_touched(tmp_path: Path) -> Non
     os.utime(node, ns=(1, 1))
     assert identity(node) != before
     assert identity(tmp_path / "absent.sock") is None
+
+
+def test_the_guard_matches_a_symlinked_spelling(tmp_path: Path) -> None:
+    module = _restart_terminal_module()
+    node = tmp_path / "real" / "luxd-pty.sock"
+    node.parent.mkdir()
+    node.touch()
+    (tmp_path / "link").symlink_to(node.parent)
+    assert module._same_node(tmp_path / "link" / node.name, node)
+
+
+def test_the_guard_matches_a_dotdot_spelling(tmp_path: Path) -> None:
+    module = _restart_terminal_module()
+    node = tmp_path / "real" / "luxd-pty.sock"
+    node.parent.mkdir()
+    node.touch()
+    assert module._same_node(tmp_path / "real" / ".." / "real" / node.name, node)
+
+
+def test_the_guard_matches_a_doubled_slash_spelling(tmp_path: Path) -> None:
+    module = _restart_terminal_module()
+    node = tmp_path / "real" / "luxd-pty.sock"
+    node.parent.mkdir()
+    node.touch()
+    assert module._same_node(Path("//" + str(node).lstrip("/")), node)
+
+
+def test_the_guard_does_not_match_another_node_and_resolves_missing_ones(
+    tmp_path: Path,
+) -> None:
+    module = _restart_terminal_module()
+    one, two = tmp_path / "one", tmp_path / "two"
+    one.touch()
+    two.touch()
+    assert not module._same_node(one, two)
+    (tmp_path / "gone").symlink_to(tmp_path / "missing")
+    assert module._same_node(tmp_path / "gone", tmp_path / "missing")

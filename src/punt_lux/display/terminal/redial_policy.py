@@ -69,13 +69,13 @@ class RedialPolicy:
             self._refuse(str(error), sessions)
             return str(error)
         message = f"{self._path}: {error}"
-        shown = PeerText(message).clipped(STATUS_LIMIT)
+        shown = PeerText(message).line(STATUS_LIMIT)
         self._first.report(shown, "terminal daemon connection: %s", shown)
         self._retry_at = time.monotonic() + RECONNECT_S
         return message
 
     def _refuse(self, reason: str, sessions: Iterable[RemoteSession]) -> None:
-        shown = PeerText(reason).clipped(STATUS_LIMIT)
+        shown = PeerText(reason).line(STATUS_LIMIT)
         self._first.report(shown, "terminal daemon refused the hello: %s", shown)
         self._refused = tuple(
             s

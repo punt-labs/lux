@@ -2,34 +2,54 @@
 
 from __future__ import annotations
 
+import pytest
+
 from punt_lux.terminal.peer_text import PeerText
 
 
-def test_clipped_escapes_caps_and_marks_the_cut() -> None:
-    shown = PeerText("a\nb" + "z" * 500).clipped()
+def test_field_escapes_caps_and_marks_the_cut_inside_the_limit() -> None:
+    shown = PeerText("a\nb" + "z" * 500).field()
     assert "\n" not in shown
-    assert shown.endswith("\u2026")
-    assert len(shown) <= 64 + 1
+    assert shown.endswith("...")
+    assert shown.isascii()
+    assert len(shown) <= 64
 
 
-def test_clipped_leaves_short_text_unmarked() -> None:
-    assert PeerText("snap-x").clipped() == "snap-x"
+def test_field_leaves_short_text_unmarked() -> None:
+    assert PeerText("snap-x").field() == "snap-x"
 
 
-def test_clipped_honours_a_longer_limit() -> None:
-    assert len(PeerText("z" * 500).clipped(300)) == 301
+def test_field_escapes_a_quote_and_a_backslash() -> None:
+    assert PeerText("x'y\\z").field() == "x\\'y\\\\z"
 
 
-def test_clipped_escapes_a_quote() -> None:
-    assert PeerText("x'y").clipped() == "x\\'y"
+@pytest.mark.parametrize("limit", [4, 10, 64, 300])
+def test_field_never_exceeds_the_limit_for_non_ascii_text(limit: int) -> None:
+    shown = PeerText("\U0001f600" * 300).field(limit)
+    assert len(shown) <= limit
+    assert shown.endswith("...")
 
 
-def test_clipped_bounds_the_escaped_length_for_non_ascii_text() -> None:
-    shown = PeerText("\U0001f600" * 300).clipped(64)
-    assert len(shown) <= 64 + 1
-    assert shown.endswith("\u2026")
-    assert "\\U0001f600" in shown
+def test_field_never_splits_an_escape_sequence() -> None:
+    assert PeerText("a" * 61 + "\n\n").field(64) == "a" * 61 + "..."
+    assert PeerText("a" * 59 + "\n\n").field(64) == "a" * 59 + "\\n\\n"
 
 
-def test_clipped_never_splits_an_escape_sequence() -> None:
-    assert PeerText("a" * 63 + "\n").clipped(64) == "a" * 63 + "\u2026"
+def test_line_keeps_quotes_and_backslashes() -> None:
+    text = "client speaks wire 5, snapshot 'a\\'b'; restart client and daemon"
+    assert PeerText(text).line(300) == text
+
+
+@pytest.mark.parametrize(
+    "char", ["\n", "\r", "\x00", "\x85", "\u2028", "\u2029", "\u202e", "\u2066"]
+)
+def test_line_escapes_characters_that_split_or_forge_a_record(char: str) -> None:
+    shown = PeerText(f"a{char}b").line(300)
+    assert char not in shown
+    assert shown.startswith("a\\")
+
+
+def test_line_cut_ends_in_an_ascii_mark_inside_the_limit() -> None:
+    shown = PeerText("z" * 500).line(300)
+    assert len(shown) == 300
+    assert shown.endswith("...")

@@ -80,13 +80,13 @@ def test_repeated_refusals_of_one_pair_warn_once(
     assert len(repeats) == 4
 
 
-def test_a_different_refused_pair_warns_again(
+def test_a_different_kind_of_refusal_warns_again(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     admission = PeerAdmission(HelloVersions(4, "snap-daemon"))
     with caplog.at_level(logging.DEBUG):
         _refuse(admission, HelloRequest(1, 5, "snap-client"))
-        _refuse(admission, HelloRequest(1, 3, "snap-client"))
+        _refuse(admission, HelloRequest(1, 4, "snap-client"))
     assert len(_warnings(caplog)) == 2
 
 
@@ -133,3 +133,15 @@ def test_bogus_snapshots_do_not_use_up_the_budget_for_a_wire_skew(
         _refuse(admission, HelloRequest(1, 9, "snap-daemon"))
     assert len(_warnings(caplog)) == 2
     assert "wire 9" in _warnings(caplog)[-1]
+
+
+def test_bogus_wire_numbers_do_not_use_up_the_budget_for_a_genuine_skew(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    admission = PeerAdmission(HelloVersions(4, "snap-daemon"))
+    with caplog.at_level(logging.DEBUG):
+        for wire in range(100, 300):
+            _refuse(admission, HelloRequest(1, wire, "snap-daemon"))
+        _refuse(admission, HelloRequest(1, 4, "other-snapshot"))
+    assert len(_warnings(caplog)) == 2
+    assert "other-snapshot" in _warnings(caplog)[-1]

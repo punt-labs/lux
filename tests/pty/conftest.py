@@ -24,8 +24,9 @@ def no_normal_hub_menu(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture(autouse=True)
 def no_leaked_terminal_markers(monkeypatch: pytest.MonkeyPatch) -> None:
     """Undo what PtyServer exports, so no later test sees a daemon's markers."""
-    monkeypatch.setenv("LUX_PTY_SOCKET", "")
-    monkeypatch.setenv("LUX_IN_TERMINAL", "")
+    for name in ("LUX_PTY_SOCKET", "LUX_IN_TERMINAL"):
+        monkeypatch.setenv(name, "")  # records the original, so undo restores it
+        monkeypatch.delenv(name)  # absent while the test runs
 
 
 @pytest.fixture

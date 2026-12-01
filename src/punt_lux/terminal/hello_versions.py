@@ -50,7 +50,7 @@ class HelloVersions:
 
     def quoted(self) -> str:
         """Return the versions with the snapshot quoted, escaped and capped."""
-        return f"wire {self.wire}, snapshot '{PeerText(self.snapshot).clipped()}'"
+        return f"wire {self.wire}, snapshot '{PeerText(self.snapshot).field()}'"
 
     def __str__(self) -> str:
         return f"wire {self.wire}, snapshot {self.snapshot}"

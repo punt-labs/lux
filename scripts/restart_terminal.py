@@ -68,12 +68,26 @@ def _inside_lux_terminal(supervised_socket: Path) -> bool:
 
     The daemon marks every shell it starts. A shell from a daemon that predates
     the marker still holds that daemon's socket; the Display's documented
-    override names another socket and does not match.
+    override names another socket and does not match. A path is compared by
+    the node it names, never by its spelling.
     """
     if os.environ.get(TERMINAL_MARKER_ENVIRONMENT):
         return True
     held = os.environ.get(SOCKET_ENVIRONMENT)
-    return bool(held) and Path(held).absolute() == supervised_socket.absolute()
+    return bool(held) and _same_node(Path(held), supervised_socket)
+
+
+def _same_node(first: Path, second: Path) -> bool:
+    """Tell whether two spellings name one filesystem node.
+
+    Compares device and inode, so symlinks, ``..``, doubled slashes and case
+    folding all resolve. When either node is missing, compares resolved paths.
+    """
+    try:
+        a, b = first.stat(), second.stat()
+    except OSError:
+        return first.resolve() == second.resolve()
+    return (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino)
 
 
 def main() -> int:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from punt_lux.terminal.hello_versions import HelloVersions
+from punt_lux.terminal.peer_text import PeerText
 from punt_lux.terminal.snapshot import snapshot_version
 from punt_lux.wire.stream.control import WIRE_VERSION
 from punt_lux.wire.stream.hello import HelloRequest
@@ -69,3 +70,12 @@ def test_refusal_names_client_and_server() -> None:
 def test_quoted_escapes_a_quote_so_text_cannot_close_the_quoted_field() -> None:
     shown = HelloVersions(4, "x', server speaks wire 4, snapshot 'snap").quoted()
     assert shown == "wire 4, snapshot 'x\\', server speaks wire 4, snapshot \\'snap'"
+
+
+def test_a_normal_refusal_reads_with_plain_quotes_after_line_clipping() -> None:
+    mine = HelloVersions(4, "snap-daemon")
+    with pytest.raises(ValueError) as caught:
+        mine.require_peer(HelloVersions(5, "snap-client"))
+    shown = PeerText(str(caught.value)).line(300)
+    assert "snapshot 'snap-daemon'" in shown
+    assert shown.endswith("restart client and daemon")

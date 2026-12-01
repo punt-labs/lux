@@ -123,13 +123,13 @@ class RemoteSession:
 
     def disconnected(self, message: str) -> None:
         self._phase = RemotePhase.DISCONNECTED
-        self._status = PeerText(message).clipped(STATUS_LIMIT)
+        self._status = PeerText(message).line(STATUS_LIMIT)
         self._channel = 0
         self._transfer.clear()
 
     def fail(self, message: str) -> None:
         self._phase = RemotePhase.FAILED
-        self._status = PeerText(message).clipped(STATUS_LIMIT)
+        self._status = PeerText(message).line(STATUS_LIMIT)
 
     def close(self) -> None:
         self._phase = RemotePhase.CLOSED
@@ -169,7 +169,7 @@ class RemoteSession:
             raise ValueError("invalid terminal close notice")
         reason = ControlFields(cast("dict[str, object]", notice)).text("reason")
         self._phase = RemotePhase.EXITED if reason == "exited" else RemotePhase.FAILED
-        self._status = PeerText(reason).clipped(STATUS_LIMIT)
+        self._status = PeerText(reason).line(STATUS_LIMIT)
         self._transfer.clear()
         self._send(Frame(self._channel, FrameKind.CLOSE, b""))
 

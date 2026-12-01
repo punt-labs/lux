@@ -38,7 +38,7 @@ class SnapshotTransfer:
         fields = ControlFields(metadata)
         want = (self._name, snapshot_version())
         if (got := (fields.session(), fields.text("snapshot_version"))) != want:
-            shown = [PeerText(part).clipped() for part in (*want, *got)]
+            shown = [PeerText(part).field() for part in (*want, *got)]
             raise ValueError(
                 "snapshot identity/version mismatch: "
                 f"want '{shown[0]}', '{shown[1]}'; got '{shown[2]}', '{shown[3]}'"
