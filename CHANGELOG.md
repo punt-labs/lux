@@ -104,6 +104,9 @@
 
 ## [0.34.0] - 2026-11-25
 
+This version was never published to PyPI or the marketplace. Its changes
+first ship in 0.35.0.
+
 ### Added
 
 - Hub-private typed peripheral registration and worker lifecycle, with one
