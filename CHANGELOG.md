@@ -31,12 +31,12 @@
   failed `luxd-pty` step now stops the recipe before the Hub and Display
   restart, and a failed later step says that the terminal daemon was already
   restarted and which commands finish the job. Run from inside a Lux terminal,
-  `make restart` now refuses instead of dying half way. The daemon logs one
-  warning per refused version pair, naming the peer process and both version
-  pairs; the Display logs the refusal once, shows its terminals as failed, and
-  stops redialling every second until the daemon is replaced, retrying every 30 s.
-  The daemon caps what it remembers and logs of refused version text; `make restart` refuses on its own marker
-  (`LUX_IN_TERMINAL`), not on the Display's `LUX_PTY_SOCKET` override.
+  `make restart` now refuses instead of dying half way; it recognises such a
+  shell by the `LUX_IN_TERMINAL` marker the daemon sets, so the Display's
+  `LUX_PTY_SOCKET` override does not block it. The daemon logs one warning per
+  kind of refusal, naming the peer process and both version pairs; the Display
+  logs the refusal once, shows its terminals as failed, and stops redialling
+  every second until the daemon is replaced, retrying every 30 s.
 
 ### Added
 
