@@ -22,6 +22,22 @@
   The Hub–Display ready version is 0.4: a Display started before the upgrade is
   refused with a restart message instead of answering with the old states.
 
+### Fixed
+
+- `make restart` now restarts a running `luxd-pty` before the Hub and the
+  Display, so a new Display never talks to an older terminal daemon. When the
+  terminal wire or snapshot version changed, the old daemon used to refuse the
+  new Display and its open terminal windows then showed "unknown session". A
+  failed `luxd-pty` step now stops the recipe before the Hub and Display
+  restart, and a failed later step says that the terminal daemon was already
+  restarted and which commands finish the job. Run from inside a Lux terminal,
+  `make restart` now refuses instead of dying half way; it recognises such a
+  shell by the `LUX_IN_TERMINAL` marker the daemon sets, so the Display's
+  `LUX_PTY_SOCKET` override does not block it. The daemon logs one warning per
+  kind of refusal, naming the peer process and both version pairs; the Display
+  logs the refusal once, shows its terminals as failed, and stops redialling
+  every second until the daemon is replaced, retrying every 30 s.
+
 ### Added
 
 - The close button (×) on a frame ends its content again. The owner of a frame

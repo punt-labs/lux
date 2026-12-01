@@ -9,6 +9,10 @@ from pathlib import Path
 from typing import Self
 
 from punt_lux.pty.core import SessionCore
+from punt_lux.pty.daemon_exchange import (
+    SOCKET_ENVIRONMENT,
+    TERMINAL_MARKER_ENVIRONMENT,
+)
 from punt_lux.pty.dispatch import SessionDispatch
 from punt_lux.pty.peer_book import PeerBook
 from punt_lux.terminal.daemon_claim import DaemonClaim
@@ -37,7 +41,8 @@ class PtyServer:
             unwind.pop_all()
         self._stopping = False
         # The menu helper is a client of this daemon and dials where it listens.
-        os.environ["LUX_PTY_SOCKET"] = str(path)
+        os.environ[SOCKET_ENVIRONMENT] = str(path)
+        os.environ[TERMINAL_MARKER_ENVIRONMENT] = "1"
         return self
 
     @property

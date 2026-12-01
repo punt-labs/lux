@@ -418,8 +418,10 @@ Bugbot run, its findings are findings like any other.
 ### The demo gate
 
 Run `make restart` from outside a Lux terminal: restarting `luxd-pty` ends
-its sessions. For a demo that doesn't change PTY, use
-`make reload && lux display restart` to keep those sessions open.
+its sessions. For a demo that changes neither the terminal wire version nor
+the snapshot version (the snapshot version moves with the native terminal
+library), use `make reload && lux display restart` to keep those sessions open;
+otherwise the Display would reconnect to a daemon that refuses it.
 
 `make check` passing means the code compiles and the tests pass. It does not
 mean the feature works. Before any PR opens, the feature is driven through
