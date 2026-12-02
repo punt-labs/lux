@@ -18,8 +18,8 @@ classifiers = [
     "Topic :: Software Development :: Libraries",
 ]
 dependencies = [
-    "punt-lux-client==0.34.0",
-    "punt-service==0.34.0",
+    "punt-lux-client==0.35.0",
+    "punt-service==0.35.0",
     "typer>=0.15.0,<1",
     "rich>=15,<16",
     # Floor past the fastmcp GHSA fixed in 3.4.10 (vox Dependabot alert #60).
