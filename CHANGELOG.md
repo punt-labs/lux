@@ -11,7 +11,9 @@
   scope is refused, `--rebaseline` needs `--reason` once a baseline exists,
   and every baseline is written atomically with its audit line. The
   single-file `--rebaseline` that wiped the Lux baseline (PL-604) is fixed in
-  this version.
+  this version. Its ratchet state files moved from the repository root into
+  `.punt-labs/oo-ratchet/` unchanged, and the demo-gate classifier
+  (`make demo-class`) treats them as exempt there.
 - `lux enable` and `lux disable` now control checkout integration through
   personal or project markers, pinned guidance, and scoped Claude permissions.
   Use `--scope project` for a shared change or committed opt-out.

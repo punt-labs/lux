@@ -549,8 +549,8 @@ leader.
    > of collaborators handed out for callers to reach through, a second facade
    > forwarding to the first — is rejected even when the gate goes green.
    >
-   > **Forbidden.** Writing `.oo-baseline.json`, `.oo-audit.jsonl`,
-   > `.oo-coupling-baseline.json`, or `.oo-coupling-audit.jsonl` by any means
+   > **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+   > `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
    > other than `make update-oo` / `make update-coupling`. Running
    > `--rebaseline-files` (a bless) at all — it is the leader's act alone,
    > under DES-096/097. Restoring any file from git (`git show REV:path >
@@ -606,9 +606,9 @@ leader.
    against `main`:
 
    ```bash
-   git diff main...HEAD -- .oo-audit.jsonl .oo-coupling-audit.jsonl
-   git log -p main..HEAD -- .oo-audit.jsonl .oo-coupling-audit.jsonl
-   git diff main...HEAD -- .oo-baseline.json .oo-coupling-baseline.json
+   git diff main...HEAD -- .punt-labs/oo-ratchet/oo-audit.jsonl .punt-labs/oo-ratchet/coupling-audit.jsonl
+   git log -p main..HEAD -- .punt-labs/oo-ratchet/oo-audit.jsonl .punt-labs/oo-ratchet/coupling-audit.jsonl
+   git diff main...HEAD -- .punt-labs/oo-ratchet/oo-baseline.json .punt-labs/oo-ratchet/coupling-baseline.json
    ```
 
    The commit is untampered only if all three hold:

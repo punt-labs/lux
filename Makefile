@@ -94,7 +94,7 @@ check-oo: ## OO ratchet — must improve over baseline, never regress
 	uv run --extra display oo-ratchet oo $(LUX_SOURCES) --check $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
 	uv run --extra display oo-ratchet oo $(SERVICE_SOURCES) --check --allow-no-improvement $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
 
-update-oo: ## Update OO baseline after improvements (stage .oo-baseline.json and .oo-audit.jsonl)
+update-oo: ## Update OO baseline after improvements (stage .punt-labs/oo-ratchet/oo-baseline.json and .punt-labs/oo-ratchet/oo-audit.jsonl)
 	uv run --extra display oo-ratchet oo $(LUX_SOURCES) --update
 	uv run --extra display oo-ratchet oo $(SERVICE_SOURCES) --update
 
@@ -122,7 +122,7 @@ demo-class: ## Classify this branch's committed changes for the demo gate (inter
 
 .PHONY: demo-class
 
-check-coupling: ## Coupling ratchet — must not regress against .oo-coupling-baseline.json
+check-coupling: ## Coupling ratchet — must not regress against .punt-labs/oo-ratchet/coupling-baseline.json
 	uv run --extra display oo-ratchet coupling $(LUX_SOURCES) --check $(if $(BASE_REF),--base-ref $(BASE_REF),)
 	uv run --extra display oo-ratchet coupling $(SERVICE_SOURCES) --check $(if $(BASE_REF),--base-ref $(BASE_REF),)
 
