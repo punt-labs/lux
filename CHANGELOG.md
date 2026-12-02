@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-02
+
 ### Changed
 
 - `lux enable` and `lux disable` now control checkout integration through
