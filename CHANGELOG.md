@@ -4,6 +4,14 @@
 
 ### Changed
 
+- Upgrade the quality-gate dev dependency to `punt-oo-ratchet==0.9.0`. The
+  gates now exit 2 when they cannot read all of their input (an unparseable or
+  unreadable module, an unlistable directory) instead of scoring part of the
+  tree. A scoped `--rebaseline` that would drop rows for files outside its
+  scope is refused, `--rebaseline` needs `--reason` once a baseline exists,
+  and every baseline is written atomically with its audit line. The
+  single-file `--rebaseline` that wiped the Lux baseline (PL-604) is fixed in
+  this version.
 - `lux enable` and `lux disable` now control checkout integration through
   personal or project markers, pinned guidance, and scoped Claude permissions.
   Use `--scope project` for a shared change or committed opt-out.
