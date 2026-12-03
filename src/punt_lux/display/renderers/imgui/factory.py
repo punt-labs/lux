@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_lux.display.geometry_capture import GeometryCapture
+from punt_lux.display.renderers.imgui.bar_series_plotter import BarSeriesPlotter
 from punt_lux.display.renderers.imgui.bindings import ImGuiRendererBindings
 from punt_lux.display.renderers.tooltip_painter import TooltipPainter
 
@@ -35,6 +36,9 @@ class ImGuiRendererFactory:
     # The one geometry capture the render loop writes and a query reads; owned
     # here so a window-like adapter records through ``geometry`` directly.
     _geometry: GeometryCapture
+    # Built with the factory, at Display startup, so a binding whose bar signature
+    # cannot be read fails there rather than on the first bar plot painted.
+    _bar_plotter: BarSeriesPlotter
 
     # Element type -> adapter for ``__call__``; all share the ``(elem, factory)`` shape.
     _DISPATCH: ClassVar[tuple[tuple[type, Callable[..., Renderer]], ...]] = (
@@ -53,6 +57,7 @@ class ImGuiRendererFactory:
         self._texture_cache = texture_cache
         self._emit = emit
         self._geometry = GeometryCapture()
+        self._bar_plotter = BarSeriesPlotter()
         return self
 
     @property
@@ -76,11 +81,17 @@ class ImGuiRendererFactory:
         return self._emit
 
     @property
+    def bar_plotter(self) -> BarSeriesPlotter:
+        """Return the plotter every bar series in a plot is drawn through."""
+        return self._bar_plotter
+
+    @property
     def geometry(self) -> GeometryCapture:
         """Return the render loop's geometry capture — one per Display."""
         return self._geometry
 
-    def apply_tooltip(self, elem: Element) -> None:
+    @staticmethod
+    def apply_tooltip(elem: Element) -> None:
         """Paint ``elem``'s shared generic hover tooltip, if it has one."""
         _TOOLTIP.paint(elem)
 

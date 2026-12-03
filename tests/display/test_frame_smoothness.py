@@ -2,17 +2,16 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
-from unittest.mock import Mock
+from typing import Any
+from unittest.mock import MagicMock, Mock
+
+import pytest
 
 from punt_lux.display.frame_meter import FrameMeter
 from punt_lux.display.frame_smoothness import FrameSmoothness
 from punt_lux.display.frame_timing import FrameTiming
 from punt_lux.display.frame_turn import FrameTurn
 from tests.display.imgui_doubles import FakeImGui
-
-if TYPE_CHECKING:
-    import pytest
 
 
 def _standard_smoothness(
@@ -67,3 +66,16 @@ def test_the_standard_window_shows_the_frames_the_turn_swapped(
     smoothness.render_window(imgui)
 
     assert "2 frames in the last" in imgui.texts[0]
+
+
+def test_a_binding_with_no_readable_bar_signature_fails_at_construction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    unreadable = MagicMock()
+    unreadable.plot_bars.__doc__ = "no signature here"
+    monkeypatch.setattr(
+        "punt_lux.display.renderers.imgui.bar_series_plotter.implot", unreadable
+    )
+
+    with pytest.raises(RuntimeError, match="cannot read implot"):
+        FrameSmoothness.standard()

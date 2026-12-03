@@ -4046,11 +4046,11 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/display/renderers/imgui/factory.py": {
-    "efferent_coupling": 3.0,
+    "efferent_coupling": 4.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.786,
-    "avg_lcom": 0.786
+    "max_lcom": 0.75,
+    "avg_lcom": 0.75
   },
   "src/punt_lux/display/renderers/imgui/full_color_picker.py": {
     "efferent_coupling": 1.0,

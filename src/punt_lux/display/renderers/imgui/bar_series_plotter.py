@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, ClassVar, Self, final
+from typing import TYPE_CHECKING, Self, final
 
 import numpy as np
 from imgui_bundle import implot
@@ -27,11 +27,10 @@ class BarSeriesPlotter:
     first instead of being masked into a silent y-only mis-render. On a y-only
     build, explicit x cannot be honored: a series carrying non-index x renders at
     0..n-1, so warn once rather than silently mispositioning the bars.
-    """
 
-    # One plotter per process: the plot_bars signature is a property of the
-    # installed imgui-bundle binding, determined once and shared by every plot.
-    _shared: ClassVar[BarSeriesPlotter | None] = None
+    Construction reads the binding, so a binding that cannot be read fails when the
+    Display builds its plotters, not on the first bar painted.
+    """
 
     _takes_x: bool
     _warned: bool
@@ -44,14 +43,6 @@ class BarSeriesPlotter:
         self._warned = False
         self._ramp = self._read_only_ramp(0)
         return self
-
-    @classmethod
-    def shared(cls) -> BarSeriesPlotter:
-        """Return the process's one plotter, built on first use."""
-        plotter = cls._shared
-        if plotter is None:
-            plotter = cls._shared = cls()
-        return plotter
 
     @property
     def takes_explicit_x(self) -> bool:

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Protocol, Self, final
 from punt_lux.display.perf_chart import FpsChart
 from punt_lux.display.perf_readout import PerfReadout
 from punt_lux.display.perf_series import FpsSeries
+from punt_lux.display.renderers.imgui.bar_series_plotter import BarSeriesPlotter
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -65,7 +66,7 @@ class PerfWindow:
     @classmethod
     def standard(cls, read_summary: Callable[[], FrameSummary]) -> Self:
         """Build the window over *read_summary*, charted as ImPlot bars."""
-        return cls(read_summary=read_summary, chart=FpsChart())
+        return cls(read_summary=read_summary, chart=FpsChart(BarSeriesPlotter()))
 
     @property
     def is_open(self) -> bool:

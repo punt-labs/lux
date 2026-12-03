@@ -13,7 +13,7 @@ ImPlot is driven. A typed ``PlotSeries`` carries a string label, so the label
 Two silent-failure guards make the remaining defense-in-depth visible rather than
 quiet: a ragged series (a shape the Hub's ``validate`` already rejects) is skipped
 *and logged*, so if the branch ever fires the Hub gap is traceable instead of
-silently rendering partial data as complete; and bar drawing adapts once to the
+silently rendering partial data as complete; and bar drawing adapts to the
 installed ``implot.plot_bars`` signature (see ``BarSeriesPlotter``) and warns when
 a y-only binding cannot honor explicit x-coordinates. ``LeafRenderer`` adds the
 shared tooltip pass and the geometry capture around it.
@@ -27,7 +27,6 @@ from typing import TYPE_CHECKING, final
 import numpy as np
 from imgui_bundle import ImVec2, imgui, implot
 
-from punt_lux.display.renderers.imgui.bar_series_plotter import BarSeriesPlotter
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
 from punt_lux.wire.model.elements.plot import PlotElement
 
@@ -109,8 +108,7 @@ class ImGuiPlotRenderer(LeafRenderer[PlotElement]):
         finally:
             imgui.pop_id()
 
-    @staticmethod
-    def _draw(series: PlotSeries, x_data: Any, y_data: Any) -> None:
+    def _draw(self, series: PlotSeries, x_data: Any, y_data: Any) -> None:
         """Issue the ImPlot call for one series type with the raw label."""
         label = series.label
         if series.series_type == "line":
@@ -118,4 +116,4 @@ class ImGuiPlotRenderer(LeafRenderer[PlotElement]):
         elif series.series_type == "scatter":
             implot.plot_scatter(label, x_data, y_data)
         elif series.series_type == "bar":
-            BarSeriesPlotter.shared().plot(label, x_data, y_data)
+            self._factory.bar_plotter.plot(label, x_data, y_data)

@@ -169,3 +169,18 @@ class TestNoAllocationPerFrame:
 
         assert not caplog.records
         assert spy.calls <= 2
+
+
+def test_the_renderer_factory_reads_the_binding_when_the_display_builds_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
+
+    monkeypatch.setattr(
+        f"{_BAR_MOD}.implot", _implot_with_signature("no signature here")
+    )
+
+    with pytest.raises(RuntimeError, match="cannot read implot"):
+        ImGuiRendererFactory(
+            widget_state=MagicMock(), texture_cache=MagicMock(), emit=MagicMock()
+        )

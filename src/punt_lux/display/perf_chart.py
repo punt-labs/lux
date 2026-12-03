@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final, final
+from typing import TYPE_CHECKING, Final, Self, final
 
 from imgui_bundle import ImVec2, implot
 
@@ -23,7 +23,13 @@ class FpsChart:
     A stalled second is a bar of zero height, so a hitch shows as a gap in the row.
     """
 
-    __slots__ = ()
+    _plotter: BarSeriesPlotter
+    __slots__ = ("_plotter",)
+
+    def __new__(cls, plotter: BarSeriesPlotter) -> Self:
+        self = super().__new__(cls)
+        self._plotter = plotter
+        return self
 
     def paint(self, series: FpsSeries) -> None:
         """Draw the chart inside the open window; no whole second means no chart."""
@@ -34,9 +40,8 @@ class FpsChart:
         finally:
             implot.end_plot()
 
-    @staticmethod
-    def _draw(series: FpsSeries) -> None:
-        plotter = BarSeriesPlotter.shared()
+    def _draw(self, series: FpsSeries) -> None:
+        plotter = self._plotter
         positioned = plotter.takes_explicit_x
         implot.setup_axes("seconds ago" if positioned else "seconds", "fps")
         x_lo, x_hi = series.x_limits(positioned=positioned)
