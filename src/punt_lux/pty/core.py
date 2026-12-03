@@ -57,12 +57,10 @@ class SessionCore:
         Raises:
             SessionRejectedError: The token started a process with no session.
         """
-        original = self._tokens.repeat(request.token)
+        original = self._tokens.repeat(request)
         # The memory ages out entries; a shell that still runs keeps its token.
         name = (
-            str(original["session"])
-            if original
-            else self._record.session_of(request.token)
+            str(original["session"]) if original else self._record.session_of(request)
         )
         if name is not None and name in self._live:
             return self.get(name).describe()
@@ -73,11 +71,20 @@ class SessionCore:
         if len(self._live) + len(self._pending) >= self._limit:
             raise SessionError("terminal session limit reached")
         spec = self._live.spec(request)
-        session = self._birth.start(spec, self._tokens.admit(request.token))
+        try:
+            session = self._birth.start(spec, self._tokens.admit(request))
+        except Exception:
+            if self._pending.contains(spec.name):
+                # A process the start could not end: name its token for shutdown.
+                self._record.remember(spec.name, request, self._held_names())
+            raise
         self._live.add(session)
-        held = {s.name for s in self._live} | set(self._pending.survivors())
-        self._record.remember(session.name, request.token, held)
+        self._record.remember(session.name, request, self._held_names())
         return session
+
+    def _held_names(self) -> set[str]:
+        """Every session the daemon still owns, live or in cleanup."""
+        return {s.name for s in self._live} | set(self._pending.survivors())
 
     def attach(self, name: str) -> TerminalSession:
         """Return the running session ``name``; resuming never starts a shell."""

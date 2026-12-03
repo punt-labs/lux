@@ -10,10 +10,14 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
+from punt_lux.pty.request_shape import RequestShape
 from punt_lux.pty.session_refusal import SessionRejectedError
 from punt_lux.pty.token_admission import Admission, NoAdmission
+
+if TYPE_CHECKING:
+    from punt_lux.wire.stream.new_request import NewRequest
 
 logger = logging.getLogger(__name__)
 
@@ -21,21 +25,30 @@ logger = logging.getLogger(__name__)
 class TokenEntry:
     """What the memory holds for one token: the process, and its session once known."""
 
+    _shape: RequestShape
     _pid: int | None  # absent until the process forks
     _identity: dict[str, object] | None  # absent until the session is recorded
 
-    def __new__(cls) -> Self:
+    def __new__(cls, shape: RequestShape) -> Self:
         self = super().__new__(cls)
+        self._shape = shape
         self._pid, self._identity = None, None
         return self
 
-    @property
-    def pid(self) -> int | None:
-        return self._pid
+    def answer(self, token: str, shape: RequestShape) -> dict[str, object]:
+        """Return the session this token's launch became, for a repeat of it.
 
-    @property
-    def identity(self) -> dict[str, object] | None:
-        return self._identity
+        Raises:
+            SessionRejectedError: ``shape`` differs from the original request, or
+                the launch's process never became a recorded session.
+        """
+        shape.require_repeat_of(self._shape)
+        if self._identity is None:
+            raise SessionRejectedError(
+                f"token {token!r} already started process {self._pid} whose session "
+                "was never recorded; run ls, then check that process"
+            )
+        return dict(self._identity)
 
     def forked(self, pid: int) -> None:
         self._pid = pid
@@ -58,36 +71,42 @@ class NewTokens:
         self._entries = {}
         return self
 
-    def repeat(self, token: str) -> dict[str, object] | None:
+    def repeat(self, request: NewRequest) -> dict[str, object] | None:
         """Return the terminal ``token`` already started, or ``None`` if none did.
 
         A repeat changes nothing in the memory, so it never ages an entry.
 
         Raises:
-            SessionRejectedError: ``token`` started a process whose session was
-                never recorded, so it may still be running.
+            SessionRejectedError: ``token`` started a different request, or a
+                process whose session was never recorded, so it may still run.
         """
-        entry = self._entries.get(token)
+        entry = self._entries.get(request.token)
         if entry is None:
             return None
-        if entry.identity is None:
-            raise SessionRejectedError(
-                f"token {token!r} already started process {entry.pid} whose session "
-                "was never recorded; run ls, then check that process"
-            )
-        return dict(entry.identity)
+        return entry.answer(request.token, RequestShape.of(request))
 
-    def admit(self, token: str) -> Admission:
-        """Remember a launch under ``token``, dropping the oldest past the bound."""
+    def admit(self, request: NewRequest) -> Admission:
+        """Remember a launch under ``token``, dropping the oldest past the bound.
+
+        Raises:
+            SessionRejectedError: ``token`` already started a launch, so a second
+                one would start a second shell. A caller answers a repeat first.
+        """
+        token = request.token
         if not token:
             return NoAdmission()
-        entry = TokenEntry()
+        if token in self._entries:
+            raise SessionRejectedError(f"token {token!r} already started a launch")
+        entry = TokenEntry(RequestShape.of(request))
         self._entries[token] = entry
-        dropped = None
-        if len(self._entries) > self._cap:
-            oldest = next(iter(self._entries))
-            dropped = (oldest, self._entries.pop(oldest))
-        return LaunchAdmission(self, token, entry, dropped)
+        return LaunchAdmission(self, token, entry, self._drop_past_the_bound())
+
+    def _drop_past_the_bound(self) -> tuple[str, TokenEntry] | None:
+        """Drop and return the oldest entry when the memory is over its bound."""
+        if len(self._entries) <= self._cap:
+            return None
+        oldest = next(iter(self._entries))
+        return oldest, self._entries.pop(oldest)
 
     def withdraw(self, token: str, dropped: tuple[str, TokenEntry] | None) -> None:
         """Remove ``token``'s entry; restore the oldest entry its admission dropped."""

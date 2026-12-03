@@ -6,21 +6,23 @@ from 256 entries to 2 so that three launches reach the bound.
 
 from __future__ import annotations
 
+import contextlib
 import logging
-from typing import TYPE_CHECKING, Never
+from typing import TYPE_CHECKING, Never, Self
 
 import pytest
 
 pytest.importorskip("pyghostty")
 
 from punt_lux.pty.core import SessionCore
+from punt_lux.pty.new_tokens import NewTokens
 from punt_lux.pty.process_port import ProcessPort
 from punt_lux.pty.session_refusal import SessionNotFoundError, SessionRejectedError
 from punt_lux.pty.session_roster import SessionRoster
 from punt_lux.pty.spawn_failure import ProcessLeftBehindError
 from punt_lux.pty.viewers import ViewerBindings
 from punt_lux.wire.stream.new_request import NewRequest
-from tests.pty.fake_process import FakeFactory
+from tests.pty.fake_process import FakeFactory, FakeProcess
 
 if TYPE_CHECKING:
     from pytest import LogCaptureFixture, MonkeyPatch
@@ -31,37 +33,60 @@ CAP = 2
 class Daemon:
     """A core and roster over fake processes, with a memory of ``CAP`` tokens."""
 
-    factory: FlakyFactory
-    core: SessionCore
-    roster: SessionRoster
+    _factory: FakeFactory
+    _core: SessionCore
+    _roster: SessionRoster
 
-    def __init__(self) -> None:
-        self.factory = FlakyFactory()
-        self.core = SessionCore(self.factory, limit=16, token_cap=CAP)
-        self.roster = SessionRoster(self.core, ViewerBindings())
+    def __new__(cls, factory: FakeFactory | None = None) -> Self:
+        self = super().__new__(cls)
+        self._factory = FlakyFactory() if factory is None else factory
+        self._core = SessionCore(self._factory, limit=16, token_cap=CAP)
+        self._roster = SessionRoster(self._core, ViewerBindings())
+        return self
+
+    @property
+    def factory(self) -> FakeFactory:
+        return self._factory
+
+    @property
+    def core(self) -> SessionCore:
+        return self._core
+
+    @property
+    def roster(self) -> SessionRoster:
+        return self._roster
+
+    def fail_next_fork(self) -> None:
+        """Make the next fork fail; only a ``FlakyFactory`` can."""
+        assert isinstance(self._factory, FlakyFactory)
+        self._factory.fail_next_fork()
 
     def new(self, token: str, label: str = "", launcher: str = "") -> str:
         """Ask for a terminal under ``token`` and return the session id."""
         request = NewRequest(1, label, launcher, token=token)
-        return str(self.roster.launch(request)["session"])
+        return str(self._roster.launch(request)["session"])
 
     @property
     def launches(self) -> int:
-        return len(self.factory.created)
+        return len(self._factory.created)
 
 
 class FlakyFactory(FakeFactory):
     """A factory whose next fork can be made to fail."""
 
-    fail_next: bool
+    _fail_next: bool
 
-    def __init__(self) -> None:
-        super().__init__()
-        self.fail_next = False
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self._fail_next = False
+        return self
+
+    def fail_next_fork(self) -> None:
+        self._fail_next = True
 
     def __call__(self, request: NewRequest) -> ProcessPort:
-        if self.fail_next:
-            self.fail_next = False
+        if self._fail_next:
+            self._fail_next = False
             raise OSError("fork failed")
         return super().__call__(request)
 
@@ -116,7 +141,7 @@ def test_nt5a_a_failed_fork_leaves_the_oldest_entry_held() -> None:
     daemon = Daemon()
     oldest = daemon.new("a")
     daemon.new("b")
-    daemon.factory.fail_next = True
+    daemon.fail_next_fork()
     with pytest.raises(OSError, match="fork failed"):
         daemon.new("c")
     assert daemon.new("a") == oldest
@@ -127,7 +152,7 @@ def test_nt5b_after_a_failed_fork_the_retry_launches_normally() -> None:
     daemon = Daemon()
     oldest = daemon.new("a")
     daemon.new("b")
-    daemon.factory.fail_next = True
+    daemon.fail_next_fork()
     with pytest.raises(OSError, match="fork failed"):
         daemon.new("c")
     retried = daemon.new("c")
@@ -200,7 +225,7 @@ def test_nt11_a_survivor_of_shutdown_is_logged_with_its_token(
     daemon.new("a")
     daemon.factory.created[0].refuse_close = True
     with (
-        caplog.at_level(logging.ERROR, logger="punt_lux.pty.core"),
+        caplog.at_level(logging.ERROR, logger="punt_lux.pty.launch_record"),
         pytest.raises(ExceptionGroup),
     ):
         daemon.core.close()
@@ -216,9 +241,34 @@ def test_nt12_survival_is_per_process_not_per_token() -> None:
     with pytest.raises(ExceptionGroup):
         daemon.core.close()
     fresh = Daemon()
-    assert fresh.new("a") != first
-    fresh.core.close()
+    second = fresh.new("a")  # a restarted daemon remembers nothing of "a"
+    assert fresh.launches == 1
+    assert fresh.core.holds(second)
     assert not fresh.core.holds(first)
+
+
+def test_a_failed_start_whose_process_survives_is_logged_with_its_token(
+    caplog: LogCaptureFixture,
+) -> None:
+    daemon = Daemon(LeftBehindFactory())
+    with pytest.raises(ProcessLeftBehindError):
+        daemon.new("a")
+    with (
+        caplog.at_level(logging.ERROR, logger="punt_lux.pty.launch_record"),
+        contextlib.suppress(ExceptionGroup),
+    ):
+        daemon.core.close()
+    logged = " ".join(r.getMessage() for r in caplog.records)
+    assert "pid 4242" in logged
+    assert "token a)" in logged
+
+
+def test_admitting_a_token_that_already_started_a_launch_is_refused() -> None:
+    daemon = Daemon()
+    daemon.core.create(NewRequest(1, "x", token="a"))
+    with pytest.raises(SessionRejectedError, match="already started"):
+        daemon.core.create(NewRequest(2, "y", token="a"))
+    assert daemon.launches == 1
 
 
 def test_a_request_without_a_token_is_never_remembered() -> None:
@@ -231,13 +281,13 @@ class LeftBehindFactory(FlakyFactory):
     """A factory whose fork succeeded and whose own cleanup then failed."""
 
     def __call__(self, request: NewRequest) -> ProcessPort:
-        raise ProcessLeftBehindError(4242, "cleanup timed out")
+        raise ProcessLeftBehindError(
+            4242, "cleanup timed out", FakeProcess(pid=4242, refuse_close=True)
+        )
 
 
 def test_a_setup_failure_whose_cleanup_also_failed_keeps_the_token_held() -> None:
-    daemon = Daemon()
-    daemon.core = SessionCore(LeftBehindFactory(), limit=16, token_cap=CAP)
-    daemon.roster = SessionRoster(daemon.core, ViewerBindings())
+    daemon = Daemon(LeftBehindFactory())
     with pytest.raises(ProcessLeftBehindError):
         daemon.new("a")
     with pytest.raises(SessionRejectedError, match="process 4242"):
@@ -261,11 +311,17 @@ def test_a_survivor_keeps_its_token_after_the_memory_dropped_it(
     for token in ("b", "c"):  # CAP is 2, so "a" is evicted from the memory
         daemon.new(token)
     with (
-        caplog.at_level(logging.ERROR, logger="punt_lux.pty.core"),
+        caplog.at_level(logging.ERROR, logger="punt_lux.pty.launch_record"),
         pytest.raises(ExceptionGroup),
     ):
         daemon.core.close()
     assert "token a)" in " ".join(r.getMessage() for r in caplog.records)
+
+
+@pytest.mark.parametrize("cap", [0, -1])
+def test_the_memory_itself_refuses_a_bound_below_one(cap: int) -> None:
+    with pytest.raises(ValueError, match="at least one entry"):
+        NewTokens(cap)
 
 
 @pytest.mark.parametrize("cap", [0, -1])
@@ -281,4 +337,24 @@ def test_a_held_session_keeps_answering_its_token_after_the_memory_dropped_it() 
     daemon.new("c")  # CAP is 2, so "a" leaves the memory while its shell runs
     assert daemon.launches == 3
     assert daemon.new("a") == first
+    assert daemon.launches == 3
+
+
+def test_a_token_repeated_for_a_different_request_is_rejected() -> None:
+    daemon = Daemon()
+    daemon.new("a", label="build")
+    with pytest.raises(SessionRejectedError, match="different request"):
+        daemon.new("a", label="other")
+    with pytest.raises(SessionRejectedError, match="different request"):
+        daemon.roster.launch(NewRequest(1, "build", token="a", cols=100))
+    assert daemon.launches == 1
+
+
+def test_a_dropped_token_repeated_for_a_different_request_is_rejected() -> None:
+    daemon = Daemon()
+    daemon.new("a", label="build")
+    daemon.new("b")
+    daemon.new("c")
+    with pytest.raises(SessionRejectedError, match="different request"):
+        daemon.new("a", label="other")
     assert daemon.launches == 3
