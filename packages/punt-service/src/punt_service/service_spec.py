@@ -7,6 +7,7 @@ managed service.
 from __future__ import annotations
 
 import logging
+import signal
 from dataclasses import dataclass
 from pathlib import Path
 from typing import final
@@ -36,6 +37,10 @@ class ServiceSpec:
     health_port: int | None = None
     # A clean exit is operator-initiated; restart crashes, never a clean stop.
     restart_on_crash_only: bool = False
+    # systemd treats a death by SIGTERM or SIGHUP as a clean exit and does not
+    # restart it; a signal listed here is restarted anyway. A manual stop is never
+    # restarted.
+    restart_after_signals: tuple[signal.Signals, ...] = ()
     cli_name: str = "service"
     log_path: str | None = None
 

@@ -12,6 +12,7 @@ import pytest
 from typer.testing import CliRunner
 
 from punt_lux.cli.__main__ import app
+from punt_lux.service import DisplayServiceManager
 from punt_lux.wire.operations import (
     DisplayInfo,
     DisplayModeState,
@@ -324,3 +325,19 @@ class TestDisplayAdminVerbs:
             result = runner.invoke(app, ["display", "stop"])
         assert result.exit_code == 0
         assert "luxd-display stopped." in result.output
+
+    def test_stop_records_the_stop_it_asked_for(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with patch("punt_service.detect_platform", return_value="macos"):
+            mgr = DisplayServiceManager()
+        with (
+            patch(
+                "punt_lux.cli.display_service.DisplayServiceManager", return_value=mgr
+            ),
+            patch.object(mgr._backend, "stop", return_value=True),
+            caplog.at_level("INFO", logger="punt_lux.service"),
+        ):
+            result = runner.invoke(app, ["display", "stop"])
+        assert result.exit_code == 0
+        assert "Display service stop requested" in caplog.text

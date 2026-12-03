@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- SIGTERM and SIGHUP now end a stuck Display at once, and the supervisor
+  restarts it. The Display no longer handles those signals itself, so a hidden
+  window that macOS has stopped waking can no longer leave it running until the
+  Hub's SIGKILL. launchd restarts a Display that dies by a signal; the systemd
+  unit now sets `RestartForceExitStatus=SIGTERM SIGHUP`, because systemd counts
+  such a death as a clean exit, and an explicit `systemctl stop` is still not
+  restarted. Removing a dead Display socket-path entry logs the path, plus the pid
+  the pid file recorded when it held a usable one; it does not say what kind
+  of entry it was or whether anything refused a connection. A pid file removed
+  with no socket entry is logged the same way. `lux display restart` and
+  `lux display stop` log that the request succeeded.
+  The operator's Quit exits cleanly and is not restarted.
+
 ## [0.35.0] - 2026-12-02
 
 ### Changed
