@@ -36,8 +36,6 @@ def test_reply_round_trip(reply: Reply) -> None:
         b'{"id":1,"ok":false,"error":"bad","code":"fault","retryable":1}',
         b'{"id":1,"ok":false,"error":"bad","code":"fault","retryable":null}',
         b'{"id":1,"ok":false,"error":"bad","code":"fault","retryable":true,"x":0}',
-        b'{"id":1,"ok":false,"error":"bad"}',
-        b'{"id":1,"ok":false,"error":"bad","retryable":true}',
         b'{"id":1,"ok":false,"error":"bad","code":"nonsense"}',
         b'{"id":1,"ok":false,"error":"bad","code":7}',
         b'{"id":1,"ok":false,"error":"bad","code":null}',
@@ -53,3 +51,16 @@ def test_invalid_reply(data: bytes) -> None:
 def test_failure_without_retryable_is_permanent() -> None:
     reply = ReplyCodec.decode(b'{"id":1,"ok":false,"error":"bad","code":"rejected"}')
     assert reply == FailureReply(1, "bad", "rejected")
+
+
+@pytest.mark.parametrize(
+    ("data", "retryable"),
+    [
+        (b'{"id":1,"ok":false,"error":"bad"}', False),
+        (b'{"id":1,"ok":false,"error":"bad","retryable":true}', True),
+    ],
+)
+def test_a_failure_from_a_daemon_that_names_no_code_reads_as_a_fault(
+    data: bytes, retryable: bool
+) -> None:
+    assert ReplyCodec.decode(data) == FailureReply(1, "bad", "fault", retryable)

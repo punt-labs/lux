@@ -137,3 +137,13 @@ def test_a_hostile_per_session_failure_is_escaped_and_capped_on_the_status_line(
         assert len(session.status) < 400
     finally:
         session.close()
+
+
+def test_a_codeless_hello_refusal_from_an_older_daemon_raises_hello_refused() -> None:
+    requests = AttachmentRequests(lambda _frame: None, lambda _channel: None)
+    requests.hello(1)
+    older = (
+        b'{"id":1,"ok":false,"error":"mismatch; restart luxd-pty","retryable":false}'
+    )
+    with pytest.raises(HelloRefusedError, match="restart luxd-pty"):
+        requests.receive(older)

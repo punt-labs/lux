@@ -13,12 +13,16 @@ from punt_lux.wire.stream.failure_code import FAILURE_CODES, FailureCode
 
 class ReplyEnvelope(ControlFields):
     def failure(self) -> tuple[FailureCode, bool]:
-        """Return a failure envelope's ``(code, retryable)``, or refuse the envelope."""
+        """Return a failure envelope's ``(code, retryable)``, or refuse the envelope.
+
+        An older daemon names no code; its failure reads as a ``fault``, so a
+        refused hello stays readable across a version upgrade.
+        """
         keys = frozenset(self._raw)
-        required = frozenset({"id", "ok", "error", "code"})
+        required = frozenset({"id", "ok", "error"})
         retryable = self._raw.get("retryable", False)
         if (
-            keys not in (required, required | {"retryable"})
+            keys - {"code", "retryable"} != required
             or self._raw.get("ok") is not False
             or type(retryable) is not bool
         ):
@@ -26,6 +30,8 @@ class ReplyEnvelope(ControlFields):
         return self._code(), retryable
 
     def _code(self) -> FailureCode:
+        if "code" not in self._raw:
+            return "fault"
         code = self._raw.get("code")
         for known in FAILURE_CODES:
             if code == known:
