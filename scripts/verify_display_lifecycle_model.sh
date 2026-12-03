@@ -19,11 +19,8 @@ else
 fi
 FUZZ="${FUZZ:-fuzz}"
 command -v "$FUZZ" >/dev/null
-# Fixed, documented log directory (.tmp/display-lifecycle-model), cleared per run
-# so the artifacts always match the current code.
-LOG_DIR="$ROOT/.tmp/display-lifecycle-model"
-rm -rf "$LOG_DIR"
-mkdir -p "$LOG_DIR"
+mkdir -p "$ROOT/.tmp"
+LOG_DIR="$(mktemp -d "$ROOT/.tmp/display-lifecycle-model.XXXXXX")"
 echo "Verification logs: $LOG_DIR"
 
 INV1='card({a|a:AGENT & phase(a)=serving})>1'
