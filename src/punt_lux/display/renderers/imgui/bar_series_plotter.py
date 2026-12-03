@@ -35,14 +35,14 @@ class BarSeriesPlotter:
 
     _takes_x: bool
     _warned: bool
-    _ramp: Any  # the 0..n-1 comparison ramp, rebuilt only when n changes
+    _ramp: Any  # read-only 0..n-1 comparison ramp; grows, never shrinks
     __slots__ = ("_ramp", "_takes_x", "_warned")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._takes_x = cls._binding_takes_explicit_x()
         self._warned = False
-        self._ramp = np.arange(0, dtype=np.float64)
+        self._ramp = self._read_only_ramp(0)
         return self
 
     @classmethod
@@ -108,8 +108,21 @@ class BarSeriesPlotter:
             self._warned = True
         implot.plot_bars(label, y_data, 0.67)
 
+    @staticmethod
+    def _read_only_ramp(n: int) -> Any:  # numpy array; numpy is imported untyped here
+        """Return the 0..n-1 ramp as a read-only array."""
+        ramp = np.arange(n, dtype=np.float64)
+        ramp.setflags(write=False)
+        return ramp
+
     def _is_index_ramp(self, x_data: Any, y_data: Any) -> bool:
-        """Return whether x is the trivial 0..n-1 ramp the y-only form implies."""
-        if len(self._ramp) != len(y_data):
-            self._ramp = np.arange(len(y_data), dtype=np.float64)
-        return bool(np.array_equal(x_data, self._ramp))
+        """Return whether x is the trivial 0..n-1 ramp the y-only form implies.
+
+        One ramp serves every plot on screen: it is rebuilt only when a longer
+        series arrives, and shorter series compare against a view of its prefix,
+        so plots of different lengths drawn together allocate nothing per call.
+        """
+        n = len(y_data)
+        if len(self._ramp) < n:
+            self._ramp = self._read_only_ramp(n)
+        return bool(np.array_equal(x_data, self._ramp[:n]))

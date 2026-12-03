@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
 from pathlib import Path
 
@@ -9,7 +10,11 @@ import pytest
 
 pytest.importorskip("pyghostty")
 
-from punt_lux.pty.daemon_exchange import SOCKET_ENVIRONMENT, DaemonExchange
+from punt_lux.pty.daemon_exchange import (
+    SOCKET_ENVIRONMENT,
+    TERMINAL_MARKER_ENVIRONMENT,
+    DaemonExchange,
+)
 from punt_lux.pty.server import PtyServer
 from punt_lux.wire.stream.new_request import NewRequest
 from punt_lux.wire.stream.session_requests import KillRequest, ListRequest
@@ -61,3 +66,15 @@ def test_a_kill_request_ends_the_session(daemon: Path) -> None:
     sessions = exchange.ask(ListRequest(2)).result["sessions"]
     assert isinstance(sessions, list)
     assert [s for s in sessions if s.get("state") == "running"] == []
+
+
+def test_a_daemon_marks_its_shells_as_inside_a_lux_terminal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv(TERMINAL_MARKER_ENVIRONMENT, raising=False)
+    with tempfile.TemporaryDirectory(prefix="lxmark-", dir="/tmp") as directory:
+        server = PtyServer(Path(directory) / "pty.sock", idle_timeout=1)
+        try:
+            assert os.environ[TERMINAL_MARKER_ENVIRONMENT] == "1"
+        finally:
+            server.close()

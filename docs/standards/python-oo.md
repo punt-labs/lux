@@ -141,7 +141,7 @@ This standard is enforced, not aspirational.
 - Touched code must not regress OO metrics.
 - After improving the code, update the ratchet baselines with
   `make update-oo`.
-- Do not edit `.oo-baseline.json` by hand.
+- Do not edit `.punt-labs/oo-ratchet/oo-baseline.json` by hand.
 - Do not suppress the ratchet instead of fixing the code.
 
 If a change would require regressing the OO standard, the design is wrong and

@@ -146,3 +146,26 @@ class TestNoAllocationPerFrame:
             plotter.plot("again", x, y)
 
         assert spy.calls == built
+
+    def test_alternating_lengths_build_the_ramp_at_most_twice(
+        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        implot = _implot_with_signature(_Y_ONLY_DOC)
+        monkeypatch.setattr(f"{_BAR_MOD}.implot", implot)
+        spy = _ArangeSpy()
+        plotter = BarSeriesPlotter()
+        monkeypatch.setattr(f"{_BAR_MOD}.np", spy)
+        spy.calls = 0
+        short_x, short_y = np.array([0.0, 1.0]), np.array([4.0, 5.0])
+        long_x, long_y = np.array([0.0, 1.0, 2.0]), np.array([6.0, 7.0, 8.0])
+
+        with caplog.at_level(logging.WARNING):
+            for _ in range(4):
+                for x, y in ((short_x, short_y), (long_x, long_y)):
+                    plotter.plot("bars", x, y)
+                    sent = implot.plot_bars.call_args_list[-1].args
+                    assert sent[0] == "bars"
+                    assert np.array_equal(sent[1], y)
+
+        assert not caplog.records
+        assert spy.calls <= 2

@@ -9,14 +9,17 @@ import time
 from collections.abc import Collection
 from itertools import count
 from pathlib import Path
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from punt_lux.display.terminal.attachment_requests import AttachmentRequests
 from punt_lux.display.terminal.idling_decision import IdlingDecision
+from punt_lux.display.terminal.redial_policy import RedialPolicy
 from punt_lux.display.terminal.remote import RemoteSession
 from punt_lux.kernel.home_paths import LuxHome
-from punt_lux.terminal.connection import TerminalConnection
 from punt_lux.wire.stream.frames import Frame, FrameKind
+
+if TYPE_CHECKING:
+    from punt_lux.terminal.connection import TerminalConnection
 
 
 class RemotePool:
@@ -27,8 +30,8 @@ class RemotePool:
     _requests: AttachmentRequests
     _connection: TerminalConnection | None
     _ids: count[int]
-    _retry_at: float
     _last_output_at: float
+    _redial: RedialPolicy
 
     def __new__(cls, path: Path) -> Self:
         self = super().__new__(cls)
@@ -38,7 +41,8 @@ class RemotePool:
         self._requests = AttachmentRequests(self.send, self._released.add)
         self._connection = None
         self._ids = count(1)
-        self._retry_at = self._last_output_at = 0
+        self._last_output_at = 0
+        self._redial = RedialPolicy(path)
         return self
 
     @classmethod
@@ -78,10 +82,8 @@ class RemotePool:
             self._drop(self._sessions.pop(name))
         if not self._sessions and self._connection is not None:
             self._connection.drain(0.05)
-            self._drop_connection()
+            self._reset_connection()
             self._requests.reset()
-            self._channels.clear()
-            self._released.clear()
 
     def pump(self, budget_s: float = 0.003) -> bool:
         if not self._sessions:
@@ -99,7 +101,7 @@ class RemotePool:
                 self._last_output_at = time.monotonic()
             return bool(frames)
         except (OSError, EOFError, ValueError, RuntimeError, BufferError) as error:
-            self._disconnect(f"{self._path}: {error}")
+            self._failed(error)
             return False
 
     def send(self, frame: Frame) -> None:
@@ -107,16 +109,14 @@ class RemotePool:
             try:
                 self._connection.queue(frame)
             except (OSError, BufferError) as error:
-                self._disconnect(str(error))
+                self._failed(error)
 
     def close(self) -> None:
-        self._drop_connection()
+        self._reset_connection()
         self._requests.reset()
         for session in self._sessions.values():
             session.close()
         self._sessions.clear()
-        self._channels.clear()
-        self._released.clear()
 
     def _drop(self, session: RemoteSession) -> None:
         """Close one replica and tell the daemon to drop its viewer binding.
@@ -135,10 +135,9 @@ class RemotePool:
         self._requests.attach(next(self._ids), session)
 
     def _ensure_connection(self) -> None:
-        if self._connection is not None or time.monotonic() < self._retry_at:
-            return
-        self._connection = TerminalConnection(self._path)
-        self._requests.hello(next(self._ids))
+        if self._connection is None and (dialled := self._redial.dial()) is not None:
+            self._connection = dialled
+            self._requests.hello(next(self._ids))
 
     def _receive(self, frame: Frame) -> None:
         if frame.channel == 0:
@@ -158,6 +157,7 @@ class RemotePool:
         ready = self._requests.ready
         pending = self._requests.receive(data)
         if not ready and self._requests.ready:
+            self._redial.connected()
             for session in self._sessions.values():
                 self._attach(session)
         elif pending is not None:
@@ -165,14 +165,15 @@ class RemotePool:
                 raise ValueError("duplicate terminal channel")
             self._channels[pending.channel] = pending
 
-    def _drop_connection(self) -> None:
+    def _failed(self, error: Exception) -> None:
+        """Reconnect soon after a failure; after a refused hello, wait for a change."""
+        self._reset_connection()
+        sessions = tuple(self._sessions.values())
+        self._requests.disconnect(sessions, self._redial.failed(error, sessions))
+
+    def _reset_connection(self) -> None:
         if self._connection is not None:
             self._connection.close()
         self._connection = None
-
-    def _disconnect(self, message: str) -> None:
-        self._drop_connection()
-        self._requests.disconnect(tuple(self._sessions.values()), message)
         self._channels.clear()
         self._released.clear()
-        self._retry_at = time.monotonic() + 1
