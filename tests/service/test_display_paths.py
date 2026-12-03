@@ -454,18 +454,81 @@ class TestCleanupStale:
         assert not path.exists()
         assert not dp.pid_path.exists()
 
-    def test_returns_the_pid_of_a_display_that_ended_without_cleanup(
-        self, short_socket: Callable[[], Path]
+    def test_names_the_pid_that_left_its_socket_behind(
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
-        # A Display killed by SIGTERM runs no code of its own, so the next start
-        # needs to be told which pid it replaced.
+        # A Display stopped by a signal runs no code of its own, so the next start
+        # says only what it knows: the pid left its socket behind.
         path = short_socket()
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         s.bind(str(path))
         s.close()
         dp = DisplayPaths(path)
         dp.pid_path.write_text("999999999")
-        assert dp.cleanup_stale() == 999999999
+        with caplog.at_level("WARNING", logger="punt_lux.service.display_paths"):
+            dp.cleanup_stale()
+        assert (
+            f"previous Display pid=999999999 did not remove its socket {path} "
+            "(stopped by a signal or crashed)"
+        ) in caplog.text
+
+    def test_never_claims_a_live_process_ended(
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        # A stuck Display with a full listen queue refuses connections, so the probe
+        # reports it dead although its process still exists.
+        path = short_socket()
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.bind(str(path))
+        s.close()
+        dp = DisplayPaths(path)
+        dp.pid_path.write_text(str(os.getpid()))
+        with caplog.at_level("WARNING", logger="punt_lux.service.display_paths"):
+            dp.cleanup_stale()
+        errors = [r for r in caplog.records if r.levelname == "ERROR"]
+        assert [r.getMessage() for r in errors] == [
+            (
+                f"previous Display pid={os.getpid()} is alive but its socket {path} "
+                "refuses connections; replacing the socket"
+            )
+        ]
+        assert "did not remove its socket" not in caplog.text
+
+    def test_the_spawn_path_names_the_pid_it_clears(
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        path = short_socket()
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.bind(str(path))
+        s.close()
+        dp = DisplayPaths(path)
+        dp.pid_path.write_text("999999999")
+        with (
+            patch.object(DisplayPaths, "_spawn"),
+            patch.object(DisplayPaths, "_await_ready", return_value=path),
+            caplog.at_level("WARNING", logger="punt_lux.service.display_paths"),
+        ):
+            dp.ensure(timeout=1.0)
+        assert "previous Display pid=999999999" in caplog.text
+
+    def test_a_dead_socket_without_a_pid_file_is_still_logged(
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        path = short_socket()
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.bind(str(path))
+        s.close()
+        with caplog.at_level("WARNING", logger="punt_lux.service.display_paths"):
+            DisplayPaths(path).cleanup_stale()
+        assert f"removing dead display socket {path}" in caplog.text
 
     def test_logs_a_stale_pid_file_that_has_no_socket(
         self,
@@ -478,12 +541,6 @@ class TestCleanupStale:
             dp.cleanup_stale()
         assert "stale pid file for pid=999999999 removed (no socket)" in caplog.text
         assert not dp.pid_path.exists()
-
-    def test_returns_nothing_when_there_was_no_dead_socket(
-        self, short_socket: Callable[[], Path]
-    ) -> None:
-        dp = DisplayPaths(short_socket())
-        assert dp.cleanup_stale() is None
 
     def test_preserves_live_socket(self, short_socket: Callable[[], Path]) -> None:
         """A live display's socket and PID file are never removed."""
@@ -779,7 +836,8 @@ class TestReap:
         dp.pid_path.write_text(str(os.getpid()))
         with patch("punt_lux.service.display_paths.os.kill") as kill:
             dp.reap()
-        kill.assert_not_called()  # recycled-PID friendly-fire avoided
+        # Signal 0 only probes for existence; no real signal reaches the recycled pid.
+        assert [call.args[1] for call in kill.call_args_list] == [0]
         assert not path.exists()
         assert not dp.pid_path.exists()
 
@@ -1522,3 +1580,47 @@ class TestTerminate:
                 proc.kill()
                 proc.wait(timeout=2)
             display.stop()
+
+
+class TestPlannedStop:
+    def test_logs_the_pid_it_stopped(
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        dp = DisplayPaths(short_socket())
+        dp.pid_path.write_text("4242")
+        with (
+            caplog.at_level("INFO", logger="punt_lux.service.display_paths"),
+            dp.planned_stop(),
+        ):
+            dp.pid_path.unlink()  # the stopped Display's pid is gone afterwards
+        assert "stopped Display pid=4242" in caplog.text
+
+    def test_logs_the_stop_when_no_pid_is_known(
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        with (
+            caplog.at_level("INFO", logger="punt_lux.service.display_paths"),
+            DisplayPaths(short_socket()).planned_stop(),
+        ):
+            pass
+        assert "stopped Display (pid unknown)" in caplog.text
+
+    def test_logs_nothing_when_the_stop_fails(
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        dp = DisplayPaths(short_socket())
+        dp.pid_path.write_text("4242")
+        with (
+            caplog.at_level("INFO", logger="punt_lux.service.display_paths"),
+            pytest.raises(RuntimeError, match="boom"),
+            dp.planned_stop(),
+        ):
+            msg = "boom"
+            raise RuntimeError(msg)
+        assert "stopped Display" not in caplog.text

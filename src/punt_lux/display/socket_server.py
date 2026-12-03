@@ -123,9 +123,7 @@ class SocketListener:
             if dp.is_running():
                 logger.info("display already running at %s; exiting", socket_path)
                 return False
-            # unlinks only a confirmed-dead socket, under the lock
-            if (pid := dp.cleanup_stale()) is not None:
-                logger.warning("previous Display pid=%d ended without cleanup", pid)
+            dp.cleanup_stale()  # unlinks only a confirmed-dead socket, under the lock
             socket_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             socket_path.parent.chmod(0o700)
             sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)

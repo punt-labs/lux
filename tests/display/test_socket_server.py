@@ -103,25 +103,6 @@ class TestSetup:
         finally:
             server.shutdown()
 
-    def test_setup_logs_the_pid_of_a_display_that_ended_without_cleanup(
-        self, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        # A Display ended by SIGTERM runs none of its own code, so the next start
-        # is the process that records that the previous one left its socket behind.
-        tmpdir = _make_tmpdir()
-        sock_path = Path(tmpdir) / "test.sock"
-        dead = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        dead.bind(str(sock_path))
-        dead.close()
-        DisplayPaths(sock_path).pid_path.write_text("999999999")
-        server = _make_server()
-        try:
-            with caplog.at_level("WARNING"):
-                server.setup(sock_path)
-        finally:
-            server.shutdown()
-        assert "previous Display pid=999999999 ended without cleanup" in caplog.text
-
 
 class TestAcceptAndPoll:
     """SocketListener accepts clients and dispatches messages."""

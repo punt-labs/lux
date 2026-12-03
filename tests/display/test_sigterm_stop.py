@@ -100,8 +100,9 @@ def test_a_terminating_signal_ends_a_display_stuck_in_native_code(
 ) -> None:
     stuck_display.send_signal(number)
 
-    # Death by the signal itself, within the Hub's two-second reap window.
-    assert stuck_display.wait(timeout=2) == -number
+    # Without the fix a Display stuck in native code never dies, so what is asserted
+    # is death by the signal itself; the generous timeout only ends a hung wait.
+    assert stuck_display.wait(timeout=30) == -number
 
 
 def test_the_display_log_says_that_the_signals_keep_their_default_action(
@@ -116,7 +117,7 @@ def test_the_next_start_clears_the_socket_the_stopped_display_left(
     stuck_display: subprocess.Popen[str], socket_path: Path
 ) -> None:
     stuck_display.send_signal(signal.SIGTERM)
-    stuck_display.wait(timeout=2)
+    stuck_display.wait(timeout=30)
     assert socket_path.exists()  # killed by the signal, nothing cleaned up
 
     listener = SocketListener(

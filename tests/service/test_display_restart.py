@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
+from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -244,3 +245,30 @@ class TestDisplayRestartFailure:
             pytest.raises(DisplayRestartError, match="did not come back"),
         ):
             DisplayRestart(manager=manager, paths=paths).run()
+
+
+class TestPlannedStopIsRecorded:
+    def test_restart_records_the_stop_it_asked_for(self) -> None:
+        manager = MagicMock()
+        paths = _paths_stub(peer_pid=501)
+        events: list[str] = []
+
+        @contextmanager
+        def planned_stop() -> Generator[None]:
+            events.append("enter")
+            yield
+            events.append("exit")
+
+        paths.planned_stop = planned_stop
+        manager.restart.side_effect = lambda: events.append("restart")
+
+        with (
+            patch("punt_lux.service.display_restart._POLL_SECONDS", 0.001),
+            patch(
+                "punt_service._backends.pgrep_pid",
+                side_effect=_fake_pgrep(_pid_series(500, 501)),
+            ),
+        ):
+            DisplayRestart(manager=manager, paths=paths).run()
+
+        assert events == ["enter", "restart", "exit"]

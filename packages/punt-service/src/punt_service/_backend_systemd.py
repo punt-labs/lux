@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import subprocess
+from operator import attrgetter
 from pathlib import Path
 from typing import TYPE_CHECKING, Self, final
 
@@ -144,17 +145,20 @@ class SystemdBackend(ServiceBackend):  # pylint: disable=too-few-public-methods
         escaped = arg.replace("\\", "\\\\").replace('"', '\\"')
         return f'"{escaped}"'
 
+    def _restart_force_lines(self) -> list[str]:
+        """Return the ``RestartForceExitStatus`` line when signals are listed."""
+        if not self._spec.restart_after_signals:
+            return []
+        names = map(attrgetter("name"), self._spec.restart_after_signals)
+        return [f"RestartForceExitStatus={' '.join(names)}"]
+
     def _unit_content(self) -> str:
         """Generate the systemd unit file content for the service."""
         exec_start = " ".join(map(self._escape_arg, self._spec.resolve_exec_args()))
         service_lines = [
             f"ExecStart={exec_start}",
             "Restart=on-failure",
-            *(
-                [f"RestartForceExitStatus={' '.join(self._spec.restart_after_signals)}"]
-                if self._spec.restart_after_signals
-                else []
-            ),
+            *self._restart_force_lines(),
             "RestartSec=5",
         ]
         return "\n".join(

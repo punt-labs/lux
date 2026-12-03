@@ -53,7 +53,8 @@ class DisplayRestart:
         """Restart the display and return the line describing what came back."""
         try:
             attempt = RestartAttempt.start(self._spec, _WAIT_SECONDS)
-            self._manager.restart()
+            with self._paths.planned_stop():
+                self._manager.restart()
         except (ServiceActionFailedError, ServiceNotInstalledError) as exc:
             raise DisplayRestartError(str(exc)) from exc
         return self._await_ready(DisplayReadiness(attempt, self._paths))

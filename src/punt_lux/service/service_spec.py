@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import signal
+
 import punt_service
 from punt_lux.kernel.hub_defaults import DEFAULT_HUB_PORT
 
@@ -36,7 +38,9 @@ DISPLAY_SPEC: punt_service.ServiceSpec = punt_service.ServiceSpec(
     cli_verb="display",
     process_name="luxd-display",
     restart_on_crash_only=True,
-    restart_after_signals=("SIGTERM", "SIGHUP"),
+    # The Hub and the terminal stop a stuck Display with SIGTERM or SIGHUP and
+    # expect a new one to start.
+    restart_after_signals=(signal.SIGTERM, signal.SIGHUP),
     cli_name="lux",
     log_path="~/.punt-labs/lux/logs/lux.log",
 )

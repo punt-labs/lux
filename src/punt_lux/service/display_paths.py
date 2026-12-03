@@ -216,15 +216,11 @@ class DisplayPaths:
 
     # -- cleanup / reap -----------------------------------------------------
 
-    def cleanup_stale(self) -> int | None:
-        """Unlink the socket and PID file only when no owner accepts the socket.
-
-        Returns the pid recorded by the dead display whose socket was removed, or
-        ``None`` when nothing dead was found.
-        """
+    def cleanup_stale(self) -> None:
+        """Unlink the socket and PID file only when no owner accepts the socket."""
         if self.is_running():
-            return None
-        return self._clear_dead_files()
+            return
+        self._clear_dead_files()
 
     def reap(self, timeout: float = 5.0) -> None:
         """Terminate the socket's owner and clear its files; raise on failure.
@@ -259,26 +255,71 @@ class DisplayPaths:
         """
         return SocketOwner(self._socket_path).pid()
 
-    def _clear_dead_files(self) -> int | None:
+    @contextlib.contextmanager
+    def planned_stop(self) -> Generator[None]:
+        """Record at INFO that the caller stopped the Display, with its pid.
+
+        The pid file is read before the block runs because the stopped Display
+        takes its pid with it. Nothing is logged when the block raises.
+        """
+        pid = self._read_pid(self.pid_path)
+        yield
+        logger.info(
+            "stopped Display %s", "(pid unknown)" if pid is None else f"pid={pid}"
+        )
+
+    def _clear_dead_files(self) -> None:
         """Unlink the dead display's socket (or stale file/symlink) and PID file.
 
-        Returns the pid the dead display recorded, or ``None`` when no dead socket
-        was removed or the pid file named no readable pid.
+        Logs what is known about the previous Display: its recorded pid, and
+        whether that process still exists. A refused connection does not prove
+        the owner ended, and a Display stopped by a signal runs no code of its
+        own to say so.
         """
         if self.is_running():
-            return None  # a live owner bound the socket after confirm-dead
+            return  # a live owner bound the socket after confirm-dead
         previous_pid = self._read_pid(self.pid_path)
         if os.path.lexists(self._socket_path) and not self._socket_path.is_dir():
             # clear a leftover file or broken symlink too — it blocks a fresh bind()
-            logger.warning("removing dead display socket %s", self._socket_path)
+            self._log_removed_socket(previous_pid)
             self._socket_path.unlink(missing_ok=True)
         elif previous_pid is not None:
             logger.warning(
                 "stale pid file for pid=%d removed (no socket)", previous_pid
             )
-            previous_pid = None
         self.remove_pid()
-        return previous_pid
+
+    def _log_removed_socket(self, previous_pid: int | None) -> None:
+        """Say what is known about the owner of the socket about to be removed."""
+        if previous_pid is None:
+            logger.warning("removing dead display socket %s", self._socket_path)
+        elif self._is_alive(previous_pid):
+            logger.error(
+                "previous Display pid=%d is alive but its socket %s refuses "
+                "connections; replacing the socket",
+                previous_pid,
+                self._socket_path,
+            )
+        else:
+            logger.warning(
+                "previous Display pid=%d did not remove its socket %s "
+                "(stopped by a signal or crashed)",
+                previous_pid,
+                self._socket_path,
+            )
+
+    @staticmethod
+    def _is_alive(pid: int) -> bool:
+        """Return ``True`` when a process with *pid* exists."""
+        if pid <= 0:  # signal 0 to pid 0 or a negative pid addresses a group
+            return False
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True  # exists, owned by another user
+        return True
 
     @staticmethod
     def _read_pid(path: Path) -> int | None:

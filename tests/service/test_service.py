@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import dataclasses
 import platform
+import signal
 from pathlib import Path
 from unittest.mock import patch
 
@@ -249,6 +251,27 @@ class TestSystemdUnitContent:
             "[Install]\n"
             "WantedBy=default.target\n"
         )
+
+    def test_display_spec_names_its_restart_signals_as_signals(self):
+        assert DISPLAY_SPEC.restart_after_signals == (signal.SIGTERM, signal.SIGHUP)
+
+    def test_unit_writes_the_name_of_each_restart_signal(self, tmp_path: Path):
+        fake_home = tmp_path / "home"
+        local_bin = fake_home / ".local" / "bin"
+        local_bin.mkdir(parents=True)
+        (local_bin / "luxd-display").touch()
+        (local_bin / "luxd-display").chmod(0o755)
+        spec = dataclasses.replace(
+            DISPLAY_SPEC, restart_after_signals=(signal.SIGUSR1,)
+        )
+
+        with (
+            patch("punt_service._backend_systemd.Path.home", return_value=fake_home),
+            patch("punt_service.service_spec.Path.home", return_value=fake_home),
+        ):
+            content = SystemdBackend(spec)._unit_content()
+
+        assert "RestartForceExitStatus=SIGUSR1\n" in content
 
     def test_hub_unit_does_not_force_a_restart_on_signals(self, tmp_path: Path):
         fake_home = tmp_path / "home"
