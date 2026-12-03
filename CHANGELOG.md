@@ -10,10 +10,10 @@
   Hub's SIGKILL. launchd restarts a Display that dies by a signal; the systemd
   unit now sets `RestartForceExitStatus=SIGTERM SIGHUP`, because systemd counts
   such a death as a clean exit, and an explicit `systemctl stop` is still not
-  restarted. Removing a dead Display socket logs whether the path was a
-  socket that refused connections or a non-socket file, and whether the pid
-  file was absent, held no valid pid, or recorded a pid, as facts only; a pid
-  file removed with no socket is logged the same way. `lux display restart` and
+  restarted. Removing a dead Display socket-path entry logs the path, plus the pid
+  the pid file recorded when it held a usable one; it does not say what kind
+  of entry it was or whether anything refused a connection. A pid file removed
+  with no socket entry is logged the same way. `lux display restart` and
   `lux display stop` log that the request succeeded.
   The operator's Quit exits cleanly and is not restarted.
 

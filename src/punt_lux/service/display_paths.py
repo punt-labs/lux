@@ -15,7 +15,6 @@ import subprocess
 import sys
 import time
 from collections.abc import Generator
-from dataclasses import dataclass
 from enum import Enum, auto
 from pathlib import Path
 from typing import Self
@@ -47,34 +46,6 @@ class SocketLiveness(Enum):
     DEAD = auto()
     ACCEPTING = auto()
     READY = auto()
-
-
-@dataclass(frozen=True, slots=True)
-class _PidFileState:
-    """What a pid file holds: absent, present without a valid pid, or a pid."""
-
-    exists: bool
-    # None when the file is absent, or present but unreadable, empty, non-integer
-    # or outside 1..2**31-1, a value no process can have; ``exists`` tells which.
-    pid: int | None
-
-    @classmethod
-    def read(cls, path: Path) -> Self:
-        """Read ``path`` without raising."""
-        exists = os.path.lexists(path)
-        try:
-            pid = int(path.read_text().strip())
-        except (OSError, ValueError):
-            return cls(exists=exists, pid=None)
-        return cls(exists=True, pid=pid if 1 <= pid <= _MAX_PID else None)
-
-    def describe(self) -> str:
-        """Return the fact this state establishes, for a log line."""
-        if not self.exists:
-            return "no pid file"
-        if self.pid is None:
-            return "pid file held no valid pid"
-        return f"pid file recorded pid={self.pid}"
 
 
 class DisplayPaths:
@@ -164,7 +135,7 @@ class DisplayPaths:
 
     def _pid_hint(self) -> str:
         """Return ``' (pid N)'`` from the pid file, or ``' (pid unknown)'``."""
-        pid = _PidFileState.read(self.pid_path).pid
+        pid = self._read_pid(self.pid_path)
         return " (pid unknown)" if pid is None else f" (pid {pid})"
 
     # -- spawn --------------------------------------------------------------
@@ -287,29 +258,43 @@ class DisplayPaths:
         return SocketOwner(self._socket_path).pid()
 
     def _clear_dead_files(self) -> None:
-        """Unlink the dead display's socket (or stale file/symlink) and PID file.
+        """Unlink the dead display's socket-path entry and PID file.
 
-        Each removal logs facts only: the socket refused connections, and the
-        pid file recorded this pid. Whether that process exists, ended, or has
-        been replaced by another is not known here, so it is never signalled.
+        Each removal logs only what the code observed: something existed at the
+        socket path (or at the pid path when the socket path held nothing), and
+        the pid file recorded this pid when a pid could be parsed. It does not
+        say what kind of entry was removed, whether anything refused a
+        connection, or whether the recorded process exists; the pid is never
+        signalled.
         """
         if self.is_running():
             return  # a live owner bound the socket after confirm-dead
-        recorded = _PidFileState.read(self.pid_path)
+        pid = self._read_pid(self.pid_path)
+        recorded = "" if pid is None else f" (pid file recorded pid={pid})"
         if os.path.lexists(self._socket_path) and not self._socket_path.is_dir():
             # clear a leftover file or broken symlink too — it blocks a fresh bind()
-            what = (
-                f"Display socket {self._socket_path} that refused connections"
-                if self._socket_path.is_socket()
-                else f"non-socket file at Display socket path {self._socket_path}"
-            )
-            logger.warning("removing %s (%s)", what, recorded.describe())
-            self._socket_path.unlink(missing_ok=True)
-        elif recorded.exists:
             logger.warning(
-                "removing Display pid file (%s; no socket)", recorded.describe()
+                "removing stale entry at Display socket path %s%s",
+                self._socket_path,
+                recorded,
+            )
+            self._socket_path.unlink(missing_ok=True)
+        elif os.path.lexists(self.pid_path):
+            logger.warning(
+                "removing stale Display pid file %s%s", self.pid_path, recorded
             )
         self.remove_pid()
+
+    @staticmethod
+    def _read_pid(path: Path) -> int | None:
+        """Return the pid the pid file records, or ``None`` for no usable pid."""
+        # None is the contract: absent, unreadable, non-integer and out-of-range
+        # all mean "no usable pid", and callers act the same on each.
+        try:
+            pid = int(path.read_text().strip())
+        except (OSError, ValueError):
+            return None
+        return pid if 1 <= pid <= _MAX_PID else None
 
     def _terminate(self, pid: int, timeout: float) -> None:
         """Terminate *pid* (SIGTERM→SIGKILL), confirming death; raise if it survives.
