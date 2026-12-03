@@ -503,7 +503,9 @@ class TestCleanupStale:
         kill.assert_not_called()
 
     def test_an_out_of_range_pid_does_not_block_cleanup(
-        self, short_socket: Callable[[], Path]
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         path = short_socket()
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -511,9 +513,38 @@ class TestCleanupStale:
         s.close()
         dp = DisplayPaths(path)
         dp.pid_path.write_text("99999999999")
-        dp.cleanup_stale()
+        with caplog.at_level("WARNING", logger="punt_lux.service.display_paths"):
+            dp.cleanup_stale()
         assert not path.exists()
         assert not dp.pid_path.exists()
+        assert "pid file held no valid pid" in caplog.text
+        assert "no pid file" not in caplog.text
+
+    def test_a_non_socket_file_is_not_said_to_have_refused_connections(
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        path = short_socket()
+        path.write_text("leftover")
+        with caplog.at_level("WARNING", logger="punt_lux.service.display_paths"):
+            DisplayPaths(path).cleanup_stale()
+        assert not path.exists()
+        assert f"removing non-socket file at Display socket path {path}" in caplog.text
+        assert "refused connections" not in caplog.text
+
+    def test_an_invalid_pid_file_with_no_socket_is_logged(
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        dp = DisplayPaths(short_socket())
+        dp.pid_path.write_text("garbage")
+        with caplog.at_level("WARNING", logger="punt_lux.service.display_paths"):
+            dp.cleanup_stale()
+        assert not dp.pid_path.exists()
+        assert "removing Display pid file" in caplog.text
+        assert "held no valid pid" in caplog.text
 
     def test_the_spawn_path_names_the_pid_it_clears(
         self,
@@ -560,7 +591,7 @@ class TestCleanupStale:
         with caplog.at_level("WARNING", logger="punt_lux.service.display_paths"):
             dp.cleanup_stale()
         assert (
-            "removing Display pid file recording pid=999999999 (no socket)"
+            "removing Display pid file (pid file recorded pid=999999999; no socket)"
             in caplog.text
         )
         assert not dp.pid_path.exists()
