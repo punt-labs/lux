@@ -14,13 +14,13 @@ fully comply. The rule is: every commit must improve compliance, never regress.
 When you touch a file:
 
 1. Record the baseline: `make check-oo` scores touched files against the
-   committed `.oo-baseline.json`; `uv run oo-ratchet oo <file>` runs the
+   committed `.punt-labs/oo-ratchet/oo-baseline.json`; `uv run oo-ratchet oo <file>` runs the
    same scoring directly
 2. Make your change
 3. Re-run the scoring — no metric may worsen
 4. If you can improve a metric while making your change, do so
-5. After the code passes, `make update-oo` rewrites `.oo-baseline.json` and
-   appends to `.oo-audit.jsonl`; stage both in the same commit as the source
+5. After the code passes, `make update-oo` rewrites `.punt-labs/oo-ratchet/oo-baseline.json` and
+   appends to `.punt-labs/oo-ratchet/oo-audit.jsonl`; stage both in the same commit as the source
    they measure
 
 The baseline is never edited by hand and the ratchet is never suppressed. You
@@ -44,9 +44,9 @@ every file better than you found it.
 **Statement**: Every Python project depends on the dev-only PyPI package
 [`punt-oo-ratchet`](https://pypi.org/project/punt-oo-ratchet/), the canonical
 implementation of the OO, coupling/cohesion, and suppression-count gates.
-Pin the reviewed release with `uv add --dev "punt-oo-ratchet==0.6.0"` and
+Pin the reviewed release with `uv add --dev "punt-oo-ratchet==0.9.1"` and
 commit `pyproject.toml` and `uv.lock`. Do not embed the implementation under
-`tools/`. Existing root baseline and audit filenames remain compatible.
+`tools/`. Baseline and audit state files live under `.punt-labs/oo-ratchet/`.
 
 **Metrics and thresholds**:
 

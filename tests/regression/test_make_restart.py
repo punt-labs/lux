@@ -2,66 +2,53 @@
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import platform
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-@pytest.mark.parametrize(
-    "installed,running,pty_exit_code,before,after,node_change,error",
-    [
-        (False, False, 0, None, None, "none", ""),
-        (True, False, 0, None, None, "none", ""),
-        (True, True, 0, 101, 102, "replace", ""),
-        (True, True, 1, 101, None, "none", "luxd-pty restart failed"),
-        (False, True, 0, 101, None, "none", "luxd-pty is not installed"),
-        (True, True, 0, 101, None, "replace", "luxd-pty did not come back"),
-        (True, True, 0, 101, 101, "none", "luxd-pty did not come back"),
-        (True, True, 0, None, 101, "none", "luxd-pty did not come back"),
-        (True, True, 0, None, 101, "metadata", "luxd-pty did not come back"),
-        (True, True, 0, None, 102, "replace", ""),
-        (True, True, 0, None, 102, "appear", ""),
-        (True, True, 0, None, None, "replace", "luxd-pty did not come back"),
-        (True, True, 0, None, None, "race", "luxd-pty did not come back"),
-        (True, True, 0, None, None, "rebind", "luxd-pty did not come back"),
-    ],
-    ids=[
-        "absent",
-        "stopped",
-        "ready",
-        "restart-failed",
-        "missing-config",
-        "not-ready",
-        "same-pid",
-        "same-socket-with-unknown-owner",
-        "same-socket-with-changed-permissions",
-        "new-socket-with-unknown-owner",
-        "missing-previous-socket",
-        "changed-socket-without-listener",
-        "old-peer-read-before-unready-rebind",
-        "candidate-disappears-during-probe",
-    ],
-)
-def test_make_restart_restarts_pty_and_surfaces_failure(
+@dataclass(frozen=True)
+class _Run:
+    result: subprocess.CompletedProcess[str]
+    calls: Path
+    probe: str
+    restart: str
+    registration: Path
+
+    @property
+    def called(self) -> list[str]:
+        return self.calls.read_text().splitlines() if self.calls.exists() else []
+
+
+def _run_make_restart(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    installed: bool,
-    running: bool,
-    pty_exit_code: int,
-    before: int | None,  # Simulates a missing prior peer credential.
-    after: int | None,  # Simulates no readable replacement peer.
-    node_change: str,
-    error: str,
-) -> None:
+    *,
+    installed: bool = True,
+    running: bool = True,
+    pty_exit_code: int = 0,
+    before: int | None = 101,
+    after: int | None = 102,
+    node_change: str = "none",
+    fail: str = "",  # a lux command line that exits 1
+    extra_env: dict[str, str] | None = None,
+) -> _Run:
+    extra_env = extra_env or {}
     calls = tmp_path / "calls"
     lux = tmp_path / "lux"
-    lux.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$LUX_CALLS"\n')
+    lux.write_text(
+        '#!/bin/sh\nprintf "%s\\n" "$*" >> "$LUX_CALLS"\n'
+        '[ "$*" = "$LUX_FAIL" ] && exit 1\nexit 0\n'
+    )
     lux.chmod(0o700)
     uv = tmp_path / "uv"
     uv.write_text(
@@ -152,6 +139,12 @@ def test_make_restart_restarts_pty_and_surfaces_failure(
     monkeypatch.setenv("PTY_NODE_CHANGE", node_change)
     monkeypatch.setenv("PTY_TEST_ENTRY", str(entry))
     monkeypatch.setenv("PYTEST_PYTHON", sys.executable)
+    monkeypatch.setenv("LUX_FAIL", fail)
+    # A developer's own Lux terminal exports this; the recipe refuses to run there.
+    monkeypatch.delenv("LUX_PTY_SOCKET", raising=False)
+    monkeypatch.delenv("LUX_IN_TERMINAL", raising=False)
+    for name, value in extra_env.items():
+        monkeypatch.setenv(name, value)
 
     result = subprocess.run(
         ["/usr/bin/make", "-o", "install", "restart"],
@@ -161,11 +154,81 @@ def test_make_restart_restarts_pty_and_surfaces_failure(
         timeout=15,
         check=False,
     )
+    return _Run(result, calls, probe, restart, registration)
 
-    expected = ["hub restart", "display restart", probe]
+
+@pytest.mark.parametrize(
+    "installed,running,pty_exit_code,before,after,node_change,error",
+    [
+        (False, False, 0, None, None, "none", ""),
+        (True, False, 0, None, None, "none", ""),
+        (True, False, 0, 101, None, "none", "answers on its socket (pid 101)"),
+        (True, True, 0, 101, 102, "replace", ""),
+        (True, True, 1, 101, None, "none", "luxd-pty restart failed"),
+        (False, True, 0, 101, None, "none", "luxd-pty is not installed"),
+        (True, True, 0, 101, None, "replace", "luxd-pty did not come back"),
+        (True, True, 0, 101, 101, "none", "luxd-pty did not come back"),
+        (True, True, 0, None, 101, "none", "luxd-pty did not come back"),
+        (True, True, 0, None, 101, "metadata", "luxd-pty did not come back"),
+        (True, True, 0, None, 102, "replace", ""),
+        (True, True, 0, None, 102, "appear", ""),
+        (True, True, 0, None, None, "replace", "luxd-pty did not come back"),
+        (True, True, 0, None, None, "race", "luxd-pty did not come back"),
+        (True, True, 0, None, None, "rebind", "luxd-pty did not come back"),
+    ],
+    ids=[
+        "absent",
+        "stopped",
+        "running-outside-the-supervisor",
+        "ready",
+        "restart-failed",
+        "missing-config",
+        "not-ready",
+        "same-pid",
+        "same-socket-with-unknown-owner",
+        "same-socket-with-changed-permissions",
+        "new-socket-with-unknown-owner",
+        "missing-previous-socket",
+        "changed-socket-without-listener",
+        "old-peer-read-before-unready-rebind",
+        "candidate-disappears-during-probe",
+    ],
+)
+def test_make_restart_restarts_pty_and_surfaces_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    installed: bool,
+    running: bool,
+    pty_exit_code: int,
+    before: int | None,  # Simulates a missing prior peer credential.
+    after: int | None,  # Simulates no readable replacement peer.
+    node_change: str,
+    error: str,
+) -> None:
+    run = _run_make_restart(
+        tmp_path,
+        monkeypatch,
+        installed=installed,
+        running=running,
+        pty_exit_code=pty_exit_code,
+        before=before,
+        after=after,
+        node_change=node_change,
+    )
+    result, probe, restart, registration = (
+        run.result,
+        run.probe,
+        run.restart,
+        run.registration,
+    )
+    # luxd-pty restarts first so no Display ever talks to an older daemon; a
+    # failed pty step stops the recipe before the Hub and Display restart.
+    expected = [probe]
     if running and installed:
         expected.append(restart)
-    assert calls.read_text().splitlines() == expected
+    if not error:
+        expected += ["hub restart", "display restart"]
+    assert run.called == expected
     if error:
         assert result.returncode != 0
         assert error in result.stderr
@@ -176,3 +239,131 @@ def test_make_restart_restarts_pty_and_surfaces_failure(
         else:
             assert "luxd-pty restarted." in result.stdout
     assert registration.exists() == installed
+
+
+@pytest.mark.parametrize(
+    "fail,left_running,recovery",
+    [
+        ("hub restart", ["hub restart"], "lux hub restart && lux display restart"),
+        (
+            "display restart",
+            ["hub restart", "display restart"],
+            "run 'lux display restart'",
+        ),
+    ],
+    ids=["hub-fails", "display-fails"],
+)
+def test_a_failed_later_step_says_what_state_is_left(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fail: str,
+    left_running: list[str],
+    recovery: str,
+) -> None:
+    run = _run_make_restart(tmp_path, monkeypatch, fail=fail)
+    assert run.called == [run.probe, run.restart, *left_running]
+    assert run.result.returncode != 0
+    assert "already restarted" in run.result.stderr
+    assert recovery in run.result.stderr
+
+
+def test_make_restart_does_not_refuse_for_the_displays_socket_override(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = _run_make_restart(
+        tmp_path, monkeypatch, extra_env={"LUX_PTY_SOCKET": "/tmp/lux-pty.sock"}
+    )
+    assert "from outside a Lux terminal" not in run.result.stderr
+
+
+def test_make_restart_names_the_marker_it_refuses_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = _run_make_restart(tmp_path, monkeypatch, extra_env={"LUX_IN_TERMINAL": "1"})
+    assert run.called == []
+    assert run.result.returncode != 0
+    assert "from outside a Lux terminal" in run.result.stderr
+    assert "LUX_IN_TERMINAL" in run.result.stderr
+
+
+def test_make_restart_refuses_in_a_shell_that_holds_the_supervised_socket(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A shell from a daemon started before the marker existed has no marker."""
+    # The harness entry point roots the supervised daemon under the home directory.
+    own_socket = tmp_path / "alternate-lux-root" / "pty" / "luxd-pty.sock"
+    run = _run_make_restart(
+        tmp_path, monkeypatch, extra_env={"LUX_PTY_SOCKET": str(own_socket)}
+    )
+    assert run.called == []
+    assert run.result.returncode != 0
+    assert "from outside a Lux terminal" in run.result.stderr
+
+
+def test_make_restart_keeps_working_with_an_override_elsewhere(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = _run_make_restart(
+        tmp_path, monkeypatch, extra_env={"LUX_PTY_SOCKET": str(tmp_path / "x.sock")}
+    )
+    assert "from outside a Lux terminal" not in run.result.stderr
+    assert run.result.returncode == 0
+    assert run.restart in run.called
+
+
+def _restart_terminal_module() -> ModuleType:
+    spec = importlib.util.spec_from_file_location(
+        "restart_terminal_under_test", _REPO_ROOT / "scripts" / "restart_terminal.py"
+    )
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_socket_identity_changes_when_the_node_is_touched(tmp_path: Path) -> None:
+    identity = _restart_terminal_module()._socket_identity
+    node = tmp_path / "pty.sock"
+    node.touch()
+    before = identity(node)
+    os.utime(node, ns=(1, 1))
+    assert identity(node) != before
+    assert identity(tmp_path / "absent.sock") is None
+
+
+def test_the_guard_matches_a_symlinked_spelling(tmp_path: Path) -> None:
+    module = _restart_terminal_module()
+    node = tmp_path / "real" / "luxd-pty.sock"
+    node.parent.mkdir()
+    node.touch()
+    (tmp_path / "link").symlink_to(node.parent)
+    assert module._same_node(tmp_path / "link" / node.name, node)
+
+
+def test_the_guard_matches_a_dotdot_spelling(tmp_path: Path) -> None:
+    module = _restart_terminal_module()
+    node = tmp_path / "real" / "luxd-pty.sock"
+    node.parent.mkdir()
+    node.touch()
+    assert module._same_node(tmp_path / "real" / ".." / "real" / node.name, node)
+
+
+def test_the_guard_matches_a_doubled_slash_spelling(tmp_path: Path) -> None:
+    module = _restart_terminal_module()
+    node = tmp_path / "real" / "luxd-pty.sock"
+    node.parent.mkdir()
+    node.touch()
+    assert module._same_node(Path("//" + str(node).lstrip("/")), node)
+
+
+def test_the_guard_does_not_match_another_node_and_resolves_missing_ones(
+    tmp_path: Path,
+) -> None:
+    module = _restart_terminal_module()
+    one, two = tmp_path / "one", tmp_path / "two"
+    one.touch()
+    two.touch()
+    assert not module._same_node(one, two)
+    (tmp_path / "gone").symlink_to(tmp_path / "missing")
+    assert module._same_node(tmp_path / "gone", tmp_path / "missing")

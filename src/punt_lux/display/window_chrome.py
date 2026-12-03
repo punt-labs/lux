@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import logging
 import os
-import signal
 import threading
 import time
 from typing import Any, Protocol, Self, final
@@ -72,19 +71,17 @@ class WindowChrome:
     def quit(self) -> None:
         """Ask the application to exit, and force the exit if nothing does.
 
-        Three paths converge on the exit and each is a fallback for the
-        one before it. The cooperative path sets ``app_shall_exit`` for
-        the imgui loop to notice on its next iteration; SIGTERM to this
-        process reaches the same flag through :class:`ExitSignal` in case
-        the attribute write did not stick; and a watchdog thread calls
-        ``os._exit`` after ``_QUIT_WATCHDOG_SECONDS`` in case the frame
-        loop itself is wedged and never polls the flag. Without the
-        watchdog a stuck display leaves the operator no in-window way
-        out, which is the failure this method exists to prevent.
+        Two paths converge on the exit. The cooperative path sets
+        ``app_shall_exit`` for the imgui loop to notice on its next
+        iteration. A watchdog thread calls ``os._exit(0)`` after
+        ``_QUIT_WATCHDOG_SECONDS`` in case the frame loop itself is wedged
+        and never polls the flag. Without the watchdog a stuck display
+        leaves the operator no in-window way out, which is the failure this
+        method exists to prevent. Quit deliberately does not send SIGTERM:
+        that signal marks a recovery stop, which a supervisor restarts.
         """
-        logger.info("Quit requested -- app_shall_exit + SIGTERM + watchdog")
+        logger.info("Quit requested -- app_shall_exit + watchdog")
         hello_imgui.get_runner_params().app_shall_exit = True
-        os.kill(os.getpid(), signal.SIGTERM)
         threading.Thread(
             target=self._watchdog, name="WindowChrome.quit-watchdog", daemon=True
         ).start()

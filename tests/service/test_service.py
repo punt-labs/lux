@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import dataclasses
 import platform
+import signal
 from pathlib import Path
 from unittest.mock import patch
 
@@ -18,6 +20,7 @@ from punt_service import (
     ServiceActionFailedError,
     ServiceManager,
     ServiceNotInstalledError,
+    ServiceSpec,
     detect_platform,
 )
 from punt_service._backend_launchd import LaunchdBackend
@@ -184,6 +187,107 @@ class TestSystemdUnitContent:
         assert "luxd" in content
         assert "--port" in content
 
+    def test_display_unit_restarts_after_a_death_by_sigterm_or_sighup(
+        self, tmp_path: Path
+    ):
+        # systemd counts a death by SIGTERM or SIGHUP as a clean exit, which
+        # Restart=on-failure leaves stopped; the Display relies on the Hub killing
+        # it with SIGTERM and on the supervisor starting a new one.
+        fake_home = tmp_path / "home"
+        local_bin = fake_home / ".local" / "bin"
+        local_bin.mkdir(parents=True)
+        (local_bin / "luxd-display").touch()
+        (local_bin / "luxd-display").chmod(0o755)
+
+        with (
+            patch("punt_service._backend_systemd.Path.home", return_value=fake_home),
+            patch("punt_service.service_spec.Path.home", return_value=fake_home),
+        ):
+            content = SystemdBackend(DISPLAY_SPEC)._unit_content()
+
+        assert "RestartForceExitStatus=SIGTERM SIGHUP\n" in content
+
+    @pytest.mark.parametrize("spec", [HUB_SPEC, DISPLAY_SPEC])
+    def test_unit_lines_start_in_column_zero(self, tmp_path: Path, spec: ServiceSpec):
+        # A unit file whose section headers are indented is not valid systemd syntax.
+        fake_home = tmp_path / "home"
+        local_bin = fake_home / ".local" / "bin"
+        local_bin.mkdir(parents=True)
+        (local_bin / spec.binary_name).touch()
+        (local_bin / spec.binary_name).chmod(0o755)
+
+        with (
+            patch("punt_service._backend_systemd.Path.home", return_value=fake_home),
+            patch("punt_service.service_spec.Path.home", return_value=fake_home),
+        ):
+            content = SystemdBackend(spec)._unit_content()
+
+        assert [line for line in content.splitlines() if line.startswith(" ")] == []
+
+    def test_display_unit_text_is_exact(self, tmp_path: Path):
+        fake_home = tmp_path / "home"
+        local_bin = fake_home / ".local" / "bin"
+        local_bin.mkdir(parents=True)
+        (local_bin / "luxd-display").touch()
+        (local_bin / "luxd-display").chmod(0o755)
+
+        with (
+            patch("punt_service._backend_systemd.Path.home", return_value=fake_home),
+            patch("punt_service.service_spec.Path.home", return_value=fake_home),
+        ):
+            content = SystemdBackend(DISPLAY_SPEC)._unit_content()
+
+        assert content == (
+            "[Unit]\n"
+            "Description=Lux display window server\n"
+            "After=network.target\n"
+            "\n"
+            "[Service]\n"
+            f'ExecStart="{local_bin / "luxd-display"}"\n'
+            "Restart=on-failure\n"
+            "RestartForceExitStatus=SIGTERM SIGHUP\n"
+            "RestartSec=5\n"
+            "\n"
+            "[Install]\n"
+            "WantedBy=default.target\n"
+        )
+
+    def test_display_spec_names_its_restart_signals_as_signals(self):
+        assert DISPLAY_SPEC.restart_after_signals == (signal.SIGTERM, signal.SIGHUP)
+
+    def test_unit_writes_the_name_of_each_restart_signal(self, tmp_path: Path):
+        fake_home = tmp_path / "home"
+        local_bin = fake_home / ".local" / "bin"
+        local_bin.mkdir(parents=True)
+        (local_bin / "luxd-display").touch()
+        (local_bin / "luxd-display").chmod(0o755)
+        spec = dataclasses.replace(
+            DISPLAY_SPEC, restart_after_signals=(signal.SIGUSR1,)
+        )
+
+        with (
+            patch("punt_service._backend_systemd.Path.home", return_value=fake_home),
+            patch("punt_service.service_spec.Path.home", return_value=fake_home),
+        ):
+            content = SystemdBackend(spec)._unit_content()
+
+        assert "RestartForceExitStatus=SIGUSR1\n" in content
+
+    def test_hub_unit_does_not_force_a_restart_on_signals(self, tmp_path: Path):
+        fake_home = tmp_path / "home"
+        local_bin = fake_home / ".local" / "bin"
+        local_bin.mkdir(parents=True)
+        (local_bin / "luxd-hub").touch()
+        (local_bin / "luxd-hub").chmod(0o755)
+
+        with (
+            patch("punt_service._backend_systemd.Path.home", return_value=fake_home),
+            patch("punt_service.service_spec.Path.home", return_value=fake_home),
+        ):
+            content = SystemdBackend(HUB_SPEC)._unit_content()
+
+        assert "RestartForceExitStatus" not in content
+
     def test_display_spec_writes_display_unit_path(self, tmp_path: Path):
         fake_home = tmp_path / "home"
         with patch("punt_service._backend_systemd.Path.home", return_value=fake_home):
@@ -283,6 +387,54 @@ class TestServiceManagerStop:
             pytest.raises(ServiceActionFailedError, match="luxd stop failed"),
         ):
             mgr.stop()
+
+
+class TestDisplayRequestsAreRecorded:
+    LOGGER = "punt_lux.service"
+
+    @pytest.fixture
+    def mgr(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> DisplayServiceManager:
+        config = tmp_path / "com.punt-labs.luxd-display.plist"
+        config.touch()
+        with patch("punt_service.detect_platform", return_value="macos"):
+            manager = DisplayServiceManager()
+        monkeypatch.setattr(manager._backend, "config_path", lambda: config)
+        return manager
+
+    def test_restart_logs_the_request_that_succeeded(
+        self, mgr: DisplayServiceManager, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with (
+            caplog.at_level("INFO", logger=self.LOGGER),
+            patch.object(mgr._backend, "restart", return_value=True),
+        ):
+            mgr.restart()
+        assert "Display service restart requested" in caplog.text
+
+    def test_a_second_stop_logs_no_pid(
+        self, mgr: DisplayServiceManager, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with (
+            caplog.at_level("INFO", logger=self.LOGGER),
+            patch.object(mgr._backend, "stop", return_value=True),
+        ):
+            mgr.stop()
+            mgr.stop()
+        assert caplog.text.count("Display service stop requested") == 2
+        assert "pid" not in caplog.text
+
+    def test_a_failed_stop_logs_nothing(
+        self, mgr: DisplayServiceManager, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with (
+            caplog.at_level("INFO", logger=self.LOGGER),
+            patch.object(mgr._backend, "stop", return_value=False),
+            pytest.raises(ServiceActionFailedError),
+        ):
+            mgr.stop()
+        assert "requested" not in caplog.text
 
 
 class TestLegacyPlistCleanup:

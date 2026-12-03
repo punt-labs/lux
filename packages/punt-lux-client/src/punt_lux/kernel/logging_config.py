@@ -58,8 +58,10 @@ class _Diagnostics:
     def _stop_on_signal(cls, number: int, _frame: FrameType | None) -> None:
         """Record the signal, then die by it as the default disposition would.
 
-        A supervisor tells a death by signal from a failure exit; an exit status
-        of 128 plus the signal is a failure to systemd's ``Restart=on-failure``.
+        A supervisor tells a death by signal from an exit status. launchd treats
+        a death by signal as a failure; systemd counts SIGTERM and SIGHUP as a
+        clean stop, so a unit that must restart after one lists it in
+        ``RestartForceExitStatus``.
         """
         cls.record_signal(number)
         signal.signal(number, signal.SIG_DFL)

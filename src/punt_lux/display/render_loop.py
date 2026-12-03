@@ -19,7 +19,6 @@ from punt_lux.display.auto_click import AutoClicker
 from punt_lux.display.client_queries import ClientQueries
 from punt_lux.display.content_message_gate import ContentMessageGate
 from punt_lux.display.dock_bar import DockBar
-from punt_lux.display.exit_signal import ExitSignal
 from punt_lux.display.frame_placement import FramePlacement
 from punt_lux.display.frame_presentation import FramePresentation
 from punt_lux.display.frame_tiling import FrameTiling
@@ -95,7 +94,6 @@ class RenderLoop:
     _identity: IdentityGuard
     _hub_reconciliation: HubReconciliation
     _content_gate: ContentMessageGate
-    _exit_signal: ExitSignal
     _turn: FrameTurn
 
     def __new__(
@@ -273,7 +271,6 @@ class RenderLoop:
         runner_params.callbacks.before_swap = self._turn.before_swap
         runner_params.callbacks.after_swap = self._turn.after_swap
         runner_params.callbacks.before_exit = self._on_exit
-        self._exit_signal = ExitSignal(runner_params)
 
         addons = DisplaySetup.addons()
         immapp.run(runner_params, addons)

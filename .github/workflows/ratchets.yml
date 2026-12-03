@@ -59,7 +59,7 @@ jobs:
           fi
 
   # check-oo compares HEAD against a base baseline
-  # (`git show <base>:.oo-baseline.json` -- oo_ratchet.oo.gitio
+  # (`git show <base>:.punt-labs/oo-ratchet/oo-baseline.json` -- oo_ratchet.oo.gitio
   # `resolve_base`/`show_baseline`). Which commit is "the base" differs by
   # trigger, because the two triggers answer different questions:
   #

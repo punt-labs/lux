@@ -2,15 +2,41 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- SIGTERM and SIGHUP now end a stuck Display at once, and the supervisor
+  restarts it. The Display no longer handles those signals itself, so a hidden
+  window that macOS has stopped waking can no longer leave it running until the
+  Hub's SIGKILL. launchd restarts a Display that dies by a signal; the systemd
+  unit now sets `RestartForceExitStatus=SIGTERM SIGHUP`, because systemd counts
+  such a death as a clean exit, and an explicit `systemctl stop` is still not
+  restarted. Removing a dead Display socket-path entry logs the path, plus the pid
+  the pid file recorded when it held a usable one; it does not say what kind
+  of entry it was or whether anything refused a connection. A pid file removed
+  with no socket entry is logged the same way. `lux display restart` and
+  `lux display stop` log that the request succeeded.
+  The operator's Quit exits cleanly and is not restarted.
+
+## [0.35.0] - 2026-12-02
+
 ### Changed
 
+- Upgrade the quality-gate dev dependency to `punt-oo-ratchet==0.9.1`, which requires openai 3.62 or newer. The
+  gates now exit 2 when they cannot read all of their input (an unparseable or
+  unreadable module, an unlistable directory) instead of scoring part of the
+  tree. A scoped `--rebaseline` that would drop rows for files outside its
+  scope is refused, `--rebaseline` needs `--reason` once a baseline exists,
+  and every baseline is written atomically with its audit line. The
+  single-file `--rebaseline` that wiped the Lux baseline (PL-604) is fixed in
+  this version. Its ratchet state files moved from the repository root into
+  `.punt-labs/oo-ratchet/` unchanged, and the demo-gate classifier
+  (`make demo-class`) treats them as exempt there.
 - `lux enable` and `lux disable` now control checkout integration through
   personal or project markers, pinned guidance, and scoped Claude permissions.
   Use `--scope project` for a shared change or committed opt-out.
 - `/lux y` and `/lux n` are personal display preferences and no longer change
   permissions. Use `lux terminal install` and `lux terminal uninstall` for
   the machine's PTY service; the old terminal verbs are deprecated aliases.
-
 - A frame is on screen or docked; there is no closed state. The collapse
   triangle docks a frame; the close button (×) ends its content, a separate
   gesture described below. A frame the user minimizes keeps
@@ -26,7 +52,47 @@
   effect. The daemon wire version is 5: restart `luxd-pty` (`make restart`) after
   upgrading, because an older helper or Display is refused at the hello.
 
+### Fixed
+
+- `make restart` now restarts a running `luxd-pty` before the Hub and the
+  Display, so a new Display never talks to an older terminal daemon. When the
+  terminal wire or snapshot version changed, the old daemon used to refuse the
+  new Display and its open terminal windows then showed "unknown session". A
+  failed `luxd-pty` step now stops the recipe before the Hub and Display
+  restart, and a failed later step says that the terminal daemon was already
+  restarted and which commands finish the job. Run from inside a Lux terminal,
+  `make restart` now refuses instead of dying half way; it recognises such a
+  shell by the `LUX_IN_TERMINAL` marker the daemon sets, so the Display's
+  `LUX_PTY_SOCKET` override does not block it. The daemon logs one warning per
+  kind of refusal, naming the peer process and both version pairs; the Display
+  logs the refusal once, shows its terminals as failed, and stops redialling
+  every second until the daemon is replaced, retrying every 30 s.
+- A CLI command whose Hub stops answering part way through now prints the
+  Hub's error on one line and exits 1. It used to end with a traceback and no
+  message; `lux display info`, `lux ping` and every other command that talks
+  to the Hub had this defect.
+
 ### Added
+
+- `lux display perf` reports how smoothly the Display painted over the last
+  60 seconds: frame count, the p50, p95, p99 and longest frame interval, the
+  number of slow frames, the share of active time that ran fluid (50 frames a
+  second or better) or below it, the share spent idle, and frames per second
+  for each second of the window. A frame paced down on purpose while the
+  Display idles never counts as slow. `--json` prints the same fields; REST
+  callers use `GET /display/perf` and the library `client.display.perf()`.
+- Services: a client registers a service it serves with `lux service register`,
+  the `service_register` MCP tool, `client.service` in the library, or
+  `POST /services`; `lux service ls`, `service_ls` and `GET /services` list who
+  serves what on which host. The Hub relays a request for a service to the
+  client serving it (see the listen-leg entry below). Two new error codes
+  report a relay that found no provider (`provider_unavailable`, HTTP 503) or
+  lost it mid-call (`provider_lost`, HTTP 502). A REST error body now names
+  its exact code beside the reason, `{"detail": ..., "code": ...}`, because
+  several codes share one HTTP status.
+- Every Lux daemon logs its start and how it exited (normal return, exit
+  code, interrupt or error), and logs a SIGTERM or SIGHUP it received before
+  dying by it, so `lux.log` shows why a daemon stopped.
 
 - The close button (×) on a frame ends its content again. The owner of a frame
   declares per frame what × does with `end_action` — `hub_remove` (the Hub
@@ -78,6 +144,9 @@
   `ConnectionSeed`.
 
 ## [0.34.0] - 2026-11-25
+
+This version was never published to PyPI or the marketplace. Its changes
+first ship in 0.35.0.
 
 ### Added
 
