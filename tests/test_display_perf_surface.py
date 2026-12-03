@@ -44,6 +44,7 @@ _PAYLOAD = {
     "max_ms": 212.0,
     "slow_frames": 4,
     "fluid_threshold_ms": 20.0,
+    "has_active_time": True,
     "fluid_active_pct": 91.5,
     "below_active_pct": 8.5,
     "idle_window_pct": 40.0,

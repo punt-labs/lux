@@ -26,4 +26,12 @@ def test_idle_is_a_share_of_the_whole_window() -> None:
 
 
 def test_no_time_claims_no_share() -> None:
-    assert TimeShares.of([], [], 20.0) == TimeShares(0.0, 0.0, 0.0)
+    assert TimeShares.of([], [], 20.0) == TimeShares(False, 0.0, 0.0, 0.0)
+
+
+def test_idle_time_alone_is_not_active_time() -> None:
+    assert not TimeShares.of([], [33.3], 20.0).has_active_time
+
+
+def test_active_frames_are_active_time() -> None:
+    assert TimeShares.of([5.0], [], 20.0).has_active_time

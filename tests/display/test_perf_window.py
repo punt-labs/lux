@@ -22,6 +22,7 @@ def _summary(frames: int = 100, fps: tuple[int, ...] = (100,)) -> FrameSummary:
         max_ms=11.0,
         slow_frames=0,
         fluid_threshold_ms=20.0,
+        has_active_time=True,
         fluid_active_pct=100.0,
         below_active_pct=0.0,
         idle_window_pct=0.0,

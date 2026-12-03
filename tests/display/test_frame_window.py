@@ -75,6 +75,7 @@ class TestSummary:
             "max_ms": 20.0,
             "slow_frames": 0,
             "fluid_threshold_ms": FrameWindow.FLUID_MS,
+            "has_active_time": True,
             "fluid_active_pct": 100.0,
             "below_active_pct": 0.0,
             "idle_window_pct": 0.0,
@@ -112,6 +113,7 @@ class TestTimeWeightedShares:
 
         # 10 ms active, 99.9 ms idle: the idle share is of window time.
         assert summary.idle_window_pct == pytest.approx(99.9 / 109.9 * 100)
+        assert summary.has_active_time
         assert summary.fluid_active_pct == pytest.approx(100.0)
         assert summary.below_active_pct == pytest.approx(0.0)
 
@@ -121,6 +123,7 @@ class TestTimeWeightedShares:
 
         summary = window.summary(now=1.0)
 
+        assert not summary.has_active_time
         assert (summary.fluid_active_pct, summary.below_active_pct) == (0.0, 0.0)
         assert summary.idle_window_pct == pytest.approx(100.0)
 

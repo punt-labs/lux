@@ -18,8 +18,11 @@ class TimeShares:
 
     A 500 ms stall is one frame but half a second of stutter, so it weighs 500.
     Active shares are of active time; the idle share is of the whole window.
+    ``has_active_time`` says whether the active shares mean anything: with no
+    active time they are 0.0, which must not be read as "nothing was fluid".
     """
 
+    has_active_time: bool
     fluid_active_pct: float
     below_active_pct: float
     idle_window_pct: float
@@ -34,6 +37,7 @@ class TimeShares:
         fluid_total = sum(i for i in active if i <= fluid_ms)
         idle_total = sum(idle_ms)
         return cls(
+            has_active_time=active_total > 0,
             fluid_active_pct=cls._pct(fluid_total, active_total),
             below_active_pct=cls._pct(active_total - fluid_total, active_total),
             idle_window_pct=cls._pct(idle_total, active_total + idle_total),

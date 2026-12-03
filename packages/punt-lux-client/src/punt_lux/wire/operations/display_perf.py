@@ -42,6 +42,9 @@ class DisplayPerf(BaseModel):
     # half a second of stutter. "Active" excludes frames the runner idled on
     # purpose; ``fluid_threshold_ms`` makes the split self-describing.
     fluid_threshold_ms: NonNegativeFloat
+    # False when the window holds no active time; the two active shares are then
+    # 0.0 by default and say nothing about smoothness.
+    has_active_time: bool
     fluid_active_pct: NonNegativeFloat
     below_active_pct: NonNegativeFloat
     idle_window_pct: NonNegativeFloat
@@ -63,10 +66,17 @@ class DisplayPerf(BaseModel):
             f"interval ms: p50 {self.p50_ms:.1f}  p95 {self.p95_ms:.1f}  "
             f"p99 {self.p99_ms:.1f}  max {self.max_ms:.1f}\n"
             f"slow frames: {self.slow_frames}\n"
-            f"active time: {self.fluid_active_pct:.1f}% fluid "
-            f"(<= {self.fluid_threshold_ms:.0f} ms), "
-            f"{self.below_active_pct:.1f}% below\n"
+            f"{self._active_time_line()}\n"
             f"window time idle: {self.idle_window_pct:.1f}%\n"
             f"frames per second, oldest first: "
             f"{' '.join(str(n) for n in self.fps_per_second) or 'none yet'}"
+        )
+
+    def _active_time_line(self) -> str:
+        if not self.has_active_time:
+            return "active time: no active frames in the window"
+        return (
+            f"active time: {self.fluid_active_pct:.1f}% fluid "
+            f"(<= {self.fluid_threshold_ms:.0f} ms), "
+            f"{self.below_active_pct:.1f}% below"
         )

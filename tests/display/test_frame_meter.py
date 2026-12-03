@@ -93,7 +93,7 @@ def test_frames_swapped_while_idling_are_the_idle_share() -> None:
     report = idle.summary().to_payload()
 
     assert report["idle_window_pct"] == pytest.approx(100.0)
-    assert report["fluid_active_pct"] == 0.0
+    assert report["has_active_time"] is False
 
 
 def test_active_frames_over_the_fluid_threshold_are_below() -> None:

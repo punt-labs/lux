@@ -25,6 +25,7 @@ class FrameSummary:
     max_ms: float
     slow_frames: int
     fluid_threshold_ms: float
+    has_active_time: bool
     fluid_active_pct: float
     below_active_pct: float
     idle_window_pct: float
@@ -41,6 +42,7 @@ class FrameSummary:
             "max_ms": self.max_ms,
             "slow_frames": self.slow_frames,
             "fluid_threshold_ms": self.fluid_threshold_ms,
+            "has_active_time": self.has_active_time,
             "fluid_active_pct": self.fluid_active_pct,
             "below_active_pct": self.below_active_pct,
             "idle_window_pct": self.idle_window_pct,
@@ -106,6 +108,7 @@ class FrameWindow:
             max_ms=max(intervals, default=0.0),
             slow_frames=sum(s[2] for s in live),
             fluid_threshold_ms=self.FLUID_MS,
+            has_active_time=shares.has_active_time,
             fluid_active_pct=shares.fluid_active_pct,
             below_active_pct=shares.below_active_pct,
             idle_window_pct=shares.idle_window_pct,

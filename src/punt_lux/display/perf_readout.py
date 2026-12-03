@@ -66,6 +66,11 @@ class PerfReadout:
 
     def _fluidity(self) -> str:
         s = self._summary
+        if not s.has_active_time:
+            return (
+                f"No active frames in the last {s.window_seconds:g} s · "
+                f"{s.idle_window_pct:.0f}% idle"
+            )
         return (
             f"{s.fluid_active_pct:.1f}% of active time fluid "
             f"(≤ {s.fluid_threshold_ms:g} ms) · "

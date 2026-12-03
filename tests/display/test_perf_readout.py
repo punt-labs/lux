@@ -18,6 +18,7 @@ def _summary(**overrides: object) -> FrameSummary:
         max_ms=41.5,
         slow_frames=0,
         fluid_threshold_ms=20.0,
+        has_active_time=True,
         fluid_active_pct=99.4,
         below_active_pct=0.6,
         idle_window_pct=0.0,
@@ -53,6 +54,26 @@ class TestTheLines:
         empty = _summary(frames=0, fps_per_second=())
 
         assert PerfReadout(empty).lines() == ("No frames have been recorded yet.",)
+
+
+class TestAnIdleWindow:
+    def _idle(self) -> PerfReadout:
+        return PerfReadout(
+            _summary(
+                has_active_time=False,
+                fluid_active_pct=0.0,
+                below_active_pct=0.0,
+                idle_window_pct=100.0,
+            )
+        )
+
+    def test_no_active_time_is_not_reported_as_zero_percent_fluid(self) -> None:
+        assert "0.0% of active time fluid" not in self._idle().lines()[2]
+
+    def test_an_all_idle_window_says_so_plainly(self) -> None:
+        assert self._idle().lines()[2] == (
+            "No active frames in the last 60 s · 100% idle"
+        )
 
 
 class TestTheFirstSecond:
