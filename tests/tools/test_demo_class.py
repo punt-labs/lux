@@ -87,12 +87,13 @@ def test_plugin_markdown_is_not_exempt(demo: DemoClass) -> None:
     [
         "docs/WORKFLOW.md",
         "tests/tools/test_demo_class.py",
-        ".oo-baseline.json",
-        ".oo-audit.jsonl",
-        ".oo-coupling-baseline.json",
-        ".oo-coupling-audit.jsonl",
-        ".suppression-baseline.json",
-        ".suppression-audit.jsonl",
+        ".punt-labs/oo-ratchet/oo-baseline.json",
+        ".punt-labs/oo-ratchet/oo-audit.jsonl",
+        ".punt-labs/oo-ratchet/coupling-baseline.json",
+        ".punt-labs/oo-ratchet/coupling-audit.jsonl",
+        ".punt-labs/oo-ratchet/suppression-baseline.json",
+        ".punt-labs/oo-ratchet/suppression-audit.jsonl",
+        ".punt-labs/oo-ratchet/suppression-relax.json",
         ".layer-baseline.json",
         ".layer-audit.jsonl",
     ],
@@ -106,8 +107,11 @@ def test_docs_tests_and_ratchet_files_are_exempt(demo: DemoClass, path: str) -> 
     [
         ".github/workflows/test.yml",
         S + "kernel/paths.py",
-        "sub/.oo-baseline.json",
-        ".oo-baseline.json.bak",
+        "sub/.punt-labs/oo-ratchet/oo-baseline.json",
+        ".punt-labs/oo-ratchet/oo-baseline.json.bak",
+        ".punt-labs/oo-ratchet/nested/oo-baseline.json",
+        ".oo-baseline.json",
+        "sub/.layer-baseline.json",
     ],
 )
 def test_behavior_files_are_not_exempt(demo: DemoClass, path: str) -> None:

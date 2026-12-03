@@ -90,9 +90,9 @@ the coupling ratchet
 (`make check-coupling`), the suppression ratchet (`make check-suppressions`),
 the layer ratchet (`make check-layers`), the formal model checks
 (`make check-models`), `make lint`, `make type`, and `make test`. The OO ratchet compares OO scores
-against `.oo-baseline.json` and fails if any metric regresses on a touched
+against `.punt-labs/oo-ratchet/oo-baseline.json` and fails if any metric regresses on a touched
 file. After improving OO quality, run `make update-oo` and stage
-`.oo-baseline.json` and `.oo-audit.jsonl` in the same commit.
+`.punt-labs/oo-ratchet/oo-baseline.json` and `.punt-labs/oo-ratchet/oo-audit.jsonl` in the same commit.
 
 Coupling uses Lux's broad stateless-value LCOM exemption, a default fan-out cap,
 and higher caps for wiring hubs, configured under `[tool.oo-ratchet.coupling]` in
@@ -100,7 +100,7 @@ and higher caps for wiring hubs, configured under `[tool.oo-ratchet.coupling]` i
 bounded bless, pass repository-relative paths:
 `make bless-coupling FILES=src/punt_lux/a.py,src/punt_lux/b.py REASON="explanation"`;
 this refuses metrics that exceed both their configured cap and baseline.
-Stage `.oo-coupling-baseline.json` and `.oo-coupling-audit.jsonl` together.
+Stage `.punt-labs/oo-ratchet/coupling-baseline.json` and `.punt-labs/oo-ratchet/coupling-audit.jsonl` together.
 
 `make lint` runs `make check-comments` (rejects commented-out code and tracker
 references in Python prose), `make check-docstrings` (public docstrings and
