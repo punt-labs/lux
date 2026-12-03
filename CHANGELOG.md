@@ -10,9 +10,9 @@
   Hub's SIGKILL. launchd restarts a Display that dies by a signal; the systemd
   unit now sets `RestartForceExitStatus=SIGTERM SIGHUP`, because systemd counts
   such a death as a clean exit, and an explicit `systemctl stop` is still not
-  restarted. The next start logs the pid of a Display that left its socket
-  behind, and says so at error level when that process is still alive.
-  `lux display restart` and `lux display stop` log the stop they ask for.
+  restarted. Removing a dead Display socket logs the socket and the
+  pid the pid file recorded, as facts only; `lux display restart` and
+  `lux display stop` log that the request succeeded.
   The operator's Quit exits cleanly and is not restarted.
 
 ## [0.35.0] - 2026-12-02

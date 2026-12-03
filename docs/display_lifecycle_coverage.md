@@ -259,17 +259,17 @@ can run while the reaper still holds the spawn lock (`RV_REAP_RESTART`).
 | T1 | SIGTERM or SIGHUP, main thread stuck in native code | the process dies by that signal |
 | T2 | the next start after a stop that left the socket behind | `SocketListener.setup` clears the stale socket and binds (existing behavior, kept as a regression guard; it passes without the fix) |
 | T3 | operator Quit (`WindowChrome.quit`) | `app_shall_exit` set, no SIGTERM sent, status 0 |
-| T4 | the next start finds a dead socket and a recorded pid | it logs `previous Display pid=N did not remove its socket ... (stopped by a signal or crashed)`; if the pid still exists it logs an error that the process is alive and its socket is being replaced; every caller of the cleanup logs it, the auto-spawn path included |
+| T4 | cleanup removes a dead socket | it logs one warning per removal: the socket refused connections, and the pid file recorded `pid=N` or there was no pid file; it never claims the process is alive or ended, never signals the recorded pid, and a pid outside `1..2**31-1` is read as absent |
 | T5 | the Display starts | it logs that SIGTERM and SIGHUP keep their default action |
 | T6 | the Display systemd unit | it carries `RestartForceExitStatus=SIGTERM SIGHUP`; the Hub unit does not |
-| T7 | `lux display restart` or `lux display stop` stops the Display | it logs at INFO that it stopped the Display, with the pid read before the stop |
+| T7 | `lux display restart` or `lux display stop` succeeds | it logs at INFO that the restart or stop was requested; it logs no pid and nothing when the call raises |
 
 | Partition | Covering test | Status |
 |---|---|---|
 | T1 | `tests/display/test_sigterm_stop.py::test_a_terminating_signal_ends_a_display_stuck_in_native_code` (SIGTERM and SIGHUP) | COVERED |
 | T2 | `tests/display/test_sigterm_stop.py::test_the_next_start_clears_the_socket_the_stopped_display_left` | COVERED (regression guard) |
 | T3 | `tests/display/test_window_chrome_quit.py::test_quit_asks_the_loop_to_stop_without_sending_sigterm` | COVERED |
-| T4 | `tests/service/test_display_paths.py::TestCleanupStale::test_names_the_pid_that_left_its_socket_behind`, `::test_never_claims_a_live_process_ended`, `::test_the_spawn_path_names_the_pid_it_clears` | COVERED |
+| T4 | `tests/service/test_display_paths.py::TestCleanupStale::test_removal_line_states_the_recorded_pid_as_a_fact`, `::test_removal_line_never_claims_what_it_cannot_know`, `::test_never_signals_a_pid_read_from_the_pid_file`, `::test_an_out_of_range_pid_does_not_block_cleanup`, `::test_the_spawn_path_names_the_pid_it_clears` | COVERED |
 | T5 | `tests/display/test_sigterm_stop.py::test_the_display_log_says_that_the_signals_keep_their_default_action` | COVERED |
 | T6 | `tests/service/test_service.py::TestSystemdUnitContent::test_display_unit_restarts_after_a_death_by_sigterm_or_sighup`, `::test_hub_unit_does_not_force_a_restart_on_signals` | COVERED |
 | T7 | `tests/service/test_display_paths.py::TestPlannedStop`, `tests/service/test_display_restart.py::TestPlannedStopIsRecorded`, `tests/cli/test_display.py::TestDisplayAdminVerbs::test_stop_records_the_stop_it_asked_for` | COVERED |

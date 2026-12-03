@@ -12,7 +12,7 @@ import pytest
 from typer.testing import CliRunner
 
 from punt_lux.cli.__main__ import app
-from punt_lux.service.display_paths import DisplayPaths
+from punt_lux.service import DisplayServiceManager
 from punt_lux.wire.operations import (
     DisplayInfo,
     DisplayModeState,
@@ -327,16 +327,17 @@ class TestDisplayAdminVerbs:
         assert "luxd-display stopped." in result.output
 
     def test_stop_records_the_stop_it_asked_for(
-        self, caplog: pytest.LogCaptureFixture, tmp_path: Path
+        self, caplog: pytest.LogCaptureFixture
     ) -> None:
-        paths = DisplayPaths(tmp_path / "display.sock")
-        paths.pid_path.write_text("4242")
+        with patch("punt_service.detect_platform", return_value="macos"):
+            mgr = DisplayServiceManager()
         with (
-            patch("punt_lux.cli.display_service.DisplayServiceManager") as mock_cls,
-            patch("punt_lux.cli.display_service.DisplayPaths", return_value=paths),
-            caplog.at_level("INFO", logger="punt_lux.service.display_paths"),
+            patch(
+                "punt_lux.cli.display_service.DisplayServiceManager", return_value=mgr
+            ),
+            patch.object(mgr._backend, "stop", return_value=True),
+            caplog.at_level("INFO", logger="punt_lux.service"),
         ):
-            mock_cls.return_value.stop.return_value = "luxd-display stopped."
             result = runner.invoke(app, ["display", "stop"])
         assert result.exit_code == 0
-        assert "stopped Display pid=4242" in caplog.text
+        assert "Display service stop requested" in caplog.text

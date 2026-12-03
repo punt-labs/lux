@@ -47,9 +47,7 @@ def start() -> None:
 def stop() -> None:
     """Stop the display without deleting its installed service configuration."""
     try:
-        with DisplayPaths().planned_stop():
-            message = DisplayServiceManager().stop()
-        typer.echo(message)
+        typer.echo(DisplayServiceManager().stop())
     except ServiceActionFailedError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=1) from None

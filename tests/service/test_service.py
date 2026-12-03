@@ -389,6 +389,54 @@ class TestServiceManagerStop:
             mgr.stop()
 
 
+class TestDisplayRequestsAreRecorded:
+    LOGGER = "punt_lux.service"
+
+    @pytest.fixture
+    def mgr(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> DisplayServiceManager:
+        config = tmp_path / "com.punt-labs.luxd-display.plist"
+        config.touch()
+        with patch("punt_service.detect_platform", return_value="macos"):
+            manager = DisplayServiceManager()
+        monkeypatch.setattr(manager._backend, "config_path", lambda: config)
+        return manager
+
+    def test_restart_logs_the_request_that_succeeded(
+        self, mgr: DisplayServiceManager, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with (
+            caplog.at_level("INFO", logger=self.LOGGER),
+            patch.object(mgr._backend, "restart", return_value=True),
+        ):
+            mgr.restart()
+        assert "Display service restart requested" in caplog.text
+
+    def test_a_second_stop_logs_no_pid(
+        self, mgr: DisplayServiceManager, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with (
+            caplog.at_level("INFO", logger=self.LOGGER),
+            patch.object(mgr._backend, "stop", return_value=True),
+        ):
+            mgr.stop()
+            mgr.stop()
+        assert caplog.text.count("Display service stop requested") == 2
+        assert "pid" not in caplog.text
+
+    def test_a_failed_stop_logs_nothing(
+        self, mgr: DisplayServiceManager, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with (
+            caplog.at_level("INFO", logger=self.LOGGER),
+            patch.object(mgr._backend, "stop", return_value=False),
+            pytest.raises(ServiceActionFailedError),
+        ):
+            mgr.stop()
+        assert "requested" not in caplog.text
+
+
 class TestLegacyPlistCleanup:
     """ServiceManager.install() now owns the legacy sweep (service.py §2.1).
 

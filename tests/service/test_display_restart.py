@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator, Iterator
-from contextlib import contextmanager
+from collections.abc import Iterator
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 
+from punt_lux.service import DisplayServiceManager
 from punt_lux.service.display_restart import DisplayRestart, DisplayRestartError
 from punt_service import ServiceActionFailedError, ServiceNotInstalledError
 from tests.service._probe_double import ProbeDouble
@@ -36,7 +37,8 @@ def _pid_series(*values: int | None) -> Iterator[int | None]:
 
 
 def _fake_pgrep(series: Iterator[int | None]) -> object:
-    def _next(_name: str, **_kwargs: object) -> int | None:
+    def _next(name: str, **kwargs: object) -> int | None:
+        del name, kwargs
         return next(series)
 
     return _next
@@ -51,7 +53,8 @@ def _pid_after(before: int, after: int) -> object:
     """
     calls = iter([before])
 
-    def _next(_name: str, **_kwargs: object) -> int:
+    def _next(name: str, **kwargs: object) -> int:
+        del name, kwargs
         return next(calls, after)
 
     return _next
@@ -247,22 +250,20 @@ class TestDisplayRestartFailure:
             DisplayRestart(manager=manager, paths=paths).run()
 
 
-class TestPlannedStopIsRecorded:
-    def test_restart_records_the_stop_it_asked_for(self) -> None:
-        manager = MagicMock()
+class TestRestartIsRecorded:
+    def test_restart_records_the_request_it_made(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        config = tmp_path / "com.punt-labs.luxd-display.plist"
+        config.touch()
+        with patch("punt_service.detect_platform", return_value="macos"):
+            manager = DisplayServiceManager()
         paths = _paths_stub(peer_pid=501)
-        events: list[str] = []
-
-        @contextmanager
-        def planned_stop() -> Generator[None]:
-            events.append("enter")
-            yield
-            events.append("exit")
-
-        paths.planned_stop = planned_stop
-        manager.restart.side_effect = lambda: events.append("restart")
 
         with (
+            caplog.at_level("INFO", logger="punt_lux.service"),
+            patch.object(manager._backend, "config_path", return_value=config),
+            patch.object(manager._backend, "restart", return_value=True),
             patch("punt_lux.service.display_restart._POLL_SECONDS", 0.001),
             patch(
                 "punt_service._backends.pgrep_pid",
@@ -271,4 +272,4 @@ class TestPlannedStopIsRecorded:
         ):
             DisplayRestart(manager=manager, paths=paths).run()
 
-        assert events == ["enter", "restart", "exit"]
+        assert "Display service restart requested" in caplog.text
