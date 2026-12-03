@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- SIGTERM and SIGHUP now end a stuck Display at once, and the supervisor
+  restarts it. The Display no longer handles those signals itself, so a hidden
+  window that macOS has stopped waking can no longer leave it running until the
+  Hub's SIGKILL. launchd restarts a Display that dies by a signal; the systemd
+  unit now sets `RestartForceExitStatus=SIGTERM SIGHUP`, because systemd counts
+  such a death as a clean exit, and an explicit `systemctl stop` is still not
+  restarted. The next start logs the pid of a Display that ended without
+  cleanup. The operator's Quit exits cleanly and is not restarted.
+
 ## [0.35.0] - 2026-12-02
 
 ### Changed
@@ -113,17 +124,6 @@
   gets two ids; every client's connection id changes after upgrade and
   clients re-register on reconnect. `connection_for` is replaced by
   `ConnectionSeed`.
-
-### Fixed
-
-- SIGTERM and SIGHUP now end a stuck Display at once, and the supervisor
-  restarts it. The Display no longer handles those signals itself, so a hidden
-  window that macOS has stopped waking can no longer leave it running until the
-  Hub's SIGKILL. launchd restarts a Display that dies by a signal; the systemd
-  unit now sets `RestartForceExitStatus=SIGTERM SIGHUP`, because systemd counts
-  such a death as a clean exit, and an explicit `systemctl stop` is still not
-  restarted. The next start logs the pid of a Display that ended without
-  cleanup. The operator's Quit exits cleanly and is not restarted.
 
 ## [0.34.0] - 2026-11-25
 
