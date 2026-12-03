@@ -11,6 +11,9 @@ from punt_lux.pty.session_refusal import (
     SessionRejectedError,
     UnknownSessionError,
 )
+from punt_lux.pty.spawn_failure import ProcessLeftBehindError
+from punt_lux.wire.stream.control_fields import ControlError
+from tests.pty.fake_process import FakeProcess
 
 
 @pytest.mark.parametrize(
@@ -19,8 +22,13 @@ from punt_lux.pty.session_refusal import (
         (SessionRejectedError("busy"), ("rejected", False)),
         (SessionNotFoundError("gone"), ("not_found", False)),
         (SessionError("limit"), ("rejected", True)),
-        (UnknownSessionError("gone"), ("not_found", True)),
-        (ValueError("bad field"), ("invalid_request", False)),
+        (UnknownSessionError("gone"), ("not_found", False)),
+        (ControlError("bad field"), ("invalid_request", False)),
+        (ValueError("raised after the fork"), ("fault", True)),
+        (
+            ProcessLeftBehindError(4242, "stuck", FakeProcess(pid=4242)),
+            ("fault", False),
+        ),
         (OSError("fork failed"), ("fault", True)),
         (RuntimeError("cleanup failed"), ("fault", True)),
     ],

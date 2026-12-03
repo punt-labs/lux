@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from punt_lux.pty.session_refusal import SessionError, SessionRefusalError
+from punt_lux.pty.coded_failure import CodedFailure
 from punt_lux.wire.stream.frames import Frame, FrameKind
 from punt_lux.wire.stream.replies import FailureReply, ReplyCodec
 
@@ -20,16 +20,12 @@ class OperationFailure:
     def categorize(error: Exception) -> tuple[FailureCode, bool]:
         """Return the reply ``(code, retryable)`` for ``error``.
 
-        A refusal the daemon raised on purpose names its own code. A bad request
-        is ``invalid_request``. Anything else failed while running, possibly after
-        the operation took effect, so it is a ``fault``.
+        A failure the daemon raised on purpose names its own category. A request
+        that fails validation is ``invalid_request``. Anything else failed while
+        running, possibly after the operation took effect, so it is a ``fault``.
         """
-        if isinstance(error, SessionRefusalError):
-            return error.code, False
-        if isinstance(error, SessionError):
-            return error.code, True
-        if isinstance(error, ValueError):
-            return "invalid_request", False
+        if isinstance(error, CodedFailure):
+            return error.failure
         return "fault", True
 
     @staticmethod

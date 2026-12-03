@@ -62,7 +62,9 @@ class PtyHolder:
                 self.close()
                 self._child.finish()
             except (OSError, RuntimeError) as cleanup:
-                raise ProcessLeftBehindError(self._child.pid, str(cleanup)) from error
+                raise ProcessLeftBehindError(
+                    self._child.pid, str(cleanup), self
+                ) from error
             raise
         return self
 

@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from punt_lux.pty.process_port import ProcessPort
+
+if TYPE_CHECKING:
+    from punt_lux.pty.spawn_failure import ProcessLeftBehindError
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +32,14 @@ class ProcessRetirement:
 
     def add(self, name: str, process: ProcessPort) -> None:
         self._processes[name] = process
+
+    def adopt(self, name: str, left: ProcessLeftBehindError) -> None:
+        """Hold a process a failed start could not end, so shutdown ends it.
+
+        It counts against the session limit until it is gone.
+        """
+        logger.error("terminal %s: %s", name, left)
+        self._processes[name] = left.process
 
     def forget(self, name: str) -> None:
         del self._processes[name]

@@ -36,3 +36,4 @@ def test_a_failed_setup_whose_cleanup_fails_reports_the_process_left_behind(
     with pytest.raises(ProcessLeftBehindError) as left:
         PtyHolder(argv=["/bin/sh", "-c", "sleep 30"])
     assert left.value.pid > 0
+    assert left.value.process.pid == left.value.pid

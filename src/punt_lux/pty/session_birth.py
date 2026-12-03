@@ -35,6 +35,7 @@ class SessionBirth:
             process = self._factory(spec.request)
         except ProcessLeftBehindError as left:
             admission.forked(left.pid)
+            self._pending.adopt(spec.name, left)
             raise
         except BaseException:
             admission.rollback()

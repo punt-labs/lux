@@ -94,3 +94,11 @@ def test_a_kill_whose_cleanup_fails_after_it_took_effect_is_a_fault() -> None:
     factory.created[0].refuse_close = True
     reply = failure_of(core, KillRequest(5, session.name))
     assert (reply.code, reply.retryable) == ("fault", True)
+
+
+def test_a_value_error_raised_while_launching_is_a_fault_not_a_bad_request() -> None:
+    def refuse(_request: NewRequest) -> ProcessPort:
+        raise ValueError("setup failed after the fork")
+
+    reply = failure_of(SessionCore(refuse), NewRequest(2, "x"))
+    assert (reply.code, reply.retryable) == ("fault", True)

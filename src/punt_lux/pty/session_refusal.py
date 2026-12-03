@@ -22,6 +22,11 @@ class SessionRefusalError(ValueError):
         """The category of this refusal."""
         return self.CODE
 
+    @property
+    def failure(self) -> tuple[FailureCode, bool]:
+        """The reply category; a refusal never takes effect, so it is not retried."""
+        return self.CODE, False
+
 
 class SessionRejectedError(SessionRefusalError):
     """The request is well formed but the daemon's state does not allow it."""
@@ -39,17 +44,25 @@ class SessionError(RuntimeError):
     """A named-session operation could not be completed; it may be retried.
 
     ``CODE`` is ``rejected``: the daemon declined the operation and nothing ran.
+    ``RETRYABLE`` says the same operation may succeed later.
     """
 
     CODE: ClassVar[FailureCode] = "rejected"
+    RETRYABLE: ClassVar[bool] = True
 
     @property
     def code(self) -> FailureCode:
         """The category of this refusal."""
         return self.CODE
 
+    @property
+    def failure(self) -> tuple[FailureCode, bool]:
+        """The reply category and whether the same operation may be retried."""
+        return self.CODE, self.RETRYABLE
+
 
 class UnknownSessionError(SessionError):
-    """The operation names a session the daemon does not hold."""
+    """The operation names a session the daemon does not hold; retrying cannot help."""
 
     CODE: ClassVar[FailureCode] = "not_found"
+    RETRYABLE: ClassVar[bool] = False
