@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -52,15 +53,14 @@ def _reply(ops: Operations, operation: str, **payload: object) -> dict[str, obje
 
 
 def test_the_hub_relays_terminal_requests_to_the_real_daemon() -> None:
-    with (
-        tempfile.TemporaryDirectory(prefix="lxrelay-", dir="/tmp") as directory,
-        _running_luxd() as port,
-    ):
-        home = Path(directory)
+    # A unix socket path is limited to about 104 characters on macOS, so the home
+    # directory is a short mkdtemp, not pytest's tmp_path.
+    home = Path(tempfile.mkdtemp(prefix="lux-"))
+    with _running_luxd() as port:
         state = home / ".punt-labs/lux"
         state.mkdir(parents=True)
         (state / "hub.port").write_text(str(port))
-        path = home / "pty/p.sock"
+        path = home / "p.sock"
         env = {**os.environ, "HOME": str(home)}
         env.pop("LUX_PTY_NO_MENU", None)
         process = subprocess.Popen(
@@ -99,6 +99,11 @@ def test_the_hub_relays_terminal_requests_to_the_real_daemon() -> None:
             assert refused.code == "invalid_request"
             assert len(_sessions(ops)) == 1
 
+            tokenless = _relay(ops, "new", {"label": "no-token"})
+            assert isinstance(tokenless, OpError)
+            assert tokenless.code == "invalid_request"
+            assert len(_sessions(ops)) == 1
+
             missing = _relay(ops, "kill", {"session": "t0.nonesuch"})
             assert isinstance(missing, OpError)
             assert missing.code == "not_found"
@@ -112,4 +117,5 @@ def test_the_hub_relays_terminal_requests_to_the_real_daemon() -> None:
             assert process.stderr is not None
             errors = process.stderr.read().decode()
             process.stderr.close()
+            shutil.rmtree(home, ignore_errors=True)
             assert process.returncode == 0, errors

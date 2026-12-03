@@ -16,7 +16,20 @@ def test_menu_name_accepts(text: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "text", ["x" * 65, "a\nb", "a\x00", "\x9b2J", "\x7f", "\ud800"]
+    "text",
+    [
+        "x" * 65,
+        "a\nb",
+        "a\x00",
+        "\x9b2J",
+        "\x7f",
+        "\ud800",
+        "a\u202eb",  # right-to-left override (Cf)
+        "a\u2066b",  # directional isolate (Cf)
+        "a\u200bb",  # zero-width space (Cf)
+        "a\u2028b",  # line separator (Zl)
+        "a\u2029b",  # paragraph separator (Zp)
+    ],
 )
 def test_menu_name_refuses(text: str) -> None:
     with pytest.raises(ControlError, match="name"):

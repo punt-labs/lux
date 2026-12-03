@@ -53,7 +53,10 @@ class RefusalFrame(BaseModel):
 
     ``rejected``, ``invalid_request`` and ``not_found`` say nothing executed;
     ``fault`` says the outcome is unknown. A code outside the four reads as
-    ``fault`` so an unknown value never fails validation.
+    ``fault`` so an unknown value never fails validation. ``retryable`` says the
+    same request may succeed later, as a daemon's failure reply does: the code
+    cannot say it, because a ``rejected`` request is sometimes a full table and
+    sometimes a standing refusal.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -62,6 +65,7 @@ class RefusalFrame(BaseModel):
     request_id: str
     code: RefusalCode
     reason: str
+    retryable: bool = False
 
     @field_validator("code", mode="before")
     @classmethod

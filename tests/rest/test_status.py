@@ -74,6 +74,7 @@ def test_a_relayed_error_carries_its_code_in_the_body_beside_the_reason() -> Non
     assert response.json() == {
         "detail": "terminal on okinos was lost",
         "code": "provider_lost",
+        "retryable": False,
     }
 
 
@@ -88,4 +89,19 @@ def test_every_error_body_names_its_code(code: str, status: int) -> None:
 
     body = TestClient(app).get("/e").json()
 
-    assert body == {"detail": "boom", "code": code}
+    assert body == {"detail": "boom", "code": code, "retryable": False}
+
+
+def test_a_retryable_error_says_so_in_the_body() -> None:
+    app = FastAPI()
+    HttpErrorMap().install(app)
+
+    @app.get("/e")
+    def error() -> None:
+        HttpErrorMap().respond(
+            OpError(code="rejected", reason="session limit", retryable=True)
+        )
+
+    body = TestClient(app).get("/e").json()
+
+    assert body == {"detail": "session limit", "code": "rejected", "retryable": True}

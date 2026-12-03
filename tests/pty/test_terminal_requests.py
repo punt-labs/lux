@@ -36,22 +36,26 @@ SESSION: dict[str, object] = {"session": "t0.1", "label": "build", "launcher": "
 class Daemon(DaemonExchange):
     """An exchange that records what it was asked and answers from a script."""
 
-    asked: list[ControlRequest]
+    _asked: list[ControlRequest]
     _result: dict[str, object]
     _failure: Exception | None
 
     def __new__(cls, result: dict[str, object] | None = None) -> Self:
         self = super().__new__(cls, Path("unused"))
-        self.asked = []
+        self._asked = []
         self._result = SESSION if result is None else result
         self._failure = None
         return self
+
+    @property
+    def asked(self) -> list[ControlRequest]:
+        return self._asked
 
     def fail_with(self, failure: Exception) -> None:
         self._failure = failure
 
     def ask(self, request: ControlRequest) -> SuccessReply:
-        self.asked.append(request)
+        self._asked.append(request)
         if self._failure is not None:
             raise self._failure
         return SuccessReply(request.request_id, self._result)
@@ -91,12 +95,23 @@ def test_a_new_asks_the_daemon_for_a_session_and_returns_its_description() -> No
     assert (asked.cols, asked.rows) == (100, 30)
 
 
-def test_a_new_with_no_fields_asks_for_the_defaults() -> None:
+def test_a_new_with_only_a_token_asks_for_the_defaults() -> None:
     daemon = Daemon()
-    serve(daemon, "new", {})
+    serve(daemon, "new", {"token": "abc123"})
     (asked,) = daemon.asked
     assert isinstance(asked, NewRequest)
-    assert (asked.label, asked.launcher, asked.token) == ("", "", "")
+    assert (asked.label, asked.launcher, asked.token) == ("", "", "abc123")
+
+
+@pytest.mark.parametrize("payload", [{}, {"token": ""}, {"label": "build"}])
+def test_a_relayed_new_without_a_token_is_invalid_so_a_retry_cannot_launch_twice(
+    payload: dict[str, object],
+) -> None:
+    daemon = Daemon()
+    refused = refusal_of(daemon, "new", payload)
+    assert refused.code == "invalid_request"
+    assert "token" in refused.reason
+    assert daemon.asked == []
 
 
 @pytest.mark.parametrize(
@@ -131,6 +146,27 @@ def test_a_new_with_a_malformed_field_is_invalid_and_never_reaches_the_daemon(
     daemon = Daemon()
     assert refusal_of(daemon, "new", payload).code == "invalid_request"
     assert daemon.asked == []
+
+
+@pytest.mark.parametrize(
+    "payload", [{"session": "t0.1", "id": 99}, {"session": "t0.1", "op": "new"}]
+)
+def test_a_kill_cannot_override_the_envelope_fields(
+    payload: dict[str, object],
+) -> None:
+    daemon = Daemon()
+    assert refusal_of(daemon, "kill", payload).code == "invalid_request"
+    assert daemon.asked == []
+
+
+@pytest.mark.parametrize("operation", ["new", "ls", "kill"])
+def test_the_refusal_caps_the_field_names_a_caller_chose(operation: str) -> None:
+    daemon = Daemon()
+    hostile = "x\ny" * 4000
+    payload: dict[str, object] = {"token": "abc", "session": "t0.1", hostile: 1}
+    reason = refusal_of(daemon, operation, payload).reason
+    assert "\n" not in reason
+    assert len(reason) < 400
 
 
 def test_ls_returns_the_daemons_sessions() -> None:
@@ -180,6 +216,18 @@ def test_a_permanent_refusal_keeps_its_code_too() -> None:
     assert (refused.code, refused.reason) == ("not_found", "no such session")
 
 
+def test_a_retryable_daemon_refusal_stays_retryable_through_the_relay() -> None:
+    daemon = Daemon()
+    daemon.fail_with(RetryableRefusalError.coded("session limit", "rejected"))
+    assert refusal_of(daemon, "ls", {}).retryable
+
+
+def test_a_permanent_daemon_refusal_stays_permanent_through_the_relay() -> None:
+    daemon = Daemon()
+    daemon.fail_with(SessionRefusedError.coded("no such session", "not_found"))
+    assert not refusal_of(daemon, "kill", {"session": "t0.9"}).retryable
+
+
 def test_an_unreachable_daemon_is_a_fault_naming_the_failure() -> None:
     daemon = Daemon()
     daemon.fail_with(ConnectionRefusedError("socket gone"))
@@ -227,3 +275,22 @@ def test_served_through_the_request_server_a_reply_frame_comes_back() -> None:
     asyncio.run(server.serve(bad))
     refusal = RefusalFrame.model_validate_json(sent[0])
     assert (refusal.request_id, refusal.code) == ("c1.2", "invalid_request")
+
+
+def test_a_retryable_refusal_reaches_the_hub_as_a_retryable_frame() -> None:
+    sent: list[str] = []
+    daemon = Daemon()
+    daemon.fail_with(RetryableRefusalError.coded("session limit", "rejected"))
+
+    class Wire:
+        async def send(self, text: str, /) -> None:
+            sent.append(text)
+
+    server = RequestServer(TerminalRequests(daemon).serve)
+    server.bind(Wire())
+    frame = RequestFrame(
+        request_id="c1.3", service="terminal", operation="ls", payload={}
+    )
+    asyncio.run(server.serve(frame))
+    refusal = RefusalFrame.model_validate_json(sent[0])
+    assert (refusal.code, refusal.retryable) == ("rejected", True)

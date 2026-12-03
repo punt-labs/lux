@@ -19,7 +19,11 @@ import logging
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_lux.client.request_server import RequestRefusedError
-from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
+from punt_lux.pty.daemon_exchange import (
+    DaemonExchange,
+    RetryableRefusalError,
+    SessionRefusedError,
+)
 from punt_lux.wire.stream.control_fields import ControlError
 from punt_lux.wire.stream.new_request import NewRequest
 from punt_lux.wire.stream.session_requests import KillRequest, ListRequest
@@ -32,6 +36,12 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _REQUEST_ID = 2  # the daemon exchange is one hello (id 1) and one request
+_ECHO_LIMIT = 64  # a caller's field or operation name, echoed in a refusal
+
+
+def _echo(text: str) -> str:
+    """Return ``text`` escaped to one printable line and cut to the echo limit."""
+    return ascii(text)[:_ECHO_LIMIT]
 
 
 class TerminalRequests:
@@ -41,6 +51,7 @@ class TerminalRequests:
     NEW_FIELDS: ClassVar[frozenset[str]] = frozenset(
         {"label", "launcher", "token", "cols", "rows"}
     )
+    KILL_FIELDS: ClassVar[frozenset[str]] = frozenset({"session"})
 
     _exchange: DaemonExchange
 
@@ -48,11 +59,6 @@ class TerminalRequests:
         self = super().__new__(cls)
         self._exchange = exchange
         return self
-
-    @classmethod
-    def local(cls) -> Self:
-        """Serve the daemon this machine's helper was started beside."""
-        return cls(DaemonExchange.local())
 
     def serve(
         self, service: str, operation: str, payload: Mapping[str, object]
@@ -65,7 +71,8 @@ class TerminalRequests:
         """
         if service != self.SERVICE:
             raise RequestRefusedError(
-                "not_found", f"this helper does not serve {service}"
+                "not_found",
+                f"this helper does not serve {_echo(service)}",
             )
         request = self._request(operation, payload)
         return self._ask(request)
@@ -75,24 +82,26 @@ class TerminalRequests:
             if operation == "new":
                 return self._new(payload)
             if operation == "ls":
-                if payload:
-                    raise ControlError(f"ls: unexpected fields {sorted(payload)}")
+                self._allow("ls", payload, frozenset())
                 return ListRequest(_REQUEST_ID)
             if operation == "kill":
+                self._allow("kill", payload, self.KILL_FIELDS)
                 return KillRequest.from_dict(
                     {"id": _REQUEST_ID, "op": "kill", "session": payload.get("session")}
-                    | self._extra(payload, {"session"})
                 )
         except ControlError as error:
             raise RequestRefusedError("invalid_request", str(error)) from error
         raise RequestRefusedError(
-            "not_found", f"terminal does not serve the operation {operation!r}"
+            "not_found",
+            f"terminal does not serve the operation {_echo(operation)}",
         )
 
     def _new(self, payload: Mapping[str, object]) -> NewRequest:
-        unknown = set(payload) - self.NEW_FIELDS
-        if unknown:
-            raise ControlError(f"new: unexpected fields {sorted(unknown)}")
+        self._allow("new", payload, self.NEW_FIELDS)
+        if not payload.get("token"):
+            # A relay that times out is retried, and only a token makes the retry
+            # return the first terminal instead of starting a second shell.
+            raise ControlError("new: a retry token is required")
         defaults: dict[str, object] = {
             "id": _REQUEST_ID,
             "op": "new",
@@ -100,22 +109,33 @@ class TerminalRequests:
             "launcher": "",
             "cols": 80,
             "rows": 24,
-            "token": "",
         }
         return NewRequest.from_dict(defaults | dict(payload))
 
     @staticmethod
-    def _extra(payload: Mapping[str, object], allowed: set[str]) -> dict[str, object]:
-        """Carry unexpected fields through so the request type refuses them."""
-        return {key: value for key, value in payload.items() if key not in allowed}
+    def _allow(
+        operation: str, payload: Mapping[str, object], allowed: frozenset[str]
+    ) -> None:
+        """Refuse any field outside ``allowed``, echoing the names only in bounds."""
+        unknown = sorted(set(payload) - allowed)
+        if unknown:
+            raise ControlError(
+                f"{operation}: unexpected fields {_echo(', '.join(map(str, unknown)))}"
+            )
 
     def _ask(self, request: ControlRequest) -> Mapping[str, object]:
         try:
             return self._exchange.ask(request).result
         except SessionRefusedError as refusal:
-            raise RequestRefusedError(refusal.code, str(refusal)) from refusal
+            raise RequestRefusedError.coded(
+                refusal.code,
+                str(refusal),
+                retryable=isinstance(refusal, RetryableRefusalError),
+            ) from refusal
         except OSError as error:
             logger.warning("terminal request could not reach luxd-pty: %s", error)
-            raise RequestRefusedError(
-                "fault", f"luxd-pty could not be reached: {type(error).__name__}"
+            raise RequestRefusedError.coded(
+                "fault",
+                f"luxd-pty could not be reached: {type(error).__name__}",
+                retryable=True,
             ) from error

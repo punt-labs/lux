@@ -8792,6 +8792,16 @@ in flight.
    version 4). `DaemonExchange` raises its refusal with that code, and the
    helper maps it to the `RefusalFrame` code.
 
+   **The exception class owns the retry decision.** The code does not carry it:
+   `rejected` is retryable for the session limit and not for a label already
+   held, and `not_found` is not retryable from a refusal but was retryable from
+   an unknown id. Each daemon exception states its own `(code, retryable)` in a
+   `failure` property (the `CodedFailure` protocol), `OperationFailure` reads
+   it, and an exception that states none is a retryable `fault`. `retryable`
+   then travels beside the code: in the failure reply, the `RefusalFrame`, the
+   `OpError` and the REST error body. A failure reply that names no code (an
+   older daemon's) reads as a `fault`, so a refused hello stays readable.
+
    **REST carries the code in the body.** `HttpErrorMap` maps an error to a
    status and sends only a reason, and `RestReply` derives the code back from
    the status, which cannot tell no provider from a lost reply. A relayed

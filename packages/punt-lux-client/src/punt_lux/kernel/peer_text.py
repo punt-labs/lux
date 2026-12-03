@@ -1,4 +1,4 @@
-"""Text chosen by a terminal peer, made safe to log or draw."""
+"""Text chosen by a peer, made safe to log or draw."""
 
 from __future__ import annotations
 

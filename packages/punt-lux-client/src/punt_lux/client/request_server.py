@@ -50,7 +50,13 @@ class RequestRefusedError(Exception):
 
     The category and reason travel as the exception's ``args``, so the class holds
     no state of its own.
+    ``coded`` also says whether the same request may succeed later.
     """
+
+    @classmethod
+    def coded(cls, code: str, reason: str, *, retryable: bool) -> Self:
+        """Return a refusal that says whether the same request may succeed later."""
+        return cls(code, reason, retryable)
 
     @property
     def code(self) -> Literal["rejected", "invalid_request", "not_found", "fault"]:
@@ -63,6 +69,11 @@ class RequestRefusedError(Exception):
     def reason(self) -> str:
         """The refusal's reason, in words for the caller."""
         return str(self.args[1])
+
+    @property
+    def retryable(self) -> bool:
+        """Whether the same request may succeed later."""
+        return self.args[2:3] == (True,)
 
 
 class _Sender(Protocol):
@@ -137,7 +148,10 @@ class RequestServer:
             result = await self._invoke(self._handler, frame)
         except RequestRefusedError as refusal:
             return RefusalFrame(
-                request_id=frame.request_id, code=refusal.code, reason=refusal.reason
+                request_id=frame.request_id,
+                code=refusal.code,
+                reason=refusal.reason,
+                retryable=refusal.retryable,
             ).model_dump_json()
         except ProgrammerError:
             raise

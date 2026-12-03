@@ -22,6 +22,7 @@ from punt_lux.hub.call_outcomes import (
 )
 from punt_lux.hub.service_registry import ServiceKey
 from punt_lux.kernel.local_host import LocalHost
+from punt_lux.kernel.peer_text import PeerText
 from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.menu_results import Ok
 from punt_lux.wire.operations.service_results import (
@@ -42,6 +43,13 @@ if TYPE_CHECKING:
     )
 
 __all__ = ["RelayLeg", "ServiceOperations"]
+
+_LINE_LIMIT = 256  # a provider chose this text; the Hub bounds it for every door
+
+
+def _line(text: str) -> str:
+    """Return ``text`` as one escaped line of at most ``_LINE_LIMIT`` characters."""
+    return PeerText(text).line(_LINE_LIMIT)
 
 
 @runtime_checkable
@@ -143,8 +151,10 @@ class ServiceOperations:
         answering = ", ".join(hosts) if hosts else "none"
         return OpError(
             code="provider_unavailable",
-            reason=f"no client serves {key.service!r} on {key.host!r}; "
-            f"hosts that answer: {answering}",
+            reason=_line(
+                f"no client serves {key.service!r} on {key.host!r}; "
+                f"hosts that answer: {answering}"
+            ),
         )
 
     def _result_of(self, outcome: CallOutcome, key: ServiceKey) -> RelayReply | OpError:
@@ -152,7 +162,11 @@ class ServiceOperations:
         if isinstance(outcome, Replied):
             return RelayReply(payload=outcome.payload)
         if isinstance(outcome, Refused):
-            return OpError(code=outcome.code, reason=outcome.reason)
+            return OpError(
+                code=outcome.code,
+                reason=_line(outcome.reason),
+                retryable=outcome.retryable,
+            )
         if isinstance(outcome, Lost):
             return OpError(
                 code="provider_lost",
@@ -164,4 +178,4 @@ class ServiceOperations:
 
     @staticmethod
     def _described(key: ServiceKey) -> str:
-        return f"{key.service} on {key.host}"
+        return _line(f"{key.service} on {key.host}")

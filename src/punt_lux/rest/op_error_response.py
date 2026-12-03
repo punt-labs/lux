@@ -20,7 +20,7 @@ __all__ = ["OpErrorHandler", "OpFailureError"]
 
 
 class OpFailureError(Exception):
-    """Fail a route with ``(status, code, reason)``; the app's handler renders it."""
+    """Fail a route with ``(status, code, reason, retryable)``; the app renders it."""
 
     @property
     def status(self) -> int:
@@ -37,13 +37,23 @@ class OpFailureError(Exception):
         """The operation's reason, without surface wording."""
         return str(self.args[2])
 
+    @property
+    def retryable(self) -> bool:
+        """Whether the same request may succeed later."""
+        return self.args[3:4] == (True,)
+
+    def body(self) -> dict[str, object]:
+        """The JSON body: the reason, the exact code and whether to retry."""
+        return {"detail": self.reason, "code": self.code, "retryable": self.retryable}
+
 
 @final
 class OpErrorHandler:
-    """Render an :class:`OpFailureError` as ``{"detail": reason, "code": code}``.
+    """Render an :class:`OpFailureError` as ``{"detail", "code", "retryable"}``.
 
     ``detail`` stays the bare reason string, so a client that reads only the
-    detail is unaffected; a client that reads ``code`` gets the exact code.
+    detail is unaffected; a client that reads ``code`` gets the exact code, and
+    ``retryable`` says whether the same request may succeed later.
     """
 
     __slots__ = ()
@@ -58,7 +68,4 @@ class OpErrorHandler:
     @staticmethod
     async def _respond(_request: Request, exc: Exception) -> JSONResponse:
         failure = cast("OpFailureError", exc)
-        return JSONResponse(
-            {"detail": failure.reason, "code": failure.code},
-            status_code=failure.status,
-        )
+        return JSONResponse(failure.body(), status_code=failure.status)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from punt_lux.terminal.peer_text import PeerText
+from punt_lux.kernel.peer_text import PeerText
 
 
 def test_field_escapes_caps_and_marks_the_cut_inside_the_limit() -> None:

@@ -85,3 +85,11 @@ def test_a_frame_that_fails_validation_is_rejected_not_defaulted() -> None:
 def test_the_frames_are_frozen(frame: RequestFrame | ReplyFrame | RefusalFrame) -> None:
     with pytest.raises(ValidationError):
         frame.request_id = "c1.2"
+
+
+def test_a_refusal_is_not_retryable_unless_it_says_so() -> None:
+    plain = RefusalFrame(request_id="c1.1", code="rejected", reason="r")
+    retry = RefusalFrame(request_id="c1.1", code="rejected", reason="r", retryable=True)
+
+    assert not plain.retryable
+    assert ClientFrames.validate_json(retry.model_dump_json()) == retry

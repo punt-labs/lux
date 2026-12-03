@@ -186,6 +186,37 @@ def test_a_refusal_keeps_its_code_and_reason() -> None:
     assert result == OpError(code="not_found", reason="no session")
 
 
+def test_a_retryable_refusal_stays_retryable_in_the_error() -> None:
+    ops, factory, leg = _serving()
+    leg.answer = RefusalFrame(
+        request_id="x", code="rejected", reason="session limit", retryable=True
+    )
+    scope = _identify_caller(factory)
+
+    result = ops.relay(RelayRequest(service="terminal", operation="new"), scope=scope)
+
+    assert isinstance(result, OpError)
+    assert (result.code, result.reason, result.retryable) == (
+        "rejected",
+        "session limit",
+        True,
+    )
+
+
+def test_a_provider_refusal_text_is_one_bounded_line() -> None:
+    ops, factory, leg = _serving()
+    hostile = "bad\nsecond line\r" + "y" * 4000
+    leg.answer = RefusalFrame(request_id="x", code="rejected", reason=hostile)
+    scope = _identify_caller(factory)
+
+    result = ops.relay(RelayRequest(service="terminal", operation="new"), scope=scope)
+
+    assert isinstance(result, OpError)
+    assert "\n" not in result.reason
+    assert "\r" not in result.reason
+    assert len(result.reason) <= 256
+
+
 def test_a_provider_that_never_answers_is_a_timeout_naming_it() -> None:
     ops, factory, _ = _serving(_Leg(deadline_s=0.05))
     scope = _identify_caller(factory)
