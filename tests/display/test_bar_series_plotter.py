@@ -52,7 +52,7 @@ class TestBarSignatureProbe:
         with pytest.raises(TypeError, match="genuine array error"):
             plotter.plot("bad", np.array([1.0]), np.array([2.0]))
 
-    def test_y_only_binding_warns_once_on_non_index_x(
+    def test_y_only_binding_warns_once_per_plot_on_non_index_x(
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
     ) -> None:
         implot = _implot_with_signature(_Y_ONLY_DOC)
@@ -62,9 +62,11 @@ class TestBarSignatureProbe:
         y = np.array([1.0, 2.0, 3.0])
         with caplog.at_level(logging.WARNING):
             plotter.plot("first", x, y)
+            plotter.plot("first", x, y)
+            plotter.plot("second", x, y)
             plotter.plot("second", x, y)
         warnings = [r for r in caplog.records if "takes no x argument" in r.message]
-        assert len(warnings) == 1  # warned once
+        assert len(warnings) == 2  # one per plot, not one per process
         assert len(implot.plot_bars.call_args_list[-1].args) == 3  # label, values, size
 
     def test_y_only_binding_is_silent_on_index_ramp(
@@ -184,3 +186,17 @@ def test_the_renderer_factory_reads_the_binding_when_the_display_builds_it(
         ImGuiRendererFactory(
             widget_state=MagicMock(), texture_cache=MagicMock(), emit=MagicMock()
         )
+
+
+def test_a_plot_that_first_drew_at_indices_still_warns_when_it_later_uses_real_x(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(f"{_BAR_MOD}.implot", _implot_with_signature(_Y_ONLY_DOC))
+    plotter = BarSeriesPlotter()
+    y = np.array([1.0, 2.0])
+
+    with caplog.at_level(logging.WARNING):
+        plotter.plot("bars", np.array([0.0, 1.0]), y)
+        plotter.plot("bars", np.array([10.0, 20.0]), y)
+
+    assert len([r for r in caplog.records if "takes no x argument" in r.message]) == 1

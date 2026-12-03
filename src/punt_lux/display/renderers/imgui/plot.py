@@ -22,16 +22,17 @@ shared tooltip pass and the geometry capture around it.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, final
+from typing import TYPE_CHECKING, ClassVar, final
 
 import numpy as np
 from imgui_bundle import ImVec2, imgui, implot
 
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
+from punt_lux.display.renderers.imgui.warn_once import WarnOnce
 from punt_lux.wire.model.elements.plot import PlotElement
 
 if TYPE_CHECKING:
-    from typing import Any
+    from numpy.typing import NDArray
 
     from punt_lux.wire.model.elements.plot_series import PlotSeries
 
@@ -44,6 +45,9 @@ logger = logging.getLogger(__name__)
 class ImGuiPlotRenderer(LeafRenderer[PlotElement]):
     """Paint a PlotElement's axes and every series + the shared tooltip pass."""
 
+    # One memory for the process: the Display builds a renderer for every frame,
+    # so a per-renderer set would warn again each frame.
+    _ragged_warned: ClassVar[WarnOnce] = WarnOnce()
     __slots__ = ()
 
     def _paint_widget(self) -> None:
@@ -76,7 +80,9 @@ class ImGuiPlotRenderer(LeafRenderer[PlotElement]):
             implot.setup_axes(elem.x_label or "", elem.y_label or "")
 
     def _warn_ragged(self, series: PlotSeries, index: int) -> None:
-        """Log a skipped ragged series: the Hub's validate gate has a gap."""
+        """Log a skipped ragged series once: the Hub's validate gate has a gap."""
+        if not self._ragged_warned.first((self._elem.id, index, series.label)):
+            return
         logger.warning(
             "plot %r series[%d] %r is ragged (x=%d, y=%d) and was skipped; "
             "the Hub validate gate should have rejected it",
@@ -108,7 +114,12 @@ class ImGuiPlotRenderer(LeafRenderer[PlotElement]):
         finally:
             imgui.pop_id()
 
-    def _draw(self, series: PlotSeries, x_data: Any, y_data: Any) -> None:
+    def _draw(
+        self,
+        series: PlotSeries,
+        x_data: NDArray[np.float64],
+        y_data: NDArray[np.float64],
+    ) -> None:
         """Issue the ImPlot call for one series type with the raw label."""
         label = series.label
         if series.series_type == "line":

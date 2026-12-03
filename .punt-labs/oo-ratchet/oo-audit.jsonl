@@ -2190,3 +2190,5 @@
 {"ts":"2026-12-03T17:25:43Z","commit":"4c190842","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-03T17:29:14Z","commit":"4c190842","source":null,"files_scored":1064,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/display/renderers/imgui/factory.py":{"module_size":[63.0,64.0]}},"removed":[]}
 {"ts":"2026-12-03T17:29:15Z","commit":"4c190842","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-03T21:04:27Z","commit":"aba19be8","source":null,"files_scored":1065,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/display/renderers/imgui/bar_series_plotter.py":{"module_size":[69.0,76.0]},"src/punt_lux/display/renderers/imgui/plot.py":{"avg_complexity":[3.17,3.33],"module_size":[66.0,75.0]}},"removed":[],"backfilled":["src/punt_lux/display/renderers/imgui/warn_once.py"]}
+{"ts":"2026-12-03T21:04:28Z","commit":"aba19be8","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
