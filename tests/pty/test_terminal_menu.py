@@ -253,49 +253,100 @@ def test_unstarted_menu_process_close_is_safe() -> None:
     process.close()
 
 
+def _refusal(code: str, *, retryable: bool) -> OpError:
+    return OpError(
+        code=code,  # type: ignore[arg-type]
+        reason="another connection serves it",
+        retryable=retryable,
+    )
+
+
+async def _connect_and_settle(projection: TerminalProjection) -> None:
+    await projection.connected()
+    await projection._service.settled()
+
+
 def test_connecting_registers_the_terminal_service_fresh_each_time() -> None:
     projection, client = MenuDoubles.projection(FakeDaemon())
-    asyncio.run(projection.connected())
-    asyncio.run(projection.connected())
+    asyncio.run(_connect_and_settle(projection))
+    asyncio.run(_connect_and_settle(projection))
     assert client.service.register.await_args_list == [
         call("terminal"),
         call("terminal"),
     ]
 
 
-def test_a_service_registration_the_hub_refuses_is_retried_until_it_is_accepted(
+def test_a_held_service_registration_is_retried_until_it_is_accepted(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A reconnect can arrive before the Hub frees the old leg's key."""
+    """A reconnect can reach the Hub before it has freed the old leg's key."""
     projection, client = MenuDoubles.projection(FakeDaemon())
-    held = OpError(code="rejected", reason="another connection serves it")
-    client.service.register = AsyncMock(side_effect=[held, held, Mock()])
+    held = _refusal("rejected", retryable=True)
+    client.service.register = AsyncMock(side_effect=[held, held, held, Mock()])
     with (
-        patch("punt_lux.pty.menu_projection.asyncio.sleep", new=AsyncMock()) as sleep,
-        caplog.at_level(logging.ERROR, logger="punt_lux.pty.menu_projection"),
+        patch("punt_lux.pty.service_registration.asyncio.sleep", new=AsyncMock()),
+        caplog.at_level(logging.INFO, logger="punt_lux.pty.service_registration"),
     ):
-        asyncio.run(projection.connected())
-    assert client.service.register.await_count == 3
-    assert sleep.await_count == 2
-    assert "relayed terminal requests will not reach" not in caplog.text
+        asyncio.run(_connect_and_settle(projection))
+    assert client.service.register.await_count == 4
+    assert caplog.text.count("retrying") == 1  # the first failure, logged once
+    assert "registered after 4 attempts" in caplog.text
 
 
-def test_a_registration_refused_every_time_is_an_error_and_does_not_stop_the_menu(
-    caplog: pytest.LogCaptureFixture,
+def test_a_service_held_for_longer_than_any_fixed_budget_is_still_retried() -> None:
+    projection, client = MenuDoubles.projection(FakeDaemon())
+    held = _refusal("rejected", retryable=True)
+    client.service.register = AsyncMock(side_effect=[held] * 40 + [Mock()])
+    with patch("punt_lux.pty.service_registration.asyncio.sleep", new=AsyncMock()):
+        asyncio.run(_connect_and_settle(projection))
+    assert client.service.register.await_count == 41
+
+
+def test_the_retry_delay_doubles_to_a_cap() -> None:
+    projection, client = MenuDoubles.projection(FakeDaemon())
+    held = _refusal("rejected", retryable=True)
+    client.service.register = AsyncMock(side_effect=[held] * 9 + [Mock()])
+    with patch(
+        "punt_lux.pty.service_registration.asyncio.sleep", new=AsyncMock()
+    ) as sleep:
+        asyncio.run(_connect_and_settle(projection))
+    delays = [c.args[0] for c in sleep.await_args_list]
+    assert delays == [0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 30.0, 30.0, 30.0]
+
+
+@pytest.mark.parametrize("code", ["push_required", "identification_required"])
+def test_a_refusal_that_can_never_pass_is_reported_once_with_its_code(
+    code: str, caplog: pytest.LogCaptureFixture
 ) -> None:
+    projection, client = MenuDoubles.projection(FakeDaemon())
+    client.service.register = AsyncMock(return_value=_refusal(code, retryable=False))
+    with (
+        patch("punt_lux.pty.service_registration.asyncio.sleep", new=AsyncMock()),
+        caplog.at_level(logging.ERROR, logger="punt_lux.pty.service_registration"),
+    ):
+        asyncio.run(_connect_and_settle(projection))
+    assert client.service.register.await_count == 1
+    assert code in caplog.text
+    assert "another connection may hold" not in caplog.text
+    client.callback.register.assert_awaited_once()
+
+
+def test_the_menu_is_served_while_registration_is_still_retrying() -> None:
     projection, client = MenuDoubles.projection(FakeDaemon())
     client.service.register = AsyncMock(
-        return_value=OpError(code="rejected", reason="another connection serves it")
+        return_value=_refusal("rejected", retryable=True)
     )
-    with (
-        patch("punt_lux.pty.menu_projection.asyncio.sleep", new=AsyncMock()),
-        caplog.at_level(logging.ERROR, logger="punt_lux.pty.menu_projection"),
-    ):
-        asyncio.run(projection.connected())
-    assert client.service.register.await_count == 6  # one try and five retries
-    assert "another connection serves it" in caplog.text
-    assert "relayed terminal requests will not reach this daemon" in caplog.text
-    client.callback.register.assert_awaited_once()
+
+    async def scenario() -> bool:
+        await projection.connected()  # returns without waiting for the Hub
+        task = projection._service._task
+        assert task is not None
+        done = task.done()
+        task.cancel()
+        return done
+
+    with patch("punt_lux.pty.service_registration.asyncio.sleep", new=AsyncMock()):
+        assert not asyncio.run(scenario())
 
 
 def test_the_listener_hands_the_hub_the_request_handler() -> None:

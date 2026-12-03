@@ -7,43 +7,14 @@ import logging
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
+from punt_lux.pty.service_registration import ServiceRegistration
 from punt_lux.wire.operations import OpError
 from punt_lux.wire.stream.new_request import NewRequest
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
-
     from punt_lux.pty.menu_clients import TerminalClients
 
 logger = logging.getLogger(__name__)
-
-_SERVICE_RETRY_S = (0.1, 0.2, 0.4, 0.8, 1.6)  # seconds between registration tries
-
-
-async def _register_service(register: Callable[[str], Awaitable[object]]) -> None:
-    """Register ``terminal``, retrying a refusal with a bounded back-off.
-
-    A reconnect can reach the Hub before it has freed the key the old leg held,
-    so a refusal is not final until the retries are spent.
-    """
-    for delay in (*_SERVICE_RETRY_S, None):
-        served = await register("terminal")
-        if not isinstance(served, OpError):
-            return
-        if delay is None:
-            logger.error(
-                "Terminal service registration refused, so relayed terminal "
-                "requests will not reach this daemon; another connection may "
-                "hold the service: %s",
-                served.reason,
-            )
-            return
-        logger.warning(
-            "Terminal service registration refused (%s); retrying in %.1fs",
-            served.reason,
-            delay,
-        )
-        await asyncio.sleep(delay)
 
 
 class TerminalProjection:
@@ -56,11 +27,13 @@ class TerminalProjection:
     _clients: TerminalClients
     _daemon: DaemonExchange
     _callback: str
+    _service: ServiceRegistration
 
     def __new__(cls, clients: TerminalClients, daemon: DaemonExchange) -> Self:
         self = super().__new__(cls)
         self._clients, self._daemon = clients, daemon
         self._callback = cls._ENTRY_ID
+        self._service = ServiceRegistration("terminal")
         return self
 
     async def connected(self) -> None:
@@ -77,7 +50,7 @@ class TerminalProjection:
         )
         if isinstance(result, OpError):
             logger.warning("Terminal menu registration refused: %s", result.reason)
-        await _register_service(self._clients.client().service.register)
+        self._service.start(self._clients.client().service.register)
 
     async def clicked(self, callback: str) -> None:
         """Start a new shell on the daemon for each click on the entry.
