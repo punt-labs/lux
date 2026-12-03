@@ -56,7 +56,8 @@ a module constant) so it needs three launches, not 257.
 | NT5b | after a failed fork the retry of the failed token launches normally (no entry, no process existed); only this retry may evict the oldest, as an ordinary admission | `LaunchForkFails`, then the retry of the same token |
 | NT6 | a label-taken or config refusal adds no entry, and a retry with the same token launches | `RefuseLabel`, `RefuseConfig` |
 | NT7 | a refused or repeated request does not age any entry | `RepeatBound`, `RepeatUnrecorded`, `RefuseLabel` with the memory full, then the oldest token's repeat |
-| NT8 | the `cap + 1`th admitted launch drops exactly the oldest entry; its retry starts a new terminal | three launches at `cap = 2`, then a retry of the first token |
+| NT8 | the `cap + 1`th admitted launch drops exactly the oldest entry; its retry starts a new terminal once the dropped entry's shell is gone; while that shell runs, the launch record keeps answering its token (NT10) | three launches at `cap = 2`, then a retry of the first token |
+| NT10 | a token the memory dropped still answers with its session while that session is held | three launches at `cap = 2`, then a retry of the first token with its shell running |
 | NT9 | a session setup failure after the fork leaves the entry held and the retry refused | `LaunchUnrecorded` then the retry |
 | NT10 | a restart clears the memory; a retry then starts the first terminal that exists | `RestartClean` then the retry |
 | NT12 | a survivor exits, its token launches a new shell, and a later clean restart ends that new shell (survival is per process, not per token) | `ExitSurvivor`, `LaunchOk`, `RestartClean` |

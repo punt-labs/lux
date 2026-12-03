@@ -57,13 +57,16 @@ class SessionCore:
         Raises:
             SessionRejectedError: The token started a process with no session.
         """
-        if not request.token:
-            return None
         original = self._tokens.repeat(request.token)
-        if original is None:
-            return None
-        name = str(original["session"])
-        return self.get(name).describe() if self.holds(name) else original
+        # The memory ages out entries; a shell that still runs keeps its token.
+        name = (
+            str(original["session"])
+            if original
+            else self._record.session_of(request.token)
+        )
+        if name is not None and name in self._live:
+            return self.get(name).describe()
+        return original
 
     def create(self, request: NewRequest) -> TerminalSession:
         """Start a new session under a fresh id and a unique label."""

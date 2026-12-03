@@ -32,6 +32,13 @@ class LaunchRecord:
         if token:
             self._launched_by[name] = token
 
+    def session_of(self, token: str) -> str | None:
+        """Return the held session ``token`` started, if the record still has it."""
+        for name, launched in self._launched_by.items():
+            if launched == token:
+                return name
+        return None
+
     def log_survivors(self, survivors: Mapping[str, int]) -> None:
         """Log each surviving shell (session name to pid) with its token."""
         for name, pid in survivors.items():

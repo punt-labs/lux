@@ -2172,3 +2172,5 @@
 {"ts":"2026-12-03T15:29:24Z","commit":"30c94efe","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-03T17:27:32Z","commit":"2583e028","source":null,"files_scored":1064,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"packages/punt-lux-client/src/punt_lux/wire/stream/reply_envelope.py":{"avg_complexity":[3.17,3.33],"module_size":[57.0,59.0]}},"removed":[]}
 {"ts":"2026-12-03T17:27:34Z","commit":"2583e028","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-03T19:07:26Z","commit":"022e1158","source":null,"files_scored":1064,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/pty/core.py":{"module_size":[116.0,118.0]},"src/punt_lux/pty/launch_record.py":{"avg_params":[1.33,1.25],"avg_complexity":[2.67,2.75],"module_size":[25.0,30.0]}},"removed":[]}
+{"ts":"2026-12-03T19:07:27Z","commit":"022e1158","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}

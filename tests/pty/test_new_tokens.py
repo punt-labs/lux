@@ -133,6 +133,7 @@ def test_nt5b_after_a_failed_fork_the_retry_launches_normally() -> None:
     retried = daemon.new("c")
     assert daemon.launches == 3
     assert daemon.new("c") == retried
+    daemon.roster.kill(oldest)  # its shell is gone, so only the memory spoke for it
     assert daemon.new("a") != oldest  # the retry's admission evicted the oldest
 
 
@@ -164,6 +165,7 @@ def test_nt8_the_launch_past_the_bound_drops_exactly_the_oldest() -> None:
     first = daemon.new("a")
     second = daemon.new("b")
     daemon.new("c")
+    daemon.roster.kill(first)  # a shell that still runs keeps answering its token
     assert daemon.new("b") == second
     assert daemon.new("a") != first
     assert daemon.launches == 4
@@ -270,3 +272,13 @@ def test_a_survivor_keeps_its_token_after_the_memory_dropped_it(
 def test_a_memory_that_holds_no_entry_is_refused(cap: int) -> None:
     with pytest.raises(ValueError, match="at least one entry"):
         SessionCore(FakeFactory(), token_cap=cap)
+
+
+def test_a_held_session_keeps_answering_its_token_after_the_memory_dropped_it() -> None:
+    daemon = Daemon()
+    first = daemon.new("a")
+    daemon.new("b")
+    daemon.new("c")  # CAP is 2, so "a" leaves the memory while its shell runs
+    assert daemon.launches == 3
+    assert daemon.new("a") == first
+    assert daemon.launches == 3
