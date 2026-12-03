@@ -46,6 +46,32 @@ def git(root: Path, *args: str) -> str:
     ).stdout
 
 
+def named_plugin_hook(tmp_path_factory: pytest.TempPathFactory, name: str) -> Path:
+    """Return the session-start hook of a plugin copy whose manifest says ``name``.
+
+    The hook deploys commands only under the released name, and the repository
+    holds the dev name between releases and the released name on a release
+    tag, so a test that runs the hook names the state it means.
+    """
+    plugin = tmp_path_factory.mktemp(f"plugin-{name}") / "plugin"
+    shutil.copytree(ROOT / "plugin", plugin)
+    manifest = plugin / ".claude-plugin/plugin.json"
+    data = json.loads(manifest.read_text())
+    data["name"] = name
+    manifest.write_text(json.dumps(data, indent=2) + "\n")
+    return plugin / "hooks/session-start.sh"
+
+
+@pytest.fixture
+def released_hook(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return named_plugin_hook(tmp_path_factory, "lux")
+
+
+@pytest.fixture
+def dev_hook(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return named_plugin_hook(tmp_path_factory, "lux-dev")
+
+
 @pytest.fixture
 def checkout(tmp_path: Path) -> Checkout:
     git(tmp_path, "init", "--quiet")
@@ -55,8 +81,33 @@ def checkout(tmp_path: Path) -> Checkout:
     return Checkout(tmp_path)
 
 
+def test_dev_plugin_deploys_no_commands(
+    checkout: Checkout,
+    dev_hook: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    monkeypatch.chdir(checkout.root)
+    home = tmp_path_factory.mktemp("lux-fake-home")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("PATH", f"{Path(sys.executable).parent}:/usr/bin:/bin")
+    run = subprocess.run(
+        [
+            shutil.which("bash") or "/bin/bash",
+            str(dev_hook),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert run.stdout == run.stderr == ""
+    assert not (home / ".claude/commands").exists()
+    assert git(checkout.root, "status", "--porcelain") == ""
+
+
 def test_default_scope_and_both_startup_states_are_clean(
     checkout: Checkout,
+    released_hook: Path,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path_factory: pytest.TempPathFactory,
 ) -> None:
@@ -68,7 +119,7 @@ def test_default_scope_and_both_startup_states_are_clean(
     off = subprocess.run(
         [
             shutil.which("bash") or "/bin/bash",
-            str(ROOT / "plugin/hooks/session-start.sh"),
+            str(released_hook),
         ],
         capture_output=True,
         text=True,
@@ -94,7 +145,7 @@ def test_default_scope_and_both_startup_states_are_clean(
     subprocess.run(
         [
             shutil.which("bash") or "/bin/bash",
-            str(ROOT / "plugin/hooks/session-start.sh"),
+            str(released_hook),
         ],
         capture_output=True,
         text=True,

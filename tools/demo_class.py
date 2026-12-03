@@ -229,9 +229,12 @@ class DemoClass:
     PLUGIN_PREFIX: ClassVar[str] = "plugin/"
     EXEMPT_PREFIXES: ClassVar[tuple[str, ...]] = ("docs/", "tests/", ".github/")
     BEHAVIOR_PREFIXES: ClassVar[tuple[str, ...]] = ("plugin/", ".github/workflows/")
-    # Root ratchet files: .oo-*, .suppression-* and .layer-* baselines and audits.
+    # Ratchet state: punt-oo-ratchet's baselines, audits and relax file under
+    # .punt-labs/oo-ratchet/, and Lux's own root .layer-* baseline and audit.
     RATCHET_FILE: ClassVar[re.Pattern[str]] = re.compile(
-        r"^\.(oo|suppression|layer)-([\w-]*-)?(baseline\.json|audit\.jsonl)$"
+        r"^(\.punt-labs/oo-ratchet/(oo|coupling|suppression)-"
+        r"(baseline\.json|audit\.jsonl|relax\.json)"
+        r"|\.layer-(baseline\.json|audit\.jsonl))$"
     )
     # A module named for input or clicks decides what input does.
     STEM_WORDS: ClassVar[tuple[str, ...]] = ("click", "input", "interaction")
@@ -298,7 +301,7 @@ class DemoClass:
         return (
             path.endswith(".md")
             or path.startswith(self.EXEMPT_PREFIXES)
-            or ("/" not in path and bool(self.RATCHET_FILE.match(path)))
+            or bool(self.RATCHET_FILE.match(path))
         )
 
     def _ast_reasons(self, path: str) -> list[str]:

@@ -370,6 +370,13 @@
     "max_lcom": 0.0,
     "avg_lcom": 0.0
   },
+  "packages/punt-lux-client/src/punt_lux/kernel/first_report.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 2.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
   "packages/punt-lux-client/src/punt_lux/kernel/home_paths.py": {
     "efferent_coupling": 0.0,
     "public_names": 1.0,
@@ -415,6 +422,13 @@
   "packages/punt-lux-client/src/punt_lux/kernel/peer_connection.py": {
     "efferent_coupling": 0.0,
     "public_names": 3.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "packages/punt-lux-client/src/punt_lux/kernel/peer_process.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
     "avg_lcom": 0.0
@@ -4794,6 +4808,13 @@
     "max_lcom": 0.0,
     "avg_lcom": 0.0
   },
+  "src/punt_lux/display/terminal/hello_refused_error.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
   "src/punt_lux/display/terminal/idling_decision.py": {
     "efferent_coupling": 0.0,
     "public_names": 2.0,
@@ -4843,9 +4864,16 @@
     "max_lcom": 0.0,
     "avg_lcom": 0.0
   },
-  "src/punt_lux/display/terminal/remote.py": {
+  "src/punt_lux/display/terminal/redial_policy.py": {
     "efferent_coupling": 6.0,
-    "public_names": 1.0,
+    "public_names": 4.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.2,
+    "avg_lcom": 0.2
+  },
+  "src/punt_lux/display/terminal/remote.py": {
+    "efferent_coupling": 7.0,
+    "public_names": 2.0,
     "circular_imports": 0.0,
     "max_lcom": 0.376,
     "avg_lcom": 0.376
@@ -6636,8 +6664,8 @@
     "avg_lcom": 0.1
   },
   "src/punt_lux/pty/daemon_exchange.py": {
-    "efferent_coupling": 7.0,
-    "public_names": 5.0,
+    "efferent_coupling": 6.0,
+    "public_names": 6.0,
     "circular_imports": 0.0,
     "max_lcom": 0.5,
     "avg_lcom": 0.5
@@ -6831,6 +6859,13 @@
     "max_lcom": 0.0,
     "avg_lcom": 0.0
   },
+  "src/punt_lux/pty/refusal_log.py": {
+    "efferent_coupling": 3.0,
+    "public_names": 2.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
   "src/punt_lux/pty/repaint_failures.py": {
     "efferent_coupling": 0.0,
     "public_names": 3.0,
@@ -6839,7 +6874,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/pty/server.py": {
-    "efferent_coupling": 5.0,
+    "efferent_coupling": 6.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.333,
@@ -7447,6 +7482,13 @@
     "max_lcom": 0.179,
     "avg_lcom": 0.179
   },
+  "src/punt_lux/terminal/hello_versions.py": {
+    "efferent_coupling": 4.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
   "src/punt_lux/terminal/launcher.py": {
     "efferent_coupling": 1.0,
     "public_names": 1.0,
@@ -7463,6 +7505,13 @@
   },
   "src/punt_lux/terminal/output.py": {
     "efferent_coupling": 3.0,
+    "public_names": 2.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "src/punt_lux/terminal/peer_text.py": {
+    "efferent_coupling": 0.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -7497,7 +7546,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/terminal/transfer.py": {
-    "efferent_coupling": 4.0,
+    "efferent_coupling": 5.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.267,
