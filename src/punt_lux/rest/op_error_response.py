@@ -43,7 +43,7 @@ class OpFailureError(Exception):
         return self.args[3:4] == (True,)
 
     def body(self) -> dict[str, object]:
-        """The JSON body: the reason, the exact code and whether to retry."""
+        """Return the JSON body: the reason, the exact code and whether to retry."""
         return {"detail": self.reason, "code": self.code, "retryable": self.retryable}
 
 
