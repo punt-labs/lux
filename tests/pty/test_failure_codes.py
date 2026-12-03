@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import logging
 import socket
+from typing import Never
 
 import pytest
 
@@ -102,3 +104,38 @@ def test_a_value_error_raised_while_launching_is_a_fault_not_a_bad_request() -> 
 
     reply = failure_of(SessionCore(refuse), NewRequest(2, "x"))
     assert (reply.code, reply.retryable) == ("fault", True)
+
+
+def _session_setup_fails_after_the_fork(
+    monkeypatch: pytest.MonkeyPatch, factory: FakeFactory, *, refuse_cleanup: bool
+) -> None:
+    def fail(*_args: object) -> Never:
+        factory.created[-1].refuse_close = refuse_cleanup
+        raise OSError("session setup failed")
+
+    monkeypatch.setattr("punt_lux.pty.session_birth.TerminalSession", fail)
+
+
+@pytest.mark.parametrize("refuse_cleanup", [False, True])
+def test_a_failure_after_the_fork_is_a_fault_whose_retry_is_refused_anyway(
+    monkeypatch: pytest.MonkeyPatch, refuse_cleanup: bool
+) -> None:
+    factory = FakeFactory()
+    _session_setup_fails_after_the_fork(
+        monkeypatch, factory, refuse_cleanup=refuse_cleanup
+    )
+    reply = failure_of(SessionCore(factory), NewRequest(2, "x", token="a"))
+    assert (reply.code, reply.retryable) == ("fault", False)
+
+
+def test_an_unexpected_error_reaches_the_caller_as_a_fixed_message_and_the_log_keeps_it(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def refuse(_request: NewRequest) -> ProcessPort:
+        raise OSError("fork failed in /Users/someone/private/dir")
+
+    with caplog.at_level(logging.ERROR, logger="punt_lux.pty.operation_failure"):
+        reply = failure_of(SessionCore(refuse), NewRequest(2, "x"))
+    assert "/Users/someone" not in reply.error
+    assert reply.error
+    assert "/Users/someone/private/dir" in caplog.text

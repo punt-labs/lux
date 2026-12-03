@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import logging
+from typing import TYPE_CHECKING, ClassVar
 
 from punt_lux.pty.coded_failure import CodedFailure
 from punt_lux.wire.stream.frames import Frame, FrameKind
@@ -15,6 +16,8 @@ if TYPE_CHECKING:
 
 class OperationFailure:
     """Turn an operation's exception into the reply that names its category."""
+
+    UNEXPECTED: ClassVar[str] = "the terminal daemon failed while serving the request"
 
     @staticmethod
     def categorize(error: Exception) -> tuple[FailureCode, bool]:
@@ -30,7 +33,23 @@ class OperationFailure:
 
     @staticmethod
     def send(peer: Peer, request_id: int, error: Exception) -> None:
-        message = str(error)[:4096] or type(error).__name__
+        """Queue the failure reply for ``error``."""
+        message = OperationFailure._message(request_id, error)
         code, retryable = OperationFailure.categorize(error)
         reply = FailureReply(request_id, message, code, retryable)
         peer.queue(Frame(0, FrameKind.DATA, ReplyCodec.encode(reply)))
+
+    @staticmethod
+    def _message(request_id: int, error: Exception) -> str:
+        """Return the text the caller reads.
+
+        A failure the daemon raised on purpose has text meant for the caller.
+        Any other error may carry paths or internals, so the caller gets a fixed
+        message and the daemon's log gets the error.
+        """
+        if isinstance(error, CodedFailure):
+            return str(error)[:4096]
+        logging.getLogger(__name__).error(
+            "terminal request %d failed", request_id, exc_info=error
+        )
+        return OperationFailure.UNEXPECTED

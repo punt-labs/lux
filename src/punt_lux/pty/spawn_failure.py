@@ -10,12 +10,14 @@ if TYPE_CHECKING:
 
 
 class ProcessLeftBehindError(RuntimeError):
-    """The process forked, setup then failed, and cleanup could not end it.
+    """The process forked and no session was ever recorded for it.
 
-    The process may still be running, so a retry that launched another shell
-    would start a second one: the failure is a ``fault`` that is not retryable.
+    Setup failed after the fork, and cleanup may have failed too, so the process
+    may still be running. A retry would start a second shell or be refused by the
+    token that holds the first: the failure is a ``fault`` that is not retryable.
     The pid is ``args[0]``, the cause ``args[1]`` and the process itself
-    ``args[2]``, so the daemon can keep trying to end it.
+    ``args[2]``, so the daemon can keep trying to end it. The text a caller reads
+    names the pid only; the cause stays in the daemon's log.
     """
 
     @property
@@ -33,8 +35,10 @@ class ProcessLeftBehindError(RuntimeError):
         """The reply category and whether the same request may be retried."""
         return "fault", False
 
+    @property
+    def cause(self) -> str:
+        """Why setup or cleanup failed; for the daemon's log, not for callers."""
+        return str(self.args[1])
+
     def __str__(self) -> str:
-        return (
-            f"process {self.pid} may still be running after a failed start: "
-            f"{self.args[1]}"
-        )
+        return f"process {self.pid} started but its session was never recorded"

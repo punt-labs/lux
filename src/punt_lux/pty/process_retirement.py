@@ -38,7 +38,7 @@ class ProcessRetirement:
 
         It counts against the session limit until it is gone.
         """
-        logger.error("terminal %s: %s", name, left)
+        logger.error("terminal %s: %s (%s)", name, left, left.cause)
         self._processes[name] = left.process
 
     def forget(self, name: str) -> None:

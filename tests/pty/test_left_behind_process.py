@@ -36,11 +36,10 @@ def left_behind_core(limit: int = 16) -> tuple[SessionCore, LeftBehindFactory]:
     return core, factory
 
 
-def test_the_message_names_the_process_and_the_cause() -> None:
+def test_the_message_names_the_process_and_keeps_the_cause_for_the_log() -> None:
     error = ProcessLeftBehindError(4242, "cleanup timed out", FakeProcess(pid=4242))
-    assert str(error) == (
-        "process 4242 may still be running after a failed start: cleanup timed out"
-    )
+    assert str(error) == "process 4242 started but its session was never recorded"
+    assert error.cause == "cleanup timed out"
 
 
 def test_the_failure_is_logged_with_the_pid(
@@ -48,7 +47,9 @@ def test_the_failure_is_logged_with_the_pid(
 ) -> None:
     with caplog.at_level(logging.ERROR, logger="punt_lux.pty.session_birth"):
         left_behind_core()
-    assert "4242" in " ".join(r.getMessage() for r in caplog.records)
+    logged = " ".join(r.getMessage() for r in caplog.records)
+    assert "4242" in logged
+    assert "cleanup timed out" in logged
 
 
 def test_the_process_counts_against_the_session_limit() -> None:
