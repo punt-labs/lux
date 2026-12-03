@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-02
+
 ### Changed
 
 - Upgrade the quality-gate dev dependency to `punt-oo-ratchet==0.9.1`, which requires openai 3.62 or newer. The

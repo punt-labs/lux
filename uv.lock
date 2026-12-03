@@ -1587,7 +1587,7 @@ wheels = [
 
 [[package]]
 name = "punt-lux"
-version = "0.34.0"
+version = "0.35.0"
 source = { editable = "." }
 dependencies = [
     { name = "authlib" },
@@ -1703,7 +1703,7 @@ docs = [
 
 [[package]]
 name = "punt-lux-client"
-version = "0.34.0"
+version = "0.35.0"
 source = { editable = "packages/punt-lux-client" }
 dependencies = [
     { name = "punt-observe" },
@@ -1751,7 +1751,7 @@ wheels = [
 
 [[package]]
 name = "punt-service"
-version = "0.34.0"
+version = "0.35.0"
 source = { editable = "packages/punt-service" }
 
 [[package]]
