@@ -17,7 +17,11 @@ pytest.importorskip("pyghostty")
 from punt_lux.pty.core import SessionCore
 from punt_lux.pty.new_tokens import NewTokens
 from punt_lux.pty.process_port import ProcessPort
-from punt_lux.pty.session_refusal import SessionNotFoundError, SessionRejectedError
+from punt_lux.pty.session_refusal import (
+    SessionError,
+    SessionNotFoundError,
+    SessionRejectedError,
+)
 from punt_lux.pty.session_roster import SessionRoster
 from punt_lux.pty.spawn_failure import ProcessLeftBehindError
 from punt_lux.pty.viewers import ViewerBindings
@@ -128,7 +132,7 @@ def test_nt4_a_repeat_whose_session_was_never_recorded_is_rejected(
 ) -> None:
     daemon = Daemon()
     break_session_setup(monkeypatch)
-    with pytest.raises(OSError, match="session setup failed"):
+    with pytest.raises(ProcessLeftBehindError, match="never recorded"):
         daemon.new("a")
     with pytest.raises(
         SessionRejectedError, match=r"token 'a' already started process 123"
@@ -201,7 +205,7 @@ def test_nt9_a_setup_failure_after_the_fork_keeps_the_entry_and_refuses_the_retr
 ) -> None:
     daemon = Daemon()
     break_session_setup(monkeypatch)
-    with pytest.raises(OSError, match="session setup failed"):
+    with pytest.raises(ProcessLeftBehindError, match="never recorded"):
         daemon.new("a")
     for _ in range(2):
         with pytest.raises(SessionRejectedError, match="never recorded"):
@@ -357,4 +361,17 @@ def test_a_dropped_token_repeated_for_a_different_request_is_rejected() -> None:
     daemon.new("c")
     with pytest.raises(SessionRejectedError, match="different request"):
         daemon.new("a", label="other")
+    assert daemon.launches == 3
+
+
+def test_a_token_whose_shell_is_still_being_ended_never_starts_a_second_one() -> None:
+    daemon = Daemon()
+    first = daemon.new("a")
+    daemon.factory.created[0].reaped = False  # the shell outlives its kill
+    daemon.roster.kill(first)
+    assert not daemon.core.holds(first)
+    daemon.new("b")
+    daemon.new("c")  # CAP is 2, so "a" leaves the memory while its shell is held
+    with pytest.raises(SessionError, match="still being ended"):
+        daemon.new("a")
     assert daemon.launches == 3

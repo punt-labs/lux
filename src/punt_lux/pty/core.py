@@ -5,9 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.pty.fault import SessionFault
-from punt_lux.pty.launch_record import LaunchRecord
 from punt_lux.pty.live_sessions import LiveSessions
-from punt_lux.pty.new_tokens import NewTokens
 from punt_lux.pty.process_factory import ProcessCreator, ProcessFactory
 from punt_lux.pty.process_retirement import ProcessRetirement
 from punt_lux.pty.session_birth import SessionBirth
@@ -16,6 +14,7 @@ from punt_lux.pty.session_refusal import (
     SessionNotFoundError,
     UnknownSessionError,
 )
+from punt_lux.pty.token_ledger import TokenLedger
 
 if TYPE_CHECKING:
     from punt_lux.pty.session import TerminalSession
@@ -29,8 +28,7 @@ class SessionCore:
     _live: LiveSessions
     _pending: ProcessRetirement
     _birth: SessionBirth
-    _tokens: NewTokens
-    _record: LaunchRecord
+    _ledger: TokenLedger
     _limit: int
 
     def __new__(
@@ -46,8 +44,7 @@ class SessionCore:
         self._live = LiveSessions()
         self._pending = ProcessRetirement()
         self._birth = SessionBirth(factory, self._pending)
-        self._tokens = NewTokens(token_cap)
-        self._record = LaunchRecord()
+        self._ledger = TokenLedger(token_cap)
         self._limit = limit
         return self
 
@@ -55,16 +52,10 @@ class SessionCore:
         """Return the terminal ``request``'s token already started, if it did.
 
         Raises:
-            SessionRejectedError: The token started a process with no session.
+            SessionRejectedError: The token started a different request, or a
+                process that never became a recorded session.
         """
-        original = self._tokens.repeat(request)
-        # The memory ages out entries; a shell that still runs keeps its token.
-        name = (
-            str(original["session"]) if original else self._record.session_of(request)
-        )
-        if name is not None and name in self._live:
-            return self.get(name).describe()
-        return original
+        return self._ledger.repeat(request, self._live, self._pending)
 
     def create(self, request: NewRequest) -> TerminalSession:
         """Start a new session under a fresh id and a unique label."""
@@ -72,14 +63,14 @@ class SessionCore:
             raise SessionError("terminal session limit reached")
         spec = self._live.spec(request)
         try:
-            session = self._birth.start(spec, self._tokens.admit(request))
+            session = self._birth.start(spec, self._ledger.admit(request))
         except Exception:
             if self._pending.contains(spec.name):
                 # A process the start could not end: name its token for shutdown.
-                self._record.remember(spec.name, request, self._held_names())
+                self._ledger.remember(spec.name, request, self._held_names())
             raise
         self._live.add(session)
-        self._record.remember(session.name, request, self._held_names())
+        self._ledger.remember(session.name, request, self._held_names())
         return session
 
     def _held_names(self) -> set[str]:
@@ -157,6 +148,6 @@ class SessionCore:
         failures.extend(self._pending.close())
         survivors = self._pending.survivors()
         survivors.update({session.name: session.pid for session in self._live})
-        self._record.log_survivors(survivors)
+        self._ledger.log_survivors(survivors)
         if failures:
             raise ExceptionGroup("terminal session shutdown failed", failures)

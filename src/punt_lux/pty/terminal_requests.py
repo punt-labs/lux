@@ -16,7 +16,7 @@ the daemon, not this helper, decides which launchers exist.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, ClassVar, Self
+from typing import TYPE_CHECKING, Self
 
 from punt_lux.client.request_server import RequestRefusedError
 from punt_lux.pty.daemon_exchange import (
@@ -24,9 +24,7 @@ from punt_lux.pty.daemon_exchange import (
     RetryableRefusalError,
     SessionRefusedError,
 )
-from punt_lux.wire.stream.control_fields import ControlError
-from punt_lux.wire.stream.new_request import NewRequest
-from punt_lux.wire.stream.session_requests import KillRequest, ListRequest
+from punt_lux.pty.relayed_request import RelayedRequest
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -35,23 +33,9 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-_REQUEST_ID = 2  # the daemon exchange is one hello (id 1) and one request
-_ECHO_LIMIT = 64  # a caller's field or operation name, echoed in a refusal
-
-
-def _echo(text: str) -> str:
-    """Return ``text`` escaped to one printable line and cut to the echo limit."""
-    return ascii(text)[:_ECHO_LIMIT]
-
 
 class TerminalRequests:
     """Answer ``terminal`` requests by asking the local daemon."""
-
-    SERVICE: ClassVar[str] = "terminal"
-    NEW_FIELDS: ClassVar[frozenset[str]] = frozenset(
-        {"label", "launcher", "token", "cols", "rows"}
-    )
-    KILL_FIELDS: ClassVar[frozenset[str]] = frozenset({"session"})
 
     _exchange: DaemonExchange
 
@@ -69,73 +53,32 @@ class TerminalRequests:
             RequestRefusedError: The request is not ours or not valid, the daemon
                 refused it (with its own code), or the daemon could not be reached.
         """
-        if service != self.SERVICE:
-            raise RequestRefusedError(
-                "not_found",
-                f"this helper does not serve {_echo(service)}",
-            )
-        request = self._request(operation, payload)
+        request = RelayedRequest(service, operation, payload).control_request()
         return self._ask(request)
-
-    def _request(self, operation: str, payload: Mapping[str, object]) -> ControlRequest:
-        try:
-            if operation == "new":
-                return self._new(payload)
-            if operation == "ls":
-                self._allow("ls", payload, frozenset())
-                return ListRequest(_REQUEST_ID)
-            if operation == "kill":
-                self._allow("kill", payload, self.KILL_FIELDS)
-                return KillRequest.from_dict(
-                    {"id": _REQUEST_ID, "op": "kill", "session": payload.get("session")}
-                )
-        except ControlError as error:
-            raise RequestRefusedError("invalid_request", str(error)) from error
-        raise RequestRefusedError(
-            "not_found",
-            f"terminal does not serve the operation {_echo(operation)}",
-        )
-
-    def _new(self, payload: Mapping[str, object]) -> NewRequest:
-        self._allow("new", payload, self.NEW_FIELDS)
-        if not payload.get("token"):
-            # A relay that times out is retried, and only a token makes the retry
-            # return the first terminal instead of starting a second shell.
-            raise ControlError("new: a retry token is required")
-        defaults: dict[str, object] = {
-            "id": _REQUEST_ID,
-            "op": "new",
-            "label": "",
-            "launcher": "",
-            "cols": 80,
-            "rows": 24,
-        }
-        return NewRequest.from_dict(defaults | dict(payload))
-
-    @staticmethod
-    def _allow(
-        operation: str, payload: Mapping[str, object], allowed: frozenset[str]
-    ) -> None:
-        """Refuse any field outside ``allowed``, echoing the names only in bounds."""
-        unknown = sorted(set(payload) - allowed)
-        if unknown:
-            raise ControlError(
-                f"{operation}: unexpected fields {_echo(', '.join(map(str, unknown)))}"
-            )
 
     def _ask(self, request: ControlRequest) -> Mapping[str, object]:
         try:
             return self._exchange.ask(request).result
         except SessionRefusedError as refusal:
-            raise RequestRefusedError.coded(
-                refusal.code,
-                str(refusal),
-                retryable=isinstance(refusal, RetryableRefusalError),
-            ) from refusal
+            raise self._relayed(refusal) from refusal
         except OSError as error:
-            logger.warning("terminal request could not reach luxd-pty: %s", error)
-            raise RequestRefusedError.coded(
-                "fault",
-                f"luxd-pty could not be reached: {type(error).__name__}",
-                retryable=True,
-            ) from error
+            raise self._unreachable(error) from error
+
+    @staticmethod
+    def _relayed(refusal: SessionRefusedError) -> RequestRefusedError:
+        """Return the daemon's refusal with its own code and retry decision."""
+        return RequestRefusedError.coded(
+            refusal.code,
+            str(refusal),
+            retryable=isinstance(refusal, RetryableRefusalError),
+        )
+
+    @staticmethod
+    def _unreachable(error: OSError) -> RequestRefusedError:
+        """Return the fault for a daemon that could not be reached."""
+        logger.warning("terminal request could not reach luxd-pty: %s", error)
+        return RequestRefusedError.coded(
+            "fault",
+            f"luxd-pty could not be reached: {type(error).__name__}",
+            retryable=True,
+        )

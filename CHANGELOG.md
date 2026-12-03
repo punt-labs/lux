@@ -5,8 +5,9 @@
 ### Added
 
 - The terminal helper serves the `terminal` service to the Hub: it registers the
-  service after every handshake (retrying a refusal for a few seconds, because a
-  reconnect can arrive before the Hub frees the old registration) and answers the
+  service after every handshake, in the background (the Hub marks a key still held
+  by the old connection retryable, and the helper retries it at a capped back-off
+  while the connection lives; any other refusal is reported once) and answers the
   relayed `new`, `ls` and `kill` requests by asking its own daemon. A request
   carrying a field the operation does not take is refused before the daemon is
   asked, and a relayed `new` must carry a retry token.
@@ -34,7 +35,11 @@
   (`retryable`), in the listen leg's refusal frame, in an operation error and in
   the REST error body, which now always carries `"retryable": true|false`.
   Provider refusal text reaches every door as one escaped line of at most 256
-  characters.
+  characters; zero-width, bidirectional, tag, private-use and unassigned
+  characters are escaped. A daemon failure that was not raised on purpose reaches
+  the caller as a fixed message, and the daemon logs the error. A launch that
+  failed after its process forked is not retryable: the retry token holds the
+  process.
 - A service key is held by the leg that registered it: a second client that
   declares the same identity is refused until the first leg ends.
 - Menu and session names also refuse format characters (such as bidirectional
