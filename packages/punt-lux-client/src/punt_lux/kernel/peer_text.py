@@ -8,9 +8,10 @@ from dataclasses import dataclass
 
 DEFAULT_LIMIT = 64
 _CUT_MARK = "..."
-# Controls that reorder or hide the text around them: embeddings, overrides,
-# isolates, marks, and the Arabic letter mark.
-_BIDI_CONTROLS = frozenset("؜‎‏‪‫‬‭‮") | (frozenset("⁦⁧⁨⁩"))
+# Categories shown as nothing, or that move or split the text around them:
+# controls, format characters (zero-width, bidirectional, tag), separators,
+# surrogates, private use and unassigned code points.
+_HIDDEN = frozenset({"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"})
 
 _Escape = Callable[[str], str]
 
@@ -34,8 +35,9 @@ class PeerText:
     def line(self, limit: int) -> str:
         """Return the text as free text on one line, at most ``limit`` long.
 
-        Only characters that can split or forge a record are escaped: controls,
-        line and paragraph separators, and bidirectional controls. Quotes and
+        Only characters that can split, forge or hide text are escaped: controls,
+        format characters such as zero-width and bidirectional marks, separators,
+        surrogates, private use and unassigned code points. Quotes and
         backslashes stay as they are, so text that already holds quoted fields
         reads as written.
         """
@@ -61,7 +63,6 @@ class PeerText:
 
     @staticmethod
     def _line_piece(char: str) -> str:
-        splits = unicodedata.category(char) in {"Cc", "Zl", "Zp"}
-        if splits or char in _BIDI_CONTROLS:
+        if unicodedata.category(char) in _HIDDEN:
             return char.encode("unicode_escape").decode("ascii")
         return char

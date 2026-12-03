@@ -93,6 +93,7 @@ class ServiceOperations:
                 code="rejected",
                 reason=f"another client already serves {request.service!r} here; "
                 "it is released when that client disconnects or its lease lapses",
+                retryable=True,
             )
         if outcome == "superseded":
             return OpError(
@@ -138,7 +139,9 @@ class ServiceOperations:
             call = leg.relay(request.service, request.operation, request.payload)
         except ProviderBusyError:
             return OpError(
-                code="rejected", reason=f"provider busy: {self._described(key)}"
+                code="rejected",
+                reason=f"provider busy: {self._described(key)}",
+                retryable=True,
             )
         return self._result_of(call.wait(), key)
 
@@ -171,9 +174,12 @@ class ServiceOperations:
             return OpError(
                 code="provider_lost",
                 reason=f"{self._described(key)} was lost before it answered",
+                retryable=True,
             )
         return OpError(
-            code="timeout", reason=f"{self._described(key)} did not answer in time"
+            code="timeout",
+            reason=f"{self._described(key)} did not answer in time",
+            retryable=True,
         )
 
     @staticmethod

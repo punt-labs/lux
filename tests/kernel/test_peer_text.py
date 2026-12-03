@@ -53,3 +53,23 @@ def test_line_cut_ends_in_an_ascii_mark_inside_the_limit() -> None:
     shown = PeerText("z" * 500).line(300)
     assert len(shown) == 300
     assert shown.endswith("...")
+
+
+@pytest.mark.parametrize(
+    "char",
+    [
+        "\U000e0049",  # tag character, invisible
+        "\u200b",  # zero-width space
+        "\u2060",  # word joiner
+        "\ufeff",  # byte order mark
+        "\ue000",  # private use
+        "\u0378",  # unassigned
+        "\ud800",  # lone surrogate
+    ],
+)
+def test_line_escapes_invisible_characters_a_peer_could_hide_text_in(
+    char: str,
+) -> None:
+    shown = PeerText(f"a{char}b").line(300)
+    assert char not in shown
+    assert shown.startswith("a\\")

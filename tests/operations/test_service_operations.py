@@ -151,6 +151,7 @@ def test_claiming_a_held_key_is_rejected() -> None:
 
     assert isinstance(result, OpError)
     assert result.code == "rejected"
+    assert result.retryable
 
 
 def test_a_reply_is_the_relayed_payload() -> None:
@@ -225,6 +226,7 @@ def test_a_provider_that_never_answers_is_a_timeout_naming_it() -> None:
 
     assert isinstance(result, OpError)
     assert result.code == "timeout"
+    assert result.retryable
     assert "terminal" in result.reason
     assert _HOST in result.reason
 
@@ -247,6 +249,7 @@ def test_a_provider_whose_session_ends_first_is_provider_lost() -> None:
     outcome = result[0]
     assert isinstance(outcome, OpError)
     assert outcome.code == "provider_lost"
+    assert outcome.retryable
 
 
 def test_no_provider_is_unavailable_and_names_the_hosts_that_answer() -> None:
@@ -284,4 +287,5 @@ def test_a_busy_provider_is_rejected_and_nothing_is_sent() -> None:
 
     assert isinstance(result, OpError)
     assert result.code == "rejected"
+    assert result.retryable
     assert "busy" in result.reason
