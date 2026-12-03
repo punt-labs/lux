@@ -25,6 +25,8 @@ from punt_lux.wire.model.messages.wire_vocabulary import DISPLAY_VOCABULARY
 
 logger = logging.getLogger(__name__)
 
+_MAX_PID = 2**31 - 1
+
 # connect() timeout — generous, since a live-but-overloaded owner's accept can lag.
 _PROBE_TIMEOUT = 1.0
 # Short READY read — connect-success already proves ACCEPTING; _await_ready polls.
@@ -133,10 +135,8 @@ class DisplayPaths:
 
     def _pid_hint(self) -> str:
         """Return ``' (pid N)'`` from the pid file, or ``' (pid unknown)'``."""
-        try:
-            return f" (pid {int(self.pid_path.read_text().strip())})"
-        except (OSError, ValueError):
-            return " (pid unknown)"
+        pid = self._read_pid(self.pid_path)
+        return " (pid unknown)" if pid is None else f" (pid {pid})"
 
     # -- spawn --------------------------------------------------------------
 
@@ -258,14 +258,43 @@ class DisplayPaths:
         return SocketOwner(self._socket_path).pid()
 
     def _clear_dead_files(self) -> None:
-        """Unlink the dead display's socket (or stale file/symlink) and PID file."""
+        """Unlink the dead display's socket-path entry and PID file.
+
+        Each removal logs only what the code observed: something existed at the
+        socket path (or at the pid path when the socket path held nothing), and
+        the pid file recorded this pid when a pid could be parsed. It does not
+        say what kind of entry was removed, whether anything refused a
+        connection, or whether the recorded process exists; the pid is never
+        signalled.
+        """
         if self.is_running():
-            return  # a live owner bound the socket after confirm-dead — leave it
+            return  # a live owner bound the socket after confirm-dead
+        pid = self._read_pid(self.pid_path)
+        recorded = "" if pid is None else f" (pid file recorded pid={pid})"
         if os.path.lexists(self._socket_path) and not self._socket_path.is_dir():
             # clear a leftover file or broken symlink too — it blocks a fresh bind()
-            logger.warning("removing dead display socket %s", self._socket_path)
+            logger.warning(
+                "removing stale entry at Display socket path %s%s",
+                self._socket_path,
+                recorded,
+            )
             self._socket_path.unlink(missing_ok=True)
+        elif os.path.lexists(self.pid_path):
+            logger.warning(
+                "removing stale Display pid file %s%s", self.pid_path, recorded
+            )
         self.remove_pid()
+
+    @staticmethod
+    def _read_pid(path: Path) -> int | None:
+        """Return the pid the pid file records, or ``None`` for no usable pid."""
+        # None is the contract: absent, unreadable, non-integer and out-of-range
+        # all mean "no usable pid", and callers act the same on each.
+        try:
+            pid = int(path.read_text().strip())
+        except (OSError, ValueError):
+            return None
+        return pid if 1 <= pid <= _MAX_PID else None
 
     def _terminate(self, pid: int, timeout: float) -> None:
         """Terminate *pid* (SIGTERM→SIGKILL), confirming death; raise if it survives.

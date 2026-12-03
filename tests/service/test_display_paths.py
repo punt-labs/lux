@@ -454,6 +454,170 @@ class TestCleanupStale:
         assert not path.exists()
         assert not dp.pid_path.exists()
 
+    def test_removal_line_states_the_recorded_pid_as_a_fact(
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        path = short_socket()
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.bind(str(path))
+        s.close()
+        dp = DisplayPaths(path)
+        dp.pid_path.write_text("999999999")
+        with caplog.at_level("WARNING", logger="punt_lux.service.display_paths"):
+            dp.cleanup_stale()
+        assert (
+            f"removing stale entry at Display socket path {path} "
+            "(pid file recorded pid=999999999)"
+        ) in caplog.text
+
+    @pytest.mark.parametrize("pid_text", ["999999999", None])
+    def test_removal_line_never_claims_what_it_cannot_know(
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
+        pid_text: str | None,
+    ) -> None:
+        # The entry's kind, whether anything refused a connection, and whether the
+        # recorded pid is alive, ended or reused are all unknown here.
+        path = short_socket()
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.bind(str(path))
+        s.close()
+        dp = DisplayPaths(path)
+        if pid_text is not None:
+            dp.pid_path.write_text(pid_text)
+        with caplog.at_level("DEBUG", logger="punt_lux.service.display_paths"):
+            dp.cleanup_stale()
+        for claim in ("refused", "non-socket", "held no valid pid", "alive", "ended"):
+            assert claim not in caplog.text
+
+    def test_never_signals_a_pid_read_from_the_pid_file(
+        self, short_socket: Callable[[], Path]
+    ) -> None:
+        path = short_socket()
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.bind(str(path))
+        s.close()
+        dp = DisplayPaths(path)
+        dp.pid_path.write_text(str(os.getpid()))
+        with patch("punt_lux.service.display_paths.os.kill") as kill:
+            dp.cleanup_stale()
+        kill.assert_not_called()
+
+    def test_an_out_of_range_pid_does_not_block_cleanup(
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        path = short_socket()
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.bind(str(path))
+        s.close()
+        dp = DisplayPaths(path)
+        dp.pid_path.write_text("99999999999")
+        with caplog.at_level("WARNING", logger="punt_lux.service.display_paths"):
+            dp.cleanup_stale()
+        assert not path.exists()
+        assert not dp.pid_path.exists()
+        assert f"removing stale entry at Display socket path {path}" in caplog.text
+        assert "pid file recorded" not in caplog.text
+
+    def test_a_regular_file_at_the_socket_path_is_a_stale_entry(
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        path = short_socket()
+        path.write_text("leftover")
+        with caplog.at_level("WARNING", logger="punt_lux.service.display_paths"):
+            DisplayPaths(path).cleanup_stale()
+        assert not path.exists()
+        assert f"removing stale entry at Display socket path {path}" in caplog.text
+        assert "non-socket" not in caplog.text
+        assert "refused" not in caplog.text
+
+    def test_an_invalid_pid_file_with_no_socket_is_logged(
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        dp = DisplayPaths(short_socket())
+        dp.pid_path.write_text("garbage")
+        with caplog.at_level("WARNING", logger="punt_lux.service.display_paths"):
+            dp.cleanup_stale()
+        assert not dp.pid_path.exists()
+        assert f"removing stale Display pid file {dp.pid_path}" in caplog.text
+        assert "pid file recorded" not in caplog.text
+        assert "held no valid pid" not in caplog.text
+
+    @pytest.mark.skipif(
+        os.geteuid() == 0, reason="root reads a mode-000 file, so it is not unreadable"
+    )
+    def test_an_unreadable_pid_file_logs_no_pid_and_does_not_raise(
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        dp = DisplayPaths(short_socket())
+        dp.pid_path.write_text("4242")
+        dp.pid_path.chmod(0o000)
+        with caplog.at_level("WARNING", logger="punt_lux.service.display_paths"):
+            dp.cleanup_stale()
+        assert not dp.pid_path.exists()
+        assert f"removing stale Display pid file {dp.pid_path}" in caplog.text
+        assert "pid=" not in caplog.text
+        assert "pid file recorded" not in caplog.text
+
+    def test_the_spawn_path_names_the_pid_it_clears(
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        path = short_socket()
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.bind(str(path))
+        s.close()
+        dp = DisplayPaths(path)
+        dp.pid_path.write_text("999999999")
+        with (
+            patch.object(DisplayPaths, "_spawn"),
+            patch.object(DisplayPaths, "_await_ready", return_value=path),
+            caplog.at_level("WARNING", logger="punt_lux.service.display_paths"),
+        ):
+            dp.ensure(timeout=1.0)
+        assert "pid file recorded pid=999999999" in caplog.text
+
+    def test_a_dead_socket_without_a_pid_file_is_still_logged(
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        path = short_socket()
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.bind(str(path))
+        s.close()
+        with caplog.at_level("WARNING", logger="punt_lux.service.display_paths"):
+            DisplayPaths(path).cleanup_stale()
+        assert f"removing stale entry at Display socket path {path}" in caplog.text
+        assert "pid file" not in caplog.text
+
+    def test_logs_a_stale_pid_file_that_has_no_socket(
+        self,
+        short_socket: Callable[[], Path],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        dp = DisplayPaths(short_socket())
+        dp.pid_path.write_text("999999999")
+        with caplog.at_level("WARNING", logger="punt_lux.service.display_paths"):
+            dp.cleanup_stale()
+        assert (
+            f"removing stale Display pid file {dp.pid_path} "
+            "(pid file recorded pid=999999999)"
+        ) in caplog.text
+        assert not dp.pid_path.exists()
+
     def test_preserves_live_socket(self, short_socket: Callable[[], Path]) -> None:
         """A live display's socket and PID file are never removed."""
         path = short_socket()

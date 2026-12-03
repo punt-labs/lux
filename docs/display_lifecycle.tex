@@ -60,7 +60,7 @@ defect fixed on branch \texttt{fix/lux-h29e-bind-race}.
 
 This document models the lifecycle as a finite state machine over a small
 fixed set of agents, so that ProB can enumerate every interleaving and
-either confirm the five invariants or produce the exact offending trace.
+either confirm the ten invariants or produce the exact offending trace.
 
 % ============================================================
 \section{Basic Types}
@@ -109,7 +109,34 @@ for a reaper mid-teardown.
 \section{State}
 % ============================================================
 
-The state is flat: one schema, five components.  Its predicate carries
+The supervisor's view of the display process is a separate schema,
+\texttt{Supervision}, included in \texttt{Sys}.  Operations that do not
+stop the display include \texttt{\textbackslash Xi Supervision} and so leave
+it unchanged; the stop operations of Section~\ref{sec:stop} change it.
+
+\begin{zed}
+  STOPCAUSE ::= nostop | sigtermStop | quitStop \\
+  EXITCODE ::= noexit | exitok | exitfail \\
+  RESTARTS ::= neverRestarted | hasRestarted
+\end{zed}
+
+\texttt{sigtermStop} is a stop by SIGTERM from outside, either the Hub's
+reaper replacing an unresponsive Display or any other sender; \texttt{quitStop} is the operator's
+Quit.  \texttt{exitok} is exit status~0 and \texttt{exitfail} is any
+nonzero status or death by a signal.  \texttt{hasRestarted} records that the
+supervisor has launched a replacement at least once; only \texttt{Restart}
+sets it.  \texttt{retired} names agents the operator quit: nothing but an
+explicit operator launch brings one back.
+
+\begin{schema}{Supervision}
+  stopCause : STOPCAUSE \\
+  exitCode : EXITCODE \\
+  restarts : RESTARTS \\
+  retired : \power AGENT \\
+  failed : \power AGENT
+\end{schema}
+
+The state is flat: one schema, ten components.  Its predicate carries
 only \emph{structural} invariants --- cardinality bounds on the locks and
 owner, and the correspondence between the path's status and whether it
 has an owner.  These hold in every design, correct or buggy, so they act
@@ -118,6 +145,7 @@ safety properties (Section~\ref{sec:inv}) are deliberately \emph{absent}
 here, so that a violating state remains reachable and ProB can find it.
 
 \begin{schema}{Sys}
+  Supervision \\
   socketStatus : SOCKSTATUS \\
   owner : \power AGENT \\
   spawnLock : \power AGENT \\
@@ -149,7 +177,12 @@ empty set stand for ``none'' without an extra sentinel value.
   owner' = \emptyset \\
   spawnLock' = \emptyset \\
   bindLock' = \emptyset \\
-  phase' = (\lambda a : AGENT @ idle)
+  phase' = (\lambda a : AGENT @ idle) \\
+  stopCause' = nostop \\
+  exitCode' = noexit \\
+  restarts' = neverRestarted \\
+  retired' = \emptyset \\
+  failed' = \emptyset
 \end{schema}
 
 A single initial state: no file, no locks held, every agent idle.
@@ -170,6 +203,7 @@ guards, and is the syntactic reason no cyclic wait can form.
 
 \begin{schema}{AcquireBindLock}
   \Delta Sys \\
+  \Xi Supervision \\
   a? : AGENT
 \where
   phase~a? = idle \\
@@ -184,6 +218,7 @@ guards, and is the syntactic reason no cyclic wait can form.
 
 \begin{schema}{ReleaseBindLock}
   \Delta Sys \\
+  \Xi Supervision \\
   a? : AGENT
 \where
   a? \in bindLock \\
@@ -200,6 +235,7 @@ agent has bound and listened, and now becomes the running display.
 
 \begin{schema}{AcquireSpawnLock}
   \Delta Sys \\
+  \Xi Supervision \\
   a? : AGENT
 \where
   phase~a? = idle \\
@@ -214,6 +250,7 @@ agent has bound and listened, and now becomes the running display.
 
 \begin{schema}{ReleaseSpawnLock}
   \Delta Sys \\
+  \Xi Supervision \\
   a? : AGENT
 \where
   a? \in spawnLock \\
@@ -242,6 +279,7 @@ must close.
 
 \begin{schema}{Probe}
   \Delta Sys \\
+  \Xi Supervision \\
   a? : AGENT
 \where
   a? \in bindLock \\
@@ -261,6 +299,7 @@ a live (\texttt{slistening}) socket.  A probing agent never owns the path
 
 \begin{schema}{CleanupStale}
   \Delta Sys \\
+  \Xi Supervision \\
   a? : AGENT
 \where
   a? \in bindLock \\
@@ -281,6 +320,7 @@ buggy variant it fires, and that is precisely the two-winner defect.
 
 \begin{schema}{Bind}
   \Delta Sys \\
+  \Xi Supervision \\
   a? : AGENT
 \where
   a? \in bindLock \\
@@ -298,6 +338,7 @@ concurrent binder that finds the path already taken loses the race:
 
 \begin{schema}{BindFail}
   \Delta Sys \\
+  \Xi Supervision \\
   a? : AGENT
 \where
   a? \in bindLock \\
@@ -318,6 +359,7 @@ an orphaned descriptor and the path's status is unchanged.
 
 \begin{schema}{Listen}
   \Delta Sys \\
+  \Xi Supervision \\
   a? : AGENT
 \where
   a? \in bindLock \\
@@ -334,6 +376,7 @@ An agent that probed a \emph{live} path concedes without binding:
 
 \begin{schema}{LoseRaceLive}
   \Delta Sys \\
+  \Xi Supervision \\
   a? : AGENT
 \where
   a? \in bindLock \\
@@ -350,6 +393,7 @@ A lost racer exits, changing nothing but its own phase:
 
 \begin{schema}{Exit}
   \Delta Sys \\
+  \Xi Supervision \\
   a? : AGENT
 \where
   phase~a? = lostRace \\
@@ -365,7 +409,8 @@ A lost racer exits, changing nothing but its own phase:
 % ============================================================
 
 An owner may crash, leaving a stale file.  Killing the process releases
-any lock it held:
+any lock it held.  A crash is a failure exit, so the supervisor relaunches
+the agent, and only \texttt{Restart} does that:
 
 \begin{schema}{Crash}
   \Delta Sys \\
@@ -373,15 +418,25 @@ any lock it held:
 \where
   a? \in owner \\
   phase~a? \in \{ listening, serving \} \\
+  stopCause = nostop \\
+  exitCode = noexit \\
   socketStatus' = sstale \\
   owner' = \emptyset \\
   phase' = phase \oplus \{ a? \mapsto exited \} \\
   bindLock' = bindLock \setminus \{ a? \} \\
-  spawnLock' = spawnLock
+  spawnLock' = spawnLock \\
+  stopCause' = nostop \\
+  exitCode' = exitfail \\
+  restarts' = restarts \\
+  retired' = retired \\
+  failed' = \{ a? \}
 \end{schema}
 
 A reaper terminates the live owner under the spawn lock, then clears the
-files.  The file-clearing step needs the bind lock free (it mirrors
+files.  This is the Hub's own stop of an unresponsive Display, so the
+terminated owner is a SIGTERM stop: its failure exit is recorded for the
+supervisor, whose \texttt{Restart} may then run while the reaper still holds
+the spawn lock.  The file-clearing step needs the bind lock free (it mirrors
 \texttt{reap}'s \texttt{\_clear\_dead\_files\_locked}), so a concurrent
 binder is never unlinked mid-bind:
 
@@ -390,6 +445,8 @@ binder is never unlinked mid-bind:
   a? : AGENT
 \where
   a? \in spawnLock \\
+  stopCause = nostop \\
+  exitCode = noexit \\
   phase~a? = hasSpawn \\
   socketStatus = slistening \\
   bindLock = \emptyset \\
@@ -399,7 +456,12 @@ binder is never unlinked mid-bind:
   socketStatus' = sabsent \\
   owner' = \emptyset \\
   spawnLock' = spawnLock \\
-  bindLock' = bindLock
+  bindLock' = bindLock \\
+  stopCause' = sigtermStop \\
+  exitCode' = exitfail \\
+  restarts' = restarts \\
+  retired' = retired \\
+  failed' = owner
 \end{schema}
 
 When there is no live owner, the reaper simply clears any dead file,
@@ -407,6 +469,7 @@ again only with the bind lock free:
 
 \begin{schema}{ReapDead}
   \Delta Sys \\
+  \Xi Supervision \\
   a? : AGENT
 \where
   a? \in spawnLock \\
@@ -423,13 +486,18 @@ again only with the bind lock free:
 An exited agent may re-enter as a fresh process.  This keeps the system
 live --- it never runs out of enabled operations at a benign terminal
 state --- so that the deadlock check reports only genuine lock
-deadlocks, never mere termination:
+deadlocks, never mere termination.  It is not a way back from a failure
+exit: while one is pending, \texttt{exitCode = exitfail}, only
+\texttt{Restart} relaunches, so \texttt{Reset} is disabled:
 
 \begin{schema}{Reset}
   \Delta Sys \\
+  \Xi Supervision \\
   a? : AGENT
 \where
   phase~a? = exited \\
+  a? \notin retired \\
+  exitCode \neq exitfail \\
   a? \notin spawnLock \\
   a? \notin bindLock \\
   phase' = phase \oplus \{ a? \mapsto idle \} \\
@@ -439,12 +507,141 @@ deadlocks, never mere termination:
   bindLock' = bindLock
 \end{schema}
 
+
+% ============================================================
+\section{Stopping the Display and the Supervisor}
+\label{sec:stop}
+% ============================================================
+
+A live display ends in one of two ways the supervisor can see, and only
+while no earlier failure is waiting for \texttt{Restart}.  The
+supervisor (launchd with \texttt{SuccessfulExit} false) starts a
+replacement only when the process ends in failure; a clean exit with
+status~0 is a deliberate stop and stays stopped.
+
+The Display installs no handler for SIGTERM, so the kernel's default action
+ends the process at once, whether the render loop is running or stuck in
+native code.  The Hub's reaper (\texttt{Reap}) kills the owner and then clears
+the socket itself.  \texttt{SigtermStop} is the same death delivered by
+anything else, such as \texttt{launchctl kickstart -k} or a \texttt{kill}
+from outside: no exit cleanup runs and nobody clears the socket, so it is left
+behind, stale, for the next start to clear (\texttt{CleanupStale}).  Ending
+by a signal is a failure to the supervisor (the systemd unit lists SIGTERM and
+SIGHUP in \texttt{RestartForceExitStatus} for the same reason):
+
+\begin{schema}{SigtermStop}
+  \Delta Sys \\
+  a? : AGENT
+\where
+  a? \in owner \\
+  phase~a? \in \{ listening, serving \} \\
+  stopCause = nostop \\
+  exitCode = noexit \\
+  socketStatus' = sstale \\
+  owner' = \emptyset \\
+  phase' = phase \oplus \{ a? \mapsto exited \} \\
+  bindLock' = bindLock \setminus \{ a? \} \\
+  spawnLock' = spawnLock \\
+  stopCause' = sigtermStop \\
+  exitCode' = exitfail \\
+  restarts' = restarts \\
+  retired' = retired \\
+  failed' = \{ a? \}
+\end{schema}
+
+The operator's Quit does not send SIGTERM; it asks the loop to stop and
+exits with status 0:
+
+\begin{schema}{QuitStop}
+  \Delta Sys \\
+  a? : AGENT
+\where
+  a? \in owner \\
+  phase~a? \in \{ listening, serving \} \\
+  stopCause = nostop \\
+  exitCode = noexit \\
+  socketStatus' = sabsent \\
+  owner' = \emptyset \\
+  phase' = phase \oplus \{ a? \mapsto exited \} \\
+  bindLock' = bindLock \setminus \{ a? \} \\
+  spawnLock' = spawnLock \\
+  stopCause' = quitStop \\
+  exitCode' = exitok \\
+  restarts' = restarts \\
+  retired' = retired \cup \{ a? \} \\
+  failed' = failed
+\end{schema}
+
+The supervisor's policy is the guard of \texttt{Restart}: it launches a
+replacement of an exited agent only after a failure exit, and that launch
+is what clears the pending failure.  The replacement then runs the
+ordinary path (the locks, \texttt{Bind}):
+
+\begin{schema}{Restart}
+  \Delta Sys \\
+  a? : AGENT
+\where
+  exitCode = exitfail \\
+  a? \in failed \\
+  phase~a? = exited \\
+  a? \notin retired \\
+  phase' = phase \oplus \{ a? \mapsto idle \} \\
+  stopCause' = nostop \\
+  exitCode' = noexit \\
+  restarts' = hasRestarted \\
+  retired' = retired \\
+  socketStatus' = socketStatus \\
+  owner' = owner \\
+  spawnLock' = spawnLock \\
+  bindLock' = bindLock \\
+  failed' = failed \setminus \{ a? \}
+\end{schema}
+
+After a clean exit the supervisor does nothing and the quit agent stays
+retired; only the stop itself is forgotten, so that the model stays live:
+
+\begin{schema}{SettleQuit}
+  \Delta Sys
+\where
+  exitCode = exitok \\
+  stopCause' = nostop \\
+  exitCode' = noexit \\
+  restarts' = restarts \\
+  retired' = retired \\
+  socketStatus' = socketStatus \\
+  owner' = owner \\
+  spawnLock' = spawnLock \\
+  bindLock' = bindLock \\
+  phase' = phase \\
+  failed' = failed
+\end{schema}
+
+Only the operator, starting the Display by hand, brings a quit agent back:
+
+\begin{schema}{OperatorLaunch}
+  \Delta Sys \\
+  a? : AGENT
+\where
+  a? \in retired \\
+  phase~a? = exited \\
+  retired' = retired \setminus \{ a? \} \\
+  stopCause' = stopCause \\
+  exitCode' = exitCode \\
+  restarts' = restarts \\
+  phase' = phase \oplus \{ a? \mapsto idle \} \\
+  socketStatus' = socketStatus \\
+  owner' = owner \\
+  spawnLock' = spawnLock \\
+  bindLock' = bindLock \\
+  failed' = failed
+\end{schema}
+
 % ============================================================
 \section{Invariants}
 \label{sec:inv}
 % ============================================================
 
-Five properties must hold across all reachable states.  They are stated
+Ten properties must hold across all reachable states.  They are stated
 here as predicates over \texttt{Sys}; how each is discharged is given in
 Section~\ref{sec:verify}.  None is placed in the \texttt{Sys} schema: a
 predicate placed there would be enforced as a guard on every successor,
@@ -459,18 +656,20 @@ At most one agent is in \texttt{serving}:
 
 \paragraph{Invariant 2 --- never unlink live.}
 No operation carries \texttt{socketStatus} from \texttt{slistening} to
-\texttt{sabsent} except a legitimate \texttt{Reap} of that owner.  This is
-a property of the transition relation, established by construction: the
+\texttt{sabsent} unless it also terminates the owner of that socket.  This
+is a property of the transition relation, established by construction: the
 only operations that assign \texttt{socketStatus' = sabsent} are
-\texttt{CleanupStale}, \texttt{Bind}'s pre-condition path, \texttt{Reap},
-and \texttt{ReapDead}.  Their guards are, respectively,
-\texttt{socketStatus} $\in$ \texttt{\{sstale, sbound\}}; a start from
-\texttt{sabsent}; \texttt{socketStatus = slistening}; and
-\texttt{socketStatus} $\neq$ \texttt{slistening}.  Of
-these, only \texttt{Reap} starts from \texttt{slistening}, and it does so
-only after terminating the owner.  \texttt{CleanupStale}'s guard
-excludes \texttt{slistening} outright, so a live socket is never
-unlinked.
+\texttt{Init}, \texttt{CleanupStale}, \texttt{Reap}, \texttt{ReapDead},
+and \texttt{QuitStop}.  \texttt{CleanupStale} is
+guarded by \texttt{socketStatus} $\in$ \texttt{\{sstale, sbound\}} and
+\texttt{ReapDead} by \texttt{socketStatus} $\neq$ \texttt{slistening}, so
+neither touches a live socket.  \texttt{Reap} (the Hub terminating the
+owner) and \texttt{QuitStop} (the owner exiting on Quit)
+start from \texttt{slistening}, and each sets \texttt{owner' = $\emptyset$}
+and moves the owner to \texttt{exited}.  \texttt{SigtermStop} ends the owner
+without unlinking: it assigns \texttt{sstale}, never \texttt{sabsent}.
+\texttt{scripts/verify\_display\_lifecycle\_model.sh}
+fails if another operation assigns \texttt{sabsent}.
 
 \paragraph{Invariant 3 --- no two winners.}
 At most one agent holds a non-absent claim on the path:
@@ -492,6 +691,46 @@ An agent in \texttt{lostRace} can only reach \texttt{exited}, via
 \texttt{LoseRaceLive} and consumed only by \texttt{Exit}; the \texttt{Exit}
 schema frames \texttt{socketStatus}, \texttt{owner}, \texttt{spawnLock},
 and \texttt{bindLock} unchanged.
+
+\paragraph{Invariant 6 --- a SIGTERM stop is restarted.}
+A pending SIGTERM stop always carries a failure status, so the supervisor's
+\texttt{Restart} guard is enabled:
+\[
+  stopCause = sigtermStop \implies exitCode = exitfail.
+\]
+A stop that exits with status~0 instead is a stop no supervisor restarts.
+
+\paragraph{Invariant 7 --- Quit is not restarted.}
+A pending operator Quit carries a success status:
+\[
+  stopCause = quitStop \implies exitCode = exitok.
+\]
+
+\paragraph{Invariant 8 --- a quit display stays quit.}
+An agent the operator quit is retired and stays in \texttt{exited}; only
+\texttt{OperatorLaunch} leaves that state:
+\[
+  retired \subseteq \{ a : AGENT | phase~a = exited \}.
+\]
+
+\paragraph{Invariant 9 --- a failure exit is relaunched by Restart.}
+While a failure exit is pending, an exited agent awaits \texttt{Restart}:
+\[
+  exitCode = exitfail \implies
+    \exists a : AGENT | phase~a = exited \land a \notin retired.
+\]
+\texttt{Reset} is disabled while the failure is pending, so the agent
+cannot return to \texttt{idle} by any other operation.
+
+\paragraph{Invariant 10 --- Restart relaunches the agent that failed.}
+The component \texttt{failed} names the agent whose failure exit is pending,
+and \texttt{Restart} relaunches only that agent; another exited agent, such as
+a lost racer, is not relaunched in its place:
+\[
+  failed \neq \emptyset \iff exitCode = exitfail.
+\]
+A \texttt{Restart} of any other agent would clear \texttt{exitCode} while the
+failed agent is still waiting, which falsifies this equivalence.
 
 % ============================================================
 \section{Verification}
@@ -517,6 +756,52 @@ invariant holds on every reachable state:
     -goal "card({a|a:AGENT & phase(a):{bound,listening,serving}})>1" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
+
+Invariants 6 and 7 are state properties too:
+\begin{verbatim}
+  # Invariant 6 (must report: goal NOT found)
+  probcli docs/display_lifecycle.tex -model_check -nodead \
+    -goal "stopCause=sigtermStop & exitCode/=exitfail" \
+    -p DEFAULT_SETSIZE 2
+
+  # Invariant 7 (must report: goal NOT found)
+  probcli docs/display_lifecycle.tex -model_check -nodead \
+    -goal "stopCause=quitStop & exitCode/=exitok" \
+    -p DEFAULT_SETSIZE 2
+\end{verbatim}
+
+Invariant 8 is a state property too:
+\begin{verbatim}
+  # Invariant 8 (must report: goal NOT found)
+  probcli docs/display_lifecycle.tex -model_check -nodead \
+    -goal "#a.(a:retired & phase(a)/=exited)" \
+    -p DEFAULT_SETSIZE 2
+\end{verbatim}
+
+Invariants 9 and 10 are state properties too:
+\begin{verbatim}
+  # Invariant 9 (must report: goal NOT found)
+  probcli docs/display_lifecycle.tex -model_check -nodead \
+    -goal "exitCode=exitfail & !a.(a:AGENT => (phase(a)/=exited or a:retired))" \
+    -p DEFAULT_SETSIZE 2
+
+  # Invariant 10 (must report: goal NOT found)
+  probcli docs/display_lifecycle.tex -model_check -nodead \
+    -goal "(failed/={} & exitCode/=exitfail) or (failed={} & exitCode=exitfail)" \
+    -p DEFAULT_SETSIZE 2
+\end{verbatim}
+
+Invariant 2 is a transition property.  ProB checks its consequence on states:
+a live socket that is unlinked leaves an agent still listening or serving
+without a listening socket, a state no correct operation reaches:
+\begin{verbatim}
+  # Invariant 2 (must report: goal NOT found)
+  probcli docs/display_lifecycle.tex -model_check -nodead \
+    -goal "#a.(a:AGENT & phase(a):{listening,serving} & socketStatus/=slistening)" \
+    -p DEFAULT_SETSIZE 2
+\end{verbatim}
+The script also checks the premise statically: the set of schemas that assign \texttt{socketStatus' = sabsent}
+is exactly the five named in Invariant~2.
 
 Invariant 4 is the deadlock check over the full reachable state space:
 \begin{verbatim}
@@ -566,5 +851,40 @@ released.  The reachability search for Invariant~3 therefore returns
 \emph{goal not found} for the current design and \emph{goal found} --- the
 trace above --- for the buggy variant.  That difference is the evidence
 that the model detects the race the code was changed to prevent.
+
+
+\paragraph{The SIGTERM exit status.}
+A SIGTERM stop that ended with status~0 would not be restarted by the
+supervisor.  Changing \texttt{SigtermStop} to assign
+\texttt{exitCode' = exitok} (the buggy variant) makes the goal of
+Invariant~6 reachable by an ordinary run --- bind, listen, \texttt{SigtermStop}
+--- and the intact model reports \emph{goal not found}.  The repository
+runs both checks in \texttt{scripts/verify\_display\_lifecycle\_model.sh}.
+
+\paragraph{Unlinking a live socket.}
+Letting the guard of \texttt{CleanupStale} admit \texttt{slistening} (the buggy
+variant \texttt{display\_lifecycle\_cleanup\_live\_buggy.tex}) removes a live
+display's socket while its owner still listens; Invariant~2 then has a
+counterexample, which the text check of the schema names alone would not catch.
+
+\paragraph{A quit display coming back.}
+Deleting the guard \texttt{a? $\notin$ retired} from \texttt{Reset} (the
+buggy variant \texttt{display\_lifecycle\_reset\_unguarded\_buggy.tex}) lets
+an exited agent return to \texttt{idle} with no authorisation, so a Quit
+Display comes back; Invariant~8 then has a counterexample.
+
+\paragraph{Restart of the wrong agent.}
+Deleting the guard \texttt{a? $\in$ failed} from \texttt{Restart} and
+leaving \texttt{failed} unchanged (the buggy variant
+\texttt{display\_lifecycle\_restart\_wrong\_agent\_buggy.tex}) lets the
+supervisor relaunch a lost racer in place of the agent that failed;
+Invariant~10 then has a counterexample.
+
+\paragraph{A relaunch without Restart.}
+Deleting the guard \texttt{exitCode $\neq$ exitfail} from \texttt{Reset}
+(the buggy variant \texttt{display\_lifecycle\_restart\_unguarded\_buggy.tex})
+lets an exited agent return to \texttt{idle} while the failure is still
+pending, so the supervisor's \texttt{Restart} is never needed; Invariant~9
+then has a counterexample.
 
 \end{document}
