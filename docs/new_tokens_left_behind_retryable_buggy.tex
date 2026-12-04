@@ -37,7 +37,11 @@ fails (the entry is removed and the oldest entry the addition dropped is
 restored); the fork succeeds but the session is never recorded (the entry stays
 unbound, and the daemon logs token and process id); or the launch is refused
 before the fork and adds nothing.  A repeated token with a session returns that
-session; a repeated token without one is refused.
+session; a repeated token without one is refused.  The memory forgets old
+launches but the launch record keeps naming a process the daemon still holds,
+so a retry is answered from the memory first and from the record second; the
+model states which reply each token state receives and whether the reply is
+retryable, and checks that the flag tells the truth.
 
 Three history variables belong to the specification, not to the daemon.
 \texttt{recent} is the last $cap$ admitted launches, \texttt{nforks} counts the
@@ -502,6 +506,20 @@ Each invariant is checked as a violation predicate in
     whose launch forked.
   \item[T5, the memory is bounded.] $\# (\dom held) \leq cap$.
   \item[T7, a restart ends what it can.] $\forall t : kas @ recent = \langle \rangle \Rightarrow lv~t = 0$: right after a restart, before any launch is admitted, no token whose shell the restart ended has a live shell.
+  \item[T8, a left-behind process is answered final.]
+    No reachable state holds a retryable reply for a token whose ledger entry
+    is \texttt{recLeft}, whether or not the memory holds the token.
+  \item[T9, a retryable reply is true.]
+    In the continuation phase, a retry answered retryable can still succeed:
+    $\mathrm{AG}(\mathit{retry} \Rightarrow \mathrm{EF}\ \mathit{succeeds})$,
+    where \textit{succeeds} means the token would now be answered with its
+    session or would launch.  The only steps are exits and reaps.
+  \item[T10, a final reply is true.]
+    $\mathrm{AG}(\mathit{final} \Rightarrow \mathrm{AG}\ \lnot\mathit{succeeds})$:
+    after a final reply no step of the system alone lets the retry succeed.
+    A left-behind process is held until a caller or shutdown ends it; the
+    model gives its cleanup no step that succeeds, because that cleanup has
+    already failed.
 \end{description}
 
 \section{Reachability}
@@ -510,7 +528,7 @@ An invariant that no state could violate proves nothing, so
 \texttt{verify\_new\_tokens\_model.sh} also asks ProB to reach: a live shell
 whose entry was evicted; a forked token with no recorded session; an exited
 session whose token is still held; a full memory with a failed fork pending;
-a survivor and its retry both live (the accepted residual case); and each
+a survivor and its retry both live (the accepted residual case); each kind of held process named by the record after its entry was dropped; and each
 operation enabled at least once.
 
 \end{document}
