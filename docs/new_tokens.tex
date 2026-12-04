@@ -50,7 +50,9 @@ since it was added.
 
 \begin{zed}
   [TOK] \\
-  LAB ::= lbl1
+  LAB ::= lbl1 \\
+  REC ::= recLive | recEnding | recLeft \\
+  ASK ::= askFinal | askRetry
 \end{zed}
 
 \begin{axdef}
@@ -59,9 +61,12 @@ since it was added.
   cap = 2
 \end{axdef}
 
-\texttt{TOK} is a retry token.  \texttt{LAB} is a session label.  The
-contract's 256 is scaled to $cap = 2$ with three tokens, which is enough to
-evict one entry and to retry it.
+\texttt{TOK} is a retry token.  \texttt{LAB} is a session label.  \texttt{REC}
+is what the launch record says of a token's latest session: \texttt{recLive}
+(running), \texttt{recEnding} (the daemon is ending it) and \texttt{recLeft} (a
+failed start left its process held).  \texttt{ASK} is the kind of reply a
+repeated token was given.  The contract's 256 is scaled to $cap = 2$ with three
+tokens, which is enough to evict one entry and to retry it.
 
 \section{State}
 
@@ -70,11 +75,17 @@ evict one entry and to retry it.
   bound, sv, kas : \power TOK \\
   lab : LAB \pfun TOK \\
   lv, surv, nforks : TOK \fun (0 \upto 2) \\
-  recent : \seq TOK
+  recent : \seq TOK \\
+  ledger : TOK \pfun REC \\
+  probe : TOK \pfun ASK
 \where
   bound \subseteq \dom held \\
   \# recent \leq cap \\
-  \forall t : TOK @ \# (lab \rres \{ t \}) + surv~t \leq lv~t
+  \forall t : TOK @ \# (lab \rres \{ t \}) + surv~t \leq lv~t \\
+  \forall t : TOK @ (t \in \dom ledger \land lv~t = surv~t + 1) \lor (t \notin \dom ledger \land lv~t = surv~t) \\
+  \ran lab = \dom (ledger \rres \{ recLive \}) \\
+  \forall t : TOK | (t \mapsto recLeft) \in ledger @ t \notin bound \\
+  \# probe \leq 1
 \end{schema}
 
 \texttt{held} is the memory: a token maps to the age of its entry.
@@ -83,9 +94,17 @@ maps a label to the token of the live session that owns it.  \texttt{lv} counts
 the live processes of a token, and \texttt{surv} counts those that are
 survivors of a restart: a survivor is a process, not a token, so it persists
 through later clean restarts only while it is itself alive.  Labelled sessions
-and survivors are distinct live processes, which the last predicate states.
-\texttt{sv} (every token that has had a survivor), \texttt{kas} (the tokens whose shell the last restart ended), \texttt{recent} and
-\texttt{nforks} are history variables.
+and survivors are distinct live processes, which the third predicate states.
+\texttt{ledger} is the launch record: it names, for each token, the one
+process of its latest launch that the daemon still holds, and so
+$lv = surv + 1$ exactly for the tokens it names (fourth predicate).  Its
+running sessions are the labelled ones (fifth), and a left-behind process
+belongs to a launch whose session was never recorded (sixth).  \texttt{probe}
+is the reply a retried token was last given, kept while the system is
+examined for whether the reply was true; it is empty otherwise.
+\texttt{sv} (every token that has had a survivor), \texttt{kas} (the tokens
+whose shell the last restart ended), \texttt{recent} and \texttt{nforks} are
+history variables.
 
 \begin{schema}{Init}
   Sys'
@@ -98,17 +117,21 @@ and survivors are distinct live processes, which the last predicate states.
   lv' = TOK \cross \{ 0 \} \\
   surv' = TOK \cross \{ 0 \} \\
   nforks' = TOK \cross \{ 0 \} \\
-  recent' = \langle \rangle
+  recent' = \langle \rangle \\
+  ledger' = \emptyset \\
+  probe' = \emptyset
 \end{schema}
 
 \section{Operations}
 
-\begin{schema}{RepeatBound}
-  \Delta Sys \\
-  t? : TOK \\ l? : LAB
+\subsection*{The reply a repeated token receives}
+A repeated token is answered from the memory first and from the launch record second.  The record, \texttt{ledger} here, names the session of the token's latest launch for as long as the daemon holds that session: running (\texttt{recLive}), being ended (\texttt{recEnding}), or a process a failed start left behind (\texttt{recLeft}).  The reply is one of three kinds.  \emph{Session}: the original session is returned, running or exited, and nothing changes.  \emph{Final}: \texttt{rejected}, not retryable.  \emph{Retry}: \texttt{rejected}, retryable.  A final or retry reply also sets \texttt{probe}, which records the reply and the token and freezes the system into a continuation phase (see \texttt{Idle}); the freeze is how the invariants below ask whether the reply was true.
+
+\begin{schema}{AnswerSession}
+  \Delta Sys \\ t? : TOK
 \where
-  t? \in \dom held \\
-  t? \in bound \\
+  probe = \emptyset \\
+  ((t? \in \dom held \land t? \in bound \land (t? \mapsto recEnding) \notin ledger) \lor (t? \notin \dom held \land (t? \mapsto recLive) \in ledger)) \\
   held' = held \\
   bound' = bound \\
   lab' = lab \\
@@ -117,17 +140,18 @@ and survivors are distinct live processes, which the last predicate states.
   sv' = sv \\
   kas' = kas \\
   recent' = recent \\
-  nforks' = nforks
+  nforks' = nforks \\
+  ledger' = ledger \\
+  probe' = probe
 \end{schema}
 
-A repeated token whose session was recorded is answered with the original session, running or exited. Nothing changes.
+A repeated token whose session was recorded, and which the daemon is not ending, is answered with the original session, running or exited.  The memory answers while it holds the entry; the record answers after the memory has dropped it, but only while the session runs.  Nothing changes.
 
-\begin{schema}{RepeatUnrecorded}
-  \Delta Sys \\
-  t? : TOK \\ l? : LAB
+\begin{schema}{AnswerFinal}
+  \Delta Sys \\ t? : TOK
 \where
-  t? \in \dom held \\
-  t? \notin bound \\
+  probe = \emptyset \\
+  ((t? \in \dom held \land t? \notin bound) \lor (t? \notin \dom held \land (t? \mapsto recLeft) \in ledger)) \\
   held' = held \\
   bound' = bound \\
   lab' = lab \\
@@ -136,16 +160,40 @@ A repeated token whose session was recorded is answered with the original sessio
   sv' = sv \\
   kas' = kas \\
   recent' = recent \\
-  nforks' = nforks
+  nforks' = nforks \\
+  ledger' = ledger \\
+  probe' = \{ t? \mapsto askFinal \}
 \end{schema}
 
-A repeated token whose process was forked but whose session was never recorded is refused as \texttt{rejected}. Nothing changes.
+A repeated token whose process was forked but whose session was never recorded is refused as \texttt{rejected}, not retryable, \emph{whether or not the memory still holds its entry}.  While the memory holds it, the entry says so; after the memory drops it, the record's \texttt{recLeft} says so.  The process is held until the daemon ends it, so no step of the system alone lets a retry succeed.
 
+\begin{schema}{AnswerRetry}
+  \Delta Sys \\ t? : TOK
+\where
+  probe = \emptyset \\
+  (t? \mapsto recEnding) \in ledger \\
+  held' = held \\
+  bound' = bound \\
+  lab' = lab \\
+  lv' = lv \\
+  surv' = surv \\
+  sv' = sv \\
+  kas' = kas \\
+  recent' = recent \\
+  nforks' = nforks \\
+  ledger' = ledger \\
+  probe' = \{ t? \mapsto askRetry \}
+\end{schema}
+
+A repeated token whose shell the daemon is ending is refused as \texttt{rejected}, retryable: once the shell is gone the retry is answered with the original session or, when the memory has dropped the token, launches.
+
+\subsection*{Launches and refusals}
 \begin{schema}{RefuseLabel}
-  \Delta Sys \\
-  t? : TOK \\ l? : LAB
+  \Delta Sys \\ t? : TOK \\ l? : LAB
 \where
+  probe = \emptyset \\
   t? \notin \dom held \\
+  t? \notin \dom ledger \\
   l? \in \dom lab \\
   held' = held \\
   bound' = bound \\
@@ -155,16 +203,19 @@ A repeated token whose process was forked but whose session was never recorded i
   sv' = sv \\
   kas' = kas \\
   recent' = recent \\
-  nforks' = nforks
+  nforks' = nforks \\
+  ledger' = ledger \\
+  probe' = probe
 \end{schema}
 
-A launch refused because its label is held by a live session. The refusal precedes the fork and adds no entry.
+A launch refused because its label is held by a live session.  The refusal precedes the fork and adds no entry.
 
 \begin{schema}{RefuseConfig}
-  \Delta Sys \\
-  t? : TOK \\ l? : LAB
+  \Delta Sys \\ t? : TOK \\ l? : LAB
 \where
+  probe = \emptyset \\
   t? \notin \dom held \\
+  t? \notin \dom ledger \\
   held' = held \\
   bound' = bound \\
   lab' = lab \\
@@ -173,16 +224,19 @@ A launch refused because its label is held by a live session. The refusal preced
   sv' = sv \\
   kas' = kas \\
   recent' = recent \\
-  nforks' = nforks
+  nforks' = nforks \\
+  ledger' = ledger \\
+  probe' = probe
 \end{schema}
 
-Any other refusal before the fork: runtime launchers off, unknown launcher. No entry is added.
+Any other refusal before the fork: runtime launchers off, unknown launcher.  No entry is added.
 
 \begin{schema}{LaunchOk}
-  \Delta Sys \\
-  t? : TOK \\ l? : LAB
+  \Delta Sys \\ t? : TOK \\ l? : LAB
 \where
+  probe = \emptyset \\
   t? \notin \dom held \\
+  t? \notin \dom ledger \\
   l? \notin \dom lab \\
   lv~t? < 2 \\
   nforks~t? < 2 \\
@@ -194,16 +248,19 @@ Any other refusal before the fork: runtime launchers off, unknown launcher. No e
   sv' = sv \\
   kas' = kas \\
   ((\# recent < cap \land recent' = recent \cat \langle t? \rangle) \lor (\# recent = cap \land (\exists h : TOK; r : \seq TOK @ recent = \langle h \rangle \cat r \land recent' = r \cat \langle t? \rangle))) \\
-  nforks' = (\ran recent' \dres (nforks \oplus \{ t? \mapsto nforks~t? + 1 \})) \cup ((TOK \setminus \ran recent') \cross \{ 0 \})
+  nforks' = (\ran recent' \dres (nforks \oplus \{ t? \mapsto nforks~t? + 1 \})) \cup ((TOK \setminus \ran recent') \cross \{ 0 \}) \\
+  ledger' = ledger \oplus \{ t? \mapsto recLive \} \\
+  probe' = probe
 \end{schema}
 
-An admitted launch whose fork and session both succeed. The entry is added before the fork and bound to the session.
+An admitted launch whose fork and session both succeed.  The entry is added before the fork and bound to the session, and the record names the running session.
 
 \begin{schema}{LaunchForkFails}
-  \Delta Sys \\
-  t? : TOK \\ l? : LAB
+  \Delta Sys \\ t? : TOK \\ l? : LAB
 \where
+  probe = \emptyset \\
   t? \notin \dom held \\
+  t? \notin \dom ledger \\
   l? \notin \dom lab \\
   held' = held \\
   bound' = bound \\
@@ -213,17 +270,41 @@ An admitted launch whose fork and session both succeed. The entry is added befor
   sv' = sv \\
   kas' = kas \\
   recent' = recent \\
-  nforks' = nforks
+  nforks' = nforks \\
+  ledger' = ledger \\
+  probe' = probe
 \end{schema}
 
-The fork fails. The entry added before the fork is removed and the oldest entry its addition dropped is restored, so the memory is as it was, and the reply is \texttt{fault}.
+The fork fails.  The entry added before the fork is removed and the oldest entry its addition dropped is restored, so the memory is as it was, and the reply is \texttt{fault}, retryable.
 
-\begin{schema}{LaunchUnrecorded}
-  \Delta Sys \\
-  t? : TOK \\ l? : LAB
+\begin{schema}{LaunchSetupFails}
+  \Delta Sys \\ t? : TOK
 \where
+  probe = \emptyset \\
   t? \notin \dom held \\
-  l? \notin \dom lab \\
+  t? \notin \dom ledger \\
+  nforks~t? < 2 \\
+  held' = \{ x : TOK; a : 0 \upto cap | (x \mapsto a) \in (\{ t? \} \ndres held) \land a + 1 < cap @ x \mapsto a + 1 \} \cup \{ t? \mapsto 0 \} \\
+  bound' = bound \cap \dom held' \\
+  lab' = lab \\
+  lv' = lv \\
+  surv' = surv \\
+  sv' = sv \\
+  kas' = kas \\
+  ((\# recent < cap \land recent' = recent \cat \langle t? \rangle) \lor (\# recent = cap \land (\exists h : TOK; r : \seq TOK @ recent = \langle h \rangle \cat r \land recent' = r \cat \langle t? \rangle))) \\
+  nforks' = (\ran recent' \dres (nforks \oplus \{ t? \mapsto nforks~t? + 1 \})) \cup ((TOK \setminus \ran recent') \cross \{ 0 \}) \\
+  ledger' = ledger \\
+  probe' = probe
+\end{schema}
+
+The entry is added, the process forks, session setup fails and the process is ended at once.  The entry stays unbound, so the token is refused while the memory holds it; nothing is left running and the record names nothing.
+
+\begin{schema}{LaunchLeftBehind}
+  \Delta Sys \\ t? : TOK
+\where
+  probe = \emptyset \\
+  t? \notin \dom held \\
+  t? \notin \dom ledger \\
   lv~t? < 2 \\
   nforks~t? < 2 \\
   held' = \{ x : TOK; a : 0 \upto cap | (x \mapsto a) \in (\{ t? \} \ndres held) \land a + 1 < cap @ x \mapsto a + 1 \} \cup \{ t? \mapsto 0 \} \\
@@ -234,14 +315,16 @@ The fork fails. The entry added before the fork is removed and the oldest entry 
   sv' = sv \\
   kas' = kas \\
   ((\# recent < cap \land recent' = recent \cat \langle t? \rangle) \lor (\# recent = cap \land (\exists h : TOK; r : \seq TOK @ recent = \langle h \rangle \cat r \land recent' = r \cat \langle t? \rangle))) \\
-  nforks' = (\ran recent' \dres (nforks \oplus \{ t? \mapsto nforks~t? + 1 \})) \cup ((TOK \setminus \ran recent') \cross \{ 0 \})
+  nforks' = (\ran recent' \dres (nforks \oplus \{ t? \mapsto nforks~t? + 1 \})) \cup ((TOK \setminus \ran recent') \cross \{ 0 \}) \\
+  ledger' = ledger \oplus \{ t? \mapsto recLeft \} \\
+  probe' = probe
 \end{schema}
 
-The entry is added, the process forks, and the session is never recorded.
+The entry is added, the process forks, session setup fails and the process cannot be ended.  The daemon holds it, the entry stays unbound, and the record names it.  The reply is \texttt{fault}, not retryable.
 
+\subsection*{Ends}
 \begin{schema}{ExitLabelled}
-  \Delta Sys \\
-  l? : LAB
+  \Delta Sys \\ l? : LAB
 \where
   l? \in \dom lab \\
   lv~(lab~l?) > 0 \\
@@ -253,16 +336,37 @@ The entry is added, the process forks, and the session is never recorded.
   sv' = sv \\
   kas' = kas \\
   recent' = recent \\
-  nforks' = nforks
+  nforks' = nforks \\
+  ledger' = \{ lab~l? \} \ndres ledger \\
+  probe' = probe
 \end{schema}
 
-A recorded session exits and frees its label. Its token stays held and bound.
+A recorded session exits by itself and frees its label.  Its token stays held and bound; the record forgets it.
 
-\begin{schema}{ExitStray}
-  \Delta Sys \\
-  t? : TOK
+\begin{schema}{KillLabelled}
+  \Delta Sys \\ l? : LAB
 \where
-  lv~t? - surv~t? > \# (lab \rres \{ t? \}) \\
+  probe = \emptyset \\
+  l? \in \dom lab \\
+  held' = held \\
+  bound' = bound \\
+  lab' = \{ l? \} \ndres lab \\
+  lv' = lv \\
+  surv' = surv \\
+  sv' = sv \\
+  kas' = kas \\
+  recent' = recent \\
+  nforks' = nforks \\
+  ledger' = ledger \oplus \{ lab~l? \mapsto recEnding \} \\
+  probe' = probe
+\end{schema}
+
+A caller kills a recorded session.  Its label is freed, and the daemon holds the process until it is reaped; the record names it as being ended.
+
+\begin{schema}{Reap}
+  \Delta Sys \\ t? : TOK
+\where
+  (t? \mapsto recEnding) \in ledger \\
   held' = held \\
   bound' = bound \\
   lab' = lab \\
@@ -271,14 +375,35 @@ A recorded session exits and frees its label. Its token stays held and bound.
   sv' = sv \\
   kas' = kas \\
   recent' = recent \\
-  nforks' = nforks
+  nforks' = nforks \\
+  ledger' = \{ t? \} \ndres ledger \\
+  probe' = probe
 \end{schema}
 
-A process with no recorded session, one that did not survive a restart, exits.
+The daemon reaps a process it was ending.  The record forgets it.  Reaping needs no other caller.
+
+\begin{schema}{EndLeftBehind}
+  \Delta Sys \\ t? : TOK
+\where
+  probe = \emptyset \\
+  (t? \mapsto recLeft) \in ledger \\
+  held' = held \\
+  bound' = bound \\
+  lab' = lab \\
+  lv' = lv \oplus \{ t? \mapsto lv~t? - 1 \} \\
+  surv' = surv \\
+  sv' = sv \\
+  kas' = kas \\
+  recent' = recent \\
+  nforks' = nforks \\
+  ledger' = \{ t? \} \ndres ledger \\
+  probe' = probe
+\end{schema}
+
+A caller ends a left-behind process by name, or the daemon's shutdown does.  The system's own steps never do: cleanup of a left-behind process has already failed, and the model gives it no step that succeeds.
 
 \begin{schema}{ExitSurvivor}
-  \Delta Sys \\
-  t? : TOK
+  \Delta Sys \\ t? : TOK
 \where
   surv~t? > 0 \\
   held' = held \\
@@ -289,14 +414,36 @@ A process with no recorded session, one that did not survive a restart, exits.
   sv' = sv \\
   kas' = kas \\
   recent' = recent \\
-  nforks' = nforks
+  nforks' = nforks \\
+  ledger' = ledger \\
+  probe' = probe
 \end{schema}
 
-A shell that survived a restart exits. It no longer protects any later shell from a clean restart.
+A shell that survived a restart exits.  It no longer protects any later shell from a clean restart.
+
+\begin{schema}{Idle}
+  \Delta Sys
+\where
+  probe \neq \emptyset \\
+  held' = held \\
+  bound' = bound \\
+  lab' = lab \\
+  lv' = lv \\
+  surv' = surv \\
+  sv' = sv \\
+  kas' = kas \\
+  recent' = recent \\
+  nforks' = nforks \\
+  ledger' = ledger \\
+  probe' = probe
+\end{schema}
+
+Once a final or retry reply has been given, the system is in its continuation phase: only steps that need no other caller (exit, reap) and this stutter are enabled.  A new launch, a restart, a kill or a second reply would let another caller's action answer the question the reply made, so none is enabled while \texttt{probe} is set.
 
 \begin{schema}{RestartClean}
   \Delta Sys
 \where
+  probe = \emptyset \\
   held' = \emptyset \\
   bound' = \emptyset \\
   lab' = \emptyset \\
@@ -305,15 +452,17 @@ A shell that survived a restart exits. It no longer protects any later shell fro
   sv' = sv \\
   kas' = \{ x : TOK | x \in sv \land surv~x = 0 \land lv~x > 0 \} \\
   recent' = \langle \rangle \\
-  nforks' = TOK \cross \{ 0 \}
+  nforks' = TOK \cross \{ 0 \} \\
+  ledger' = \emptyset \\
+  probe' = probe
 \end{schema}
 
-The daemon restarts. The memory is cleared and every shell the restart can end is ended: each live process that is not itself a survivor of an earlier restart. A survivor is out of its reach and persists. \texttt{kas} becomes the tokens whose earlier survivor had gone and whose later shell this restart ended: after a restart, no token in \texttt{kas} has a live shell until a launch is admitted.
+The daemon restarts.  The memory and the record are cleared and every shell the restart can end is ended: each live process that is not itself a survivor of an earlier restart.  A survivor is out of its reach and persists.  \texttt{kas} becomes the tokens whose earlier survivor had gone and whose later shell this restart ended: after a restart, no token in \texttt{kas} has a live shell until a launch is admitted.
 
 \begin{schema}{RestartSurvivor}
-  \Delta Sys \\
-  s? : \power TOK
+  \Delta Sys \\ s? : \power TOK
 \where
+  probe = \emptyset \\
   \# s? = 1 \\
   \forall x : s? @ lv~x - surv~x > 0 \\
   \forall y : TOK @ surv~y = 0 \\
@@ -325,10 +474,12 @@ The daemon restarts. The memory is cleared and every shell the restart can end i
   sv' = sv \cup s? \\
   kas' = \{ x : TOK | x \in sv \land surv~x = 0 \land lv~x > 0 \land x \notin s? \} \\
   recent' = \langle \rangle \\
-  nforks' = TOK \cross \{ 0 \}
+  nforks' = TOK \cross \{ 0 \} \\
+  ledger' = \emptyset \\
+  probe' = probe
 \end{schema}
 
-The daemon restarts and a shell for each token in $s?$ survives SIGKILL. The daemon logs its token and process id and exits with a failure status; the survivor has no history.
+The daemon restarts and a shell for each token in $s?$ survives SIGKILL.  The daemon logs its token and process id and exits with a failure status; the survivor has no history, and the record is cleared.
 
 \section{Invariants}
 
