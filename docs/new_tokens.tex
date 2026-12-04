@@ -55,7 +55,7 @@ since it was added.
 \begin{zed}
   [TOK] \\
   LAB ::= lbl1 \\
-  REC ::= recLive | recEnding | recLeft \\
+  REC ::= recLive | recEnding | recStuck | recLeft \\
   ASK ::= askFinal | askRetry
 \end{zed}
 
@@ -67,7 +67,8 @@ since it was added.
 
 \texttt{TOK} is a retry token.  \texttt{LAB} is a session label.  \texttt{REC}
 is what the launch record says of a token's latest session: \texttt{recLive}
-(running), \texttt{recEnding} (the daemon is ending it) and \texttt{recLeft} (a
+(running), \texttt{recEnding} (the daemon is ending it), \texttt{recStuck} (a
+cleanup of it has raised and the daemon holds it) and \texttt{recLeft} (a
 failed start left its process held).  \texttt{ASK} is the kind of reply a
 repeated token was given.  The contract's 256 is scaled to $cap = 2$ with three
 tokens, which is enough to evict one entry and to retry it.
@@ -135,7 +136,7 @@ A repeated token is answered from the memory first and from the launch record se
   \Delta Sys \\ t? : TOK
 \where
   probe = \emptyset \\
-  ((t? \in \dom held \land t? \in bound \land (t? \mapsto recEnding) \notin ledger) \lor (t? \notin \dom held \land (t? \mapsto recLive) \in ledger)) \\
+  ((t? \in \dom held \land t? \in bound \land (t? \mapsto recEnding) \notin ledger \land (t? \mapsto recStuck) \notin ledger) \lor (t? \notin \dom held \land (t? \mapsto recLive) \in ledger)) \\
   held' = held \\
   bound' = bound \\
   lab' = lab \\
@@ -155,7 +156,7 @@ A repeated token whose session was recorded, and which the daemon is not ending,
   \Delta Sys \\ t? : TOK
 \where
   probe = \emptyset \\
-  ((t? \in \dom held \land t? \notin bound) \lor (t? \notin \dom held \land (t? \mapsto recLeft) \in ledger)) \\
+  ((t? \in \dom held \land t? \notin bound) \lor (t? \notin \dom held \land (t? \mapsto recLeft) \in ledger) \lor (t? \mapsto recStuck) \in ledger) \\
   held' = held \\
   bound' = bound \\
   lab' = lab \\
@@ -169,7 +170,7 @@ A repeated token whose session was recorded, and which the daemon is not ending,
   probe' = \{ t? \mapsto askFinal \}
 \end{schema}
 
-A repeated token whose process was forked but whose session was never recorded is refused as \texttt{rejected}, not retryable, \emph{whether or not the memory still holds its entry}.  While the memory holds it, the entry says so; after the memory drops it, the record's \texttt{recLeft} says so.  The process is held until the daemon ends it, so no step of the system alone lets a retry succeed.
+A repeated token whose process was forked but whose session was never recorded, or whose held process's cleanup has raised, is refused as \texttt{rejected}, not retryable, \emph{whatever the memory holds}.  While the memory holds an unbound entry, the entry says so; otherwise the record's \texttt{recLeft} or \texttt{recStuck} does.  Such a process is held until a caller or shutdown ends it, so no step of the system alone lets a retry succeed.
 
 \begin{schema}{AnswerRetry}
   \Delta Sys \\ t? : TOK
@@ -384,13 +385,33 @@ A caller kills a recorded session.  Its label is freed, and the daemon holds the
   probe' = probe
 \end{schema}
 
-The daemon reaps a process it was ending.  The record forgets it.  Reaping needs no other caller.
+The daemon reaps a process it was ending.  The record forgets it.  Reaping needs no other caller, but it need not happen: \texttt{ReapFails} is its alternative.
+
+\begin{schema}{ReapFails}
+  \Delta Sys \\ t? : TOK
+\where
+  probe = \emptyset \\
+  (t? \mapsto recEnding) \in ledger \\
+  held' = held \\
+  bound' = bound \\
+  lab' = lab \\
+  lv' = lv \\
+  surv' = surv \\
+  sv' = sv \\
+  kas' = kas \\
+  recent' = recent \\
+  nforks' = nforks \\
+  ledger' = ledger \oplus \{ t? \mapsto recStuck \} \\
+  probe' = probe
+\end{schema}
+
+The daemon's attempt to reap a process it was ending raises.  The process stays held and the record names it as stuck.  Like a left-behind process it has no step that ends it but a caller or shutdown: the model does not assume cleanup that has failed will succeed.
 
 \begin{schema}{EndLeftBehind}
   \Delta Sys \\ t? : TOK
 \where
   probe = \emptyset \\
-  (t? \mapsto recLeft) \in ledger \\
+  ((t? \mapsto recLeft) \in ledger \lor (t? \mapsto recStuck) \in ledger) \\
   held' = held \\
   bound' = bound \\
   lab' = lab \\
@@ -404,7 +425,7 @@ The daemon reaps a process it was ending.  The record forgets it.  Reaping needs
   probe' = probe
 \end{schema}
 
-A caller ends a left-behind process by name, or the daemon's shutdown does.  The system's own steps never do: cleanup of a left-behind process has already failed, and the model gives it no step that succeeds.
+A caller ends a left-behind or stuck process by name, or the daemon's shutdown does.  The system's own steps never do: cleanup of a left-behind process has already failed, and the model gives it no step that succeeds.
 
 \begin{schema}{ExitSurvivor}
   \Delta Sys \\ t? : TOK
@@ -442,7 +463,7 @@ A shell that survived a restart exits.  It no longer protects any later shell fr
   probe' = probe
 \end{schema}
 
-Once a final or retry reply has been given, the system is in its continuation phase: only steps that need no other caller (exit, reap) and this stutter are enabled.  A new launch, a restart, a kill or a second reply would let another caller's action answer the question the reply made, so none is enabled while \texttt{probe} is set.
+Once a final or retry reply has been given, the system is in its continuation phase: only steps that need no other caller (exit, reap) and this stutter are enabled.  A failing reap is also excluded: a retryable reply on a shell being ended is a promise that the reap will happen, and it is judged against the continuations in which it does; once a reap has failed, T11 requires the final reply.  A new launch, a restart, a kill or a second reply would let another caller's action answer the question the reply made, so none is enabled while \texttt{probe} is set.
 
 \begin{schema}{RestartClean}
   \Delta Sys
@@ -520,6 +541,11 @@ Each invariant is checked as a violation predicate in
     A left-behind process is held until a caller or shutdown ends it; the
     model gives its cleanup no step that succeeds, because that cleanup has
     already failed.
+  \item[T11, a process whose cleanup raised is answered final.]
+    No reachable state holds a retryable reply for a token whose ledger entry
+    is \texttt{recLeft} or \texttt{recStuck}.  \texttt{ReapFails} turns an ending
+    session into a stuck one; its token is then answered as a left-behind one is,
+    whatever the memory holds.
 \end{description}
 
 \section{Reachability}

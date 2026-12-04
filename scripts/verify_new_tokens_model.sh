@@ -32,12 +32,14 @@ T5='card(dom(held))>2'
 # T8: a left-behind process, one a failed start could not end, is never answered
 # retryable, whether or not the memory still holds its entry.
 T8='#t.(t:dom(probe) & probe(t)=askRetry & (t|->recLeft):ledger)'
+# T11: nor is a held process whose cleanup raised (a session whose reap failed).
+T11='#t.(t:dom(probe) & probe(t)=askRetry & ((t|->recLeft):ledger or (t|->recStuck):ledger))'
 # The reply a repeated token was given, and the state in which a retry would now
 # succeed: it is answered with its session, or it launches. T9 and T10 hold over
 # the continuation phase, where only exits and reaps run (see Idle in the model).
 RTY='#t.(t:dom(probe) & probe(t)=askRetry)'
 FIN='#t.(t:dom(probe) & probe(t)=askFinal)'
-SUCC='#t.(t:dom(probe) & ((t:dom(held) & t:bound & (t|->recEnding)/:ledger) or (t/:dom(held) & (t|->recLeft)/:ledger & (t|->recEnding)/:ledger)))'
+SUCC='#t.(t:dom(probe) & ((t:dom(held) & t:bound & (t|->recEnding)/:ledger & (t|->recStuck)/:ledger) or (t/:dom(held) & (t|->recLeft)/:ledger & (t|->recEnding)/:ledger & (t|->recStuck)/:ledger)))'
 T9='AG({'"$RTY"'} => EF({'"$SUCC"'}))'
 T10='AG({'"$FIN"'} => AG(not({'"$SUCC"'})))'
 
@@ -54,6 +56,8 @@ RV_LEFT_EVICTED='#t.((t|->recLeft):ledger & t/:dom(held))'
 RV_ENDING_EVICTED='#t.((t|->recEnding):ledger & t/:dom(held))'
 RV_LIVE_EVICTED='#t.((t|->recLive):ledger & t/:dom(held))'
 RV_FINAL_EVICTED='#t.(t:dom(probe) & probe(t)=askFinal & (t|->recLeft):ledger & t/:dom(held))'
+RV_STUCK_EVICTED='#t.((t|->recStuck):ledger & t/:dom(held))'
+RV_FINAL_STUCK='#t.(t:dom(probe) & probe(t)=askFinal & (t|->recStuck):ledger)'
 RV_RETRY_ENDING='#t.(t:dom(probe) & probe(t)=askRetry & (t|->recEnding):ledger)'
 RV_UNREC='#t.(t:dom(held) & t/:bound & nforks(t)=1)'
 RV_EXITED='#t.(t:bound & t:dom(held) & lv(t)=0)'
@@ -141,6 +145,7 @@ variants=(
   evicted_not_restored
   label_guard
   left_behind_retryable
+  stuck_reap_retryable
 )
 models=(new_tokens.tex)
 for v in "${variants[@]}"; do
@@ -165,6 +170,9 @@ check_model new_tokens_label_guard_buggy.tex T1 found "$T1"
 check_model new_tokens_left_behind_retryable_buggy.tex T8 found "$T8"
 check_ctl new_tokens_left_behind_retryable_buggy.tex T9 false "$T9"
 check_ctl new_tokens_left_behind_retryable_buggy.tex T10 true "$T10"
+check_model new_tokens_stuck_reap_retryable_buggy.tex T11 found "$T11"
+check_ctl new_tokens_stuck_reap_retryable_buggy.tex T9 false "$T9"
+check_ctl new_tokens_stuck_reap_retryable_buggy.tex T10 true "$T10"
 
 # The intact model: every invariant holds over all states.
 check_model new_tokens.tex T1 'not found' "$T1"
@@ -176,6 +184,7 @@ check_model new_tokens.tex T7 'not found' "$T7"
 check_model new_tokens.tex T8 'not found' "$T8"
 check_ctl new_tokens.tex T9 true "$T9"
 check_ctl new_tokens.tex T10 true "$T10"
+check_model new_tokens.tex T11 'not found' "$T11"
 check_model new_tokens.tex deadlock 'not found'
 
 # Reachability in the intact model.
@@ -191,12 +200,15 @@ check_enabled new_tokens.tex R-setup-fails 'EF(e(LaunchSetupFails))'
 check_enabled new_tokens.tex R-left-behind 'EF(e(LaunchLeftBehind))'
 check_enabled new_tokens.tex R-kill 'EF(e(KillLabelled))'
 check_enabled new_tokens.tex R-reap 'EF(e(Reap))'
+check_enabled new_tokens.tex R-reap-fails 'EF(e(ReapFails))'
 check_enabled new_tokens.tex R-end-left-behind 'EF(e(EndLeftBehind))'
 check_enabled new_tokens.tex R-idle 'EF(e(Idle))'
 check_model new_tokens.tex R-left-evicted found "$RV_LEFT_EVICTED"
 check_model new_tokens.tex R-ending-evicted found "$RV_ENDING_EVICTED"
 check_model new_tokens.tex R-live-evicted found "$RV_LIVE_EVICTED"
 check_model new_tokens.tex R-final-evicted found "$RV_FINAL_EVICTED"
+check_model new_tokens.tex R-stuck-evicted found "$RV_STUCK_EVICTED"
+check_model new_tokens.tex R-final-stuck found "$RV_FINAL_STUCK"
 check_model new_tokens.tex R-retry-ending found "$RV_RETRY_ENDING"
 check_enabled new_tokens.tex R-refuse-label 'EF(e(RefuseLabel))'
 check_enabled new_tokens.tex R-refuse-config 'EF(e(RefuseConfig))'

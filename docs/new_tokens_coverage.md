@@ -30,6 +30,7 @@ a module constant) so it needs three launches, not 257.
 | `LaunchLeftBehind` | as above, but the process cannot be ended: the daemon holds it, the record names it as left behind, `fault`, not retryable |
 | `ExitLabelled` | a recorded session exits: label freed, entry kept, record forgets it |
 | `KillLabelled`, `Reap` | a caller kills a session; the daemon holds the process until it is reaped, and the record names it as being ended |
+| `ReapFails` | the reap raises (`ProcessRetirement._errors`): the process stays held and the record names it as stuck; answered final like a left-behind process |
 | `EndLeftBehind` | a caller ends a left-behind process by name (or shutdown does); no step of the system alone does |
 | `Idle` | the continuation phase after a final or retry reply: only exits and reaps run |
 | `ExitSurvivor` | a shell that survived an earlier restart exits |
@@ -40,13 +41,14 @@ a module constant) so it needs three launches, not 257.
 
 | Id | Statement | Model check |
 |---|---|---|
-| T1 | a token that started a launch never starts a second one while it is within the last `cap` admitted launches | holds over all 14246 states (token-symmetry reduced) |
+| T1 | a token that started a launch never starts a second one while it is within the last `cap` admitted launches | holds over all 27164 states (token-symmetry reduced) |
 | T2 | a refused launch and a repeated token add no entry | holds |
 | T3 | the oldest entry is dropped only when the `cap + 1`th launch is admitted | holds |
 | T4 | a token whose launch produced no process has no entry and can be retried | holds |
 | T5 | the memory never holds more than `cap` entries | holds |
 | T7 | right after a restart, before any launch is admitted, no token whose shell the restart ended has a live shell | holds |
 | T8 | a left-behind process is never answered retryable, whether or not the memory holds its entry | holds |
+| T11 | a held process whose cleanup raised (left behind or a failed reap) is never answered retryable, whatever the memory holds | holds |
 | T9 | a retryable reply is true: some continuation of exits and reaps lets that retry succeed (CTL `AG(retry => EF succeeds)`) | holds |
 | T10 | a final reply is true: no continuation of exits and reaps lets that retry succeed (CTL `AG(final => AG not succeeds)`) | holds |
 | deadlock | some operation is always enabled | holds |
@@ -84,6 +86,7 @@ named invariant to fail.
 | `entry_kept_after_failed_fork_buggy` | a failed fork keeps its entry | T4, T2 | 12 and 5 |
 | `evicted_not_restored_buggy` | a failed fork does not restore the dropped oldest entry | T3, T1 | 11 and 31 |
 | `label_guard_buggy` | the repeat guard is the label held by a live session | T1 | 21 |
+| `stuck_reap_retryable_buggy` | a session whose reap failed is answered as a shell still being ended: retryable | T11, T9 | 261 states searched for T11; T9 has a CTL counterexample |
 | `left_behind_retryable_buggy` | once the memory dropped a left-behind token, its retry is answered retryable | T8, T9 | 40 states searched for T8; T9 has a CTL counterexample |
 
 `label_guard_buggy` fails only after a session exits, which is why NT3 is a
