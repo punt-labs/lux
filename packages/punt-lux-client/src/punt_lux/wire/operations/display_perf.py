@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, ClassVar, Literal
 
 from pydantic import (
     BaseModel,
@@ -29,6 +29,13 @@ class DisplayPerf(BaseModel):
     """
 
     model_config = ConfigDict(frozen=True)
+
+    # An older Display never sent ``has_active_time``; say so rather than let the
+    # bare "Field required" read as a Display bug.
+    OLDER_DISPLAY: ClassVar[str] = (
+        "the Display runs an older version than this Hub and does not report "
+        "has_active_time; run `lux display restart`"
+    )
 
     kind: Literal["ok"] = "ok"
     window_seconds: NonNegativeFloat
@@ -57,7 +64,16 @@ class DisplayPerf(BaseModel):
         try:
             return cls.model_validate(payload)
         except ValidationError as exc:
+            if cls._is_older_display(exc):
+                return OpError(code="fault", reason=cls.OLDER_DISPLAY)
             return OpError.from_reply(exc)
+
+    @staticmethod
+    def _is_older_display(exc: ValidationError) -> bool:
+        """Return whether the one thing wrong is the field an older Display lacks."""
+        return [(e["type"], e["loc"]) for e in exc.errors()] == [
+            ("missing", ("has_active_time",))
+        ]
 
     def to_text(self) -> str:
         """Render the readout as the lines the CLI prints."""

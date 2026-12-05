@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final, cast, final
+from typing import TYPE_CHECKING, Final, final
 
 from punt_lux.display.replica.emit import NoOpEmit
 from punt_lux.wire.model.element_factory import JsonElementFactory
@@ -34,8 +34,7 @@ class JsonDecodeSentinel:
     @staticmethod
     def install() -> JsonElementFactory:
         """Build the sentinel factory, install it for containers, and return it."""
-        # Structural match: the sink satisfies PublishSink without inheriting it.
-        sink = cast("PublishSink", RaisingPublishSink(_OWNER))
+        sink: PublishSink = RaisingPublishSink(_OWNER)
         factory = JsonElementFactory(
             renderer_factory=RaisingRendererFactory(),
             emit=NoOpEmit(),

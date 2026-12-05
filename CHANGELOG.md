@@ -11,13 +11,12 @@
 
 ### Fixed
 
-- A Display whose imgui-bundle build declares no readable `plot_bars` signature
-  now fails when it starts, with `cannot read implot.plot_bars signature`,
-  instead of on the first bar plot or the first time Help > Performance opens.
 - An idle Display reports "No active frames in the last 60 s" in Help >
   Performance, and `lux display perf` and `GET /display/perf` carry a
   `has_active_time` field, so a window with no active time is no longer shown
-  as 0.0% fluid.
+  as 0.0% fluid. A Hub that reads a reply from an older Display without that
+  field reports that the Display runs an older version and to run
+  `lux display restart`, instead of "has_active_time: Field required".
 - The Display now logs a plot's ragged series, and a bar series whose x positions
   a y-only `plot_bars` build cannot honor, once when the scene arrives, naming the
   scene, the plot, its place in the scene and the series. Painting never logs,

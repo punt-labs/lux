@@ -393,7 +393,7 @@ def test_checkbox_handler_survives_serialization_roundtrip() -> None:
         emit=_emit,
         element_cls=CheckboxElement,
         handler_decoder=build_standalone_value_handler_decoder(
-            RaisingPublishSink("test"),  # type: ignore[arg-type]  # structural Protocol match
+            RaisingPublishSink("test"),
         ),
     )
     elem = decoder.decode({"kind": "checkbox", "id": "cb1", "label": "Test"})

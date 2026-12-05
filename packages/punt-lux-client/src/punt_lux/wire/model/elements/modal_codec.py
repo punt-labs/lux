@@ -25,7 +25,6 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.element_abc import Element
     from punt_lux.wire.model.elements.modal import ModalElement
     from punt_lux.wire.model.handler_decoder import HandlerDecoder
-    from punt_lux.wire.model.handlers.publish_sink import PublishSink
 
 __all__ = ["JsonModalDecoder", "JsonModalEncoder"]
 
@@ -99,7 +98,7 @@ class JsonModalDecoder:
             decode_element=dispatch.from_dict,
             element_cls=element_cls,
             handler_decoder=build_standalone_modal_handler_decoder(
-                cast("PublishSink", RaisingPublishSink("ModalElement.from_dict")),
+                RaisingPublishSink("ModalElement.from_dict"),
             ),
         )
 

@@ -24,7 +24,6 @@ from punt_lux.wire.model.elements.element_wire import ElementWireContext
 from punt_lux.wire.model.elements.selection_wire import SelectionWire
 from punt_lux.wire.model.elements.table_flags import TableFlags
 from punt_lux.wire.model.elements.table_wire import TableWire
-from punt_lux.wire.model.handlers.publish_sink import PublishSink
 from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
 from punt_lux.wire.model.selection_interaction import RowSelectionChanged
 from punt_lux.wire.model.standalone_row_selection_handler import (
@@ -308,7 +307,7 @@ def decode_table_from_dict(
         emit=NO_EMIT,
         element_cls=cls,
         handler_decoder=build_standalone_row_selection_handler_decoder(
-            cast("PublishSink", RaisingPublishSink("TableElement.from_dict")),
+            RaisingPublishSink("TableElement.from_dict"),
         ),
     )
     return decoder.decode(d)

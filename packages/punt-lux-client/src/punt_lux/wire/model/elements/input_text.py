@@ -14,7 +14,7 @@ authoritative text on each edit.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal, Self, cast, final
+from typing import TYPE_CHECKING, Literal, Self, final
 
 from punt_lux.wire.model.element_abc import Element
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
@@ -23,7 +23,6 @@ from punt_lux.wire.model.elements.input_text_codec import (
     JsonInputTextEncoder,
 )
 from punt_lux.wire.model.elements.patch_field import PatchField
-from punt_lux.wire.model.handlers.publish_sink import PublishSink
 from punt_lux.wire.model.interaction import ValueChanged
 from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
 from punt_lux.wire.model.remote_dispatch_spec import RemoteDispatchSpec
@@ -167,7 +166,7 @@ class InputTextElement(Element):
             emit=NO_EMIT,
             element_cls=cls,
             handler_decoder=build_standalone_input_text_handler_decoder(
-                cast("PublishSink", RaisingPublishSink("InputTextElement.from_dict")),
+                RaisingPublishSink("InputTextElement.from_dict"),
             ),
         )
         return decoder.decode(d)

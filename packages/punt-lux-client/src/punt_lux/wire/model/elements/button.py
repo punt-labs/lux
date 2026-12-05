@@ -25,7 +25,6 @@ from punt_lux.wire.model.elements.button_codec import (
 )
 from punt_lux.wire.model.elements.button_publish import ButtonPublish
 from punt_lux.wire.model.elements.patch_field import PatchField
-from punt_lux.wire.model.handlers.publish_sink import PublishSink
 from punt_lux.wire.model.interaction import ButtonClicked
 from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
 from punt_lux.wire.model.remote_dispatch_spec import RemoteDispatchSpec
@@ -203,7 +202,7 @@ class ButtonElement(Element):
         ``RaisingPublishSink`` — the directive bans silent swallowing
         of decorator side effects.
         """
-        sink = cast("PublishSink", RaisingPublishSink("ButtonElement.from_dict"))
+        sink = RaisingPublishSink("ButtonElement.from_dict")
         decoder = JsonButtonDecoder(
             renderer_factory=RAISING_FACTORY,
             emit=NO_EMIT,

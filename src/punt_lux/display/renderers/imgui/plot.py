@@ -73,10 +73,8 @@ class ImGuiPlotRenderer(LeafRenderer[PlotElement]):
     def _plot_series(self, series: PlotSeries, index: int) -> None:
         """Plot one series (line / scatter / bar) from its typed coordinates.
 
-        A ragged series is skipped *and logged*: the Hub's ``validate`` gate should
-        have rejected it, so a fired warning means that gate has a gap, not that
-        partial data is silently drawn as complete. An empty series is skipped
-        silently -- an honest "nothing to draw".
+        A ragged series is skipped here; ``PlotAudit`` logged it once when the scene
+        arrived. An empty series is skipped silently -- an honest "nothing to draw".
         """
         if series.is_ragged:
             return
