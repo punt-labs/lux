@@ -521,6 +521,9 @@ class _FakeProvider:
     def advanced_or_stopping(self, since_gen: int) -> bool:
         return self._gen > since_gen or self._stop_event.is_set()
 
+    def advanced_and_stopping(self, since_gen: int) -> tuple[bool, bool]:
+        return self._gen > since_gen, self._stop_event.is_set()
+
     def wait_for_reconnect(self, wait: ReconnectWait) -> bool:
         """Record the wait; instant unless ``arm_blocking_reconnect_wait`` was
         called, in which case it genuinely blocks until ``request_stop``."""
@@ -560,10 +563,12 @@ class _FakeLifecycle:
     def arm_reap_failure(self, exc: Exception) -> None:
         self._reap_fail = exc
 
-    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> None:
+    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> bool:
         """Ask, then kill, as the real reap does under its lock."""
-        if not abandon():
-            self.reap(timeout)
+        if abandon():
+            return False
+        self.reap(timeout)
+        return True
 
     def reap(self, timeout: float = 2.0) -> None:
         self.calls.append("reap")

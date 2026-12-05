@@ -130,18 +130,28 @@ class LateDisplayGrace:
             )
         since_gen = found.generation
         reconnects = self._clients.reconnects
-        reconnects.wait_for_reconnect(ReconnectWait(since_gen, respawn.note_respawn()))
+        # The pacing is read here but recorded only once a reap really terminates
+        # the Display: a reconnect during this wait leaves the backoff unadvanced.
+        reconnects.wait_for_reconnect(ReconnectWait(since_gen, respawn.current_delay))
         # Whether to kill is decided inside the kill's own lock, so a stop or a
         # reconnect that lands after the checks above is still seen.
         self._kill_reason = ""
         try:
-            self._lifecycle.reap_unless(
+            terminated = self._lifecycle.reap_unless(
                 lambda: self._abandon(dial, since_gen, why, counted=counted),
                 _REAP_TIMEOUT,
             )
-            if self._kill_reason:  # said once the kill has succeeded, never before
+            if terminated:  # said once the kill has succeeded, never before
+                respawn.note_respawn()
                 logger.warning(
                     "display terminated: %s; death charged", self._kill_reason
+                )
+            elif self._kill_reason:
+                # The owner changed under the reap: nothing was signalled.
+                self._left(
+                    logging.WARNING,
+                    f"owner changed before the kill ({self._kill_reason})",
+                    "kept",
                 )
         finally:
             self._kill_reason = ""
@@ -164,8 +174,10 @@ class LateDisplayGrace:
         redial, which is the same Display answering again, does not count it twice.
         """
         reconnects = self._clients.reconnects
-        if reconnects.advanced_or_stopping(since_gen):
-            if reconnects.stopping:
+        # One snapshot, so a reconnect and a stop cannot be read at different moments.
+        advanced, stopping = reconnects.advanced_and_stopping(since_gen)
+        if advanced or stopping:
+            if stopping:
                 # Judged gone, and the Hub is going away before it could act.
                 self._left(logging.INFO, "hub stopping", "kept")
             else:
@@ -175,6 +187,11 @@ class LateDisplayGrace:
         try:
             probe = self._clients.asks(GRACE_CONNECT_SECONDS)
         except (DisplayNotConnectedError, OSError) as exc:
+            # A stop that landed while the redial was blocked is seen before the kill
+            # is decided: the death is kept and nothing is signalled.
+            if reconnects.stopping:
+                self._left(logging.INFO, "hub stopping during the last redial", "kept")
+                return True
             self._kill(f"{why}; last redial failed: {exc}")
             return False
         if not counted and self._is_late(dial):
@@ -184,6 +201,9 @@ class LateDisplayGrace:
         # second time. Retired as the Hub's, they stay carried, and the unresponsive
         # death kept for this incident is the one charge.
         self._clients.drop(probe.dial)
+        if reconnects.stopping:
+            self._left(logging.INFO, "hub stopping during the last redial", "kept")
+            return True
         self._kill(self._limit_reason())
         return False
 
@@ -246,6 +266,10 @@ class LateDisplayGrace:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     deadline_gen = reconnects.reconnect_generation
+                    if reconnects.stopping:  # a stop during the last redial
+                        return _Handshake(
+                            "stopped", attempts, last_error, deadline_gen
+                        )
                     return _Handshake("gone", attempts, last_error, deadline_gen)
                 reconnects.wait_for_reconnect(
                     ReconnectWait(since_gen, min(_POLL_SECONDS, remaining))

@@ -61,8 +61,8 @@ class _Lifecycle:
 
     __slots__ = ()
 
-    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> None:
-        pass
+    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> bool:
+        return False
 
     def ensure(self, timeout: float = 5.0) -> Path:
         return Path("/tmp/lux-test.sock")

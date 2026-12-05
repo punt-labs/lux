@@ -9,6 +9,7 @@ from __future__ import annotations
 import threading
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.hub.display_connection import DIAL_CONNECT_SECONDS
 from punt_lux.hub.display_link import DisplayLink
 from punt_lux.hub.hub_interaction_dispatch import HubInteractionDispatch
 from punt_lux.hub.hub_store_factory import hub_display
@@ -61,11 +62,10 @@ class ClientRegistry:
         """Wire the replicator marked dirty after a fresh connect (DES-068)."""
         self._marker = marker
 
-    # PY-TS-14 OK: None is the dial's own default connect timeout, five seconds.
-    def asks(self, connect_timeout: float | None = None) -> DisplayRequests:
+    def asks(self, connect_timeout: float = DIAL_CONNECT_SECONDS) -> DisplayRequests:
         """Connect if needed, then return an ask port pinned to the dial in use.
 
-        ``connect_timeout`` bounds a dial this call makes; ``None`` keeps the default.
+        ``connect_timeout`` bounds a dial this call makes; the default is five seconds.
 
         Connecting and pinning are one step under ``_lock``, so a drop cannot land
         between them. Raises what the dial or the pin raises when there is no display.
@@ -134,10 +134,7 @@ class ClientRegistry:
         with self._lock:
             return self._ensure_client().desk.take_seat()
 
-    # PY-TS-14 OK: None is the dial's own default connect timeout, five seconds.
-    def _connect_and_reconcile(
-        self, connect_timeout: float | None = None
-    ) -> DisplayLink:
+    def _connect_and_reconcile(self, connect_timeout: float) -> DisplayLink:
         """Return the connected link, opening and reconciling a new dial if needed.
 
         The one choke point every fresh connect runs through (DES-068): the link

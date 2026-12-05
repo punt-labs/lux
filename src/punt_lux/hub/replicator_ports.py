@@ -149,6 +149,10 @@ class ReconnectPort(ReconnectWaiter, Protocol):
         """Whether a reconnect landed past ``since_gen`` or a stop was requested."""
         ...
 
+    def advanced_and_stopping(self, since_gen: int) -> tuple[bool, bool]:
+        """``(advanced, stopping)`` read from one snapshot, so they agree."""
+        ...
+
     def request_stop(self) -> None:
         """Wake a parked ``wait_for_reconnect``; latches permanently."""
 
@@ -157,12 +161,11 @@ class ReconnectPort(ReconnectWaiter, Protocol):
 class ClientProvider(Protocol):
     """Connects the display, hands out its write seat once, drops a dead dial, waits."""
 
-    # PY-TS-14 OK: None is the dial's own default connect timeout, five seconds.
-    def asks(self, connect_timeout: float | None = None) -> DisplayProbe:
+    def asks(self, connect_timeout: float = ...) -> DisplayProbe:
         """Connect if the dial is gone, and return a probe pinned to the dial in use.
 
-        ``connect_timeout`` bounds a redial made by this call; ``None`` keeps the
-        dial's own default.
+        ``connect_timeout`` bounds a redial made by this call; the implementation
+        defaults it to five seconds.
 
         Raises ``DisplayNotConnectedError`` if no display can be reached.
         """
@@ -199,12 +202,15 @@ class DisplayLifecycle(Protocol):
     launchd/systemd unit that now owns respawn. Its remaining role is killing.
     """
 
-    def reap_unless(self, abandon: Callable[[], bool], timeout: float = ...) -> None:
+    def reap_unless(self, abandon: Callable[[], bool], timeout: float = ...) -> bool:
         """Terminate the socket's current owner by its peer credential, unless told.
 
         ``abandon`` is asked once the owner is resolved and just before the kill,
         under the lock that holds the owner steady, so a stop or a reconnect that
         landed since the caller decided is never missed. ``True`` leaves it be.
+
+        Returns whether the owner was actually signalled and is gone: ``False`` when
+        it was abandoned, already gone, or changed owner before the signal.
         """
 
 

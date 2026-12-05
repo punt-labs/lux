@@ -380,8 +380,9 @@ class _SwitchedDialer:
 class _NoLifecycle:
     __slots__ = ()
 
-    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> None:
+    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> bool:
         """Nothing to kill: the display only closed its end."""
+        return False
 
 
 @final

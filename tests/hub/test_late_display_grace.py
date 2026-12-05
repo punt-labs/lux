@@ -154,12 +154,14 @@ class _Lifecycle:
         self.on_kill = _ignore_call
         return self
 
-    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> None:
+    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> bool:
         """Run the hook, then decide, as the real reap does under its lock."""
         self.before_abandon()
-        if not abandon():
-            self.reaps += 1
-            self.on_kill()
+        if abandon():
+            return False
+        self.reaps += 1
+        self.on_kill()
+        return True
 
 
 class _Rig:
@@ -713,4 +715,6 @@ def test_a_kill_that_succeeds_is_logged_after_it(
     with caplog.at_level("INFO", logger="punt_lux.hub.late_display_grace"):
         wedged.run()
     assert seen == [0]  # nothing said while the kill was still to happen
+    assert len([m for m in caplog.messages if "terminated" in m]) == 1
+the kill was still to happen
     assert len([m for m in caplog.messages if "terminated" in m]) == 1

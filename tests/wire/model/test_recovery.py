@@ -71,6 +71,9 @@ class _FakeReconnects:
     def advanced_or_stopping(self, since_gen: int) -> bool:
         return self.generation > since_gen or self.stopping
 
+    def advanced_and_stopping(self, since_gen: int) -> tuple[bool, bool]:
+        return self.generation > since_gen, self.stopping
+
     def wait_for_reconnect(self, wait: ReconnectWait) -> bool:
         self.waits.append(wait.timeout)
         self.on_wait(wait.timeout)

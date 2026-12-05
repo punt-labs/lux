@@ -49,7 +49,10 @@ if TYPE_CHECKING:
     from punt_lux.hub.display_dialer import DisplayDialer
     from punt_lux.wire.model import ReadyMessage
 
-__all__ = ["DisplayConnection"]
+__all__ = ["DIAL_CONNECT_SECONDS", "DisplayConnection"]
+
+# The default connect timeout of a dial: the five seconds a link is built with.
+DIAL_CONNECT_SECONDS = 5.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,11 +176,10 @@ class DisplayConnection:
         :class:`DisplayNotConnectedError` if the display cannot be reached or the
         handshake fails.
         """
-        self._dial("none")
+        self._dial("none", self._connect_timeout)
 
-    # PY-TS-14 OK: None is the connection's own connect timeout.
     def open_listening(
-        self, connect_timeout: float | None = None
+        self, connect_timeout: float = DIAL_CONNECT_SECONDS
     ) -> DialGeneration | None:
         """Dial the display, the new dial born holding the listener's reader slot.
 
@@ -276,15 +278,12 @@ class DisplayConnection:
     def _dial(
         self,
         reader: Literal["none", "listener"],
-        # PY-TS-14 OK: None is the connection's own connect timeout.
-        connect_timeout: float | None = None,
+        connect_timeout: float,
     ) -> DialGeneration | None:
         """Dial and publish a generation with ``reader``; ``None`` if already open."""
         if self.is_open:
             return None
-        dialed = self._dialer.dial(  # a failure is the dialer's
-            self._connect_timeout if connect_timeout is None else connect_timeout
-        )
+        dialed = self._dialer.dial(connect_timeout)  # a failure is the dialer's
         fresh = DialGeneration(
             dialed,
             DialEnds(
