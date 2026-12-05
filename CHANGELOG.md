@@ -50,6 +50,11 @@
   declares the same identity is refused until the first leg ends.
 - Menu and session names also refuse format characters (such as bidirectional
   overrides) and line or paragraph separators.
+- The coupling gate now treats a file's internal-import count as a ceiling
+  (oo-ratchet 0.9.2, DES-110). The count may rise up to the file's limit —
+  10, 15 for `__main__.py`, or a configured cap — without a bless. Over the
+  limit, any rise still fails `make check-coupling`. The other coupling
+  metrics still fail on any regression.
 
 ### Fixed
 
@@ -65,6 +70,14 @@
   with no socket entry is logged the same way. `lux display restart` and
   `lux display stop` log that the request succeeded.
   The operator's Quit exits cleanly and is not restarted.
+
+### Removed
+
+- The Ethos handoff gate. Lux's ethos check set no longer runs `make check`
+  each time an agent stops; that run duplicated the leader's own gate and ran
+  several ProB model checks at once. Its Linux runtime packaging goes with it:
+  the `make build-handoff-runtime` and `make handoff-runtime` targets, their
+  scripts, the handoff-runtime workflow and the snapshot that pinned the bundle.
 
 ## [0.35.0] - 2026-12-02
 

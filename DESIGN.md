@@ -9335,3 +9335,35 @@ a user notices, then 2, 3 and 5 at once, then 4):
 - A crashed daemon's content stays for up to 5 minutes before the Hub removes
   it.
 - Until unit 4, ending a terminal's window does not end its shell.
+
+## DES-110: Internal-Import Count Is a Ceiling, Not a Ratchet
+
+**Status:** ACCEPTED — leader-ruled 2026-12-05 under the operator's direction
+to adopt the newer oo-ratchet and own its management.
+
+**Context.** DES-096 made every rise in a file's `efferent_coupling` a
+regression that only a leader's bless could record, even when the new count
+stayed under the file's limit. In practice nearly every bless recorded a real,
+needed collaborator well under the limit: a class that now builds the object it
+used to fetch from a singleton, an exception that now inherits its base
+nominally. The bless step cost a round trip on each such change and added no
+judgment the design review had not already made.
+
+**Decision.** Lux runs `punt-oo-ratchet` 0.9.2, which treats
+`efferent_coupling` as a ceiling. A file's count of internal imports may rise
+up to its limit — 10, 15 for `__main__.py`, or a configured cap — without a
+bless. Over the limit, any rise still fails `check-coupling`, and a bless still
+refuses it. The other coupling metrics (LCOM, public names, cycles) keep the
+no-regression rule and the DES-096 bless.
+
+**What replaces the gate for rises under the limit.** The evaluator and the
+local review judge each new import as part of the design: an import must name
+a real collaborator, not a reach through another object. Qodo is told the same
+in `.pr_agent.toml`.
+
+**Impacts on other ADRs.**
+
+- **DES-096** — AMENDED for `efferent_coupling` under its limit: no bless is
+  needed. Unchanged for every other metric and for any value over the limit.
+- **DES-095** — RELIED ON. The facade remains the remedy for fan-out that
+  approaches the limit.
