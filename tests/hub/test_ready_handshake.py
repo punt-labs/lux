@@ -46,3 +46,21 @@ class TestReadyHandshake:
             r.levelname == "ERROR" and "make restart" in r.message
             for r in caplog.records
         )
+
+
+class TestAMalformedReady:
+    def test_a_frame_the_wire_cannot_decode_is_a_display_not_connected(self) -> None:
+        """A Display speaking garbage is not serving: the one expected ValueError."""
+        client, display = socket.socketpair()
+        with (
+            client,
+            display,
+            patch(
+                "punt_lux.hub.ready_handshake.recv_message",
+                side_effect=ValueError("frame too large"),
+            ),
+        ):
+            with pytest.raises(DisplayNotConnectedError, match="malformed Ready") as e:
+                ReadyHandshake.receive(client, "garbled-display", 1)
+            assert isinstance(e.value.__cause__, ValueError)
+            assert client.fileno() == -1

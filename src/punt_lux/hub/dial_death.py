@@ -25,11 +25,16 @@ class DialDeath:
     suspects: frozenset[SceneId]
     endpoint: str  # the display's label, for the quarantine record's reason
     cause: Literal["display", "unresponsive"]
+    connection_id: str = ""  # the dial that left it, so a late dial can be forgiven
 
     def __post_init__(self) -> None:
         if not self.suspects:
             msg = "a death with no suspects charges nothing, so it is never recorded"
             raise ValueError(msg)
+
+    def left_unresponsive_by(self, connection_id: str) -> bool:
+        """Whether ``connection_id``'s silence, not a display end, left this death."""
+        return self.connection_id == connection_id and self.cause == "unresponsive"
 
     @property
     def reason(self) -> str:

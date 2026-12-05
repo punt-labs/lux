@@ -9,7 +9,8 @@ from __future__ import annotations
 import http.client
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.client.rest_transport import HttpResponse, HubUnavailableError
+from punt_lux.client.rest_loopback_failure import LoopbackFailure
+from punt_lux.client.rest_transport import HttpResponse
 
 if TYPE_CHECKING:
     from punt_lux.client.rest_http_call import HttpCall
@@ -23,19 +24,22 @@ class LoopbackTransport:
 
     A non-2xx reply from a reachable luxd is a result — status and body in an
     :class:`HttpResponse`; only an unreachable or stalled luxd raises
-    :class:`HubUnavailableError`. There is no retry: a loopback stall means luxd is
-    down, not busy.
+    :class:`HubUnavailableError`, whose message
+    :class:`~punt_lux.client.rest_loopback_failure.LoopbackFailure` writes. There is
+    no retry.
     """
 
     _port: int
     _timeout: float
-    __slots__ = ("_port", "_timeout")
+    _failure: LoopbackFailure
+    __slots__ = ("_failure", "_port", "_timeout")
 
     def __new__(cls, port: int, timeout: float) -> Self:
         """Bind the loopback connection to a port and timeout."""
         self = super().__new__(cls)
         self._port = port
         self._timeout = timeout
+        self._failure = LoopbackFailure(port, timeout)
         return self
 
     def request(self, call: HttpCall) -> HttpResponse:
@@ -49,8 +53,6 @@ class LoopbackTransport:
             response = conn.getresponse()
             return HttpResponse(status=response.status, body=response.read())
         except (OSError, http.client.HTTPException) as exc:
-            raise HubUnavailableError(
-                f"luxd is not reachable on port {self._port} — {exc}"
-            ) from exc
+            raise self._failure.explain(exc) from exc
         finally:
             conn.close()

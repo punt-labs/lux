@@ -50,6 +50,11 @@ class GenerationRef:
         """
         return self._generation.ended
 
+    @property
+    def connection_id(self) -> str:
+        """Name this dial within this Hub process lifetime."""
+        return self._generation.connection_id
+
     def reaches_local_display(self) -> bool:
         """Whether the Display behind this dial is this host's own (not a TLS dial)."""
         return not self._generation.is_tls

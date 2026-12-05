@@ -126,6 +126,10 @@ class DisplayLink:
         """
         return dial.retire_in(self._connection, cause=cause)
 
+    def forgive(self, dial: DialRef) -> None:
+        """Withdraw the death ``dial`` left as unresponsive: its display was late."""
+        self._connection.forgive(dial)
+
     def connect(self, *, listen: bool = False) -> None:
         """Connect to the display server, and start the listener on the new dial.
 
@@ -149,7 +153,10 @@ class DisplayLink:
             self._listener.start_on(dialed)
 
     def open_as_hub(
-        self, manifest: Callable[[], Sequence[SceneId]]
+        self,
+        manifest: Callable[[], Sequence[SceneId]],
+        # PY-TS-14 OK: None is the dial's own default connect timeout.
+        connect_timeout: float | None = None,
     ) -> tuple[SceneId, ...]:
         """Connect with a reader, then declare what the Hub holds (DES-068).
 
@@ -160,7 +167,7 @@ class DisplayLink:
         cannot be sent closes the link and raises, so the next call redials and
         declares again. Returns the scene ids declared.
         """
-        dialed = self._connection.open_listening()
+        dialed = self._connection.open_listening(connect_timeout)
         if dialed is None:
             self._listener.start()  # connected already: a reader, if it lacks one
             return ()

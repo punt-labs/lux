@@ -12,6 +12,19 @@
 
 ### Fixed
 
+- The Display no longer freezes on macOS application-rename notifications.
+  `punt-lux-client` no longer depends on `setproctitle`, so tools built on it
+  (vox, quarry) stop installing it into their environments; pytest-xdist renames
+  its workers on every test when it is installed, and each rename reaches every
+  AppKit app, the Display included. Only `luxd-hub` and `luxd-display` set their
+  process title now.
+- The Hub waits out a Display that is late instead of killing it. After a push
+  goes unanswered it redials for up to 60 seconds; a Display that serves a
+  handshake is left running, and only one that never does is terminated.
+- `lux` commands name the Display when luxd answers but the Display does not:
+  "luxd is running on port N but the Display is not answering", instead of
+  "luxd is not reachable". The CLI log records the same message.
+
 - SIGTERM and SIGHUP now end a stuck Display at once, and the supervisor
   restarts it. The Display no longer handles those signals itself, so a hidden
   window that macOS has stopped waking can no longer leave it running until the

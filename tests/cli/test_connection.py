@@ -45,7 +45,7 @@ def test_a_ping_without_luxd_leaves_a_durable_record(
         result = CliRunner().invoke(app, ["ping"])
 
     assert result.exit_code == 1
-    assert caplog.messages == ["CLI lux ping failed: luxd unavailable"]
+    assert caplog.messages == ["CLI lux ping failed: luxd is not running"]
 
 
 def test_a_command_path_outside_a_cli_run_is_the_program_name() -> None:

@@ -27,6 +27,11 @@ class DialRef(Protocol):
         """The cause recorded for this dial's end; ``None`` while none is."""
         ...
 
+    @property
+    def connection_id(self) -> str:
+        """Name this dial within this Hub process lifetime."""
+        ...
+
     def reaches_local_display(self) -> bool:
         """Whether the Display behind this dial is this host's own."""
         ...

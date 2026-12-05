@@ -24,8 +24,8 @@ from punt_lux.hub.transport_policy import LoopbackTransportPolicy
 from punt_lux.hub.ws_transport import HubListenTransport
 from punt_lux.kernel.hub_defaults import DEFAULT_HUB_PORT
 from punt_lux.kernel.logging_config import process_diagnostics
-from punt_lux.kernel.proctitle import set_process_title
 from punt_lux.rest import HubHealth, RestSurface
+from punt_lux.service.proctitle import set_process_title
 
 logger = logging.getLogger(__name__)
 

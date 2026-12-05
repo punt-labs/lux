@@ -249,7 +249,7 @@ engine instead owns the top-level `punt_service` package.
 | Distribution | Physical ownership | Dependencies |
 |---|---|---|
 | `punt-lux` | Root `src/punt_lux`: product layers, Lux service policy and Beads | Exact synchronized client and service versions; full-product dependencies |
-| `punt-lux-client` | `packages/punt-lux-client/src/punt_lux/{kernel,wire,client,applets}` | Pydantic, websockets, punt-observe, setproctitle |
+| `punt-lux-client` | `packages/punt-lux-client/src/punt_lux/{kernel,wire,client,applets}` | Pydantic, websockets, punt-observe |
 | `punt-service` | `packages/punt-service/src/punt_service` | Standard library only |
 
 All three use `uv_build` and one synchronized version. The entire small
