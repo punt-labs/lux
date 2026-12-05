@@ -31,7 +31,7 @@ def test_the_first_swap_has_no_interval() -> None:
 
     meter.swapped()
 
-    assert meter.report()["frames"] == 0
+    assert meter.summary().frames == 0
 
 
 def test_each_later_swap_records_the_time_since_the_one_before() -> None:
@@ -42,11 +42,11 @@ def test_each_later_swap_records_the_time_since_the_one_before() -> None:
         clock.now += step
         meter.swapped()
 
-    report = meter.report()
+    summary = meter.summary()
 
-    assert report["frames"] == 3
-    assert report["max_ms"] == pytest.approx(40.0)
-    assert report["p50_ms"] == pytest.approx(17.0)
+    assert summary.frames == 3
+    assert summary.max_ms == pytest.approx(40.0)
+    assert summary.p50_ms == pytest.approx(17.0)
 
 
 def test_a_frame_past_the_slow_threshold_is_counted_slow() -> None:
@@ -57,7 +57,7 @@ def test_a_frame_past_the_slow_threshold_is_counted_slow() -> None:
         clock.now += step
         meter.swapped()
 
-    assert meter.report()["slow_frames"] == 1
+    assert meter.summary().slow_frames == 1
 
 
 def test_idle_paced_frames_are_not_slow_at_the_default_idle_rate() -> None:
@@ -68,7 +68,7 @@ def test_idle_paced_frames_are_not_slow_at_the_default_idle_rate() -> None:
         clock.now += 0.0333
         meter.swapped()
 
-    assert meter.report()["slow_frames"] == 0
+    assert meter.summary().slow_frames == 0
 
 
 def test_a_slow_user_chosen_idle_rate_does_not_make_every_frame_slow() -> None:
@@ -79,7 +79,7 @@ def test_a_slow_user_chosen_idle_rate_does_not_make_every_frame_slow() -> None:
         clock.now += 0.200
         meter.swapped()
 
-    assert meter.report()["slow_frames"] == 0
+    assert meter.summary().slow_frames == 0
 
 
 def test_frames_swapped_while_idling_are_the_idle_share() -> None:
@@ -90,10 +90,10 @@ def test_frames_swapped_while_idling_are_the_idle_share() -> None:
         clock.now += 0.0333
         idle.swapped()
 
-    report = idle.report()
+    report = idle.summary().to_payload()
 
     assert report["idle_window_pct"] == pytest.approx(100.0)
-    assert report["fluid_active_pct"] == 0.0
+    assert report["has_active_time"] is False
 
 
 def test_active_frames_over_the_fluid_threshold_are_below() -> None:
@@ -104,7 +104,7 @@ def test_active_frames_over_the_fluid_threshold_are_below() -> None:
         clock.now += step
         meter.swapped()
 
-    report = meter.report()
+    report = meter.summary().to_payload()
 
     assert report["fluid_active_pct"] == pytest.approx(25.0)
     assert report["below_active_pct"] == pytest.approx(75.0)

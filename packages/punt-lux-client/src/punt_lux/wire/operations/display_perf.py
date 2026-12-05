@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, ClassVar, Literal
 
 from pydantic import (
     BaseModel,
@@ -30,6 +30,13 @@ class DisplayPerf(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
+    # An older Display never sent ``has_active_time``; say so rather than let the
+    # bare "Field required" read as a Display bug.
+    OLDER_DISPLAY: ClassVar[str] = (
+        "the Display runs an older version than this Hub and does not report "
+        "has_active_time; run `lux display restart`"
+    )
+
     kind: Literal["ok"] = "ok"
     window_seconds: NonNegativeFloat
     frames: NonNegativeInt
@@ -42,6 +49,9 @@ class DisplayPerf(BaseModel):
     # half a second of stutter. "Active" excludes frames the runner idled on
     # purpose; ``fluid_threshold_ms`` makes the split self-describing.
     fluid_threshold_ms: NonNegativeFloat
+    # False when the window holds no active time; the two active shares are then
+    # 0.0 by default and say nothing about smoothness.
+    has_active_time: bool
     fluid_active_pct: NonNegativeFloat
     below_active_pct: NonNegativeFloat
     idle_window_pct: NonNegativeFloat
@@ -54,7 +64,16 @@ class DisplayPerf(BaseModel):
         try:
             return cls.model_validate(payload)
         except ValidationError as exc:
+            if cls._is_older_display(exc):
+                return OpError(code="fault", reason=cls.OLDER_DISPLAY)
             return OpError.from_reply(exc)
+
+    @staticmethod
+    def _is_older_display(exc: ValidationError) -> bool:
+        """Return whether the one thing wrong is the field an older Display lacks."""
+        return [(e["type"], e["loc"]) for e in exc.errors()] == [
+            ("missing", ("has_active_time",))
+        ]
 
     def to_text(self) -> str:
         """Render the readout as the lines the CLI prints."""
@@ -63,10 +82,17 @@ class DisplayPerf(BaseModel):
             f"interval ms: p50 {self.p50_ms:.1f}  p95 {self.p95_ms:.1f}  "
             f"p99 {self.p99_ms:.1f}  max {self.max_ms:.1f}\n"
             f"slow frames: {self.slow_frames}\n"
-            f"active time: {self.fluid_active_pct:.1f}% fluid "
-            f"(<= {self.fluid_threshold_ms:.0f} ms), "
-            f"{self.below_active_pct:.1f}% below\n"
+            f"{self._active_time_line()}\n"
             f"window time idle: {self.idle_window_pct:.1f}%\n"
             f"frames per second, oldest first: "
             f"{' '.join(str(n) for n in self.fps_per_second) or 'none yet'}"
+        )
+
+    def _active_time_line(self) -> str:
+        if not self.has_active_time:
+            return "active time: no active frames in the window"
+        return (
+            f"active time: {self.fluid_active_pct:.1f}% fluid "
+            f"(<= {self.fluid_threshold_ms:.0f} ms), "
+            f"{self.below_active_pct:.1f}% below"
         )

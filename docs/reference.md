@@ -54,7 +54,7 @@ command.
 | `/lux:session.ls` | `lux session ls` | Lists the sessions connected to the background service. |
 | `/lux:display.info` | `lux display info` | Shows the window's backend, size, frame rate, process, and uptime. |
 | `/lux:ping` | `lux ping` | Measures the round trip to the window. |
-| --- | `lux display perf` | Shows frame times, slow frames, and frames per second for the last minute. |
+| --- | `lux display perf` | Shows frame times, slow frames, and frames per second for the last minute. The window's **Help ▸ Performance** menu entry shows the same figures; see [The Performance Window](user-guide.md#the-performance-window). |
 
 <details>
 <summary>More display readings</summary>

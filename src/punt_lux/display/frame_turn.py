@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from punt_lux.display.client_queries import ClientQueries
     from punt_lux.display.client_sender import ClientSender
     from punt_lux.display.cross_host_pump import CrossHostPump
+    from punt_lux.display.frame_meter import FrameMeter
     from punt_lux.display.socket_server import SocketListener
 
 logger = logging.getLogger(__name__)
@@ -74,10 +75,11 @@ class FrameTurn:
         sender: ClientSender,
         cross_host: CrossHostPump | None,
         queries: ClientQueries,
+        meter: FrameMeter,
     ) -> Self:
-        """Build a frame turn with the display's own frame timing."""
-        timing = FrameTiming.standard()
-        queries.serve_frame_perf(timing.perf_report)
+        """Build a frame turn timing frames on *meter*, which others may read."""
+        timing = FrameTiming.standard(meter)
+        queries.serve_frame_perf(lambda: meter.summary().to_payload())
         return cls(
             sockets=sockets,
             sender=sender,

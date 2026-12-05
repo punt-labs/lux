@@ -21,7 +21,7 @@ render, so the base setter loop suffices.
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, Literal, Self, cast, final
+from typing import TYPE_CHECKING, Literal, Self, final
 
 from punt_lux.wire.model.element_abc import Element
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
@@ -30,7 +30,6 @@ from punt_lux.wire.model.elements.color_picker_codec import (
     JsonColorPickerEncoder,
 )
 from punt_lux.wire.model.elements.patch_field import PatchField
-from punt_lux.wire.model.handlers.publish_sink import PublishSink
 from punt_lux.wire.model.interaction import ValueChanged
 from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
 from punt_lux.wire.model.remote_dispatch_spec import RemoteDispatchSpec
@@ -200,7 +199,7 @@ class ColorPickerElement(Element):
             emit=NO_EMIT,
             element_cls=cls,
             handler_decoder=build_standalone_color_picker_handler_decoder(
-                cast("PublishSink", RaisingPublishSink("ColorPickerElement.from_dict")),
+                RaisingPublishSink("ColorPickerElement.from_dict"),
             ),
         )
         return decoder.decode(d)

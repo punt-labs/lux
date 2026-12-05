@@ -4,6 +4,10 @@
 
 ### Added
 
+- Help > Performance opens a window showing how smoothly the Display paints:
+  frames per second, frame-time percentiles and slow frames over the last
+  minute, with a bar chart of fps per second. It reads the same frame meter as
+  `lux display perf` and refreshes about once a second while open.
 - The terminal helper serves the `terminal` service to the Hub: it registers the
   service after every handshake, in the background (the Hub marks a key still held
   by the old connection retryable, and the helper retries it at a capped back-off
@@ -58,6 +62,17 @@
 
 ### Fixed
 
+- An idle Display reports "No active frames in the last 60 s" in Help >
+  Performance, and `lux display perf` and `GET /display/perf` carry a
+  `has_active_time` field, so a window with no active time is no longer shown
+  as 0.0% fluid. A Hub that reads a reply from an older Display without that
+  field reports that the Display runs an older version and to run
+  `lux display restart`, instead of "has_active_time: Field required".
+- The Display now logs a plot's ragged series, and a bar series whose x positions
+  a y-only `plot_bars` build cannot honor, once when the scene arrives, naming the
+  scene, the plot, its place in the scene and the series. Painting never logs,
+  so a scene redrawn every frame adds no lines, and a scene that arrives again is
+  checked again. Two plots that share a series label are both reported.
 - The Display no longer freezes on macOS application-rename notifications.
   `punt-lux-client` no longer depends on `setproctitle`, so tools built on it
   (vox, quarry) stop installing it into their environments; pytest-xdist renames
@@ -70,7 +85,6 @@
 - `lux` commands name the Display when luxd answers but the Display does not:
   "luxd is running on port N but the Display is not answering", instead of
   "luxd is not reachable". The CLI log records the same message.
-
 - SIGTERM and SIGHUP now end a stuck Display at once, and the supervisor
   restarts it. The Display no longer handles those signals itself, so a hidden
   window that macOS has stopped waking can no longer leave it running until the

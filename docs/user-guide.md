@@ -100,6 +100,32 @@ session, in that session's repository. It:
 An agent can still add its own menus. Their items either raise one of the
 agent's frames or send the agent an event it reads on its next turn.
 
+## The Performance Window
+
+**Help ▸ Performance** opens a small window that shows how smoothly the Lux
+window has drawn the last 60 seconds. It refreshes about once a second. Close it
+with its close button; the menu entry opens it again.
+
+It shows three lines of text:
+
+- **Frames per second.** The count for the latest whole second, and the number of
+  frames in the window. Before one full second has passed it reads "no whole
+  second to chart yet".
+- **Frame times.** The median (p50), p95, p99 and slowest frame interval, in
+  milliseconds.
+- **Smoothness.** The share of active time spent in frames of 20 ms or less
+  (50 fps), the number of slow frames (over 50 ms, not counting idle time), and the share of the window the display
+  spent idle. Idle frames are ones the display slowed down on purpose when
+  nothing changed, so they never count against smoothness. If every frame in the
+  window was idle, the line reads "No active frames in the last 60 s" instead of
+  a percentage.
+
+Below the text, a bar chart plots frames per second for each whole second, oldest
+on the left. A stalled second is a bar of zero height, so a hitch shows as a gap.
+With no frames recorded yet, the window says "No frames have been recorded yet."
+and shows no chart. `lux display perf` prints the same figures in a terminal; see
+the [reference](reference.md).
+
 ## Turning Lux On for a Repository
 
 Run `lux enable` (or `/lux enable`) in a git checkout to turn Lux on for

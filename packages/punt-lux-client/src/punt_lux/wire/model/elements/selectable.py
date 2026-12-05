@@ -17,7 +17,7 @@ satisfied.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal, Self, cast, final
+from typing import TYPE_CHECKING, Literal, Self, final
 
 from punt_lux.wire.model.element_abc import Element
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
@@ -29,7 +29,6 @@ from punt_lux.wire.model.elements.selectable_codec import (
 from punt_lux.wire.model.elements.value_change_handlers import (
     build_standalone_value_handler_decoder,
 )
-from punt_lux.wire.model.handlers.publish_sink import PublishSink
 from punt_lux.wire.model.interaction import ValueChanged
 from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
 from punt_lux.wire.model.remote_dispatch_spec import RemoteDispatchSpec
@@ -145,7 +144,7 @@ class SelectableElement(Element):
             emit=NO_EMIT,
             element_cls=cls,
             handler_decoder=build_standalone_value_handler_decoder(
-                cast("PublishSink", RaisingPublishSink("SelectableElement.from_dict")),
+                RaisingPublishSink("SelectableElement.from_dict"),
             ),
         )
         return decoder.decode(d)

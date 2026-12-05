@@ -48,9 +48,3 @@ def test_a_scene_never_painted_is_not_reported(
     timing.swapped()
 
     record.assert_not_called()
-
-
-def test_the_perf_report_is_the_meters_readout() -> None:
-    timing = _timing([])
-
-    assert timing.perf_report()["frames"] == 0

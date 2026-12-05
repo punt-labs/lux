@@ -18,6 +18,7 @@ _PERF = DisplayPerf(
     max_ms=19.0,
     slow_frames=0,
     fluid_threshold_ms=20.0,
+    has_active_time=True,
     fluid_active_pct=100.0,
     below_active_pct=0.0,
     idle_window_pct=0.0,
@@ -53,3 +54,46 @@ def test_perf_sync_is_the_port_itself() -> None:
     ops = _Ops(_PERF)
 
     assert _accessor(ops).perf_sync is ops
+
+
+def test_text_says_there_was_no_active_time_rather_than_zero_percent_fluid() -> None:
+    idle = _PERF.model_copy(update={"has_active_time": False, "idle_window_pct": 100.0})
+
+    assert "no active frames" in idle.to_text()
+    assert "0.0% fluid" not in idle.to_text()
+
+
+def _older_display_reply() -> dict[str, object]:
+    reply = _PERF.model_dump(mode="json")
+    del reply["has_active_time"]
+    return reply
+
+
+def test_a_reply_missing_only_has_active_time_names_the_older_display() -> None:
+    result = DisplayPerf.from_payload(_older_display_reply())
+
+    assert isinstance(result, OpError)
+    assert result.code == "fault"
+    assert "older version" in result.reason
+    assert "lux display restart" in result.reason
+
+
+def test_a_reply_missing_another_field_is_still_the_plain_fault() -> None:
+    reply = _older_display_reply()
+    del reply["frames"]
+
+    result = DisplayPerf.from_payload(reply)
+
+    assert isinstance(result, OpError)
+    assert "older version" not in result.reason
+    assert "frames" in result.reason
+
+
+def test_a_reply_missing_has_active_time_and_another_field_is_the_plain_fault() -> None:
+    reply = _older_display_reply()
+    del reply["p50_ms"]
+
+    result = DisplayPerf.from_payload(reply)
+
+    assert isinstance(result, OpError)
+    assert "older version" not in result.reason

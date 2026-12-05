@@ -32,7 +32,6 @@ from punt_lux.wire.model.elements.tab_bar_codec import (
     JsonTabBarDecoder,
     JsonTabBarEncoder,
 )
-from punt_lux.wire.model.handlers.publish_sink import PublishSink
 from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
 from punt_lux.wire.model.remote_dispatch_spec import RemoteDispatchSpec
 from punt_lux.wire.model.renderer import TabContainerRenderer
@@ -226,7 +225,7 @@ class TabBarElement(Element):
             decode_element=dispatch.from_dict,
             element_cls=cls,
             handler_decoder=build_standalone_tab_bar_handler_decoder(
-                cast("PublishSink", RaisingPublishSink("TabBarElement.from_dict")),
+                RaisingPublishSink("TabBarElement.from_dict"),
             ),
         )
         return cast("Self", decoder.decode(d))

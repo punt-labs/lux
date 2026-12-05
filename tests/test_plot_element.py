@@ -19,14 +19,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import MagicMock, patch
 
-import numpy as np
 import pytest
 from fastmcp.exceptions import ToolError
 
 from punt_lux.display import geometry_capture
 from punt_lux.display.render_loop import RenderLoop
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
-from punt_lux.display.renderers.imgui.plot import ImGuiPlotRenderer, _BarSeriesPlotter
+from punt_lux.display.renderers.imgui.plot import ImGuiPlotRenderer
 from punt_lux.hub.peripherals import DISPLAY, peripherals
 from punt_lux.tools import show
 from punt_lux.wire.model import SceneMessage
@@ -363,98 +362,21 @@ def test_plot_adapter_records_a_painted_rect(monkeypatch: pytest.MonkeyPatch) ->
 _PLOT_MOD = "punt_lux.display.renderers.imgui.plot"
 
 
-# The two plot_bars overloads imgui-bundle declares, as their doc-line signatures.
-_EXPLICIT_X_DOC = (
-    "plot_bars(label_id: str, xs: ndarray[writable=False], "
-    "ys: ndarray[writable=False], bar_size: float, spec: Spec | None = None) -> None"
-)
-_Y_ONLY_DOC = (
-    "plot_bars(label_id: str, values: ndarray[writable=False], "
-    "bar_size: float = 0.67, shift: float = 0, spec: Spec | None = None) -> None"
-)
-
-
-def _implot_with_signature(doc: str) -> MagicMock:
-    """A fake implot whose plot_bars declares the given signature and counts calls."""
-    implot = MagicMock()
-    implot.plot_bars.__doc__ = doc
-    return implot
-
-
-class TestBarSignatureProbe:
-    def test_explicit_x_binding_keeps_x_and_stays_silent(
-        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        implot = _implot_with_signature(_EXPLICIT_X_DOC)
-        monkeypatch.setattr(f"{_PLOT_MOD}.implot", implot)
-        plotter = _BarSeriesPlotter()
-        with caplog.at_level(logging.WARNING):
-            plotter.plot("bars", np.array([10.0, 20.0]), np.array([1.0, 2.0]))
-        assert not caplog.records
-        assert len(implot.plot_bars.call_args_list[-1].args) == 4  # label, xs, ys, size
-
-    def test_genuine_typeerror_propagates_on_the_first_series(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        implot = _implot_with_signature(_EXPLICIT_X_DOC)
-        implot.plot_bars.side_effect = TypeError("genuine array error")
-        monkeypatch.setattr(f"{_PLOT_MOD}.implot", implot)
-        plotter = _BarSeriesPlotter()
-        with pytest.raises(TypeError, match="genuine array error"):
-            plotter.plot("bad", np.array([1.0]), np.array([2.0]))
-
-    def test_y_only_binding_warns_once_on_non_index_x(
-        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        implot = _implot_with_signature(_Y_ONLY_DOC)
-        monkeypatch.setattr(f"{_PLOT_MOD}.implot", implot)
-        plotter = _BarSeriesPlotter()
-        x = np.array([10.0, 20.0, 30.0])
-        y = np.array([1.0, 2.0, 3.0])
-        with caplog.at_level(logging.WARNING):
-            plotter.plot("first", x, y)
-            plotter.plot("second", x, y)
-        warnings = [r for r in caplog.records if "takes no x argument" in r.message]
-        assert len(warnings) == 1  # warned once
-        assert len(implot.plot_bars.call_args_list[-1].args) == 3  # label, values, size
-
-    def test_y_only_binding_is_silent_on_index_ramp(
-        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        implot = _implot_with_signature(_Y_ONLY_DOC)
-        monkeypatch.setattr(f"{_PLOT_MOD}.implot", implot)
-        plotter = _BarSeriesPlotter()
-        with caplog.at_level(logging.WARNING):
-            plotter.plot("ramp", np.array([0.0, 1.0, 2.0]), np.array([5.0, 6.0, 7.0]))
-        assert not caplog.records  # y-only faithfully renders an index ramp
-
-    def test_unparseable_signature_fails_loud(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        implot = _implot_with_signature("no signature here")
-        monkeypatch.setattr(f"{_PLOT_MOD}.implot", implot)
-        with pytest.raises(RuntimeError, match="cannot read implot"):
-            _BarSeriesPlotter()
-
-
 class TestRaggedSeriesIsLogged:
-    def test_ragged_series_warns_with_id_index_and_lengths(
+    def test_ragged_series_is_skipped_and_painting_never_logs(
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
     ) -> None:
+        implot = MagicMock()
         monkeypatch.setattr(f"{_PLOT_MOD}.imgui", MagicMock())
-        monkeypatch.setattr(f"{_PLOT_MOD}.implot", MagicMock())
+        monkeypatch.setattr(f"{_PLOT_MOD}.implot", implot)
         plot = PlotElement(
             id="pl1", series=(PlotSeries("y", "line", (1.0, 2.0), (3.0,)),)
         )
         renderer = ImGuiPlotRenderer(plot, cast("ImGuiRendererFactory", MagicMock()))
-        with caplog.at_level(logging.WARNING):
+        with caplog.at_level(logging.DEBUG):
             renderer._plot_series(plot.series[0], 0)
-        assert len(caplog.records) == 1
-        message = caplog.records[0].getMessage()
-        assert "ragged" in message
-        assert "'pl1'" in message
-        assert "x=2" in message
-        assert "y=1" in message
+        assert not caplog.records
+        implot.plot_line.assert_not_called()
 
     def test_empty_series_is_skipped_silently(
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture

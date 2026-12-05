@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, ClassVar, Self, final
 
 from imgui_bundle import hello_imgui
 
-from punt_lux.display.frame_window import FrameWindow
+from punt_lux.display.frame_window import FrameSummary, FrameWindow
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -76,9 +76,13 @@ class FrameMeter:
             idle=self._is_idling(),
         )
 
-    def report(self) -> dict[str, object]:
-        """Return the readout for the last minute of frames."""
-        return self._window.summary(self._clock()).to_payload()
+    def summary(self) -> FrameSummary:
+        """Return the summary of the last minute of frames.
+
+        Sorts every live sample, so call it on a timer (the Performance window
+        reads it at most once a second), never once per frame.
+        """
+        return self._window.summary(self._clock())
 
     def _is_slow(self, interval_ms: float) -> bool:
         # The idle rate is read only for a frame already past SLOW_MS: a call into

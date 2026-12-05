@@ -840,6 +840,7 @@ def make_menu_replica(**overrides: Any) -> MenuReplica:
         "on_clear_all": ignore,
         "on_fit_all": ignore,
         "on_raise_frame": ignore,
+        "on_open_performance": ignore,
         "chrome": FakeChrome(),
     }
     defaults.update(overrides)

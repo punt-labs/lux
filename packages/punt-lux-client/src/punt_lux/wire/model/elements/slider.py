@@ -12,10 +12,9 @@ from __future__ import annotations
 
 import math
 import re
-from typing import TYPE_CHECKING, Literal, Self, cast, final
+from typing import TYPE_CHECKING, Literal, Self, final
 
 from punt_lux.wire.model.element_abc import Element
-from punt_lux.wire.model.handlers.publish_sink import PublishSink
 from punt_lux.wire.model.interaction import ValueChanged
 from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
 from punt_lux.wire.model.remote_dispatch_spec import RemoteDispatchSpec
@@ -258,7 +257,7 @@ class SliderElement(Element):
             emit=NO_EMIT,
             element_cls=cls,
             handler_decoder=build_standalone_slider_handler_decoder(
-                cast("PublishSink", RaisingPublishSink("SliderElement.from_dict")),
+                RaisingPublishSink("SliderElement.from_dict"),
             ),
         )
         return decoder.decode(d)

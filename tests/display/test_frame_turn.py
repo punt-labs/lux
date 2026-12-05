@@ -13,6 +13,8 @@ from punt_lux.display.frame_turn import FrameTurn
 from punt_lux.display.paint_clock import PaintClock
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.display.client_queries import ClientQueries
     from punt_lux.display.client_sender import ClientSender
     from punt_lux.display.cross_host_pump import CrossHostPump
@@ -23,6 +25,7 @@ class _Recorder:
     """One double for every collaborator: records the order calls arrive in."""
 
     calls: list[str]
+    _frame_perf: Callable[[], dict[str, object]]
 
     def __init__(self) -> None:
         self.calls = []
@@ -42,8 +45,12 @@ class _Recorder:
     def clear_frame_deadline(self) -> None:
         self.calls.append("deadline-clear")
 
-    def serve_frame_perf(self, report: object) -> None:
+    def serve_frame_perf(self, report: Callable[[], dict[str, object]]) -> None:
         self.calls.append("serve-frame-perf")
+        self._frame_perf = report
+
+    def frame_perf(self) -> dict[str, object]:
+        return self._frame_perf()
 
     def release_acks(self) -> None:
         self.calls.append("release-acks")
@@ -161,7 +168,7 @@ class TestTheFrameMeter:
         turn.after_swap()
 
         # The fourth reading is the report's own "now".
-        assert meter.report()["frames"] == 2
+        assert meter.summary().frames == 2
 
 
 class TestTheFrameTimeline:
@@ -206,6 +213,7 @@ class TestTheStandardTurn:
             sender=cast("ClientSender", rec),
             cross_host=None,
             queries=cast("ClientQueries", rec),
+            meter=FrameMeter.standard(),
         )
 
         turn.run(lambda: rec.calls.append("draw"))
@@ -215,12 +223,15 @@ class TestTheStandardTurn:
 
     def test_it_registers_the_frame_meters_readout_with_the_queries(self) -> None:
         rec = _Recorder()
+        meter = FrameMeter.standard()
 
         FrameTurn.standard(
             sockets=cast("SocketListener", rec),
             sender=cast("ClientSender", rec),
             cross_host=None,
             queries=cast("ClientQueries", rec),
+            meter=meter,
         )
 
         assert rec.calls == ["serve-frame-perf"]
+        assert rec.frame_perf() == meter.summary().to_payload()

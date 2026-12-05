@@ -37,8 +37,7 @@ class RaisingPublishSink:
     Satisfies the ``PublishSink`` Protocol structurally without
     inheriting from it — the Protocol lives in ``wire.model.handlers``
     (inner layer), this sink lives in ``protocol`` (outer layer). The
-    structural match is enough; cast at the call site documents the
-    seam.
+    structural match is enough.
     """
 
     __slots__ = ("_origin",)
@@ -54,7 +53,8 @@ class RaisingPublishSink:
         """Support native serialization for Hub-to-Display transport."""
         return (RaisingPublishSink, (self._origin,))
 
-    def __call__(self, topic: str, _payload: Mapping[str, object]) -> None:
+    def __call__(self, topic: str, payload: Mapping[str, object]) -> None:
+        del payload  # the call is refused whatever it carries
         msg = (
             f"{self._origin} path published to topic={topic!r} without a real "
             "PublishSink wired; construct the decoder/factory with the "

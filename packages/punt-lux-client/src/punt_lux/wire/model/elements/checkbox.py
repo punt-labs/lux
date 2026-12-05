@@ -24,7 +24,6 @@ from punt_lux.wire.model.elements.patch_field import PatchField
 from punt_lux.wire.model.elements.value_change_handlers import (
     build_standalone_value_handler_decoder,
 )
-from punt_lux.wire.model.handlers.publish_sink import PublishSink
 from punt_lux.wire.model.interaction import ValueChanged
 from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
 from punt_lux.wire.model.remote_dispatch_spec import RemoteDispatchSpec
@@ -137,7 +136,7 @@ class CheckboxElement(Element):
             emit=NO_EMIT,
             element_cls=cls,
             handler_decoder=build_standalone_value_handler_decoder(
-                cast("PublishSink", RaisingPublishSink("CheckboxElement.from_dict")),
+                RaisingPublishSink("CheckboxElement.from_dict"),
             ),
         )
         return cast("Self", decoder.decode(d))
