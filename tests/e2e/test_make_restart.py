@@ -123,6 +123,13 @@ def test_make_restart_sequence_installs_and_starts_both_services() -> None:
     wheels = sorted((_REPO_ROOT / "dist").glob("punt_lux-*.whl"))
     assert wheels, "make build did not produce a wheel in dist/"
     wheel = wheels[-1]
+    # Install the sibling wheels built here, as `make install` does. Otherwise the
+    # exact-version pins resolve punt-lux-client and punt-service from PyPI, whose
+    # released wheels lack any module added on this branch.
+    siblings = [
+        sorted((_REPO_ROOT / "dist").glob(f"{name}-*.whl"))[-1]
+        for name in ("punt_lux_client", "punt_service")
+    ]
 
     install = _run(
         "uv",
@@ -131,6 +138,7 @@ def test_make_restart_sequence_installs_and_starts_both_services() -> None:
         "--force",
         "--find-links",
         str(_REPO_ROOT / "dist"),
+        *(arg for sibling in siblings for arg in ("--with", str(sibling))),
         f"{wheel}[display]",
     )
     assert install.returncode == 0, install.stderr
