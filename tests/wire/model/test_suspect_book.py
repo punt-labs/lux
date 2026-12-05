@@ -177,3 +177,30 @@ class TestTheDeathsWaitingToBeCharged:
             kept.append(death)
         assert len(kept) == 70
         assert "wait to be charged" in caplog.text
+
+
+class TestForgiveness:
+    def test_a_withdrawal_names_the_dial_the_count_and_the_scenes(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        book = SuspectBook()
+        deaths = book.hand_over()
+        book.settle(_settled("unresponsive", "p", "q"), "pair-1", "c1")
+
+        with caplog.at_level("INFO", logger="punt_lux.hub.suspect_book"):
+            book.forgive("c1")
+
+        assert deaths.take() is None
+        assert caplog.messages == [
+            "forgave 1 unresponsive death(s) of dial c1 (suspects: ['p', 'q'])"
+        ]
+
+    def test_a_withdrawal_of_nothing_is_told_apart(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        book = SuspectBook()
+        with caplog.at_level("INFO", logger="punt_lux.hub.suspect_book"):
+            book.forgive("c9")
+        assert caplog.messages == [
+            "forgave 0 unresponsive death(s) of dial c9 (suspects: none)"
+        ]

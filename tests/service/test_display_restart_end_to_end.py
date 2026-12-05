@@ -24,21 +24,18 @@ from punt_lux.service.display_paths import DisplayPaths
 from punt_lux.service.display_restart import DisplayRestart
 
 _DISPLAY = """
-import socket, sys, threading, setproctitle
+import socket, sys, setproctitle
 path = sys.argv[1]
 setproctitle.setproctitle(sys.argv[2])
 with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
     server.bind(path)
     server.listen(16)
     print('ready', flush=True)
-    def hold(connection):
-        # A peer's credential is readable only while the connection is open.
-        connection.recv(1)
-        connection.close()
-
+    held = []
     while True:
-        connection, _ = server.accept()
-        threading.Thread(target=hold, args=(connection,), daemon=True).start()
+        # A live Display keeps its connections. Closing at once races the owner
+        # check: the kernel can no longer name the peer of a connection already gone.
+        held.append(server.accept()[0])
 """
 
 
@@ -57,9 +54,16 @@ def test_restart_reads_real_http_facts_and_kernel_socket_ownership(
 ) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
     process_name = f"lux-r-{uuid4().hex[:8]}"
-    spec = replace(DISPLAY_SPEC, process_name=process_name)
+    # A label of its own keeps the failure diagnostic from asking the real launchd
+    # about the operator's installed Display.
+    spec = replace(
+        DISPLAY_SPEC,
+        process_name=process_name,
+        launchd_label=f"com.punt-labs.test.{process_name}",
+    )
     paths = DisplayPaths(socket_path)
     children: list[subprocess.Popen[str]] = []
+    pids: dict[str, int] = {}
     now = 0.0
     requests: list[str] = []
 
@@ -71,6 +75,7 @@ def test_restart_reads_real_http_facts_and_kernel_socket_ownership(
             text=True,
         )
         children.append(child)
+        pids[process_name] = child.pid
         assert child.stdout is not None
         assert select.select([child.stdout], [], [], 5)[0]
         assert child.stdout.readline().strip() == "ready"
@@ -118,14 +123,21 @@ def test_restart_reads_real_http_facts_and_kernel_socket_ownership(
             hub.server_activate()
             thread.start()
         try:
+            # Only the readiness modules get the fake clock. Patching the shared
+            # ``time`` module would hand it to subprocess too, whose wait loop sleeps
+            # while ``pgrep`` exits: each of those sleeps would jump the fake clock
+            # with no real time passing, as often as the machine is slow.
+            fake_time = SimpleNamespace(monotonic=lambda: now, sleep=advance)
             with (
-                # Replace the module's `time` name, not the process's clock: patching
-                # time.sleep itself made subprocess's own wait loop (pgrep) advance
-                # the fake clock instead of sleeping, which burned the restart budget.
+                # The process table is the one thing this stands in for: a real
+                # pgrep has its own 2 s limit, and a loaded machine can exceed it.
+                # The socket owner and the Hub reply below stay real.
                 patch(
-                    "punt_lux.service._display_readiness.time",
-                    SimpleNamespace(monotonic=lambda: now, sleep=advance),
+                    "punt_service._backends.pgrep_pid",
+                    side_effect=pids.get,
                 ),
+                patch("punt_lux.service._display_readiness.time", fake_time),
+                patch("punt_lux.service._readiness_http.time", fake_time),
             ):
                 result = DisplayRestart(spec=spec, manager=manager, paths=paths).run()
             assert f"pid {children[0].pid}" in result

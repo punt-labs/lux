@@ -13,12 +13,20 @@ this one.
 from __future__ import annotations
 
 import threading
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, Literal, Self, final
 
 if TYPE_CHECKING:
     from punt_lux.hub.reconnect_wait import ReconnectWait
 
 __all__ = ["ReconnectSignal"]
+
+# (stop requested, reconnected past the snapshot) -> what to report; a stop wins.
+_INTERRUPTION: dict[tuple[bool, bool], Literal["none", "reconnected", "stopping"]] = {
+    (True, True): "stopping",
+    (True, False): "stopping",
+    (False, True): "reconnected",
+    (False, False): "none",
+}
 
 
 @final
@@ -42,6 +50,24 @@ class ReconnectSignal:
         """Snapshot BEFORE a dial attempt, so a racing reconnect is caught."""
         with self._cond:
             return self._generation
+
+    @property
+    def stopping(self) -> bool:
+        """Whether a stop was requested; it never clears."""
+        with self._cond:
+            return self._stop_requested
+
+    def interruption(
+        self, since_gen: int
+    ) -> Literal["none", "reconnected", "stopping"]:
+        """Report what interrupted since ``since_gen``: a stop, a reconnect, or nothing.
+
+        Both are read under one hold, so the answer is a single instant and no second
+        read can disagree with it; a stop wins over a reconnect. This signal's lock is
+        a leaf: it takes nothing while it is held.
+        """
+        with self._cond:
+            return _INTERRUPTION[self._stop_requested, self._generation > since_gen]
 
     def reconnected(self) -> None:
         """Note a not-connected to connected edge and wake every waiter."""

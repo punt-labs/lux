@@ -3,7 +3,10 @@
 When a send to the display fails, the worker hands the failure here, and what to do
 is decided by the cause the dial recorded for its own end, not by the exception that
 carried the failure. A display that stopped reading (recorded ``unresponsive``) is
-killed so its supervisor can respawn it; the Hub never spawns a
+first given a grace to prove it is only late (see
+:class:`~punt_lux.hub.late_display_grace.LateDisplayGrace`): if it serves a new
+dial it is left running, and only one that never does, or that serves dials yet
+drains no push, is killed so its supervisor can respawn it; the Hub never spawns a
 competing process — and a dead peer (``OSError``) is only dropped so the next send
 reconnects. Either way
 the heal re-marks every live scene, a consumed clear, and the menu, so a display
@@ -34,10 +37,10 @@ charges each dead dial's own ledger when the next push starts.
 from __future__ import annotations
 
 import logging
-import time
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.connection_closed import HubRetiredError
+from punt_lux.hub.late_display_grace import LateDisplayGrace
 from punt_lux.hub.respawn_backoff import RespawnBackoff
 
 if TYPE_CHECKING:
@@ -47,9 +50,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# The send's own time limit is ~2 s (SO_SNDTIMEO); give reap the same budget.
-_REAP_TIMEOUT = 2.0
-
 __all__ = ["SendRecovery"]
 
 
@@ -58,10 +58,10 @@ class SendRecovery:
     """Reap/respawn or reconnect the display, then re-mark the work to repaint."""
 
     _clients: ClientProvider
-    _lifecycle: DisplayLifecycle
     _signal: DirtySignal
+    _grace: LateDisplayGrace
     _respawn: RespawnBackoff
-    __slots__ = ("_clients", "_lifecycle", "_respawn", "_signal")
+    __slots__ = ("_clients", "_grace", "_respawn", "_signal")
 
     def __new__(
         cls,
@@ -72,9 +72,9 @@ class SendRecovery:
     ) -> Self:
         self = super().__new__(cls)
         self._clients = clients
-        self._lifecycle = lifecycle
         self._signal = signal
         self._respawn = respawn
+        self._grace = LateDisplayGrace(clients, lifecycle)
         return self
 
     @classmethod
@@ -96,13 +96,14 @@ class SendRecovery:
         A failure whose cause is a :class:`HubRetiredError` says nothing about the
         display, so nothing is reaped or dropped: the dial is redialed and the batch
         repainted. Any other failure is a death: a ``BlockingIOError`` (a send
-        timeout) is recorded by the dial as an unresponsive display, killed so its
-        service unit respawns it when it is this host's own; any other ``OSError`` is
+        timeout) is recorded by the dial as an unresponsive display, waited out when
+        it proves late and otherwise killed so its service unit respawns it, when it
+        is this host's own; any other ``OSError`` is
         a dead peer, only dropped. Who is to blame for it is not decided here: the
         dial left its own record, which the next push charges before it sends
         anything (see :class:`~punt_lux.hub.batch_sender.BatchSender`), so a
         scene that reaches the threshold is excluded from the very batch this
-        repaints.
+        repaints. A stopping Hub makes no redial.
 
         The failure's ``dial`` is the dial the failed send went out on (``None`` if
         none was had); only it is dropped, and only if no redial has replaced it.
@@ -120,6 +121,8 @@ class SendRecovery:
             return
         if not isinstance(failure.cause, HubRetiredError):
             self._heal(failure)
+        if self._clients.reconnects.stopping:  # the Hub is going away: no redial
+            return
         self._clients.asks()  # redials: the connect-success hook repaints
         self._repaint(batch)
 
@@ -131,19 +134,15 @@ class SendRecovery:
         (``BlockingIOError``), one cut short half way (``TornStreamError``) and a
         display that never acked all left the dial ``unresponsive``. A dial to a
         Display on another host is only dropped: the reap kills the local socket's
-        owner, and that is not the Display that stalled.
+        owner, and that is not the Display that stalled. A Display that still serves
+        a handshake on a new dial is late, not wedged (its main thread is stalled,
+        as by a burst of macOS application-name notifications): it is left running.
         """
         dial = failure.dial
         if dial is None:
             return  # nothing was dialed: nothing to reap or to drop
-        if dial.ended == "unresponsive" and dial.reaches_local_display():
-            logger.warning(
-                "display did not answer a push (dial ended %s); terminating it",
-                dial.ended,
-            )
-            time.sleep(self._respawn.note_respawn())
-            self._lifecycle.reap(_REAP_TIMEOUT)
         self._clients.drop(dial)
+        self._grace.wait_out_or_reap(dial, self._respawn)
 
     def reset_backoff_if_stable(self) -> None:
         """Reset the respawn backoff once the Display has served stably.
@@ -153,6 +152,16 @@ class SendRecovery:
         (see the module docstring) — so the pacing only relaxes once the Display
         has demonstrably stopped dying.
         """
+        self._respawn.reset_if_stable()
+
+    def note_clean_cycle(self) -> None:
+        """Forget the late verdicts after a clean push; check respawn stability.
+
+        Only a push that went through proves that; an idle tick does not, so the
+        worker calls this from its clean-cycle branch alone. The respawn backoff
+        gets its stability check too.
+        """
+        self._grace.clear_late_verdicts()
         self._respawn.reset_if_stable()
 
     def restore(self, batch: DrainedBatch) -> None:

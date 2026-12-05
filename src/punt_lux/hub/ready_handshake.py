@@ -28,6 +28,12 @@ class ReadyHandshake:
                 msg = f"Handshake timed out after {connect_timeout}s at {endpoint}"
                 raise DisplayNotConnectedError(msg)
             return cls._require_ready(ready)
+        except ValueError as exc:
+            # A frame the wire cannot decode: a Display not speaking the protocol,
+            # which the Hub treats as not connected, never as a programming error.
+            sock.close()
+            msg = f"malformed Ready frame from {endpoint}: {exc}"
+            raise DisplayNotConnectedError(msg) from exc
         except Exception:
             sock.close()
             raise

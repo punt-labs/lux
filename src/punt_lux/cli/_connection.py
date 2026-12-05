@@ -64,7 +64,7 @@ def drive(coro: Coroutine[object, object, CommandResult]) -> CommandResult:
 
 def _exit_unavailable(exc: HubUnavailableError) -> NoReturn:
     """Print the Hub's one actionable sentence and exit non-zero."""
-    logger.info("CLI %s failed: luxd unavailable", command_path())
+    logger.info("CLI %s failed: %s", command_path(), exc)
     typer.echo(str(exc), err=True)
     raise typer.Exit(code=1) from None
 

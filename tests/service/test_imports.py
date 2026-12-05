@@ -63,6 +63,7 @@ _GENERIC = {
                 "hooks",
                 "hub_restart",
                 "permission_rules",
+                "proctitle",
                 "session_start",
             )
         ),

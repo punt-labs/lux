@@ -41,6 +41,11 @@ class FakeDial:
         """How the dial ended; ``None`` while nothing has ended it."""
         return self._ended
 
+    @property
+    def connection_id(self) -> str:
+        """A name unique to this stand-in, as a real dial's is within a Hub."""
+        return f"fake:{id(self)}"
+
     def end(self, cause: RetireCause) -> None:
         """Record who ended the dial, as a real dial's writer would."""
         self._ended = cause

@@ -274,6 +274,7 @@ class HubReplicator:
             return
         self._backoff = _BASE_BACKOFF_SECONDS
         self._disconnected_retry.reset()
+        self._recovery.note_clean_cycle()
         self._sender.reclaim_emptied(result.emptied)
 
     def _recover_from_exception(self, batch: DrainedBatch) -> None:

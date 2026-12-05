@@ -35,6 +35,27 @@ def _run(*args: str, timeout: float = 300.0) -> subprocess.CompletedProcess[str]
 _PGREP = "/usr/bin/pgrep"
 
 
+def _run_directly(binary_name: str) -> str:
+    """Run the installed binary outside launchd for a few seconds; return its output.
+
+    launchd discards a daemon's stderr, so a daemon that dies at import leaves no
+    trace. Outside launchd the same binary prints its traceback here; one that stays
+    up says the failure belongs to the launchd session. The Hub gets its own port so
+    it cannot collide with the supervised one.
+    """
+    binary = Path.home() / ".local" / "bin" / binary_name
+    args = ["--port", "18430"] if binary_name == _HUB_BINARY else []
+    try:
+        done = subprocess.run(
+            [str(binary), *args], capture_output=True, text=True, timeout=20
+        )
+    except subprocess.TimeoutExpired as expired:
+        raw = expired.stderr or ""
+        out = raw if isinstance(raw, str) else raw.decode(errors="replace")
+        return f"still running after 20s (stderr so far: {out[-4000:]!r})"
+    return f"exit {done.returncode}\n{done.stdout[-4000:]}\n{done.stderr[-4000:]}"
+
+
 def _wait_for_pid(binary_name: str, timeout: float = 60.0) -> int:
     """Poll ``pgrep -x`` until ``binary_name`` appears; fail loud on timeout.
 
@@ -73,8 +94,10 @@ def _wait_for_pid(binary_name: str, timeout: float = 60.0) -> int:
         if pid is not None
         else None
     )
-    log = Path.home() / ".punt-labs/lux/logs/lux.log"
+    logs = Path.home() / ".punt-labs/lux/logs"
+    log = logs / "lux.log"
     diagnostics = log.read_text()[-16000:] if log.exists() else "No Hub log created"
+    diagnostics += f"\nDirect run of {binary_name}:\n{_run_directly(binary_name)}"
     pytest.fail(
         f"{binary_name} did not appear in the process table within {timeout}s\n"
         f"launchctl print:\n{job.stdout}\n{job.stderr}\n"

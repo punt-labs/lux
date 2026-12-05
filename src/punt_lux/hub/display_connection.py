@@ -45,6 +45,7 @@ if TYPE_CHECKING:
 
     from punt_lux.hub.connection_closed import RetireCause
     from punt_lux.hub.death_queue import DeathQueue
+    from punt_lux.hub.dial_ref import DialRef
     from punt_lux.hub.display_dialer import DisplayDialer
     from punt_lux.wire.model import ReadyMessage
 
@@ -174,15 +175,18 @@ class DisplayConnection:
         """
         self._dial("none")
 
-    def open_listening(self) -> DialGeneration | None:
+    # PY-TS-14 OK: None is the connection's own connect timeout.
+    def open_listening(
+        self, connect_timeout: float | None = None
+    ) -> DialGeneration | None:
         """Dial the display, the new dial born holding the listener's reader slot.
 
         Returns the dial this call made, or ``None`` if the connection was already
         open (no dial was made). The listener never has to wait for a dial born
         this way; the caller starts it on the generation returned, never on
-        whatever is current by then.
+        whatever is current by then. ``connect_timeout`` bounds this dial only.
         """
-        return self._dial("listener")
+        return self._dial("listener", connect_timeout)
 
     def close(self) -> None:
         """Retire the current dial, if any: the Hub's own deliberate close."""
@@ -235,6 +239,11 @@ class DisplayConnection:
         """
         return self._suspects.hand_over()
 
+    def forgive(self, dial: DialRef) -> None:
+        """Withdraw the death an unresponsive ``dial`` left: its display was late."""
+        with self._state_lock:
+            self._suspects.forgive(dial.connection_id)
+
     def _capture(self, generation: DialGeneration, cause: RetireCause) -> bool:
         """Take ``generation``'s ledger and make it not current; whether this did.
 
@@ -253,7 +262,9 @@ class DisplayConnection:
                 self._last = generation
                 is_ours = True
                 self._suspects.settle(
-                    generation.mark_closed(cause), generation.endpoint
+                    generation.mark_closed(cause),
+                    generation.endpoint,
+                    generation.connection_id,
                 )
         finally:
             # Whatever the bookkeeping did, the socket is released once the dial is
@@ -262,11 +273,18 @@ class DisplayConnection:
                 generation.shut()
         return True
 
-    def _dial(self, reader: Literal["none", "listener"]) -> DialGeneration | None:
+    def _dial(
+        self,
+        reader: Literal["none", "listener"],
+        # PY-TS-14 OK: None is the connection's own connect timeout.
+        connect_timeout: float | None = None,
+    ) -> DialGeneration | None:
         """Dial and publish a generation with ``reader``; ``None`` if already open."""
         if self.is_open:
             return None
-        dialed = self._dialer.dial(self._connect_timeout)  # a failure is the dialer's
+        dialed = self._dialer.dial(  # a failure is the dialer's
+            self._connect_timeout if connect_timeout is None else connect_timeout
+        )
         fresh = DialGeneration(
             dialed,
             DialEnds(

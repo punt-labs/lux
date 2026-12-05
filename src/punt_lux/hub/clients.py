@@ -61,14 +61,17 @@ class ClientRegistry:
         """Wire the replicator marked dirty after a fresh connect (DES-068)."""
         self._marker = marker
 
-    def asks(self) -> DisplayRequests:
+    # PY-TS-14 OK: None is the dial's own default connect timeout, five seconds.
+    def asks(self, connect_timeout: float | None = None) -> DisplayRequests:
         """Connect if needed, then return an ask port pinned to the dial in use.
+
+        ``connect_timeout`` bounds a dial this call makes; ``None`` keeps the default.
 
         Connecting and pinning are one step under ``_lock``, so a drop cannot land
         between them. Raises what the dial or the pin raises when there is no display.
         """
         with self._lock:
-            return self._connect_and_reconcile().desk.asks()
+            return self._connect_and_reconcile(connect_timeout).desk.asks()
 
     def _ensure_client(self) -> DisplayLink:
         """Create the lazy client on first use; its own service unit supervises.
@@ -114,6 +117,13 @@ class ClientRegistry:
         if client is not None:
             client.drop_if_current(dial, cause="unresponsive")
 
+    def forgive(self, dial: DialRef) -> None:
+        """Withdraw the death an unresponsive ``dial`` left: its display was late."""
+        with self._lock:
+            client = self._client
+        if client is not None:
+            client.forgive(dial)
+
     def take_deaths(self) -> DeathQueue:
         """Hand over the display's death queue, once: its holder is the one charger."""
         with self._lock:
@@ -124,7 +134,10 @@ class ClientRegistry:
         with self._lock:
             return self._ensure_client().desk.take_seat()
 
-    def _connect_and_reconcile(self) -> DisplayLink:
+    # PY-TS-14 OK: None is the dial's own default connect timeout, five seconds.
+    def _connect_and_reconcile(
+        self, connect_timeout: float | None = None
+    ) -> DisplayLink:
         """Return the connected link, opening and reconciling a new dial if needed.
 
         The one choke point every fresh connect runs through (DES-068): the link
@@ -135,7 +148,7 @@ class ClientRegistry:
         client = self._ensure_client()
         if client.is_connected:
             return client
-        scene_ids = client.open_as_hub(hub_display.live_scene_ids)
+        scene_ids = client.open_as_hub(hub_display.live_scene_ids, connect_timeout)
         for scene_id in scene_ids:
             self._marker.mark_dirty(scene_id)
         self._marker.mark_menus()
