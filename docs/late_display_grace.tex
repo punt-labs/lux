@@ -1,0 +1,817 @@
+%
+% late_display_grace.tex
+%
+% A Z specification of the Hub's late-Display grace --
+% src/punt_lux/hub/late_display_grace.py (`LateDisplayGrace`), reached from
+% src/punt_lux/hub/recovery.py (`SendRecovery._heal`) and paced by
+% src/punt_lux/hub/reconnect_signal.py (`ReconnectSignal`).
+%
+% WHY THIS MODEL EXISTS. The grace decides, after a push to a local Display
+% ends `unresponsive`, whether to wait for the Display or to terminate it. It
+% has produced defects in four review rounds -- a redial error type escaped
+% the wait, the wait ignored shutdown, a reconnect landed between the
+% generation snapshot and the reap, and a Display that passes the handshake
+% but never drains a push was waited on for ever. The recurrence rule in
+% CLAUDE.md therefore requires a model before a fifth fix. The state space is
+% small and the defects are interleavings of one worker with a Display and
+% two other agents (a dialing thread and a stop request).
+%
+% THE DESIGN MODELLED. After the push fails the Hub redials for a bounded
+% grace (GraceBound polls). A redial that reaches a serving Display ends the
+% wait with the verdict `serving'; the Display is left running, and the
+% consecutive late verdicts are counted (`streak'). The LateBound-th
+% consecutive late verdict is treated as a Display that answers but never
+% drains: the decision to reap begins. A grace that runs out with no redial
+% served is the verdict `gone': the decision to reap begins. The decision
+% snapshots the reconnect generation (`advanced' is cleared), pauses on the
+% reconnect signal, and then reaps only if the Hub is not stopping and no
+% reconnect advanced the generation since the snapshot, the checks and the
+% kill being one step. A stop ends the grace at once and reaps nothing. A
+% clean cycle resets the streak.
+%
+% The properties are kept out of the state schema, for the reason
+% writer_publish_generation.tex gives: a guard on every successor would make a
+% violation unreachable rather than a counterexample. Each safety property is a
+% history flag set by Reap when its precondition fails; the Verification
+% section states the goals.
+%
+% Type-check:  fuzz -t docs/late_display_grace.tex
+% Model-check: scripts/verify_late_display_grace_model.sh
+%
+
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\begin{document}
+
+\title{lux Late-Display Grace: a Z Specification}
+\author{Formal model of the Hub's decision to wait out\\\\or reap a Display behind an unresponsive dial}
+\date{December 2026}
+\maketitle
+
+\section{Introduction}
+
+A write that moves no byte ends a dial \texttt{unresponsive}. The Display behind it is either \emph{late}
+(its main thread is stalled; it will read again), \emph{wedged} (it never serves a handshake again), or
+\emph{non-draining} (it serves a handshake but never reads a push). The grace tells the first from the others by
+redialling, and reaps only when no redial proves the Display is serving, or when serving has repeated without
+progress. The model has one worker (the replicator), one Display, and two other agents: a dialing thread and a stop request.
+
+\section{Basic Types}
+
+\begin{zed}
+  DSTATE ::= dgood | dlate | dwedged | dnodrain | dgone
+\end{zed}
+
+The Display: draining pushes (\emph{dgood}); stalled but will recover (\emph{dlate}); wedged, never serving a handshake
+again (\emph{dwedged}); serving a handshake but never draining a push (\emph{dnodrain}); terminated by a reap and not yet
+respawned (\emph{dgone}). \emph{dwedged} and \emph{dnodrain} are absorbing until a reap.
+
+\begin{zed}
+  WPHASE ::= widle | wgrace | wpause | wcheck | wkill
+\end{zed}
+
+The worker: idle between cycles; redialling inside the grace; paused on the reconnect signal after a decision to reap;
+about to run the post-pause checks; past the checks and about to kill. \emph{wkill} is reachable only in the
+split-check fidelity variant.
+
+\begin{zed}
+  FSTATE ::= fclear | fset
+\end{zed}
+
+\begin{axdef}
+  GraceBound, LateBound, ReconnectBudget : \nat
+\where
+  GraceBound = 2 \\
+  LateBound = 3 \\
+  ReconnectBudget = 2
+\end{axdef}
+
+\texttt{GraceBound} scales the 60 s grace to two polls; \texttt{LateBound} is the planned bound of three consecutive late
+verdicts; \texttt{ReconnectBudget} bounds the reconnects other threads can make, so that the environment cannot supply an
+endless stream of events and the liveness check means something.
+
+\section{State}
+
+\begin{schema}{Late}
+  dstate : DSTATE \\
+  wphase : WPHASE \\
+  stopping : FSTATE \\
+  advanced : FSTATE \\
+  since : FSTATE \\
+  polls : 0 \upto GraceBound \\
+  streak : 0 \upto LateBound \\
+  served : FSTATE \\
+  budget : 0 \upto ReconnectBudget \\
+  badStop : FSTATE \\
+  badGen : FSTATE \\
+  badServed : FSTATE \\
+  badGood : FSTATE \\
+  death : FSTATE \\
+  lateServed : FSTATE \\
+  reaped : FSTATE \\
+  badCharge : FSTATE \\
+  badUncharged : FSTATE \\
+  stoppedGrace : FSTATE
+\end{schema}
+
+\texttt{stopping} is \texttt{ReconnectSignal.stopping}. \texttt{advanced} is the reconnect generation compared with the
+snapshot: it is set by every reconnect and cleared at the snapshot, so \emph{advanced = fset} reads
+``\texttt{reconnect\_generation > since\_gen}''. \texttt{since} is a ghost: it is set by every reconnect and cleared only when the decision to reap begins, never by the snapshot's relocation, so it records what really happened in a variant that snapshots in the wrong place; \texttt{badGen} reads it. \texttt{polls} counts the redials of the current grace that missed. \texttt{streak}
+counts consecutive late verdicts. \texttt{served} records that a redial served in the current grace. The four \texttt{bad}
+flags are history: each is set by a reap whose precondition failed (while stopping; after the generation advanced; after a
+redial served below the streak bound; a Display that was draining at the kill; a death charged to a Display that was waited out; a reap with no death on record; a reap of a Display that was draining when the last redial would have served, before the bound). \\texttt{stoppedGrace} records that the grace ended in a stop, with no verdict. \\texttt{death} is the unresponsive dial's death in the \\texttt{DeathQueue}, queued by the push and charged by \\texttt{ChargeDeath}, which runs before the next push (so a push needs \\emph{death = fclear}). \\texttt{lateServed} records that the grace ended in a forgiven serving verdict; \\texttt{reaped} that the grace ended in a reap.
+
+\begin{schema}{Init}
+  Late'
+\where
+  dstate' = dgood \\
+  wphase' = widle \\
+  stopping' = fclear \\
+  advanced' = fclear \\
+  since' = fclear \\
+  polls' = 0 \\
+  streak' = 0 \\
+  served' = fclear \\
+  budget' = ReconnectBudget \\
+  badStop' = fclear \\
+  badGen' = fclear \\
+  badServed' = fclear \\
+  badGood' = fclear \\
+  death' = fclear \\
+  lateServed' = fclear \\
+  reaped' = fclear \\
+  badCharge' = fclear \\
+  badUncharged' = fclear \\
+  stoppedGrace' = fclear
+\end{schema}
+
+\section{Operations}
+
+\subsection{The Display and the Hub's other threads}
+
+Seven operations belong to no worker. A healthy Display stalls (\emph{Stall}), a stalled one recovers (\emph{Recover}), a healthy or stalled one wedges for good (\emph{Wedge}), a healthy one stops draining while it still answers a handshake (\emph{StopDraining}). Another thread of the Hub dials and reaches a serving Display (\emph{Reconnect}, bounded by \texttt{budget}); the service supervisor respawns a Display that was reaped (\emph{Respawn}); the Hub is asked to stop (\emph{RequestStop}, a latch).
+
+\begin{schema}{Stall}
+  \Delta Late
+\where
+  dstate = dgood \\
+  dstate' = dlate \\
+  wphase' = wphase \\
+  stopping' = stopping \\
+  advanced' = advanced \\
+  since' = since \\
+  polls' = polls \\
+  streak' = streak \\
+  served' = served \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = death \\
+  lateServed' = lateServed \\
+  reaped' = reaped \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+A Display whose main thread stalls: alive, will read again.
+
+\begin{schema}{Recover}
+  \Delta Late
+\where
+  dstate = dlate \\
+  dstate' = dgood \\
+  wphase' = wphase \\
+  stopping' = stopping \\
+  advanced' = advanced \\
+  since' = since \\
+  polls' = polls \\
+  streak' = streak \\
+  served' = served \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = death \\
+  lateServed' = lateServed \\
+  reaped' = reaped \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+The stall ends.
+
+\begin{schema}{Wedge}
+  \Delta Late
+\where
+  dstate \in \{ dgood, dlate \} \\
+  dstate' = dwedged \\
+  wphase' = wphase \\
+  stopping' = stopping \\
+  advanced' = advanced \\
+  since' = since \\
+  polls' = polls \\
+  streak' = streak \\
+  served' = served \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = death \\
+  lateServed' = lateServed \\
+  reaped' = reaped \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+The Display is wedged for good: it never serves a handshake again.
+
+\begin{schema}{StopDraining}
+  \Delta Late
+\where
+  dstate = dgood \\
+  dstate' = dnodrain \\
+  wphase' = wphase \\
+  stopping' = stopping \\
+  advanced' = advanced \\
+  since' = since \\
+  polls' = polls \\
+  streak' = streak \\
+  served' = served \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = death \\
+  lateServed' = lateServed \\
+  reaped' = reaped \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+The Display passes a handshake but never drains a push again.
+
+\begin{schema}{Reconnect}
+  \Delta Late
+\where
+  dstate \in \{ dgood, dnodrain \} \\
+  budget > 0 \\
+  dstate' = dstate \\
+  wphase' = wphase \\
+  stopping' = stopping \\
+  advanced' = fset \\
+  since' = fset \\
+  polls' = polls \\
+  streak' = streak \\
+  served' = served \\
+  budget' = budget - 1 \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = death \\
+  lateServed' = lateServed \\
+  reaped' = reaped \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+Another thread's dial reaches a serving Display: \texttt{reconnected()} advances the generation.
+
+\begin{schema}{Respawn}
+  \Delta Late
+\where
+  dstate = dgone \\
+  dstate' = dgood \\
+  wphase' = wphase \\
+  stopping' = stopping \\
+  advanced' = fset \\
+  since' = fset \\
+  polls' = polls \\
+  streak' = streak \\
+  served' = served \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = death \\
+  lateServed' = lateServed \\
+  reaped' = reaped \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+The supervisor starts a fresh Display after a reap and a dial reaches it.
+
+\begin{schema}{RequestStop}
+  \Delta Late
+\where
+  stopping = fclear \\
+  dstate' = dstate \\
+  wphase' = wphase \\
+  stopping' = fset \\
+  advanced' = advanced \\
+  since' = since \\
+  polls' = polls \\
+  streak' = streak \\
+  served' = served \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = death \\
+  lateServed' = lateServed \\
+  reaped' = reaped \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+\texttt{ReconnectSignal.request\_stop}: the Hub is shutting down. It latches.
+
+\begin{schema}{Halt}
+  \Delta Late
+\where
+  stopping = fset \\
+  wphase = widle \\
+  dstate' = dstate \\
+  wphase' = wphase \\
+  stopping' = stopping \\
+  advanced' = advanced \\
+  since' = since \\
+  polls' = polls \\
+  streak' = streak \\
+  served' = served \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = death \\
+  lateServed' = lateServed \\
+  reaped' = reaped \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+A stopped Hub with an idle worker has nothing left to do; this stutter keeps the stopped state from reading as a deadlock.
+
+\subsection{The replicator worker}
+
+A clean cycle against a draining Display resets the late streak. A push to a stalled, wedged or non-draining Display ends the dial \texttt{unresponsive} and enters the grace.
+
+\begin{schema}{CleanCycle}
+  \Delta Late
+\where
+  wphase = widle \\
+  stopping = fclear \\
+  dstate = dgood \\
+  dstate' = dstate \\
+  wphase' = wphase \\
+  stopping' = stopping \\
+  advanced' = advanced \\
+  since' = since \\
+  polls' = polls \\
+  streak' = 0 \\
+  served' = served \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = death \\
+  lateServed' = lateServed \\
+  reaped' = reaped \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+A push that drains: \texttt{reset} of the late-verdict streak.
+
+\begin{schema}{ChargeDeath}
+  \Delta Late
+\where
+  wphase = widle \\
+  death = fset \\
+  dstate' = dstate \\
+  wphase' = wphase \\
+  stopping' = stopping \\
+  advanced' = advanced \\
+  since' = since \\
+  polls' = polls \\
+  streak' = streak \\
+  served' = served \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = fclear \\
+  lateServed' = lateServed \\
+  reaped' = reaped \\
+  (lateServed = fset \implies badCharge' = fset) \\
+  (lateServed = fclear \implies badCharge' = badCharge) \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+The replicator charges the queued death to its scenes: at the start of the next push, or on an idle tick. A Display the grace waited out has no death left to charge.
+
+\begin{schema}{PushUnresponsive}
+  \Delta Late
+\where
+  wphase = widle \\
+  stopping = fclear \\
+  death = fclear \\
+  dstate \in \{ dlate, dwedged, dnodrain \} \\
+  dstate' = dstate \\
+  wphase' = wgrace \\
+  stopping' = stopping \\
+  advanced' = advanced \\
+  since' = since \\
+  polls' = 0 \\
+  streak' = streak \\
+  served' = fclear \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = fset \\
+  lateServed' = fclear \\
+  reaped' = fclear \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = fclear
+\end{schema}
+
+The push moves no byte for the send limit; the dial is retired and the grace begins.
+
+\begin{schema}{RedialServed}
+  \Delta Late
+\where
+  wphase = wgrace \\
+  stopping = fclear \\
+  dstate \in \{ dgood, dnodrain \} \\
+  streak + 1 < LateBound \\
+  dstate' = dstate \\
+  wphase' = widle \\
+  stopping' = stopping \\
+  advanced' = fset \\
+  since' = fset \\
+  polls' = polls \\
+  streak' = streak + 1 \\
+  served' = fset \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = fclear \\
+  lateServed' = fset \\
+  reaped' = reaped \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+A redial reaches a serving Display and the streak stays under its bound: the verdict is `serving', the Display is left running.
+
+\begin{schema}{RedialServedBound}
+  \Delta Late
+\where
+  wphase = wgrace \\
+  stopping = fclear \\
+  dstate \in \{ dgood, dnodrain \} \\
+  streak + 1 \geq LateBound \\
+  dstate' = dstate \\
+  wphase' = wpause \\
+  stopping' = stopping \\
+  advanced' = fclear \\
+  since' = fclear \\
+  polls' = polls \\
+  streak' = LateBound \\
+  served' = fset \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = death \\
+  lateServed' = lateServed \\
+  reaped' = reaped \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+A redial reaches a serving Display but this is the \texttt{LateBound}th consecutive late verdict: the Display answers but never drains, so the decision to reap begins. The generation is snapshotted here.
+
+\begin{schema}{RedialMissed}
+  \Delta Late
+\where
+  wphase = wgrace \\
+  stopping = fclear \\
+  dstate \in \{ dlate, dwedged \} \\
+  polls < GraceBound \\
+  dstate' = dstate \\
+  wphase' = wphase \\
+  stopping' = stopping \\
+  advanced' = advanced \\
+  since' = since \\
+  polls' = polls + 1 \\
+  streak' = streak \\
+  served' = served \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = death \\
+  lateServed' = lateServed \\
+  reaped' = reaped \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+The redial dies in its declare send or is refused: another miss, still inside the grace.
+
+\begin{schema}{RedialProtocolError}
+  \Delta Late
+\where
+  wphase = wgrace \\
+  stopping = fclear \\
+  dstate \in \{ dlate, dwedged \} \\
+  polls < GraceBound \\
+  dstate' = dstate \\
+  wphase' = wphase \\
+  stopping' = stopping \\
+  advanced' = advanced \\
+  since' = since \\
+  polls' = polls + 1 \\
+  streak' = streak \\
+  served' = served \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = death \\
+  lateServed' = lateServed \\
+  reaped' = reaped \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+The redial reaches a half-alive Display whose Ready frame is malformed: a \texttt{ValueError}. It is counted as a miss.
+
+\begin{schema}{GraceDeadline}
+  \Delta Late
+\where
+  wphase = wgrace \\
+  stopping = fclear \\
+  dstate \in \{ dlate, dwedged \} \\
+  polls = GraceBound \\
+  dstate' = dstate \\
+  wphase' = wpause \\
+  stopping' = stopping \\
+  advanced' = fclear \\
+  since' = fclear \\
+  polls' = polls \\
+  streak' = streak \\
+  served' = served \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = death \\
+  lateServed' = lateServed \\
+  reaped' = reaped \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+A miss after the grace has run out: the verdict is `gone', the generation is snapshotted, the respawn pause begins.
+
+\begin{schema}{GraceStopped}
+  \Delta Late
+\where
+  wphase = wgrace \\
+  stopping = fset \\
+  dstate' = dstate \\
+  wphase' = widle \\
+  stopping' = stopping \\
+  advanced' = advanced \\
+  since' = since \\
+  polls' = polls \\
+  streak' = streak \\
+  served' = served \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = fclear \\
+  lateServed' = lateServed \\
+  reaped' = reaped \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = fset
+\end{schema}
+
+The Hub is stopping: the wait ends at once and the Display is left as it is.
+
+\begin{schema}{PauseEnds}
+  \Delta Late
+\where
+  wphase = wpause \\
+  dstate' = dstate \\
+  wphase' = wcheck \\
+  stopping' = stopping \\
+  advanced' = advanced \\
+  since' = since \\
+  polls' = polls \\
+  streak' = streak \\
+  served' = served \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = death \\
+  lateServed' = lateServed \\
+  reaped' = reaped \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+The paced respawn pause ends: its timeout, a reconnect or a stop.
+
+\begin{schema}{FinalRedialServed}
+  \Delta Late
+\where
+  wphase = wcheck \\
+  stopping = fclear \\
+  advanced = fclear \\
+  dstate \in \{ dgood, dnodrain \} \\
+  streak + 1 < LateBound \\
+  dstate' = dstate \\
+  wphase' = widle \\
+  stopping' = stopping \\
+  advanced' = fset \\
+  since' = fset \\
+  polls' = polls \\
+  streak' = streak + 1 \\
+  served' = fset \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = fclear \\
+  lateServed' = fset \\
+  reaped' = reaped \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+The last redial before the kill reaches a serving Display below the streak bound: it is late. The redial advances the generation, so the reap is abandoned, and the queued death is withdrawn as for any serving verdict.
+
+\begin{schema}{ReapChecked}
+  \Delta Late
+\where
+  wphase = wcheck \\
+  stopping = fclear \\
+  advanced = fclear \\
+  dstate \in \{ dlate, dwedged \} \lor streak + 1 \geq LateBound \\
+  dstate' = dgone \\
+  wphase' = widle \\
+  stopping' = stopping \\
+  advanced' = advanced \\
+  since' = since \\
+  polls' = polls \\
+  streak' = 0 \\
+  served' = served \\
+  budget' = budget \\
+  (stopping = fset \implies badStop' = fset) \\
+  (stopping = fclear \implies badStop' = badStop) \\
+  (since = fset \implies badGen' = fset) \\
+  (since = fclear \implies badGen' = badGen) \\
+  ((served = fset \land streak < LateBound) \implies badServed' = fset) \\
+  ((served = fclear \lor streak = LateBound) \implies badServed' = badServed) \\
+  ((dstate = dgood \land streak + 1 < LateBound) \implies badGood' = fset) \\
+  ((dstate \neq dgood \lor streak + 1 \geq LateBound) \implies badGood' = badGood) \\
+  death' = death \\
+  lateServed' = lateServed \\
+  reaped' = fset \\
+  badCharge' = badCharge \\
+  (death = fclear \implies badUncharged' = fset) \\
+  (death = fset \implies badUncharged' = badUncharged) \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+The last redial, the checks and the kill are one step, taken inside the spawn lock: the redial fails (the Display is late or wedged) or this is the bound-th late verdict, the Hub is not stopping and nothing reconnected since the snapshot.
+
+\begin{schema}{AbortReapReconnected}
+  \Delta Late
+\where
+  wphase = wcheck \\
+  advanced = fset \\
+  dstate' = dstate \\
+  wphase' = widle \\
+  stopping' = stopping \\
+  advanced' = advanced \\
+  since' = since \\
+  polls' = polls \\
+  streak' = streak \\
+  served' = served \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = fclear \\
+  lateServed' = fset \\
+  reaped' = reaped \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+A reconnect since the snapshot: the Display served a dial, so it is left alone and the death queued against it is withdrawn.
+
+\begin{schema}{AbortReapStopping}
+  \Delta Late
+\where
+  wphase = wcheck \\
+  stopping = fset \\
+  advanced = fclear \\
+  dstate' = dstate \\
+  wphase' = widle \\
+  stopping' = stopping \\
+  advanced' = advanced \\
+  since' = since \\
+  polls' = polls \\
+  streak' = streak \\
+  served' = served \\
+  budget' = budget \\
+  badStop' = badStop \\
+  badGen' = badGen \\
+  badServed' = badServed \\
+  badGood' = badGood \\
+  death' = death \\
+  lateServed' = lateServed \\
+  reaped' = reaped \\
+  badCharge' = badCharge \\
+  badUncharged' = badUncharged \\
+  stoppedGrace' = stoppedGrace
+\end{schema}
+
+The Hub is stopping: the Display is left alone. It was judged gone, so its death stays queued.
+
+
+\section{Verification}
+
+The script \texttt{scripts/verify\_late\_display\_grace\_model.sh} runs fuzz and probcli over this file and the six
+\texttt{late\_display\_grace\_*\_buggy.tex} controls.
+
+\begin{description}
+  \item[L1 --- never reap while stopping.] \texttt{badStop = fset} is unreachable.
+  \item[L2 --- never reap across a reconnect.] \texttt{badGen = fset} is unreachable.
+  \item[L3 --- a served redial is not reaped under the bound.] \texttt{badServed = fset} is unreachable.
+  \item[L4 --- a Display that never drains is eventually reaped.] LTL:
+    $G(dstate = dnodrain \Rightarrow F(dstate = dgone \lor stopping = fset))$, and the same for \emph{dwedged}.
+  \item[L6 --- a waited-out Display is never charged.] \texttt{badCharge = fset} is unreachable: a serving verdict below the streak bound withdraws the queued death (\texttt{SuspectBook.forgive}).
+  \item[L7 --- a reaped Display is charged.] \texttt{badUncharged = fset} is unreachable (a reap always has its death on record), and CTL $AG(reaped = fset \\Rightarrow EF(death = fclear))$: the death can always still be charged.
+  \item[L8 --- a stop never leaves an unjudged death queued.] \texttt{stoppedGrace = fset $\land$ death = fset} is unreachable: \texttt{GraceStopped} withdraws the death.
+  \item[L9 --- no reap of a recovered Display.] \texttt{badGood = fset} is unreachable: the last redial before the kill serves it and abandons the reap, except at the streak bound, where the Display is judged non-draining by design.
+  \item[L6b --- a Display that served any dial is not charged.] \texttt{AbortReapReconnected} withdraws the death and marks the Display late, so the same \texttt{badCharge = fset} stays unreachable when the dial was another thread's.
+  \item[L5 --- no deadlock.]
+\end{description}
+
+\texttt{badGood} excludes a reap at the streak bound: three consecutive late verdicts reap by design, and a handshake cannot tell a Display that recovered from one that never drains.
+
+\end{document}

@@ -15,7 +15,6 @@ MOVED_MODULES = {
             "log_level",
             "logging_config",
             "polled_event",
-            "proctitle",
             "progress_clock",
             "repo_root",
             "runtime",

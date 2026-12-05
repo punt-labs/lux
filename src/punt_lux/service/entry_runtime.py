@@ -6,8 +6,8 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.kernel.logging_config import process_diagnostics
-from punt_lux.kernel.proctitle import set_process_title
 from punt_lux.kernel.usage import capture_usage
+from punt_lux.service.proctitle import set_process_title
 
 if TYPE_CHECKING:
     from collections.abc import Generator

@@ -513,6 +513,10 @@ class TestAnIsolationProbeWaitsOnTheAck:
         self, display: Display, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(batch_sender, "_PROBE_TIMEOUT_SECONDS", 0.2)
+        # The Display serves handshakes but acks nothing. A first such verdict is
+        # forgiven as late; with the limit at one it is judged gone and its death
+        # stands, which is what this proves.
+        monkeypatch.setattr("punt_lux.hub.late_display_grace.LATE_VERDICT_LIMIT", 1)
         responder = Responder(display, at_swap=True, auto_swap=False)
         rig = _rig(display, {"a": "x", "b": "x"})
         rig.attribution.count_death(frozenset())

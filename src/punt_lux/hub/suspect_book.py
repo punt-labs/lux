@@ -19,6 +19,7 @@ are never dropped, since a dropped death is a scene never charged (see
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.death_queue import DeathQueue
@@ -27,6 +28,8 @@ from punt_lux.hub.dial_death import DialDeath
 if TYPE_CHECKING:
     from punt_lux.hub.settlement import Settlement
     from punt_lux.wire.model.ids import SceneId
+
+logger = logging.getLogger(__name__)
 
 __all__ = ["SuspectBook"]
 
@@ -66,7 +69,24 @@ class SuspectBook:
         self._handed_over = True
         return self._deaths
 
-    def settle(self, settlement: Settlement, endpoint: str) -> None:
+    def forgive(self, connection_id: str) -> None:
+        """Withdraw the death an unresponsive dial left, because its display was late.
+
+        Its owed scenes stay carried to the next dial, as for a dial the Hub ended: an
+        ack there clears them, and a display that dies holding them is charged then.
+        """
+        withdrawn = self._deaths.withdraw(connection_id)
+        logger.info(
+            "forgave %d unresponsive death(s) of dial %s (suspects: %s)",
+            len(withdrawn),
+            connection_id,
+            sorted({scene for death in withdrawn for scene in death.suspects})
+            or "none",
+        )
+
+    def settle(
+        self, settlement: Settlement, endpoint: str, connection_id: str = ""
+    ) -> None:
         """Account for one dial that has ended; queue the death it leaves, if any.
 
         No death is queued when the Hub ended the dial (its owed scenes are carried
@@ -80,4 +100,6 @@ class SuspectBook:
         suspects: frozenset[SceneId] = owed | earlier
         self._carried = suspects if settlement.cause == "unresponsive" else frozenset()
         if suspects:
-            self._deaths.queue(DialDeath(suspects, endpoint, settlement.cause))
+            self._deaths.queue(
+                DialDeath(suspects, endpoint, settlement.cause, connection_id)
+            )

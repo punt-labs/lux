@@ -13,7 +13,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from typing import TYPE_CHECKING, Self, cast
+from typing import TYPE_CHECKING, Literal, Self, cast
 
 import pytest
 
@@ -29,6 +29,7 @@ from punt_lux.hub.frame_owner_facts import NoFrameOwnerFacts
 from punt_lux.hub.hub_clients import HubClientRegistry
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_store_factory import HubStoreFactory
+from punt_lux.hub.late_display_grace import LATE_VERDICT_LIMIT
 from punt_lux.hub.menu_registry import HubMenuRegistry
 from punt_lux.hub.reconnect_wait import ReconnectWait
 from punt_lux.hub.replicator import (
@@ -390,6 +391,8 @@ class _FakeProvider:
     _gen: int
     _block_until_stop: bool
     _stop_event: threading.Event
+    wedged: bool
+    stays_serving: bool
     drops: int
     dropped: list[DialRef]
     reconnect_waits: list[float]
@@ -407,7 +410,9 @@ class _FakeProvider:
         "dropped",
         "drops",
         "reconnect_waits",
+        "stays_serving",
         "stop_requests",
+        "wedged",
     )
 
     def __new__(
@@ -423,6 +428,8 @@ class _FakeProvider:
         self._gen = 0
         self._block_until_stop = False
         self._stop_event = threading.Event()
+        self.wedged = False
+        self.stays_serving = False
         self.drops = 0
         self.dropped = []
         self.reconnect_waits = []
@@ -460,7 +467,14 @@ class _FakeProvider:
     def reconnect_generation(self) -> int:
         return self._gen
 
-    def asks(self) -> _ProbeView:
+    @property
+    def stopping(self) -> bool:
+        return self._stop_event.is_set()
+
+    def asks(self, connect_timeout: float | None = None) -> _ProbeView:
+        if self.wedged:  # a Display that stalled on a push never serves a handshake
+            msg = "display serves no handshake"
+            raise DisplayNotConnectedError(msg)
         if self._unreachable:
             msg = "no display connected"
             raise DisplayNotConnectedError(msg)
@@ -487,17 +501,29 @@ class _FakeProvider:
         """A dial open but silent is the display's end: it leaves its death."""
         self._sender.die()
         self.drop(dial)
+        self.wedged = False  # the keepalive's own redial is not a stalled display
 
     def take_writer(self) -> _FakeSender:
         """The write seat: the sender is its own."""
         return self._sender
 
+    def forgive(self, dial: DialRef) -> None:
+        """A late Display's death is withdrawn: these fakes queue none."""
+
     def drop(self, dial: DialRef) -> None:
         self.drops += 1
         self.dropped.append(dial)
         self._needs_reconcile = True
+        self.wedged = dial.ended == "unresponsive" and not self.stays_serving
         if self._unreachable_after_drop:
             self._unreachable = True
+
+    def interruption(
+        self, since_gen: int
+    ) -> Literal["none", "reconnected", "stopping"]:
+        if self._stop_event.is_set():
+            return "stopping"
+        return "reconnected" if self._gen > since_gen else "none"
 
     def wait_for_reconnect(self, wait: ReconnectWait) -> bool:
         """Record the wait; instant unless ``arm_blocking_reconnect_wait`` was
@@ -524,23 +550,40 @@ class _FakeLifecycle:
     """
 
     calls: list[str]
+    provider: _FakeProvider | None
     _reap_fail: Exception | None
-    __slots__ = ("_reap_fail", "calls")
+    __slots__ = ("_reap_fail", "calls", "provider")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self.calls = []
+        self.provider = None
         self._reap_fail = None
         return self
 
     def arm_reap_failure(self, exc: Exception) -> None:
         self._reap_fail = exc
 
+    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> bool:
+        """Ask, then kill, as the real reap does under its lock."""
+        if abandon():
+            return False
+        self.reap(timeout)
+        return True
+
     def reap(self, timeout: float = 2.0) -> None:
         self.calls.append("reap")
+        if self.provider is not None:
+            self.provider.wedged = False  # the service unit respawned it
         if self._reap_fail is not None:
             exc, self._reap_fail = self._reap_fail, None
             raise exc
+
+
+@pytest.fixture(autouse=True)
+def _no_grace(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A Display that serves no handshake counts as gone at the first look."""
+    monkeypatch.setattr("punt_lux.hub.late_display_grace.LATE_GRACE_SECONDS", 0.0)
 
 
 def _replicator(
@@ -570,6 +613,7 @@ def _replicator(
             repl.mark_dirty(scene_id)
         repl.mark_menus()
 
+    lifecycle.provider = provider
     provider._reconcile = _reconcile  # test-only wiring, see _FakeProvider's docstring
     return repl, sender, provider, lifecycle
 
@@ -889,6 +933,26 @@ def test_a_wedged_display_is_reaped_respawned_and_repainted() -> None:
         assert sender.shows == ["s1"]
     finally:
         repl.stop()
+
+
+def test_a_display_that_answers_but_never_drains_is_reaped_by_the_loops_cycles() -> (
+    None
+):
+    """Every iteration of the worker loop ticks stability; that must not forgive it."""
+    factory = HubStoreFactory()
+    store = factory.display
+    scene = _seed(store, factory.lifecycle, "s1")
+    repl, sender, provider, lifecycle_spy = _replicator(store, factory.clients)
+    provider.stays_serving = True  # it serves every handshake and acks no push
+    batch = DrainedBatch(frozenset({scene}), shutting=False)
+
+    for _ in range(LATE_VERDICT_LIMIT):
+        assert lifecycle_spy.calls == []  # waited out until the last verdict
+        sender.arm_failure(BlockingIOError())
+        repl._run_cycle(batch)
+        repl._tick_stability()
+
+    assert lifecycle_spy.calls == ["reap"]
 
 
 def test_a_dead_peer_reconnects_without_reaping() -> None:
@@ -1403,7 +1467,7 @@ def test_recovery_of_an_emptied_store_repaints_nothing() -> None:
         )  # empty the store before recovery
         gate.set()  # release the send → it raises → recovery runs
         for _ in range(100):
-            if provider.drops:
+            if lifecycle_spy.calls:
                 break
             threading.Event().wait(0.01)
         assert provider.drops == 1

@@ -67,9 +67,11 @@ class TestTheDialThatDeclares:
         link = DisplayLink(display, recv_timeout=3.0)
         real = DisplayConnection.open_listening
 
-        def lost_the_race(connection: DisplayConnection) -> DialGeneration | None:
+        def lost_the_race(
+            connection: DisplayConnection, connect_timeout: float | None = None
+        ) -> DialGeneration | None:
             connection.open()  # another caller dials first
-            return real(connection)
+            return real(connection, connect_timeout)
 
         monkeypatch.setattr(DisplayConnection, "open_listening", lost_the_race)
 

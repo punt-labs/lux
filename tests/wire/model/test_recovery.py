@@ -21,7 +21,7 @@ attribution are deterministic without a real sleep.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, cast
+from typing import TYPE_CHECKING, Literal, Self, cast
 
 import pytest
 
@@ -30,6 +30,7 @@ from punt_lux.hub.batch_sender import BatchSendError
 from punt_lux.hub.connection_closed import HubRetiredError
 from punt_lux.hub.crash_attribution import CrashAttribution
 from punt_lux.hub.dirty_signal import DrainedBatch
+from punt_lux.hub.display_not_connected import DisplayNotConnectedError
 from punt_lux.hub.quarantine_record import QuarantineRecord
 from punt_lux.hub.recovery import SendRecovery
 from punt_lux.hub.respawn_backoff import RespawnBackoff
@@ -38,11 +39,53 @@ from punt_lux.wire.model.ids import SceneId
 from tests.dial_double import fake_dial
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable
 
     from punt_lux.hub.dial_ref import DialRef
     from punt_lux.hub.dirty_signal import DirtySignal
+    from punt_lux.hub.reconnect_wait import ReconnectWait
     from punt_lux.hub.replicator_ports import ClientProvider, DisplayLifecycle
+
+
+class _FakeReconnects:
+    """The stop-aware reconnect wait: a hook runs inside each wait."""
+
+    stopping: bool
+    generation: int
+    waits: list[float]
+    on_wait: Callable[[float], None]
+    __slots__ = ("generation", "on_wait", "stopping", "waits")
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self.stopping = False
+        self.generation = 0
+        self.waits = []
+        self.on_wait = _ignore
+        return self
+
+    @property
+    def reconnect_generation(self) -> int:
+        return self.generation
+
+    def interruption(
+        self, since_gen: int
+    ) -> Literal["none", "reconnected", "stopping"]:
+        if self.stopping:
+            return "stopping"
+        return "reconnected" if self.generation > since_gen else "none"
+
+    def wait_for_reconnect(self, wait: ReconnectWait) -> bool:
+        self.waits.append(wait.timeout)
+        self.on_wait(wait.timeout)
+        return False
+
+    def request_stop(self) -> None:
+        self.stopping = True
+
+
+def _ignore(_seconds: float) -> None:
+    """A wait hook that does nothing."""
 
 
 class _FakeProvider:
@@ -52,20 +95,43 @@ class _FakeProvider:
     gets: int
     calls: list[str]
     dropped: list[DialRef]
-    __slots__ = ("calls", "dropped", "drops", "gets")
+    serving: bool
+    refusals: list[Exception]
+    reconnects: _FakeReconnects
+    __slots__ = (
+        "calls",
+        "dropped",
+        "drops",
+        "gets",
+        "reconnects",
+        "refusals",
+        "serving",
+    )
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
+        self.refusals = []
+        self.reconnects = _FakeReconnects()
         self.drops = 0
         self.gets = 0
         self.calls = []
         self.dropped = []
+        self.serving = True
         return self
 
-    def asks(self) -> object:
+    def asks(self, connect_timeout: float | None = None) -> object:
+        """Connect, or refuse like a Display whose handshake is never served."""
+        if self.refusals:
+            raise self.refusals.pop(0)
+        if not self.serving:
+            msg = "no handshake"
+            raise DisplayNotConnectedError(msg)
         self.gets += 1
         self.calls.append("asks")
         return self
+
+    def forgive(self, dial: DialRef) -> None:
+        """A late Display's death is withdrawn: these fakes queue none."""
 
     def drop(self, dial: DialRef) -> None:
         self.drops += 1
@@ -77,15 +143,26 @@ class _FakeLifecycle:
     """Records reap calls; killing is the Hub's only remaining lifecycle role."""
 
     calls: list[str]
-    __slots__ = ("calls",)
+    provider: _FakeProvider | None
+    __slots__ = ("calls", "provider")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self.calls = []
+        self.provider = None
         return self
+
+    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> bool:
+        """Ask, then kill, as the real reap does under its lock."""
+        if abandon():
+            return False
+        self.reap(timeout)
+        return True
 
     def reap(self, timeout: float = 2.0) -> None:
         self.calls.append("reap")
+        if self.provider is not None:
+            self.provider.serving = True  # the service unit respawned it
 
 
 class _FakeSignal:
@@ -134,18 +211,20 @@ class _FakePort:
         """No-op: recovery tests do not drive the quarantine-cleared cascade."""
 
 
-def _recovery() -> tuple[
-    SendRecovery, _FakeProvider, _FakeLifecycle, _FakeSignal, CrashAttribution
-]:
+def _recovery(
+    *, wedged: bool = False, backoff: RespawnBackoff | None = None
+) -> tuple[SendRecovery, _FakeProvider, _FakeLifecycle, _FakeSignal, CrashAttribution]:
     provider = _FakeProvider()
+    provider.serving = not wedged
     lifecycle = _FakeLifecycle()
+    lifecycle.provider = provider
     signal = _FakeSignal()
     attribution = CrashAttribution(_FakePort(), lambda: 0.0)
     recovery = SendRecovery(
         cast("ClientProvider", provider),
         cast("DisplayLifecycle", lifecycle),
         cast("DirtySignal", signal),
-        RespawnBackoff(BackoffConfig(clock=lambda: 0.0)),
+        backoff or RespawnBackoff(BackoffConfig(clock=lambda: 0.0)),
     )
     return recovery, provider, lifecycle, signal, attribution
 
@@ -160,15 +239,16 @@ _SHUTTING_BATCH = DrainedBatch(frozenset({_SCENE}), shutting=True)
 _MENU_BATCH = DrainedBatch(frozenset({_SCENE}), shutting=False, menus_dirty=True)
 
 
-def _no_sleep(_seconds: float) -> None:
-    """A ``time.sleep`` stand-in that returns instantly, for deterministic tests."""
+@pytest.fixture(autouse=True)
+def _no_grace(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make a Display that refuses the handshake count as gone at the first look."""
+    monkeypatch.setattr("punt_lux.hub.late_display_grace.LATE_GRACE_SECONDS", 0.0)
 
 
 def test_a_wedged_display_is_reaped_then_respawned_then_remarked(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("punt_lux.hub.recovery.time.sleep", _no_sleep)
-    recovery, provider, lifecycle, signal, _attribution = _recovery()
+    recovery, provider, lifecycle, signal, _attribution = _recovery(wedged=True)
     recovery.recover(_BATCH, BatchSendError(BlockingIOError(), _WEDGED))
     assert lifecycle.calls == ["reap"]  # kill; the service unit respawns it
     assert provider.drops == 1
@@ -202,7 +282,6 @@ def test_recovery_re_marks_the_menu_even_for_a_scene_only_batch(
     # no menu change) still re-marks the menu, so a display that came back blank gets
     # the agent bar re-pushed. The worker's fresh registry read at send time supplies
     # the current bar (or a harmless blank if none is set).
-    monkeypatch.setattr("punt_lux.hub.recovery.time.sleep", _no_sleep)
     recovery, _provider, _lifecycle, signal, _attribution = _recovery()
     recovery.recover(_BATCH, BatchSendError(BlockingIOError(), _WEDGED))
     assert signal.menu_marks == 1  # the menu is re-marked anyway
@@ -244,12 +323,11 @@ def test_restore_re_queues_the_menu_flag_the_batch_carried() -> None:
 
 
 def test_a_wedged_recovery_paces_the_respawn(monkeypatch: pytest.MonkeyPatch) -> None:
-    slept: list[float] = []
-    monkeypatch.setattr("punt_lux.hub.recovery.time.sleep", slept.append)
-    recovery, _provider, _lifecycle, _signal, _attribution = _recovery()
+    recovery, provider, _lifecycle, _signal, _attribution = _recovery(wedged=True)
     recovery.recover(_BATCH, BatchSendError(BlockingIOError(), _WEDGED))
+    provider.serving = False  # it wedged again after the respawn
     recovery.recover(_BATCH, BatchSendError(BlockingIOError(), _WEDGED))
-    assert slept == [1.0, 2.0]  # paced, not a flat delay
+    assert provider.reconnects.waits == [1.0, 2.0]  # paced, not a flat delay
 
 
 def test_reset_backoff_if_stable_is_a_no_op_when_time_never_advances(
@@ -258,13 +336,15 @@ def test_reset_backoff_if_stable_is_a_no_op_when_time_never_advances(
     # The fake clock is pinned at 0.0, so no interval ever elapses: the backoff
     # keeps climbing across respawns exactly as if reset_backoff_if_stable were
     # never called — proving it never resets early.
-    slept: list[float] = []
-    monkeypatch.setattr("punt_lux.hub.recovery.time.sleep", slept.append)
-    recovery, _provider, _lifecycle, _signal, _attribution = _recovery()
+    backoff = RespawnBackoff(BackoffConfig(clock=lambda: 0.0))
+    recovery, provider, _lifecycle, _signal, _attribution = _recovery(
+        wedged=True, backoff=backoff
+    )
     recovery.recover(_BATCH, BatchSendError(BlockingIOError(), _WEDGED))
-    recovery.reset_backoff_if_stable()
+    backoff.reset_if_stable()
+    provider.serving = False  # it wedged again after the respawn
     recovery.recover(_BATCH, BatchSendError(BlockingIOError(), _WEDGED))
-    assert slept == [1.0, 2.0]
+    assert provider.reconnects.waits == [1.0, 2.0]
 
 
 def test_recovery_drops_the_dial_the_failed_send_went_out_on() -> None:
@@ -310,8 +390,7 @@ def test_a_dial_recorded_unresponsive_is_reaped_whatever_exception_carried_it(
     monkeypatch: pytest.MonkeyPatch, cause: OSError
 ) -> None:
     """A torn write and an untouched one left the same record: the same recovery."""
-    monkeypatch.setattr("punt_lux.hub.recovery.time.sleep", _no_sleep)
-    recovery, provider, lifecycle, _signal, _attribution = _recovery()
+    recovery, provider, lifecycle, _signal, _attribution = _recovery(wedged=True)
 
     recovery.recover(_BATCH, BatchSendError(cause, _WEDGED))
 
@@ -321,8 +400,7 @@ def test_a_dial_recorded_unresponsive_is_reaped_whatever_exception_carried_it(
 def test_the_dials_own_record_decides_not_the_exception_type(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("punt_lux.hub.recovery.time.sleep", _no_sleep)
-    recovery, _provider, lifecycle, _signal, _attribution = _recovery()
+    recovery, _provider, lifecycle, _signal, _attribution = _recovery(wedged=True)
 
     recovery.recover(_BATCH, BatchSendError(OSError("reset"), _WEDGED))  # recorded
     assert lifecycle.calls == ["reap"]
@@ -335,11 +413,20 @@ def test_the_dials_own_record_decides_not_the_exception_type(
 def test_a_cross_host_dial_is_dropped_but_never_reaps_the_local_owner(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    slept: list[float] = []
-    monkeypatch.setattr("punt_lux.hub.recovery.time.sleep", slept.append)
     recovery, provider, lifecycle, _signal, _attribution = _recovery()
     remote = fake_dial("unresponsive", cross_host=True)
 
     recovery.recover(_BATCH, BatchSendError(BlockingIOError(), remote))
 
-    assert (lifecycle.calls, slept, provider.dropped) == ([], [], [remote])
+    waits = provider.reconnects.waits
+    assert (lifecycle.calls, waits, provider.dropped) == ([], [], [remote])
+
+
+def test_a_stopping_hub_makes_no_redial_after_the_heal() -> None:
+    recovery, provider, _lifecycle, signal, _attribution = _recovery()
+    provider.reconnects.request_stop()
+
+    recovery.recover(_BATCH, BatchSendError(BlockingIOError(), _WEDGED))
+
+    assert provider.gets == 0
+    assert signal.added == []

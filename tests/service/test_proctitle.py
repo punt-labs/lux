@@ -8,7 +8,7 @@ import sys
 import pytest
 from setproctitle import getproctitle, setproctitle
 
-from punt_lux.kernel.proctitle import set_process_title
+from punt_lux.service.proctitle import set_process_title
 
 
 def test_set_process_title_changes_the_process_title():
@@ -22,7 +22,11 @@ def test_set_process_title_changes_the_process_title():
 
 @pytest.mark.parametrize(
     "module",
-    ["punt_lux.kernel.proctitle", "punt_lux.hub.luxd", "punt_lux.display.luxd_display"],
+    [
+        "punt_lux.service.proctitle",
+        "punt_lux.hub.luxd",
+        "punt_lux.display.luxd_display",
+    ],
 )
 def test_import_fails_when_setproctitle_is_missing(module: str):
     # setproctitle is a required base dependency, so its absence is a broken

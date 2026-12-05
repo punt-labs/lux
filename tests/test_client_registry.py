@@ -45,6 +45,7 @@ class _FakeClient:
     close_calls: int
     start_listener_calls: int
     manifests_sent: list[tuple[str, ...]]
+    connect_timeouts: list[float | None]
     fallbacks: list[object]
     _connected: bool
     _fail_send_manifest_once: bool
@@ -55,6 +56,7 @@ class _FakeClient:
         self.close_calls = 0
         self.start_listener_calls = 0
         self.manifests_sent = []
+        self.connect_timeouts = []
         self.fallbacks = []
         self._connected = False
         self._fail_send_manifest_once = fail_send_manifest_once
@@ -71,8 +73,13 @@ class _FakeClient:
         if listen:
             self.start_listener_calls += 1
 
-    def open_as_hub(self, manifest: Callable[[], Sequence[str]]) -> tuple[str, ...]:
+    def open_as_hub(
+        self,
+        manifest: Callable[[], Sequence[str]],
+        connect_timeout: float | None = None,
+    ) -> tuple[str, ...]:
         """Connect with a reader, then write the manifest: it fails once if told to."""
+        self.connect_timeouts.append(connect_timeout)
         self.connect(listen=True)
         scene_ids = tuple(manifest())
         if self._fail_send_manifest_once:
@@ -520,3 +527,46 @@ class TestDropHasNoFormWithoutADial:
 
         with pytest.raises(TypeError):
             registry.drop()  # type: ignore[call-arg]  # the refusal under test
+
+
+def test_a_connect_timeout_given_to_asks_reaches_the_dial() -> None:
+    registry = ClientRegistry()
+    registry.attach_replicator(_FakeMarker())
+    fake = _FakeClient()
+    _install_client(registry, fake)
+
+    registry.asks(0.7)
+
+    assert fake.connect_timeouts == [0.7]
+
+
+def test_asks_without_a_connect_timeout_keeps_the_dials_own_default() -> None:
+    registry = ClientRegistry()
+    registry.attach_replicator(_FakeMarker())
+    fake = _FakeClient()
+    _install_client(registry, fake)
+
+    registry.asks()
+
+    assert fake.connect_timeouts == [None]
+
+
+def test_the_hubs_dialer_never_auto_spawns_the_display(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``DisplayPaths.reap_unless`` redials under the spawn lock; auto-spawn would
+    take that lock a second time, on a new descriptor, and block on itself."""
+    seen: list[dict[str, object]] = []
+
+    def to_socket(_cls: type[DisplayLink], /, **options: object) -> _FakeClient:
+        seen.append(options)
+        return _FakeClient()
+
+    monkeypatch.setattr(DisplayLink, "to_socket", classmethod(to_socket))
+    registry = ClientRegistry()
+    registry.attach_replicator(_FakeMarker())
+
+    registry.asks()
+
+    assert seen
+    assert all(options["auto_spawn"] is False for options in seen)

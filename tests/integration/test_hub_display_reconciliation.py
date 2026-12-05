@@ -119,5 +119,5 @@ def test_a_restart_purges_the_dead_hubs_scene() -> None:
         finally:
             second.close()
     finally:
-        paths.reap(timeout=5.0)
+        paths.reap_unless(lambda: False, timeout=5.0)
         shutil.rmtree(short_dir, ignore_errors=True)

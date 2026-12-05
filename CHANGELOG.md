@@ -9,6 +9,14 @@
   minute, with a bar chart of fps per second. It reads the same frame meter as
   `lux display perf` and refreshes about once a second while open.
 
+### Changed
+
+- The coupling gate now treats a file's internal-import count as a ceiling
+  (oo-ratchet 0.9.2, DES-110). The count may rise up to the file's limit —
+  10, 15 for `__main__.py`, or a configured cap — without a bless. Over the
+  limit, any rise still fails `make check-coupling`. The other coupling
+  metrics still fail on any regression.
+
 ### Fixed
 
 - An idle Display reports "No active frames in the last 60 s" in Help >
@@ -22,6 +30,18 @@
   scene, the plot, its place in the scene and the series. Painting never logs,
   so a scene redrawn every frame adds no lines, and a scene that arrives again is
   checked again. Two plots that share a series label are both reported.
+- The Display no longer freezes on macOS application-rename notifications.
+  `punt-lux-client` no longer depends on `setproctitle`, so tools built on it
+  (vox, quarry) stop installing it into their environments; pytest-xdist renames
+  its workers on every test when it is installed, and each rename reaches every
+  AppKit app, the Display included. Only `luxd-hub` and `luxd-display` set their
+  process title now.
+- The Hub waits out a Display that is late instead of killing it. After a push
+  goes unanswered it redials for up to 60 seconds; a Display that serves a
+  handshake is left running, and only one that never does is terminated.
+- `lux` commands name the Display when luxd answers but the Display does not:
+  "luxd is running on port N but the Display is not answering", instead of
+  "luxd is not reachable". The CLI log records the same message.
 - SIGTERM and SIGHUP now end a stuck Display at once, and the supervisor
   restarts it. The Display no longer handles those signals itself, so a hidden
   window that macOS has stopped waking can no longer leave it running until the
@@ -34,6 +54,14 @@
   with no socket entry is logged the same way. `lux display restart` and
   `lux display stop` log that the request succeeded.
   The operator's Quit exits cleanly and is not restarted.
+
+### Removed
+
+- The Ethos handoff gate. Lux's ethos check set no longer runs `make check`
+  each time an agent stops; that run duplicated the leader's own gate and ran
+  several ProB model checks at once. Its Linux runtime packaging goes with it:
+  the `make build-handoff-runtime` and `make handoff-runtime` targets, their
+  scripts, the handoff-runtime workflow and the snapshot that pinned the bundle.
 
 ## [0.35.0] - 2026-12-02
 
