@@ -1,5 +1,5 @@
 name: python-oo
-description: Advisory edit feedback, OO ratchets at commit, full gate at handoff.
+description: Advisory edit feedback and OO ratchets at commit. No handoff stage; the leader runs make check once per worker result in a verify worktree.
 checks:
   - name: ruff
     stage: edit
@@ -56,10 +56,3 @@ checks:
     target: check-suppressions
     on_fail: block
     timeout: 120s
-  - name: gate
-    stage: handoff
-    files: all
-    adapter: make
-    target: check
-    on_fail: block
-    timeout: 30m
