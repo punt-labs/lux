@@ -51,12 +51,7 @@ class _DisplayRestOps:
     def get_display_perf(self) -> DisplayPerf | OpError:
         """Return the frame-smoothness readout through ``GET /display/perf``."""
         call = HttpCall.read("/display/perf", self._headers)
-        response = self._transport.request(call)
-        if 200 <= response.status < 300:
-            older = DisplayPerf.older_display_fault(response.body)
-            if older is not None:
-                return older
-        return RestReply(response).read(DisplayPerf)
+        return RestReply(self._transport.request(call)).read(DisplayPerf)
 
     def get_theme(self) -> ThemeState | OpError:
         """Return the active theme through ``GET /display/theme``."""

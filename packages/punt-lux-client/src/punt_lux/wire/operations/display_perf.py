@@ -68,21 +68,6 @@ class DisplayPerf(BaseModel):
                 return OpError(code="fault", reason=cls.OLDER_DISPLAY)
             return OpError.from_reply(exc)
 
-    @classmethod
-    def older_display_fault(cls, body: bytes) -> OpError | None:
-        """Return the older-Display fault for a raw reply body, else ``None``.
-
-        For REST callers that decode the body themselves: only the one missing
-        field an older Display lacks is reported; any other problem returns ``None``
-        so the caller's generic decode path still handles it.
-        """
-        try:
-            cls.model_validate_json(body)
-        except ValidationError as exc:
-            if cls._is_older_display(exc):
-                return OpError(code="fault", reason=cls.OLDER_DISPLAY)
-        return None
-
     @staticmethod
     def _is_older_display(exc: ValidationError) -> bool:
         """Return whether the one thing wrong is the field an older Display lacks."""
