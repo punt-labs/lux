@@ -47,6 +47,11 @@ class TokenLedger:
                 gone, because starting another now would leave two running.
         """
         original = self._tokens.repeat(request)
+        if original is None:
+            # The memory forgot this token: drop records of reaped processes so
+            # a stale launch cannot refuse a new request under the same token.
+            held = {s.name for s in live} | set(pending.survivors())
+            self._record.forget_unheld(held)
         name = (
             str(original["session"]) if original else self._record.session_of(request)
         )
