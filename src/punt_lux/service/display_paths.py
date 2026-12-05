@@ -224,7 +224,7 @@ class DisplayPaths:
             return
         self._clear_dead_files()
 
-    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 5.0) -> bool:
+    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 5.0) -> None:
         """Terminate the socket's owner and clear its files, unless ``abandon()``.
 
         Holds the spawn lock across kill→confirm→cleanup so a concurrent ``ensure()``
@@ -234,10 +234,6 @@ class DisplayPaths:
         signalled, inside the spawn-lock hold, so the decision to kill and the kill
         are one step with respect to anything the callback reads. ``True`` returns
         without killing or clearing anything.
-
-        Returns whether the owner was signalled and confirmed gone. ``False`` means
-        nothing was signalled: abandoned, already gone, or the owner changed while the
-        reap was being decided.
 
         Lock order, outermost first: this spawn lock, then the ``ClientRegistry``
         lock, then ``DisplayConnection``'s state lock; ``ReconnectSignal``'s
@@ -254,29 +250,28 @@ class DisplayPaths:
         with self._spawn_lock():
             if not self.is_running():
                 self._clear_dead_files_locked()
-                return False
+                return
             pid = self.peer_pid()
             if pid is None:
                 # TOCTOU: the owner may have exited between probe and peer read.
                 if not self.is_running():
                     self._clear_dead_files_locked()
-                    return False
+                    return
                 msg = (
                     f"display alive on {self._socket_path} but its owner could "
                     "not be resolved via the socket peer credential — refusing to reap"
                 )
                 raise RuntimeError(msg)
             if abandon():
-                return False
-            return self._reap_owner(pid, timeout)
+                return
+            self._reap_owner(pid, timeout)
 
-    def _reap_owner(self, pid: int, timeout: float) -> bool:
+    def _reap_owner(self, pid: int, timeout: float) -> None:
         """Terminate ``pid`` if it still owns the socket, and clear the dead files.
 
         The decision to reap may have taken seconds: the owner can have exited and
         its pid been reused by an unrelated process, so the owner is resolved again
-        and only the same pid is signalled. Called with the spawn lock held. Returns
-        whether ``pid`` was signalled and confirmed gone.
+        and only the same pid is signalled. Called with the spawn lock held.
         """
         if self.peer_pid() != pid:
             logger.warning(
@@ -286,10 +281,9 @@ class DisplayPaths:
             )
             if not self.is_running():
                 self._clear_dead_files_locked()
-            return False
+            return
         self._terminate(pid, timeout)  # raises if the owner outlives SIGKILL
         self._clear_dead_files_locked()
-        return True
 
     def peer_pid(self) -> int | None:
         """Return the socket owner's PID via kernel peer credential, or ``None``.

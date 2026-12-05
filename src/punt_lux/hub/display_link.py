@@ -15,7 +15,7 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Self, final
 
-from punt_lux.hub.display_connection import DIAL_CONNECT_SECONDS, DisplayConnection
+from punt_lux.hub.display_connection import DisplayConnection
 from punt_lux.hub.display_listener import DisplayListener
 from punt_lux.hub.handshake_connector import HandshakeConnector
 from punt_lux.hub.request_desk import RequestDesk
@@ -155,7 +155,8 @@ class DisplayLink:
     def open_as_hub(
         self,
         manifest: Callable[[], Sequence[SceneId]],
-        connect_timeout: float = DIAL_CONNECT_SECONDS,
+        # PY-TS-14 OK: None is the dial's own default connect timeout.
+        connect_timeout: float | None = None,
     ) -> tuple[SceneId, ...]:
         """Connect with a reader, then declare what the Hub holds (DES-068).
 

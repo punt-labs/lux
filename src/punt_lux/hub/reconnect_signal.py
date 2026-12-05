@@ -59,15 +59,6 @@ class ReconnectSignal:
         with self._cond:
             return self._generation > since_gen or self._stop_requested
 
-    def advanced_and_stopping(self, since_gen: int) -> tuple[bool, bool]:
-        """Return ``(advanced, stopping)`` from one locked snapshot.
-
-        A caller that must decide on both facts together reads them here, so a
-        reconnect and a stop that land between two separate reads cannot be split.
-        """
-        with self._cond:
-            return self._generation > since_gen, self._stop_requested
-
     def reconnected(self) -> None:
         """Note a not-connected to connected edge and wake every waiter."""
         with self._cond:
