@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- oo-ratchet 0.9.2 — a file's internal-import count may rise up to its
+  coupling limit without a bless.
+
 ### Fixed
 
 - SIGTERM and SIGHUP now end a stuck Display at once, and the supervisor
