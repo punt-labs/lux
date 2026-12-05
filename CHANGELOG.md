@@ -4,8 +4,11 @@
 
 ### Changed
 
-- oo-ratchet 0.9.2 — a file's internal-import count may rise up to its
-  coupling limit without a bless.
+- The coupling gate now treats a file's internal-import count as a ceiling
+  (oo-ratchet 0.9.2, DES-110). The count may rise up to the file's limit —
+  10, 15 for `__main__.py`, or a configured cap — without a bless. Over the
+  limit, any rise still fails `make check-coupling`. The other coupling
+  metrics still fail on any regression.
 
 ### Fixed
 
