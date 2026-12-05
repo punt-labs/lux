@@ -6,8 +6,8 @@ import asyncio
 import logging
 from typing import TYPE_CHECKING, ClassVar, Self
 
+from punt_lux.kernel.peer_text import PeerText
 from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
-from punt_lux.pty.service_registration import ServiceRegistration
 from punt_lux.wire.operations import OpError
 from punt_lux.wire.stream.new_request import NewRequest
 
@@ -27,20 +27,15 @@ class TerminalProjection:
     _clients: TerminalClients
     _daemon: DaemonExchange
     _callback: str
-    _service: ServiceRegistration
 
     def __new__(cls, clients: TerminalClients, daemon: DaemonExchange) -> Self:
         self = super().__new__(cls)
         self._clients, self._daemon = clients, daemon
         self._callback = cls._ENTRY_ID
-        self._service = ServiceRegistration("terminal")
         return self
 
     async def connected(self) -> None:
         """Register fresh after every handshake; start no shell unasked.
-
-        The helper also registers the ``terminal`` service, so the Hub can relay
-        typed requests to it; the registration is withdrawn with the connection.
 
         The entry carries no frame id: a frame id would make the display raise
         an existing frame locally, and a repeat click would never reach here.
@@ -49,8 +44,10 @@ class TerminalProjection:
             self._callback, "New terminal"
         )
         if isinstance(result, OpError):
-            logger.warning("Terminal menu registration refused: %s", result.reason)
-        self._service.start(self._clients.client().service.register)
+            logger.warning(
+                "Terminal menu registration refused: %s",
+                PeerText(result.reason).logged(),
+            )
 
     async def clicked(self, callback: str) -> None:
         """Start a new shell on the daemon for each click on the entry.

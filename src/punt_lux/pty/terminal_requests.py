@@ -16,7 +16,7 @@ the daemon, not this helper, decides which launchers exist.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_lux.client.request_server import RequestRefusedError
 from punt_lux.pty.daemon_exchange import (
@@ -36,6 +36,8 @@ logger = logging.getLogger(__name__)
 
 class TerminalRequests:
     """Answer ``terminal`` requests by asking the local daemon."""
+
+    SERVICE: ClassVar[str] = RelayedRequest.SERVICE
 
     _exchange: DaemonExchange
 

@@ -24,7 +24,9 @@ class MenuName:
     text: str
     field: str
     MAX_LENGTH: ClassVar[int] = 64
-    REFUSED: ClassVar[frozenset[str]] = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
+    REFUSED: ClassVar[frozenset[str]] = frozenset(
+        {"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"}
+    )
 
     def __post_init__(self) -> None:
         if len(self.text) > self.MAX_LENGTH:

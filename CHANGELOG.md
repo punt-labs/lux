@@ -32,14 +32,20 @@
   client that predates codes cannot read the new failure reply and redials on its
   usual back-off.
 - A relayed refusal says whether the same request may succeed later
-  (`retryable`), in the listen leg's refusal frame, in an operation error and in
-  the REST error body, which now always carries `"retryable": true|false`.
-  Provider refusal text reaches every door as one escaped line of at most 256
-  characters; zero-width, bidirectional, tag, private-use and unassigned
-  characters are escaped. A daemon failure that was not raised on purpose reaches
-  the caller as a fixed message, and the daemon logs the error. A launch that
-  failed after its process forked is not retryable: the retry token holds the
-  process.
+  (`retryable`), in the listen leg's refusal frame, in an operation error, in the
+  REST error body, which now always carries `"retryable": true|false`, and in the
+  REST client, which reads it back. A busy provider and a service key still held
+  by a closing connection are retryable: the request never reached a provider. A
+  timeout or a lost provider is not: the outcome is unknown, and only the caller
+  knows whether repeating the operation is safe. Provider refusal text reaches
+  every door as one escaped line of at most 256 characters; zero-width,
+  bidirectional, tag, private-use, unassigned and blank-drawing characters are
+  escaped. A daemon failure that was not raised on purpose reaches the caller as
+  a fixed message, and the daemon logs the error with its traceback. A launch
+  that failed after its process forked is not retryable: the retry token holds the
+  process, and the answer stays final (`rejected`, not retryable) until that
+  process is gone, even after the token memory drops its entry. A token whose
+  shell is only awaiting a normal reap answers `rejected` and retryable.
 - A service key is held by the leg that registered it: a second client that
   declares the same identity is refused until the first leg ends.
 - Menu and session names also refuse format characters (such as bidirectional

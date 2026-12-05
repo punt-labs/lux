@@ -55,7 +55,7 @@ class SessionBirth:
             failure = self._failed_start(spec.name, process, error)
             if failure is error:
                 raise
-            raise failure from error
+            raise failure from failure.__cause__
         self._pending.forget(spec.name)
         admission.bind(spec.identity())
         return session
@@ -65,10 +65,13 @@ class SessionBirth:
     ) -> BaseException:
         """End the process of a start that failed; return what to raise.
 
-        An ordinary error becomes ``ProcessLeftBehindError``: the token that
-        started the process holds no session, so a retry cannot succeed. A cleanup
-        that fails too joins the original error in the group it is raised from, and
-        the process stays held. A signal or exit request is returned unchanged.
+        A signal or exit request is returned unchanged. An ordinary error becomes
+        ``ProcessLeftBehindError``, caused by that error, or by the group of it and
+        the cleanup error when the process could not be ended either. The token
+        that started the process holds no session, so a retry cannot succeed.
+        Both errors go to the log, with the line a left-behind process always gets;
+        a process that is still running stays held, as it was added before the
+        session was built.
         """
         try:
             self._pending.stop(name)
@@ -76,6 +79,9 @@ class SessionBirth:
             error = BaseExceptionGroup(
                 "session creation and cleanup failed", [error, cleanup]
             )
-        if isinstance(error, Exception):
-            return ProcessLeftBehindError(process.pid, str(error), process)
-        return error
+        if not isinstance(error, Exception):
+            return error
+        left = ProcessLeftBehindError(process.pid, str(error), process)
+        left.__cause__ = error
+        self._pending.report(name, left)
+        return left

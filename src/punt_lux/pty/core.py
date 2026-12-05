@@ -53,7 +53,10 @@ class SessionCore:
 
         Raises:
             SessionRejectedError: The token started a different request, or a
-                process that never became a recorded session.
+                process that never became a recorded session, or one that cannot
+                be ended.
+            SessionError: The token's shell is still being ended; retry once it is
+                gone, because starting another now would leave two running.
         """
         return self._ledger.repeat(request, self._live, self._pending)
 
@@ -67,7 +70,11 @@ class SessionCore:
         except Exception:
             if self._pending.contains(spec.name):
                 # A process the start could not end: name its token for shutdown.
-                self._ledger.remember(spec.name, request, self._held_names())
+                self._ledger.remember(
+                    spec.name, request, self._held_names(), left_behind=True
+                )
+            else:
+                self._ledger.forget_unheld(self._held_names())
             raise
         self._live.add(session)
         self._ledger.remember(session.name, request, self._held_names())

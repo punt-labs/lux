@@ -38,8 +38,19 @@ class ProcessRetirement:
 
         It counts against the session limit until it is gone.
         """
-        logger.error("terminal %s: %s (%s)", name, left, left.cause)
+        self.report(name, left)
         self._processes[name] = left.process
+
+    @staticmethod
+    def report(name: str, left: ProcessLeftBehindError) -> None:
+        """Log a failed start with its cause and traceback, for the daemon's log."""
+        logger.error(
+            "terminal %s: %s (%s)", name, left, left.cause, exc_info=left.__cause__
+        )
+
+    def failed(self, name: str) -> bool:
+        """Whether ending ``name``'s process has raised, so it may never end."""
+        return name in self._processes and name in self._errors
 
     def forget(self, name: str) -> None:
         del self._processes[name]

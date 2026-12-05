@@ -174,12 +174,10 @@ class ServiceOperations:
             return OpError(
                 code="provider_lost",
                 reason=f"{self._described(key)} was lost before it answered",
-                retryable=True,
             )
         return OpError(
             code="timeout",
             reason=f"{self._described(key)} did not answer in time",
-            retryable=True,
         )
 
     @staticmethod

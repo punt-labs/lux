@@ -16,6 +16,7 @@ pytest.importorskip("pyghostty")
 
 from punt_lux.pty.core import SessionCore
 from punt_lux.pty.new_tokens import NewTokens
+from punt_lux.pty.operation_failure import OperationFailure
 from punt_lux.pty.process_port import ProcessPort
 from punt_lux.pty.session_refusal import (
     SessionError,
@@ -375,3 +376,102 @@ def test_a_token_whose_shell_is_still_being_ended_never_starts_a_second_one() ->
     with pytest.raises(SessionError, match="still being ended"):
         daemon.new("a")
     assert daemon.launches == 3
+
+
+class LeftBehindOnceFactory(FlakyFactory):
+    """A factory whose first fork succeeds and whose cleanup then fails."""
+
+    _stuck: bool
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self._stuck = False
+        return self
+
+    def __call__(self, request: NewRequest) -> ProcessPort:
+        if not self._stuck:
+            self._stuck = True
+            raise ProcessLeftBehindError(
+                4242, "cleanup timed out", FakeProcess(pid=4242, refuse_close=True)
+            )
+        return super().__call__(request)
+
+
+def retry_answer(daemon: Daemon, token: str) -> tuple[str, bool]:
+    """The reply code and retry flag a daemon gives a retry of ``token``."""
+    with pytest.raises((SessionRejectedError, SessionError)) as refusal:
+        daemon.new(token)
+    return OperationFailure.categorize(refusal.value)
+
+
+def kill_with_a_reap_that_raises(daemon: Daemon, session: str) -> None:
+    """Kill ``session`` whose process then fails to be reaped."""
+    daemon.factory.created[0].reaped = False
+    daemon.roster.kill(session)
+    daemon.factory.created[0].refuse_close = True
+    daemon.core.pump()  # the retirement records the failed reap
+
+
+def test_t8_a_left_behind_token_retried_before_eviction_is_final() -> None:
+    """T8: a token whose process never became a session is rejected, not retryable."""
+    daemon = Daemon(LeftBehindOnceFactory())
+    with pytest.raises(ProcessLeftBehindError):
+        daemon.new("a")
+    assert retry_answer(daemon, "a") == ("rejected", False)
+
+
+def test_t8_a_left_behind_token_retried_after_eviction_is_still_final() -> None:
+    """T8: eviction from the memory does not turn the final answer retryable."""
+    daemon = Daemon(LeftBehindOnceFactory())
+    with pytest.raises(ProcessLeftBehindError):
+        daemon.new("a")
+    daemon.new("b")
+    daemon.new("c")  # CAP is 2, so "a" leaves the memory
+    assert retry_answer(daemon, "a") == ("rejected", False)
+    assert daemon.launches == 2
+
+
+def test_t9_a_killed_session_whose_reap_raised_is_final_after_eviction() -> None:
+    """T9: a failed reap makes the token's answer final once the memory dropped it."""
+    daemon = Daemon()
+    first = daemon.new("a")
+    kill_with_a_reap_that_raises(daemon, first)
+    daemon.new("b")
+    daemon.new("c")
+    assert retry_answer(daemon, "a") == ("rejected", False)
+    assert daemon.launches == 3
+
+
+def test_t10_a_killed_session_awaiting_a_normal_reap_is_retryable() -> None:
+    """T10: only a normal end awaiting its reap answers rejected and retryable."""
+    daemon = Daemon()
+    first = daemon.new("a")
+    daemon.factory.created[0].reaped = False
+    daemon.roster.kill(first)
+    daemon.new("b")
+    daemon.new("c")
+    assert retry_answer(daemon, "a") == ("rejected", True)
+
+
+def test_t11_a_failed_reap_is_final_while_the_memory_still_holds_the_token() -> None:
+    """T11: the final answer applies the moment the cleanup error is recorded."""
+    daemon = Daemon()
+    first = daemon.new("a")
+    kill_with_a_reap_that_raises(daemon, first)
+    assert retry_answer(daemon, "a") == ("rejected", False)
+    assert daemon.launches == 1
+
+
+def test_a_failed_start_still_forgets_the_record_of_a_retired_shell(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    daemon = Daemon()
+    first = daemon.new("a", label="build")
+    daemon.new("b")
+    daemon.roster.kill(first)  # its shell is gone; only a stale record could name it
+    with monkeypatch.context() as patched:
+        break_session_setup(patched)
+        with pytest.raises(ProcessLeftBehindError):
+            daemon.new("c")  # CAP is 2, so admitting "c" evicts "a" from the memory
+    again = daemon.new("a", label="other")  # a different request is a new one
+    assert again != first

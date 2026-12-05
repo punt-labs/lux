@@ -73,3 +73,42 @@ def test_line_escapes_invisible_characters_a_peer_could_hide_text_in(
     shown = PeerText(f"a{char}b").line(300)
     assert char not in shown
     assert shown.startswith("a\\")
+
+
+@pytest.mark.parametrize(
+    "char",
+    [
+        "\ufe0f",  # variation selector
+        "\U000e0100",  # variation selector supplement
+        "\u034f",  # combining grapheme joiner
+        "\u115f",  # Hangul choseong filler
+        "\u1160",  # Hangul jungseong filler
+        "\u3164",  # Hangul filler
+        "\uffa0",  # halfwidth Hangul filler
+        "\u2800",  # braille blank
+        "\u180b",  # Mongolian free variation selector
+        "\u180c",
+        "\u180d",
+        "\u17b4",  # Khmer inherent vowel
+        "\u17b5",
+    ],
+)
+def test_line_escapes_characters_that_draw_as_blank(char: str) -> None:
+    shown = PeerText(f"a{char}b").line(300)
+    assert char not in shown
+    assert shown.startswith("a\\")
+
+
+@pytest.mark.parametrize("limit", [0, 1, 2, 3, 4, 10])
+@pytest.mark.parametrize("method", ["line", "field"])
+def test_a_bounded_text_never_exceeds_its_limit(method: str, limit: int) -> None:
+    shown = getattr(PeerText("x" * 50), method)(limit)
+    assert len(shown) <= limit
+
+
+def test_the_log_form_is_the_line_form_at_the_log_limit() -> None:
+    hostile = "a\nb\u202e" + "y" * 500
+    shown = PeerText(hostile).logged()
+    assert shown == PeerText(hostile).line(256)
+    assert "\n" not in shown
+    assert len(shown) <= 256

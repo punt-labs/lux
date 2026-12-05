@@ -222,7 +222,9 @@ def test_failed_start_and_cleanup_preserve_the_unclaimed_process(
     core = SessionCore(start, limit=1)
     with pytest.raises(ProcessLeftBehindError) as failure:
         core.create(NewRequest(1, "one"))
-    assert isinstance(failure.value.__cause__, MemoryError)
+    group = failure.value.__cause__
+    assert isinstance(group, ExceptionGroup)
+    assert {type(e) for e in group.exceptions} == {MemoryError, OSError}
     assert "session creation and cleanup failed" in failure.value.cause
     (pending,) = core.describe()
     assert pending["cleanup_pending"] is True

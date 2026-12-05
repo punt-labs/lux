@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar
 
+from punt_lux.wire.stream.coded_failure import CodedFailure
+
 if TYPE_CHECKING:
     from punt_lux.wire.stream.failure_code import FailureCode
 
 
-class SessionRefusalError(ValueError):
+class SessionRefusalError(ValueError, CodedFailure):
     """The daemon declined a request before it took effect.
 
     A subclass fixes ``CODE``, which says why in the protocol's terms, so a relay
@@ -40,7 +42,7 @@ class SessionNotFoundError(SessionRefusalError):
     CODE: ClassVar[FailureCode] = "not_found"
 
 
-class SessionError(RuntimeError):
+class SessionError(RuntimeError, CodedFailure):
     """A named-session operation could not be completed; it may be retried.
 
     ``CODE`` is ``rejected``: the daemon declined the operation and nothing ran.

@@ -226,7 +226,7 @@ def test_a_provider_that_never_answers_is_a_timeout_naming_it() -> None:
 
     assert isinstance(result, OpError)
     assert result.code == "timeout"
-    assert result.retryable
+    assert not result.retryable  # the outcome is unknown; repeating may repeat work
     assert "terminal" in result.reason
     assert _HOST in result.reason
 
@@ -249,7 +249,7 @@ def test_a_provider_whose_session_ends_first_is_provider_lost() -> None:
     outcome = result[0]
     assert isinstance(outcome, OpError)
     assert outcome.code == "provider_lost"
-    assert outcome.retryable
+    assert not outcome.retryable  # the outcome is unknown; repeating may repeat work
 
 
 def test_no_provider_is_unavailable_and_names_the_hosts_that_answer() -> None:

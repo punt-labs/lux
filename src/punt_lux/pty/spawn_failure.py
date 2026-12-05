@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
 
+from punt_lux.wire.stream.coded_failure import CodedFailure
+
 if TYPE_CHECKING:
     from punt_lux.pty.process_port import ProcessPort
     from punt_lux.wire.stream.failure_code import FailureCode
 
 
-class ProcessLeftBehindError(RuntimeError):
+class ProcessLeftBehindError(RuntimeError, CodedFailure):
     """The process forked and no session was ever recorded for it.
 
     Setup failed after the fork, and cleanup may have failed too, so the process

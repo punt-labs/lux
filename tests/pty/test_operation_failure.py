@@ -37,3 +37,12 @@ def test_the_category_follows_the_exception(
     error: Exception, expected: tuple[str, bool]
 ) -> None:
     assert OperationFailure.categorize(error) == expected
+
+
+def test_a_lookalike_is_a_fault_and_its_text_stays_out_of_the_reply() -> None:
+    class LookalikeError(Exception):
+        @property
+        def failure(self) -> tuple[str, bool]:
+            return "rejected", False
+
+    assert OperationFailure.categorize(LookalikeError("secret")) == ("fault", True)

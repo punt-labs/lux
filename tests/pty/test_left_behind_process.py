@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Never
 
 import pytest
 
@@ -13,7 +14,7 @@ from punt_lux.pty.process_port import ProcessPort
 from punt_lux.pty.session_refusal import SessionError
 from punt_lux.pty.spawn_failure import ProcessLeftBehindError
 from punt_lux.wire.stream.new_request import NewRequest
-from tests.pty.fake_process import FakeProcess
+from tests.pty.fake_process import FakeFactory, FakeProcess
 
 
 class LeftBehindFactory:
@@ -62,3 +63,42 @@ def test_shutdown_ends_the_process() -> None:
     core, factory = left_behind_core()
     core.close()
     assert factory.process.close_calls == 1
+
+
+def _setup_fails(
+    monkeypatch: pytest.MonkeyPatch, *, refuse_cleanup: bool
+) -> SessionCore:
+    factory = FakeFactory()
+
+    def fail(*_args: object) -> Never:
+        factory.created[-1].refuse_close = refuse_cleanup
+        raise OSError("setup failed in /private/path")
+
+    monkeypatch.setattr("punt_lux.pty.session_birth.TerminalSession", fail)
+    return SessionCore(factory)
+
+
+def test_a_failed_start_logs_its_cause_where_the_caller_cannot_read_it(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    core = _setup_fails(monkeypatch, refuse_cleanup=False)
+    with caplog.at_level(logging.ERROR), pytest.raises(ProcessLeftBehindError) as left:
+        core.create(NewRequest(1, "x"))
+    assert "setup failed in /private/path" in caplog.text
+    assert "setup failed in /private/path" not in str(left.value)
+    assert any(r.exc_info for r in caplog.records)
+
+
+def test_a_failed_start_whose_cleanup_failed_too_keeps_both_errors(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    core = _setup_fails(monkeypatch, refuse_cleanup=True)
+    with caplog.at_level(logging.ERROR), pytest.raises(ProcessLeftBehindError) as left:
+        core.create(NewRequest(1, "x"))
+    group = left.value.__cause__
+    assert isinstance(group, ExceptionGroup)
+    assert {type(e) for e in group.exceptions} == {OSError}
+    assert "setup failed in /private/path" in caplog.text
+    assert "close failed" in caplog.text
+    assert "started but its session was never recorded" in caplog.text
+    assert core.describe()[0]["cleanup_pending"] is True

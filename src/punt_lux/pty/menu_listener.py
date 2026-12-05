@@ -10,9 +10,9 @@ from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
 from punt_lux.pty.menu_clients import TerminalClients
 from punt_lux.pty.menu_projection import TerminalProjection
+from punt_lux.pty.service_registration import ServiceRegistration
 from punt_lux.pty.terminal_keeper import TerminalKeeper
 from punt_lux.pty.terminal_requests import TerminalRequests
-from punt_lux.pty.terminal_windows import TerminalWindows
 
 logger = logging.getLogger(__name__)
 
@@ -22,13 +22,15 @@ class TerminalMenu:
     _projection: TerminalProjection
     _keeper: TerminalKeeper
     _requests: TerminalRequests
+    _service: ServiceRegistration
 
     def __new__(cls, clients: TerminalClients, daemon: DaemonExchange) -> Self:
         self = super().__new__(cls)
         self._clients = clients
         self._projection = TerminalProjection(clients, daemon)
-        self._keeper = TerminalKeeper(daemon, TerminalWindows(clients))
+        self._keeper = TerminalKeeper.for_clients(daemon, clients)
         self._requests = TerminalRequests(daemon)
+        self._service = ServiceRegistration(TerminalRequests.SERVICE)
         return self
 
     @classmethod
@@ -70,6 +72,8 @@ class TerminalMenu:
                 )
             except Exception:
                 logger.exception("Terminal launcher listener failed; retrying")
+            finally:
+                self._service.cancel()  # its connection is gone
             await asyncio.sleep(2)
 
     async def _clicked(self, callback: str) -> None:
@@ -83,6 +87,7 @@ class TerminalMenu:
     async def _connected(self) -> None:
         # A restarted Hub holds none of the scenes the keeper showed.
         self._keeper.resync()
+        self._service.start(self._clients.client().service.register)
         try:
             await self._projection.connected()
         except (OSError, SessionRefusedError):

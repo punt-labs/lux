@@ -29,6 +29,8 @@ def test_menu_name_accepts(text: str) -> None:
         "a\u200bb",  # zero-width space (Cf)
         "a\u2028b",  # line separator (Zl)
         "a\u2029b",  # paragraph separator (Zp)
+        "a\ue000b",  # private use (Co)
+        "a\u0378b",  # unassigned (Cn)
     ],
 )
 def test_menu_name_refuses(text: str) -> None:

@@ -65,6 +65,20 @@ class ErrorBody:
         code: object = cast("dict[str, object]", parsed).get("code")
         return code if isinstance(code, str) else None
 
+    def retryable(self) -> bool:
+        """Return whether the body says the same request may succeed later.
+
+        A body that is not a JSON object, or has no ``retryable`` that is true,
+        says it may not.
+        """
+        try:
+            parsed: object = json.loads(self._text)
+        except json.JSONDecodeError:
+            return False
+        if not isinstance(parsed, dict):
+            return False
+        return cast("dict[str, object]", parsed).get("retryable") is True
+
     def snippet(self, limit: int = _SNIPPET_LIMIT) -> str:
         """Format a printable one-line preview within the size limit.
 

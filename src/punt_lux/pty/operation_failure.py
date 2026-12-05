@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, ClassVar
 
-from punt_lux.pty.coded_failure import CodedFailure
+from punt_lux.wire.stream.coded_failure import CodedFailure
 from punt_lux.wire.stream.frames import Frame, FrameKind
 from punt_lux.wire.stream.replies import FailureReply, ReplyCodec
 
