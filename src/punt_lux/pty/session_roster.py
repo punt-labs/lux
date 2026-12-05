@@ -6,6 +6,7 @@ import logging
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.pty.finish_deadlines import FinishDeadlines
+from punt_lux.pty.session_refusal import SessionRejectedError
 from punt_lux.pty.session_watchers import SessionWatchers
 from punt_lux.wire.stream.session_events import SessionEvent
 
@@ -54,6 +55,17 @@ class SessionRoster:
         self._watchers.publish(SessionEvent("created", session.name, session.label))
         return session
 
+    def launch(self, request: NewRequest) -> dict[str, object]:
+        """Answer a `new`: the terminal its token already started, else a fresh one.
+
+        Raises:
+            SessionRejectedError: The token started a process with no session.
+        """
+        original = self._core.repeat(request)
+        if original is not None:
+            return original
+        return self.create(request).describe()
+
     def describe(self) -> list[dict[str, object]]:
         """List every session the daemon holds."""
         return self._core.describe()
@@ -84,7 +96,9 @@ class SessionRoster:
             ValueError: ``peer`` has viewers, or is already watching.
         """
         if any(binding.peer is peer for binding in self._bindings.all):
-            raise ValueError("a connection with viewers cannot watch; dial another")
+            raise SessionRejectedError(
+                "a connection with viewers cannot watch; dial another"
+            )
         self._watchers.subscribe(peer)
 
     def require_not_watching(self, peer: Peer) -> None:
@@ -94,7 +108,9 @@ class SessionRoster:
             ValueError: ``peer`` is watching.
         """
         if peer in self._watchers:
-            raise ValueError("a watching connection cannot attach; dial another")
+            raise SessionRejectedError(
+                "a watching connection cannot attach; dial another"
+            )
 
     def detach(self, peer: Peer) -> None:
         """Forget ``peer`` after its connection went away."""

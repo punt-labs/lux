@@ -1,9 +1,9 @@
 """ServiceRegistry — which connection serves which ``(service, host)`` (DES-107).
 
 A provider client declares a service by name, keyed with the host it declared. One
-connection holds a key at a time: the same connection registering again replaces
-its own registration, and a different connection claiming a held key is refused
-until the holder's registrations are withdrawn. The registry is plain state with no
+leg holds a key at a time: the same leg registering again replaces its own
+registration, and any other leg claiming a held key is refused until the
+holder's registrations are withdrawn. The registry is plain state with no
 lock of its own; the lifecycle step that registers and withdraws holds the store
 lock, exactly as it does for callbacks.
 """
@@ -54,9 +54,18 @@ class ServiceRegistry:
     def claim(
         self, key: ServiceKey, connection_id: ConnectionId, leg: CallbackListener
     ) -> ServiceClaim:
-        """Take ``key`` for ``connection_id``'s ``leg``, or report who holds it."""
-        holder = self._holders.get(key)
-        if holder is not None and holder != connection_id:
+        """Take ``key`` for ``connection_id``'s ``leg``, or report that it is held.
+
+        The key is held while the leg that registered it is. A connection id is
+        derived from an identity the client declares, so two clients can share one;
+        only the same leg registering again replaces its own registration. A leg's
+        registrations are withdrawn when it ends, which is what frees its keys.
+        "Held" protects against a second live leg, not against identity reuse: a
+        reconnecting client replaces its own stale leg when the Hub attaches the
+        new one, which withdraws the old registrations first.
+        """
+        held = self._legs.get(key)
+        if held is not None and held is not leg:
             return "held"
         self._holders[key] = connection_id
         self._legs[key] = leg

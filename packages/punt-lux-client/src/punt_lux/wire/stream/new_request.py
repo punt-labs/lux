@@ -8,6 +8,7 @@ from typing import ClassVar, Literal, Self
 
 from punt_lux.wire.stream.control_fields import ControlError, ControlFields
 from punt_lux.wire.stream.launcher_name import LauncherName
+from punt_lux.wire.stream.retry_token import RetryToken
 from punt_lux.wire.stream.session_label import SessionLabel
 
 
@@ -18,8 +19,9 @@ class NewRequest:
     ``label`` is what a person calls the session; empty means the daemon picks
     one. ``launcher`` names an entry in the daemon's launcher list; empty is
     the login shell. The request carries no command line, so it can start only
-    what the machine's owner listed. The reply carries the new session's
-    ``session`` id and its ``label``.
+    what the machine's owner listed. ``token`` lets a caller retry the request
+    safely: a repeated token gets the terminal the first request started. The
+    reply carries the new session's ``session`` id and its ``label``.
     """
 
     request_id: int
@@ -27,14 +29,16 @@ class NewRequest:
     launcher: str = ""
     cols: int = 80
     rows: int = 24
+    token: str = ""
     OP: ClassVar[Literal["new"]] = "new"
     KEYS: ClassVar[frozenset[str]] = frozenset(
-        {"id", "op", "label", "launcher", "cols", "rows"}
+        {"id", "op", "label", "launcher", "cols", "rows", "token"}
     )
 
     def __post_init__(self) -> None:
         SessionLabel(self.label)
         LauncherName(self.launcher)
+        RetryToken(self.token)
         self._check_range("id", self.request_id, 1, (1 << 32) - 1)
         self._check_range("cols", self.cols, 1, 1024)
         self._check_range("rows", self.rows, 1, 512)
@@ -52,6 +56,7 @@ class NewRequest:
             "launcher": self.launcher,
             "cols": self.cols,
             "rows": self.rows,
+            "token": self.token,
         }
 
     @classmethod
@@ -65,4 +70,5 @@ class NewRequest:
             LauncherName.requested(fields).text,
             fields.integer("cols", 1, 1024),
             fields.integer("rows", 1, 512),
+            RetryToken.requested(fields).text,
         )

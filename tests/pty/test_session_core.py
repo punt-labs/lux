@@ -12,10 +12,12 @@ if TYPE_CHECKING:
 
 pytest.importorskip("pyghostty")
 
-from punt_lux.pty.core import SessionCore, SessionError
+from punt_lux.pty.core import SessionCore
 from punt_lux.pty.fault import SessionFault
 from punt_lux.pty.process_port import ProcessPort
+from punt_lux.pty.session_refusal import SessionError
 from punt_lux.pty.session_spec import SessionSpec
+from punt_lux.pty.spawn_failure import ProcessLeftBehindError
 from punt_lux.terminal.output import OutputChunk
 from punt_lux.terminal.snapshot import restore_binary
 from punt_lux.wire.stream.new_request import NewRequest
@@ -218,9 +220,12 @@ def test_failed_start_and_cleanup_preserve_the_unclaimed_process(
 
     monkeypatch.setattr("punt_lux.pty.session_birth.TerminalSession", fail)
     core = SessionCore(start, limit=1)
-    with pytest.raises(ExceptionGroup) as failure:
+    with pytest.raises(ProcessLeftBehindError) as failure:
         core.create(NewRequest(1, "one"))
-    assert len(failure.value.exceptions) == 2
+    group = failure.value.__cause__
+    assert isinstance(group, ExceptionGroup)
+    assert {type(e) for e in group.exceptions} == {MemoryError, OSError}
+    assert "session creation and cleanup failed" in failure.value.cause
     (pending,) = core.describe()
     assert pending["cleanup_pending"] is True
     assert pending["pid"] == 123

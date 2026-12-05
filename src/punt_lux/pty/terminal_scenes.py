@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Self
 
 from punt_lux.pty.listed_session import ListedSession
@@ -29,8 +30,15 @@ class TerminalScenes:
         return f"{self._prefix}{session_id}"
 
     def owns(self, scene_id: str) -> bool:
-        """Say whether ``scene_id`` names a terminal window."""
-        return scene_id.startswith(self._prefix) and len(scene_id) > len(self._prefix)
+        """Say whether ``scene_id`` names a terminal window of ours.
+
+        The session part must be an identifier: a Hub-chosen id with anything
+        else never enters the helper, whatever it would say in a log.
+        """
+        session = scene_id[len(self._prefix) :]
+        return scene_id.startswith(self._prefix) and bool(
+            re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", session)
+        )
 
     def session_of(self, scene_id: str) -> str:
         """Return the session id a terminal window's scene names.

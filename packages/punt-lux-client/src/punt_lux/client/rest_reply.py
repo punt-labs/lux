@@ -75,6 +75,7 @@ class RestReply:
         return OpError(
             code=self._code_of(body, response.status),
             reason=body.reason(response.status),
+            retryable=body.retryable(),
         )
 
     @staticmethod

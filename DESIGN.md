@@ -8792,6 +8792,16 @@ in flight.
    version 4). `DaemonExchange` raises its refusal with that code, and the
    helper maps it to the `RefusalFrame` code.
 
+   **The exception class owns the retry decision.** The code does not carry it:
+   `rejected` is retryable for the session limit and not for a label already
+   held, and `not_found` is not retryable from a refusal but was retryable from
+   an unknown id. Each daemon exception states its own `(code, retryable)` in a
+   `failure` property (the `CodedFailure` protocol), `OperationFailure` reads
+   it, and an exception that states none is a retryable `fault`. `retryable`
+   then travels beside the code: in the failure reply, the `RefusalFrame`, the
+   `OpError` and the REST error body. A failure reply that names no code (an
+   older daemon's) reads as a `fault`, so a refused hello stays readable.
+
    **REST carries the code in the body.** `HttpErrorMap` maps an error to a
    status and sends only a reason, and `RestReply` derives the code back from
    the status, which cannot tell no provider from a lost reply. A relayed
@@ -8919,8 +8929,56 @@ which must fail on the named invariant:
   a launch that succeeded and exited launches again on retry.
 
 `docs/client_calls.tex` and `docs/client_calls_locks.tex` are written and
-model-checked in `make check-models`. `docs/new_tokens.tex` and its five
+model-checked in `make check-models`. `docs/new_tokens.tex` and its seven
 fidelity variants are written and model-checked there too.
+
+**The reply a repeated token receives.** The same defect class, the answer a
+retried request gets, surfaced in three review rounds, so `docs/new_tokens.tex`
+also models the reply: its code, `rejected`, and its retryable flag. The model
+adds the launch record (`LaunchRecord` in the code), which names the process of
+a token's latest launch for as long as the daemon holds it: running, being
+ended, stuck (a cleanup of it raised), or left behind (a failed start could not
+end it). A repeated token is answered from the memory first and from the record
+second. The extension adds invariants T8 to T11, each checked over 27164
+states (cap 2, three tokens, token symmetry):
+
+- T8: a left-behind process is never answered retryable, whether or not the
+  memory still holds its entry.
+- T9: a retryable reply is true: in the continuation phase, where only exits
+  and reaps that succeed run and no other caller acts, some continuation lets
+  that retry succeed (CTL `AG(retry => EF succeeds)`).
+- T10: a final reply is true: no such continuation lets the retry succeed
+  (CTL `AG(final => AG not succeeds)`).
+- T11: a held process whose cleanup raised, a left-behind process or a session
+  whose reap failed (`ProcessRetirement._errors`), is never answered retryable,
+  whatever the memory holds.
+
+Two more fidelity variants, each of which must fail on the named invariant:
+
+- `left_behind_retryable_buggy`: once the memory has dropped a left-behind
+  token, the record answers its retry as a shell still being ended, retryable.
+  The caller retries, and every retry fails until the daemon shuts down. Fails
+  T8 and T9.
+- `stuck_reap_retryable_buggy`: a session whose reap failed is answered as a
+  shell still being ended, retryable, although nothing will end it. Fails T11
+  and T9.
+
+**Rule.** A held process that never became a session, or whose cleanup raised,
+is answered `rejected`, not retryable, whatever the memory holds. `LaunchRecord`
+owns the fact: its entry for a token says whether the held process ever became
+a session and whether its cleanup has raised, and `TokenLedger.repeat` raises
+the final refusal for such an entry before it considers "still being ended".
+Only a shell the daemon is ending, with no failed cleanup, is answered
+retryable.
+
+**Assumption.** A caller can always use a fresh token, so a final reply costs
+the caller one new `new` request and never a lost capability. This is why the
+safe answer for an unbounded cleanup is final: the daemon cannot promise that a
+cleanup which has failed will succeed, and a retryable reply with no bound is
+a retry loop. The model gives such a process no step that ends it other than a
+caller or shutdown. A retryable reply for a shell being ended is a promise that
+the reap happens; the model judges it against continuations in which it does,
+and requires the final reply once a reap has failed (T11).
 
 **The declared host is a label, not a credential.** A client chooses the value
 of `X-Lux-Client-Host`, and a declared host always wins over the observed peer,

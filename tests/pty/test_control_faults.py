@@ -10,6 +10,7 @@ import pytest
 pytest.importorskip("pyghostty")
 
 from punt_lux.pty.core import SessionCore
+from punt_lux.pty.operation_failure import OperationFailure
 from punt_lux.pty.peer import Peer
 from punt_lux.pty.process_port import ProcessPort
 from punt_lux.pty.session_spec import SessionSpec
@@ -68,7 +69,7 @@ def test_transport_fault_boundary_preserves_other_sessions_and_operator_signals(
         assert isinstance(reply, FailureReply)
         assert reply.request_id == 7
         assert reply.error
-        assert reply.retryable
+        assert not reply.retryable  # the retry would be refused or start a second shell
         assert peer.ready
         assert good.alive and good.close_calls == 0
         assert core.get(good_name).name == good_name
@@ -98,12 +99,12 @@ def test_kill_cleanup_failure_finishes_repaint_before_publishing_other_sessions(
     original_close = process.close
     calls = 0
 
-    def close() -> bool:
+    def close(*, until: float | None = None) -> bool:
         nonlocal calls
         calls += 1
         if calls == 2:
             raise OSError("reap failed")
-        return original_close()
+        return original_close(until=until)
 
     monkeypatch.setattr(process, "close", close)
     client, owned = socket.socketpair()
@@ -126,7 +127,7 @@ def test_kill_cleanup_failure_finishes_repaint_before_publishing_other_sessions(
         frames = FrameDecoder().feed(client.recv(65536))
         reply = ReplyCodec.decode(frames[0].payload)
         assert isinstance(reply, FailureReply)
-        assert reply.error == "reap failed"
+        assert reply.error == OperationFailure.UNEXPECTED
         assert any(frame.kind is FrameKind.CLOSE for frame in frames)
     finally:
         process.reaped = True

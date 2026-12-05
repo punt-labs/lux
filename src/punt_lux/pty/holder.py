@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Self
 
 from punt_lux.pty.input_buffer import InputBuffer
 from punt_lux.pty.pty_spawn import PtySpawn
+from punt_lux.pty.spawn_failure import ProcessLeftBehindError
 
 if TYPE_CHECKING:
     from punt_lux.pty.terminal_child import TerminalChild
@@ -56,9 +57,14 @@ class PtyHolder:
         try:
             os.set_blocking(self._fd, False)
             self.resize(cols, rows)
-        except BaseException:
-            self.close()
-            self._child.finish()
+        except BaseException as error:
+            try:
+                self.close()
+                self._child.finish()
+            except (OSError, RuntimeError) as cleanup:
+                raise ProcessLeftBehindError(
+                    self._child.pid, str(cleanup), self
+                ) from error
             raise
         return self
 
@@ -110,15 +116,18 @@ class PtyHolder:
                 self._fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0)
             )
 
-    def close(self) -> bool:
-        """Release the master once; return true when group cleanup has completed."""
+    def close(self, *, until: float | None = None) -> bool:
+        """Release the master once; return true when group cleanup has completed.
+
+        ``until`` is the caller's ``time.monotonic`` deadline for the group signal.
+        """
         if not self._closed:
             self._closed = True
             self._reader_open = False
             self._input.clear()
             with contextlib.suppress(OSError):
                 os.close(self._fd)
-        return self._child.stop()
+        return self._child.stop(until=until)
 
     def reap(self) -> bool:
         return self._child.poll()

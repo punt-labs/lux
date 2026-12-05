@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
+from punt_lux.kernel.peer_text import PeerText
 from punt_lux.terminal.hello_versions import HelloVersions
-from punt_lux.terminal.peer_text import PeerText
 from punt_lux.terminal.snapshot import snapshot_version
 from punt_lux.wire.stream.control import WIRE_VERSION
 from punt_lux.wire.stream.hello import HelloRequest

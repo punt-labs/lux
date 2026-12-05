@@ -49,6 +49,24 @@ def test_a_different_connection_claiming_a_held_key_is_refused() -> None:
     assert registry.holder(_TERMINAL) == _A
 
 
+def test_two_clients_with_equal_identities_cannot_both_hold_a_key() -> None:
+    registry = ServiceRegistry()
+    first, second = _Leg(), _Leg()
+    assert registry.claim(_TERMINAL, _A, first) == "registered"
+
+    assert registry.claim(_TERMINAL, _A, second) == "held"
+    assert registry.leg_of(_TERMINAL) is first
+
+
+def test_a_withdrawn_key_is_free_for_a_new_leg() -> None:
+    registry = ServiceRegistry()
+    registry.claim(_TERMINAL, _A, _LEG_A)
+    registry.withdraw(_A)
+
+    assert registry.claim(_TERMINAL, _A, _LEG_B) == "registered"
+    assert registry.leg_of(_TERMINAL) is _LEG_B
+
+
 def test_withdrawing_a_connection_frees_every_key_it_held() -> None:
     registry = ServiceRegistry()
     registry.claim(ServiceKey("terminal", "okinos"), _A, _LEG_A)
@@ -96,16 +114,6 @@ def test_the_registered_leg_is_what_the_key_resolves_to() -> None:
     registry.claim(_TERMINAL, _A, _LEG_A)
 
     assert registry.leg_of(_TERMINAL) is _LEG_A
-
-
-def test_the_same_connection_registering_again_replaces_the_leg() -> None:
-    registry = ServiceRegistry()
-    registry.claim(_TERMINAL, _A, _LEG_A)
-    replacement = _Leg()
-
-    registry.claim(_TERMINAL, _A, replacement)
-
-    assert registry.leg_of(_TERMINAL) is replacement
 
 
 def test_a_withdrawn_key_resolves_to_no_leg() -> None:

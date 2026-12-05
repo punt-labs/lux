@@ -6,6 +6,7 @@ import asyncio
 import logging
 from typing import TYPE_CHECKING, ClassVar, Self
 
+from punt_lux.kernel.peer_text import PeerText
 from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
 from punt_lux.wire.operations import OpError
 from punt_lux.wire.stream.new_request import NewRequest
@@ -43,7 +44,10 @@ class TerminalProjection:
             self._callback, "New terminal"
         )
         if isinstance(result, OpError):
-            logger.warning("Terminal menu registration refused: %s", result.reason)
+            logger.warning(
+                "Terminal menu registration refused: %s",
+                PeerText(result.reason).logged(),
+            )
 
     async def clicked(self, callback: str) -> None:
         """Start a new shell on the daemon for each click on the entry.

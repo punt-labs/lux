@@ -102,7 +102,7 @@ class SessionWatch:
         reply = self._replies.popleft()
         if isinstance(reply, FailureReply):
             refusal = RetryableRefusalError if reply.retryable else SessionRefusedError
-            raise refusal(reply.error)
+            raise refusal.coded(reply.error, reply.code)
         return reply
 
     def _pump(self, timeout: float) -> None:

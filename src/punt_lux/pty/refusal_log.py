@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Self
 
 from punt_lux.kernel.first_report import FirstReport
 from punt_lux.kernel.socket_owner import SocketOwner
+from punt_lux.pty.session_refusal import SessionRejectedError
 from punt_lux.terminal.hello_versions import HelloVersions
 
 if TYPE_CHECKING:
@@ -26,7 +27,7 @@ class RefusalLog:
         return self
 
     def require(self, peer: Peer, mine: HelloVersions, theirs: HelloVersions) -> None:
-        """Accept ``theirs`` or log the refusal and raise ``ValueError``."""
+        """Accept ``theirs`` or log the refusal and raise ``SessionRejectedError``."""
         try:
             mine.require_peer(theirs)
         except ValueError as refusal:
@@ -41,4 +42,4 @@ class RefusalLog:
                 "unknown" if pid is None else pid,
                 refusal,
             )
-            raise
+            raise SessionRejectedError(str(refusal)) from refusal

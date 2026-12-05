@@ -4,11 +4,21 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from typing import Self
+from typing import TYPE_CHECKING, Self
+
+from punt_lux.wire.stream.coded_failure import CodedFailure
+
+if TYPE_CHECKING:
+    from punt_lux.wire.stream.failure_code import FailureCode
 
 
-class ControlError(ValueError):
+class ControlError(ValueError, CodedFailure):
     """A control message failed schema validation."""
+
+    @property
+    def failure(self) -> tuple[FailureCode, bool]:
+        """The reply category: an invalid request, which never succeeds on retry."""
+        return "invalid_request", False
 
 
 class ControlFields:

@@ -7,7 +7,7 @@ import select
 import socket
 import time
 from pathlib import Path
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from punt_lux.kernel.credentials import PeerCredentials
 from punt_lux.pty.peer import Peer
@@ -16,6 +16,9 @@ from punt_lux.wire.stream.control import ControlCodec, ControlRequest
 from punt_lux.wire.stream.frames import Frame, FrameError, FrameKind
 from punt_lux.wire.stream.replies import FailureReply, ReplyCodec, SuccessReply
 
+if TYPE_CHECKING:
+    from punt_lux.wire.stream.failure_code import FailureCode
+
 SOCKET_ENVIRONMENT = "LUX_PTY_SOCKET"  # the daemon exports it in PtyServer
 # Set in every shell the daemon starts; marks a process as inside a Lux terminal.
 TERMINAL_MARKER_ENVIRONMENT = "LUX_IN_TERMINAL"
@@ -23,7 +26,26 @@ TIMEOUT_S = 5.0
 
 
 class SessionRefusedError(RuntimeError):
-    """The daemon refused a request, or answered one in a way that cannot be read."""
+    """The daemon refused a request, or answered one in a way that cannot be read.
+
+    ``code`` is the daemon's category for the failure. A reply that could not be
+    read, and any failure that is not the daemon's own refusal, is a ``fault``:
+    the request may have taken effect.
+    """
+
+    _code: FailureCode = "fault"
+
+    @classmethod
+    def coded(cls, message: str, code: FailureCode) -> Self:
+        """Return a refusal that carries the daemon's category ``code``."""
+        error = cls(message)
+        error._code = code
+        return error
+
+    @property
+    def code(self) -> FailureCode:
+        """The daemon's category for this failure."""
+        return self._code
 
 
 class RetryableRefusalError(SessionRefusedError):
@@ -110,6 +132,6 @@ class DaemonExchange:
                         if reply.retryable
                         else SessionRefusedError
                     )
-                    raise refusal(reply.error)
+                    raise refusal.coded(reply.error, reply.code)
                 return reply
         raise TimeoutError("luxd-pty did not answer")

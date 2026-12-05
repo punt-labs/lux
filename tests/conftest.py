@@ -14,6 +14,7 @@ from punt_lux.hub.suspect_book import SuspectBook
 from punt_lux.wire.model.element_factory import JsonElementFactory
 from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
 from tests.link_access import forget_handed_queues, recording_hand_over
+from tests.stray_guard import StrayGuard
 from tests.tmp_guard import TmpGuard
 
 if TYPE_CHECKING:
@@ -47,6 +48,9 @@ def private_tmpdir(
         # it here so it lives for the session rather than for one test.
         tmp_path_factory.getbasetemp()
         yield Path(run)
+        # Before the temp tree is removed: a child or thread that outlived its
+        # test could still be writing into it.
+        StrayGuard().assert_clean()
         TmpGuard(Path(run)).assert_clean()
 
 

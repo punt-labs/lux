@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from punt_lux.client.facade import LuxClient
 from punt_lux.client.hub_client import CallbackHandler, ConnectHandler, LuxHubClient
 from punt_lux.wire.model.client_identity import ClientIdentity
+
+if TYPE_CHECKING:
+    from punt_lux.client.request_server import RequestHandler
 
 
 class TerminalClients:
@@ -24,11 +27,13 @@ class TerminalClients:
         self,
         callback: CallbackHandler,
         connected: ConnectHandler,
+        requests: RequestHandler,
     ) -> LuxHubClient:
         return self.client().listener(
             on_callback=callback,
             on_connect=connected,
             on_event=self._ignore,
+            on_request=requests,
         )
 
     @staticmethod

@@ -13,7 +13,7 @@ from punt_lux.pty.viewers import Binding, ViewerBindings
 from punt_lux.terminal.output import OutputChunk, SessionSnapshot
 from punt_lux.terminal.snapshot import SnapshotError
 from punt_lux.wire.stream.frames import Frame, FrameKind
-from punt_lux.wire.stream.replies import FailureReply, ReplyCodec, SuccessReply
+from punt_lux.wire.stream.replies import ReplyCodec, SuccessReply
 
 logger = logging.getLogger(__name__)
 
@@ -87,12 +87,6 @@ class StreamPublisher:
             Frame(
                 0, FrameKind.DATA, ReplyCodec.encode(SuccessReply(request_id, result))
             )
-        )
-
-    @staticmethod
-    def failure(peer: Peer, request_id: int, error: str) -> None:
-        peer.queue(
-            Frame(0, FrameKind.DATA, ReplyCodec.encode(FailureReply(request_id, error)))
         )
 
     @staticmethod

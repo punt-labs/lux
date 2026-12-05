@@ -28,6 +28,7 @@ class Refused:
 
     code: Literal["rejected", "invalid_request", "not_found", "fault"]
     reason: str
+    retryable: bool = False
 
 
 @dataclass(frozen=True, slots=True)

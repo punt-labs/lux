@@ -12,8 +12,8 @@ from punt_lux.display.terminal.hello_refused_error import HelloRefusedError
 from punt_lux.display.terminal.remote import STATUS_LIMIT, RemoteSession
 from punt_lux.display.terminal.remote_phase import RemotePhase
 from punt_lux.kernel.first_report import FirstReport
+from punt_lux.kernel.peer_text import PeerText
 from punt_lux.terminal.connection import TerminalConnection
-from punt_lux.terminal.peer_text import PeerText
 
 logger = logging.getLogger(__name__)
 
