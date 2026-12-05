@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 import asyncio
-from typing import cast
+import json
+from typing import TYPE_CHECKING, cast
 
+from punt_lux.client._rest_display import _DisplayRestOps
 from punt_lux.client.display import DisplayAccessor, _DisplayOps
+from punt_lux.client.rest_transport import HttpResponse
 from punt_lux.wire.operations import OpError, Scope
 from punt_lux.wire.operations.display_perf import DisplayPerf
+
+if TYPE_CHECKING:
+    from punt_lux.client.rest_http_call import HttpCall
+    from punt_lux.client.rest_transport import HttpTransport
 
 _PERF = DisplayPerf(
     window_seconds=60.0,
@@ -87,6 +94,26 @@ def test_a_reply_missing_another_field_is_still_the_plain_fault() -> None:
     assert isinstance(result, OpError)
     assert "older version" not in result.reason
     assert "frames" in result.reason
+
+
+class _FixedTransport:
+    def __init__(self, response: HttpResponse) -> None:
+        self._response = response
+
+    def request(self, call: HttpCall) -> HttpResponse:
+        del call
+        return self._response
+
+
+def test_rest_client_reads_an_older_hub_perf_reply_with_version_guidance() -> None:
+    body = json.dumps(_older_display_reply()).encode()
+    transport = _FixedTransport(HttpResponse(status=200, body=body))
+
+    result = _DisplayRestOps(cast("HttpTransport", transport), {}).get_display_perf()
+
+    assert isinstance(result, OpError)
+    assert result.code == "fault"
+    assert "lux display restart" in result.reason
 
 
 def test_a_reply_missing_has_active_time_and_another_field_is_the_plain_fault() -> None:
