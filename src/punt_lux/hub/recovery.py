@@ -34,10 +34,10 @@ charges each dead dial's own ledger when the next push starts.
 from __future__ import annotations
 
 import logging
-import time
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.connection_closed import HubRetiredError
+from punt_lux.hub.late_display_grace import LateDisplayGrace
 from punt_lux.hub.respawn_backoff import RespawnBackoff
 
 if TYPE_CHECKING:
@@ -47,9 +47,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# The send's own time limit is ~2 s (SO_SNDTIMEO); give reap the same budget.
-_REAP_TIMEOUT = 2.0
-
 __all__ = ["SendRecovery"]
 
 
@@ -58,10 +55,10 @@ class SendRecovery:
     """Reap/respawn or reconnect the display, then re-mark the work to repaint."""
 
     _clients: ClientProvider
-    _lifecycle: DisplayLifecycle
     _signal: DirtySignal
+    _grace: LateDisplayGrace
     _respawn: RespawnBackoff
-    __slots__ = ("_clients", "_lifecycle", "_respawn", "_signal")
+    __slots__ = ("_clients", "_grace", "_respawn", "_signal")
 
     def __new__(
         cls,
@@ -72,9 +69,9 @@ class SendRecovery:
     ) -> Self:
         self = super().__new__(cls)
         self._clients = clients
-        self._lifecycle = lifecycle
         self._signal = signal
         self._respawn = respawn
+        self._grace = LateDisplayGrace(clients, lifecycle)
         return self
 
     @classmethod
@@ -131,19 +128,15 @@ class SendRecovery:
         (``BlockingIOError``), one cut short half way (``TornStreamError``) and a
         display that never acked all left the dial ``unresponsive``. A dial to a
         Display on another host is only dropped: the reap kills the local socket's
-        owner, and that is not the Display that stalled.
+        owner, and that is not the Display that stalled. A Display that still serves
+        a handshake on a new dial is late, not wedged (its main thread is stalled,
+        as by a burst of macOS application-name notifications): it is left running.
         """
         dial = failure.dial
         if dial is None:
             return  # nothing was dialed: nothing to reap or to drop
-        if dial.ended == "unresponsive" and dial.reaches_local_display():
-            logger.warning(
-                "display did not answer a push (dial ended %s); terminating it",
-                dial.ended,
-            )
-            time.sleep(self._respawn.note_respawn())
-            self._lifecycle.reap(_REAP_TIMEOUT)
         self._clients.drop(dial)
+        self._grace.wait_out_or_reap(dial, self._respawn)
 
     def reset_backoff_if_stable(self) -> None:
         """Reset the respawn backoff once the Display has served stably.

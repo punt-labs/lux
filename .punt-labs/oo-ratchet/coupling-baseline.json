@@ -273,7 +273,14 @@
     "avg_lcom": 0.0
   },
   "packages/punt-lux-client/src/punt_lux/client/rest_loopback.py": {
-    "efferent_coupling": 1.0,
+    "efferent_coupling": 2.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "packages/punt-lux-client/src/punt_lux/client/rest_loopback_failure.py": {
+    "efferent_coupling": 2.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -427,13 +434,6 @@
     "avg_lcom": 0.0
   },
   "packages/punt-lux-client/src/punt_lux/kernel/polled_event.py": {
-    "efferent_coupling": 0.0,
-    "public_names": 1.0,
-    "circular_imports": 0.0,
-    "max_lcom": 0.0,
-    "avg_lcom": 0.0
-  },
-  "packages/punt-lux-client/src/punt_lux/kernel/proctitle.py": {
     "efferent_coupling": 0.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
@@ -5445,6 +5445,13 @@
     "max_lcom": 0.0,
     "avg_lcom": 0.0
   },
+  "src/punt_lux/hub/late_display_grace.py": {
+    "efferent_coupling": 2.0,
+    "public_names": 2.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
   "src/punt_lux/hub/lease_reap_sweep.py": {
     "efferent_coupling": 1.0,
     "public_names": 2.0,
@@ -5747,7 +5754,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/hub/recovery.py": {
-    "efferent_coupling": 2.0,
+    "efferent_coupling": 3.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.467,
@@ -7131,6 +7138,13 @@
     "circular_imports": 0.0,
     "max_lcom": 0.6,
     "avg_lcom": 0.6
+  },
+  "src/punt_lux/service/proctitle.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_lux/service/repo_activation.py": {
     "efferent_coupling": 1.0,

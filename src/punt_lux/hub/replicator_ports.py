@@ -135,6 +135,16 @@ class DeathQueuePort(Protocol):
 class ReconnectPort(ReconnectWaiter, Protocol):
     """The reconnect wait, and the stop that wakes it past the disconnected backoff."""
 
+    @property
+    def stopping(self) -> bool:
+        """Whether a stop has been requested: a waiter must give up, not retry."""
+        ...
+
+    @property
+    def reconnect_generation(self) -> int:
+        """Snapshot BEFORE a dial attempt, so a racing reconnect is caught."""
+        ...
+
     def request_stop(self) -> None:
         """Wake a parked ``wait_for_reconnect``; latches permanently."""
 

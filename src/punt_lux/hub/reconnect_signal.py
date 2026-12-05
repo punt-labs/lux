@@ -43,6 +43,12 @@ class ReconnectSignal:
         with self._cond:
             return self._generation
 
+    @property
+    def stopping(self) -> bool:
+        """Whether a stop was requested; it never clears."""
+        with self._cond:
+            return self._stop_requested
+
     def reconnected(self) -> None:
         """Note a not-connected to connected edge and wake every waiter."""
         with self._cond:

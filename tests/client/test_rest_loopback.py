@@ -10,7 +10,7 @@ from __future__ import annotations
 import socket
 import threading
 from contextlib import contextmanager
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from typing import TYPE_CHECKING
 
 import pytest
@@ -18,6 +18,10 @@ import pytest
 from punt_lux.client.rest_http_call import HttpCall
 from punt_lux.client.rest_loopback import LoopbackTransport
 from punt_lux.client.rest_transport import HubUnavailableError
+from punt_lux.wire.operations.display_link import (
+    ConnectedLinkState,
+    DisconnectedLinkState,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -89,3 +93,110 @@ def test_loopback_transport_sends_json_and_reads_the_reply() -> None:
     assert captured["content_type"] == "application/json"
     assert captured["client_name"] == "cli-tool"
     assert captured["body"] == b'{"scene_id":"s1"}'
+
+
+_DISCONNECTED = DisconnectedLinkState(
+    linkage="disconnected",
+    live_scene_count=0,
+    retry_delay_seconds=2.0,
+    hub_host="h",
+    hub_pid=1,
+)
+_CONNECTED = ConnectedLinkState(
+    linkage="connected_idle", live_scene_count=0, hub_host="h", hub_pid=1
+)
+
+
+class _SlowDisplayHub(BaseHTTPRequestHandler):
+    """A Hub whose Display-bound routes never answer while its own routes do."""
+
+    release: threading.Event
+    link_body: bytes
+
+    def do_GET(self) -> None:
+        if self.path == "/display/link":
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(self.link_body)
+            return
+        self.release.wait(5.0)  # the request is stuck somewhere behind the Hub
+
+    def log_message(self, format: str, *args: object) -> None:
+        """Silence the default stderr access log."""
+
+
+def _slow_hub(
+    link: ConnectedLinkState | DisconnectedLinkState,
+) -> type[_SlowDisplayHub]:
+    return type(
+        "Handler",
+        (_SlowDisplayHub,),
+        {
+            "release": threading.Event(),
+            "link_body": link.model_dump_json().encode(),
+        },
+    )
+
+
+@contextmanager
+def _hub(handler: type[BaseHTTPRequestHandler]) -> Generator[int]:
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    server.daemon_threads = True
+    worker = threading.Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    try:
+        yield int(server.server_address[1])
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_a_timeout_names_the_display_when_the_hub_says_it_is_not_connected() -> None:
+    handler = _slow_hub(_DISCONNECTED)
+    with _hub(handler) as port:
+        transport = LoopbackTransport(port, timeout=0.5)
+        try:
+            with pytest.raises(HubUnavailableError) as failure:
+                transport.request(HttpCall.read("/display/ping", {}))
+        finally:
+            handler.release.set()
+    message = str(failure.value)
+    assert "Display is not answering" in message
+    assert "not reachable" not in message
+
+
+def test_a_timeout_does_not_blame_the_display_when_the_hub_says_it_is_connected() -> (
+    None
+):
+    handler = _slow_hub(_CONNECTED)
+    with _hub(handler) as port:
+        transport = LoopbackTransport(port, timeout=0.5)
+        try:
+            with pytest.raises(HubUnavailableError) as failure:
+                transport.request(HttpCall.read("/display/ping", {}))
+        finally:
+            handler.release.set()
+    message = str(failure.value)
+    assert "Display" not in message
+    assert "not reachable" not in message
+    assert "did not answer" in message
+
+
+def test_a_hub_that_answers_nothing_is_reported_unreachable() -> None:
+    # Not even the Hub's own route answers: luxd itself is the stalled party.
+    class _Mute(BaseHTTPRequestHandler):
+        release = threading.Event()
+
+        def do_GET(self) -> None:
+            self.release.wait(5.0)
+
+        def log_message(self, format: str, *args: object) -> None:
+            """Silence the default stderr access log."""
+
+    with _hub(_Mute) as port:
+        transport = LoopbackTransport(port, timeout=0.5)
+        try:
+            with pytest.raises(HubUnavailableError, match="not reachable"):
+                transport.request(HttpCall.read("/display/ping", {}))
+        finally:
+            _Mute.release.set()

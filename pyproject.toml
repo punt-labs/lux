@@ -463,7 +463,7 @@ adapters = [
     "punt_lux.hub.mcp_session_scope",
     "punt_lux.hub.mcp_transport",
     "punt_lux.service.display_paths",
-    "punt_lux.kernel.proctitle",
+    "punt_lux.service.proctitle",
     "punt_lux.kernel.repo_root",
     "punt_lux.client.rest_error_body",
     "punt_lux.client.rest_http_call",

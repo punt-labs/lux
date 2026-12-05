@@ -390,6 +390,7 @@ class _FakeProvider:
     _gen: int
     _block_until_stop: bool
     _stop_event: threading.Event
+    wedged: bool
     drops: int
     dropped: list[DialRef]
     reconnect_waits: list[float]
@@ -408,6 +409,7 @@ class _FakeProvider:
         "drops",
         "reconnect_waits",
         "stop_requests",
+        "wedged",
     )
 
     def __new__(
@@ -423,6 +425,7 @@ class _FakeProvider:
         self._gen = 0
         self._block_until_stop = False
         self._stop_event = threading.Event()
+        self.wedged = False
         self.drops = 0
         self.dropped = []
         self.reconnect_waits = []
@@ -460,7 +463,14 @@ class _FakeProvider:
     def reconnect_generation(self) -> int:
         return self._gen
 
+    @property
+    def stopping(self) -> bool:
+        return self._stop_event.is_set()
+
     def asks(self) -> _ProbeView:
+        if self.wedged:  # a Display that stalled on a push never serves a handshake
+            msg = "display serves no handshake"
+            raise DisplayNotConnectedError(msg)
         if self._unreachable:
             msg = "no display connected"
             raise DisplayNotConnectedError(msg)
@@ -487,6 +497,7 @@ class _FakeProvider:
         """A dial open but silent is the display's end: it leaves its death."""
         self._sender.die()
         self.drop(dial)
+        self.wedged = False  # the keepalive's own redial is not a stalled display
 
     def take_writer(self) -> _FakeSender:
         """The write seat: the sender is its own."""
@@ -496,6 +507,7 @@ class _FakeProvider:
         self.drops += 1
         self.dropped.append(dial)
         self._needs_reconcile = True
+        self.wedged = dial.ended == "unresponsive"
         if self._unreachable_after_drop:
             self._unreachable = True
 
@@ -524,12 +536,14 @@ class _FakeLifecycle:
     """
 
     calls: list[str]
+    provider: _FakeProvider | None
     _reap_fail: Exception | None
-    __slots__ = ("_reap_fail", "calls")
+    __slots__ = ("_reap_fail", "calls", "provider")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self.calls = []
+        self.provider = None
         self._reap_fail = None
         return self
 
@@ -538,9 +552,17 @@ class _FakeLifecycle:
 
     def reap(self, timeout: float = 2.0) -> None:
         self.calls.append("reap")
+        if self.provider is not None:
+            self.provider.wedged = False  # the service unit respawned it
         if self._reap_fail is not None:
             exc, self._reap_fail = self._reap_fail, None
             raise exc
+
+
+@pytest.fixture(autouse=True)
+def _no_grace(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A Display that serves no handshake counts as gone at the first look."""
+    monkeypatch.setattr("punt_lux.hub.late_display_grace.LATE_GRACE_SECONDS", 0.0)
 
 
 def _replicator(
@@ -570,6 +592,7 @@ def _replicator(
             repl.mark_dirty(scene_id)
         repl.mark_menus()
 
+    lifecycle.provider = provider
     provider._reconcile = _reconcile  # test-only wiring, see _FakeProvider's docstring
     return repl, sender, provider, lifecycle
 
@@ -1403,7 +1426,7 @@ def test_recovery_of_an_emptied_store_repaints_nothing() -> None:
         )  # empty the store before recovery
         gate.set()  # release the send → it raises → recovery runs
         for _ in range(100):
-            if provider.drops:
+            if lifecycle_spy.calls:
                 break
             threading.Event().wait(0.01)
         assert provider.drops == 1
