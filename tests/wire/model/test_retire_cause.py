@@ -56,7 +56,7 @@ from tests.link_access import deaths_of, generation_of, writer_of
 from tests.wire.model.display_double import Call, Display, Responder, until
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
     from punt_lux.hub.batch_sender import _InFlight
     from punt_lux.hub.connection_closed import RetireCause
@@ -380,7 +380,7 @@ class _SwitchedDialer:
 class _NoLifecycle:
     __slots__ = ()
 
-    def reap(self, timeout: float = 2.0) -> None:
+    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> None:
         """Nothing to kill: the display only closed its end."""
 
 
@@ -800,6 +800,10 @@ class TestAnUnackedProbeIsTheDisplaysEnd:
         self, display: Display, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(batch_sender, "_PROBE_TIMEOUT_SECONDS", 0.2)
+        # The Display serves handshakes but acks nothing. A first such verdict is
+        # forgiven as late; with the limit at one it is judged gone, and its death
+        # stands, which is what this proves.
+        monkeypatch.setattr("punt_lux.hub.late_display_grace.LATE_VERDICT_LIMIT", 1)
         rig = _rig(display, {"s1": "x"})  # no responder: nothing is ever acked
         rig.attribution.count_death(frozenset())  # isolation mode
 

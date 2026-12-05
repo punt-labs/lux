@@ -49,6 +49,16 @@ class ReconnectSignal:
         with self._cond:
             return self._stop_requested
 
+    def advanced_or_stopping(self, since_gen: int) -> bool:
+        """Whether a reconnect landed past ``since_gen`` or a stop was requested.
+
+        Both are read under one hold, so a caller that acts on the answer inside its
+        own lock sees them as one instant. This signal's lock is a leaf: it takes
+        nothing while it is held.
+        """
+        with self._cond:
+            return self._generation > since_gen or self._stop_requested
+
     def reconnected(self) -> None:
         """Note a not-connected to connected edge and wake every waiter."""
         with self._cond:

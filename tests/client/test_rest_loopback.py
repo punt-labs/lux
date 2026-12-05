@@ -50,7 +50,9 @@ def test_loopback_transport_wraps_a_refused_connection() -> None:
     # luxd unreachable rather than leaking the OSError.
     with _bound_unlistened_port() as port:
         transport = LoopbackTransport(port, timeout=1.0)
-        with pytest.raises(HubUnavailableError, match="not reachable") as failure:
+        with pytest.raises(
+            HubUnavailableError, match=r"not reachable|did not accept"
+        ) as failure:
             transport.request(HttpCall.read("/display/ping", {}))
         assert isinstance(failure.value, ConnectionError)
 
@@ -182,7 +184,7 @@ def test_a_timeout_does_not_blame_the_display_when_the_hub_says_it_is_connected(
     assert "did not answer" in message
 
 
-def test_a_hub_that_answers_nothing_is_reported_unreachable() -> None:
+def test_a_hub_that_accepts_but_answers_nothing_is_reported_stalled() -> None:
     # Not even the Hub's own route answers: luxd itself is the stalled party.
     class _Mute(BaseHTTPRequestHandler):
         release = threading.Event()
@@ -196,7 +198,7 @@ def test_a_hub_that_answers_nothing_is_reported_unreachable() -> None:
     with _hub(_Mute) as port:
         transport = LoopbackTransport(port, timeout=0.5)
         try:
-            with pytest.raises(HubUnavailableError, match="not reachable"):
+            with pytest.raises(HubUnavailableError, match="luxd is stalled"):
                 transport.request(HttpCall.read("/display/ping", {}))
         finally:
             _Mute.release.set()

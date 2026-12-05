@@ -19,7 +19,7 @@ from punt_lux.hub.disconnected_retry import ReconnectWaiter
 from punt_lux.wire.model.scene_presentation import ScenePusher
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
     from punt_lux.hub.dial_death import DialDeath
     from punt_lux.hub.dial_ref import DialRef
@@ -145,6 +145,10 @@ class ReconnectPort(ReconnectWaiter, Protocol):
         """Snapshot BEFORE a dial attempt, so a racing reconnect is caught."""
         ...
 
+    def advanced_or_stopping(self, since_gen: int) -> bool:
+        """Whether a reconnect landed past ``since_gen`` or a stop was requested."""
+        ...
+
     def request_stop(self) -> None:
         """Wake a parked ``wait_for_reconnect``; latches permanently."""
 
@@ -153,8 +157,12 @@ class ReconnectPort(ReconnectWaiter, Protocol):
 class ClientProvider(Protocol):
     """Connects the display, hands out its write seat once, drops a dead dial, waits."""
 
-    def asks(self) -> DisplayProbe:
+    # PY-TS-14 OK: None is the dial's own default connect timeout, five seconds.
+    def asks(self, connect_timeout: float | None = None) -> DisplayProbe:
         """Connect if the dial is gone, and return a probe pinned to the dial in use.
+
+        ``connect_timeout`` bounds a redial made by this call; ``None`` keeps the
+        dial's own default.
 
         Raises ``DisplayNotConnectedError`` if no display can be reached.
         """
@@ -169,6 +177,9 @@ class ClientProvider(Protocol):
 
     def drop_unresponsive(self, dial: DialRef) -> None:
         """Retire ``dial``, open but silent: its ledger is charged and carried on."""
+
+    def forgive(self, dial: DialRef) -> None:
+        """Withdraw the death ``dial`` left as unresponsive: its display was late."""
 
     def take_deaths(self) -> DeathQueuePort:
         """Hand over the queue of display deaths; asked once, by the one charger."""
@@ -188,8 +199,13 @@ class DisplayLifecycle(Protocol):
     launchd/systemd unit that now owns respawn. Its remaining role is killing.
     """
 
-    def reap(self, timeout: float = ...) -> None:
-        """Terminate the socket's current owner, by its peer credential."""
+    def reap_unless(self, abandon: Callable[[], bool], timeout: float = ...) -> None:
+        """Terminate the socket's current owner by its peer credential, unless told.
+
+        ``abandon`` is asked once the owner is resolved and just before the kill,
+        under the lock that holds the owner steady, so a stop or a reconnect that
+        landed since the caller decided is never missed. ``True`` leaves it be.
+        """
 
 
 @runtime_checkable

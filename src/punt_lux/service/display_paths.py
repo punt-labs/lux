@@ -14,7 +14,7 @@ import socket
 import subprocess
 import sys
 import time
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from enum import Enum, auto
 from pathlib import Path
 from typing import Self
@@ -224,11 +224,28 @@ class DisplayPaths:
             return
         self._clear_dead_files()
 
-    def reap(self, timeout: float = 5.0) -> None:
-        """Terminate the socket's owner and clear its files; raise on failure.
+    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 5.0) -> None:
+        """Terminate the socket's owner and clear its files, unless ``abandon()``.
 
         Holds the spawn lock across kill→confirm→cleanup so a concurrent ``ensure()``
         cannot bind mid-reap; an unresolved or SIGKILL-surviving owner raises.
+
+        ``abandon`` is called once the owner's pid is resolved and before it is
+        signalled, inside the spawn-lock hold, so the decision to kill and the kill
+        are one step with respect to anything the callback reads. ``True`` returns
+        without killing or clearing anything.
+
+        Lock order, outermost first: this spawn lock, then the ``ClientRegistry``
+        lock, then ``DisplayConnection``'s state lock; ``ReconnectSignal``'s
+        condition and ``DeathQueue``'s lock are leaves. The Hub's grace passes a
+        callback that redials, so while the spawn lock is held the callback waits for
+        the registry lock (an MCP thread may be finishing its own dial), takes the
+        state lock, connects for up to its connect timeout (1 s) and declares the
+        manifest (a send of about 2 s). Nothing waits on the spawn lock while holding
+        the registry lock: the Hub's dialer is built with ``auto_spawn=False``, so it
+        never calls ``ensure()`` and never takes this lock again, whether on a new
+        file descriptor or from another thread. ``tests/test_client_registry.py``
+        pins that, and it is the invariant that keeps this free of deadlock.
         """
         with self._spawn_lock():
             if not self.is_running():
@@ -245,8 +262,28 @@ class DisplayPaths:
                     "not be resolved via the socket peer credential — refusing to reap"
                 )
                 raise RuntimeError(msg)
-            self._terminate(pid, timeout)  # raises if the owner outlives SIGKILL
-            self._clear_dead_files_locked()
+            if abandon():
+                return
+            self._reap_owner(pid, timeout)
+
+    def _reap_owner(self, pid: int, timeout: float) -> None:
+        """Terminate ``pid`` if it still owns the socket, and clear the dead files.
+
+        The decision to reap may have taken seconds: the owner can have exited and
+        its pid been reused by an unrelated process, so the owner is resolved again
+        and only the same pid is signalled. Called with the spawn lock held.
+        """
+        if self.peer_pid() != pid:
+            logger.warning(
+                "display owner %d of %s changed while deciding to reap; not signalling",
+                pid,
+                self._socket_path,
+            )
+            if not self.is_running():
+                self._clear_dead_files_locked()
+            return
+        self._terminate(pid, timeout)  # raises if the owner outlives SIGKILL
+        self._clear_dead_files_locked()
 
     def peer_pid(self) -> int | None:
         """Return the socket owner's PID via kernel peer credential, or ``None``.

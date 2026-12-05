@@ -23,6 +23,7 @@ import pytest
 
 from punt_lux.hub.connection_closed import ConnectionClosedError
 from punt_lux.hub.display_link import DisplayLink
+from punt_lux.hub.display_not_connected import DisplayNotConnectedError
 from punt_lux.service.display_paths import DisplayPaths, SocketLiveness
 from punt_lux.wire.model import (
     HEADER_FORMAT,
@@ -164,9 +165,14 @@ class TestScenesFromADisplay:
             display.path, auto_spawn=False, connect_timeout=2.0
         )
 
-        with pytest.raises(ValueError, match="not accepted"):
+        with pytest.raises(
+            DisplayNotConnectedError, match="malformed Ready"
+        ) as refused:
             link.connect()
 
+        # The diagnosis survives the conversion: the wire's own reason is the cause.
+        assert isinstance(refused.value.__cause__, ValueError)
+        assert "not accepted on this stream" in str(refused.value)
         assert unpickled == []
 
     def test_an_inline_ping_refuses_a_scene_reply(
