@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from typing import cast
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, Mock, call, patch
 
 import pytest
 
@@ -19,7 +19,15 @@ from punt_lux.pty.menu_entry import MenuEntryPoint
 from punt_lux.pty.menu_listener import TerminalMenu
 from punt_lux.pty.menu_process import MenuProcess
 from punt_lux.pty.menu_projection import TerminalProjection
+from punt_lux.wire.operations import OpError
 from tests.pty.fake_daemon import FakeDaemon
+
+REAL_SLEEP = asyncio.sleep  # a patched sleep replaces asyncio.sleep itself
+
+
+async def _yield(_delay: float) -> None:
+    """Stand in for a back-off sleep that still hands control to other tasks."""
+    await REAL_SLEEP(0)
 
 
 class MenuDoubles:
@@ -27,6 +35,7 @@ class MenuDoubles:
     def clients() -> tuple[TerminalClients, Mock]:
         client = Mock()
         client.callback.register = AsyncMock(return_value=Mock())
+        client.service.register = AsyncMock(return_value=Mock())
         factory = Mock(spec=TerminalClients)
         factory.client.return_value = client
         return cast("TerminalClients", factory), client
@@ -249,3 +258,78 @@ def test_unstarted_menu_process_close_is_safe() -> None:
     process = MenuProcess()
     process.close()
     process.close()
+
+
+async def _connect_and_settle(menu: TerminalMenu) -> None:
+    await menu._connected()
+    await menu._service.settled()
+
+
+def test_connecting_registers_the_terminal_service_fresh_each_time() -> None:
+    menu, client = MenuDoubles.menu(FakeDaemon())
+    asyncio.run(_connect_and_settle(menu))
+    asyncio.run(_connect_and_settle(menu))
+    assert client.service.register.await_args_list == [
+        call("terminal"),
+        call("terminal"),
+    ]
+
+
+def test_connecting_does_not_wait_for_the_service_registration() -> None:
+    menu, client = MenuDoubles.menu(FakeDaemon())
+    client.service.register = AsyncMock(
+        return_value=OpError(code="rejected", reason="held", retryable=True)
+    )
+
+    async def scenario() -> bool:
+        await menu._connected()  # returns while the Hub still refuses
+        task = menu._service._task
+        assert task is not None
+        done = task.done()
+        task.cancel()
+        return done
+
+    with patch("punt_lux.pty.service_registration.asyncio.sleep", new=AsyncMock()):
+        assert not asyncio.run(scenario())
+
+
+def test_a_lost_hub_connection_ends_the_registration_attempt() -> None:
+    menu, client = MenuDoubles.menu(FakeDaemon())
+    client.service.register = AsyncMock(
+        return_value=OpError(code="rejected", reason="held", retryable=True)
+    )
+    listener = Mock()
+
+    async def connect_then_lose() -> None:
+        await menu._connected()
+        await REAL_SLEEP(0)  # the registration task is retrying
+        raise OSError("connection lost")
+
+    listener.listen = AsyncMock(side_effect=connect_then_lose)
+
+    async def scenario() -> bool:
+        with patch.object(menu._clients, "listener", return_value=listener):
+            task = asyncio.create_task(menu._listen())
+            await REAL_SLEEP(0.05)
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        registration = menu._service._task
+        assert registration is not None
+        await asyncio.gather(registration, return_exceptions=True)
+        return registration.cancelled()
+
+    with patch(
+        "punt_lux.pty.service_registration.asyncio.sleep",
+        new=AsyncMock(side_effect=_yield),
+    ):
+        assert asyncio.run(scenario())
+
+
+def test_the_listener_hands_the_hub_the_request_handler() -> None:
+    """Relayed requests reach the helper only if its listener was given a handler."""
+    client = Mock()
+    clients = TerminalClients()
+    handler = Mock()
+    with patch("punt_lux.pty.menu_clients.LuxClient.for_identity", return_value=client):
+        clients.listener(Mock(), Mock(), handler)
+    assert client.listener.call_args.kwargs["on_request"] is handler

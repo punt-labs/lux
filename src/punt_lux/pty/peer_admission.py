@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.pty.refusal_log import RefusalLog
+from punt_lux.pty.session_refusal import SessionRejectedError
 from punt_lux.terminal.hello_versions import HelloVersions
 
 if TYPE_CHECKING:
@@ -33,7 +34,7 @@ class PeerAdmission:
         """Mark ``peer`` ready and return the hello reply body.
 
         Raises:
-            ValueError: The hello names other wire or snapshot versions.
+            SessionRejectedError: The hello names other wire or snapshot versions.
         """
         self._refusals.require(peer, self._versions, HelloVersions.of_hello(hello))
         peer.mark_ready()
@@ -42,4 +43,4 @@ class PeerAdmission:
     def require_ready(self, peer: Peer) -> None:
         """Refuse a session request from a peer that has not been admitted."""
         if not peer.ready:
-            raise ValueError("hello must precede session requests")
+            raise SessionRejectedError("hello must precede session requests")

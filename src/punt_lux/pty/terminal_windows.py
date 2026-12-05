@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, ClassVar, Self
 
+from punt_lux.kernel.peer_text import PeerText
 from punt_lux.pty.listed_session import ListedSession
 from punt_lux.pty.sync_plan import SyncPlan
 from punt_lux.pty.terminal_scenes import TerminalScenes
@@ -27,6 +28,8 @@ class TerminalWindows:
     tally and ends the quarantine, so the window is left alone and cleared only
     when its session ends.
     """
+
+    MAX_NAMED: ClassVar[int] = 5  # failures a refusal names; the rest are counted
 
     _clients: TerminalClients
     _scenes: TerminalScenes
@@ -53,9 +56,9 @@ class TerminalWindows:
         try:
             result = await self._clients.client().scene.ls()
         except OSError as error:
-            raise WindowRefusedError(f"terminal windows unreadable: {error}") from error
+            raise self._unreadable(str(error)) from error
         if isinstance(result, OpError):
-            raise WindowRefusedError(f"terminal windows unreadable: {result.reason}")
+            raise self._unreadable(result.reason)
         mine = self._clients.client().identity
         self._shown = {
             self._scenes.session_of(scene.local_id)
@@ -127,8 +130,26 @@ class TerminalWindows:
             except WindowRefusedError as error:
                 failures.append(str(error))
         if failures:
-            raise WindowRefusedError("; ".join(failures))
+            raise WindowRefusedError(self._summary(failures))
+
+    @classmethod
+    def _summary(cls, failures: list[str]) -> str:
+        """Join the first few failures, each already bounded, and count the rest."""
+        named = failures[: cls.MAX_NAMED]
+        if len(failures) > cls.MAX_NAMED:
+            named.append(f"and {len(failures) - cls.MAX_NAMED} more")
+        return "; ".join(named)
+
+    @staticmethod
+    def _unreadable(reason: str) -> WindowRefusedError:
+        """Return the refusal for a window list that could not be read."""
+        return WindowRefusedError(
+            f"terminal windows unreadable: {PeerText(reason).logged()}"
+        )
 
     @staticmethod
     def _failure(what: str, session_id: str, reason: str) -> WindowRefusedError:
-        return WindowRefusedError(f"terminal {session_id} not {what}: {reason}")
+        """Return the refusal for a window not ``what``; the Hub chose ``reason``."""
+        # Each piece is bounded here, so a list of refusals names every window.
+        shown, window = PeerText(reason).line(64), PeerText(session_id).line(32)
+        return WindowRefusedError(f"terminal {window} not {what}: {shown}")

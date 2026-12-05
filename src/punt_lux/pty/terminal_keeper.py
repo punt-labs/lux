@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
@@ -13,6 +13,9 @@ from punt_lux.pty.session_watch import SessionWatch
 from punt_lux.pty.sync_plan import SyncPlan
 from punt_lux.pty.terminal_windows import TerminalWindows, WindowRefusedError
 from punt_lux.wire.stream.session_events import SessionEvent
+
+if TYPE_CHECKING:
+    from punt_lux.pty.menu_clients import TerminalClients
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +42,11 @@ class TerminalKeeper:
         self._daemon, self._windows = daemon, windows
         self._stale = asyncio.Event()
         return self
+
+    @classmethod
+    def for_clients(cls, daemon: DaemonExchange, clients: TerminalClients) -> Self:
+        """Keep the windows ``clients`` shows equal to ``daemon``'s sessions."""
+        return cls(daemon, TerminalWindows(clients))
 
     def resync(self) -> None:
         """Ask for a reconcile at the next opportunity; the Hub may have lost scenes."""

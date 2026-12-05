@@ -4,14 +4,19 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import Self
+from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_lux.pty.process_port import ProcessPort
+
+if TYPE_CHECKING:
+    from punt_lux.pty.spawn_failure import ProcessLeftBehindError
 
 logger = logging.getLogger(__name__)
 
 
 class ProcessRetirement:
+    BUDGET_S: ClassVar[float] = 0.7  # all of shutdown, process signals included
+
     _processes: dict[str, ProcessPort]
     _errors: dict[str, Exception]
 
@@ -30,13 +35,45 @@ class ProcessRetirement:
     def add(self, name: str, process: ProcessPort) -> None:
         self._processes[name] = process
 
+    def adopt(self, name: str, left: ProcessLeftBehindError) -> None:
+        """Hold a process a failed start could not end, so shutdown ends it.
+
+        It counts against the session limit until it is gone.
+        """
+        self._processes[name] = left.process
+        self.report(name, left)
+
+    def report(self, name: str, left: ProcessLeftBehindError) -> None:
+        """Log a failed start with its cause and traceback, for the daemon's log.
+
+        The line says whether the process ended or is still held.
+        """
+        state = "process still held" if name in self._processes else "process ended"
+        logger.error(
+            "terminal %s: %s (%s); %s",
+            name,
+            left,
+            left.cause,
+            state,
+            exc_info=left.__cause__,
+        )
+
+    def failed(self, name: str) -> bool:
+        """Whether ending ``name``'s process has raised, so it may never end."""
+        return name in self._processes and name in self._errors
+
     def forget(self, name: str) -> None:
         del self._processes[name]
         self._errors.pop(name, None)
 
-    def stop(self, name: str) -> None:
-        if self._processes[name].close():
+    def stop(self, name: str, until: float | None = None) -> None:
+        """Ask ``name``'s process to end, within the ``until`` deadline if given."""
+        if self._processes[name].close(until=until):
             self.forget(name)
+
+    def survivors(self) -> dict[str, int]:
+        """Return each process still held, by session name, with its pid."""
+        return {name: process.pid for name, process in self._processes.items()}
 
     def describe(self) -> list[dict[str, object]]:
         return [
@@ -44,25 +81,25 @@ class ProcessRetirement:
             for name, process in self._processes.items()
         ]
 
-    def pump(self) -> None:
+    def pump(self, until: float | None = None) -> None:
         for name in list(self._processes):
             try:
-                self.stop(name)
+                self.stop(name, until)
             except OSError as error:
                 if name not in self._errors:
                     logger.exception("Terminal cleanup still pending for %s", name)
                 self._errors[name] = error
 
-    def close(self) -> list[Exception]:
+    def close(self, until: float | None = None) -> list[Exception]:
         failures: list[Exception] = []
+        deadline = until if until is not None else time.monotonic() + self.BUDGET_S
         for name in list(self._processes):
             try:
-                self.stop(name)
+                self.stop(name, deadline)
             except (OSError, RuntimeError) as error:
                 failures.append(error)
-        deadline = time.monotonic() + 0.7
         while self._processes and time.monotonic() < deadline:
-            self.pump()
+            self.pump(deadline)
             time.sleep(0.01)
         if self._processes:
             failures.extend(self._errors.values())

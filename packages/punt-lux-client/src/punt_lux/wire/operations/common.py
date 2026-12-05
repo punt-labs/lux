@@ -40,6 +40,7 @@ class OpError(BaseModel):
     kind: Literal["error"] = "error"
     code: OpErrorCode
     reason: str
+    retryable: bool = False
 
     @classmethod
     def from_validation(cls, exc: ValidationError) -> OpError:

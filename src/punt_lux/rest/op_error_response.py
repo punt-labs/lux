@@ -9,7 +9,7 @@ beside the reason.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, cast, final
+from typing import TYPE_CHECKING, ClassVar, Self, cast, final
 
 from fastapi.responses import JSONResponse
 
@@ -20,7 +20,9 @@ __all__ = ["OpErrorHandler", "OpFailureError"]
 
 
 class OpFailureError(Exception):
-    """Fail a route with ``(status, code, reason)``; the app's handler renders it."""
+    """Fail a route with ``(status, code, reason, retryable)``; the app renders it."""
+
+    MAX_REASON: ClassVar[int] = 4096  # characters of the reason a body carries
 
     @property
     def status(self) -> int:
@@ -37,13 +39,29 @@ class OpFailureError(Exception):
         """The operation's reason, without surface wording."""
         return str(self.args[2])
 
+    @property
+    def retryable(self) -> bool:
+        """Whether the same request may succeed later."""
+        return self.args[3:4] == (True,)
+
+    def body(self) -> dict[str, object]:
+        """Return the JSON body: the reason, the exact code and whether to retry."""
+        # The reason is cut so the document stays far inside what a client reads:
+        # a client that cannot parse the whole body would lose the code and flag.
+        return {
+            "detail": self.reason[: self.MAX_REASON],
+            "code": self.code,
+            "retryable": self.retryable,
+        }
+
 
 @final
 class OpErrorHandler:
-    """Render an :class:`OpFailureError` as ``{"detail": reason, "code": code}``.
+    """Render an :class:`OpFailureError` as ``{"detail", "code", "retryable"}``.
 
     ``detail`` stays the bare reason string, so a client that reads only the
-    detail is unaffected; a client that reads ``code`` gets the exact code.
+    detail is unaffected; a client that reads ``code`` gets the exact code, and
+    ``retryable`` says whether the same request may succeed later.
     """
 
     __slots__ = ()
@@ -58,7 +76,4 @@ class OpErrorHandler:
     @staticmethod
     async def _respond(_request: Request, exc: Exception) -> JSONResponse:
         failure = cast("OpFailureError", exc)
-        return JSONResponse(
-            {"detail": failure.reason, "code": failure.code},
-            status_code=failure.status,
-        )
+        return JSONResponse(failure.body(), status_code=failure.status)

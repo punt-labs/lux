@@ -43,3 +43,25 @@ def test_an_empty_prefix_is_refused() -> None:
 def test_session_of_refuses_a_foreign_scene() -> None:
     with pytest.raises(ValueError, match="not a terminal scene"):
         TerminalScenes().session_of("beads")
+
+
+@pytest.mark.parametrize(
+    "scene",
+    [
+        "terminal-x\nWARNING forged",
+        "terminal-a b",
+        "terminal-" + "x" * 129,
+        "terminal-a/b",
+    ],
+)
+def test_a_scene_whose_session_part_is_not_an_identifier_is_not_ours(
+    scene: str,
+) -> None:
+    assert not TerminalScenes().owns(scene)
+
+
+@pytest.mark.parametrize(
+    "scene", ["terminal-t0.1", "terminal-abc_9-x", "terminal-" + "x" * 128]
+)
+def test_a_scene_with_an_identifier_session_part_is_ours(scene: str) -> None:
+    assert TerminalScenes().owns(scene)

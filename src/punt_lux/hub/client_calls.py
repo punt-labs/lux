@@ -175,7 +175,7 @@ class ClientCalls:
     def refuse(self, ticket: SessionTicket, frame: RefusalFrame) -> bool:
         """Resolve the call ``frame`` refuses; return whether one was resolved."""
         return self._resolve(
-            ticket, frame.request_id, Refused(frame.code, frame.reason)
+            ticket, frame.request_id, Refused(frame.code, frame.reason, frame.retryable)
         )
 
     def end_session(self, ticket: SessionTicket) -> int:

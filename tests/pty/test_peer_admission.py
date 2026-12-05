@@ -10,6 +10,7 @@ from contextlib import contextmanager
 
 import pytest
 
+from punt_lux.pty.operation_failure import OperationFailure
 from punt_lux.pty.peer import Peer
 from punt_lux.pty.peer_admission import PeerAdmission
 from punt_lux.terminal.hello_versions import HelloVersions
@@ -145,3 +146,9 @@ def test_bogus_wire_numbers_do_not_use_up_the_budget_for_a_genuine_skew(
         _refuse(admission, HelloRequest(1, 4, "other-snapshot"))
     assert len(_warnings(caplog)) == 2
     assert "other-snapshot" in _warnings(caplog)[-1]
+
+
+def test_a_refused_hello_is_a_rejected_non_retryable_failure_reply() -> None:
+    admission = PeerAdmission(HelloVersions(4, "snap-daemon"))
+    error = _refuse(admission, HelloRequest(1, 5, "snap-client"))
+    assert OperationFailure.categorize(error) == ("rejected", False)

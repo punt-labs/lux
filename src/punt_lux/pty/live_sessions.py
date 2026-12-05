@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Self
 
 from punt_lux.pty.session_ids import SessionIds
 from punt_lux.pty.session_labels import SessionLabels
+from punt_lux.pty.session_refusal import SessionNotFoundError
 from punt_lux.pty.session_spec import SessionSpec
 
 if TYPE_CHECKING:
@@ -65,7 +66,7 @@ class LiveSessions:
         """Return ``name`` while it runs; a finished or unknown id is refused."""
         session = self._sessions.get(name)
         if session is None or session.finished:
-            raise ValueError(f"unknown session {name}")
+            raise SessionNotFoundError(f"unknown session {name}")
         return session
 
     def remove(self, name: str) -> None:

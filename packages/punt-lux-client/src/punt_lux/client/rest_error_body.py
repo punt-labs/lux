@@ -17,6 +17,11 @@ __all__ = ["ErrorBody"]
 # A malformed-2xx fault names a short body preview so a stale/foreign server on
 # the old port is recognizable; bounded so a binary or huge body stays safe.
 _SNIPPET_LIMIT = 120
+# A server cannot make the client decode more than this many bytes of an error
+# body, and the document the code and retry flag are read from is never cut
+# inside that bound; only the reason shown to a person is cut, after parsing.
+_BODY_LIMIT = 65536
+_REASON_LIMIT = 4096
 
 
 @final
@@ -34,7 +39,7 @@ class ErrorBody:
     def __new__(cls, raw: bytes) -> Self:
         """Wrap the raw response body for error reporting."""
         self = super().__new__(cls)
-        self._text = raw.decode(errors="replace")
+        self._text = raw[:_BODY_LIMIT].decode(errors="replace")
         return self
 
     def reason(self, status: int) -> str:
@@ -47,7 +52,7 @@ class ErrorBody:
         if not self._text.strip():
             return f"HTTP {status}"
         reason = self._reason_in()
-        return reason if reason.strip() else self._text
+        return (reason if reason.strip() else self._text)[:_REASON_LIMIT]
 
     def code(self) -> str | None:
         """Return the ``code`` an error body names, or ``None`` if it names none.
@@ -64,6 +69,20 @@ class ErrorBody:
             return None
         code: object = cast("dict[str, object]", parsed).get("code")
         return code if isinstance(code, str) else None
+
+    def retryable(self) -> bool:
+        """Return whether the body says the same request may succeed later.
+
+        A body that is not a JSON object, or has no ``retryable`` that is true,
+        says it may not.
+        """
+        try:
+            parsed: object = json.loads(self._text)
+        except json.JSONDecodeError:
+            return False
+        if not isinstance(parsed, dict):
+            return False
+        return cast("dict[str, object]", parsed).get("retryable") is True
 
     def snippet(self, limit: int = _SNIPPET_LIMIT) -> str:
         """Format a printable one-line preview within the size limit.

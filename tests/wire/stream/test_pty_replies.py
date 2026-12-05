@@ -12,8 +12,10 @@ from punt_lux.wire.stream.replies import FailureReply, Reply, ReplyCodec, Succes
     "reply",
     [
         SuccessReply(1, {"channel": 2}),
-        FailureReply(2, "invalid"),
-        FailureReply(3, "busy", True),
+        FailureReply(2, "invalid", "invalid_request"),
+        FailureReply(3, "busy", "rejected", True),
+        FailureReply(4, "gone", "not_found"),
+        FailureReply(5, "failed after it took effect", "fault", True),
     ],
 )
 def test_reply_round_trip(reply: Reply) -> None:
@@ -30,10 +32,13 @@ def test_reply_round_trip(reply: Reply) -> None:
         b'{"id":true,"ok":false,"error":"bad"}',
         b'{"id":1,"ok":false,"error":"a","error":"b"}',
         b'{"id":1,"ok":true,"result":{"n":NaN}}',
-        b'{"id":1,"ok":false,"error":"bad","retryable":"true"}',
-        b'{"id":1,"ok":false,"error":"bad","retryable":1}',
-        b'{"id":1,"ok":false,"error":"bad","retryable":null}',
-        b'{"id":1,"ok":false,"error":"bad","retryable":true,"unknown":0}',
+        b'{"id":1,"ok":false,"error":"bad","code":"fault","retryable":"true"}',
+        b'{"id":1,"ok":false,"error":"bad","code":"fault","retryable":1}',
+        b'{"id":1,"ok":false,"error":"bad","code":"fault","retryable":null}',
+        b'{"id":1,"ok":false,"error":"bad","code":"fault","retryable":true,"x":0}',
+        b'{"id":1,"ok":false,"error":"bad","code":"nonsense"}',
+        b'{"id":1,"ok":false,"error":"bad","code":7}',
+        b'{"id":1,"ok":false,"error":"bad","code":null}',
         b"",
         b" " * 16385,
     ],
@@ -43,7 +48,19 @@ def test_invalid_reply(data: bytes) -> None:
         ReplyCodec.decode(data)
 
 
-def test_legacy_failure_defaults_to_permanent() -> None:
-    assert ReplyCodec.decode(b'{"id":1,"ok":false,"error":"bad"}') == FailureReply(
-        1, "bad"
-    )
+def test_failure_without_retryable_is_permanent() -> None:
+    reply = ReplyCodec.decode(b'{"id":1,"ok":false,"error":"bad","code":"rejected"}')
+    assert reply == FailureReply(1, "bad", "rejected")
+
+
+@pytest.mark.parametrize(
+    ("data", "retryable"),
+    [
+        (b'{"id":1,"ok":false,"error":"bad"}', False),
+        (b'{"id":1,"ok":false,"error":"bad","retryable":true}', True),
+    ],
+)
+def test_a_failure_from_a_daemon_that_names_no_code_reads_as_a_fault(
+    data: bytes, retryable: bool
+) -> None:
+    assert ReplyCodec.decode(data) == FailureReply(1, "bad", "fault", retryable)

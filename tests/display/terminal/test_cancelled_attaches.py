@@ -29,7 +29,7 @@ def test_a_late_success_closes_the_channel_it_opened_once() -> None:
 
 def test_a_late_failure_is_consumed_without_a_close() -> None:
     cancelled, sent = _cancelled(3)
-    assert cancelled.consume(FailureReply(3, "unknown session", False))
+    assert cancelled.consume(FailureReply(3, "unknown session", "not_found", False))
     assert sent == []
 
 
@@ -58,5 +58,5 @@ def test_a_name_is_outstanding_until_its_cancelled_reply_is_read() -> None:
     cancelled, _ = _cancelled(3)
     assert cancelled.outstanding("n")
     assert not cancelled.outstanding("other")
-    cancelled.consume(FailureReply(3, "gone", False))
+    cancelled.consume(FailureReply(3, "gone", "not_found", False))
     assert not cancelled.outstanding("n")

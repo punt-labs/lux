@@ -8,9 +8,12 @@ and a mapped error status.
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from punt_lux.client.rest_reply import RestReply
 from punt_lux.client.rest_transport import HttpResponse
+from punt_lux.rest.status import HttpErrorMap
 from punt_lux.wire.operations import OpError, SceneShown
 
 
@@ -86,3 +89,35 @@ def test_a_body_without_a_code_keeps_reading_by_status() -> None:
     )
 
     assert result == OpError(code="not_found", reason="gone")
+
+
+def test_an_error_body_that_says_retryable_reads_back_retryable() -> None:
+    body = b'{"detail":"held","code":"rejected","retryable":true}'
+    result = RestReply(HttpResponse(status=409, body=body)).read(SceneShown)
+    assert result == OpError(code="rejected", reason="held", retryable=True)
+
+
+@pytest.mark.parametrize(
+    "body", [b'{"detail":"x"}', b'{"detail":"x","retryable":false}', b"not json"]
+)
+def test_an_error_body_that_does_not_say_retryable_reads_back_permanent(
+    body: bytes,
+) -> None:
+    result = RestReply(HttpResponse(status=409, body=body)).read(SceneShown)
+    assert isinstance(result, OpError)
+    assert not result.retryable
+
+
+def test_the_hubs_held_refusal_survives_the_rest_round_trip() -> None:
+    """The REST server writes the body and the REST client reads it back."""
+    app = FastAPI()
+    HttpErrorMap().install(app)
+    held = OpError(code="rejected", reason="another client serves it", retryable=True)
+
+    @app.get("/held")
+    def held_route() -> None:
+        HttpErrorMap().respond(held)
+
+    response = TestClient(app).get("/held")
+    read = RestReply(HttpResponse(status=response.status_code, body=response.content))
+    assert read.read(SceneShown) == held

@@ -250,6 +250,7 @@ def test_a_child_that_will_not_die_is_logged_and_the_wait_still_ends(
         child.output(0.2)
 
     ending(child)
+    child.output(5)  # the child is dead now: this waits for it, leaving no zombie
     assert "did not finish after being ended" in caplog.text
     assert str(child.pid) in caplog.text
 

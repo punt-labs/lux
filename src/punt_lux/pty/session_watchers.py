@@ -6,6 +6,7 @@ from collections import deque
 from typing import Self
 
 from punt_lux.pty.peer import Peer
+from punt_lux.pty.session_refusal import SessionRejectedError
 from punt_lux.wire.stream.frames import Frame, FrameKind
 from punt_lux.wire.stream.session_events import SessionEvent
 
@@ -34,7 +35,7 @@ class SessionWatchers:
     def subscribe(self, peer: Peer) -> None:
         """Turn ``peer`` into a watcher; a connection watches at most once."""
         if peer in self._queues:
-            raise ValueError("connection is already watching")
+            raise SessionRejectedError("connection is already watching")
         self._queues[peer] = deque()
 
     def __contains__(self, peer: object) -> bool:

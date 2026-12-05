@@ -40,7 +40,7 @@ class FakeProcess:
             raise OSError("resize failed")
         self.sizes.append((cols, rows))
 
-    def close(self) -> bool:
+    def close(self, *, until: float | None = None) -> bool:
         if self.alive:
             self.close_calls += 1
         if self.refuse_close:

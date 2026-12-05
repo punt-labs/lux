@@ -51,8 +51,8 @@ class ControlDispatch:
             listing = self._roster.describe()
             StreamPublisher.success(peer, request.request_id, {"sessions": listing})
         elif isinstance(request, NewRequest):
-            session = self._roster.create(request)
-            StreamPublisher.success(peer, request.request_id, session.describe())
+            description = self._roster.launch(request)
+            StreamPublisher.success(peer, request.request_id, description)
         elif isinstance(request, WatchRequest):
             self._roster.watch(peer)
             StreamPublisher.success(peer, request.request_id, {})

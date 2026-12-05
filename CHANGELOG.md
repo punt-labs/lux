@@ -8,9 +8,52 @@
   frames per second, frame-time percentiles and slow frames over the last
   minute, with a bar chart of fps per second. It reads the same frame meter as
   `lux display perf` and refreshes about once a second while open.
+- The terminal helper serves the `terminal` service to the Hub: it registers the
+  service after every handshake, in the background (the Hub marks a key still held
+  by the old connection retryable, and the helper retries it at a capped back-off
+  while the connection lives; any other refusal is reported once) and answers the
+  relayed `new`, `ls` and `kill` requests by asking its own daemon. A request
+  carrying a field the operation does not take is refused before the daemon is
+  asked, and a relayed `new` must carry a retry token.
+- A terminal `new` carries an optional retry `token`. The daemon remembers the
+  256 most recent launches it admitted, and keeps the token of every shell it
+  still holds, so a retry after a timeout, a lost provider or a fault returns the
+  original terminal instead of starting a second shell. A token repeated for a
+  different request (label, launcher or size) is rejected. A repeat whose process
+  never got a session is refused with the token and process id. The memory is lost
+  when the daemon restarts, and shutdown logs each surviving shell with its token.
+  A process the daemon could not end after a failed start is held, counts against
+  the session limit and is ended at shutdown.
 
 ### Changed
 
+- Every `luxd-pty` failure reply names a `code`: `rejected`, `invalid_request`
+  and `not_found` mean nothing ran, `fault` means the operation may have taken
+  effect. A reply that names no code (an older daemon's) reads as `fault`. The
+  daemon wire version is 5: restart `luxd-pty` (`make restart`) after upgrading,
+  because an older helper or Display is refused at the hello. `make restart`
+  restarts `luxd-pty` first, so the normal upgrade does not meet this; an older
+  client that predates codes cannot read the new failure reply and redials on its
+  usual back-off.
+- A relayed refusal says whether the same request may succeed later
+  (`retryable`), in the listen leg's refusal frame, in an operation error, in the
+  REST error body, which now always carries `"retryable": true|false`, and in the
+  REST client, which reads it back. A busy provider and a service key still held
+  by a closing connection are retryable: the request never reached a provider. A
+  timeout or a lost provider is not: the outcome is unknown, and only the caller
+  knows whether repeating the operation is safe. Provider refusal text reaches
+  every door as one escaped line of at most 256 characters; zero-width,
+  bidirectional, tag, private-use, unassigned and blank-drawing characters are
+  escaped. A daemon failure that was not raised on purpose reaches the caller as
+  a fixed message, and the daemon logs the error with its traceback. A launch
+  that failed after its process forked is not retryable: the retry token holds the
+  process, and the answer stays final (`rejected`, not retryable) until that
+  process is gone, even after the token memory drops its entry. A token whose
+  shell is only awaiting a normal reap answers `rejected` and retryable.
+- A service key is held by the leg that registered it: a second client that
+  declares the same identity is refused until the first leg ends.
+- Menu and session names also refuse format characters (such as bidirectional
+  overrides) and line or paragraph separators.
 - The coupling gate now treats a file's internal-import count as a ceiling
   (oo-ratchet 0.9.2, DES-110). The count may rise up to the file's limit —
   10, 15 for `__main__.py`, or a configured cap — without a bless. Over the

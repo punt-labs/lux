@@ -17,7 +17,7 @@ class _StuckProcess:
     def __new__(cls) -> Self:
         return super().__new__(cls)
 
-    def close(self) -> bool:
+    def close(self, *, until: float | None = None) -> bool:
         raise OSError("device busy")
 
 

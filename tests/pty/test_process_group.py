@@ -98,3 +98,53 @@ def test_a_real_exited_shell_group_signals_without_error_or_warning(
         assert caplog.records == []
     finally:
         os.waitpid(pid, 0)
+
+
+def test_a_refusal_survives_a_leader_exit_that_shows_late_under_load() -> None:
+    """The kernel can take far longer than 0.1 s to show a loaded leader's exit.
+
+    EPERM came a few milliseconds before the exit showed on an idle machine; on a
+    loaded one it came much earlier than the exit, and the group signal raised.
+    """
+    sightings = iter([None] * 30 + [_EXITED])  # about 0.3 s of fake clock, then exit
+
+    def waitid(*_args: object) -> SimpleNamespace | None:
+        return next(sightings, _EXITED)
+
+    with (
+        patch("punt_lux.pty.leader_status.os.waitid", side_effect=waitid),
+        patch("punt_lux.pty.process_group.time.sleep"),
+        patch("punt_lux.pty.process_group.os.killpg", side_effect=PermissionError),
+        patch("punt_lux.pty.process_group.time.monotonic", new=_clock(step=0.01)),
+    ):
+        ProcessGroup(123, LeaderStatus(123)).signal(signal.SIGHUP)
+
+
+def _clock(step: float) -> object:
+    now = 0.0
+
+    def tick() -> float:
+        nonlocal now
+        now += step
+        return now
+
+    return tick
+
+
+def test_a_wait_that_timed_out_is_not_paid_again_by_the_next_signal() -> None:
+    """A stuck leader must not cost the daemon a full wait on every tick."""
+    sleeps: list[float] = []
+    with (
+        patch("punt_lux.pty.leader_status.os.waitid", return_value=None),
+        patch("punt_lux.pty.process_group.time.sleep", side_effect=sleeps.append),
+        patch("punt_lux.pty.process_group.os.killpg", side_effect=PermissionError),
+        patch("punt_lux.pty.process_group.time.monotonic", new=_clock(step=0.05)),
+    ):
+        group = ProcessGroup(123, LeaderStatus(123))
+        with pytest.raises(PermissionError):
+            group.signal(signal.SIGHUP)
+        waited = len(sleeps)
+        with pytest.raises(PermissionError):
+            group.signal(signal.SIGKILL)
+    assert waited > 0
+    assert len(sleeps) == waited  # the second signal did not wait

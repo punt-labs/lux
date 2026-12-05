@@ -114,6 +114,11 @@ class TerminalSession:
             self._term.resize(cols, rows)
         return True
 
+    @property
+    def pid(self) -> int:
+        """The process id of the program this session runs."""
+        return self._process.pid
+
     def describe(self) -> dict[str, object]:
         return {
             **self._spec.identity(),
@@ -124,9 +129,12 @@ class TerminalSession:
             "exit_code": self._process.exit_code,
         }
 
-    def close(self) -> ProcessPort:
-        """Close resources on explicit termination or daemon shutdown."""
-        self._process.close()
+    def close(self, until: float | None = None) -> ProcessPort:
+        """Close resources on explicit termination or daemon shutdown.
+
+        ``until`` is a ``time.monotonic`` deadline the process signals keep.
+        """
+        self._process.close(until=until)
         self._term.close()
         self._lifecycle.state = SessionState.CLOSED
         return self._process

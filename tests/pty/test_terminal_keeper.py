@@ -144,6 +144,29 @@ def test_a_refused_scene_is_logged_with_its_session_and_serving_continues(
     assert any(session in r.getMessage() for r in caplog.records)
 
 
+def test_a_hostile_hub_reason_reaches_the_log_as_one_escaped_line(
+    daemon: Path, launch: Launch, caplog: pytest.LogCaptureFixture
+) -> None:
+    launch.session(SLEEP)
+    hub = StubHub()
+    hub.refuse("no room\nWARNING forged entry\u202e" + "y" * 4000)
+
+    async def scenario() -> None:
+        task = asyncio.create_task(_keeper(daemon, hub).serve())
+        try:
+            await asyncio.sleep(0.5)
+        finally:
+            task.cancel()
+
+    asyncio.run(scenario())
+    shown = [r.getMessage() for r in caplog.records if "no room" in r.getMessage()]
+    assert shown
+    for text in shown:
+        assert "\n" not in text
+        assert "\u202e" not in text
+        assert len(text) < 800
+
+
 def test_a_hub_that_is_down_logs_no_error_records(
     daemon: Path, launch: Launch, caplog: pytest.LogCaptureFixture
 ) -> None:

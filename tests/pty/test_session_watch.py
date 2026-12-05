@@ -80,9 +80,21 @@ def test_an_unreadable_message_is_a_retryable_refusal() -> None:
 def test_a_refused_list_names_the_daemon_reason() -> None:
     watch, daemon = _pair()
     try:
-        _send(daemon, ReplyCodec.encode(FailureReply(2, "not ready")))
+        _send(daemon, ReplyCodec.encode(FailureReply(2, "not ready", "rejected")))
         with pytest.raises(SessionRefusedError, match="not ready"):
             watch.listing()
+    finally:
+        watch.close()
+        daemon.close()
+
+
+def test_a_refused_list_keeps_the_daemons_failure_code() -> None:
+    watch, daemon = _pair()
+    try:
+        _send(daemon, ReplyCodec.encode(FailureReply(2, "not ready", "rejected")))
+        with pytest.raises(SessionRefusedError) as refused:
+            watch.listing()
+        assert refused.value.code == "rejected"
     finally:
         watch.close()
         daemon.close()

@@ -75,5 +75,7 @@ class HttpErrorMap:
         reason string. Both are 422; the shapes differ by which layer rejected.
         """
         if isinstance(result, OpError):
-            raise OpFailureError(self._STATUS[result.code], result.code, result.reason)
+            raise OpFailureError(
+                self._STATUS[result.code], result.code, result.reason, result.retryable
+            )
         return result

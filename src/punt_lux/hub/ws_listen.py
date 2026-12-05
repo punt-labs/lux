@@ -36,6 +36,7 @@ from pydantic import ValidationError
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from punt_lux.kernel.client_host import ClientHost
+from punt_lux.kernel.peer_text import PeerText
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.ids import Topic
 from punt_lux.wire.model.messages.listen import (
@@ -250,11 +251,27 @@ class HubListenSession:
                 return
             try:
                 frame = ClientFrames.validate_json(raw)
-            except ValidationError:
-                logger.info("listen client sent a malformed frame; closing")
+            except ValidationError as error:
+                logger.info(
+                    "listen client sent a malformed frame; closing (fields: %s)",
+                    self._failed_fields(error),
+                )
                 await self._ws.close(code=_PROTOCOL_ERROR)
                 return
             self._apply(frame, size)
+
+    @staticmethod
+    def _failed_fields(error: ValidationError) -> str:
+        """Name the fields that failed and why, never the values the peer sent.
+
+        Each entry is a location and pydantic's fixed error code. A frame that is
+        not JSON, or names an unknown kind, has no location and reads ``<frame>``.
+        """
+        found = {
+            f"{'.'.join(map(str, detail['loc'])) or '<frame>'}:{detail['type']}"
+            for detail in error.errors()
+        }
+        return PeerText(", ".join(sorted(found))).logged()
 
     def _apply(
         self,
