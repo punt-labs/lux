@@ -89,6 +89,7 @@ def test_line_escapes_invisible_characters_a_peer_could_hide_text_in(
         "\u180b",  # Mongolian free variation selector
         "\u180c",
         "\u180d",
+        "\u180f",  # Mongolian free variation selector four
         "\u17b4",  # Khmer inherent vowel
         "\u17b5",
     ],
@@ -112,3 +113,26 @@ def test_the_log_form_is_the_line_form_at_the_log_limit() -> None:
     assert shown == PeerText(hostile).line(256)
     assert "\n" not in shown
     assert len(shown) <= 256
+
+
+def test_a_very_long_text_escapes_only_as_many_characters_as_the_limit_needs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    escaped = 0
+    original = PeerText._line_piece
+
+    def counting(char: str) -> str:
+        nonlocal escaped
+        escaped += 1
+        return original(char)
+
+    monkeypatch.setattr(PeerText, "_line_piece", staticmethod(counting))
+    shown = PeerText("x" * 1_000_000).line(256)
+    assert len(shown) <= 256
+    assert escaped <= 300
+
+
+def test_the_cut_mark_and_the_limit_are_unchanged_for_a_long_text() -> None:
+    shown = PeerText("ab" * 500).line(10)
+    assert shown == "ababab" + "ab"[:1] + "..." or shown.endswith("...")
+    assert len(shown) <= 10

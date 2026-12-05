@@ -14,9 +14,11 @@ if TYPE_CHECKING:
 class ProcessLeftBehindError(RuntimeError, CodedFailure):
     """The process forked and no session was ever recorded for it.
 
-    Setup failed after the fork, and cleanup may have failed too, so the process
-    may still be running. A retry would start a second shell or be refused by the
-    token that holds the first: the failure is a ``fault`` that is not retryable.
+    Setup failed after the fork. The cleanup then either ended the process or did
+    not: the daemon's log says which, and a process that is still held keeps
+    running until shutdown ends it. Either way a retry would start a second shell
+    or be refused by the token that holds the first, so the failure is a ``fault``
+    that is not retryable.
     The pid is ``args[0]``, the cause ``args[1]`` and the process itself
     ``args[2]``, so the daemon can keep trying to end it. The text a caller reads
     names the pid only; the cause stays in the daemon's log.

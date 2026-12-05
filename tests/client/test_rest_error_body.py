@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from punt_lux.client.rest_error_body import ErrorBody
 
 
@@ -49,3 +51,19 @@ def test_snippet_truncates_a_huge_body_with_a_marker() -> None:
     snippet = ErrorBody(b"A" * 5000).snippet()
     assert snippet.endswith("…")
     assert len(snippet) < 200
+
+
+def test_a_huge_error_body_is_bounded_at_construction() -> None:
+    body = ErrorBody(b"y" * 5_000_000)
+    assert len(body.reason(500)) <= 4096
+    assert len(body.snippet()) <= 130
+
+
+def test_a_body_just_over_the_reason_bound_still_reads_its_code_and_retryable() -> None:
+    document = {"detail": "é" * 3000, "code": "rejected", "retryable": True}
+    raw = json.dumps(document).encode()  # JSON escapes é as \u00e9: six bytes each
+    assert len(raw) > 4096
+    body = ErrorBody(raw)
+    assert body.code() == "rejected"
+    assert body.retryable()
+    assert len(body.reason(409)) <= 4096

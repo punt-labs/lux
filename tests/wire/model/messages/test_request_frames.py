@@ -93,3 +93,35 @@ def test_a_refusal_is_not_retryable_unless_it_says_so() -> None:
 
     assert not plain.retryable
     assert ClientFrames.validate_json(retry.model_dump_json()) == retry
+
+
+@pytest.mark.parametrize("field", ["request_id", "service", "operation"])
+@pytest.mark.parametrize("value", ["", "a\nb", "x" * 65, "has space", "‮"])
+def test_a_forged_request_frame_name_is_refused_at_the_boundary(
+    field: str, value: str
+) -> None:
+    fields: dict[str, object] = {
+        "request_id": "c1.1",
+        "service": "terminal",
+        "operation": "ls",
+        "payload": {},
+    }
+    fields[field] = value
+    with pytest.raises(ValueError):
+        RequestFrame.model_validate(fields)
+
+
+@pytest.mark.parametrize("value", ["c1a2.7", "terminal", "new", "a_b-c.d:e", "x" * 64])
+def test_the_names_the_hub_mints_still_match(value: str) -> None:
+    frame = RequestFrame(request_id=value, service=value, operation=value, payload={})
+    assert frame.request_id == value
+
+
+def test_a_forged_reply_request_id_is_refused() -> None:
+    with pytest.raises(ValidationError):
+        ReplyFrame(request_id="a\nb", payload={})
+
+
+def test_a_forged_refusal_request_id_is_refused() -> None:
+    with pytest.raises(ValidationError):
+        RefusalFrame(request_id="a\nb", code="fault", reason="r")

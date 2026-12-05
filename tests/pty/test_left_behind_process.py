@@ -102,3 +102,20 @@ def test_a_failed_start_whose_cleanup_failed_too_keeps_both_errors(
     assert "close failed" in caplog.text
     assert "started but its session was never recorded" in caplog.text
     assert core.describe()[0]["cleanup_pending"] is True
+
+
+def test_the_failed_start_line_says_whether_the_process_ended(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.ERROR), pytest.raises(ProcessLeftBehindError):
+        _setup_fails(monkeypatch, refuse_cleanup=False).create(NewRequest(1, "x"))
+    assert "process ended" in caplog.text
+    assert "process still held" not in caplog.text
+
+
+def test_the_failed_start_line_says_when_the_process_is_still_held(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.ERROR), pytest.raises(ProcessLeftBehindError):
+        _setup_fails(monkeypatch, refuse_cleanup=True).create(NewRequest(1, "x"))
+    assert "process still held" in caplog.text

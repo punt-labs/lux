@@ -65,10 +65,15 @@ class TokenLedger:
         never end: the answer is final. One that is ending normally ends soon:
         the answer is to retry.
         """
-        if pending.failed(name) or self._record.left_behind(name):
+        if pending.failed(name):
             return SessionRejectedError(
                 f"token {token!r} started process {name} that cannot be ended; "
                 "use a new token after it is cleared"
+            )
+        if self._record.left_behind(name):
+            return SessionRejectedError(
+                f"token {token!r} started process {name} whose session was never "
+                "recorded; use a new token"
             )
         return SessionError(f"token {token!r}'s shell is still being ended")
 

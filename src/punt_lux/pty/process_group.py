@@ -12,8 +12,10 @@ from punt_lux.pty.leader_status import LeaderStatus
 
 logger = logging.getLogger(__name__)
 
-# How long a refused group signal may wait for the leader's exit to show.
-_EXIT_VISIBLE_S = 0.1
+# How long a refused group signal may wait for the leader's exit to show. Idle,
+# it shows within milliseconds; on a loaded machine it has taken longer than 0.1 s.
+# The wait costs this long only when the refusal is genuine.
+_EXIT_VISIBLE_S = 1.0
 
 
 class ProcessGroup:
@@ -21,11 +23,13 @@ class ProcessGroup:
 
     _pgid: int
     _leader: LeaderStatus
+    _wait_spent: bool  # a full wait already ended with the leader still running
 
     def __new__(cls, pgid: int, leader: LeaderStatus) -> Self:
         self = super().__new__(cls)
         self._pgid = pgid
         self._leader = leader
+        self._wait_spent = False
         return self
 
     def signal(self, sig: signal.Signals) -> None:
@@ -59,11 +63,16 @@ class ProcessGroup:
         """Wait briefly for a dying leader's exit to show to waitid.
 
         The kernel refuses a group signal (EPERM) a few milliseconds before
-        waitid reports the exit of a leader it is tearing down.
+        waitid reports the exit of a leader it is tearing down. A leader whose
+        exit did not show within a full wait is stuck, not dying: the wait is
+        paid once per group, so a signal on every poll tick does not stall.
         """
+        if self._wait_spent:
+            return self._leader.exited()
         deadline = time.monotonic() + _EXIT_VISIBLE_S
         while not self._leader.exited():
             if time.monotonic() >= deadline:
+                self._wait_spent = True
                 return False
             time.sleep(0.002)
         return True

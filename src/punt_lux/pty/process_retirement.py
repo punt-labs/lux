@@ -38,14 +38,22 @@ class ProcessRetirement:
 
         It counts against the session limit until it is gone.
         """
-        self.report(name, left)
         self._processes[name] = left.process
+        self.report(name, left)
 
-    @staticmethod
-    def report(name: str, left: ProcessLeftBehindError) -> None:
-        """Log a failed start with its cause and traceback, for the daemon's log."""
+    def report(self, name: str, left: ProcessLeftBehindError) -> None:
+        """Log a failed start with its cause and traceback, for the daemon's log.
+
+        The line says whether the process ended or is still held.
+        """
+        state = "process still held" if name in self._processes else "process ended"
         logger.error(
-            "terminal %s: %s (%s)", name, left, left.cause, exc_info=left.__cause__
+            "terminal %s: %s (%s); %s",
+            name,
+            left,
+            left.cause,
+            state,
+            exc_info=left.__cause__,
         )
 
     def failed(self, name: str) -> bool:

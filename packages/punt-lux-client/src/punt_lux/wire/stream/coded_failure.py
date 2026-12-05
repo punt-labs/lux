@@ -16,6 +16,16 @@ class CodedFailure(ABC):
     ``failure`` attribute is not, so its text never reaches a caller.
     """
 
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        """Refuse a concrete subclass that leaves ``failure`` abstract.
+
+        Python skips the abstract-method check for exception classes, so a
+        subclass that forgot ``failure`` would construct and answer ``None``.
+        """
+        super().__init_subclass__(**kwargs)
+        if getattr(cls.failure, "__isabstractmethod__", False):
+            raise TypeError(f"{cls.__name__} must state its failure")
+
     @property
     @abstractmethod
     def failure(self) -> tuple[FailureCode, bool]:

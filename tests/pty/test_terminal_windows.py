@@ -173,3 +173,24 @@ def test_a_foreign_scene_does_not_stop_the_same_session_opening() -> None:
 
     asyncio.run(scenario())
     assert sorted(hub.scenes) == ["terminal-t0.1"]
+
+
+def test_a_session_id_with_a_newline_cannot_forge_a_failure_line() -> None:
+    error = TerminalWindows._failure("shown", "t0.1\nWARNING forged", "no room")
+    assert "\n" not in str(error)
+
+
+def test_a_failure_list_is_one_bounded_line_whatever_the_hub_said() -> None:
+    hub = StubHub()
+    hub.refuse("no room\nWARNING forged\u202e" + "y" * 4000)
+    windows = TerminalWindows(hub.clients)
+
+    async def scenario() -> None:
+        await windows.apply(SyncPlan(tuple(_session(f"t0.{n}") for n in range(8)), ()))
+
+    with pytest.raises(WindowRefusedError) as refused:
+        asyncio.run(scenario())
+    text = str(refused.value)
+    assert "\n" not in text
+    assert "\u202e" not in text
+    assert len(text) <= 256

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import unicodedata
 from dataclasses import dataclass
 from typing import ClassVar
 
+from punt_lux.kernel.visibility import Visibility
 from punt_lux.wire.stream.control_fields import ControlError
 
 
@@ -24,14 +24,13 @@ class MenuName:
     text: str
     field: str
     MAX_LENGTH: ClassVar[int] = 64
-    REFUSED: ClassVar[frozenset[str]] = frozenset(
-        {"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"}
-    )
 
     def __post_init__(self) -> None:
         if len(self.text) > self.MAX_LENGTH:
             raise ControlError(f"{self.field} is longer than {self.MAX_LENGTH}")
-        if any(unicodedata.category(char) in self.REFUSED for char in self.text):
+        if Visibility.has_hidden_category(self.text):
             raise ControlError(
                 f"{self.field} must not contain control, format or separator characters"
             )
+        if Visibility.shows_as_blank(self.text):
+            raise ControlError(f"{self.field} must have a visible character")

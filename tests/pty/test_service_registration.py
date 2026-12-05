@@ -211,3 +211,17 @@ def test_the_loop_runs_to_a_decision_on_its_own() -> None:
     with patch(SLEEP, new=AsyncMock()):
         asyncio.run(RegistrationLoop("album").run(register))
     assert [c.args[0] for c in register.await_args_list] == ["album", "album"]
+
+
+def test_an_unreachable_hub_log_keeps_the_error_text_that_names_the_address(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    register = AsyncMock(
+        side_effect=[OSError(111, "Connection refused: 127.0.0.1:8430"), Mock()]
+    )
+    with (
+        patch(SLEEP, new=AsyncMock()),
+        caplog.at_level(logging.WARNING, logger="punt_lux.pty.service_registration"),
+    ):
+        run(register)
+    assert "127.0.0.1:8430" in caplog.text

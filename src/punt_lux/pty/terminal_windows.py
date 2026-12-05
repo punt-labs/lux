@@ -128,7 +128,7 @@ class TerminalWindows:
             except WindowRefusedError as error:
                 failures.append(str(error))
         if failures:
-            raise WindowRefusedError("; ".join(failures))
+            raise WindowRefusedError(PeerText("; ".join(failures)).logged())
 
     @staticmethod
     def _unreadable(reason: str) -> WindowRefusedError:
@@ -140,5 +140,5 @@ class TerminalWindows:
     @staticmethod
     def _failure(what: str, session_id: str, reason: str) -> WindowRefusedError:
         """Return the refusal for a window not ``what``; the Hub chose ``reason``."""
-        shown = PeerText(reason).logged()
-        return WindowRefusedError(f"terminal {session_id} not {what}: {shown}")
+        shown, window = PeerText(reason).logged(), PeerText(session_id).logged()
+        return WindowRefusedError(f"terminal {window} not {what}: {shown}")

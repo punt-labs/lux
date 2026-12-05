@@ -46,3 +46,24 @@ def test_each_kind_names_its_own_field_in_a_refusal(
 ) -> None:
     with pytest.raises(ControlError, match=f"^{field} "):
         kind("x" * 65)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "\u3164",  # Hangul filler
+        "\u2800",  # braille blank
+        "\u115f\u1160",  # Hangul fillers
+        "\u3000\u3000",  # two ideographic spaces
+        "\u00a0",  # no-break space
+        " ",
+        "a\u3164b",  # a blank character inside a name is refused too
+    ],
+)
+def test_menu_name_refuses_a_name_that_draws_blank(text: str) -> None:
+    with pytest.raises(ControlError, match="name"):
+        MenuName(text, "name")
+
+
+def test_an_empty_name_is_still_allowed() -> None:
+    assert MenuName("", "name").text == ""

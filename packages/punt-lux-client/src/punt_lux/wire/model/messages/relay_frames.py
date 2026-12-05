@@ -8,11 +8,14 @@ live in :mod:`punt_lux.wire.model.messages.listen`, which unions these in.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 __all__ = ["RefusalCode", "RefusalFrame", "ReplyFrame", "RequestFrame"]
+
+# Ids and names are logged by both ends, so a peer cannot choose their characters.
+_Name = Annotated[str, Field(pattern=r"^[A-Za-z0-9_.:-]{1,64}$")]
 
 
 class RequestFrame(BaseModel):
@@ -25,9 +28,9 @@ class RequestFrame(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     kind: Literal["request"] = "request"
-    request_id: str
-    service: str
-    operation: str
+    request_id: _Name
+    service: _Name
+    operation: _Name
     # The operation's request; a wire boundary, typed models at both ends.
     payload: dict[str, object]
 
@@ -38,7 +41,7 @@ class ReplyFrame(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     kind: Literal["reply"] = "reply"
-    request_id: str
+    request_id: _Name
     # The operation's reply; the wire boundary keeps it ``object``-valued and the
     # caller parses it into the operation's own typed model.
     payload: dict[str, object]
@@ -62,7 +65,7 @@ class RefusalFrame(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     kind: Literal["refusal"] = "refusal"
-    request_id: str
+    request_id: _Name
     code: RefusalCode
     reason: str
     retryable: bool = False

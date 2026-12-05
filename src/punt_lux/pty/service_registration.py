@@ -82,7 +82,8 @@ class RegistrationLoop:
         except OSError as error:
             return OpError(
                 code="fault",
-                reason=f"the Hub could not be reached: {type(error).__name__}",
+                reason="the Hub could not be reached: "
+                + (str(error) or type(error).__name__),
                 retryable=True,
             )
 
