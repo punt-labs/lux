@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Self, cast
+from typing import TYPE_CHECKING, Literal, Self, cast
 
 import pytest
 
@@ -65,8 +65,12 @@ class _Reconnects:
     def reconnect_generation(self) -> int:
         return self.generation
 
-    def advanced_or_stopping(self, since_gen: int) -> bool:
-        return self.generation > since_gen or self.stopping
+    def interruption(
+        self, since_gen: int
+    ) -> Literal["none", "reconnected", "stopping"]:
+        if self.stopping:
+            return "stopping"
+        return "reconnected" if self.generation > since_gen else "none"
 
     def wait_for_reconnect(self, wait: ReconnectWait) -> bool:
         self.waits.append(wait.timeout)
@@ -145,21 +149,28 @@ class _Lifecycle:
     reaps: int
     before_abandon: Callable[[], None]
     on_kill: Callable[[], None]
-    __slots__ = ("before_abandon", "on_kill", "reaps")
+    declines: bool
+    __slots__ = ("before_abandon", "declines", "on_kill", "reaps")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self.reaps = 0
         self.before_abandon = _ignore_call
         self.on_kill = _ignore_call
+        self.declines = False
         return self
 
-    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> None:
-        """Run the hook, then decide, as the real reap does under its lock."""
+    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> bool:
+        """Run the hook, then decide, as the real reap does under its lock.
+
+        ``declines`` models an owner that changed, so nothing was signalled.
+        """
         self.before_abandon()
-        if not abandon():
-            self.reaps += 1
-            self.on_kill()
+        if abandon() or self.declines:
+            return False
+        self.reaps += 1
+        self.on_kill()
+        return True
 
 
 class _Rig:
@@ -714,3 +725,50 @@ def test_a_kill_that_succeeds_is_logged_after_it(
         wedged.run()
     assert seen == [0]  # nothing said while the kill was still to happen
     assert len([m for m in caplog.messages if "terminated" in m]) == 1
+
+
+def test_a_stop_during_the_final_redial_that_then_fails_kills_nothing(
+    wedged: _Rig, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The latch was clear when the final redial began; it is read again after."""
+    calls: list[float | None] = []
+
+    def stop_during_the_second_redial(_timeout: float | None) -> None:
+        calls.append(_timeout)
+        if len(calls) == 2:  # the final redial, inside the abandon check
+            wedged.clients.reconnects.stopping = True
+
+    wedged.clients.on_ask = stop_during_the_second_redial
+    with caplog.at_level("INFO", logger="punt_lux.hub.late_display_grace"):
+        wedged.run()
+    assert wedged.lifecycle.reaps == 0
+    # The grace had ended gone, so the death stays charged.
+    assert "display left running: hub stopping; death kept" in caplog.messages
+
+
+def test_a_kill_that_was_abandoned_does_not_advance_the_respawn_backoff(
+    wedged: _Rig,
+) -> None:
+    wedged.lifecycle.before_abandon = lambda: setattr(
+        wedged.clients.reconnects, "generation", 9
+    )
+    wedged.run()
+    assert wedged.lifecycle.reaps == 0
+    assert wedged.respawn.current_delay == 1.0  # nothing was recorded
+
+
+def test_a_confirmed_kill_advances_the_respawn_backoff(wedged: _Rig) -> None:
+    wedged.run()
+    assert wedged.lifecycle.reaps == 1
+    assert wedged.respawn.current_delay == 2.0
+
+
+def test_a_kill_the_owner_check_declined_logs_nothing_and_records_nothing(
+    wedged: _Rig, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The owner changed while deciding: nothing was signalled, so nothing happened."""
+    wedged.lifecycle.declines = True
+    with caplog.at_level("INFO", logger="punt_lux.hub.late_display_grace"):
+        wedged.run()
+    assert not [m for m in caplog.messages if "terminated" in m]
+    assert wedged.respawn.current_delay == 1.0

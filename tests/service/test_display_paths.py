@@ -971,7 +971,7 @@ class TestReap:
 
         try:
             with patch("punt_lux.service.display_paths.os.kill") as kill:
-                dp.reap_unless(abandon, timeout=2.0)
+                assert dp.reap_unless(abandon, timeout=2.0) is False
             kill.assert_not_called()
             assert asked_while_locked == [True]
             assert path.exists()  # nothing was cleared either
@@ -991,7 +991,7 @@ class TestReap:
                 patch.object(dp, "peer_pid", side_effect=[os.getpid(), owner_after]),
                 patch("punt_lux.service.display_paths.os.kill") as kill,
             ):
-                dp.reap_unless(lambda: False, timeout=2.0)
+                assert dp.reap_unless(lambda: False, timeout=2.0) is False
             kill.assert_not_called()
             assert path.exists()  # a live Display is not cleared out from under it
         finally:
@@ -1015,7 +1015,7 @@ class TestReap:
 
         try:
             with patch("punt_lux.service.display_paths.os.kill", side_effect=fake_kill):
-                dp.reap_unless(lambda: False, timeout=2.0)
+                assert dp.reap_unless(lambda: False, timeout=2.0) is True
             assert terminated == [os.getpid()]
         finally:
             display.stop()

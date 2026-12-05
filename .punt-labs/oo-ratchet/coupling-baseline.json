@@ -5449,8 +5449,8 @@
     "efferent_coupling": 2.0,
     "public_names": 4.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.286,
-    "avg_lcom": 0.286
+    "max_lcom": 0.306,
+    "avg_lcom": 0.306
   },
   "src/punt_lux/hub/lease_reap_sweep.py": {
     "efferent_coupling": 1.0,

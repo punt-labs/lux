@@ -13,7 +13,7 @@ after declaring its manifest, DES-068).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
 from punt_lux.hub.disconnected_retry import ReconnectWaiter
 from punt_lux.wire.model.scene_presentation import ScenePusher
@@ -145,8 +145,10 @@ class ReconnectPort(ReconnectWaiter, Protocol):
         """Snapshot BEFORE a dial attempt, so a racing reconnect is caught."""
         ...
 
-    def advanced_or_stopping(self, since_gen: int) -> bool:
-        """Whether a reconnect landed past ``since_gen`` or a stop was requested."""
+    def interruption(
+        self, since_gen: int
+    ) -> Literal["none", "reconnected", "stopping"]:
+        """Report what interrupted since ``since_gen``; a stop wins."""
         ...
 
     def request_stop(self) -> None:
@@ -199,13 +201,16 @@ class DisplayLifecycle(Protocol):
     launchd/systemd unit that now owns respawn. Its remaining role is killing.
     """
 
-    def reap_unless(self, abandon: Callable[[], bool], timeout: float = ...) -> None:
+    def reap_unless(self, abandon: Callable[[], bool], timeout: float = ...) -> bool:
         """Terminate the socket's current owner by its peer credential, unless told.
 
         ``abandon`` is asked once the owner is resolved and just before the kill,
         under the lock that holds the owner steady, so a stop or a reconnect that
         landed since the caller decided is never missed. ``True`` leaves it be.
+        Returns whether the owner was actually signalled: not when abandoned, when no
+        owner was running, or when the owner changed while deciding.
         """
+        ...
 
 
 @runtime_checkable

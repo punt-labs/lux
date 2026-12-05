@@ -13,7 +13,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from typing import TYPE_CHECKING, Self, cast
+from typing import TYPE_CHECKING, Literal, Self, cast
 
 import pytest
 
@@ -518,8 +518,12 @@ class _FakeProvider:
         if self._unreachable_after_drop:
             self._unreachable = True
 
-    def advanced_or_stopping(self, since_gen: int) -> bool:
-        return self._gen > since_gen or self._stop_event.is_set()
+    def interruption(
+        self, since_gen: int
+    ) -> Literal["none", "reconnected", "stopping"]:
+        if self._stop_event.is_set():
+            return "stopping"
+        return "reconnected" if self._gen > since_gen else "none"
 
     def wait_for_reconnect(self, wait: ReconnectWait) -> bool:
         """Record the wait; instant unless ``arm_blocking_reconnect_wait`` was
@@ -560,10 +564,12 @@ class _FakeLifecycle:
     def arm_reap_failure(self, exc: Exception) -> None:
         self._reap_fail = exc
 
-    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> None:
+    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> bool:
         """Ask, then kill, as the real reap does under its lock."""
-        if not abandon():
-            self.reap(timeout)
+        if abandon():
+            return False
+        self.reap(timeout)
+        return True
 
     def reap(self, timeout: float = 2.0) -> None:
         self.calls.append("reap")

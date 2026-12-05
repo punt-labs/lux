@@ -21,7 +21,7 @@ attribution are deterministic without a real sleep.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, cast
+from typing import TYPE_CHECKING, Literal, Self, cast
 
 import pytest
 
@@ -68,8 +68,12 @@ class _FakeReconnects:
     def reconnect_generation(self) -> int:
         return self.generation
 
-    def advanced_or_stopping(self, since_gen: int) -> bool:
-        return self.generation > since_gen or self.stopping
+    def interruption(
+        self, since_gen: int
+    ) -> Literal["none", "reconnected", "stopping"]:
+        if self.stopping:
+            return "stopping"
+        return "reconnected" if self.generation > since_gen else "none"
 
     def wait_for_reconnect(self, wait: ReconnectWait) -> bool:
         self.waits.append(wait.timeout)
@@ -148,10 +152,12 @@ class _FakeLifecycle:
         self.provider = None
         return self
 
-    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> None:
+    def reap_unless(self, abandon: Callable[[], bool], timeout: float = 2.0) -> bool:
         """Ask, then kill, as the real reap does under its lock."""
-        if not abandon():
-            self.reap(timeout)
+        if abandon():
+            return False
+        self.reap(timeout)
+        return True
 
     def reap(self, timeout: float = 2.0) -> None:
         self.calls.append("reap")
