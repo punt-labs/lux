@@ -9,7 +9,7 @@ beside the reason.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, cast, final
+from typing import TYPE_CHECKING, ClassVar, Self, cast, final
 
 from fastapi.responses import JSONResponse
 
@@ -21,6 +21,8 @@ __all__ = ["OpErrorHandler", "OpFailureError"]
 
 class OpFailureError(Exception):
     """Fail a route with ``(status, code, reason, retryable)``; the app renders it."""
+
+    MAX_REASON: ClassVar[int] = 4096  # characters of the reason a body carries
 
     @property
     def status(self) -> int:
@@ -44,7 +46,13 @@ class OpFailureError(Exception):
 
     def body(self) -> dict[str, object]:
         """Return the JSON body: the reason, the exact code and whether to retry."""
-        return {"detail": self.reason, "code": self.code, "retryable": self.retryable}
+        # The reason is cut so the document stays far inside what a client reads:
+        # a client that cannot parse the whole body would lose the code and flag.
+        return {
+            "detail": self.reason[: self.MAX_REASON],
+            "code": self.code,
+            "retryable": self.retryable,
+        }
 
 
 @final

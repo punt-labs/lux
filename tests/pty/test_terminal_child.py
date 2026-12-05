@@ -253,3 +253,23 @@ def test_stop_after_the_master_closes_never_raises_on_a_real_shell() -> None:
                 os.close(fd)
             if not child.reaped:
                 child.finish()
+
+
+def test_finish_keeps_its_own_budget_when_the_kernel_refuses_sigkill() -> None:
+    """A failed start must not overrun 0.7 s because each poll waits for the exit."""
+    from unittest.mock import patch
+
+    def refuse_sigkill(_pgid: int, sig: int) -> None:
+        if sig == signal.SIGKILL:
+            raise PermissionError
+
+    with (
+        patch("punt_lux.pty.leader_status.os.waitid", return_value=None),
+        patch("punt_lux.pty.process_group.os.killpg", side_effect=refuse_sigkill),
+    ):
+        child = TerminalChild(999001)
+        started = time.monotonic()
+        with pytest.raises((TimeoutError, PermissionError)):
+            child.finish()
+        elapsed = time.monotonic() - started
+    assert elapsed < 1.2

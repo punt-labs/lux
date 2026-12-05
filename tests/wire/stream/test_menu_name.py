@@ -10,7 +10,17 @@ from punt_lux.wire.stream.menu_name import MenuName
 from punt_lux.wire.stream.session_label import SessionLabel
 
 
-@pytest.mark.parametrize("text", ["", "work", "Büro ☕", "x" * 64])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "work",
+        "Büro ☕",
+        "x" * 64,
+        "\u2699\ufe0f build",  # an emoji and its variation selector
+        "a\u3164b",  # a blank character beside a visible one
+    ],
+)
 def test_menu_name_accepts(text: str) -> None:
     assert MenuName(text, "name").text == text
 
@@ -57,7 +67,7 @@ def test_each_kind_names_its_own_field_in_a_refusal(
         "\u3000\u3000",  # two ideographic spaces
         "\u00a0",  # no-break space
         " ",
-        "a\u3164b",  # a blank character inside a name is refused too
+        "\u3164\ufe0f",  # nothing in it draws
     ],
 )
 def test_menu_name_refuses_a_name_that_draws_blank(text: str) -> None:

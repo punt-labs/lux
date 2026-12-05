@@ -12,6 +12,7 @@ from collections.abc import Iterator
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
@@ -23,16 +24,21 @@ from punt_lux.service.display_paths import DisplayPaths
 from punt_lux.service.display_restart import DisplayRestart
 
 _DISPLAY = """
-import socket, sys, setproctitle
+import socket, sys, threading, setproctitle
 path = sys.argv[1]
 setproctitle.setproctitle(sys.argv[2])
 with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
     server.bind(path)
     server.listen(16)
     print('ready', flush=True)
+    def hold(connection):
+        # A peer's credential is readable only while the connection is open.
+        connection.recv(1)
+        connection.close()
+
     while True:
         connection, _ = server.accept()
-        connection.close()
+        threading.Thread(target=hold, args=(connection,), daemon=True).start()
 """
 
 
@@ -113,13 +119,12 @@ def test_restart_reads_real_http_facts_and_kernel_socket_ownership(
             thread.start()
         try:
             with (
+                # Replace the module's `time` name, not the process's clock: patching
+                # time.sleep itself made subprocess's own wait loop (pgrep) advance
+                # the fake clock instead of sleeping, which burned the restart budget.
                 patch(
-                    "punt_lux.service._display_readiness.time.monotonic",
-                    side_effect=lambda: now,
-                ),
-                patch(
-                    "punt_lux.service._display_readiness.time.sleep",
-                    side_effect=advance,
+                    "punt_lux.service._display_readiness.time",
+                    SimpleNamespace(monotonic=lambda: now, sleep=advance),
                 ),
             ):
                 result = DisplayRestart(spec=spec, manager=manager, paths=paths).run()

@@ -32,8 +32,11 @@ class ProcessGroup:
         self._wait_spent = False
         return self
 
-    def signal(self, sig: signal.Signals) -> None:
+    def signal(self, sig: signal.Signals, until: float | None = None) -> None:
         """Signal every member of the group.
+
+        ``until`` is a ``time.monotonic`` deadline the caller must keep: a refused
+        signal never waits past it for the leader's exit to show.
 
         A missing group and a refusal after the leader exited are routine and
         never stop a later signal: neither proves no member remains.
@@ -49,7 +52,7 @@ class ProcessGroup:
         except PermissionError:
             # macOS refuses killpg once the leader is an unreaped zombie, even
             # with no member left to receive it.
-            if not self._leader_exit_visible():
+            if not self._leader_exit_visible(until):
                 raise
             logger.debug(
                 "process group %d: killpg(%s) refused with EPERM after the "
@@ -59,7 +62,7 @@ class ProcessGroup:
                 self._leader.exit_code,
             )
 
-    def _leader_exit_visible(self) -> bool:
+    def _leader_exit_visible(self, until: float | None) -> bool:
         """Wait briefly for a dying leader's exit to show to waitid.
 
         The kernel refuses a group signal (EPERM) a few milliseconds before
@@ -70,6 +73,8 @@ class ProcessGroup:
         if self._wait_spent:
             return self._leader.exited()
         deadline = time.monotonic() + _EXIT_VISIBLE_S
+        if until is not None:
+            deadline = min(deadline, until)
         while not self._leader.exited():
             if time.monotonic() >= deadline:
                 self._wait_spent = True

@@ -99,12 +99,12 @@ def test_kill_cleanup_failure_finishes_repaint_before_publishing_other_sessions(
     original_close = process.close
     calls = 0
 
-    def close() -> bool:
+    def close(*, until: float | None = None) -> bool:
         nonlocal calls
         calls += 1
         if calls == 2:
             raise OSError("reap failed")
-        return original_close()
+        return original_close(until=until)
 
     monkeypatch.setattr(process, "close", close)
     client, owned = socket.socketpair()

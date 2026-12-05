@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.pty.fault import SessionFault
@@ -130,29 +131,34 @@ class SessionCore:
     def describe(self) -> list[dict[str, object]]:
         return [session.describe() for session in self._live] + self._pending.describe()
 
-    def kill(self, name: str) -> None:
-        """Stop IO now; retain process ownership until pump-driven cleanup finishes."""
+    def kill(self, name: str, until: float | None = None) -> None:
+        """Stop IO now; retain process ownership until pump-driven cleanup finishes.
+
+        ``until`` is a ``time.monotonic`` deadline the process signals keep.
+        """
         if self._pending.contains(name):
-            self._pending.stop(name)
+            self._pending.stop(name, until)
             return
         try:
             session = self._live.get(name)
         except KeyError as error:
             raise SessionNotFoundError(f"unknown terminal session {name}") from error
-        process = session.close()
+        process = session.close(until)
         self._live.remove(name)
         self._pending.add(name, process)
-        self._pending.stop(name)
+        self._pending.stop(name, until)
 
     def close(self) -> None:
         """Attempt every session; keep failed closures tracked for a retry."""
         failures: list[Exception] = []
+        # The kills and the cleanup after them share one budget.
+        deadline = time.monotonic() + ProcessRetirement.BUDGET_S
         for session in self._live:
             try:
-                self.kill(session.name)
+                self.kill(session.name, deadline)
             except (OSError, RuntimeError) as error:
                 failures.append(error)
-        failures.extend(self._pending.close())
+        failures.extend(self._pending.close(deadline))
         survivors = self._pending.survivors()
         survivors.update({session.name: session.pid for session in self._live})
         self._ledger.log_survivors(survivors)

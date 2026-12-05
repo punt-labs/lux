@@ -275,24 +275,55 @@ def test_a_subscribed_topics_publish_is_pushed() -> None:
         }
 
 
-def test_a_non_json_frame_closes_the_connection_as_a_protocol_error() -> None:
+def test_a_non_json_frame_closes_the_connection_as_a_protocol_error(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     client = _wired().client
-    with client.websocket_connect("/ws", headers=_HEADERS) as ws:
+    with (
+        caplog.at_level("INFO", logger="punt_lux.hub.ws_listen"),
+        client.websocket_connect("/ws", headers=_HEADERS) as ws,
+    ):
         ws.receive_json()  # ready
         ws.send_text("this is not a frame")
         with pytest.raises(WebSocketDisconnect) as exc:
             ws.receive_json()
         assert exc.value.code == 1002  # protocol error, not a 1011 server fault
+    assert "json_invalid" in caplog.text
+    assert "this is not a frame" not in caplog.text
 
 
-def test_an_unknown_frame_kind_closes_the_connection_as_a_protocol_error() -> None:
+def test_a_malformed_frame_logs_the_names_of_the_fields_never_their_values(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     client = _wired().client
-    with client.websocket_connect("/ws", headers=_HEADERS) as ws:
+    with (
+        caplog.at_level("INFO", logger="punt_lux.hub.ws_listen"),
+        client.websocket_connect("/ws", headers=_HEADERS) as ws,
+    ):
+        ws.receive_json()  # ready
+        ws.send_json({"kind": "reply", "request_id": "forged\nvalue", "payload": {}})
+        with pytest.raises(WebSocketDisconnect) as exc:
+            ws.receive_json()
+    assert exc.value.code == 1002
+    assert "request_id" in caplog.text
+    assert "forged" not in caplog.text
+
+
+def test_an_unknown_frame_kind_closes_the_connection_as_a_protocol_error(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    client = _wired().client
+    with (
+        caplog.at_level("INFO", logger="punt_lux.hub.ws_listen"),
+        client.websocket_connect("/ws", headers=_HEADERS) as ws,
+    ):
         ws.receive_json()  # ready
         ws.send_json({"kind": "teleport"})  # not a defined client frame
         with pytest.raises(WebSocketDisconnect) as exc:
             ws.receive_json()
         assert exc.value.code == 1002
+    assert "union_tag_invalid" in caplog.text
+    assert "teleport" not in caplog.text
 
 
 @final

@@ -116,15 +116,18 @@ class PtyHolder:
                 self._fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0)
             )
 
-    def close(self) -> bool:
-        """Release the master once; return true when group cleanup has completed."""
+    def close(self, *, until: float | None = None) -> bool:
+        """Release the master once; return true when group cleanup has completed.
+
+        ``until`` is the caller's ``time.monotonic`` deadline for the group signal.
+        """
         if not self._closed:
             self._closed = True
             self._reader_open = False
             self._input.clear()
             with contextlib.suppress(OSError):
                 os.close(self._fd)
-        return self._child.stop()
+        return self._child.stop(until=until)
 
     def reap(self) -> bool:
         return self._child.poll()

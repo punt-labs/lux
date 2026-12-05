@@ -193,4 +193,34 @@ def test_a_failure_list_is_one_bounded_line_whatever_the_hub_said() -> None:
     text = str(refused.value)
     assert "\n" not in text
     assert "\u202e" not in text
-    assert len(text) <= 256
+    assert all(len(piece) <= 140 for piece in text.split("; "))
+
+
+def test_every_failing_window_is_named_whatever_the_hub_said() -> None:
+    hub = StubHub()
+    hub.refuse("y" * 300)
+    windows = TerminalWindows(hub.clients)
+
+    async def scenario() -> None:
+        await windows.apply(SyncPlan(tuple(_session(f"t0.{n}") for n in (1, 2, 3)), ()))
+
+    with pytest.raises(WindowRefusedError) as refused:
+        asyncio.run(scenario())
+    for name in ("t0.1", "t0.2", "t0.3"):
+        assert name in str(refused.value)
+
+
+def test_a_long_list_of_failures_names_the_first_few_and_counts_the_rest() -> None:
+    hub = StubHub()
+    hub.refuse("no room")
+    windows = TerminalWindows(hub.clients)
+
+    async def scenario() -> None:
+        await windows.apply(SyncPlan(tuple(_session(f"t0.{n}") for n in range(20)), ()))
+
+    with pytest.raises(WindowRefusedError) as refused:
+        asyncio.run(scenario())
+    text = str(refused.value)
+    assert text.count("not shown") == 5
+    assert text.endswith("and 15 more")
+    assert len(text) < 1000

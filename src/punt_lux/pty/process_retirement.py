@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_lux.pty.process_port import ProcessPort
 
@@ -15,6 +15,8 @@ logger = logging.getLogger(__name__)
 
 
 class ProcessRetirement:
+    BUDGET_S: ClassVar[float] = 0.7  # all of shutdown, process signals included
+
     _processes: dict[str, ProcessPort]
     _errors: dict[str, Exception]
 
@@ -64,8 +66,9 @@ class ProcessRetirement:
         del self._processes[name]
         self._errors.pop(name, None)
 
-    def stop(self, name: str) -> None:
-        if self._processes[name].close():
+    def stop(self, name: str, until: float | None = None) -> None:
+        """Ask ``name``'s process to end, within the ``until`` deadline if given."""
+        if self._processes[name].close(until=until):
             self.forget(name)
 
     def survivors(self) -> dict[str, int]:
@@ -78,25 +81,25 @@ class ProcessRetirement:
             for name, process in self._processes.items()
         ]
 
-    def pump(self) -> None:
+    def pump(self, until: float | None = None) -> None:
         for name in list(self._processes):
             try:
-                self.stop(name)
+                self.stop(name, until)
             except OSError as error:
                 if name not in self._errors:
                     logger.exception("Terminal cleanup still pending for %s", name)
                 self._errors[name] = error
 
-    def close(self) -> list[Exception]:
+    def close(self, until: float | None = None) -> list[Exception]:
         failures: list[Exception] = []
+        deadline = until if until is not None else time.monotonic() + self.BUDGET_S
         for name in list(self._processes):
             try:
-                self.stop(name)
+                self.stop(name, deadline)
             except (OSError, RuntimeError) as error:
                 failures.append(error)
-        deadline = time.monotonic() + 0.7
         while self._processes and time.monotonic() < deadline:
-            self.pump()
+            self.pump(deadline)
             time.sleep(0.01)
         if self._processes:
             failures.extend(self._errors.values())

@@ -20,7 +20,9 @@ class Visibility:
     HIDDEN: ClassVar[frozenset[str]] = frozenset(
         {"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"}
     )
-    BLANK: ClassVar[frozenset[str]] = frozenset("͏ᅟᅠㅤﾠ⠀឴឵") | frozenset(
+    BLANK: ClassVar[frozenset[str]] = frozenset(
+        "\u034f\u115f\u1160\u3164\uffa0\u2800\u17b4\u17b5"
+    ) | frozenset(
         chr(c)
         for c in (
             *range(0x180B, 0x1810),
@@ -41,10 +43,13 @@ class Visibility:
 
     @classmethod
     def shows_as_blank(cls, text: str) -> bool:
-        """Whether ``text`` holds a blank-drawing character, or only spaces.
+        """Whether no character of a non-empty ``text`` draws anything.
 
-        An empty text is not blank: it has nothing to show and says so.
+        Every character is hidden, blank-drawing or a space (category Zs). A text
+        with one visible character beside blank ones draws, so an emoji and its
+        variation selector are fine. An empty text is not blank: it has nothing
+        to show and says so.
         """
-        return any(char in cls.BLANK for char in text) or (
-            bool(text) and all(unicodedata.category(char) == "Zs" for char in text)
+        return bool(text) and all(
+            cls.hides(char) or unicodedata.category(char) == "Zs" for char in text
         )
