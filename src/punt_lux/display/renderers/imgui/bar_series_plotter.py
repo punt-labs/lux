@@ -2,20 +2,15 @@
 
 from __future__ import annotations
 
-import logging
 from typing import TYPE_CHECKING, Self, final
 
 import numpy as np
 from imgui_bundle import implot
 
-from punt_lux.display.renderers.imgui.warn_once import WarnOnce
-
 if TYPE_CHECKING:
     from numpy.typing import NDArray
 
 __all__ = ["BarSeriesPlotter"]
-
-logger = logging.getLogger(__name__)
 
 
 @final
@@ -27,29 +22,37 @@ class BarSeriesPlotter:
     the binding's own declared signature — *not* probed by catching a ``TypeError``,
     so a genuine ``TypeError`` (bad arrays) propagates on every call including the
     first instead of being masked into a silent y-only mis-render. On a y-only
-    build, explicit x cannot be honored: a series carrying non-index x renders at
-    0..n-1, so warn once per plot rather than silently mispositioning the bars.
+    build, explicit x cannot be honored: :meth:`honors_x` tells the caller so, and
+    drawing itself never logs.
 
     Construction reads the binding, so a binding that cannot be read fails when the
     Display builds its plotters, not on the first bar painted.
     """
 
     _takes_x: bool
-    _warned: WarnOnce
-    _ramp: NDArray[np.float64]  # read-only 0..n-1 comparison ramp; grows, never shrinks
-    __slots__ = ("_ramp", "_takes_x", "_warned")
+    __slots__ = ("_takes_x",)
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._takes_x = cls._binding_takes_explicit_x()
-        self._warned = WarnOnce()
-        self._ramp = self._read_only_ramp(0)
         return self
 
     @property
     def takes_explicit_x(self) -> bool:
         """Return whether bars land at the x positions the caller gives."""
         return self._takes_x
+
+    def honors_x(
+        self, x_data: NDArray[np.float64], y_data: NDArray[np.float64]
+    ) -> bool:
+        """Return whether bars drawn from these arrays land at the x they carry.
+
+        True on an explicit-x binding; on a y-only binding only when x is already
+        the 0..n-1 index ramp, which is where y-only bars are drawn.
+        """
+        return self._takes_x or bool(
+            np.array_equal(x_data, np.arange(len(y_data), dtype=np.float64))
+        )
 
     @staticmethod
     def _binding_takes_explicit_x() -> bool:
@@ -89,39 +92,4 @@ class BarSeriesPlotter:
         if self._takes_x:
             implot.plot_bars(label, x_data, y_data, 0.67)
         else:
-            self._plot_y_only(label, x_data, y_data)
-
-    def _plot_y_only(
-        self, label: str, x_data: NDArray[np.float64], y_data: NDArray[np.float64]
-    ) -> None:
-        """Draw with the y-only signature, warning once per plot if x was positions."""
-        if label not in self._warned and not self._is_index_ramp(x_data, y_data):
-            self._warned.first(label)
-            logger.warning(
-                "implot.plot_bars on this imgui-bundle build takes no x argument; "
-                "bar series %r with explicit x renders at indices 0..%d",
-                label,
-                len(y_data) - 1,
-            )
-        implot.plot_bars(label, y_data, 0.67)
-
-    @staticmethod
-    def _read_only_ramp(n: int) -> NDArray[np.float64]:
-        """Return the 0..n-1 ramp as a read-only array."""
-        ramp = np.arange(n, dtype=np.float64)
-        ramp.setflags(write=False)
-        return ramp
-
-    def _is_index_ramp(
-        self, x_data: NDArray[np.float64], y_data: NDArray[np.float64]
-    ) -> bool:
-        """Return whether x is the trivial 0..n-1 ramp the y-only form implies.
-
-        The ramp is reused: it is rebuilt only when a longer series arrives, and
-        shorter series compare against a view of its prefix. Each call still makes
-        that view and the comparison's temporary boolean array.
-        """
-        n = len(y_data)
-        if len(self._ramp) < n:
-            self._ramp = self._read_only_ramp(n)
-        return bool(np.array_equal(x_data, self._ramp[:n]))
+            implot.plot_bars(label, y_data, 0.67)

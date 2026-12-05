@@ -10,25 +10,21 @@ validates a series (the Hub, via ``PlotSeries``/``PlotElement.validate``), not h
 ImPlot is driven. A typed ``PlotSeries`` carries a string label, so the label
 ``TypeError`` that used to fault mid-render is now impossible past decode.
 
-Two silent-failure guards make the remaining defense-in-depth visible rather than
-quiet: a ragged series (a shape the Hub's ``validate`` already rejects) is skipped
-*and logged*, so if the branch ever fires the Hub gap is traceable instead of
-silently rendering partial data as complete; and bar drawing adapts to the
-installed ``implot.plot_bars`` signature (see ``BarSeriesPlotter``) and warns when
-a y-only binding cannot honor explicit x-coordinates. ``LeafRenderer`` adds the
-shared tooltip pass and the geometry capture around it.
+A ragged series (a shape the Hub's ``validate`` already rejects) is skipped, and
+bar drawing adapts to the installed ``implot.plot_bars`` signature (see
+``BarSeriesPlotter``). Painting never logs: it runs every frame, so ``PlotAudit``
+reports both cases once, when the scene arrives. ``LeafRenderer`` adds the shared
+tooltip pass and the geometry capture around it.
 """
 
 from __future__ import annotations
 
-import logging
-from typing import TYPE_CHECKING, ClassVar, final
+from typing import TYPE_CHECKING, final
 
 import numpy as np
 from imgui_bundle import ImVec2, imgui, implot
 
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
-from punt_lux.display.renderers.imgui.warn_once import WarnOnce
 from punt_lux.wire.model.elements.plot import PlotElement
 
 if TYPE_CHECKING:
@@ -38,16 +34,11 @@ if TYPE_CHECKING:
 
 __all__ = ["ImGuiPlotRenderer"]
 
-logger = logging.getLogger(__name__)
-
 
 @final
 class ImGuiPlotRenderer(LeafRenderer[PlotElement]):
     """Paint a PlotElement's axes and every series + the shared tooltip pass."""
 
-    # One memory for the process: the Display builds a renderer for every frame,
-    # so a per-renderer set would warn again each frame.
-    _ragged_warned: ClassVar[WarnOnce] = WarnOnce()
     __slots__ = ()
 
     def _paint_widget(self) -> None:
@@ -79,20 +70,6 @@ class ImGuiPlotRenderer(LeafRenderer[PlotElement]):
         if elem.x_label or elem.y_label:
             implot.setup_axes(elem.x_label or "", elem.y_label or "")
 
-    def _warn_ragged(self, series: PlotSeries, index: int) -> None:
-        """Log a skipped ragged series once: the Hub's validate gate has a gap."""
-        if not self._ragged_warned.first((self._elem.id, index, series.label)):
-            return
-        logger.warning(
-            "plot %r series[%d] %r is ragged (x=%d, y=%d) and was skipped; "
-            "the Hub validate gate should have rejected it",
-            self._elem.id,
-            index,
-            series.label,
-            len(series.x),
-            len(series.y),
-        )
-
     def _plot_series(self, series: PlotSeries, index: int) -> None:
         """Plot one series (line / scatter / bar) from its typed coordinates.
 
@@ -102,7 +79,6 @@ class ImGuiPlotRenderer(LeafRenderer[PlotElement]):
         silently -- an honest "nothing to draw".
         """
         if series.is_ragged:
-            self._warn_ragged(series, index)
             return
         x_data = np.array(series.x, dtype=np.float64)
         y_data = np.array(series.y, dtype=np.float64)

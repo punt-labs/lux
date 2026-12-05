@@ -390,14 +390,11 @@ class RenderLoop:
             self._auto_click_buttons(msg)
 
     def _wrap_abc_elements(self, msg: SceneMessage) -> None:
-        """Rebind the real factory and wrap handlers on received elements.
+        """Install a received scene's elements: factory, remote handlers, plot audit.
 
-        Each top-level element and its ``_children()`` subtree get the Display's
-        ``ImGuiRendererFactory`` and ``remote_dispatch`` handler wrapping.
+        The Display's ``ImGuiRendererFactory`` does the work once per arrival.
         """
-        for elem in msg.elements:
-            elem.bind_renderer_factory(self._imgui_renderer_factory)
-            elem.wrap_handlers_for_remote(self._emit_event)
+        self._imgui_renderer_factory.receive(msg, self._emit_event)
 
     def _auto_click_buttons(self, msg: SceneMessage) -> None:
         """Enqueue synthetic interactions for testable elements (test mode).

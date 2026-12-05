@@ -26,7 +26,6 @@ from punt_lux.display import geometry_capture
 from punt_lux.display.render_loop import RenderLoop
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.plot import ImGuiPlotRenderer
-from punt_lux.display.renderers.imgui.warn_once import WarnOnce
 from punt_lux.hub.peripherals import DISPLAY, peripherals
 from punt_lux.tools import show
 from punt_lux.wire.model import SceneMessage
@@ -364,62 +363,20 @@ _PLOT_MOD = "punt_lux.display.renderers.imgui.plot"
 
 
 class TestRaggedSeriesIsLogged:
-    @pytest.fixture(autouse=True)
-    def _fresh_memory(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(ImGuiPlotRenderer, "_ragged_warned", WarnOnce())
-
-    def test_ragged_series_warns_with_id_index_and_lengths(
+    def test_ragged_series_is_skipped_and_painting_never_logs(
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
     ) -> None:
+        implot = MagicMock()
         monkeypatch.setattr(f"{_PLOT_MOD}.imgui", MagicMock())
-        monkeypatch.setattr(f"{_PLOT_MOD}.implot", MagicMock())
+        monkeypatch.setattr(f"{_PLOT_MOD}.implot", implot)
         plot = PlotElement(
             id="pl1", series=(PlotSeries("y", "line", (1.0, 2.0), (3.0,)),)
         )
         renderer = ImGuiPlotRenderer(plot, cast("ImGuiRendererFactory", MagicMock()))
-        with caplog.at_level(logging.WARNING):
+        with caplog.at_level(logging.DEBUG):
             renderer._plot_series(plot.series[0], 0)
-        assert len(caplog.records) == 1
-        message = caplog.records[0].getMessage()
-        assert "ragged" in message
-        assert "'pl1'" in message
-        assert "x=2" in message
-        assert "y=1" in message
-
-    def test_the_same_ragged_series_painted_every_frame_warns_once(
-        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        monkeypatch.setattr(f"{_PLOT_MOD}.imgui", MagicMock())
-        monkeypatch.setattr(f"{_PLOT_MOD}.implot", MagicMock())
-        plot = PlotElement(
-            id="pl1", series=(PlotSeries("y", "line", (1.0, 2.0), (3.0,)),)
-        )
-        with caplog.at_level(logging.WARNING):
-            for _ in range(3):  # the Display builds a renderer for every frame
-                renderer = ImGuiPlotRenderer(
-                    plot, cast("ImGuiRendererFactory", MagicMock())
-                )
-                renderer._plot_series(plot.series[0], 0)
-        assert len(caplog.records) == 1
-
-    def test_a_different_ragged_series_still_warns(
-        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        monkeypatch.setattr(f"{_PLOT_MOD}.imgui", MagicMock())
-        monkeypatch.setattr(f"{_PLOT_MOD}.implot", MagicMock())
-        plot = PlotElement(
-            id="pl1",
-            series=(
-                PlotSeries("a", "line", (1.0, 2.0), (3.0,)),
-                PlotSeries("b", "line", (1.0,), (3.0, 4.0)),
-            ),
-        )
-        renderer = ImGuiPlotRenderer(plot, cast("ImGuiRendererFactory", MagicMock()))
-        with caplog.at_level(logging.WARNING):
-            for index, series in enumerate(plot.series):
-                renderer._plot_series(series, index)
-                renderer._plot_series(series, index)
-        assert len(caplog.records) == 2
+        assert not caplog.records
+        implot.plot_line.assert_not_called()
 
     def test_empty_series_is_skipped_silently(
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture

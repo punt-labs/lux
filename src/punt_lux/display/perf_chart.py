@@ -36,17 +36,16 @@ class FpsChart:
         if not series or not implot.begin_plot("##fps_history", ImVec2(-1, _HEIGHT)):
             return
         try:
-            self._draw(series)
+            self._draw(series, positioned=self._plotter.takes_explicit_x)
         finally:
             implot.end_plot()
 
-    def _draw(self, series: FpsSeries) -> None:
-        plotter = self._plotter
-        positioned = plotter.takes_explicit_x
+    def _draw(self, series: FpsSeries, *, positioned: bool) -> None:
+        """Set the axes for the binding's x handling, then plot the bars."""
         implot.setup_axes("seconds ago" if positioned else "seconds", "fps")
         x_lo, x_hi = series.x_limits(positioned=positioned)
         implot.setup_axis_limits(implot.ImAxis_.x1, x_lo, x_hi, implot.Cond_.always)
         implot.setup_axis_limits(
             implot.ImAxis_.y1, 0.0, series.y_max, implot.Cond_.always
         )
-        plotter.plot("fps", series.x_for(positioned=positioned), series.y_data)
+        self._plotter.plot("fps", series.x_for(positioned=positioned), series.y_data)
