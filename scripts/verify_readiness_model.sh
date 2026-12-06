@@ -33,7 +33,7 @@ for model in "$MODEL" "$LOG_DIR/no-reset.tex" "$LOG_DIR/unbounded.tex" "$LOG_DIR
   label="$(basename "$model" .tex)"
   log="$LOG_DIR/$label-fuzz.log"
   # fuzz -t traps on a long absolute path: run it beside the model by basename.
-  (cd "${model%/*}" && "$FUZZ" -t "${model##*/}") > "$log" 2>&1 || fail "$label fuzz" "$log"
+  (cd "${model%/*}" && "$FUZZ" -t "./${model##*/}") > "$log" 2>&1 || fail "$label fuzz" "$log"
   echo "PASS: $label fuzz"
 done
 

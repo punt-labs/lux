@@ -9,7 +9,7 @@ check_model() {
     model=$staged
   fi
   local log="$LOG_DIR/$label.log"
-  local args=("${model##*/}" -model_check -v -p DEFAULT_SETSIZE 2 -p MAXINT "$maxint")
+  local args=("./${model##*/}" -model_check -v -p DEFAULT_SETSIZE 2 -p MAXINT "$maxint")
   args+=(-p TIME_OUT 60000)
   # PROB_EXTRA, when the calling script sets it, adds probcli arguments.
   args+=(${PROB_EXTRA[@]+"${PROB_EXTRA[@]}"})
