@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.hub.frame_ending_conflict import FrameEndingConflictError
 from punt_lux.wire.model import scene_presentation
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
+from punt_lux.wire.model.id_separator import ID_SEPARATOR
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -105,6 +106,26 @@ class ScenePresentationRegistry:
             if held.frame_id == frame_id and holds_roots(scene_id):
                 return held.ending
         raise LookupError(frame_id)
+
+    def owned_frame_ids(
+        self, connection: ConnectionId, holds_roots: Callable[[SceneId], bool]
+    ) -> tuple[str, ...]:
+        """Return the ``owned`` frames ``connection`` created that still hold content.
+
+        A frame id is scoped to the connection that showed into it (DES-086), so
+        its prefix names its one owner. A frame whose every scene was cleared
+        holds nothing for a departure to remove.
+        """
+        prefix = f"{connection}{ID_SEPARATOR}"
+        return tuple(
+            dict.fromkeys(
+                held.frame_id
+                for scene_id, held in self._presentations.items()
+                if held.ending.lifetime == "owned"
+                and held.frame_id.startswith(prefix)
+                and holds_roots(scene_id)
+            )
+        )
 
     def frame_id_for_local(
         self, local_id: str, *, connection: ConnectionId

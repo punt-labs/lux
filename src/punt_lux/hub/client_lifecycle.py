@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.callback_ports import CallProvider
 from punt_lux.hub.menu_presence import MenuPresence
+from punt_lux.hub.owner_presence_port import NoOwnedFrames
 from punt_lux.hub.service_directory import ServiceDirectory
 
 if TYPE_CHECKING:
@@ -26,6 +27,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.departure_sinks import DepartureSink
     from punt_lux.hub.hub_clients import HubClientRegistry
     from punt_lux.hub.menu_listing import PresenceChange
+    from punt_lux.hub.owner_presence_port import OwnerPresencePort
     from punt_lux.hub.owner_tracker import OwnerTracker
     from punt_lux.hub.presence_writes import PresenceWrites
     from punt_lux.hub.registry_outcomes import (
@@ -56,8 +58,10 @@ class ClientLifecycle:
     _lock: StoreLock
     _presence: MenuPresence
     _services: ServiceDirectory
+    _frames: OwnerPresencePort
     __slots__ = (
         "_cascade",
+        "_frames",
         "_lock",
         "_owners",
         "_presence",
@@ -80,6 +84,7 @@ class ClientLifecycle:
         self._cascade = cascade
         self._lock = lock
         self._presence = MenuPresence.silent()
+        self._frames = NoOwnedFrames()
         return self
 
     def exclusive(self) -> AbstractContextManager[bool]:
@@ -95,6 +100,11 @@ class ClientLifecycle:
         """Wire the marker and the one shared menu sink presence changes pay to."""
         with self._lock.write():
             self._presence = MenuPresence(marker, sink)
+
+    def watch_owners(self, frames: OwnerPresencePort) -> None:
+        """Wire the frame store told when an owner's leg goes or returns."""
+        with self._lock.write():
+            self._frames = frames
 
     def arrive(self, connection_id: ConnectionId, host: ClientHost) -> None:
         """Record the connection's own arrival, and the host it came from."""
@@ -123,6 +133,7 @@ class ClientLifecycle:
         """Take the connection's listener slot, recording ``identity`` and ``host``."""
         with self._lock.write():
             attachment = self._writes.attach(connection_id, identity, listener, host)
+            self._frames.owner_returned(connection_id)
             if attachment.displaced is not None:
                 self._end_calls_of(attachment.displaced)
                 self._services.withdraw(connection_id)
@@ -209,6 +220,8 @@ class ClientLifecycle:
             detachment = self._writes.detach(connection_id, listener)
             if detachment.outcome != "kept":
                 self._services.withdraw(connection_id)
+                self._frames.owner_left(connection_id)
+                self._end_calls_of(listener)
             self._announce(connection_id, detachment.presence)
             return detachment.outcome
 
@@ -230,6 +243,7 @@ class ClientLifecycle:
         with self._lock.write():
             departure = self._writes.discard(connection_id)
             self._services.withdraw(connection_id)
+            self._frames.owner_left(connection_id)
             if departure.leg is not None:
                 self._end_calls_of(departure.leg)
             self._owners.release_all(connection_id)
@@ -244,6 +258,7 @@ class ClientLifecycle:
             reaped = self._writes.reap_lapsed(exclude)
             for connection_id in reaped.lapsed:
                 self._services.withdraw(connection_id)
+                self._frames.owner_left(connection_id)
             for leg in reaped.legs:
                 self._end_calls_of(leg)
             self._owners.release_departed(reaped.lapsed)

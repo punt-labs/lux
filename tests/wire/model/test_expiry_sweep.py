@@ -180,6 +180,7 @@ def test_sweep_marks_the_surviving_frame_when_another_teardown_fails() -> None:
         ScenePresentationRegistry(),
         _FailingRemover(bad),
         FrameExpiry(clock),
+        clock,
         StoreLock(),
         lambda _scene: True,
     )

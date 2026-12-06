@@ -151,9 +151,11 @@ class HubDisplay:
             self._frames,
             self._eviction,
             FrameExpiry(clock),
+            clock,
             self._lock,
             lambda scene_id: bool(self._index.scene_roots(scene_id)),
         )
+        self._lifecycle.watch_owners(self._frame_lifecycle)
         self._reader = SceneReader(self._index, self._frame_lifecycle, self._lock)
         self._reads = HubReads(self._index, self._owners, self._lock)
         return self
