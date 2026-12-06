@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from punt_lux.wire.model.frame_generation import FrameGeneration
+
 __all__ = ["Cleared", "SceneShown"]
 
 
@@ -16,6 +18,9 @@ class SceneShown(BaseModel):
 
     kind: Literal["ok"] = "ok"
     scene_id: str
+    # The frame's generation, counted per frame id each time it is first shown;
+    # absent when the operation shows no frame (an update).
+    frame_generation: FrameGeneration | None = None
 
 
 class Cleared(BaseModel):

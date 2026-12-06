@@ -1683,7 +1683,7 @@ dev = [
     { name = "httpx", specifier = ">=0.28,<1" },
     { name = "markdown", specifier = "==3.11.3" },
     { name = "mypy", specifier = ">=1.18.1" },
-    { name = "punt-oo-ratchet", specifier = "==0.9.2" },
+    { name = "punt-oo-ratchet", specifier = "==0.9.6" },
     { name = "pyright", specifier = ">=1.1.400" },
     { name = "pytest", specifier = ">=8.4.2" },
     { name = "pytest-cov", specifier = ">=6.0.0" },
@@ -1731,7 +1731,7 @@ wheels = [
 
 [[package]]
 name = "punt-oo-ratchet"
-version = "0.9.2"
+version = "0.9.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio", version = "4.14.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.15'" },
@@ -1740,9 +1740,9 @@ dependencies = [
     { name = "openai" },
     { name = "punt-observe" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/85/cf/ea446ead2d0edfb461d3fd35a2ae52ff684e8eee2d6e288b1cc6b988b493/punt_oo_ratchet-0.9.2.tar.gz", hash = "sha256:9145d579d846c5d0916b66ef7ab5e08ce2b7b113223807ca4a62699b634bccb6", size = 270054, upload-time = "2026-12-05T03:18:51.211Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/03/6d/bdb9334c6c931f8f919cffcbaeb57651e86948cd7c59ff3012f2a7c8ad9f/punt_oo_ratchet-0.9.6.tar.gz", hash = "sha256:e03896c937e1b20dc6af50f3517f5509966b2c8c494bd8d86e2623d1bcfa13cb", size = 278244, upload-time = "2026-12-06T08:48:53.437Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d0/30/16d59ea20937afa2e4689eadd01b1ee5b9831a6a2739793a8aaa3e07c297/punt_oo_ratchet-0.9.2-py3-none-any.whl", hash = "sha256:89c8d58951bee2252551c11db8ded3e29ab83abd4c73171b1c5f3cfbcc720b4d", size = 381443, upload-time = "2026-12-05T03:18:49.458Z" },
+    { url = "https://files.pythonhosted.org/packages/cc/fb/4b6eacffb59b8a453209b77926fd40bb0eec8040df90b446ecc68fcfc30a/punt_oo_ratchet-0.9.6-py3-none-any.whl", hash = "sha256:ece39f0180376f0717be82ae8dae99f7733bf30783155e259710df40152fda12", size = 391990, upload-time = "2026-12-06T08:48:51.833Z" },
 ]
 
 [[package]]

@@ -26,16 +26,20 @@ import logging
 from typing import TYPE_CHECKING, Protocol, Self, final, runtime_checkable
 
 from punt_lux.hub.frame_end_outcome import FrameEnded, FrameEndRefused
+from punt_lux.hub.frame_expiry import FrameExpiry
+from punt_lux.hub.owned_frame_grace import OwnedFrameGrace
+from punt_lux.hub.owner_ends import OwnerEnds
 from punt_lux.kernel.programmer_error import ProgrammerError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from punt_lux.hub.frame_end_outcome import FrameEndOutcome
-    from punt_lux.hub.frame_expiry import FrameExpiry
+    from punt_lux.hub.frame_end_outcome import FrameEndOutcome, FrameEndRelayed
     from punt_lux.hub.scene_presentation import ScenePresentationRegistry
     from punt_lux.hub.store_lock import StoreLock
     from punt_lux.wire.model import ConnectionId, SceneId
+    from punt_lux.wire.model.frame_generation import FrameGeneration
+    from punt_lux.wire.model.messages.end_notices import OwedEnd
     from punt_lux.wire.model.scene_presentation import ScenePresentation
 
 __all__ = ["FrameLifecycle", "SceneRootRemover"]
@@ -63,22 +67,36 @@ class FrameLifecycle:
     _frames: ScenePresentationRegistry
     _remover: SceneRootRemover
     _expiry: FrameExpiry
+    _grace: OwnedFrameGrace
+    _owner_ends: OwnerEnds
     _lock: StoreLock
     _holds_roots: Callable[[SceneId], bool]
-    __slots__ = ("_expiry", "_frames", "_holds_roots", "_lock", "_remover")
+    __slots__ = (
+        "_expiry",
+        "_frames",
+        "_grace",
+        "_holds_roots",
+        "_lock",
+        "_owner_ends",
+        "_remover",
+    )
 
     def __new__(
         cls,
         frames: ScenePresentationRegistry,
         remover: SceneRootRemover,
         expiry: FrameExpiry,
+        clock: Callable[[], float],
         lock: StoreLock,
         holds_roots: Callable[[SceneId], bool],
+        owner_has_leg: Callable[[ConnectionId], bool],
     ) -> Self:
         self = super().__new__(cls)
         self._frames = frames
         self._remover = remover
         self._expiry = expiry
+        self._grace = OwnedFrameGrace(frames, FrameExpiry(clock), holds_roots)
+        self._owner_ends = OwnerEnds(owner_has_leg)
         self._lock = lock
         self._holds_roots = holds_roots
         return self
@@ -146,12 +164,34 @@ class FrameLifecycle:
                     "the frame is not endable (end_action none)",
                     tuple(scenes),
                 )
-            if ending.end_action == "owner":
-                logger.info(
-                    "frame %s declared action was owner; close ran hub_remove", frame_id
-                )
-            self._expiry.disarm(frame_id)
-            return FrameEnded(self._tear_down(frame_id))
+            asked = self._owner_ends.decide(ending, frame_id, scenes)
+            if asked is not None:
+                return asked
+            self._disarm(frame_id)
+            return FrameEnded(frame_id, self._tear_down(frame_id))
+
+    def open_frame(self, frame_id: str) -> FrameGeneration:
+        """Return the generation a show into ``frame_id`` belongs to.
+
+        A frame holding content keeps its generation; a show into one that holds
+        none starts the next. Called before the show writes, under the store lock
+        the show holds.
+        """
+        with self._lock.write():
+            held = self._frames.scenes_in_frame(frame_id)
+            return self._owner_ends.generation_of_show(
+                frame_id, holds_content=any(map(self._holds_roots, held))
+            )
+
+    def owed_ends(self, connection_id: ConnectionId) -> tuple[OwedEnd, ...]:
+        """Return every end ``connection_id`` has not acknowledged."""
+        with self._lock.read():
+            return self._owner_ends.owed_to(connection_id)
+
+    def acknowledge_end(self, connection_id: ConnectionId, end: OwedEnd) -> None:
+        """Forget ``end`` for ``connection_id``; it stays owed until this is called."""
+        with self._lock.write():
+            self._owner_ends.acknowledge(connection_id, end)
 
     def record(self, scene_id: SceneId, presentation: ScenePresentation) -> None:
         """Remember how a scene is framed, without touching its TTL.
@@ -173,7 +213,7 @@ class FrameLifecycle:
             frame_id = self._frames.presentation_for(scene_id).frame_id
             self._frames.forget(scene_id)
             if not self._frames.scenes_in_frame(frame_id):
-                self._expiry.disarm(frame_id)
+                self._disarm(frame_id)
 
     def presentation_for(self, scene_id: SceneId) -> ScenePresentation:
         """Return how a scene was shown, or a self-framed default, read under lock."""
@@ -203,7 +243,7 @@ class FrameLifecycle:
         never swept again.
         """
         with self._lock.write():
-            self._expiry.disarm(frame_id)
+            self._disarm(frame_id)
             return self._tear_down(frame_id)
 
     def expire_due(self) -> frozenset[SceneId]:
@@ -217,7 +257,7 @@ class FrameLifecycle:
         """
         with self._lock.write():
             scenes: set[SceneId] = set()
-            for frame_id in self._expiry.due_frames():
+            for frame_id in self._expiry.due_frames() | self._grace.due_frames():
                 scenes |= self._sweep_one(frame_id)
             return frozenset(scenes)
 
@@ -239,13 +279,55 @@ class FrameLifecycle:
                 frame_id,
             )
             return frozenset()
-        self._expiry.disarm(frame_id)
+        self._disarm(frame_id)
         return torn
+
+    def owner_left(self, connection_id: ConnectionId) -> None:
+        """Schedule removal of the owned frames ``connection_id`` created."""
+        with self._lock.write():
+            self._grace.owner_left(connection_id)
+
+    def owner_returned(self, connection_id: ConnectionId) -> None:
+        """Cancel the scheduled removal of ``connection_id``'s owned frames."""
+        with self._lock.write():
+            self._grace.owner_returned(connection_id)
 
     def seconds_until_next(self) -> float | None:
         """Return the wait until the soonest deadline, or None when none are armed."""
         with self._lock.read():
-            return self._expiry.seconds_until_next()
+            waits = [
+                wait
+                for wait in (
+                    self._expiry.seconds_until_next(),
+                    self._grace.seconds_until_next(),
+                )
+                if wait is not None
+            ]
+            return min(waits, default=None)
+
+    def end_answered(self, frame_id: str) -> None:
+        """Free ``frame_id`` to be asked again once its owner answered or failed."""
+        with self._lock.write():
+            self._owner_ends.answered(frame_id)
+
+    def owner_lost(self, request: FrameEndRelayed) -> frozenset[SceneId]:
+        """Remove the frame of an owner that left unanswered; return its scenes.
+
+        The end is owed to the owner as for one that was never connected. A frame
+        shown again since the request is left alone.
+        """
+        with self._lock.write():
+            self._owner_ends.answered(request.frame_id)
+            if not self._owner_ends.owe_lost(request):
+                return frozenset()
+            self._disarm(request.frame_id)
+            return self._tear_down(request.frame_id)
+
+    def _disarm(self, frame_id: str) -> None:
+        """Drop both of ``frame_id``'s deadlines: its TTL and its owner's grace."""
+        self._expiry.disarm(frame_id)
+        self._grace.disarm(frame_id)
+        self._owner_ends.answered(frame_id)
 
     def _tear_down(self, frame_id: str) -> frozenset[SceneId]:
         """Drop the roots of every scene in ``frame_id``; return the scenes. Locked."""

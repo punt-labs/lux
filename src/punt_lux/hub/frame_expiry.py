@@ -48,6 +48,14 @@ class FrameExpiry:
         """Drop ``frame_id``'s deadline so it never expires. Idempotent."""
         self._deadlines.pop(frame_id, None)
 
+    def is_armed(self, frame_id: str) -> bool:
+        """Return whether ``frame_id`` has a deadline."""
+        return frame_id in self._deadlines
+
+    def armed_frames(self) -> frozenset[str]:
+        """Return every frame that has a deadline, due or not."""
+        return frozenset(self._deadlines)
+
     def set_deadline(self, frame_id: str, ttl_seconds: float | None) -> None:
         """Arm ``frame_id`` at ``ttl_seconds``, or disarm it when ttl is absent.
 

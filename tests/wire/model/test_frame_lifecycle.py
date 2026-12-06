@@ -72,8 +72,10 @@ def _lifecycle(clock: FakeClock, remover: _Remover) -> FrameLifecycle:
         ScenePresentationRegistry(),
         remover,
         FrameExpiry(clock),
+        clock,
         StoreLock(),
         lambda _scene: True,
+        lambda _owner: False,
     )
 
 

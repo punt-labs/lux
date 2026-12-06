@@ -1,0 +1,136 @@
+"""OwnerEndRelay — ask a frame's owner to end it, and record what it answered.
+
+The close button on an ``owner`` frame whose owner holds a listen leg becomes a
+typed request on that leg (DES-107): service ``frame``, operation ``end``. The
+owner ends what the content means and clears its scenes. A refusal, a fault, a
+missed deadline or a request that could not be sent leaves the content in place
+and is logged, so the close button never silently lies. An owner whose leg ended
+before it answered is gone: the content is removed and the end kept owed, as for
+an owner that was never connected. The wait runs on its own thread: the Display's
+reader must not block for up to the call's deadline.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+from typing import TYPE_CHECKING, Protocol, Self, final
+
+from punt_lux.hub.call_outcomes import (
+    Lost,
+    ProviderBusyError,
+    Refused,
+    Replied,
+    TimedOut,
+)
+from punt_lux.kernel.programmer_error import ProgrammerError
+
+if TYPE_CHECKING:
+    from punt_lux.hub.client_calls import PendingCall
+    from punt_lux.hub.frame_end_outcome import FrameEndRelayed, SceneMarker
+    from punt_lux.hub.owner_legs import OwnerLegs, RelayLeg
+    from punt_lux.wire.model.ids import SceneId
+
+logger = logging.getLogger(__name__)
+
+__all__ = ["EndAnswers", "OwnerEndRelay"]
+
+
+class EndAnswers(Protocol):
+    """What the frame store does when an owner answers, or fails to answer."""
+
+    def end_answered(self, frame_id: str) -> None:
+        """Free ``frame_id`` to be asked again."""
+        ...
+
+    def owner_lost(self, request: FrameEndRelayed) -> frozenset[SceneId]:
+        """Remove the frame of an owner that left, owe it the end, return the scenes."""
+        ...
+
+
+def _describe(outcome: Refused | TimedOut) -> str:
+    """Say in words how a call that did not succeed ended."""
+    if isinstance(outcome, Refused):
+        return f"refused ({outcome.code}): {outcome.reason}"
+    return "no answer before the deadline"
+
+
+@final
+class OwnerEndRelay:
+    """Send one end request to a frame's owner and settle what comes back."""
+
+    _legs: OwnerLegs
+    _frames: EndAnswers
+    _marks: SceneMarker
+    __slots__ = ("_frames", "_legs", "_marks")
+
+    def __new__(cls, legs: OwnerLegs, frames: EndAnswers, marks: SceneMarker) -> Self:
+        self = super().__new__(cls)
+        self._legs = legs
+        self._frames = frames
+        self._marks = marks
+        return self
+
+    def ask(self, request: FrameEndRelayed) -> None:
+        """Send ``request`` on the owner's leg and await the answer off-thread."""
+        leg = self._legs.of(request.owner)
+        if leg is None:
+            self._owner_left(request)
+            return
+        call = self._send(leg, request)
+        if call is not None:
+            threading.Thread(
+                target=self._await, args=(request, call), name="owner-end", daemon=True
+            ).start()
+
+    def _send(self, leg: RelayLeg, request: FrameEndRelayed) -> PendingCall | None:
+        """Put the request on the leg; on any failure free the frame and log why."""
+        payload: dict[str, object] = {
+            "frame_id": request.owner_frame,
+            "generation": request.generation.model_dump(),
+        }
+        call: PendingCall | None = None
+        try:
+            call = leg.relay("frame", "end", payload)
+        except ProviderBusyError:
+            logger.error(
+                "owner did not end frame %s: the owner is busy", request.frame_id
+            )
+        except ProgrammerError:
+            raise
+        except Exception:
+            logger.exception("owner end request for frame %s failed", request.frame_id)
+        finally:
+            if call is None:
+                self._frames.end_answered(request.frame_id)
+        return call
+
+    def _await(self, request: FrameEndRelayed, call: PendingCall) -> None:
+        """Wait for the owner's answer and act on it; always free the frame."""
+        try:
+            outcome = call.wait()
+            if isinstance(outcome, Lost):
+                self._owner_left(request)
+            elif isinstance(outcome, Replied):
+                logger.info("owner ended frame %s", request.frame_id)
+            else:
+                logger.error(
+                    "owner did not end frame %s: %s",
+                    request.frame_id,
+                    _describe(outcome),
+                )
+        except ProgrammerError:
+            raise
+        except Exception:
+            logger.exception("owner end for frame %s failed", request.frame_id)
+        finally:
+            self._frames.end_answered(request.frame_id)
+
+    def _owner_left(self, request: FrameEndRelayed) -> None:
+        """Remove the frame of an owner that is gone, and redraw the Display."""
+        logger.warning(
+            "owner of frame %s left before ending it; content removed, end owed",
+            request.frame_id,
+        )
+        for scene_id in self._frames.owner_lost(request):
+            self._marks.mark_dirty(scene_id)

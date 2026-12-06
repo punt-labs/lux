@@ -74,7 +74,7 @@ class SceneInstaller:
             return scoped
         left = self._display.frames.presentation_for(scoped.scene_id).frame_id
         try:
-            self._display.show_scene(
+            generation = self._display.show_scene(
                 owner,
                 scoped.scene_id,
                 scoped.elements,
@@ -90,7 +90,7 @@ class SceneInstaller:
             return _PUSH_REQUIRED
         self._replicator.mark_dirty(scoped.scene_id)
         self._resend_survivors(left, scoped.presentation.frame_id)
-        return SceneShown(scene_id=submission.name)
+        return SceneShown(scene_id=submission.name, frame_generation=generation)
 
     def _resend_survivors(self, left: str, entered: str) -> None:
         """Resend what a move out of ``left`` leaves, for the new canonical owner."""

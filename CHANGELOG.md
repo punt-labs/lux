@@ -4,6 +4,18 @@
 
 ### Added
 
+- A client that shows a frame as `owned` has it removed 5 minutes after its last
+  connection to the Hub drops; reconnecting inside those 5 minutes cancels the
+  removal, and frames shown as `detached` are never removed this way. Closing a
+  frame whose end action is `owner` asks its connected owner to end it over a
+  relayed `frame.end` request: the content stays until the owner clears it, and a
+  refusal, fault or timeout leaves it in place and is logged. If the owner is not
+  connected, the Hub removes the content at once and keeps an end notice, with the
+  frame's generation, until the owner acknowledges it. The owner's next handshake
+  lists every owed notice, the client library runs the owner's end handler for each
+  before `on_connect`, and a notice for an earlier generation of a reused frame id
+  never ends the frame that replaced it. A scene show now reports its frame's
+  generation.
 - Every shell `luxd-pty` starts has `LUX_TERM_SESSION` set to its session id, so a
   program in a terminal can tell which of several terminals it runs in. Tests
   replay the terminal model's swap trace (windows of two terminals must not

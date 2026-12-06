@@ -50,6 +50,7 @@ from punt_lux.wire.operations.callbacks import RegisterCallbackRequest
 from punt_lux.wire.operations.identity import Identified
 
 if TYPE_CHECKING:
+    from punt_lux.client.end_server import EndServer
     from punt_lux.client.hub_client import CallbackHandler, ConnectHandler, EventHandler
     from punt_lux.client.request_server import RequestHandler
     from punt_lux.wire.operations import (
@@ -73,6 +74,24 @@ if TYPE_CHECKING:
 __all__ = ["_RestTransport"]
 
 
+def _can_end(ends: EndServer | None) -> bool:
+    """Return whether ``ends`` is a server with a handler to end a frame with."""
+    return ends is not None and ends.serves_ends()
+
+
+def _require_served(request: object, ends: EndServer | None) -> None:
+    """Refuse an ``owner``-ended frame when no end handler was given to ``listener``."""
+    frame = getattr(request, "frame", None)
+    if frame is not None:
+        frame.require_served(served=_can_end(ends))
+
+
+def _note_shown(request: object, result: object, ends: EndServer | None) -> None:
+    """Teach the owner's end server the generation a show returned."""
+    if ends is not None:
+        ends.note_shown(request, result)
+
+
 @final
 class _RestTransport:
     """The REST transport :class:`~punt_lux.client.facade.LuxClient` composes.
@@ -90,7 +109,15 @@ class _RestTransport:
     _headers: dict[str, str]
     _scenes: _SceneRestOps
     _display: _DisplayRestOps
-    __slots__ = ("_display", "_headers", "_identity", "_scenes", "_transport")
+    _ends: EndServer | None
+    __slots__ = (
+        "_display",
+        "_ends",
+        "_headers",
+        "_identity",
+        "_scenes",
+        "_transport",
+    )
 
     def __new__(cls, transport: HttpTransport, identity: ClientIdentity) -> Self:
         self = super().__new__(cls)
@@ -99,6 +126,7 @@ class _RestTransport:
         self._headers = ClientHeaders.to_wire(identity)
         self._scenes = _SceneRestOps(transport, self._headers)
         self._display = _DisplayRestOps(transport, self._headers)
+        self._ends = None
         return self
 
     @property
@@ -142,6 +170,7 @@ class _RestTransport:
         on_event: EventHandler,
         on_connect: ConnectHandler | None = None,
         on_request: RequestHandler | None = None,
+        ends: EndServer | None = None,
     ) -> LuxHubClient:
         """Build a persistent listen client sharing this client's identity.
 
@@ -151,12 +180,15 @@ class _RestTransport:
         callbacks after every handshake -- reconnect restores subscriptions
         but not lease-expired callbacks.
         """
+        if ends is not None:
+            self._ends = ends
         return LuxHubClient.connect(
             self._identity,
             on_callback=on_callback,
             on_event=on_event,
             on_connect=on_connect,
             on_request=on_request,
+            ends=self._ends,
         )
 
     def render(
@@ -166,14 +198,24 @@ class _RestTransport:
 
         ``scope`` satisfies :class:`~punt_lux.wire.ops.SceneOps`'s call
         signature -- unused over REST, which composes scope from headers.
+
+        Raises:
+            ProgrammerError: the scene's frame is ``owner``-ended and this client
+                was built without an end handler.
         """
-        return self._scenes.render(request, scope=scope)
+        _require_served(request, self._ends)
+        shown = self._scenes.render(request, scope=scope)
+        _note_shown(request, shown, self._ends)
+        return shown
 
     def render_table(
         self, request: RenderTableRequest | OpError, *, scope: Scope | None = None
     ) -> SceneShown | OpError:
         """Install a composed table scene through ``PUT /scenes/{scene_id}/table``."""
-        return self._scenes.render_table(request, scope=scope)
+        _require_served(request, self._ends)
+        shown = self._scenes.render_table(request, scope=scope)
+        _note_shown(request, shown, self._ends)
+        return shown
 
     def register_callback(
         self, callback_id: str, label: str, frame_id: str | None = None
@@ -205,7 +247,10 @@ class _RestTransport:
         self, request: RenderDashboardRequest | OpError, *, scope: Scope
     ) -> SceneShown | OpError:
         """Construct a dashboard scene through ``PUT /scenes/{scene_id}/dashboard``."""
-        return self._scenes.render_dashboard(request, scope=scope)
+        _require_served(request, self._ends)
+        shown = self._scenes.render_dashboard(request, scope=scope)
+        _note_shown(request, shown, self._ends)
+        return shown
 
     def update(
         self, scene_id: str, request: UpdateRequest | OpError, *, scope: Scope

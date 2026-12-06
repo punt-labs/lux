@@ -15,7 +15,9 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.callback_ports import CallProvider
 from punt_lux.hub.menu_presence import MenuPresence
+from punt_lux.hub.owner_presence_port import NoOwnedFrames
 from punt_lux.hub.service_directory import ServiceDirectory
+from punt_lux.wire.model.messages.end_notices import OwedEnd
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -26,6 +28,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.departure_sinks import DepartureSink
     from punt_lux.hub.hub_clients import HubClientRegistry
     from punt_lux.hub.menu_listing import PresenceChange
+    from punt_lux.hub.owner_presence_port import OwnerPresencePort
     from punt_lux.hub.owner_tracker import OwnerTracker
     from punt_lux.hub.presence_writes import PresenceWrites
     from punt_lux.hub.registry_outcomes import (
@@ -40,6 +43,7 @@ if TYPE_CHECKING:
     from punt_lux.kernel.client_host import ClientHost
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model.client_identity import ClientIdentity
+    from punt_lux.wire.model.messages.end_notices import AckEndFrame
     from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.model.session_callback import SessionCallback
 
@@ -56,8 +60,10 @@ class ClientLifecycle:
     _lock: StoreLock
     _presence: MenuPresence
     _services: ServiceDirectory
+    _frames: OwnerPresencePort
     __slots__ = (
         "_cascade",
+        "_frames",
         "_lock",
         "_owners",
         "_presence",
@@ -80,6 +86,7 @@ class ClientLifecycle:
         self._cascade = cascade
         self._lock = lock
         self._presence = MenuPresence.silent()
+        self._frames = NoOwnedFrames()
         return self
 
     def exclusive(self) -> AbstractContextManager[bool]:
@@ -95,6 +102,22 @@ class ClientLifecycle:
         """Wire the marker and the one shared menu sink presence changes pay to."""
         with self._lock.write():
             self._presence = MenuPresence(marker, sink)
+
+    def watch_owners(self, frames: OwnerPresencePort) -> None:
+        """Wire the frame store told when an owner's leg goes or returns."""
+        with self._lock.write():
+            self._frames = frames
+
+    def owed_ends(self, connection_id: ConnectionId) -> tuple[OwedEnd, ...]:
+        """Return every end the connection's owner has not acknowledged."""
+        with self._lock.read():
+            return self._frames.owed_ends(connection_id)
+
+    def apply_ack(self, connection_id: ConnectionId, ack: AckEndFrame) -> None:
+        """Forget the end ``ack`` names: the connection's end handler ran for it."""
+        end = OwedEnd(frame_id=ack.frame_id, generation=ack.generation)
+        with self._lock.write():
+            self._frames.acknowledge_end(connection_id, end)
 
     def arrive(self, connection_id: ConnectionId, host: ClientHost) -> None:
         """Record the connection's own arrival, and the host it came from."""
@@ -123,6 +146,7 @@ class ClientLifecycle:
         """Take the connection's listener slot, recording ``identity`` and ``host``."""
         with self._lock.write():
             attachment = self._writes.attach(connection_id, identity, listener, host)
+            self._frames.owner_returned(connection_id)
             if attachment.displaced is not None:
                 self._end_calls_of(attachment.displaced)
                 self._services.withdraw(connection_id)
@@ -209,6 +233,8 @@ class ClientLifecycle:
             detachment = self._writes.detach(connection_id, listener)
             if detachment.outcome != "kept":
                 self._services.withdraw(connection_id)
+                self._frames.owner_left(connection_id)
+                self._end_calls_of(listener)
             self._announce(connection_id, detachment.presence)
             return detachment.outcome
 
@@ -230,6 +256,7 @@ class ClientLifecycle:
         with self._lock.write():
             departure = self._writes.discard(connection_id)
             self._services.withdraw(connection_id)
+            self._frames.owner_left(connection_id)
             if departure.leg is not None:
                 self._end_calls_of(departure.leg)
             self._owners.release_all(connection_id)
@@ -244,6 +271,7 @@ class ClientLifecycle:
             reaped = self._writes.reap_lapsed(exclude)
             for connection_id in reaped.lapsed:
                 self._services.withdraw(connection_id)
+                self._frames.owner_left(connection_id)
             for leg in reaped.legs:
                 self._end_calls_of(leg)
             self._owners.release_departed(reaped.lapsed)
