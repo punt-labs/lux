@@ -39,6 +39,7 @@ from punt_lux.kernel.client_host import ClientHost
 from punt_lux.kernel.peer_text import PeerText
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.ids import Topic
+from punt_lux.wire.model.messages.end_notices import AckEndFrame
 from punt_lux.wire.model.messages.listen import (
     CallbackFrame,
     ClientFrames,
@@ -159,7 +160,10 @@ class HubListenSession:
         try:
             self._attach_and_register_writer()
             await self._ws.send_text(
-                ReadyFrame(connection_id=str(self._conn)).model_dump_json()
+                ReadyFrame(
+                    connection_id=str(self._conn),
+                    owed_ends=self._lifecycle.owed_ends(self._conn),
+                ).model_dump_json()
             )
             self._drain_callbacks()  # push clicks buffered before this (re)connect
             await self._pump()
@@ -275,20 +279,31 @@ class HubListenSession:
 
     def _apply(
         self,
-        frame: SubscribeFrame | RenewFrame | ReplyFrame | RefusalFrame,
+        frame: SubscribeFrame | RenewFrame | ReplyFrame | RefusalFrame | AckEndFrame,
         size: int,
     ) -> None:
         """Act on one parsed client frame — subscribe, renew, or answer a request."""
         match frame:
-            case SubscribeFrame(topics=topics):
-                for topic in topics:
-                    self._hub.subscribe(self._conn, Topic(topic))
+            case SubscribeFrame():
+                self._subscribe(frame)
             case RenewFrame():
                 pass  # the lease renewal already happened on receipt
-            case ReplyFrame():
-                self._calls.reply(self._ticket, frame, size)
-            case RefusalFrame():
-                self._calls.refuse(self._ticket, frame)
+            case ReplyFrame() | RefusalFrame():
+                self._answer(frame, size)
+            case AckEndFrame():
+                self._lifecycle.apply_ack(self._conn, frame)
+
+    def _subscribe(self, frame: SubscribeFrame) -> None:
+        """Subscribe this connection to each topic the client named."""
+        for topic in frame.topics:
+            self._hub.subscribe(self._conn, Topic(topic))
+
+    def _answer(self, frame: ReplyFrame | RefusalFrame, size: int) -> None:
+        """Resolve the relayed call the client's reply or refusal answers."""
+        if isinstance(frame, ReplyFrame):
+            self._calls.reply(self._ticket, frame, size)
+        else:
+            self._calls.refuse(self._ticket, frame)
 
     async def _write_loop(self) -> None:
         """Drain the outbound queue to the socket until the peer or a cancel ends it.

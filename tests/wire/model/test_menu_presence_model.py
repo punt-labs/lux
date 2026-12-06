@@ -210,7 +210,6 @@ def _sweep(world: _World, _conn: ConnectionId, _rng: _Dice) -> None:
 
 
 def _drop(world: _World, conn: ConnectionId, _rng: _Dice) -> None:
-
     def leave() -> frozenset[ConnectionId]:
         world.factory.lifecycle.depart(conn)
         return frozenset({conn})

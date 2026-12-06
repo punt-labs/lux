@@ -133,6 +133,7 @@ class _Wiring:
 def _wired(
     clock: Callable[[], float] = time.monotonic,
     call_clock: Callable[[], float] = time.monotonic,
+    call_deadline_s: float = ClientCalls.DEADLINE_S,
 ) -> _Wiring:
     hub = Hub()
     factory = HubStoreFactory(clock=clock, hub=hub)
@@ -143,7 +144,7 @@ def _wired(
     menus = _MenuFlag()
     lifecycle.present_as(menus, MarkMenusSink(menus))
     app = FastAPI()
-    calls = ClientCalls(boot="t", clock=call_clock)
+    calls = ClientCalls(boot="t", clock=call_clock, deadline_s=call_deadline_s)
     HubListenTransport(hub, lifecycle, router, calls).mount(app)
     return _Wiring(
         TestClient(app), hub, clients, display, router, menus, lifecycle, calls
@@ -188,7 +189,11 @@ def _register(lifecycle: ClientLifecycle, callback_id: str) -> None:
 def test_the_handshake_readies_the_shared_connection_id() -> None:
     client = _wired().client
     with client.websocket_connect("/ws", headers=_HEADERS) as ws:
-        assert ws.receive_json() == {"kind": "ready", "connection_id": str(_CONN)}
+        assert ws.receive_json() == {
+            "kind": "ready",
+            "connection_id": str(_CONN),
+            "owed_ends": [],
+        }
 
 
 def test_an_unidentified_handshake_is_refused() -> None:

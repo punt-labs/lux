@@ -65,6 +65,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.owner_tracker import OwnerTracker
     from punt_lux.hub.quarantine_record import QuarantineRecord
     from punt_lux.hub.store_lock import StoreGuard, StoreLock
+    from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.model.scene_presentation import ScenePresentation
     from punt_lux.wire.model.scope import Scope
 
@@ -151,9 +152,15 @@ class HubDisplay:
             self._frames,
             self._eviction,
             FrameExpiry(clock),
+            clock,
             self._lock,
             lambda scene_id: bool(self._index.scene_roots(scene_id)),
+            lambda owner: (
+                (session := self._clients.session_of(owner)) is not None
+                and session.listener is not None
+            ),
         )
+        self._lifecycle.watch_owners(self._frame_lifecycle)
         self._reader = SceneReader(self._index, self._frame_lifecycle, self._lock)
         self._reads = HubReads(self._index, self._owners, self._lock)
         return self
@@ -348,8 +355,11 @@ class HubDisplay:
         presentation: ScenePresentation,
         *,
         ttl_seconds: float | None = None,
-    ) -> None:
+    ) -> FrameGeneration:
         """Replace a scene's roots and show it into its frame with a TTL.
+
+        Returns the frame's generation: a show into a frame that holds no content
+        starts a new one.
 
         Both writes share one write lock, so a snapshot never pairs new roots with
         an old presentation and an expiry sweep never races the deadline arm. A
@@ -365,8 +375,10 @@ class HubDisplay:
             if presentation.ending.lifetime == "owned":
                 self._clients.require_listener(scope.connection_id)
             self._frame_lifecycle.require_consistent_ending(presentation)
+            generation = self._frame_lifecycle.open_frame(presentation.frame_id)
             self.replace_scene(scope, scene_id, roots)
             self._frame_lifecycle.present(scene_id, presentation, ttl_seconds)
+            return generation
 
     # -- apply -------------------------------------------------------------
 

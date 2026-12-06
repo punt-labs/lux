@@ -25,6 +25,7 @@ from punt_lux.wire.operations import Scope
 
 if TYPE_CHECKING:
     from punt_lux.client._sync_ops import SyncOps
+    from punt_lux.client.end_server import EndServer
     from punt_lux.client.hub_client import (
         CallbackHandler,
         ConnectHandler,
@@ -146,15 +147,21 @@ class LuxClient:
         on_event: EventHandler,
         on_connect: ConnectHandler | None = None,
         on_request: RequestHandler | None = None,
+        ends: EndServer | None = None,
     ) -> LuxHubClient:
         """Build a persistent listen client that shares this client's identity.
 
         ``on_request`` answers requests the Hub relays to a service this client
         registered; without it every relayed request is refused ``not_found``.
+        ``ends`` serves the ends of frames this client declared ``owner``: it runs
+        the owner's idempotent end handler and holds the generations the owner's
+        shows returned (``EndServer.note_generation``). A client with no ``ends``
+        refuses to show an ``owner``-ended frame.
         """
         return self._transport.listener(
             on_callback=on_callback,
             on_event=on_event,
             on_connect=on_connect,
             on_request=on_request,
+            ends=ends,
         )

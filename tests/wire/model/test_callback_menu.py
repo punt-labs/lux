@@ -546,7 +546,6 @@ class TestTheReplica:
     """What the replicator sends is the composed menu, as wire."""
 
     def test_replica_nests_a_client_under_clients(self) -> None:
-
         factory = HubStoreFactory()
         registry = factory.clients
         conn = ConnectionId("lux")
@@ -647,7 +646,6 @@ class TestTheReplica:
         assert [client["label"] for client in clients] == ["lux"]
 
     def test_replica_is_empty_when_only_a_non_agent_holds_no_callback(self) -> None:
-
         factory = HubStoreFactory()
         registry = factory.clients
         # A cli is not the agent, so with no callback it earns no submenu.
@@ -662,7 +660,6 @@ class TestTheReplicasMenuRead:
     """The replica composes the same menu twice over: as menus and as wire."""
 
     def test_the_menus_and_the_wire_agree(self) -> None:
-
         factory = HubStoreFactory()
         clients = factory.clients
         conn = ConnectionId("a")

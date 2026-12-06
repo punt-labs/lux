@@ -77,7 +77,8 @@ holds or produce the exact offending trace.
 % ============================================================
 
 \begin{zed}
-  [FRAME, SCENE]
+  [FRAME, SCENE, OWNER] \\
+  NOTICE == FRAME \cross (1 \upto 2)
 \end{zed}
 
 \texttt{FRAME} is the set of frame identifiers a client may name;
@@ -91,7 +92,10 @@ bystander, one scene that is pushed again and one that arrives new.
 % ============================================================
 
 \begin{zed}
-  VIS ::= vOnScreen | vDocked
+  VIS ::= vOnScreen | vDocked \\
+  LIFE ::= detached | owned \\
+  VIOL ::= vLostDetached | vWipedEarly | vAckEarly | vSkippedBlind
+    | vEndedLater
 \end{zed}
 
 A frame's visibility, and the whole of it.  \texttt{vOnScreen}: painted as an
@@ -121,7 +125,20 @@ device with no counterpart in the code, and they are named where they appear.
   endPending : \power FRAME \\
   userDocked : \power FRAME \\
   autoFocused : \power FRAME \\
-  tabStolen : \power FRAME
+  tabStolen : \power FRAME \\
+  owner : FRAME \pfun OWNER \\
+  declOwned : \power FRAME \\
+  genctr : FRAME \fun (0 \upto 2) \\
+  legs : \power OWNER \\
+  ready : \power OWNER \\
+  gate : \power OWNER \\
+  scheduled : \power FRAME \\
+  held : OWNER \rel FRAME \\
+  owed : OWNER \rel NOTICE \\
+  inbox : OWNER \rel NOTICE \\
+  handled : OWNER \rel NOTICE \\
+  ended : OWNER \rel NOTICE \\
+  viol : \power VIOL
 \where
   \dom vis = frames \\
   \dom activeTab = frames \\
@@ -133,7 +150,10 @@ device with no counterpart in the code, and they are named where they appear.
   focus \subseteq frames \\
   \# focus \leq 1 \\
   handler \subseteq frames \\
-  endPending \subseteq frames
+  endPending \subseteq frames \\
+  \dom owner \subseteq frames \\
+  ready \subseteq legs \\
+  scheduled \subseteq frames
 \end{schema}
 
 \texttt{content} is the set of scene ids the replica holds --- exactly the
@@ -187,7 +207,20 @@ very defects this model exists to catch.
   endPending' = \emptyset \\
   userDocked' = \emptyset \\
   autoFocused' = \emptyset \\
-  tabStolen' = \emptyset
+  tabStolen' = \emptyset \\
+  owner' = \emptyset \\
+  declOwned' = \emptyset \\
+  genctr' = \{ f : FRAME @ f \mapsto 0 \} \\
+  legs' = \emptyset \\
+  ready' = \emptyset \\
+  gate' = \emptyset \\
+  scheduled' = \emptyset \\
+  held' = \emptyset \\
+  owed' = \emptyset \\
+  inbox' = \emptyset \\
+  handled' = \emptyset \\
+  ended' = \emptyset \\
+  viol' = \emptyset
 \end{schema}
 
 A single initial state: a Display holding nothing.
@@ -234,7 +267,21 @@ its owner registers one.
   endPending' = endPending \\
   userDocked' = userDocked \\
   autoFocused' = autoFocused \\
-  tabStolen' = tabStolen
+  tabStolen' = tabStolen \\
+  genctr~f? < 2 \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \oplus \{ f? \mapsto genctr~f? + 1 \} \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  viol' = viol
 \end{schema}
 
 % -------------------------------------------------------------------
@@ -262,7 +309,20 @@ new scene joins the tab strip without taking the selection.
   endPending' = endPending \\
   userDocked' = userDocked \\
   autoFocused' = autoFocused \\
-  tabStolen' = tabStolen
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  viol' = viol
 \end{schema}
 
 % -------------------------------------------------------------------
@@ -319,7 +379,20 @@ request in flight belong to the frame and are untouched.
   endPending' = endPending \\
   userDocked' = userDocked \\
   autoFocused' = autoFocused \\
-  tabStolen' = tabStolen
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  viol' = viol
 \end{schema}
 
 When the disposed scene was the frame's last, the frame goes with it --- a
@@ -347,7 +420,20 @@ frame with no end handler.
   endPending' = endPending \setminus \{ f? \} \\
   userDocked' = userDocked \setminus \{ f? \} \\
   autoFocused' = autoFocused \setminus \{ f? \} \\
-  tabStolen' = tabStolen \setminus \{ f? \}
+  tabStolen' = tabStolen \setminus \{ f? \} \\
+  owner' = \{ f? \} \ndres owner \\
+  declOwned' = declOwned \setminus \{ f? \} \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \setminus \{ f? \} \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  viol' = viol
 \end{schema}
 
 % -------------------------------------------------------------------
@@ -376,7 +462,20 @@ been pushed is not an operation of this model.
   endPending' = endPending \\
   userDocked' = userDocked \\
   autoFocused' = autoFocused \\
-  tabStolen' = tabStolen
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  viol' = viol
 \end{schema}
 
 % -------------------------------------------------------------------
@@ -406,7 +505,21 @@ never asked for is not ended by this operation.
   endPending' = endPending \setminus \{ f? \} \\
   userDocked' = userDocked \setminus \{ f? \} \\
   autoFocused' = autoFocused \setminus \{ f? \} \\
-  tabStolen' = tabStolen \setminus \{ f? \}
+  tabStolen' = tabStolen \setminus \{ f? \} \\
+  f? \in \dom owner \implies owner~f? \in legs \\
+  owner' = \{ f? \} \ndres owner \\
+  declOwned' = declOwned \setminus \{ f? \} \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \setminus \{ f? \} \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  viol' = viol
 \end{schema}
 
 % ============================================================
@@ -440,7 +553,20 @@ state and gains a dock pill; \texttt{userDocked} records that the user did it.
   handler' = handler \\
   endPending' = endPending \\
   autoFocused' = autoFocused \\
-  tabStolen' = tabStolen
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  viol' = viol
 \end{schema}
 
 % -------------------------------------------------------------------
@@ -471,7 +597,20 @@ that excluded one is gone.
   handler' = handler \\
   endPending' = endPending \\
   autoFocused' = autoFocused \\
-  tabStolen' = tabStolen
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  viol' = viol
 \end{schema}
 
 It leaves \texttt{focus} alone rather than clearing it, matching the code: only
@@ -502,7 +641,20 @@ frame on screen and takes focus.
   handler' = handler \\
   endPending' = endPending \\
   autoFocused' = autoFocused \\
-  tabStolen' = tabStolen
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  viol' = viol
 \end{schema}
 
 % -------------------------------------------------------------------
@@ -535,7 +687,21 @@ event, and so it writes no content.
   handler' = handler \\
   userDocked' = userDocked \\
   autoFocused' = autoFocused \\
-  tabStolen' = tabStolen
+  tabStolen' = tabStolen \\
+  f? \in \dom owner \implies owner~f? \in legs \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  viol' = viol
 \end{schema}
 
 % -------------------------------------------------------------------
@@ -563,7 +729,20 @@ told apart.
   endPending' = endPending \\
   userDocked' = userDocked \\
   autoFocused' = autoFocused \\
-  tabStolen' = tabStolen
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  viol' = viol
 \end{schema}
 
 % -------------------------------------------------------------------
@@ -588,8 +767,471 @@ it.  Modelled so that focus does not accumulate and the system stays live.
   endPending' = endPending \\
   userDocked' = userDocked \\
   autoFocused' = autoFocused \\
-  tabStolen' = tabStolen
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  viol' = viol
 \end{schema}
+
+
+% ============================================================
+\section{Owned Lifetime (DES-109)}
+\label{sec:owned}
+% ============================================================
+
+A frame is \emph{owned} when it has an entry in \texttt{owner}, and
+\emph{detached} otherwise.  \texttt{declOwned} records the first
+declaration.  \texttt{legs} holds the owners with a live listen leg,
+\texttt{ready} those whose handshake is complete, \texttt{gate} those holding
+the store lock, \texttt{scheduled} the frames with removal scheduled, and
+\texttt{held} the frames each owner process remembers showing.  \texttt{genctr}
+counts the shows of each frame id, up to two.  \texttt{owed} is the Hub's set
+of end notices; \texttt{inbox} and \texttt{handled} are the owner's side of
+one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
+
+\paragraph{PushOwnedFrame.}  An owner shows a new frame declared \texttt{owned}.  The owner must hold the store lock taken by \texttt{OwnerGate}, which is released by the write; the frame gets the next generation of its id.
+
+\begin{schema}{PushOwnedFrame}
+  \Delta Sys \\
+  s? : SCENE \\
+  f? : FRAME \\
+  o? : OWNER
+\where
+  s? \notin content \\
+  f? \notin frames \\
+  o? \in gate \\
+  genctr~f? < 2 \\
+  frames' = frames \cup \{ f? \} \\
+  content' = content \cup \{ s? \} \\
+  sceneFrame' = sceneFrame \cup \{ s? \mapsto f? \} \\
+  vis' = vis \cup \{ f? \mapsto vOnScreen \} \\
+  activeTab' = activeTab \cup \{ f? \mapsto s? \} \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \cup \{ f? \mapsto o? \} \\
+  declOwned' = declOwned \cup \{ f? \} \\
+  genctr' = genctr \oplus \{ f? \mapsto genctr~f? + 1 \} \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \setminus \{ o? \} \\
+  scheduled' = scheduled \\
+  held' = held \cup \{ o? \mapsto f? \} \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  viol' = viol
+\end{schema}
+
+\paragraph{OwnerGate.}  The listen-leg check of an owned show: the owner has completed its handshake, and the check takes the lock that keeps a detach from falling before the frame is written.
+
+\begin{schema}{OwnerGate}
+  \Delta Sys \\
+  o? : OWNER
+\where
+  o? \in ready \\
+  o? \notin gate \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \cup \{ o? \} \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  viol' = viol
+\end{schema}
+
+\paragraph{GateAbort.}  The show is refused after the check; the lock is released.
+
+\begin{schema}{GateAbort}
+  \Delta Sys \\
+  o? : OWNER
+\where
+  o? \in gate \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \setminus \{ o? \} \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  viol' = viol
+\end{schema}
+
+\paragraph{ShowInto.}  A further scene shown into an existing frame.  The declaration must agree with the one the first show fixed, and the showing connection must be the owner; otherwise the show is refused.
+
+\begin{schema}{ShowInto}
+  \Delta Sys \\
+  s? : SCENE \\
+  f? : FRAME \\
+  o? : OWNER \\
+  l? : LIFE
+\where
+  s? \notin content \\
+  f? \in frames \\
+  (l? = owned) \iff (f? \in \dom owner) \\
+  l? = owned \implies owner~f? = o? \\
+  frames' = frames \\
+  content' = content \cup \{ s? \} \\
+  sceneFrame' = sceneFrame \cup \{ s? \mapsto f? \} \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  viol' = viol
+\end{schema}
+
+\paragraph{Attach.}  A listen leg attaches.  A reconnect cancels the removal scheduled for the owner's frames, and the handshake's \texttt{ReadyFrame} lists every owed notice.  The Hub keeps the notices.
+
+\begin{schema}{Attach}
+  \Delta Sys \\
+  o? : OWNER
+\where
+  o? \notin legs \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \cup \{ o? \} \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \setminus \dom (owner \rres \{ o? \}) \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \cup (\{ o? \} \dres owed) \\
+  handled' = handled \\
+  ended' = ended \\
+  viol' = viol
+\end{schema}
+
+\paragraph{Depart.}  A listen leg detaches (drop, supersession or lease lapse; \texttt{restart?} says the owner process lost its memory).  Removal is scheduled for the frames the owner has \emph{now}; nothing is removed, and a request in flight to the owner is lost.  The lock blocks a detach.
+
+\begin{schema}{Depart}
+  \Delta Sys \\
+  o? : OWNER \\
+  restart? : 0 \upto 1 \\
+  gone? : \power FRAME
+\where
+  o? \in legs \\
+  o? \notin gate \\
+  gone? = \emptyset \\
+  restart? = 1 \implies held' = \{ o? \} \ndres held \\
+  restart? = 0 \implies held' = held \\
+  frames' = frames \setminus gone? \\
+  content' = content \setminus \dom (sceneFrame \rres gone?) \\
+  sceneFrame' = (\dom (sceneFrame \rres gone?)) \ndres sceneFrame \\
+  vis' = gone? \ndres vis \\
+  activeTab' = gone? \ndres activeTab \\
+  focus' = focus \setminus gone? \\
+  handler' = handler \setminus gone? \\
+  endPending' = (endPending \setminus gone?) \setminus \dom (owner \rres \{ o? \}) \\
+  userDocked' = userDocked \setminus gone? \\
+  autoFocused' = autoFocused \setminus gone? \\
+  tabStolen' = tabStolen \setminus gone? \\
+  owner' = gone? \ndres owner \\
+  declOwned' = declOwned \setminus gone? \\
+  genctr' = genctr \\
+  legs' = legs \setminus \{ o? \} \\
+  ready' = ready \setminus \{ o? \} \\
+  gate' = gate \\
+  scheduled' = (scheduled \cup \dom (owner \rres \{ o? \})) \setminus gone? \\
+  owed' = owed \\
+  inbox' = \{ o? \} \ndres inbox \\
+  handled' = \{ o? \} \ndres handled \\
+  ended' = ended \\
+  viol' = viol \cup \{ v : \{ vWipedEarly \} | gone? \neq \emptyset \}
+\end{schema}
+
+\paragraph{GraceExpire.}  The fixed period passes for one scheduled frame, and the frame is removed.  The period is not a state: any scheduled frame may expire at any time after its departure.
+
+\begin{schema}{GraceExpire}
+  \Delta Sys \\
+  f? : FRAME \\
+  gone? : \power FRAME
+\where
+  f? \in scheduled \\
+  gone? = \{ f? \} \\
+  frames' = frames \setminus gone? \\
+  content' = content \setminus \dom (sceneFrame \rres gone?) \\
+  sceneFrame' = (\dom (sceneFrame \rres gone?)) \ndres sceneFrame \\
+  vis' = gone? \ndres vis \\
+  activeTab' = gone? \ndres activeTab \\
+  focus' = focus \setminus gone? \\
+  handler' = handler \setminus gone? \\
+  endPending' = endPending \setminus gone? \\
+  userDocked' = userDocked \setminus gone? \\
+  autoFocused' = autoFocused \setminus gone? \\
+  tabStolen' = tabStolen \setminus gone? \\
+  owner' = gone? \ndres owner \\
+  declOwned' = declOwned \setminus gone? \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \setminus gone? \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  viol' = viol \cup \{ v : \{ vLostDetached \} | gone? \setminus \dom owner \neq \emptyset \}
+\end{schema}
+
+\paragraph{AwayEnd.}  The user's $\times$ on an owned frame whose owner has no leg.  The Hub removes the content at once and owes the owner an end notice naming the frame's generation.
+
+\begin{schema}{AwayEnd}
+  \Delta Sys \\
+  f? : FRAME \\
+  gone? : \power FRAME
+\where
+  f? \in frames \\
+  f? \in \dom owner \\
+  owner~f? \notin legs \\
+  vis~f? = vOnScreen \\
+  gone? = \{ f? \} \\
+  frames' = frames \setminus gone? \\
+  content' = content \setminus \dom (sceneFrame \rres gone?) \\
+  sceneFrame' = (\dom (sceneFrame \rres gone?)) \ndres sceneFrame \\
+  vis' = gone? \ndres vis \\
+  activeTab' = gone? \ndres activeTab \\
+  focus' = focus \setminus gone? \\
+  handler' = handler \setminus gone? \\
+  endPending' = endPending \setminus gone? \\
+  userDocked' = userDocked \setminus gone? \\
+  autoFocused' = autoFocused \setminus gone? \\
+  tabStolen' = tabStolen \setminus gone? \\
+  owner' = gone? \ndres owner \\
+  declOwned' = declOwned \setminus gone? \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \setminus gone? \\
+  held' = held \\
+  owed' = owed \cup \{ owner~f? \mapsto (f?, genctr~f?) \} \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \cup \{ owner~f? \mapsto (f?, genctr~f?) \} \\
+  viol' = viol
+\end{schema}
+
+\paragraph{HandleAct.}  The owner's end handler acts on a notice: it ends its content, which clears the frame's scenes if the owner has them showing.  It skips only when it holds a later generation.
+
+\begin{schema}{HandleAct}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME \\
+  g? : 1 \upto 2 \\
+  gone? : \power FRAME
+\where
+  (o?, (f?, g?)) \in inbox \\
+  \lnot ((o?, f?) \in held \land genctr~f? > g?) \\
+  gone? = \{ f? \} \cap \dom (owner \rres \{ o? \}) \\
+  frames' = frames \setminus gone? \\
+  content' = content \setminus \dom (sceneFrame \rres gone?) \\
+  sceneFrame' = (\dom (sceneFrame \rres gone?)) \ndres sceneFrame \\
+  vis' = gone? \ndres vis \\
+  activeTab' = gone? \ndres activeTab \\
+  focus' = focus \setminus gone? \\
+  handler' = handler \setminus gone? \\
+  endPending' = endPending \setminus gone? \\
+  userDocked' = userDocked \setminus gone? \\
+  autoFocused' = autoFocused \setminus gone? \\
+  tabStolen' = tabStolen \setminus gone? \\
+  owner' = gone? \ndres owner \\
+  declOwned' = declOwned \setminus gone? \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \setminus gone? \\
+  held' = held \setminus \{ o? \mapsto f? \} \\
+  owed' = owed \\
+  inbox' = inbox \setminus \{ o? \mapsto (f?, g?) \} \\
+  handled' = handled \cup \{ o? \mapsto (f?, g?) \} \\
+  ended' = ended \\
+  viol' = viol \cup \{ v : \{ vEndedLater \} | \exists f : gone? @ (o?, f) \in held \land genctr~f > g? \}
+\end{schema}
+
+\paragraph{HandleSkip.}  The owner holds a later generation of the frame, so a replayed notice is not acted on.
+
+\begin{schema}{HandleSkip}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME \\
+  g? : 1 \upto 2
+\where
+  (o?, (f?, g?)) \in inbox \\
+  (o?, f?) \in held \\
+  genctr~f? > g? \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \setminus \{ o? \mapsto (f?, g?) \} \\
+  handled' = handled \cup \{ o? \mapsto (f?, g?) \} \\
+  ended' = ended \\
+  viol' = viol \cup \{ v : \{ vSkippedBlind \} | (o?, f?) \notin held \}
+\end{schema}
+
+\paragraph{Ack.}  The client acknowledges after the handler returned; only now does the Hub forget the notice.
+
+\begin{schema}{Ack}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME \\
+  g? : 1 \upto 2
+\where
+  (o?, (f?, g?)) \in handled \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \setminus \{ o? \mapsto (f?, g?) \} \\
+  inbox' = inbox \setminus \{ o? \mapsto (f?, g?) \} \\
+  handled' = handled \setminus \{ o? \mapsto (f?, g?) \} \\
+  ended' = ended \setminus \{ o? \mapsto (f?, g?) \} \\
+  viol' = viol \cup \{ v : \{ vAckEarly \} | (o?, (f?, g?)) \notin handled \}
+\end{schema}
+
+\paragraph{OnConnect.}  The client library calls \texttt{on\_connect}, which restores content, only when every listed notice has been handled.
+
+\begin{schema}{OnConnect}
+  \Delta Sys \\
+  o? : OWNER
+\where
+  o? \in legs \\
+  o? \notin ready \\
+  \{ o? \} \dres inbox = \emptyset \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \cup \{ o? \} \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  viol' = viol
+\end{schema}
+
 
 % ============================================================
 \section{Invariants}
@@ -653,6 +1295,34 @@ cycles rather than terminating; and \texttt{PushNewFrame} is enabled in the
 empty state.  This is a property of the reachable state space, discharged by
 the model check in Section~\ref{sec:verify} rather than by a goal.
 
+\paragraph{Invariants 6 to 16 --- the owned lifetime (DES-109).}
+Each is a state predicate, written as the negated goal of
+Section~\ref{sec:verify}; \texttt{viol} is empty unless an operation wrote it.
+\begin{enumerate}
+  \item[6.] Detached content is never removed by a departure:
+    $\texttt{vLostDetached} \notin viol$.
+  \item[7.] Owned content is not removed before the period:
+    $\texttt{vWipedEarly} \notin viol$.
+  \item[8.] A reconnect cancels removal:
+    $scheduled \cap \dom (owner \rres legs) = \emptyset$.
+  \item[9.] A frame's declaration never changes after its first show:
+    $declOwned = \dom owner$.
+  \item[10.] An owner request never waits on an absent owner:
+    $endPending \cap \dom (owner \rres (OWNER \setminus legs)) = \emptyset$.
+  \item[11.] An end run while the owner was away stays owed until
+    acknowledged: $ended \subseteq owed$.
+  \item[12.] An owned frame's owner has a leg, or the frame is scheduled.
+  \item[13.] An acknowledgement follows the handler:
+    $\texttt{vAckEarly} \notin viol$.
+  \item[14.] No ready owner has an unhandled notice:
+    $ready \cap \dom inbox = \emptyset$.
+  \item[15.] A replayed notice never ends a later generation:
+    $\texttt{vEndedLater} \notin viol$.
+  \item[16.] An owner holding no later generation always acts:
+    $\texttt{vSkippedBlind} \notin viol$.
+\end{enumerate}
+An owned frame has exactly one owner because \texttt{owner} is a function.
+
 That $\times$ writes no content, and that \texttt{OwnerEnd} is enabled only
 after a request, are properties of single operations and are checked as
 deterministic trace replays (Section~\ref{sec:fidelity}), not as goals.
@@ -712,8 +1382,8 @@ rather than vacuous.
 
 \paragraph{Results.}  The numbers are recorded by the verification script
 (Section~\ref{sec:script}) on every run; the figures below are ProB 1.15.1
-at \texttt{DEFAULT\_SETSIZE 2}: the reachable state space is \textbf{313
-states, 4397 transitions}, with no deadlock.
+at \texttt{DEFAULT\_SETSIZE 2}: the reachable state space is \textbf{39651
+states, 660015 transitions}, with no deadlock, checked with one \texttt{OWNER} (\texttt{-card OWNER 1}) and \texttt{SYMMETRY\_MODE hash}.  Invariants 6 to 16 are checked in one run, on the disjunction of their goals (\texttt{owned-lifetime-invariants}).
 
 \begin{center}
 \begin{tabular}{llr}
@@ -727,7 +1397,7 @@ states, 4397 transitions}, with no deadlock.
 \end{tabular}
 \end{center}
 
-\texttt{ALL OPERATIONS COVERED}: every one of the thirteen operation schemas
+\texttt{ALL OPERATIONS COVERED}: every one of the twenty-five operation schemas
 fires, so no invariant is discharged vacuously by an operation that never
 ran.
 
@@ -761,6 +1431,32 @@ state the corresponding invariant forbids.
     \texttt{f? $\in$ handler} & 4 \\
   \texttt{end-writes-visibility} & \texttt{OwnerEnd} also puts every
     surviving frame on screen & 3 \\
+  \texttt{detached\_removed\_on\_departure\_buggy} & \texttt{Depart}
+    schedules every frame & 6 \\
+  \texttt{no\_grace\_buggy} & \texttt{Depart} removes owned frames at
+    once & 7 \\
+  \texttt{reconnect\_does\_not\_cancel\_buggy} & \texttt{Attach} leaves
+    removal scheduled & 8 \\
+  \texttt{declaration\_changes\_buggy} & \texttt{ShowInto} rewrites the
+    lifetime & 9 \\
+  \texttt{owner\_action\_after\_departure\_buggy} & \texttt{End} ignores
+    the owner's absence & 10 \\
+  \texttt{owed\_end\_dropped\_buggy} & \texttt{AwayEnd} owes no notice
+    & 11 \\
+  \texttt{owed\_end\_cleared\_on\_send\_buggy} & \texttt{Attach} forgets
+    the notices it lists & 11 \\
+  \texttt{owned\_without\_leg\_buggy} & \texttt{OwnerGate} skips the leg
+    check & 12 \\
+  \texttt{owned\_gate\_not\_atomic\_buggy} & \texttt{Depart} ignores the
+    store lock & 12 \\
+  \texttt{ack\_on\_receipt\_buggy} & \texttt{Ack} before the handler
+    ran & 13 \\
+  \texttt{restore\_before\_end\_buggy} & \texttt{OnConnect} ignores
+    unhandled notices & 14 \\
+  \texttt{replay\_ignores\_generation\_buggy} & \texttt{HandleAct}
+    ignores the generation & 15 \\
+  \texttt{restart\_skips\_notice\_buggy} & \texttt{HandleSkip} also skips
+    with no generation in hand & 16 \\
 \end{tabular}
 \end{center}
 

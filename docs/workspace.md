@@ -57,5 +57,5 @@ snapshot. Both checks compare live source at the Git base, not snapshot totals.
 The new `punt_service` namespace is a first adoption; its two existing source
 suppressions are unchanged by extraction.
 
-The development ratchet is pinned to the published `punt-oo-ratchet==0.9.2`
+The development ratchet is pinned to the published `punt-oo-ratchet==0.9.6`
 release from PyPI.
