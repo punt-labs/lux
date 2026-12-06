@@ -190,3 +190,69 @@ invariant is discharged by an operation that never fired.
 `make prob`'s `--- cbc deadlock ---` step prints `*** DEADLOCK state found ***`
 for this spec and for every other Z spec in the repo, from a state that violates
 the spec's own state schema. It is a ProB Z-mode artifact, not a finding.
+
+## 4. Owned lifetime (DES-109 decisions 3, 5 and 7)
+
+The model gains the Hub side of an owned frame and the owner client's side of
+the owed-notice handshake. Each new operation maps to the test the
+implementation mission writes. The names below are the tests; the code they
+exercise is the implementation's to choose.
+
+| Spec operation | Test the implementation owes |
+|---|---|
+| `OwnerGate`, `PushOwnedFrame` | `test_owned_show_without_listen_leg_is_refused_push_required`; `test_owned_show_with_listen_leg_assigns_next_generation`; `test_owned_frame_has_exactly_one_owner` |
+| `OwnerGate`, `Depart`, `PushOwnedFrame` | `test_detach_cannot_fall_between_leg_check_and_frame_write` (races a detach against an owned show and asserts every owned frame is scheduled or its owner has a leg) |
+| `GateAbort` | `test_refused_owned_show_releases_the_store_lock` |
+| `ShowInto` | `test_second_show_with_other_lifetime_is_rejected_naming_both_values`; `test_second_show_from_other_connection_gets_its_own_frame` |
+| `Depart` | `test_detach_schedules_removal_of_owned_frames_only`; `test_detach_removes_nothing_at_once`; `test_detach_drops_request_in_flight_as_provider_lost` |
+| `GraceExpire` | `test_owned_frame_removed_after_grace`; `test_detached_frame_survives_owner_departure_and_grace` |
+| `Attach` | `test_reconnect_within_grace_cancels_removal`; `test_ready_frame_lists_every_owed_notice`; `test_ready_frame_lists_unacknowledged_notice_again_after_dropped_reconnect` |
+| `AwayEnd` | `test_x_on_owned_frame_with_owner_away_removes_content_and_records_notice_with_generation`; `test_lux_frame_end_on_owned_frame_with_owner_away_runs_hub_remove` |
+| `HandleAct` | `test_owner_end_handler_acts_on_notice_it_holds_no_later_generation_for`; `test_restarted_owner_with_no_generation_acts_on_notice` |
+| `HandleSkip` | `test_replayed_notice_never_ends_a_later_generation_of_a_reused_frame_id` |
+| `Ack` | `test_hub_forgets_notice_only_on_acknowledgement`; `test_client_acknowledges_after_handler_returns` |
+| `OnConnect` | `test_on_connect_runs_after_every_owed_end_handler`; `test_owner_does_not_restore_frame_whose_notice_is_unhandled` |
+| `End`, `OwnerEnd` (new guard) | `test_x_on_owned_frame_never_waits_on_absent_owner`; `test_owner_end_request_refused_when_owner_has_no_leg` |
+
+### Invariants
+
+| Model invariant (negated goal) | Tests |
+|---|---|
+| detached content is never removed by a departure (`vLostDetached`) | `test_detached_frame_survives_owner_departure_and_grace` |
+| owned content is not removed before the period (`vWipedEarly`) | `test_detach_removes_nothing_at_once`; `test_daemon_restart_within_grace_keeps_content` |
+| a reconnect cancels the scheduled removal (`scheduled` meets no connected owner's frames) | `test_reconnect_within_grace_cancels_removal` |
+| a frame's declaration never changes (`declOwned = dom owner`) | `test_second_show_with_other_lifetime_is_rejected_naming_both_values` |
+| an `owner` request never goes to an owner with no leg | `test_x_on_owned_frame_never_waits_on_absent_owner` |
+| an end run while the owner was away stays owed until acknowledged (`ended ⊆ owed`) | `test_hub_forgets_notice_only_on_acknowledgement`; `test_ready_frame_lists_unacknowledged_notice_again_after_dropped_reconnect` |
+| every owned frame has a connected owner or is scheduled | `test_detach_cannot_fall_between_leg_check_and_frame_write`; `test_owned_show_without_listen_leg_is_refused_push_required` |
+| acknowledgement only after the handler ran (`vAckEarly`) | `test_client_acknowledges_after_handler_returns` |
+| a ready owner has no unhandled notice | `test_on_connect_runs_after_every_owed_end_handler` |
+| a replayed notice never ends a later generation (`vEndedLater`) | `test_replayed_notice_never_ends_a_later_generation_of_a_reused_frame_id` |
+| an owner holding no later generation always acts (`vSkippedBlind`) | `test_restarted_owner_with_no_generation_acts_on_notice` |
+
+### Owned-lifetime fidelity variants
+
+Each fails on the one invariant named; the intact model fails none, and
+neither does it deadlock. The state space is checked with one owner identity
+(`-card OWNER 1`) and hash symmetry.
+
+| Variant | Change | Invariant violated |
+|---|---|---|
+| `detached_removed_on_departure_buggy` | a departure schedules every frame | detached never removed |
+| `no_grace_buggy` | a departure removes owned frames at once | owned content kept through the period |
+| `reconnect_does_not_cancel_buggy` | `Attach` leaves removal scheduled | reconnect cancels removal |
+| `declaration_changes_buggy` | `ShowInto` rewrites the frame's lifetime | declaration fixed at first show |
+| `owner_action_after_departure_buggy` | `End` ignores the owner's absence | `owner` request never to an absent owner |
+| `owed_end_dropped_buggy` | `AwayEnd` records no notice | notice stays owed |
+| `owed_end_cleared_on_send_buggy` | `Attach` forgets the notices it lists | notice stays owed |
+| `owned_without_leg_buggy` | `OwnerGate` skips the leg check | owned frame has owner connected or scheduled |
+| `ack_on_receipt_buggy` | `Ack` before the handler ran | acknowledge only after the handler |
+| `restore_before_end_buggy` | `OnConnect` ignores unhandled notices | handle before restore |
+| `replay_ignores_generation_buggy` | `HandleAct` ignores the generation | replay never ends a later generation |
+| `restart_skips_notice_buggy` | `HandleSkip` also skips with no generation in hand | no-generation owner always acts |
+| `owned_gate_not_atomic_buggy` | `Depart` ignores the store lock | owned frame has owner connected or scheduled |
+
+The model gives the period no clock: any scheduled frame may expire at any
+time after its departure. A test of the period's length is the
+implementation's, `test_grace_period_is_five_minutes`, and the model does not
+check it.
