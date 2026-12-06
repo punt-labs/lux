@@ -12,6 +12,7 @@ pytest.importorskip("pyghostty")
 
 from punt_lux.pty.core import SessionCore
 from punt_lux.pty.process_port import ProcessPort
+from punt_lux.pty.session_spec import SessionSpec
 from punt_lux.pty.terminal_child import TerminalChild
 from punt_lux.wire.stream.new_request import NewRequest
 from tests.pty.fake_process import FakeProcess
@@ -29,7 +30,7 @@ class StuckGroupProcess(FakeProcess):
 def test_close_stays_inside_one_budget_with_stuck_groups_in_live_sessions() -> None:
     pids = iter(range(900, 910))
 
-    def start(_request: NewRequest) -> ProcessPort:
+    def start(_spec: SessionSpec) -> ProcessPort:
         return StuckGroupProcess(pid=next(pids))
 
     core = SessionCore(start)
@@ -49,7 +50,7 @@ def test_close_stays_inside_one_budget_with_stuck_groups_in_live_sessions() -> N
 def test_close_stays_inside_one_budget_when_only_sigkill_is_refused() -> None:
     pids = iter(range(930, 940))
 
-    def start(_request: NewRequest) -> ProcessPort:
+    def start(_spec: SessionSpec) -> ProcessPort:
         return StuckGroupProcess(pid=next(pids))
 
     def refuse_sigkill(_pgid: int, sig: int) -> None:

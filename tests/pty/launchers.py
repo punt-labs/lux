@@ -12,6 +12,7 @@ from typing import Self
 from punt_lux.pty.holder import PtyHolder
 from punt_lux.pty.process_factory import ProcessFactory
 from punt_lux.pty.process_port import ProcessPort
+from punt_lux.pty.session_spec import SessionSpec
 from punt_lux.terminal.snapshot import snapshot_version
 from punt_lux.wire.stream.control import WIRE_VERSION
 from punt_lux.wire.stream.hello import HelloRequest
@@ -64,11 +65,16 @@ class TestLaunchers:
         """Read the table file a test passed to its daemon subprocess."""
         return cls(LauncherTable(Path(os.environ[ENVIRONMENT_KEY])))
 
-    def __call__(self, request: NewRequest) -> ProcessPort:
-        command = self._table.commands().get(request.label)
+    def __call__(self, spec: SessionSpec) -> ProcessPort:
+        command = self._table.commands().get(spec.label)
         if command is None:
-            return ProcessFactory.start(request)
-        return PtyHolder(shlex.split(command), cols=request.cols, rows=request.rows)
+            return ProcessFactory.start(spec)
+        return PtyHolder(
+            shlex.split(command),
+            cols=spec.cols,
+            rows=spec.rows,
+            environment={ProcessFactory.SESSION_ENVIRONMENT: spec.name},
+        )
 
 
 class Launch:
@@ -106,7 +112,10 @@ class CommandFactory:
         self._command = command
         return self
 
-    def __call__(self, request: NewRequest) -> ProcessPort:
+    def __call__(self, spec: SessionSpec) -> ProcessPort:
         return PtyHolder(
-            shlex.split(self._command), cols=request.cols, rows=request.rows
+            shlex.split(self._command),
+            cols=spec.cols,
+            rows=spec.rows,
+            environment={ProcessFactory.SESSION_ENVIRONMENT: spec.name},
         )

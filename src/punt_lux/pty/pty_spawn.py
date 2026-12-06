@@ -5,17 +5,20 @@ from __future__ import annotations
 import contextlib
 import os
 import pty
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Never
 
-from punt_lux.pty.environment import user_environment
+from punt_lux.pty.environment import NO_EXTRA_ENVIRONMENT, user_environment
 from punt_lux.pty.terminal_child import TerminalChild
 
 
 class PtySpawn:
     @staticmethod
-    def start(argv: Sequence[str] | None) -> tuple[TerminalChild, int]:
-        env = user_environment()
+    def start(
+        argv: Sequence[str] | None,
+        environment: Mapping[str, str] = NO_EXTRA_ENVIRONMENT,
+    ) -> tuple[TerminalChild, int]:
+        env = user_environment(environment)
         command = list(argv) if argv else [env["SHELL"], "-l"]
         pid, fd = pty.fork()
         if pid == 0:

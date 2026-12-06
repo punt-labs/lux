@@ -15,9 +15,10 @@ import select
 import struct
 import termios
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Self
 
+from punt_lux.pty.environment import NO_EXTRA_ENVIRONMENT
 from punt_lux.pty.input_buffer import InputBuffer
 from punt_lux.pty.pty_spawn import PtySpawn
 from punt_lux.pty.spawn_failure import ProcessLeftBehindError
@@ -45,6 +46,7 @@ class PtyHolder:
         rows: int = 24,
         budget: int = 4 * 1024 * 1024,
         time_budget_s: float = 0.002,
+        environment: Mapping[str, str] = NO_EXTRA_ENVIRONMENT,
     ) -> Self:
         cls._check_size(cols, rows)
         self = super().__new__(cls)
@@ -53,7 +55,7 @@ class PtyHolder:
         self._closed = False
         self._budget = budget
         self._time_budget_s = time_budget_s
-        self._child, self._fd = PtySpawn.start(argv)
+        self._child, self._fd = PtySpawn.start(argv, environment)
         try:
             os.set_blocking(self._fd, False)
             self.resize(cols, rows)
