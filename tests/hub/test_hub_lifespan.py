@@ -150,7 +150,10 @@ def test_hub_flushes_render_metrics_on_sigterm(tmp_path: Path) -> None:
                 trust_env=False,
             )
             assert response.status_code == 200
-            assert response.json() == {"kind": "ok", "scene_id": "flush-test"}
+            shown = response.json()
+            assert (shown["kind"], shown["scene_id"]) == ("ok", "flush-test")
+            assert shown["frame_generation"]["serial"] == 1
+            assert shown["frame_generation"]["boot"]
             with closing(sqlite3.connect(state / "telemetry.db")) as db:
                 before_shutdown = db.execute("SELECT count(*) FROM metric_points")
                 assert before_shutdown.fetchone() == (0,)
