@@ -18,10 +18,13 @@ ROOT = Path(__file__).parent.parent
 BASH = Path(shutil.which("bash") or "/bin/bash")
 PROBCLI = Path(os.environ.get("PROBCLI", Path.home() / "Applications/ProB/probcli"))
 
-pytestmark = pytest.mark.skipif(
-    sys.platform == "win32" or shutil.which("fuzz") is None or not PROBCLI.exists(),
-    reason="needs fuzz and probcli",
-)
+pytestmark = [
+    pytest.mark.slow,
+    pytest.mark.skipif(
+        sys.platform == "win32" or shutil.which("fuzz") is None or not PROBCLI.exists(),
+        reason="needs fuzz and probcli",
+    ),
+]
 
 
 @pytest.mark.parametrize(
