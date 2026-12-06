@@ -17,9 +17,10 @@ acts. The leg side, serving relayed requests and pacing retries, is :class:`EndL
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import logging
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, Protocol, Self, final, runtime_checkable
 
 from pydantic import ValidationError
 
@@ -28,12 +29,14 @@ from punt_lux.client.request_server import RequestRefusedError
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.messages.end_notices import AckEndFrame
+from punt_lux.wire.operations.scene_results import SceneShown
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping
 
     from punt_lux.client.end_leg import Sender
     from punt_lux.wire.model.messages.relay_frames import RequestFrame
+    from punt_lux.wire.operations.render import FrameSpec
 
 __all__ = ["END_SERVICE", "EndHandler", "EndServer"]
 
@@ -72,17 +75,66 @@ def _parse_end_request(
 async def _run_handler(
     handler: EndHandler, frame_id: str, generation: FrameGeneration
 ) -> bool:
-    """Run the owner's end handler; say whether it ran to completion."""
+    """Run the owner's end handler; say whether it ran to completion.
+
+    A coroutine function runs on the event loop. A plain function runs in a worker
+    thread, as a relayed request handler does, so a handler that blocks (stopping
+    a player, killing a shell) cannot stall event delivery or lease renewal.
+    """
     try:
-        result = handler(frame_id, generation)
-        if inspect.isawaitable(result):
-            await result
+        if inspect.iscoroutinefunction(handler):
+            await handler(frame_id, generation)
+        else:
+            result = await asyncio.to_thread(handler, frame_id, generation)
+            if inspect.isawaitable(result):
+                await result
     except ProgrammerError:
         raise
     except Exception:
         logger.exception("end handler for %s failed; the end stays owed", frame_id)
         return False
     return True
+
+
+def _remember(
+    held: dict[str, FrameGeneration], frame_id: str, generation: FrameGeneration
+) -> None:
+    """Hold ``generation`` for ``frame_id`` unless a later one of its boot is held."""
+    kept = held.get(frame_id)
+    if kept is None or not kept.supersedes(generation):
+        held[frame_id] = generation
+
+
+def _shown_generation(
+    request: object, result: object
+) -> tuple[str, FrameGeneration] | None:
+    """Return the frame id and generation a successful show reported, else None."""
+    if (
+        isinstance(result, SceneShown)
+        and result.frame_generation is not None
+        and isinstance(request, _Showing)
+    ):
+        frame = request.frame
+        frame_id = (
+            request.scene_id if frame is None else frame.frame_id_for(request.scene_id)
+        )
+        return frame_id, result.frame_generation
+    return None
+
+
+@runtime_checkable
+class _Showing(Protocol):
+    """A show request: the scene it installs and the frame it names, if any."""
+
+    @property
+    def scene_id(self) -> str:
+        """The scene being shown."""
+        ...
+
+    @property
+    def frame(self) -> FrameSpec | None:
+        """The frame the scene is shown into, or None for its own."""
+        ...
 
 
 @final
@@ -130,9 +182,21 @@ class EndServer:
         A generation from a Hub boot other than the one held replaces it: the Hub
         restarted, and what the owner held belongs to a frame the Hub no longer has.
         """
-        held = self._held.get(frame_id)
-        if held is None or not held.supersedes(generation):
-            self._held[frame_id] = generation
+        _remember(self._held, frame_id, generation)
+
+    def serves_ends(self) -> bool:
+        """Return whether this server has a handler to end a frame with."""
+        return self._handler is not None
+
+    def note_shown(self, request: object, result: object) -> None:
+        """Record the generation a successful show returned, under its frame id.
+
+        A failed show returns no generation and records nothing, so a stale notice
+        is skipped only for a frame the Hub actually replaced.
+        """
+        shown = _shown_generation(request, result)
+        if shown is not None:
+            _remember(self._held, *shown)
 
     async def serve_request(
         self, service: str, operation: str, payload: Mapping[str, object]

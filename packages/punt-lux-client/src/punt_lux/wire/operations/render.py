@@ -64,8 +64,12 @@ class FrameSpec(BaseModel):
         """Return the declared lifetime and close-button action as one value."""
         return FrameEnding(lifetime=self.lifetime, end_action=self.end_action)
 
+    def frame_id_for(self, scene_id: str) -> str:
+        """Return the frame id this spec names, or the scene's own id by default."""
+        return self.frame_id if self.frame_id is not None else scene_id
+
     def require_served(self, *, served: bool) -> None:
-        """Refuse an ``owner``-ended frame when the client cannot serve its ends.
+        """Refuse an ``owner``-ended frame when the client has no end handler.
 
         Such a frame's close button could never work and its owed ends would pile
         up, so the show is refused before it is sent.
@@ -75,8 +79,8 @@ class FrameSpec(BaseModel):
         """
         if self.end_action == "owner" and not served:
             msg = (
-                "frame_end_action 'owner' needs a client built with an EndServer: "
-                "pass ends=EndServer(handler) to LuxClient.listener before showing it"
+                "frame_end_action 'owner' needs a client with an end handler: pass "
+                "ends=EndServer(handler) to LuxClient.listener before showing it"
             )
             raise ProgrammerError(msg)
 

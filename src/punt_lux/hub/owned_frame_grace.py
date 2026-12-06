@@ -63,9 +63,14 @@ class OwnedFrameGrace:
                 self._deadlines.arm(frame_id, OWNED_GRACE_SECONDS)
 
     def owner_returned(self, connection_id: ConnectionId) -> None:
-        """Cancel the scheduled removal of every frame ``connection_id`` created."""
+        """Cancel the scheduled removal of every frame ``connection_id`` created.
+
+        A frame whose period already ran out stays scheduled: its owner was gone for
+        the whole period, so a reconnect that beats the sweep by moments must not
+        keep it.
+        """
         prefix = f"{connection_id}{ID_SEPARATOR}"
-        for frame_id in self._deadlines.armed_frames():
+        for frame_id in self._deadlines.armed_frames() - self._deadlines.due_frames():
             if frame_id.startswith(prefix):
                 self._deadlines.disarm(frame_id)
 

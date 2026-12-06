@@ -141,3 +141,14 @@ def test_lease_lapse_schedules_removal_of_owned_frames() -> None:
 
     assert rig.sweep() != frozenset()
     assert not rig.holds_content(_A, "s1")
+
+
+def test_a_reconnect_after_the_period_does_not_revive_an_overdue_frame() -> None:
+    rig = _Rig()
+    _owned_and_left(rig)
+
+    rig.clock.now = _FIVE_MINUTES + 1.0  # overdue, and no sweep has run yet
+    rig.connect(_A)
+
+    assert rig.sweep() != frozenset()
+    assert not rig.holds_content(_A, "s1")

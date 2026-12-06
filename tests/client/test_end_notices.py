@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 from collections.abc import Mapping
 
 from punt_lux.client.end_server import EndServer
@@ -298,3 +299,44 @@ def test_a_listener_with_no_end_handler_still_connects_and_acknowledges_nothing(
     assert connected == ["connect"]
     assert connection.sent == []
     assert not connection.closed
+
+
+def test_a_synchronous_end_handler_runs_off_the_event_loop_thread() -> None:
+    loop_thread = threading.get_ident()
+    ran_on: list[int] = []
+
+    def on_end(_frame_id: str, _generation: FrameGeneration) -> None:
+        ran_on.append(threading.get_ident())
+
+    client = LuxHubClient(
+        "ws://127.0.0.1:0/ws",
+        ClientIdentity(kind="app", name="voxd", repo="/w/vox"),
+        on_callback=lambda _id: None,
+        on_event=lambda _topic, _payload: None,
+        ends=EndServer(on_end),
+    )
+
+    _run(client, _Connection((_owed("terminal", 1),)))
+
+    assert len(ran_on) == 1
+    assert ran_on[0] != loop_thread
+
+
+def test_an_async_end_handler_runs_on_the_event_loop() -> None:
+    loop_thread = threading.get_ident()
+    ran_on: list[int] = []
+
+    async def on_end(_frame_id: str, _generation: FrameGeneration) -> None:
+        ran_on.append(threading.get_ident())
+
+    client = LuxHubClient(
+        "ws://127.0.0.1:0/ws",
+        ClientIdentity(kind="app", name="voxd", repo="/w/vox"),
+        on_callback=lambda _id: None,
+        on_event=lambda _topic, _payload: None,
+        ends=EndServer(on_end),
+    )
+
+    _run(client, _Connection((_owed("terminal", 1),)))
+
+    assert ran_on == [loop_thread]

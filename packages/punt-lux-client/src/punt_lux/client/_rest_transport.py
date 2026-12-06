@@ -74,11 +74,22 @@ if TYPE_CHECKING:
 __all__ = ["_RestTransport"]
 
 
+def _can_end(ends: EndServer | None) -> bool:
+    """Return whether ``ends`` is a server with a handler to end a frame with."""
+    return ends is not None and ends.serves_ends()
+
+
 def _require_served(request: object, ends: EndServer | None) -> None:
-    """Refuse an ``owner``-ended frame when no end server was given to ``listener``."""
+    """Refuse an ``owner``-ended frame when no end handler was given to ``listener``."""
     frame = getattr(request, "frame", None)
     if frame is not None:
-        frame.require_served(served=ends is not None)
+        frame.require_served(served=_can_end(ends))
+
+
+def _note_shown(request: object, result: object, ends: EndServer | None) -> None:
+    """Teach the owner's end server the generation a show returned."""
+    if ends is not None:
+        ends.note_shown(request, result)
 
 
 @final
@@ -190,17 +201,21 @@ class _RestTransport:
 
         Raises:
             ProgrammerError: the scene's frame is ``owner``-ended and this client
-                was built without an end server.
+                was built without an end handler.
         """
         _require_served(request, self._ends)
-        return self._scenes.render(request, scope=scope)
+        shown = self._scenes.render(request, scope=scope)
+        _note_shown(request, shown, self._ends)
+        return shown
 
     def render_table(
         self, request: RenderTableRequest | OpError, *, scope: Scope | None = None
     ) -> SceneShown | OpError:
         """Install a composed table scene through ``PUT /scenes/{scene_id}/table``."""
         _require_served(request, self._ends)
-        return self._scenes.render_table(request, scope=scope)
+        shown = self._scenes.render_table(request, scope=scope)
+        _note_shown(request, shown, self._ends)
+        return shown
 
     def register_callback(
         self, callback_id: str, label: str, frame_id: str | None = None
@@ -233,7 +248,9 @@ class _RestTransport:
     ) -> SceneShown | OpError:
         """Construct a dashboard scene through ``PUT /scenes/{scene_id}/dashboard``."""
         _require_served(request, self._ends)
-        return self._scenes.render_dashboard(request, scope=scope)
+        shown = self._scenes.render_dashboard(request, scope=scope)
+        _note_shown(request, shown, self._ends)
+        return shown
 
     def update(
         self, scene_id: str, request: UpdateRequest | OpError, *, scope: Scope
