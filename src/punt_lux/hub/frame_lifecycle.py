@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING, Protocol, Self, final, runtime_checkable
 from punt_lux.hub.frame_end_outcome import FrameEnded, FrameEndRefused
 from punt_lux.hub.frame_expiry import FrameExpiry
 from punt_lux.hub.owned_frame_grace import OwnedFrameGrace
-from punt_lux.hub.owner_ends import OwnerEnds
+from punt_lux.hub.owner_ends import FrameEndRemove, OwnerEnds
 from punt_lux.kernel.programmer_error import ProgrammerError
 
 if TYPE_CHECKING:
@@ -164,9 +164,9 @@ class FrameLifecycle:
                     "the frame is not endable (end_action none)",
                     tuple(scenes),
                 )
-            asked = self._owner_ends.decide(ending, frame_id, scenes)
-            if asked is not None:
-                return asked
+            decision = self._owner_ends.decide(ending, frame_id, scenes)
+            if not isinstance(decision, FrameEndRemove):
+                return decision
             self._disarm(frame_id)
             return FrameEnded(frame_id, self._tear_down(frame_id))
 

@@ -11,6 +11,7 @@ It holds no lock: ``FrameLifecycle`` calls it under the store lock.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.frame_end_outcome import FrameEndRefused, FrameEndRelayed
@@ -27,7 +28,19 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.model.ids import SceneId
 
-__all__ = ["OwnerEnds"]
+__all__ = ["FrameEndRemove", "OwnerEnds"]
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class FrameEndRemove:
+    """The content is to be removed now: its end needs no owner's answer.
+
+    Either the end action is not ``owner``, or the owner holds no listen leg and is
+    now owed the end. The caller removes the frame and keeps the owed end as recorded.
+    """
+
+    frame_id: str
 
 
 @final
@@ -62,14 +75,15 @@ class OwnerEnds:
 
     def decide(
         self, ending: FrameEnding, frame_id: str, scenes: list[SceneId]
-    ) -> FrameEndRelayed | FrameEndRefused | None:
+    ) -> FrameEndRelayed | FrameEndRefused | FrameEndRemove:
         """Decide what closing ``frame_id`` does when its end action is ``owner``.
 
-        Returns ``None`` when the caller is to remove the content: the end action
-        is not ``owner``, or the owner has no listen leg and is now owed the end.
+        Returns :class:`FrameEndRemove` when the caller is to remove the content: the
+        end action is not ``owner``, or the owner has no listen leg and is now owed
+        the end.
         """
         if ending.end_action != "owner":
-            return None
+            return FrameEndRemove(frame_id)
         owner = ConnectionScopedId.from_composed(frame_id)
         generation = self._generations.current(frame_id)
         if not self._owner_has_leg(owner.connection_id):
