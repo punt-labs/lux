@@ -278,3 +278,23 @@ def test_a_relayed_end_for_a_replaced_generation_runs_no_handler() -> None:
 
     assert events == []
     assert _acks(connection)[0]["kind"] == "reply"
+
+
+def test_a_listener_with_no_end_handler_still_connects_and_acknowledges_nothing() -> (
+    None
+):
+    connected: list[str] = []
+    client = LuxHubClient(
+        "ws://127.0.0.1:0/ws",
+        ClientIdentity(kind="app", name="voxd", repo="/w/vox"),
+        on_callback=lambda _id: None,
+        on_event=lambda _topic, _payload: None,
+        on_connect=lambda: connected.append("connect"),
+    )
+    connection = _Connection((_owed("terminal", 1),))
+
+    _run(client, connection)
+
+    assert connected == ["connect"]
+    assert connection.sent == []
+    assert not connection.closed

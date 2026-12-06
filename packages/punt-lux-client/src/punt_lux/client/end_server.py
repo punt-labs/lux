@@ -162,8 +162,9 @@ class EndServer:
         An end for a generation older than the one the owner holds is acknowledged
         without running the handler: it describes a frame already replaced. With no
         handler, or when the handler raises, nothing is acknowledged and the Hub
-        lists the end again on the next handshake. Returns whether the end is now
-        settled: handled or skipped, and acknowledged.
+        lists the end again on the next handshake. Returns False only when a handler
+        raised: that is a failure the owner retries. A client with no handler warns
+        and leaves the end owed, but is not failing, so it still connects.
         """
         held = self._held.get(frame_id)
         if held is not None and held.supersedes(generation):
@@ -172,7 +173,7 @@ class EndServer:
             logger.warning(
                 "end of %s owed but this client has no end handler", frame_id
             )
-            return False
+            return True
         elif not await _run_handler(self._handler, frame_id, generation):
             return False
         if self._connection is None:
