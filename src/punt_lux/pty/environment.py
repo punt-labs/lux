@@ -4,15 +4,25 @@ from __future__ import annotations
 
 import os
 import pwd
+from collections.abc import Mapping
+from types import MappingProxyType
+
+NO_EXTRA_ENVIRONMENT: Mapping[str, str] = MappingProxyType({})
 
 
 class UserEnvironment:
     """Use the account's HOME/shell, excluding Display-only runtime variables."""
 
     @staticmethod
-    def build() -> dict[str, str]:
+    def build(extra: Mapping[str, str] = NO_EXTRA_ENVIRONMENT) -> dict[str, str]:
+        """Return the child's environment, with ``extra`` set last."""
         entry = pwd.getpwuid(os.getuid())
-        excluded = {"LUX_SOCKET", "TERM_PROGRAM", "TERM_PROGRAM_VERSION"}
+        excluded = {
+            "LUX_SOCKET",
+            "LUX_TERM_SESSION",  # another terminal's id; only ``extra`` may set it
+            "TERM_PROGRAM",
+            "TERM_PROGRAM_VERSION",
+        }
         env = {key: value for key, value in os.environ.items() if key not in excluded}
         env.update(
             HOME=entry.pw_dir,
@@ -22,6 +32,7 @@ class UserEnvironment:
             TERM="xterm-256color",
             COLORTERM="truecolor",
         )
+        env.update(extra)
         return env
 
 

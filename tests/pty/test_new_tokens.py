@@ -24,6 +24,7 @@ from punt_lux.pty.session_refusal import (
     SessionRejectedError,
 )
 from punt_lux.pty.session_roster import SessionRoster
+from punt_lux.pty.session_spec import SessionSpec
 from punt_lux.pty.spawn_failure import ProcessLeftBehindError
 from punt_lux.pty.viewers import ViewerBindings
 from punt_lux.wire.stream.new_request import NewRequest
@@ -89,11 +90,11 @@ class FlakyFactory(FakeFactory):
     def fail_next_fork(self) -> None:
         self._fail_next = True
 
-    def __call__(self, request: NewRequest) -> ProcessPort:
+    def __call__(self, spec: SessionSpec) -> ProcessPort:
         if self._fail_next:
             self._fail_next = False
             raise OSError("fork failed")
-        return super().__call__(request)
+        return super().__call__(spec)
 
 
 def break_session_setup(monkeypatch: MonkeyPatch) -> None:
@@ -285,7 +286,7 @@ def test_a_request_without_a_token_is_never_remembered() -> None:
 class LeftBehindFactory(FlakyFactory):
     """A factory whose fork succeeded and whose own cleanup then failed."""
 
-    def __call__(self, request: NewRequest) -> ProcessPort:
+    def __call__(self, spec: SessionSpec) -> ProcessPort:
         raise ProcessLeftBehindError(
             4242, "cleanup timed out", FakeProcess(pid=4242, refuse_close=True)
         )
@@ -388,13 +389,13 @@ class LeftBehindOnceFactory(FlakyFactory):
         self._stuck = False
         return self
 
-    def __call__(self, request: NewRequest) -> ProcessPort:
+    def __call__(self, spec: SessionSpec) -> ProcessPort:
         if not self._stuck:
             self._stuck = True
             raise ProcessLeftBehindError(
                 4242, "cleanup timed out", FakeProcess(pid=4242, refuse_close=True)
             )
-        return super().__call__(request)
+        return super().__call__(spec)
 
 
 def retry_answer(daemon: Daemon, token: str) -> tuple[str, bool]:

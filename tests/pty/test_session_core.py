@@ -212,7 +212,7 @@ def test_failed_start_and_cleanup_preserve_the_unclaimed_process(
 ) -> None:
     process = FakeProcess(refuse_close=True)
 
-    def start(_request: NewRequest) -> ProcessPort:
+    def start(_spec: SessionSpec) -> ProcessPort:
         return process
 
     def fail(_spec: SessionSpec, _process: ProcessPort) -> Never:

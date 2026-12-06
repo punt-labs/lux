@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from punt_lux.pty.session_refusal import SessionNotFoundError
 
@@ -18,6 +18,8 @@ class SessionSpec:
     Only the login shell, named by the empty launcher, is listed today, so a
     spec for any other launcher cannot exist.
     """
+
+    SESSION_ENVIRONMENT: ClassVar[str] = "LUX_TERM_SESSION"
 
     name: str
     label: str
@@ -34,6 +36,11 @@ class SessionSpec:
     @property
     def rows(self) -> int:
         return self.request.rows
+
+    @property
+    def shell_environment(self) -> dict[str, str]:
+        """Return the variables that tell this session's shell which one it is."""
+        return {self.SESSION_ENVIRONMENT: self.name}
 
     def identity(self) -> dict[str, object]:
         """Return the fields that name this session in a listing."""
