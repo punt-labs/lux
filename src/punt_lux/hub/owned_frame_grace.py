@@ -63,15 +63,10 @@ class OwnedFrameGrace:
                 self._deadlines.arm(frame_id, OWNED_GRACE_SECONDS)
 
     def owner_returned(self, connection_id: ConnectionId) -> None:
-        """Cancel the scheduled removal of every frame ``connection_id`` created.
-
-        A frame whose period has already run out is not spared: the owner came back
-        too late, so it stays armed and the next sweep removes it.
-        """
+        """Cancel the scheduled removal of every frame ``connection_id`` created."""
         prefix = f"{connection_id}{ID_SEPARATOR}"
-        overdue = self._deadlines.due_frames()
         for frame_id in self._deadlines.armed_frames():
-            if frame_id.startswith(prefix) and frame_id not in overdue:
+            if frame_id.startswith(prefix):
                 self._deadlines.disarm(frame_id)
 
     def disarm(self, frame_id: str) -> None:
