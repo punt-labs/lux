@@ -75,10 +75,20 @@ __all__ = ["_RestTransport"]
 
 
 def _require_served(request: object, ends: EndServer | None) -> None:
-    """Refuse an ``owner``-ended frame when no end server was given to ``listener``."""
+    """Refuse an ``owner``-ended frame unless an end server with a handler is set."""
     frame = getattr(request, "frame", None)
     if frame is not None:
-        frame.require_served(served=ends is not None)
+        frame.require_served(served=ends is not None and ends.serves_ends())
+
+
+def _local_frame_id(
+    request: RenderRequest | RenderTableRequest | RenderDashboardRequest,
+) -> str:
+    """Return the frame id the owner knows a show by: its own name, else the scene id."""
+    frame = request.frame
+    if frame is not None and frame.frame_id is not None:
+        return frame.frame_id
+    return request.scene_id
 
 
 @final
@@ -193,14 +203,18 @@ class _RestTransport:
                 was built without an end server.
         """
         _require_served(request, self._ends)
-        return self._scenes.render(request, scope=scope)
+        result = self._scenes.render(request, scope=scope)
+        self._note_shown(request, result)
+        return result
 
     def render_table(
         self, request: RenderTableRequest | OpError, *, scope: Scope | None = None
     ) -> SceneShown | OpError:
         """Install a composed table scene through ``PUT /scenes/{scene_id}/table``."""
         _require_served(request, self._ends)
-        return self._scenes.render_table(request, scope=scope)
+        result = self._scenes.render_table(request, scope=scope)
+        self._note_shown(request, result)
+        return result
 
     def register_callback(
         self, callback_id: str, label: str, frame_id: str | None = None
@@ -233,7 +247,27 @@ class _RestTransport:
     ) -> SceneShown | OpError:
         """Construct a dashboard scene through ``PUT /scenes/{scene_id}/dashboard``."""
         _require_served(request, self._ends)
-        return self._scenes.render_dashboard(request, scope=scope)
+        result = self._scenes.render_dashboard(request, scope=scope)
+        self._note_shown(request, result)
+        return result
+
+    def _note_shown(
+        self,
+        request: RenderRequest | RenderTableRequest | RenderDashboardRequest | OpError,
+        result: SceneShown | OpError,
+    ) -> None:
+        """Record the generation a successful show returned, for its local frame id.
+
+        A failed show records nothing: no frame came of it.
+        """
+        if (
+            self._ends is None
+            or isinstance(request, OpError)
+            or not isinstance(result, SceneShown)
+            or result.frame_generation is None
+        ):
+            return
+        self._ends.note_generation(_local_frame_id(request), result.frame_generation)
 
     def update(
         self, scene_id: str, request: UpdateRequest | OpError, *, scope: Scope

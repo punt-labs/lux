@@ -74,7 +74,8 @@ async def _run_handler(
 ) -> bool:
     """Run the owner's end handler; say whether it ran to completion."""
     try:
-        result = handler(frame_id, generation)
+        # Off the loop: a blocking handler must not stall reads or lease renewals.
+        result = await asyncio.to_thread(handler, frame_id, generation)
         if inspect.isawaitable(result):
             await result
     except ProgrammerError:
@@ -102,6 +103,10 @@ class EndServer:
         self._held = {}
         self._leg = EndLeg(self.serve_request)
         return self
+
+    def serves_ends(self) -> bool:
+        """Return whether this server can run an end: it was built with a handler."""
+        return self._handler is not None
 
     def bind(self, connection: Sender) -> None:
         """Acknowledge and answer on ``connection``; each session binds its own."""
