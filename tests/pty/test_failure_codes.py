@@ -13,6 +13,7 @@ pytest.importorskip("pyghostty")
 from punt_lux.pty.core import SessionCore
 from punt_lux.pty.peer import Peer
 from punt_lux.pty.process_port import ProcessPort
+from punt_lux.pty.session_spec import SessionSpec
 from punt_lux.pty.viewers import ViewerBindings
 from punt_lux.wire.stream.attach import AttachRequest
 from punt_lux.wire.stream.control import ControlCodec, KillRequest
@@ -82,7 +83,7 @@ def test_a_hello_for_other_versions_is_rejected() -> None:
 
 
 def test_a_failed_fork_is_a_fault_that_may_have_executed() -> None:
-    def refuse(_request: NewRequest) -> ProcessPort:
+    def refuse(_spec: SessionSpec) -> ProcessPort:
         raise OSError("fork failed")
 
     reply = failure_of(SessionCore(refuse), NewRequest(2, "x"))
@@ -99,7 +100,7 @@ def test_a_kill_whose_cleanup_fails_after_it_took_effect_is_a_fault() -> None:
 
 
 def test_a_value_error_raised_while_launching_is_a_fault_not_a_bad_request() -> None:
-    def refuse(_request: NewRequest) -> ProcessPort:
+    def refuse(_spec: SessionSpec) -> ProcessPort:
         raise ValueError("setup failed after the fork")
 
     reply = failure_of(SessionCore(refuse), NewRequest(2, "x"))
@@ -131,7 +132,7 @@ def test_a_failure_after_the_fork_is_a_fault_whose_retry_is_refused_anyway(
 def test_an_unexpected_error_reaches_the_caller_as_a_fixed_message_and_the_log_keeps_it(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    def refuse(_request: NewRequest) -> ProcessPort:
+    def refuse(_spec: SessionSpec) -> ProcessPort:
         raise OSError("fork failed in /Users/someone/private/dir")
 
     with caplog.at_level(logging.ERROR, logger="punt_lux.pty.operation_failure"):

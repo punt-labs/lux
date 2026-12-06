@@ -11886,14 +11886,14 @@
     "public_attr_violations": 0.0
   },
   "src/punt_lux/pty/daemon_exchange.py": {
-    "avg_complexity": 2.12,
-    "avg_params": 0.75,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 0.75,
     "max_complexity": 9.0,
+    "avg_complexity": 2.12,
     "module_size": 91.0,
-    "public_attr_violations": 0.0
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/pty/dispatch.py": {
     "avg_complexity": 1.25,
@@ -11922,17 +11922,14 @@
     "public_attr_violations": 0.0
   },
   "src/punt_lux/pty/environment.py": {
-    "avg_complexity": 4.0,
-    "avg_params": 0.0,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 1.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 1.0,
     "max_complexity": 4.0,
-    "method_ratio": 1.0,
-    "module_size": 19.0,
-    "public_attr_violations": 0.0
+    "avg_complexity": 4.0,
+    "module_size": 28.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/pty/fault.py": {
     "avg_complexity": 0.0,
@@ -11961,17 +11958,14 @@
     "public_attr_violations": 0.0
   },
   "src/punt_lux/pty/holder.py": {
-    "avg_complexity": 2.44,
-    "avg_params": 0.88,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 1.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 0.94,
     "max_complexity": 8.0,
-    "method_ratio": 1.0,
-    "module_size": 140.0,
-    "public_attr_violations": 0.0
+    "avg_complexity": 2.44,
+    "module_size": 142.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/pty/input_buffer.py": {
     "avg_complexity": 1.8,
@@ -12186,17 +12180,14 @@
     "public_attr_violations": 0.0
   },
   "src/punt_lux/pty/process_factory.py": {
-    "avg_complexity": 1.0,
-    "avg_params": 1.0,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 1.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 1.0,
     "max_complexity": 1.0,
-    "method_ratio": 1.0,
-    "module_size": 12.0,
-    "public_attr_violations": 0.0
+    "avg_complexity": 1.0,
+    "module_size": 16.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/pty/process_group.py": {
     "avg_complexity": 3.33,
@@ -12251,17 +12242,14 @@
     "public_attr_violations": 0.0
   },
   "src/punt_lux/pty/pty_spawn.py": {
-    "avg_complexity": 2.25,
-    "avg_params": 1.25,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 1.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 1.5,
     "max_complexity": 3.0,
-    "method_ratio": 1.0,
-    "module_size": 42.0,
-    "public_attr_violations": 0.0
+    "avg_complexity": 2.25,
+    "module_size": 45.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/pty/refusal_log.py": {
     "avg_complexity": 2.0,
@@ -12363,17 +12351,14 @@
     "public_attr_violations": 0.0
   },
   "src/punt_lux/pty/session_birth.py": {
-    "avg_complexity": 2.5,
-    "avg_params": 2.5,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 1.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 2.5,
     "max_complexity": 3.0,
-    "method_ratio": 1.0,
+    "avg_complexity": 2.5,
     "module_size": 58.0,
-    "public_attr_violations": 0.0
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/pty/session_ids.py": {
     "avg_complexity": 1.33,
@@ -12451,17 +12436,14 @@
     "public_attr_violations": 0.0
   },
   "src/punt_lux/pty/session_spec.py": {
-    "avg_complexity": 1.25,
-    "avg_params": 0.0,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 0.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 0.0,
     "max_complexity": 2.0,
-    "method_ratio": 1.0,
-    "module_size": 26.0,
-    "public_attr_violations": 0.0
+    "avg_complexity": 1.2,
+    "module_size": 30.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/pty/session_state.py": {
     "avg_complexity": 0.0,

@@ -33,7 +33,7 @@ class SessionBirth:
         still be running.
         """
         try:
-            process = self._factory(spec.request)
+            process = self._factory(spec)
         except ProcessLeftBehindError as left:
             admission.forked(left.pid)
             self._pending.adopt(spec.name, left)
