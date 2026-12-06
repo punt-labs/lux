@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from punt_lux.pty.process_port import ProcessPort
+from punt_lux.pty.session_spec import SessionSpec
 from punt_lux.wire.stream.new_request import NewRequest
 
 
@@ -56,8 +57,8 @@ class FakeFactory:
         self.created: list[FakeProcess] = []
         self.requests: list[NewRequest] = []
 
-    def __call__(self, request: NewRequest) -> ProcessPort:
+    def __call__(self, spec: SessionSpec) -> ProcessPort:
         process = FakeProcess()
         self.created.append(process)
-        self.requests.append(request)
+        self.requests.append(spec.request)
         return process

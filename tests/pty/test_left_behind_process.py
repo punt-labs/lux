@@ -12,6 +12,7 @@ pytest.importorskip("pyghostty")
 from punt_lux.pty.core import SessionCore
 from punt_lux.pty.process_port import ProcessPort
 from punt_lux.pty.session_refusal import SessionError
+from punt_lux.pty.session_spec import SessionSpec
 from punt_lux.pty.spawn_failure import ProcessLeftBehindError
 from punt_lux.wire.stream.new_request import NewRequest
 from tests.pty.fake_process import FakeFactory, FakeProcess
@@ -25,7 +26,7 @@ class LeftBehindFactory:
     def __init__(self) -> None:
         self.process = FakeProcess(pid=4242)
 
-    def __call__(self, request: NewRequest) -> ProcessPort:
+    def __call__(self, spec: SessionSpec) -> ProcessPort:
         raise ProcessLeftBehindError(4242, "cleanup timed out", self.process)
 
 

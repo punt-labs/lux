@@ -16,6 +16,11 @@
   before `on_connect`, and a notice for an earlier generation of a reused frame id
   never ends the frame that replaced it. A scene show now reports its frame's
   generation.
+- Every shell `luxd-pty` starts has `LUX_TERM_SESSION` set to its session id, so a
+  program in a terminal can tell which of several terminals it runs in. Tests
+  replay the terminal model's swap trace (windows of two terminals must not
+  exchange content after a reconnect) and prove a Display reconnect keeps three
+  running terminals attached with their screens intact.
 - Help > Performance opens a window showing how smoothly the Display paints:
   frames per second, frame-time percentiles and slow frames over the last
   minute, with a bar chart of fps per second. It reads the same frame meter as

@@ -40,3 +40,18 @@ def test_terminal_shells_inherit_the_marker(
 ) -> None:
     monkeypatch.setenv(TERMINAL_MARKER_ENVIRONMENT, "1")
     assert user_environment()[TERMINAL_MARKER_ENVIRONMENT] == "1"
+
+
+def test_a_terminal_id_inherited_from_the_daemons_environment_is_not_passed_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LUX_TERM_SESSION", "t-another-terminal")
+    assert "LUX_TERM_SESSION" not in user_environment()
+
+
+def test_an_explicit_session_id_still_reaches_the_shell(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LUX_TERM_SESSION", "t-another-terminal")
+    env = user_environment({"LUX_TERM_SESSION": "t-own"})
+    assert env["LUX_TERM_SESSION"] == "t-own"
