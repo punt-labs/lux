@@ -9,12 +9,12 @@ check_model() {
     model=$staged
   fi
   local log="$LOG_DIR/$label.log"
-  local args=("$model" -model_check -v -p DEFAULT_SETSIZE 2 -p MAXINT "$maxint")
+  local args=("${model##*/}" -model_check -v -p DEFAULT_SETSIZE 2 -p MAXINT "$maxint")
   args+=(-p TIME_OUT 60000)
   if [[ -n "$goal" ]]; then
     args+=(-nodead -goal "$goal")
   fi
-  "$PROBCLI" "${args[@]}" > "$log" 2>&1 || fail "$label ProB" "$log"
+  (cd "${model%/*}" && "$PROBCLI" "${args[@]}") > "$log" 2>&1 || fail "$label ProB" "$log"
   local errors
   errors="$(sed -nE \
     -e 's/.*[Tt]otal[[:space:]]+[Ee]rrors[[:space:]]*:[[:space:]]*([0-9]+)([[:space:]]*,.*|[[:space:]]*)$/\1/p' \

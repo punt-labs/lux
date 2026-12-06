@@ -73,7 +73,8 @@ variant end-writes-visibility
 for model in "$MODEL" "$LOG_DIR"/*.tex; do
   label="$(basename "$model" .tex)"
   log="$LOG_DIR/$label-fuzz.log"
-  "$FUZZ" -t "$model" > "$log" 2>&1 || fail "$label fuzz" "$log"
+  # fuzz -t traps on a long absolute path: run it beside the model by basename.
+  (cd "${model%/*}" && "$FUZZ" -t "${model##*/}") > "$log" 2>&1 || fail "$label fuzz" "$log"
   echo "PASS: $label fuzz"
 done
 
@@ -118,7 +119,7 @@ replay() {
     local step
     for step in "$@"; do echo "$step"; done
   } > "$dir/m.trace"
-  "$PROBCLI" "$dir/m.tex" -t -p DEFAULT_SETSIZE 2 > "$dir/replay.log" 2>&1 || fail "replay $name ProB" "$dir/replay.log"
+  (cd "$dir" && "$PROBCLI" m.tex -t -p DEFAULT_SETSIZE 2) > "$dir/replay.log" 2>&1 || fail "replay $name ProB" "$dir/replay.log"
   if [[ "$expected" == replays ]]; then
     grep -q 'Trace checking successful' "$dir/replay.log" || fail "replay $name should replay" "$dir/replay.log"
   else
