@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Self, final
+from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.hub.client_calls import ClientCalls
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_store_factory import HubStoreFactory
@@ -18,6 +19,10 @@ from punt_lux.wire.model.ids import SceneId
 from punt_lux.wire.operations import RenderRequest, Scope
 from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.scene_results import SceneShown
+
+if TYPE_CHECKING:
+    from punt_lux.hub.call_entry import SessionTicket
+    from punt_lux.hub.client_calls import PendingCall
 
 __all__ = ["Leg", "Rig"]
 
@@ -46,8 +51,29 @@ class _Clock:
 
 
 class Leg:
+    """A leg that holds the slot and carries typed requests, like a real listen leg."""
+
+    _calls: ClientCalls
+    _ticket: SessionTicket
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self._calls = ClientCalls(boot="rig")
+        self._ticket = self._calls.open_session()
+        return self
+
     def wake(self) -> None:
         """Occupies the slot only."""
+
+    def relay(
+        self, service: str, operation: str, payload: dict[str, object]
+    ) -> PendingCall:
+        """Enter the request in this leg's own call table."""
+        return self._calls.enter(self._ticket, service, operation, payload)
+
+    def end_calls(self) -> None:
+        """Resolve every call pending on this leg as lost."""
+        self._calls.end_session(self._ticket)
 
 
 def identity(program: str) -> ClientIdentity:

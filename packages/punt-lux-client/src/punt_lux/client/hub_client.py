@@ -89,14 +89,12 @@ class LuxHubClient:
     _on_connect: ConnectHandler | None
     _requests: RequestServer
     _ends: EndServer
-    _end_requests: RequestServer
     _renew_interval: float
     _topics: set[str]
     _stopped: asyncio.Event
     _connection_id: str
     __slots__ = (
         "_connection_id",
-        "_end_requests",
         "_ends",
         "_headers",
         "_on_callback",
@@ -137,7 +135,6 @@ class LuxHubClient:
         self._on_connect = on_connect
         self._requests = RequestServer(on_request)
         self._ends = EndServer(None) if ends is None else ends
-        self._end_requests = RequestServer(self._ends.serve_request)
         self._renew_interval = renew_interval
         self._topics = set()
         self._stopped = asyncio.Event()
@@ -264,17 +261,26 @@ class LuxHubClient:
         self._ends.bind(connection)
         # Owed ends run before on_connect: an owner restoring its content on
         # reconnect must already know which frames the user ended.
-        await self._ends.handle_all(ready.owed_ends)
+        handled = [
+            await self._ends.handle(e.frame_id, e.generation) for e in ready.owed_ends
+        ]
+        if not all(handled):
+            # The owner must not restore anything yet. Leave the leg first, so the
+            # Hub does not treat the owner as connected while it waits.
+            logger.error("an owed end was not handled; leaving the leg to retry")
+            await connection.close()
+            await self._backoff(self._ends.retry_delay())
+            return
+        self._ends.settled()
         await self._fire_on_connect()
         renew = asyncio.create_task(self._renew_loop(connection))
         try:
             self._requests.bind(connection)
-            self._end_requests.bind(connection)
             async for raw in connection:
                 await self._dispatch(raw)
         finally:
             self._requests.cancel_all()
-            self._end_requests.cancel_all()
+            self._ends.cancel_all()
             renew.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await renew
@@ -329,9 +335,7 @@ class LuxHubClient:
         elif isinstance(frame, EventFrame):
             await self._await_maybe(self._on_event(frame.topic, frame.payload))
         elif isinstance(frame, RequestFrame):
-            served = (
-                self._end_requests if frame.service == END_SERVICE else self._requests
-            )
+            served = self._ends if frame.service == END_SERVICE else self._requests
             served.start(frame)
 
     async def _renew_loop(self, connection: ClientConnection) -> None:

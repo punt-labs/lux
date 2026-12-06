@@ -77,7 +77,7 @@ class HubInteractionDispatch:
         frames = hub_display.frames
         frames.end_frame(frame_id, SceneId(msg.scene_id)).carry_out(
             hub_replicator,
-            OwnerEndRelay(OwnerLegs(hub_clients), frames),
+            OwnerEndRelay(OwnerLegs(hub_clients), frames, hub_replicator),
         )
 
     @staticmethod

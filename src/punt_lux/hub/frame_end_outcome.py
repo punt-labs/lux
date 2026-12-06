@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Protocol, final
 
 if TYPE_CHECKING:
     from punt_lux.kernel.connection_id import ConnectionId
+    from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.model.ids import SceneId
 
 logger = logging.getLogger(__name__)
@@ -96,7 +97,7 @@ class FrameEndRelayed:
     frame_id: str
     owner: ConnectionId
     owner_frame: str
-    generation: int
+    generation: FrameGeneration
 
     def carry_out(self, marks: SceneMarker, owner: OwnerAsker) -> None:
         """Ask the owner; the Display is redrawn when the owner clears the scenes."""

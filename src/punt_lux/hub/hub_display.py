@@ -65,6 +65,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.owner_tracker import OwnerTracker
     from punt_lux.hub.quarantine_record import QuarantineRecord
     from punt_lux.hub.store_lock import StoreGuard, StoreLock
+    from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.model.scene_presentation import ScenePresentation
     from punt_lux.wire.model.scope import Scope
 
@@ -354,7 +355,7 @@ class HubDisplay:
         presentation: ScenePresentation,
         *,
         ttl_seconds: float | None = None,
-    ) -> int:
+    ) -> FrameGeneration:
         """Replace a scene's roots and show it into its frame with a TTL.
 
         Returns the frame's generation: a show into a frame that holds no content

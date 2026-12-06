@@ -74,6 +74,13 @@ if TYPE_CHECKING:
 __all__ = ["_RestTransport"]
 
 
+def _require_served(request: object, ends: EndServer | None) -> None:
+    """Refuse an ``owner``-ended frame when no end server was given to ``listener``."""
+    frame = getattr(request, "frame", None)
+    if frame is not None:
+        frame.require_served(served=ends is not None)
+
+
 @final
 class _RestTransport:
     """The REST transport :class:`~punt_lux.client.facade.LuxClient` composes.
@@ -91,7 +98,15 @@ class _RestTransport:
     _headers: dict[str, str]
     _scenes: _SceneRestOps
     _display: _DisplayRestOps
-    __slots__ = ("_display", "_headers", "_identity", "_scenes", "_transport")
+    _ends: EndServer | None
+    __slots__ = (
+        "_display",
+        "_ends",
+        "_headers",
+        "_identity",
+        "_scenes",
+        "_transport",
+    )
 
     def __new__(cls, transport: HttpTransport, identity: ClientIdentity) -> Self:
         self = super().__new__(cls)
@@ -100,6 +115,7 @@ class _RestTransport:
         self._headers = ClientHeaders.to_wire(identity)
         self._scenes = _SceneRestOps(transport, self._headers)
         self._display = _DisplayRestOps(transport, self._headers)
+        self._ends = None
         return self
 
     @property
@@ -153,13 +169,15 @@ class _RestTransport:
         callbacks after every handshake -- reconnect restores subscriptions
         but not lease-expired callbacks.
         """
+        if ends is not None:
+            self._ends = ends
         return LuxHubClient.connect(
             self._identity,
             on_callback=on_callback,
             on_event=on_event,
             on_connect=on_connect,
             on_request=on_request,
-            ends=ends,
+            ends=self._ends,
         )
 
     def render(
@@ -169,13 +187,19 @@ class _RestTransport:
 
         ``scope`` satisfies :class:`~punt_lux.wire.ops.SceneOps`'s call
         signature -- unused over REST, which composes scope from headers.
+
+        Raises:
+            ProgrammerError: the scene's frame is ``owner``-ended and this client
+                was built without an end server.
         """
+        _require_served(request, self._ends)
         return self._scenes.render(request, scope=scope)
 
     def render_table(
         self, request: RenderTableRequest | OpError, *, scope: Scope | None = None
     ) -> SceneShown | OpError:
         """Install a composed table scene through ``PUT /scenes/{scene_id}/table``."""
+        _require_served(request, self._ends)
         return self._scenes.render_table(request, scope=scope)
 
     def register_callback(
@@ -208,6 +232,7 @@ class _RestTransport:
         self, request: RenderDashboardRequest | OpError, *, scope: Scope
     ) -> SceneShown | OpError:
         """Construct a dashboard scene through ``PUT /scenes/{scene_id}/dashboard``."""
+        _require_served(request, self._ends)
         return self._scenes.render_dashboard(request, scope=scope)
 
     def update(

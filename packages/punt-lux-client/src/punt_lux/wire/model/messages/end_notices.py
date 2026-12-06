@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from punt_lux.wire.model.frame_generation import FrameGeneration
+
 __all__ = ["AckEndFrame", "OwedEnd"]
 
 
@@ -20,7 +22,7 @@ class OwedEnd(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     frame_id: str
-    generation: int
+    generation: FrameGeneration
 
 
 class AckEndFrame(BaseModel):
@@ -30,4 +32,4 @@ class AckEndFrame(BaseModel):
 
     kind: Literal["end_ack"] = "end_ack"
     frame_id: str
-    generation: int
+    generation: FrameGeneration

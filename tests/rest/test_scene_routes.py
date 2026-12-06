@@ -53,7 +53,8 @@ def test_render_installs_a_scene() -> None:
     client = make_client()
     resp = _render(client)
     assert resp.status_code == 200
-    assert resp.json() == {"kind": "ok", "scene_id": "s1", "frame_generation": 1}
+    assert resp.json()["scene_id"] == "s1"
+    assert resp.json()["frame_generation"]["serial"] == 1
 
 
 def test_render_rejects_a_body_scene_id_that_differs_from_the_path() -> None:
@@ -112,7 +113,11 @@ def test_update_applies_a_patch() -> None:
         "/scenes/s1", json={"patches": [{"id": "hdr", "set": {"open": True}}]}
     )
     assert resp.status_code == 200
-    assert resp.json() == {"kind": "ok", "scene_id": "s1", "frame_generation": 0}
+    assert resp.json() == {
+        "kind": "ok",
+        "scene_id": "s1",
+        "frame_generation": None,
+    }
 
 
 def test_update_of_an_unknown_element_is_409() -> None:

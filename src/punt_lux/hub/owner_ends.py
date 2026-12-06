@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model.frame_ending import FrameEnding
+    from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.model.ids import SceneId
 
 __all__ = ["OwnerEnds"]
@@ -47,7 +48,9 @@ class OwnerEnds:
         self._owner_has_leg = owner_has_leg
         return self
 
-    def generation_of_show(self, frame_id: str, *, holds_content: bool) -> int:
+    def generation_of_show(
+        self, frame_id: str, *, holds_content: bool
+    ) -> FrameGeneration:
         """Return the generation a show into ``frame_id`` belongs to.
 
         A frame holding content keeps its generation; a show into one that holds
@@ -83,6 +86,20 @@ class OwnerEnds:
         return FrameEndRelayed(
             frame_id, owner.connection_id, owner.local_id, generation
         )
+
+    def owe_lost(self, request: FrameEndRelayed) -> bool:
+        """Owe the end to an owner that left before answering; say whether it is owed.
+
+        Nothing is owed when the frame was shown again since the request: the end
+        describes a frame that no longer exists.
+        """
+        if self._generations.current(request.frame_id) != request.generation:
+            return False
+        self._owed.owe(
+            request.owner,
+            OwedEnd(frame_id=request.owner_frame, generation=request.generation),
+        )
+        return True
 
     def answered(self, frame_id: str) -> None:
         """Free ``frame_id`` to be asked again: its owner answered or failed."""

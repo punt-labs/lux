@@ -2,20 +2,32 @@
 
 The handler runs before the owner restores anything, the Hub is told only after
 the handler returned, and a replayed notice never ends a frame of a later
-generation.
+generation of the same Hub boot.
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import Mapping
 
 from punt_lux.client.end_server import EndServer
 from punt_lux.client.hub_client import LuxHubClient
 from punt_lux.wire.model.client_identity import ClientIdentity
+from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.messages.end_notices import OwedEnd
 from punt_lux.wire.model.messages.listen import ReadyFrame
 from punt_lux.wire.model.messages.relay_frames import RequestFrame
+
+_BOOT = "boot-a"
+
+
+def _gen(serial: int, boot: str = _BOOT) -> FrameGeneration:
+    return FrameGeneration(boot=boot, serial=serial)
+
+
+def _owed(frame_id: str, serial: int, boot: str = _BOOT) -> OwedEnd:
+    return OwedEnd(frame_id=frame_id, generation=_gen(serial, boot))
 
 
 class _Connection:
@@ -25,6 +37,10 @@ class _Connection:
         self._owed = owed
         self._live = list(live)
         self.sent: list[str] = []
+        self.closed = False
+
+    async def close(self) -> None:
+        self.closed = True
 
     async def recv(self) -> str:
         return ReadyFrame(connection_id="c", owed_ends=self._owed).model_dump_json()
@@ -44,12 +60,12 @@ class _Connection:
 def _client(
     events: list[str],
     *,
-    held: dict[str, int] | None = None,
+    held: dict[str, FrameGeneration] | None = None,
     on_connect: bool = False,
     fail: bool = False,
 ) -> LuxHubClient:
-    def on_end(frame_id: str, generation: int) -> None:
-        events.append(f"end:{frame_id}:{generation}")
+    def on_end(frame_id: str, generation: FrameGeneration) -> None:
+        events.append(f"end:{frame_id}:{generation.serial}")
         if fail:
             raise RuntimeError("handler failed")
 
@@ -74,23 +90,21 @@ def _run(client: LuxHubClient, connection: _Connection) -> None:
 
 
 def _acks(connection: _Connection) -> list[Mapping[str, object]]:
-    import json
-
     return [json.loads(text) for text in connection.sent]
 
 
 def test_owner_end_handler_acts_on_notice_it_holds_no_later_generation_for() -> None:
     events: list[str] = []
-    connection = _Connection((OwedEnd(frame_id="terminal", generation=2),))
+    connection = _Connection((_owed("terminal", 2),))
 
-    _run(_client(events, held={"terminal": 2}), connection)
+    _run(_client(events, held={"terminal": _gen(2)}), connection)
 
     assert events == ["end:terminal:2"]
 
 
 def test_restarted_owner_with_no_generation_acts_on_notice() -> None:
     events: list[str] = []
-    connection = _Connection((OwedEnd(frame_id="terminal", generation=7),))
+    connection = _Connection((_owed("terminal", 7),))
 
     _run(_client(events), connection)
 
@@ -99,19 +113,30 @@ def test_restarted_owner_with_no_generation_acts_on_notice() -> None:
 
 def test_replayed_notice_never_ends_a_later_generation_of_a_reused_frame_id() -> None:
     events: list[str] = []
-    connection = _Connection((OwedEnd(frame_id="terminal", generation=1),))
+    connection = _Connection((_owed("terminal", 1),))
 
-    _run(_client(events, held={"terminal": 2}), connection)
+    _run(_client(events, held={"terminal": _gen(2)}), connection)
 
     assert events == []
-    assert [a["generation"] for a in _acks(connection)] == [1]
+    assert [a["generation"] for a in _acks(connection)] == [
+        {"boot": _BOOT, "serial": 1}
+    ]
+
+
+def test_a_notice_from_a_restarted_hub_is_acted_on_though_the_serial_is_lower() -> None:
+    events: list[str] = []
+    connection = _Connection((_owed("terminal", 1, boot="boot-b"),))
+
+    _run(_client(events, held={"terminal": _gen(5)}), connection)
+
+    assert events == ["end:terminal:1"]
 
 
 def test_client_acknowledges_after_handler_returns() -> None:
-    connection = _Connection((OwedEnd(frame_id="terminal", generation=1),))
+    connection = _Connection((_owed("terminal", 1),))
     sent_when_handled: list[int] = []
 
-    def on_end(_frame_id: str, _generation: int) -> None:
+    def on_end(_frame_id: str, _generation: FrameGeneration) -> None:
         sent_when_handled.append(len(connection.sent))
 
     client = LuxHubClient(
@@ -126,28 +151,28 @@ def test_client_acknowledges_after_handler_returns() -> None:
 
     assert sent_when_handled == [0]
     assert _acks(connection) == [
-        {"kind": "end_ack", "frame_id": "terminal", "generation": 1}
+        {
+            "kind": "end_ack",
+            "frame_id": "terminal",
+            "generation": {"boot": _BOOT, "serial": 1},
+        }
     ]
 
 
 def test_a_failing_handler_is_not_acknowledged_so_the_hub_lists_it_again() -> None:
     events: list[str] = []
-    connection = _Connection((OwedEnd(frame_id="terminal", generation=1),))
+    connection = _Connection((_owed("terminal", 1),))
 
     _run(_client(events, fail=True), connection)
 
     assert events == ["end:terminal:1"]
     assert connection.sent == []
+    assert connection.closed
 
 
 def test_on_connect_runs_after_every_owed_end_handler() -> None:
     events: list[str] = []
-    connection = _Connection(
-        (
-            OwedEnd(frame_id="one", generation=1),
-            OwedEnd(frame_id="two", generation=3),
-        )
-    )
+    connection = _Connection((_owed("one", 1), _owed("two", 3)))
 
     _run(_client(events, on_connect=True), connection)
 
@@ -155,14 +180,10 @@ def test_on_connect_runs_after_every_owed_end_handler() -> None:
 
 
 def test_owner_does_not_restore_frame_whose_notice_is_unhandled() -> None:
-    ended: set[str] = set()
     restored: list[str] = []
 
-    def on_end(frame_id: str, _generation: int) -> None:
-        ended.add(frame_id)
-
-    def restore() -> None:
-        restored.extend(f for f in ("terminal", "music") if f not in ended)
+    def on_end(_frame_id: str, _generation: FrameGeneration) -> None:
+        raise RuntimeError("handler failed")
 
     client = LuxHubClient(
         "ws://127.0.0.1:0/ws",
@@ -170,20 +191,49 @@ def test_owner_does_not_restore_frame_whose_notice_is_unhandled() -> None:
         on_callback=lambda _id: None,
         on_event=lambda _topic, _payload: None,
         ends=EndServer(on_end),
-        on_connect=restore,
+        on_connect=lambda: restored.append("restore"),
     )
 
-    _run(client, _Connection((OwedEnd(frame_id="terminal", generation=1),)))
+    connection = _Connection((_owed("terminal", 1),))
 
-    assert restored == ["music"]
+    _run(client, connection)
+
+    assert restored == []
+    assert connection.closed
 
 
-def _end_request(generation: int) -> str:
+def test_the_other_owed_ends_still_run_when_one_handler_fails() -> None:
+    events: list[str] = []
+
+    def on_end(frame_id: str, _generation: FrameGeneration) -> None:
+        events.append(frame_id)
+        if frame_id == "one":
+            raise RuntimeError("handler failed")
+
+    client = LuxHubClient(
+        "ws://127.0.0.1:0/ws",
+        ClientIdentity(kind="app", name="voxd", repo="/w/vox"),
+        on_callback=lambda _id: None,
+        on_event=lambda _topic, _payload: None,
+        ends=EndServer(on_end),
+    )
+    connection = _Connection((_owed("one", 1), _owed("two", 1)))
+
+    _run(client, connection)
+
+    assert events == ["one", "two"]
+    assert [a["frame_id"] for a in _acks(connection)] == ["two"]
+
+
+def _end_request(serial: int, boot: str = _BOOT) -> str:
     return RequestFrame(
         request_id="c1.1",
         service="frame",
         operation="end",
-        payload={"frame_id": "board", "generation": generation},
+        payload={
+            "frame_id": "board",
+            "generation": {"boot": boot, "serial": serial},
+        },
     ).model_dump_json()
 
 
@@ -224,7 +274,7 @@ def test_a_relayed_end_for_a_replaced_generation_runs_no_handler() -> None:
     events: list[str] = []
     connection = _Answering((), (_end_request(1),))
 
-    _run(_client(events, held={"board": 2}), connection)
+    _run(_client(events, held={"board": _gen(2)}), connection)
 
     assert events == []
     assert _acks(connection)[0]["kind"] == "reply"

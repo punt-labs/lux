@@ -155,7 +155,8 @@ class LuxClient:
         registered; without it every relayed request is refused ``not_found``.
         ``ends`` serves the ends of frames this client declared ``owner``: it runs
         the owner's idempotent end handler and holds the generations the owner's
-        shows returned (``EndServer.note_generation``).
+        shows returned (``EndServer.note_generation``). A client with no ``ends``
+        refuses to show an ``owner``-ended frame.
         """
         return self._transport.listener(
             on_callback=on_callback,

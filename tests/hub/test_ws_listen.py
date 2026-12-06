@@ -133,6 +133,7 @@ class _Wiring:
 def _wired(
     clock: Callable[[], float] = time.monotonic,
     call_clock: Callable[[], float] = time.monotonic,
+    call_deadline_s: float = ClientCalls.DEADLINE_S,
 ) -> _Wiring:
     hub = Hub()
     factory = HubStoreFactory(clock=clock, hub=hub)
@@ -143,7 +144,7 @@ def _wired(
     menus = _MenuFlag()
     lifecycle.present_as(menus, MarkMenusSink(menus))
     app = FastAPI()
-    calls = ClientCalls(boot="t", clock=call_clock)
+    calls = ClientCalls(boot="t", clock=call_clock, deadline_s=call_deadline_s)
     HubListenTransport(hub, lifecycle, router, calls).mount(app)
     return _Wiring(
         TestClient(app), hub, clients, display, router, menus, lifecycle, calls

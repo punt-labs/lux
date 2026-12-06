@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.frame_ending import (
     EndAction,
     EndingPairingError,
@@ -62,6 +63,22 @@ class FrameSpec(BaseModel):
     def ending(self) -> FrameEnding:
         """Return the declared lifetime and close-button action as one value."""
         return FrameEnding(lifetime=self.lifetime, end_action=self.end_action)
+
+    def require_served(self, *, served: bool) -> None:
+        """Refuse an ``owner``-ended frame when the client cannot serve its ends.
+
+        Such a frame's close button could never work and its owed ends would pile
+        up, so the show is refused before it is sent.
+
+        Raises:
+            ProgrammerError: the end action is ``owner`` and ``served`` is False.
+        """
+        if self.end_action == "owner" and not served:
+            msg = (
+                "frame_end_action 'owner' needs a client built with an EndServer: "
+                "pass ends=EndServer(handler) to LuxClient.listener before showing it"
+            )
+            raise ProgrammerError(msg)
 
     @classmethod
     def declaring(

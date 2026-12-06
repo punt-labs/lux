@@ -34,10 +34,11 @@ from punt_lux.kernel.programmer_error import ProgrammerError
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from punt_lux.hub.frame_end_outcome import FrameEndOutcome
+    from punt_lux.hub.frame_end_outcome import FrameEndOutcome, FrameEndRelayed
     from punt_lux.hub.scene_presentation import ScenePresentationRegistry
     from punt_lux.hub.store_lock import StoreLock
     from punt_lux.wire.model import ConnectionId, SceneId
+    from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.model.messages.end_notices import OwedEnd
     from punt_lux.wire.model.scene_presentation import ScenePresentation
 
@@ -169,7 +170,7 @@ class FrameLifecycle:
             self._disarm(frame_id)
             return FrameEnded(frame_id, self._tear_down(frame_id))
 
-    def open_frame(self, frame_id: str) -> int:
+    def open_frame(self, frame_id: str) -> FrameGeneration:
         """Return the generation a show into ``frame_id`` belongs to.
 
         A frame holding content keeps its generation; a show into one that holds
@@ -308,6 +309,19 @@ class FrameLifecycle:
         """Free ``frame_id`` to be asked again once its owner answered or failed."""
         with self._lock.write():
             self._owner_ends.answered(frame_id)
+
+    def owner_lost(self, request: FrameEndRelayed) -> frozenset[SceneId]:
+        """Remove the frame of an owner that left unanswered; return its scenes.
+
+        The end is owed to the owner as for one that was never connected. A frame
+        shown again since the request is left alone.
+        """
+        with self._lock.write():
+            self._owner_ends.answered(request.frame_id)
+            if not self._owner_ends.owe_lost(request):
+                return frozenset()
+            self._disarm(request.frame_id)
+            return self._tear_down(request.frame_id)
 
     def _disarm(self, frame_id: str) -> None:
         """Drop both of ``frame_id``'s deadlines: its TTL and its owner's grace."""
