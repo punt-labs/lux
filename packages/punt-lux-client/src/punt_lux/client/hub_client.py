@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Self, final
 
 import websockets
 
+from punt_lux.client.end_server import END_SERVICE, EndServer
 from punt_lux.client.request_server import RequestHandler, RequestServer
 from punt_lux.client.rest_transport import HubUnavailableError
 from punt_lux.kernel.hub_paths import HubPaths
@@ -53,7 +54,12 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["CallbackHandler", "ConnectHandler", "EventHandler", "LuxHubClient"]
+__all__ = [
+    "CallbackHandler",
+    "ConnectHandler",
+    "EventHandler",
+    "LuxHubClient",
+]
 
 type CallbackHandler = Callable[[str], Awaitable[None] | None]
 """Handle a menu click by callback ID, synchronously or as a coroutine."""
@@ -82,12 +88,16 @@ class LuxHubClient:
     # A receive-only client can rely on topic re-subscription.
     _on_connect: ConnectHandler | None
     _requests: RequestServer
+    _ends: EndServer
+    _end_requests: RequestServer
     _renew_interval: float
     _topics: set[str]
     _stopped: asyncio.Event
     _connection_id: str
     __slots__ = (
         "_connection_id",
+        "_end_requests",
+        "_ends",
         "_headers",
         "_on_callback",
         "_on_connect",
@@ -109,6 +119,7 @@ class LuxHubClient:
         on_event: EventHandler,
         on_connect: ConnectHandler | None = None,
         on_request: RequestHandler | None = None,
+        ends: EndServer | None = None,
         renew_interval: float = _RENEW_INTERVAL_SECONDS,
         reresolve: bool = False,
     ) -> Self:
@@ -125,6 +136,8 @@ class LuxHubClient:
         self._on_event = on_event
         self._on_connect = on_connect
         self._requests = RequestServer(on_request)
+        self._ends = EndServer(None) if ends is None else ends
+        self._end_requests = RequestServer(self._ends.serve_request)
         self._renew_interval = renew_interval
         self._topics = set()
         self._stopped = asyncio.Event()
@@ -140,6 +153,7 @@ class LuxHubClient:
         on_event: EventHandler,
         on_connect: ConnectHandler | None = None,
         on_request: RequestHandler | None = None,
+        ends: EndServer | None = None,
         renew_interval: float = _RENEW_INTERVAL_SECONDS,
     ) -> Self:
         """Build a client for ``identity``, resolving luxd's port, or raise if down.
@@ -161,6 +175,7 @@ class LuxHubClient:
             on_event=on_event,
             on_connect=on_connect,
             on_request=on_request,
+            ends=ends,
             renew_interval=renew_interval,
             reresolve=True,
         )
@@ -240,19 +255,26 @@ class LuxHubClient:
 
     async def _run_session(self, connection: ClientConnection) -> None:
         """Read the handshake, subscribe, re-register, then dispatch frames."""
-        self._connection_id = self._ready(await connection.recv())
+        ready = self._parse_ready(await connection.recv())
+        self._connection_id = ready.connection_id
         if self._topics:
             await connection.send(
                 SubscribeFrame(topics=tuple(sorted(self._topics))).model_dump_json()
             )
+        self._ends.bind(connection)
+        # Owed ends run before on_connect: an owner restoring its content on
+        # reconnect must already know which frames the user ended.
+        await self._ends.handle_all(ready.owed_ends)
         await self._fire_on_connect()
         renew = asyncio.create_task(self._renew_loop(connection))
         try:
             self._requests.bind(connection)
+            self._end_requests.bind(connection)
             async for raw in connection:
                 await self._dispatch(raw)
         finally:
             self._requests.cancel_all()
+            self._end_requests.cancel_all()
             renew.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await renew
@@ -282,7 +304,12 @@ class LuxHubClient:
 
     @staticmethod
     def _ready(raw: str | bytes) -> str:
-        """Read the handshake frame and return the bound connection id, or raise.
+        """Read the handshake frame and return the bound connection id, or raise."""
+        return LuxHubClient._parse_ready(raw).connection_id
+
+    @staticmethod
+    def _parse_ready(raw: str | bytes) -> ReadyFrame:
+        """Read the handshake frame, or raise.
 
         The first frame is the Hub's :class:`ReadyFrame`; anything else means the
         server did not open the session as promised, which is a protocol fault, not
@@ -292,7 +319,7 @@ class LuxHubClient:
         if not isinstance(frame, ReadyFrame):
             msg = f"expected a ready handshake, got {frame.kind!r}"
             raise ValueError(msg)
-        return frame.connection_id
+        return frame
 
     async def _dispatch(self, raw: str | bytes) -> None:
         """Route one server frame to its handler; a stray ready frame is ignored."""
@@ -302,7 +329,10 @@ class LuxHubClient:
         elif isinstance(frame, EventFrame):
             await self._await_maybe(self._on_event(frame.topic, frame.payload))
         elif isinstance(frame, RequestFrame):
-            self._requests.start(frame)
+            served = (
+                self._end_requests if frame.service == END_SERVICE else self._requests
+            )
+            served.start(frame)
 
     async def _renew_loop(self, connection: ClientConnection) -> None:
         """Send a keepalive each interval so a quiet app's lease never lapses."""

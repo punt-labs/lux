@@ -17,6 +17,7 @@ from punt_lux.hub.callback_ports import CallProvider
 from punt_lux.hub.menu_presence import MenuPresence
 from punt_lux.hub.owner_presence_port import NoOwnedFrames
 from punt_lux.hub.service_directory import ServiceDirectory
+from punt_lux.wire.model.messages.end_notices import OwedEnd
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -42,6 +43,7 @@ if TYPE_CHECKING:
     from punt_lux.kernel.client_host import ClientHost
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model.client_identity import ClientIdentity
+    from punt_lux.wire.model.messages.end_notices import AckEndFrame
     from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.model.session_callback import SessionCallback
 
@@ -105,6 +107,17 @@ class ClientLifecycle:
         """Wire the frame store told when an owner's leg goes or returns."""
         with self._lock.write():
             self._frames = frames
+
+    def owed_ends(self, connection_id: ConnectionId) -> tuple[OwedEnd, ...]:
+        """Return every end the connection's owner has not acknowledged."""
+        with self._lock.read():
+            return self._frames.owed_ends(connection_id)
+
+    def apply_ack(self, connection_id: ConnectionId, ack: AckEndFrame) -> None:
+        """Forget the end ``ack`` names: the connection's end handler ran for it."""
+        end = OwedEnd(frame_id=ack.frame_id, generation=ack.generation)
+        with self._lock.write():
+            self._frames.acknowledge_end(connection_id, end)
 
     def arrive(self, connection_id: ConnectionId, host: ClientHost) -> None:
         """Record the connection's own arrival, and the host it came from."""

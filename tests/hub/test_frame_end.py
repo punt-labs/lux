@@ -226,31 +226,6 @@ def test_a_dropped_frame_end_warns_with_frame_and_reason(
     assert "not endable" in warning.getMessage()
 
 
-def test_an_owner_frame_end_logs_that_hub_remove_ran(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    factory = HubStoreFactory()
-    store = factory.display
-    factory.lifecycle.attach(
-        _OWNER, ClientIdentity(kind="app", name="owner"), _Leg(), UNOBSERVED
-    )
-    _show(
-        store, "s1", {"frame_id": "board", "lifetime": "owned", "end_action": "owner"}
-    )
-    _isolate(monkeypatch, store)
-    scene = SceneId(_scoped("s1"))
-
-    with caplog.at_level(logging.INFO):
-        _end(_scoped("board"), scene)
-
-    assert store.scene_roots(scene) == []
-    assert any(
-        "declared action was owner" in r.getMessage()
-        and _scoped("board") in r.getMessage()
-        for r in caplog.records
-    )
-
-
 class _Leg:
     def wake(self) -> None:
         """Occupies the listener slot only."""

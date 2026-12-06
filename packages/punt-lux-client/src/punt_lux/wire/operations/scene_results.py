@@ -16,6 +16,9 @@ class SceneShown(BaseModel):
 
     kind: Literal["ok"] = "ok"
     scene_id: str
+    # The frame's generation, increasing per frame id each time it is first shown;
+    # 0 never names one.
+    frame_generation: int = 0
 
 
 class Cleared(BaseModel):

@@ -188,7 +188,11 @@ def _register(lifecycle: ClientLifecycle, callback_id: str) -> None:
 def test_the_handshake_readies_the_shared_connection_id() -> None:
     client = _wired().client
     with client.websocket_connect("/ws", headers=_HEADERS) as ws:
-        assert ws.receive_json() == {"kind": "ready", "connection_id": str(_CONN)}
+        assert ws.receive_json() == {
+            "kind": "ready",
+            "connection_id": str(_CONN),
+            "owed_ends": [],
+        }
 
 
 def test_an_unidentified_handshake_is_refused() -> None:

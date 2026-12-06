@@ -17,7 +17,8 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
-from punt_lux.hub.frame_end_outcome import FrameEnded, FrameEndRefused
+from punt_lux.hub.owner_end_relay import OwnerEndRelay
+from punt_lux.hub.owner_legs import OwnerLegs
 from punt_lux.kernel.tracing import trace
 from punt_lux.wire.model.ids import SceneId
 
@@ -66,22 +67,18 @@ class HubInteractionDispatch:
         so the Display redraws from the Hub's truth; a scene the Hub no longer holds
         resends empty, which blanks the Display's leftover window.
         """
-        from punt_lux.hub import hub_display
+        from punt_lux.hub import hub_clients, hub_display
         from punt_lux.hub.replicator_instance import hub_replicator
 
         frame_id = msg.element_id
         if msg.scene_id is None:
             logger.warning("frame_end dropped: frame=%s names no scene", frame_id)
             return
-        match hub_display.frames.end_frame(frame_id, SceneId(msg.scene_id)):
-            case FrameEnded(scenes=scenes):
-                for scene_id in scenes:
-                    hub_replicator.mark_dirty(scene_id)
-                logger.info("frame_end removed frame=%s", frame_id)
-            case FrameEndRefused() as refusal:
-                logger.warning("frame_end dropped: %s", refusal.describe())
-                for scene_id in refusal.resend:
-                    hub_replicator.mark_dirty(scene_id)
+        frames = hub_display.frames
+        frames.end_frame(frame_id, SceneId(msg.scene_id)).carry_out(
+            hub_replicator,
+            OwnerEndRelay(OwnerLegs(hub_clients), frames),
+        )
 
     @staticmethod
     def _fire_scene_element(msg: RemoteEventHandlerInvocation) -> None:

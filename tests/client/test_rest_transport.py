@@ -330,7 +330,7 @@ def test_transport_failure_propagates_as_hub_unavailable() -> None:
 def test_render_installs_a_scene_over_the_real_surface() -> None:
     client = _client_over(SurfaceTransport(make_client()))
     result = client.render(_render_request("alpha"))
-    assert result == SceneShown(scene_id="alpha")
+    assert result == SceneShown(scene_id="alpha", frame_generation=1)
 
 
 def test_a_derived_cli_identity_owns_its_scene_by_repository(
@@ -346,7 +346,9 @@ def test_a_derived_cli_identity_owns_its_scene_by_repository(
 
     surface = make_client()
     client = _RestTransport(SurfaceTransport(surface), CliIdentity.resolve())
-    assert client.render(_render_request("board")) == SceneShown(scene_id="board")
+    assert client.render(_render_request("board")) == SceneShown(
+        scene_id="board", frame_generation=1
+    )
 
     scene = next(
         s for s in surface.get("/scenes").json()["scenes"] if s["local_id"] == "board"
@@ -373,7 +375,7 @@ def test_render_table_composes_a_live_scene_over_the_real_surface() -> None:
         ],
     )
     result = client.render_table(request)
-    assert result == SceneShown(scene_id="issues")
+    assert result == SceneShown(scene_id="issues", frame_generation=1)
 
 
 def test_render_round_trips_a_space_bearing_scene_id() -> None:
@@ -382,7 +384,7 @@ def test_render_round_trips_a_space_bearing_scene_id() -> None:
     # the id survives the request-target intact.
     client = _client_over(SurfaceTransport(make_client()))
     result = client.render(_render_request("beads-my project"))
-    assert result == SceneShown(scene_id="beads-my project")
+    assert result == SceneShown(scene_id="beads-my project", frame_generation=1)
 
 
 def test_render_reports_a_duplicate_id_as_a_rejected_error() -> None:
@@ -402,7 +404,9 @@ def test_remove_frame_over_the_real_surface_takes_a_plain_frame_id() -> None:
     # string, matching every sibling SyncOps method -- never the internal
     # FrameTarget value object, which a caller cannot construct.
     client = _client_over(SurfaceTransport(make_client()))
-    assert client.render(_render_request("board")) == SceneShown(scene_id="board")
+    assert client.render(_render_request("board")) == SceneShown(
+        scene_id="board", frame_generation=1
+    )
 
     result = client.remove_frame(
         "board", scope=Scope.in_process(ConnectionId("irrelevant"))

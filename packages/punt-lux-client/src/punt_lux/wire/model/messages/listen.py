@@ -21,6 +21,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
+from punt_lux.wire.model.messages.end_notices import AckEndFrame, OwedEnd
 from punt_lux.wire.model.messages.relay_frames import (
     RefusalFrame,
     ReplyFrame,
@@ -59,12 +60,12 @@ class RenewFrame(BaseModel):
 
 # What the Hub receives from a persistent client, parsed to one shape by ``kind``.
 ClientFrame = Annotated[
-    SubscribeFrame | RenewFrame | ReplyFrame | RefusalFrame,
+    SubscribeFrame | RenewFrame | ReplyFrame | RefusalFrame | AckEndFrame,
     Field(discriminator="kind"),
 ]
-ClientFrames: TypeAdapter[SubscribeFrame | RenewFrame | ReplyFrame | RefusalFrame] = (
-    TypeAdapter(ClientFrame)
-)
+ClientFrames: TypeAdapter[
+    SubscribeFrame | RenewFrame | ReplyFrame | RefusalFrame | AckEndFrame
+] = TypeAdapter(ClientFrame)
 
 
 class ReadyFrame(BaseModel):
@@ -79,6 +80,8 @@ class ReadyFrame(BaseModel):
 
     kind: Literal["ready"] = "ready"
     connection_id: str
+    # Every end the Hub still owes this owner, listed until it acknowledges each.
+    owed_ends: tuple[OwedEnd, ...] = ()
 
 
 class EventFrame(BaseModel):

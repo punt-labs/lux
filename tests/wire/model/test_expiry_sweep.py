@@ -183,6 +183,7 @@ def test_sweep_marks_the_surviving_frame_when_another_teardown_fails() -> None:
         clock,
         StoreLock(),
         lambda _scene: True,
+        lambda _owner: False,
     )
     lifecycle.present(good, ScenePresentation(frame_id="fg"), 1.0)
     lifecycle.present(bad, ScenePresentation(frame_id="fb"), 1.0)

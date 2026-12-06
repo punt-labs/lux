@@ -75,6 +75,7 @@ def _lifecycle(clock: FakeClock, remover: _Remover) -> FrameLifecycle:
         clock,
         StoreLock(),
         lambda _scene: True,
+        lambda _owner: False,
     )
 
 
