@@ -17,7 +17,12 @@ class UserEnvironment:
     def build(extra: Mapping[str, str] = NO_EXTRA_ENVIRONMENT) -> dict[str, str]:
         """Return the child's environment, with ``extra`` set last."""
         entry = pwd.getpwuid(os.getuid())
-        excluded = {"LUX_SOCKET", "TERM_PROGRAM", "TERM_PROGRAM_VERSION"}
+        excluded = {
+            "LUX_SOCKET",
+            "LUX_TERM_SESSION",  # another terminal's id; only ``extra`` may set it
+            "TERM_PROGRAM",
+            "TERM_PROGRAM_VERSION",
+        }
         env = {key: value for key, value in os.environ.items() if key not in excluded}
         env.update(
             HOME=entry.pw_dir,

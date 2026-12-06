@@ -17,13 +17,10 @@ type ProcessCreator = Callable[[SessionSpec], ProcessPort]
 class ProcessFactory:
     """Start the login shell; a request names a launcher, never a command line."""
 
-    # Set in every shell the daemon starts to that shell's own session id.
-    SESSION_ENVIRONMENT = "LUX_TERM_SESSION"
-
     @staticmethod
     def start(spec: SessionSpec) -> ProcessPort:
         return PtyHolder(
             cols=spec.cols,
             rows=spec.rows,
-            environment={ProcessFactory.SESSION_ENVIRONMENT: spec.name},
+            environment=spec.shell_environment,
         )

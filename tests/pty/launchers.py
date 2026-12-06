@@ -73,7 +73,7 @@ class TestLaunchers:
             shlex.split(command),
             cols=spec.cols,
             rows=spec.rows,
-            environment={ProcessFactory.SESSION_ENVIRONMENT: spec.name},
+            environment=spec.shell_environment,
         )
 
 
@@ -117,5 +117,5 @@ class CommandFactory:
             shlex.split(self._command),
             cols=spec.cols,
             rows=spec.rows,
-            environment={ProcessFactory.SESSION_ENVIRONMENT: spec.name},
+            environment=spec.shell_environment,
         )
