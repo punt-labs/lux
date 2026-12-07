@@ -31,6 +31,7 @@ from punt_lux.hub.frame_generations import FrameGenerations
 from punt_lux.hub.owned_frame_grace import OwnedFrameGrace
 from punt_lux.hub.owner_ends import OwnerEnds
 from punt_lux.kernel.programmer_error import ProgrammerError
+from punt_lux.wire.model.frame_generation import FrameGeneration
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -39,7 +40,6 @@ if TYPE_CHECKING:
     from punt_lux.hub.scene_presentation import ScenePresentationRegistry
     from punt_lux.hub.store_lock import StoreLock
     from punt_lux.wire.model import ConnectionId, SceneId
-    from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.model.messages.end_notices import OwedEnd
     from punt_lux.wire.model.scene_presentation import ScenePresentation
 
@@ -190,14 +190,9 @@ class FrameLifecycle:
             return FrameEndRefused(
                 frame_id, f"scene {scene_id!r} is not in the frame", tuple(scenes)
             )
-        live = self._generations.generation_of(frame_id)
-        if generation != live:
-            return FrameEndRefused(
-                frame_id,
-                f"stale close: generation {generation.serial} of boot "
-                f"{generation.boot!r} is not the live {live.serial} of {live.boot!r}",
-                tuple(scenes),
-            )
+        on_live = self._judge_generation(frame_id, generation, scenes)
+        if isinstance(on_live, FrameEndRefused):
+            return on_live
         if not self._holds_roots(scene_id):
             return FrameEndRefused(
                 frame_id, f"scene {scene_id!r} was cleared (stale close)", tuple(scenes)
@@ -205,6 +200,24 @@ class FrameLifecycle:
         if not self._frames.ending_of(frame_id, self._holds_roots).endable:
             return FrameEndRefused(
                 frame_id, "the frame is not endable (end_action none)", tuple(scenes)
+            )
+        return _CloseAccepted()
+
+    def _judge_generation(
+        self, frame_id: str, generation: FrameGeneration, scenes: list[SceneId]
+    ) -> _CloseVerdict:
+        """Return whether the press was made on the showing now live. Locked."""
+        if generation == FrameGeneration.never_shown():
+            return FrameEndRefused(
+                frame_id, "close from a frame never drawn", tuple(scenes)
+            )
+        live = self._generations.generation_of(frame_id)
+        if generation != live:
+            return FrameEndRefused(
+                frame_id,
+                f"stale close: generation {generation.serial} of boot "
+                f"{generation.boot!r} is not the live {live.serial} of {live.boot!r}",
+                tuple(scenes),
             )
         return _CloseAccepted()
 

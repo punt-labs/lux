@@ -390,7 +390,8 @@ def test_a_close_carrying_never_shown_is_refused(
 
     assert store.scene_roots(scene) != []
     assert recorder.dirtied == [scene]
-    assert "stale close" in caplog.text
+    assert "close from a frame never drawn" in caplog.text
+    assert "stale close" not in caplog.text
 
 
 @pytest.mark.parametrize("serial", [True, "1", 1.0])
