@@ -8,9 +8,10 @@ Its wire mapping and validation live in the sibling
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal, Self, cast
 
+from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.messages.scene_codec import SceneCodec
 
 if TYPE_CHECKING:
@@ -42,6 +43,11 @@ class SceneMessage:
     frame_flags: dict[str, bool] | None = None
     frame_layout: Literal["tab", "stack"] | None = None
     frame_end_action: EndAction = "hub_remove"
+    # The showing of the frame this scene belongs to; the close button carries it
+    # back so the Hub ends only that showing (DES-109).
+    frame_generation: FrameGeneration = field(
+        default_factory=FrameGeneration.never_shown
+    )
     # Absent = no change / owner unknown -- the display keeps its last cached
     # snapshot rather than blanking it (the departure guarantee, PY-TS-14).
     frame_owner_facts: tuple[tuple[str, str], ...] | None = None

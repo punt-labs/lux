@@ -26,3 +26,11 @@ class FrameGeneration(BaseModel):
     def supersedes(self, other: Self) -> bool:
         """Return whether this is a later showing than ``other`` of the same boot."""
         return self.boot == other.boot and self.serial > other.serial
+
+    @classmethod
+    def never_shown(cls) -> Self:
+        """Return the generation of a frame no Hub has shown.
+
+        No live generation equals it, so a close that carries it is always refused.
+        """
+        return cls(boot="", serial=0)

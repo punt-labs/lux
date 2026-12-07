@@ -5,7 +5,10 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any, Literal, cast
 
+from pydantic import ValidationError
+
 from punt_lux.wire.model.elements._util import strip_none
+from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.messages.pickled_element_codec import PickledElementCodec
 
 if TYPE_CHECKING:
@@ -47,6 +50,7 @@ class SceneCodec:
                 "frame_flags": msg.frame_flags,
                 "frame_layout": msg.frame_layout,
                 "frame_end_action": msg.frame_end_action,
+                "frame_generation": msg.frame_generation.model_dump(),
                 "frame_owner_facts": (
                     [[label, value] for label, value in msg.frame_owner_facts]
                     if msg.frame_owner_facts is not None
@@ -75,6 +79,7 @@ class SceneCodec:
             frame_flags=cls._parse_frame_flags(d.get("frame_flags")),
             frame_layout=cls._parse_frame_layout(d.get("frame_layout")),
             frame_end_action=cls._parse_end_action(d.get("frame_end_action")),
+            frame_generation=cls._parse_generation(d.get("frame_generation")),
             frame_owner_facts=cls._parse_owner_facts(d.get("frame_owner_facts")),
             frame_scope_label=cls._parse_scope_label(d.get("frame_scope_label")),
         )
@@ -121,6 +126,21 @@ class SceneCodec:
             raw,
         )
         return "none"
+
+    @staticmethod
+    def _parse_generation(raw: object) -> FrameGeneration:
+        """Return the frame's generation; absent or malformed means never shown.
+
+        A generation no Hub holds is refused by the close button's Hub, and raising
+        here would drop the whole Hub connection.
+        """
+        if raw is None:
+            return FrameGeneration.never_shown()
+        try:
+            return FrameGeneration.model_validate(raw)
+        except ValidationError:
+            logger.warning("frame_generation %r is malformed; close is refused", raw)
+            return FrameGeneration.never_shown()
 
     @staticmethod
     def _parse_owner_facts(raw: object) -> tuple[tuple[str, str], ...] | None:

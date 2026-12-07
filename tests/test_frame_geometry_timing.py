@@ -20,6 +20,7 @@ from punt_lux.display.frame_placement import FramePlacement
 from punt_lux.display.geometry_capture import GeometryCapture
 from punt_lux.display.menus.frame_info_button import FrameInfoButton
 from punt_lux.display.replica.frame import Frame
+from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
 
 if TYPE_CHECKING:
@@ -44,6 +45,7 @@ def _frame(end_action: EndAction = "hub_remove") -> Frame:
         scenes={},
         scene_order=[],
         end_action=end_action,
+        generation=FrameGeneration.never_shown(),
     )
 
 

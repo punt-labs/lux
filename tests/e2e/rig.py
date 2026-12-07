@@ -292,7 +292,13 @@ class SyncReplicator:
 
         roots = hub_display.scene_roots(scene_id)
         presentation = hub_display.frames.presentation_for(scene_id)
-        presentation.push(self._rig.repush_client, scene_id, roots, ownership=UNOWNED)
+        presentation.push(
+            self._rig.repush_client,
+            scene_id,
+            roots,
+            ownership=UNOWNED,
+            generation=hub_display.frames.generation_of(presentation.frame_id),
+        )
         if not roots:
             # The production sender reclaims a blanked scene's frame after a clean
             # cycle, so a later show may declare the frame afresh.

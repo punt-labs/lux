@@ -128,6 +128,7 @@ class TestEmitEvent:
         lives in a frame or a top-level tab.
         """
         from punt_lux.display.replica.frame import Frame
+        from punt_lux.wire.model.frame_generation import FrameGeneration
         from punt_lux.wire.model.identity import HubId, HubScopedKey
 
         server = _make_server()
@@ -143,6 +144,7 @@ class TestEmitEvent:
             scenes={"framed-1": scene},
             scene_order=["framed-1"],
             active_tab="framed-1",
+            generation=FrameGeneration.never_shown(),
         )
         server._scenes._widget_state.open(HubScopedKey(HubId.stub(), "framed-1"))
 

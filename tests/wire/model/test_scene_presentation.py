@@ -5,6 +5,7 @@ from __future__ import annotations
 from punt_lux.hub.scene_presentation import ScenePresentationRegistry
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model import SceneMessage
+from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.frame_ownership import FrameOwnership
 from punt_lux.wire.model.ids import SceneId
 from punt_lux.wire.model.scene_presentation import ScenePresentation
@@ -32,6 +33,7 @@ class _RecordingPusher:
                 "frame_size": message.frame_size,
                 "frame_flags": message.frame_flags,
                 "frame_layout": message.frame_layout,
+                "frame_generation": message.frame_generation,
                 "frame_owner_facts": message.frame_owner_facts,
                 "frame_scope_label": message.frame_scope_label,
             }
@@ -118,7 +120,13 @@ def test_push_resends_every_presentation_field() -> None:
         frame_layout="stack",
     )
     pusher = _RecordingPusher()
-    pres.push(pusher, SceneId("beads"), [], ownership=FrameOwnership())
+    pres.push(
+        pusher,
+        SceneId("beads"),
+        [],
+        ownership=FrameOwnership(),
+        generation=FrameGeneration.never_shown(),
+    )
     (call,) = pusher.calls
     assert call["scene_id"] == "beads"
     assert call["frame_id"] == "board"
@@ -135,7 +143,13 @@ def test_push_forwards_the_ownership_it_is_given() -> None:
     pres = ScenePresentation(frame_id="board")
     pusher = _RecordingPusher()
     rows = (("Client", "lux"),)
-    pres.push(pusher, SceneId("beads"), [], ownership=FrameOwnership(rows, "lux (2)"))
+    pres.push(
+        pusher,
+        SceneId("beads"),
+        [],
+        ownership=FrameOwnership(rows, "lux (2)"),
+        generation=FrameGeneration.never_shown(),
+    )
     (call,) = pusher.calls
     assert call["frame_owner_facts"] == rows
     assert call["frame_scope_label"] == "lux (2)"
@@ -144,7 +158,13 @@ def test_push_forwards_the_ownership_it_is_given() -> None:
 def test_push_of_an_unowned_frame_sends_neither_rows_nor_label() -> None:
     pres = ScenePresentation(frame_id="board")
     pusher = _RecordingPusher()
-    pres.push(pusher, SceneId("beads"), [], ownership=FrameOwnership())
+    pres.push(
+        pusher,
+        SceneId("beads"),
+        [],
+        ownership=FrameOwnership(),
+        generation=FrameGeneration.never_shown(),
+    )
     (call,) = pusher.calls
     assert call["frame_owner_facts"] is None
     assert call["frame_scope_label"] is None
@@ -304,3 +324,18 @@ class TestMessage:
 
     def test_a_blank_scene_has_no_elements(self) -> None:
         assert ScenePresentation(frame_id="board").message("s", []).elements == []
+
+
+def test_push_forwards_the_generation_it_is_given() -> None:
+    pres = ScenePresentation(frame_id="board")
+    pusher = _RecordingPusher()
+    generation = FrameGeneration(boot="b", serial=4)
+    pres.push(
+        pusher,
+        SceneId("beads"),
+        [],
+        ownership=FrameOwnership(),
+        generation=generation,
+    )
+    (call,) = pusher.calls
+    assert call["frame_generation"] == generation

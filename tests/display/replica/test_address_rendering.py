@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from punt_lux.display.replica.address_rendering import AddressRendering
 from punt_lux.display.replica.frame import Frame
+from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.hub_id import HubId
 from punt_lux.wire.model.id_separator import ID_SEPARATOR
 
@@ -32,6 +33,7 @@ def _frame(
         scenes={},
         scene_order=[],
         scope_label=scope_label,
+        generation=FrameGeneration.never_shown(),
     )
 
 

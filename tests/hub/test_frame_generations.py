@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from punt_lux.hub.frame_generations import FrameGenerations
+from punt_lux.wire.model.frame_generation import FrameGeneration
 
 
 def test_generations_of_one_boot_increase() -> None:
@@ -28,3 +29,27 @@ def test_a_later_serial_from_another_boot_does_not_supersede() -> None:
 
     assert not held.supersedes(after_restart)
     assert not after_restart.supersedes(held)
+
+
+def test_next_counts_per_frame_id() -> None:
+    generations = FrameGenerations()
+    first, again = generations.next("a"), generations.next("a")
+    other = generations.next("b")
+
+    assert (first.serial, again.serial, other.serial) == (1, 2, 1)
+
+
+def test_generation_of_reports_the_showing_without_starting_one() -> None:
+    generations = FrameGenerations()
+    first = generations.next("a")
+
+    assert generations.generation_of("a") == first
+    assert generations.generation_of("a") == first
+
+
+def test_never_shown_equals_no_live_generation() -> None:
+    generations = FrameGenerations()
+    never = FrameGeneration.never_shown()
+
+    assert generations.generation_of("a") != never
+    assert generations.next("a") != never

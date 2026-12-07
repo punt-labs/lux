@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from punt_lux.wire.model.frame_ending import EndAction
+    from punt_lux.wire.model.frame_generation import FrameGeneration
 
 __all__ = ["FrameEndButton"]
 
@@ -25,11 +26,17 @@ class FrameEndButton:
     """
 
     _end_action: EndAction
-    __slots__ = ("_end_action",)
+    _generation: FrameGeneration
+    __slots__ = ("_end_action", "_generation")
 
-    def __new__(cls, end_action: EndAction = "hub_remove") -> Self:
+    def __new__(
+        cls,
+        end_action: EndAction,
+        generation: FrameGeneration,
+    ) -> Self:
         self = super().__new__(cls)
         self._end_action = end_action
+        self._generation = generation
         return self
 
     @property
@@ -37,9 +44,10 @@ class FrameEndButton:
         """Return whether the frame's window shows a close button."""
         return self._end_action != "none"
 
-    def adopt(self, end_action: EndAction) -> None:
-        """Take the action the Hub last declared for the frame."""
+    def adopt(self, end_action: EndAction, generation: FrameGeneration) -> None:
+        """Take the action and the generation the Hub last declared for the frame."""
         self._end_action = end_action
+        self._generation = generation
 
     def request(
         self, frame_id: str, scene_order: Sequence[str], hub_token: str
@@ -48,7 +56,8 @@ class FrameEndButton:
 
         It names the frame's own Hub by ``hub_token``, since two Hubs can hold
         the same local scene and frame ids, and carries the frame's first scene
-        for the Hub to check against its own frame.
+        for the Hub to check against its own frame, and the generation the frame was
+        last drawn on, so a press delayed past a re-show ends nothing.
 
         Raises:
             ValueError: no close button is offered, or the frame holds no scene
@@ -64,5 +73,6 @@ class FrameEndButton:
             event_kind="frame_end",
             ts=time.time(),
             scene_id=scene_order[0],
+            value=self._generation.model_dump(),
             hub_token=hub_token,
         )
