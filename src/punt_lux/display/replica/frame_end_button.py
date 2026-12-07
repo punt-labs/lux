@@ -26,8 +26,9 @@ class FrameEndButton:
     """
 
     _end_action: EndAction
-    _generation: FrameGeneration
-    __slots__ = ("_end_action", "_generation")
+    _adopted: FrameGeneration
+    _painted: FrameGeneration
+    __slots__ = ("_adopted", "_end_action", "_painted")
 
     def __new__(
         cls,
@@ -36,7 +37,8 @@ class FrameEndButton:
     ) -> Self:
         self = super().__new__(cls)
         self._end_action = end_action
-        self._generation = generation
+        self._adopted = generation
+        self._painted = generation
         return self
 
     @property
@@ -45,9 +47,18 @@ class FrameEndButton:
         return self._end_action != "none"
 
     def adopt(self, end_action: EndAction, generation: FrameGeneration) -> None:
-        """Take the action and the generation the Hub last declared for the frame."""
+        """Take the action and generation the Hub last declared for the frame.
+
+        The generation names the showing the window is about to draw; a press is
+        answered with the one last drawn (:meth:`painted`), since the press landed
+        on what the user saw.
+        """
         self._end_action = end_action
-        self._generation = generation
+        self._adopted = generation
+
+    def painted(self) -> None:
+        """Record that the window now shows the generation last adopted."""
+        self._painted = self._adopted
 
     def request(
         self, frame_id: str, scene_order: Sequence[str], hub_token: str
@@ -73,6 +84,6 @@ class FrameEndButton:
             event_kind="frame_end",
             ts=time.time(),
             scene_id=scene_order[0],
-            value=self._generation.model_dump(),
+            value=self._painted.model_dump(),
             hub_token=hub_token,
         )

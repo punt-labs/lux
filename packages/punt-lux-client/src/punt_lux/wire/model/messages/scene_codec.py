@@ -135,7 +135,7 @@ class SceneCodec:
         here would drop the whole Hub connection.
         """
         try:
-            return FrameGeneration.model_validate(raw)
+            return FrameGeneration.from_wire(raw)
         except ValidationError:
             logger.warning(
                 "frame_generation %r is absent or malformed; close is refused", raw

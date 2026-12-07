@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Self
 
+import pytest
+
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_interaction_dispatch import HubInteractionDispatch
@@ -21,8 +23,6 @@ from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInv
 from punt_lux.wire.operations import OpError, RenderRequest, Scope
 
 if TYPE_CHECKING:
-    import pytest
-
     from punt_lux.hub.hub_display import HubDisplay
     from punt_lux.wire.operations.scene_results import SceneShown
 
@@ -391,3 +391,29 @@ def test_a_close_carrying_never_shown_is_refused(
     assert store.scene_roots(scene) != []
     assert recorder.dirtied == [scene]
     assert "stale close" in caplog.text
+
+
+@pytest.mark.parametrize("serial", [True, "1", 1.0])
+def test_a_close_whose_serial_is_wrongly_typed_never_matches_the_live_generation(
+    monkeypatch: pytest.MonkeyPatch, serial: object
+) -> None:
+    store = HubStoreFactory().display
+    shown = _show(store, "s1", {"frame_id": "board"})
+    assert not isinstance(shown, OpError)
+    assert shown.frame_generation is not None
+    assert shown.frame_generation.serial == 1
+    recorder = _isolate(monkeypatch, store)
+    scene = SceneId(_scoped("s1"))
+
+    HubInteractionDispatch.dispatch(
+        RemoteEventHandlerInvocation(
+            element_id=_scoped("board"),
+            action="frame_end",
+            event_kind="frame_end",
+            scene_id=str(scene),
+            value={"boot": shown.frame_generation.boot, "serial": serial},
+        )
+    )
+
+    assert store.scene_roots(scene) != []
+    assert recorder.dirtied == [scene]

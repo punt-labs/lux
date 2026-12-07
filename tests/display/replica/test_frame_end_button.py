@@ -73,7 +73,7 @@ def test_the_invocation_carries_the_generation_the_frame_was_drawn_on() -> None:
     assert FrameGeneration.model_validate(frame.end_request().value) == generation
 
 
-def test_a_resend_moves_the_button_to_the_new_generation() -> None:
+def test_a_resend_moves_the_button_to_the_new_generation_once_painted() -> None:
     book = FrameBook()
     first = FrameGeneration(boot="b1", serial=1)
     later = FrameGeneration(boot="b1", serial=2)
@@ -87,6 +87,9 @@ def test_a_resend_moves_the_button_to_the_new_generation() -> None:
         frame = book.ensure(msg, owner_fd=3)
         frame.scenes["s1"] = msg
         frame.scene_order = ["s1"]
+    assert FrameGeneration.model_validate(frame.end_request().value) == first
+
+    frame.end_button.painted()
 
     assert FrameGeneration.model_validate(frame.end_request().value) == later
 

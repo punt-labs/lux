@@ -13,14 +13,14 @@ import logging
 import socket
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, Self
+from typing import TYPE_CHECKING, Any, Self
 
 from punt_lux.display.auto_click import AutoClicker
 from punt_lux.display.client_queries import ClientQueries
 from punt_lux.display.content_message_gate import ContentMessageGate
 from punt_lux.display.dock_bar import DockBar
 from punt_lux.display.frame_placement import FramePlacement
-from punt_lux.display.frame_presentation import FramePresentation
+from punt_lux.display.frame_presentation import FramePresentation, Gesture
 from punt_lux.display.frame_smoothness import FrameSmoothness
 from punt_lux.display.frame_tiling import FrameTiling
 from punt_lux.display.frame_turn import FrameTurn
@@ -454,7 +454,7 @@ class RenderLoop:
 
     def _render_single_frame(
         self, frame: Frame, imgui: Any, placement: FramePlacement
-    ) -> tuple[Literal["none", "minimized", "ended"], bool]:
+    ) -> tuple[Gesture, bool]:
         """Render a frame; return the window gesture the user made and hover state."""
         placement.place(frame, imgui)
         if self._scenes.consume_focus(frame.frame_id):
@@ -469,10 +469,11 @@ class RenderLoop:
         hovered = imgui.is_window_hovered(
             imgui.HoveredFlags_.root_and_child_windows.value
         )
-        gesture = self._window_gesture(imgui, expanded=expanded, open_=still_open)
+        gesture = FramePresentation.gesture(imgui, expanded=expanded, open_=still_open)
         if gesture != "none":
             imgui.end()
             return gesture, hovered
+        frame.end_button.painted()
         if expanded:
             self._frame_info_button.render(frame, imgui)
             self._render_frame_contents(frame, imgui)
@@ -481,23 +482,6 @@ class RenderLoop:
         self._imgui_renderer_factory.geometry.record_frame(frame.frame_id)
         imgui.end()
         return "none", hovered
-
-    @staticmethod
-    def _window_gesture(
-        imgui: Any, *, expanded: bool, open_: bool | None
-    ) -> Literal["none", "minimized", "ended"]:
-        """Read the title-bar gesture: close ends, the collapse triangle minimizes.
-
-        ``open_`` is None when no close button was drawn. ImGui transiently reports
-        ``expanded=False`` mid-docking; a docked-collapsed frame still paints
-        its tab, so it is not a minimize.
-        """
-        if open_ is False:
-            return "ended"
-        if not expanded and not imgui.is_window_docked():
-            imgui.set_window_collapsed(False)
-            return "minimized"
-        return "none"
 
     def _render_frames(self, imgui: Any) -> None:
         """Render each frame as an ImGui inner window."""

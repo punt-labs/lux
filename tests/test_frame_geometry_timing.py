@@ -20,6 +20,7 @@ from punt_lux.display.frame_placement import FramePlacement
 from punt_lux.display.geometry_capture import GeometryCapture
 from punt_lux.display.menus.frame_info_button import FrameInfoButton
 from punt_lux.display.replica.frame import Frame
+from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
 
@@ -212,3 +213,32 @@ def test_collapsing_an_undocked_frame_reports_minimized(
 
     assert result == "minimized"
     assert order == ["end"]
+
+
+def test_a_close_pressed_after_a_replacement_arrived_names_the_drawn_generation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # poll_clients adopts the replacement before this turn reads the click, but the
+    # click landed on the window drawn the turn before.
+    server = _make_server()
+    order: list[str] = []
+    _spy(monkeypatch, server, order)
+    frame = _frame()
+    frame.scenes["s1"] = SceneMessage(id="s1", elements=[], frame_id="f1")
+    frame.scene_order = ["s1"]
+    drawn = FrameGeneration(boot="b", serial=1)
+    replacement = FrameGeneration(boot="b", serial=2)
+    frame.end_button.adopt("hub_remove", drawn)
+    server._render_single_frame(
+        frame, _FakeImgui(expanded=True, docked=False, order=order), _PLACEMENT
+    )
+    frame.end_button.adopt("hub_remove", replacement)
+
+    result, _hovered = server._render_single_frame(
+        frame,
+        _FakeImgui(expanded=True, docked=False, order=order, pressed_close=True),
+        _PLACEMENT,
+    )
+
+    assert result == "ended"
+    assert FrameGeneration.model_validate(frame.end_request().value) == drawn

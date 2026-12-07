@@ -43,11 +43,6 @@ class SceneMessage:
     frame_flags: dict[str, bool] | None = None
     frame_layout: Literal["tab", "stack"] | None = None
     frame_end_action: EndAction = "hub_remove"
-    # The showing of the frame this scene belongs to; the close button carries it
-    # back so the Hub ends only that showing (DES-109).
-    frame_generation: FrameGeneration = field(
-        default_factory=FrameGeneration.never_shown
-    )
     # Absent = no change / owner unknown -- the display keeps its last cached
     # snapshot rather than blanking it (the departure guarantee, PY-TS-14).
     frame_owner_facts: tuple[tuple[str, str], ...] | None = None
@@ -55,6 +50,11 @@ class SceneMessage:
     # shown as the title's connection rung. Absent = the Hub has no name for
     # the owner right now; the display keeps the last one (PY-TS-14).
     frame_scope_label: str | None = None
+    # The showing of the frame this scene belongs to; the close button carries it
+    # back so the Hub ends only that showing (DES-109).
+    frame_generation: FrameGeneration = field(
+        default_factory=FrameGeneration.never_shown
+    )
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to the wire dict (delegates to :class:`SceneCodec`)."""

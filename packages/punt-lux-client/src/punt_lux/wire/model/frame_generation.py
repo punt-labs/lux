@@ -28,6 +28,18 @@ class FrameGeneration(BaseModel):
         return self.boot == other.boot and self.serial > other.serial
 
     @classmethod
+    def from_wire(cls, raw: object) -> Self:
+        """Return the generation ``raw`` names, refusing any wrongly typed field.
+
+        Strict, so a JSON ``true`` is not serial 1 and a string is not a number.
+
+        Raises:
+            ValidationError: ``raw`` is not a mapping of a string ``boot`` and an
+                integer ``serial``.
+        """
+        return cls.model_validate(raw, strict=True)
+
+    @classmethod
     def never_shown(cls) -> Self:
         """Return the generation of a frame no Hub has shown.
 

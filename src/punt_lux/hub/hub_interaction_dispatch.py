@@ -78,7 +78,7 @@ class HubInteractionDispatch:
             logger.warning("frame_end dropped: frame=%s names no scene", frame_id)
             return
         try:
-            generation = FrameGeneration.model_validate(msg.value)
+            generation = FrameGeneration.from_wire(msg.value)
         except ValidationError:
             # A Display that does not name the showing it drew is refused like a
             # stale close, so the scene is resent and the window redraws.
