@@ -9180,7 +9180,14 @@ content behind (`demo-1252` sits in the Hub today with an empty owner list).
    when it holds a later generation of that frame, so a replay never ends the
    replacement, while an owner that restarted with no generation in hand (the
    terminal helper before `CurrentShell.resume` adopts its surviving shell)
-   still ends what it would otherwise restore.
+   still ends what it would otherwise restore. The × carries the same
+   generation: every scene the Hub sends names its frame's live generation,
+   the Display's close button sends it back on the `frame_end` request, and
+   the Hub ends a frame only for the live generation. A close delayed past a
+   re-show of the same frame id is refused and the frame's scenes are resent,
+   so the replacement stays and the next × carries its generation. A close
+   with no readable generation is refused the same way. Ready version 0.5
+   marks this field, so the Hub refuses a Display that cannot send it.
 
 4. **The defaults keep today's content and restore ×.** A show that declares
    nothing gets `detached` and `hub_remove`, which is how every scene behaves

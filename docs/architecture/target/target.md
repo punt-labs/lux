@@ -233,7 +233,7 @@ wire capabilities. Registration and worker binding freeze when lifecycle begins.
 
 Only endpoint selection and worker lifecycle are generic. Start follows endpoint
 registration order; stop reverses it. The Display endpoint retains lazy connect,
-manifest reconciliation, Ready 0.4, pickles, the single replication writer and
+manifest reconciliation, Ready 0.5, pickles, the single replication writer and
 menu-before-scene order. Screenshots, UI introspection, menus and restart readiness
 remain Display-only. There is no broadcast, discovery, multi-Display selection
 or aggregate connected state. A later audio endpoint can register its own typed

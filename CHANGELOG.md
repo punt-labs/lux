@@ -51,6 +51,14 @@
 
 ### Changed
 
+- A frame's × now ends only the showing it was drawn on. When a frame id is
+  shown again before a delayed close arrives, the Hub refuses the late close and
+  redraws the window, so the replacement stays. The Hub/Display Ready version is
+  now 0.5: a Display started before this change is refused at connect and must be
+  restarted with `make restart` or `lux service restart`.
+- `make check` no longer runs the formal model checks. Run `make check-models`
+  when a `.tex` model or its verify script changes; CI runs it on every pull
+  request.
 - Every `luxd-pty` failure reply names a `code`: `rejected`, `invalid_request`
   and `not_found` mean nothing ran, `fault` means the operation may have taken
   effect. A reply that names no code (an older daemon's) reads as `fault`. The
