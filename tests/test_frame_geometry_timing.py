@@ -242,3 +242,34 @@ def test_a_close_pressed_after_a_replacement_arrived_names_the_drawn_generation(
 
     assert result == "ended"
     assert FrameGeneration.model_validate(frame.end_request().value) == drawn
+
+
+def test_a_close_pressed_on_a_frame_never_drawn_names_never_shown(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A frame reborn between turns keeps its ImGui window id, so a press ImGui
+    # recorded for the old frame is read on the new one before anything was drawn.
+    server = _make_server()
+    order: list[str] = []
+    _spy(monkeypatch, server, order)
+    frame = Frame(
+        hub=HubId.stub(),
+        frame_id="f1",
+        title="F",
+        owner_fds=set(),
+        scenes={"s1": SceneMessage(id="s1", elements=[], frame_id="f1")},
+        scene_order=["s1"],
+        generation=FrameGeneration(boot="b", serial=2),
+    )
+
+    result, _hovered = server._render_single_frame(
+        frame,
+        _FakeImgui(expanded=True, docked=False, order=order, pressed_close=True),
+        _PLACEMENT,
+    )
+
+    assert result == "ended"
+    assert (
+        FrameGeneration.model_validate(frame.end_request().value)
+        == FrameGeneration.never_shown()
+    )

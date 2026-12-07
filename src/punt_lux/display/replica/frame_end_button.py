@@ -5,13 +5,13 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInvocation
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from punt_lux.wire.model.frame_ending import EndAction
-    from punt_lux.wire.model.frame_generation import FrameGeneration
 
 __all__ = ["FrameEndButton"]
 
@@ -38,7 +38,9 @@ class FrameEndButton:
         self = super().__new__(cls)
         self._end_action = end_action
         self._adopted = generation
-        self._painted = generation
+        # Nothing is drawn yet, and a press ImGui recorded for an earlier frame of
+        # the same window id must not name this showing.
+        self._painted = FrameGeneration.never_shown()
         return self
 
     @property

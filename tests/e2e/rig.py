@@ -161,6 +161,7 @@ class InProcessLoop:
         frame = self._server._scenes.frame(frame_id)
         if frame is None:
             raise LookupError(frame_id)
+        frame.end_button.painted()  # the window was drawn before it was pressed
         self._server._emit_event(frame.end_request())
 
     def resolve_replica(self, element_id: str) -> AbcElement:
