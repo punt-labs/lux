@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Self
 
-from punt_lux.client.end_server import EndServer
 from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
 from punt_lux.pty.terminal_scenes import TerminalScenes
 from punt_lux.wire.stream.session_requests import KillRequest
@@ -34,10 +33,6 @@ class TerminalEnds:
         self._daemon = daemon
         self._scenes = TerminalScenes()
         return self
-
-    def server(self) -> EndServer:
-        """Return the end server that runs :meth:`end` for each reported end."""
-        return EndServer(self.end)
 
     def end(self, frame_id: str, generation: FrameGeneration) -> None:
         """End the shell of the window ``frame_id``; idempotent.

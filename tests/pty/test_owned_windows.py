@@ -12,6 +12,7 @@ import pytest
 
 pytest.importorskip("pyghostty")
 
+from punt_lux.client.end_server import EndServer
 from punt_lux.pty.daemon_exchange import DaemonExchange
 from punt_lux.pty.menu_listener import TerminalMenu
 from punt_lux.pty.session_listing import SessionListing
@@ -32,7 +33,7 @@ async def _until(check: Callable[[], bool]) -> None:
 
 def _hub(daemon: Path) -> StubHub:
     """A Hub whose owner is a helper that ends shells on this daemon."""
-    return StubHub(TerminalEnds(DaemonExchange(daemon)).server())
+    return StubHub(EndServer(TerminalEnds(DaemonExchange(daemon)).end))
 
 
 def _running(daemon: Path) -> set[str]:

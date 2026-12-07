@@ -6692,7 +6692,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/pty/menu_listener.py": {
-    "efferent_coupling": 7.0,
+    "efferent_coupling": 9.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
     "max_lcom": 0.3,
@@ -6979,11 +6979,11 @@
     "avg_lcom": 0.381
   },
   "src/punt_lux/pty/terminal_ends.py": {
-    "efferent_coupling": 4.0,
+    "efferent_coupling": 3.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.667,
-    "avg_lcom": 0.667
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_lux/pty/terminal_keeper.py": {
     "efferent_coupling": 7.0,
