@@ -473,7 +473,7 @@ class RenderLoop:
         if gesture != "none":
             imgui.end()
             return gesture, hovered
-        frame.end_button.painted()
+        frame.end_button.painted(pressed=hovered and imgui.is_mouse_down(0))
         if expanded:
             self._frame_info_button.render(frame, imgui)
             self._render_frame_contents(frame, imgui)
