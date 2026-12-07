@@ -108,7 +108,7 @@ class TestLazyHubIdentity:
 
 
 class TestDisplayCompatibility:
-    @pytest.mark.parametrize("version", ["0.1", "0.2", "0.3", "", "9.0", None])
+    @pytest.mark.parametrize("version", ["0.1", "0.2", "0.3", "0.4", "", "9.0", None])
     def test_an_incompatible_display_is_closed_before_identity_is_sent(
         self, version: str | None, caplog: pytest.LogCaptureFixture
     ) -> None:

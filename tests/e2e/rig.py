@@ -288,18 +288,11 @@ class SyncReplicator:
     def mark_dirty(self, scene_id: SceneId) -> None:
         """Snapshot the scene from the Hub store and re-push it to the replica."""
         from punt_lux.hub import hub_display
-        from punt_lux.wire.model.frame_ownership import UNOWNED
+        from punt_lux.hub.frame_owner_facts import NoFrameOwnerFacts
 
-        roots = hub_display.scene_roots(scene_id)
-        presentation = hub_display.frames.presentation_for(scene_id)
-        presentation.push(
-            self._rig.repush_client,
-            scene_id,
-            roots,
-            ownership=UNOWNED,
-            generation=hub_display.frames.generation_of(presentation.frame_id),
-        )
-        if not roots:
+        snapshot = hub_display.reader.snapshot(scene_id)
+        snapshot.push(self._rig.repush_client, NoFrameOwnerFacts())
+        if snapshot.is_empty:
             # The production sender reclaims a blanked scene's frame after a clean
             # cycle, so a later show may declare the frame afresh.
             hub_display.reader.reclaim_if_rootless(scene_id)
