@@ -123,12 +123,12 @@ npx markdownlint-cli2 "**/*.md" "#node_modules"
 bash scripts/check-plugin-surface.sh
 ```
 
-The full `make check` gate, also used by release preflight, requires the `fuzz`
-Z typechecker and ProB's `probcli` in addition to the Python and Node tools.
-The [model CI workflow](.github/workflows/models.yml) records the pinned tool
-versions and installation recipe. Install these tools before running a release.
-ProB defaults to `~/Applications/ProB/probcli`; for an installation on `PATH`,
-set `PROBCLI` to its path when running `make check`.
+`make check-models` requires the `fuzz` Z typechecker and ProB's `probcli` in
+addition to the Python and Node tools; `make check` does not run it. The
+[model CI workflow](.github/workflows/models.yml) runs it on every pull request
+and push to `main`, and records the pinned tool versions and installation
+recipe. ProB defaults to `~/Applications/ProB/probcli`; for an installation on
+`PATH`, set `PROBCLI` to its path when running `make check-models`.
 
 `make type` runs these over `src`, `packages` and `tests`. pyright runs through `npx` because the display extras
 confuse uv's pyright wrapper:
