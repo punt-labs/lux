@@ -11,6 +11,7 @@ from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
 from punt_lux.pty.menu_clients import TerminalClients
 from punt_lux.pty.menu_projection import TerminalProjection
 from punt_lux.pty.service_registration import ServiceRegistration
+from punt_lux.pty.terminal_ends import TerminalEnds
 from punt_lux.pty.terminal_keeper import TerminalKeeper
 from punt_lux.pty.terminal_requests import TerminalRequests
 
@@ -27,6 +28,7 @@ class TerminalMenu:
     def __new__(cls, clients: TerminalClients, daemon: DaemonExchange) -> Self:
         self = super().__new__(cls)
         self._clients = clients
+        clients.serving(TerminalEnds(daemon).server())
         self._projection = TerminalProjection(clients, daemon)
         self._keeper = TerminalKeeper.for_clients(daemon, clients)
         self._requests = TerminalRequests(daemon)

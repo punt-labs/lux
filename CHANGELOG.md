@@ -4,6 +4,13 @@
 
 ### Added
 
+- Each terminal window is now an owned frame whose close button asks the terminal
+  helper. Pressing x on a terminal window ends that terminal's shell, as `exit`
+  does, and the window goes. An end the Hub kept owed while the helper was away
+  ends the shell when the helper reconnects, and an end for a shell that already
+  ended is accepted. If the helper dies, the Hub removes its terminal windows 5
+  minutes later. `LuxClient.for_identity` takes an `ends` end server, so an owner
+  that builds a client per call can show `owner`-ended frames.
 - A client that shows a frame as `owned` has it removed 5 minutes after its last
   connection to the Hub drops; reconnecting inside those 5 minutes cancels the
   removal, and frames shown as `detached` are never removed this way. Closing a

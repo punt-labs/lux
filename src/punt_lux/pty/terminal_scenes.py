@@ -7,6 +7,7 @@ from typing import Self
 
 from punt_lux.pty.listed_session import ListedSession
 from punt_lux.wire.operations import RenderRequest
+from punt_lux.wire.operations.render import FrameSpec
 
 
 class TerminalScenes:
@@ -53,7 +54,8 @@ class TerminalScenes:
     def for_session(self, session: ListedSession) -> RenderRequest:
         """Return the request that shows ``session`` in its own window.
 
-        The window title is the session's label.
+        The window title is the session's label. The frame is owned by the helper
+        and its close button asks the helper, which ends the shell.
         """
         shell: dict[str, object] = {
             "kind": "terminal",
@@ -65,4 +67,5 @@ class TerminalScenes:
             scene_id=self.scene_id(session.session),
             title=session.label,
             elements=[shell],
+            frame=FrameSpec(lifetime="owned", end_action="owner"),
         )

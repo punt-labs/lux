@@ -5,10 +5,12 @@ from __future__ import annotations
 import asyncio
 from typing import Self, cast
 
+from punt_lux.client.end_server import EndServer
 from punt_lux.client.hub_client import CallbackHandler, ConnectHandler
 from punt_lux.client.rest_transport import HubUnavailableError
 from punt_lux.pty.menu_clients import TerminalClients
 from punt_lux.wire.model.client_identity import ClientIdentity
+from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.operations import (
     Cleared,
     Ok,
@@ -20,6 +22,15 @@ from punt_lux.wire.operations import (
 from punt_lux.wire.operations.query_ownership import SceneOwner
 from punt_lux.wire.operations.query_quarantine import QuarantineInfo
 from punt_lux.wire.operations.query_scenes import SceneSummary
+
+_GENERATION = FrameGeneration(boot="stub-boot", serial=1)
+
+
+class _Acks:
+    """The connection an owed end's acknowledgement is sent on."""
+
+    async def send(self, text: str) -> None:
+        """Take the acknowledgement; the stub Hub has nothing to keep owed."""
 
 
 class StubListener:
@@ -59,6 +70,7 @@ class StubHub:
     _refused: dict[str, str]
     _quarantined: set[str]
     _shows: list[str]
+    _ends: EndServer | None
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
@@ -66,7 +78,29 @@ class StubHub:
         self._refused, self._quarantined, self._shows = {}, set(), []
         self._identity = ClientIdentity(kind="app", name="luxd-pty", lease_ttl=30)
         self._down, self._refusal = False, ""
+        self._ends = None
         return self
+
+    async def deliver_owed(self, frame_id: str) -> None:
+        """List ``frame_id`` as owed in the helper's next handshake, and ack it."""
+        assert self._ends is not None, "no owner is connected"
+        self._ends.bind(_Acks())
+        assert await self._ends.handle(frame_id, _GENERATION)
+
+    def serving(self, ends: EndServer) -> None:
+        """Take the end server the helper answers the Hub's frame ends with."""
+        self._ends = ends
+
+    async def press_close(self, frame_id: str) -> None:
+        """Do what the Hub does for the close button of an ``owner``-ended frame.
+
+        It relays ``frame.end`` to the connected owner and removes the content
+        only after the owner accepted; a refusal leaves it in place.
+        """
+        assert self._ends is not None, "no owner is connected"
+        payload = {"frame_id": frame_id, "generation": _GENERATION.model_dump()}
+        await self._ends.serve_request("frame", "end", payload)
+        self._scenes.pop(frame_id, None)
 
     @property
     def scenes(self) -> dict[str, RenderRequest]:

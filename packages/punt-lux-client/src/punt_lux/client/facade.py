@@ -61,9 +61,21 @@ class LuxClient:
         return self
 
     @classmethod
-    def for_identity(cls, identity: ClientIdentity, *, timeout: float = 2.0) -> Self:
-        """Build a client for a daemon or app that declares an EXPLICIT identity."""
-        return cls(_RestTransport.for_identity(identity, timeout=timeout), identity)
+    def for_identity(
+        cls,
+        identity: ClientIdentity,
+        *,
+        timeout: float = 2.0,
+        ends: EndServer | None = None,
+    ) -> Self:
+        """Build a client for a daemon or app that declares an EXPLICIT identity.
+
+        ``ends`` serves the ends of the frames this client declares ``owner``.
+        An owner that builds a client per call passes it here, so every client
+        may show such a frame; ``listener`` takes it for a client built without.
+        """
+        transport = _RestTransport.for_identity(identity, timeout=timeout, ends=ends)
+        return cls(transport, identity)
 
     @classmethod
     def connect(cls, *, timeout: float = 2.0) -> Self:

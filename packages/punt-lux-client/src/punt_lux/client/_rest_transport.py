@@ -149,7 +149,13 @@ class _RestTransport:
         return cls.for_identity(CliIdentity.resolve(), timeout=timeout)
 
     @classmethod
-    def for_identity(cls, identity: ClientIdentity, *, timeout: float = 2.0) -> Self:
+    def for_identity(
+        cls,
+        identity: ClientIdentity,
+        *,
+        timeout: float = 2.0,
+        ends: EndServer | None = None,
+    ) -> Self:
         """Build a client declaring an EXPLICIT ``identity``, or raise if luxd is down.
 
         The daemon/app path: a long-lived service names itself rather than
@@ -161,7 +167,9 @@ class _RestTransport:
             raise HubUnavailableError(
                 "luxd is not running. Run 'lux hub install' to register the service."
             )
-        return cls(LoopbackTransport(port, timeout), identity)
+        transport = cls(LoopbackTransport(port, timeout), identity)
+        transport._ends = ends
+        return transport
 
     def listener(
         self,
