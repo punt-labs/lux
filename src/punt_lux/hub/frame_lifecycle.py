@@ -48,6 +48,16 @@ __all__ = ["FrameLifecycle", "SceneRootRemover"]
 logger = logging.getLogger(__name__)
 
 
+@final
+class _CloseAccepted:
+    """The close passed every check: ``end_frame`` may now end the frame."""
+
+    __slots__ = ()
+
+
+type _CloseVerdict = _CloseAccepted | FrameEndRefused
+
+
 @runtime_checkable
 class SceneRootRemover(Protocol):
     """The one teardown operation FrameLifecycle needs — the ``SubtreeRemover`` side.
@@ -152,9 +162,9 @@ class FrameLifecycle:
         """
         with self._lock.write():
             scenes = self._frames.scenes_in_frame(frame_id)
-            refused = self._refuse_close(frame_id, scene_id, generation, scenes)
-            if refused is not None:
-                return refused
+            verdict = self._judge_close(frame_id, scene_id, generation, scenes)
+            if isinstance(verdict, FrameEndRefused):
+                return verdict
             ending = self._frames.ending_of(frame_id, self._holds_roots)
             asked = self._owner_ends.decide(ending, frame_id, scenes)
             if asked is not None:
@@ -162,17 +172,17 @@ class FrameLifecycle:
             self._disarm(frame_id)
             return FrameEnded(frame_id, self._tear_down(frame_id))
 
-    def _refuse_close(
+    def _judge_close(
         self,
         frame_id: str,
         scene_id: SceneId,
         generation: FrameGeneration,
         scenes: list[SceneId],
-    ) -> FrameEndRefused | None:
-        """Return why this close may not end ``frame_id``, or None to accept it. Locked.
+    ) -> _CloseVerdict:
+        """Return whether this close may end ``frame_id``, and why not if it may not.
 
-        None is the accepting answer, not a missing value: a close that passes every
-        check has nothing to say.
+        Accepting is a value of its own, so no path can accept a close by falling
+        off the end of a check. Locked.
         """
         if not any(map(self._holds_roots, scenes)):
             return FrameEndRefused(frame_id, "the Hub holds no such frame", (scene_id,))
@@ -196,7 +206,7 @@ class FrameLifecycle:
             return FrameEndRefused(
                 frame_id, "the frame is not endable (end_action none)", tuple(scenes)
             )
-        return None
+        return _CloseAccepted()
 
     def generation_of(self, frame_id: str) -> FrameGeneration:
         """Return the generation now showing in ``frame_id``, read under lock."""

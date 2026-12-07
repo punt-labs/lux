@@ -47,10 +47,14 @@ def test_a_malformed_generation_decodes_to_never_shown_and_warns(
         {"boot": "b", "serial": 1.0},
     ],
 )
-def test_a_wrongly_typed_generation_is_never_coerced(raw: object) -> None:
-    msg = SceneMessage.from_dict(_wire(frame_generation=raw))
+def test_a_wrongly_typed_generation_is_never_coerced(
+    caplog: pytest.LogCaptureFixture, raw: object
+) -> None:
+    with caplog.at_level(logging.WARNING):
+        msg = SceneMessage.from_dict(_wire(frame_generation=raw))
 
     assert msg.frame_generation == FrameGeneration.never_shown()
+    assert "frame_generation" in caplog.text
 
 
 def test_positional_scene_fields_keep_their_meaning() -> None:
