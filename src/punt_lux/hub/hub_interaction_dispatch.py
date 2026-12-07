@@ -80,8 +80,8 @@ class HubInteractionDispatch:
         try:
             generation = FrameGeneration.from_wire(msg.value)
         except ValidationError:
-            # A Display that does not name the showing it drew is refused like a
-            # stale close, so the scene is resent and the window redraws.
+            # A close that names no showing is judged as never drawn: it is
+            # refused, the scene is resent and the window redraws.
             logger.warning(
                 "frame_end carries no generation: frame=%s value=%r",
                 frame_id,
