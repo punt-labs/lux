@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     import pytest
 
     from punt_lux.hub.hub_display import HubDisplay
+    from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.operations.scene_results import SceneShown
 
 _OWNER = ConnectionId("agent-1")
@@ -306,3 +307,54 @@ def test_a_close_naming_a_cleared_scene_does_not_end_its_replacement(
 
     assert store.scene_roots(kept) != []
     assert set(recorder.dirtied) == {stale, kept}
+
+
+def _end_at_generation(
+    frame_id: str, scene_id: SceneId, generation: FrameGeneration
+) -> None:
+    HubInteractionDispatch.dispatch(
+        RemoteEventHandlerInvocation(
+            element_id=frame_id,
+            action="frame_end",
+            event_kind="frame_end",
+            scene_id=str(scene_id),
+            value=generation.model_dump(),
+        )
+    )
+
+
+def test_a_delayed_close_of_an_older_generation_leaves_the_replacement_frame(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    store = HubStoreFactory().display
+    first = _show(store, "s1", {"frame_id": "board"})
+    assert not isinstance(first, OpError)
+    assert first.frame_generation is not None
+    recorder = _isolate(monkeypatch, store)
+    scene = SceneId(_scoped("s1"))
+    store.frames.remove_frame(_scoped("board"))
+    replacement = _show(store, "s1", {"frame_id": "board"})
+    assert not isinstance(replacement, OpError)
+    assert replacement.frame_generation != first.frame_generation
+
+    with caplog.at_level(logging.WARNING):
+        _end_at_generation(_scoped("board"), scene, first.frame_generation)
+
+    assert store.scene_roots(scene) != []
+    assert recorder.dirtied == [scene]
+    assert "stale" in caplog.text
+
+
+def test_a_close_of_the_live_generation_ends_the_frame(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = HubStoreFactory().display
+    shown = _show(store, "s1", {"frame_id": "board"})
+    assert not isinstance(shown, OpError)
+    assert shown.frame_generation is not None
+    _isolate(monkeypatch, store)
+    scene = SceneId(_scoped("s1"))
+
+    _end_at_generation(_scoped("board"), scene, shown.frame_generation)
+
+    assert store.scene_roots(scene) == []
