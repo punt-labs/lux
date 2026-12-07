@@ -119,14 +119,19 @@ class _RestTransport:
         "_transport",
     )
 
-    def __new__(cls, transport: HttpTransport, identity: ClientIdentity) -> Self:
+    def __new__(
+        cls,
+        transport: HttpTransport,
+        identity: ClientIdentity,
+        ends: EndServer | None = None,
+    ) -> Self:
         self = super().__new__(cls)
         self._transport = transport
         self._identity = identity
         self._headers = ClientHeaders.to_wire(identity)
         self._scenes = _SceneRestOps(transport, self._headers)
         self._display = _DisplayRestOps(transport, self._headers)
-        self._ends = None
+        self._ends = ends
         return self
 
     @property
@@ -167,9 +172,7 @@ class _RestTransport:
             raise HubUnavailableError(
                 "luxd is not running. Run 'lux hub install' to register the service."
             )
-        transport = cls(LoopbackTransport(port, timeout), identity)
-        transport._ends = ends
-        return transport
+        return cls(LoopbackTransport(port, timeout), identity, ends)
 
     def listener(
         self,

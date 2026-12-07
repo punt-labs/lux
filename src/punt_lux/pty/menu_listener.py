@@ -28,7 +28,6 @@ class TerminalMenu:
     def __new__(cls, clients: TerminalClients, daemon: DaemonExchange) -> Self:
         self = super().__new__(cls)
         self._clients = clients
-        clients.serving(TerminalEnds(daemon).server())
         self._projection = TerminalProjection(clients, daemon)
         self._keeper = TerminalKeeper.for_clients(daemon, clients)
         self._requests = TerminalRequests(daemon)
@@ -38,7 +37,8 @@ class TerminalMenu:
     @classmethod
     def local(cls) -> Self:
         """Serve the daemon this helper was started by, over the normal Hub."""
-        return cls(TerminalClients(), DaemonExchange.local())
+        daemon = DaemonExchange.local()
+        return cls(TerminalClients(TerminalEnds(daemon).server()), daemon)
 
     async def serve(self) -> None:
         """Serve clicks and windows together; the menu is only up while both are.

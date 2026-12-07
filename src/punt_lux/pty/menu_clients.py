@@ -15,17 +15,14 @@ if TYPE_CHECKING:
 
 class TerminalClients:
     _identity: ClientIdentity
-    _ends: EndServer | None
+    _ends: EndServer
 
-    def __new__(cls) -> Self:
+    def __new__(cls, ends: EndServer) -> Self:
+        """Serve window ends with ``ends`` on every client and listener built."""
         self = super().__new__(cls)
         self._identity = ClientIdentity(kind="app", name="luxd-pty", lease_ttl=30)
-        self._ends = None
-        return self
-
-    def serving(self, ends: EndServer) -> None:
-        """Serve window ends with ``ends`` on every client and listener built."""
         self._ends = ends
+        return self
 
     def client(self) -> LuxClient:
         return LuxClient.for_identity(self._identity, ends=self._ends)
