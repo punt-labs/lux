@@ -11,6 +11,7 @@ from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
 from punt_lux.pty.menu_clients import TerminalClients
 from punt_lux.pty.menu_projection import TerminalProjection
 from punt_lux.pty.service_registration import ServiceRegistration
+from punt_lux.pty.terminal_ends import TerminalEnds
 from punt_lux.pty.terminal_keeper import TerminalKeeper
 from punt_lux.pty.terminal_requests import TerminalRequests
 
@@ -36,7 +37,8 @@ class TerminalMenu:
     @classmethod
     def local(cls) -> Self:
         """Serve the daemon this helper was started by, over the normal Hub."""
-        return cls(TerminalClients(), DaemonExchange.local())
+        daemon = DaemonExchange.local()
+        return cls(TerminalClients(TerminalEnds(daemon).server()), daemon)
 
     async def serve(self) -> None:
         """Serve clicks and windows together; the menu is only up while both are.

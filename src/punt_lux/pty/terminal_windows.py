@@ -89,7 +89,8 @@ class TerminalWindows:
         """Remove ``session_id``'s window and nothing else.
 
         Raises:
-            WindowRefusedError: The Hub is unreachable or refused the removal.
+            WindowRefusedError: The Hub is unreachable or refused the removal;
+                a window it no longer holds is removed.
         """
         if session_id not in self._shown:
             return
@@ -98,7 +99,9 @@ class TerminalWindows:
             result = await self._clients.client().scene.clear(scene)
         except OSError as error:
             raise self._failure("removed", session_id, str(error)) from error
-        if isinstance(result, OpError):
+        # not_found: the Hub removed it already, as it does for an end owed to an
+        # absent owner; the window is gone, which is what was asked.
+        if isinstance(result, OpError) and result.code != "not_found":
             raise self._failure("removed", session_id, result.reason)
         self._shown.discard(session_id)
 

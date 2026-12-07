@@ -22,7 +22,9 @@ def test_the_terminal_element_names_the_session_and_no_command() -> None:
 
 def test_the_frame_is_the_scene_so_closing_the_scene_ends_the_frame() -> None:
     request = TerminalScenes().for_session(ListedSession("t0.7", "work", "running"))
-    assert request.frame is None  # the frame defaults to the scene id
+    assert request.frame is not None
+    assert request.frame.frame_id_for(request.scene_id) == request.scene_id
+    assert (request.frame.lifetime, request.frame.end_action) == ("owned", "owner")
 
 
 def test_session_of_inverts_scene_id() -> None:

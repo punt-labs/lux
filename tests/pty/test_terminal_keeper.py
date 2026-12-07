@@ -359,4 +359,6 @@ def test_n_clicks_end_as_n_distinct_scenes_and_frames(daemon: Path) -> None:
 
     shown = asyncio.run(scenario())
     assert len({r.scene_id for r in shown}) == count
-    assert all(r.frame is None for r in shown)
+    frames = [r.frame for r in shown]
+    assert None not in frames
+    assert len({r.frame.frame_id_for(r.scene_id) for r in shown if r.frame}) == count

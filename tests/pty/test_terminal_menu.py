@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, Mock, call, patch
 
 import pytest
 
+from punt_lux.client.end_server import EndServer
 from punt_lux.client.rest_transport import HubUnavailableError
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
@@ -328,8 +329,10 @@ def test_a_lost_hub_connection_ends_the_registration_attempt() -> None:
 def test_the_listener_hands_the_hub_the_request_handler() -> None:
     """Relayed requests reach the helper only if its listener was given a handler."""
     client = Mock()
-    clients = TerminalClients()
+    ends = EndServer(None)
+    clients = TerminalClients(ends)
     handler = Mock()
     with patch("punt_lux.pty.menu_clients.LuxClient.for_identity", return_value=client):
         clients.listener(Mock(), Mock(), handler)
     assert client.listener.call_args.kwargs["on_request"] is handler
+    assert client.listener.call_args.kwargs["ends"] is ends

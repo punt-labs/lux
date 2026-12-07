@@ -9,19 +9,23 @@ from punt_lux.client.hub_client import CallbackHandler, ConnectHandler, LuxHubCl
 from punt_lux.wire.model.client_identity import ClientIdentity
 
 if TYPE_CHECKING:
+    from punt_lux.client.end_server import EndServer
     from punt_lux.client.request_server import RequestHandler
 
 
 class TerminalClients:
     _identity: ClientIdentity
+    _ends: EndServer
 
-    def __new__(cls) -> Self:
+    def __new__(cls, ends: EndServer) -> Self:
+        """Serve window ends with ``ends`` on every client and listener built."""
         self = super().__new__(cls)
         self._identity = ClientIdentity(kind="app", name="luxd-pty", lease_ttl=30)
+        self._ends = ends
         return self
 
     def client(self) -> LuxClient:
-        return LuxClient.for_identity(self._identity)
+        return LuxClient.for_identity(self._identity, ends=self._ends)
 
     def listener(
         self,
@@ -34,6 +38,7 @@ class TerminalClients:
             on_connect=connected,
             on_event=self._ignore,
             on_request=requests,
+            ends=self._ends,
         )
 
     @staticmethod
