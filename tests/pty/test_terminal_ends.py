@@ -42,14 +42,10 @@ def _refusal(code: FailureCode) -> SessionRefusedError:
 
 
 @pytest.mark.parametrize("code", ["rejected", "invalid_request", "fault"])
-def test_a_refusal_the_daemon_marks_final_is_acknowledged(
-    code: FailureCode, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_any_refusal_but_not_found_stays_owed(code: FailureCode) -> None:
     ends, _ = _ends(_refusal(code))
-    with caplog.at_level("ERROR"):
-        ends.end("terminal-t0.1", _GENERATION)  # must not raise
-    assert "t0.1" in caplog.text
-    assert code in caplog.text
+    with pytest.raises(SessionRefusedError):
+        ends.end("terminal-t0.1", _GENERATION)
 
 
 def test_a_refusal_the_daemon_marks_retryable_stays_owed() -> None:

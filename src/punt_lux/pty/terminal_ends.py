@@ -6,12 +6,7 @@ import logging
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.client.end_server import EndServer
-from punt_lux.kernel.peer_text import PeerText
-from punt_lux.pty.daemon_exchange import (
-    DaemonExchange,
-    RetryableRefusalError,
-    SessionRefusedError,
-)
+from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
 from punt_lux.pty.terminal_scenes import TerminalScenes
 from punt_lux.wire.stream.session_requests import KillRequest
 
@@ -48,14 +43,14 @@ class TerminalEnds:
         """End the shell of the window ``frame_id``; idempotent.
 
         A frame that is not a terminal window of ours, and a shell the daemon
-        no longer knows, are already ended. Delivery is at least once. A refusal
-        the daemon calls final is logged and acknowledged: trying again cannot
-        end the shell, and an end that stays owed would keep this helper from
-        connecting. The keeper shows a window again for any shell still running.
+        no longer knows (``not_found``), are already ended. Any other failure is
+        raised: a live close then leaves the window in place, and an owed end
+        stays owed until a later reconnect delivers it again.
 
         Raises:
-            OSError: The daemon is unreachable or slow; the end stays owed.
-            RetryableRefusalError: The daemon refused and said to try again.
+            OSError: The daemon is unreachable or slow.
+            SessionRefusedError: The daemon refused for any reason but
+                ``not_found``.
         """
         if not self._scenes.owns(frame_id):
             logger.warning("End of %s ignored: not a terminal window", frame_id)
@@ -63,26 +58,13 @@ class TerminalEnds:
         session = self._scenes.session_of(frame_id)
         try:
             self._daemon.ask(KillRequest(_REQUEST_ID, session))
-        except RetryableRefusalError:
-            raise
         except SessionRefusedError as refusal:
-            self._accepted_refusal(session, refusal)
-            return
-        logger.info(
-            "Terminal %s ended by its window (generation %s)", session, generation
-        )
-
-    @staticmethod
-    def _accepted_refusal(session: str, refusal: SessionRefusedError) -> None:
-        """Log a final refusal; an unknown session is simply already ended."""
-        if refusal.code == "not_found":
+            if refusal.code != "not_found":
+                raise
             logger.info(
                 "Terminal %s end accepted: the daemon no longer holds it", session
             )
             return
-        logger.error(
-            "Terminal %s not ended: the daemon refused (%s): %s",
-            session,
-            refusal.code,
-            PeerText(str(refusal)).logged(),
+        logger.info(
+            "Terminal %s ended by its window (generation %s)", session, generation
         )
