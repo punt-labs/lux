@@ -99,31 +99,6 @@ def test_a_resend_moves_the_button_to_the_new_generation_once_painted() -> None:
     assert FrameGeneration.model_validate(frame.end_request().value) == later
 
 
-def test_a_replacement_drawn_during_a_held_press_is_not_named_by_its_release() -> None:
-    first = FrameGeneration(boot="b1", serial=1)
-    later = FrameGeneration(boot="b1", serial=2)
-    msg = SceneMessage(
-        id="s1",
-        elements=[TextElement(id="t", content="hi")],
-        frame_id="board",
-        frame_generation=first,
-    )
-    frame = FrameBook().ensure(msg, owner_fd=3)
-    frame.scenes["s1"] = msg
-    frame.scene_order = ["s1"]
-    frame.end_button.painted()
-
-    # The press lands on the first showing; the replacement is drawn while held.
-    frame.end_button.adopt("hub_remove", later)
-    frame.end_button.painted(pressed=True)
-
-    assert FrameGeneration.model_validate(frame.end_request().value) == first
-
-    frame.end_button.painted()
-
-    assert FrameGeneration.model_validate(frame.end_request().value) == later
-
-
 def test_a_frame_never_drawn_names_never_shown() -> None:
     msg = SceneMessage(
         id="s1",

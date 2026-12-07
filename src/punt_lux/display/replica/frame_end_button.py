@@ -58,16 +58,8 @@ class FrameEndButton:
         self._end_action = end_action
         self._adopted = generation
 
-    def painted(self, *, pressed: bool = False) -> None:
-        """Record that the window now shows the generation last adopted.
-
-        While a press is held on the window, ImGui is still tracking the close
-        control for the showing the press began on, and its release will name
-        the painted generation. So a press in progress keeps the generation
-        already painted; a replacement drawn meanwhile is not named by it.
-        """
-        if pressed:
-            return
+    def painted(self) -> None:
+        """Record that the window now shows the generation last adopted."""
         self._painted = self._adopted
 
     def request(
