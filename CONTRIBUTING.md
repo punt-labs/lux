@@ -88,8 +88,9 @@ exact chain. `uv sync` installs the pinned dev-only PyPI package
 `oo-ratchet` CLI (no embedded tooling). It runs the OO ratchet (`make check-oo`),
 the coupling ratchet
 (`make check-coupling`), the suppression ratchet (`make check-suppressions`),
-the layer ratchet (`make check-layers`), the formal model checks
-(`make check-models`), `make lint`, `make type`, and `make test`. The OO ratchet compares OO scores
+the layer ratchet (`make check-layers`), `make lint`, `make type`, and `make test`. The formal
+model checks are a separate target, `make check-models`: run it when a `.tex` model or its
+verify script changes. CI runs it on every pull request. The OO ratchet compares OO scores
 against `.punt-labs/oo-ratchet/oo-baseline.json` and fails if any metric regresses on a touched
 file. After improving OO quality, run `make update-oo` and stage
 `.punt-labs/oo-ratchet/oo-baseline.json` and `.punt-labs/oo-ratchet/oo-audit.jsonl` in the same commit.
