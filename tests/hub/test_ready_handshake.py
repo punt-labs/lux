@@ -18,7 +18,7 @@ class TestReadyHandshake:
         with client, display:
             send_message(display, ReadyMessage())
             ready = ReadyHandshake.receive(client, "current-display", 1)
-            assert ready.version == "0.4"
+            assert ready.version == "0.5"
             assert client.fileno() != -1
 
     def test_an_empty_handshake_closes_the_socket(self) -> None:
@@ -32,7 +32,7 @@ class TestReadyHandshake:
                 ReadyHandshake.receive(client, "silent-display", 1)
             assert client.fileno() == -1
 
-    @pytest.mark.parametrize("version", ["0.1", "0.2", "0.3"])
+    @pytest.mark.parametrize("version", ["0.1", "0.2", "0.3", "0.4"])
     def test_an_old_display_logs_an_error_with_the_restart_action(
         self, caplog: pytest.LogCaptureFixture, version: str
     ) -> None:

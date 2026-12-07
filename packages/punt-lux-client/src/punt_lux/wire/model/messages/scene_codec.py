@@ -129,17 +129,17 @@ class SceneCodec:
 
     @staticmethod
     def _parse_generation(raw: object) -> FrameGeneration:
-        """Return the frame's generation; absent or malformed means never shown.
+        """Return the frame's generation; absent or malformed decodes to never shown.
 
         A generation no Hub holds is refused by the close button's Hub, and raising
         here would drop the whole Hub connection.
         """
-        if raw is None:
-            return FrameGeneration.never_shown()
         try:
             return FrameGeneration.model_validate(raw)
         except ValidationError:
-            logger.warning("frame_generation %r is malformed; close is refused", raw)
+            logger.warning(
+                "frame_generation %r is absent or malformed; close is refused", raw
+            )
             return FrameGeneration.never_shown()
 
     @staticmethod

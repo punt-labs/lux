@@ -15,6 +15,7 @@ from punt_lux.operations.scene_deps import SceneOperationsDeps
 from punt_lux.operations.scenes import SceneOperations
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
+from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.ids import SceneId
 from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInvocation
 from punt_lux.wire.operations import OpError, RenderRequest, Scope
@@ -23,7 +24,6 @@ if TYPE_CHECKING:
     import pytest
 
     from punt_lux.hub.hub_display import HubDisplay
-    from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.operations.scene_results import SceneShown
 
 _OWNER = ConnectionId("agent-1")
@@ -354,12 +354,12 @@ def test_a_close_of_the_live_generation_ends_the_frame(
     assert store.scene_roots(scene) == []
 
 
-def test_a_close_without_a_generation_is_dropped(
+def test_a_close_without_a_generation_is_dropped_and_the_display_resynced(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     store = HubStoreFactory().display
     _show(store, "s1", {"frame_id": "board"})
-    _isolate(monkeypatch, store)
+    recorder = _isolate(monkeypatch, store)
     scene = SceneId(_scoped("s1"))
 
     with caplog.at_level(logging.WARNING):
@@ -374,3 +374,20 @@ def test_a_close_without_a_generation_is_dropped(
 
     assert store.scene_roots(scene) != []
     assert "carries no generation" in caplog.text
+    assert recorder.dirtied == [scene]
+
+
+def test_a_close_carrying_never_shown_is_refused(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    store = HubStoreFactory().display
+    _show(store, "s1", {"frame_id": "board"})
+    recorder = _isolate(monkeypatch, store)
+    scene = SceneId(_scoped("s1"))
+
+    with caplog.at_level(logging.WARNING):
+        _end_at_generation(_scoped("board"), scene, FrameGeneration.never_shown())
+
+    assert store.scene_roots(scene) != []
+    assert recorder.dirtied == [scene]
+    assert "stale close" in caplog.text

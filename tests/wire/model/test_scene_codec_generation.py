@@ -1,0 +1,38 @@
+"""SceneCodec decodes a frame's generation without ever raising on a bad one."""
+
+from __future__ import annotations
+
+import logging
+
+import pytest
+
+from punt_lux.wire.model import SceneMessage
+from punt_lux.wire.model.frame_generation import FrameGeneration
+
+
+def _wire(**extra: object) -> dict[str, object]:
+    wire = SceneMessage(id="s", elements=[], frame_id="f").to_dict()
+    wire.pop("frame_generation", None)
+    wire.update(extra)
+    return wire
+
+
+def test_an_absent_generation_decodes_to_never_shown_and_warns(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.WARNING):
+        msg = SceneMessage.from_dict(_wire())
+
+    assert msg.frame_generation == FrameGeneration.never_shown()
+    assert "frame_generation" in caplog.text
+
+
+@pytest.mark.parametrize("raw", ["x", 3, {"boot": "b"}, {"boot": 1, "serial": "n"}])
+def test_a_malformed_generation_decodes_to_never_shown_and_warns(
+    caplog: pytest.LogCaptureFixture, raw: object
+) -> None:
+    with caplog.at_level(logging.WARNING):
+        msg = SceneMessage.from_dict(_wire(frame_generation=raw))
+
+    assert msg.frame_generation == FrameGeneration.never_shown()
+    assert "frame_generation" in caplog.text
