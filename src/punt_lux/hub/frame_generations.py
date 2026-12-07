@@ -33,8 +33,8 @@ class FrameGenerations:
     def next(self, frame_id: str) -> FrameGeneration:
         """Start a new showing of ``frame_id`` and return its generation."""
         self._held[frame_id] = self._held.get(frame_id, 0) + 1
-        return self.current(frame_id)
+        return self.generation_of(frame_id)
 
-    def current(self, frame_id: str) -> FrameGeneration:
+    def generation_of(self, frame_id: str) -> FrameGeneration:
         """Return the generation now showing; serial 0 if it was never shown."""
         return FrameGeneration(boot=self._boot, serial=self._held.get(frame_id, 0))

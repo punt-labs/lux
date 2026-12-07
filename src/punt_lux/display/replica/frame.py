@@ -14,6 +14,7 @@ from punt_lux.wire.model import SceneMessage
 if TYPE_CHECKING:
     from punt_lux.wire.model import RemoteEventHandlerInvocation
     from punt_lux.wire.model.frame_ending import EndAction
+    from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.model.identity import HubId
 
 
@@ -65,6 +66,7 @@ class Frame:
         layout: Literal["tab", "stack"] = "tab",
         scope_label: str | None = None,  # PY-TS-14: absence is the contract
         end_action: EndAction = "hub_remove",
+        generation: FrameGeneration,
     ) -> Self:
         self = super().__new__(cls)
         self._hub = hub
@@ -77,7 +79,7 @@ class Frame:
             visibility=visibility, active_tab=active_tab, cascade_index=cascade_index
         )
         self._hints = WindowHints(initial_size=initial_size, flags=flags, layout=layout)
-        self._end_button = FrameEndButton(end_action)
+        self._end_button = FrameEndButton(end_action, generation)
         return self
 
     @property

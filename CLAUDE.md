@@ -173,7 +173,7 @@ facade's `Element` is the wire union; `ElementProtocol` is
 the structural interface from `wire.model.element`. `ConnectionId` and
 `ProgrammerError` live in kernel; protocol-aware display socket/process
 lifecycle belongs to `service.display_paths`. No old-path alias modules exist.
-Ready version `0.4` requires both pickle namespaces and the two-state frame visibility; older Displays must be
+Ready version `0.5` requires both pickle namespaces, the two-state frame visibility and the frame generation on every scene; older Displays must be
 restarted with `make restart` or `lux service restart` before accepting scenes.
 
 The **JSON protocol** (the `wire/model/` package — `elements/`, `messages/`) is the API surface. Agents describe what they want as a tree of typed elements — tables, text, plots, groups, buttons, sliders, etc. The **rendering layer** (the `display/` package — `render_loop.py`, the per-kind adapters in `display/renderers/imgui/`, `replica/menu_replica.py`, `texture_cache.py`, `idle_screen.py`) consumes the protocol and paints ImGui widgets. Changes to the protocol are contract changes — every consumer (agents, tests, the display) depends on them. Changes to rendering are implementation — they affect only the display process.

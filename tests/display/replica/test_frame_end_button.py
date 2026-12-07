@@ -6,6 +6,7 @@ import pytest
 
 from punt_lux.display.replica.frame_book import FrameBook
 from punt_lux.wire.model import SceneMessage, TextElement
+from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.hub_id import HubId
 
 
@@ -55,3 +56,68 @@ def test_the_invocation_names_the_frames_own_hub() -> None:
     frame.scene_order = ["s1"]
 
     assert frame.end_request().hub_token == hub.wire_token
+
+
+def test_the_invocation_carries_the_generation_the_frame_was_drawn_on() -> None:
+    generation = FrameGeneration(boot="b1", serial=3)
+    msg = SceneMessage(
+        id="s1",
+        elements=[TextElement(id="t", content="hi")],
+        frame_id="board",
+        frame_generation=generation,
+    )
+    frame = FrameBook().ensure(msg, owner_fd=3)
+    frame.scenes["s1"] = msg
+    frame.scene_order = ["s1"]
+    frame.end_button.painted()
+
+    assert FrameGeneration.model_validate(frame.end_request().value) == generation
+
+
+def test_a_resend_moves_the_button_to_the_new_generation_once_painted() -> None:
+    book = FrameBook()
+    first = FrameGeneration(boot="b1", serial=1)
+    later = FrameGeneration(boot="b1", serial=2)
+    for generation in (first, later):
+        msg = SceneMessage(
+            id="s1",
+            elements=[TextElement(id="t", content="hi")],
+            frame_id="board",
+            frame_generation=generation,
+        )
+        frame = book.ensure(msg, owner_fd=3)
+        frame.scenes["s1"] = msg
+        frame.scene_order = ["s1"]
+        if generation == first:
+            frame.end_button.painted()
+            assert FrameGeneration.model_validate(frame.end_request().value) == first
+
+    assert FrameGeneration.model_validate(frame.end_request().value) == first
+
+    frame.end_button.painted()
+
+    assert FrameGeneration.model_validate(frame.end_request().value) == later
+
+
+def test_a_frame_never_drawn_names_never_shown() -> None:
+    msg = SceneMessage(
+        id="s1",
+        elements=[TextElement(id="t", content="hi")],
+        frame_id="board",
+        frame_generation=FrameGeneration(boot="b1", serial=5),
+    )
+    frame = FrameBook().ensure(msg, owner_fd=3)
+    frame.scenes["s1"] = msg
+    frame.scene_order = ["s1"]
+
+    assert (
+        FrameGeneration.model_validate(frame.end_request().value)
+        == FrameGeneration.never_shown()
+    )
+
+
+def test_the_generation_survives_the_scene_wire_codec() -> None:
+    generation = FrameGeneration(boot="b1", serial=7)
+    msg = SceneMessage(id="s", elements=[], frame_id="f", frame_generation=generation)
+
+    assert SceneMessage.from_dict(msg.to_dict()).frame_generation == generation

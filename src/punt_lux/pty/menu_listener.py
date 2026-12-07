@@ -6,6 +6,7 @@ import asyncio
 import logging
 from typing import Self
 
+from punt_lux.client.end_server import EndServer
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.pty.daemon_exchange import DaemonExchange, SessionRefusedError
 from punt_lux.pty.menu_clients import TerminalClients
@@ -38,7 +39,7 @@ class TerminalMenu:
     def local(cls) -> Self:
         """Serve the daemon this helper was started by, over the normal Hub."""
         daemon = DaemonExchange.local()
-        return cls(TerminalClients(TerminalEnds(daemon).server()), daemon)
+        return cls(TerminalClients(EndServer(TerminalEnds(daemon).end)), daemon)
 
     async def serve(self) -> None:
         """Serve clicks and windows together; the menu is only up while both are.

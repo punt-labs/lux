@@ -22,6 +22,7 @@ from punt_lux.display.replica.address_rendering import AddressRendering
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.display.replica.menu_replica import MenuReplica
+from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
 
 if TYPE_CHECKING:
@@ -897,4 +898,5 @@ def make_frame(
         scenes={},
         scene_order=[],
         visibility=visibility,
+        generation=FrameGeneration.never_shown(),
     )

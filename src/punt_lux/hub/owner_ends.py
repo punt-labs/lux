@@ -14,7 +14,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.frame_end_outcome import FrameEndRefused, FrameEndRelayed
-from punt_lux.hub.frame_generations import FrameGenerations
 from punt_lux.hub.owed_end_notices import OwedEndNotices
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.messages.end_notices import OwedEnd
@@ -22,9 +21,9 @@ from punt_lux.wire.model.messages.end_notices import OwedEnd
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from punt_lux.hub.frame_generations import FrameGenerations
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model.frame_ending import FrameEnding
-    from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.model.ids import SceneId
 
 __all__ = ["OwnerEnds"]
@@ -40,25 +39,17 @@ class OwnerEnds:
     _owner_has_leg: Callable[[ConnectionId], bool]
     __slots__ = ("_asked", "_generations", "_owed", "_owner_has_leg")
 
-    def __new__(cls, owner_has_leg: Callable[[ConnectionId], bool]) -> Self:
+    def __new__(
+        cls,
+        generations: FrameGenerations,
+        owner_has_leg: Callable[[ConnectionId], bool],
+    ) -> Self:
         self = super().__new__(cls)
-        self._generations = FrameGenerations()
+        self._generations = generations
         self._owed = OwedEndNotices()
         self._asked = set()
         self._owner_has_leg = owner_has_leg
         return self
-
-    def generation_of_show(
-        self, frame_id: str, *, holds_content: bool
-    ) -> FrameGeneration:
-        """Return the generation a show into ``frame_id`` belongs to.
-
-        A frame holding content keeps its generation; a show into one that holds
-        none starts the next.
-        """
-        if holds_content:
-            return self._generations.current(frame_id)
-        return self._generations.next(frame_id)
 
     def decide(
         self, ending: FrameEnding, frame_id: str, scenes: list[SceneId]
@@ -71,7 +62,7 @@ class OwnerEnds:
         if ending.end_action != "owner":
             return None
         owner = ConnectionScopedId.from_composed(frame_id)
-        generation = self._generations.current(frame_id)
+        generation = self._generations.generation_of(frame_id)
         if not self._owner_has_leg(owner.connection_id):
             self._owed.owe(
                 owner.connection_id,
@@ -93,7 +84,7 @@ class OwnerEnds:
         Nothing is owed when the frame was shown again since the request: the end
         describes a frame that no longer exists.
         """
-        if self._generations.current(request.frame_id) != request.generation:
+        if self._generations.generation_of(request.frame_id) != request.generation:
             return False
         self._owed.owe(
             request.owner,

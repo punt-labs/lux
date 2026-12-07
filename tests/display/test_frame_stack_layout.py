@@ -15,6 +15,7 @@ from unittest.mock import MagicMock
 from punt_lux.display import RenderLoop
 from punt_lux.display.replica.frame import Frame
 from punt_lux.wire.model import SceneMessage
+from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
 
 
@@ -65,6 +66,7 @@ def _stack_frame(scene_ids: list[str]) -> tuple[Frame, dict[str, MagicMock]]:
         scenes=scenes,
         scene_order=list(scene_ids),
         layout="stack",
+        generation=FrameGeneration.never_shown(),
     )
     return frame, elements
 

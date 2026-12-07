@@ -17,9 +17,12 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+from pydantic import ValidationError
+
 from punt_lux.hub.owner_end_relay import OwnerEndRelay
 from punt_lux.hub.owner_legs import OwnerLegs
 from punt_lux.kernel.tracing import trace
+from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.ids import SceneId
 
 if TYPE_CHECKING:
@@ -74,8 +77,19 @@ class HubInteractionDispatch:
         if msg.scene_id is None:
             logger.warning("frame_end dropped: frame=%s names no scene", frame_id)
             return
+        try:
+            generation = FrameGeneration.from_wire(msg.value)
+        except ValidationError:
+            # A close that names no showing is judged as never drawn: it is
+            # refused, the scene is resent and the window redraws.
+            logger.warning(
+                "frame_end carries no generation: frame=%s value=%r",
+                frame_id,
+                msg.value,
+            )
+            generation = FrameGeneration.never_shown()
         frames = hub_display.frames
-        frames.end_frame(frame_id, SceneId(msg.scene_id)).carry_out(
+        frames.end_frame(frame_id, SceneId(msg.scene_id), generation).carry_out(
             hub_replicator,
             OwnerEndRelay(OwnerLegs(hub_clients), frames, hub_replicator),
         )

@@ -8,9 +8,10 @@ Its wire mapping and validation live in the sibling
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal, Self, cast
 
+from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.messages.scene_codec import SceneCodec
 
 if TYPE_CHECKING:
@@ -49,6 +50,11 @@ class SceneMessage:
     # shown as the title's connection rung. Absent = the Hub has no name for
     # the owner right now; the display keeps the last one (PY-TS-14).
     frame_scope_label: str | None = None
+    # The showing of the frame this scene belongs to; the close button carries it
+    # back so the Hub ends only that showing (DES-109).
+    frame_generation: FrameGeneration = field(
+        default_factory=FrameGeneration.never_shown
+    )
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to the wire dict (delegates to :class:`SceneCodec`)."""

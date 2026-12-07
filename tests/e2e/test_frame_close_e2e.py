@@ -101,6 +101,7 @@ def test_a_forged_frame_end_on_a_none_frame_is_refused_and_resyncs(
                 action="frame_end",
                 event_kind="frame_end",
                 scene_id=str(scene),
+                value=hub_display.frames.generation_of(frame).model_dump(),
             )
         )
 

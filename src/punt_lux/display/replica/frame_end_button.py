@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInvocation
 
 if TYPE_CHECKING:
@@ -25,11 +26,21 @@ class FrameEndButton:
     """
 
     _end_action: EndAction
-    __slots__ = ("_end_action",)
+    _adopted: FrameGeneration
+    _painted: FrameGeneration
+    __slots__ = ("_adopted", "_end_action", "_painted")
 
-    def __new__(cls, end_action: EndAction = "hub_remove") -> Self:
+    def __new__(
+        cls,
+        end_action: EndAction,
+        generation: FrameGeneration,
+    ) -> Self:
         self = super().__new__(cls)
         self._end_action = end_action
+        self._adopted = generation
+        # Nothing is drawn yet, and a press ImGui recorded for an earlier frame of
+        # the same window id must not name this showing.
+        self._painted = FrameGeneration.never_shown()
         return self
 
     @property
@@ -37,9 +48,19 @@ class FrameEndButton:
         """Return whether the frame's window shows a close button."""
         return self._end_action != "none"
 
-    def adopt(self, end_action: EndAction) -> None:
-        """Take the action the Hub last declared for the frame."""
+    def adopt(self, end_action: EndAction, generation: FrameGeneration) -> None:
+        """Take the action and generation the Hub last declared for the frame.
+
+        The generation names the showing the window is about to draw; a press is
+        answered with the one last drawn (:meth:`painted`), since the press landed
+        on what the user saw.
+        """
         self._end_action = end_action
+        self._adopted = generation
+
+    def painted(self) -> None:
+        """Record that the window now shows the generation last adopted."""
+        self._painted = self._adopted
 
     def request(
         self, frame_id: str, scene_order: Sequence[str], hub_token: str
@@ -48,7 +69,8 @@ class FrameEndButton:
 
         It names the frame's own Hub by ``hub_token``, since two Hubs can hold
         the same local scene and frame ids, and carries the frame's first scene
-        for the Hub to check against its own frame.
+        for the Hub to check against its own frame, and the generation the frame was
+        last drawn on, so a press delayed past a re-show ends nothing.
 
         Raises:
             ValueError: no close button is offered, or the frame holds no scene
@@ -64,5 +86,6 @@ class FrameEndButton:
             event_kind="frame_end",
             ts=time.time(),
             scene_id=scene_order[0],
+            value=self._painted.model_dump(),
             hub_token=hub_token,
         )

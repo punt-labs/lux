@@ -10,6 +10,7 @@ from punt_lux.display.menus.glyph_set import AbsentGlyph, GlyphSet
 from punt_lux.display.menus.open_popup import OpenFrame
 from punt_lux.display.menus.popup_cover import PopupCover
 from punt_lux.display.replica.frame import Frame
+from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
 
 
@@ -22,6 +23,7 @@ def _frame(flags: dict[str, bool] | None) -> Frame:
         scenes={},
         scene_order=[],
         flags=flags,
+        generation=FrameGeneration.never_shown(),
     )
 
 

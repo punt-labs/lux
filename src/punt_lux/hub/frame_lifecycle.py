@@ -27,9 +27,11 @@ from typing import TYPE_CHECKING, Protocol, Self, final, runtime_checkable
 
 from punt_lux.hub.frame_end_outcome import FrameEnded, FrameEndRefused
 from punt_lux.hub.frame_expiry import FrameExpiry
+from punt_lux.hub.frame_generations import FrameGenerations
 from punt_lux.hub.owned_frame_grace import OwnedFrameGrace
 from punt_lux.hub.owner_ends import OwnerEnds
 from punt_lux.kernel.programmer_error import ProgrammerError
+from punt_lux.wire.model.frame_generation import FrameGeneration
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -38,13 +40,22 @@ if TYPE_CHECKING:
     from punt_lux.hub.scene_presentation import ScenePresentationRegistry
     from punt_lux.hub.store_lock import StoreLock
     from punt_lux.wire.model import ConnectionId, SceneId
-    from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.model.messages.end_notices import OwedEnd
     from punt_lux.wire.model.scene_presentation import ScenePresentation
 
 __all__ = ["FrameLifecycle", "SceneRootRemover"]
 
 logger = logging.getLogger(__name__)
+
+
+@final
+class _CloseAccepted:
+    """The close passed every check: ``end_frame`` may now end the frame."""
+
+    __slots__ = ()
+
+
+type _CloseVerdict = _CloseAccepted | FrameEndRefused
 
 
 @runtime_checkable
@@ -67,6 +78,7 @@ class FrameLifecycle:
     _frames: ScenePresentationRegistry
     _remover: SceneRootRemover
     _expiry: FrameExpiry
+    _generations: FrameGenerations
     _grace: OwnedFrameGrace
     _owner_ends: OwnerEnds
     _lock: StoreLock
@@ -74,6 +86,7 @@ class FrameLifecycle:
     __slots__ = (
         "_expiry",
         "_frames",
+        "_generations",
         "_grace",
         "_holds_roots",
         "_lock",
@@ -96,7 +109,8 @@ class FrameLifecycle:
         self._remover = remover
         self._expiry = expiry
         self._grace = OwnedFrameGrace(frames, FrameExpiry(clock), holds_roots)
-        self._owner_ends = OwnerEnds(owner_has_leg)
+        self._generations = FrameGenerations()
+        self._owner_ends = OwnerEnds(self._generations, owner_has_leg)
         self._lock = lock
         self._holds_roots = holds_roots
         return self
@@ -128,47 +142,89 @@ class FrameLifecycle:
         with self._lock.read():
             self._frames.require_ending(presentation, self._holds_roots)
 
-    def end_frame(self, frame_id: str, scene_id: SceneId) -> FrameEndOutcome:
+    def end_frame(
+        self, frame_id: str, scene_id: SceneId, generation: FrameGeneration
+    ) -> FrameEndOutcome:
         """End ``frame_id`` on a close-button press and say what happened.
 
         One write hold covers every check and the teardown, so the frame cannot
         change between deciding it may end and ending it. The close button runs
         ``hub_remove`` for every endable frame, an ``owner`` frame included.
+        ``generation`` is the showing the button was drawn on: a close delayed past
+        a re-show of the same frame id names an older one and is refused.
 
         Returns:
             ``FrameEnded`` with the scenes removed, or ``FrameEndRefused`` when the
             Hub holds no such frame, the scene is not one of its scenes, its end
-            action is ``none``, or the scene was cleared since the button was
-            drawn; a refusal removes nothing.
+            action is ``none``, the scene was cleared since the button was
+            drawn, or ``generation`` is not the live one; a refusal removes
+            nothing.
         """
         with self._lock.write():
             scenes = self._frames.scenes_in_frame(frame_id)
-            if not any(map(self._holds_roots, scenes)):
-                return FrameEndRefused(
-                    frame_id, "the Hub holds no such frame", (scene_id,)
-                )
-            if scene_id not in scenes:
-                return FrameEndRefused(
-                    frame_id, f"scene {scene_id!r} is not in the frame", tuple(scenes)
-                )
-            if not self._holds_roots(scene_id):
-                return FrameEndRefused(
-                    frame_id,
-                    f"scene {scene_id!r} was cleared (stale close)",
-                    tuple(scenes),
-                )
+            verdict = self._judge_close(frame_id, scene_id, generation, scenes)
+            if isinstance(verdict, FrameEndRefused):
+                return verdict
             ending = self._frames.ending_of(frame_id, self._holds_roots)
-            if not ending.endable:
-                return FrameEndRefused(
-                    frame_id,
-                    "the frame is not endable (end_action none)",
-                    tuple(scenes),
-                )
             asked = self._owner_ends.decide(ending, frame_id, scenes)
             if asked is not None:
                 return asked
             self._disarm(frame_id)
             return FrameEnded(frame_id, self._tear_down(frame_id))
+
+    def _judge_close(
+        self,
+        frame_id: str,
+        scene_id: SceneId,
+        generation: FrameGeneration,
+        scenes: list[SceneId],
+    ) -> _CloseVerdict:
+        """Return whether this close may end ``frame_id``, and why not if it may not.
+
+        Accepting is a value of its own, so no path can accept a close by falling
+        off the end of a check. Locked.
+        """
+        if not any(map(self._holds_roots, scenes)):
+            return FrameEndRefused(frame_id, "the Hub holds no such frame", (scene_id,))
+        if scene_id not in scenes:
+            return FrameEndRefused(
+                frame_id, f"scene {scene_id!r} is not in the frame", tuple(scenes)
+            )
+        on_live = self._judge_generation(frame_id, generation, scenes)
+        if isinstance(on_live, FrameEndRefused):
+            return on_live
+        if not self._holds_roots(scene_id):
+            return FrameEndRefused(
+                frame_id, f"scene {scene_id!r} was cleared (stale close)", tuple(scenes)
+            )
+        if not self._frames.ending_of(frame_id, self._holds_roots).endable:
+            return FrameEndRefused(
+                frame_id, "the frame is not endable (end_action none)", tuple(scenes)
+            )
+        return _CloseAccepted()
+
+    def _judge_generation(
+        self, frame_id: str, generation: FrameGeneration, scenes: list[SceneId]
+    ) -> _CloseVerdict:
+        """Return whether the press was made on the showing now live. Locked."""
+        if generation == FrameGeneration.never_shown():
+            return FrameEndRefused(
+                frame_id, "close from a frame never drawn", tuple(scenes)
+            )
+        live = self._generations.generation_of(frame_id)
+        if generation != live:
+            return FrameEndRefused(
+                frame_id,
+                f"stale close: generation {generation.serial} of boot "
+                f"{generation.boot!r} is not the live {live.serial} of {live.boot!r}",
+                tuple(scenes),
+            )
+        return _CloseAccepted()
+
+    def generation_of(self, frame_id: str) -> FrameGeneration:
+        """Return the generation now showing in ``frame_id``, read under lock."""
+        with self._lock.read():
+            return self._generations.generation_of(frame_id)
 
     def open_frame(self, frame_id: str) -> FrameGeneration:
         """Return the generation a show into ``frame_id`` belongs to.
@@ -179,9 +235,9 @@ class FrameLifecycle:
         """
         with self._lock.write():
             held = self._frames.scenes_in_frame(frame_id)
-            return self._owner_ends.generation_of_show(
-                frame_id, holds_content=any(map(self._holds_roots, held))
-            )
+            if any(map(self._holds_roots, held)):
+                return self._generations.generation_of(frame_id)
+            return self._generations.next(frame_id)
 
     def owed_ends(self, connection_id: ConnectionId) -> tuple[OwedEnd, ...]:
         """Return every end ``connection_id`` has not acknowledged."""

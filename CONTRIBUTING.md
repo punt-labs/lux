@@ -88,8 +88,9 @@ exact chain. `uv sync` installs the pinned dev-only PyPI package
 `oo-ratchet` CLI (no embedded tooling). It runs the OO ratchet (`make check-oo`),
 the coupling ratchet
 (`make check-coupling`), the suppression ratchet (`make check-suppressions`),
-the layer ratchet (`make check-layers`), the formal model checks
-(`make check-models`), `make lint`, `make type`, and `make test`. The OO ratchet compares OO scores
+the layer ratchet (`make check-layers`), `make lint`, `make type`, and `make test`. The formal
+model checks are a separate target, `make check-models`: run it when a `.tex` model or its
+verify script changes. CI runs it on every pull request. The OO ratchet compares OO scores
 against `.punt-labs/oo-ratchet/oo-baseline.json` and fails if any metric regresses on a touched
 file. After improving OO quality, run `make update-oo` and stage
 `.punt-labs/oo-ratchet/oo-baseline.json` and `.punt-labs/oo-ratchet/oo-audit.jsonl` in the same commit.
@@ -122,12 +123,12 @@ npx markdownlint-cli2 "**/*.md" "#node_modules"
 bash scripts/check-plugin-surface.sh
 ```
 
-The full `make check` gate, also used by release preflight, requires the `fuzz`
-Z typechecker and ProB's `probcli` in addition to the Python and Node tools.
-The [model CI workflow](.github/workflows/models.yml) records the pinned tool
-versions and installation recipe. Install these tools before running a release.
-ProB defaults to `~/Applications/ProB/probcli`; for an installation on `PATH`,
-set `PROBCLI` to its path when running `make check`.
+`make check-models` requires the `fuzz` Z typechecker and ProB's `probcli` in
+addition to the Python and Node tools; `make check` does not run it. The
+[model CI workflow](.github/workflows/models.yml) runs it on every pull request
+and push to `main`, and records the pinned tool versions and installation
+recipe. ProB defaults to `~/Applications/ProB/probcli`; for an installation on
+`PATH`, set `PROBCLI` to its path when running `make check-models`.
 
 `make type` runs these over `src`, `packages` and `tests`. pyright runs through `npx` because the display extras
 confuse uv's pyright wrapper:

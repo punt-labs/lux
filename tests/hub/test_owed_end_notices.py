@@ -66,12 +66,34 @@ def _close(
     monkeypatch.setattr(hub_module, "hub_display", wiring.display)
     monkeypatch.setattr(hub_module, "hub_clients", wiring.clients)
     monkeypatch.setattr("punt_lux.hub.replicator_instance.hub_replicator", _Recorder())
+    scoped = ConnectionScopedId.compose(_CONN, frame)
     HubInteractionDispatch.dispatch(
         RemoteEventHandlerInvocation(
-            element_id=ConnectionScopedId.compose(_CONN, frame),
+            element_id=scoped,
             action="frame_end",
             event_kind="frame_end",
             scene_id=str(_scene(scene)),
+            value=wiring.display.frames.generation_of(scoped).model_dump(),
+        )
+    )
+
+
+def _close_stale(
+    monkeypatch: pytest.MonkeyPatch, wiring: _Wiring, generation: FrameGeneration
+) -> None:
+    """Deliver a close that was drawn on ``generation`` of the board frame."""
+    import punt_lux.hub as hub_module
+
+    monkeypatch.setattr(hub_module, "hub_display", wiring.display)
+    monkeypatch.setattr(hub_module, "hub_clients", wiring.clients)
+    monkeypatch.setattr("punt_lux.hub.replicator_instance.hub_replicator", _Recorder())
+    HubInteractionDispatch.dispatch(
+        RemoteEventHandlerInvocation(
+            element_id=ConnectionScopedId.compose(_CONN, "board"),
+            action="frame_end",
+            event_kind="frame_end",
+            scene_id=str(_scene()),
+            value=generation.model_dump(),
         )
     )
 
@@ -398,3 +420,43 @@ def test_an_acknowledgement_for_an_older_generation_leaves_a_newer_end_owed(
     assert wiring.display.frames.owed_ends(_CONN) == (
         OwedEnd(frame_id="board", generation=newer),
     )
+
+
+def test_a_stale_x_on_an_owner_frame_with_owner_away_removes_nothing_and_owes_nothing(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    wiring = _wired()
+    (first,) = _away(wiring, ("s1", "board"))
+    wiring.display.frames.remove_frame(ConnectionScopedId.compose(_CONN, "board"))
+    with wiring.client.websocket_connect("/ws", headers=_HEADERS) as ws:
+        ws.receive_json()
+        replacement = _show(wiring)
+    _eventually(lambda: not _has_leg(wiring))
+    assert replacement != first
+
+    with caplog.at_level(logging.WARNING):
+        _close_stale(monkeypatch, wiring, first)
+
+    assert wiring.display.scene_roots(_scene()) != []
+    assert wiring.display.frames.owed_ends(_CONN) == ()
+    assert "stale close" in caplog.text
+
+
+def test_a_stale_x_on_an_owner_frame_is_refused_not_relayed_to_the_connected_owner(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    wiring = _wired()
+    with wiring.client.websocket_connect("/ws", headers=_HEADERS) as ws:
+        ws.receive_json()
+        first = _show(wiring)
+        wiring.display.frames.remove_frame(ConnectionScopedId.compose(_CONN, "board"))
+        _show(wiring)
+
+        with caplog.at_level(logging.WARNING):
+            _close_stale(monkeypatch, wiring, first)
+
+        assert "stale close" in caplog.text
+        _close(monkeypatch, wiring)
+        request = _asked(ws)
+        assert _serial(request) == 1
+        assert wiring.display.scene_roots(_scene()) != []

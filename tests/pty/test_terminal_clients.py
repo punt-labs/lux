@@ -41,7 +41,7 @@ def _window() -> object:
 
 
 def _server() -> EndServer:
-    return TerminalEnds(cast("DaemonExchange", object())).server()
+    return EndServer(TerminalEnds(cast("DaemonExchange", object())).end)
 
 
 def test_a_client_of_the_helper_shows_an_owner_ended_window() -> None:

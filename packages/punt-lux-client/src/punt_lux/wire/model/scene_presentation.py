@@ -23,6 +23,7 @@ from typing import (
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.frame_ending import DEFAULT_ENDING, FrameEnding
+from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.frame_ownership import UNOWNED, FrameOwnership
 from punt_lux.wire.model.ids import SceneId
 
@@ -39,6 +40,9 @@ __all__ = [
     "ScenePusher",
 ]
 
+
+# Read as a parameter default: a call there would run at every definition site.
+_NEVER_SHOWN = FrameGeneration.never_shown()
 
 type SceneLayout = Literal["single", "rows", "columns", "grid"]
 
@@ -74,12 +78,14 @@ class ScenePresentation:
         scene_id: SceneId | str,
         elements: Sequence[WireElement],
         ownership: FrameOwnership = UNOWNED,
+        generation: FrameGeneration = _NEVER_SHOWN,
     ) -> SceneMessage:
         """Build the whole-scene message that shows ``elements`` as this presents.
 
         ``ownership`` is resolved fresh at send time (like the menu bar), not
         part of "how a scene is shown" -- so it is a parameter here, never a
-        field this frozen presentation carries or the registry persists.
+        field this frozen presentation carries or the registry persists. So is the
+        frame's ``generation``: the showing the Hub holds now.
         """
         return SceneMessage(
             id=str(scene_id),
@@ -96,6 +102,7 @@ class ScenePresentation:
             ),
             frame_layout=self.frame_layout,
             frame_end_action=self.ending.end_action,
+            frame_generation=generation,
             frame_owner_facts=ownership.rows,
             frame_scope_label=ownership.scope_label,
         )
@@ -107,6 +114,7 @@ class ScenePresentation:
         elements: Sequence[WireElement],
         *,
         ownership: FrameOwnership,
+        generation: FrameGeneration,
     ) -> None:
         """Resend ``elements`` as the whole scene, with this presentation."""
-        pusher.send_scene(self.message(scene_id, elements, ownership))
+        pusher.send_scene(self.message(scene_id, elements, ownership, generation))

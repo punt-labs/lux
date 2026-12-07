@@ -68,7 +68,7 @@ DESIGN_BASE ?= origin/main
 design-shadow: ## Report advisory design changes; never part of check
 	uv run --extra display oo-ratchet design $(LUX_SOURCES) --shadow-check "$(DESIGN_BASE)"
 
-check: check-oo check-coupling check-suppressions check-layers check-models lint type test ## Run all quality gates
+check: check-oo check-coupling check-suppressions check-layers lint type test ## Run all quality gates; model checks run separately (make check-models)
 
 .PHONY: check-models
 check-models: ## Type-check and model-check readiness, display lifecycle, registry lifecycle, frame visibility, terminal, client calls, retry tokens, late-Display grace and fidelity mutants

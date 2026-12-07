@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.frame_owner_facts import FrameOwnerFactsReader
     from punt_lux.hub.store_lock import StoreLock
     from punt_lux.wire.model.element import Element as WireElement
+    from punt_lux.wire.model.frame_generation import FrameGeneration
     from punt_lux.wire.model.ids import SceneId
     from punt_lux.wire.model.scene_presentation import ScenePresentation, ScenePusher
 
@@ -46,6 +47,7 @@ class SceneSnapshot:
     _scene_id: SceneId
     _roots: tuple[WireElement, ...]
     _presentation: ScenePresentation
+    _generation: FrameGeneration
 
     @property
     def is_empty(self) -> bool:
@@ -64,6 +66,7 @@ class SceneSnapshot:
             self._scene_id,
             self._roots,
             ownership=owners.facts_for_frame(frame_id),
+            generation=self._generation,
         )
 
 
@@ -101,7 +104,8 @@ class SceneReader:
         with self._lock.read():
             roots = tuple(deepcopy(r) for r in self._index.scene_roots(scene_id))
             presentation = self._frames.presentation_for(scene_id)
-        return SceneSnapshot(scene_id, roots, presentation)
+            generation = self._frames.generation_of(presentation.frame_id)
+        return SceneSnapshot(scene_id, roots, presentation, generation)
 
     def live_scene_ids(self) -> tuple[SceneId, ...]:
         """Return every scene still holding a non-removed root, read under lock."""
