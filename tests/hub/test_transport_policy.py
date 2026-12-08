@@ -31,7 +31,7 @@ class TestSecuritySettings:
 
     def test_allowed_hosts_are_loopback_with_wildcard_port(self):
         hosts = LoopbackTransportPolicy().security_settings().allowed_hosts
-        assert hosts == ["127.0.0.1:*", "localhost:*"]
+        assert hosts == ["127.0.0.1:*", "localhost:*", "[::1]:*"]
 
     def test_allowed_origins_mirror_the_allowlist_across_schemes_and_ports(self):
         origins = LoopbackTransportPolicy().security_settings().allowed_origins

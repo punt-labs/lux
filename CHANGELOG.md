@@ -94,6 +94,12 @@
 
 ### Fixed
 
+- The Hub now refuses a REST request or `/ws` upgrade whose `Host` is not a
+  loopback name (127.0.0.1, localhost, [::1]), and a `/ws` upgrade carrying a
+  non-loopback browser `Origin`. A web page that rebinds its DNS name to
+  127.0.0.1 could previously call any REST route. Each refusal logs the offending
+  header at WARNING. Clients that send no `Origin` (the CLI, the library) are
+
 - An idle Display reports "No active frames in the last 60 s" in Help >
   Performance, and `lux display perf` and `GET /display/perf` carry a
   `has_active_time` field, so a window with no active time is no longer shown

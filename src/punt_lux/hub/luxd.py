@@ -19,6 +19,7 @@ import uvicorn
 from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 
+from punt_lux.hub.loopback_guard import LoopbackGuard
 from punt_lux.hub.mcp_transport import McpHttpTransport
 from punt_lux.hub.transport_policy import LoopbackTransportPolicy
 from punt_lux.hub.ws_transport import HubListenTransport
@@ -64,6 +65,7 @@ def build_app(
         allow_methods=["GET", "OPTIONS"],
         allow_headers=["Content-Type"],
     )
+    app.add_middleware(LoopbackGuard, policy=LoopbackTransportPolicy())
 
     async def _health_route() -> HubHealth:
         """Report process liveness and the live MCP session count."""

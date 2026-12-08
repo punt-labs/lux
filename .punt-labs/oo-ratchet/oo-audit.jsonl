@@ -2385,3 +2385,5 @@
 {"ts":"2026-12-07T19:11:48Z","commit":"d211b651","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-07T19:26:15Z","commit":"41bfeab9","source":null,"files_scored":1094,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/hub/frame_lifecycle.py":{"avg_params":[1.56,1.62],"avg_complexity":[1.64,1.69],"module_size":[218.0,229.0]}},"removed":[]}
 {"ts":"2026-12-07T19:26:16Z","commit":"41bfeab9","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-07T22:59:58Z","commit":"8ac54b99","source":null,"files_scored":1095,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/hub/luxd.py":{"module_size":[106.0,108.0]},"src/punt_lux/hub/transport_policy.py":{"avg_params":[0.67,0.86],"avg_complexity":[2.67,2.57],"module_size":[23.0,44.0]}},"removed":[],"backfilled":["src/punt_lux/hub/loopback_guard.py"]}
+{"ts":"2026-12-07T23:00:01Z","commit":"8ac54b99","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}

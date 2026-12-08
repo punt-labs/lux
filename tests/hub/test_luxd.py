@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 class TestHealthRoute:
     def test_returns_ok_with_zero_sessions(self):
-        client = TestClient(build_app())
+        client = TestClient(build_app(), base_url="http://127.0.0.1:8430")
         resp = client.get("/health")
         assert resp.status_code == 200
         data = resp.json()
@@ -33,7 +33,7 @@ class TestHealthRoute:
 class TestMcpRoute:
     def test_rejects_foreign_host(self):
         """A non-loopback Host is rejected by the SDK DNS-rebinding guard (421)."""
-        with TestClient(build_app()) as client:
+        with TestClient(build_app(), base_url="http://127.0.0.1:8430") as client:
             resp = client.post(
                 "/mcp?session_key=foreign",
                 headers={
@@ -51,7 +51,7 @@ class TestMcpRoute:
         guard admits the host luxd actually binds. A loopback Host is not
         rejected as a rebinding attempt; the request reaches the MCP layer.
         """
-        with TestClient(build_app()) as client:
+        with TestClient(build_app(), base_url="http://127.0.0.1:8430") as client:
             resp = client.post(
                 "/mcp?session_key=loopback",
                 headers={
@@ -71,7 +71,7 @@ class TestMcpRoute:
         can send a loopback Host, so the SDK also validates Origin against the
         loopback allowlist and refuses a cross-site Origin.
         """
-        with TestClient(build_app()) as client:
+        with TestClient(build_app(), base_url="http://127.0.0.1:8430") as client:
             resp = client.post(
                 "/mcp?session_key=xsite",
                 headers={
@@ -204,7 +204,7 @@ class TestRestSurfaceMounted:
     """
 
     def test_health_returns_the_typed_body(self):
-        client = TestClient(build_app())
+        client = TestClient(build_app(), base_url="http://127.0.0.1:8430")
         resp = client.get("/health")
         assert resp.status_code == 200
         assert resp.json()["status"] == "ok"
@@ -213,7 +213,7 @@ class TestRestSurfaceMounted:
     def test_a_rest_route_is_reachable(self):
         # A real HTTP request against the assembled app reaches a REST route and
         # gets a typed result — the surface is mounted, not merely importable.
-        client = TestClient(build_app())
+        client = TestClient(build_app(), base_url="http://127.0.0.1:8430")
         resp = client.get("/scenes")
         assert resp.status_code == 200
         body = resp.json()
