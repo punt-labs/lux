@@ -73,10 +73,10 @@ committed baseline's must-improve contract on touched files.
 **Usage**:
 
 ```bash
-uv run oo-ratchet oo path/to/module.py             # human-readable
-uv run oo-ratchet oo path/to/package/ --json        # machine-readable
-uv run oo-ratchet oo path/to/package/ --threshold   # per-file breakdown
-make report                                      # project diagnostics
+uv run oo-ratchet oo show path/to/module.py                   # human-readable
+uv run oo-ratchet oo show path/to/package/ --json             # machine-readable
+uv run oo-ratchet oo show path/to/package/ --per-file         # per-file breakdown
+make report                                                   # project diagnostics
 ```
 
 **Agent protocol**: Run before AND after every change. Score must not regress.

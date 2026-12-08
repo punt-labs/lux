@@ -24,7 +24,7 @@ def test_full_report_includes_non_gating_design_scan() -> None:
         .split("\nreport:", 1)[1]
         .split("\nformat:", 1)[0]
     )
-    assert "\t-uv run --extra display oo-ratchet design $(LUX_SOURCES)\n" in report
+    assert "\t-uv run --extra display oo-ratchet design list $(LUX_SOURCES)\n" in report
 
 
 @pytest.mark.parametrize(
@@ -150,9 +150,9 @@ def test_shadow_publishes_success_empty_and_error_reports(
     )
     assert result.returncode == 0, result.stderr
     assert argv_log.read_text().strip() == (
-        "run --extra display oo-ratchet design --namespace punt_lux "
+        "run --extra display oo-ratchet design diff --namespace punt_lux "
         "src/punt_lux packages/punt-lux-client/src/punt_lux "
-        "--shadow-check origin/other-base"
+        "--base-ref origin/other-base"
     )
     report = summary.read_text()
     assert report.startswith(f"Earlier step\n### {STEP}")

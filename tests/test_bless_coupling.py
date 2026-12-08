@@ -67,8 +67,12 @@ def test_bless_dispatches_each_file_to_its_gate_scope(
     ).stdout.splitlines()
     assert len(calls) == len(files)
     for call, file, scope in zip(calls, files, (0, 0, 1, 1), strict=True):
-        assert call[:-4] == shlex.split(gates[scope])[1:-1]
-        assert call[-4:] == ["--rebaseline-files", file, "--reason", reason]
+        gate = shlex.split(gates[scope])[1:]
+        verb = gate.index("coupling") + 1
+        assert gate[verb] == "check"
+        gate[verb] = "rebaseline"
+        assert call[:-4] == gate
+        assert call[-4:] == ["--file", file, "--reason", reason]
 
 
 def test_empty_bless_does_not_invoke_the_ratchet(

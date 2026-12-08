@@ -66,7 +66,7 @@ DESIGN_BASE ?= origin/main
 .PHONY: design-shadow
 
 design-shadow: ## Report advisory design changes; never part of check
-	uv run --extra display oo-ratchet design $(LUX_SOURCES) --shadow-check "$(DESIGN_BASE)"
+	uv run --extra display oo-ratchet design diff $(LUX_SOURCES) --base-ref "$(DESIGN_BASE)"
 
 check: check-oo check-coupling check-suppressions check-layers lint type test ## Run all quality gates; model checks run separately (make check-models)
 
@@ -86,20 +86,20 @@ check-models: ## Type-check and model-check readiness, display lifecycle, regist
 # base of origin/main and HEAD. Keep the explicit push base: comparing the
 # freshly fetched main tip to itself would silently check an empty range.
 check-oo: ## OO ratchet — must improve over baseline, never regress
-	uv run --extra display oo-ratchet oo $(LUX_SOURCES) --check $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
-	uv run --extra display oo-ratchet oo $(SERVICE_SOURCES) --check --allow-no-improvement $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
+	uv run --extra display oo-ratchet oo check $(LUX_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
+	uv run --extra display oo-ratchet oo check $(SERVICE_SOURCES) --allow-no-improvement $(if $(BASE_REF),--base-ref $(BASE_REF) --require-base,)
 
 update-oo: ## Update OO baseline after improvements (stage .punt-labs/oo-ratchet/oo-baseline.json and .punt-labs/oo-ratchet/oo-audit.jsonl)
-	uv run --extra display oo-ratchet oo $(LUX_SOURCES) --update
-	uv run --extra display oo-ratchet oo $(SERVICE_SOURCES) --update
+	uv run --extra display oo-ratchet oo update $(LUX_SOURCES)
+	uv run --extra display oo-ratchet oo update $(SERVICE_SOURCES)
 
 check-suppressions: ## Suppression ratchet — count must not increase
-	uv run --extra display oo-ratchet suppressions $(LUX_SOURCES) --check
-	uv run --extra display oo-ratchet suppressions $(SERVICE_SOURCES) --check
+	uv run --extra display oo-ratchet suppressions check $(LUX_SOURCES)
+	uv run --extra display oo-ratchet suppressions check $(SERVICE_SOURCES)
 
 update-suppressions: ## Update suppression baseline
-	uv run --extra display oo-ratchet suppressions $(LUX_SOURCES) --update
-	uv run --extra display oo-ratchet suppressions $(SERVICE_SOURCES) --check
+	uv run --extra display oo-ratchet suppressions update $(LUX_SOURCES)
+	uv run --extra display oo-ratchet suppressions check $(SERVICE_SOURCES)
 
 check-plugin-surface: ## Verify the plugin/ surface resolves entirely inside itself
 	bash scripts/check-plugin-surface.sh
@@ -118,12 +118,12 @@ demo-class: ## Classify this branch's committed changes for the demo gate (inter
 .PHONY: demo-class
 
 check-coupling: ## Coupling ratchet — must not regress against .punt-labs/oo-ratchet/coupling-baseline.json
-	uv run --extra display oo-ratchet coupling $(LUX_SOURCES) --check $(if $(BASE_REF),--base-ref $(BASE_REF),)
-	uv run --extra display oo-ratchet coupling $(SERVICE_SOURCES) --check $(if $(BASE_REF),--base-ref $(BASE_REF),)
+	uv run --extra display oo-ratchet coupling check $(LUX_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF),)
+	uv run --extra display oo-ratchet coupling check $(SERVICE_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF),)
 
 update-coupling: ## Update coupling baseline
-	uv run --extra display oo-ratchet coupling $(LUX_SOURCES) --update
-	uv run --extra display oo-ratchet coupling $(SERVICE_SOURCES) --update
+	uv run --extra display oo-ratchet coupling update $(LUX_SOURCES)
+	uv run --extra display oo-ratchet coupling update $(SERVICE_SOURCES)
 
 export FILES REASON
 bless-coupling: override FILES := $(value FILES)
@@ -135,14 +135,14 @@ bless-coupling: ## Bounded coupling bless (FILES=src/punt_lux/a.py,src/punt_lux/
 			*/$(SERVICE_ROOT)/*) set -- $(SERVICE_SOURCES) ;; \
 			*) set -- $(LUX_SOURCES) ;; \
 		esac; \
-		uv run --extra display oo-ratchet coupling "$$@" --rebaseline-files "$$file" --reason "$$REASON" || status=1; \
+		uv run --extra display oo-ratchet coupling rebaseline "$$@" --file "$$file" --reason "$$REASON" || status=1; \
 	done; exit $$status
 
 .PHONY: bless-coupling
 
 report: ## Full diagnostics (OO score + all checks, no fail-fast)
-	-uv run --extra display oo-ratchet oo $(LUX_SOURCES) --threshold
-	-uv run --extra display oo-ratchet design $(LUX_SOURCES)
+	-uv run --extra display oo-ratchet oo show $(LUX_SOURCES) --per-file
+	-uv run --extra display oo-ratchet design list $(LUX_SOURCES)
 	-uv run --extra display python tools/layer_contract.py
 	-uv run --extra display mypy $(PYTHON_SOURCES) tests/
 	-uv run --extra display ruff format --check .

@@ -552,7 +552,7 @@ leader.
    > **Forbidden.** Writing `.punt-labs/oo-ratchet/oo-baseline.json`, `.punt-labs/oo-ratchet/oo-audit.jsonl`,
    > `.punt-labs/oo-ratchet/coupling-baseline.json`, or `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means
    > other than `make update-oo` / `make update-coupling`. Running
-   > `--rebaseline-files` (a bless) at all — it is the leader's act alone,
+   > `rebaseline --file` (a bless) at all — it is the leader's act alone,
    > under DES-096/097. Restoring any file from git (`git show REV:path >
    > path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
    > switching branches. Pushing, or touching a PR. Calling MCP tools.

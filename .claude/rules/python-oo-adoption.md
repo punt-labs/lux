@@ -14,7 +14,7 @@ fully comply. The rule is: every commit must improve compliance, never regress.
 When you touch a file:
 
 1. Record the baseline: `make check-oo` scores touched files against the
-   committed `.punt-labs/oo-ratchet/oo-baseline.json`; `uv run oo-ratchet oo <file>` runs the
+   committed `.punt-labs/oo-ratchet/oo-baseline.json`; `uv run oo-ratchet oo show <file>` runs the
    same scoring directly
 2. Make your change
 3. Re-run the scoring — no metric may worsen
@@ -36,15 +36,15 @@ every file better than you found it.
 
 - `make check-oo` — score touched files against the committed baseline
 - `make update-oo` — rewrite the baseline after the code passes
-- `uv run oo-ratchet oo <file>` — direct scoring, before and after a change
-- `uv run oo-ratchet oo <directory> --threshold` — per-file breakdown
+- `uv run oo-ratchet oo show <file>` — direct scoring, before and after a change
+- `uv run oo-ratchet oo show <directory> --per-file` — per-file breakdown
 
 ## PL-OA-2: The punt-oo-ratchet Package Is Required
 
 **Statement**: Every Python project depends on the dev-only PyPI package
 [`punt-oo-ratchet`](https://pypi.org/project/punt-oo-ratchet/), the canonical
 implementation of the OO, coupling/cohesion, and suppression-count gates.
-Pin the reviewed release with `uv add --dev "punt-oo-ratchet==0.9.6"` and
+Pin the reviewed release with `uv add --dev "punt-oo-ratchet==0.11.1"` and
 commit `pyproject.toml` and `uv.lock`. Do not embed the implementation under
 `tools/`. Baseline and audit state files live under `.punt-labs/oo-ratchet/`.
 
@@ -66,7 +66,7 @@ commit `pyproject.toml` and `uv.lock`. Do not embed the implementation under
 
 **Criterion**:
 
-- Pass: `uv run oo-ratchet oo src/punt_lux/` runs the installed package
+- Pass: `uv run oo-ratchet oo show src/punt_lux/` runs the installed package
 - Fail: tool missing or broken
 
 ## PL-OA-3: Apply the Refactoring Protocol for Legacy Code
