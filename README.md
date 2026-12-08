@@ -204,9 +204,11 @@ fit together.
 
 The background service listens on your own machine only, and it answers a
 request only when the address it was sent to is a loopback name (`127.0.0.1`,
-`localhost` or `[::1]`). A web page open in your browser cannot reach it, and a
-page on another site cannot open its `/ws` connection. This protects against a
-web page tricking your browser into talking to Lux (DNS rebinding). It does not
+`localhost` or `[::1]`), and it refuses any request that carries a browser
+`Origin` other than a loopback one. A web page on another site can therefore
+neither change anything in Lux nor read its answers, nor open its `/ws`
+connection. This protects against a web page tricking your browser into
+talking to Lux (DNS rebinding and cross-site requests). It does not
 protect against other programs running on your machine, which are trusted
 ([DES-055](DESIGN.md), [DES-087](DESIGN.md)).
 

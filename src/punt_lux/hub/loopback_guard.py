@@ -9,6 +9,8 @@ from starlette.responses import PlainTextResponse
 from punt_lux.hub.refusal_log import RefusalLog
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from starlette.types import ASGIApp, Receive, Scope, Send
 
     from punt_lux.hub.transport_policy import LoopbackTransportPolicy
@@ -25,12 +27,14 @@ class LoopbackGuard:
     A page that rebinds its DNS name to 127.0.0.1 is same-origin after the
     rebind, so CORS does not stop it from sending requests. Checking Host
     refuses every REST call and WebSocket upgrade from such a page; checking
-    Origin on the upgrade refuses a cross-site page that sends a loopback Host.
-    Clients that are not browsers send no Origin and pass. A repeated Host or
+    Origin on every request refuses a cross-site page that sends a loopback
+    Host, including a state-changing request that needs no preflight. Clients
+    that are not browsers send no Origin and pass. A repeated Host or
     Origin header is refused: Starlette and the MCP SDK read the first copy, so
     no single copy can be judged on behalf of the request.
 
-    A refused REST request gets HTTP 421; a refused ``/ws`` upgrade is closed before
+    A REST request with a refused Host gets HTTP 421 and with a refused Origin
+    HTTP 403; a refused ``/ws`` upgrade is closed before
     it is accepted, which a client sees as an HTTP 403 handshake denial. This
     protects against DNS rebinding from a web page, not against other local
     processes, which stay trusted on the loopback interface.
@@ -57,27 +61,41 @@ class LoopbackGuard:
             return
         path = scope.get("path", "")
         hosts = self._copies(scope, b"host")
-        if len(hosts) != 1 or not self._policy.allows_host_header(hosts[0]):
-            self._log.refuse("Host", ", ".join(hosts), kind, path)
-            await self._refuse(scope, receive, send)
+        if fault := self._host_fault(hosts):
+            self._log.refuse(fault, ", ".join(hosts), kind, path)
+            await self._refuse(scope, receive, send, 421)
             return
         origins = self._copies(scope, b"origin")
-        if kind == "websocket" and origins and not self._allows_origins(origins):
-            self._log.refuse("Origin", ", ".join(origins), kind, path)
-            await self._refuse(scope, receive, send)
+        if fault := self._origin_fault(origins):
+            self._log.refuse(fault, ", ".join(origins), kind, path)
+            await self._refuse(scope, receive, send, 403)
             return
         await self._app(scope, receive, send)
 
-    def _allows_origins(self, origins: list[str]) -> bool:
-        return len(origins) == 1 and self._policy.allows_origin_header(origins[0])
+    def _host_fault(self, hosts: list[str]) -> str:
+        if not hosts:
+            return "missing Host"
+        return self._fault("Host", hosts, self._policy.allows_host_header)
+
+    def _origin_fault(self, origins: list[str]) -> str:
+        if not origins:
+            return ""
+        return self._fault("Origin", origins, self._policy.allows_origin_header)
+
+    @staticmethod
+    def _fault(name: str, copies: list[str], allows: Callable[[str], bool]) -> str:
+        """Return why ``copies`` of header ``name`` are refused, or ``""``."""
+        if len(copies) > 1:
+            return f"repeated {name}"
+        return "" if allows(copies[0]) else f"non-loopback {name}"
 
     @staticmethod
     def _copies(scope: Scope, name: bytes) -> list[str]:
         return [v.decode("latin-1") for k, v in scope["headers"] if k == name]
 
     @staticmethod
-    async def _refuse(scope: Scope, receive: Receive, send: Send) -> None:
+    async def _refuse(scope: Scope, receive: Receive, send: Send, status: int) -> None:
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": _WS_POLICY_VIOLATION})
             return
-        await PlainTextResponse("forbidden host", status_code=421)(scope, receive, send)
+        await PlainTextResponse("forbidden", status_code=status)(scope, receive, send)

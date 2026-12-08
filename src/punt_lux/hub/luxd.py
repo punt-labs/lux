@@ -134,7 +134,9 @@ def serve(
     """
     if not LoopbackTransportPolicy().allows_bind_host(host):
         logger.warning(
-            "luxd refuses to bind a non-loopback host. Bind 127.0.0.1 or localhost."
+            "luxd refuses to bind %r: clients connect to 127.0.0.1, "
+            "so bind 127.0.0.1 or localhost.",
+            host,
         )
         raise SystemExit(2)
 

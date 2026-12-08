@@ -54,7 +54,7 @@ class LoopbackHosts:
 
     def admits(self, pattern: re.Pattern[str], value: str) -> bool:
         """Return whether ``value`` matches ``pattern`` and names a header host."""
-        match = pattern.fullmatch(value.strip().lower())
+        match = pattern.fullmatch(value.lower())
         if match is None:
             return False
         port = match["port"]

@@ -95,15 +95,19 @@
 ### Fixed
 
 - The Hub now refuses a REST request whose `Host` is not a loopback name
-  (127.0.0.1, localhost, [::1]) with HTTP 421. A `/ws` upgrade with a
+  (127.0.0.1, localhost, [::1]) with HTTP 421, and any REST request whose
+  `Origin` is not a plain loopback origin with HTTP 403. A `/ws` upgrade with a
   non-loopback `Host`, or with a browser `Origin` that is not a plain loopback
   origin, is closed before it is accepted, which a client sees as an HTTP 403
   handshake denial. A web page that rebinds its DNS name to 127.0.0.1 could
   previously call any REST route. A repeated `Host` or `Origin` header is
-  refused. Each refusal logs a clipped copy of the offending header at WARNING,
-  at most once a minute per distinct value. Clients that send no `Origin` (the
-  CLI, the library) are unaffected. The same loopback rule serves `/mcp`, REST
-  and `/ws`; `luxd-hub --host ::1` is still refused at startup.
+  refused. Each refusal logs at WARNING why it was refused (missing, repeated
+  or non-loopback header) and a clipped copy of the header, at most once a
+  minute per distinct value and at most 20 lines a minute in all; the next
+  line written says how many refusals were not logged. Clients that send no
+  `Origin` (the CLI, the library) are unaffected. The same loopback rule serves
+  `/mcp`, REST and `/ws`; `luxd-hub --host ::1` is still refused at startup,
+  and the message now names the host and says clients connect to 127.0.0.1.
 
 - An idle Display reports "No active frames in the last 60 s" in Help >
   Performance, and `lux display perf` and `GET /display/perf` carry a

@@ -6,6 +6,7 @@ import logging
 import socket
 import threading
 import time
+from typing import TYPE_CHECKING
 
 import pytest
 import uvicorn
@@ -16,6 +17,9 @@ from starlette.websockets import WebSocketDisconnect
 from punt_lux.hub.loopback_guard import LoopbackGuard
 from punt_lux.hub.luxd import build_app
 from punt_lux.hub.transport_policy import LoopbackTransportPolicy
+
+if TYPE_CHECKING:
+    from starlette.types import Message, Receive, Scope, Send
 
 _LOOPBACK = {"host": "127.0.0.1:8430"}
 _APP_HEADERS = {
@@ -47,6 +51,12 @@ FOREIGN_HOSTS = [
     "127.0.0.1.evil.example:8430",
     "localhost.evil.example",
     "10.0.0.5:8430",
+    "127.0.0.1:8430@evil",
+    "127.0.0.1:evil",
+    "localhost:8430, evil.com",
+    "[::1]evil.com:80",
+    "::1",
+    "127.0.0.1\t",
     "[::1]evil.example:8430",
     "[::1",
     "localhost:notaport",
@@ -109,6 +119,36 @@ class TestPolicyHostAndOrigin:
     @pytest.mark.parametrize("value", FOREIGN_ORIGINS)
     def test_foreign_origin_is_refused(self, value: str) -> None:
         assert LoopbackTransportPolicy().allows_origin_header(value) is False
+
+
+class TestRestOrigin:
+    """A cross-site Origin is refused on any HTTP request, not only on /ws."""
+
+    def test_cross_site_post_with_loopback_host_is_forbidden(self) -> None:
+        app = _guarded_app()
+
+        @app.post("/open")
+        async def _open() -> dict[str, str]:
+            return {"ok": "yes"}
+
+        resp = TestClient(app, base_url="http://127.0.0.1:8430").post(
+            "/open", headers={"origin": "http://evil.example"}
+        )
+        assert resp.status_code == 403
+
+    @pytest.mark.parametrize("origin", [None, *LOOPBACK_ORIGINS])
+    def test_no_origin_or_loopback_origin_passes(self, origin: str | None) -> None:
+        headers = {} if origin is None else {"origin": origin}
+        client = TestClient(_guarded_app(), base_url="http://127.0.0.1:8430")
+        assert client.get("/ping", headers=headers).status_code == 200
+
+    def test_repeated_origin_on_http_is_forbidden(self) -> None:
+        client = TestClient(_guarded_app(), base_url="http://127.0.0.1:8430")
+        resp = client.get(
+            "/ping",
+            headers=[("origin", "http://evil.example"), ("origin", "http://localhost")],
+        )
+        assert resp.status_code == 403
 
 
 class TestRestHost:
@@ -221,45 +261,89 @@ class TestBuildAppIsGuarded:
             assert ws.receive_json()
 
 
-def _scope(kind: str, headers: list[tuple[bytes, bytes]], path: str = "/ping") -> dict:
+def _scope(kind: str, headers: list[tuple[bytes, bytes]], path: str = "/ping") -> Scope:
     return {"type": kind, "path": path, "headers": headers}
 
 
-async def _drive(guard: LoopbackGuard, scope: dict) -> list[dict]:
-    sent: list[dict] = []
+async def _drive(guard: LoopbackGuard, scope: Scope) -> list[Message]:
+    sent: list[Message] = []
 
-    async def _receive() -> dict:
+    async def _receive() -> Message:
         return {"type": "http.request", "body": b"", "more_body": False}
 
-    async def _send(message: dict) -> None:
+    async def _send(message: Message) -> None:
         sent.append(message)
 
     await guard(scope, _receive, _send)
     return sent
 
 
-async def _reached(_scope: dict, _receive: object, send: object) -> None:
-    await send({"type": "http.response.start", "status": 204, "headers": []})  # type: ignore[operator]
+async def _reached(_scope: Scope, _receive: Receive, send: Send) -> None:
+    await send({"type": "http.response.start", "status": 204, "headers": []})
+
+
+_HOST_PAIRS = [
+    (b"127.0.0.1:8430", b"evil.example"),
+    (b"evil.example", b"127.0.0.1:8430"),
+    (b"localhost:8430", b"127.0.0.1:8430"),
+]
+_ORIGIN_PAIRS = [
+    (b"http://localhost", b"http://evil.example"),
+    (b"http://evil.example", b"http://localhost"),
+    (b"http://localhost", b"http://127.0.0.1"),
+]
 
 
 class TestRepeatedHeaders:
+    """Any second copy is refused, whichever copy is loopback and whatever order."""
+
     @pytest.mark.anyio
-    async def test_second_origin_on_ws_is_refused(self) -> None:
+    @pytest.mark.parametrize(("first", "second"), _HOST_PAIRS)
+    async def test_repeated_host_is_refused_on_http(
+        self, first: bytes, second: bytes
+    ) -> None:
         guard = LoopbackGuard(_reached, LoopbackTransportPolicy())
-        headers = [
-            (b"host", b"127.0.0.1:8430"),
-            (b"origin", b"http://evil.example"),
-            (b"origin", b"http://localhost"),
-        ]
+        headers = [(b"host", first), (b"host", second)]
+        sent = await _drive(guard, _scope("http", headers))
+        assert sent[0]["status"] == 421
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(("first", "second"), _HOST_PAIRS)
+    async def test_repeated_host_is_refused_on_ws(
+        self, first: bytes, second: bytes
+    ) -> None:
+        guard = LoopbackGuard(_reached, LoopbackTransportPolicy())
+        headers = [(b"host", first), (b"host", second)]
         sent = await _drive(guard, _scope("websocket", headers))
         assert sent == [{"type": "websocket.close", "code": 1008}]
 
     @pytest.mark.anyio
-    async def test_second_host_is_refused(self) -> None:
+    @pytest.mark.parametrize(("first", "second"), _ORIGIN_PAIRS)
+    async def test_repeated_origin_is_refused_on_http(
+        self, first: bytes, second: bytes
+    ) -> None:
         guard = LoopbackGuard(_reached, LoopbackTransportPolicy())
-        headers = [(b"host", b"evil.example"), (b"host", b"127.0.0.1:8430")]
+        headers = [
+            (b"host", b"127.0.0.1:8430"),
+            (b"origin", first),
+            (b"origin", second),
+        ]
         sent = await _drive(guard, _scope("http", headers))
-        assert sent[0]["status"] == 421
+        assert sent[0]["status"] == 403
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(("first", "second"), _ORIGIN_PAIRS)
+    async def test_repeated_origin_is_refused_on_ws(
+        self, first: bytes, second: bytes
+    ) -> None:
+        guard = LoopbackGuard(_reached, LoopbackTransportPolicy())
+        headers = [
+            (b"host", b"127.0.0.1:8430"),
+            (b"origin", first),
+            (b"origin", second),
+        ]
+        sent = await _drive(guard, _scope("websocket", headers))
+        assert sent == [{"type": "websocket.close", "code": 1008}]
 
     @pytest.mark.anyio
     async def test_single_loopback_headers_pass(self) -> None:
@@ -287,6 +371,44 @@ class TestRefusalLogging:
                 client.get("/ping", headers={"host": "evil.example"})
         lines = [r for r in caplog.records if r.name.endswith("loopback_guard")]
         assert len(lines) == 1
+
+    @pytest.mark.anyio
+    async def test_repeated_loopback_hosts_are_logged_as_repeated(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        guard = LoopbackGuard(_reached, LoopbackTransportPolicy())
+        headers = [(b"host", b"localhost:8430"), (b"host", b"127.0.0.1:8430")]
+        with caplog.at_level(logging.WARNING):
+            await _drive(guard, _scope("http", headers))
+        (record,) = [r for r in caplog.records if r.name.endswith("loopback_guard")]
+        assert "repeated Host" in record.getMessage()
+        assert "non-loopback" not in record.getMessage()
+
+    @pytest.mark.anyio
+    async def test_missing_host_is_logged_as_missing(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        guard = LoopbackGuard(_reached, LoopbackTransportPolicy())
+        with caplog.at_level(logging.WARNING):
+            sent = await _drive(guard, _scope("http", []))
+        assert sent[0]["status"] == 421
+        (record,) = [r for r in caplog.records if r.name.endswith("loopback_guard")]
+        assert "missing Host" in record.getMessage()
+
+    @pytest.mark.anyio
+    async def test_repeated_origin_is_logged_as_repeated(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        guard = LoopbackGuard(_reached, LoopbackTransportPolicy())
+        headers = [
+            (b"host", b"127.0.0.1:8430"),
+            (b"origin", b"http://localhost"),
+            (b"origin", b"http://127.0.0.1"),
+        ]
+        with caplog.at_level(logging.WARNING):
+            await _drive(guard, _scope("http", headers))
+        (record,) = [r for r in caplog.records if r.name.endswith("loopback_guard")]
+        assert "repeated Origin" in record.getMessage()
 
     def test_distinct_values_each_log_once(
         self, caplog: pytest.LogCaptureFixture
@@ -316,7 +438,13 @@ class TestWhatARealClientSees:
         ]
         with socket.create_connection(("127.0.0.1", port), timeout=5) as conn:
             conn.sendall("\r\n".join(lines).encode())
-            return conn.recv(4096).decode("latin-1").split("\r\n", 1)[0]
+            received = b""
+            while b"\r\n" not in received:
+                chunk = conn.recv(4096)
+                if not chunk:
+                    break
+                received += chunk
+            return received.decode("latin-1").split("\r\n", 1)[0]
 
     @pytest.fixture
     def port(self):
@@ -344,3 +472,19 @@ class TestWhatARealClientSees:
     def test_loopback_upgrade_switches_protocols(self, port: int) -> None:
         headers = {"Host": f"127.0.0.1:{port}"}
         assert self._upgrade_status(port, headers).split()[1] == "101"
+
+
+class TestLogInjection:
+    @pytest.mark.anyio
+    async def test_decoded_newline_in_path_cannot_forge_a_log_line(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        guard = LoopbackGuard(_reached, LoopbackTransportPolicy())
+        scope = _scope(
+            "http", [(b"host", b"evil.example")], path="/a\nWARNING forged line"
+        )
+        with caplog.at_level(logging.WARNING):
+            await _drive(guard, scope)
+        (record,) = [r for r in caplog.records if r.name.endswith("loopback_guard")]
+        assert "\n" not in record.getMessage()
+        assert "\\n" in record.getMessage()
