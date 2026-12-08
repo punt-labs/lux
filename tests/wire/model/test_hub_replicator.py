@@ -926,8 +926,11 @@ def test_a_wedged_display_is_reaped_respawned_and_repainted() -> None:
     repl.start()
     try:
         repl.mark_dirty(scene)
-        # The first send raises; recovery heals and the re-mark repaints.
-        assert sender.wait_sent(3.0)
+        # The first send raises, which sets wait_sent before recovery has run;
+        # the repaint is its own event, so wait for the repaint itself.
+        deadline = time.monotonic() + 5.0
+        while sender.shows != ["s1"] and time.monotonic() < deadline:
+            time.sleep(0.005)
         assert lifecycle_spy.calls == ["reap"]
         assert provider.drops == 1
         assert sender.shows == ["s1"]
