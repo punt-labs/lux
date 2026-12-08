@@ -20,9 +20,11 @@ from mcp.server.transport_security import TransportSecuritySettings
 
 __all__ = ["LoopbackTransportPolicy"]
 
-# A bracketed IPv6 literal or a colon-free name, then an optional port.
+# A bracketed IPv6 literal (which always holds a colon, so "[127.0.0.1]" is
+# refused) or a colon-free name, then an optional port.
 _AUTHORITY = (
-    r"(?:\[(?P<v6>[0-9a-f:.]+)\]|(?P<name>[a-z0-9._-]+))(?::(?P<port>[0-9]{1,5}))?"
+    r"(?:\[(?P<v6>[0-9a-f.]*:[0-9a-f:.]*)\]|(?P<name>[a-z0-9._-]+))"
+    r"(?::(?P<port>[0-9]{1,5}))?"
 )
 _HOST_HEADER = re.compile(_AUTHORITY)
 # A serialized origin: scheme://host[:port], nothing after the port.
