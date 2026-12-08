@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
@@ -21,7 +22,7 @@ if TYPE_CHECKING:
 
 class TestHealthRoute:
     def test_returns_ok_with_zero_sessions(self):
-        client = TestClient(build_app())
+        client = TestClient(build_app(), base_url="http://127.0.0.1:8430")
         resp = client.get("/health")
         assert resp.status_code == 200
         data = resp.json()
@@ -30,10 +31,54 @@ class TestHealthRoute:
         assert "display" not in data
 
 
+def _mcp_without_the_guard() -> FastAPI:
+    """Return an app serving only /mcp, so the SDK's own checks are tested alone."""
+    transport = McpHttpTransport()
+
+    @asynccontextmanager
+    async def _lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+        async with transport.lifespan():
+            yield
+
+    app = FastAPI(lifespan=_lifespan)
+    transport.mount(app)
+    return app
+
+
 class TestMcpRoute:
-    def test_rejects_foreign_host(self):
-        """A non-loopback Host is rejected by the SDK DNS-rebinding guard (421)."""
-        with TestClient(build_app()) as client:
+    def test_the_sdk_rejects_a_cross_site_origin_without_the_guard(self):
+        """The SDK's own Origin check holds with the loopback guard absent."""
+        app = _mcp_without_the_guard()
+        with TestClient(app, base_url="http://127.0.0.1:8430") as client:
+            resp = client.post(
+                "/mcp?session_key=xsite",
+                headers={
+                    "content-type": "application/json",
+                    "accept": "application/json, text/event-stream",
+                    "host": "127.0.0.1:8430",
+                    "origin": "http://evil.com",
+                },
+                json={"jsonrpc": "2.0", "id": 1, "method": "initialize"},
+            )
+        assert resp.status_code == 403
+
+    def test_the_sdk_rejects_a_foreign_host_without_the_guard(self):
+        """The SDK's own DNS-rebinding check holds with the loopback guard absent."""
+        app = _mcp_without_the_guard()
+        with TestClient(app, base_url="http://127.0.0.1:8430") as client:
+            resp = client.post(
+                "/mcp?session_key=foreign",
+                headers={
+                    "content-type": "application/json",
+                    "host": "evil.example:9",
+                },
+                json={"jsonrpc": "2.0", "id": 1, "method": "initialize"},
+            )
+        assert resp.status_code == 421
+
+    def test_the_assembled_app_rejects_a_foreign_host_on_mcp(self):
+        """The assembled app refuses a non-loopback Host on /mcp (421)."""
+        with TestClient(build_app(), base_url="http://127.0.0.1:8430") as client:
             resp = client.post(
                 "/mcp?session_key=foreign",
                 headers={
@@ -51,7 +96,7 @@ class TestMcpRoute:
         guard admits the host luxd actually binds. A loopback Host is not
         rejected as a rebinding attempt; the request reaches the MCP layer.
         """
-        with TestClient(build_app()) as client:
+        with TestClient(build_app(), base_url="http://127.0.0.1:8430") as client:
             resp = client.post(
                 "/mcp?session_key=loopback",
                 headers={
@@ -65,13 +110,13 @@ class TestMcpRoute:
         assert resp.status_code != 403
 
     def test_rejects_cross_site_origin(self):
-        """A loopback Host with a foreign Origin is refused (CSWSH guard, 403).
+        """The assembled app refuses a loopback Host with a foreign Origin (403).
 
-        The Host guard passing is not enough: a browser page on another origin
-        can send a loopback Host, so the SDK also validates Origin against the
-        loopback allowlist and refuses a cross-site Origin.
+        A browser page on another origin can send a loopback Host, so a passing
+        Host check is not enough. The SDK's own Origin check is tested alone in
+        ``test_the_sdk_rejects_a_cross_site_origin_without_the_guard``.
         """
-        with TestClient(build_app()) as client:
+        with TestClient(build_app(), base_url="http://127.0.0.1:8430") as client:
             resp = client.post(
                 "/mcp?session_key=xsite",
                 headers={
@@ -146,6 +191,18 @@ class TestStartupBindGuard:
             serve(host="192.0.2.1")
         assert exc.value.code == 2
 
+    def test_refuses_the_ipv6_loopback_at_startup(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """Clients dial 127.0.0.1, so an IPv6-only bind would be unreachable."""
+        with caplog.at_level(logging.WARNING), pytest.raises(SystemExit) as exc:
+            serve(host="::1")
+        assert exc.value.code == 2
+        message = caplog.records[-1].getMessage()
+        assert "'::1'" in message
+        assert "non-loopback" not in message
+        assert "127.0.0.1" in message
+
 
 class TestGracefulShutdownBound:
     """Bound uvicorn shutdown while connections are still open.
@@ -204,7 +261,7 @@ class TestRestSurfaceMounted:
     """
 
     def test_health_returns_the_typed_body(self):
-        client = TestClient(build_app())
+        client = TestClient(build_app(), base_url="http://127.0.0.1:8430")
         resp = client.get("/health")
         assert resp.status_code == 200
         assert resp.json()["status"] == "ok"
@@ -213,7 +270,7 @@ class TestRestSurfaceMounted:
     def test_a_rest_route_is_reachable(self):
         # A real HTTP request against the assembled app reaches a REST route and
         # gets a typed result — the surface is mounted, not merely importable.
-        client = TestClient(build_app())
+        client = TestClient(build_app(), base_url="http://127.0.0.1:8430")
         resp = client.get("/scenes")
         assert resp.status_code == 200
         body = resp.json()

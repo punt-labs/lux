@@ -11,6 +11,25 @@ class TestAllowsBindHost:
         assert policy.allows_bind_host("127.0.0.1") is True
         assert policy.allows_bind_host("localhost") is True
 
+    def test_ipv6_loopback_is_not_a_bind_host(self):
+        """Clients dial 127.0.0.1, so an IPv6-only bind would be unreachable."""
+        assert LoopbackTransportPolicy().allows_bind_host("::1") is False
+        assert LoopbackTransportPolicy().allows_bind_host("[::1]") is False
+
+    def test_ipv6_loopback_host_header_is_still_allowed(self):
+        assert LoopbackTransportPolicy().allows_host_header("[::1]:8430") is True
+
+    def test_bracketed_ipv4_host_header_is_refused(self):
+        policy = LoopbackTransportPolicy()
+        assert policy.allows_host_header("[127.0.0.1]") is False
+        assert policy.allows_host_header("[127.0.0.1]:8430") is False
+
+    def test_bracketed_ipv4_origin_is_refused(self):
+        assert (
+            LoopbackTransportPolicy().allows_origin_header("http://[127.0.0.1]")
+            is False
+        )
+
     def test_off_loopback_bind_is_refused(self):
         """A routable interface is the off-loopback case luxd refuses at startup."""
         assert LoopbackTransportPolicy().allows_bind_host("192.0.2.1") is False
@@ -31,7 +50,7 @@ class TestSecuritySettings:
 
     def test_allowed_hosts_are_loopback_with_wildcard_port(self):
         hosts = LoopbackTransportPolicy().security_settings().allowed_hosts
-        assert hosts == ["127.0.0.1:*", "localhost:*"]
+        assert hosts == ["127.0.0.1:*", "localhost:*", "[::1]:*"]
 
     def test_allowed_origins_mirror_the_allowlist_across_schemes_and_ports(self):
         origins = LoopbackTransportPolicy().security_settings().allowed_origins
