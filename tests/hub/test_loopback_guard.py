@@ -224,7 +224,7 @@ class TestWebSocketOrigin:
         ):
             pass
         assert any(
-            r.levelno == logging.WARNING and "http://evil.example" in r.getMessage()
+            r.levelno == logging.WARNING and "non-loopback Origin" in r.getMessage()
             for r in caplog.records
         )
 
