@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import logging
+import socket
+import threading
+import time
 
 import pytest
+import uvicorn
 from fastapi import FastAPI, WebSocket
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
@@ -43,9 +47,27 @@ FOREIGN_HOSTS = [
     "127.0.0.1.evil.example:8430",
     "localhost.evil.example",
     "10.0.0.5:8430",
+    "[::1]evil.example:8430",
+    "[::1",
+    "localhost:notaport",
+    "127.0.0.1:",
+    "localhost:0",
+    "localhost:65536",
+    "[::1]:",
     "",
 ]
 FOREIGN_ORIGINS = [
+    "http://u@localhost",
+    "http://user:pw@127.0.0.1:8430",
+    "http://localhost/",
+    "http://localhost/path",
+    "http://localhost?q=1",
+    "http://localhost#frag",
+    "http://localhost:notaport",
+    "http://localhost:99999",
+    "http://localhost:",
+    "ftp://localhost",
+    "localhost",
     "http://evil.example",
     "https://evil.example:8430",
     "http://localhost.evil.example",
@@ -197,3 +219,128 @@ class TestBuildAppIsGuarded:
         headers = _APP_HEADERS if origin is None else {**_APP_HEADERS, "origin": origin}
         with client.websocket_connect("/ws", headers=headers) as ws:
             assert ws.receive_json()
+
+
+def _scope(kind: str, headers: list[tuple[bytes, bytes]], path: str = "/ping") -> dict:
+    return {"type": kind, "path": path, "headers": headers}
+
+
+async def _drive(guard: LoopbackGuard, scope: dict) -> list[dict]:
+    sent: list[dict] = []
+
+    async def _receive() -> dict:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def _send(message: dict) -> None:
+        sent.append(message)
+
+    await guard(scope, _receive, _send)
+    return sent
+
+
+async def _reached(_scope: dict, _receive: object, send: object) -> None:
+    await send({"type": "http.response.start", "status": 204, "headers": []})  # type: ignore[operator]
+
+
+class TestRepeatedHeaders:
+    @pytest.mark.anyio
+    async def test_second_origin_on_ws_is_refused(self) -> None:
+        guard = LoopbackGuard(_reached, LoopbackTransportPolicy())
+        headers = [
+            (b"host", b"127.0.0.1:8430"),
+            (b"origin", b"http://evil.example"),
+            (b"origin", b"http://localhost"),
+        ]
+        sent = await _drive(guard, _scope("websocket", headers))
+        assert sent == [{"type": "websocket.close", "code": 1008}]
+
+    @pytest.mark.anyio
+    async def test_second_host_is_refused(self) -> None:
+        guard = LoopbackGuard(_reached, LoopbackTransportPolicy())
+        headers = [(b"host", b"evil.example"), (b"host", b"127.0.0.1:8430")]
+        sent = await _drive(guard, _scope("http", headers))
+        assert sent[0]["status"] == 421
+
+    @pytest.mark.anyio
+    async def test_single_loopback_headers_pass(self) -> None:
+        guard = LoopbackGuard(_reached, LoopbackTransportPolicy())
+        sent = await _drive(guard, _scope("http", [(b"host", b"localhost:8430")]))
+        assert sent[0]["status"] == 204
+
+
+class TestRefusalLogging:
+    def test_long_value_is_truncated_and_path_is_logged(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with caplog.at_level(logging.WARNING):
+            TestClient(_guarded_app()).get("/ping", headers={"host": "e" * 16000})
+        (record,) = [r for r in caplog.records if r.name.endswith("loopback_guard")]
+        assert len(record.getMessage()) < 400
+        assert "/ping" in record.getMessage()
+
+    def test_burst_of_identical_refusals_writes_one_line(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        client = TestClient(_guarded_app())
+        with caplog.at_level(logging.WARNING):
+            for _ in range(25):
+                client.get("/ping", headers={"host": "evil.example"})
+        lines = [r for r in caplog.records if r.name.endswith("loopback_guard")]
+        assert len(lines) == 1
+
+    def test_distinct_values_each_log_once(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        client = TestClient(_guarded_app())
+        with caplog.at_level(logging.WARNING):
+            for host in ("a.example", "b.example", "a.example"):
+                client.get("/ping", headers={"host": host})
+        lines = [r for r in caplog.records if r.name.endswith("loopback_guard")]
+        assert len(lines) == 2
+
+
+class TestWhatARealClientSees:
+    """Through uvicorn, a /ws refusal is an HTTP 403 handshake denial."""
+
+    @staticmethod
+    def _upgrade_status(port: int, headers: dict[str, str]) -> str:
+        lines = [
+            "GET /ws HTTP/1.1",
+            *(f"{k}: {v}" for k, v in headers.items()),
+            "Connection: Upgrade",
+            "Upgrade: websocket",
+            "Sec-WebSocket-Version: 13",
+            "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==",
+            "",
+            "",
+        ]
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as conn:
+            conn.sendall("\r\n".join(lines).encode())
+            return conn.recv(4096).decode("latin-1").split("\r\n", 1)[0]
+
+    @pytest.fixture
+    def port(self):
+        config = uvicorn.Config(
+            _guarded_app(), host="127.0.0.1", port=0, log_level="warning"
+        )
+        server = uvicorn.Server(config)
+        thread = threading.Thread(target=server.run, daemon=True)
+        thread.start()
+        deadline = time.monotonic() + 10
+        while not server.started and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert server.started
+        yield server.servers[0].sockets[0].getsockname()[1]
+        server.should_exit = True
+        thread.join(timeout=10)
+
+    def test_foreign_origin_gets_http_403(self, port: int) -> None:
+        headers = {"Host": f"127.0.0.1:{port}", "Origin": "http://evil.example"}
+        assert self._upgrade_status(port, headers).split()[1] == "403"
+
+    def test_foreign_host_gets_http_403(self, port: int) -> None:
+        assert self._upgrade_status(port, {"Host": "evil.example"}).split()[1] == "403"
+
+    def test_loopback_upgrade_switches_protocols(self, port: int) -> None:
+        headers = {"Host": f"127.0.0.1:{port}"}
+        assert self._upgrade_status(port, headers).split()[1] == "101"

@@ -31,8 +31,30 @@ class TestHealthRoute:
 
 
 class TestMcpRoute:
-    def test_rejects_foreign_host(self):
-        """A non-loopback Host is rejected by the SDK DNS-rebinding guard (421)."""
+    def test_the_sdk_rejects_a_foreign_host_without_the_guard(self):
+        """The SDK's own DNS-rebinding check holds with the loopback guard absent."""
+        transport = McpHttpTransport()
+
+        @asynccontextmanager
+        async def _lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+            async with transport.lifespan():
+                yield
+
+        app = FastAPI(lifespan=_lifespan)
+        transport.mount(app)
+        with TestClient(app, base_url="http://127.0.0.1:8430") as client:
+            resp = client.post(
+                "/mcp?session_key=foreign",
+                headers={
+                    "content-type": "application/json",
+                    "host": "evil.example:9",
+                },
+                json={"jsonrpc": "2.0", "id": 1, "method": "initialize"},
+            )
+        assert resp.status_code == 421
+
+    def test_the_assembled_app_rejects_a_foreign_host_on_mcp(self):
+        """The assembled app refuses a non-loopback Host on /mcp (421)."""
         with TestClient(build_app(), base_url="http://127.0.0.1:8430") as client:
             resp = client.post(
                 "/mcp?session_key=foreign",
@@ -144,6 +166,12 @@ class TestStartupBindGuard:
         """serve() refuses an off-loopback bind before it ever binds a socket."""
         with pytest.raises(SystemExit) as exc:
             serve(host="192.0.2.1")
+        assert exc.value.code == 2
+
+    def test_refuses_the_ipv6_loopback_at_startup(self):
+        """Clients dial 127.0.0.1, so an IPv6-only bind would be unreachable."""
+        with pytest.raises(SystemExit) as exc:
+            serve(host="::1")
         assert exc.value.code == 2
 
 

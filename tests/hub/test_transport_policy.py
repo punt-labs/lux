@@ -11,6 +11,14 @@ class TestAllowsBindHost:
         assert policy.allows_bind_host("127.0.0.1") is True
         assert policy.allows_bind_host("localhost") is True
 
+    def test_ipv6_loopback_is_not_a_bind_host(self):
+        """Clients dial 127.0.0.1, so an IPv6-only bind would be unreachable."""
+        assert LoopbackTransportPolicy().allows_bind_host("::1") is False
+        assert LoopbackTransportPolicy().allows_bind_host("[::1]") is False
+
+    def test_ipv6_loopback_host_header_is_still_allowed(self):
+        assert LoopbackTransportPolicy().allows_host_header("[::1]:8430") is True
+
     def test_off_loopback_bind_is_refused(self):
         """A routable interface is the off-loopback case luxd refuses at startup."""
         assert LoopbackTransportPolicy().allows_bind_host("192.0.2.1") is False
