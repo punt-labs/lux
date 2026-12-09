@@ -76,6 +76,9 @@ class SceneElementCodec:
         if not isinstance(raw, list):
             msg = f"scene elements must be a present list, got {type(raw).__name__}"
             raise ValueError(msg)
+        # Refused before any agent-facing decoder builds a handler chain: a Hub
+        # never sends ``handlers``, and the table above is the only source.
+        self._refuse_declared_handlers(cast("list[object]", raw))
         factory = self._scene_decoder()
         elements = [
             self._require_element(factory.element_from_dict(entry))
@@ -109,6 +112,32 @@ class SceneElementCodec:
             msg = f"scene element decoded to {type(decoded).__name__}, not an Element"
             raise TypeError(msg)
         return decoded
+
+    @classmethod
+    def _refuse_declared_handlers(cls, entries: Sequence[object]) -> None:
+        """Refuse an element wire dict that declares its own ``handlers``."""
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            node = cast("dict[str, object]", entry)
+            if "handlers" in node:
+                msg = (
+                    f"scene element {node.get('id')!r} declares handlers; a scene "
+                    "carries only the remote_handlers table"
+                )
+                raise ValueError(msg)
+            children = node.get("children")
+            if isinstance(children, list):
+                cls._refuse_declared_handlers(cast("list[object]", children))
+            tabs = node.get("tabs")
+            if isinstance(tabs, list):
+                for tab in cast("list[object]", tabs):
+                    if isinstance(tab, dict):
+                        tab_children = cast("dict[str, object]", tab).get("children")
+                        if isinstance(tab_children, list):
+                            cls._refuse_declared_handlers(
+                                cast("list[object]", tab_children)
+                            )
 
     @classmethod
     def _refuse_path_images(cls, elements: Sequence[object]) -> None:
