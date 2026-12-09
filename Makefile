@@ -164,6 +164,11 @@ build: ## Build wheel and sdist
 # environment (--force) makes macOS Gatekeeper rescan every third-party native
 # library on first load, about a second each, and leaves no bytecode; the
 # Display then misses the restart readiness window.
+#
+# Without --force, uv does not guarantee removal of entry points or dependencies
+# left by an earlier install when the --with set or a pin changes. If a renamed
+# or dropped entry point lingers, run `uv tool uninstall punt-lux` once and then
+# `make install` to get a clean tool environment.
 install: build ## Build and install locally (with display extras)
 	uv tool install --compile-bytecode \
 		--reinstall-package punt-lux \
