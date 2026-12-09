@@ -11,10 +11,11 @@ two handlers that were, before this module, duplicated per kind:
 - ``NoopValueHandler`` is the Null-Object stand-in (PY-DP-9) used when a
   standalone element's only side effect is a decorator such as ``publish``.
 
-Both are pickled across the Hub/Display boundary: the Hub decodes the element,
-installs the handler, and ``wrap_handlers_for_remote`` wraps the Display copy for
-remote dispatch. ``ApplyPatchOnChange`` preserves ``__reduce__`` / ``__setstate__``
-so its ``field`` and ``elem`` round-trip through the wire intact.
+Both run only on the Hub: the Hub decodes the element and installs the handler,
+and the Display, which receives the scene as JSON, wraps stand-ins for the same
+bucket for remote dispatch (DES-111). ``ApplyPatchOnChange`` keeps
+``__reduce__`` / ``__setstate__`` so ``copy.deepcopy`` of a Hub element copies
+its ``field`` and ``elem`` intact.
 """
 
 from __future__ import annotations

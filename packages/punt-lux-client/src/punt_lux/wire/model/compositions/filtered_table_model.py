@@ -6,9 +6,9 @@ never restore it. This model owns the truth instead: the unfiltered ``all_rows``
 and the **full** selection spanning hidden rows. A filter change re-projects the
 element without touching the full selection, so clearing the filter restores it.
 
-Held by the composition's filter/selection handlers, serializable so it travels
-inside the pickled scene blob to the authoritative Hub copy; never runs on the
-Display.
+Held by the composition's filter/selection handlers on the authoritative Hub
+copy, and copyable for the Hub's scene snapshot; it never leaves the Hub, so it
+never runs on the Display (DES-111).
 """
 
 from __future__ import annotations
@@ -102,7 +102,7 @@ class FilteredTableModel:
         self._visible_cache_key = None
         self._visible_cache_rows = None
         self._visible_cache_ids = None
-        # __new__-only: an apply_patch folds in like a gesture; a pickled replica
+        # __new__-only: an apply_patch folds in like a gesture; a deep copy
         # restores via object.__new__ and never mutates the Hub copy.
         table.add_stateful(self)
         return self
@@ -132,11 +132,11 @@ class FilteredTableModel:
         self._detail = detail
 
     def __reduce__(self) -> tuple[object, ...]:
-        """Support native serialization for Hub-to-Display transport."""
+        """Support ``copy.deepcopy`` of the Hub's elements (scene snapshot)."""
         return (object.__new__, (type(self),), self.__dict__.copy())
 
     def __setstate__(self, state: dict[str, object]) -> None:
-        """Restore instance state after native deserialization."""
+        """Restore instance state after ``copy.deepcopy``."""
         for key, value in state.items():
             object.__setattr__(self, key, value)
 

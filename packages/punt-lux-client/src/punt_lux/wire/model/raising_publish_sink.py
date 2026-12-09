@@ -50,7 +50,7 @@ class RaisingPublishSink:
         return self
 
     def __reduce__(self) -> tuple[object, ...]:
-        """Support native serialization for Hub-to-Display transport."""
+        """Support ``copy.deepcopy`` of the Hub's elements (scene snapshot)."""
         return (RaisingPublishSink, (self._origin,))
 
     def __call__(self, topic: str, payload: Mapping[str, object]) -> None:

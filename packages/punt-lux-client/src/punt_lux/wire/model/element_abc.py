@@ -91,24 +91,23 @@ class Element(EventHandlerHost, ABC):
         return self
 
     def __reduce__(self) -> tuple[object, ...]:
-        """Support native serialization for Hub-to-Display transport.
+        """Support ``copy.deepcopy`` of the Hub's elements (scene snapshot).
 
-        Returns a (callable, args, state) triple so the deserializer
-        can reconstruct via ``object.__new__`` (bypassing the ABC's
-        keyword-only ``__new__``) then restore state via ``__setstate__``.
+        Returns a (callable, args, state) triple so the copy is rebuilt via
+        ``object.__new__`` (bypassing the ABC's keyword-only ``__new__``)
+        then given its state via ``__setstate__``.
 
-        Hub-side bookkeeping (``_observers``) contains closures that
-        reference ``HubDisplay`` and cannot survive serialization. The
-        Display is a replica — it does not need Hub observers. Handlers
-        are preserved so ``wrap_handlers_for_remote`` can wrap them on
-        the Display side.
+        Hub-side bookkeeping (``_observers``, ``_notifications``) is per
+        instance, so the copy starts with fresh ones. Handlers are copied.
+        Elements never cross to the Display this way: a scene crosses as
+        per-kind JSON (DES-111).
         """
         local = ("_observers", "_notifications")
         state = {k: v for k, v in self.__dict__.items() if k not in local}
         return (object.__new__, (type(self),), state)
 
     def __setstate__(self, state: dict[str, object]) -> None:
-        """Restore instance state after native deserialization."""
+        """Restore instance state after ``copy.deepcopy``."""
         for key, value in state.items():
             object.__setattr__(self, key, value)
         object.__setattr__(self, "_observers", PropertyObservers())
@@ -183,8 +182,8 @@ class Element(EventHandlerHost, ABC):
     def bind_renderer_factory(self, factory: RendererFactory) -> None:
         """Rebind the renderer factory on this element and its subtree.
 
-        Elements arrive off the wire carrying the sentinel factory (pickle
-        preserves the constructing tier's). The Display calls this after
+        Elements arrive off the wire carrying the scene decoder's raising
+        factory. The Display calls this after
         receiving an element so ``render()`` resolves a real renderer.
         Recurses into ``_children()`` so a dialog and its buttons are
         rebound in one call.

@@ -47,8 +47,8 @@ class BoundVerb:
     Carries the model reference plus the original verb string.
     Constructed by ``resolve_against`` so callers cannot forge an
     unbound verb. Stores ``model`` and ``verb`` directly (not a
-    closure) so the binding survives native serialization across
-    the Hub-to-Display wire.
+    closure) so the binding survives ``copy.deepcopy`` of a Hub
+    element (the scene snapshot).
     """
 
     _verb: str

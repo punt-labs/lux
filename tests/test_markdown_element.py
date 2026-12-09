@@ -123,13 +123,13 @@ class TestSelfValidation:
 
 
 class TestLevel2WireRoundtrip:
-    def test_markdown_crosses_as_pickled_entry(self) -> None:
+    def test_markdown_crosses_as_json_entry(self) -> None:
         markdown = MarkdownElement(id="md1", content="# Hi", tooltip="notes")
         wire = message_to_dict(
             SceneMessage(id="s1", elements=[markdown], frame_id="s1")
         )
         entry = wire["elements"][0]
-        assert "_pickled" in entry, "ABC markdown must use native pickle wire"
+        assert entry["kind"] == "markdown", "ABC markdown must cross as per-kind JSON"
         restored = message_from_dict(wire)
         assert isinstance(restored, SceneMessage)
         r = restored.elements[0]

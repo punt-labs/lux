@@ -26,7 +26,8 @@ __all__ = [
 ]
 
 
-PROTOCOL_VERSION = "0.5"
+# 0.6: scene elements cross as per-kind JSON, not pickles (DES-111).
+PROTOCOL_VERSION = "0.6"
 
 _Register = Callable[
     [str, type, Callable[..., dict[str, Any]], Callable[[dict[str, Any]], Any]],

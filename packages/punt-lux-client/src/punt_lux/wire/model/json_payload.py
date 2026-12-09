@@ -17,8 +17,8 @@ MAX_ELEMENT_NESTING = 48
 # The deepest frame is a display's inspect_scene reply: the response object, its
 # result object, the element_paths array, one record and its props -- five
 # brackets -- around an element's own wire form, which the Hub caps at
-# MAX_ELEMENT_NESTING when it accepts the scene. Hub-to-display messages carry
-# elements pickled and nest far less.
+# MAX_ELEMENT_NESTING when it accepts the scene. A Hub-to-display scene carries
+# the same element wire form inside two brackets (the scene and its elements).
 _ENVELOPE_NESTING = 5
 MAX_NESTING = MAX_ELEMENT_NESTING + _ENVELOPE_NESTING
 # Unterminated strings run to the end; possessive repetition keeps the scan linear.

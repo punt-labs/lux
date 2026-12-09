@@ -19,9 +19,8 @@ member is a ``@staticmethod`` whose return type is the typed handler
 the ABC expects.
 
 Handler factories return callable class instances (not closures) so the
-resulting handlers survive native serialization — required for the
-Hub-to-Display transport path where element trees cross the wire as
-serialized Python objects.
+resulting handlers survive ``copy.deepcopy`` — required for the Hub's
+scene snapshot and field realization, which copy element trees.
 """
 
 from __future__ import annotations
@@ -53,11 +52,11 @@ class _CallModelHandler:
         return self
 
     def __reduce__(self) -> tuple[object, ...]:
-        """Support native serialization for Hub-to-Display transport."""
+        """Support ``copy.deepcopy`` of the Hub's elements (scene snapshot)."""
         return (object.__new__, (type(self),), {"_verb": self._verb})
 
     def __setstate__(self, state: dict[str, object]) -> None:
-        """Restore state after native deserialization."""
+        """Restore state after ``copy.deepcopy``."""
         for key, value in state.items():
             object.__setattr__(self, key, value)
 

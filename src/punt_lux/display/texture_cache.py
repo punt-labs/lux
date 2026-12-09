@@ -19,6 +19,12 @@ from punt_lux.kernel.programmer_error import ProgrammerError
 
 logger = logging.getLogger(__name__)
 
+# The largest image the Display decodes: 8K UHD, 128 MiB once converted to
+# RGBA. PIL only refuses past twice its own warning limit (about 179M pixels),
+# so a small hostile PNG could otherwise make ``convert`` allocate hundreds of
+# megabytes (DES-111).
+_MAX_IMAGE_PIXELS = 7680 * 4320
+
 
 class TextureCache:
     """Maps image sources to OpenGL texture IDs. Uploads on first access.
@@ -98,7 +104,7 @@ class TextureCache:
     def _create_texture(path: str) -> int | None:
         """Load an image file and upload it as an OpenGL texture."""
         try:
-            img = Image.open(path).convert("RGBA")
+            img = TextureCache._open_capped(path)
         except ProgrammerError:
             raise
         except Exception:
@@ -111,14 +117,16 @@ class TextureCache:
         """Decode a base64 image blob and upload it; ``None`` on malformed input.
 
         The base64 decode and the image parse are the untrusted boundary — bad
-        base64 (``binascii.Error``, a ``ValueError``) or non-image bytes
-        (``PIL.UnidentifiedImageError``, an ``OSError``) are caught here so a
-        malformed data URL degrades to alt text instead of faulting the frame.
+        base64 (``binascii.Error``, a ``ValueError``), non-image bytes
+        (``PIL.UnidentifiedImageError``, an ``OSError``) or an image past PIL's
+        pixel limit (``DecompressionBombError``, neither) or past
+        ``_MAX_IMAGE_PIXELS`` (a ``ValueError``) are caught here so a malformed
+        or hostile blob degrades to alt text instead of faulting the frame.
         """
         try:
             raw = base64.b64decode(data, validate=True)
-            img = Image.open(io.BytesIO(raw)).convert("RGBA")
-        except (ValueError, OSError) as exc:
+            img = TextureCache._open_capped(io.BytesIO(raw))
+        except (ValueError, OSError, Image.DecompressionBombError) as exc:
             logger.warning(
                 "Failed to decode inline image data (%d base64 chars): %s",
                 len(data),
@@ -126,3 +134,20 @@ class TextureCache:
             )
             return None
         return GLTexture.upload(img)
+
+    @staticmethod
+    def _open_capped(source: str | io.BytesIO) -> Image.Image:
+        """Open an image and convert it to RGBA, refusing one past the pixel cap.
+
+        The size comes from the header, so the check runs before ``convert``
+        allocates the pixels.
+        """
+        img = Image.open(source)
+        width, height = img.size
+        if width * height > _MAX_IMAGE_PIXELS:
+            msg = (
+                f"image is {width}x{height} pixels, past the Display's cap of "
+                f"{_MAX_IMAGE_PIXELS} pixels"
+            )
+            raise ValueError(msg)
+        return img.convert("RGBA")

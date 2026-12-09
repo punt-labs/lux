@@ -293,12 +293,12 @@ class TestShowRejectsInvalidWindow:
 
 
 class TestLevel2WireRoundtrip:
-    def test_window_crosses_as_pickled_entry_with_chrome(self) -> None:
+    def test_window_crosses_as_json_entry_with_chrome(self) -> None:
         window = _decode(_abc_window(flags=WindowFlags(no_move=True)).to_dict())
         assert isinstance(window, WindowElement)
         wire = message_to_dict(SceneMessage(id="s1", elements=[window], frame_id="s1"))
         entry = wire["elements"][0]
-        assert "_pickled" in entry, "ABC window must use native pickle wire"
+        assert entry["kind"] == "window", "ABC window must cross as per-kind JSON"
         restored = message_from_dict(wire)
         assert isinstance(restored, SceneMessage)
         r_window = restored.elements[0]

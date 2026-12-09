@@ -105,7 +105,7 @@ class TestReconciled:
 class TestSerialization:
     def test_survives_a_reduce_setstate_roundtrip(self) -> None:
         # copy.deepcopy drives __reduce__ / __setstate__ — the same path the
-        # Hub-to-Display pickle transport uses — without loading foreign bytes.
+        # Hub's scene snapshot uses — without loading foreign bytes.
         model = TableSelectionModel(
             mode="multi", selected=frozenset({"a", "b"}), anchor="b"
         )

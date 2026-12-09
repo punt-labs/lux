@@ -1,9 +1,9 @@
 """The agent-side element factory for wire decode.
 
-Every code path that decodes a wire dict outside the Hub — the Hub's
-``DisplayLink`` inbound leg, ``tools.show`` validation, the beads app, scene
-message decode in ``recv_message`` / ``FrameReader.drain_typed`` — routes
-through the one factory this module builds.
+Code that decodes a wire dict with no tier of its own routes through the one
+factory this module builds.
+A scene from the Hub decodes through the scene codec's own factory instead,
+so the Display's container dispatch stays as the Display installed it.
 """
 
 from __future__ import annotations

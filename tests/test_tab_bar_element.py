@@ -405,12 +405,12 @@ class TestReconciliation:
 
 
 class TestLevel2WireRoundtrip:
-    def test_tab_bar_crosses_as_pickled_entry_with_children(self) -> None:
+    def test_tab_bar_crosses_as_json_entry_with_children(self) -> None:
         bar = _decode(_abc_tab_bar().to_dict())
         assert isinstance(bar, TabBarElement)
         wire = message_to_dict(SceneMessage(id="s1", elements=[bar], frame_id="s1"))
         entry = wire["elements"][0]
-        assert "_pickled" in entry, "ABC tab_bar must use native pickle wire"
+        assert entry["kind"] == "tab_bar", "ABC tab_bar must cross as per-kind JSON"
         restored = message_from_dict(wire)
         assert isinstance(restored, SceneMessage)
         r_bar = restored.elements[0]

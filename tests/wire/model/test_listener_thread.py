@@ -28,7 +28,7 @@ from punt_lux.wire.model import (
     encode_frame,
     encode_message,
 )
-from punt_lux.wire.model.messages.model_unpickler import ModelUnpickler
+from punt_lux.wire.model.messages.scene_codec import SceneCodec
 from tests.link_access import bare_connection, drop_route, no_reader, reading_of
 from tests.wire.model.display_double import Display, until
 
@@ -585,18 +585,19 @@ class TestTheRunIsPublishedBeforeTheThreadCanUseIt:
 
 
 class TestForeignMessages:
-    def test_a_scene_from_a_display_closes_the_connection_and_unpickles_nothing(
+    def test_a_scene_from_a_display_closes_the_connection_and_decodes_nothing(
         self,
         monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
         rig: _Rig,
     ) -> None:
-        unpickled: list[ModelUnpickler] = []
+        """The Hub reads only the Display vocabulary: a scene is never decoded."""
+        decoded: list[object] = []
 
-        def record_unpickle(reader: ModelUnpickler) -> None:
-            unpickled.append(reader)
+        def record_decode(d: object) -> None:
+            decoded.append(d)
 
-        monkeypatch.setattr(ModelUnpickler, "load", record_unpickle)
+        monkeypatch.setattr(SceneCodec, "decode", record_decode)
         payload = base64.b64encode(b"not really a pickle").decode("ascii")
         with caplog.at_level(logging.ERROR):
             rig.listener.start()
@@ -612,7 +613,7 @@ class TestForeignMessages:
             )
             assert until(lambda: not rig.connection.is_open)
 
-        assert unpickled == []
+        assert decoded == []
         assert rig.routed == []
         assert any(
             r.levelno == logging.ERROR and "malformed frame" in r.getMessage()

@@ -17,9 +17,12 @@ from punt_lux.wire.model.elements.collapsing_header_codec import (
     JsonCollapsingHeaderEncoder,
 )
 from punt_lux.wire.model.elements.group import GroupElement
-from punt_lux.wire.model.elements.group_codec import JsonGroupDecoder, JsonGroupEncoder
 from punt_lux.wire.model.elements.modal import ModalElement
 from punt_lux.wire.model.elements.modal_codec import JsonModalDecoder, JsonModalEncoder
+from punt_lux.wire.model.elements.split_pane_codec import (
+    JsonSplitPaneGroupDecoder,
+    JsonSplitPaneGroupEncoder,
+)
 from punt_lux.wire.model.elements.tab_bar import TabBarElement
 from punt_lux.wire.model.elements.tab_bar_codec import (
     JsonTabBarDecoder,
@@ -61,7 +64,9 @@ class DefaultContainerKinds:
             ContainerKindSpec(
                 kind="group",
                 codec=KindCodec(
-                    GroupElement, JsonGroupDecoder, JsonGroupEncoder().encode
+                    GroupElement,
+                    JsonSplitPaneGroupDecoder,
+                    JsonSplitPaneGroupEncoder().encode,
                 ),
             ),
             ContainerKindSpec(

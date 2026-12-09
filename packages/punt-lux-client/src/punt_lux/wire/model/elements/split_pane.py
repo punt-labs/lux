@@ -8,12 +8,10 @@ A ``SplitPaneElement`` is a ``GroupElement`` refinement: a rows stack of exactly
 two children, ``top`` above the divider and ``bottom`` below it, rendered by a
 ``SplitPaneRenderer``. The split ratio is Display-local view state (like a column
 width) superseded on the first drag, so it never crosses to the Hub. On the
-Hub→Display wire the pane crosses as its exact type (native pickle), so the
-Display resolves the split renderer; its inherited JSON codec emits ``kind="group"``.
-
-A trade-off of that codec: ``inspect_scene`` shows the live split as a plain rows
-group (same ``kind`` / ``resolved_props``); the divider and ratio are
-Display-local, confirmed by the renderer tests and the eye, not introspection.
+Hub→Display wire the pane crosses as a ``kind="group"`` dict carrying its initial
+``split_ratio`` (DES-111), and the group decoder rebuilds the split, so the
+Display resolves the split renderer. ``inspect_scene`` shows the same group with
+its ``split_ratio``; the dragged ratio stays Display-local.
 """
 
 from __future__ import annotations
@@ -82,21 +80,27 @@ class SplitPaneElement(GroupElement):
         """Return the initial top-height fraction, before any user drag."""
         return self._default_ratio
 
+    def to_dict(self) -> dict[str, object]:
+        """Return the group wire dict plus the initial ``split_ratio`` (DES-111)."""
+        payload = super().to_dict()
+        payload["split_ratio"] = self._default_ratio
+        return payload
+
     @classmethod
     def from_dict(cls, d: Mapping[str, object]) -> Self:
-        """Reject wire decode — a split pane is server-constructed, never decoded.
+        """Reject class-level decode — the group decoder rebuilds a split pane.
 
-        The pane emits ``kind="group"`` and its JSON decodes as a plain rows
-        ``GroupElement`` through the registry — the documented one-way degradation
-        (see the module docstring). The inherited ``GroupElement.from_dict`` would
-        call ``cls(id=, layout=, children=, tooltip=)``, keywords this ``__new__``
-        does not accept, raising a confusing ``TypeError``; refuse explicitly.
+        The pane emits ``kind="group"`` with a ``split_ratio``, and the registry's
+        group decoder turns that back into a ``SplitPaneElement``. The inherited
+        ``GroupElement.from_dict`` would call ``cls(id=, layout=, children=,
+        tooltip=)``, keywords this ``__new__`` does not accept, raising a
+        confusing ``TypeError``; refuse explicitly.
         """
         _ = d
         msg = (
-            "SplitPaneElement is server-constructed and has no wire decode: its "
-            "JSON emits kind='group' and decodes as a plain rows GroupElement "
-            "through the element registry"
+            "SplitPaneElement has no class-level wire decode: its JSON emits "
+            "kind='group' with a split_ratio, which the element registry's group "
+            "decoder rebuilds"
         )
         raise ValueError(msg)
 

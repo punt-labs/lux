@@ -2,14 +2,12 @@
 
 Every Hub-side read of the display's reply checks the frame's raw ``type``
 against what a display may send BEFORE decoding, and bounds the JSON nesting, so
-a hostile peer can neither make luxd unpickle a scene's elements nor kill a
+a hostile peer can neither make luxd decode a scene's elements nor kill a
 reader with a deeply nested frame.
 """
 
 from __future__ import annotations
 
-import base64
-import pickle
 import socket
 import struct
 import subprocess
@@ -35,6 +33,7 @@ from punt_lux.wire.model import (
     send_message,
 )
 from punt_lux.wire.model.json_payload import MAX_NESTING, JsonPayload
+from punt_lux.wire.model.messages.scene_codec import SceneCodec
 from punt_lux.wire.model.messages.wire_vocabulary import DISPLAY_VOCABULARY
 from punt_lux.wire.model.scene_presentation import ScenePresentation
 from tests.link_access import writer_of
@@ -44,13 +43,14 @@ if TYPE_CHECKING:
 
 
 def _scene_frame() -> bytes:
-    pickled = base64.b64encode(b"not really a pickle").decode("ascii")
+    # A well-formed scene, so a decode that was reached would succeed: the
+    # refusal under test is the frame's type, checked before any decode.
     return encode_frame(
         {
             "type": "scene",
             "id": "s",
             "frame_id": "f",
-            "elements": [{"_pickled": pickled}],
+            "elements": [{"kind": "text", "id": "t", "content": "x"}],
         }
     )
 
@@ -61,14 +61,14 @@ def _bomb_frame(depth: int = 100_000) -> bytes:
 
 
 @pytest.fixture
-def unpickled(monkeypatch: pytest.MonkeyPatch) -> list[bytes]:
-    """Record every ``pickle.loads`` call; the hostile paths must make none."""
-    calls: list[bytes] = []
+def decoded(monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    """Record every scene decode; the hostile paths must make none."""
+    calls: list[object] = []
 
-    def spy(data: bytes) -> None:
-        calls.append(data)
+    def spy(raw: object) -> None:
+        calls.append(raw)
 
-    monkeypatch.setattr(pickle, "loads", spy)
+    monkeypatch.setattr(SceneCodec, "decode", staticmethod(spy))
     return calls
 
 
@@ -144,20 +144,20 @@ if TYPE_CHECKING:
 
 
 class TestScenesFromADisplay:
-    def test_recv_message_refuses_a_scene_before_unpickling(
-        self, unpickled: list[bytes]
+    def test_recv_message_refuses_a_scene_before_decoding(
+        self, decoded: list[object]
     ) -> None:
         ours, theirs = socket.socketpair()
         with ours, theirs:
             theirs.sendall(_scene_frame())
             with pytest.raises(ValueError, match="not accepted"):
                 recv_message(ours, DISPLAY_VOCABULARY, timeout=2.0)
-        assert unpickled == []
+        assert decoded == []
 
     def test_the_handshake_refuses_a_scene_in_place_of_ready(
         self,
         hostile: Callable[[bytes, bool], _HostileDisplay],
-        unpickled: list[bytes],
+        decoded: list[object],
     ) -> None:
         display = hostile(_scene_frame(), False)
         # The scene arrives where the ReadyMessage should: send it on accept.
@@ -173,12 +173,12 @@ class TestScenesFromADisplay:
         # The diagnosis survives the conversion: the wire's own reason is the cause.
         assert isinstance(refused.value.__cause__, ValueError)
         assert "not accepted on this stream" in str(refused.value)
-        assert unpickled == []
+        assert decoded == []
 
     def test_an_inline_ping_refuses_a_scene_reply(
         self,
         hostile: Callable[[bytes, bool], _HostileDisplay],
-        unpickled: list[bytes],
+        decoded: list[object],
     ) -> None:
         display = hostile(_scene_frame(), True)
         with DisplayLink.to_socket(
@@ -189,12 +189,12 @@ class TestScenesFromADisplay:
                 link.desk.asks().ping(timeout=2.0)
             assert "not accepted" in str(refused.value.__cause__)
             assert not link.is_connected
-        assert unpickled == []
+        assert decoded == []
 
     def test_an_inline_ack_wait_refuses_a_scene_reply(
         self,
         hostile: Callable[[bytes, bool], _HostileDisplay],
-        unpickled: list[bytes],
+        decoded: list[object],
     ) -> None:
         display = hostile(_scene_frame(), True)
         with DisplayLink.to_socket(
@@ -211,17 +211,17 @@ class TestScenesFromADisplay:
                 scene_then_ping()
             assert "not accepted" in str(refused.value.__cause__)
             assert not link.is_connected
-        assert unpickled == []
+        assert decoded == []
 
-    def test_the_liveness_probe_never_unpickles_a_squatters_scene(
+    def test_the_liveness_probe_never_decodes_a_squatters_scene(
         self,
         hostile: Callable[[bytes, bool], _HostileDisplay],
-        unpickled: list[bytes],
+        decoded: list[object],
     ) -> None:
         display = hostile(_scene_frame(), False)
 
         assert DisplayPaths(display.path)._probe() is SocketLiveness.ACCEPTING
-        assert unpickled == []
+        assert decoded == []
 
 
 class TestDeepFrames:

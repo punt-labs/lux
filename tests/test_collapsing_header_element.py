@@ -271,12 +271,14 @@ class TestShowRejectsInvalidHeader:
 
 
 class TestLevel2WireRoundtrip:
-    def test_header_crosses_as_pickled_entry_with_children(self) -> None:
+    def test_header_crosses_as_json_entry_with_children(self) -> None:
         header = _decode(_abc_header(open=True).to_dict())
         assert isinstance(header, CollapsingHeaderElement)
         wire = message_to_dict(SceneMessage(id="s1", elements=[header], frame_id="s1"))
         entry = wire["elements"][0]
-        assert "_pickled" in entry, "ABC header must use native pickle wire"
+        assert entry["kind"] == "collapsing_header", (
+            "ABC header must cross as per-kind JSON"
+        )
         restored = message_from_dict(wire)
         assert isinstance(restored, SceneMessage)
         r_header = restored.elements[0]

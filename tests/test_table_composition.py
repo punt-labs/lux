@@ -579,7 +579,7 @@ class TestFilterRobustness:
 
 class TestSerialization:
     def test_composition_survives_a_reduce_roundtrip_with_shared_refs(self) -> None:
-        # copy.deepcopy drives the pickle path; the shared FilteredTableModel and
+        # copy.deepcopy drives __reduce__; the shared FilteredTableModel and
         # sibling references are preserved because the whole group is one graph.
         group = TableComposition.build(
             TableCompositionSpec(

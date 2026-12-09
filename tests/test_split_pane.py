@@ -31,7 +31,6 @@ from punt_lux.display.renderers.imgui.split_pane import ImGuiSplitPaneRenderer
 from punt_lux.display.renderers.imgui.split_ratio_store import SplitRatioStore
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.element_factory import JsonElementFactory
-from punt_lux.wire.model.elements.group import GroupElement
 from punt_lux.wire.model.elements.split_pane import SplitPaneElement, SplitPaneRenderer
 from punt_lux.wire.model.elements.text import TextElement
 from punt_lux.wire.model.renderer import Renderer
@@ -275,22 +274,25 @@ class TestRenderOrder:
 
 
 class TestWireDecode:
-    def test_from_dict_rejects_the_server_constructed_split(self) -> None:
+    def test_from_dict_names_the_group_decoder_that_rebuilds_the_split(self) -> None:
         # SplitPaneElement inherits GroupElement's encoder but not its __new__
         # signature, so the inherited from_dict would raise a confusing TypeError.
-        # The override refuses explicitly, naming the degradation contract.
-        with pytest.raises(ValueError, match="server-constructed and has no wire"):
+        # The override refuses explicitly, naming the decode path that works.
+        with pytest.raises(ValueError, match="group decoder rebuilds"):
             SplitPaneElement.from_dict(_split().to_dict())
 
-    def test_emitted_json_decodes_as_a_plain_group(
+    def test_emitted_json_decodes_back_to_a_split_pane(
         self, element_factory: JsonElementFactory
     ) -> None:
-        # The pane emits kind="group"; the registry decodes that JSON to a plain
-        # rows GroupElement — the documented one-way degradation. Production decode
-        # takes this path and never touches the rejected SplitPaneElement.from_dict.
-        decoded = element_factory.element_from_dict(_split().to_dict())
-        assert type(decoded) is GroupElement
-        assert decoded.kind == "group"
+        # The pane emits kind="group" with its split_ratio, and the group decoder
+        # rebuilds the split pane from it, so a scene crossing to the Display as
+        # JSON keeps the draggable divider (DES-111).
+        wire = _split(0.3).to_dict()
+        assert wire["kind"] == "group"
+        assert wire["split_ratio"] == 0.3
+        decoded = element_factory.element_from_dict(wire)
+        assert type(decoded) is SplitPaneElement
+        assert decoded.default_ratio == 0.3
         assert decoded.layout == "rows"
         assert [child.id for child in decoded.children] == ["grid", "detail"]
 

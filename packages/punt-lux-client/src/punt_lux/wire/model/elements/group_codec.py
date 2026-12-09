@@ -5,6 +5,12 @@ validates the layout at the boundary (PY-EH-1) and rejects the removed
 ``paged`` layout and its ``pages`` / ``page_source`` wire fields with a
 named error. Child recursion is injected (the tier's ``element_from_dict``)
 so a nested group decodes exactly as the top-level factory would.
+
+A ``SplitPaneElement`` (a rows group of a top and a bottom pane split by a
+draggable divider) encodes as a ``group`` with a ``split_ratio`` field, the
+initial top-height fraction, so the split survives the Hub→Display JSON wire
+(DES-111). The decoder rebuilds the split only for a ``rows`` group of exactly
+two children and a ratio strictly between 0 and 1, and refuses anything else.
 """
 
 from __future__ import annotations
@@ -66,12 +72,49 @@ class JsonGroupDecoder:
         children = ctx.decode_children(
             group_id, self._as_list(raw.get("children")), self._decode
         )
+        split_ratio = ctx.optional_nullable_number(raw, "split_ratio")
+        tooltip = ctx.optional_nullable_str(raw, "tooltip")
+        if split_ratio is not None:
+            if tooltip is not None:
+                msg = f"group {group_id!r}: a split pane takes no tooltip"
+                raise ValueError(msg)
+            return self._split_pane(group_id, layout, children, split_ratio)
         return self._cls(
             id=group_id,
             layout=cast("Layout", layout),
             children=children,
-            tooltip=ctx.optional_nullable_str(raw, "tooltip"),
+            tooltip=tooltip,
         )
+
+    def _split_pane(
+        self, group_id: str, layout: str, children: tuple[Element, ...], ratio: float
+    ) -> GroupElement:
+        """Rebuild a split pane, refusing a split that is not two stacked panes."""
+        if layout != "rows" or len(children) != 2 or not 0.0 < ratio < 1.0:
+            msg = (
+                f"group {group_id!r}: split_ratio needs layout 'rows', exactly two "
+                f"children and a ratio between 0 and 1; got layout {layout!r}, "
+                f"{len(children)} children, ratio {ratio!r}"
+            )
+            raise ValueError(msg)
+        top, bottom = children
+        return self._build_split(group_id, top, bottom, ratio)
+
+    def _build_split(
+        self, group_id: str, top: Element, bottom: Element, ratio: float
+    ) -> GroupElement:
+        """Refuse the split: only the registry's group decoder rebuilds one.
+
+        ``JsonSplitPaneGroupDecoder`` overrides this. The split pane module
+        imports the group module, which imports this one, so the split class
+        is out of reach here.
+        """
+        _ = (top, bottom, ratio)
+        msg = (
+            f"group {group_id!r} carries a split_ratio; decode it through the "
+            "element registry, whose group decoder rebuilds a split pane"
+        )
+        raise ValueError(msg)
 
     @staticmethod
     def _reject_removed_paged(

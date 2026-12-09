@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from punt_lux.wire.model.elements._util import strip_none
 from punt_lux.wire.model.frame_generation import FrameGeneration
-from punt_lux.wire.model.messages.pickled_element_codec import PickledElementCodec
+from punt_lux.wire.model.messages.scene_element_codec import SceneElementCodec
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.frame_ending import EndAction
@@ -19,23 +19,24 @@ __all__ = ["SceneCodec"]
 
 logger = logging.getLogger(__name__)
 
-_ELEMENTS = PickledElementCodec()
+_ELEMENTS = SceneElementCodec()
 _END_ACTIONS: tuple[EndAction, ...] = ("hub_remove", "owner", "none")
 
 
 class SceneCodec:
     """Encode/decode a ``SceneMessage`` to/from its wire dict, validating fields.
 
-    Element transport is delegated to :class:`PickledElementCodec`; this codec
+    Element transport is delegated to :class:`SceneElementCodec`; this codec
     owns only the scene/frame field mapping and its validation.
     """
 
     @staticmethod
     def encode(msg: SceneMessage) -> dict[str, Any]:
-        """Serialize the scene and frame; every element crosses as a base64 pickle.
+        """Serialize the scene and frame; every element crosses as per-kind JSON.
 
-        Pickling preserves the Hub-side handlers the Display re-wraps for remote
-        dispatch — every kind is an Element-ABC instance carrying them.
+        The Hub-side handlers stay on the Hub: ``remote_handlers`` carries only
+        how many each interactive bucket holds, so the Display can wrap the same
+        buckets for remote dispatch (DES-111).
         """
         return strip_none(
             {
@@ -44,6 +45,7 @@ class SceneCodec:
                 "layout": msg.layout,
                 "title": msg.title,
                 "elements": _ELEMENTS.encode_all(msg.elements),
+                "remote_handlers": _ELEMENTS.encode_handlers(msg.elements) or None,
                 "frame_id": msg.frame_id,
                 "frame_title": msg.frame_title,
                 "frame_size": list(msg.frame_size) if msg.frame_size else None,
@@ -70,7 +72,7 @@ class SceneCodec:
             raise ValueError(f"layout must be single/rows/columns/grid, got {layout!r}")
         return SceneMessage(
             id=cls._require_str(d, "id"),
-            elements=_ELEMENTS.decode_all(d.get("elements")),
+            elements=_ELEMENTS.decode_all(d.get("elements"), d.get("remote_handlers")),
             frame_id=cls._require_str(d, "frame_id"),
             layout=layout,
             title=d.get("title"),

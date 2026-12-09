@@ -6,8 +6,9 @@ instances rather than shipping a wire dict, because its chrome (a search box, a
 combo, a detail panel) is composed from primitives whose Hub-side filter and
 detail handlers hold shared state (``FilteredTableModel``) spanning sibling
 elements — state that a per-element wire decoder cannot wire. The whole
-composition is one group root, so it pickles as one blob and its shared
-references survive the Hub→Display crossing (DES-040; see table-design.md §6.1).
+composition is one group root on the Hub; its handlers and their shared model
+never leave the Hub, and the Display receives the root as JSON (DES-040,
+DES-111; see table-design.md §6.1).
 """
 
 from __future__ import annotations

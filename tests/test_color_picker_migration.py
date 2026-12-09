@@ -301,12 +301,14 @@ class TestShowRejectsInvalidColorPicker:
 
 
 class TestLevel2WireRoundtrip:
-    def test_crosses_as_pickled_entry(self) -> None:
+    def test_crosses_as_json_entry(self) -> None:
         elem = _decode(ColorPickerElement(id="cp", value="#123456").to_dict())
         assert isinstance(elem, ColorPickerElement)
         wire = message_to_dict(SceneMessage(id="s1", elements=[elem], frame_id="s1"))
         entry = wire["elements"][0]
-        assert "_pickled" in entry, "ABC color_picker must use native pickle wire"
+        assert entry["kind"] == "color_picker", (
+            "ABC color_picker must cross as per-kind JSON"
+        )
         restored = message_from_dict(wire)
         assert isinstance(restored, SceneMessage)
         r_elem = restored.elements[0]

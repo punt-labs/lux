@@ -219,7 +219,7 @@ class TestValidate:
 
 
 class TestLevel2Wire:
-    def test_table_crosses_as_pickled_entry(self) -> None:
+    def test_table_crosses_as_json_entry(self) -> None:
         # Decode first so the built-in state-sync handler is installed (the
         # decoder's job), then cross the wire.
         table = _decode(
@@ -239,7 +239,8 @@ class TestLevel2Wire:
         table2 = restored.elements[0]
         assert isinstance(table2, TableElement)
         assert table2.selected_row_ids == frozenset({"a"})
-        # The built-in state-sync handler survived the pickle.
+        # The built-in state-sync handler's bucket crosses as a count, so the
+        # Display holds one stand-in for it to wrap (DES-111).
         assert table2.handler_count(RowSelectionChanged) == 1
 
 

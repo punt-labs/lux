@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from PIL import Image
 
+from punt_lux.display import texture_cache
 from punt_lux.display.gl_texture import GLTexture
 from punt_lux.display.texture_cache import TextureCache
 
@@ -104,6 +105,41 @@ class TestDataLeg:
             tex_id = cache.get_or_load_data(payload)
         assert tex_id is None
         assert any("decode inline image" in r.getMessage() for r in caplog.records)
+
+    def test_a_decompression_bomb_returns_none_and_warns(
+        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """A peer's image past twice PIL's pixel limit degrades to alt text.
+
+        PIL raises ``DecompressionBombError``, which is neither a ``ValueError``
+        nor an ``OSError``; uncaught, it would fault the Display's frame.
+        """
+        monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 1)
+        cache = TextureCache()
+        with caplog.at_level(logging.WARNING, logger="punt_lux.display.texture_cache"):
+            tex_id = cache.get_or_load_data(_png_base64((2, 2)))
+        assert tex_id is None
+        assert any("decode inline image" in r.getMessage() for r in caplog.records)
+
+    def test_an_image_past_the_pixel_cap_is_refused_before_convert(
+        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """An image under PIL's bomb limit but past the Display's cap is refused.
+
+        PIL only warns between its limit and twice it, so the cache checks the
+        header size itself, before ``convert`` allocates the pixels.
+        """
+        monkeypatch.setattr(texture_cache, "_MAX_IMAGE_PIXELS", 3)
+
+        def _no_convert(*_args: object, **_kwargs: object) -> Image.Image:
+            raise AssertionError("convert ran on an image past the cap")
+
+        monkeypatch.setattr(Image.Image, "convert", _no_convert)
+        cache = TextureCache()
+        with caplog.at_level(logging.WARNING, logger="punt_lux.display.texture_cache"):
+            tex_id = cache.get_or_load_data(_png_base64((2, 2)))
+        assert tex_id is None
+        assert any("past the Display's cap" in r.getMessage() for r in caplog.records)
 
     def test_distinct_payloads_key_separately(
         self, monkeypatch: pytest.MonkeyPatch

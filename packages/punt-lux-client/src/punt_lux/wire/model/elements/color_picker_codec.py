@@ -50,8 +50,8 @@ class _UpdateValueHandler:
         return (object.__new__, (type(self),), {"_elem": self._elem})
 
     def __setstate__(self, state: dict[str, object]) -> None:
-        # Assign only the known slot, never arbitrary keys — unpickling crosses
-        # the IPC trust boundary, so a crafted state can't graft on attributes.
+        # Assign only the known slot, never arbitrary keys, so a copied state
+        # can't graft on attributes.
         object.__setattr__(self, "_elem", state["_elem"])
 
     @trace

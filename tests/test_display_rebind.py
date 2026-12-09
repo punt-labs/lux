@@ -1,7 +1,7 @@
 """Display receive→rebind path — the C1/C2 renderer-factory rebind.
 
 Drives the real production wiring: build ABC elements, ship them through the
-native-pickle scene wire (``wire/model/messages/scene.py``), and feed the
+per-kind JSON scene wire (``wire/model/messages/scene_codec.py``), and feed the
 received copies through ``RenderLoop._wrap_abc_elements``. Off the wire
 every element carries the fail-loud ``RaisingRendererFactory`` sentinel;
 after the rebind every element — and every child of a composite — carries the
@@ -29,10 +29,11 @@ from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
 
 
 def _received_scene(msg: SceneMessage) -> SceneMessage:
-    """Return ``msg`` after a real native-pickle wire roundtrip."""
+    """Return ``msg`` after a real per-kind JSON wire roundtrip."""
     wire = message_to_dict(msg)
     for entry in wire["elements"]:
-        assert "_pickled" in entry, "ABC element must cross as a pickled wire entry"
+        assert "_pickled" not in entry, "ABC element must cross as per-kind JSON"
+        assert isinstance(entry.get("kind"), str)
     restored = message_from_dict(wire)
     assert isinstance(restored, SceneMessage)
     return restored
