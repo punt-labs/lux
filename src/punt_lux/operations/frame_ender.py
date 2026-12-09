@@ -2,20 +2,22 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, ClassVar, Self, final
 
-from punt_lux.hub.frame_end_outcome import FrameEnded, FrameEndRefused
+from punt_lux.hub.frame_end_outcome import FrameEndRefused, FrameEndRelayed
 from punt_lux.hub.owner_end_relay import OwnerEndRelay
 from punt_lux.hub.owner_legs import OwnerLegs
 from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.frame_end import FrameEndResult
 
 if TYPE_CHECKING:
-    from punt_lux.hub.frame_end_outcome import FrameEndOutcome
+    from punt_lux.hub.frame_end_outcome import FrameEnded
     from punt_lux.hub.frame_lifecycle import FrameLifecycle
     from punt_lux.hub.hub_clients import HubClientRegistry
+    from punt_lux.hub.owner_end_relay import EndDelivery
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.operations.ports import DirtyMarker
+    from punt_lux.wire.operations.frame_end import FrameEndOutcome
 
 __all__ = ["FrameEnder"]
 
@@ -30,6 +32,11 @@ class FrameEnder:
     no generation to name, so the Hub ends whatever showing is live.
     """
 
+    # What a door reports for an end request that reached the owner, or found it gone.
+    _REPORTED: ClassVar[dict[str, FrameEndOutcome]] = {
+        "sent": "owner_asked",
+        "owner_gone": "removed",
+    }
     _frames: FrameLifecycle
     _marks: DirtyMarker
     _owner: OwnerEndRelay
@@ -49,10 +56,18 @@ class FrameEnder:
 
         A name ``caller`` gave one of its own frames resolves to that frame; any
         other string is taken as the Hub's id for a frame, as the frame listing
-        shows it. A string that names neither is ``not_found``. A frame whose end
-        action is ``none``, or whose owner was already asked, is ``rejected``.
+        shows it. A blank name is ``invalid_request`` and a string that names
+        neither is ``not_found``. A frame whose end action is ``none``, or whose
+        owner was already asked, is ``rejected``. An owner frame is reported by
+        what became of the request: ``owner_asked`` only when it was sent,
+        ``removed`` when the owner had left, and an error when it could not be
+        sent.
         """
+        if not frame.strip():
+            return OpError(code="invalid_request", reason="frame id must not be blank")
         outcome = self._frames.end_current(self._resolve(frame, caller))
+        if isinstance(outcome, FrameEndRelayed):
+            return self._delivered(outcome, self._owner.ask(outcome))
         outcome.carry_out(self._marks, self._owner)
         return self._report(outcome)
 
@@ -67,12 +82,24 @@ class FrameEnder:
         return frame if own is None else own
 
     @staticmethod
-    def _report(outcome: FrameEndOutcome) -> FrameEndResult | OpError:
+    def _report(outcome: FrameEnded | FrameEndRefused) -> FrameEndResult | OpError:
         """Say what ending the frame came to, in the doors' one vocabulary."""
         if isinstance(outcome, FrameEndRefused):
             if outcome.cause == "no_such_frame":
                 return OpError(code="not_found", reason=outcome.describe())
             return OpError(code="rejected", reason=outcome.describe())
-        if isinstance(outcome, FrameEnded):
-            return FrameEndResult(frame_id=outcome.frame_id, outcome="removed")
-        return FrameEndResult(frame_id=outcome.frame_id, outcome="owner_asked")
+        return FrameEndResult(frame_id=outcome.frame_id, outcome="removed")
+
+    @classmethod
+    def _delivered(
+        cls, outcome: FrameEndRelayed, delivery: EndDelivery
+    ) -> FrameEndResult | OpError:
+        """Say what became of the end request sent to the frame's owner."""
+        frame_id = outcome.frame_id
+        if delivery == "busy":
+            reason = f"frame {frame_id}: its owner is busy; try again"
+            return OpError(code="provider_unavailable", reason=reason, retryable=True)
+        if delivery == "failed":
+            reason = f"frame {frame_id}: the end request could not be sent"
+            return OpError(code="fault", reason=reason)
+        return FrameEndResult(frame_id=frame_id, outcome=cls._REPORTED[delivery])

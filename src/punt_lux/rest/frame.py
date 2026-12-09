@@ -33,12 +33,10 @@ class FrameRoutes:
         self._ops = deps.ops
         self._errors = deps.errors
         router = APIRouter(tags=["display"])
-        router.add_api_route(
-            "/display/frames/{frame_id}/remove", self.remove_frame, methods=["POST"]
-        )
-        router.add_api_route(
-            "/display/frames/{frame_id}/end", self.end_frame, methods=["POST"]
-        )
+        # A frame's name may hold "/", so the id is matched as a path, not a segment.
+        frame = "/display/frames/{frame_id:path}"
+        router.add_api_route(f"{frame}/remove", self.remove_frame, methods=["POST"])
+        router.add_api_route(f"{frame}/end", self.end_frame, methods=["POST"])
         self._router = router
         return self
 

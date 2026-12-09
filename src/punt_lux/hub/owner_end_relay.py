@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from typing import TYPE_CHECKING, Protocol, Self, final
+from typing import TYPE_CHECKING, Literal, Protocol, Self, final
 
 from punt_lux.hub.call_outcomes import (
     Lost,
@@ -34,6 +34,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 __all__ = ["EndAnswers", "OwnerEndRelay"]
+
+# What became of an end request a caller asked the relay to send.
+type EndDelivery = Literal["sent", "owner_gone", "busy", "failed"]
 
 
 class EndAnswers(Protocol):
@@ -71,28 +74,44 @@ class OwnerEndRelay:
         self._marks = marks
         return self
 
-    def ask(self, request: FrameEndRelayed) -> None:
-        """Send ``request`` on the owner's leg and await the answer off-thread."""
+    def ask(self, request: FrameEndRelayed) -> EndDelivery:
+        """Send ``request`` on the owner's leg and await the answer off-thread.
+
+        Returns:
+            ``sent`` when the request is on the owner's leg, ``owner_gone`` when
+            the owner had no leg and its content was removed, ``busy`` when the
+            owner already holds its limit of pending calls, and ``failed`` when
+            the request could not be written. Only ``sent`` leaves the frame
+            waiting on the owner; every other answer frees it to be asked again.
+        """
         leg = self._legs.of(request.owner)
         if leg is None:
             self._owner_left(request)
-            return
+            return "owner_gone"
         call = self._send(leg, request)
-        if call is not None:
-            threading.Thread(
-                target=self._await, args=(request, call), name="owner-end", daemon=True
-            ).start()
+        if isinstance(call, str):
+            return call
+        threading.Thread(
+            target=self._await, args=(request, call), name="owner-end", daemon=True
+        ).start()
+        return "sent"
 
-    def _send(self, leg: RelayLeg, request: FrameEndRelayed) -> PendingCall | None:
-        """Put the request on the leg; on any failure free the frame and log why."""
+    def _send(
+        self, leg: RelayLeg, request: FrameEndRelayed
+    ) -> PendingCall | Literal["busy", "failed"]:
+        """Put the request on the leg; on any failure free the frame and say why."""
         payload: dict[str, object] = {
             "frame_id": request.owner_frame,
             "generation": request.generation.model_dump(),
         }
-        call: PendingCall | None = None
+        sent = False
+        why: Literal["busy", "failed"] = "failed"
         try:
             call = leg.relay("frame", "end", payload)
+            sent = True
+            return call
         except ProviderBusyError:
+            why = "busy"
             logger.error(
                 "owner did not end frame %s: the owner is busy", request.frame_id
             )
@@ -101,9 +120,9 @@ class OwnerEndRelay:
         except Exception:
             logger.exception("owner end request for frame %s failed", request.frame_id)
         finally:
-            if call is None:
+            if not sent:
                 self._frames.end_answered(request.frame_id)
-        return call
+        return why
 
     def _await(self, request: FrameEndRelayed, call: PendingCall) -> None:
         """Wait for the owner's answer and act on it; always free the frame."""

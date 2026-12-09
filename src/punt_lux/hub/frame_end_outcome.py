@@ -39,8 +39,12 @@ class SceneMarker(Protocol):
 class OwnerAsker(Protocol):
     """Asks a frame's owner to end it, over the owner's own listen leg."""
 
-    def ask(self, request: FrameEndRelayed) -> None:
-        """Send the end request without blocking the caller."""
+    def ask(self, request: FrameEndRelayed) -> object:
+        """Send the end request without blocking the caller; say what became of it.
+
+        The Display's close button ignores the answer: the relay has already
+        logged a request it could not send. A door reports it to its caller.
+        """
         ...
 
 

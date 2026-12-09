@@ -150,16 +150,18 @@ class FrameLifecycle:
 
         One write hold covers every check and the teardown, so the frame cannot
         change between deciding it may end and ending it. The close button runs
-        ``hub_remove`` for every endable frame, an ``owner`` frame included.
+        the frame's declared end action: a ``hub_remove`` frame is removed, an
+        ``owner`` frame whose owner holds a listen leg is relayed to the owner,
+        and an ``owner`` frame whose owner has no leg is removed and owed the end.
         ``generation`` is the showing the button was drawn on: a close delayed past
         a re-show of the same frame id names an older one and is refused.
 
         Returns:
-            ``FrameEnded`` with the scenes removed, or ``FrameEndRefused`` when the
-            Hub holds no such frame, the scene is not one of its scenes, its end
-            action is ``none``, the scene was cleared since the button was
-            drawn, or ``generation`` is not the live one; a refusal removes
-            nothing.
+            ``FrameEnded`` with the scenes removed, ``FrameEndRelayed`` when the
+            owner is to be asked, or ``FrameEndRefused`` when the Hub holds no
+            such frame, the scene is not one of its scenes, its end action is
+            ``none``, the scene was cleared since the button was drawn, or
+            ``generation`` is not the live one; a refusal removes nothing.
         """
         with self._lock.write():
             scenes = self._frames.scenes_in_frame(frame_id)

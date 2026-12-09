@@ -29,7 +29,12 @@ from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.operations import Scope
 from tests.hub.owned_frame_rig import Leg, Rig, identity
-from tests.rest._fakes import ForbiddenPort, make_client, make_facade
+from tests.rest._fakes import (
+    DEFAULT_CONNECTION,
+    ForbiddenPort,
+    make_client,
+    make_facade,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -212,6 +217,39 @@ def test_an_unknown_frame_is_refused_as_not_found(
     assert reading["code"] == "not_found"
 
 
+@door
+def test_a_blank_frame_name_is_an_invalid_request(
+    scenario: Scenario, end: Door
+) -> None:
+    reading = end(scenario, " ")
+
+    assert reading["code"] == "invalid_request"
+
+
+@door
+def test_an_owner_frame_whose_owner_left_is_removed(
+    scenario: Scenario, end: Door
+) -> None:
+    scenario.rig.disconnect(_OWNER, scenario.leg)
+
+    reading = end(scenario, hub_id("owned"))
+
+    assert reading == {"kind": "ok", "frame_id": hub_id("owned"), "outcome": "removed"}
+    assert not scenario.holds("s-owned")
+
+
+@door
+def test_a_second_end_while_the_owner_is_asked_is_rejected(
+    scenario: Scenario, end: Door
+) -> None:
+    end(scenario, hub_id("owned"))
+
+    reading = end(scenario, hub_id("owned"))
+
+    assert reading["code"] == "rejected"
+    assert len(scenario.leg.requests) == 1
+
+
 @pytest.mark.parametrize("frame", ["plain", "owned", "pinned", "ghost"])
 def test_every_door_returns_the_same_result_for_the_same_request(frame: str) -> None:
     readings: dict[str, Reading] = {}
@@ -237,6 +275,31 @@ def test_the_owner_can_end_its_own_frame_by_the_name_it_gave_it(
         "frame_id": hub_id("plain"),
         "outcome": "removed",
     }
+
+
+@door
+def test_a_frame_named_with_a_slash_is_ended(scenario: Scenario, end: Door) -> None:
+    scenario.rig.show(_OWNER, "s-slash", frame="logs/today", lifetime="detached")
+
+    reading = end(scenario, hub_id("logs/today"))
+
+    assert reading == {
+        "kind": "ok",
+        "frame_id": hub_id("logs/today"),
+        "outcome": "removed",
+    }
+    assert not scenario.holds("s-slash")
+
+
+def test_a_frame_named_with_a_slash_is_removed_over_rest(scenario: Scenario) -> None:
+    rig = scenario.rig
+    rig.show(DEFAULT_CONNECTION, "s-slash", frame="logs/today", lifetime="detached")
+    client = make_client(factory=rig.factory)
+
+    response = client.post(f"/display/frames/{quote('logs/today', safe='')}/remove")
+
+    assert response.status_code == 200
+    assert not rig.holds_content(DEFAULT_CONNECTION, "s-slash")
 
 
 def test_the_rest_route_maps_the_refusals_to_their_statuses(
