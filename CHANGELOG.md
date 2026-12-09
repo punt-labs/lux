@@ -141,6 +141,11 @@
 
 ### Fixed
 
+- `make restart` no longer fails with "display did not come back within 30s"
+  after an install. `make install` now reinstalls only lux's three packages
+  and compiles bytecode, so the first start is not slowed by Python compiling
+  every module and macOS rescanning every native library. The Display
+  reconnects in about 3 seconds where it took 31 to 36 (PL-2097).
 - `POST /display/frames/{frame_id}/remove` (and the new `/end`) now match a
   frame whose name contains `/`. Such a frame previously drew a routing 404, so
   `lux frame remove` and the library could not remove it.

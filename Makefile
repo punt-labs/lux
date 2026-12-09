@@ -160,8 +160,21 @@ build: ## Build wheel and sdist
 	uv build --all-packages
 	uvx twine check dist/*
 
+# Reinstall only this workspace's three packages. Replacing the whole tool
+# environment (--force) makes macOS Gatekeeper rescan every third-party native
+# library on first load, about a second each, and leaves no bytecode; the
+# Display then misses the restart readiness window.
+#
+# Without --force, uv does not guarantee removal of entry points or dependencies
+# left by an earlier install when the --with set or a pin changes. If a renamed
+# or dropped entry point lingers, run `uv tool uninstall punt-lux` once and then
+# `make install` to get a clean tool environment.
 install: build ## Build and install locally (with display extras)
-	uv tool install --force --find-links dist/ \
+	uv tool install --compile-bytecode \
+		--reinstall-package punt-lux \
+		--reinstall-package punt-lux-client \
+		--reinstall-package punt-service \
+		--find-links dist/ \
 		--with "$$(ls dist/punt_lux_client-*.whl)" \
 		--with "$$(ls dist/punt_service-*.whl)" \
 		"$$(ls dist/punt_lux-*.whl)[display]"
