@@ -1,4 +1,4 @@
-"""The state-changing MCP tools for display, menu, and frame configuration."""
+"""The state-changing MCP tools for display and menu configuration."""
 
 from __future__ import annotations
 
@@ -8,19 +8,16 @@ from typing import Any
 from punt_lux.commands import (
     Ctx as CommandCtx,
     DisplayModeOps,
-    FrameOps,
     MenuOps,
     display_mode_get as display_mode_get_command,
-    frame_remove as frame_remove_command,
     menu_set as menu_set_command,
 )
-from punt_lux.commands._frame_remove_request import FrameRemoveRequest
 from punt_lux.tools import tools as _core
 from punt_lux.tools._signal import signal
 from punt_lux.tools.server import mcp
-from punt_lux.wire.operations import Ok, OpError, SetMenuRequest
+from punt_lux.wire.operations import SetMenuRequest
 
-__all__ = ["display_mode", "frame_remove", "set_menu"]
+__all__ = ["display_mode", "set_menu"]
 
 
 @mcp.tool(name="menu_set")
@@ -43,19 +40,6 @@ def set_menu(menus: list[dict[str, Any]]) -> str:
         menu_set_command(ctx, SetMenuRequest.parse(menus), scope=_core.scope())
     )
     return signal(result)
-
-
-@mcp.tool(name="frame_remove")
-def frame_remove(frame_id: str) -> Ok | OpError:
-    """Remove the caller's own ``frame_id``: tear down its scenes on the Hub.
-
-    A foreign, missing, or malformed id is a named error, never a false success.
-    """
-    ctx: CommandCtx[FrameOps] = CommandCtx(
-        ops=_core.OPERATIONS, identity=_core._identity()
-    )
-    request = FrameRemoveRequest(ctx, frame_id, _core.scope())
-    return asyncio.run(frame_remove_command.execute(request))
 
 
 @mcp.tool(name="display_mode_get")

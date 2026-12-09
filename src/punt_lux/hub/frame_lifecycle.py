@@ -11,7 +11,8 @@ the store lock.
 
 A frame is torn down only by a caller *asking* to remove it (:meth:`remove_frame`),
 the user pressing a frame's close button when its declaration allows it
-(:meth:`end_frame`), the client taking its content away (an empty push or
+(:meth:`end_frame`), a door ending the showing that is live (:meth:`end_current`),
+the client taking its content away (an empty push or
 manifest purge through :meth:`forget`), or its deadline passing (:meth:`expire_due`).
 
 Recording a presentation, arming a deadline, and sweeping expiry all take the same
@@ -165,12 +166,58 @@ class FrameLifecycle:
             verdict = self._judge_close(frame_id, scene_id, generation, scenes)
             if isinstance(verdict, FrameEndRefused):
                 return verdict
-            ending = self._frames.ending_of(frame_id, self._holds_roots)
-            asked = self._owner_ends.decide(ending, frame_id, scenes)
-            if asked is not None:
-                return asked
-            self._disarm(frame_id)
-            return FrameEnded(frame_id, self._tear_down(frame_id))
+            return self._finish_end(frame_id, scenes)
+
+    def end_current(self, frame_id: str) -> FrameEndOutcome:
+        """End the showing ``frame_id`` holds now, for a caller that names no showing.
+
+        A door (``lux frame end``, ``frame_end``, REST, the library) never saw the
+        Display's window, so it has no generation to name and no scene it pressed.
+        It ends whatever is live, under the same hold and the same end action as
+        :meth:`end_frame`; only the checks that tie a press to the window it was
+        drawn on are left out. The Display's close keeps those checks, so a stale
+        press is still refused.
+
+        Returns:
+            ``FrameEnded``, ``FrameEndRelayed``, or ``FrameEndRefused`` when the
+            Hub holds no such frame (``cause`` ``no_such_frame``) or the frame is
+            not endable or its owner was already asked (``not_allowed``).
+        """
+        with self._lock.write():
+            scenes = self._frames.scenes_in_frame(frame_id)
+            verdict = self._judge_held(frame_id, scenes, ())
+            if isinstance(verdict, _CloseAccepted):
+                verdict = self._judge_endable(frame_id, scenes)
+            if isinstance(verdict, FrameEndRefused):
+                return verdict
+            return self._finish_end(frame_id, scenes)
+
+    def _finish_end(self, frame_id: str, scenes: list[SceneId]) -> FrameEndOutcome:
+        """Carry out an accepted end: ask the owner or remove the content. Locked."""
+        ending = self._frames.ending_of(frame_id, self._holds_roots)
+        asked = self._owner_ends.decide(ending, frame_id, scenes)
+        if asked is not None:
+            return asked
+        self._disarm(frame_id)
+        return FrameEnded(frame_id, self._tear_down(frame_id))
+
+    def _judge_held(
+        self, frame_id: str, scenes: list[SceneId], resend: tuple[SceneId, ...]
+    ) -> _CloseVerdict:
+        """Return whether the Hub holds content for ``frame_id``. Locked."""
+        if not any(map(self._holds_roots, scenes)):
+            return FrameEndRefused(
+                frame_id, "the Hub holds no such frame", resend, "no_such_frame"
+            )
+        return _CloseAccepted()
+
+    def _judge_endable(self, frame_id: str, scenes: list[SceneId]) -> _CloseVerdict:
+        """Return whether ``frame_id``'s end action lets it be ended. Locked."""
+        if not self._frames.ending_of(frame_id, self._holds_roots).endable:
+            return FrameEndRefused(
+                frame_id, "the frame is not endable (end_action none)", tuple(scenes)
+            )
+        return _CloseAccepted()
 
     def _judge_close(
         self,
@@ -184,8 +231,9 @@ class FrameLifecycle:
         Accepting is a value of its own, so no path can accept a close by falling
         off the end of a check. Locked.
         """
-        if not any(map(self._holds_roots, scenes)):
-            return FrameEndRefused(frame_id, "the Hub holds no such frame", (scene_id,))
+        held = self._judge_held(frame_id, scenes, (scene_id,))
+        if isinstance(held, FrameEndRefused):
+            return held
         if scene_id not in scenes:
             return FrameEndRefused(
                 frame_id, f"scene {scene_id!r} is not in the frame", tuple(scenes)
@@ -197,11 +245,7 @@ class FrameLifecycle:
             return FrameEndRefused(
                 frame_id, f"scene {scene_id!r} was cleared (stale close)", tuple(scenes)
             )
-        if not self._frames.ending_of(frame_id, self._holds_roots).endable:
-            return FrameEndRefused(
-                frame_id, "the frame is not endable (end_action none)", tuple(scenes)
-            )
-        return _CloseAccepted()
+        return self._judge_endable(frame_id, scenes)
 
     def _judge_generation(
         self, frame_id: str, generation: FrameGeneration, scenes: list[SceneId]

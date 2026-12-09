@@ -1,4 +1,4 @@
-"""Route frame content removal to the Hub under the caller's ownership scope."""
+"""Route frame removal and frame end to the Hub under the caller's scope."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from fastapi import APIRouter
 
 from punt_lux.rest.identity import OwningScope
 from punt_lux.wire.operations import Ok
+from punt_lux.wire.operations.frame_end import FrameEndResult
 
 if TYPE_CHECKING:
     from punt_lux.operations import Operations
@@ -20,7 +21,7 @@ __all__ = ["FrameRoutes"]
 
 @final
 class FrameRoutes:
-    """Routes that remove the caller's own frame's content."""
+    """Routes that remove the caller's own frame's content, or end any frame."""
 
     _ops: Operations
     _errors: HttpErrorMap
@@ -35,6 +36,9 @@ class FrameRoutes:
         router.add_api_route(
             "/display/frames/{frame_id}/remove", self.remove_frame, methods=["POST"]
         )
+        router.add_api_route(
+            "/display/frames/{frame_id}/end", self.end_frame, methods=["POST"]
+        )
         self._router = router
         return self
 
@@ -46,3 +50,7 @@ class FrameRoutes:
     def remove_frame(self, frame_id: str, scope: OwningScope) -> Ok:
         """Remove the caller's own frame content: tear down its scenes (DES-057/086)."""
         return self._errors.respond(self._ops.remove_frame(frame_id, scope=scope))
+
+    def end_frame(self, frame_id: str, scope: OwningScope) -> FrameEndResult:
+        """End a frame as its close button does: run its end action (DES-109)."""
+        return self._errors.respond(self._ops.end_frame(frame_id, scope=scope))

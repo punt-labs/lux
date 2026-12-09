@@ -4,6 +4,14 @@
 
 ### Added
 
+- `lux frame end <frame>` ends a frame exactly as its close button does, from four
+  doors: the `lux frame end` command, the `frame_end` MCP tool,
+  `POST /display/frames/{frame_id}/end` and `client.frame.end(frame_id)`. A frame
+  whose end action is `hub_remove` has its scenes removed; an `owner` frame's owner
+  is asked to end it. The caller needs no generation: the Hub ends the showing that
+  is live, while a stale close from the Display is still refused. A frame whose end
+  action is `none` is refused as `rejected` and an unknown frame as `not_found`. The
+  name is your own name for a frame you showed, or the frame's Hub id.
 - Each terminal window is now an owned frame whose close button asks the terminal
   helper. Pressing x on a terminal window ends that terminal's shell, as `exit`
   does, and the window goes. An end the Hub kept owed while the helper was away

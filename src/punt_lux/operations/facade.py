@@ -15,6 +15,7 @@ from punt_lux.operations.config import DisplayModeOperations
 from punt_lux.operations.conveniences import ConvenienceOperations
 from punt_lux.operations.display_control import DisplayControlOperations
 from punt_lux.operations.display_link import DisplayLinkOperations
+from punt_lux.operations.frame_ender import FrameEnder
 from punt_lux.operations.frame_removal import FrameRemover
 from punt_lux.operations.identity import IdentityOperations
 from punt_lux.operations.menu_arming_deps import MenuArmingDeps
@@ -67,6 +68,7 @@ if TYPE_CHECKING:
     from punt_lux.wire.operations.display_perf import DisplayPerf
     from punt_lux.wire.operations.display_probe import Pong, Screenshot
     from punt_lux.wire.operations.display_state import DisplayStateSnapshot
+    from punt_lux.wire.operations.frame_end import FrameEndResult
     from punt_lux.wire.operations.identity import Identified
     from punt_lux.wire.operations.menu_results import MenuList, Ok, SetMenuRequest
     from punt_lux.wire.operations.query_clients import ClientList
@@ -99,6 +101,7 @@ class Operations:
     _identity: IdentityOperations
     _callbacks: CallbackOperations
     _frame_remover: FrameRemover
+    _frame_ender: FrameEnder
     _link: DisplayLinkOperations
     _services: ServiceOperations
     __slots__ = (
@@ -106,6 +109,7 @@ class Operations:
         "_config",
         "_conveniences",
         "_display",
+        "_frame_ender",
         "_frame_remover",
         "_identity",
         "_link",
@@ -128,6 +132,7 @@ class Operations:
         self._identity = concerns.identity
         self._callbacks = concerns.callbacks
         self._frame_remover = concerns.frame_remover
+        self._frame_ender = concerns.frame_ender
         self._link = concerns.link
         self._services = concerns.services
         return self
@@ -173,6 +178,7 @@ class Operations:
                 identity=IdentityOperations(lifecycle, clients),
                 callbacks=callbacks,
                 frame_remover=FrameRemover(display, replicator),
+                frame_ender=FrameEnder(display.frames, replicator, clients),
                 link=DisplayLinkOperations(ports.display_port, display, replicator),
                 services=ServiceOperations(lifecycle, clients),
             )
@@ -267,6 +273,11 @@ class Operations:
     def remove_frame(self, frame_id: str, *, scope: Scope) -> Ok | OpError:
         """Remove the caller's own frame's content; ``frame_remove`` calls this."""
         return self._frame_remover.remove(frame_id, scope.connection_id)
+
+    @Timed("end_frame")
+    def end_frame(self, frame_id: str, *, scope: Scope) -> FrameEndResult | OpError:
+        """Run a frame's declared end action; ``frame_end`` calls this."""
+        return self._frame_ender.end(frame_id, scope.connection_id)
 
     def inspect_scene(
         self, scene_id: str, *, scope: Scope, facts: InspectScope = HUB_ONLY

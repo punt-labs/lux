@@ -35,6 +35,7 @@ from punt_lux.wire.model.identity_headers import ClientHeaders
 from punt_lux.wire.operations import (
     ClientList,
     FrameStates,
+    Identified,
     MenuList,
     Ok,
     OpError,
@@ -47,7 +48,7 @@ from punt_lux.wire.operations import (
 )
 from punt_lux.wire.operations.callback_fields import CallbackFields
 from punt_lux.wire.operations.callbacks import RegisterCallbackRequest
-from punt_lux.wire.operations.identity import Identified
+from punt_lux.wire.operations.frame_end import FrameEndResult
 
 if TYPE_CHECKING:
     from punt_lux.client.end_server import EndServer
@@ -302,6 +303,13 @@ class _RestTransport:
         segment = quote(frame_id, safe="")
         call = HttpCall.command(f"/display/frames/{segment}/remove", self._headers)
         return RestReply(self._transport.request(call)).read(Ok)
+
+    def end_frame(self, frame_id: str, *, scope: Scope) -> FrameEndResult | OpError:
+        """End the frame via ``POST /display/frames/{id}/end``."""
+        del scope  # REST composes scope from headers, same as identify()
+        segment = quote(frame_id, safe="")
+        call = HttpCall.command(f"/display/frames/{segment}/end", self._headers)
+        return RestReply(self._transport.request(call)).read(FrameEndResult)
 
     def list_frames(self) -> FrameStates | OpError:
         """List the display's frames through ``GET /display/frames``."""

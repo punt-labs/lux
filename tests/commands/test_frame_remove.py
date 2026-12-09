@@ -6,7 +6,7 @@ import asyncio
 from typing import cast
 
 from punt_lux.commands import Ctx, FrameOps, frame_remove
-from punt_lux.commands._frame_remove_request import FrameRemoveRequest
+from punt_lux.commands._frame_request import FrameRequest
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.operations import Ok, OpError, Scope
@@ -26,7 +26,7 @@ def _stub(result: object) -> StubFrameOps:
 def test_frame_remove_returns_ok_envelope() -> None:
     ops = _stub(Ok())
     ctx: Ctx[FrameOps] = Ctx(ops=ops, identity=_WHO)
-    result = asyncio.run(frame_remove(FrameRemoveRequest(ctx, "f1", _SCOPE)))
+    result = asyncio.run(frame_remove(FrameRequest(ctx, "f1", _SCOPE)))
     assert not result.error
     assert result.text == "removed:f1"
 
@@ -34,5 +34,5 @@ def test_frame_remove_returns_ok_envelope() -> None:
 def test_frame_remove_routes_the_callers_own_scope() -> None:
     ops = _stub(Ok())
     ctx: Ctx[FrameOps] = Ctx(ops=ops, identity=_WHO)
-    asyncio.run(frame_remove(FrameRemoveRequest(ctx, "f1", _SCOPE)))
+    asyncio.run(frame_remove(FrameRequest(ctx, "f1", _SCOPE)))
     assert ops.last_call["scope"] is _SCOPE

@@ -10,6 +10,7 @@ from punt_lux.wire.ops import Ctx
 if TYPE_CHECKING:
     from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.operations import Ok, OpError, Scope
+    from punt_lux.wire.operations.frame_end import FrameEndResult
     from punt_lux.wire.ops import FrameOps
 
 
@@ -32,4 +33,14 @@ class FrameAccessor:
         """Remove the caller's own ``frame_id``: tear down its scenes on the Hub."""
         return await asyncio.to_thread(
             self._ctx.ops.remove_frame, frame_id, scope=self._scope
+        )
+
+    async def end(self, frame_id: str) -> FrameEndResult | OpError:
+        """End ``frame_id`` as the Display's close button does.
+
+        ``frame_id`` is this client's own name for a frame it showed, or any
+        frame's Hub id. The Hub runs the frame's declared end action.
+        """
+        return await asyncio.to_thread(
+            self._ctx.ops.end_frame, frame_id, scope=self._scope
         )

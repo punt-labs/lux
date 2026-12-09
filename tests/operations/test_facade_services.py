@@ -7,11 +7,12 @@ the caller's scope.
 
 from __future__ import annotations
 
-from typing import Self, final
+from typing import Self, cast, final
 
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.operations.concerns import OperationsConcerns
 from punt_lux.operations.facade import Operations
+from punt_lux.operations.frame_ender import FrameEnder
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.operations.menu_results import Ok
 from punt_lux.wire.operations.service_requests import (
@@ -59,6 +60,7 @@ def _facade() -> tuple[Operations, _Services]:
         identity=sentinel,  # type: ignore[arg-type]
         callbacks=sentinel,  # type: ignore[arg-type]
         frame_remover=sentinel,  # type: ignore[arg-type]
+        frame_ender=cast("FrameEnder", sentinel),
         link=sentinel,  # type: ignore[arg-type]
         services=services,  # type: ignore[arg-type]
     )

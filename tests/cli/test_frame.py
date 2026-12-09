@@ -1,4 +1,4 @@
-"""CLI-adapter tests for ``lux frame`` -- the remove verb."""
+"""CLI-adapter tests for ``lux frame`` -- the remove and end verbs."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from typer.testing import CliRunner
 
 from punt_lux.cli.__main__ import app
 from punt_lux.wire.operations import Ok, OpError
+from punt_lux.wire.operations.frame_end import FrameEndResult
 
 runner = CliRunner()
 
@@ -48,4 +49,39 @@ class TestFrameRemove:
             "punt_lux.client.facade.LuxClient.for_identity", return_value=client
         ):
             result = runner.invoke(app, ["frame", "remove", "f1"])
+        assert result.exit_code == 1
+
+
+class _EndClient:
+    """Fake sync-ops client whose ``end_frame`` returns one preset outcome."""
+
+    def __init__(self, end_result: FrameEndResult | OpError) -> None:
+        self._end_result = end_result
+        self.calls: list[str] = []
+
+    @property
+    def sync(self) -> _EndClient:
+        return self
+
+    def end_frame(self, frame_id: str, *, scope: object) -> FrameEndResult | OpError:
+        del scope
+        self.calls.append(frame_id)
+        return self._end_result
+
+
+class TestFrameEnd:
+    def test_end_runs_the_frames_end_action(self) -> None:
+        client = _EndClient(FrameEndResult(frame_id="f1", outcome="removed"))
+        with patch(
+            "punt_lux.client.facade.LuxClient.for_identity", return_value=client
+        ):
+            result = runner.invoke(app, ["frame", "end", "f1"])
+        assert (result.exit_code, client.calls) == (0, ["f1"])
+
+    def test_end_of_an_end_action_none_frame_exits_1(self) -> None:
+        client = _EndClient(OpError(code="rejected", reason="not endable"))
+        with patch(
+            "punt_lux.client.facade.LuxClient.for_identity", return_value=client
+        ):
+            result = runner.invoke(app, ["frame", "end", "f1"])
         assert result.exit_code == 1

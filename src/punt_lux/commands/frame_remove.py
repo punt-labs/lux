@@ -6,7 +6,7 @@ import asyncio
 from typing import Self, final
 
 from punt_lux.commands._faults import render_fault
-from punt_lux.commands._frame_remove_request import FrameRemoveRequest
+from punt_lux.commands._frame_request import FrameRequest
 from punt_lux.commands._result import CommandResult
 from punt_lux.wire.operations import Ok, OpError
 
@@ -20,12 +20,12 @@ class FrameRemoveCommand:
     def __new__(cls) -> Self:
         return super().__new__(cls)
 
-    async def execute(self, request: FrameRemoveRequest) -> Ok | OpError:
+    async def execute(self, request: FrameRequest) -> Ok | OpError:
         """Remove the requested frame's content and return the typed outcome."""
         ops, frame_id, scope = request.ctx.ops, request.frame_id, request.scope
         return await asyncio.to_thread(ops.remove_frame, frame_id, scope=scope)
 
-    async def __call__(self, request: FrameRemoveRequest) -> CommandResult:
+    async def __call__(self, request: FrameRequest) -> CommandResult:
         """Run :meth:`execute` and render its outcome into the shared envelope."""
         result = await self.execute(request)
         if isinstance(result, OpError):

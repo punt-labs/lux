@@ -2,7 +2,8 @@
 
 ``show``/``update`` write scenes, ``clear``/``clear_scene`` empty them, and
 ``identify`` declares the caller. Display/menu/config and frame state changes
-live in ``display_write_tools`` so neither module mixes concerns.
+live in ``display_write_tools`` and the frame tools in ``frame_tools``, so no
+module mixes concerns.
 
 ``_core.OPERATIONS`` and the shared formatters are read at call time, never
 imported by value: the characterization corpus rebinds
