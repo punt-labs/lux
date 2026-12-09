@@ -53,7 +53,7 @@
       "Skill(commit-commands:commit-push-pr)",
       "Skill(commit-commands:clean_gone)",
       "Bash(beadle-email:*)",
-      "mcp__plugin_beadle_email__*",
+      "mcp__beadle-email__*",
       "Skill(beadle:*)",
       "Bash(ethos:*)",
       "mcp__plugin_ethos_self__*",
@@ -97,6 +97,8 @@
       "Bash(beadle-email identity set:*)",
       "Bash(beadle-email contact add:*)",
       "Bash(beadle-email contact remove:*)",
+      "Bash(beadle-email send:*)",
+      "Bash(beadle-email reply:*)",
       "Bash(biff disable)",
       "Bash(biff disable:*)",
       "Bash(biff enable)",
@@ -169,12 +171,20 @@
       "Bash(quarry prune-mcp-shadow:*)",
       "mcp__plugin_lux_lux__enablement",
       "mcp__plugin_vox_mic__enablement",
+      "mcp__plugin_vox_mic__music",
+      "mcp__plugin_vox_mic__rec",
       "mcp__quarry__delete",
       "Bash(z-spec enable:*)",
       "Bash(z-spec disable:*)",
       "Bash(z-spec mcp:*)",
       "mcp__plugin_z-spec_zspec__enablement",
       "Skill(z-spec:enable)",
+      "Skill(z-spec:disable)",
+      "Skill(z-spec:setup)"
+    ]
+  }
+}
+:enable)",
       "Skill(z-spec:disable)",
       "Skill(z-spec:setup)"
     ]
