@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 __all__ = ["EndAnswers", "OwnerEndRelay"]
 
 # What became of an end request a caller asked the relay to send.
-type EndDelivery = Literal["sent", "owner_gone", "busy", "failed"]
+type EndDelivery = Literal["sent", "owner_gone", "replaced", "busy", "failed"]
 
 
 class EndAnswers(Protocol):
@@ -79,15 +79,16 @@ class OwnerEndRelay:
 
         Returns:
             ``sent`` when the request is on the owner's leg, ``owner_gone`` when
-            the owner had no leg and its content was removed, ``busy`` when the
-            owner already holds its limit of pending calls, and ``failed`` when
-            the request could not be written. Only ``sent`` leaves the frame
-            waiting on the owner; every other answer frees it to be asked again.
+            the owner had no leg and its content was removed, ``replaced`` when
+            the owner had no leg and the frame had been shown again (nothing is
+            removed), ``busy`` when the owner already holds its limit of pending
+            calls, and ``failed`` when the request could not be written. Only
+            ``sent`` leaves the frame waiting on the owner; every other answer
+            frees it to be asked again.
         """
         leg = self._legs.of(request.owner)
         if leg is None:
-            self._owner_left(request)
-            return "owner_gone"
+            return "owner_gone" if self._owner_left(request) else "replaced"
         call = self._send(leg, request)
         if isinstance(call, str):
             return call
@@ -145,11 +146,22 @@ class OwnerEndRelay:
         finally:
             self._frames.end_answered(request.frame_id)
 
-    def _owner_left(self, request: FrameEndRelayed) -> None:
-        """Remove the frame of an owner that is gone, and redraw the Display."""
+    def _owner_left(self, request: FrameEndRelayed) -> bool:
+        """Remove the frame of an owner that is gone; say whether anything was removed.
+
+        Nothing is removed when the frame was shown again since the request.
+        """
+        removed = self._frames.owner_lost(request)
+        if not removed:
+            logger.warning(
+                "owner of frame %s left; the frame was shown again, nothing removed",
+                request.frame_id,
+            )
+            return False
         logger.warning(
             "owner of frame %s left before ending it; content removed, end owed",
             request.frame_id,
         )
-        for scene_id in self._frames.owner_lost(request):
+        for scene_id in removed:
             self._marks.mark_dirty(scene_id)
+        return True

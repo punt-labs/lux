@@ -175,7 +175,7 @@ these mean.
 | `frame_layout` | Tabs or stacked scenes. |
 | `frame_ttl_seconds` | Removes the frame after this many seconds. |
 | `frame_lifetime` | `detached` (the default) or `owned`. An `owned` frame needs a connection holding a listener connection, and is refused as `push_required` without one. |
-| `frame_end_action` | What × does: `hub_remove` (the default) removes the content, `owner` also removes it and needs `owned`, and `none` draws no ×. |
+| `frame_end_action` | What × (and `lux frame end`) does: `hub_remove` (the default) removes the content; `owner` asks the frame's owner to end it, or removes the content when the owner is not connected, and needs `owned`; `none` draws no × and refuses `lux frame end`. |
 
 `scene_table` and `scene_dashboard` take the same settings in one `frame`
 object: `frame_id`, `frame_title`, `lifetime`, `end_action`. A frame's first
@@ -309,7 +309,7 @@ noun verb  ::= "scene"    ( "show" <scene> [body] | "table" <scene> [body]
                           | "dashboard" <scene> [body] | "update" <scene> [body]
                           | "clear" <scene> | "clear-all"
                           | "inspect" <scene> [ "--geometry" ] | "ls" )
-             | "frame"    "remove" <frame>
+             | "frame"    ( "remove" | "end" ) <frame>
              | "menu"     ( "set" [body] | "ls" )
              | "callback" "register" <id> <label>
              | "service"  ( "register" <service> | "ls" )

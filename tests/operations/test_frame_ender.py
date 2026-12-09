@@ -113,6 +113,24 @@ def test_a_busy_owner_can_be_asked_again() -> None:
     assert again.code == "provider_unavailable"
 
 
+def test_a_frame_shown_again_before_its_owner_was_found_gone_is_not_removed() -> None:
+    setup = _Setup(Leg())
+    frames = setup.rig.factory.display.frames
+
+    def gone_after_a_reshow(_legs: OwnerLegs, _owner: ConnectionId) -> None:
+        frames.remove_frame(_hub_id("owned"))
+        setup.rig.show(
+            _OWNER, "s-again", frame="owned", lifetime="owned", end_action="owner"
+        )
+
+    with patch.object(OwnerLegs, "of", gone_after_a_reshow):
+        result = setup.ender.end(_hub_id("owned"), _CALLER)
+
+    assert isinstance(result, OpError)
+    assert result.code == "rejected"
+    assert setup.rig.holds_content(_OWNER, "s-again")
+
+
 def test_an_owner_that_left_before_it_was_asked_is_reported_as_removed() -> None:
     setup = _Setup(Leg())
 

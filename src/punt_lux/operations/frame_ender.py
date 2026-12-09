@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.owner_end_relay import EndDelivery
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.operations.ports import DirtyMarker
+    from punt_lux.wire.operations.common import OpErrorCode
     from punt_lux.wire.operations.frame_end import FrameEndOutcome
 
 __all__ = ["FrameEnder"]
@@ -36,6 +37,17 @@ class FrameEnder:
     _REPORTED: ClassVar[dict[str, FrameEndOutcome]] = {
         "sent": "owner_asked",
         "owner_gone": "removed",
+    }
+    # How a door refuses an end request that did not reach the owner: code, why,
+    # and whether calling again can succeed.
+    _REFUSED: ClassVar[dict[str, tuple[OpErrorCode, str, bool]]] = {
+        "busy": ("provider_unavailable", "its owner is busy; try again", True),
+        "failed": ("fault", "the end request could not be sent", False),
+        "replaced": (
+            "rejected",
+            "it was shown again before it could be ended; the new showing stays",
+            False,
+        ),
     }
     _frames: FrameLifecycle
     _marks: DirtyMarker
@@ -96,10 +108,9 @@ class FrameEnder:
     ) -> FrameEndResult | OpError:
         """Say what became of the end request sent to the frame's owner."""
         frame_id = outcome.frame_id
-        if delivery == "busy":
-            reason = f"frame {frame_id}: its owner is busy; try again"
-            return OpError(code="provider_unavailable", reason=reason, retryable=True)
-        if delivery == "failed":
-            reason = f"frame {frame_id}: the end request could not be sent"
-            return OpError(code="fault", reason=reason)
+        refused = cls._REFUSED.get(delivery)
+        if refused is not None:
+            code, why, retryable = refused
+            reason = f"frame {frame_id}: {why}"
+            return OpError(code=code, reason=reason, retryable=retryable)
         return FrameEndResult(frame_id=frame_id, outcome=cls._REPORTED[delivery])

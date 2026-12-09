@@ -36,9 +36,15 @@ def frame_remove(frame_id: str) -> Ok | OpError:
 def frame_end(frame_id: str) -> FrameEndResult | OpError:
     """End ``frame_id`` as its close button does: run the frame's declared end action.
 
-    A ``hub_remove`` frame has its scenes removed; an ``owner`` frame's owner is
-    asked to end it and clears its own scenes. ``frame_id`` is your own name for a
-    frame you showed, or a frame's Hub id. An ``end_action: none`` frame is refused
-    as ``rejected`` and an unknown frame as ``not_found``.
+    ``frame_id`` is your own name for a frame you showed, or a frame's Hub id as
+    ``list_frames`` shows it. The result's ``outcome`` is ``removed`` when the Hub
+    removed the frame's scenes, or ``owner_asked`` when the frame's owner was sent
+    the end request: the owner then ends the content and clears its scenes, so the
+    frame may still be on screen when this returns.
+
+    Refusals: ``invalid_request`` for a blank name, ``not_found`` for an unknown
+    frame, ``rejected`` for a frame declared ``end_action: none`` or whose owner
+    is already being asked, ``provider_unavailable`` (retryable; call again) when
+    the owner is busy, and ``fault`` when the request could not be sent.
     """
     return asyncio.run(end_cmd.execute(_request(frame_id)))
