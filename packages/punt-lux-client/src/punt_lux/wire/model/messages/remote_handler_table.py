@@ -75,6 +75,12 @@ class RemoteHandlerTable:
                 )
                 raise ValueError(msg)
             entries[element_id] = cls._parse_kinds(element_id, kinds)
+        cls._refuse_over_cap(entries)
+        return cls(entries)
+
+    @staticmethod
+    def _refuse_over_cap(entries: Mapping[str, Mapping[str, int]]) -> None:
+        """Refuse a table whose counts together pass the scene handler cap."""
         total = sum(sum(kinds.values()) for kinds in entries.values())
         if total > MAX_SCENE_HANDLERS:
             msg = (
@@ -82,7 +88,6 @@ class RemoteHandlerTable:
                 f"{MAX_SCENE_HANDLERS} a scene may hold"
             )
             raise ValueError(msg)
-        return cls(entries)
 
     def wire(self) -> dict[str, dict[str, int]]:
         """Return the table as its JSON wire value."""
@@ -95,7 +100,12 @@ class RemoteHandlerTable:
         names gets stand-ins for its declared buckets. An id the tree does not
         contain is refused before any element changes.
         """
-        ids = Counter(element.id for element in self._walk(roots) if element.id)
+        self._refuse_bad_ids(Counter(e.id for e in self._walk(roots) if e.id))
+        for element in self._walk(roots):
+            element.stand_in_for_hub_handlers(self._entries.get(element.id, {}))
+
+    def _refuse_bad_ids(self, ids: Counter[str]) -> None:
+        """Refuse table ids the tree lacks or that more than one element carries."""
         unknown = sorted(set(self._entries) - set(ids))
         if unknown:
             msg = f"scene remote_handlers names elements not in the scene: {unknown}"
@@ -104,8 +114,6 @@ class RemoteHandlerTable:
         if shared:
             msg = f"scene remote_handlers names ids more than one element has: {shared}"
             raise ValueError(msg)
-        for element in self._walk(roots):
-            element.stand_in_for_hub_handlers(self._entries.get(element.id, {}))
 
     @staticmethod
     def _parse_kinds(element_id: str, raw: object) -> dict[str, int]:
