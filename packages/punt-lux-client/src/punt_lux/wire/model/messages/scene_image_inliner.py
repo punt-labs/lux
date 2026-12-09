@@ -69,12 +69,31 @@ class SceneImageInliner:
         for image in images:
             data = image.get("data")
             if isinstance(data, str):
-                self._budget -= len(data) * 3 // 4
+                image["data"] = self._admit_inline(data)
         for image in images:
             path = image.get("path")
             if isinstance(path, str):
                 del image["path"]
                 image["data"] = self._read(path)
+
+    def _admit_inline(self, data: str) -> str:
+        """Return an agent-sent base64 ``data`` if it fits the caps, else ``""``.
+
+        The caps apply to the decoded bytes, the same as a path image's, so an
+        inline image cannot bypass the per-image or per-scene limit.
+        """
+        try:
+            size = len(base64.b64decode(data, validate=True))
+        except ValueError:
+            logger.warning("inline image data is not base64; not sent")
+            return ""
+        if size > MAX_INLINE_IMAGE_BYTES or size > self._budget:
+            logger.warning(
+                "inline image of %d bytes is over the image limit; not sent", size
+            )
+            return ""
+        self._budget -= size
+        return data
 
     def _read(self, path: str) -> str:
         """Return the file's base64 bytes, or ``""`` when it may not be sent."""
@@ -122,14 +141,27 @@ class SceneImageInliner:
         return raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"
 
     @classmethod
-    def _images(cls, node: object) -> Iterator[dict[str, object]]:
-        """Yield every encoded image element dict in the tree."""
-        if isinstance(node, list):
-            for item in cast("list[object]", node):
-                yield from cls._images(item)
-        elif isinstance(node, dict):
+    def _images(cls, elements: object) -> Iterator[dict[str, object]]:
+        """Yield every encoded image element dict in the scene's element list.
+
+        Walks only the child slots the container encoders write: ``children``,
+        and each tab's ``children`` under ``tabs``. Any other value is opaque
+        payload (a button's ``publish`` data), never an element, so an
+        image-shaped payload is left untouched.
+        """
+        if not isinstance(elements, list):
+            return
+        for node in cast("list[object]", elements):
+            if not isinstance(node, dict):
+                continue
             d = cast("dict[str, object]", node)
             if d.get("kind") == "image":
                 yield d
-            for value in d.values():
-                yield from cls._images(value)
+            yield from cls._images(d.get("children"))
+            tabs = d.get("tabs")
+            if isinstance(tabs, list):
+                for tab in cast("list[object]", tabs):
+                    if isinstance(tab, dict):
+                        yield from cls._images(
+                            cast("dict[str, object]", tab).get("children")
+                        )
