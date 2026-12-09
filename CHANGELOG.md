@@ -4,6 +4,20 @@
 
 ### Added
 
+- `lux frame end <frame>` ends a frame exactly as its close button does, from four
+  doors: the `lux frame end` command, the `frame_end` MCP tool,
+  `POST /display/frames/{frame_id}/end` and `client.frame.end(frame_id)`. A frame
+  whose end action is `hub_remove` has its scenes removed; an `owner` frame's owner
+  is asked to end it. The caller needs no generation: the Hub ends the showing that
+  is live, while a stale close from the Display is still refused. A frame whose end
+  action is `none` is refused as `rejected`, an unknown frame as `not_found`, a
+  blank name as `invalid_request`, and an owner frame whose owner is busy as
+  `provider_unavailable` (retryable). `owner_asked` means the request was handed
+  to the owner, not that the frame has ended yet; if the owner disconnects while
+  the request is still pending, the Hub removes the content and keeps the end
+  owed only if that showing is still current (the owed end is in-memory and does
+  not survive a Hub restart). The name is your own name
+  for a frame you showed, or the frame's Hub id.
 - Each terminal window is now an owned frame whose close button asks the terminal
   helper. Pressing x on a terminal window ends that terminal's shell, as `exit`
   does, and the window goes. An end the Hub kept owed while the helper was away
@@ -94,6 +108,9 @@
 
 ### Fixed
 
+- `POST /display/frames/{frame_id}/remove` (and the new `/end`) now match a
+  frame whose name contains `/`. Such a frame previously drew a routing 404, so
+  `lux frame remove` and the library could not remove it.
 - The Hub now refuses a REST request whose `Host` is not a loopback name
   (127.0.0.1, localhost, [::1]) with HTTP 421, and any REST request whose
   `Origin` is not a plain loopback origin with HTTP 403. A `/ws` upgrade with a

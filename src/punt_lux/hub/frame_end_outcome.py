@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol, final
+from typing import TYPE_CHECKING, Literal, Protocol, final
 
 if TYPE_CHECKING:
     from punt_lux.kernel.connection_id import ConnectionId
@@ -39,8 +39,12 @@ class SceneMarker(Protocol):
 class OwnerAsker(Protocol):
     """Asks a frame's owner to end it, over the owner's own listen leg."""
 
-    def ask(self, request: FrameEndRelayed) -> None:
-        """Send the end request without blocking the caller."""
+    def ask(self, request: FrameEndRelayed) -> object:
+        """Send the end request without blocking the caller; say what became of it.
+
+        The Display's close button ignores the answer: the relay has already
+        logged a request it could not send. A door reports it to its caller.
+        """
         ...
 
 
@@ -66,12 +70,15 @@ class FrameEndRefused:
     """The Hub removed nothing.
 
     ``resend`` names the scenes whose Hub state the Display must redraw from, so
-    the window the close button was drawn on matches what the Hub holds.
+    the window the close button was drawn on matches what the Hub holds. ``cause``
+    says whether the Hub holds no such frame or holds it and will not end it, so a
+    door can report the first as unknown and the second as refused.
     """
 
     frame_id: str
     reason: str
     resend: tuple[SceneId, ...]
+    cause: Literal["no_such_frame", "not_allowed"] = "not_allowed"
 
     def describe(self) -> str:
         """Return the refusal as a log line fragment naming the frame."""

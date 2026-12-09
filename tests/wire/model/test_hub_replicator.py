@@ -680,7 +680,9 @@ def test_callback_submenus_are_pushed_on_a_menu_change() -> None:
     repl.start()
     try:
         repl.mark_menus()
-        assert sender.wait_sent(2.0)
+        # wait_sent returns on the first send, which can be the agent bar; the
+        # Clients submenus are their own send, so wait for them.
+        _wait_until(lambda: sender.callback_submenus == [[submenu]], 5.0)
         assert sender.callback_submenus == [[submenu]]
     finally:
         repl.stop()
@@ -737,11 +739,9 @@ def test_a_scene_only_reap_re_pushes_the_agent_bar() -> None:
     repl.start()
     try:
         repl.mark_dirty(scene)  # scene-only batch: no menu change marked
-        assert sender.wait_sent(3.0)
-        for _ in range(200):
-            if sender.menus:
-                break
-            threading.Event().wait(0.01)
+        # The first send is the armed failure; the repaint and the bar are each
+        # their own send after recovery, so wait for both of them.
+        _wait_until(lambda: sender.shows == ["s1"] and bool(sender.menus), 5.0)
         assert lifecycle_spy.calls == ["reap"]
         assert provider.drops == 1
         assert sender.shows == ["s1"]  # the scene repainted

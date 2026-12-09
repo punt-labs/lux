@@ -77,7 +77,7 @@ The library facade exposes eight accessors:
 | Accessor | Verbs |
 |----------|-------|
 | `client.scene` | `show`, `update`, `clear`, `clear_all`, `inspect`, `ls`, `table`, `dashboard` |
-| `client.frame` | `remove` |
+| `client.frame` | `remove`, `end` |
 | `client.menu` | `ls`, `set` |
 | `client.session` | `ls`, `identify` |
 | `client.callback` | `register` |

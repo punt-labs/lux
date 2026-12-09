@@ -77,6 +77,7 @@ command.
 | `/lux:scene.clear <scene>` | `lux scene clear <scene>` | Removes one of your scenes and empties its frame. Refused for a scene you do not own. |
 | `/lux:scene.clear-all` | `lux scene clear-all` | Removes every scene you own. |
 | `/lux:frame.remove <frame>` | `lux frame remove <frame>` | Removes one of your frames and all of its scenes. |
+| `/lux:frame.end <frame>` | `lux frame end <frame>` | Ends a frame as its close button does: runs the end action the frame declared. Takes your own name for a frame or its Hub id (`list_frames`). Refused as `rejected` for a frame whose end action is `none`, and as `not_found` for an unknown one. |
 
 In the window, the close button (×) on a frame ends its content, and the
 collapse triangle minimizes it.
@@ -156,7 +157,7 @@ operations with `lux` commands or the [Python library](library.md).
 | `scene_table(scene_id, columns, rows)` | `lux scene table <scene> [<json>]` | Shows a searchable, filterable table with an optional detail panel. |
 | `scene_dashboard(scene_id, ...)` | `lux scene dashboard <scene> [<json>]` | Shows charts and a summary table. |
 | `scene_update(scene_id, patches)` | `lux scene update <scene> [<json>]` | Changes or removes elements by ID. If any patch fails, none is applied. |
-| `scene_clear(scene_id)`, `scene_clear_all()`, `frame_remove(frame_id)` | see [Clean Up](#clean-up) | Remove your scenes or frames. |
+| `scene_clear(scene_id)`, `scene_clear_all()`, `frame_remove(frame_id)`, `frame_end(frame_id)` | see [Clean Up](#clean-up) | Remove your scenes or frames, or end a frame as its close button does. |
 | `scene_inspect(scene_id)`, `scene_ls()` | see [See What Is on Screen](#see-what-is-on-screen) | Read back what you showed. |
 | `list_frames()` | --- | Lists the window's frames and whether each is on screen or minimized. |
 
@@ -174,7 +175,7 @@ these mean.
 | `frame_layout` | Tabs or stacked scenes. |
 | `frame_ttl_seconds` | Removes the frame after this many seconds. |
 | `frame_lifetime` | `detached` (the default) or `owned`. An `owned` frame needs a connection holding a listener connection, and is refused as `push_required` without one. |
-| `frame_end_action` | What × does: `hub_remove` (the default) removes the content, `owner` also removes it and needs `owned`, and `none` draws no ×. |
+| `frame_end_action` | What × (and `lux frame end`) does: `hub_remove` (the default) removes the content; `owner` asks the frame's owner to end it, or removes the content when the owner is not connected, and needs `owned`; `none` draws no × and refuses `lux frame end`. |
 
 `scene_table` and `scene_dashboard` take the same settings in one `frame`
 object: `frame_id`, `frame_title`, `lifetime`, `end_action`. A frame's first
@@ -308,7 +309,7 @@ noun verb  ::= "scene"    ( "show" <scene> [body] | "table" <scene> [body]
                           | "dashboard" <scene> [body] | "update" <scene> [body]
                           | "clear" <scene> | "clear-all"
                           | "inspect" <scene> [ "--geometry" ] | "ls" )
-             | "frame"    "remove" <frame>
+             | "frame"    ( "remove" | "end" ) <frame>
              | "menu"     ( "set" [body] | "ls" )
              | "callback" "register" <id> <label>
              | "service"  ( "register" <service> | "ls" )

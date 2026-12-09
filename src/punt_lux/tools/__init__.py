@@ -27,11 +27,8 @@ from punt_lux.tools.read_tools import (
 )
 
 from punt_lux.tools.write_tools import clear, clear_scene, identify, show, update
-from punt_lux.tools.display_write_tools import (
-    display_mode,
-    frame_remove,
-    set_menu,
-)
+from punt_lux.tools.display_write_tools import display_mode, set_menu
+from punt_lux.tools.frame_tools import frame_end, frame_remove
 from punt_lux.tools.composite_tools import show_dashboard, show_table
 from punt_lux.tools.service_tools import service_ls, service_register
 from punt_lux.tools.subscribe_tools import (
@@ -47,6 +44,7 @@ __all__ = [
     "clear",
     "clear_scene",
     "display_mode",
+    "frame_end",
     "frame_remove",
     "get_display_info",
     "get_theme",

@@ -56,6 +56,7 @@ _EXPECTED_TOOLS = frozenset(
         "enablement",
         "error_ls",
         "event_ls",
+        "frame_end",
         "frame_remove",
         "list_frames",
         "menu_ls",

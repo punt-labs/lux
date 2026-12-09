@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from punt_lux.operations.config import DisplayModeOperations
     from punt_lux.operations.display_control import DisplayControlOperations
     from punt_lux.operations.display_link import DisplayLinkOperations
+    from punt_lux.operations.frame_ender import FrameEnder
     from punt_lux.operations.frame_removal import FrameRemover
     from punt_lux.operations.identity import IdentityOperations
     from punt_lux.operations.menus import MenuOperations
@@ -24,7 +25,7 @@ __all__ = ["OperationsConcerns"]
 @final
 @dataclass(frozen=True, slots=True)
 class OperationsConcerns:
-    """The eleven concerns, bundled so ``Operations.__new__`` takes one (PY-OO-3)."""
+    """The twelve concerns, bundled so ``Operations.__new__`` takes one (PY-OO-3)."""
 
     scenes: SceneOperations
     pubsub: PubSubOperations
@@ -35,5 +36,6 @@ class OperationsConcerns:
     identity: IdentityOperations
     callbacks: CallbackOperations
     frame_remover: FrameRemover
+    frame_ender: FrameEnder
     link: DisplayLinkOperations
     services: ServiceOperations

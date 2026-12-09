@@ -1,4 +1,4 @@
-"""FrameRemoveRequest -- the bundle every frame_remove call site builds."""
+"""FrameRequest -- the bundle every frame_remove and frame_end call site builds."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from punt_lux.commands._frame_remove_request import FrameRemoveRequest
+from punt_lux.commands._frame_request import FrameRequest
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.operations import Scope
@@ -20,7 +20,7 @@ _SCOPE = Scope.in_process(ConnectionId("c1"))
 
 def test_fields_round_trip() -> None:
     ctx: Ctx[FrameOps] = Ctx(ops=StubFrameOps(), identity=_WHO)
-    request = FrameRemoveRequest(ctx, "board", _SCOPE)
+    request = FrameRequest(ctx, "board", _SCOPE)
     assert request.ctx is ctx
     assert request.frame_id == "board"
     assert request.scope is _SCOPE
@@ -28,6 +28,6 @@ def test_fields_round_trip() -> None:
 
 def test_is_frozen() -> None:
     ctx: Ctx[FrameOps] = Ctx(ops=StubFrameOps(), identity=_WHO)
-    request = FrameRemoveRequest(ctx, "board", _SCOPE)
+    request = FrameRequest(ctx, "board", _SCOPE)
     with pytest.raises(FrozenInstanceError):
         request.frame_id = "other"  # type: ignore[misc]  # proving frozen=True raises

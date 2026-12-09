@@ -1,12 +1,14 @@
-"""OperationsConcerns -- the eleven-field bundle Operations.__new__ takes."""
+"""OperationsConcerns -- the twelve-field bundle Operations.__new__ takes."""
 
 from __future__ import annotations
 
 from dataclasses import FrozenInstanceError
+from typing import cast
 
 import pytest
 
 from punt_lux.operations.concerns import OperationsConcerns
+from punt_lux.operations.frame_ender import FrameEnder
 
 
 def _concerns() -> OperationsConcerns:
@@ -23,6 +25,7 @@ def _concerns() -> OperationsConcerns:
         identity=object(),  # type: ignore[arg-type]  # sentinel
         callbacks=object(),  # type: ignore[arg-type]  # sentinel
         frame_remover=object(),  # type: ignore[arg-type]  # sentinel
+        frame_ender=cast("FrameEnder", object()),
         link=object(),  # type: ignore[arg-type]  # sentinel
         services=object(),  # type: ignore[arg-type]  # sentinel
     )
@@ -39,6 +42,7 @@ def test_every_field_round_trips() -> None:
     assert concerns.identity is not None
     assert concerns.callbacks is not None
     assert concerns.frame_remover is not None
+    assert concerns.frame_ender is not None
     assert concerns.link is not None
     assert concerns.services is not None
 

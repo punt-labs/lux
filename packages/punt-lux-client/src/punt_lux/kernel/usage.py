@@ -35,6 +35,7 @@ _SCHEMAS = (
                     "render_dashboard",
                     "list_frames",
                     "remove_frame",
+                    "end_frame",
                     "set_menu",
                     "register_callback",
                     "show_client_details",

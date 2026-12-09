@@ -55,6 +55,7 @@ STRUCTURED_TOOLS = frozenset(
         "list_menus",
         "list_recent_events",
         "list_scenes",
+        "frame_end",
         "frame_remove",
     }
 )

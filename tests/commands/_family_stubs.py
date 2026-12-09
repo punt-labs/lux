@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, cast, final
 
 from punt_lux.wire.operations import Ok
+from punt_lux.wire.operations.frame_end import FrameEndResult
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.session_callback import CallbackInvocation
@@ -44,12 +45,18 @@ class StubFrameOps:
 
     # `| None`: a test supplies the outcome it reads (PY-TS-14).
     _result: Ok | OpError | None
+    _end_result: FrameEndResult | OpError | None
     last_call: dict[str, object]
-    __slots__ = ("_result", "last_call")
+    __slots__ = ("_end_result", "_result", "last_call")
 
-    def __new__(cls, result: Ok | OpError | None = None) -> Self:
+    def __new__(
+        cls,
+        result: Ok | OpError | None = None,
+        end_result: FrameEndResult | OpError | None = None,
+    ) -> Self:
         self = super().__new__(cls)
         self._result = result
+        self._end_result = end_result
         self.last_call = {}
         return self
 
@@ -62,6 +69,10 @@ class StubFrameOps:
     def remove_frame(self, frame_id: str, *, scope: Scope) -> Ok:
         self.last_call = {"frame_id": frame_id, "op": "remove", "scope": scope}
         return Ok()
+
+    def end_frame(self, frame_id: str, *, scope: Scope) -> FrameEndResult | OpError:
+        self.last_call = {"frame_id": frame_id, "op": "end", "scope": scope}
+        return cast("FrameEndResult | OpError", self._end_result)
 
 
 @final
