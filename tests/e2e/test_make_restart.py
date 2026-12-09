@@ -112,35 +112,15 @@ def _wait_for_pid(binary_name: str, timeout: float = 60.0) -> int:
 def test_make_restart_sequence_installs_and_starts_both_services() -> None:
     """Run the exact sequence 'make restart' performs and verify both services.
 
-    Builds the real wheel, installs it with the display extra, runs
-    'lux hub install' and 'lux display install' (the fix -- these regenerate
-    the launchd plists; a bare 'launchctl kickstart' does not), then asserts
+    Runs 'make install' (build the wheels, install them with the display
+    extra), then 'lux hub install' and 'lux display install' (the fix -- these
+    regenerate the launchd plists; a bare 'launchctl kickstart' does not), then
+    asserts
     both plists reference the CURRENT binaries and both processes are alive.
     """
-    build = _run("make", "build")
-    assert build.returncode == 0, build.stderr
-
-    wheels = sorted((_REPO_ROOT / "dist").glob("punt_lux-*.whl"))
-    assert wheels, "make build did not produce a wheel in dist/"
-    wheel = wheels[-1]
-    # Install the sibling wheels built here, as `make install` does. Otherwise the
-    # exact-version pins resolve punt-lux-client and punt-service from PyPI, whose
-    # released wheels lack any module added on this branch.
-    siblings = [
-        sorted((_REPO_ROOT / "dist").glob(f"{name}-*.whl"))[-1]
-        for name in ("punt_lux_client", "punt_service")
-    ]
-
-    install = _run(
-        "uv",
-        "tool",
-        "install",
-        "--force",
-        "--find-links",
-        str(_REPO_ROOT / "dist"),
-        *(arg for sibling in siblings for arg in ("--with", str(sibling))),
-        f"{wheel}[display]",
-    )
+    # `make install` is the install step of `make restart`: running the target
+    # itself keeps this test on the same uv command line as the Makefile.
+    install = _run("make", "install", timeout=600.0)
     assert install.returncode == 0, install.stderr
     assert _HUB_BINARY in install.stdout or _HUB_BINARY in install.stderr
     assert _DISPLAY_BINARY in install.stdout or _DISPLAY_BINARY in install.stderr
