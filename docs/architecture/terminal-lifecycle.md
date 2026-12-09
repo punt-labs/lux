@@ -151,8 +151,9 @@ result with `scripts/verify_terminal_model.sh` from the repo root (it runs fuzz
 on all four files, then
 `probcli FILE -model_check -nodead -p DEFAULT_SETSIZE 2 -goal '<predicate>'`;
 a plain `-model_check` passes on the buggy variants too, because they violate
-safety goals, not deadlock-freedom). `make check` runs the verifier through
-`make check-models`, which also runs in CI (`.github/workflows/models.yml`).
+safety goals, not deadlock-freedom). `make check-models` runs the verifier. It
+is not part of `make check` and does not run on a push or a PR; run it when a
+model changes, locally or from Actions > Models > Run workflow.
 
 The model has a `replica` map (the Display's cache, keyed by name and shell)
 and a `used` set (names ever issued). `HelperEnded` and `HelperSync` release
