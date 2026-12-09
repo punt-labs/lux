@@ -1,10 +1,10 @@
 name: Models
 
+# ProB model checks are slow and only matter when a model changes, so they run
+# on request (Actions > Models > Run workflow), never on a push or a PR.
+# Locally: make check-models.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
