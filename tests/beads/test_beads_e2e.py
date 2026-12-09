@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -98,6 +99,14 @@ def _applet(
     scratch = home / "tmp"
     scratch.mkdir()
     (home / ".punt-labs" / "lux" / "hub.port").write_text(str(port))
+    # The applet runs only in a checkout where lux is enabled. Give it one of
+    # its own, so the test does not depend on the enablement of the repository
+    # it happens to run from.
+    checkout = home / "checkout"
+    (checkout / ".punt-labs" / "lux").mkdir(parents=True)
+    (checkout / ".punt-labs" / "lux" / "enabled").touch()
+    git = shutil.which("git") or "/usr/bin/git"
+    subprocess.run([git, "init", "-q", str(checkout)], check=True)
     proc = subprocess.Popen(
         [
             sys.executable,
@@ -109,6 +118,7 @@ def _applet(
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        cwd=checkout,
         env={**os.environ, "HOME": str(home), "PATH": path, "TMPDIR": str(scratch)},
     )
     try:

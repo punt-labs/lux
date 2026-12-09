@@ -41,20 +41,7 @@ docs/*.synctex.gz
 .tmp/*
 .worktrees/
 
-# Ethos mission log
-.ethos/
-
-# Vendored ethos runtime state (regenerated per-machine — vendored registry only)
-.punt-labs/ethos/missions/
-.punt-labs/ethos/missions.jsonl*
-.punt-labs/ethos/.biff
-
-# Vox tool local data
-.vox/
-
 # Punt Labs toolchain ignores
-.punt-labs/quarry/captures/*.md
-.punt-labs/local/
 *.ini
 uv.toml
 
@@ -89,8 +76,16 @@ demos/
 /prfaq.xdv
 /prfaq.fls
 
-# Punt Labs personal integration and preferences
+# Punt Labs tools: personal scope and repository layout
+# (tool-enable-disable.md TED-20, python-layout.md PY-PLD-4, repo-layout.md)
+.punt-labs/**/local
+.punt-labs/**/local/**
+.punt-labs/**/*.local
 .punt-labs/**/*.local.*
+.punt-labs/local/
+.punt-labs/quarry/captures/
+.punt-labs/vox/ephemeral/
+.punt-labs/ethos/missions/
+.punt-labs/ethos/missions.jsonl*
 CLAUDE.local.md
-*.punt-import.lock
 .*.punt-import.lock
