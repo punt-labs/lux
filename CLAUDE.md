@@ -531,10 +531,6 @@ Release scripts: `scripts/release-plugin.sh` (swap `lux-dev` → `lux`), `script
 Do **not** use [`docs/concepts/*`](docs/concepts/) to guide implementation. Those
 are alternative concepts, not approved plans, and not under active development.
 @.punt-labs/beadle/CLAUDE.md
-@.punt-labs/biff/CLAUDE.md
 @.punt-labs/ethos/CLAUDE.md
-@.punt-labs/lux/CLAUDE.md
-@.punt-labs/punt/CLAUDE.md
 @.punt-labs/quarry/CLAUDE.md
-@.punt-labs/vox/CLAUDE.md
 @.punt-labs/z-spec/CLAUDE.md

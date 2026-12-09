@@ -28,7 +28,6 @@ LUX_RULES: Final[MappingProxyType[str, tuple[str, ...]]] = MappingProxyType(
             ),
             *(f"Bash(lux hub {verb}:*)" for verb in _SERVICE_VERBS),
             *(f"Bash(lux display {verb}:*)" for verb in (*_SERVICE_VERBS, "serve")),
-            "mcp__plugin_lux_lux__enablement",
         ),
     }
 )
