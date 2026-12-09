@@ -75,3 +75,6 @@ demos/
 /prfaq.fdb_latexmk
 /prfaq.xdv
 /prfaq.fls
+
+# ethos: shared machine-local zone (never track)
+.punt-labs/local/
