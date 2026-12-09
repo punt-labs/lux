@@ -85,5 +85,7 @@ demos/
 .punt-labs/local/
 .punt-labs/quarry/captures/
 .punt-labs/vox/ephemeral/
+.punt-labs/ethos/missions/
+.punt-labs/ethos/missions.jsonl*
 CLAUDE.local.md
 .*.punt-import.lock
