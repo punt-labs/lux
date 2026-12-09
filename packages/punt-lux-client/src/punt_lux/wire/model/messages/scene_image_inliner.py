@@ -11,18 +11,25 @@ only a file that starts like a raster image is sent (so a path cannot ship an
 arbitrary file to the Display, where ``inspect_scene`` would show its bytes),
 one image may be at most :data:`MAX_INLINE_IMAGE_BYTES`, and one scene's images,
 including any an agent already sent as ``data``, together at most
-:data:`MAX_SCENE_IMAGE_BYTES`, so an encoded scene stays under the wire's 16 MiB
-frame cap. An image that cannot be read, or does not fit, crosses with empty
-``data`` and the Display shows its alt text; the Hub logs which path and why.
+:data:`MAX_SCENE_IMAGE_BYTES` and at most what the rest of the scene leaves of
+half a frame. ``inspect_scene`` returns each image's ``data`` twice, so a scene
+whose images fill more than half the 16 MiB frame cap would cross but could
+never be inspected. An image that cannot be read, or does not fit, crosses with
+empty ``data`` and the Display shows its alt text; the Hub logs which path and
+why.
 """
 
 from __future__ import annotations
 
 import base64
+import json
 import logging
 import os
 import stat
-from typing import TYPE_CHECKING, Final, Self, cast, final
+from typing import TYPE_CHECKING, Final, Self, final
+
+from punt_lux.wire.model.frame_header import MAX_MESSAGE_SIZE
+from punt_lux.wire.model.messages.wire_element_dicts import WireElementDicts
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -31,10 +38,14 @@ __all__ = ["MAX_INLINE_IMAGE_BYTES", "MAX_SCENE_IMAGE_BYTES", "SceneImageInliner
 
 logger = logging.getLogger(__name__)
 
-# Base64 grows bytes by 4/3: 9 MiB of images is 12 MiB on the wire, leaving
-# room under the 16 MiB frame cap for the rest of the scene.
-MAX_INLINE_IMAGE_BYTES: Final = 6 * 1024 * 1024
-MAX_SCENE_IMAGE_BYTES: Final = 9 * 1024 * 1024
+# Base64 grows bytes by 4/3: 5 MiB of images is about 6.7 MiB on the wire,
+# which ``inspect_scene`` sends twice, leaving about 2.6 MiB of a 16 MiB frame
+# for the rest. A larger rest lowers the images' share (``_fit_to_frame``).
+MAX_INLINE_IMAGE_BYTES: Final = 5 * 1024 * 1024
+MAX_SCENE_IMAGE_BYTES: Final = 5 * 1024 * 1024
+# Room in half a frame for what the scene dict does not hold: the message's
+# own fields and the inspection reply's envelope.
+_FRAME_SLACK: Final = 64 * 1024
 
 # The leading bytes of the raster formats the Display decodes. WebP also needs
 # ``WEBP`` at offset 8, checked separately.
@@ -66,6 +77,7 @@ class SceneImageInliner:
         """Rewrite every path image in the encoded scene, in place."""
         # Collected first: the rewrite changes the dicts the walk iterates.
         images = list(self._images(encoded))
+        self._fit_to_frame(encoded, images)
         for image in images:
             data = image.get("data")
             if isinstance(data, str):
@@ -75,6 +87,20 @@ class SceneImageInliner:
             if isinstance(path, str):
                 del image["path"]
                 image["data"] = self._read(path)
+
+    def _fit_to_frame(
+        self, encoded: list[dict[str, object]], images: list[dict[str, object]]
+    ) -> None:
+        """Lower the budget to what half a frame holds beside the rest of the scene."""
+        held = [(image.pop("data", None), image.pop("path", None)) for image in images]
+        rest = len(json.dumps(encoded).encode("utf-8"))
+        for image, (data, path) in zip(images, held, strict=True):
+            if data is not None:
+                image["data"] = data
+            if path is not None:
+                image["path"] = path
+        room = MAX_MESSAGE_SIZE // 2 - _FRAME_SLACK - rest
+        self._budget = min(self._budget, max(0, room) * 3 // 4)
 
     def _admit_inline(self, data: str) -> str:
         """Return an agent-sent base64 ``data`` if it fits the caps, else ``""``.
@@ -140,28 +166,13 @@ class SceneImageInliner:
             return True
         return raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"
 
-    @classmethod
-    def _images(cls, elements: object) -> Iterator[dict[str, object]]:
-        """Yield every encoded image element dict in the scene's element list.
+    @staticmethod
+    def _images(elements: object) -> Iterator[dict[str, object]]:
+        """Yield every image element dict in the scene, by child slot only.
 
-        Walks only the child slots the container encoders write: ``children``,
-        and each tab's ``children`` under ``tabs``. Any other value is opaque
-        payload (a button's ``publish`` data), never an element, so an
-        image-shaped payload is left untouched.
+        An image-shaped value anywhere else (a button's ``publish`` payload) is
+        the element's data, never an element, so it is never read.
         """
-        if not isinstance(elements, list):
-            return
-        for node in cast("list[object]", elements):
-            if not isinstance(node, dict):
-                continue
-            d = cast("dict[str, object]", node)
-            if d.get("kind") == "image":
-                yield d
-            yield from cls._images(d.get("children"))
-            tabs = d.get("tabs")
-            if isinstance(tabs, list):
-                for tab in cast("list[object]", tabs):
-                    if isinstance(tab, dict):
-                        yield from cls._images(
-                            cast("dict[str, object]", tab).get("children")
-                        )
+        for node in WireElementDicts.walk(elements):
+            if node.get("kind") == "image":
+                yield node

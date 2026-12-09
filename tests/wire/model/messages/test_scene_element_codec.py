@@ -9,6 +9,7 @@ crosses as the file's bytes, never as the path.
 from __future__ import annotations
 
 import base64
+import json
 import os
 from pathlib import Path
 
@@ -24,16 +25,21 @@ from punt_lux.wire.model.elements.group import GroupElement
 from punt_lux.wire.model.elements.image import ImageElement
 from punt_lux.wire.model.elements.split_pane import SplitPaneElement
 from punt_lux.wire.model.elements.text import TextElement
+from punt_lux.wire.model.frame_header import MAX_MESSAGE_SIZE
 from punt_lux.wire.model.handlers.hub_stand_in import HubHandlerStandIn
 from punt_lux.wire.model.handlers.remote_dispatch import RemoteDispatchGroup
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 from punt_lux.wire.model.interaction import ButtonClicked
-from punt_lux.wire.model.messages import scene_image_inliner
+from punt_lux.wire.model.messages import remote_handler_table, scene_image_inliner
+from punt_lux.wire.model.messages.remote_handler_table import MAX_HANDLERS_PER_BUCKET
 from punt_lux.wire.model.messages.remote_invocation import (
     RemoteEventHandlerInvocation,
 )
 from punt_lux.wire.model.messages.scene_codec import SceneCodec
-from punt_lux.wire.model.messages.scene_image_inliner import MAX_INLINE_IMAGE_BYTES
+from punt_lux.wire.model.messages.scene_image_inliner import (
+    MAX_INLINE_IMAGE_BYTES,
+    SceneImageInliner,
+)
 
 _PNG_1X1 = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
@@ -278,3 +284,113 @@ def test_images_an_agent_sent_as_data_count_against_the_budget(
 
 def test_an_empty_scene_stays_empty() -> None:
     assert _cross() == []
+
+
+def _button(element_id: str, handlers: int) -> object:
+    return _hub(
+        {
+            "kind": "button",
+            "id": element_id,
+            "label": element_id,
+            "handlers": [{"event": "click", "publish": ["a"]}] * handlers,
+        }
+    )
+
+
+def test_a_bucket_past_the_display_s_cap_still_crosses() -> None:
+    """The Hub accepts any count; the Display refuses past 256, so the Hub clamps."""
+    hub = _button("b", MAX_HANDLERS_PER_BUCKET + 1)
+    message = SceneMessage(id="s", elements=[hub], frame_id="f")  # type: ignore[list-item]
+    wire = SceneCodec.encode(message)
+    assert wire["remote_handlers"] == {"b": {"button_clicked": MAX_HANDLERS_PER_BUCKET}}
+    [display] = SceneCodec.decode(wire).elements
+    assert isinstance(display, ButtonElement)
+    sent: list[RemoteEventHandlerInvocation] = []
+    display.wrap_handlers_for_remote(sent.append)
+    display.fire(_click("b"))
+    assert len(sent) == 1  # one invocation per bucket, whatever its count
+
+
+def test_a_scene_past_the_handler_cap_crosses_one_per_bucket(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(remote_handler_table, "MAX_SCENE_HANDLERS", 3)
+    message = SceneMessage(
+        id="s",
+        elements=[_button("a", 2), _button("b", 2)],  # type: ignore[list-item]
+        frame_id="f",
+    )
+    wire = SceneCodec.encode(message)
+    assert wire["remote_handlers"] == {
+        "a": {"button_clicked": 1},
+        "b": {"button_clicked": 1},
+    }
+    assert len(SceneCodec.decode(wire).elements) == 2
+    assert "over 3" in caplog.text
+
+
+def _png_of(path: Path, size: int) -> Path:
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\0" * (size - 8))
+    return path
+
+
+def test_a_scene_s_images_fit_twice_in_one_frame(tmp_path: Path) -> None:
+    """``inspect_scene`` returns each image's data twice; both copies must fit."""
+    png = _png_of(tmp_path / "big.png", scene_image_inliner.MAX_SCENE_IMAGE_BYTES)
+    text = _hub({"kind": "text", "id": "t", "content": "x" * 1024})
+    image = _hub({"kind": "image", "id": "img", "path": str(png)})
+    message = SceneMessage(id="s", elements=[text, image], frame_id="f")  # type: ignore[list-item]
+    wire = SceneCodec.encode(message)
+    assert wire["elements"][1]["data"]
+    assert 2 * len(json.dumps(wire).encode()) < MAX_MESSAGE_SIZE
+
+
+def test_an_image_the_rest_of_the_scene_leaves_no_room_for_crosses_empty(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # 5 MiB fits every per-image and per-scene cap; only the frame does not.
+    png = _png_of(tmp_path / "big.png", 5 * 1024 * 1024)
+    text = _hub({"kind": "text", "id": "t", "content": "x" * (2 * 1024 * 1024)})
+    image = _hub({"kind": "image", "id": "img", "path": str(png)})
+    message = SceneMessage(id="s", elements=[text, image], frame_id="f")  # type: ignore[list-item]
+    wire = SceneCodec.encode(message)
+    assert wire["elements"][1]["data"] == ""
+    assert 2 * len(json.dumps(wire).encode()) < MAX_MESSAGE_SIZE
+    assert str(png) in caplog.text
+
+
+def test_a_publish_payload_shaped_like_an_image_is_never_read(
+    tmp_path: Path,
+) -> None:
+    """Only image elements are inlined; a payload is data the Hub must not touch."""
+    png = tmp_path / "dot.png"
+    png.write_bytes(_PNG_1X1)
+    payload = {"kind": "image", "id": "x", "path": str(png)}
+    hub = _hub(
+        {
+            "kind": "button",
+            "id": "b",
+            "label": "B",
+            "publish": {"topic": "t", "payload": payload},
+        }
+    )
+    message = SceneMessage(id="s", elements=[hub], frame_id="f")  # type: ignore[list-item]
+    wire = SceneCodec.encode(message)
+    assert wire["elements"][0]["publish"]["payload"] == payload
+
+
+@pytest.mark.parametrize(
+    ("data", "why"),
+    [
+        ("not base64!", "not base64"),
+        (base64.b64encode(b"\0" * (MAX_INLINE_IMAGE_BYTES + 1)).decode(), "over"),
+    ],
+    ids=["not_base64", "oversized"],
+)
+def test_inline_data_an_agent_sent_past_the_caps_crosses_empty(
+    data: str, why: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    encoded: list[dict[str, object]] = [{"kind": "image", "id": "a", "data": data}]
+    SceneImageInliner().embed(encoded)
+    assert encoded[0]["data"] == ""
+    assert why in caplog.text

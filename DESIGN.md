@@ -9406,12 +9406,21 @@ Rust port) could not read the wire at all.
    a non-mapping, an unknown element id, an id two elements share, an event
    kind the element does not fire, a count outside 1 to 256, and more than
    65,536 handlers in one scene are refused. The scene cap keeps a small frame
-   from making the Display allocate millions of stand-in slots.
+   from making the Display allocate millions of stand-in slots. An element dict
+   that declares its own `handlers`, or the button shorthand a decoder would
+   turn into handlers (`click`, list `publish`), is refused before any decoder
+   runs. The Hub clamps each bucket to 256 and, past 65,536 in a scene, sends
+   one per bucket: a click sends one invocation per bucket whatever the count,
+   so clamping changes only what inspection reports.
 3. **Images cross as bytes.** The Hub reads an image that names a file and
    sends its bytes as `data`. It opens the path non-blocking and reads only a
    regular file that starts like a PNG, JPEG, GIF, BMP, TIFF or WebP, at most
-   6 MiB per image and 9 MiB per scene, counting images an agent sent as
-   `data`. The format check keeps a path from shipping any other file (a key,
+   5 MiB per scene, counting images an agent sent as `data`, and at most what
+   the rest of the scene leaves of half a 16 MiB frame: `inspect_scene` returns
+   each image's data twice (`elements` and `element_paths`), so both copies
+   must fit one reply. Only image elements reached through `children` and
+   `tabs[].children` are inlined; an image-shaped publish payload is data and
+   is never read. The format check keeps a path from shipping any other file (a key,
    say) to the Display, where `inspect_scene` would show its bytes. A file it
    cannot send crosses as empty data, so the Display shows the alt text, and
    the Hub logs the path. The Display refuses any image that names a path, so

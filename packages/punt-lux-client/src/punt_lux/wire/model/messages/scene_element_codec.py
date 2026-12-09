@@ -23,6 +23,7 @@ from punt_lux.wire.model.elements.image import ImageElement
 from punt_lux.wire.model.encoder_factory import JsonEncoderFactory
 from punt_lux.wire.model.messages.remote_handler_table import RemoteHandlerTable
 from punt_lux.wire.model.messages.scene_image_inliner import SceneImageInliner
+from punt_lux.wire.model.messages.wire_element_dicts import WireElementDicts
 from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
 from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
 from punt_lux.wire.model.validation_walk import HasChildElements
@@ -113,31 +114,24 @@ class SceneElementCodec:
             raise TypeError(msg)
         return decoded
 
-    @classmethod
-    def _refuse_declared_handlers(cls, entries: Sequence[object]) -> None:
-        """Refuse an element wire dict that declares its own ``handlers``."""
-        for entry in entries:
-            if not isinstance(entry, dict):
-                continue
-            node = cast("dict[str, object]", entry)
-            if "handlers" in node:
+    @staticmethod
+    def _refuse_declared_handlers(entries: object) -> None:
+        """Refuse an element wire dict that declares its own handlers.
+
+        ``handlers`` itself, and the button sugar a decoder would turn into
+        handlers (``click``, and ``publish`` as a topic list), are all refused.
+        """
+        for node in WireElementDicts.walk(entries):
+            if (
+                "handlers" in node
+                or "click" in node
+                or isinstance(node.get("publish"), list)
+            ):
                 msg = (
                     f"scene element {node.get('id')!r} declares handlers; a scene "
                     "carries only the remote_handlers table"
                 )
                 raise ValueError(msg)
-            children = node.get("children")
-            if isinstance(children, list):
-                cls._refuse_declared_handlers(cast("list[object]", children))
-            tabs = node.get("tabs")
-            if isinstance(tabs, list):
-                for tab in cast("list[object]", tabs):
-                    if isinstance(tab, dict):
-                        tab_children = cast("dict[str, object]", tab).get("children")
-                        if isinstance(tab_children, list):
-                            cls._refuse_declared_handlers(
-                                cast("list[object]", tab_children)
-                            )
 
     @classmethod
     def _refuse_path_images(cls, elements: Sequence[object]) -> None:

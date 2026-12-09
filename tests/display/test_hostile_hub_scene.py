@@ -243,13 +243,42 @@ class TestHandlerTable:
         with pytest.raises(ValueError, match="over the 65536 a scene may hold"):
             _decode(_scene(buttons, remote_handlers=table))
 
-    def test_handler_specs_inside_an_element_install_nothing(self) -> None:
-        """Only the table declares buckets; an element's own ``handlers`` do not."""
-        button = {
-            **_BUTTON,
-            "handlers": [{"event": "click", "publish": ["x"]}],
-            "publish": {"topic": "t"},
-        }
+    @pytest.mark.parametrize(
+        "declared",
+        [
+            {"handlers": [{"event": "click", "publish": ["x"]}]},
+            {"click": "go"},
+            {"publish": ["x"]},
+        ],
+        ids=["handlers", "click_sugar", "publish_list_sugar"],
+    )
+    @pytest.mark.parametrize("where", ["root", "group_child", "tab_child"])
+    def test_an_element_that_declares_handlers_is_refused_by_name(
+        self, declared: dict[str, object], where: str
+    ) -> None:
+        """Only the table declares buckets; a decoder never builds a Hub's chain."""
+        button: dict[str, object] = {**_BUTTON, **declared}
+        match where:
+            case "group_child":
+                entry: dict[str, object] = {
+                    "kind": "group",
+                    "id": "g",
+                    "children": [button],
+                }
+            case "tab_child":
+                entry = {
+                    "kind": "tab_bar",
+                    "id": "tb",
+                    "tabs": [{"label": "A", "children": [button]}],
+                }
+            case _:
+                entry = button
+        with pytest.raises(ValueError, match="'b' declares handlers"):
+            _decode(_scene([entry]))
+
+    def test_a_publish_declaration_installs_nothing(self) -> None:
+        """A button's publish mapping is data; only the table declares buckets."""
+        button = {**_BUTTON, "publish": {"topic": "t"}}
         [scene] = _decode(_scene([button]))
         [element] = scene.elements  # type: ignore[attr-defined]
         assert element.handler_summary() == {}

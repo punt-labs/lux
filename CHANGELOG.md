@@ -13,9 +13,13 @@
 - The Hub's handlers stay on the Hub. A scene says how many handlers each
   interactive element has, and the Display forwards each interaction to the Hub
   as before. The Display refuses a table that names an id two elements share or
-  that declares more than 65,536 handlers in all.
-- An image that names a file is read on the Hub and sent as data, up to 6 MiB
-  per image and 9 MiB per scene, counting images an agent already sent as data.
+  that declares more than 65,536 handlers in all, and an element that declares
+  its own handlers, including `click` and list `publish` shorthand. The Hub caps
+  the counts it sends to what the Display accepts.
+- An image that names a file is read on the Hub and sent as data, up to 5 MiB
+  per scene, counting images an agent already sent as data, and less when the
+  rest of the scene is large, so `inspect_scene` (which returns image data
+  twice) still fits in one 16 MiB frame.
   Only a PNG, JPEG, GIF, BMP, TIFF or WebP file is sent, so a path cannot ship
   any other file to the Display. A file it can't send shows the image's alt
   text, and the Hub logs the path.

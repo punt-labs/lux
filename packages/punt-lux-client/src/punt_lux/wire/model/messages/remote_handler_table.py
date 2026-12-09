@@ -17,6 +17,7 @@ millions of stand-in slots.
 
 from __future__ import annotations
 
+import logging
 from collections import Counter
 from typing import TYPE_CHECKING, Final, Self, cast, final
 
@@ -26,6 +27,8 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.element_abc import Element
 
 __all__ = ["MAX_HANDLERS_PER_BUCKET", "MAX_SCENE_HANDLERS", "RemoteHandlerTable"]
+
+logger = logging.getLogger(__name__)
 
 # A bucket rarely holds more than a few handlers; a count far above this is a
 # malformed or hostile table, not a real scene.
@@ -50,13 +53,37 @@ class RemoteHandlerTable:
 
     @classmethod
     def of(cls, roots: Sequence[Element]) -> Self:
-        """Read the counts off the Hub's authoritative element tree."""
+        """Read the counts off the Hub's authoritative element tree.
+
+        The counts are clamped to what :meth:`from_wire` accepts, so a scene
+        the Hub took from an agent never makes the Display refuse it. A click
+        sends one invocation per bucket whatever its count (DES-111), so a
+        clamped count changes only what inspection reports, never what runs.
+        """
         entries: dict[str, dict[str, int]] = {}
         for element in cls._walk(roots):
             counts = element.remote_handler_counts()
             if counts:
-                entries[element.id] = dict(counts)
-        return cls(entries)
+                entries[element.id] = {
+                    kind: min(count, MAX_HANDLERS_PER_BUCKET)
+                    for kind, count in counts.items()
+                }
+        return cls(cls._within_scene_cap(entries))
+
+    @staticmethod
+    def _within_scene_cap(
+        entries: dict[str, dict[str, int]],
+    ) -> dict[str, dict[str, int]]:
+        """Count each bucket once when the scene's total passes the cap."""
+        total = sum(sum(kinds.values()) for kinds in entries.values())
+        if total <= MAX_SCENE_HANDLERS:
+            return entries
+        logger.warning(
+            "scene declares %d handlers, over %d; sending one per bucket",
+            total,
+            MAX_SCENE_HANDLERS,
+        )
+        return {eid: dict.fromkeys(kinds, 1) for eid, kinds in entries.items()}
 
     @classmethod
     def from_wire(cls, raw: object) -> Self:
