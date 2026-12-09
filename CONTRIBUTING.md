@@ -124,11 +124,12 @@ bash scripts/check-plugin-surface.sh
 ```
 
 `make check-models` requires the `fuzz` Z typechecker and ProB's `probcli` in
-addition to the Python and Node tools; `make check` does not run it, and
-neither does CI on a push or pull request. Whoever changes a model runs it. The
-[model CI workflow](.github/workflows/models.yml) runs it on request
-(Actions > Models > Run workflow) and records the pinned tool versions and
-installation recipe. ProB defaults to `~/Applications/ProB/probcli`; for an installation on
+addition to the Python and Node tools; `make check` does not run it. The
+[model CI workflow](.github/workflows/models.yml) does not run on pull requests
+or pushes. It runs only on request (Actions > Models > Run workflow), so run
+`make check-models` locally when you change a `.tex` model or a
+`scripts/verify_*_model.sh` script. The workflow records the pinned tool
+versions and installation recipe. ProB defaults to `~/Applications/ProB/probcli`; for an installation on
 `PATH`, set `PROBCLI` to its path when running `make check-models`.
 
 `make type` runs these over `src`, `packages` and `tests`. pyright runs through `npx` because the display extras
