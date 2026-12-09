@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Self, final
 from unittest.mock import patch
@@ -236,6 +237,22 @@ def test_an_owner_frame_whose_owner_left_is_removed(
 
     assert reading == {"kind": "ok", "frame_id": hub_id("owned"), "outcome": "removed"}
     assert not scenario.holds("s-owned")
+
+
+def test_an_owner_that_drops_after_it_was_asked_has_its_content_removed_and_owed(
+    scenario: Scenario,
+) -> None:
+    frames = scenario.rig.factory.display.frames
+    reading = _ops_door(scenario, hub_id("owned"))
+    assert reading["outcome"] == "owner_asked"
+
+    scenario.leg.end_calls()  # the owner's session ends before it answers
+
+    deadline = time.monotonic() + 5.0
+    while scenario.holds("s-owned") and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert not scenario.holds("s-owned")
+    assert [end.frame_id for end in frames.owed_ends(_OWNER)] == ["owned"]
 
 
 @door
