@@ -40,9 +40,10 @@ than `mic:enablement` and `mic:status`) stay dormant until enabled.
   chosen scope (default `local`). In a project-enabled repo, local disable
   writes `.punt-labs/local/vox/disabled` (the shared guide still loads in
   Claude Code, while hooks and MCP tools stay off).
-- `vox disable --scope project --opt-out` commits `.punt-labs/vox/opt-out`,
-  which refuses `enable` in either scope until cleared with
-  `vox enable --scope project --clear-opt-out`.
+- `vox disable --scope project --opt-out` writes `.punt-labs/vox/opt-out`
+  to the working tree, which refuses `enable` in either scope until cleared with
+  `vox enable --scope project --clear-opt-out`. To share the opt-out, commit the
+  marker through a PR; the command does not commit it.
 - Personal preferences (`notify`, `speak`, `voice`, `provider`, `model`) write
   to gitignored `.punt-labs/vox/vox.local.md`, never tracked `vox.md`.
 - CLI equivalent: `vox enable [--scope local|project] [--refresh]` /
@@ -95,12 +96,13 @@ One `mic:music` tool takes a `subcommand`. **You author the prompts** — vox is
 a pipe to ElevenLabs, it does not decide what a genre sounds like. On
 `subcommand="on"` (and on every style/vibe change) write a `base_prompt` plus
 exactly 12 genre-accurate `variations`, one per pool slot. Pass `title` only
-when the user named one, on a fresh start and on a re-pool alike; it becomes
-the album's `name` and rides the ID3 `TALB`/`TIT2` frames. Otherwise omit it,
-and voxd names the album itself (a `{vibe}-{style}-{date}` slug). Never invent
-or default a title: voxd treats a title as a request to resume the saved album
-of that name, even a full one written from different prompts, so an invented
-title replays stale music.
+when the user named one and wants that name on this album; it becomes the
+album's `name` and rides the ID3 `TALB`/`TIT2` frames. voxd treats a title as a
+request to resume the saved album of that name, even a full one written from
+different prompts, so a re-pool with changed prompts must not reuse an existing
+title: choose a distinct name or omit it. Otherwise omit it, and voxd names the
+album itself (a `{vibe}-{style}-{date}` slug). Never invent or default a title,
+since an invented title replays stale music.
 
 - `mic:music subcommand="on"` — start or re-pool the background program from your
   `base_prompt` + 12 `variations`, with an optional `title`.
