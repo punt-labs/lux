@@ -15,8 +15,10 @@ class FrameEndResult(BaseModel):
     """The frame's declared end action ran.
 
     ``removed`` means the Hub removed the frame's content (``hub_remove``).
-    ``owner_asked`` means the frame's owner holds a listen leg and was sent the
-    end request (``owner``); the content stays until the owner clears its scenes.
+    ``owner_asked`` means the end request was handed to the frame's owner over
+    its listen leg (``owner``); the content stays until the owner clears its
+    scenes. If the owner disconnects before it answers, the Hub removes the
+    content and keeps the end owed to the owner, so the end is never lost.
     ``frame_id`` is the Hub's id for the frame, whichever name the caller gave.
     """
 
