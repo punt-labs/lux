@@ -94,7 +94,7 @@ dev = [
     "pyright>=1.1.400",
     "pytest>=8.4.2",
     "pytest-cov>=6.0.0",
-    "markdown==3.11.3",
+    "markdown==3.11.4",
     "types-markdown>=3.10,<4",
     "griffelib>=2.0.2,<3",
     # boto3 backs the [aws] extra (AwsPrivateCaProvider, DES-090 Provider 2).
