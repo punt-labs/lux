@@ -76,5 +76,14 @@ demos/
 /prfaq.xdv
 /prfaq.fls
 
-# ethos: shared machine-local zone (never track)
+# Punt Labs tools: personal scope and repository layout
+# (tool-enable-disable.md TED-20, python-layout.md PY-PLD-4, repo-layout.md)
+.punt-labs/**/local
+.punt-labs/**/local/**
+.punt-labs/**/*.local
+.punt-labs/**/*.local.*
 .punt-labs/local/
+.punt-labs/quarry/captures/
+.punt-labs/vox/ephemeral/
+CLAUDE.local.md
+.*.punt-import.lock
