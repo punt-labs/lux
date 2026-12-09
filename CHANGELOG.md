@@ -13,8 +13,10 @@
   action is `none` is refused as `rejected`, an unknown frame as `not_found`, a
   blank name as `invalid_request`, and an owner frame whose owner is busy as
   `provider_unavailable` (retryable). `owner_asked` means the request was handed
-  to the owner, not that the frame has ended yet; if the owner disconnects first,
-  the Hub removes the content and keeps the end owed. The name is your own name
+  to the owner, not that the frame has ended yet; if the owner disconnects while
+  the request is still pending, the Hub removes the content and keeps the end
+  owed only if that showing is still current (the owed end is in-memory and does
+  not survive a Hub restart). The name is your own name
   for a frame you showed, or the frame's Hub id.
 - Each terminal window is now an owned frame whose close button asks the terminal
   helper. Pressing x on a terminal window ends that terminal's shell, as `exit`

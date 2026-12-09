@@ -40,8 +40,9 @@ def frame_end(frame_id: str) -> FrameEndResult | OpError:
     ``list_frames`` shows it. The result's ``outcome`` is ``removed`` when the Hub
     removed the frame's scenes, or ``owner_asked`` when the end request was handed
     to the frame's owner: the owner then ends the content and clears its scenes,
-    so the frame may still be on screen when this returns. If the owner
-    disconnects first, the Hub removes the content and keeps the end owed.
+    so the frame may still be on screen when this returns. If the owner's
+    connection drops while the request is still pending, the Hub removes the
+    content and keeps the end owed only if that showing is still current.
 
     Refusals: ``invalid_request`` for a blank name, ``not_found`` for an unknown
     frame, ``rejected`` for a frame declared ``end_action: none`` or whose owner

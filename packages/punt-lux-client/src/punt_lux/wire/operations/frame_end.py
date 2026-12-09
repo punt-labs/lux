@@ -17,8 +17,11 @@ class FrameEndResult(BaseModel):
     ``removed`` means the Hub removed the frame's content (``hub_remove``).
     ``owner_asked`` means the end request was handed to the frame's owner over
     its listen leg (``owner``); the content stays until the owner clears its
-    scenes. If the owner disconnects before it answers, the Hub removes the
-    content and keeps the end owed to the owner, so the end is never lost.
+    scenes. If the owner's connection drops while the request is still pending,
+    the Hub removes the content and records an owed end for the owner, but only
+    if that showing is still current. The owed end is in-memory Hub state
+    delivered on the owner's next reconnect, not a durable retry; a Hub restart
+    loses it.
     ``frame_id`` is the Hub's id for the frame, whichever name the caller gave.
     """
 
