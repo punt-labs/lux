@@ -9374,3 +9374,90 @@ in `.pr_agent.toml`.
   needed. Unchanged for every other metric and for any value over the limit.
 - **DES-095** — RELIED ON. The facade remains the remedy for fan-out that
   approaches the limit.
+
+## DES-111: Scenes Cross to the Display as Per-Kind JSON, Never as Pickles
+
+**Status:** ACCEPTED — the target state is fixed by PL-566's done-when, so the
+code came first (workspace rule on settled targets). Protocol `0.6`.
+
+**Context.** Since the D21 two-tier dispatch, the Hub sent each scene element
+to the Display as a base64 pickle, and the Display rebuilt it with a restricted
+unpickler. A pickle is a program: whoever can write the Hub-to-Display stream
+chooses which callables the Display runs while it loads. The restriction was an
+allow-list over a format built to run code, and DES-090 puts that stream on the
+network. The pickle also made the Display depend on Hub class names, so every
+move of a class needed a remap and a Ready bump, and a second Display (the
+Rust port) could not read the wire at all.
+
+**Decision.**
+
+1. **One wire form per kind.** A scene's elements cross as the same JSON dict
+   an agent sends, written by the per-kind encoders and read by the per-kind
+   decoders built from `DEFAULT_ABC_REGISTRY`. The kind list is closed: an
+   unknown `kind`, a non-mapping entry and a field of the wrong type are each
+   refused by name. Nothing on the read path names a class or a callable.
+2. **Handlers stay on the Hub.** The scene carries `remote_handlers`,
+   `{element_id: {event_kind: count}}`, built from each element's non-empty
+   handler buckets. The Display decodes, clears any handler a decoder
+   installed, and installs `count` `HubHandlerStandIn`s per declared bucket;
+   the existing `wrap_handlers_for_remote` then folds them into a
+   `RemoteDispatchGroup`, so a click still sends one invocation per bucket. A
+   stand-in that runs unwrapped raises `ProgrammerError`. The table is checked:
+   a non-mapping, an unknown element id, an id two elements share, an event
+   kind the element does not fire, a count outside 1 to 256, and more than
+   65,536 handlers in one scene are refused. The scene cap keeps a small frame
+   from making the Display allocate millions of stand-in slots.
+3. **Images cross as bytes.** The Hub reads an image that names a file and
+   sends its bytes as `data`. It opens the path non-blocking and reads only a
+   regular file that starts like a PNG, JPEG, GIF, BMP, TIFF or WebP, at most
+   6 MiB per image and 9 MiB per scene, counting images an agent sent as
+   `data`. The format check keeps a path from shipping any other file (a key,
+   say) to the Display, where `inspect_scene` would show its bytes. A file it
+   cannot send crosses as empty data, so the Display shows the alt text, and
+   the Hub logs the path. The Display refuses any image that names a path, so
+   a Hub cannot make it open a local file. The texture cache refuses an image
+   past 7680 x 4320 pixels by its header, before converting it: PIL itself
+   only raises past twice its warning limit (about 179M pixels), and a small
+   PNG under that could still allocate hundreds of megabytes.
+4. **Caps.** The frame reader's existing limits apply before any decode: 16 MiB
+   per frame and the JSON nesting bound. The Hub's nesting cap on element
+   writes keeps every scene it sends within that bound.
+5. **The split pane survives.** `SplitPaneElement` encodes as a group with a
+   `split_ratio`; the registry's group decoder (`JsonSplitPaneGroupDecoder`)
+   rebuilds a split pane only for a rows group of exactly two children with a
+   ratio strictly between 0 and 1 and no tooltip.
+6. **A gate.** `tests/test_no_pickle_import.py` fails when any module under
+   `src/` or `packages/` imports `pickle`, `_pickle`, `cPickle`, `shelve`,
+   `dill`, `cloudpickle`, `jsonpickle`, `marshal` or `multiprocessing`,
+   statically or through `__import__` or `importlib.import_module`, or calls
+   `read_pickle` or passes `allow_pickle`.
+7. **Ready `0.6`.** A Display of another version is refused at the handshake.
+
+**Why `__reduce__` stays.** `Element.__reduce__` / `__setstate__`, the handler
+`__reduce__`s and `__getnewargs__` on the image sources serve `copy.deepcopy`
+in the Hub's scene snapshot and field realization. They no longer serve any
+wire, and nothing loads foreign bytes through them.
+
+**Alternatives rejected.**
+
+- *A tighter restricted unpickler.* It keeps a code-running format on a
+  network boundary and keeps the Display bound to Hub class names.
+- *Ship the handlers as data.* A handler is Hub code with Hub references; the
+  Display needs only to know which buckets to forward, which a count says.
+- *Send image paths and let the Display read them.* That lets a remote Hub
+  name any file on the Display's machine.
+
+**Impacts on other ADRs.**
+
+- **DES-003** — RESTORED. Hub-to-Display scenes are declarative JSON again.
+- **DES-090** — RELIED ON. The cross-host stream no longer carries code.
+- **DES-040** — EXTENDED. A composition's shared model stays on the Hub; the
+  Display gets the root as JSON.
+
+**Consequences.**
+
+- The Display holds no Hub handler, publish sink or model; every interaction
+  still reaches the Hub through the remote-dispatch wrap.
+- An agent may now send `split_ratio` on a group, under the same checks.
+- A Display built from the same per-kind JSON, such as the Rust port, can read
+  the Hub's scenes without Python.

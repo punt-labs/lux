@@ -584,12 +584,12 @@ behavior:
     react to a child being removed. Explicit element removal and component
     self-dismissal use \texttt{mark\_removed}; connection departure releases
     ownership without removing the element.
-  \item \textbf{Native serialization.}  \texttt{\_\_reduce\_\_} and
-    \texttt{\_\_setstate\_\_} let an element cross the Hub-to-Display
-    boundary.  Hub-only bookkeeping (the observer closures that reference
-    \texttt{HubDisplay}) is dropped on serialization; the Display is a
-    replica and does not need Hub observers.  Handlers survive so the
-    Display can wrap them for remote dispatch.
+  \item \textbf{Copying.}  \texttt{\_\_reduce\_\_} and
+    \texttt{\_\_setstate\_\_} let \texttt{copy.deepcopy} copy an element for
+    the Hub's scene snapshot.  Hub-only bookkeeping (the observer closures
+    that reference \texttt{HubDisplay}) starts fresh on the copy.  An element
+    never crosses to the Display this way: a scene crosses as per-kind JSON,
+    and the Display stands in for the Hub's handlers (DES-111).
 \end{itemize}
 
 \subsection{Two-Tier Handler Dispatch (D21)}
@@ -779,13 +779,19 @@ deleted in B7.  The \texttt{Element} union is assembled in
 \modpath{wire/model/elements/\_\_init\_\_.py}.
 
 \texttt{SplitPaneElement} (\modpath{wire/model/elements/split_pane.py}) is a
-\texttt{GroupElement} refinement whose JSON codec emits \texttt{kind="group"};
-it is not an additional wire kind.
+\texttt{GroupElement} refinement whose JSON codec emits \texttt{kind="group"}
+with a \texttt{split\_ratio}; it is not an additional wire kind.
 
-Every kind serializes two ways.  Its Level-1 form is a plain JSON dict
-through its per-kind codec; its wire form crossing the Hub-to-Display
-boundary is a base64-encoded pickled entry inside the \msg{SceneMessage}
-codec, which preserves the Hub-side handlers the Display re-wraps.
+Every kind has one wire form: the plain JSON dict its per-kind codec writes.
+An agent sends it to the Hub, and the Hub sends the same form to the Display
+inside the \msg{SceneMessage}, where the per-kind decoders of the closed kind
+list read it back.  The Hub's handlers never cross: the scene's
+\texttt{remote\_handlers} table carries how many each interactive bucket holds,
+and the Display installs that many stand-ins for its remote-dispatch wrap.  An
+image that names a file crosses as the file's bytes, read on the Hub; the
+Display refuses an image that names a path (DES-111).  A
+\texttt{SplitPaneElement} crosses as a group with a \texttt{split\_ratio},
+which the group decoder turns back into a split pane.
 
 \begin{longtable}{llp{6cm}}
 \toprule

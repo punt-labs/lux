@@ -2,8 +2,37 @@
 
 ## [Unreleased]
 
+### Security
+
+- The Display no longer unpickles anything a Hub sends. A scene's elements cross
+  as the same per-kind JSON an agent sends, and only the closed list of element
+  kinds decodes; an unknown kind, a wrong field type, an image that names a file
+  path and a malformed handler table are each refused, and the Display drops the
+  Hub that sent them. Before this, whoever could write the Hub-to-Display stream
+  could run code on the Display's machine (PL-566, DES-111).
+- The Hub's handlers stay on the Hub. A scene says how many handlers each
+  interactive element has, and the Display forwards each interaction to the Hub
+  as before. The Display refuses a table that names an id two elements share or
+  that declares more than 65,536 handlers in all.
+- An image that names a file is read on the Hub and sent as data, up to 6 MiB
+  per image and 9 MiB per scene, counting images an agent already sent as data.
+  Only a PNG, JPEG, GIF, BMP, TIFF or WebP file is sent, so a path cannot ship
+  any other file to the Display. A file it can't send shows the image's alt
+  text, and the Hub logs the path.
+- The Display refuses to decode an image larger than 7680 x 4320 pixels, and an
+  image past PIL's own decompression-bomb limit now shows as a failed image
+  instead of raising.
+- A test fails the build when any module under `src/` or `packages/` imports
+  `pickle` or a pickle-like library.
+- Protocol version is now `0.6`; the Hub refuses an older Display, so restart
+  `luxd-display` after upgrading (`lux service restart`).
+
 ### Added
 
+- A split pane keeps its split across the Hub-to-Display wire: it crosses as a
+  `group` with a `split_ratio`, which agents may also send. A `split_ratio`
+  needs layout `rows`, exactly two children, a ratio between 0 and 1 and no
+  tooltip.
 - `lux frame end <frame>` ends a frame exactly as its close button does, from four
   doors: the `lux frame end` command, the `frame_end` MCP tool,
   `POST /display/frames/{frame_id}/end` and `client.frame.end(frame_id)`. A frame

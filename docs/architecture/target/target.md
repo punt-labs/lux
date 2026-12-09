@@ -295,11 +295,11 @@ Where things live:
   `service.display_paths`, not kernel.
 - The Hub lives in `punt_lux.hub`. Shared patch parsing and validation errors
   live in `wire.model.patch_batch` and `wire.model.write_errors`, so the shared
-  request model has no Hub dependency. Published element handlers carry
-  `HubPublishSink` across the Hub-to-Display pickle boundary; the Display's
-  unpickler remaps the legacy `domain.hub` and `protocol.pty` names, and the
-  Ready handshake refuses a Display that still uses the old Hub namespace
-  before any scene is sent, with an actionable restart error.
+  request model has no Hub dependency. Published element handlers and their
+  `HubPublishSink` stay on the Hub: a scene crosses to the Display as per-kind
+  JSON with a count of each bucket's handlers (DES-111), and the Ready
+  handshake refuses a Display of another protocol version before any scene is
+  sent, with an actionable restart error.
 - The SDK lives in `punt_lux.client`: WebSocket access, the HTTP transport
   contract and values, identity headers, and CLI identity resolution.
   `client/rest_transport.py` owns the public transport contract;
@@ -338,7 +338,7 @@ Where things live:
 - No old-path alias modules exist. Only `__init__.py` and `__main__.py` sit at
   the package root of the layers that have them.
 
-The Ready handshake and the Hub-to-Display pickles carry only wire values and
+The Ready handshake and the Hub-to-Display scenes carry only wire values and
 primitives, so a move of an implementation class does not change the Ready
 version. Importing `punt_lux`, `punt_lux.client` or `punt_lux.service` loads
 no Hub, commands, operations facade, Display or PTY module; fresh-interpreter
