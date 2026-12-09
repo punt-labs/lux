@@ -15,12 +15,11 @@ handlers carry the two halves:
   handler instead: a real Hub-side handler that publishes ``payload`` to
   ``topic`` through the production ``HubPublishSink`` → ``hub.publish``.
 
-Both are serializable classes (not closures) because the Hub's
-authoritative element tree crosses the wire to build the Display replica;
-the handler chain must survive native pickling, exactly like the shipped
-``_PublishWrappedHandler`` and ``HubPublishSink``. On the replica the
-pickled copy never fires — it is folded into a ``RemoteDispatchGroup``
-that only sends.
+Both are copyable classes (not closures), exactly like the shipped
+``_PublishWrappedHandler`` and ``HubPublishSink``, because the Hub's scene
+snapshot deep-copies its elements. The handlers never cross to the Display:
+the replica holds stand-ins folded into a ``RemoteDispatchGroup`` that only
+sends (DES-111).
 """
 
 from __future__ import annotations

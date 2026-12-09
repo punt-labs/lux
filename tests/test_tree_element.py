@@ -388,10 +388,10 @@ class TestShowGatesOnSelectionValidation:
 
 
 class TestLevel2WireRoundtrip:
-    def test_tree_crosses_as_pickled_entry(self) -> None:
+    def test_tree_crosses_as_json_entry(self) -> None:
         wire = message_to_dict(SceneMessage(id="s1", elements=[_tree()], frame_id="s1"))
         entry = wire["elements"][0]
-        assert "_pickled" in entry, "ABC tree must use native pickle wire"
+        assert entry["kind"] == "tree", "ABC tree must cross as per-kind JSON"
         restored = message_from_dict(wire)
         assert isinstance(restored, SceneMessage)
         r = restored.elements[0]

@@ -292,12 +292,12 @@ class TestShowRejectsInvalidModal:
 
 
 class TestLevel2WireRoundtrip:
-    def test_modal_crosses_as_pickled_entry_with_children(self) -> None:
+    def test_modal_crosses_as_json_entry_with_children(self) -> None:
         modal = _decode(_abc_modal(open=True).to_dict())
         assert isinstance(modal, ModalElement)
         wire = message_to_dict(SceneMessage(id="s1", elements=[modal], frame_id="s1"))
         entry = wire["elements"][0]
-        assert "_pickled" in entry, "ABC modal must use native pickle wire"
+        assert entry["kind"] == "modal", "ABC modal must cross as per-kind JSON"
         restored = message_from_dict(wire)
         assert isinstance(restored, SceneMessage)
         r_modal = restored.elements[0]

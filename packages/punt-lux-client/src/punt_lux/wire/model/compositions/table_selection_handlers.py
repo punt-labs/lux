@@ -2,7 +2,7 @@
 
 ``DetailBindingHandler`` patches a sibling detail element from a gesture's anchor
 row (the last-interacted row, Decision 2). It runs only on the Hub and is
-serializable for the pickled scene blob. The full-selection merge is not a
+copyable for the Hub's scene snapshot. The full-selection merge is not a
 handler here: ``FilteredTableModel`` observes the table's selection writes
 directly, so a gesture *and* an agent ``apply_patch`` both fold into its full
 selection through one path.

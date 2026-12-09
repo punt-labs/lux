@@ -1,10 +1,8 @@
-"""Beads sends wire data; no product class is needed by the Display unpickler."""
+"""Beads sends wire data; the Display decodes its scene without product code."""
 
 from __future__ import annotations
 
-import base64
 import json
-import pickle
 import subprocess
 import sys
 from typing import cast
@@ -29,21 +27,17 @@ def test_beads_scene_decodes_with_both_beads_package_paths_blocked(state: str) -
         if state == "error"
         else BeadsRows.of([ISSUE] if state == "populated" else [])
     )
-    request = BeadsBoard.for_project("pickle").request(result)
-    assert b"punt_lux.beads" not in pickle.dumps(request, protocol=0)
+    request = BeadsBoard.for_project("wire").request(result)
     if isinstance(request, RenderTableRequest):
         elements = cast("list[Element]", TableComposition.build(request.to_spec()))
     else:
         factory = hub_element_factory(ConnectionId("beads-wire"))
         elements = [factory.element_from_dict(raw) for raw in request.elements]
-    scene = SceneMessage(
-        id=request.scene_id, frame_id="beads-pickle", elements=elements
-    )
+    scene = SceneMessage(id=request.scene_id, frame_id="beads-wire", elements=elements)
     payload = scene.to_dict()
-    for entry in payload["elements"]:
-        raw = base64.b64decode(entry["_pickled"])
-        assert b"punt_lux.beads" not in raw
-        assert b"punt_lux.applets" not in raw
+    wire = json.dumps(payload)
+    assert "punt_lux.beads" not in wire
+    assert "punt_lux.applets" not in wire
     code = """
 import importlib.abc
 import json

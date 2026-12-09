@@ -69,11 +69,11 @@ class ModalModel:
         return self
 
     def __reduce__(self) -> tuple[object, ...]:
-        """Support native serialization for Hub-to-Display transport."""
+        """Support ``copy.deepcopy`` of the Hub's elements (scene snapshot)."""
         return (object.__new__, (type(self),), self.__dict__.copy())
 
     def __setstate__(self, state: dict[str, object]) -> None:
-        """Restore instance state after native deserialization."""
+        """Restore instance state after ``copy.deepcopy``."""
         for key, value in state.items():
             object.__setattr__(self, key, value)
 

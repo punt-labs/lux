@@ -71,7 +71,7 @@ class HubPublishSink:
             )
 
     def __reduce__(self) -> tuple[object, ...]:
-        """Support native serialization for Hub-to-Display transport."""
+        """Support ``copy.deepcopy`` of the Hub's elements (scene snapshot)."""
         return (HubPublishSink, (self._connection_id,))
 
 

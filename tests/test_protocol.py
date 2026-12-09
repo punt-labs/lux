@@ -337,7 +337,7 @@ class TestMessages:
 
     def test_ready_message(self):
         msg = ReadyMessage()
-        assert msg.version == "0.5"
+        assert msg.version == "0.6"
         assert msg.capabilities == []
 
     def test_ack_message(self):
@@ -646,16 +646,9 @@ class TestSerialization:
         assert restored.elements == []
 
     def test_scene_decode_rejects_a_non_dict_element_entry(self):
-        # Each entry must be a dict — a bare string decodes to a named error, not a
-        # raw TypeError from probing "_pickled" in a non-dict.
-        with pytest.raises(ValueError, match="scene element must be a dict"):
+        # Each entry must be a mapping — a bare string decodes to a named error.
+        with pytest.raises(TypeError, match="element wire must be a mapping"):
             SceneMessage.from_dict({"id": "s1", "frame_id": "s1", "elements": ["oops"]})
-
-    def test_scene_decode_rejects_a_non_str_pickled_entry(self):
-        with pytest.raises(ValueError, match="scene element _pickled must be a str"):
-            SceneMessage.from_dict(
-                {"id": "s1", "frame_id": "s1", "elements": [{"_pickled": 123}]}
-            )
 
     def test_scene_decode_rejects_a_missing_id(self):
         # A required str field decodes to a named error, not a bare KeyError.
@@ -666,27 +659,23 @@ class TestSerialization:
         with pytest.raises(ValueError, match="scene field 'frame_id' must be a str"):
             SceneMessage.from_dict({"id": "s1", "elements": []})
 
-    def test_scene_decode_rejects_truncated_base64_pickle(self):
-        # A corrupt pickle payload must not escape as binascii/EOF/UnpicklingError
-        # (the display's reader only catches ValueError/KeyError/TypeError).
-        with pytest.raises(ValueError, match="_pickled is not decodable"):
-            self._decode_pickled("!!!not base64!!!")
-
-    def test_scene_decode_rejects_valid_base64_truncated_pickle(self):
-        truncated = base64.b64encode(pickle.dumps([1, 2, 3])[:5]).decode("ascii")
-        with pytest.raises(ValueError, match="_pickled is not decodable"):
-            self._decode_pickled(truncated)
-
-    def test_scene_decode_rejects_garbage_pickle_bytes(self):
-        garbage = base64.b64encode(b"not a pickled element").decode("ascii")
-        with pytest.raises(ValueError, match="_pickled is not decodable"):
-            self._decode_pickled(garbage)
-
-    @staticmethod
-    def _decode_pickled(payload: str) -> None:
-        SceneMessage.from_dict(
-            {"id": "s1", "frame_id": "s1", "elements": [{"_pickled": payload}]}
-        )
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            123,
+            "!!!not base64!!!",
+            base64.b64encode(pickle.dumps([1, 2, 3])[:5]).decode("ascii"),
+            base64.b64encode(b"not a pickled element").decode("ascii"),
+            base64.b64encode(pickle.dumps([1, 2, 3])).decode("ascii"),
+        ],
+    )
+    def test_scene_decode_refuses_a_pickled_entry_by_name(self, payload: object):
+        # Scenes cross as per-kind JSON (DES-111); the old pickle entry is an
+        # element without a kind, refused before its payload is ever read.
+        with pytest.raises(ValueError, match="missing or invalid 'kind'"):
+            SceneMessage.from_dict(
+                {"id": "s1", "frame_id": "s1", "elements": [{"_pickled": payload}]}
+            )
 
     def test_connect_message_roundtrip(self):
         original = ConnectMessage(
@@ -807,10 +796,10 @@ class TestSerialization:
         d = message_to_dict(msg)
         assert d == {"type": "my_type"}
 
-    def test_scene_element_without_pickle_raises(self):
-        # Every scene element crosses as a base64 ``_pickled`` entry; a plain
-        # wire dict is a malformed scene, rejected by name at decode.
-        with pytest.raises(ValueError, match="must carry a '_pickled' entry"):
+    def test_scene_element_of_an_unknown_kind_raises(self):
+        # Scene elements decode only through the closed kind list; a kind
+        # outside it is a malformed scene, rejected by name at decode.
+        with pytest.raises(ValueError, match="no decoder for kind='bogus'"):
             message_from_dict(
                 {
                     "type": "scene",
@@ -828,8 +817,8 @@ class TestSerialization:
         e = ButtonElement(id="b1", label="X", disabled=True)
         scene = SceneMessage(id="s1", elements=[e], frame_id="s1")
         d = message_to_dict(scene)
-        # ABC elements use native serialization — roundtrip preserves fields
-        assert "_pickled" in d["elements"][0]
+        # ABC elements cross as per-kind JSON — the wire carries the field
+        assert d["elements"][0]["disabled"] is True
         restored = message_from_dict(d)
         assert isinstance(restored, SceneMessage)
         btn = restored.elements[0]
@@ -840,7 +829,7 @@ class TestSerialization:
         e = ButtonElement(id="b1", label="X", disabled=False)
         scene = SceneMessage(id="s1", elements=[e], frame_id="s1")
         d = message_to_dict(scene)
-        # ABC elements use native serialization — roundtrip preserves fields
+        # ABC elements cross as per-kind JSON — roundtrip preserves fields
         restored = message_from_dict(d)
         assert isinstance(restored, SceneMessage)
         btn = restored.elements[0]
@@ -859,12 +848,12 @@ class TestSerialization:
         assert elem.format == "%.1f"
 
     def test_slider_integer_flag_roundtrip(self):
-        # ABC slider crosses as a pickled entry, so assert the flag via the
-        # restored element, not the wire dict; the Level-1 JSON shape carries it.
+        # The slider crosses as its per-kind JSON, so the flag is on the wire.
         e = SliderElement(id="sl2", label="N", integer=True)
-        assert e.to_dict()["integer"] is True
         scene = SceneMessage(id="s1", elements=[e], frame_id="s1")
-        restored = message_from_dict(message_to_dict(scene))
+        wire = message_to_dict(scene)
+        assert wire["elements"][0]["integer"] is True
+        restored = message_from_dict(wire)
         assert isinstance(restored, SceneMessage)
         assert isinstance(restored.elements[0], SliderElement)
         assert restored.elements[0].integer is True
@@ -1103,7 +1092,7 @@ class TestSerialization:
         e = TextElement(id="t1", content="hover me", tooltip="help")
         scene = SceneMessage(id="s1", elements=[e], frame_id="s1")
         d = message_to_dict(scene)
-        # ABC elements use native serialization — roundtrip preserves fields
+        # ABC elements cross as per-kind JSON — roundtrip preserves fields
         restored = message_from_dict(d)
         assert isinstance(restored, SceneMessage)
         txt = restored.elements[0]
@@ -1114,7 +1103,7 @@ class TestSerialization:
         e = TextElement(id="t1", content="no tip")
         scene = SceneMessage(id="s1", elements=[e], frame_id="s1")
         d = message_to_dict(scene)
-        # ABC elements use native serialization — roundtrip preserves fields
+        # ABC elements cross as per-kind JSON — roundtrip preserves fields
         restored = message_from_dict(d)
         assert isinstance(restored, SceneMessage)
         txt = restored.elements[0]

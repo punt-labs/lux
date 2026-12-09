@@ -20,7 +20,7 @@ from punt_lux.wire.model.ids import ElementId
 from punt_lux.wire.model.interaction_errors import WrongKindError
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
     from punt_lux.wire.model.element_abc import Element
     from punt_lux.wire.model.event_kinds import EventKind
@@ -127,6 +127,54 @@ class EventHandlerHost:
             )
             for event_type, handlers in self._handlers.items()
         }
+
+    def remote_handler_counts(self) -> dict[str, int]:
+        """Return how many handlers each non-empty interactive bucket holds.
+
+        Keyed by the wire ``event_kind`` of this element's own
+        ``_remote_dispatch_specs``; an empty bucket is left out. The Hub sends
+        this with a scene so the Display can wrap the same buckets for remote
+        dispatch without the handlers themselves crossing (DES-111).
+        """
+        counts: dict[str, int] = {}
+        for spec in self._remote_dispatch_specs():
+            count = self.handler_count(spec.event_type)
+            if count:
+                counts[spec.event_kind] = count
+        return counts
+
+    def stand_in_for_hub_handlers(self, counts: Mapping[str, int]) -> None:
+        """Drop every local handler and stand in for the Hub's declared buckets.
+
+        The Display never runs a handler: it only sends an interaction to the
+        Hub. So whatever the decoder installed here is dropped, and each declared
+        bucket gets ``count`` :class:`HubHandlerStandIn` entries for
+        ``wrap_handlers_for_remote`` to group. An event kind this element does
+        not fire is refused by name before anything changes.
+        """
+        from punt_lux.wire.model.handlers.hub_stand_in import HubHandlerStandIn
+
+        specs = self._fired_specs(counts)
+        self._handlers.clear()
+        for kind, count in counts.items():
+            spec = specs[kind]
+            stand_in = HubHandlerStandIn(element_id=self.id, event_kind=spec.event_kind)
+            bucket = self._handlers.setdefault(spec.event_type, [])
+            bucket.extend([cast("Handler[Event]", stand_in)] * count)
+
+    def _fired_specs(self, counts: Mapping[str, int]) -> dict[str, RemoteDispatchSpec]:
+        """Return this element's specs by event kind, refusing a kind it never fires."""
+        specs: dict[str, RemoteDispatchSpec] = {
+            spec.event_kind: spec for spec in self._remote_dispatch_specs()
+        }
+        unfired = [kind for kind in counts if kind not in specs]
+        if unfired:
+            msg = (
+                f"element {self.id!r} does not fire {unfired[0]!r} "
+                f"(it fires: {self._interactive_kinds_summary()})"
+            )
+            raise ValueError(msg)
+        return specs
 
     @trace
     def wrap_handlers_for_remote(

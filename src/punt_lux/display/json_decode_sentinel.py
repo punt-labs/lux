@@ -22,11 +22,11 @@ _OWNER: Final = "RenderLoop._luxd_factory"
 class JsonDecodeSentinel:
     """Bind a decoder that fails loud to the shared container-dispatch target.
 
-    Inbound scenes cross as pickles, so the Display never JSON-decodes a tree and
-    this is not on the scene path; it is the sentinel for any JSON element decode
-    here. The Display may not own business publish, so a container decoded through
-    it fails loud (``RaisingRendererFactory`` + ``RaisingPublishSink``) rather than
-    running locally.
+    Inbound scenes decode through the scene codec's own factory (DES-111), so
+    this is not on the scene path; it is the sentinel for any other JSON element
+    decode here. The Display may not own business publish, so a container
+    decoded through it fails loud (``RaisingRendererFactory`` +
+    ``RaisingPublishSink``) rather than running locally.
     """
 
     __slots__ = ()

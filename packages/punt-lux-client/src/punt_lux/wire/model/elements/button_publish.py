@@ -133,7 +133,7 @@ class ButtonPublish:
         return "publish topic must be a non-empty string"
 
     def __reduce__(self) -> tuple[object, ...]:
-        """Support native serialization for Hub-to-Display transport."""
+        """Support ``copy.deepcopy`` of the Hub's elements (scene snapshot)."""
         return (ButtonPublish, (self._topic, self._payload_copy()))
 
     def __eq__(self, other: object) -> bool:
@@ -175,5 +175,5 @@ class PublishOnClick:
             declaration.publish_to(self._sink)
 
     def __reduce__(self) -> tuple[object, ...]:
-        """Support native serialization for Hub-to-Display transport."""
+        """Support ``copy.deepcopy`` of the Hub's elements (scene snapshot)."""
         return (PublishOnClick, (self._sink, self._button))

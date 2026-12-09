@@ -98,7 +98,11 @@ def _ipv6_loopback_available() -> bool:
     """Return whether ``::1`` can be bound -- CI runners without IPv6 skip."""
     if not socket.has_ipv6:
         return False
-    probe = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+    # A kernel built without IPv6 refuses the socket itself, not just the bind.
+    try:
+        probe = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+    except OSError:
+        return False
     try:
         probe.bind(("::1", 0))
     except OSError:

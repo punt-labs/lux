@@ -9,6 +9,7 @@ drive the real Hub/Display boundary — never a stub.
 
 from __future__ import annotations
 
+import base64
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -180,20 +181,28 @@ class TestSelfValidation:
         )
 
 
-# -- Level 2: pickle scene wire ---------------------------------------------
+# -- Level 2: JSON scene wire -----------------------------------------------
 
 
 class TestLevel2WireRoundtrip:
-    def test_image_crosses_as_pickled_entry(self) -> None:
-        image = ImageElement(id="i1", path="/a.png", alt="cat", tooltip="hover")
+    def test_image_crosses_as_json_entry_with_its_file_sent_as_data(
+        self, tmp_path: Path
+    ) -> None:
+        picture = tmp_path / "a.png"
+        picture.write_bytes(b"\x89PNG\r\n\x1a\n fake bytes")
+        image = ImageElement(id="i1", path=str(picture), alt="cat", tooltip="hover")
         wire = message_to_dict(SceneMessage(id="s1", elements=[image], frame_id="s1"))
         entry = wire["elements"][0]
-        assert "_pickled" in entry, "ABC image must use native pickle wire"
+        assert entry["kind"] == "image", "ABC image must cross as per-kind JSON"
+        assert "path" not in entry
         restored = message_from_dict(wire)
         assert isinstance(restored, SceneMessage)
         r = restored.elements[0]
         assert isinstance(r, ImageElement)
-        assert r.path == "/a.png"
+        assert r.path is None
+        assert r.data == base64.b64encode(b"\x89PNG\r\n\x1a\n fake bytes").decode(
+            "ascii"
+        )
         assert r.alt == "cat"
         assert r.tooltip == "hover"
 

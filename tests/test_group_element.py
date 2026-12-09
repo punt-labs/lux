@@ -135,6 +135,20 @@ class TestPagedRejection:
         with pytest.raises(ValueError, match="unknown layout 'paged'"):
             GroupElement.from_dict(wire)
 
+    def test_from_dict_names_the_registry_for_a_split(self) -> None:
+        """A plain group decode refuses a split_ratio and names the registry."""
+        wire = {
+            "kind": "group",
+            "id": "g",
+            "split_ratio": 0.4,
+            "children": [
+                {"kind": "text", "id": "a", "content": "x"},
+                {"kind": "text", "id": "b", "content": "y"},
+            ],
+        }
+        with pytest.raises(ValueError, match="decode it through the element registry"):
+            GroupElement.from_dict(wire)
+
     def test_factory_rejects_paged_layout(self) -> None:
         """The tier factory rejects a paged group, never silently coercing it."""
         wire = {"kind": "group", "id": "g", "layout": "paged", "children": []}
@@ -229,11 +243,11 @@ class TestChildDecodeBoundary:
 
 
 class TestLevel2WireRoundtrip:
-    def test_group_crosses_as_pickled_entry_with_children(self) -> None:
+    def test_group_crosses_as_json_entry_with_children(self) -> None:
         group = _stack_group("rows")
         wire = message_to_dict(SceneMessage(id="s1", elements=[group], frame_id="s1"))
         entry = wire["elements"][0]
-        assert "_pickled" in entry, "ABC group must use native pickle wire"
+        assert entry["kind"] == "group", "ABC group must cross as per-kind JSON"
         restored = message_from_dict(wire)
         assert isinstance(restored, SceneMessage)
         r_group = restored.elements[0]

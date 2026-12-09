@@ -5,7 +5,7 @@ Each is an extra ``ValueChanged`` handler on the composition's search
 On the Hub the handler drives ``FilteredTableModel`` to recompute the visible
 rows and re-project the selection; on the Display ``wrap_handlers_for_remote``
 folds it into the remote-dispatch group, so it runs only on the authoritative
-Hub copy. Both are serializable so they travel in the pickled scene blob.
+Hub copy. Both are copyable for the Hub's scene snapshot.
 """
 
 from __future__ import annotations

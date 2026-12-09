@@ -2,8 +2,8 @@
 
 The typed ``publish`` attribute rides beside the button's existing on-click
 handler path. These tests cover the four surfaces the migration gate cares
-about: the JSON codec roundtrip (Level 1), the native-pickle scene wire (Level
-2), self-validation (DES-039), and the Hub-side fire that fans the declared
+about: the JSON codec roundtrip (Level 1), the JSON scene wire (Level 2),
+self-validation (DES-039), and the Hub-side fire that fans the declared
 topic out through a real ``PublishSink`` — composed with an ordinary click
 handler, never replacing it.
 """
@@ -11,7 +11,7 @@ handler, never replacing it.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import ClassVar, cast
+from typing import cast
 
 import pytest
 
@@ -22,6 +22,7 @@ from punt_lux.wire.model.elements.button_publish import ButtonPublish
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 from punt_lux.wire.model.interaction import ButtonClicked
 from punt_lux.wire.model.messages import message_from_dict, message_to_dict
+from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInvocation
 from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
 
 
@@ -37,22 +38,8 @@ class _RecordingSink:
         self.calls.append((topic, dict(payload)))
 
 
-class _ClassRecordingSink:
-    """A ``PublishSink`` whose record survives the wire — the class holds it.
-
-    An instance crossing the scene wire is copied, so a per-instance list would
-    leave the restored sink writing where no test can read. The class attribute
-    is not part of the copied state, so both sides append to this one list.
-    """
-
-    calls: ClassVar[list[tuple[str, dict[str, object]]]] = []
-
-    def __call__(self, topic: str, payload: Mapping[str, object]) -> None:
-        type(self).calls.append((topic, dict(payload)))
-
-
 def _noop_emit(_msg: object) -> None:
-    """Sentinel emit channel — a module-level function so decoded elements pickle."""
+    """Sentinel emit channel — a module-level function, copyable with the element."""
 
 
 def _click(element_id: str) -> ButtonClicked:
@@ -87,10 +74,10 @@ def test_button_publish_empty_payload_roundtrips_to_empty_mapping() -> None:
     assert restored.publish == ButtonPublish("music.stop", {})
 
 
-# -- Level 2: native-pickle scene wire --------------------------------------
+# -- Level 2: JSON scene wire -----------------------------------------------
 
 
-def test_button_publish_survives_the_scene_pickle_wire() -> None:
+def test_button_publish_survives_the_scene_json_wire() -> None:
     button = ButtonElement(id="play", publish=ButtonPublish("music.play", {"x": 1}))
     wire = message_to_dict(SceneMessage(id="s1", elements=[button], frame_id="s1"))
     restored = message_from_dict(wire)
@@ -100,23 +87,28 @@ def test_button_publish_survives_the_scene_pickle_wire() -> None:
     assert element.publish == ButtonPublish("music.play", {"x": 1})
 
 
-def test_a_publish_decorator_still_publishes_after_the_scene_wire() -> None:
-    # The Hub's tree crosses to the Display as a pickled scene message, and the
-    # decorator the wrapped handler delegates to rides along inside it. Fire the
-    # restored element and the publish must still land, carrying the event.
-    _ClassRecordingSink.calls.clear()
-    button = _hub_decode(
-        cast("_RecordingSink", _ClassRecordingSink()),
-        {"kind": "button", "id": "b", "publish": ["topic.a"]},
-    )
+def test_a_publish_decorator_stays_on_the_hub_across_the_scene_wire() -> None:
+    # The Hub's handlers never cross (DES-111): the scene names how many the
+    # click bucket holds, the Display's copy forwards a click to the Hub, and
+    # only the Hub's copy publishes.
+    sink = _RecordingSink()
+    button = _hub_decode(sink, {"kind": "button", "id": "b", "publish": ["topic.a"]})
     wire = message_to_dict(SceneMessage(id="s1", elements=[button], frame_id="s1"))
+    assert wire["remote_handlers"] == {"b": {"button_clicked": 1}}
     restored = message_from_dict(wire)
     assert isinstance(restored, SceneMessage)
     element = restored.elements[0]
     assert isinstance(element, ButtonElement)
+    sent: list[RemoteEventHandlerInvocation] = []
+    element.wrap_handlers_for_remote(sent.append)
     event = _click("b")
+
     element.fire(event)
-    assert _ClassRecordingSink.calls == [("topic.a", dict(event.to_payload()))]
+    assert sink.calls == []
+    assert [invocation.event_kind for invocation in sent] == ["button_clicked"]
+
+    button.fire(event)
+    assert sink.calls == [("topic.a", dict(event.to_payload()))]
 
 
 # -- Self-validation (DES-039) ----------------------------------------------
@@ -248,19 +240,20 @@ def test_clearing_the_publish_declaration_stops_the_click_publishing() -> None:
     assert sink.calls == []
 
 
-def test_a_patched_publish_topic_survives_the_scene_pickle_wire() -> None:
-    _ClassRecordingSink.calls.clear()
+def test_a_patched_publish_topic_crosses_the_scene_json_wire() -> None:
+    sink = _RecordingSink()
     button = _hub_decode(
-        cast("_RecordingSink", _ClassRecordingSink()),
-        {"kind": "button", "id": "pause", "publish": {"topic": "music.resume"}},
+        sink, {"kind": "button", "id": "pause", "publish": {"topic": "music.resume"}}
     )
     button.apply_patch({"publish": {"topic": "music.pause"}})
     wire = message_to_dict(SceneMessage(id="s1", elements=[button], frame_id="s1"))
     restored = message_from_dict(wire)
     assert isinstance(restored, SceneMessage)
     element = restored.elements[0]
-    element.fire(_click("pause"))
-    assert _ClassRecordingSink.calls == [("music.pause", {})]
+    assert isinstance(element, ButtonElement)
+    assert element.publish == ButtonPublish("music.pause", {})
+    button.fire(_click("pause"))
+    assert sink.calls == [("music.pause", {})]
 
 
 def test_list_publish_sugar_fans_the_click_event_to_every_topic() -> None:

@@ -426,12 +426,14 @@ class TestPatchPath:
 
 
 class TestLevel2WireRoundtrip:
-    def test_crosses_as_pickled_entry(self) -> None:
+    def test_crosses_as_json_entry(self) -> None:
         elem = _decode(InputNumberElement(id="in", label="N", value=7.0).to_dict())
         assert isinstance(elem, InputNumberElement)
         wire = message_to_dict(SceneMessage(id="s1", elements=[elem], frame_id="s1"))
         entry = wire["elements"][0]
-        assert "_pickled" in entry, "ABC input_number must use native pickle wire"
+        assert entry["kind"] == "input_number", (
+            "ABC input_number must cross as per-kind JSON"
+        )
         restored = message_from_dict(wire)
         assert isinstance(restored, SceneMessage)
         r_elem = restored.elements[0]

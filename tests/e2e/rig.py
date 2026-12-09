@@ -101,7 +101,7 @@ class InProcessLoop:
 
         Mirrors ``RenderLoop._handle_scene`` minus the socket ack: the
         authoritative roots cross the real ``SceneMessage`` wire codec
-        (each ABC element as a pickled entry) to produce a separate replica
+        (each ABC element as its per-kind JSON) to produce a separate replica
         graph, whose handlers are re-wrapped for remote dispatch through the
         Display's ``_emit_event``.
         """

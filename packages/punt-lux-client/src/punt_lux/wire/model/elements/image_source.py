@@ -80,12 +80,11 @@ class PathImage:
         return self
 
     def __getnewargs__(self) -> tuple[str]:
-        """Return the ``__new__`` args so the pickle wire can reconstruct it.
+        """Return the ``__new__`` args so ``copy.deepcopy`` can rebuild it.
 
         A slotted class with a required positional ``__new__`` arg cannot be
-        rebuilt by the default ``cls.__new__(cls)`` — an ImageElement crosses
-        the Hub→Display boundary as a pickled tree, and its source is part of
-        that pickled state.
+        rebuilt by the default ``cls.__new__(cls)``, and the Hub's scene
+        snapshot deep-copies ImageElements with their source.
         """
         return (self._path,)
 
@@ -121,12 +120,11 @@ class DataImage:
         return self
 
     def __getnewargs__(self) -> tuple[str]:
-        """Return the ``__new__`` args so the pickle wire can reconstruct it.
+        """Return the ``__new__`` args so ``copy.deepcopy`` can rebuild it.
 
         A slotted class with a required positional ``__new__`` arg cannot be
-        rebuilt by the default ``cls.__new__(cls)`` — an ImageElement crosses
-        the Hub→Display boundary as a pickled tree, and its source is part of
-        that pickled state.
+        rebuilt by the default ``cls.__new__(cls)``, and the Hub's scene
+        snapshot deep-copies ImageElements with their source.
         """
         return (self._data,)
 

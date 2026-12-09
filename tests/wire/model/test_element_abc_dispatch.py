@@ -377,9 +377,9 @@ def test_wrap_handlers_for_remote_is_idempotent_for_checkbox_bucket() -> None:
     assert len(sent) == 1
 
 
-def test_checkbox_handler_survives_serialization_roundtrip() -> None:
-    """The shared ApplyPatchOnChange survives native serialization."""
-    import pickle
+def test_checkbox_handler_survives_a_deepcopy() -> None:
+    """The shared ApplyPatchOnChange survives the Hub's scene-snapshot copy."""
+    import copy
 
     from punt_lux.wire.model.elements.checkbox_codec import JsonCheckboxDecoder
     from punt_lux.wire.model.elements.value_change_handlers import (
@@ -399,8 +399,7 @@ def test_checkbox_handler_survives_serialization_roundtrip() -> None:
     elem = decoder.decode({"kind": "checkbox", "id": "cb1", "label": "Test"})
     assert elem.handler_count(ValueChanged) == 1
 
-    data = pickle.dumps(elem)
-    restored = pickle.loads(data)  # noqa: S301 — trusted test data
+    restored = copy.deepcopy(elem)
     assert restored.handler_count(ValueChanged) == 1
 
     sent: list[RemoteEventHandlerInvocation] = []

@@ -2,9 +2,9 @@
 
 Two real boundaries, no stubs:
 
-- The native-pickle scene wire (``wire/model/messages/scene.py`` —
+- The per-kind JSON scene wire (``wire/model/messages/scene_codec.py`` —
   ``SceneMessage.to_dict`` / ``SceneMessage.from_dict``): build ->
-  ``message_to_dict`` -> assert ``_pickled`` ->
+  ``message_to_dict`` -> assert the entry is the element's JSON ->
   ``message_from_dict`` -> compare-equal, for all four kinds including a dialog
   (which previously had no scene roundtrip) and a dialog with a child.
 
@@ -36,19 +36,19 @@ from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInv
 from punt_lux.wire.model.messages.wire_vocabulary import DISPLAY_VOCABULARY
 from tests.hub_harness import IsolatedHub
 
-# -- native-pickle scene roundtrip for all four exemplars -------------------
+# -- JSON scene roundtrip for all four exemplars ----------------------------
 
 
 def _roundtrip(element: Element) -> Element:
     """Ship ``element`` through the real scene wire and return the restored one."""
     wire = message_to_dict(SceneMessage(id="s1", elements=[element], frame_id="s1"))
-    assert "_pickled" in wire["elements"][0], "ABC element must use native pickle wire"
+    assert wire["elements"][0] == element.to_dict(), "ABC element must cross as JSON"
     restored = message_from_dict(wire)
     assert isinstance(restored, SceneMessage)
     return restored.elements[0]
 
 
-def test_text_native_wire_roundtrip() -> None:
+def test_text_json_wire_roundtrip() -> None:
     restored = _roundtrip(
         TextElement(id="t1", content="hi", style="heading", tooltip="tip", color="#F00")
     )
@@ -59,7 +59,7 @@ def test_text_native_wire_roundtrip() -> None:
     assert restored.color == "#F00"
 
 
-def test_button_native_wire_roundtrip() -> None:
+def test_button_json_wire_roundtrip() -> None:
     restored = _roundtrip(
         ButtonElement(
             id="b1",
@@ -78,7 +78,7 @@ def test_button_native_wire_roundtrip() -> None:
     assert restored.tooltip == "tip"
 
 
-def test_checkbox_native_wire_roundtrip() -> None:
+def test_checkbox_json_wire_roundtrip() -> None:
     restored = _roundtrip(
         CheckboxElement(id="c1", label="Bold", value=True, tooltip="tip")
     )
@@ -88,7 +88,7 @@ def test_checkbox_native_wire_roundtrip() -> None:
     assert restored.tooltip == "tip"
 
 
-def test_dialog_native_wire_roundtrip() -> None:
+def test_dialog_json_wire_roundtrip() -> None:
     """Dialog scene roundtrip — the exemplar that previously had none."""
     restored = _roundtrip(DialogElement(id="d1", title="Confirm", tooltip="sure?"))
     assert isinstance(restored, DialogElement)
@@ -97,8 +97,8 @@ def test_dialog_native_wire_roundtrip() -> None:
     assert restored.visible is True
 
 
-def test_dialog_native_wire_roundtrip_preserves_children() -> None:
-    """The composite exemplar's child subtree survives the pickle wire."""
+def test_dialog_json_wire_roundtrip_preserves_children() -> None:
+    """The composite exemplar's child subtree survives the JSON wire."""
     dialog = DialogElement(id="d1", title="Confirm")
     dialog.install_children((ButtonElement(id="ok", label="OK"),))
     restored = _roundtrip(dialog)

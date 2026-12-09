@@ -82,7 +82,7 @@ class PublishDecorator:
             self._sink(topic, payload)
 
     def __reduce__(self) -> tuple[object, ...]:
-        """Support native serialization — the wrapped handler holds one of these."""
+        """Support ``copy.deepcopy`` — the wrapped handler holds one of these."""
         return (
             object.__new__,
             (type(self),),
@@ -94,8 +94,8 @@ class _PublishWrappedHandler[E: WireEvent]:
     """Serializable handler wrapper that runs ``inner`` then asks for the publish.
 
     Replaces the closure returned by ``PublishDecorator.wrap`` so the
-    handler chain survives native serialization across the Hub-to-Display
-    wire. The event type is carried through, so the wrapper is exactly as
+    handler chain survives ``copy.deepcopy`` of a Hub element (the scene
+    snapshot). The event type is carried through, so the wrapper is exactly as
     typed as the handler it wraps.
     """
 
@@ -109,7 +109,7 @@ class _PublishWrappedHandler[E: WireEvent]:
         return self
 
     def __reduce__(self) -> tuple[object, ...]:
-        """Support native serialization for Hub-to-Display transport."""
+        """Support ``copy.deepcopy`` of the Hub's elements (scene snapshot)."""
         return (
             object.__new__,
             (type(self),),
@@ -117,7 +117,7 @@ class _PublishWrappedHandler[E: WireEvent]:
         )
 
     def __setstate__(self, state: dict[str, object]) -> None:
-        """Restore state after native deserialization."""
+        """Restore state after ``copy.deepcopy``."""
         for key, value in state.items():
             object.__setattr__(self, key, value)
 
