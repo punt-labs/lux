@@ -186,16 +186,29 @@ def test_legacy_flag_rule_is_stripped(tmp_path: Path, *, add: bool) -> None:
     assert kept == sorted(["Bash(ls:*)", *(_ASK if add else ())])
 
 
-def test_unsafe_verbs_ask_but_no_flag_catch_all() -> None:
+def test_ask_set_is_exactly_the_install_and_enablement_commands() -> None:
+    assert set(_ASK) == {
+        "Bash(lux install:*)",
+        "Bash(lux uninstall:*)",
+        "Bash(lux enable:*)",
+        "Bash(lux disable:*)",
+        "Bash(lux hook:*)",
+        "Bash(lux hub install:*)",
+        "Bash(lux hub uninstall:*)",
+        "Bash(lux display install:*)",
+        "Bash(lux display uninstall:*)",
+        "Bash(lux display serve:*)",
+        "mcp__plugin_lux_lux__enablement",
+    }
+
+
+@pytest.mark.parametrize("verb", ["start", "stop", "restart", "doctor"])
+def test_service_lifecycle_commands_do_not_ask(verb: str) -> None:
+    assert [rule for rule in _ASK if f" {verb}:" in rule] == []
+
+
+def test_no_flag_catch_all_asks() -> None:
     assert "Bash(lux -*)" not in _ASK
-    for verb in ("install", "uninstall", "enable", "disable", "hook"):
-        assert f"Bash(lux {verb}:*)" in _ASK
-    for group in ("hub", "display"):
-        for verb in ("install", "uninstall", "start", "stop", "restart"):
-            assert f"Bash(lux {group} {verb}:*)" in _ASK
-    assert "Bash(lux display mode:*)" not in _ASK
-    assert "Bash(lux hub doctor:*)" in _ASK
-    assert "Bash(lux display doctor:*)" in _ASK
     assert "Bash(lux scene:*)" not in _ASK
 
 

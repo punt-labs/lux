@@ -98,6 +98,10 @@
 
 ### Changed
 
+- After `lux enable`, Claude Code no longer asks before `lux hub` or
+  `lux display` `start`, `stop`, `restart` and `doctor`. It still asks before
+  install, uninstall, enable, disable, hook, `lux display serve`, and now also
+  before the Lux MCP `enablement` tool.
 - A frame's × now ends only the showing it was drawn on. When a frame id is
   shown again before a delayed close arrives, the Hub refuses the late close and
   redraws the window, so the replacement stays. The Hub/Display Ready version is
