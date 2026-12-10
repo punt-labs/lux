@@ -2,45 +2,52 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Generator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Final, Self, cast
+from typing import Self
 
 from punt_lux.service.activation_file import ActivationFile
-from punt_lux.service.permission_rules import LUX_RULES
 from punt_lux.service.repo_activation import Scope
-
-# Rules an earlier lux enable granted and this one does not; grant and revoke
-# both strip them. ``Bash(lux -*)`` made ``lux --version`` prompt (DES-039);
-# display mode now only changes a personal preference.
-_LEGACY_RULES: Final[dict[str, tuple[str, ...]]] = {
-    "ask": ("Bash(lux -*)", "Bash(lux display mode:*)")
-}
+from punt_lux.service.settings_document import SettingsDocument
 
 
 @dataclass(frozen=True, slots=True)
 class PermissionChange:
-    """What a grant or revoke did to the project's ``.claude/settings.json``.
+    """What a grant or revoke did to a checkout's scoped settings file.
 
-    ``changed`` lists the rules added (grant) or removed (revoke); an empty
-    tuple with no ``error`` means the file already matched. ``error`` explains
-    why the file was left untouched.
+    ``changed`` lists the rules added (grant) or removed (revoke); ``retired``
+    lists the rules an earlier lux granted that either verb strips. Both empty
+    with no ``error`` means the file already matched. ``error`` explains why the
+    file was left untouched.
     """
 
     changed: tuple[str, ...] = ()
     error: str = ""
+    retired: tuple[str, ...] = ()
+    # Names the file in reports; two changes to different files can be equal.
+    file_name: str = field(default="settings.json", compare=False)
+
+    @property
+    def removal_line(self) -> str:
+        """Return the report line naming the retired rules, or ``""`` for none."""
+        if not self.retired:
+            return ""
+        rules = ", ".join(self.retired)
+        return f"Permissions removed from .claude/{self.file_name}: {rules}"
 
     def lines(self, verb: str) -> list[str]:
-        """Return a report line, or none if nothing changed."""
+        """Return the report lines, or none if nothing changed."""
         if self.error:
             return [f"Permissions not changed: {self.error}"]
+        lines: list[str] = []
         if self.changed:
             rules = ", ".join(self.changed)
-            return [f"Permissions {verb} .claude/settings.json: {rules}"]
-        return []
+            lines.append(f"Permissions {verb} .claude/{self.file_name}: {rules}")
+        if self.retired:
+            lines.append(self.removal_line)
+        return lines
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +55,16 @@ class PermissionEdit:
     file: ActivationFile
     data: bytes | None
     changed: tuple[str, ...]
+    retired: tuple[str, ...]
+
+    @property
+    def change(self) -> PermissionChange:
+        """Return the report of what committing this edit changes."""
+        return PermissionChange(
+            changed=self.changed,
+            retired=self.retired,
+            file_name=self.file.path.name,
+        )
 
     def commit(self) -> None:
         if self.data is not None:
@@ -71,7 +88,7 @@ class PermissionSettings:
         try:
             with self.prepare(add=add) as edit:
                 edit.commit()
-                return PermissionChange(changed=edit.changed)
+                return edit.change
         except ValueError as exc:
             return PermissionChange(error=str(exc))
         except OSError as exc:
@@ -80,103 +97,57 @@ class PermissionSettings:
     @contextmanager
     def prepare(self, *, add: bool) -> Generator[PermissionEdit]:
         """Validate and plan a settings update while holding the settings lock."""
+        self._refuse_home()
+        if not add and not self._file.path.exists():
+            yield PermissionEdit(self._file, None, (), ())
+            return
+        with self._file.locked():
+            yield self._plan(add=add)
+
+    def has_retired_rules(self) -> bool:
+        """Say whether the file holds a retired rule, reading without the lock.
+
+        The answer only decides whether to take the lock: taking it creates the
+        lock file, which a file with nothing to strip must not leave behind.
+        """
+        self._refuse_home()
+        return self._document().has_retired_rules()
+
+    @contextmanager
+    def prepare_retirement(self) -> Generator[PermissionEdit]:
+        """Plan removing only the retired rules, granting nothing, under the lock.
+
+        The plan is made from a read taken under the lock, so a change another
+        tool made since :meth:`has_retired_rules` is kept.
+        """
+        self._refuse_home()
+        with self._file.locked():
+            document = self._document()
+            retired = document.retire_legacy()
+            yield self._edit_of(document, (), retired)
+
+    def _refuse_home(self) -> None:
         if self._file.path.parent.parent.resolve() == Path.home().resolve():
             msg = (
                 "the repo is the home directory, whose Claude settings are user-global"
             )
             raise ValueError(msg)
-        if not add and not self._file.path.exists():
-            yield PermissionEdit(self._file, None, ())
-            return
-        with self._file.locked():
-            yield self._plan(add=add)
+
+    def _document(self) -> SettingsDocument:
+        return SettingsDocument.read(self._file.path)
 
     def _plan(self, *, add: bool) -> PermissionEdit:
         """Edit each tier in memory and serialize only if a rule changed."""
-        settings = self._read()
-        changed = tuple(
-            rule
-            for tier, owned in LUX_RULES.items()
-            for rule in self._edit(
-                self._rule_list(settings, tier, create=add), owned, add=add
-            )
-        )
-        retired = self._retire_legacy(settings)
-        data = (
-            (json.dumps(settings, indent=2) + "\n").encode()
-            if changed or retired
-            else None
-        )
-        return PermissionEdit(
-            self._file, data, changed if add else (*changed, *retired)
-        )
+        document = self._document()
+        changed = document.edit_owned(add=add)
+        return self._edit_of(document, changed, document.retire_legacy())
 
-    @staticmethod
-    def _edit(rules: list[object], owned: tuple[str, ...], *, add: bool) -> list[str]:
-        """Add the missing *owned* rules to *rules*, or remove them; return those."""
-        if add:
-            added = [rule for rule in owned if rule not in rules]
-            for rule in sorted(added):
-                rules.insert(PermissionSettings._insertion_index(rules, rule), rule)
-            return added
-        removed = [rule for rule in owned if rule in rules]
-        rules[:] = [rule for rule in rules if rule not in owned]
-        return removed
-
-    @staticmethod
-    def _insertion_index(rules: list[object], rule: str) -> int:
-        return next(
-            (
-                i
-                for i, existing in enumerate(rules)
-                if isinstance(existing, str) and existing > rule
-            ),
-            len(rules),
-        )
-
-    def _retire_legacy(self, settings: dict[str, object]) -> tuple[str, ...]:
-        """Remove every legacy lux rule from *settings*; return those removed."""
-        retired: tuple[str, ...] = ()
-        for tier, legacy in _LEGACY_RULES.items():
-            rules = self._rule_list(settings, tier, create=False)
-            retired = (*retired, *(rule for rule in legacy if rule in rules))
-            rules[:] = [rule for rule in rules if rule not in legacy]
-        return retired
-
-    def _read(self) -> dict[str, object]:
-        """Return the parsed settings, ``{}`` when absent; refuse a non-object."""
-        try:
-            data: object = json.loads(self._file.path.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            return {}
-        except json.JSONDecodeError as exc:
-            msg = f".claude/settings.json is not valid JSON ({exc.msg})"
-            raise ValueError(msg) from exc
-        except UnicodeDecodeError as exc:
-            msg = ".claude/settings.json is not valid UTF-8"
-            raise ValueError(msg) from exc
-        if not isinstance(data, dict):
-            msg = ".claude/settings.json is not a JSON object"
-            raise ValueError(msg)
-        return cast("dict[str, object]", data)
-
-    @staticmethod
-    def _rule_list(
-        settings: dict[str, object], tier: str, *, create: bool
-    ) -> list[object]:
-        """Return ``permissions.<tier>``, created if absent and *create*.
-
-        A ``permissions`` or tier of the wrong type is the user's data, so it
-        is reported rather than overwritten. Containers created here are only
-        written when a rule changes.
-        """
-        permissions = settings.setdefault("permissions", {})
-        if not isinstance(permissions, dict):
-            msg = ".claude/settings.json 'permissions' is not an object"
-            raise ValueError(msg)
-        tiers = cast("dict[str, object]", permissions)
-        rules = tiers.setdefault(tier, []) if create else tiers.get(tier, [])
-        if not isinstance(rules, list):
-            msg = f".claude/settings.json 'permissions.{tier}' is not a list"
-            raise ValueError(msg)
-        return cast("list[object]", rules)
+    def _edit_of(
+        self,
+        document: SettingsDocument,
+        changed: tuple[str, ...],
+        retired: tuple[str, ...],
+    ) -> PermissionEdit:
+        """Serialize *document* only when a rule was added or removed."""
+        data = document.serialize() if changed or retired else None
+        return PermissionEdit(self._file, data, changed, retired)

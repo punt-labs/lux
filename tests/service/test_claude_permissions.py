@@ -112,6 +112,32 @@ class TestGrant:
         assert all(rule in lines[0] for rule in _ALL)
 
 
+class TestErrorsNameTheFile:
+    @pytest.mark.parametrize(
+        ("content", "reason"),
+        [
+            ("{", "is not valid JSON"),
+            ("[]", "is not a JSON object"),
+            ('{"permissions": []}', "'permissions' is not an object"),
+            ('{"permissions": {"ask": "x"}}', "'permissions.ask' is not a list"),
+        ],
+    )
+    def test_local_scope_error_names_the_local_file(
+        self, tmp_path: Path, content: str, reason: str
+    ) -> None:
+        local = tmp_path / ".claude" / "settings.local.json"
+        local.parent.mkdir()
+        local.write_text(content)
+        change = ProjectPermissions(tmp_path, "local").grant()
+        assert ".claude/settings.local.json" in change.error
+        assert reason in change.error
+
+    def test_project_scope_error_names_the_project_file(self, tmp_path: Path) -> None:
+        _write(tmp_path, [])
+        change = ProjectPermissions(tmp_path).grant()
+        assert change.error.startswith(".claude/settings.json is not")
+
+
 class TestRevoke:
     def test_removes_exactly_lux_rules(self, tmp_path: Path) -> None:
         _write(
@@ -181,21 +207,78 @@ def test_legacy_flag_rule_is_stripped(tmp_path: Path, *, add: bool) -> None:
     settings.write_text(json.dumps({"permissions": {"ask": ask}}))
     perms = ProjectPermissions(tmp_path)
     change = perms.grant() if add else perms.revoke()
-    assert ("Bash(lux -*)" in change.changed) is not add
+    assert "Bash(lux -*)" in change.retired
     kept = json.loads(settings.read_text())["permissions"]["ask"]
     assert kept == sorted(["Bash(ls:*)", *(_ASK if add else ())])
 
 
-def test_unsafe_verbs_ask_but_no_flag_catch_all() -> None:
+_RETIRED_SERVICE_RULES = tuple(
+    f"Bash(lux {group} {verb}:*)"
+    for group in ("hub", "display")
+    for verb in ("start", "stop", "restart", "doctor")
+)
+
+
+@pytest.mark.parametrize("add", [True, False])
+def test_retired_service_rules_are_stripped(tmp_path: Path, *, add: bool) -> None:
+    _write(
+        tmp_path,
+        {"permissions": {"ask": ["Bash(ls:*)", *_RETIRED_SERVICE_RULES]}},
+    )
+    perms = ProjectPermissions(tmp_path)
+    change = perms.grant() if add else perms.revoke()
+    assert set(_RETIRED_SERVICE_RULES) <= set(change.retired)
+    kept = json.loads(_settings(tmp_path).read_text())["permissions"]["ask"]
+    assert set(kept) == {"Bash(ls:*)", *(_ASK if add else ())}
+
+
+@pytest.mark.parametrize("add", [True, False])
+def test_retired_rules_are_reported_as_removed(tmp_path: Path, *, add: bool) -> None:
+    _write(tmp_path, {"permissions": {"ask": list(_RETIRED_SERVICE_RULES)}})
+    perms = ProjectPermissions(tmp_path)
+    change = perms.grant() if add else perms.revoke()
+    removed = [
+        line
+        for line in change.lines("added to" if add else "removed from")
+        if line.startswith("Permissions removed from .claude/settings.json:")
+    ]
+    assert len(removed) == 1
+    assert all(rule in removed[0] for rule in _RETIRED_SERVICE_RULES)
+
+
+def test_second_grant_after_retiring_reports_no_change(tmp_path: Path) -> None:
+    _write(tmp_path, {"permissions": {"ask": list(_RETIRED_SERVICE_RULES)}})
+    ProjectPermissions(tmp_path).grant()
+    before = _settings(tmp_path).read_bytes()
+    second = ProjectPermissions(tmp_path).grant()
+    assert second == PermissionChange()
+    assert second.lines("added to") == []
+    assert _settings(tmp_path).read_bytes() == before
+
+
+def test_ask_set_is_exactly_the_install_and_enablement_commands() -> None:
+    assert set(_ASK) == {
+        "Bash(lux install:*)",
+        "Bash(lux uninstall:*)",
+        "Bash(lux enable:*)",
+        "Bash(lux disable:*)",
+        "Bash(lux hook:*)",
+        "Bash(lux hub install:*)",
+        "Bash(lux hub uninstall:*)",
+        "Bash(lux display install:*)",
+        "Bash(lux display uninstall:*)",
+        "Bash(lux display serve:*)",
+        "mcp__plugin_lux_lux__enablement",
+    }
+
+
+@pytest.mark.parametrize("verb", ["start", "stop", "restart", "doctor"])
+def test_service_lifecycle_commands_do_not_ask(verb: str) -> None:
+    assert [rule for rule in _ASK if f" {verb}:" in rule] == []
+
+
+def test_no_flag_catch_all_asks() -> None:
     assert "Bash(lux -*)" not in _ASK
-    for verb in ("install", "uninstall", "enable", "disable", "hook"):
-        assert f"Bash(lux {verb}:*)" in _ASK
-    for group in ("hub", "display"):
-        for verb in ("install", "uninstall", "start", "stop", "restart"):
-            assert f"Bash(lux {group} {verb}:*)" in _ASK
-    assert "Bash(lux display mode:*)" not in _ASK
-    assert "Bash(lux hub doctor:*)" in _ASK
-    assert "Bash(lux display doctor:*)" in _ASK
     assert "Bash(lux scene:*)" not in _ASK
 
 

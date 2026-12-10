@@ -57,8 +57,8 @@ class Enablement:
         if action == "enable":
             notice = self._enable(refresh=refresh, clear_opt_out=clear_opt_out)
             return replace(self.checkout.state(), notice=notice)
-        self._disable(opt_out=opt_out)
-        return self.checkout.state()
+        notice = self._disable(opt_out=opt_out)
+        return replace(self.checkout.state(), notice=notice)
 
     @property
     def _opting_out(self) -> Path:
@@ -91,24 +91,24 @@ class Enablement:
             if clear_opt_out:
                 opting_out.unlink(missing_ok=True)
         self._migrate_display()
-        return None
+        return batch.notice
 
     def _enable_inherited(self, *, refresh: bool) -> str | None:
-        notice = None
-        with EnablementFiles.WriteBatch.writes() as batch:
+        with self._files.retirement(self._settings_paths) as batch:
             if refresh:
-                guide = self._guide
-                if self.imports.references(guide.guide):
-                    self.checkout.require_private(*guide.paths, self._muted)
-                    guide.deposit(guide.prepare(refresh=True), batch=batch)
-                else:
-                    notice = (
-                        "No active local Lux guide to refresh; guide files unchanged."
-                    )
+                self._refresh_local_guide(batch)
             self._unmute()
-        return notice
+        return batch.notice
 
-    def _disable(self, *, opt_out: bool) -> None:
+    def _refresh_local_guide(self, batch: EnablementFiles.WriteBatch) -> None:
+        guide = self._guide
+        if not self.imports.references(guide.guide):
+            batch.note("No active local Lux guide to refresh; guide files unchanged.")
+            return
+        self.checkout.require_private(*guide.paths, self._muted)
+        guide.deposit(guide.prepare(refresh=True), batch=batch)
+
+    def _disable(self, *, opt_out: bool) -> str | None:
         self._check_personal_paths()
         with self._files.integration(add=False) as batch:
             if self._inherits_shared:
@@ -116,6 +116,7 @@ class Enablement:
             if opt_out:
                 batch.mark(self._opting_out)
             (self.directory / "enabled").unlink(missing_ok=True)
+        return batch.notice
 
     def _migrate_display(self) -> None:
         try:
@@ -132,12 +133,16 @@ class Enablement:
     def _check_personal_paths(self, guide: VendoredGuide | None = None) -> None:
         if self.scope == "project":
             return
-        settings = ActivationFile(self.checkout.root / ".claude/settings.local.json")
         host = self.imports.host
-        hosts = (host.path, host.lock_path, settings.path, settings.lock_path)
+        hosts = (host.path, host.lock_path, *self._settings_paths)
         markers = (self.directory / "enabled", self._muted)
         guide_paths = () if guide is None else guide.paths
         self.checkout.require_private(*hosts, *markers, *guide_paths)
+
+    @property
+    def _settings_paths(self) -> tuple[Path, Path]:
+        settings = ActivationFile(self.checkout.root / ".claude/settings.local.json")
+        return settings.path, settings.lock_path
 
     @property
     def _files(self) -> EnablementFiles:

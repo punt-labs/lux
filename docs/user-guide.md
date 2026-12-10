@@ -169,12 +169,20 @@ Allowed without a prompt:
 Claude Code asks before running:
 
 - `lux install`, `uninstall`, `enable`, `disable`, and `hook`
-- `lux hub install`, `uninstall`, `start`, `stop`, `restart`, and `doctor`
-- `lux display install`, `uninstall`, `start`, `stop`, `restart`, `doctor`,
-  and `serve`
+- `lux hub install` and `uninstall`
+- `lux display install`, `uninstall`, and `serve`
+- the Lux MCP `enablement` tool
+
+`lux hub` and `lux display` `start`, `stop`, `restart`, and `doctor` run without
+a prompt. A checkout enabled by an earlier version still holds the old prompts
+for them. The next `lux enable` or `lux disable` removes those rules from the
+settings file of the scope it runs for: the default run cleans
+`.claude/settings.local.json`, and `--scope project` cleans the tracked
+`.claude/settings.json`. `lux enable` and `lux disable` print the rules they
+removed.
 
 Each command is written as a `Bash(<command>:*)` rule, for example
-`Bash(lux hub restart:*)`. A command that starts with an option, such as
+`Bash(lux hub install:*)`. A command that starts with an option, such as
 `lux --version`, does not prompt. Both commands also remove `Bash(lux -*)`,
 which earlier versions added.
 

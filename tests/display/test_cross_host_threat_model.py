@@ -370,7 +370,7 @@ class TestT6Downgrade:
             plaintext_peer.connect(("127.0.0.1", listener.port))
             plaintext_peer.sendall(b'{"kind": "connect"}\n')  # not a TLS ClientHello
 
-            listener.accept_pending()
+            listener.accept_until_pending()
             assert listener.pending_count == 1  # accepted to pending, NOT promoted
 
             assert listener.pump_ready() == []  # never falls back to plaintext

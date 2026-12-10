@@ -13,7 +13,7 @@ from pathlib import Path
 from punt_lux.service.activation_file import ActivationFile
 from punt_lux.service.claude_import import ClaudeImport
 from punt_lux.service.claude_permissions import ProjectPermissions
-from punt_lux.service.repo_activation import Scope
+from punt_lux.service.repo_activation import Checkout, Scope
 
 logger = logging.getLogger(__name__)
 
@@ -25,13 +25,26 @@ class EnablementFiles:
     scope: Scope
 
     class WriteBatch:
-        __slots__ = ("_undo",)
+        __slots__ = ("_notes", "_undo")
+        _notes: list[str]
         _undo: ExitStack
 
         def __new__(cls) -> EnablementFiles.WriteBatch:
             self = super().__new__(cls)
+            self._notes = []
             self._undo = ExitStack()
             return self
+
+        def note(self, line: str) -> None:
+            """Record a line to report to the user; an empty line is ignored."""
+            if line:
+                self._notes.append(line)
+
+        @property
+        def notice(self) -> str | None:
+            """Return the recorded lines joined by newlines, or ``None`` for none."""
+            # Absence is the contract: ActivationState.notice is itself optional.
+            return "\n".join(self._notes) if self._notes else None
 
         def mark(self, path: Path) -> None:
             if not path.exists():
@@ -70,6 +83,37 @@ class EnablementFiles:
         ):
             batch.write(self.imports.host, data)
             batch.write(edit.file, edit.data)
+            batch.note(edit.change.removal_line)
+            yield batch
+
+    @contextmanager
+    def retirement(self, private_paths: tuple[Path, ...]) -> Generator[WriteBatch]:
+        """Strip the retired rules from this scope's settings, granting nothing.
+
+        ``private_paths`` are the settings file and its lock file; they must be
+        private before the lock file is created, and only when a rule is stripped.
+
+        The settings lock is held for the life of the batch, as in
+        :meth:`integration`, so a rollback never restores over another tool's
+        edit. With no retired rule nothing is locked, written or created; with
+        one, the files must be private before the lock file is created.
+
+        Raises:
+            ValueError: A retired rule is present and the settings file or its
+                lock is not ignored and untracked, or the file is malformed.
+        """
+        permissions = ProjectPermissions(self.root, self.scope)
+        if not permissions.has_retired_rules():
+            with self.WriteBatch.writes() as batch:
+                yield batch
+            return
+        Checkout(self.root).require_private(*private_paths)
+        with (
+            permissions.prepare_retirement() as edit,
+            self.WriteBatch.writes() as batch,
+        ):
+            batch.write(edit.file, edit.data)
+            batch.note(edit.change.removal_line)
             yield batch
 
 
