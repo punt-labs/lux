@@ -175,7 +175,11 @@ Claude Code asks before running:
 
 `lux hub` and `lux display` `start`, `stop`, `restart`, and `doctor` run without
 a prompt. A checkout enabled by an earlier version still holds the old prompts
-for them; the next `lux enable` or `lux disable` removes those rules.
+for them. The next `lux enable` or `lux disable` removes those rules from the
+settings file of the scope it runs for: the default run cleans
+`.claude/settings.local.json`, and `--scope project` cleans the tracked
+`.claude/settings.json`. `lux enable` and `lux disable` print the rules they
+removed.
 
 Each command is written as a `Bash(<command>:*)` rule, for example
 `Bash(lux hub install:*)`. A command that starts with an option, such as

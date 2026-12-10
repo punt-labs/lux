@@ -208,7 +208,9 @@ cleanup_https_rewrite
 info "Verifying installation..."
 printf '\n'
 "$BINARY" version || true
-"$BINARY" doctor || true
+if ! "$BINARY" doctor; then
+  fail "lux doctor reported a failed check above; fix it and run lux doctor again"
+fi
 printf '\n'
 
 # --- Done ---

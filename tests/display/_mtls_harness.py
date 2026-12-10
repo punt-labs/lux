@@ -384,6 +384,23 @@ class LoopbackListener:
         """Accept any newly-connected peers into the pending-handshake set."""
         self._listener.accept_pending()
 
+    def accept_until_pending(self, *, rounds: int = 400, delay: float = 0.005) -> None:
+        """Accept until a peer is pending, without driving its handshake.
+
+        A single non-blocking accept can run before the kernel marks the
+        listening socket readable, so it is retried for up to *rounds* rounds.
+
+        Raises:
+            AssertionError: No peer reached the pending set within *rounds*.
+        """
+        for _ in range(rounds):
+            self._listener.accept_pending()
+            if self._listener.pending_count > 0:
+                return
+            time.sleep(delay)
+        msg = f"no peer was accepted to pending within {rounds} rounds"
+        raise AssertionError(msg)
+
     def pump_ready(self) -> list[ssl.SSLSocket]:
         """Drive every pending handshake one step; return newly-verified sockets."""
         return self._listener.pump_ready()

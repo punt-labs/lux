@@ -268,6 +268,47 @@ def test_local_refresh_updates_pinned_guide_when_project_enabled(
     assert (checkout.root / "CLAUDE.local.md").read_bytes()
 
 
+def test_inherited_local_enable_removes_retired_rules_from_local_settings_only(
+    checkout: Checkout,
+) -> None:
+    Enablement(checkout, "project").apply("enable")
+    tracked = checkout.root / ".claude/settings.json"
+    tracked_before = tracked.read_bytes()
+    retired = [
+        f"Bash(lux {group} {verb}:*)"
+        for group in ("hub", "display")
+        for verb in ("start", "stop", "restart", "doctor")
+    ]
+    local = checkout.root / ".claude/settings.local.json"
+    local.write_text(json.dumps({"permissions": {"ask": ["Bash(ls:*)", *retired]}}))
+    state = Enablement(checkout, "local").apply("enable")
+    assert json.loads(local.read_text()) == {"permissions": {"ask": ["Bash(ls:*)"]}}
+    assert tracked.read_bytes() == tracked_before
+    assert state.notice is not None
+    assert all(rule in state.notice for rule in retired)
+
+
+def test_inherited_local_refresh_notice_follows_the_removal_line(
+    checkout: Checkout,
+) -> None:
+    Enablement(checkout, "project").apply("enable")
+    local = checkout.root / ".claude/settings.local.json"
+    local.write_text(json.dumps({"permissions": {"ask": ["Bash(lux hub stop:*)"]}}))
+    state = Enablement(checkout, "local").apply("enable", refresh=True)
+    assert state.notice is not None
+    removal, refresh = state.notice.splitlines()
+    assert removal.startswith("Permissions removed from .claude/settings.local.json:")
+    assert refresh == "No active local Lux guide to refresh; guide files unchanged."
+
+
+def test_inherited_local_enable_without_local_settings_creates_none(
+    checkout: Checkout,
+) -> None:
+    Enablement(checkout, "project").apply("enable")
+    Enablement(checkout, "local").apply("enable")
+    assert not (checkout.root / ".claude/settings.local.json").exists()
+
+
 @pytest.mark.parametrize("previously_enabled", [False, True])
 def test_local_refresh_skips_when_no_local_guide_is_imported(
     checkout: Checkout, monkeypatch: pytest.MonkeyPatch, previously_enabled: bool

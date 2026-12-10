@@ -181,7 +181,7 @@ def test_legacy_flag_rule_is_stripped(tmp_path: Path, *, add: bool) -> None:
     settings.write_text(json.dumps({"permissions": {"ask": ask}}))
     perms = ProjectPermissions(tmp_path)
     change = perms.grant() if add else perms.revoke()
-    assert ("Bash(lux -*)" in change.changed) is not add
+    assert "Bash(lux -*)" in change.retired
     kept = json.loads(settings.read_text())["permissions"]["ask"]
     assert kept == sorted(["Bash(ls:*)", *(_ASK if add else ())])
 
@@ -201,17 +201,33 @@ def test_retired_service_rules_are_stripped(tmp_path: Path, *, add: bool) -> Non
     )
     perms = ProjectPermissions(tmp_path)
     change = perms.grant() if add else perms.revoke()
-    assert set(_RETIRED_SERVICE_RULES) <= set(change.changed) or add
+    assert set(_RETIRED_SERVICE_RULES) <= set(change.retired)
     kept = json.loads(_settings(tmp_path).read_text())["permissions"]["ask"]
     assert set(kept) == {"Bash(ls:*)", *(_ASK if add else ())}
 
 
-def test_second_grant_after_retiring_does_not_rewrite(tmp_path: Path) -> None:
+@pytest.mark.parametrize("add", [True, False])
+def test_retired_rules_are_reported_as_removed(tmp_path: Path, *, add: bool) -> None:
+    _write(tmp_path, {"permissions": {"ask": list(_RETIRED_SERVICE_RULES)}})
+    perms = ProjectPermissions(tmp_path)
+    change = perms.grant() if add else perms.revoke()
+    removed = [
+        line
+        for line in change.lines("added to" if add else "removed from")
+        if line.startswith("Permissions removed from .claude/settings.json:")
+    ]
+    assert len(removed) == 1
+    assert all(rule in removed[0] for rule in _RETIRED_SERVICE_RULES)
+
+
+def test_second_grant_after_retiring_reports_no_change(tmp_path: Path) -> None:
     _write(tmp_path, {"permissions": {"ask": list(_RETIRED_SERVICE_RULES)}})
     ProjectPermissions(tmp_path).grant()
-    before = _settings(tmp_path).stat().st_mtime_ns
-    ProjectPermissions(tmp_path).grant()
-    assert _settings(tmp_path).stat().st_mtime_ns == before
+    before = _settings(tmp_path).read_bytes()
+    second = ProjectPermissions(tmp_path).grant()
+    assert second == PermissionChange()
+    assert second.lines("added to") == []
+    assert _settings(tmp_path).read_bytes() == before
 
 
 def test_ask_set_is_exactly_the_install_and_enablement_commands() -> None:

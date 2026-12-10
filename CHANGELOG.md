@@ -102,7 +102,12 @@
   `lux display` `start`, `stop`, `restart` and `doctor`. It still asks before
   install, uninstall, enable, disable, hook, `lux display serve`, and now also
   before the Lux MCP `enablement` tool. A checkout enabled earlier keeps the old
-  prompts until its next `lux enable` or `lux disable`, which removes them.
+  prompts until its next `lux enable` or `lux disable`, which removes them from
+  the settings file of the scope it runs for (`.claude/settings.local.json` by
+  default, the tracked `.claude/settings.json` with `--scope project`) and
+  prints the rules it removed.
+- `install.sh` now fails the install when `lux doctor` reports a failed check,
+  instead of printing "is ready!" and exiting 0.
 - A frame's × now ends only the showing it was drawn on. When a frame id is
   shown again before a delayed close arrives, the Hub refuses the late close and
   redraws the window, so the replacement stays. The Hub/Display Ready version is

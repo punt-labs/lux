@@ -25,13 +25,26 @@ class EnablementFiles:
     scope: Scope
 
     class WriteBatch:
-        __slots__ = ("_undo",)
+        __slots__ = ("_notes", "_undo")
+        _notes: list[str]
         _undo: ExitStack
 
         def __new__(cls) -> EnablementFiles.WriteBatch:
             self = super().__new__(cls)
+            self._notes = []
             self._undo = ExitStack()
             return self
+
+        def note(self, line: str) -> None:
+            """Record a line to report to the user; an empty line is ignored."""
+            if line:
+                self._notes.append(line)
+
+        @property
+        def notice(self) -> str | None:
+            """Return the recorded lines joined by newlines, or ``None`` for none."""
+            # Absence is the contract: ActivationState.notice is itself optional.
+            return "\n".join(self._notes) if self._notes else None
 
         def mark(self, path: Path) -> None:
             if not path.exists():
@@ -70,7 +83,14 @@ class EnablementFiles:
         ):
             batch.write(self.imports.host, data)
             batch.write(edit.file, edit.data)
+            batch.note(edit.change.removal_line)
             yield batch
+
+    def retire_permissions(self, batch: WriteBatch) -> None:
+        """Strip the retired rules from this scope's settings without granting."""
+        with ProjectPermissions(self.root, self.scope).prepare_retirement() as edit:
+            batch.write(edit.file, edit.data)
+            batch.note(edit.change.removal_line)
 
 
 @dataclass(frozen=True, slots=True)
