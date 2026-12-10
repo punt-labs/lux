@@ -1,0 +1,66 @@
+results:
+    - mission: m-2026-11-05-002
+      round: 1
+      created_at: "2026-11-05T04:00:59Z"
+      author: gvr
+      verdict: escalate
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/protocol/replica_wire/
+          added: 1500
+          removed: 0
+        - path: src/punt_lux/display/scene_admission.py
+          added: 50
+          removed: 0
+        - path: src/punt_lux/display/texture_cache.py
+          added: 20
+          removed: 2
+        - path: tests/protocol/replica_wire/
+          added: 1200
+          removed: 0
+        - path: docs/architecture/system.tex
+          added: 80
+          removed: 20
+      evidence:
+        - name: make lint exit 0; make type exit 0; make test exit 0; make test-integration exit 0 (files under .tmp/gate-*.txt)
+          status: pass
+        - name: 'make check stops at check-oo: 54 ratchet regressions in 36 touched files (.tmp/ratchet-2.txt); standing contract says stop, nothing committed past a36615ca'
+          status: fail
+        - name: 'Appendix B payload: code ran True on a36615ca, False on this tree (.tmp/evidence/appendix_b.out)'
+          status: pass
+      open_questions:
+        - Bless, or have gvr split scene.py and extract a PixelBudget class, to clear the 54 ratchet regressions?
+        - split_pane is the 26th agent-visible kind; confirm.
+        - Hub-side write-time object-count cap is not enforced; the 250000 limit is unmeasured.
+      prose: |
+        Full report in .tmp/missions/results/m-2026-11-05-002.md.
+    - mission: m-2026-11-05-002
+      round: 2
+      created_at: "2026-11-05T04:34:50Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/protocol/replica_wire/
+          added: 1500
+          removed: 0
+        - path: src/punt_lux/domain/scene_object_cap.py
+          added: 55
+          removed: 0
+        - path: tests/protocol/replica_wire/
+          added: 1200
+          removed: 0
+        - path: docs/architecture/system.tex
+          added: 80
+          removed: 20
+      evidence:
+        - name: make check exit 0 (.tmp/check-wire-final.txt, 9032 passed)
+          status: pass
+        - name: make test-integration exit 0 (.tmp/integration-wire-final.txt, 92 passed)
+          status: pass
+        - name: ratchet audit append-only; leader blesses plus two pass lines; _wiring.py efferent stays 8
+          status: pass
+      open_questions:
+        - 'djb: SceneObjectCap returns no refusal when the encoder refuses a scene or a root is not an ABC element (fail-open on size only); confirm or require fail-closed.'
+      prose: |
+        Full report in .tmp/missions/results/m-2026-11-05-002.md; commits ae8344cf and 5b37ad31 after a36615ca.

@@ -1,0 +1,37 @@
+mission_id: m-2026-09-10-006
+status: closed
+type: implement
+created_at: "2026-09-10T08:02:40Z"
+updated_at: "2026-09-10T10:40:35Z"
+closed_at: "2026-09-10T10:40:35Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-09-10T08:02:40Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs: {}
+write_set:
+    - src/punt_lux/rest
+    - src/punt_lux/rest_client.py
+    - src/punt_lux/client
+    - src/punt_lux/cli
+    - tests
+success_criteria:
+    - |-
+      SURFACE-PARITY COMPLETION for lux-81t3.1. Core is built + green: DisplayLinkOperations + the display_link_get MCP tool exist over the verified display-linkage model (design docs/architecture/display-presence-demand-driven.md §9/§10 item 6). The design specified BOTH an MCP tool AND a `lux display link` CLI verb, and surface parity is a mandatory org standard (every MCP tool has a CLI command + REST route, all thin adapters over one engine operation — one-code-path). The prior mission left REST + CLI unbuilt (rest/, client/ were outside its write-set) and added a temporary _MCP_ONLY exemption for display_link_get to the parity test. Complete the surface so the exemption is removed.
+
+      Build as THIN ADAPTERS over the EXISTING DisplayLinkOperations (do NOT reimplement logic — mirror how display_mode_get/display_state_get already expose themselves on REST + CLI):
+      1. REST route for get_link (follow existing display-read routes in rest/ — GET on a /display/... path returning the discriminated DisplayLinkState via the same OpError->HTTP table).
+      2. LuxRestClient method (rest_client.py; client/ as needed) that calls it and deserializes the discriminated ConnectedLinkState/DisconnectedLinkState.
+      3. `lux display link` CLI verb (cli/, mirroring lux display mode) rendering both variants readably (connected: linkage + scene count; disconnected: linkage + climbing retry_delay_seconds).
+      4. Remove the _MCP_ONLY exemption for display_link_get from tests/rest/test_app.py, and add/extend a SURFACE-PARITY test (mirror tests/test_*surface_parity.py) driving the MCP tool + CLI (CliRunner) + REST against ONE shared fixture, asserting parsed payloads agree field-for-field across both a connected and a disconnected/held case.
+
+      OO: keep the discriminated DisplayLinkState variants intact across all three surfaces (no |None collapse). TDD, commit per logical step each passing make check; scoped re-splice OO/coupling baselines for touched files (tool-computed, never --relax); never >30min uncommitted. Update the CHANGELOG to drop the REST/CLI-follow-up note now they ship here. Do NOT touch/stage .claude/agents/*.md; do NOT edit docs/display_linkage.tex. Report routes/verbs added + the parity-test result.
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []

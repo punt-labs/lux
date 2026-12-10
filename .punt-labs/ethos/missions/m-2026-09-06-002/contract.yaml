@@ -1,0 +1,74 @@
+mission_id: m-2026-09-06-002
+status: closed
+type: implement
+created_at: "2026-09-06T17:01:24Z"
+updated_at: "2026-09-06T17:48:52Z"
+closed_at: "2026-09-06T17:48:52Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-09-06T17:01:24Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    files:
+        - tools/oo_score.py
+        - tools/git_diff_window.py
+        - Makefile
+        - .oo-baseline.json
+write_set:
+    - tools/oo_ratchet/
+    - tools/oo_score.py
+    - tools/git_diff_window.py
+    - tests/
+    - Makefile
+    - pyproject.toml
+    - .oo-baseline.json
+    - .oo-audit.jsonl
+    - CHANGELOG.md
+    - .tmp/missions/results/
+success_criteria:
+    - 'ADOPT the canonical oo_ratchet package into lux (bead punt-5aj), replacing lux''s monolithic ratchet. SOURCE OF TRUTH: ~/Coding/punt-labs/vox/tools/oo_ratchet/ — the CANONICAL copy (NOT quarry which is behind, NOT z-spec). Copy all 13 modules (apply, audit, baseline, cli, compare, gitio, metrics, outcome, ratchet, scorer, thresholds, writer, __init__) verbatim into lux/tools/oo_ratchet/. Copy vox''s 8 mirrored test files (vox/tests/test_oo_{score,scorer,compare,apply,audit,cli,baseline,ratchet}.py) into lux''s test tree at the location matching lux''s convention (lux currently uses tests/tools/ for the ratchet test; place the package tests coherently — you decide tests/tools/ vs tests/oo_ratchet/ and state your choice). Do a faithful vendor: do not ''improve'' or refactor vox''s package while copying — it is the agreed canonical implementation.'
+    - REPLACE lux/tools/oo_score.py with the 17-line shim that vox uses (from oo_ratchet.cli import main; sys.exit(main())), so the existing `python tools/oo_score.py <src> [flags]` invocation the Makefile and any caller uses keeps working unchanged. RETIRE lux/tools/git_diff_window.py and lux/tests/tools/test_oo_score.py (the monolith-era window + its test) — but only AFTER the package is in and `make check` is green; verify-then-delete (git rm in the same commit as the working replacement, per the refactoring protocol — do not leave two implementations coexisting, and do not delete before green).
+    - 'PRESERVE lux''s existing .oo-baseline.json as-is (do NOT rebaseline, do NOT run --rebaseline). The probe confirmed lux''s baseline holds pre-drift values and the package''s --json schema matches lux''s per-file schema exactly, so the package should consume the existing baseline directly. VERIFY this: run the package''s `--check` on this branch and confirm it resolves the merge-base and reads the ancestor .oo-baseline.json without error. The 9 known-drift files (lux-nemq cohort: board_ops, board_work, client/display, client/facade, commands/_ports, render_loop, frame_lifecycle, operations/facade, operations/models/window) must remain OWED — they are not touched by this adoption diff (which touches only tools/ + tests/), so `check-oo` sees no touched src/punt_lux files and trivially passes on this branch. Do NOT launder them into a fresh baseline. If the package''s audit-log format (.oo-audit.jsonl) is incompatible with lux''s existing one, note it and start a fresh audit log rather than corrupting either — flag the choice to the leader.'
+    - 'MAKE THE VENDORED PACKAGE PASS LUX''S FULL TOOLCHAIN. `make check` must be green: ruff check + ruff format --check, mypy --strict, pyright --strict, and pytest (which now includes vox''s ~115 package tests) all clean over the vendored tools/oo_ratchet/ and its tests. vox''s package passes vox''s equivalent gates, so parity is expected — but lux''s pyproject.toml ruff/mypy/pyright config may differ (exclude patterns, per-file ignores, the `tools/` path handling). Fix any config gaps in lux''s pyproject.toml so the package passes cleanly WITHOUT weakening lux''s standards and WITHOUT adding suppressions to the vendored code. If a genuine standards conflict surfaces (lux config stricter than vox''s in a way the package legitimately can''t meet), STOP and surface it to the leader rather than suppressing.'
+    - SCOPE BOUNDARY — CI wiring is OUT of this mission. Do NOT touch .github/workflows. Wiring check-oo into lux CI (fetch-depth:0 + --require-base) depends on the operator's pending fail-loud ruling (bead punt-t7w) and is a separate follow-up. This mission is the TOOL adoption + local `make check` green only. The local `make check-oo` Makefile target must work for a normal local run (origin/main resolvable locally) — do NOT add --require-base to the local target (that is CI-only); keep the local target's flags minimal and equivalent to today's behavior. Update the Makefile only as needed for the shim/flag interface, preserving `make check`, `make check-oo`, `make update-oo`, `make report` semantics.
+    - 'Add a CHANGELOG.md entry under ## [Unreleased] → Changed describing the ratchet adoption (lux now uses the shared oo_ratchet package: merge-base + immutable-ancestor-baseline comparison, rename-aware, audited --relax; monolithic oo_score.py + git_diff_window.py retired). Report in your result: your test-placement choice, whether lux''s existing baseline was consumed directly or needed conversion, the audit-log decision, any pyproject.toml config changes and why, confirmation that the 9 drift files remained owed (not laundered), and the `make check` result.'
+    - Commit incrementally — one commit per logical step (vendor the package + tests; wire the shim + Makefile + pyproject; retire the monolith/window/old-test once green; CHANGELOG). Each commit passes `make check`. Do not accumulate more than 30 minutes of uncommitted changes. Do NOT touch or stage the pre-existing modified .claude/agents/*.md files.
+budget:
+    rounds: 3
+    reflection_after_each: false
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    IMPLEMENTATION MISSION (ethos flow), bead punt-5aj (workspace tracker),
+    pulled forward from the OO-ratchet consolidation epic (punt-kpa) per operator
+    direction "do it now". The design is SETTLED — gvr's evidence-backed
+    comparison established the vox oo_ratchet package as decisively the best/most
+    complete implementation (passes its own ratchet where lux's monolith fails it;
+    immutable-ancestor-baseline comparison closing the grade-your-own-homework
+    loophole; rename-aware; PEP 570 fix; --relax audited waiver; ~9x tests). A
+    probe (three-way score comparison over lux's 610 files) confirmed the swap is
+    CLEAN: the package flags exactly the 9 files lux-nemq already tracks and zero
+    more (CALC-DELTA = 0 — the two scorers produce identical worseness on lux's
+    code), and the baselines share filename + per-file schema, so migration is
+    near-trivial. There is no coupled debt paydown.
+
+    This is a lux-LOCAL vendor of vox's code — it does NOT modify vox and is NOT a
+    cross-repo breaking change, so no cross-repo coordination is needed for this
+    step. It is deliberately an INTERIM 4th vendored copy: when the punt-kit
+    promotion (punt-bxl) lands, lux will re-point to the punt-kit package (cheap).
+    Do not try to solve the punt-kit promotion here.
+
+    gvr is the evaluator specifically because gvr read both implementations in
+    full for the comparison and knows exactly what a faithful vendor must
+    preserve and where lux's toolchain config could trip the package. gvr:
+    confirm the vendor is faithful (no drift from vox's canonical package), the
+    baseline was preserved not laundered, the 9 drift files remain owed, and
+    make check is genuinely green including the ~115 new package tests.
+
+    Worker commits locally; the leader owns push/PR/review/merge. Surface any
+    genuine design question (audit-format incompatibility, a real standards
+    conflict) to the leader rather than diverging silently.

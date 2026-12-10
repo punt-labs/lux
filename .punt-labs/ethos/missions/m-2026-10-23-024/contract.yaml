@@ -1,0 +1,40 @@
+mission_id: m-2026-10-23-024
+status: closed
+type: implement
+created_at: "2026-10-23T23:05:31Z"
+updated_at: "2026-10-24T05:41:51Z"
+closed_at: "2026-10-24T05:41:51Z"
+leader: claude
+worker: jms
+evaluator:
+    handle: jra
+    pinned_at: "2026-10-23T23:05:31Z"
+    hash: f645be1a2f7cfb361d3822a090b08c0e454d7148eb0a8b52814c38638b3cd9be
+inputs:
+    files:
+        - docs/listener_lifecycle.tex
+        - docs/listener_lifecycle_coverage.md
+        - .tmp/missions/results-listener-model/jra-eval-r2.md
+        - .tmp/missions/results-listener-model/jra-eval-r2-f7-probes.md
+        - src/punt_lux/domain/hub/display_replies.py
+        - src/punt_lux/domain/hub/display_link.py
+        - src/punt_lux/domain/hub/replicator.py
+        - src/punt_lux/domain/hub/liveness.py
+        - DESIGN.md
+write_set:
+    - docs/listener_lifecycle.tex
+    - docs/listener_lifecycle_*_buggy.tex
+    - docs/listener_lifecycle_coverage.md
+    - .tmp/missions/results-listener-model-r3/
+success_criteria:
+    - 'FOLLOW-UP DESIGN MISSION to closed m-2026-10-23-019 (listener lifecycle model), on branch fix/lux-ghhf-details-frame-id in /home/jfreeman/Coding/punt-labs/lux. A second evaluation (.tmp/missions/results-listener-model/jra-eval-r2-f7-probes.md) found Decision 5 (retire-on-timeout) unsound as stated. Address it in the model: (1) add SendNoWait (the replicator''s send_scene never awaits its ack; the display acks every scene) to the fixed spec, and show the chosen reply rule keeps L6 (and bounds the ack sink) with it present; (2) model duplicate replies or state and pin the one-reply-per-request assumption; (3) model more than one caller: a lock-wait expiry sends nothing and must not retire; choose request locking (per reply type vs per link) so a slow query cannot starve the liveness ping.'
+    - 'RECOMMEND ONE DESIGN that needs no wire change if one is sound: the probe report says correlating pong by its existing ts and ack by its existing scene_id, and retiring only on a query timeout, is sound. Verify that claim in the model (including two shows of the same scene_id, and acks of un-awaited sends), and if it holds make it the fixed design. If it does not hold, give the operator the options with their soundness conditions and costs (retire-on-timeout with stated assumptions; full correlation ids = wire change with a version gate). Rewrite Decision 5 accordingly; record the D4 inline-path note (typed/ack inline reads must use the request''s own generation socket); add coverage rows F7a (show() after send_scene gets its own ack; ack sink bounded), F7b (lock-wait expiry does not retire), F7c (display answers exactly once per request, or the correlation tolerates duplicates) and the three-slot numbers. Fill the empty L4a/L4b/L5 Introduction entries.'
+    - 'Re-run fuzz and the full probcli model-check (every invariant, deadlock-freedom) on the fixed spec and every control; each control still reproduces its defect; a new control reproduces the SendNoWait L6 trace on the round-2 design. Record commands and outputs. Cite DES-093, DES-090, DES-101. Do NOT touch src/ or tests/. Commit only your write set with explicit git add; do not push, do not touch PRs. Never restore files from git, rm, stash or reset. Never run GUI/e2e tests. RESULT: .tmp/missions/results-listener-model-r3/<mission-id>.md (include a numbered implementation-rules list superseding jra-eval-r2.md section 6), submit with ethos mission result.'
+budget:
+    rounds: 2
+    reflection_after_each: false
+current_round: 2
+context: |
+    Follow-up model mission: the round-2 model was closed on one evaluator's stop,
+    but a parallel evaluation found Decision 5 unsound against the code's real
+    callers. jms models, jra evaluates (one evaluator spawn only).

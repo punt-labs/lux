@@ -1,0 +1,68 @@
+mission_id: m-2026-09-08-004
+status: closed
+type: implement
+created_at: "2026-09-08T05:44:51Z"
+updated_at: "2026-09-08T06:54:52Z"
+closed_at: "2026-09-08T06:54:52Z"
+leader: claude
+worker: jms
+evaluator:
+    handle: gvr
+    pinned_at: "2026-09-08T05:44:51Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    files:
+        - docs/connection_lease_reaping.tex
+        - docs/connection_lease_reaping_coverage.md
+        - src/punt_lux/domain/hub/hub_clients.py
+        - src/punt_lux/domain/hub/hub_display.py
+        - src/punt_lux/domain/hub/owner_tracker.py
+        - src/punt_lux/domain/hub/lifecycle.py
+        - src/punt_lux/session_cleanup.py
+        - src/punt_lux/domain/hub/session_lease.py
+write_set:
+    - docs/
+success_criteria:
+    - 'REFINE the reaping model docs/connection_lease_reaping.tex (bead lux-d84d). The round-1 model was correct but ABSTRACTED TOO FAR: it collapsed all departure into a single atomic Reap, so it could not see three ownership-integrity holes that a four-way code review found in the implementation built from it. Refine the model to be faithful to the code''s ACTUAL structure — MULTIPLE departure triggers and MULTIPLE registry-removal paths — and prove the corrected unified design closes all three holes. Read the real code first: HubClientRegistry (hub_clients.py: named_sessions/live_sessions/repos as READS, reap/_sweep_locked, record/_renewed, discard), HubDisplay (hub_display.py: apply, drop_connection, _reap_and_release), OwnerTracker, and the graceful-departure path session_cleanup.py -> lifecycle.py disconnect_connection -> HubDisplay.drop_connection.'
+    - 'THE THREE HOLES the refined model MUST reproduce as fidelity controls (each a separate _buggy variant, each shown by ProB to reach a stranded/lost-ownership state, and each shown ABSENT in the fixed model): (H1) DESTRUCTIVE-READ-SWEEP: a read path (named_sessions/live_sessions) removes a lapsed connection from the registry WITHOUT releasing its ownership, so a later reap finds nothing to release and the ownership is stranded forever. (H2) GRACEFUL-DEPARTURE-WITHOUT-RELEASE: a connection removed via drop_connection (graceful disconnect or SDK idle-reap) is deregistered WITHOUT releasing ownership (this is the existing _no_release_buggy behavior, now understood as a live production path, not just the lease-lapse path). (H3) SELF-REAP-WITHOUT-RENEW: an authenticated WRITE by a connection does not renew that connection''s own lease, so a long-lived connection that only patches after its initial show ages past its own TTL and, on its own next write, reaps ITSELF and loses its own ownership to any other connection. Each control changes exactly one thing from the fixed model.'
+    - 'THE FIXED (unified) DESIGN the refined model encodes — operator-ruled, do NOT re-open: (1) SINGLE REMOVAL+RELEASE COORDINATOR: the ONLY way a connection leaves the registry is an atomic deregister-AND-release-ownership step; reads are NON-DESTRUCTIVE (they filter the live set without removing anyone). Every departure trigger (graceful disconnect, SDK idle-reap, lease-lapse) funnels through that one atomic step. (2) RELEASE OWNERSHIP, KEEP CONTENT: on departure the connection''s scene/element OWNERSHIP is released to unowned; the installed content is NOT torn down (a scene survives its session as installed-but-unowned content). A reconnecting client reclaims through the ordinary unowned-claim path (I4 unchanged — reconnect does nothing special). (3) RENEW-ON-CONTACT: any authenticated contact, INCLUDING an ownership-gated write (apply), renews the caller''s lease — so a live, actively-writing connection can never lapse or self-reap. This restores the model''s own Renew premise (''any authenticated contact renews the lease'') to the write path the round-1 model left uncovered.'
+    - 'INVARIANTS to encode and model-check (all, plus deadlock-freedom, bounded carrier setsize 2-3): keep I1 (transport-gone => reaped), I2 (no scene owned by an absent connection), I3 (no same-identity shadow), I4 (reconnect inherits nothing). ADD: (I5) LEAVING-REGISTRY-IFF-RELEASED: no reachable state has a connection absent from the registry while still owning a scene, REGARDLESS of which departure trigger removed it, AND no read operation ever removes a connection (reads are non-destructive) — this is the general form that closes H1 and H2. (I6) LIVE-WRITER-KEEPS-OWNERSHIP: a connection that makes authenticated contact (write) keeps a live lease and is never reaped by its own or another''s write; model the write-renews-lease step and prove a writing connection''s ownership survives an arbitrary interleaving of its own writes and other connections'' reap-triggering writes — this closes H3. Prove the two-lock concern is moot by construction: because reads are non-destructive, the ONLY registry mutation co-occurs with the ownership release under one coordinator, so ''session exists'' and ''owns scenes'' always move together.'
+    - 'z-spec gates (merge gate for the model): fuzz clean on the fixed spec and every _buggy control; probcli -model_check green for EVERY invariant (I1-I6) AND the deadlock check over the bounded carrier on the fixed spec; each of H1/H2/H3 _buggy controls reproduces its stranded/lost-ownership state (goal FOUND) while the fixed spec does not (goal NOT found). Update docs/connection_lease_reaping_coverage.md with the refined partitions (add: self-reap-on-write; graceful-departure-releases; read-is-non-destructive; write-renews-lease) and the docs/README.md index rows for the new _buggy variants. Commit the refined spec + controls + coverage as regression artifacts.'
+    - 'Report in your result: the refined model file(s), the fuzz + model-check output (I1-I6 + deadlock all green on the fixed spec), proof each of H1/H2/H3 controls reaches its bad state and the fixed spec does not, the refined test partitions the implementation must cover, and any genuine design gap you must surface (the ruling above is settled — only surface something the ruling does not cover). This refined model is the contract the re-implementation (rmh) and its integration tests are audited against.'
+    - Commit incrementally — one commit per logical step (write-renews-lease + non-destructive-reads + single-coordinator in the fixed spec; the H1/H2/H3 controls; the coverage + index). Each committed .tex must fuzz clean. Do not accumulate more than 30 minutes of uncommitted changes. Do NOT touch or stage the pre-existing modified .claude/agents/*.md files.
+budget:
+    rounds: 3
+    reflection_after_each: false
+current_round: 2
+context: |
+    MODEL-REFINEMENT MISSION (ethos flow), bead lux-d84d (P1). The round-1 model
+    (m-2026-09-08-001) was ProB-verified but abstracted departure into a single
+    atomic Reap. The implementation built from it (m-2026-09-08-002) passed make
+    check (4730 tests) and gvr's independent re-run, yet a four-way review found
+    THREE distinct ownership-integrity holes the single-Reap abstraction hid:
+    H1 destructive-read-sweep (silent-failure-hunter, CRITICAL; confirmed by the
+    leader — six read call sites sweep the registry ownership-blind), H2
+    graceful-departure-without-release (code-reviewer — drop_connection, the SDK
+    idle-reap / disconnect path, deregisters without releasing), and H3
+    self-reap-on-write (gvr, reproduced against the real HubDisplay — a live
+    writing connection reaps itself past its own un-renewed lease and loses its
+    own ownership). All three share one root the model must now capture: multiple
+    uncoordinated departure/removal paths + a write path that was never treated as
+    lease-renewing contact.
+
+    This is squarely the z-spec-REQUIRED class (lock discipline + interleaving +
+    'never absent-while-owning' safety), and the review explicitly said: model it,
+    do not land the fix on empirical testing alone. The operator ruled the fixed
+    design (single atomic deregister+release coordinator; release-ownership-
+    keep-content; reconnect does nothing special; write renews the caller's lease).
+    Do not re-open that ruling; encode it and prove it.
+
+    rmh is the evaluator (and will implement against this model next): confirm the
+    refined model faithfully reflects the ACTUAL multi-path code (not an idealized
+    single-Reap), that each of H1/H2/H3 controls genuinely reproduces the reviewed
+    defect, that I5/I6 are the right general-form closures, and that the fixed
+    spec model-checks green with no deadlock.
+
+    Worker commits locally on branch design/lux-d84d-reaping-model; the leader owns
+    push/PR/review and will review the refined model for fidelity before
+    dispatching the re-implementation round.

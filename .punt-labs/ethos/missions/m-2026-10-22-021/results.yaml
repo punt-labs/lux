@@ -1,0 +1,69 @@
+results:
+    - mission: m-2026-10-22-021
+      round: 1
+      created_at: "2026-10-22T18:04:04Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: docs/architecture/hub-display-narrowing.md
+          added: 798
+          removed: 0
+      evidence:
+        - name: 'npx markdownlint-cli2 docs/architecture/hub-display-narrowing.md: 0 issues'
+          status: pass
+        - name: committed 842d4e5d on fix/lux-ghhf-details-frame-id, one file, git add by path
+          status: pass
+        - name: call-site counts measured by script over src/ and tests/ (door 29 src + 286 test; non-door 22 + 350; HubDisplay() 279)
+          status: pass
+        - name: 'hub_display.py LCOM re-implemented from oo_coupling.py: main 0.636 reproduced exactly; door-out 0.606; door-out plus SceneQuarantine forwards 0.738'
+          status: pass
+        - name: 'efferent coupling of hub_display.py: main 26, tip 25, door-out 23'
+          status: pass
+      open_questions:
+        - 'D1: SceneQuarantine extracted with HubDisplay keeping four forwards gives hub_display.py avg LCOM 0.738 against baseline 0.636; over the 0.5 cap and regressing, so DES-096/097 refuse the bless. Options Q-A..Q-D in section 8; recommend Q-C (defer the extraction, which also withdraws SceneReader.replicable_scene_ids from this unit).'
+        - 'D2: client_sessions and client_repos are registry reads outside the leader''s eight-member list; recommend they leave HubDisplay (client_repos has no caller).'
+        - 'D3: add ClientLifecycle.exclusive() so ws_listen, inbox.ensure_writer and menus hold the store lock through the door rather than HubDisplay.write_lock; recommend yes.'
+        - 'D4: HubStoreFactory is the one root-confined multi-member record; confirm a root-confined record is acceptable under any name.'
+        - 'Observation: ListenerLegs.register_callback and .detach change Clients-menu presence outside ClientLifecycle with the mark raised by the caller; menu_presence.tex elides the callback route. Not touched; recommend a bead that extends the model first.'
+      prose: |
+        Design written to docs/architecture/hub-display-narrowing.md, scoped to the client door per the leader's
+        2026-10-22 ruling. HubDisplay drops every client member. Each caller takes the narrow Protocol it uses
+        (domain/hub/client_ports.py: Arrival, ContactRenewal, ClientContact, IdentityRecording, ListenLegLifecycle,
+        MenuArmingContact, Departure, WriteContact, IdentityLookup, SessionLookup, NamedSessionSource; LiveSessions
+        and LeaseReaper reused), satisfied structurally by ClientLifecycle or HubClientRegistry. HubDisplay depends
+        on the door through exactly WriteContact and SessionLookup, read at the head of apply. Composition root:
+        HubStoreFactory builds the shared StoreLock and OwnerTracker, the door (via the existing
+        ClientLifecycleFactory) and HubDisplay over them; store_instance.py exports hub_display, hub_lifecycle and
+        hub_clients by name; hub_composition.py, replicator_instance.py, ws_transport.py and luxd.py hand ports on.
+        A guard test confines the factory to store_instance.py. No late binding. Migration is nine commits (M1
+        restores the scene side, M2-M6 move consumers by family, M7a moves tests to one helper, M7b flips the
+        constructor, M8 adds guards and DES-101). Menu-presence P1/P2, the store-then-registry lock order,
+        DES-098 D3's lock edge and connection_lease_reaping I6 are kept; no model changes.
+    - mission: m-2026-10-22-021
+      round: 2
+      created_at: "2026-10-22T18:44:24Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: docs/architecture/hub-display-narrowing.md
+          added: 373
+          removed: 579
+      evidence:
+        - name: amended design committed as 129850b4 (first draft 842d4e5d), applying the leader's review
+          status: pass
+        - name: 'npx markdownlint-cli2 docs/architecture/hub-display-narrowing.md: 0 issues'
+          status: pass
+        - name: 'metrics re-measured at 81bfb8a5^: hub_display.py LCOM 0.737 to 0.606, efferent 27 to 23'
+          status: pass
+        - name: 'evaluator verdict rmh: ACCEPT, findings F1-F7 folded into the implementation contract (.tmp/missions/results/m-2026-10-22-021-eval.md)'
+          status: pass
+      open_questions:
+        - Whether HubDisplay takes HubClientRegistry for session_of, or the lifecycle gains owner_for.
+        - 'Observation: ListenerLegs.register_callback and .detach change presence outside ClientLifecycle; extend menu_presence.tex first; bead recommended.'
+      prose: |
+        Round 2 records the amended design at 129850b4: baseline is git revert 81bfb8a5; callers take
+        ClientLifecycle, HubClientRegistry or ListenerLegs directly; no new Protocols; HubStoreFactory and
+        store_instance build and export the door; SceneQuarantine deferred (Q-C); migration is three commits.
+        The evaluator's findings F1-F7 are carried by the implementation mission, not this document.

@@ -1,0 +1,625 @@
+results:
+    - mission: m-2026-10-23-013
+      round: 1
+      created_at: "2026-10-23T10:47:31Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .oo-audit.jsonl
+          added: 30
+          removed: 0
+        - path: .oo-baseline.json
+          added: 139
+          removed: 74
+        - path: .oo-coupling-audit.jsonl
+          added: 28
+          removed: 0
+        - path: .oo-coupling-baseline.json
+          added: 65
+          removed: 37
+        - path: docs/menu_presence.tex
+          added: 32
+          removed: 24
+        - path: docs/menu_presence_coverage.md
+          added: 20
+          removed: 16
+        - path: src/punt_lux/applets/beads_service.py
+          added: 3
+          removed: 3
+        - path: src/punt_lux/applets/board_load.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/applets/leg.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/applets/menu_entry.py
+          added: 9
+          removed: 2
+        - path: src/punt_lux/apps/bd_child.py
+          added: 25
+          removed: 5
+        - path: src/punt_lux/apps/bd_command.py
+          added: 2
+          removed: 3
+        - path: src/punt_lux/apps/bd_exit.py
+          added: 13
+          removed: 0
+        - path: src/punt_lux/cli/_shared.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/cli/menu.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/client/facade.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/client_host.py
+          added: 34
+          removed: 5
+        - path: src/punt_lux/display/client_reader.py
+          added: 4
+          removed: 3
+        - path: src/punt_lux/display/menus/wire.py
+          added: 1
+          removed: 6
+        - path: src/punt_lux/display/menus/wire_field.py
+          added: 5
+          removed: 4
+        - path: src/punt_lux/domain/hub/client_lifecycle.py
+          added: 35
+          removed: 34
+        - path: src/punt_lux/domain/hub/client_session.py
+          added: 5
+          removed: 5
+        - path: src/punt_lux/domain/hub/connection_closed.py
+          added: 14
+          removed: 0
+        - path: src/punt_lux/domain/hub/details_frame.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/domain/hub/display_connection.py
+          added: 31
+          removed: 15
+        - path: src/punt_lux/domain/hub/display_link.py
+          added: 17
+          removed: 128
+        - path: src/punt_lux/domain/hub/display_replies.py
+          added: 155
+          removed: 0
+        - path: src/punt_lux/domain/hub/handshake_connector.py
+          added: 2
+          removed: 1
+        - path: src/punt_lux/domain/hub/hub_clients.py
+          added: 19
+          removed: 84
+        - path: src/punt_lux/domain/hub/hub_display.py
+          added: 2
+          removed: 2
+        - path: src/punt_lux/domain/hub/hub_store_factory.py
+          added: 0
+          removed: 1
+        - path: src/punt_lux/domain/hub/inbound_router.py
+          added: 48
+          removed: 6
+        - path: src/punt_lux/domain/hub/leg_writes.py
+          added: 51
+          removed: 27
+        - path: src/punt_lux/domain/hub/listener_legs.py
+          added: 0
+          removed: 124
+        - path: src/punt_lux/domain/hub/listener_thread.py
+          added: 41
+          removed: 21
+        - path: src/punt_lux/domain/hub/menu_listing.py
+          added: 27
+          removed: 5
+        - path: src/punt_lux/domain/hub/presence_writes.py
+          added: 187
+          removed: 0
+        - path: src/punt_lux/domain/hub/root_removal_router.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/domain/hub/session_write.py
+          added: 11
+          removed: 15
+        - path: src/punt_lux/domain/scope.py
+          added: 40
+          removed: 11
+        - path: src/punt_lux/operations/callbacks.py
+          added: 7
+          removed: 9
+        - path: src/punt_lux/operations/client_details.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/operations/client_listing.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/operations/details_scene.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/operations/display_connection.py
+          added: 7
+          removed: 0
+        - path: src/punt_lux/operations/menus.py
+          added: 12
+          removed: 0
+        - path: src/punt_lux/paths.py
+          added: 4
+          removed: 1
+        - path: src/punt_lux/protocol/__init__.py
+          added: 32
+          removed: 21
+        - path: src/punt_lux/protocol/json_payload.py
+          added: 56
+          removed: 0
+        - path: src/punt_lux/protocol/messages/wire_vocabulary.py
+          added: 68
+          removed: 0
+        - path: src/punt_lux/tools/server.py
+          added: 1
+          removed: 3
+        - path: tests/applets/test_beads_service.py
+          added: 9
+          removed: 1
+        - path: tests/applets/test_board_ordering.py
+          added: 63
+          removed: 28
+        - path: tests/applets/test_leg.py
+          added: 1
+          removed: 1
+        - path: tests/applets/test_menu_entry.py
+          added: 28
+          removed: 0
+        - path: tests/applets/test_runner.py
+          added: 1
+          removed: 1
+        - path: tests/client/test_frame_deps.py
+          added: 2
+          removed: 2
+        - path: tests/client/test_rest_transport.py
+          added: 6
+          removed: 2
+        - path: tests/commands/test_callback_pending.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_callback_register.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_display_state_get.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_frame_ports.py
+          added: 3
+          removed: 1
+        - path: tests/commands/test_frame_remove.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_frame_remove_request.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_menu_set.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_scene_clear.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_scene_clear_all.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_scene_dashboard.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_scene_inspect.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_scene_show.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_scene_table.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_scene_update.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_session_identify.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_topic_ports.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_topic_publish.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_topic_recv.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_topic_subscribe.py
+          added: 1
+          removed: 1
+        - path: tests/commands/test_topic_unsubscribe.py
+          added: 1
+          removed: 1
+        - path: tests/conftest.py
+          added: 5
+          removed: 0
+        - path: tests/display/test_client_reader.py
+          added: 2
+          removed: 1
+        - path: tests/display/test_cross_host_coexistence.py
+          added: 9
+          removed: 2
+        - path: tests/display/test_menu_wire.py
+          added: 9
+          removed: 0
+        - path: tests/display/test_render_loop_cross_host.py
+          added: 4
+          removed: 1
+        - path: tests/display/test_socket_server.py
+          added: 7
+          removed: 3
+        - path: tests/domain/test_basics_migration.py
+          added: 6
+          removed: 2
+        - path: tests/domain/test_callback_menu.py
+          added: 6
+          removed: 6
+        - path: tests/domain/test_client_lifecycle_callbacks.py
+          added: 1
+          removed: 1
+        - path: tests/domain/test_client_lifecycle_lock_order.py
+          added: 10
+          removed: 11
+        - path: tests/domain/test_cross_host_connector.py
+          added: 2
+          removed: 1
+        - path: tests/domain/test_details_frame.py
+          added: 2
+          removed: 2
+        - path: tests/domain/test_display_connection.py
+          added: 25
+          removed: 6
+        - path: tests/domain/test_display_link.py
+          added: 91
+          removed: 165
+        - path: tests/domain/test_expiry_sweep.py
+          added: 4
+          removed: 4
+        - path: tests/domain/test_hub_clients.py
+          added: 138
+          removed: 140
+        - path: tests/domain/test_hub_display_anonymous_elements.py
+          added: 5
+          removed: 2
+        - path: tests/domain/test_hub_display_composite_recursion.py
+          added: 12
+          removed: 7
+        - path: tests/domain/test_hub_display_frames.py
+          added: 13
+          removed: 12
+        - path: tests/domain/test_hub_display_ownership.py
+          added: 34
+          removed: 34
+        - path: tests/domain/test_hub_display_quarantine.py
+          added: 17
+          removed: 7
+        - path: tests/domain/test_hub_display_store.py
+          added: 22
+          removed: 16
+        - path: tests/domain/test_hub_display_ttl.py
+          added: 4
+          removed: 4
+        - path: tests/domain/test_hub_interaction_dispatch.py
+          added: 13
+          removed: 13
+        - path: tests/domain/test_hub_replicator.py
+          added: 34
+          removed: 18
+        - path: tests/domain/test_hub_store_factory.py
+          added: 6
+          removed: 6
+        - path: tests/domain/test_inbound_router.py
+          added: 53
+          removed: 6
+        - path: tests/domain/test_interaction_handlers.py
+          added: 9
+          removed: 0
+        - path: tests/domain/test_label_churn.py
+          added: 1
+          removed: 1
+        - path: tests/domain/test_label_revival.py
+          added: 1
+          removed: 1
+        - path: tests/domain/test_lease_reap_sweep.py
+          added: 1
+          removed: 1
+        - path: tests/domain/test_leg_writes.py
+          added: 85
+          removed: 0
+        - path: tests/domain/test_lifecycle.py
+          added: 2
+          removed: 2
+        - path: tests/domain/test_listener_thread.py
+          added: 202
+          removed: 23
+        - path: tests/domain/test_menu_departure_cascade.py
+          added: 3
+          removed: 3
+        - path: tests/domain/test_menu_listing.py
+          added: 41
+          removed: 0
+        - path: tests/domain/test_menu_presence_model.py
+          added: 1
+          removed: 1
+        - path: tests/domain/test_menu_registry.py
+          added: 27
+          removed: 26
+        - path: tests/domain/test_on_behalf_of.py
+          added: 109
+          removed: 0
+        - path: tests/domain/test_presence_writes_only_through_lifecycle.py
+          added: 90
+          removed: 41
+        - path: tests/domain/test_root_removal_router.py
+          added: 15
+          removed: 0
+        - path: tests/domain/test_scene_writer.py
+          added: 16
+          removed: 10
+        - path: tests/domain/test_scope_provenance.py
+          added: 51
+          removed: 0
+        - path: tests/domain/test_session_write.py
+          added: 11
+          removed: 9
+        - path: tests/domain/test_write_seam_field_gate.py
+          added: 7
+          removed: 4
+        - path: tests/e2e/agent.py
+          added: 3
+          removed: 3
+        - path: tests/e2e/test_input_number_sanitize_e2e.py
+          added: 3
+          removed: 1
+        - path: tests/e2e/test_ttl_expiry_display.py
+          added: 1
+          removed: 1
+        - path: tests/hub_harness.py
+          added: 2
+          removed: 1
+        - path: tests/integration/test_clients_menu_round_trip.py
+          added: 1
+          removed: 1
+        - path: tests/integration/test_crash_quarantine.py
+          added: 3
+          removed: 3
+        - path: tests/integration/test_hub_display_reconciliation.py
+          added: 2
+          removed: 1
+        - path: tests/integration/test_scene_id_namespacing.py
+          added: 2
+          removed: 2
+        - path: tests/operations/test_callback_operations.py
+          added: 7
+          removed: 3
+        - path: tests/operations/test_canonical_frame_owner.py
+          added: 9
+          removed: 5
+        - path: tests/operations/test_client_details.py
+          added: 34
+          removed: 2
+        - path: tests/operations/test_convenience_operations.py
+          added: 1
+          removed: 1
+        - path: tests/operations/test_display_connection.py
+          added: 17
+          removed: 0
+        - path: tests/operations/test_display_state_proxy.py
+          added: 2
+          removed: 2
+        - path: tests/operations/test_frame_owner_facts.py
+          added: 8
+          removed: 4
+        - path: tests/operations/test_frame_removal.py
+          added: 2
+          removed: 2
+        - path: tests/operations/test_identity_menu.py
+          added: 25
+          removed: 25
+        - path: tests/operations/test_identity_operations.py
+          added: 1
+          removed: 1
+        - path: tests/operations/test_menu_arming.py
+          added: 3
+          removed: 3
+        - path: tests/operations/test_menu_operations.py
+          added: 13
+          removed: 7
+        - path: tests/operations/test_menu_sink_composed_once.py
+          added: 91
+          removed: 0
+        - path: tests/operations/test_pubsub_operations.py
+          added: 5
+          removed: 5
+        - path: tests/operations/test_query_geometry.py
+          added: 2
+          removed: 2
+        - path: tests/operations/test_query_operations.py
+          added: 6
+          removed: 6
+        - path: tests/operations/test_scene_installer.py
+          added: 1
+          removed: 1
+        - path: tests/operations/test_scene_operations.py
+          added: 13
+          removed: 12
+        - path: tests/operations/test_timing.py
+          added: 1
+          removed: 1
+        - path: tests/protocol/test_frame_reader.py
+          added: 102
+          removed: 10
+        - path: tests/regression/test_dialog_interaction_trace.py
+          added: 1
+          removed: 1
+        - path: tests/test_abc_wire_roundtrip.py
+          added: 2
+          removed: 1
+        - path: tests/test_bd_child.py
+          added: 113
+          removed: 2
+        - path: tests/test_beads_cli.py
+          added: 12
+          removed: 2
+        - path: tests/test_client_registry.py
+          added: 8
+          removed: 4
+        - path: tests/test_display_partition.py
+          added: 6
+          removed: 5
+        - path: tests/test_display_refinement.py
+          added: 4
+          removed: 3
+        - path: tests/test_display_state.py
+          added: 11
+          removed: 6
+        - path: tests/test_display_state_surface_parity.py
+          added: 1
+          removed: 1
+        - path: tests/test_e2e.py
+          added: 1
+          removed: 3
+        - path: tests/test_hostile_display.py
+          added: 246
+          removed: 0
+        - path: tests/test_inputs_migration.py
+          added: 3
+          removed: 1
+        - path: tests/test_integration.py
+          added: 5
+          removed: 4
+        - path: tests/test_mcp_session.py
+          added: 3
+          removed: 3
+        - path: tests/test_observed_peer.py
+          added: 54
+          removed: 30
+        - path: tests/test_protocol.py
+          added: 2
+          removed: 1
+        - path: tests/test_query.py
+          added: 2
+          removed: 1
+        - path: tests/test_scene_codec_unpickle.py
+          added: 4
+          removed: 1
+        - path: tests/test_tmp_hygiene.py
+          added: 41
+          removed: 0
+        - path: tests/test_tools.py
+          added: 8
+          removed: 6
+        - path: tests/test_ws_listen.py
+          added: 1
+          removed: 1
+        - path: tests/tmp_guard.py
+          added: 3
+          removed: 2
+        - path: tests/tools/test_inspect_scene_geometry.py
+          added: 1
+          removed: 1
+        - path: tests/tools/test_server_lifespan.py
+          added: 2
+          removed: 1
+      evidence:
+        - name: 'make check, final run (.tmp/check.txt): exit 0, 6619 passed, ruff/mypy/pyright/markdownlint/OO/coupling/suppression ratchets green'
+          status: pass
+        - name: 'make test-integration after the last source commit: 92 passed'
+          status: pass
+        - name: 'fuzz docs/menu_presence.tex: exit 0, no output (prose-only edits outside zed blocks)'
+          status: pass
+        - name: every ratchet regression reported to the leader and blessed or redesigned before update-oo/update-coupling; no bless run by the worker
+          status: pass
+      open_questions:
+        - docs/listen_lifecycle_coverage.md:105 still names test_a_registration_gated_against_a_replaced_leg_is_refused, renamed to test_a_registration_lands_on_the_leg_that_now_holds_the_connection (T-3); outside the write set.
+        - docs/menu_presence_locks.tex:21 and docs/menu_presence_locks_inverted_buggy.tex:29 list listener_for among the registry reads; that method was removed (T-3); outside the write set, comment lines only.
+        - docs/architecture and CHANGELOG are untouched; S-1 follow-ups (Display-side pickle, bead lux-i3uo; JSON scene codec per djb F5) remain open and need the operator ruling.
+      prose: |
+        Result file: .tmp/missions/results-r2fix/m-2026-10-23-013.md has the full finding-by-finding table.
+    - mission: m-2026-10-23-013
+      round: 2
+      created_at: "2026-10-23T19:43:37Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .oo-audit.jsonl
+          added: 2
+          removed: 0
+        - path: .oo-baseline.json
+          added: 11
+          removed: 24
+        - path: .oo-coupling-audit.jsonl
+          added: 2
+          removed: 0
+        - path: .oo-coupling-baseline.json
+          added: 7
+          removed: 14
+        - path: docs/menu_presence.tex
+          added: 3
+          removed: 3
+        - path: src/punt_lux/domain/hub/callback_key.py
+          added: 0
+          removed: 24
+        - path: src/punt_lux/domain/hub/display_link.py
+          added: 9
+          removed: 14
+        - path: src/punt_lux/domain/hub/display_replies.py
+          added: 27
+          removed: 14
+        - path: src/punt_lux/domain/hub/interaction_handlers.py
+          added: 23
+          removed: 50
+        - path: src/punt_lux/domain/scope.py
+          added: 8
+          removed: 0
+        - path: tests/domain/test_hub_clients.py
+          added: 6
+          removed: 6
+        - path: tests/domain/test_hub_replicator.py
+          added: 33
+          removed: 0
+        - path: tests/domain/test_inbound_router.py
+          added: 1
+          removed: 2
+        - path: tests/domain/test_interaction_handlers.py
+          added: 13
+          removed: 84
+        - path: tests/domain/test_presence_writes_only_through_lifecycle.py
+          added: 1
+          removed: 1
+        - path: tests/domain/test_scope_provenance.py
+          added: 12
+          removed: 1
+        - path: tests/operations/test_canonical_frame_owner.py
+          added: 1
+          removed: 1
+        - path: tests/test_client_registry.py
+          added: 4
+          removed: 5
+      evidence:
+        - name: 'make check, final run (.tmp/check.txt): exit 0, 6617 passed, ruff/mypy/pyright/markdownlint/OO/coupling/suppression ratchets green'
+          status: pass
+        - name: 'make test-integration after the last source commit: 92 passed'
+          status: pass
+        - name: 'fuzz docs/menu_presence.tex (run in docs/): exit 0, no output'
+          status: pass
+        - name: 'flake test_a_junior_scene_moving_out_leaves_the_frames_owner: cause is an unlocked read of the fake sender''s parallel lists (torn read in the test double); fixed with a locked sent_count(); 100+ runs under load green, failure itself never reproduced'
+          status: pass
+        - name: round-2 ratchet rows blessed by the leader before update-oo/update-coupling; no bless run by the worker
+          status: pass
+      open_questions:
+        - The flake was not reproduced before the fix (40 runs with 6 spinners, 60 with 16 spinners plus a concurrent make test, all green); the diagnosis is from reading send_scene and collect, backed by a lock-blocking test.
+        - docs/listen_lifecycle_coverage.md:105 and docs/menu_presence_locks*.tex comment lines still carry stale names; outside the write set.
+      prose: |
+        Result file: .tmp/missions/results-r2fix/m-2026-10-23-013.md, section "Round 2".

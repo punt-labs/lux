@@ -1,0 +1,59 @@
+mission_id: m-2026-09-04-004
+status: closed
+type: implement
+created_at: "2026-09-04T14:08:31Z"
+updated_at: "2026-09-04T14:30:27Z"
+closed_at: "2026-09-04T14:30:27Z"
+leader: claude
+worker: gvr
+evaluator:
+    handle: djb
+    pinned_at: "2026-09-04T14:08:31Z"
+    hash: 197a5a08d558d4dca3d4e21677bf11a0034eae305a29d840267effb0c838cd11
+inputs:
+    files:
+        - docs/architecture/target/addressing.md
+        - docs/architecture/target/cross-host-transport.md
+        - docs/architecture/system.tex
+        - docs/README.md
+        - DESIGN.md
+write_set:
+    - docs/
+    - DESIGN.md
+    - .tmp/missions/results/
+success_criteria:
+    - 'Restructure the ratified addressing + cross-host design into the shape the OPERATOR directed (2026-09-04), replacing the two separate draft markdown docs. Two deliverables: (A) system.tex updated to carry the architecture; (B) ONE markdown that documents the increment of work required. The two current draft docs (docs/architecture/target/addressing.md and docs/architecture/target/cross-host-transport.md) are RETIRED — their content moves into (A) and (B); do not leave three overlapping copies.'
+    - '(A) UPDATE docs/architecture/system.tex to incorporate the full architecture: the addressing/identity model (identity-is-a-path, the three-rung ladder, LuxAddress/HubId/Rung, the AddressBook shared helper, the per-surface uniform treatment, the governing invariant), the multi-Hub topology (1..n clients per Hub AND 1..n Hubs per Display), and the cross-host transport + trust model (mTLS 1.3 + per-user personal CA, SAN-verified HubId, the threat model, the non-blocking bounded-deadline handshake). Operator ruling: system.tex is THE architecture doc and IS updated as part of doing work that changes the system — do not gate on a current-vs-target purity distinction; frame designed-vs-shipped honestly where it helps the reader, but put the architecture in. Slot it into system.tex''s existing structure coherently (read the whole .tex first); keep its LaTeX conventions (the \modpath/\msg/\elem/\field macros, listings, longtable). Preserve every substantive architectural claim, table, and the security threat model from the two source docs — nothing lost in translation to LaTeX.'
+    - '(B) PRODUCE ONE markdown — the ''increment of work required'' doc (you choose a clear path/name under docs/, e.g. docs/architecture/multi-hub-addressing-work.md; state your choice). It is the implementation plan, NOT a second architecture doc: the complete implementation bead map (the children lux-whb9/lux-pgkp/lux-kob7 + every net-new bead from BOTH source docs — Hub identity on the wire with the dedicated hub_id field, per-HubId-keyed Display storage, the AddressBook component, the collision regression test, the menu-click routing fix, the cross-host TLS listener with the non-blocking bounded-deadline requirement, the mTLS/personal-CA enrollment, and the prerequisite kind-is-None rejection fix), their dependency ordering, the two z-spec-REQUIRED items (no-content-before-verification; at-most-one-live-connection-per-HubId) flagged for their implementation phase, and the cross-repo coordination the hub_id wire bump forces on vox and z-spec. This doc is what an implementer works from to build the architecture that system.tex now describes.'
+    - 'RESOLVE the one cross-doc coordination point djb flagged, now that both halves are one design: preemption keys on ConnectMessage.name, which the addressing model keeps meaning ''human label'' — but multi-Hub preemption (''at most one live connection per HubId'') must key on the Hub''s real identity (the new hub_id / HubId), not the human name. State the resolution explicitly in (B)''s bead map (which bead owns the change, and that it makes preemption key on HubId) and reflect it in (A) so system.tex''s preemption description is correct, not the stale ''preemption already does the right thing'' claim.'
+    - 'Keep DES-089 (identity is a path) and DES-090 (cross-host transport + trust) in DESIGN.md as the decision record; update their cross-references to point at system.tex (architecture) and the new increment doc (work) rather than the retired drafts. They remain Status: PROPOSED — pending operator ratification; do not mark them settled.'
+    - 'Update docs/README.md and docs/architecture/target/README.md: remove the two retired drafts, add the one increment markdown, and ensure the system.tex entry notes it now covers multi-Hub/cross-host. Retire the drafts with `git mv` to a superseded location OR delete only after their content is confirmed carried into (A)+(B) — prefer mv over rm; the leader will verify nothing was lost before any deletion is final.'
+    - 'Docs-only: markdownlint clean on all markdown; system.tex must still be valid LaTeX (compile it if pdflatex is available: `pdflatex -interaction=nonstopmode system.tex` in docs/architecture/, or at minimum a structural sanity check — no unclosed environments, balanced braces). Incremental commits, one per logical step (system.tex sections; the increment doc; the ADR/README/retirement). Report exactly what went into (A) vs (B), your path/name choice for (B), the preemption resolution, and confirm the two drafts'' content is fully carried before retirement.'
+budget:
+    rounds: 3
+    reflection_after_each: false
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    FINALIZATION MISSION (ethos flow). The addressing design (m-2026-09-04-001,
+    gvr/dna, CLOSED) and the cross-host transport+trust design (m-2026-09-04-003,
+    djb/rmh, CLOSED) are both evaluator-accepted on branch design/addressing-model.
+    The operator has now directed the DELIVERABLE SHAPE: one markdown for the
+    increment of work, and system.tex (the architecture .tex) updated to carry the
+    architecture — "even though system.tex documents the current system, it is OK to
+    update it as part of doing the actual work to change the system; let's not be
+    smallminded." So the two draft markdown docs are a means, not the end product:
+    their architecture substance belongs in system.tex, their implementation-plan
+    substance in the one increment markdown.
+
+    You (gvr) wrote the addressing half and evaluated nothing of djb's — read
+    cross-host-transport.md carefully so its security/transport content survives
+    faithfully into both (A) and (B); djb evaluates this mission specifically to
+    confirm nothing security-relevant was weakened or dropped in the restructure. Do
+    NOT re-open settled design decisions (the mTLS model, the trust-fork resolution,
+    the elision-cardinality rule, the invariants) — this is restructuring accepted
+    content into the operator's chosen doc shape, plus the one preemption/name
+    reconciliation, not a redesign. Work on branch design/addressing-model. Docs-only;
+    no code. Surface any genuine problem to the leader rather than diverging silently.

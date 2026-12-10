@@ -1,0 +1,50 @@
+mission_id: m-2026-10-26-026
+status: abandoned
+type: implement
+created_at: "2026-10-26T22:52:00Z"
+updated_at: "2026-10-27T00:27:18Z"
+closed_at: "2026-10-27T00:27:18Z"
+leader: claude
+worker: jms
+evaluator:
+    handle: jra
+    pinned_at: "2026-10-26T22:52:00Z"
+    hash: f645be1a2f7cfb361d3822a090b08c0e454d7148eb0a8b52814c38638b3cd9be
+inputs:
+    files:
+        - .tmp/missions/m-r13-rulings.md
+        - .tmp/missions/review-r13-invariants.md
+        - .tmp/missions/review-r13-silent.md
+        - .tmp/missions/review-r13-code.md
+        - docs/dial_settlement.tex
+write_set:
+    - docs/dial_settlement.tex
+    - docs/dial_settlement_coverage.md
+    - docs/dial_settlement_writer_records_display_buggy.tex
+    - docs/dial_settlement_drain_gives_up_buggy.tex
+    - docs/dial_settlement_writer_owe_refused_buggy.tex
+    - docs/dial_settlement_drain_no_late_buggy.tex
+    - docs/dial_settlement_writer_split_record_buggy.tex
+    - docs/dial_settlement_stop_no_request_buggy.tex
+    - docs/dial_settlement_unbounded_write_buggy.tex
+    - docs/dial_settlement_whole_write_deadline_buggy.tex
+    - docs/dial_settlement_bound_records_asker_buggy.tex
+    - docs/dial_settlement_keepalive_self_progress_buggy.tex
+    - docs/dial_settlement_wait_from_last_byte_buggy.tex
+    - .tmp/missions/results-model-settle-r13/
+success_criteria:
+    - Round-13 review found two code defects that the accepted model docs/dial_settlement.tex abstracted away. Model both, in the main checkout <repo> on branch fix/lux-ghhf-details-frame-id, and commit there.
+    - '(1) The keepalive''s own ping bytes vouch for a dead display (I1, S1). KPing sends no bytes in the model, so the model could not see that the code counts the ping''s own send as progress: the immediate re-probe then finds ''a byte moved within D'' and never declares a mute display dead. Model the keepalive as an actor that sends ping bytes (it needs the lock, bounded per rule 7d) and then waits for a pong. Add a control, dial_settlement_keepalive_self_progress_buggy.tex, in which the keepalive''s ping bytes set prog. It must fail a liveness property: a display that is dead (Die) and mute is eventually ended. Check that property with LTL under weak fairness, as jra did in round 12; avoid vacuity, for example by keeping Die but stopping the stopper. The design (rulings B1) is: liveness evidence is an incoming byte, or outbound progress by a write other than the keepalive''s own ping. The keepalive''s bytes and taking the lock are not evidence. Prove that property TRUE, keep S0-S7, S1a and S1b, and state the bound on declaring a mute display dead.'
+    - '(2) A wait counts silence from the last byte, not from the wait''s own start (C1, I2, S2). On a dial idle for more than D, a writer that meets a brief reader hold is refused at once and records unresponsive: an S7-style false verdict. Model the wait''s start. Add a control, dial_settlement_wait_from_last_byte_buggy.tex, that is today''s code and violates a stated property: no unresponsive verdict for a wait shorter than D with no progress since the wait began. The design (rulings B2) counts silence from max(last progress, wait start), and taking the lock is not progress. Prove the property.'
+    - 'Keep within 8 GB. If the state space grows too large, abstract the timing honestly and say so. Rebuild every existing control from the new design and re-apply its one mutation, diffing the Z paragraphs. Update dial_settlement_coverage.md: new partitions with red-first test names, rule 7d and KPing, and the stale rows I8 lists (P25 and P27-P31 against the tests now on the r3-fixes worktree, and P28''s keepalive case).'
+    - 'Process: probcli one at a time; check pgrep first for any other lux probcli; run under ulimit -v 8 GB with -p MAX_INITIALISATIONS 100; run fuzz on each file separately. If the design is unsound, stop and report the counterexample. Commit only the write set, with an explicit git add and the attribution trailer from your session reminder. Do not push, touch src/ or tests/, restore from git, rm, stash, reset, or spawn agents. probcli: ~/Applications/ProB/probcli. RESULT: .tmp/missions/results-model-settle-r13/<mission-id>.md; submit it with ethos mission result.'
+budget:
+    rounds: 2
+    reflection_after_each: false
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Round-13 model work: keepalive liveness without self-vouching, and the
+    silence window measured from the wait's own start.

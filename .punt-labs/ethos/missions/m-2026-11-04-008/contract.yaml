@@ -1,0 +1,40 @@
+mission_id: m-2026-11-04-008
+status: failed
+type: implement
+created_at: "2026-11-04T21:10:47Z"
+updated_at: "2026-11-04T21:26:12Z"
+closed_at: "2026-11-04T21:26:12Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-11-04T21:10:47Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    files:
+        - DESIGN.md
+        - docs/WORKFLOW.md
+        - docs/architecture/target/target.md
+        - docs/architecture/connection-rung-design.md
+write_set:
+    - docs/architecture/frame-gesture-hub-scope-design.md
+    - .tmp/missions/results-oshd/
+success_criteria:
+    - DESIGN ONLY, no code. Work only in the worktree <repo>/.claude/worktrees/oshd-frame-scope on branch design/lux-oshd-frame-scope. Produce docs/architecture/frame-gesture-hub-scope-design.md.
+    - VALIDATE FIRST. Bead lux-oshd (filed 2026-09-11) says FrameBook.close/minimize/restore, SceneReplica.close/minimize/raise_frame and FrameCommands resolve a frame by bare frame_id through self._frames.flatten().get(frame_id) (last write wins), unlike every other FrameBook mutator, which takes a HubId; callers that hold a Frame (render_loop _render_frames closed/minimized lists, _apply_fit_all) throw frame.hub away; so with two Hubs sharing a frame_id, close/minimize/restore/raise act on the wrong Hub's frame. FocusRequest is a bare-frame_id Display-wide singleton (lower severity). Re-prove every claim against current origin/main with file:line; the code has moved since. Write a failing test sketch (in the doc, not committed) that reproduces the wrong-Hub gesture. If the defect no longer exists, say so with evidence and stop.
+    - 'If real: design how every visibility gesture (close, minimize, restore, raise, focus, fit-all, dock pill, dock bar, Windows menu, menu wire decode) addresses a frame by its Hub-scoped key end to end, so no gesture path can resolve by bare frame_id. Decide whether the HubScopedKey (or the Frame itself) is what callers pass, and make the bare-frame_id lookup unrepresentable rather than merely unused. Keep DES-088''s content/visibility split: a visibility gesture writes visibility only and tells the Hub nothing.'
+    - 'Cite every governing ADR, and for each say whether the design builds on it or amends it: at least DES-088, DES-089, DES-099, DES-100, and whatever ADR introduced HubScopedKey / FrameBook hub keying (grep ''^## DES-'' DESIGN.md). Read each in full.'
+    - OO standard applies (PY-OO-5 behavior with data, composition, Literal over str, fewer Optionals, tell-don't-ask). The ratchet metrics are signals, never targets. Predict honestly which files grow.
+    - Say whether this needs a z-spec model. It is single-threaded render-loop state, so likely not; justify the answer either way.
+    - 'Include: inventory of every bare-frame_id gesture path (file:line); target structure with responsibilities; test plan (happy, invalid, boundary, two-Hubs-same-frame_id regression); implementation write-set; commit order where each commit can pass make check; risks and open questions, each with a recommendation.'
+    - STANDING WORKER CONTRACT (docs/WORKFLOW.md Level 3 step 1) applies verbatim. Write no ratchet files and run no bless. Do not restore files from git, rm, clean, stash, or switch branches. Do not push or touch a PR. Do not call MCP tools. Never pipe a gate through head, tail or grep. If a question is not settled by the ADRs, stop and report it.
+    - 'Commit the doc only, with `git add docs/architecture/frame-gesture-hub-scope-design.md`. `npx markdownlint-cli2` on it must report zero issues. Commit message ends with: Co-Authored-By: Claude Opus 5.5 <[redacted-email]>. Write the result to .tmp/missions/results-oshd/result-r1.yaml and submit it with ethos mission result.'
+budget:
+    rounds: 2
+    reflection_after_each: false
+current_round: 2
+context: |
+    DESIGN MISSION for bead lux-oshd (P2 bug: cross-Hub visibility gestures act
+    on the wrong frame). rmh designs, gvr evaluates, the leader reviews before
+    any implementation mission. Multi-Hub aggregation is shipped (DES-089/090),
+    so two Hubs sharing a frame_id is a real configuration.

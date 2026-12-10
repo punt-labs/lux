@@ -1,0 +1,28 @@
+mission_id: m-2026-09-10-002
+status: closed
+type: implement
+created_at: "2026-09-10T05:31:14Z"
+updated_at: "2026-09-10T06:10:51Z"
+closed_at: "2026-09-10T06:10:51Z"
+leader: claude
+worker: jms
+evaluator:
+    handle: jra
+    pinned_at: "2026-09-10T05:31:14Z"
+    hash: f645be1a2f7cfb361d3822a090b08c0e454d7148eb0a8b52814c38638b3cd9be
+inputs: {}
+write_set:
+    - docs/display_linkage.tex
+    - docs/display_linkage_coverage.md
+    - docs/hub_replicator.tex
+    - docs/hub_replicator_coverage.md
+    - docs/architecture/display-presence-demand-driven.md
+success_criteria:
+    - 'z-spec MISSION for lux-81t3.1 — model + ProB-model-check the corrected display-linkage design BEFORE implementation. Read docs/architecture/display-presence-demand-driven.md (commit 3f378f74) in full, especially §4 (DisplayLinkage states), §6.1-6.4 (tri-state _CycleOutcome; the two distinct backoff curves; the shared _reconnected Event / wait_for_reconnect coordination that does NOT hold ClientRegistry._lock; DisplayLiveness two-speed pacing), and §12 (the 8 safety invariants). Also read docs/display_lifecycle.tex and docs/hub_replicator.tex + coverage — §10 item 13 notes extending hub_replicator.tex may be more accurate than a new doc since it already models the DES-068 connect-success re-mark hook this design leans on; confirm which after reading and say why. MODEL the stateful entity: DisplayLinkage (DISCONNECTED/HELD/CONNECTED_IDLE/CONNECTED_ACTIVE) derived from (connected, live_scene_count); the TWO concurrent actors on ClientRegistry (HubReplicator sender + DisplayLiveness prober) coordinated by the shared _reconnected Event; the disconnected exponential backoff (2s->120s) distinct from the wedged backoff (1s->30s); content held in HubDisplay and reconciled-exactly-once on connect. MODEL-CHECK all 8 §12 invariants AND deadlock-freedom over a bounded carrier (setsize 2-3, which usually exhibits the races). MANDATORY fidelity control: the model must reproduce this designs own bug when the fix is reverted — collapse the tri-state outcome onto the shared backoff and/or replace wait_for_reconnect with a blocking sleep, and ProB must exhibit BOTH (a) the disconnected backoff plateauing at ~2s forever AND (b) up-to-full-delay blindness (a display connect not promptly breaking the replicator out). A model that cannot reproduce those is too abstract; refine until it can, then show the fixed design has no such trace. DELIVERABLES: the spec (.tex), a clean fuzz type-check, the ProB model-check output (8 invariants + deadlock + fidelity control), and a coverage audit (docs/<name>_coverage.md) mapping the §12 invariants + the §10 item 9 test partitions to coverage. Follow display_lifecycle.tex shape (flat state schema, single Init for ProB, bounded carrier). Commit the spec + coverage as regression artifacts. Do NOT write the implementation (separate mission after this passes). Do NOT touch/stage .claude/agents/*.md.'
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []

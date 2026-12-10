@@ -1,0 +1,39 @@
+mission_id: m-2026-08-29-021
+status: abandoned
+type: implement
+created_at: "2026-08-29T18:16:54Z"
+updated_at: "2026-08-29T18:25:43Z"
+closed_at: "2026-08-29T18:25:43Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-08-29T18:16:54Z"
+    hash: a2e034c4e74041274b9bb797df5f5ab92c12c900b8018b2c6b1d65076f8719b8
+inputs: {}
+write_set:
+    - plugin/hooks/session-start.sh
+    - tests/subprocess/test_session_start.py
+    - CHANGELOG.md
+success_criteria:
+    - |-
+      Fix lux-zrnd: the lux-beads applet never registers in the Lux menu because it exits within moments of every session-start launch (SessionWatch logs "session <pid> has gone" almost immediately, every time, across many sessions).
+
+      CONFIRMED ROOT CAUSE (live-measured against a real Claude Code session on 2026-08-29, in the sibling vox repo which has the identical hook pattern): plugin/hooks/session-start.sh passes $PPID to `lux-beads --session-pid`, and the comment there claims $PPID is "the Claude Code process that ran this hook." It is not. Claude Code invokes SessionStart hooks through a short-lived `sh` wrapper process, and that wrapper exits within ~3 seconds of the hook script finishing -- every single time, measured via `ps -o pid,ppid,pgid,sid,comm,lstart -p "$PPID"` followed by a +3s recheck, across 8 independent hook fires in one session. The wrapper's own parent (i.e. $PPID's grandparent from the hook's perspective) is the genuinely persistent `claude` process -- confirmed directly via `ps -ef` showing a live, long-running `claude -r` process at that PID.
+
+      FIX: resolve the grandparent PID and pass THAT to `lux-beads --session-pid`, not raw $PPID. Do this safely: read the grandparent's `ps -o comm=` and only trust it if the command name looks like Claude Code (contains "claude"); otherwise fall back to the current $PPID behavior, so a differently-shaped process tree (a future Claude Code version with no wrapper, a different OS's process model, etc.) fails safe -- an applet that exits too early, same as today -- rather than silently watching an unrelated long-lived ancestor (e.g. systemd, a login shell) forever, which would leak the applet process past the actual session's end.
+
+      Update the comments in the file that currently assert "$PPID is the Claude Code process that ran this hook" -- that claim is now false and must not survive uncorrected. Also fix the $TMPDIR/lux-beads-$PPID.pid / .log naming to use the resolved pid consistently.
+
+      Add a subprocess-tier test (this repo's subprocess-marker tests, alongside the existing plugin/hooks/*.sh subprocess tests if such a tier exists here -- otherwise the nearest equivalent test tier for shell scripts in this repo) that spawns a small process tree shaped like: real-process -> sh wrapper -> session-start.sh, and asserts the script resolves and uses the real-process's PID, not the wrapper's. Also cover the fallback path: when the grandparent's comm does NOT look like Claude Code, assert the script falls back to raw $PPID exactly as before.
+
+      Cite CLAUDE.md's Shell standards where applicable -- shellcheck must pass.
+
+      Commit incrementally -- one commit per logical step. Each commit must pass `make check`. Do not accumulate more than 30 minutes of uncommitted changes.
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []

@@ -1,0 +1,24 @@
+results:
+    - mission: m-2026-09-10-006
+      round: 1
+      created_at: "2026-09-10T10:40:35Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed: []
+      evidence:
+        - name: GET /display/link REST route + lux display link CLI + LuxClient.get_link + 8-case surface-parity test — MCP-only exemption removed
+          status: pass
+        - name: full composed make check EXIT 0 (leader-verified) — 4908 tests, check-oo/check-coupling/check-suppressions PASS, mypy/pyright/lint clean
+          status: pass
+        - name: gvr full-implementation evaluation REVISE addressed — restored hub_host/hub_pid/live_scene_count, eliminated the suppression, DisplayNotConnectedError, shutdown-hang + sticky-Event fixes
+          status: pass
+      prose: |
+        Surface parity for display_link_get completed (REST + CLI + library, thin
+        adapters over DisplayLinkOperations), and the full local review (gvr +
+        code-reviewer + silent-failure + type-design) findings all fixed in-branch:
+        the dedicated DisplayNotConnectedError, the restored §9 multi-host fields, the
+        suppression eliminated by dropping a no-op respond() wrapper, the batch.shutting
+        shutdown guard, and the sticky-Event clear-before-wait fix, each with tests.
+        Baselines reconciled via scoped re-splice (tool-computed, no --relax).
+        Remaining: leader run-and-prove demo (make restart + introspection) and PR.

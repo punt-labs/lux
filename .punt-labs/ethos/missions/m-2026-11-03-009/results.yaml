@@ -1,0 +1,94 @@
+results:
+    - mission: m-2026-11-03-009
+      round: 1
+      created_at: "2026-11-04T00:13:38Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .oo-audit.jsonl
+          added: 1
+          removed: 0
+        - path: .oo-baseline.json
+          added: 29
+          removed: 3
+        - path: src/punt_lux/protocol/elements/button_codec.py
+          added: 4
+          removed: 4
+        - path: src/punt_lux/protocol/elements/button_publish.py
+          added: 47
+          removed: 66
+        - path: src/punt_lux/protocol/elements/publish_on_click.py
+          added: 45
+          removed: 0
+        - path: src/punt_lux/protocol/elements/publish_source.py
+          added: 19
+          removed: 0
+        - path: tests/test_button_publish.py
+          added: 49
+          removed: 0
+      evidence:
+        - name: 'make check (saved .tmp/make-check-tjud.txt in the worktree): 8782 passed, 193 deselected; oo ratchet PASS no regressions; exit=0'
+          status: pass
+        - name: 'make test-integration (saved .tmp/make-integration-tjud.txt): 92 passed, 8883 deselected; exit=0'
+          status: pass
+        - name: tests/test_button_publish.py::test_patching_the_publish_topic_changes_what_a_click_publishes red before the fix, green after; clear and pickle-wire tests likewise
+          status: pass
+      open_questions:
+        - 'Known gap, out of scope per leader: a button decoded with no publish and later patched None to B installs no handler and still publishes nothing.'
+      prose: |
+        Commit faef02f0 on fix/lux-tjud-button-publish. PublishOnClick (new module
+        publish_on_click.py) holds its owning button via the PublishSource protocol
+        (publish_source.py) and reads the current declaration at click time, so a
+        stale topic cannot exist; a cleared declaration publishes nothing.
+        JsonButtonDecoder._install_publish builds PublishOnClick(sink, elem).
+        Deviation from the option-2 ruling: any new method on ButtonElement regressed
+        button.py on avg_params, avg_complexity and module_size, so button.py is
+        unchanged. Per the leader's ruling (b), button_publish.py wire parsing was
+        decomposed (_mapping_from_wire, _topic_from_wire, _payload_from_wire,
+        _malformed, _payload_copy) to satisfy the ratchet. No bless; baseline and
+        audit were written by make update-oo.
+    - mission: m-2026-11-03-009
+      round: 2
+      created_at: "2026-11-04T00:23:27Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .oo-audit.jsonl
+          added: 3
+          removed: 0
+        - path: .oo-baseline.json
+          added: 4
+          removed: 4
+        - path: .oo-coupling-audit.jsonl
+          added: 1
+          removed: 0
+        - path: .oo-coupling-baseline.json
+          added: 2
+          removed: 2
+        - path: src/punt_lux/protocol/elements/button_codec.py
+          added: 4
+          removed: 5
+        - path: src/punt_lux/protocol/elements/button_publish.py
+          added: 56
+          removed: 58
+        - path: tests/test_button_publish.py
+          added: 49
+          removed: 0
+      evidence:
+        - name: 'make check (.tmp/make-check-tjud-r2.txt in the worktree): 8780 passed, 193 deselected; check-oo and check-coupling pass; exit=0'
+          status: pass
+        - name: 'make test-integration (.tmp/make-integration-tjud-r2.txt): 92 passed, 8881 deselected; exit=0'
+          status: pass
+      open_questions:
+        - 'Known gap, out of scope per leader: a button decoded with no publish and later patched None to B installs no handler and still publishes nothing.'
+      prose: |
+        Commit 643c1fbf on fix/lux-tjud-button-publish, on top of faef02f0.
+        Both round-2 coupling regressions are resolved by design. PublishOnClick is
+        back in button_publish.py, which the codec already imports, so button_codec.py
+        gains no efferent edge. The PublishSource protocol and the two extra modules
+        are gone; the handler holds the ButtonElement (TYPE_CHECKING import) and
+        calls ButtonPublish.publish_to(sink), which also lifts ButtonPublish cohesion
+        (max_lcom 0.244 to 0.145, avg_lcom 0.122 to 0.072). The leader blessed
+        button_publish.py against my interim round-1 baseline entry; no worker bless.

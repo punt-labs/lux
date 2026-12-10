@@ -1,0 +1,8 @@
+id: d-2026-09-10-005
+tier: B
+mission: m-2026-09-10-002
+parent_session: 30fccf3e-76b8-434a-ae71-6382324c158b
+agent_type: jra
+created_at: "2026-09-10T05:54:33Z"
+closed_at: "2026-09-10T06:10:51Z"
+verdict: pass

@@ -1,0 +1,64 @@
+mission_id: m-2026-11-05-002
+status: open
+type: implement
+created_at: "2026-11-05T02:11:22Z"
+updated_at: "2026-11-05T04:39:32Z"
+leader: claude
+worker: gvr
+evaluator:
+    handle: djb
+    pinned_at: "2026-11-05T02:11:22Z"
+    hash: 197a5a08d558d4dca3d4e21677bf11a0034eae305a29d840267effb0c838cd11
+inputs:
+    files:
+        - DESIGN.md
+        - docs/architecture/wire-serialization-design.md
+        - docs/WORKFLOW.md
+        - docs/architecture/target/element-contract.md
+        - docs/crosshost_connection_lifecycle.tex
+        - docs/architecture/system.tex
+write_set:
+    - src/punt_lux/
+    - tests/
+    - pyproject.toml
+    - docs/architecture/system.tex
+    - docs/architecture/system.pdf
+    - docs/architecture/migration/
+    - docs/crosshost_connection_lifecycle.tex
+    - .oo-baseline.json
+    - .oo-audit.jsonl
+    - .oo-coupling-baseline.json
+    - .oo-coupling-audit.jsonl
+    - .tmp/missions/results/
+success_criteria:
+    - 'OO RULES IN SCOPE (lux CLAUDE.md, cited because this is protocol/data work). PY-OO-5: classes own data AND behavior; a module-level _kind_to_wire(x) / _kind_from_wire(d) pair is procedural code in dataclass clothing. BEFORE: def _encode_button(b: ButtonElement) -> dict[str, object]: ... AFTER: the codec class owns it, JsonButtonEncoder.encode(self, b) and JsonButtonDecoder.decode(cls, d, deps) as methods, registered under the button''s tag. Families share by Protocol, not base class (a runtime_checkable WireClass Protocol, TAG: ClassVar[str]). Composition over inheritance (PY-IC-1). No str-with-a-comment-listing-values: use Literal (PY-TS-8). Reduce | None (PY-TS-14): every remaining Optional carries its justification. Raise, don''t return None, from a decoder (PY-EH-8): bad input is ValueError, never None.'
+    - 'IMPLEMENT THE RATIFIED DESIGN: DES-103 in DESIGN.md and docs/architecture/wire-serialization-design.md (Option A, sub-decision 2b narrower reading, Decision 3 option 2). The design deliberately does not prescribe a write set; you choose the modules. Required outcomes: (1) pickle is gone from src/ (no import, no pickle.loads, no __reduce__/__setstate__/__getnewargs__ reducers kept for the wire); (2) the Hub-to-Display wire is a closed-registry class-tagged JSON graph {"t": tag, ...fields}, extending DES-051''s registry, each object rebuilt only by its own class''s decoder with renderer_factory and emit injected (DES-033); no back-references cross, handler-to-element links re-injected by the owning element''s decoder; (3) decode follows the gate: no scene element is constructed for a connection that has not identified as a Hub; (4) FilteredTableModel crosses as a registered inert stand-in without its row set; (5) a Display refuses PathImage from a connection whose verified HubId.hostname is not its own, and the Hub never reads an agent-named path to inline it; same-host PathImage unchanged; (6) an explicit pixel limit before Image.open(...).convert in the texture path; (7) SceneReader''s snapshot copy and field_realization.py''s deepcopy move onto the registry or an explicit copy path, since the reducers are gone. If implementation reveals a design gap, STOP and report it; do not diverge.'
+    - 'PROOFS THE GATE CARRIES (design 7.3): a test that fails if pickle is imported anywhere under src/ (or ruff S301/S403 enabled in pyproject.toml); the Appendix B payload sent to the new decoder raises ValueError and runs nothing; total decode, arbitrary JSON yields an element or ValueError and never another exception, as a property test or fuzz corpus covering unknown tag, wrong field type, dangling and duplicate id, ref to a later level, an element with two parents, an element reachable from itself, exponential DAG fan-out, a depth bomb, an oversize frame, a handler slot given an Element, a constructor raising TypeError, and an image decompression bomb; closed registry (every wire tag resolves to exactly one registered class, nothing outside is reachable); per-class encode-decode-encode round trip replacing the _pickled tests; a frame from an unidentified fd refused before any element is built; cross-host PathImage refused, same-host accepted.'
+    - 'DOCUMENTS (design 7.1): system.tex ''Native serialization'' (around :476-481), the wire-form sentence (:672-675), the T3/T5 rows plus the new ''code execution by crafted scene bytes'' row (:1634-1643), the out-of-scope paragraph (:1658-1662), Trust Boundaries (:2755-2770). Rebuild system.pdf and commit it with the .tex. Reword every source comment that names pickle (render_loop.py:173, split_pane.py:11, compositions/__init__.py:9, json_payload.py:20-21 and any others you find) to say what the wire is now. Do not touch DESIGN.md or CHANGELOG.md; the leader writes those.'
+    - 'STANDING WORKER CONTRACT (docs/WORKFLOW.md Level 3 step 1), verbatim: Goal. Good SOLID object-oriented design, stated as responsibilities: which object owns what, who depends on what. The OO and coupling ratchet numbers are signals of that design, never targets. A change that moves a number without improving responsibilities (a grab-bag class, a bundle of collaborators handed out for callers to reach through, a second facade forwarding to the first) is rejected even when the gate goes green. Forbidden. Writing .oo-baseline.json, .oo-audit.jsonl, .oo-coupling-baseline.json, or .oo-coupling-audit.jsonl by any means other than make update-oo / make update-coupling. Running --rebaseline-files (a bless) at all; it is the leader''s act alone, under DES-096/097. Restoring any file from git (git show REV:path > path, checkout --, restore, reset, stash), rm, clean, or switching branches. Pushing, or touching a PR. Calling MCP tools. Piping a gate through head, tail, or grep. On any ratchet regression: stop. Do not extract a class to move the number, do not bless, do not commit. Report the design and the numbers to the leader, who decides. Evidence, not claims. Run make check with output saved to a file under .tmp/; cite the file and its final summary line. A commit is made only after that file shows exit 0. The evaluator and the leader re-run it; a report that disagrees with their run rejects the work.'
+    - 'Run make test-integration as well as make check before each commit (CI runs it; make check does not). Tests lead: the hostile-corpus and unidentified-fd tests are written first and fail against the pickle path. The test count must not drop; a _pickled test is deleted only in the commit that adds its round-trip replacement.'
+    - 'Commit incrementally: one commit per logical step (file group, single concern, or single PR-equivalent slice). Each commit must pass make check. Do not accumulate more than 30 minutes of uncommitted changes. git add <file> explicitly, never -A or -a. Commit on branch design/lux-i3uo-wire-serialization in worktree .claude/worktrees/wire-serialization; do not push, do not touch PRs or merge; the leader does that.'
+    - 'RESULT: write .tmp/missions/results/m-<id>.md and submit it with ethos mission result. It must contain: the SHAs; the saved make check and make test-integration files for each commit with their summary lines; the registry''s tag list; the hostile-corpus case list and where each is tested; OO and coupling numbers before and after for every touched file; every audit line appended, verbatim; any regression or design gap you stopped on.'
+budget:
+    rounds: 3
+    reflection_after_each: false
+current_round: 3
+context: |
+    IMPLEMENTATION MISSION for bead lux-i3uo, P0 security. The Display runs
+    pickle.loads on scene bytes from the Hub, before any identity check, so an
+    unidentified local peer or any enrolled (or key-stolen) remote Hub gets code
+    execution in the Display. Design mission m-2026-11-03-004 (gvr, djb
+    evaluated) produced docs/architecture/wire-serialization-design.md; the
+    operator ratified it and the leader recorded DES-103. Read both in full
+    first; the design's section 3 facts and Appendix A reducer inventory are
+    your map.
+
+    The worktree is <repo>/.claude/worktrees/wire-serialization
+    (branch design/lux-i3uo-wire-serialization, already merged with main at
+    9394cdc2). Run every command from there.
+
+    The operator's bar is good SOLID OO with metrics as signals. They dislike
+    hacks and over-engineering equally. djb evaluates with a security eye: the
+    decoder must have no path from wire text to an arbitrary class, by
+    construction, not by audit. The leader re-runs make check and audits the
+    ratchet diff on every commit.

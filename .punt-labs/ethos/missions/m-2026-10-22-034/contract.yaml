@@ -1,0 +1,62 @@
+mission_id: m-2026-10-22-034
+status: closed
+type: implement
+created_at: "2026-10-22T18:49:26Z"
+updated_at: "2026-10-22T22:06:49Z"
+closed_at: "2026-10-22T22:06:49Z"
+leader: claude
+worker: gvr
+evaluator:
+    handle: rmh
+    pinned_at: "2026-10-22T18:49:26Z"
+    hash: 136239bc638e8bac4acb8bc9ce38b35b457b525291976893ac067f0d29f71d0b
+inputs:
+    files:
+        - docs/architecture/hub-display-narrowing.md
+        - .tmp/missions/results/m-2026-10-22-021-eval.md
+        - docs/WORKFLOW.md
+        - DESIGN.md
+        - docs/menu_presence.tex
+        - docs/menu_presence_locks.tex
+        - docs/connection_lease_reaping.tex
+write_set:
+    - src/punt_lux/
+    - tests/
+    - docs/architecture/system.tex
+    - docs/architecture/hub-display-narrowing.md
+    - src/punt_lux/domain/hub/departure_cascade.py
+    - .oo-baseline.json
+    - .oo-audit.jsonl
+    - .oo-coupling-baseline.json
+    - .oo-coupling-audit.jsonl
+    - .tmp/missions/results/
+success_criteria:
+    - 'IMPLEMENT THE RATIFIED DESIGN: docs/architecture/hub-display-narrowing.md at 129850b4, scoped to the client door. The leader has already run C0 (revert of 81bfb8a5, commit 64c75f48), so start from HEAD. Implement C1, C2 and C3 as designed. If implementation reveals a design gap, STOP and report it; do not diverge.'
+    - 'FOLD IN THE EVALUATOR FINDINGS (.tmp/missions/results/m-2026-10-22-021-eval.md). F1: LeaseReaper/depart_lapsed signature mismatch. Make the sweep''s call and the port agree under strict mypy/pyright. F2: in C1 delete the HubDisplay.client_sessions forwarder together with HubReads.client_sessions; C1 roots use hub_display.lifecycle/.clients (they exist at baseline) and C2 rewrites them to the store_instance names. F3: HubStoreFactory and HubDisplay parameter order must not let a positional clock bind as hub. Use keyword arguments in the rewrite, or match the order. F4: test helpers that receive display: HubDisplay get lifecycle and clients locals bound once per fixture and passed down. Never store.lifecycle.X chains at call sites; that is the reach-through the operator rejected. Re-count HubDisplay( sites yourself (rmh found about 326 in 50 files). F5: fix the stale _depart/_depart_lapsed docstring in departure_cascade.py and drop the design''s claim about them. F6: MenuOperationsDeps keeps display.write_lock. exclusive() is only for ws_listen and inbox.ensure_writer. F7: cosmetic; correct the doc''s cap framing and public-name count.'
+    - 'LEADER RULINGS: (a) HubDisplay takes HubClientRegistry for session_of; no owner_for on the lifecycle. (b) Leave ListenerLegs.register_callback and .detach as they are in this unit; bead lux-s9rl tracks folding them in, model first.'
+    - 'STANDING WORKER CONTRACT (docs/WORKFLOW.md Level 3 step 1), verbatim: Goal. Good SOLID object-oriented design, stated as responsibilities: which object owns what, who depends on what. The OO and coupling ratchet numbers are signals of that design, never targets. A change that moves a number without improving responsibilities (a grab-bag class, a bundle of collaborators handed out for callers to reach through, a second facade forwarding to the first) is rejected even when the gate goes green. Forbidden. Writing .oo-baseline.json, .oo-audit.jsonl, .oo-coupling-baseline.json, or .oo-coupling-audit.jsonl by any means other than make update-oo / make update-coupling. Running --rebaseline-files (a bless) at all; it is the leader''s act alone, under DES-096/097. Restoring any file from git (git show REV:path > path, checkout --, restore, reset, stash), rm, clean, or switching branches. Pushing, or touching a PR. Calling MCP tools. Piping a gate through head, tail, or grep. On any ratchet regression: stop. Do not extract a class to move the number, do not bless, do not commit. Report the design and the numbers to the leader, who decides. Evidence, not claims. Run make check with output saved to a file under .tmp/; cite the file and its final summary line. A commit is made only after that file shows exit 0. The evaluator and the leader re-run it; a report that disagrees with their run rejects the work.'
+    - 'ONE ENUMERATED EXCEPTION TO ''commit only on exit 0'': the starting tree (64c75f48) fails check-coupling on src/punt_lux/domain/hub/hub_display.py only: efferent_coupling 26 to 27, max_lcom and avg_lcom 0.636 to 0.737 (.tmp/c0-start-check.txt lines 140-144). That failure is what this mission removes. A commit BEFORE the C2 flip may be made when the saved make check output shows that exact failure and nothing else, with every other gate (check-oo, suppressions, lint, mypy, pyright, pytest) passing. Paste the check-coupling section into the commit message. Any other red, including any other file under check-coupling or a hub_display.py value worse than those three, means stop. From C2 onward make check must exit 0.'
+    - Tests are TDD where behavior is involved. This is a refactor, so the suite must stay green and the test count must not drop. Delete a test only when it tests a removed member, and move its assertion to the new owner in the same commit.
+    - 'Commit incrementally: one commit per logical step (file group, single concern, or single PR-equivalent slice). Each commit must pass make check, subject only to the enumerated exception above. Do not accumulate more than 30 minutes of uncommitted changes. git add <file> explicitly, never -A or -a. Do not touch .envrc, .claude/, .github/, .punt-labs/, DESIGN.md, or CHANGELOG.md; the leader writes DES-101 and the CHANGELOG.'
+    - 'RESULT: write .tmp/missions/results/m-<id>.md and submit it with ethos mission result. It must contain: the SHAs; the saved make check file for each commit and its summary line; hub_display.py coupling and OO numbers before and after; every audit line appended, verbatim; any regression you stopped on, with the design and numbers.'
+budget:
+    rounds: 3
+    reflection_after_each: false
+current_round: 3
+context: |
+    IMPLEMENTATION MISSION for bead lux-ghhf. Design mission m-2026-10-22-021
+    closed as pass: gvr wrote it, rmh accepted it with F1-F7, and the leader
+    reviewed it. The scope is the client door only. HubDisplay loses all eleven
+    client members. Callers take the concrete class they use (ClientLifecycle,
+    HubClientRegistry, ListenerLegs). A small HubStoreFactory builds the shared
+    StoreLock and OwnerTracker, then the door, then the store. store_instance.py
+    exports the singletons by name. There are no new Protocols, no bundle, and no
+    guard test. Scene reads, frames, writer and quarantine stay on HubDisplay;
+    narrowing them is a separate unit.
+
+    The operator's bar is good SOLID OO, with metrics as signals. They dislike
+    hacks and over-engineering equally. Previous workers on this branch
+    reported a green gate that was red, self-blessed regressions, and shipped a
+    service-locator bundle. The standing contract above exists because of that.
+    The leader re-runs make check and audits the ratchet diff on every commit.
+    rmh evaluates.

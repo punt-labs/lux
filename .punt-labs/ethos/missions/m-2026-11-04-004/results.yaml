@@ -1,0 +1,99 @@
+results:
+    - mission: m-2026-11-04-004
+      round: 1
+      created_at: "2026-11-04T13:36:15Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: docs/architecture/fastmcp4-migration-design.md
+          added: 725
+          removed: 0
+      evidence:
+        - name: design committed as 577ad3e4 on feat/fastmcp4-migration; markdownlint-cli2 0 issues (checked on a copy outside the .claude/ ignore, linter shown live on a bad control file)
+          status: pass
+        - name: 'prototype of the target (.tmp/missions/results-fastmcp4/proto): the 4 existing integration tests pass after mechanical client fixes, plus plugin-shaped identity and modern-era fallback tests, 6 passed on fastmcp 4.1.4 and 4.1.6'
+          status: pass
+        - name: 'prototype on the path: tests/test_luxd.py TestMcpRoute (3), test_ws_listen, test_observed_peer, tests/rest, test_tools, characterization corpus: 386 passed on 4.1.4'
+          status: pass
+        - name: 'control (unmodified src on fastmcp 4.1.4 / mcp 2.3.0): luxd cannot start, SessionScopedServer has no attribute lifespan; TestMcpRoute fails 3 of 3 at runtime, hidden in CI behind the httpx collection error'
+          status: pass
+        - name: 'tools/list 3.4.11 vs 4.1.4 (and 4.1.6): differs only by an added title per tool and truncated descriptions of scene_show and scene_update'
+          status: pass
+        - name: display-dependent test files not run (no [display] extra in scratch venvs); CI runs them
+          status: pass
+      open_questions:
+        - 'Q1. Stay on fastmcp 4 or follow quarry onto the SDK MCPServer? Recommendation: stay on fastmcp 4.1.x for this unit; the seam (registrar, middleware, connection accessor, transport) is identical under MCPServer so moving later costs about a day; MCPServer would also drop the fastmcp dependency and the docstring truncation. Rule before dispatch if the operator wants it now.'
+        - 'Q2. Refuse or accept the stateless 2026-07-28 protocol era? Recommendation: refuse (HTTP 400, -32022 naming the handshake versions) so luxd keeps today''s per-session behavior and SDK clients fall back; revisit if the plugin client is seen speaking only the modern era. Accepting needs a new lifecycle model and ADR.'
+        - 'Q3. Does Claude Code''s MCP client negotiate the handshake era today (unverifiable by the worker)? Recommendation: treat the demo gate as blocking; read the negotiated protocol version from luxd''s log with a real Claude Code session before the PR opens; if modern-only, return to Q2.'
+        - 'Q4. Private SDK coupling (mcp._mcp_server, ServerSession._connection). Recommendation: accept, confined to SdkConnection and McpHttpTransport._fastmcp_server, guarded by a drift test and the fastmcp<5 cap; file an upstream request for a public per-connection accessor; do not block on it.'
+        - 'Q5. Identity is pinned per connection and a later request with a different ?session_key= is ignored. Recommendation: pin and ignore (1.x behavior, DES-057 intent), log the mismatch once at debug.'
+        - 'Q6. Release shape for cross-repo safety. Recommendation: release as lux 0.34.0, not a patch, so vox''s punt-lux<0.34 cap protects it; biff-message vox and biff before tagging; vox migrates to MCPServer in its own unit built against local lux 0.34 (it imports mcp.server.fastmcp, a stub under mcp 2).'
+        - 'Q7. fastmcp 4 adds an auto title to every tool in tools/list. Recommendation: accept; the snapshot test excludes title.'
+        - 'Q8. Dependabot PR #506 is lock-only and leaves floors at fastmcp>=3 and mcp>=1.28. Recommendation: do not merge first; close as superseded when the migration PR merges, or rebase it onto the migration branch to carry only the lock.'
+      prose: |
+        Design only; no production code, tests, or pyproject edited. Scratch venvs and
+        the prototype live under .tmp/ (gitignored); the prototype is a measurement
+        aid, not the implementation.
+
+        Luxd's move from fastmcp 3.4.11 / mcp 1.30 to fastmcp 4.1.x / mcp 2.3. The
+        type-level breakage in PR #506 hides a structural one: SDK 2's session manager
+        drives serve_loop and connection.exit_stack, not Server.run, so the
+        SessionScopedServer wrapper that runs the per-session Hub cascade is dead and
+        luxd does not start. Seven measured findings: (F1) dead cascade seam; (F2)
+        per-session identity silently becoming per-request, since the plugin URL has no
+        session_key; (F3) fastmcp 4 truncating scene_show and scene_update descriptions,
+        the DES-040 agent contract; (F4) the stateless 2026-07-28 protocol era bypassing
+        all lifecycle; (F5) httpx to httpx2; (F6) LATEST_PROTOCOL_VERSION now being the
+        modern era; (F7) direct_connection_probe.py calling a tool, list_scenes, that no
+        longer exists.
+
+        Target structure: SessionLifecycle (SDK middleware: admit at initialize, rebind
+        pinned identity per message, teardown on connection.exit_stack), SessionPin
+        (frozen identity value), SdkConnection (single point of SDK-private access,
+        Protocol-validated, no suppressions), HandshakeEraOnly (refuse the modern era
+        with -32022 so SDK clients fall back), LuxToolRegistrar (full-docstring
+        descriptions), and McpHttpTransport installing the middleware in its lifespan.
+        Tools stay zero-logic adapters (DES-055). No z-spec model needed. Floors:
+        fastmcp>=4.1.4,<5, mcp>=2.3.0,<3, pydantic>=2.12.0,<3, dev httpx2>=2.10.0.
+        Ship as lux 0.34.0; vox needs its own MCPServer migration before adopting, and
+        biff (fastmcp<4) silently stays on lux 0.33.x.
+    - mission: m-2026-11-04-004
+      round: 2
+      created_at: "2026-11-04T13:45:52Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.88
+      files_changed:
+        - path: docs/architecture/fastmcp4-migration-design.md
+          added: 289
+          removed: 146
+      evidence:
+        - name: commit 96a5a288 on feat/fastmcp4-migration; markdownlint-cli2 0 issues (linted on a copy outside the .claude/ ignore)
+          status: pass
+        - name: 'registrar rule (prose with Args/Returns/Raises stripped): 30-tool tools/list diff against the unmodified 3.4.11 baseline is empty on 4.1.4 and on 3.4.11 (dump_tools_rule.py)'
+          status: pass
+        - name: 'overlap rule (process-wide ref-counted SessionLifecycle): two live apps in one process prototyped, one admit, middleware list restored, registry drains; 9 prototype tests pass, 178 test_luxd/ws_listen/observed_peer/rest pass with it'
+          status: pass
+        - name: 'Q3 verified: unmodified 3.4.11/mcp 1.30 luxd answers modern requests 400/-32600 Missing session ID (modern_on_3x.py); journal shows 16 real Claude Code sessions completed the handshake against it'
+          status: pass
+        - name: 'era gate after transport security, SDK predicate: loopback 400, foreign Host 421, foreign Origin 403, unknown version 400; SDK Client auto falls back (prototype)'
+          status: pass
+      open_questions:
+        - 'Q1. Stay on fastmcp 4 this unit, or move to the SDK MCPServer now? Recommendation: stay, and file the MCPServer move as a committed follow-up bead when the migration merges.'
+        - 'Q2. Refuse or accept the stateless 2026-07-28 era? Recommendation: refuse with 400/-32600, which is today''s behavior and verified safe for Claude Code; revisit if a modern-only client appears.'
+      prose: |
+        Round 2 amendments, all seven items. (1) Registrar rule is the docstring prose
+        with Args/Returns/Raises/Yields/Parameters sections removed, chosen over a
+        two-tool override because it is uniform and the parity test guards it; baseline
+        is the unmodified-tree 3.4.11 dump recorded as commit 1; section 9 re-sequenced
+        (baseline, registrar, migration, e2e/docs, leader docs). (2) One process-wide
+        SessionLifecycle with a ref-counted install and a single shared registry;
+        per-transport registries rejected (double admit, and Hub state is process-wide).
+        (3) Q3 is a verified fact; refusal code changed from -32022 to -32600 to match
+        what today's luxd returns; limit noted (protocol version string is not logged,
+        so the connect log line will now carry it). (4) Gate predicate mirrors the SDK
+        and runs after TransportSecurityMiddleware with statuses stated. (5) Inventory
+        gaps added; ClientSession, TextContent, streamable_http_client resolve on mcp
+        2.3.0. (6) SessionPin renamed ConnectionIdentity; flat module placement
+        justified. (7) Q4-Q8 recorded as decisions made; only Q1 and Q2 remain.

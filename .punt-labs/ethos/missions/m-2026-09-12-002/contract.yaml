@@ -1,0 +1,76 @@
+mission_id: m-2026-09-12-002
+status: closed
+type: implement
+created_at: "2026-09-12T01:52:03Z"
+updated_at: "2026-09-12T02:13:19Z"
+closed_at: "2026-09-12T02:13:19Z"
+leader: claude
+worker: gvr
+evaluator:
+    handle: rmh
+    pinned_at: "2026-09-12T01:52:03Z"
+    hash: 136239bc638e8bac4acb8bc9ce38b35b457b525291976893ac067f0d29f71d0b
+inputs:
+    files:
+        - src/punt_lux/tools/display_write_tools.py
+        - src/punt_lux/tools/subscribe_tools.py
+        - src/punt_lux/operations/menus.py
+        - src/punt_lux/operations/callbacks.py
+        - src/punt_lux/operations/models/menu_results.py
+        - src/punt_lux/domain/hub/menu_models.py
+        - src/punt_lux/domain/hub/hub_interaction_dispatch.py
+        - src/punt_lux/domain/hub/session_callback.py
+        - src/punt_lux/domain/hub/display_link.py
+        - src/punt_lux/applets/leg.py
+        - src/punt_lux/display/menus/wire_decode.py
+        - src/punt_lux/display/menus/wire.py
+        - docs/architecture/target/ui-model.md
+        - docs/architecture/menu-capability-model.md
+write_set:
+    - docs/architecture/agent-menu-dispatch.md
+    - DESIGN.md
+    - .tmp/missions/results/
+success_criteria:
+    - 'DESIGN MISSION (no implementation, no prescribed write-set for the fix): produce docs/architecture/agent-menu-dispatch.md — the design for fixing bead lux-m3xr in FULL. The operator ruled: no half-fix. Both gaps must be closed. Your output IS the implementation write-set: the design names what to create/split/extract; you decide the shape. Do NOT edit any src/ or tests/ file in this mission — this is design only. Read `ethos mission show <id>` for the traced mechanism below.'
+    - 'THE BUG (traced, read-only-verified on live 0.32.1, 2026-09-11): an agent registers a menu via the MCP `menu_set` tool; clicking an agent-registered item does nothing, while applet items (lux-beads ''Beads'') work. Two INDEPENDENT gaps, BOTH must be closed: (a) menu_set items structurally cannot carry a frame_id — domain/hub/menu_models.py Menu._entry_from_wire (~L111-139) builds MenuAction from only {id,label,shortcut,icon}, never reading frame_id, though MenuAction.frame_id (menu_models.py:39) exists, to_wire serializes it, and the display WireAction.of_payload (display/menus/wire.py:113) honors it; so an agent item is always frame_id=None and the display frame-raise branch (display/menus/wire_decode.py:86-87) never fires for it. (b) a frameless menu click reaches the Hub but is dropped: wire_decode.py:_invoke.activate (85-96) ALWAYS emits RemoteEventHandlerInvocation(action=''menu'', element_id=<item id>); display_link._dispatch (domain/hub/display_link.py:288-315) -> HubInteractionDispatch.dispatch (hub_interaction_dispatch.py:40-49) -> _dispatch_menu_callback (91-119) requires CallbackInvocation.from_menu_id (session_callback.py:89-100) i.e. id must be ''connection_id<US>callback_id''; an agent id (e.g. ''agent_smoke'') has no unit separator -> ValueError -> logged ''non-callback leaf id; ignoring'' -> dropped. Applets sidestep BOTH by registering a CALLBACK with a frame_id (applets/leg.py:135-139).'
+    - 'GAP (a) DESIGN — frame binding: specify how an agent-supplied menu item carries a frame_id end to end (MCP tool item schema/docstring in display_write_tools.py; the parse path Menu._entry_from_wire; SetMenuRequest.parse in operations/models/menu_results.py). Decide the item value model: is frame_id an optional field alongside {label,id}? Preserve strict decode / fail-fast on malformed input. State the OO shape: the menu item''s value type must OWN its own wire round-trip (to_wire/from_wire on the class per PY-OO-5), and a frame-bound vs non-frame-bound item should be modeled honestly (do not leave a bare `frame_id: str | None` if a discriminated ''raises a frame'' vs ''delivers a click'' distinction reads better — evaluate per PY rule 5, reduce | None).'
+    - 'GAP (b) DESIGN — click delivery to the owning session — THIS IS THE REAL DESIGN FORK, resolve it explicitly with a recommendation and rejected alternatives: a frameless (or additionally-handled) agent-menu click must reach the registering session so a listening agent can act on it. Today topic_recv is publish-only (subscribe_tools.py:88-96, ''UI wire frames not delivered here'') and callback delivery (callback_hold.take) runs on a held applet listen leg, not a plain MCP session; callback_pending only peeks a count (subscribe_tools.py:99-109). Evaluate at least: (B1) reuse the callback mechanism — let menu_set items register as first-class callbacks with routable leaf ids so clicks flow through the existing callback_hold path, and expose a drain to a plain MCP session; (B2) route menu clicks into a session-scoped UI-event inbox drained by topic_recv or a new dedicated tool (e.g. menu_recv); (B3) a hybrid. Name the chosen model, why, and what it means for the MCP tool surface (any NEW tool must earn its place per DES-040 ''small surface on purpose'' — prefer extending an existing drain over adding a standing tool if defensible). Align with docs/architecture/target/ui-model.md and menu-capability-model.md; if it contradicts either, say so and propose the reconciliation.'
+    - 'CONSISTENCY with applets: the fix must not fork agent-menu semantics away from the applet/callback path gratuitously. If agent items become callbacks (B1), an agent item and an applet item should ideally travel ONE dispatch path (the current split — callbacks route, agent menus drop — is the defect). Prefer unifying dispatch so hub_interaction_dispatch has one menu-click path, not two. State how the ''Details''/connection-details behavior (frameless applet items, e.g. the ...\x1f\x1fdetails id) fits — is it already routed, or does it share gap (b)?'
+    - 'Z-SPEC GATE (conditional, you decide and justify): if the chosen click-delivery design introduces a NEW state machine, lock, or interleaving (menu-click enqueue vs session drain vs lease-reaping/session-departure), it is z-spec-REQUIRED per repo policy — flag it and specify the invariants to model (e.g. ''a click for a departed session is never delivered'', ''a click is delivered at most once'', ''no click lost while a reconnect races a reap''). If instead it REUSES the existing callback_hold delivery (already the applet path), cite the existing model/coverage (connection_lease_reaping / callback path) and argue no NEW interleaving is added. Do not hand-wave: either name the model to build or name the model that already covers it.'
+    - 'DELIVERABLE SHAPE: docs/architecture/agent-menu-dispatch.md must contain: (1) problem statement citing the two gaps with file:line; (2) the gap-(a) frame-binding design; (3) the gap-(b) delivery-model decision with rejected alternatives; (4) the unified dispatch path; (5) the z-spec determination; (6) the IMPLEMENTATION WRITE-SET — the concrete list of files/modules the implementation mission will create or modify (this is the design''s product, per lux CLAUDE.md ''the design mission''s output IS the write set''); (7) a test plan (protocol roundtrip for the item model; a Hub-dispatch test that a frameless agent click is DELIVERED not dropped; happy/invalid/boundary); (8) a proposed DESIGN.md DES-NNN ADR entry (append to DESIGN.md — next number after the current max; do not reorganize existing entries). Keep it aligned to docs/architecture/target/target.md; on any conflict target.md wins.'
+    - 'OO rules are in scope for the design''s data-model recommendations (this is protocol/data work): cite PY-OO-5 (data owns its behavior — item value type serializes itself), families-share-by-Protocol not base class, composition over inheritance, no `str`+comment-listing-values (use Literal), reduce `| None` (discriminate states). Show at least one BEFORE/AFTER for the menu-item value model. The implementation must improve OO scores on touched files (ratchet), so the design should point at the natural consolidation (one unified dispatch path is the improvement).'
+    - 'This is docs-only for THIS mission: markdownlint-clean is the gate for the .md files; DESIGN.md append must not break the existing ADR sequence. No make check / no code. In your result: state the gap-(b) model you chose and why, the z-spec determination, and the exact implementation write-set the next mission will use.'
+budget:
+    rounds: 3
+    reflection_after_each: false
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    DESIGN MISSION (ethos standard pipeline, design phase) for bead lux-m3xr
+    (P0) — "Agent menu_set items are dead on click". Found and fully traced
+    during the 0.32.1 live smoke test on 2026-09-11 (COO + Explore tracer). The
+    operator's ruling is explicit and firm: "I see zero incentive to half fix
+    anything. WE found an issue, we fix the issue." So BOTH gaps close — no
+    frame_id-only shortcut.
+
+    The mechanism is fully known (see success_criteria) — this is NOT a
+    discovery mission. It is a DESIGN mission because gap (b), delivering a
+    frameless menu click to a plain MCP session, is a genuine interaction-model
+    fork with tool-surface and possibly concurrency implications, and lux policy
+    (CLAUDE.md "Ethos & Delegation") requires a design mission with NO prescribed
+    write-set for anything touching the JSON/tool wire surface. Your design's
+    output IS the write-set the implementation mission will use.
+
+    gvr worker (Python public-surface + protocol/IPC judgment, van Rossum);
+    rmh evaluator (Python implementation, Hettinger) — the protocol-amendment
+    pairing from lux CLAUDE.md's delegation table. After you close, the LEADER
+    reviews the design end-to-end, escalates any substantive fork to the
+    operator, and only then dispatches implementation. Surface genuine open
+    questions to the leader in your result rather than guessing.
+
+    Hard boundaries: design only — do NOT touch src/ or tests/. Do NOT touch or
+    stage .claude/agents/*.md (ethos-regenerated). Do NOT touch .punt-labs/vox/
+    config files. Use .tmp/ for scratch. The applet/callback path is the working
+    reference to unify TOWARD, not to break.

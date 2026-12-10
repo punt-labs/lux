@@ -1,0 +1,84 @@
+results:
+    - mission: m-2026-10-24-010
+      round: 1
+      created_at: "2026-10-24T06:04:25Z"
+      author: jms
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: docs/listener_locks.tex
+          added: 393
+          removed: 0
+        - path: docs/listener_locks_inverted_buggy.tex
+          added: 410
+          removed: 0
+        - path: docs/listener_lifecycle.tex
+          added: 21
+          removed: 12
+        - path: docs/menu_presence.tex
+          added: 24
+          removed: 2
+        - path: docs/menu_presence_locks.tex
+          added: 6
+          removed: 3
+        - path: docs/menu_presence_locks_inverted_buggy.tex
+          added: 8
+          removed: 4
+      evidence:
+        - name: 'fuzz on all six files: exit 0, no output, after each edit and before commit 101d4e44'
+          status: pass
+        - name: 'probcli listener_locks.tex -model_check -coverage -p MAX_OPERATIONS 200 -card T 2: 3266 states, 6433 transitions, no counter example, deadlocked:0, 0 of 10 uncovered'
+          status: pass
+        - name: 'probcli listener_locks.tex -model_check -coverage -p MAX_OPERATIONS 200 -card T 3: 150551 states, 417164 transitions, no counter example, deadlocked:0, 0 of 10 uncovered'
+          status: pass
+        - name: 'probcli listener_locks.tex -nodead -bf -goal orderBroken = fset, T 3: not found, all 150551 states visited'
+          status: pass
+        - name: 'probcli listener_locks_inverted_buggy.tex T 2: deadlock found, trace length 9 (report vs show under a wedged write); with the wedge disabled, deadlock at length 8 (send_scene vs show)'
+          status: pass
+        - name: 'inverted control, goal orderBroken = fset: found, trace length 6'
+          status: pass
+        - name: 'menu_presence.tex structural goal S (five negated inclusions), DEFAULT_SETSIZE 2: not found, 18900 states, 453277 transitions'
+          status: pass
+      open_questions:
+        - The contract says _lock is a leaf; the lifecycle doc's edges include lk -> qu (ledger append inside the write's hold). The model follows the doc and jra's probe.
+        - No control for a reporter that takes _lock (compare-and-close under _lock) was written; it would be a third file outside the write set.
+      prose: |
+        Full report with commands, outputs and traces:
+        .tmp/missions/results-listener-locks/m-2026-10-24-010.md
+        Commit 101d4e44 on fix/lux-ghhf-details-frame-id. Nothing pushed.
+    - mission: m-2026-10-24-010
+      round: 2
+      created_at: "2026-10-24T10:34:49Z"
+      author: jms
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: docs/listener_lifecycle.tex
+          added: 23
+          removed: 2
+        - path: docs/listener_locks.tex
+          added: 38
+          removed: 0
+        - path: docs/listener_locks_inverted_buggy.tex
+          added: 18
+          removed: 0
+      evidence:
+        - name: 'fuzz on the three changed files: exit 0, no output'
+          status: pass
+        - name: zed blocks untouched; commit 5b7caf51 is prose and header comments only
+          status: pass
+      prose: |
+        K1: listener_locks.tex (header and wedge paragraph) and the control's header
+        now say a wedge is ended by SO_SNDTIMEO on every generation's socket, both
+        legs, followed by the write-failure retire; Wedge restricted to a running
+        reporter stands for that bound. jra's trace without the restriction is
+        recorded (Start(showC,T2); Wedge; Start(queryC,T1); Acquire(T2);
+        Acquire(T1); Acquire(T2)). listener_lifecycle.tex Decision 10(a) gains the
+        send-timeout clause and its pinning test.
+        K2: both lock files and the lifecycle lock-discipline section say
+        ClientRegistry._lock and the store lock sit above the model's locks, that no
+        lock of the model is held while taking either, and that a query's timeout
+        retire never calls ClientRegistry.drop() while holding rq.
+        Note: the lifecycle document has no numbered rules 13/21/24; I placed the
+        clauses in Decision 10(a) (rule 21's text) and in the lock-discipline
+        paragraph (the rule-24 text).

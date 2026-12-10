@@ -1,0 +1,112 @@
+results:
+    - mission: m-2026-10-26-012
+      round: 1
+      created_at: "2026-10-26T16:10:05Z"
+      author: jms
+      verdict: pass
+      confidence: 0.88
+      files_changed:
+        - path: docs/dial_settlement.tex
+          added: 320
+          removed: 97
+        - path: docs/dial_settlement_coverage.md
+          added: 69
+          removed: 25
+        - path: docs/dial_settlement_drain_gives_up_buggy.tex
+          added: 242
+          removed: 46
+        - path: docs/dial_settlement_drain_no_late_buggy.tex
+          added: 254
+          removed: 57
+        - path: docs/dial_settlement_stop_no_request_buggy.tex
+          added: 1816
+          removed: 0
+        - path: docs/dial_settlement_unbounded_write_buggy.tex
+          added: 1814
+          removed: 0
+        - path: docs/dial_settlement_writer_owe_refused_buggy.tex
+          added: 242
+          removed: 46
+        - path: docs/dial_settlement_writer_records_display_buggy.tex
+          added: 238
+          removed: 42
+        - path: docs/dial_settlement_writer_split_record_buggy.tex
+          added: 1847
+          removed: 0
+      evidence:
+        - name: 'design deadlock check: 2267294 states, deadlocked:0, 54/55 operations covered (SDecideNone unreachable)'
+          status: pass
+        - name: 'design safety goal (s0bad, s2bad-s5bad, S6) on the final file: not found, 2267293 states'
+          status: pass
+        - name: 'design S1a and S1b goals: not found, 2267293 states each'
+          status: pass
+        - name: 'writer_split_record: s5bad found, 4318 states, depth 6 (WLock, WSendTimeout, WCheck, SPStart, HubReq, WRec)'
+          status: pass
+        - name: 'stop_no_request: s0bad found, 2772 states, depth 5 (SPStart, StOk, RReadErr, SDrain, SDecideNone)'
+          status: pass
+        - name: 'unbounded_write, no rescuer: deadlock, 671 states, depth 5 (WLock, WStall, Die, Block, DStartUnresp); design no-rescuer, and each half alone: no deadlock, 72577 states'
+          status: pass
+        - name: 'rebuilt controls on the final files: owe_refused S6 1819/5, records_display s5bad 4284/6, drain_gives_up s2bad 9878/7, drain_no_late no-rescuer deadline-broken deadlock 2274/7'
+          status: pass
+        - name: fuzz clean on each of the eight .tex files separately; markdownlint 0 issues on the coverage doc
+          status: pass
+      open_questions:
+        - 'Constants for the leader: proposed D = 2.5 s (write deadline and ping/query lock wait) and ceiling 3.5 s; settle bound D for writers keeping their deadline, ceiling + 2 s = 5.5 s as defence. D = 2 s with ceiling 3 s is equally sound but cuts short a macOS write completing between 2 and 2.5 s.'
+        - P20 still has no test asserting that a later Settler.settle does nothing; P24's test does not assert that a send_scene in the stop window is refused; P25 and P26 have no tests yet (names proposed).
+        - writer_owe_refused's exhaustive s5bad-not-reached run is round 4's and was not repeated on the round-5 file.
+      prose: |
+        Full report: .tmp/missions/results-model-settle-r11/m-2026-10-26-012.md. Commit c4cf718a.
+        The three ruled fixes are proved: atomic WRec (S5 writer clause), the stop window (S0, RStop/RReadErr
+        ask for the Hub end), and the write deadline plus bounded ping/query lock wait (WDeadline, KPing);
+        WStall and SDrainLate stay as defence. Each gap has a control that reproduces it.
+    - mission: m-2026-10-26-012
+      round: 2
+      created_at: "2026-10-26T16:16:07Z"
+      author: jms
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: docs/dial_settlement.tex
+          added: 56
+          removed: 25
+        - path: docs/dial_settlement_coverage.md
+          added: 27
+          removed: 12
+        - path: docs/dial_settlement_drain_gives_up_buggy.tex
+          added: 36
+          removed: 21
+        - path: docs/dial_settlement_drain_no_late_buggy.tex
+          added: 36
+          removed: 21
+        - path: docs/dial_settlement_stop_no_request_buggy.tex
+          added: 36
+          removed: 21
+        - path: docs/dial_settlement_unbounded_write_buggy.tex
+          added: 36
+          removed: 21
+        - path: docs/dial_settlement_writer_owe_refused_buggy.tex
+          added: 36
+          removed: 21
+        - path: docs/dial_settlement_writer_records_display_buggy.tex
+          added: 32
+          removed: 17
+        - path: docs/dial_settlement_writer_split_record_buggy.tex
+          added: 36
+          removed: 18
+      evidence:
+        - name: 'F1: rule 7d, the KPing prose and the constants paragraph bound every write under the socket lock (send_scene, send_ping, send_query, send) with one deadline D; a ping or query has one D for lock wait plus write; KPing stated sound only under that obligation; applied to the design and the seven controls'
+          status: pass
+        - name: 'F1: coverage partition P27 (keepalive ping the first write to stall) with red-first test names'
+          status: pass
+        - name: 'F2: design WRec flag drops the false hubreq = fset disjunct; S5 writer clause stated structural; writer_split_record keeps it live (header notes it is observation only); one line why no re-run (a false disjunct changes no transition)'
+          status: pass
+        - name: 'Advisories: drain_no_late called a defence control; direct argument for writer_owe_refused''s round-4 s5bad result'
+          status: pass
+        - name: fuzz clean on each of the nine changed .tex files separately; markdownlint 0 issues on the coverage doc; Z-paragraph diff of every control against the design shows only its stated mutation
+          status: pass
+      open_questions:
+        - writer_owe_refused's round-4 result stands by a direct structural argument (only WRec sets s5bad; the refused ack requires a cause or a request, neither clears while current), not by the trace-carrying argument jra cited, which preserves reachability and not unreachability.
+        - 'No probcli re-runs this round: every change is prose, or the removal of a disjunct false wherever it is evaluated.'
+      prose: |
+        Commit a98d8d66. F1 and F2 folded in, plus both advisories. The Z content of the design and every
+        control is unchanged in effect.

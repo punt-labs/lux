@@ -1,0 +1,25 @@
+results:
+    - mission: m-2026-10-22-049
+      round: 1
+      created_at: "2026-10-22T22:42:55Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: docs/architecture/connection-rung-design.md
+          added: 653
+          removed: 335
+      evidence:
+        - name: npx markdownlint-cli2 docs/architecture/connection-rung-design.md reports 0 issues
+          status: pass
+        - name: committed with explicit git add of the one doc; design only, no code written
+          status: pass
+      open_questions:
+        - 'Hub host: Hub-built from HubId.current() (argued equal to the verified HubId via DES-090 Gate 2) versus Display-appended from frame.hub.hostname. Doc picks the former; the latter is a 3-line alternative.'
+        - Scope.peer_host as a defaulted compare=False field versus a threaded identify parameter.
+        - proxy_headers=False on luxd's uvicorn config is required for the observed address to be real; confirm, and say if a DES-102 is wanted.
+      prose: |
+        Design only. Amends the doc for DES-100 (always-shown connection rung; the
+        collision logic is removed) and the DES-099 host-facts amendment (Client host
+        observed per door, Hub host, both as rows in ClientDetails.rows()). Five
+        commits specified, each green on its own. No ratchet files written.

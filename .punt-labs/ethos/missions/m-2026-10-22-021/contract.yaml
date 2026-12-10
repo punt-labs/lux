@@ -1,0 +1,63 @@
+mission_id: m-2026-10-22-021
+status: closed
+type: implement
+created_at: "2026-10-22T17:40:38Z"
+updated_at: "2026-10-22T18:44:36Z"
+closed_at: "2026-10-22T18:44:36Z"
+leader: claude
+worker: gvr
+evaluator:
+    handle: rmh
+    pinned_at: "2026-10-22T17:40:38Z"
+    hash: 136239bc638e8bac4acb8bc9ce38b35b457b525291976893ac067f0d29f71d0b
+inputs:
+    files:
+        - docs/WORKFLOW.md
+        - DESIGN.md
+        - docs/architecture/target/target.md
+        - docs/menu_presence.tex
+        - docs/menu_presence_locks.tex
+        - src/punt_lux/domain/hub/hub_display.py
+        - src/punt_lux/domain/hub/hub_parts.py
+        - src/punt_lux/domain/hub/hub_reads.py
+        - src/punt_lux/domain/hub/scene_snapshot.py
+        - src/punt_lux/domain/hub/scene_quarantine.py
+        - src/punt_lux/domain/hub/client_lifecycle.py
+        - src/punt_lux/domain/hub/client_lifecycle_factory.py
+        - src/punt_lux/domain/hub/hub_clients.py
+        - src/punt_lux/operations/facade.py
+        - src/punt_lux/operations/concerns.py
+write_set:
+    - docs/architecture/hub-display-narrowing.md
+    - .tmp/missions/results/
+success_criteria:
+    - 'DESIGN ONLY. Produce docs/architecture/hub-display-narrowing.md: how HubDisplay and its callers should be shaped so each caller depends only on the collaborator it uses (interface segregation, tell-don''t-ask, Law of Demeter). Write no code. The doc names the implementation write-set.'
+    - 'STARTING POINT: branch fix/lux-ghhf-details-frame-id at 81bfb8a5. Keep its sound pieces: SceneQuarantine, ClientLifecycleFactory, element/owner reads in HubReads, SceneReader.replicable_scene_ids. REJECTED by the leader and the operator: HubParts and HubDisplay.parts. They are a service-locator bundle that about 700 call sites reach through (display.parts.lifecycle.renew(...)), the same defect as the earlier StoreLookups grab-bag. The design replaces it.'
+    - 'THE GOAL IS SOLID DESIGN, NOT RATCHET NUMBERS. Ratchet metrics (LCOM, efferent coupling, module size) are signals of the design, never targets. Do not design to a number. State the design as responsibilities: which object owns what, who constructs whom, and which narrow port (Protocol) each caller is given. Where a metric would regress under the clean design, say so and why; the leader decides any bless (DES-096/097).'
+    - 'ADRs: list every DESIGN.md entry that bounds this work and say whether you build on it or supersede it. At minimum DES-055 (one code path, Operations facade and concerns), DES-057/058/064 (client identity, menu, Clients roster), DES-093/094, DES-095/096/097 (ratchets), and the menu_presence model (one presence step under the store lock; registry never fires hooks; store-then-registry lock order). The design must keep those invariants.'
+    - 'COVER: the composition root (where HubDisplay and its collaborators are built and handed to the Operations concerns, luxd, ws_listen and replicator); what HubDisplay itself still owns (operations that coordinate several collaborators under the store write lock) and why; the narrow Protocol each consumer family receives (e.g. LeaseReaper typed against the lifecycle''s depart_lapsed); how tests construct the same wiring without reaching through a bundle; and the migration order as commit-sized steps, each leaving make check green.'
+    - 'Brief must answer: what this changes; how it leaves the system better (coupling, cohesion, module boundaries); the approach chosen and the alternatives rejected (including the HubParts bundle and the StoreLookups bag, with reasons).'
+    - 'STANDING WORKER CONTRACT (docs/WORKFLOW.md Level 3 step 1) applies verbatim. In particular: do not write ratchet files; do not run --rebaseline-files; do not restore files from git (git show REV:path > path, checkout --, restore, reset, stash), rm, clean, or switch branches; do not push or touch a PR; do not call MCP tools; never pipe a gate through head/tail/grep. If you hit a design question the ADRs do not settle, stop and report it.'
+    - Commit the design doc on the current branch with `git add docs/architecture/hub-display-narrowing.md` (never -A). Run `npx markdownlint-cli2 docs/architecture/hub-display-narrowing.md` (zero issues). Write the result to .tmp/missions/results/.
+budget:
+    rounds: 2
+    reflection_after_each: false
+current_round: 2
+context: |
+    DESIGN MISSION for bead lux-ghhf. The menu-presence fix (0df928c7, model
+    docs/menu_presence.tex) left HubDisplay a wide pass-through facade. Its avg
+    LCOM went from 0.636 to 0.766, which the coupling tool refuses to bless (cap
+    0.5). That is a real signal: callers use HubDisplay for everything. The
+    previous worker answered with HubParts, a bundle handed out through
+    HubDisplay.parts. The LCOM number dropped, but every caller now reaches
+    through the bundle. That was rejected.
+
+    The operator's bar: "our ultimate goal is good SOLID OO"; "these counts are
+    not the goal per se, they are the signal."
+
+    gvr designs, rmh evaluates. rmh will check that the result gives each caller
+    a narrow, owned dependency: no bundle, no reach-through, no second facade.
+    rmh will also check that it keeps the menu_presence invariants and the lock
+    order, and that the migration steps are commit-sized and each green. The
+    leader reviews the merged design end to end before any implementation
+    mission is created.

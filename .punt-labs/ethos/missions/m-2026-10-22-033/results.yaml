@@ -1,0 +1,30 @@
+results:
+    - mission: m-2026-10-22-033
+      round: 1
+      created_at: "2026-10-22T18:48:51Z"
+      author: gvr
+      verdict: escalate
+      confidence: 1
+      files_changed:
+        - path: docs/architecture/hub-display-narrowing.md
+          added: 8
+          removed: 4
+      evidence:
+        - name: 'make check at 64c75f48, saved .tmp/c0-start-check.txt: exit 2 at check-coupling (fail-fast)'
+          status: fail
+        - name: 'check-suppressions, lint, type after ruff-formatting the design doc, .tmp/c0-start-others.txt: exit 0'
+          status: pass
+        - name: 'make test, .tmp/c0-start-test.txt: 5908 passed, exit 0'
+          status: pass
+      open_questions:
+        - Starting tree check-coupling also REGRESSES efferent_coupling on hub_display.py (26 to 27), not only max_lcom/avg_lcom. The enumerated exception names LCOM only. Widen the exception to efferent_coupling on hub_display.py, or rule otherwise.
+      prose: |
+        Stopped before C1, no source change, no commit. The contract says any
+        other red under check-coupling means stop. Starting tree (64c75f48):
+        hub_display.py efferent_coupling 26 -> 27 REGRESSED, max_lcom 0.636 ->
+        0.737 REGRESSED, avg_lcom 0.636 -> 0.737 REGRESSED. The efferent term
+        is the same cause (the design's baseline table lists 27) and C2 removes
+        it (27 -> 23). Also: ruff format --check failed on the design doc's code
+        blocks (docs/architecture/hub-display-narrowing.md:224, :254). I ran
+        ruff format on that one file (uncommitted, in the write set); lint is
+        green after.

@@ -1,0 +1,105 @@
+mission_id: m-2026-09-02-008
+status: closed
+type: implement
+created_at: "2026-09-02T13:18:58Z"
+updated_at: "2026-09-02T14:00:08Z"
+closed_at: "2026-09-02T14:00:08Z"
+leader: claude
+worker: gvr
+evaluator:
+    handle: rmh
+    pinned_at: "2026-09-02T13:18:58Z"
+    hash: ce25552ff8f9cc830b20737e7d58960df76381abfa8ea1cf5c312a1074d32001
+inputs:
+    files:
+        - DESIGN.md
+        - docs/architecture/target/target.md
+        - src/punt_lux/tools/display_write_tools.py
+        - src/punt_lux/operations/facade.py
+        - src/punt_lux/operations/config.py
+        - src/punt_lux/rest/display.py
+        - src/punt_lux/client/frame.py
+        - src/punt_lux/client/display.py
+        - src/punt_lux/applets/board_ops.py
+        - src/punt_lux/applets/board_channel.py
+        - src/punt_lux/applets/held_board.py
+        - src/punt_lux/display/frame_commands.py
+write_set:
+    - .tmp/missions/results/lux-81t3.5-design.md
+success_criteria:
+    - Design doc exists at .tmp/missions/results/lux-81t3.5-design.md with the four parts above.
+    - The write-set removes each of the four ops from ALL agent-facing surfaces and lists exactly what stays (read-only getters + CLI setters).
+    - The applet re-plumb preserves lux-81t3.2 (user-click reopen) via a Display-local raise, cited to concrete files.
+    - Every orphaned symbol (models, helpers, imports, re-exports, tests) is traced so implementation leaves ZERO dead code and ZERO tombstones.
+    - A codebase-wide dead-code catalog backed by vulture/oo_coupling output is included, each entry marked REMOVE or KEEP-WITH-REASON.
+    - No aliases/shims proposed (PL-PP-1 honored).
+    - Cites DES-088 and file:line for each claim about current structure.
+budget:
+    rounds: 3
+    reflection_after_each: false
+current_round: 3
+context: |
+    DESIGN MISSION (produce a write-set and design; do NOT edit production code).
+
+    GOAL: design the removal of client display-MODIFICATION operations and the
+    applet re-plumb, enforcing the DES-088 ownership rule — an agent READS the
+    display, only the USER modifies it.
+
+    Read DESIGN.md "## DES-088" first; it is the governing rule (content vs
+    visibility are two axes; visibility AND appearance belong to the user, held
+    Display-local).
+
+    REMOVE from the agent/client surfaces (the MCP tools and the command/facade/
+    REST-client/library setter paths that back the AGENT surface):
+      - raise_frame        (per-frame visibility — user-owned, Display-local)
+      - display_window_set (opacity/font/decoration/idle — appearance)
+      - display_theme_set  (theme — appearance)
+      - display_mode_set   (per-repo on/off — setting it spawns the display)
+
+    KEEP:
+      - Every read-only introspection op on the agent surface: display_info,
+        display_window_get, display_theme_get, display_mode_get,
+        display_screenshot, scene_inspect, *_ls, event_ls, error_ls, ping.
+      - The USER's own control via the CLI: `lux display mode|theme|window`.
+        Only the AGENT loses the verb; the user still modifies their own display.
+
+    CRITICAL — do NOT break lux-81t3.2 (user-click board reopen). Today the applet
+    reopens via LuxClient.sync.raise_frame (applets/board_ops.py
+    ScopedBoardOps.raise_frame -> board_channel -> held_board). Removing client
+    raise_frame must RE-PLUMB the reopen so the raise happens DISPLAY-LOCAL on the
+    user's menu-click gesture, and the applet narrows to refreshing board CONTENT
+    through the Hub. The Display already has a local raise
+    (display/frame_commands.raise_it, render_loop._raise_frame,
+    SceneReplica.raise_frame) — wire the menu-click gesture to it.
+
+    DEAD-CODE CLEANUP IS PART OF THE MANDATE (operator directive). Removing an
+    operation removes its ENTIRE chain plus everything orphaned by it: MCP tool,
+    REST route, CLI/library method, command singleton, facade/concern method, and
+    any request/result models, helpers, imports, __all__/__init__ re-exports, and
+    tests with no live caller. Leave ZERO dead code and ZERO tombstones. Beyond
+    this bead: run a codebase-wide unused-code sweep and remove what is safely
+    dead too (operator authorized cleanup past this bead — "no pre-existing
+    excuse"). Ambiguous cases (dynamic dispatch, plugin/entry-point references,
+    MCP tool registration, applet entry points) are flagged with the reason they
+    may be live, not blindly deleted. Use TOOLING: `make report` (its vulture
+    section), `vulture src/ tests/`, and `python tools/oo_coupling.py` for orphan
+    modules — the write-set must be backed by tool output, not guesses.
+
+    DISCIPLINE: rename/removal TRAIN, no aliases/shims/tombstones (PL-PP-1).
+    Content ops (scene_*, render, clear, update), pub-sub (topic_*, callback_*),
+    query, session, and menu ops are UNAFFECTED. Follow the OO rules in
+    punt-labs/.claude/rules/python-*.md. The ADR (DES-090) is deferred/separate
+    (numbering waits on the stranded DES-089); this mission is CODE design only.
+
+    DELIVERABLE — .tmp/missions/results/lux-81t3.5-design.md containing:
+      1. The exact write-set: for each of the four ops, precise files+symbols to
+         remove at every layer, PLUS every orphaned symbol (models, helpers,
+         imports, re-exports, tests), traced with vulture/oo_coupling output.
+         List what stays (read-only getters + CLI setters).
+      2. The applet re-plumb design: menu-click -> Display-local raise; applet
+         reduced to a content refresh — named files and the interaction path.
+      3. A codebase-wide dead-code catalog from the tooling: every unused
+         symbol/module (in AND beyond the four ops), each marked REMOVE or
+         KEEP-WITH-REASON.
+      4. A decomposition into commit-sized implementation steps, each keeping
+         `make check` green and not breaking lux-81t3.2.

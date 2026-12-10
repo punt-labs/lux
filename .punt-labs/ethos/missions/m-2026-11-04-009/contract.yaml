@@ -1,0 +1,39 @@
+mission_id: m-2026-11-04-009
+status: closed
+type: implement
+created_at: "2026-11-04T21:26:25Z"
+updated_at: "2026-11-04T21:28:43Z"
+closed_at: "2026-11-04T21:28:43Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-11-04T21:26:25Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    files:
+        - DESIGN.md
+        - docs/WORKFLOW.md
+        - docs/architecture/frame-gesture-hub-scope-design.md
+write_set:
+    - docs/architecture/frame-gesture-hub-scope-design.md
+    - .tmp/missions/results-oshd/
+success_criteria:
+    - SUCCESSOR to m-2026-11-04-008 (closed failed at its 2-round cap with four small open findings). DESIGN ONLY, no code. Worktree <repo>/.claude/worktrees/oshd-frame-scope, branch design/lux-oshd-frame-scope. Amend docs/architecture/frame-gesture-hub-scope-design.md (at c56e92a7) to resolve gvr's round-2 findings in .tmp/missions/results-oshd/eval-r2.md, and nothing else.
+    - 'R2-1 (High): commit 2 must type-check. Move the frame_for callable type change (frame_info_popup.py, frame_info_button.py and their tests) into commit 2, or keep a keyed accessor in commit 2. Re-walk commit 2 by finding every reference to SceneReplica.frame and FrameBook.frame (known: render_loop.py:136, purge_sweep.py:43, scene_eviction.py:63) and list them all in that commit.'
+    - 'R2-2 (Medium): Evictions compensation identity (evictions.py:66-73, 90-92) matches by (scene_id, element_id, event_kind); key _gesture by scene_key. Add it to the inventory, to commit 4''s write-set, and add a two-Hub test row.'
+    - 'R2-3 (Low): list the handle_query test call sites that gain a Hub parameter in commit 1; assign the SceneReplica.frame_ids() deletion to commit 3 and scene_ids() to commit 5.'
+    - 'R2-4 (Low): section 4 records DES-092 as ''builds on, narrows'' (display_state, inspect_scene, list_scenes narrow from Display-wide to the asking Hub) and flags it as a behavior change for the CHANGELOG and the DES-089 addendum text; add to 5.7 the caveat that the stub scope is shared by every id-less connection, including a kind=hub connection that omits hub_id (client_registry.py:106-109).'
+    - STANDING WORKER CONTRACT (docs/WORKFLOW.md Level 3 step 1) applies verbatim. No ratchet files, no bless, no restoring files from git, no rm, clean, stash or branch switch, no push, no PR, no MCP tools, never pipe a gate.
+    - 'Commit the doc only with `git add docs/architecture/frame-gesture-hub-scope-design.md`; markdownlint zero; message ends with Co-Authored-By: Claude Opus 5.5 <[redacted-email]>. Write .tmp/missions/results-oshd/result-r3.yaml and submit with ethos mission result.'
+budget:
+    rounds: 1
+    reflection_after_each: false
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Successor design mission for lux-oshd. The core design is accepted by gvr;
+    this round applies four bounded amendments. Leader rulings from the prior
+    mission stand (Q1-Q5, Q-A..Q-C, stub rule).

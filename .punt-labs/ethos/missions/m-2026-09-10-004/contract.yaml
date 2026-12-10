@@ -1,0 +1,43 @@
+mission_id: m-2026-09-10-004
+status: closed
+type: implement
+created_at: "2026-09-10T06:13:55Z"
+updated_at: "2026-09-10T08:02:25Z"
+closed_at: "2026-09-10T08:02:25Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-09-10T06:13:55Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs: {}
+write_set:
+    - src/punt_lux/domain/hub
+    - src/punt_lux/operations
+    - src/punt_lux/tools
+    - src/punt_lux/cli
+    - src/punt_lux/_service_spec.py
+    - src/punt_lux/_backend_launchd.py
+    - tests
+    - CHANGELOG.md
+    - docs/README.md
+success_criteria:
+    - |-
+      IMPLEMENTATION MISSION for lux-81t3.1 — build the demand-driven display-linkage design, now ratified and formally verified. AUTHORITATIVE SPEC: docs/architecture/display-presence-demand-driven.md (§10 = write-set map; §4/§6 = mechanism). VERIFIED MODEL: docs/display_linkage.tex + coverage (ProB-proven, 8 invariants + deadlock at setsize 2 AND 3). The implementation MUST match the model; if you find a genuine divergence, STOP and escalate. Do NOT edit docs/display_linkage.tex (verified regression artifact) — escalate if the code seems to need it changed.
+
+      Implement §10 items 1-13: new domain/hub/display_linkage.py (DisplayLinkage enum + pure classify()); parameterize respawn_backoff.py __new__ with base_delay/max_delay + add non-mutating current_delay property; replicator.py (3-way _CycleOutcome, RuntimeError on its own branch, second RespawnBackoff(2.0,120.0), wait_for_reconnect instead of sleep, INFO-once/DEBUG-repeat logging, disconnected_delay property); clients.py (is_connected property, _reconnected Event, wait_for_reconnect that does NOT hold _lock, get() sets the event on not-connected->connected); replicator_ports.py (ClientProvider gains wait_for_reconnect); liveness.py (two-speed 2s/5s pacing, quiet transition-only logging); operations/models/display_link.py + operations/display_link.py (DisplayLinkOperations) composed into facade.py; a read-only MCP tool display_link_get + CLI lux display link; _service_spec.py restart_on_crash_only (True on DISPLAY_SPEC only, HUB_SPEC untouched); _backend_launchd.py _plist_content branches on it.
+
+      CRITICAL obligations (jra surfaced; wrong = reintroduces the proven-absent bugs): (a) reset _disconnected_backoff on a CLEAN SEND (outcome=="clean"), NOT dial-success — pin with a test. (b) wait_for_reconnect acquires NO lock other than releasing ClientRegistry._lock — I8 deadlock-freedom rests on this. (c) handle the Event wait()/clear() lost-wakeup window in the real two-statement body (bounded to retry latency, no content loss, but review).
+
+      OO Five Rules (protocol/data — apply+cite): _CycleOutcome is a 3-way DISCRIMINATED outcome (Literal["clean","recovered","disconnected"] or three @final classes), never a bool; DisplayLinkState splits into discriminated ConnectedLinkState/DisconnectedLinkState (no retry_delay_seconds|None); DisplayLinkage enum + pure classify(); no str-with-comment, no |None-as-discriminated-state.
+
+      TDD (§10 item 9): classify truth table; not-connected backoff-curve fidelity test (2s->120s climb AND reset-on-clean-send); is_connected; DisplayLinkOperations.get_link with NO display fixture (proves no round-trip); _backend_launchd two KeepAlive renderings + HUB_SPEC byte-identical test; grep-provable no-ServiceManager-in-domain/hub safety check. Commit incrementally, one per logical step, each passing make check; never >30min uncommitted; scoped re-splice OO/coupling baselines for touched files (tool-computed, never --relax). Add display_linkage.tex + coverage to docs/README.md formal-specs table. CHANGELOG under [Unreleased].
+
+      RUN-AND-PROVE (Phase 3): after make check green, provide exact steps + expected output for the leader to drive via make restart — stop the display (lux display stop), push a scene, verify via lux display link / display_link_get that linkage=held + retry delay reported + backoff climbs (not 2s-forever); then lux display start, verify held content renders promptly. Report what you built, the run-and-prove steps + expected introspection output, and whether the implementation matches the verified model. Do NOT touch/stage .claude/agents/*.md.
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []

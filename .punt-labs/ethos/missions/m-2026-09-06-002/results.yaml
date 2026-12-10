@@ -1,0 +1,181 @@
+results:
+    - mission: m-2026-09-06-002
+      round: 1
+      created_at: "2026-09-06T17:22:36Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: CHANGELOG.md
+          added: 17
+          removed: 0
+        - path: pyproject.toml
+          added: 25
+          removed: 3
+        - path: tests/e2e/test_no_luxrestclient.py
+          added: 2
+          removed: 1
+        - path: tests/oo_ratchet/__init__.py
+          added: 0
+          removed: 0
+        - path: tests/oo_ratchet/test_oo_apply.py
+          added: 35
+          removed: 0
+        - path: tests/oo_ratchet/test_oo_audit.py
+          added: 67
+          removed: 0
+        - path: tests/oo_ratchet/test_oo_baseline.py
+          added: 62
+          removed: 0
+        - path: tests/oo_ratchet/test_oo_cli.py
+          added: 114
+          removed: 0
+        - path: tests/oo_ratchet/test_oo_compare.py
+          added: 143
+          removed: 0
+        - path: tests/oo_ratchet/test_oo_ratchet.py
+          added: 1030
+          removed: 0
+        - path: tests/oo_ratchet/test_oo_score.py
+          added: 151
+          removed: 0
+        - path: tests/oo_ratchet/test_oo_scorer.py
+          added: 75
+          removed: 0
+        - path: tests/tools/test_oo_score.py
+          added: 0
+          removed: 570
+        - path: tools/git_diff_window.py
+          added: 0
+          removed: 231
+        - path: tools/oo_ratchet/__init__.py
+          added: 40
+          removed: 0
+        - path: tools/oo_ratchet/apply.py
+          added: 180
+          removed: 0
+        - path: tools/oo_ratchet/audit.py
+          added: 154
+          removed: 0
+        - path: tools/oo_ratchet/baseline.py
+          added: 100
+          removed: 0
+        - path: tools/oo_ratchet/cli.py
+          added: 191
+          removed: 0
+        - path: tools/oo_ratchet/compare.py
+          added: 220
+          removed: 0
+        - path: tools/oo_ratchet/gitio.py
+          added: 233
+          removed: 0
+        - path: tools/oo_ratchet/metrics.py
+          added: 235
+          removed: 0
+        - path: tools/oo_ratchet/outcome.py
+          added: 24
+          removed: 0
+        - path: tools/oo_ratchet/ratchet.py
+          added: 262
+          removed: 0
+        - path: tools/oo_ratchet/scorer.py
+          added: 165
+          removed: 0
+        - path: tools/oo_ratchet/thresholds.py
+          added: 69
+          removed: 0
+        - path: tools/oo_ratchet/writer.py
+          added: 228
+          removed: 0
+        - path: tools/oo_score.py
+          added: 8
+          removed: 850
+      evidence:
+        - name: make check — full local gate, three commits, each verified green in isolation before committing
+          status: pass
+        - name: pytest — 4678 passed (4691 with old monolith tests still present pre-retirement; +115 new oo_ratchet package tests, -13 retired monolith window tests)
+          status: pass
+        - name: 'check-oo on this branch — `oo_score: git window target=origin/main base=e12d6dee ... touched=0/610 scored` then `No Python files touched -- trivial pass`; confirms merge-base resolved and ancestor .oo-baseline.json read cleanly (git show <base>:.oo-baseline.json), not a bootstrap/no-base fallback'
+          status: pass
+        - name: src/punt_lux/ diff against merge-base is empty (git diff --name-status -M <merge-base> -- src/punt_lux/ returns nothing) — the 9 lux-nemq drift files are untouched by this adoption diff and remain owed, not laundered into a fresh baseline
+          status: pass
+        - name: .oo-baseline.json and .oo-audit.jsonl left byte-identical to main — no --rebaseline or --update run; verified the package's audit entry schema (ts/commit/files_scored/files_improved/files_regressed/verdict/deltas) matches lux's existing log exactly, so no format-incompatibility fallback was needed
+          status: pass
+        - name: 'pyright src/ tests/ — 0 errors (was 19 reportMissingImports before the pyright config fix); root cause diagnosed via --verbose search-path trace: pyright''s per-execution-environment root is an implicit search path ahead of extraPaths, so tests/tools/__init__.py (a real, unrelated, pre-existing package) shadowed the top-level tools/ package for every tools.oo_ratchet.* import in tests/'
+          status: pass
+        - name: ruff check . — 0 errors after adding S607 to tests/* per-file-ignores (vox already carries it; lux was missing it, previously papered over by a single-file noqa in tests/e2e/test_no_luxrestclient.py, now redundant and removed)
+          status: pass
+        - name: Makefile diff is empty — check-oo/update-oo/report already invoke `python tools/oo_score.py <src> [flags]`, unchanged by the shim swap; no --require-base added to the local target (CI wiring is out of scope)
+          status: pass
+      prose: |
+        Adopted vox's canonical oo_ratchet package (tools/oo_ratchet/, 13
+        modules, faithful copy, zero edits to vox's logic) plus its 8
+        tests/test_oo_*.py files, replacing lux's monolithic
+        tools/oo_score.py + tools/git_diff_window.py.
+
+        Test placement: tests/oo_ratchet/ (flat sibling of tests/tools/,
+        NOT nested under it). tests/tools/oo_ratchet/ was my first attempt
+        and it silently broke pyright import resolution: pyright's
+        "tests" executionEnvironment root is itself an implicit search
+        path entry ahead of extraPaths, so ANY tools.oo_ratchet.* import
+        from anywhere under tests/ first hits the pre-existing
+        tests/tools/__init__.py (a real, unrelated regular package) and
+        never falls through to the real top-level tools/oo_ratchet/ once
+        that top-level-name match is consumed. This is a pyright-specific
+        quirk -- pytest and mypy never hit it, since both insert the repo
+        root once via the tests/__init__.py ancestor chain rather than
+        treating tests/ itself as an additional search root. Confirmed
+        with `pyright --verbose` search-path tracing before and after the
+        move. Even after relocating to tests/oo_ratchet/, the same
+        shadow persisted for any test file anywhere under tests/ (not
+        just mine), since it depends only on tests/tools/ existing
+        alongside a "tests" root environment -- fixed with a more specific
+        tests/oo_ratchet executionEnvironment listed before the general
+        "tests" one, restoring the repo root to the front of the search
+        path for this subtree.
+
+        Baseline: consumed directly, no conversion. The probe's claim held
+        exactly -- `--check` resolves merge-base(origin/main, HEAD),
+        reads `git show <merge-base>:.oo-baseline.json`, and its per-file
+        schema (method_ratio, encapsulation_ratio, avg_params,
+        max_complexity, avg_complexity, module_size, classes_per_module,
+        class_to_func_ratio, init_violations, public_attr_violations,
+        future_annotations) matches lux's existing baseline byte for byte.
+        .oo-baseline.json is untouched on this branch (no --update, no
+        --rebaseline).
+
+        Audit log: no incompatibility, no fresh log needed.
+        .oo-audit.jsonl's on-disk entries (both lux's and vox's) predate
+        the "source"/"reason" fields in the current AuditLog.append
+        signature; AuditLog reads every field via .get(), so the older
+        entries parse cleanly and relaxations_since() works unchanged.
+
+        pyproject.toml changes (all closing config gaps, none weakening
+        standards, none suppressing vendored code): (1) ruff tests/*
+        per-file-ignores gains S607, matching vox's existing tests/*
+        ignores -- this let me delete a now-redundant single-file noqa in
+        tests/e2e/test_no_luxrestclient.py; (2) pyright include gains
+        "tools" (parity with vox, which has no include restriction at all
+        and so type-checks tools/ by default); (3) a new
+        tests/oo_ratchet-scoped pyright executionEnvironment, listed
+        before the general "tests" one, to resolve the shadow described
+        above. Makefile needed zero changes -- check-oo/update-oo/report
+        already call the exact script+flag interface the shim preserves,
+        and --require-base (CI-only, deferred per punt-t7w) was
+        deliberately not added to the local target.
+
+        9 lux-nemq drift files confirmed still owed: `git diff
+        --name-status -M <merge-base> -- src/punt_lux/` against this
+        branch returns nothing -- this adoption diff touches only tools/,
+        tests/, pyproject.toml, and CHANGELOG.md, so check-oo trivially
+        passes ("No Python files touched") without laundering any drift
+        into a fresh baseline.
+
+        make check: green on all three commits, each verified in isolation
+        (git stash --keep-index staging dance) before committing --
+        vendor-only (4691 passed, old monolith still coexisting); shim+retire
+        (4678 passed, -13 retired window tests +115 already counted in
+        vendor commit); CHANGELOG-only (4678 passed, unchanged). Did not
+        need to escalate any standards conflict -- the two gaps found
+        (ruff S607, pyright tools/tests visibility) were straightforward
+        parity fixes matching vox's own config, not conflicts.

@@ -1,0 +1,136 @@
+results:
+    - mission: m-2026-09-12-003
+      round: 1
+      created_at: "2026-09-12T04:51:19Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/domain/hub/hub_interaction_dispatch.py
+          added: 48
+          removed: 19
+        - path: src/punt_lux/domain/hub/menu_action.py
+          added: 131
+          removed: 0
+        - path: src/punt_lux/domain/hub/menu_event.py
+          added: 109
+          removed: 0
+        - path: src/punt_lux/domain/hub/menu_models.py
+          added: 92
+          removed: 85
+        - path: src/punt_lux/domain/hub/menu_registry.py
+          added: 69
+          removed: 33
+        - path: src/punt_lux/domain/hub/inbox.py
+          added: 19
+          removed: 0
+        - path: src/punt_lux/domain/hub/replicator_instance.py
+          added: 17
+          removed: 4
+        - path: src/punt_lux/domain/hub/session_callback.py
+          added: 2
+          removed: 6
+        - path: src/punt_lux/operations/menu_arming.py
+          added: 56
+          removed: 0
+        - path: src/punt_lux/operations/menus.py
+          added: 38
+          removed: 10
+        - path: src/punt_lux/operations/facade.py
+          added: 17
+          removed: 6
+        - path: src/punt_lux/tools/display_write_tools.py
+          added: 11
+          removed: 4
+        - path: src/punt_lux/tools/subscribe_tools.py
+          added: 8
+          removed: 5
+        - path: tests/domain/test_hub_interaction_dispatch.py
+          added: 119
+          removed: 2
+        - path: tests/domain/test_menu_action.py
+          added: 64
+          removed: 0
+        - path: tests/domain/test_menu_event.py
+          added: 112
+          removed: 0
+        - path: tests/domain/test_menu_registry.py
+          added: 111
+          removed: 32
+        - path: tests/operations/test_menu_arming.py
+          added: 57
+          removed: 0
+        - path: tests/operations/test_menu_operations.py
+          added: 110
+          removed: 26
+        - path: tests/oo_coupling/test_type_definition_and_hubs.py
+          added: 88
+          removed: 0
+        - path: CHANGELOG.md
+          added: 16
+          removed: 0
+        - path: .oo-baseline.json
+          added: 73
+          removed: 34
+        - path: .oo-audit.jsonl
+          added: 16
+          removed: 0
+        - path: .oo-coupling-baseline.json
+          added: 129
+          removed: 31
+        - path: .oo-coupling-audit.jsonl
+          added: 3
+          removed: 0
+      evidence:
+        - name: make check (independent leader run) — 5481 passed, 188 deselected; ruff+format, mypy, pyright, markdownlint, check-oo, check-coupling, check-suppressions all pass
+          status: pass
+        - name: rmh evaluator review of full diff (incl. tool fix, menu_registry refactor, audited blesses) — verdict ACCEPT, no blocking findings
+          status: pass
+        - name: 'local review battery on round-1 diff: feature-dev:code-reviewer (no high-confidence findings), silent-failure-hunter (CLEAN), type-design-analyzer (9/10 ship-it), pr-test-analyzer (coverage thorough & genuine)'
+          status: pass
+        - name: gap-(b) regression test_frameless_agent_menu_click_is_delivered_to_the_owning_inbox_session verified fail-on-pre-fix-main, pass-after (drives real dispatch singletons, not a stub)
+          status: pass
+      prose: |
+        IMPLEMENTATION MISSION complete — DES-098 / bead lux-m3xr, agent menu_set
+        clicks were dead; both gaps closed with one unified dispatch path. Committed
+        on fix/lux-m3xr-menu-dispatch (round-1 impl 285122c5, round-2 polish +
+        coupling resolution 11965058). make check fully green.
+
+        UNIFIED DISPATCH: HubInteractionDispatch._dispatch_menu_click parses every
+        leaf once via CallbackInvocation.from_menu_id and forks only at delivery
+        (routed -> callback listener; unknown_callback -> MenuEventRouter delivers a
+        reserved lux.menu ObserverMessage to the owner's inbox, drained by recv();
+        provider_gone/no-inbox -> re-push). The bare-id ValueError-drop is deleted.
+        GAP (a): MenuAction owns from_wire/to_wire (reads frame_id — the byproduct
+        that closes gap a) behind the runtime_checkable WireMenuEntry Protocol, now
+        load-bearing (Menu.stamped_for recurses over it). Session-keyed
+        HubMenuRegistry closes cross-session clobber and departed-session leak;
+        menu_set requires an identified session via the shared MenuArming gate.
+
+        ROUND-2 POLISH (5 leader/local-review findings, all applied): frame_id
+        NONBLANK pattern enforced via a shared id_separator.NONBLANK_FRAME_ID
+        constant (removed the private cross-module import); WireMenuEntry made
+        load-bearing; operations-surface malformed-frame_id test; e2e
+        frame_id-through-wire_snapshot test; PY-DOC-2 docstring reword.
+
+        COUPLING RESOLUTION (leader-ruled A/B/C, DES-095/096/097): (A) tool
+        correctness fix — tools/oo_coupling.py _is_type_definition now skips pydantic
+        BaseModel in the LCOM heuristic (a model's cohesion lives in public fields
+        the self._* metric cannot see, exactly the Protocol/TypedDict rationale),
+        with a unit test pinning both directions; coupling baseline regenerated
+        tool-side. NOTE: tools/oo_coupling.py was edited under explicit LEADER
+        authorization (SendMessage ruling) but sits OUTSIDE this contract's original
+        write_set (which named src/punt_lux/tools/, not repo-root tools/); it is
+        therefore recorded here in prose rather than files_changed. The
+        leader accepts responsibility for the write-set extension. (B) facade
+        (16->17, the DES-095 sanctioned coupling sink) and replicator_instance
+        (7->9, composition root) blessed via a WIRING_HUB efferent tier (<=20);
+        reductions genuinely explored and rejected (PY-OO-3 / import-cycle). (C)
+        subscribe_tools 8->9 recorded as a single-file stale-baseline correction
+        (docstring-only diff; 9 is the pre-existing value on main), not a whole-tree
+        rebaseline. menu_registry LCOM 0.533->0 was FIXED structurally, not blessed.
+
+        All blesses tool-computed and audit-logged. Follow-up beads filed for
+        out-of-scope items: lux-wk3p (unbounded inbox), lux-swkm (dead
+        invoke_callback), lux-z2rd (AddressBook salt DRY). Demo gate (make restart +
+        live click + recv) is the leader's remaining verification before PR.

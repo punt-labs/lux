@@ -1,0 +1,315 @@
+results:
+    - mission: m-2026-09-08-004
+      round: 1
+      created_at: "2026-09-08T06:30:09Z"
+      author: jms
+      verdict: pass
+      confidence: 0.93
+      files_changed:
+        - path: docs/connection_lease_reaping.tex
+          added: 865
+          removed: 0
+        - path: docs/connection_lease_reaping_destructive_read_buggy.tex
+          added: 273
+          removed: 0
+        - path: docs/connection_lease_reaping_no_release_buggy.tex
+          added: 281
+          removed: 0
+        - path: docs/connection_lease_reaping_self_reap_buggy.tex
+          added: 280
+          removed: 0
+        - path: docs/connection_lease_reaping_coverage.md
+          added: 160
+          removed: 0
+        - path: docs/README.md
+          added: 1
+          removed: 0
+      evidence:
+        - name: fuzz docs/connection_lease_reaping.tex
+          status: pass
+        - name: fuzz docs/connection_lease_reaping_destructive_read_buggy.tex
+          status: pass
+        - name: fuzz docs/connection_lease_reaping_no_release_buggy.tex
+          status: pass
+        - name: fuzz docs/connection_lease_reaping_self_reap_buggy.tex
+          status: pass
+        - name: 'probcli -model_check fixed spec, DEFAULT_SETSIZE 2: 1233 states, 12022 transitions, 8/8 operations covered, no deadlock'
+          status: pass
+        - name: 'probcli -model_check fixed spec, DEFAULT_SETSIZE 3: 313093 states, 5665547 transitions, 8/8 operations covered, no deadlock'
+          status: pass
+        - name: 'probcli -goal I2/I5 (owner(s)=conn(c) & not(c:registered)), fixed spec: NOT found at setsize 2 and setsize 3 (313093 states exhaustively visited)'
+          status: pass
+        - name: 'probcli -goal I3 (same-identity specialization), fixed spec: NOT found at setsize 2'
+          status: pass
+        - name: 'probcli -goal I6 (I5 formula + transport(c)=tup), fixed spec: NOT found at setsize 2'
+          status: pass
+        - name: 'probcli -goal I1 positive (TransportDies;Depart completes), fixed spec: FOUND, 5-step trace'
+          status: pass
+        - name: 'probcli -goal reclaim-after-departure positive, fixed spec: FOUND, 6-step trace'
+          status: pass
+        - name: 'probcli -goal I2/I5, H1 destructive-read control: FOUND, 7-step trace'
+          status: pass
+        - name: 'probcli -goal I1 positive, H1 control: FOUND (unaffected)'
+          status: pass
+        - name: 'probcli -goal I2/I5, H2 no-release-on-departure control: FOUND, 4-step trace matching documented Connect;Claim;Depart'
+          status: pass
+        - name: 'probcli -goal I3, H2 control: FOUND, 5-step trace'
+          status: pass
+        - name: 'probcli -goal I1 positive, H2 control: FOUND (unaffected)'
+          status: pass
+        - name: 'probcli -goal I6, H3 self-reap-on-write control: FOUND, ProB minimal 3-step witness Connect;LeaseLapse;Claim'
+          status: pass
+        - name: 'probcli -goal I2/I5, H3 control: FOUND, 5-step trace'
+          status: pass
+        - name: 'probcli -goal I1 positive, H3 control: FOUND (unaffected)'
+          status: pass
+        - name: markdownlint docs/connection_lease_reaping_coverage.md docs/README.md
+          status: pass
+      open_questions:
+        - 'Residual design gap (not settled by the operator''s ruling, surfaced not fixed): the lapse-triggered release path is now embedded only in Claim/apply (another connection''s write) or reachable via Depart''s disconnect/idle-reap trigger (independent of lease state); a connection with neither signal (a SIGKILL''d process, no clean shutdown) on an otherwise-idle Hub (no other client ever writes again) has no operation in this model that reaps it. This sharpens, rather than resolves, the gap round 1''s coverage audit already named. Recommend the implementation mission (rmh) confirm with the leader/operator whether a periodic background sweep is a needed follow-on bead or an accepted residual exposure.'
+      prose: |
+        Refined docs/connection_lease_reaping.tex from round 1's single-atomic-Reap
+        abstraction to the code's actual multi-path departure structure, and added
+        three fidelity controls -- one per ownership-integrity hole the four-way
+        review found in the round-1 implementation. All gates pass.
+
+        WHAT CHANGED IN THE MODEL
+
+        Round 1 had one departure operation (Reap, guarded on a lapsed lease behind
+        a dead transport). This round replaces it with the code's real shape:
+
+        - Read (new): Xi ConnReg, models named_sessions/live_sessions/repos as
+          non-destructive queries -- the fix's own requirement, not today's code.
+        - Depart (new name for the coordinator): the single removal-and-release
+          step, guarded only on c? in registered (no lease condition at all).
+          Models HubDisplay.drop_connection, covering both the graceful-disconnect
+          and SDK-idle-reap triggers, which concretely call the same
+          drop_connection today.
+        - Claim (substantially rewritten): models apply. Renews the caller's own
+          lease first, then sweeps every OTHER lapsed connection and releases what
+          each owned, then evaluates the ownership guard against the swept result.
+          The c2 != c? exclusion in the sweep is what step 1 (self-renewal) buys.
+        - LeaseLapse: the one carried-over operation whose guard changed -- round 1
+          required transport = tdown; this round drops that condition entirely,
+          because H3 is precisely a lease lapsing under a transport that never
+          dies, a case round 1's guard could not represent.
+        - Connect, Renew, TransportDies: unchanged.
+
+        INVARIANTS
+
+        I1-I4 kept (I1's chain is now shorter -- Depart's guard is a strict
+        generalization of round 1's Reap guard, so I1 is never weakened). Two new:
+
+        - I5 (leaving the registry iff released, however triggered): the general
+          form of I2, proved against Depart and Claim's embedded sweep as the two
+          removal paths, plus the structural fact that Read is Xi ConnReg and so
+          cannot mutate `registered`. Closes H1 and H2 as one property.
+        - I6 (a live writer keeps its ownership): I5's negation specialized with
+          transport(c) = tup, isolating the case where no transport death
+          occurred. Closes H3: the only way to reach it in a spec where
+          Depart/Read are correct is a write path that swept its own caller,
+          which the fixed Claim's c2 != c? exclusion rules out by construction.
+
+        Also argued: the two-lock coordination concern is moot by construction --
+        Read never mutates `registered`, so the only two operations that ever
+        remove a connection (Depart, Claim) are also the only two that ever
+        release ownership. Removal and release are never two updates a lock
+        discipline has to keep in step; they are one update, in one schema.
+
+        GATES (full detail in the evidence list above and in
+        .tmp/missions/results/m-2026-09-08-004.md)
+
+        - fuzz clean on all four .tex files.
+        - probcli -model_check green (deadlock-free, full operation coverage) at
+          DEFAULT_SETSIZE 2 (1,233 states) and 3 (313,093 states) on the fixed
+          spec.
+        - I2, I3, I5, I6 all NOT found (safety proven) on the fixed spec; I1's
+          positive chain and the reclaim-after-departure positive trace both
+          FOUND.
+        - Each of H1/H2/H3's dedicated goal FOUND in its own control and NOT
+          found in the fixed spec; each control changes exactly one schema from
+          the fixed spec, so each result is attributable to that one change
+          alone. I1's positive chain stays FOUND (unaffected) in all three
+          controls, confirming each hole is isolated to its own mechanism.
+
+        REFINED TEST PARTITIONS
+
+        docs/connection_lease_reaping_coverage.md adds RD1/RD2
+        (read-is-non-destructive, direct H1 regression), GD1/GD3
+        (graceful-departure-releases, direct H2 regression), WR1
+        (write-renews-lease), and SR1/SR2/SR3 (self-reap-on-write, SR1 the direct
+        H3 regression). All round-1 partitions are retained, renamed from
+        Reap-based to Depart-based language where the underlying operation
+        changed. This is the refined contract the implementation mission (rmh)
+        and its integration tests are audited against.
+
+        DESIGN GAP SURFACED (not settled by the ruling; see open_questions)
+
+        The ruling fixes the shape of departure release; it does not make the
+        lapse-triggered path periodic. A connection with neither a
+        graceful-disconnect/idle-reap signal nor any live peer ever writing again
+        has no operation in this refined model that reaps it. This sharpens,
+        rather than resolves, the gap round 1's own coverage audit already named.
+
+        COMMITS (branch design/lux-d84d-reaping-model, docs/ only, no
+        .claude/agents/*.md touched, working tree clean)
+
+        1. 15b2b6e3 -- refine the fixed spec to Read/Depart/Claim; add H1 control
+        2. f18b5162 -- add H2 (retargeted) and H3 controls
+        3. 42885afb -- note ProB's minimal H3 witness trace
+        4. 7803e9f0 -- refine coverage partitions and README index
+        5. 22268579 -- fix a stray extra paren in two goal strings and a prose typo
+    - mission: m-2026-09-08-004
+      round: 2
+      created_at: "2026-09-08T06:53:03Z"
+      author: jms
+      verdict: pass
+      confidence: 0.92
+      files_changed:
+        - path: docs/connection_lease_reaping.tex
+          added: 1101
+          removed: 0
+        - path: docs/connection_lease_reaping_destructive_read_buggy.tex
+          added: 287
+          removed: 0
+        - path: docs/connection_lease_reaping_no_release_buggy.tex
+          added: 299
+          removed: 0
+        - path: docs/connection_lease_reaping_self_reap_buggy.tex
+          added: 294
+          removed: 0
+        - path: docs/connection_lease_reaping_coverage.md
+          added: 220
+          removed: 0
+        - path: docs/README.md
+          added: 1
+          removed: 0
+      evidence:
+        - name: fuzz on all four .tex files
+          status: pass
+        - name: 'probcli -model_check fixed spec, DEFAULT_SETSIZE 2: 1233 states, 12886 transitions, 9/9 operations covered (incl. TimedReap), no deadlock'
+          status: pass
+        - name: 'probcli -goal I2/I5, fixed spec: NOT found at setsize 2'
+          status: pass
+        - name: 'probcli -goal I3, fixed spec: NOT found at setsize 2'
+          status: pass
+        - name: 'probcli -goal I6, fixed spec: NOT found at setsize 2'
+          status: pass
+        - name: 'probcli -goal I1 positive (TransportDies;Depart), fixed spec: FOUND at setsize 2'
+          status: pass
+        - name: 'probcli -goal I1 unconditional at DEFAULT_SETSIZE 1 (single connection, no second CONN possible): FOUND'
+          status: pass
+        - name: 'probcli -goal reclaim-after-departure positive, fixed spec: FOUND'
+          status: pass
+        - name: 'probcli -goal I2/I5, H1 destructive-read control (TimedReap added): FOUND, unchanged'
+          status: pass
+        - name: 'probcli -goal I1 positive, H1 control: FOUND (unaffected)'
+          status: pass
+        - name: 'probcli -model_check H1 control: 1801 states, 16037 transitions, 9/9 covered, no deadlock'
+          status: pass
+        - name: 'probcli -goal I2/I5, H2 no-release control (TimedReap added): FOUND, unchanged'
+          status: pass
+        - name: 'probcli -goal I3, H2 control: FOUND'
+          status: pass
+        - name: 'probcli -goal I1 positive, H2 control: FOUND (unaffected)'
+          status: pass
+        - name: 'probcli -model_check H2 control: 2433 states, 21062 transitions, 9/9 covered, no deadlock'
+          status: pass
+        - name: 'probcli -goal I6, H3 self-reap control (TimedReap added): FOUND, minimal witness Connect;LeaseLapse;Claim unchanged'
+          status: pass
+        - name: 'probcli -goal I2/I5, H3 control: FOUND'
+          status: pass
+        - name: 'probcli -goal I1 positive, H3 control: FOUND (unaffected)'
+          status: pass
+        - name: 'probcli -model_check H3 control: 1441 states, 14374 transitions, 9/9 covered, no deadlock'
+          status: pass
+        - name: markdownlint docs/connection_lease_reaping_coverage.md docs/README.md
+          status: pass
+      open_questions:
+        - 'DEFAULT_SETSIZE 3 full model-check with TimedReap present crashed probcli itself (SIGSEGV, exit 139) twice at 23-30% progress, on a machine with 15GB free memory immediately before each attempt -- reads as a probcli/JVM resource-limit issue under the larger branching factor TimedReap adds at setsize 3, not a spec defect (the identical setsize-3 run without TimedReap, round-1 baseline, completed clean: 313,093 states, no deadlock; TimedReap provably adds zero new reachable states at setsize 2 -- 1,233 before and after, only new transition edges -- so the setsize-3 state count is inferred, not independently re-confirmed, under TimedReap). DEFAULT_SETSIZE 2''s exhaustive result already satisfies the mission''s own setsize 2-3 gate; flagging so the leader/evaluator can decide whether a third setsize-3 attempt (e.g. with a larger JVM heap, if probcli''s launcher can be made to accept one) is worth pursuing before this model is handed to implementation.'
+      prose: |
+        Round 2 (leader ruling, reversing the earlier pull-based-only decision):
+        added TimedReap, a periodic background backstop guarded only on a lapsed
+        lease -- no read, no other connection's write, and no detected disconnect
+        is a precondition of it firing. Strengthened I1 from "eventually reaped,
+        assuming something triggers it" to unconditional. All gates green at
+        setsize 2 (exhaustive over 1,233 states); setsize 3's full model-check
+        crashed the tool itself on two attempts (detailed in open_questions, not
+        a spec defect).
+
+        THE TIMEDREAP SCHEMA
+
+        Line-for-line Depart's predicate with one added guard conjunct
+        (lease~c? = llapsed) and Depart's own permissive guard (c? in registered
+        alone) dropped. It is, verbatim, round 1's original Reap operation --
+        this addendum's finding is that round 1 was right to make lapse-triggered
+        release a freestanding, unconditional operation, and the multi-path
+        refinement's first cut was wrong to fold that possibility away entirely
+        into Depart (external signal) and Claim (embedded sweep).
+
+        THE UNCONDITIONAL-I1 PROOF
+
+        Structural, not merely a reachability search result: Depart and
+        TimedReap compute the identical postcondition, so a bare reachability
+        goal cannot distinguish which one produced a given end state --
+        confirmed empirically, the identical goal returned different-length
+        traces on different runs (ProB's search order isn't deterministic once
+        more than one operation is enabled at the same state). What IS
+        reproducible: TransportDies, LeaseLapse (now decoupled from
+        transport-death, since H3 is exactly a lease lapsing under a live
+        transport), and TimedReap each require only c?'s own recorded state --
+        no other connection, no read, no disconnect signal. Confirmed by a
+        goal check at DEFAULT_SETSIZE 1, which bounds CONN to a single element
+        and rules out a second connection appearing anywhere in the whole model
+        by construction: goal FOUND.
+
+        ERRATA (stated in full in the .tex file, per house convention): round 1
+        of this addendum's I1 argument was not FORMALLY wrong -- Depart's guard
+        was already satisfiable with no second connection in the picture, so a
+        bare reachability check could not have caught the gap. The error was
+        INFORMAL: Depart's own prose already restricted it to modelling a real
+        disconnect signal, and for a killed process that signal never arrives.
+        TimedReap closes that informal gap by being an operation whose intended
+        trigger -- time passing -- genuinely requires nothing external.
+
+        SERIALIZATION (no race between TimedReap, Depart, Claim)
+
+        Three grounds, all checked exhaustively rather than assumed: (1)
+        whichever fires first wins correctly, since TimedReap and Depart compute
+        the identical postcondition and the other becomes disabled once either
+        removes the connection; (2) reachability is monotonic under adding
+        TimedReap -- confirmed empirically, the state count at setsize 2 is
+        identical before and after (1,233), only transition edges grew
+        (12,022 -> 12,886); (3) Claim renews its own caller's lease as its FIRST
+        effect, so there is no state in which TimedReap could observe a stale
+        lease mid-Claim, because both are whole, indivisible Z operations. No
+        fourth invariant needed -- this is I5/I6 reread across all four
+        registry-mutating operations, and a genuine race would surface directly
+        as a FOUND counterexample on those same goal checks, which remain NOT
+        found.
+
+        GATES: full detail in the evidence list and in
+        .tmp/missions/results/m-2026-09-08-004-round2.md. All four .tex files
+        (fixed spec + three fidelity controls) carry the identical TimedReap
+        schema, since each control must still change exactly one operation from
+        the fixed spec. Re-verified all prior H1/H2/H3 goals with TimedReap
+        present: all still FOUND in their own control, NOT found in the fixed
+        spec, and I1's positive chain stays FOUND (unaffected) in all three --
+        confirming TimedReap's addition rescues none of the three holes (each
+        buggy connection is already removed from `registered` by its own bug
+        before TimedReap's guard, c? in registered, could ever apply to it).
+
+        COVERAGE DOC: added TR1 (the clean run-and-prove -- kill, wait one lease
+        interval, touch nothing else -- the bead's own reported scenario, named
+        directly) plus TR2-TR4. The prior "design gap this model surfaces"
+        section is marked resolved, diagnosis retained per the errata
+        convention rather than deleted, with a superseding note. Added a general
+        caveat that quoted trace lengths are illustrative single-run witnesses,
+        not reproducible artifacts, since the FOUND/NOT-found verdict -- not the
+        specific trace -- is what the gate checks.
+
+        COMMITS (branch design/lux-d84d-reaping-model, docs/ only, no
+        .claude/agents/*.md touched, working tree clean): 8e540641 (TimedReap +
+        I1), 4a251185 (TimedReap in all three controls), cb4026ba (drop the
+        non-reproducible trace citation), c650a841 (TR1-TR4 + resolved gap),
+        ea3ff503 (serialization precision fix).

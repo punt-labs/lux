@@ -1,0 +1,72 @@
+results:
+    - mission: m-2026-10-22-034
+      round: 1
+      created_at: "2026-10-22T18:55:27Z"
+      author: gvr
+      verdict: escalate
+      confidence: 1
+      files_changed:
+        - path: docs/architecture/hub-display-narrowing.md
+          added: 8
+          removed: 4
+      evidence:
+        - name: C1 implemented uncommitted in the working tree; mypy src+tests, ruff format, ruff check clean
+          status: pass
+        - name: 'make check, .tmp/c1-check.txt: exit 2 at check-oo, 28 per-metric REGRESSED across 20 files'
+          status: fail
+        - name: 'make check-coupling check-suppressions lint type, .tmp/c1-others.txt: exit 2, check-coupling REGRESSED on 4 files'
+          status: fail
+        - name: 'make test, .tmp/c1-test.txt: 5907 passed, 1 failed (test_identity_menu intrusion spy, needs rewrite)'
+          status: fail
+      open_questions:
+        - 'C1 as designed regresses check-oo (28 metrics) and check-coupling (4 files). Leader to rule: bless under DES-096/097, or a design change. No commit made.'
+      prose: |
+        Stopped at C1 per the contract (ratchet regression outside the enumerated
+        exception; no commit, no bless, no extraction to move a number). See the
+        handback report for numbers. The C1 diff is left uncommitted in the tree.
+    - mission: m-2026-10-22-034
+      round: 2
+      created_at: "2026-10-22T21:46:28Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/domain/hub/hub_store_factory.py
+          added: 60
+          removed: 0
+        - path: docs/architecture/hub-display-narrowing.md
+          added: 1
+          removed: 0
+      evidence:
+        - name: 'make check, .tmp/round2-check.txt: exit 0; PASS no regressions on check-oo, check-coupling, check-suppressions; 5920 passed, 188 deselected'
+          status: pass
+        - name: 'commit f124e400 refactor(hub): the client door leaves HubDisplay (lux-ghhf), 95 files'
+          status: pass
+      open_questions:
+        - system.tex HubDisplay subsection and DES-101 are not written (leader writes DES-101).
+      prose: |
+        Client door leaves HubDisplay. hub_display.py efferent 27 to 21, LCOM 0.737 to
+        0.593. The leader blessed the within-cap OO and coupling regressions and the
+        singleton relocation (DES-096/097); no ratchet tool was run in this round.
+        Show path goes through HubDisplay.arriving_as, write path through writing_as.
+    - mission: m-2026-10-22-034
+      round: 3
+      created_at: "2026-10-22T22:06:27Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/operations/menus.py
+          added: 12
+          removed: 0
+      evidence:
+        - name: 'make check, .tmp/round3-final.txt: exit 0; check-oo, check-coupling, check-suppressions PASS; 5916 passed, 188 deselected'
+          status: pass
+        - name: 'rmh findings N1-N5 addressed; N5 second half (callback_menu_wire reuse) not applied: LCOM 0 to 0.667'
+          status: pass
+      open_questions:
+        - callback_menu_wire still repeats the one-line read; reuse needs a bless (LCOM 0.667 or 0.333 with a helper).
+      prose: |
+        N1 helpers take lifecycle/clients/display directly. N2 doc fixed. N3 repos() and
+        declared_repo deleted with their tests (5920 to 5916). N4 four docs updated.
+        N5 CallbackMenuSource moved to menus.py.

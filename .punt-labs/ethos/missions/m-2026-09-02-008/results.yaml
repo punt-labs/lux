@@ -1,0 +1,202 @@
+results:
+    - mission: m-2026-09-02-008
+      round: 1
+      created_at: "2026-09-02T13:32:50Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .tmp/missions/results/lux-81t3.5-design.md
+          added: 547
+          removed: 0
+      evidence:
+        - name: Read DES-088 (DESIGN.md:5773-5964) end to end before drafting
+          status: pass
+        - name: Traced full raise_frame call chain across src/ via grep (15 FrameRef sites, all raise_frame-exclusive)
+          status: pass
+        - name: uv run --extra display --with vulture python -m vulture src/punt_lux/ tests/ --min-confidence 70
+          status: pass
+        - name: uv run --extra display python tools/oo_coupling.py src/punt_lux/
+          status: pass
+        - name: Verified zero callers of DisplayAccessor.set_theme/.set_window/.set_mode and FrameAccessor.raise_ via grep across src/ and tests/
+          status: pass
+        - name: Confirmed DisplayControlOperations.raise_frame (display_control.py:162-182) is pre-existing dead code — Operations.raise_frame calls self._queries.raise_frame, never self._display.raise_frame
+          status: pass
+      open_questions:
+        - 'Two judgment calls beyond the contract''s literal text, flagged for evaluator/operator confirmation before implementation: (1) removing lux frame raise from the CLI entirely (the contract''s KEEP list names only ''lux display mode|theme|window'', not lux frame raise) — recommended REMOVE, reasoned in design doc Part 0; (2) the three display-setter ops (window/theme/mode) can only be removed at the MCP-tool layer, not the command/facade/REST-client layer, because cli/display.py shares that exact infrastructure with the MCP tools — recommended KEEP those shared layers, reasoned in Part 0 and Part 1.2.'
+        - NoBoard.answered's UX simplification (Part 2.3) trades a minor repeat-click flicker in the already-degraded 'bd unavailable' case for removing the applet's need to ask the display 'was I already visible' post-raise, which would be uninformative once the raise is synchronous and Display-local. Flagged as a deliberate, named tradeoff for evaluator review, not a silent behavior change.
+        - tests/operations/test_raise_frame_reopens_closed_frame.py is recommended for deletion contingent on the implementation worker confirming the DES-088 closed-frame-reopen invariant stays covered by tests/display/test_frame_commands.py and tests/display/replica/test_scene_replica.py (both already exist and test the Display-local mechanism this mission does not touch) — PL-TT-2 forbids a net coverage decrease, so this must be verified, not assumed, during implementation.
+      prose: |
+        Design doc delivered at .tmp/missions/results/lux-81t3.5-design.md, all four
+        required parts present: (1) exact write-set for all four ops plus every
+        orphaned symbol, traced file:line, with vulture/oo_coupling output backing
+        the dead-code catalog in Part 3; (2) the applet re-plumb — an additive,
+        optional frame_id field threaded from SessionCallback through MenuAction/
+        WireAction to the Display's Submenu.activate(), so the Clients-menu Beads
+        leaf raises its frame synchronously and Display-locally before the click
+        ever reaches the Hub, preserving lux-81t3.2 while narrowing the applet to a
+        content-only refresh; (3) codebase-wide dead-code catalog backed by tool
+        output, every entry marked REMOVE or KEEP-WITH-REASON; (4) a 9-step
+        commit-sized decomposition, ordered so the Display-local raise lands and is
+        verified live (steps 1-3) before the applet-driven raise is retired (step
+        4), so lux-81t3.2 is never in a broken window.
+
+        One structural finding worth the evaluator's attention: the contract's
+        framing treats all four ops as occupying one uniform removable layer, but
+        the actual code shows raise_frame is genuinely agent/client-exclusive all
+        the way down, while the three display-setters share their command/facade/
+        REST-route/REST-client layers with the CLI's kept lux display mode|theme|
+        window — removing those shared layers would break the KEEP requirement in
+        the same contract. Part 0 states this tension explicitly and resolves it by
+        boundary (MCP tool function only) rather than by silently reinterpreting
+        either the REMOVE or the KEEP line. No production code was touched; write-set
+        is exactly the one file the contract specifies.
+    - mission: m-2026-09-02-008
+      round: 2
+      created_at: "2026-09-02T13:50:24Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .tmp/missions/results/lux-81t3.5-design.md
+          added: 795
+          removed: 547
+      evidence:
+        - name: Read round-1 reflection in full via ethos mission show/reflections before revising
+          status: pass
+        - name: Read display/menus/own_menus.py in full to confirm the Display-local theme/opacity/font-scale/decorated menu already exists and needs no invention
+          status: pass
+        - name: Read operations/display_mode_store.py and operations/models/config.py in full to confirm DisplayModeStore is already pure local file I/O with zero Hub dependency, backing the enablement-flow resolution
+          status: pass
+        - name: Traced fps_idle (WindowSettingsPatch) to confirm it has NO Display-local menu equivalent today (hardcoded 30.0 default, render_loop.py:395) — named as an explicit gap rather than silently papered over
+          status: pass
+        - name: Re-verified operations/timing.py:25,52-53 and client/frame.py:7 against the rmh-identified build-breaking gaps; both import fixes folded into Part 1.1 as the same commit as their triggering deletions
+          status: pass
+        - name: Re-ran uv run --extra display --with vulture python -m vulture and uv run --extra display python tools/oo_coupling.py (identical tree, identical output to round 1); widened-removal orphans traced manually per Part 3, stated as manual trace not tool output since the tool cannot see code that does not yet exist
+          status: pass
+      open_questions:
+        - 'The fps_idle gap (Part 1.2.1): no Display-local menu control exists for idle framerate today, so after this design lands it is fixed at 30.0 with no user-facing way to change it. Flagged under the operator''s already-accepted trade-off (Part 0.3) rather than inventing a new Display menu item, since inventing new Display UI is outside this design mission''s write-set and doing so without an operator ruling on its shape would be unauthorized scope-widening.'
+        - 'The DisplayModeOperations shape change (Part 1.2.3, step 7): removing write_display_mode/_apply/_eager_connect/_client_registry leaves it a stateless zero-field @final class with one method (read_display_mode). This is a legitimate Single-Method-Interface shape (PY-DP-11) but is a visible structural change to a class the mission''s inputs list (operations/config.py) — flagging for the evaluator''s explicit sign-off since it goes beyond simple deletion into a constructor-signature change.'
+        - 'Part 4 step 6''s verification note: once display_theme_set/display_window_set are gone, the Display''s own ''Lux > Settings'' menu becomes the ONLY remaining control surface for theme/opacity/font-scale/decorated — no CLI, no script, nothing scriptable. This is intentional per the operator''s ruling but is worth the evaluator explicitly confirming is understood, since it is the first of the three ops in this design with literally no scriptable path left at all (raise_frame and display_mode''s SET both still have a scriptable-but-narrower path — a real user gesture and a local file write respectively; theme/window SET have neither).'
+      prose: |
+        Round 2 revision delivered at .tmp/missions/results/lux-81t3.5-design.md
+        (795 lines, sole write-set entry). All nine round-1 correction items
+        addressed:
+
+        (1) Part 0 rewritten: the round-1 MCP-tool-only boundary for the three
+        display-setters is explicitly overruled and replaced with full removal
+        from every client surface (Part 1.2), a new Part 0.3 records the accepted
+        trade-off in the operator's own terms (user owns VISUAL state, Hub owns
+        CONTENT state).
+
+        (2) display_mode's per-repo SET path is resolved as a local marker write
+        outside the Hub entirely, reusing the already-Hub-independent
+        DisplayModeStore/DisplayModeRequest.check_repo classes directly from the
+        CLI — matching vox's enabled-marker pattern without inventing new
+        machinery, and dropping the eager-connect side effect onto the
+        already-documented lazy-connect fallback rather than replacing it with
+        something new.
+
+        (3) theme/window SET are resolved by pointing at display/menus/own_menus.py
+        — a Display-local "Lux > Settings" menu that ALREADY covers theme,
+        opacity, font-scale, and decorated with zero Hub involvement, so no new
+        mechanism needed there either; fps_idle is the one setting with no
+        Display-local equivalent, named as an explicit, deliberately unfixed gap
+        rather than hidden.
+
+        (4) raise_frame's Part 1.1/Part 2 design is unchanged, confirmed sound by
+        both operator and evaluator in round 1.
+
+        (5)-(6) Both rmh build-breaking import gaps (operations/timing.py's
+        unconditional FrameRaise import + isinstance branch; client/frame.py's
+        frame_raise import) and both TYPE_CHECKING-only orphan prunes
+        (facade.py:33,56; frame_visibility_proxy.py:16) are now explicit write-set
+        rows, each tied to the specific commit (Part 4 step 5) it must land in
+        atomically with its triggering deletion.
+
+        (7) Test tables corrected per rmh: test_mcp_transport.py's _EXPECTED_TOOLS,
+        build_corpus.py's LIFECYCLE_SCENARIOS + snapshot JSONs, and
+        test_parity.py's STRUCTURED_TOOLS all moved from "unaffected" to "must
+        edit" with concrete edits named in the new Part 1.2.5; test_display.py
+        (CLI) also reclassified must-edit now that its SET-path assertions change
+        shape.
+
+        (8) Part 3's dead-code catalog re-states the round-1 tool output (identical
+        — no code changed between rounds) and adds a manual-trace delta for every
+        new orphan the widened setter removal creates, stated honestly as a manual
+        trace rather than attributed to tooling that cannot see unwritten code.
+
+        (9) Part 4's decomposition grew from 9 to 10 steps, with the two
+        build-breaking fixes folded into step 5 as non-optional (not a later
+        cleanup pass), steps 6/7 added for the two widened-scope removals, and the
+        ordering constraints restated to cover all three op-families' independence
+        from each other.
+
+        Three points flagged as open questions for the evaluator rather than
+        decided unilaterally: the fps_idle gap, the DisplayModeOperations
+        constructor-signature change, and the fact that theme/window SET now have
+        literally zero scriptable path (GUI-menu-only), which is a stronger
+        statement than either of the other two removed ops ends up making. No
+        production code was touched.
+    - mission: m-2026-09-02-008
+      round: 3
+      created_at: "2026-09-02T13:58:36Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .tmp/missions/results/lux-81t3.5-design.md
+          added: 882
+          removed: 795
+      evidence:
+        - name: Read round-2 reflection in full via ethos mission show before revising
+          status: pass
+        - name: Read render_loop.py:747-775,229,233 to confirm _query_set_theme/_query_set_window_settings and their two register_handler calls, and grep-confirmed zero other callers of either handler name
+          status: pass
+        - name: Read domain/hub/display_link.py:485-508 to confirm DisplayLink.set_theme; grepped src/ and tests/ for any caller (zero hits) and for ThemeMessage usage, finding it remains live via protocol/messages/menu.py's registry entry and render_loop.py:599's receiving branch — scoped Gap B's removal to DisplayLink.set_theme only, not the message type
+          status: pass
+        - name: Read commands/display_mode_set.py:51 and commands/display_mode_get.py:48 to confirm the exact existing text=f'display:{result.mode}' contract and corrected the design's _local_mode_result accordingly
+          status: pass
+        - name: 'Self-caught while verifying Gap A: grepped tests/test_query.py and found three tests (535-565) importing and calling the MCP tools tools.set_theme/set_window_settings directly — added to the write-set as a round-2 gap in the test tables'
+          status: pass
+      open_questions:
+        - 'None new this round — the three gaps rmh identified are folded in precisely, each scoped to exactly what was asked (Gap B in particular: DisplayLink.set_theme is removed but ThemeMessage, its registry entry, and the Display''s receiving branch are explicitly kept, since rmh''s finding named only the one dead method and the message type is independently live wire-protocol infrastructure). The three open questions from round 2 (fps_idle gap, DisplayModeOperations constructor-signature change, theme/window''s GUI-only control surface) stand unchanged and are not re-litigated here.'
+      prose: |
+        Round 3 (final round) revision delivered at .tmp/missions/results/lux-81t3.5-design.md
+        (882 lines). All three rmh-identified gaps folded in:
+
+        Gap A: render_loop.py's _query_set_theme (:769-775) and
+        _query_set_window_settings (:747-767), plus their two router.register_handler
+        registrations (:229, :233), added as new write-set rows in Part 1.2.1 (the
+        Display-tier mirror of the pre-existing DisplayControlOperations.raise_frame
+        orphan Part 3 already caught for raise_frame) and as a new Part 3 catalog
+        entry, both landing in step 6. Confirmed zero other callers by grep. While
+        verifying this gap I also caught tests/test_query.py:535-565 — three tests
+        that import and call the deleted MCP tools directly — which round 2 had
+        missed; added to the same write-set row.
+
+        Gap B: domain/hub/display_link.py:500-502 (DisplayLink.set_theme) added to
+        Part 3 as REMOVE, landing as adjacent cleanup in step 6. Verified zero
+        callers across src/ and tests/ by grep, and scoped the removal precisely:
+        ThemeMessage itself, its protocol registry entry, and the Display's
+        receiving branch (render_loop.py:599) are explicitly KEPT, since they
+        remain live wire-protocol infrastructure independent of the one dead
+        sender — rmh's finding named only the method, not the message type, and I
+        verified that distinction holds before writing the catalog entry.
+
+        Gap C: read the exact existing output contract (commands/display_mode_set.py:51,
+        display_mode_get.py:48 — both text=f"display:{result.mode}") and corrected
+        step 7's _local_mode_result from the round-2 draft's incorrect
+        text=f"mode:{value}" to text=f"display:{value}", matching byte-for-byte.
+        The round-2 prose claiming "no new output contract" was corrected to state
+        plainly that the draft was wrong and has now been fixed, rather than
+        silently patching the code block without acknowledging the defect.
+
+        Part 4's steps 6 and 7 updated to name all three fixes explicitly as
+        same-commit, non-optional work (not a later cleanup pass), with new verify
+        lines for each (render_loop import success for Gap A, a zero-hit grep for
+        Gap B, and the literal display:on/display:off output for Gap C). Confirmed
+        the 10-step decomposition and its ordering constraints are unaffected —
+        all three fixes are additive rows inside steps 6 and 7, which were already
+        independent of steps 1-5's lux-81t3.2 protection. No production code was
+        touched; write-set is exactly the one file the contract specifies.

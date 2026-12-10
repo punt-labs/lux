@@ -1,0 +1,34 @@
+results:
+    - mission: m-2026-09-10-002
+      round: 1
+      created_at: "2026-09-10T06:10:51Z"
+      author: jms
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: docs/display_linkage.tex
+          added: 1037
+          removed: 0
+        - path: docs/display_linkage_coverage.md
+          added: 218
+          removed: 0
+      evidence:
+        - name: fuzz type-check on display_linkage.tex — clean
+          status: pass
+        - name: ProB model-check — all 8 §12 invariants + deadlock-freedom, setsize 2 (7,464 states) and setsize 3 (24,408 states), no counterexample
+          status: pass
+        - name: fidelity controls (a) tri-state collapse → 2s-plateau and (b) delete early-wake → full-delay blindness — both reproduce the design's bug exactly
+          status: pass
+        - name: jra faithfulness evaluation — REVISE addressed (I6 right-sized to what the untimed model proves, I8 scope recorded, reset-point + lost-wakeup implementer notes added)
+          status: pass
+      prose: |
+        Display-linkage design formally verified. New spec display_linkage.tex (not
+        an extension of hub_replicator.tex, whose single-actor carrier can't hold the
+        second actor + Event coordination + two backoff curves). All 8 §12 invariants
+        and deadlock-freedom proven at setsize 2 and 3; both mandatory fidelity
+        controls reproduce the design's own failure modes when the fix is reverted.
+        jra's REVISE (prose/scope only) addressed in 7f7ee1c6: I6 no longer overclaims
+        real-time promptness (which rests on the lock-free wait + the 5s prober
+        cadence, not a proven invariant); I8's intra-atomic-lock scope stated; the
+        discBackoff-reset-at-clean-send and wait()/clear() lost-wakeup window flagged
+        as implementer obligations. Authorizes the implementation mission.

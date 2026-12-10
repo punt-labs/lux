@@ -1,0 +1,41 @@
+mission_id: m-2026-11-03-009
+status: closed
+type: implement
+created_at: "2026-11-03T23:53:39Z"
+updated_at: "2026-11-04T00:28:34Z"
+closed_at: "2026-11-04T00:28:34Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-11-03T23:53:39Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    files:
+        - src/punt_lux/protocol/elements/button.py
+        - src/punt_lux/protocol/elements/button_codec.py
+write_set:
+    - src/punt_lux/protocol/elements/
+    - tests/
+    - .oo-baseline.json
+    - .oo-audit.jsonl
+    - .oo-coupling-baseline.json
+    - .oo-coupling-audit.jsonl
+    - .tmp/missions/results-tjud/
+success_criteria:
+    - 'Bug lux-tjud (bd show lux-tjud): patching a button''s publish declaration (scene update/patch that sets publish.topic) does not change what a click publishes. ButtonElement._set_publish swaps the declared ButtonPublish, but the PublishOnClick handler built once at decode still holds the old topic. After a patch from topic A to B, a click must publish B.'
+    - 'TDD: first add a failing regression test: install a button with publish topic A, patch publish to B, fire a click, assert exactly topic B was published. Then fix. The fix must make a stale topic impossible by construction (e.g. the click behavior reads the button''s current publish declaration at click time), not patch one call site.'
+    - 'OO rules in scope (PY-OO-5 classes own data and behavior; no str-with-comment, use Literal; reduce Optionals; composition over inheritance). BEFORE: a handler object captures a copy of the button''s topic at decode and drifts from the element. AFTER: the element owns its publish declaration and the click behavior asks the element for it.'
+    - 'Goal. Good SOLID object-oriented design, stated as responsibilities: which object owns what, who depends on what. The OO and coupling ratchet numbers are signals of that design, never targets. A change that moves a number without improving responsibilities is rejected even when the gate goes green.'
+    - Forbidden. Writing .oo-baseline.json, .oo-audit.jsonl, .oo-coupling-baseline.json, or .oo-coupling-audit.jsonl by any means other than make update-oo / make update-coupling. Running --rebaseline-files at all. Restoring any file from git (git show REV:path > path, checkout --, restore, reset, stash), rm, clean, or switching branches. Pushing, or touching a PR. Calling MCP tools. Piping a gate through head, tail, or grep.
+    - 'On any ratchet regression: stop. Do not extract a class to move the number, do not bless, do not commit. Report the design and the numbers to the leader.'
+    - Evidence, not claims. Run make check with output saved to a file under .tmp/; cite the file and its final summary line. Also run make test-integration. A commit is made only after that file shows exit 0.
+    - 'Work only in the worktree <repo>/.claude/worktrees/button-publish on branch fix/lux-tjud-button-publish. Commit on your branch with explicit git add of the files you changed; end commit messages with: Co-Authored-By: Claude Opus 5.5 <[redacted-email]>. Do not push, do not touch PRs or merge; the leader does that. Run long commands normally; they are yours.'
+    - 'RESULT: write .tmp/missions/results-tjud/result-r1.yaml summarizing the fix, the test, and the make check evidence file; submit with ethos mission result.'
+budget:
+    rounds: 3
+    reflection_after_each: false
+current_round: 2
+context: |
+    P1 for vox: the vox music widget's pause button is a no-op because of this.
+    Ships in lux 0.33.1.

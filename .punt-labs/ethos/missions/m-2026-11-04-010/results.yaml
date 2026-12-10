@@ -1,0 +1,71 @@
+results:
+    - mission: m-2026-11-04-010
+      round: 1
+      created_at: "2026-11-04T21:45:23Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.75
+      files_changed:
+        - path: docs/architecture/plugin-command-naming-design.md
+          added: 445
+          removed: 0
+      evidence:
+        - name: 'root cause: plugin/hooks/session-start.sh lines 25-39 copy commands/*.md into ~/.claude/commands; diff -rq shows all 22 lux files byte-identical to source'
+          status: pass
+        - name: plugins.md SessionStart hook and Command Deployment sections mandate the deploy; vox-ovz3 is the same defect and fix
+          status: pass
+        - name: 'npx markdownlint-cli2 on the design doc: 0 issues'
+          status: pass
+        - name: bare-skill source for scene.beads, scene.dashboard, scene.data-explorer not found on disk; stated as unproven, resolved by the section 8 session check
+          status: fail
+      open_questions:
+        - 'Q1: the bead (no bare commands) conflicts with plugins.md (deploy every command); ratify namespaced-only and amend the standard. Recommend yes (z-spec and vox precedent).'
+        - 'Q2: skill id spelling (dotted scene.beads vs hyphenated). Recommend keep dots after a five-minute Skill-tool check; DES-087 ratified the dot.'
+        - 'Q3: display.screenshot keep, rename or delete. Recommend keep, revisit at lux-olgj.'
+        - 'Q4: display.mode arguments on|off (matches the CLI) vs y|n. Recommend on|off.'
+        - 'Q5: frame.raise calls a nonexistent MCP tool. Recommend delete; feature bead if wanted.'
+        - 'Q6: four MCP tools lack slashes and list_frames breaks noun_verb. Recommend a separate bead.'
+        - 'Q7: DESIGN.md has no DES-087 heading. Leader appends DES-087 and DES-103.'
+        - 'Q8: stale user-global rules and frame.close.md on this host are operator-only.'
+      prose: |
+        Design only; no renames made. Commit e390af9b on design/lux-j3dx-skill-names.
+        The commit trailer uses the session-provided attribution line
+        (Claude Sonnet 5.5) rather than the contract's redacted Opus line.
+        Rename train: 1 rename (lux to display.mode), 1 deletion (frame.raise),
+        22 bare entries plus orphan frame.close.md retired, 24 Skill() grants
+        rewritten to lux:<id>. Twenty command names and all 3 skill names are unchanged.
+    - mission: m-2026-11-04-010
+      round: 2
+      created_at: "2026-11-04T21:51:32Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: docs/architecture/plugin-command-naming-design.md
+          added: 350
+          removed: 213
+      evidence:
+        - name: 'F1: native-harness plan read and cited (section 4.5); status stated (one commit 5575845, a move; decisions.md ratifies only priority; no ratification of the lux surface found); each conflict reconciled or put to open questions Q3, Q10, Q11'
+          status: pass
+        - name: 'F1 correction: lux.md is the enablement slash (DisplayEnablement.apply_to); tool-enable-disable 2.3 retires y|n; design now keeps lux:lux with enable|disable and drops display.mode'
+          status: pass
+        - name: 'F3: commit plan restructured to 3 commits, tests with their change, none red'
+          status: pass
+        - name: 'F4: retire step hardened (marker plus H1, kept-file report, guarded rm with stderr cause, exit 1 after applet launch, missing dir is a no-op)'
+          status: pass
+        - name: 'F2, F5-F9 addressed: DES-087 amendment, two-session demo, reference sites, README table, skill grants deferred to the check, tool-prefix strip rule, release-script wording and distinct test name'
+          status: pass
+        - name: 'npx markdownlint-cli2 on the design doc: 0 issues'
+          status: pass
+      open_questions:
+        - 'Q1: ratify namespaced-only and amend plugins.md. Recommend yes.'
+        - 'Q2: skill id spelling. Recommend keep dots after the Skill-tool check.'
+        - 'Q3: display.screenshot, DES-087 keep vs plan remove. Recommend keep.'
+        - 'Q10: plan converts 14 commands to skills; ratification unclear. Recommend defer.'
+        - 'Q11: /lux:help. Recommend defer.'
+      prose: |
+        Commit 3d4c1767 on design/lux-j3dx-skill-names, trailer Claude Opus 5.5.
+        Round 1's display.mode rename was wrong and is withdrawn: /lux y|n runs the
+        same code as lux enable, so the id lux:lux stays and its arguments become
+        enable|disable. Ids renamed: 0. Deleted: frame.raise. LUX_RULES: 21
+        qualified command grants; no skill grants until the section 4.3 check.

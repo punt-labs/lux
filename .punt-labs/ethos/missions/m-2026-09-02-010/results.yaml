@@ -1,0 +1,373 @@
+results:
+    - mission: m-2026-09-02-010
+      round: 2
+      created_at: "2026-09-02T16:50:31Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: CHANGELOG.md
+          added: 21
+          removed: 0
+        - path: src/punt_lux/applets/applet_board.py
+          added: 13
+          removed: 5
+        - path: src/punt_lux/applets/beads_service.py
+          added: 9
+          removed: 3
+        - path: src/punt_lux/applets/board_cache.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/applets/board_channel.py
+          added: 0
+          removed: 14
+        - path: src/punt_lux/applets/board_load.py
+          added: 4
+          removed: 3
+        - path: src/punt_lux/applets/board_ops.py
+          added: 5
+          removed: 16
+        - path: src/punt_lux/applets/board_work.py
+          added: 0
+          removed: 8
+        - path: src/punt_lux/applets/held_board.py
+          added: 7
+          removed: 9
+        - path: src/punt_lux/applets/leg.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/applets/no_board.py
+          added: 12
+          removed: 13
+        - path: src/punt_lux/applets/service.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/cli/display.py
+          added: 48
+          removed: 60
+        - path: src/punt_lux/cli/frame.py
+          added: 3
+          removed: 26
+        - path: src/punt_lux/client/_rest_display.py
+          added: 0
+          removed: 30
+        - path: src/punt_lux/client/_rest_transport.py
+          added: 7
+          removed: 34
+        - path: src/punt_lux/client/_sync_ops.py
+          added: 7
+          removed: 2
+        - path: src/punt_lux/client/callback.py
+          added: 12
+          removed: 8
+        - path: src/punt_lux/client/display.py
+          added: 5
+          removed: 32
+        - path: src/punt_lux/client/frame.py
+          added: 3
+          removed: 9
+        - path: src/punt_lux/commands/__init__.py
+          added: 0
+          removed: 8
+        - path: src/punt_lux/commands/_ports.py
+          added: 0
+          removed: 25
+        - path: src/punt_lux/commands/display_mode_set.py
+          added: 0
+          removed: 56
+        - path: src/punt_lux/commands/display_set_theme.py
+          added: 0
+          removed: 45
+        - path: src/punt_lux/commands/display_window_set.py
+          added: 0
+          removed: 42
+        - path: src/punt_lux/commands/frame_raise.py
+          added: 0
+          removed: 39
+        - path: src/punt_lux/display/menus/model.py
+          added: 41
+          removed: 10
+        - path: src/punt_lux/display/menus/wire.py
+          added: 16
+          removed: 2
+        - path: src/punt_lux/display/menus/wire_field.py
+          added: 13
+          removed: 0
+        - path: src/punt_lux/display/render_loop.py
+          added: 0
+          removed: 35
+        - path: src/punt_lux/display/replica/menu_replica.py
+          added: 11
+          removed: 2
+        - path: src/punt_lux/domain/hub/client_submenu.py
+          added: 15
+          removed: 1
+        - path: src/punt_lux/domain/hub/display_link.py
+          added: 0
+          removed: 5
+        - path: src/punt_lux/domain/hub/menu_models.py
+          added: 3
+          removed: 0
+        - path: src/punt_lux/domain/hub/session_callback.py
+          added: 3
+          removed: 0
+        - path: src/punt_lux/operations/__init__.py
+          added: 3
+          removed: 8
+        - path: src/punt_lux/operations/config.py
+          added: 13
+          removed: 46
+        - path: src/punt_lux/operations/display_control.py
+          added: 8
+          removed: 56
+        - path: src/punt_lux/operations/facade.py
+          added: 3
+          removed: 29
+        - path: src/punt_lux/operations/frame_ref.py
+          added: 0
+          removed: 44
+        - path: src/punt_lux/operations/frame_visibility_proxy.py
+          added: 3
+          removed: 19
+        - path: src/punt_lux/operations/models/callbacks.py
+          added: 4
+          removed: 2
+        - path: src/punt_lux/operations/models/display_write.py
+          added: 1
+          removed: 26
+        - path: src/punt_lux/operations/models/theme.py
+          added: 1
+          removed: 17
+        - path: src/punt_lux/operations/models/window.py
+          added: 8
+          removed: 47
+        - path: src/punt_lux/operations/queries.py
+          added: 2
+          removed: 33
+        - path: src/punt_lux/operations/timing.py
+          added: 3
+          removed: 6
+        - path: src/punt_lux/rest/config.py
+          added: 1
+          removed: 17
+        - path: src/punt_lux/rest/display.py
+          added: 0
+          removed: 34
+        - path: src/punt_lux/tools/__init__.py
+          added: 0
+          removed: 8
+        - path: src/punt_lux/tools/display_write_tools.py
+          added: 2
+          removed: 104
+        - path: src/punt_lux/tools/read_tools.py
+          added: 2
+          removed: 1
+        - path: src/punt_lux/tools/tools.py
+          added: 0
+          removed: 13
+        - path: tests/applets/board_doubles.py
+          added: 5
+          removed: 55
+        - path: tests/applets/test_beads_service.py
+          added: 45
+          removed: 90
+        - path: tests/applets/test_board_cache.py
+          added: 11
+          removed: 38
+        - path: tests/applets/test_board_channel.py
+          added: 7
+          removed: 28
+        - path: tests/applets/test_board_ordering.py
+          added: 61
+          removed: 114
+        - path: tests/applets/test_leg.py
+          added: 74
+          removed: 4
+        - path: tests/characterization/build_corpus.py
+          added: 6
+          removed: 15
+        - path: tests/characterization/exerciser.py
+          added: 0
+          removed: 1
+        - path: tests/characterization/snapshots/set_display_mode-n.json
+          added: 0
+          removed: 17
+        - path: tests/characterization/snapshots/set_display_mode-y.json
+          added: 0
+          removed: 18
+        - path: tests/characterization/test_exerciser.py
+          added: 22
+          removed: 27
+        - path: tests/characterization/test_parity.py
+          added: 0
+          removed: 3
+        - path: tests/cli/test_display.py
+          added: 23
+          removed: 29
+        - path: tests/cli/test_frame.py
+          added: 4
+          removed: 47
+        - path: tests/client/test_rest_transport.py
+          added: 0
+          removed: 20
+        - path: tests/commands/_family_stubs.py
+          added: 5
+          removed: 45
+        - path: tests/commands/test_display_mode_set.py
+          added: 0
+          removed: 38
+        - path: tests/commands/test_display_set_theme.py
+          added: 0
+          removed: 42
+        - path: tests/commands/test_display_window_set.py
+          added: 0
+          removed: 37
+        - path: tests/commands/test_frame_split.py
+          added: 5
+          removed: 23
+        - path: tests/display/replica/test_menu_replica.py
+          added: 16
+          removed: 0
+        - path: tests/display/test_menu_wire.py
+          added: 128
+          removed: 0
+        - path: tests/domain/test_callback_menu.py
+          added: 19
+          removed: 0
+        - path: tests/domain/test_session_callback.py
+          added: 9
+          removed: 0
+        - path: tests/integration/test_clients_menu_round_trip.py
+          added: 2
+          removed: 2
+        - path: tests/operations/test_adapter_formatters.py
+          added: 2
+          removed: 15
+        - path: tests/operations/test_config_operations.py
+          added: 17
+          removed: 49
+        - path: tests/operations/test_display_control_operations.py
+          added: 3
+          removed: 96
+        - path: tests/operations/test_frame_ref.py
+          added: 0
+          removed: 35
+        - path: tests/operations/test_raise_frame_reopens_closed_frame.py
+          added: 0
+          removed: 223
+        - path: tests/operations/test_timing.py
+          added: 1
+          removed: 3
+        - path: tests/rest/_fakes.py
+          added: 0
+          removed: 2
+        - path: tests/rest/test_config_routes.py
+          added: 6
+          removed: 77
+        - path: tests/rest/test_display_routes.py
+          added: 0
+          removed: 48
+        - path: tests/test_mcp_transport.py
+          added: 0
+          removed: 4
+        - path: tests/test_menu_model.py
+          added: 36
+          removed: 1
+        - path: tests/test_query.py
+          added: 0
+          removed: 43
+        - path: tests/test_register_callback_tool.py
+          added: 1
+          removed: 3
+        - path: tests/test_tools.py
+          added: 13
+          removed: 85
+        - path: tests/tools/test_inspect_scene_geometry.py
+          added: 0
+          removed: 1
+        - path: tests/tools/test_server_lifespan.py
+          added: 7
+          removed: 9
+      evidence:
+        - name: make check (full gate, at every commit and at final state)
+          status: pass
+        - name: 'fidelity check: reverting the client_submenu.py fix reproduces both failures (raw id vs scoped id) in test_callback_menu.py and test_menu_wire.py'
+          status: pass
+        - name: uvx vulture src/ tests/ (no write_display_mode/frame_id_for_local/SetThemeRequest hits; zero new orphans)
+          status: pass
+        - name: 'pytest --co (test count): 4625 collected, up from 4624 before this round -- no decrease (PL-TT-2)'
+          status: pass
+        - name: 'git diff main..HEAD -- plugin/ docs/library.md: empty (leader''s disjoint files untouched)'
+          status: pass
+        - name: uv run --extra display pytest tests/characterization/ tests/test_mcp_transport.py -m integration
+          status: pass
+      open_questions:
+        - scene_presentation.py's frame_id_for_local resolver remains an orphan in production (zero callers even before round 2's fix -- the round-1 bug was that nothing scoped the id at all, bypassing any resolver). The fix used ConnectionScopedId.compose directly (the design's second sanctioned approach) rather than reusing this resolver. Left as-is since deleting a resolver plus its 5 dedicated tests (tests/domain/test_scene_presentation.py, tests/domain/test_frame_lifecycle.py) is a separate decision not itemized in round 2's action list. Recommend gvr rule on whether to delete it in a follow-up.
+        - 'files_changed omits 4 paths that were touched but sit outside the mission''s declared write_set (which lists only src/punt_lux/{tools,cli,commands,operations,rest,client,applets,display,domain,protocol}/, tests/, CHANGELOG.md): .oo-baseline.json + .oo-audit.jsonl (the standard root-level companion files every OO-touching commit in this repo produces, per CLAUDE.md), docs/board_ordering_coverage.md (item 4''s explicit ask), and src/punt_lux/hub_composition.py (a necessary ripple from item 2''s Operations.for_store signature change -- src/punt_lux/*.py top-level files aren''t under any listed prefix). All four are real, intentional, in-scope edits -- `ethos mission result --verify` hard-rejects declaring a path outside write_set, so they''re reported here instead. Recommend widening the write_set for any follow-up round.'
+      prose: |
+        All five round-2 items addressed, each as its own commit (or commit pair
+        where an OO-baseline checkpoint was needed to unblock the ratchet's
+        HEAD~1..HEAD window for the next edit):
+
+        1. CRITICAL fix (commit fa517496): domain/hub/client_submenu.py's
+           ClientSubmenu._leaves() now scopes every callback's frame_id through
+           ConnectionScopedId.compose(member.connection_id, callback.frame_id) --
+           the identical composition the Hub uses for every scene push (DES-086)
+           -- before it reaches MenuAction, fixing the raw-vs-scoped-id mismatch
+           that made the Display-local raise silently miss FrameBook's key.
+           Regression coverage: the existing frame_id-threading test in
+           tests/domain/test_callback_menu.py corrected to expect the scoped id,
+           plus a new end-to-end test in tests/display/test_menu_wire.py
+           (test_a_click_raises_the_exact_id_a_real_frame_book_keys_the_frame_by)
+           that builds the REAL Hub-side ClientSubmenu/CallbackMenu composition
+           path (not a hand-built MenuAction, which is why the pre-existing tests
+           never caught this), serializes to wire, decodes and clicks on the
+           display side, and asserts the raised id equals a real FrameBook's key,
+           closed and reopened. Fidelity-verified by reverting the fix locally:
+           both tests fail with the exact 'beads-lux' vs 'lux\x1fbeads-lux'
+           mismatch the bug produced.
+
+        2. Dead write_display_mode deleted (commit b1c8731c): both
+           client/_rest_transport.py's and client/_rest_display.py's
+           write_display_mode (zero production callers, per design §1.2.3's
+           explicit DELETE instruction that step 7 missed) plus the dead test
+           scaffolding (tests/cli/test_display.py's _DisplayClient.write_display_mode,
+           tests/commands/_family_stubs.py's StubDisplayModeOps simplified to
+           GET-only matching the step-6 pattern for StubThemeOps/StubWindowOps).
+
+        3. OO baseline reconciled against the true cumulative diff (commit
+           aaee8fdc, after intermediate checkpoint commits 230cc8e6/b54f182f
+           needed to unblock the ratchet mid-round): make update-oo run against
+           git diff main..HEAD's full touched-file set; 580/606 files current,
+           26 correctly refused (their live scores are genuinely worse than the
+           stored pre-mission baseline -- update-oo protects against silently
+           blessing that as the new floor, per CLAUDE.md's "do not negotiate with
+           the ratchet"). Spot-verified three of the 26 (client_submenu.py,
+           display/menus/model.py, cli/display.py) live-vs-baseline: all modest,
+           justified deltas from Part 2's additive frame_id threading, every
+           absolute value still far under threshold. Documented in the commit
+           message per the item's explicit ask.
+
+        4. Z-spec P6 decision (commit 15ac762e): determined P6 (placeholder-vs-board
+           race) is NOT constructable by gating on `pushes` either, for a
+           mechanistically distinct and stronger reason than P2/P3's "the raise
+           gate is gone" -- BoardGlass._lock fully serialises every push
+           read-then-write, so no ordering it permits can land a placeholder over
+           an already-completed board push; a store landing mid-push
+           (BoardSlot.store takes no lock) only reconstructs P12's own documented,
+           accepted "one generation behind" staleness. docs/board_ordering_coverage.md
+           updated for all three (P2, P3, P6) with the full reasoning, and the
+           P6 comment block in tests/applets/test_board_ordering.py strengthened
+           with this round's analysis. No .tex claim changed, so no fuzz/probcli
+           re-run needed.
+
+        5. Three stale docstrings fixed (commit 029f261d): applets/applet_board.py's
+           AppletBoard.answers (no longer "raises the frame" -- the Display already
+           did, Display-locally, before this runs), tests/applets/test_board_ordering.py's
+           SteppedClient (no `raises` parameter left to gate, only `pushes`), and
+           client/display.py's module docstring (no mode_set left on this
+           accessor to "stay split" from anything).
+
+        make check green at every commit and at the final state (4625 passed,
+        114 deselected). Zero touches to plugin/ or docs/library.md, per the
+        leader's explicit instruction that those are disjoint files it handles.

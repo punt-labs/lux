@@ -1,0 +1,59 @@
+mission_id: m-2026-09-06-001
+status: closed
+type: implement
+created_at: "2026-09-06T14:00:07Z"
+updated_at: "2026-09-06T15:43:30Z"
+closed_at: "2026-09-06T15:43:30Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-09-06T14:00:07Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    files:
+        - tools/oo_score.py
+        - Makefile
+write_set:
+    - tools/oo_score.py
+    - tests/
+    - Makefile
+    - CHANGELOG.md
+    - .oo-baseline.json
+    - .oo-audit.jsonl
+    - .tmp/missions/results/
+success_criteria:
+    - 'FIX lux-83ig: the OO ratchet gate (make check-oo, tools/oo_score.py) computes its touched-file set via a HEAD~1..HEAD diff (_git_touched_files). On a multi-commit branch this only ever evaluates the LAST commit''s files, so (a) if the last commit touches no Python (e.g. a docs/.tex commit) the gate reports ''No Python files touched'' and trivially passes, hiding a real OO regression an EARLIER commit left; and (b) a squash-merge collapses the whole cumulative diff onto main, exposing regressions no per-commit window ever re-covered — this is what put main RED after PR #446. The gate must evaluate the CUMULATIVE branch diff (what a squash-merge actually lands), never a single-commit window.'
+    - 'TDD — WRITE THE FAILING TEST FIRST, and show it failing before the fix. Add a regression test that constructs a two-commit git branch in a tmp repo: commit 1 regresses a real OO metric on a Python file relative to a committed .oo-baseline.json; commit 2 touches ONLY a non-Python file (e.g. a .tex or .md). Assert that check-oo (the --check path) FAILS on that branch. With today''s HEAD~1..HEAD logic this test passes-when-it-should-fail; after the fix it must FAIL check-oo (i.e. the test asserting failure goes green). Add the complementary positive case: a branch whose cumulative diff has no regression still passes. Prefer pytest with tmp_path and a small real git repo over mocking git — ML/tooling mocks lie about exactly this kind of boundary.'
+    - 'THE FIX: compute the touched-file set against the merge-base with the target branch — git merge-base <target> HEAD then git diff --name-only <merge-base>..HEAD (equivalently <target>...HEAD) — so the window is the branch''s whole diff against main, matching squash-merge semantics. Resolve <target> robustly (local main; fall back to origin/main if present). FAIL SAFE, never fail-open: if the merge-base cannot be determined (detached HEAD, no common ancestor, or HEAD is main itself), fall back to a wider net or an explicit error — NEVER to an empty/last-commit set that would let a regression through, since silent under-coverage is the entire bug class. Apply the SAME window fix to make update-oo''s file set if it shares _git_touched_files (the bead names update-oo too); the check and the baseline update must agree on the window.'
+    - 'OO ratchet on your own diff: you are editing tools/oo_score.py — the very tool that scores the ratchet. It must not regress on the files you touch. Improve OO quality on oo_score.py where you are already in it (per the repo''s ratchet policy — a real, medium-scale improvement, not the minimum to clear the bar). After make check passes, run make update-oo and stage .oo-baseline.json + .oo-audit.jsonl in the same commit. Confirm the new merge-base window does not itself change which files the gate now scores on THIS branch in a way that surprises you — re-run and read the full output.'
+    - make check must pass before EVERY commit — zero suppressions, no --no-verify, no editing .oo-baseline.json by hand. Commit incrementally — one commit per logical step (failing test; the fix; the OO/CHANGELOG paydown). Each commit must pass make check. Do not accumulate more than 30 minutes of uncommitted changes. Do NOT touch or stage the pre-existing modified .claude/agents/*.md files — they are outside your write-set and unrelated ethos churn.
+    - 'Add a CHANGELOG.md entry under ## [Unreleased] → Fixed describing the ratchet-window bug and the merge-base fix. Report in your result: the exact _git_touched_files change, your target-branch resolution + fail-safe behavior, whether update-oo shared the window, the test you added (and proof it fails against the old logic / passes against the new), and the OO delta on oo_score.py.'
+budget:
+    rounds: 3
+    reflection_after_each: false
+current_round: 3
+context: |
+    QUICK-PIPELINE BUGFIX (ethos flow), lux-83ig, P1. This is a documented,
+    reproduced bug in the OO ratchet TOOL itself — not a change to the ratchet
+    POLICY and not a protocol change, so no z-spec and no design phase: the bug and
+    the fix are already characterized in the bead. It is sequential logic (a git
+    diff-window computation), not concurrency.
+
+    Discovered by you (gvr) evaluating m-2026-08-31-008: display_control.py
+    regressed module_size 156->182 at one commit, was never touched again, and the
+    branch's final commit was a .tex doc — so make check-oo no-op'd and the
+    regression rode onto HEAD invisibly. It then materialized as main going RED after
+    PR #446 squash-merged (~10 files regressed vs the committed baseline; a dedicated
+    reconciliation PR was needed). gvr evaluates this fix specifically because gvr
+    found the defect and knows precisely the interleaving of commits that must be
+    reproduced.
+
+    One coordination note the bead records: python.md slates the ratchet tooling to
+    move from lux (tools/oo_score.py) to punt-kit. That move has NOT landed; fix it
+    in place in lux now. If you see the punt-kit move is already underway, STOP and
+    surface it to the leader rather than forking the tool.
+
+    Work on branch fix/check-oo-merge-base-window. Worker commits locally; the leader
+    owns push/PR/review-threads/merge — do not create branches, push, or open PRs.
+    Surface any genuine design question to the leader rather than diverging silently.

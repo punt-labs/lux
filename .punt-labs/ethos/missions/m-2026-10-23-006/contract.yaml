@@ -1,0 +1,48 @@
+mission_id: m-2026-10-23-006
+status: closed
+type: implement
+created_at: "2026-10-23T02:15:51Z"
+updated_at: "2026-10-23T02:50:29Z"
+closed_at: "2026-10-23T02:50:29Z"
+leader: claude
+worker: jms
+evaluator:
+    handle: jra
+    pinned_at: "2026-10-23T02:15:51Z"
+    hash: f645be1a2f7cfb361d3822a090b08c0e454d7148eb0a8b52814c38638b3cd9be
+inputs:
+    files:
+        - .tmp/missions/review-r1-findings.md
+        - docs/menu_presence.tex
+        - docs/menu_presence_locks.tex
+        - docs/menu_presence_coverage.md
+        - DESIGN.md
+        - docs/WORKFLOW.md
+write_set:
+    - docs/menu_presence.tex
+    - docs/menu_presence_locks.tex
+    - docs/menu_presence_locks_inverted_buggy.tex
+    - docs/menu_presence_coverage.md
+    - docs/menu_presence_
+    - docs/README.md
+    - .tmp/missions/results/
+success_criteria:
+    - 'WORKTREE: work only in /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/presence-model on branch model/lux-ghhf-presence-callbacks. Every command runs there (cd into it or use absolute paths under it).'
+    - 'EXTEND THE MODEL, findings INV-1 and INV-2 in .tmp/missions/review-r1-findings.md. (a) Model the callback route the current model elides (menu_presence.tex around lines 133-135): a non-agent session earns presence only by registering a callback, and loses it when its callbacks are withdrawn (detach). Model both as transitions. Under the fix, each is one store-locked lifecycle step that marks and binds the one shared sink exactly like arrive/identify/attach/renew. P1 and P2 must hold over the extended model. (b) Model the frame label of a renumbered survivor. Under the fix, every not-live -> live presence change also marks that connection''s scenes, so a survivor that was lapsed when its relabel was pushed shows its current label after it revives. State that as an invariant or a liveness-style safety property ProB can check over a bounded carrier.'
+    - 'FIDELITY CONTROLS, mandatory. One _buggy variant per defect, each reproducing the defect when the fix is removed: (1) register_callback writes presence under the registry lock only, with no sink bound, and a lapse then leaves the entry (P1 or P2 violated); (2) revival marks menus only and never the survivor''s scenes, so the stale label persists. The fixed model must have no such trace. Run fuzz and the ProB model-check (every invariant, plus the deadlock check) at setsize 2-3, and record the commands and outputs in your result.'
+    - LOCK ORDER. Update menu_presence_locks.tex so the callback steps take the store lock then the registry lock, as every other step does; deadlock-freedom must still be proven. Keep the inverted_buggy control reproducing the deadlock.
+    - 'RENAME (finding D-1). Replace every deleted HubDisplay method name with the code''s real step: ClientLifecycle.{arrive, identify, attach, renew, depart, depart_lapsed} and ListenerLegs.attach. That covers prose, % comments and the coverage doc, and the new callback steps get the names the implementation will use: ClientLifecycle.register_callback and ClientLifecycle.detach. Update the docs/README.md Formal Specs row for menu_presence to match, with the new control count.'
+    - COVERAGE (finding D-2). Rewrite docs/menu_presence_coverage.md as an audit, not a plan. Map every partition to the real test that covers it today (grep tests/), mark covered or MISSING, and name the tests the implementer must add for the new callback and revival partitions, plus A9, K1, K2 and P-2. Write no tests yourself; rmh writes them.
+    - Cite the governing ADRs (DES-057, 058, 064, 098, 099, 100, 101) where the model's assumptions come from them. Do not re-open any settled ADR. If the model shows the proposed fix itself is wrong, STOP and report with the counterexample.
+    - STANDING WORKER CONTRACT (docs/WORKFLOW.md Level 3 step 1), verbatim where it applies. Do not restore files from git, rm, clean, stash or switch branches. Do not push or touch a PR. Never pipe a gate through head, tail or grep. Commit one logical step at a time with explicit `git add <file>`. `npx markdownlint-cli2` on every changed .md must report zero issues. Run fuzz on every changed .tex and confirm it is clean. Submit with ethos mission result.
+budget:
+    rounds: 3
+    reflection_after_each: false
+current_round: 2
+context: |
+    MODEL MISSION for bead lux-ghhf (menu presence), extending docs/menu_presence.tex
+    ahead of the implementation fix for INV-1 and INV-2 from local review round 1.
+    The z-spec rule for lock disciplines and stateful protocols applies: the model
+    must reproduce each defect and prove the fixed design before code changes.
+    jms models, jra evaluates. The implementation runs in a separate mission on
+    fix/lux-ghhf-details-frame-id after this model is accepted.

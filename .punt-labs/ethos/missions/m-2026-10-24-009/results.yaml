@@ -1,0 +1,57 @@
+results:
+    - mission: m-2026-10-24-009
+      round: 1
+      created_at: "2026-10-24T05:53:30Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.8
+      files_changed:
+        - path: src/punt_lux/domain/hub/display_connection.py
+          added: 100
+          removed: 40
+      evidence:
+        - name: make lint, make type exit 0 on the uncommitted tree
+          status: pass
+        - name: make test 6747 passed (.tmp/test-5.txt); make test-integration 92 passed (.tmp/integ-5.txt)
+          status: pass
+        - name: make check-oo and make check-coupling regress on the rows in the result markdown; nothing committed
+          status: fail
+      open_questions:
+        - bless the OO and coupling regressions under DES-097, or redesign; and apply the parked A-3 patch with the bless
+      prose: Implemented LL-1 per the 25 rules; uncommitted because the ratchets regress. Full account in the result markdown.
+    - mission: m-2026-10-24-009
+      round: 2
+      created_at: "2026-10-25T13:36:49Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/domain/hub/display_replies.py
+          added: 20
+          removed: 5
+      evidence:
+        - name: make check exit 0 at cc28f083 (.tmp/check-r2.txt)
+          status: pass
+        - name: make test-integration exit 0 at cc28f083 (.tmp/integ-r2b.txt)
+          status: pass
+        - name: M-1 tests red when _read_inline's except is narrowed to ValueError
+          status: pass
+      prose: Round 2 fixes M-1 and A-1 to A-5; see the round-2 section of the result markdown.
+    - mission: m-2026-10-24-009
+      round: 3
+      created_at: "2026-10-25T13:57:01Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/domain/hub/display_link.py
+          added: 10
+          removed: 3
+      evidence:
+        - name: make check exit 0 at HEAD (.tmp/check-r3.txt)
+          status: pass
+        - name: make test-integration exit 0 at HEAD (.tmp/integ-r3b.txt)
+          status: pass
+        - name: M-2 and A-1 tests red on cc28f083; A-2 test red when run_held is dropped
+          status: pass
+      prose: Round 3 fixes M-2, A-1 and A-2; see the round-3 section of the result markdown.

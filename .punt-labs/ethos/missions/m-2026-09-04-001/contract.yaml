@@ -1,0 +1,71 @@
+mission_id: m-2026-09-04-001
+status: closed
+type: implement
+created_at: "2026-09-04T03:01:50Z"
+updated_at: "2026-09-04T13:38:27Z"
+closed_at: "2026-09-04T13:38:27Z"
+leader: claude
+worker: gvr
+evaluator:
+    handle: dna
+    pinned_at: "2026-09-04T03:01:50Z"
+    hash: d9ae4148f9847e81853c70bcb0f5dcbc137a386531e69b32ea1ef48a18e97a1f
+inputs:
+    files:
+        - DESIGN.md
+        - docs/architecture/target/target.md
+        - docs/architecture/target/topology.md
+        - docs/architecture/target/ui-model.md
+        - CHANGELOG.md
+        - src/punt_lux/domain/hub/connection_scoped_id.py
+        - src/punt_lux/domain/hub/id_separator.py
+        - src/punt_lux/domain/hub/session_callback.py
+        - src/punt_lux/domain/hub/display_link.py
+        - src/punt_lux/display/menus/entries.py
+write_set:
+    - docs/architecture/target/
+    - DESIGN.md
+    - .tmp/missions/results/
+success_criteria:
+    - 'Produce a REAL, ratified-target-quality design document for the COMPLETE Lux addressing / identity model — not a bead-level note. Governing concept: identity is a path (currently ''DES-089'', which exists ONLY in bead descriptions + one CHANGELOG line and is NOT a real design doc). Promote it into (a) a canonical target doc — e.g. docs/architecture/target/addressing.md, sibling to ui-model.md/topology.md — AND (b) a numbered DESIGN.md ADR that supersedes the scattered bead-level DES-089. You decide the exact structure; both artifacts are required.'
+    - 'The model MUST support, as first-class, BOTH cardinalities: 1..n clients per Hub AND 1..n Hubs per Display. The operator''s ruling (2026-09-04): multiple Hubs into one Display is in scope, is NOT believed to be much complexity, and must be designed properly NOW and implemented ONCE — no reserve-the-dimension-and-defer, no doing this work twice.'
+    - 'Specify the full identity LADDER, each layer namespacing the one below, key growing as you climb: applet label -> Hub scope (connection_id + callback, joined by ID_SEPARATOR \x1f — ALREADY in code: connection_scoped_id.py, session_callback.py) -> Display scope (+ source-Hub). The Hub''s stable id is its HOSTNAME (per the DES-089 note); same-host >1-Hub duplicates get DES-064-style (n) numbering applied by the Display. Define the id value types as OBJECTS (a path/address value class), not stringly-typed concatenation — the address is composed, parsed, and rendered by behavior on a type.'
+    - 'Cover EVERY surface the Display aggregates, uniformly, and say so explicitly for each: menus (Clients, Windows), frames/windows, scenes, and tree nodes (elements). For EACH, define BOTH renderings from the one address: (1) the HIDDEN ImGui id for uniqueness (derive from (source-Hub, Hub item id) — never the human label, never a bare Hub-local id), and (2) the VISIBLE human title, hostname-anchored, with rungs ELIDED when only one Hub / one session is aggregated (e.g. ''Vox'' when unambiguous, ''lux (2) :: Vox'' when not). State the shared mechanism/helper every leaf renderer MUST use so identity can never collapse to a lower rung again.'
+    - 'Specify the MULTI-HUB TOPOLOGY concretely enough to implement: how a single Display connects to and holds 1..n Hubs (today there is a SINGLE DisplayLink in domain/hub/display_link.py and NO hub/source dimension anywhere in src/punt_lux/display/ — the Display is single-Hub today); how Hubs are addressed/identified (hostname); how content from multiple Hubs is aggregated into the one surface and kept distinct; what happens on Hub connect/disconnect. Keep it pragmatic per the operator — do not over-engineer discovery/registry machinery beyond what 1..n hostname-addressed Hubs into one Display needs.'
+    - 'State the governing INVARIANT precisely and make it checkable: anywhere the Display renders a collection it aggregates, the ImGui identity derives from (source-Hub, Hub-local item id), never a human label and never a bare Hub-local id. Note whether this is a candidate for a z-spec model (the aggregation/identity-uniqueness property) or is purely structural.'
+    - 'RECONCILE with the existing ratified design, citing each: DES-088 (Display owns the visibility axis — identity is the orthogonal axis; do not conflate), DES-064 / DES-067 (Clients-menu grouping + (n) collision numbering — the Display reuses this rule for the same-host Hub-duplicate case), DES-086 (scene inspection scoping / security boundary — the address must not leak a wire token into a user-facing label), DES-058, and the shipped FrameRef connection-scoped frame identity (lux-81t3.2). Note explicitly what changes vs. what is already correct.'
+    - 'Map the design to the existing OPEN implementation beads so they become children of ONE ratified design, not independent one-offs: lux-whb9 (Display hidden ImGui id, menus), lux-pgkp (visible scoped titles), lux-kob7 (TreeNode stable id + Hub-authoritative selection). Identify any NET-NEW implementation beads the multi-Hub topology requires (e.g. multi-DisplayLink, hub-addressing) — list them; do NOT create them (the leader does).'
+    - 'The document must be self-consistent and align to docs/architecture/target/target.md on any conflict (that doc wins). It must read as a canonical target-architecture doc: problem, model, the ladder, per-surface treatment, multi-Hub topology, invariant, reconciliation, and the implementation-bead map. Include diagrams/tables where they clarify (an ASCII ladder + a per-surface table).'
+    - 'Commit incrementally — one commit per logical section of the doc; each commit leaves the doc self-consistent. Do not accumulate more than 30 minutes of uncommitted work. This is a docs-only design mission: markdownlint must pass; no runnable-code Phase-3 verification applies.'
+budget:
+    rounds: 4
+    reflection_after_each: false
+current_round: 3
+context: |
+    DESIGN MISSION (ethos flow) — the operator has directed that the COMPLETE Lux
+    addressing/identity model be designed as a real design document NOW, and done
+    ONCE, correctly. The trigger: the operator was asked whether the menu-item
+    identity bug (lux-whb9) was "the whole addressing solution" and answered no —
+    they are "not interested in doing part of the addressing vs the whole
+    addressing design" and "not interested in doing the same work over and over."
+    They believe supporting multiple Hubs in a single Display is NOT much
+    complexity and want it designed and built right, once.
+
+    DO NOT prescribe an implementation write-set or predetermine the doc's design
+    decisions — you (gvr) own the design. This contract states REQUIREMENTS and
+    INVARIANTS only. Read the input files and the current code first. The current
+    reality (confirmed): Rung-1 (applet label) and Rung-2 (Hub connection scoping
+    via ConnectionScopedId) exist in code; Rung-3 (Display source-Hub dimension)
+    and actual multi-Hub aggregation DO NOT — single DisplayLink, no hub dimension
+    in src/punt_lux/display/. "DES-089" is not a real doc; your job is to make it
+    one and complete it for 1..n hubs.
+
+    This is a target-architecture design that spans two domains — the addressing
+    PROTOCOL/topology (worker gvr) and the identity PRESENTATION / user mental
+    model of aggregating many sources (evaluator dna). The address is an OBJECT (a
+    composed path), not a string. When you touch id/value types in the doc, hold
+    to the OO stance (punt-labs/.claude/rules/python-*.md, punt-kit/standards/oo.md):
+    identity is a value class that composes, parses, and renders itself; no
+    stringly-typed concatenation, no str-with-a-comment. Surface any genuine design
+    fork to the leader rather than silently choosing — the leader escalates
+    substantive forks to the operator before any implementation is dispatched.

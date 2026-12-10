@@ -1,0 +1,66 @@
+mission_id: m-2026-09-02-010
+status: closed
+type: implement
+created_at: "2026-09-02T14:01:26Z"
+updated_at: "2026-09-02T16:59:12Z"
+closed_at: "2026-09-02T16:59:12Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-09-02T14:01:26Z"
+    hash: bed4ef40a9ff7e6e141bf8dda627413a91c9e85569bd8bbbf272be9fc512e3d0
+inputs:
+    files:
+        - .tmp/missions/results/lux-81t3.5-design.md
+        - DESIGN.md
+write_set:
+    - src/punt_lux/tools/
+    - src/punt_lux/cli/
+    - src/punt_lux/commands/
+    - src/punt_lux/operations/
+    - src/punt_lux/rest/
+    - src/punt_lux/client/
+    - src/punt_lux/applets/
+    - src/punt_lux/display/
+    - src/punt_lux/domain/
+    - src/punt_lux/protocol/
+    - tests/
+    - CHANGELOG.md
+success_criteria:
+    - Implement the removals EXACTLY per the approved design doc .tmp/missions/results/lux-81t3.5-design.md — follow its 10-step decomposition in order and its complete write-set (Parts 1.1, 1.2, the applet re-plumb in Part 2, and the dead-code catalog in Part 3).
+    - raise_frame is removed from EVERY client door (MCP frame_raise, CLI 'lux frame raise', REST route, library FrameAccessor.raise_, command singleton, facade, queries, FrameVisibilityProxy method); FrameRef and commands/frame_raise.py deleted whole; operations/timing.py FrameRaise import+branch and client/frame.py:7 import fixed so the operations package still imports.
+    - display_window_set, display_theme_set, display_mode_set removed from EVERY client surface — MCP tool, CLI SET path, REST route, library setter, command singleton, facade setter, AND the orphaned Display-side handlers (render_loop _query_set_theme/_query_set_window_settings + their register_handler calls). Read-only getters (display_*_get, display_info, screenshot) and their shared layers stay and still resolve.
+    - 'The applet user-click reopen (lux-81t3.2) STILL WORKS: the Beads menu-leaf click raises its closed board Display-locally (frame_id threaded to Submenu.activate -> render_loop._raise_frame), verified at every step — the Display-local raise is live BEFORE the applet client raise is retired.'
+    - display_mode enable/disable re-plumbed to a direct CLI->DisplayModeStore file write bypassing the Hub, with output contract preserved as text=f'display:{value}' (NOT 'mode:{value}').
+    - ALL dead code from the design's Part 3 catalog removed, incl. pre-existing orphans (DisplayControlOperations.raise_frame, DisplayLink.set_theme) and the stale tests (test_query.py:535-565); ZERO aliases, shims, or tombstones (PL-PP-1). After implementation, `vulture src/ tests/` surfaces no new orphans the change created.
+    - Commit incrementally — one commit per logical step (the design's 10 steps; a file group or single concern each). Each commit passes `make check` (including check-oo — OO scores must not regress on touched files; run `make update-oo` and stage .oo-baseline.json + .oo-audit.jsonl when a metric improves). Do not accumulate more than 30 minutes of uncommitted changes.
+    - '`make check` is green at the end and at every commit. No suppressions (# noqa / type: ignore / pylint: disable) added to force it green except the operator-pre-authorized classes that cite their rule.'
+    - CHANGELOG.md gets an '## [Unreleased]' entry under Removed/Changed describing the withdrawn agent-facing display-modification surface.
+    - 'Test count does not decrease (PL-TT-2): the DES-088 reopen invariant stays covered at the Display layer (tests/display/test_frame_commands.py); deleted tests are only those testing now-removed symbols.'
+budget:
+    rounds: 4
+    reflection_after_each: false
+current_round: 2
+context: |
+    Implementation mission for lux-81t3.5. The design is APPROVED and CLOSED
+    (mission m-2026-09-02-008, 3 rounds, gvr designed / rmh evaluated). Your job is
+    to IMPLEMENT it faithfully — the design doc
+    .tmp/missions/results/lux-81t3.5-design.md is the authoritative write-set and
+    step plan. Read it in full first.
+
+    PRINCIPLE being enforced (DES-088 + operator ruling): a client/agent may READ
+    the display but NEVER modify it. Visibility (raise) and appearance/settings
+    (theme, window, mode) are the user's — moved only by user gestures at the
+    Display or by a direct local file write, never through a Hub client op.
+
+    Work on branch refactor/lux-81t3.5-remove-display-modification (already checked
+    out). Follow the design's 10 steps IN ORDER — the ordering is load-bearing:
+    the Display-local raise must be live and verified before the applet's client
+    raise is retired, so lux-81t3.2 never regresses. Commit per step; `make check`
+    green before each commit.
+
+    Do NOT redesign — if you find the design genuinely wrong at a point, stop and
+    surface it to the leader rather than diverging silently. Otherwise implement as
+    written. This touches the client-surface contract; cite the OO rules from
+    punt-labs/.claude/rules/python-*.md where you reshape a type or codec.

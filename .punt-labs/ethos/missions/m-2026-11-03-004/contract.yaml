@@ -1,0 +1,42 @@
+mission_id: m-2026-11-03-004
+status: closed
+type: implement
+created_at: "2026-11-03T15:28:13Z"
+updated_at: "2026-11-03T15:45:54Z"
+closed_at: "2026-11-03T15:45:54Z"
+leader: claude
+worker: gvr
+evaluator:
+    handle: djb
+    pinned_at: "2026-11-03T15:28:13Z"
+    hash: 197a5a08d558d4dca3d4e21677bf11a0034eae305a29d840267effb0c838cd11
+inputs:
+    files:
+        - DESIGN.md
+        - prfaq.tex
+        - docs/architecture/system.tex
+        - docs/architecture/target/target.md
+        - docs/architecture/target/ui-model.md
+        - src/punt_lux/protocol/messages/pickled_element_codec.py
+write_set:
+    - docs/architecture/wire-serialization-design.md
+    - .tmp/missions/results-i3uo-design/
+success_criteria:
+    - 'Produce ONE design document for the operator, who owns the design: docs/architecture/wire-serialization-design.md. Work only in the worktree <repo>/.claude/worktrees/wire-serialization on branch design/lux-i3uo-wire-serialization, and commit there. No code changes. The document''s reader is the operator. Write it as a decision document, not a chat: Context, the governing documents in their own words, the decisions the operator must make, the options for each with honest trade-offs, and a recommendation with its reasons.'
+    - 'The problem: the Hub sends each scene element to the Display as a base64 pickle (src/punt_lux/protocol/messages/pickled_element_codec.py), and the Display runs pickle.loads on it. Whoever controls the bytes controls code execution in the Display process. Bead lux-i3uo (bd show lux-i3uo) holds the original finding and djb''s earlier review notes.'
+    - 'Ground the document in the operator''s own design, quoted with file and line. Read and cite: DESIGN.md DES-003 (JSON wire), DES-029/030/031 (one domain model on all three tiers; IPC is a serialization concern), DES-032/033/034 (codecs and decoder families), DES-051 (one ABC-kind registry), DES-090 (cross-host trust), and the D21 two-tier handler dispatch. Read docs/architecture/system.tex: ''Native serialization'' (around lines 476-481), the element wire-form paragraph (around 672-675), the Cross-Host Threat Model including rows T3 and T5 and its ''Out of scope'' paragraph (around 1603-1662), and Trust Boundaries (around 2755-2770). Read prfaq.tex: the Won''t Do list (''not a platform for arbitrary code'', no in-display code execution, a simple trust model) and the Hub/Display io-model feature. Grep DESIGN.md for every other ADR that touches the wire, serialization, handlers or trust; cite each one consulted and say which the design builds on, amends, or supersedes.'
+    - 'Decision 1, stated first: is this a defect under the operator''s own threat model? system.tex says a malicious enrolled Hub is out of scope and ''fully trusted for its own scope'', while T3/T5 promise that a stolen key grants only that Hub''s own scope. Lay out the options (accept the risk and amend the docs to say so; treat it as a defect against T5; or others you find), and the same-machine 0700-socket case, and recommend one. Establish the facts by reading the code, not by assumption: which peers can reach the Display decode path, and in which order relative to IdentityGuard and the content gate.'
+    - 'Decision 2, if it is a defect: how to serialize. The operator''s intent is that the same live typed objects exist on both tiers and that handlers survive the wire so the Display re-wraps them (D21). Lead with options that KEEP that intent. Evaluate at least: (A) a closed-registry, class-tagged object graph in JSON (STON-like), each object rebuilt only through its own class''s constructor; (B) a restricted Unpickler with an allowlist; (C) per-kind JSON codecs with handlers reduced to markers, which drops the intent (say so plainly); (D) keep pickle and rely on transport authentication. For each: how well it keeps the operator''s intent, what it closes and what it leaves open (including PathImage reading arbitrary Display paths), its cost in this codebase, and the classes that must change. Back the cost with an inventory taken from the code: every class with __reduce__/__setstate__/__getstate__ under src/punt_lux, what its reduction calls, and whether it has a real constructor. Recommend one option.'
+    - State what the recommendation changes in the operator's documents (system.tex sections, a new ADR, prfaq if affected) and what a later implementation would touch, without prescribing a file-level write set. Say what can be proved and how (hostile-corpus tests, a CI ban on pickle under src/, a z-spec model only if a state machine is involved).
+    - 'Quality bar: every claim about the code or the docs carries a file:line reference; no claim is made that was not checked. Plain prose, short sentences, one idea per paragraph, no marketing words. Run npx markdownlint-cli2 on the document; zero findings. Commit only the write set, with an explicit git add and the attribution trailer from your session reminder. Do not push, touch PRs, call MCP tools, restore from git, rm, stash, reset, switch branches, or spawn agents. Commit on your branch; do not push, do not touch PRs or merge; the leader does that.'
+    - 'RESULT: .tmp/missions/results-i3uo-design/<mission-id>.md summarizing the two recommendations and the ADRs cited; submit it with ethos mission result.'
+budget:
+    rounds: 3
+    reflection_after_each: false
+current_round: 3
+context: |
+    Design mission for lux-i3uo. The operator asked for a coherent design
+    document with context, options and a recommendation before any decision.
+    The leader's earlier proposals (JSON handler markers) were made without
+    reading the governing documents and dropped the operator's intent; do not
+    anchor on them.

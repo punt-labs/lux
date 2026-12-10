@@ -1,0 +1,102 @@
+results:
+    - mission: m-2026-09-04-004
+      round: 1
+      created_at: "2026-09-04T14:27:34Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: docs/architecture/system.tex
+          added: 1093
+          removed: 8
+        - path: docs/architecture/system.pdf
+          added: 0
+          removed: 0
+        - path: docs/architecture/multi-hub-addressing-work.md
+          added: 211
+          removed: 0
+        - path: DESIGN.md
+          added: 47
+          removed: 29
+        - path: docs/README.md
+          added: 9
+          removed: 5
+        - path: docs/architecture/target/README.md
+          added: 12
+          removed: 2
+        - path: docs/architecture/target/target.md
+          added: 3
+          removed: 2
+        - path: docs/architecture/target/topology.md
+          added: 9
+          removed: 6
+        - path: docs/architecture/target/ui-model.md
+          added: 3
+          removed: 2
+        - path: docs/archive/README.md
+          added: 14
+          removed: 0
+        - path: docs/archive/addressing.md
+          added: 29
+          removed: 10
+        - path: docs/archive/cross-host-transport.md
+          added: 23
+          removed: 7
+      evidence:
+        - name: pdflatex -interaction=nonstopmode system.tex (two-pass compile)
+          status: pass
+        - name: npx markdownlint-cli2 "**/*.md" (full repo)
+          status: pass
+        - name: 'manual fidelity check: every substantive claim, table, and the security threat model from both source drafts traced into system.tex (A) or multi-hub-addressing-work.md (B)'
+          status: pass
+      prose: |
+        Restructured the two evaluator-accepted design drafts
+        (docs/architecture/target/addressing.md, DES-089; and
+        docs/architecture/target/cross-host-transport.md, DES-090) into the
+        operator-directed shape: (A) docs/architecture/system.tex gained two
+        new top-level sections -- "Identity, Addressing, and Multi-Hub
+        Topology" (identity-is-a-path, the three-rung ladder, LuxAddress /
+        HubId / Rung value types, the ConnectMessage.hub_id wire field,
+        AddressBook, the per-surface treatment table, multi-Hub topology,
+        the governing invariant) and "Cross-Host Transport and Trust" (threat
+        model T1-T6, the HubId.hostname trust-fork resolution, the mTLS 1.3 +
+        personal-CA transport decision and its rejected alternatives, the
+        non-blocking bounded-deadline handshake, discovery/enrollment,
+        invariants, and the two z-spec-REQUIRED items) -- plus cross-references
+        from Overview, the Wire Protocol ConnectMessage row, Security, and
+        Formal Models. Compiles clean with pdflatex, two passes, zero warnings
+        or overfull/underfull boxes on the second pass.
+
+        (B) is docs/architecture/multi-hub-addressing-work.md: the complete
+        bead map (the three existing children lux-whb9/lux-pgkp/lux-kob7 plus
+        13 net-new beads W1-W13 drawn from both source drafts) in explicit
+        dependency order, the two z-spec-REQUIRED invariants flagged for their
+        implementation phase with fidelity requirements, and the vox/z-spec
+        cross-repo coordination the hub_id wire bump forces regardless of
+        whether either repo ever runs cross-host.
+
+        Resolved the preemption/name coordination point djb flagged:
+        multi-Hub preemption ("at most one live connection per HubId") keys on
+        HubId, never ConnectMessage.name. system.tex's "What Already Works,
+        Unmodified" subsection now states this as a required change (bead W11)
+        rather than the stale "preemption already does the right thing"
+        claim the original draft carried; DESIGN.md's DES-090 entry was
+        updated with a "since resolved" note pointing at W11.
+
+        DES-089 and DES-090 remain Status: PROPOSED in DESIGN.md, pending
+        operator ratification -- only their cross-reference pointers changed,
+        from the two drafts to system.tex + the increment doc. The two drafts
+        were retired via git mv (not deleted) to docs/archive/, each carrying
+        the standard archive banner and an entry in docs/archive/README.md;
+        every other doc that linked to them (docs/README.md,
+        docs/architecture/target/README.md, target.md, topology.md,
+        ui-model.md) was repointed at system.tex + the increment doc before
+        the move, and the two archived files' own internal cross-references
+        were corrected to their new relative location.
+
+        Content-fidelity check: traced every substantive claim, table, and
+        invariant from both source drafts into system.tex or the increment
+        doc; one dropped illustrative example (the SPIFFE/certificate-identity
+        aside under the HubId.hostname trust-fork discussion) was caught and
+        restored in a follow-up commit before archiving. Nothing else was
+        found missing.

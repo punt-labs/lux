@@ -1,0 +1,43 @@
+mission_id: m-2026-10-23-019
+status: closed
+type: implement
+created_at: "2026-10-23T19:59:10Z"
+updated_at: "2026-10-23T22:52:54Z"
+closed_at: "2026-10-23T22:52:54Z"
+leader: claude
+worker: jms
+evaluator:
+    handle: jra
+    pinned_at: "2026-10-23T19:59:10Z"
+    hash: f645be1a2f7cfb361d3822a090b08c0e454d7148eb0a8b52814c38638b3cd9be
+inputs:
+    files:
+        - .tmp/missions/review-r3-code.md
+        - .tmp/missions/review-r3-silent.md
+        - src/punt_lux/domain/hub/display_link.py
+        - src/punt_lux/domain/hub/display_replies.py
+        - src/punt_lux/domain/hub/listener_thread.py
+        - src/punt_lux/domain/hub/display_connection.py
+        - src/punt_lux/domain/hub/inbound_router.py
+        - docs/display_linkage.tex
+        - docs/hub_replicator.tex
+        - DESIGN.md
+write_set:
+    - docs/listener_lifecycle.tex
+    - docs/listener_lifecycle_*_buggy.tex
+    - docs/listener_lifecycle_coverage.md
+    - .tmp/missions/results-listener-model/
+success_criteria:
+    - DESIGN MISSION (model before code; lux CLAUDE.md formal-verification rule, recurrence signal). The Hub's display link has a listener/connection lifecycle defect that has now surfaced in two consecutive review rounds (round 2 L-2..L-4, round 3 R3-1 and SF3-2). Model it in Z as docs/listener_lifecycle.tex on branch fix/lux-ghhf-details-frame-id in /home/jfreeman/Coding/punt-labs/lux.
+    - 'THE DEFECT (from the two review reports in inputs). DisplayConnection is one object reused across reconnects. A ListenerThread reads one socket; stop() joins with a 2s timeout and start() abandons a thread it could not join. The abandoned thread checks its stopping event only at the top of its loop: inside _routed it keeps routing its old buffer''s replies (Ack/Pong/QueryResponse) into the shared InboundRouter, and on a read failure or malformed frame it calls on_broken -> DisplayReplies.end(), which closes whatever connection is CURRENT (the healthy replacement) and fails its pending waiters. _read_ended decides deliberate-close vs broken stream from connection.is_open, which describes the current socket, not the one the thread was reading.'
+    - 'MODEL: a flat state over a bounded carrier (2-3 sockets/generations, 2 listener threads): the current connection generation, each listener''s own generation and stopping flag, pending waiters per generation, and the replies routed. Operations: Dial (new generation), StartListener, StopListener (join may time out -> abandoned), ReadFrame/Route, ReadFails/Malformed -> OnBroken, Close. Invariants at least: L1 a listener only routes replies into the waiters of its own generation; L2 a listener''s OnBroken never closes or resets a generation other than its own; L3 a stopped (stopping-set) listener routes nothing and reports nothing; plus deadlock-freedom over the locks the code takes (connection lock, router queues, link lock) if they are in the modelled path.'
+    - 'FIDELITY (mandatory): a *_buggy.tex control that models the current code (on_broken acts on the current connection; _routed ignores stopping) and makes ProB return the R3-1/SF3-2 trace (abandoned listener closes the replacement / routes a stale reply). Then the fixed design (a listener carries its generation, or the connection object it was handed is per-socket; OnBroken and routing are no-ops once stopping is set or the generation is stale) model-checks clean on every invariant. Choose the fixed design by responsibility (who owns the socket''s lifetime) and state why in the result; cite the ADRs you build on (grep ''^## DES-'' DESIGN.md: DES-093 display linkage, DES-090, DES-101 and any others on the link).'
+    - 'Run fuzz (type-check) and probcli model-check on both the spec and the control; record the commands and outputs. Write docs/listener_lifecycle_coverage.md: the test partitions the model implies (z-spec:partition style) and which existing tests cover them, gaps marked. Do NOT touch src/ or tests/; the implementation mission follows your accepted design. Commit only your write set (explicit git add); do not push, do not touch PRs. Never restore files from git, rm, stash or reset. Never run GUI/e2e tests. RESULT: .tmp/missions/results-listener-model/<mission-id>.md, submit with ethos mission result.'
+budget:
+    rounds: 3
+    reflection_after_each: false
+current_round: 2
+context: |
+    Design mission (formal model) for the listener/connection lifecycle recurrence
+    on the lux-ghhf branch. jms models, jra evaluates. The implementation mission
+    (rmh, gvr) waits for this model's acceptance.

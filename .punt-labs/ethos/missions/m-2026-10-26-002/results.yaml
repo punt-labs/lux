@@ -1,0 +1,81 @@
+results:
+    - mission: m-2026-10-26-002
+      round: 1
+      created_at: "2026-10-26T04:05:39Z"
+      author: jms
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: docs/dial_settlement.tex
+          added: 704
+          removed: 0
+        - path: docs/dial_settlement_start_fail_buggy.tex
+          added: 658
+          removed: 0
+        - path: docs/dial_settlement_stop_skip_drain_buggy.tex
+          added: 720
+          removed: 0
+        - path: docs/dial_settlement_inline_strand_buggy.tex
+          added: 659
+          removed: 0
+        - path: docs/dial_settlement_coverage.md
+          added: 77
+          removed: 0
+      evidence:
+        - name: 'fuzz on each of the four .tex files separately: clean'
+          status: pass
+        - name: 'probcli dial_settlement.tex -model_check: 8080 states, no counter example, deadlocked 0; S2-S5 flag goal and S1 wedge goal not found'
+          status: pass
+        - name: 'start_fail_buggy: deadlock at 12 steps; wedge goal at depth 5'
+          status: pass
+        - name: 'stop_skip_drain_buggy: s2bad at depth 10; deadlock and wedge none (isolates S2)'
+          status: pass
+        - name: 'inline_strand_buggy: deadlock at 12 steps; wedge goal at depth 8'
+          status: pass
+        - name: 'scratch S5 controls: hub_record_f5 and hub_peek_f5 reach s5bad in 3 steps; hub_peek_sock0 does not (9154 states)'
+          status: pass
+      open_questions:
+        - The three S5 scratch specs are in .tmp/missions/results-model-settle/, outside the write set; commit them to docs/ as _buggy controls if the design is accepted.
+        - 'The design makes the Hub end a request decided by the settler, so its effect is delayed behind a held slot: a DES-102 Bounds amendment for the operator.'
+        - The commit trailer is Claude Sonnet 5.5 per the session attribution reminder, not Opus 5.5 as the contract text says.
+      prose: |
+        Full report in .tmp/missions/results-model-settle/m-2026-10-26-002.md.
+        Design: settlement belongs to the holder of the reader slot; Hub ends request, display ends record, a refusal leaves a debt, a release honours it, and the settle drains then reads the cause once.
+    - mission: m-2026-10-26-002
+      round: 2
+      created_at: "2026-10-26T04:35:29Z"
+      author: jms
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: docs/dial_settlement.tex
+          added: 578
+          removed: 217
+        - path: docs/dial_settlement_coverage.md
+          added: 70
+          removed: 51
+        - path: docs/dial_settlement_inline_strand_buggy.tex
+          added: 533
+          removed: 170
+        - path: docs/dial_settlement_start_fail_buggy.tex
+          added: 563
+          removed: 181
+        - path: docs/dial_settlement_stop_skip_drain_buggy.tex
+          added: 569
+          removed: 162
+      evidence:
+        - name: fuzz clean on the four committed .tex files and the nine scratch controls, each separately
+          status: pass
+        - name: 'design, deadlock check default mode: 86034 states, 408741 transitions, none; 36/36 operations covered'
+          status: pass
+        - name: 'design, -nodead -bf: s2bad/s3bad/s4bad/s5bad, S1a, S1b not found (86033 states)'
+          status: pass
+        - name: 'controls trip their goals: start_fail 4626 states, stop_skip_drain 19490, inline_strand 3182, split_settle 9062, atomic_refuse 5645, atomic_release 5930, defer_only deadlock 6849, timer_hub_only 771, s3_unguarded 5550, s4_overwrite 1502, hub_record 123, hub_peek 166'
+          status: pass
+      open_questions:
+        - T15 as worded (a Hub request arms the bound) wedges a display end behind a stalled holder (timer_hub_only); the design arms the bound for every refused asker. Confirm the wording.
+        - The gluing and obligation list are in dial_settlement.tex (Refinement); crash_attribution.tex is outside the write set and was not edited.
+        - Nine controls are in .tmp/missions/results-model-settle/controls/, outside the write set, for the leader's pass to docs/.
+        - The commit trailer is Claude Sonnet 5.5, per the session attribution reminder.
+      prose: |
+        Report in .tmp/missions/results-model-settle/m-2026-10-26-002.md.

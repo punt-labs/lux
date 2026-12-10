@@ -1,0 +1,70 @@
+mission_id: m-2026-09-08-002
+status: closed
+type: implement
+created_at: "2026-09-08T04:52:14Z"
+updated_at: "2026-09-10T06:13:32Z"
+closed_at: "2026-09-10T06:13:32Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-09-08T04:52:14Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    files:
+        - docs/connection_lease_reaping.tex
+        - docs/connection_lease_reaping_coverage.md
+        - src/punt_lux/domain/hub/hub_display.py
+        - src/punt_lux/domain/hub/owner_tracker.py
+        - src/punt_lux/domain/hub/hub_clients.py
+        - src/punt_lux/domain/hub/session_lease.py
+write_set:
+    - src/punt_lux/domain/hub/
+    - tests/
+    - CHANGELOG.md
+    - .oo-baseline.json
+    - .oo-audit.jsonl
+    - .oo-coupling-baseline.json
+    - .tmp/missions/results/
+success_criteria:
+    - 'IMPLEMENT the reaping fix specified by the ProB-verified model docs/connection_lease_reaping.tex (bead lux-d84d, P1). THE MODEL IS THE CONTRACT — read it first, and read docs/connection_lease_reaping_coverage.md for the 16 test partitions your tests are audited against. THE FIX (the model''s `Reap` operation): when the Hub''s lease sweep removes a lapsed connection from the client registry, it MUST also release every scene/element that connection owned in OwnerTracker — no scene may stay attributed to a connection no longer in the registry (invariant I2). Today the sweep (HubClientRegistry.named_sessions/live_sessions) drops the session record but never touches OwnerTracker, and HubDisplay.drop_connection deliberately keeps ownership (''a session''s UI survives the session'') — that keep-ownership behavior is correct for an ordinary in-session tool-call return but WRONG for a departed (lease-lapsed, transport-gone) connection, which is the case this fixes.'
+    - 'WIRE IT AT HubDisplay (src/punt_lux/domain/hub/hub_display.py) — the one object composing both HubClientRegistry and OwnerTracker. The lease sweep must report which connection ids it reaped, and HubDisplay releases each reaped id''s owned scenes. CRUCIAL ORDERING (this is what makes the fix actually unblock the reported bug): the ownership-gated write path (HubDisplay.apply''s require_ownership / the Claim path in the model) MUST trigger the sweep-and-release BEFORE it evaluates ownership, so a live client reconnecting under a dead predecessor''s identity reaps the corpse and then successfully claims the scene. If the release only happened on unrelated read paths, the reconnecting client''s claim would still be blocked — the exact shadowing defect. Preserve the ordinary-case behavior: a connection that is still LIVE (lease renewed, transport up) keeps its scenes; only a lapsed/departed connection is released.'
+    - 'TRIGGER IS PULL-BASED (leader-ruled): reap-and-release happens on read-through, NOT via a new background timer. Do NOT add a background sweeper/timer thread — it is out of scope; the existing lease is pull-based and the model proves correctness whenever Reap runs. (If you believe a timer is unavoidable for correctness — not merely for bounded staleness — STOP and surface it to the leader with the specific interleaving that pull-based cannot make safe; do not add one unilaterally.)'
+    - 'RECONNECT INHERITS NOTHING SPECIAL (settled, model invariant I4): do NOT transfer, preempt, or reassign the predecessor''s ownership to the reconnecting client. Correctness comes from reaping the corpse (releasing to unowned), after which the live client claims through the normal ownership-grant path. No reconnect-time special-casing.'
+    - 'TESTS — cover the model''s partitions as INTEGRATION tests against the real Hub domain objects (not stubs), mirroring docs/connection_lease_reaping_coverage.md''s five named scenario classes at minimum: (1) kill-transport-then-reap: a lapsed/transport-gone connection is removed AND its scenes become unowned; (2) reconnect-before-reap and (3) reconnect-after-reap: a live connection reconnecting under a dead predecessor''s identity ends up owning the scene cleanly (reproduce the shadowing on the OLD behavior first — fail-first — then assert the fix); (4) multiple identities: reaping one identity''s dead connection does not touch another identity''s live-owned scenes; (5) lease-renewal-keeps-live: a connection that keeps renewing is NEVER reaped and keeps its scenes. The reconnect-shadowing test is the one that reproduces this bug — make it fail on current main and pass after.'
+    - make check must be green before every commit (ruff, mypy --strict, pyright --strict, check-oo, check-coupling, check-suppressions, test). Touched files must not regress OO/coupling; if metrics move, re-splice ONLY the touched files' entries in .oo-baseline.json/.oo-coupling-baseline.json with the tools' own computed scores (as in prior lux PRs) — never suppress, never hand-tune. The reaping fix is a natural place to improve cohesion (the release logic belongs ON the ownership/registry abstraction, not scattered).
+    - 'Add a CHANGELOG.md entry under ## [Unreleased] -> Fixed: the Hub now releases a departed (lease-lapsed) connection''s scene/frame ownership when it is reaped, so a client reconnecting under the same identity is no longer shadowed by its dead predecessor (ref bead lux-d84d; model docs/connection_lease_reaping.tex). NOTE: keep bead/model refs to CHANGELOG + commit messages only — PY-DOC-2 forbids them in code docstrings.'
+    - 'Report in your result: exactly where you wired the reap-and-release (file:line), how you guaranteed the ownership-gated path triggers it before the ownership check, the fail-first evidence for the reconnect-shadowing test (failed on old behavior, passes now), which partitions each test covers, any OO/coupling baseline re-splice, and the make check result. Commit incrementally — one commit per logical step (the release-on-reap wiring; the ordering on the write path; the integration tests; CHANGELOG). Each commit passes make check; never >30 min uncommitted. Do NOT touch or stage the pre-existing modified .claude/agents/*.md files.'
+budget:
+    rounds: 3
+    reflection_after_each: false
+current_round: 3
+context: |
+    IMPLEMENTATION MISSION (ethos flow), bead lux-d84d (P1), against the
+    ProB-verified model m-2026-09-08-001 produced (docs/connection_lease_reaping
+    .tex). The design is SETTLED and model-checked: I2 (reap releases ownership),
+    I3 (no same-identity shadowing), I4 (reconnect inherits nothing), I1
+    (transport-gone => reaped), deadlock-free at setsize 3; the _buggy fidelity
+    control reproduces the exact shadowing defect. Your job is to make the code
+    match the fixed model's `Reap`.
+
+    The leader has ruled the trigger pull-based (release-on-read-through, no new
+    timer) after reviewing the model's design gap. Do not re-open that; if you
+    hit a correctness (not staleness) interleaving pull-based cannot handle,
+    surface it.
+
+    gvr is the evaluator: confirm the release is wired at HubDisplay across BOTH
+    registries, that the ownership-gated write path triggers sweep-and-release
+    before the ownership check (so reconnect actually works, not just the
+    registry bookkeeping), that a still-live connection keeps its scenes, that
+    the integration tests genuinely reproduce the shadowing on old behavior and
+    cover all five partition classes, and that make check is green.
+
+    After you submit, the LEADER runs the run-and-prove: make restart, spawn a
+    real client that owns a scene, kill it, and confirm via session_ls /
+    list_scenes / inspect_scene that the connection is reaped and its scene
+    released, plus the live-not-reaped negative — the empirical proof the
+    model-check and unit tests do not substitute for. Make sure the fix is
+    drivable that way (nothing test-only).
+
+    Worker commits locally; the leader owns push/PR/review/merge.

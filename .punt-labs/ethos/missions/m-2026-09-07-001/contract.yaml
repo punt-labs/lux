@@ -1,0 +1,70 @@
+mission_id: m-2026-09-07-001
+status: closed
+type: implement
+created_at: "2026-09-07T03:07:50Z"
+updated_at: "2026-09-07T05:14:38Z"
+closed_at: "2026-09-07T05:14:38Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-09-07T03:07:50Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    files:
+        - docs/architecture/multi-hub-addressing-work.md
+        - src/punt_lux/connection_identity.py
+write_set:
+    - src/punt_lux/display/
+    - src/punt_lux/domain/
+    - src/punt_lux/protocol/
+    - src/punt_lux/connection_identity.py
+    - tests/
+    - CHANGELOG.md
+    - .oo-baseline.json
+    - .oo-audit.jsonl
+    - .tmp/missions/results/
+success_criteria:
+    - 'SECURITY INVARIANT (bead lux-2kv9 / W1): No content-bearing message handler may install content from an fd that has not identified itself. Concretely: every content-bearing handler must reject a message whenever kind_of(fd) is None (the fd sent no ConnectMessage), not merely when kind_of(fd) == ''test''. This is a real, shipped gap: render_loop.py''s _handle_scene and hub_reconciliation.py''s reject_scene_if_test_kind reject only kind==''test'', so an unidentified fd (kind_of(fd) is None, which is != ''test'') currently has its scene installed. Fail closed: unidentified => reject. Read docs/architecture/multi-hub-addressing-work.md §''Prerequisite bead detail (W1)'' for the authoritative statement.'
+    - 'COMPLETENESS — this is the crux of the fix, do not shortcut it: locate EVERY content-bearing handler, not just scene. The design says ''uniformly'' across scene, menu, and manifest handlers, and across both transport legs. YOU find the complete set (grep for kind_of, reject_scene_if_test_kind, the handler dispatch for SceneMessage/MenuMessage/ManifestMessage and any other content-bearing message kind). Apply the same unidentified-fd rejection to all of them. Prefer a single shared guard (one predicate: ''is this fd identified?'') that every content-bearing handler calls, over copy-pasting the check N times — a scattered check is exactly how the current gap (only scene, only test) arose. If you introduce that shared predicate, it is a genuine OO improvement (behavior consolidated onto the identity/connection abstraction), not just a bugfix.'
+    - 'TESTS FIRST (TDD, this is a security bugfix): write failing tests that reproduce the gap BEFORE the fix. For each content-bearing handler, a test where an fd with kind_of(fd) is None sends that content message and asserts it is REJECTED (not installed). Keep/confirm the existing kind==''test'' rejection still holds. Add the happy-path: an fd that has identified with a real kind installs normally. Cover the boundary explicitly: None vs ''test'' vs a real kind. These tests must FAIL on current main and PASS after the fix — state that you verified the fail-first.'
+    - 'The rejection semantics must MIRROR the existing reject path (whatever reject_scene_if_test_kind does today — log at the appropriate level + drop the message, do NOT crash the handler, do NOT close/tear down the fd unless the existing test-kind path does). Errors must not pass silently: a rejected unidentified message is logged (not on the per-frame render path — event-driven handler path only). Do not invent new teardown behavior; extend the existing rejection uniformly.'
+    - 'make check must be green before every commit: ruff check + ruff format --check, mypy --strict, pyright --strict, pytest, and the OO ratchet (check-oo), coupling, suppressions. Touched files must not regress OO scores and at least one metric must improve (the shared identity-guard consolidation is the natural improvement). Do NOT add any suppression (no noqa/type:ignore/pylint-disable). If check-oo blocks, improve the touched module until it passes — do not edit .oo-baseline.json by hand. After green, run make update-oo and stage .oo-baseline.json + .oo-audit.jsonl in the same commit.'
+    - 'NOT z-spec-required: W1 is a uniform guard-completeness fix, not an interleaving/lock/state-machine change (the design doc does not flag W1 as z-spec-required; z-spec is W12). Do not build a Z model. The completeness invariant is discharged by the per-handler test partition (None / test / real-kind across scene / menu / manifest), not by ProB.'
+    - 'SCOPE BOUNDARY: this is W1 ONLY — close the pre-identification content gap in the CURRENTLY shipped code. Do NOT implement hub_id on the wire (W2), HubScopedStore (W3), AddressBook (W4), TLS/cross-host (W7+), or any other epic bead. ''Both transports'' means apply the rule to every content-handler path that exists TODAY; do not add a cross-host leg. Do NOT touch or stage the pre-existing modified .claude/agents/*.md files (ethos-regenerated, unrelated).'
+    - 'Add a CHANGELOG.md entry under ## [Unreleased] -> Security describing the fix (content-bearing handlers now reject messages from unidentified fds — kind_of(fd) is None — uniformly, closing a pre-identification content-install gap; ref DES-090 / bead lux-2kv9). In your result report: the complete list of content-bearing handlers you found and changed, whether you introduced a shared identity guard, the fail-first verification (tests failed on main, pass now), the OO metric that improved, and the make check result.'
+    - Commit incrementally — one commit per logical step (failing tests; the shared guard + handler edits; CHANGELOG + baseline). Each commit must pass make check. Do not accumulate more than 30 minutes of uncommitted changes.
+budget:
+    rounds: 3
+    reflection_after_each: false
+current_round: 3
+context: |
+    IMPLEMENTATION MISSION (ethos flow, quick pipeline: implement -> review),
+    bead lux-2kv9 (W1) — the first ready unit of epic lux-37zg (multi-Hub
+    addressing + cross-host, DES-089/090, operator-ratified 2026-09-05). W1 is
+    the prerequisite that lands first, independent of everything else in the
+    epic: it closes a REAL security gap in the shipped code today, not a
+    hypothetical one.
+
+    The design is SETTLED and ratified — the fix is specified verbatim in
+    docs/architecture/multi-hub-addressing-work.md §"Prerequisite bead detail
+    (W1)". There is no open design decision. This is a documented bugfix that
+    does NOT change the JSON wire protocol (it is a handler-side rejection rule),
+    which is why it runs as the quick pipeline rather than a full design mission.
+
+    Threat framing (djb will security-review the diff): today the AF_UNIX 0700
+    socket vouches that any connecting fd is a same-user process, so installing an
+    unidentified fd's content is merely untidy. The moment storage is keyed by
+    HubId (W3), an unidentified connection has no key to store under at all — so
+    the uniform "reject unidentified" rule must be in place BEFORE that lands.
+    Fail closed: absence of identification is a rejection, not a default-allow.
+
+    gvr is the evaluator (Python public-surface + IPC judgment): confirm the
+    handler set is COMPLETE (no content-bearing handler left on the old
+    test-only check), the guard is consolidated rather than scattered, the
+    fail-first tests genuinely reproduce the gap, and make check is green.
+
+    Worker commits locally; the leader owns push/PR/review/merge and will run
+    djb (security) + silent-failure-hunter + code-reviewer on the diff in local
+    review. Surface any genuine design question to the leader rather than
+    diverging silently.

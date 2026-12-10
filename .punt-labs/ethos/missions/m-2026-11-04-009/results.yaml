@@ -1,0 +1,25 @@
+results:
+    - mission: m-2026-11-04-009
+      round: 1
+      created_at: "2026-11-04T21:27:58Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: docs/architecture/frame-gesture-hub-scope-design.md
+          added: 63
+          removed: 17
+      evidence:
+        - name: 'R2-1: commit 2 carries the frame_for callable type change (frame_info_popup.py, frame_info_button.py, their tests, test_glyph_canvas.py); every SceneReplica.frame/FrameBook.frame reference listed by grep (render_loop.py:136, purge_sweep.py:43, scene_eviction.py:63, scene_replica.py:135, frame_commands.py)'
+          status: pass
+        - name: 'R2-2: G15b added (evictions.py _Gesture keyed by scene_key) to inventory, commit 4 write-set, a two-Hub test row, and the full list of event .scene_id reads'
+          status: pass
+        - name: 'R2-3: 41 handle_query test call sites (24 files) listed in commit 1; frame_ids() deletion to commit 3, scene_ids() to commit 5'
+          status: pass
+        - name: 'R2-4: section 4 DES-092 builds on, narrows; behavior change named in addendum text and CHANGELOG Changed entry; 5.7 shared-stub caveat (client_registry.py:106-109)'
+          status: pass
+        - name: 'npx markdownlint-cli2 on the doc: 0 issues; committed 22fcaf1f'
+          status: pass
+      prose: |
+        Doc-only amendment. Nothing outside R2-1 to R2-4 changed beyond updating the
+        R5 inventory row and the churn estimate (about 190 call sites) to match.

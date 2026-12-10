@@ -1,0 +1,88 @@
+results:
+    - mission: m-2026-10-23-006
+      round: 1
+      created_at: "2026-10-23T02:33:47Z"
+      author: jms
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: docs/README.md
+          added: 1
+          removed: 1
+        - path: docs/menu_presence.tex
+          added: 462
+          removed: 178
+        - path: docs/menu_presence_coverage.md
+          added: 230
+          removed: 143
+        - path: docs/menu_presence_locks.tex
+          added: 85
+          removed: 24
+        - path: docs/menu_presence_locks_inverted_buggy.tex
+          added: 88
+          removed: 29
+      evidence:
+        - name: fuzz clean (no output) on menu_presence.tex, the eight state-model controls (d1 d3 d4 d5 d6 inv1 inv1b inv2), menu_presence_locks.tex and menu_presence_locks_inverted_buggy.tex
+          status: pass
+        - name: 'probcli menu_presence.tex -model_check -p DEFAULT_SETSIZE 2: 18900 states, 438697 transitions, no counter example, all states visited (deadlock-free)'
+          status: pass
+        - name: 'probcli menu_presence.tex -nodead -goal P1 negation, P2 negation, P3 negation at DEFAULT_SETSIZE 2: each not found, all states visited'
+          status: pass
+        - name: each of the eight state-model controls finds its negation at DEFAULT_SETSIZE 2 (d1 P1; d3 P1 P2; d4 P1; d5 P1 P2; d6 P2; inv1 P2 P1; inv1b P1; inv2 P3)
+          status: pass
+        - name: 'probcli menu_presence_locks.tex -model_check at DEFAULT_SETSIZE 2 and 3: no counter example, all states visited; inverted control at 2: deadlock found'
+          status: pass
+        - name: 'npx markdownlint-cli2 docs/menu_presence_coverage.md docs/README.md: 0 issues'
+          status: pass
+        - name: 'state model at DEFAULT_SETSIZE 3 with SYMMETRY_MODE hash: started, not completed (state space large); no counter example in the portion explored'
+          status: fail
+      open_questions:
+        - 'WRITE SET: the contract lists "docs/menu_presence_" as a prefix but ethos matches paths literally, so the eight control files docs/menu_presence_{d1,d3,d4,d5,d6,inv1,inv1b,inv2}_buggy.tex (committed on the branch, 149+146+140+162+147+302+299+292 lines added) are outside the declared write_set and are therefore omitted from files_changed. Leader: accept, or widen the write_set.'
+        - Size 3 for the state model is not closed. Two connections realise every defect; say if a long run or a sliced menu/label model is wanted.
+        - 'INV-1b: marking on callback withdrawal must not be lease-gated; the implementer must carry this into ClientLifecycle.detach and the callback-clearing path of attach. Judged a refinement of the proposed fix, not a refutation.'
+        - INV-2 repair must key on the lapse ending, not on PresenceChange == gained (a cli earns nothing but has a label).
+      prose: |
+        Account, counterexamples, commands and the control table:
+        .tmp/missions/results/m-2026-10-23-006.md
+    - mission: m-2026-10-23-006
+      round: 2
+      created_at: "2026-10-23T02:47:40Z"
+      author: jms
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: docs/README.md
+          added: 1
+          removed: 1
+        - path: docs/menu_presence.tex
+          added: 523
+          removed: 185
+        - path: docs/menu_presence_coverage.md
+          added: 249
+          removed: 143
+        - path: docs/menu_presence_locks.tex
+          added: 85
+          removed: 24
+        - path: docs/menu_presence_locks_inverted_buggy.tex
+          added: 88
+          removed: 29
+      evidence:
+        - name: fuzz clean (no output) on menu_presence.tex and all nine state-model controls (d1 d3 d4 d5 d6 inv1 inv1b inv2 redeclare)
+          status: pass
+        - name: 'probcli menu_presence.tex -model_check -p DEFAULT_SETSIZE 2: 18900 states, 453277 transitions, no counter example, all states visited (deadlock-free)'
+          status: pass
+        - name: 'combined goal P1 or P2 or per-connection P3 or live-ghost (registered live non-earning session shown, no mark pending), -nodead, size 2: not found, all states visited'
+          status: pass
+        - name: 'each control finds its negation at size 2, breadth-first: redeclare live-ghost in 5 steps (Identify, Push, LeaseLapse, Redeclare); inv1b live-ghost in 6 (AppletAttach, RegisterCallback, Push, LeaseLapse, AppletAttach); inv2 per-connection P3 in 6; inv1 P1 and P2; d1 d3 d4 d5 d6'
+          status: pass
+        - name: 'npx markdownlint-cli2 docs/menu_presence_coverage.md docs/README.md: 0 issues'
+          status: pass
+      open_questions:
+        - 'WRITE SET: the nine control files docs/menu_presence_*_buggy.tex are outside the literal write_set (as in round 1) and omitted from files_changed.'
+      prose: |
+        M1: Redeclare added (agents can shrink without departing), withdrawal stated once as a MenuListing rule
+        (earned before ignoring the lease, not earning after, reads revised), redeclare control reaches the live
+        ghost, A12 and its tests added to the audit. L1: departure mark is now the sink's (any bound sink marks),
+        prose corrected, INV-1b cites the live-ghost trace. L2: P3 per connection. L3: controls are regenerated so
+        d3/d5/d6 keep the revival scene mark. L4: third guard listed. L5: header command is size 2.
+        Control count is now ten with the lock control; README row updated.

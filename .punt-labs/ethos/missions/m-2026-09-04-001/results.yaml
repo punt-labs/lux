@@ -1,0 +1,43 @@
+results:
+    - mission: m-2026-09-04-001
+      round: 3
+      created_at: "2026-09-04T13:38:27Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: DESIGN.md
+          added: 175
+          removed: 0
+        - path: docs/architecture/target/README.md
+          added: 1
+          removed: 0
+        - path: docs/architecture/target/addressing.md
+          added: 811
+          removed: 0
+        - path: docs/architecture/target/target.md
+          added: 2
+          removed: 0
+        - path: docs/architecture/target/topology.md
+          added: 16
+          removed: 0
+        - path: docs/architecture/target/ui-model.md
+          added: 9
+          removed: 0
+      evidence:
+        - name: dna returned ACCEPT at round 3 — all 7 round-2 findings closed, HIGH elision-vs-collision gate resolved (cardinality test; DES-064/067 = labeling; pembroke/walnut/Vox counterexample)
+          status: pass
+        - name: markdownlint-cli2 clean across all 96 tracked docs after every commit; docs-only, no runnable code
+          status: pass
+        - name: both operator rulings folded in — cross-host multi-Hub in scope via a named transport interface; dedicated hub_id ConnectMessage field with vox/z-spec coordination flagged
+          status: pass
+      open_questions:
+        - Companion cross-host transport + trust design (djb) must satisfy addressing.md's five-point interface and resolve the deferred verified-hostname-vs-opaque-key trust fork.
+        - 'DES-089 ADR remains Status: PROPOSED until the operator ratifies the combined addressing+transport design; net-new implementation beads are listed in addressing.md''s bead map, not yet created.'
+      prose: |
+        Addressing/identity design complete and evaluator-accepted. Delivered
+        docs/architecture/target/addressing.md (identity is a path; Rung/LuxAddress/HubId
+        value objects; AddressBook shared helper; per-surface uniform treatment; governing
+        invariant; multi-Hub topology; transport interface contract) plus the DES-089 ADR,
+        with topology/target/ui-model/README reconciliation. Foundation for djb's companion
+        cross-host transport + trust design.

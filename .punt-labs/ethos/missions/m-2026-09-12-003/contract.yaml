@@ -1,0 +1,88 @@
+mission_id: m-2026-09-12-003
+status: closed
+type: implement
+created_at: "2026-09-12T02:14:28Z"
+updated_at: "2026-09-12T04:51:22Z"
+closed_at: "2026-09-12T04:51:22Z"
+leader: claude
+worker: gvr
+evaluator:
+    handle: rmh
+    pinned_at: "2026-09-12T02:14:28Z"
+    hash: 136239bc638e8bac4acb8bc9ce38b35b457b525291976893ac067f0d29f71d0b
+inputs:
+    files:
+        - docs/architecture/agent-menu-dispatch.md
+        - DESIGN.md
+        - docs/architecture/target/target.md
+        - docs/architecture/target/ui-model.md
+        - docs/architecture/menu-capability-model.md
+        - docs/connection_lease_reaping.tex
+        - src/punt_lux/domain/hub/menu_models.py
+        - src/punt_lux/domain/hub/menu_registry.py
+        - src/punt_lux/domain/hub/hub_interaction_dispatch.py
+        - src/punt_lux/domain/hub/session_callback.py
+        - src/punt_lux/domain/hub/inbox.py
+        - src/punt_lux/operations/menus.py
+        - src/punt_lux/operations/callbacks.py
+        - src/punt_lux/operations/models/menu_results.py
+        - src/punt_lux/tools/display_write_tools.py
+        - src/punt_lux/tools/subscribe_tools.py
+        - src/punt_lux/display/menus/wire_decode.py
+        - src/punt_lux/applets/leg.py
+write_set:
+    - src/punt_lux/domain/hub/
+    - src/punt_lux/operations/
+    - src/punt_lux/tools/
+    - tests/
+    - CHANGELOG.md
+    - .oo-baseline.json
+    - .oo-audit.jsonl
+    - .oo-coupling-baseline.json
+    - .oo-coupling-audit.jsonl
+    - .tmp/missions/results/
+success_criteria:
+    - 'IMPLEMENT THE APPROVED DESIGN VERBATIM: docs/architecture/agent-menu-dispatch.md (DES-098) is the ratified spec — operator-approved 2026-09-12, both gaps close, no shortcut. Read it end to end first (§7 is the write-set map, §4.2 the unified dispatch, §6 the z-spec tripwire). You (gvr) authored it; implement it. If implementation reveals a genuine design gap, STOP and surface it to the leader — do not diverge silently.'
+    - 'THE OPERATOR''S EXPLICIT BAR FOR THIS WORK: ''well factored, OO, and DRY.'' This is the acceptance standard, not a nicety. Concretely for this change: (1) ONE menu-click dispatch path — every leaf (applet callback AND agent item) parses once via CallbackInvocation.from_menu_id and forks ONLY at delivery by the live session''s capability (§4.2). DELETE the bare-id ValueError-drop. There must not be two menu-click code paths after this. (2) MenuAction owns BOTH halves of its wire round-trip: add from_wire (reads frame_id — the byproduct that closes gap (a)), Menu._entry_from_wire shrinks to a discriminator that delegates (PY-OO-5, PY-OO-7). (3) NO duplicated logic between the callback-registration path and the menu_set path where they genuinely share behavior (ownership stamping owner<US>item_id, session-keyed registry, departure drop) — factor the shared shape, keep only the two distinct preconditions (listen-leg vs inbox) separate. DRY means: if you write the same routing/ownership/decode twice, consolidate it.'
+    - 'OO RULES (cited verbatim, in scope — this is protocol/data work; lux CLAUDE.md requires these for menu/wire work): PY-OO-5 classes own data AND behavior — the menu-item wire round-trip is instance/classmethods ON MenuAction, not module-level _to/_from functions. Families share via runtime_checkable Protocol not a base class — add WireMenuEntry (TYPE ClassVar, to_wire), every entry satisfies it structurally, tests assert isinstance(x, WireMenuEntry). Composition over inheritance (PY-IC-1). No str-with-comment-listing-values — use Literal. Reduce | None — but frame_id STAYS optional (the design §3.2 proves the discriminated split would be wrong: a frame-bound item both raises AND delivers; they compose). Show the BEFORE/AFTER from design §3.1 landed in real code. The OO ratchet MUST improve on touched files (the unified dispatch + on-class round-trip IS the improvement) — it is not allowed to regress.'
+    - 'GAP (a): agent menu_set items carry an optional per-item frame_id end to end (tool docstring/schema in display_write_tools.py; Menu decode via MenuAction.from_wire; SetMenuRequest.parse unchanged in shape). A frame-bound agent item raises its own frame Display-locally on click (DES-088) AND its click reaches the owner (gap b). Both fire for one item.'
+    - 'GAP (b): a frameless agent menu click is DELIVERED to the owning MCP session, never dropped. Deliver as a reserved-topic lux.menu ObserverMessage on the owner''s existing per-connection inbox, drained by the recv/topic_recv tool the agent already holds (NO new standing MCP tool — DES-040). CRITICAL usability check: the agent must NOT need to topic_subscribe(''lux.menu'') first — a reserved menu event must arrive on recv() with no prior subscribe. Verify this explicitly in a test. Refine recv''s docstring per design §4.1 (menu selections delivered; low-level scene-element wire frames still not).'
+    - 'SESSION-KEYED REGISTRY (prerequisite for b, and fixes two latent bugs on the same code — no pre-existing excuse): HubMenuRegistry becomes owner-keyed — set_menus(connection_id, menus), drop_session(connection_id), wire_snapshot() composing every live session''s bar with each leaf id stamped owner<US>item_id. This closes (i) global last-writer-wins clobber between two sessions and (ii) a departed session''s menus never leaving. menu_set requires an IDENTIFIED session (anonymous ownership refused, mirroring the callback path) and arms the session''s inbox writer + departure sink (ensure_writer). Bind HubMenuRegistry.drop_session into the SAME disconnect cascade that already drops callbacks + inbox (find it — grep drop_session / the departure wiring).'
+    - 'Z-SPEC TRIPWIRE (binding, per design §6 and repo policy): the design determined z-spec is NOT newly required PROVIDED the menu-event enqueue reuses the SAME live-session client-registry read CallbackRouter.route uses (check-live-then-enqueue-or-provider_gone), touching the same locks in the same order. IF you cannot order the enqueue that way — if it needs a NEW lock held across the inbox drop, or a new menu-registry<->inbox<->client-registry acquisition order — you have entered the concurrency class: STOP, tell the leader, and model M1 (never-deliver-to-departed) / M2 (at-most-once) / M3 (no-loss-on-reconnect-race) with a fidelity control before writing the racy code. Do not reason about a new lock ordering empirically.'
+    - 'TDD, this is a bug + protocol change: write the failing tests FIRST and state you verified fail-on-main. The crux gap-(b) regression (tests/domain/hub/test_hub_interaction_dispatch.py): a frameless agent menu click for a LIVE inbox session is DELIVERED (lux.menu event lands; recv returns it) — this FAILS on current main (dropped) and PASSES after. Plus: applet(listener) click still routes to the callback hold; a departed session''s click -> provider_gone, NOT delivered; Details still runs; malformed leaf id -> invalid_request, no crash. MenuAction round-trip with/without frame_id (build->to_wire->from_wire->compare); isinstance vs WireMenuEntry; id-separator rejection. Registry: two sessions don''t clobber; departed session''s menus leave; leaf ids owner-stamped. A surface/integration test: menu_set from one identified session then recv from it returns the lux.menu click (the demo-gate loop). Cover happy/invalid/boundary/missing-dependency (design §7.3). testCount must not decrease.'
+    - 'make check GREEN before EVERY commit: ruff check + ruff format --check, mypy --strict, pyright --strict, pytest, AND check-oo (ratchet: touched files no-regress + >=1 metric improves), check-coupling, suppressions. NO suppressions (no noqa/type:ignore/pylint-disable/xfail) beyond the pre-authorized enumerated set (PLR6301 Null Object/singledispatch/abstract-stub per PY-DP-9; PLC0415 lazy imgui import per PY-CS-10) — each cited. Do NOT hand-edit any .oo-baseline / .oo-coupling-baseline. After green: make update-oo AND the coupling bless if within-cap growth is legitimate, staging the baseline+audit files in the SAME commit. If the ratchet blocks, improve the touched module until it passes.'
+    - 'CHANGELOG.md under ## [Unreleased]: Fixed — agent menu_set items now work on click (frame_id binding + click delivery to the owning session via a reserved lux.menu recv event); one unified menu-dispatch path; session-keyed menu registry closes cross-session clobber and departed-session menu leak (ref DES-098 / bead lux-m3xr). Commit incrementally — one commit per logical step (failing tests; gap-a on-class round-trip; session-keyed registry; unified dispatch + delivery; recv docstring + CHANGELOG + baselines). Each commit passes make check; never >30 min uncommitted. Do NOT touch or stage .claude/agents/*.md (ethos-regenerated) or .punt-labs/vox/ config files. In your result: the unified-dispatch diff summary, the fail-first verification, the OO metric that improved, the z-spec determination outcome (reused the read, or tripped the wire and modeled), and the make check result.'
+budget:
+    rounds: 4
+    reflection_after_each: false
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    IMPLEMENTATION MISSION (ethos standard pipeline, implement phase) for bead
+    lux-m3xr (P0) — agent menu_set items are dead on click. The design
+    (DES-098 / docs/architecture/agent-menu-dispatch.md) is OPERATOR-RATIFIED
+    (2026-09-12): keep menu_set, unify dispatch, close BOTH gaps. The operator's
+    words on the fix quality: "I see zero incentive to half fix anything" and
+    "You should write code that is well factored OO and DRY." That is the bar.
+
+    Branch is fix/lux-m3xr-menu-dispatch (already carries the 2 design-doc
+    commits on top of origin/main). Commit your implementation onto it. The
+    LEADER owns push/PR/review/merge — you commit locally only; do NOT create
+    branches, push, or open PRs.
+
+    gvr worker (you authored the design; implement it — Python public-surface +
+    protocol/IPC judgment). rmh evaluator (Python implementation, Hettinger):
+    will confirm ONE dispatch path (no two menu-click families left), the wire
+    round-trip lives ON MenuAction, the registry is session-keyed with the two
+    latent bugs closed, the gap-(b) regression genuinely fails-on-main, the
+    z-spec tripwire was honored, and make check (incl the OO + coupling ratchets)
+    is green with a real improvement on touched files.
+
+    After you close, the leader runs local review (code-reviewer,
+    silent-failure-hunter, type-design-analyzer for the new Protocol/value
+    model, pr-test-analyzer) on the diff, then the live demo gate (make restart +
+    menu_set + click + recv on the running display), then the operator confirms
+    the pixels, then PR. Surface any genuine design question to the leader rather
+    than diverging.

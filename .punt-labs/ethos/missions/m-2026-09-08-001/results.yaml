@@ -1,0 +1,77 @@
+results:
+    - mission: m-2026-09-08-001
+      round: 1
+      created_at: "2026-09-08T04:48:01Z"
+      author: jms
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: docs/connection_lease_reaping.tex
+          added: 605
+          removed: 0
+        - path: docs/connection_lease_reaping_no_release_buggy.tex
+          added: 263
+          removed: 0
+        - path: docs/connection_lease_reaping_coverage.md
+          added: 92
+          removed: 0
+        - path: docs/README.md
+          added: 1
+          removed: 0
+      evidence:
+        - name: fuzz type-checks clean on both connection_lease_reaping.tex and the _no_release_buggy.tex variant
+          status: pass
+        - name: 'I1 (transport-gone eventually reaped): chain TransportDies;LeaseLapse;Reap confirmed reachable and non-vacuous — probcli goal FOUND, 8-step trace'
+          status: pass
+        - name: 'I2 (reap releases ownership, the damaging property): negation goal NOT found against the fixed spec (76,420 states, DEFAULT_SETSIZE 3) — FOUND (7-step trace) against the _buggy fidelity control'
+          status: pass
+        - name: 'I3 (at-most-one-live-owner-per-identity): negation goal NOT found against the fixed spec — FOUND (9-step trace) against the buggy control'
+          status: pass
+        - name: 'I4 (reconnect inherits nothing special, settled): verified structurally — Connect''s definition never reads owner or another connection''s identity, so no reachability check was needed or performed'
+          status: pass
+        - name: 'Deadlock-freedom: full -model_check over DEFAULT_SETSIZE 3 reports no deadlock, ALL OPERATIONS COVERED, all reachable states visited, for both the fixed spec and the buggy control'
+          status: pass
+        - name: 'Positive recovery witness: a live connection successfully re-claims a scene its dead same-identity predecessor used to own is reachable in the fixed spec (9-step trace) — I2/I3 hold because the recovery path works, not because the bad scenario is unreachable in the first place'
+          status: pass
+        - name: 'Coverage/partition audit derived: C1-C3 (connect/renew/no-preemption), KT1-KT3 (kill-transport-then-reap family), RB1/RD1/RA1 (reconnect before/during/after reap), MI1 (multiple identities), LR1 (lease-renewal-keeps-live), CL1-CL3 (Claim-path partitions) — all five named partitions the contract required are present'
+          status: pass
+      open_questions:
+        - 'Design gap surfaced to the leader (not silently resolved): HubClientRegistry''s lease sweep (named_sessions/live_sessions) is pull-based -- triggered only when some reader (introspection, menu composition, callback-hold check) calls it, with no background timer -- and it has zero reference to OwnerTracker, so today''s Reap-equivalent (the sweep, composed with HubDisplay.drop_connection) cannot call into ownership release even if someone wired it. Recommendation: change named_sessions to report which connection ids it just reaped (not just the survivors), and have HubDisplay -- the only object that already composes both HubClientRegistry and OwnerTracker -- release each reaped id''s owned scenes when it reads through the registry. This is a recommendation for the leader to ratify or amend before the implementation mission (rmh) is dispatched, per the mission contract''s instruction not to silently invent policy.'
+        - The model treats a connection's 'transport-gone' signal as inferred purely from lease lapse (no direct disconnect notification is modeled), because the actual MCP/REST/WS client-registry path has no such direct signal today -- unlike the Hub-Display SOCKET leg (SocketListener), which does get a real recv-failure signal and is already modeled separately in hub_display_reconciliation.tex for a different bug (DES-068 preemption). If the implementation adds an immediate disconnect hook for client-registry connections, the same Reap fix must apply on that path too, not only on the lazy lease-sweep path -- both compose through HubDisplay.drop_connection today, so wiring the fix there (per the recommendation above) covers both signals uniformly.
+      prose: |
+        Modeled the Hub client-registry lease-reap lifecycle and its (missing)
+        coupling to scene ownership as docs/connection_lease_reaping.tex, a flat
+        six-operation Z spec (Connect, Renew, TransportDies, LeaseLapse, Reap,
+        Claim) over three given sets (CONN/IDENT/SCENE), following the house
+        style of frame_expiry.tex and hub_display_reconciliation.tex.
+
+        Reap is the fix under test: it releases every scene the departing
+        connection owned in the same step it drops the connection from
+        `registered`. The committed fidelity control
+        (connection_lease_reaping_no_release_buggy.tex) changes only that one
+        schema to match the LITERAL current code -- HubDisplay.drop_connection's
+        own docstring says the departing connection's roots "stay owned by its
+        id," and HubClientRegistry.named_sessions's sweep never calls into
+        OwnerTracker at all. All four invariants (I1-I4) plus deadlock-freedom
+        model-check green on the fixed spec over DEFAULT_SETSIZE 3; the buggy
+        control reproduces the exact orphan-ownership defect (I2 and I3 both
+        FOUND) while leaving I1 untouched, confirming the fidelity check isolates
+        exactly the fix under test.
+
+        The coverage doc (connection_lease_reaping_coverage.md) derives 16 test
+        partitions across the six operations, explicitly naming the five
+        scenario classes the mission asked for by name (kill-transport-then-reap,
+        reconnect-before/during/after-reap, multiple identities,
+        lease-renewal-keeps-live) plus three Claim-path partitions that guard
+        against a fix that accidentally weakens the EXISTING correct
+        ownership-check behavior. Because no implementation exists yet, each
+        partition names an expected test location rather than an existing test --
+        this is the contract, not an audit.
+
+        One design gap surfaced during modeling and is flagged above rather than
+        silently resolved: the lease sweep is pull-based and structurally
+        disconnected from OwnerTracker, so the fix cannot simply "add a line to
+        Reap" -- there is no Reap step in the running code today, only a sweep
+        inside HubClientRegistry with no path to the owner table. A concrete
+        recommendation is given for the leader's review before the rmh
+        implementation mission dispatches.

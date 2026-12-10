@@ -1,0 +1,42 @@
+mission_id: m-2026-10-23-008
+status: closed
+type: implement
+created_at: "2026-10-23T02:15:59Z"
+updated_at: "2026-10-23T04:46:30Z"
+closed_at: "2026-10-23T04:46:30Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-10-23T02:15:59Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    files:
+        - .tmp/missions/review-r1-findings.md
+        - docs/WORKFLOW.md
+        - DESIGN.md
+write_set:
+    - src/punt_lux/
+    - tests/
+    - .oo-baseline.json
+    - .oo-audit.jsonl
+    - .oo-coupling-baseline.json
+    - .oo-coupling-audit.jsonl
+    - .tmp/missions/results-r1fix/
+success_criteria:
+    - 'FIX THE CODE FINDINGS in .tmp/missions/review-r1-findings.md on branch fix/lux-ghhf-details-frame-id, in /home/jfreeman/Coding/punt-labs/lux. Phase 1, now: SF-1, SF-2, INV-3, INV-4 (the bd child); SF-3, SF-5 and the DisplayLink-parts items (the listener and connection); SF-4, SF-4b, TD-9, TD-10 (the observed host); TD-2 through TD-CS and TD-SC (types). Phase 2, ONLY after the leader tells you the model mission has been accepted: INV-1 and INV-2 (callback register/detach become ClientLifecycle steps; revival marks the connection''s scenes), plus the missing tests the model''s coverage audit names (A9, K1, K2, P-2, and the callback and revival partitions). Do not start phase 2 before that message.'
+    - 'Each finding is fixed by giving the responsibility to the right object, never by renaming around a metric. Where a finding offers options (TD-3, TD-9, TD-SC), choose the one that best states the invariant, and say why in the commit message. If a finding is wrong on reading the code, do not fix it: report the exact finding, the specific reason, and file:line evidence.'
+    - 'Tests lead. A bug fix starts from a failing test that reproduces it: SF-1, SF-2, SF-3, SF-4, SF-5, INV-1, INV-2, INV-3 and INV-4 each get one. Every behaviour gets happy, invalid, boundary and missing-dependency coverage. The test count never drops. Commit one finding or one coherent group per commit, with explicit git add.'
+    - 'STANDING WORKER CONTRACT (docs/WORKFLOW.md Level 3 step 1), verbatim. Goal. Good SOLID object-oriented design, stated as responsibilities: which object owns what, who depends on what. The OO and coupling ratchet numbers are signals of that design, never targets. A change that moves a number without improving responsibilities (a grab-bag class, a bundle of collaborators handed out for callers to reach through, a second facade forwarding to the first) is rejected even when the gate goes green. Forbidden. Writing .oo-baseline.json, .oo-audit.jsonl, .oo-coupling-baseline.json, or .oo-coupling-audit.jsonl by any means other than make update-oo / make update-coupling. Running --rebaseline-files (a bless) at all; it is the leader''s act alone, under DES-096/097. Restoring any file from git (git show REV:path > path, checkout --, restore, reset, stash), rm, clean, or switching branches. Pushing, or touching a PR. Calling MCP tools. Piping a gate through head, tail, or grep. On any ratchet regression: stop. Do not extract a class to move the number, do not bless, do not commit. Report the design and the numbers to the leader, who decides. Evidence, not claims. Run make check with output saved to a file under .tmp/; cite the file and its final summary line. A commit is made only after that file shows exit 0. The evaluator and the leader re-run it; a report that disagrees with their run rejects the work.'
+    - 'RATCHET PROCEDURE: run make check BEFORE any make update-oo / update-coupling. When make check fails only on within-cap ratchet regressions caused by the design, stop before committing and report every metric movement exactly. The leader blesses; then you run update-*, re-run make check, and commit. Over-cap means stop and redesign. Also run make test-integration on every commit (saved under .tmp/); it must be fully green.'
+    - 'Do not touch docs/, DESIGN.md, CHANGELOG.md, .envrc, .claude/, .github/ or .punt-labs/; the leader and the model mission own those. RESULT: write .tmp/missions/results-r1fix/m-<id>.md and submit with ethos mission result. Include SHAs, the saved check file and summary line per commit, every appended audit line verbatim, and any finding you dismissed with evidence.'
+budget:
+    rounds: 3
+    reflection_after_each: false
+current_round: 2
+context: |
+    REVIEW-FIX MISSION for local review round 1 on the lux-ghhf / lux-xrli branch
+    (Clients-menu presence, DES-100 connection rung, DES-099 host rows). rmh fixes,
+    gvr evaluates. The leader audits the ratchet diff and runs make check and
+    make test-integration on every commit. The operator's bar is good SOLID OO with
+    metrics as signals; no hacks, no over-engineering.

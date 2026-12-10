@@ -1,0 +1,209 @@
+results:
+    - mission: m-2026-09-08-002
+      round: 1
+      created_at: "2026-09-08T05:27:47Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/domain/hub/owner_tracker.py
+          added: 21
+          removed: 23
+        - path: src/punt_lux/domain/hub/hub_clients.py
+          added: 28
+          removed: 29
+        - path: src/punt_lux/domain/hub/hub_display.py
+          added: 23
+          removed: 25
+        - path: tests/domain/test_owner_tracker.py
+          added: 132
+          removed: 0
+        - path: tests/domain/test_hub_clients.py
+          added: 36
+          removed: 0
+        - path: tests/domain/test_hub_display_ownership.py
+          added: 195
+          removed: 0
+        - path: .oo-baseline.json
+          added: 9
+          removed: 9
+        - path: .oo-audit.jsonl
+          added: 2
+          removed: 0
+        - path: CHANGELOG.md
+          added: 16
+          removed: 0
+      evidence:
+        - name: fail-first reconnect-shadowing reproduction
+          status: pass
+        - name: make check (full gate, all commits)
+          status: pass
+        - name: OO baseline re-splice (make update-oo, every metric improved)
+          status: pass
+        - name: five named partition classes covered (KT1, RB1, RA1, MI1, LR1)
+          status: pass
+      prose: |
+        ## Where the fix is wired
+
+        - src/punt_lux/domain/hub/owner_tracker.py:51 -- release_all(connection_id):
+          discards every (scene, element) key the connection owns; no-op if it owns
+          nothing (KT3).
+        - src/punt_lux/domain/hub/owner_tracker.py:56 -- release_departed(connection_ids):
+          applies release_all to a batch of ids in one step -- this is what lets
+          HubDisplay._reap_and_release be a one-line delegation with no loop of its
+          own (moved the iteration onto the class that owns _owners, per PY-OO-5).
+        - src/punt_lux/domain/hub/hub_clients.py:196-207 -- named_sessions() now
+          delegates its sweep to a new private _sweep_locked().
+        - src/punt_lux/domain/hub/hub_clients.py:209-215 (_sweep_locked) -- the
+          sweep, refactored to return the reaped ids (self._sessions.keys() -
+          live.keys()), not the survivors.
+        - src/punt_lux/domain/hub/hub_clients.py:201-203 -- reap(): the public,
+          lock-acquiring entry point onto _sweep_locked(), so a caller that needs to
+          react to a departure (not just read the live set) has a primitive for it.
+        - src/punt_lux/domain/hub/hub_display.py:427-428 (inside apply) and
+          hub_display.py:466-467 (_reap_and_release) -- the fix point:
+          self._owners.release_departed(self._clients.reap()).
+
+        ## How the write path guarantees ordering
+
+        HubDisplay.apply()'s body runs, inside one StoreLock write critical
+        section: self._reap_and_release() first, unconditionally, then the match
+        on AddElement/SetProperty/RemoveElement that dispatches to
+        self._owners.require_ownership(...) for the latter two. Because both the
+        sweep-and-release and the ownership check share the same write lock, there
+        is no window in which a concurrent write could interleave between them --
+        the reap-then-check ordering is structural, not a race that happens to
+        usually resolve correctly. drop_connection (the ordinary in-session
+        return) is untouched: it still only drops the client registration and
+        leaves scenes standing -- only a lease that has actually lapsed is
+        released, via _reap_and_release.
+
+        ## Fail-first evidence (reconnect-shadowing regression)
+
+        Verified by temporarily stubbing HubDisplay._reap_and_release to `return`
+        immediately (a no-op, never committed) and running the reap/reconnect
+        tests. Three tests failed against the stub:
+        test_reap_of_a_dead_connection_releases_its_scenes,
+        test_a_reconnect_after_reap_claims_the_released_scene, and
+        test_reaping_one_identitys_connection_never_blocks_an_unrelated_identity.
+        The reconnect-shadowing test failed with `HubOwnershipError` raised and
+        never cleared -- exactly "successor is shadowed by its dead predecessor
+        forever," the defect the bead reports. Restoring the real
+        _reap_and_release body and re-running made all three (and the full suite)
+        pass again.
+
+        ## Partition coverage
+
+        - KT1 (kill-transport-then-reap):
+          test_hub_display_ownership.py::test_reap_of_a_dead_connection_releases_its_scenes
+        - KT3 (reap an ownerless connection is a vacuous no-op):
+          test_owner_tracker.py::test_release_all_is_a_noop_for_a_connection_that_owns_nothing
+        - RB1 (reconnect-before-reap, still blocked):
+          test_hub_display_ownership.py::test_a_reconnect_before_reap_is_blocked_from_the_predecessors_scene
+        - RA1 (reconnect-after-reap) + the fail-first shadowing regression:
+          test_hub_display_ownership.py::test_a_reconnect_after_reap_claims_the_released_scene
+        - MI1 (multiple identities):
+          test_hub_display_ownership.py::test_reaping_one_identitys_connection_never_blocks_an_unrelated_identity
+        - LR1 (lease-renewal-keeps-live):
+          test_hub_display_ownership.py::test_continuous_renewal_keeps_ownership_through_repeated_reap_triggers
+          (ownership-level) and
+          test_hub_clients.py::test_continuous_renewal_prevents_lease_lapse
+          (registry-level)
+        - reap() returns reaped ids, not survivors:
+          test_hub_clients.py::test_reap_returns_the_ids_it_swept_not_the_survivors,
+          test_reap_is_empty_when_nothing_has_lapsed
+        - CL1/CL2/CL3 (require_ownership's existing not-owner/owner/unowned
+          behavior, unweakened by the fix): test_owner_tracker.py's
+          test_require_ownership_passes_silently_for_the_owner,
+          test_require_ownership_raises_for_a_different_live_owner,
+          test_require_ownership_passes_silently_for_an_unrecorded_element
+        - release_all/release_departed mechanics (record/discard/keys_for
+          roundtrip, cross-connection isolation, post-release unblocking): the
+          remaining test_owner_tracker.py tests
+
+        All integration tests (test_hub_display_ownership.py, test_hub_clients.py)
+        run against the real HubDisplay, HubClientRegistry, and OwnerTracker -- no
+        stubs or mocks.
+
+        ## RECONNECT INHERITS NOTHING (I4)
+
+        No test or code path transfers, preempts, or reassigns a predecessor's
+        ownership to a reconnecting connection. HubClientRegistry.record/
+        identify_client never reads OwnerTracker. RA1's test proves the positive
+        outcome comes from the ordinary require_ownership-gated write succeeding
+        against a now-unowned scene, not from any special-cased reconnect
+        transfer.
+
+        ## OO/coupling baseline re-splice
+
+        hub_clients.py, hub_display.py, and owner_tracker.py all show every
+        tracked metric IMPROVED against baseline (no ties, no regressions) after
+        make update-oo:
+          hub_clients.py    avg_params 1.15->1.00, avg_complexity 1.38->1.33, module_size 191->190
+          hub_display.py    avg_params 1.03->1.00, avg_complexity 1.24->1.23, module_size 385->383
+          owner_tracker.py  avg_params 1.83->1.62, max_complexity 3->2, module_size 51->50
+
+        Line/complexity growth from the new methods was offset by real
+        simplifications, not padding: OwnerTracker.keys_for rewritten with
+        filter(methodcaller(...)) instead of a filtered generator expression
+        (drops one AST branch, matches the filter(lambda kv: ..., ...) idiom
+        HubClientRegistry's own sweep already uses); HubDisplay._reap_and_release
+        moved its iteration onto OwnerTracker.release_departed (behavior with the
+        data it operates on) instead of looping in the facade; several verbose
+        docstrings across the three files were tightened to their essential "why"
+        with no invariant, rationale, or contract statement dropped.
+        check-coupling reported "No Python files touched -- trivial pass", so
+        .oo-coupling-baseline.json needed no re-splice.
+
+        ## make check result
+
+        Green after every commit: check-oo, check-coupling, check-suppressions
+        (118 -> 118, unchanged), ruff check, ruff format --check,
+        markdownlint-cli2, check-skill-permissions, check-plugin-surface,
+        mypy --strict (1030 files, 0 errors), pyright (0 errors, 4 pre-existing
+        unrelated imgui_bundle warnings), and the full pytest suite (4730 passed,
+        179 deselected -- the deselected tests are the integration/e2e/slow tiers
+        excluded from the default make test marker filter, unaffected by this
+        change).
+
+        ## Commits (branch design/lux-d84d-reaping-model)
+
+        1. 9ebde9ef -- fix(hub): add reap-and-release primitives to the client
+           and owner registries (owner_tracker.py, hub_clients.py, and their unit
+           tests)
+        2. 6032ca02 -- fix(hub): reap-and-release before evaluating ownership in
+           HubDisplay.apply (hub_display.py and its integration tests)
+        3. 5954d89e -- chore(oo): re-splice OO baseline for the reap-and-release
+           touched files (.oo-baseline.json, .oo-audit.jsonl)
+        4. ae86625a -- docs: add CHANGELOG entry for the connection-lease
+           reap-and-release fix (CHANGELOG.md)
+
+        .claude/agents/*.md was never touched or staged, per the mission's
+        instruction.
+
+        ## For the leader's run-and-prove
+
+        The release is pull-based (per the leader's ruling): it fires on the next
+        ownership-gated write (apply's AddElement/SetProperty/RemoveElement path,
+        reached in production via the show/update/clear MCP tools), not the
+        instant a lease lapses. The demo script should include a write from the
+        live/reconnecting side (its own re-show, or a benign write to any scene)
+        before asserting via list_scenes/inspect_scene/scene_owners that the
+        departed connection's scenes are released.
+    - mission: m-2026-09-08-002
+      round: 3
+      created_at: "2026-09-10T06:13:32Z"
+      author: rmh
+      verdict: pass
+      confidence: 1
+      files_changed: []
+      evidence:
+        - name: lux-d84d lease-reaping work shipped and merged in PR
+          status: pass
+        - name: main check-oo green post-merge (residual self-healed)
+          status: pass
+      prose: |
+        Stale-open mission cleanup. The lease-reaping / dead-connection work this
+        mission covered (lux-d84d) was completed, reviewed, ProB-verified
+        (connection_lease_reaping.tex), and merged to main in PR #459. Closing the
+        mission bookkeeping after the fact; no further work outstanding.

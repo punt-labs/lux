@@ -1,0 +1,149 @@
+results:
+    - mission: m-2026-10-23-019
+      round: 1
+      created_at: "2026-10-23T20:11:44Z"
+      author: jms
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: docs/listener_lifecycle.tex
+          added: 749
+          removed: 0
+        - path: docs/listener_lifecycle_current_buggy.tex
+          added: 341
+          removed: 0
+        - path: docs/listener_lifecycle_gate_only_buggy.tex
+          added: 344
+          removed: 0
+        - path: docs/listener_lifecycle_coverage.md
+          added: 131
+          removed: 0
+      evidence:
+        - name: 'fuzz docs/listener_lifecycle.tex and both controls: clean, no output'
+          status: pass
+        - name: 'probcli listener_lifecycle.tex -model_check -coverage (DEFAULT_SETSIZE 2, MAX_OPERATIONS 200): 7531 states, 32267 transitions, no counter example, 0 deadlocked, 17/17 operations covered'
+          status: pass
+        - name: 'same at maxGen 4, maxBuf 2 (scratch copy): 52322 states, no counter example'
+          status: pass
+        - name: 'fixed spec, -goal negations of L1, L2, L3, L4: each not found'
+          status: pass
+        - name: '_current_buggy: L1, L2, L3, L4 negations each FOUND (R3-1 and SF3-2 traces)'
+          status: pass
+        - name: '_gate_only_buggy: L1 and L2 FOUND, L3 and L4 not found (the flag-test fix is insufficient)'
+          status: pass
+        - name: 'markdownlint-cli2 docs/listener_lifecycle_coverage.md: 0 issues'
+          status: pass
+        - name: z-spec MCP tools declined (z-spec not enabled in this repo); CLIs fuzz and probcli run directly
+          status: pass
+      open_questions:
+        - DES-090 and DES-098 are cited from heading knowledge, not re-read in full; the leader should verify those two citations.
+        - Event queue and interaction handler are link-level and outside L1; if stale events must be dropped, the model needs a compare-and-put variant.
+        - The state lock for compare-and-close must not be DisplayConnection._lock (held across sendall); locks are argued in prose, not stepped in the model.
+        - 'Third defect found: L4, start() over an unjoined reader on an open socket gives two readers on one generation.'
+      prose: |
+        Full narrative, design rationale, command log and the test-partition table are in
+        .tmp/missions/results-listener-model/m-2026-10-23-019.md and
+        docs/listener_lifecycle_coverage.md. Commit 0554e017.
+
+        Fixed design, by responsibility: the dial owns the socket's lifetime, so a per-dial
+        generation owns the socket, its reply sink and its reader. Routing is keyed by
+        generation (a late put into a retired sink is dropped); a reader's broken-stream
+        report is an atomic close-if-current on its own generation; the stopping flag
+        silences but does not protect; abandoning a reader retires its socket first. The
+        reviewers' proposed fix (test the stopping flag before acting) is modelled as the
+        gate-only control and still violates L1 and L2.
+    - mission: m-2026-10-23-019
+      round: 2
+      created_at: "2026-10-23T20:54:52Z"
+      author: jms
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: docs/listener_lifecycle.tex
+          added: 575
+          removed: 301
+        - path: docs/listener_lifecycle_current_buggy.tex
+          added: 230
+          removed: 101
+        - path: docs/listener_lifecycle_gate_only_buggy.tex
+          added: 224
+          removed: 81
+        - path: docs/listener_lifecycle_production_buggy.tex
+          added: 466
+          removed: 0
+        - path: docs/listener_lifecycle_stale_reply_buggy.tex
+          added: 474
+          removed: 0
+        - path: docs/listener_lifecycle_coverage.md
+          added: 121
+          removed: 64
+      evidence:
+        - name: 'fuzz on the fixed spec and all four controls (run from docs/): clean, exit 0'
+          status: pass
+        - name: 'probcli listener_lifecycle.tex -model_check -coverage (deadlock detection on, DEFAULT_SETSIZE 2, MAX_OPERATIONS 200): 66200 states, 233638 transitions, no counter example, deadlocked:0, UNCOVERED_OPERATIONS (0), 18 operations'
+          status: pass
+        - name: 'fixed spec, negations of L1 (and L1q, L1w), L2, L3, L4a, L4b, L5, L6: each not found over all 66200 states'
+          status: pass
+        - name: '_current_buggy: L1, L1q, L1w, L2, L3, L4a, L4b, L5, L6 each FOUND'
+          status: pass
+        - name: '_production_buggy: L1, L1q, L1w, L2, L3, L4b, L5, L6 FOUND; L4a not found (170605 states): the L4a two-readers path is a public-API defect only'
+          status: pass
+        - name: '_gate_only_buggy: L1, L1q, L1w, L2, L4a, L5, L6 FOUND; L3 and L4b not found (281329 states)'
+          status: pass
+        - name: '_stale_reply_buggy: L6 FOUND, L1 to L5 not found (110012 states)'
+          status: pass
+        - name: 'reachability on the fixed spec: afterStop(ta)=1, abandoned reader with running successor, qrep /= {}, broken /= {}, cstate = cwait, timeout then redial then second request: each FOUND'
+          status: pass
+        - name: 'every control: UNCOVERED_OPERATIONS (0) under -coverage (403014, 170605, 281329, 110012 states)'
+          status: pass
+        - name: 'pdflatex builds all five files; markdownlint-cli2 on the coverage note: 0 issues'
+          status: pass
+      open_questions:
+        - 'F7 ruling needs a decision from the leader: the only wire-compatible, sound fix I found is that a request timeout retires its generation (a redial and a manifest repaint per timeout). Today a timeout returns None and the link carries on. In-order FIFO matching is unsound (the protocol does not promise one reply per request, in order); discarding the sink before the send does not stop a late arrival. Correlation ids on the wire would avoid the cost and are the alternative.'
+        - The model has one caller; the request lock (one in flight per link) is the guard that keeps it one, and the lock graph (request lock, then state lock, then a queue lock, with _lock a leaf) is argued, not stepped. Waiter promptness (F6) is a liveness property the safety model does not check; it is Decision 6 and coverage row T2.
+        - Three-reader-slot check (92327 states) was the evaluator's, on the round-1 revision; I did not repeat it on this one.
+        - DES-090 and DES-098 citations from round 1 are still unverified by me.
+      prose: |
+        All nine findings are addressed in the model and the coverage note (commit e3cfe702).
+
+        F1: FeedCurrent in _current_buggy (reader reads the socket held now, through require()); new
+        _production_buggy (close needs no running reader; start needs no live thread on the current
+        generation). The production control finds L1, L2, L3, L4b, L5, L6 and not L4a, so my round-1
+        "third defect" is a public-API defect; the production route to two readers on a socket is
+        FeedCurrent, now L4b. Fixed spec states it as Decision 8 (reader holds its generation's socket,
+        never reads through require()); the fixed Feed guard is its abstraction.
+        F2: the gate-only control no longer carries the fixed design's fourth StartListener guard. Now L4a
+        is violated there and the text says the flag does nothing for it; L3 and L4b hold; L1, L2, L5, L6
+        fail. It also gets the production Close guard so the permission race is the only route.
+        F3: leak is gone. afterStop is a per-reader step counter set to 0 at StopTimeout, incremented by
+        every route or report by a reader in lstop; L3 is afterStop <= 1. The permitted step is reachable
+        (Dial; StartListener; CheckPermit; StopTimeout; BrokenOwn gives afterStop = 1).
+        F4: ConsumeAny in the controls; crossGen and crossReq history flags; L5 (no caller consumes a
+        reply of another generation) and L6 (nor the reply to an earlier request). L5 is by construction
+        in the fixed design and the text says so.
+        F5: Request is Send then Await; Send records the generation (rgen); Await waits on that
+        generation's sink and AwaitFail fails the wait if it is no longer live. Decision 4. A redial between
+        send and wait is the shortest L1w trace on every control and unreachable on the fixed spec.
+        F6: stated as Decision 6 and coverage row T2 (promptness is a liveness property); the safe half is
+        checked (a waiter can exist only on the live generation; Close, BrokenOwn, TimeoutRetire fail it).
+        F7: modelled with request numbers; a stale reply in its own generation is reachable in
+        _stale_reply_buggy (L6). Fix chosen by responsibility: TimeoutRetire, a timeout ends the generation,
+        because the generation owns the alignment of its stream and the code already ends a generation on a
+        malformed frame for the same reason; plus a request lock (one request in flight per link). Needs no
+        wire change and no assumption about the display. Cost stated above for the leader.
+        F8: lock-graph prose corrected: the state lock to queue lock edge exists when discarding a sink wakes
+        waiters; the graph is acyclic under the order request lock, state lock, queue lock, with _lock a leaf,
+        and the reasons are listed. The request lock edges are added.
+        F9: Decision 7 in the spec and coverage row T5: closing a generation does not drain the link-level
+        event queue (InboundRouter.reset drains reply sinks only); queued and straggler events are treated
+        alike; handlers may run on two threads out of order. test_reset_discards_events_queued_before_it
+        asserts the opposite and is flagged for rewrite.
+
+        Coverage note: rows T1 to T5 and F7 added, R5 and R6 re-derived after the L3 rewrite, production-path
+        and public-API traces labelled, full verification record and trace table included.
+
+        Process notes: the five .tex files were generated from one block library under .tmp/ll_gen/ so the
+        controls differ from the fixed spec only where stated; the generator is scratch and not committed.
+        Parallel probcli runs on one spec collide on the .fuzz file; four runs failed with "no schema"
+        and were re-run sequentially. A first-run frame-condition clash is the reason -coverage is read on
+        every spec.

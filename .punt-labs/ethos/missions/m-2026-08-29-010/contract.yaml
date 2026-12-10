@@ -1,0 +1,92 @@
+mission_id: m-2026-08-29-010
+status: closed
+type: implement
+created_at: "2026-08-29T13:40:11Z"
+updated_at: "2026-08-29T15:21:57Z"
+closed_at: "2026-08-29T15:21:57Z"
+leader: claude
+worker: gvr
+evaluator:
+    handle: rmh
+    pinned_at: "2026-08-29T13:40:11Z"
+    hash: ce25552ff8f9cc830b20737e7d58960df76381abfa8ea1cf5c312a1074d32001
+inputs:
+    ticket: lux-mxvy.8
+write_set:
+    - src/punt_lux/display/replica/frame.py
+    - src/punt_lux/display/replica/frame_book.py
+    - src/punt_lux/display/replica/scene_replica.py
+    - src/punt_lux/display/frame_commands.py
+    - src/punt_lux/display/render_loop.py
+    - src/punt_lux/display/dock_bar.py
+    - src/punt_lux/display/menus/projections.py
+    - src/punt_lux/display/menus/own_menus.py
+    - src/punt_lux/display/hub_reconciliation.py
+    - src/punt_lux/domain/hub/hub_interaction_dispatch.py
+    - src/punt_lux/display/replica/frame_visibility.py
+    - src/punt_lux/display/menus/windows_menu.py
+    - src/punt_lux/display/replica/stale_ids.py
+    - src/punt_lux/display/replica/focus_request.py
+    - tests/display/replica/test_stale_ids.py
+    - tests/display/replica/test_focus_request.py
+    - tests/display/test_query_dispatcher.py
+    - .oo-baseline.json
+    - src/punt_lux/domain/hub/frame_lifecycle.py
+    - src/punt_lux/domain/hub/hub_display.py
+    - docs/frame_expiry.tex
+    - docs/frame_expiry_coverage.md
+    - tests/domain/test_hub_display_frames.py
+    - tests/domain/test_hub_display_quarantine.py
+    - tests/domain/test_hub_display_ttl.py
+    - tests/e2e/test_ttl_expiry_display.py
+    - tests/operations/test_scene_operations.py
+    - .oo-audit.jsonl
+    - src/punt_lux/display/replica/__init__.py
+    - src/punt_lux/display/dock_pill.py
+    - src/punt_lux/display/replica/menu_replica.py
+    - src/punt_lux/display/query_dispatcher.py
+    - README.md
+    - tests/display/replica/test_scene_replica.py
+    - tests/test_dock_bar.py
+    - tests/menu_doubles.py
+    - tests/test_menu_projections.py
+    - tests/display/replica/test_menu_replica.py
+    - tests/display/test_menu_inventory.py
+    - tests/display/test_scene_inspection.py
+    - tests/display/replica/test_frame_book.py
+    - tests/display/test_frame_commands.py
+    - tests/display/test_render_loop.py
+    - tests/display/test_hub_reconciliation.py
+    - tests/domain/test_hub_interaction_dispatch.py
+    - tests/test_display_partition.py
+    - DESIGN.md
+    - docs/architecture/workspace-model.tex
+    - docs/architecture/target/target.md
+    - CHANGELOG.md
+success_criteria:
+    - 'Frame.minimized: bool replaced by a three-valued visibility (is_on_screen/is_docked/is_closed predicates, minimize()/close()/restore() mutators) -- the boolean and its setter deleted, not aliased'
+    - 'close_frame splits into close (visibility-only: sets CLOSED, does not touch scenes/widget-state/active-tab/cascade-index, does not call forget_scene or _notify_stale) and dispose_frame (today''s full behavior: pop frame, forget every scene, discard widget state, notify stale ids) -- exactly one of the six original call sites (the frame''s X button) uses close; the other five use dispose_frame'
+    - upsert_scene_in_frame's is_new branch no longer sets frame.minimized=False or requests focus; a newly-created frame is born OPEN via one assignment in FrameBook.ensure and nothing else
+    - 'F2: a new scene arriving in a frame takes the active tab only when the frame has no active tab yet (its first scene) -- otherwise it joins the tab strip and the current selection stays put'
+    - raise_frame (FrameCommands.raise_it) works identically on OPEN, MINIMIZED, and CLOSED frames -- restores visibility to OPEN and requests focus in all three cases, per the design's SS6 table
+    - Closing must not discard widget state (scroll/selection/in-progress text survive a close, same as they survive a minimize today) and must drain the Display's own queued interactions for that frame's elements (a button in a just-closed window must not fire afterward) without notifying the Hub of anything
+    - 'F4: the Hub-side frame_close wire event and its HubInteractionDispatch handler branch are retired entirely (closing is Display-owned, tells the Hub nothing); FrameLifecycle.remove_frame stays for the TTL sweep only'
+    - 'F3: the Windows menu gains a list of closed frames, one entry per frame, each restoring it via raise_frame''s logic; Expand All restores both docked and closed frames; the dock bar continues to show only minimized (not closed) frames'
+    - 'The husk rule survives: a frame whose last scene is disposed (empty push, manifest purge, TTL) is disposed regardless of its visibility -- a closed frame is not a leak'
+    - All partitions in docs/frame_visibility_lifecycle_coverage.md marked COVERED/REPLACE/RETARGET/GAP are addressed in the corresponding test file; tests assert the modelled properties by name, especially the F1 composite (close, then raise, then confirm the frame is on screen) which fails if either half of the fix ships alone
+    - make check green (including check-oo -- no regression, at least one metric improved) before every commit
+    - Commit incrementally -- one commit per logical step, each passing make check, never more than 30 minutes of uncommitted changes
+    - DESIGN.md gets a new ADR recording this decision (superseding DES-025 and DES-060, amending DES-063 with the raise-works-on-closed guarantee); docs/architecture/workspace-model.tex gets FrameVis extended with fvClosed and CloseFrame becoming a visibility transition; docs/architecture/target/target.md gets the Display-local/replicated visibility split noted beside the WidgetStateStore paragraph; CHANGELOG.md entry
+    - No migration/compat/shim/dual-path code -- the minimized boolean and its callers change together in one commit series, no alias, no feature flag
+budget:
+    rounds: 5
+    reflection_after_each: true
+current_round: 4
+context: |-
+    lux-mxvy.8 (R8) implementation. Follow docs/design-des065-visibility.md (committed on this branch, fix/des065-visibility-decouple) EXACTLY -- it is the ratified, ProB-model-checked design, not a suggestion. Read it in full first, plus the z-spec docs/frame-visibility-lifecycle.tex (the invariants your code must uphold) and docs/frame_visibility_lifecycle_coverage.md (the test plan -- every partition marked COVERED/REPLACE/RETARGET/GAP is a concrete instruction for what to change or add in that test file).
+
+    Operator has ratified all open items from the design: (1) the write-set includes src/punt_lux/domain/hub/hub_interaction_dispatch.py (F4 -- the Hub must stop deleting scenes when the user closes a frame; retire the frame_close wire event and its handler branch entirely; FrameLifecycle.remove_frame stays for the TTL sweep only); (2) F3's reopen affordance (Windows menu gains a closed-frames list, Expand All covers closed frames) is in scope, required to avoid a regression for clients with no menu entry; (3) the tab-close bug (dismiss_framed_scene same defect one level down) is explicitly OUT of scope, filed separately as lux-ksdw -- do not touch dismiss_framed_scene's forget_scene call.
+
+    The one rule the whole design rests on: a content event never writes visibility; a visibility event never writes content. Frame.minimized: bool becomes a three-valued visibility (OPEN/MINIMIZED/CLOSED). A closed frame stays in FrameBook with its scenes, widget state, active tab, and cascade index -- nothing about it is destroyed, it is simply not painted. close_frame splits into close (visibility-only) and dispose_frame (today's full-forget behavior, used by every other call site). Strip frame.minimized=False and request_focus from upsert_scene_in_frame's is_new branch entirely -- a frame is born OPEN (one assignment in FrameBook.ensure) but never takes focus, never opens the window, never disturbs another frame's visibility (criterion 2, already resolved in the design, not open for reinterpretation). raise_frame's logic is unchanged and must work identically for minimized and closed frames -- this is the load-bearing confirmation the whole fix depends on (vox's own vox-640w fix depends on this working).
+
+    If you find the design is wrong on a point of fact once you're in the code, submit an escalate result explaining exactly where and why, rather than silently deviating. No migration/compat/shim/dual-path code -- the boolean is replaced and its callers change with it in one commit series, not aliased.

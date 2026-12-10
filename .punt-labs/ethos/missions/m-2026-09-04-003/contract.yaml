@@ -1,0 +1,60 @@
+mission_id: m-2026-09-04-003
+status: closed
+type: implement
+created_at: "2026-09-04T13:38:37Z"
+updated_at: "2026-09-04T14:07:11Z"
+closed_at: "2026-09-04T14:07:11Z"
+leader: claude
+worker: djb
+evaluator:
+    handle: rmh
+    pinned_at: "2026-09-04T13:38:37Z"
+    hash: 136239bc638e8bac4acb8bc9ce38b35b457b525291976893ac067f0d29f71d0b
+inputs:
+    files:
+        - docs/architecture/target/addressing.md
+        - docs/architecture/target/target.md
+        - docs/architecture/target/topology.md
+        - DESIGN.md
+        - src/punt_lux/display/socket_server.py
+        - src/punt_lux/domain/hub/connection_identity.py
+        - src/punt_lux/domain/hub/clients.py
+        - src/punt_lux/domain/hub/display_link.py
+write_set:
+    - docs/architecture/target/
+    - docs/README.md
+    - DESIGN.md
+    - .tmp/missions/results/
+success_criteria:
+    - 'Produce a REAL, ratified-target-quality design document — docs/architecture/target/cross-host-transport.md, a sibling to addressing.md/topology.md/ui-model.md — for the CROSS-HOST Hub<->Display transport and trust model. Operator ruling (2026-09-04): a single Display aggregates Hubs across MULTIPLE MACHINES; this is in scope now. Today''s Hub<->Display leg is an AF_UNIX domain socket (display/socket_server.py, mode 0700) that transport_policy.py deliberately refuses to bind off-loopback — that same-user-localhost OS-level trust model is exactly what cross-host must safely replace/augment. Also add a numbered DESIGN.md ADR.'
+    - 'MEET the interface addressing.md''s ''Dependencies on the cross-host transport layer'' section defines — read it and satisfy every point: (1) the transport MUST authenticate a connecting Hub and deliver its VERIFIED HubId to the Display before any scene/menu/content is accepted; (2) once delivered, the addressing layer TRUSTS HubId as an authenticated identity; (3) a Hub''s HubId MUST be stable across reconnects; (4) the transport owns endpoint/address resolution and connection initiation; (5) hub_id frame ordering on the wire. Your design is the authority for HOW these hold; do not redefine the addressing model (rungs/LuxAddress/AddressBook) — that is gvr''s doc and is settled.'
+    - 'RESOLVE the trust fork gvr deferred to you (stated in addressing.md''s dependencies section): does HubId.hostname stay a TRANSPORT-VERIFIED network name (option a — the transport cryptographically attests the Hub really is at that hostname, keeping HubId exactly as addressing.md specifies), or does hostname become a COSMETIC label beside a separate opaque transport-assigned uniqueness key (option b — a narrower, more defensive trust claim, needing a third HubId field)? Pick one, justify it as a security decision (correctness/attack-surface, not convenience), and state the consequence for addressing.md''s HubId type. This is YOURS to decide — do NOT punt it back to the leader/operator unless both options fail a hard security requirement.'
+    - 'Specify the TRANSPORT concretely: what network transport carries the Hub<->Display leg cross-host (and how the existing local AF_UNIX fast-path coexists — a Display should still serve same-host Hubs over the Unix socket AND remote Hubs over the network, or a single unified transport; you decide and justify). Address: who initiates the connection and how the endpoint (host:port or equivalent) is known/configured (keep discovery PRAGMATIC per the operator — no heavyweight registry unless a hard requirement forces it); connection lifecycle (connect/reconnect/disconnect) mapping onto the existing fd-scoped ownership/preemption machinery addressing.md relies on.'
+    - 'Specify the AUTHENTICATION / TRUST model as the core security contribution: how a Display authenticates a remote Hub across machines when it can no longer rely on same-user-localhost OS trust. Evaluate concrete mechanisms (e.g. mutual TLS with a shared CA, a pre-shared/derived token, leveraging the org''s existing ethos/GPG identity infrastructure) — state a RECOMMENDATION with rejected alternatives and the threat model (what an attacker on the network can and cannot do; how a malicious/spoofed Hub is prevented from injecting or reading another Hub''s or user''s content). Reconcile with DES-086 (scene inspection is a per-connection security boundary) — cross-host must not weaken it.'
+    - 'State the transport/trust INVARIANTS precisely and say which, if any, are z-spec candidates. A cross-host connection + auth handshake + reconnect/preemption interleaving across multiple remote Hubs is plausibly a stateful-protocol/interleaving concern per WORKFLOW.md''s z-spec trigger list — assess honestly: if the auth/connection lifecycle has a safety invariant of the form ''no content accepted before verified'' or ''at most one live connection per HubId'' with a real interleaving, mark it z-spec-REQUIRED for the implementation phase (do not model it now; flag it).'
+    - 'Map to implementation beads: list (do NOT create) the net-new beads the transport/trust design requires (network transport, auth handshake, endpoint config, threat-model tests, etc.), and note their dependency ordering against addressing.md''s net-new beads (esp. that the hub_id wire field + Hub-identity bead are shared touchpoints, and the vox/z-spec cross-repo wire coordination).'
+    - 'Docs-only design mission: markdownlint clean, incremental commits (one per section), each leaving the doc self-consistent. Align to target.md on any conflict. Include a threat-model table and a transport-options comparison table. Cross-link addressing.md <-> cross-host-transport.md so the two compose without overlap or contradiction; add the new doc to docs/README.md and docs/architecture/target/README.md indices.'
+budget:
+    rounds: 4
+    reflection_after_each: false
+current_round: 2
+context: |
+    COMPANION DESIGN MISSION (ethos flow) to the addressing design (gvr,
+    m-2026-09-04-001, on branch design/addressing-model — read its committed
+    docs/architecture/target/addressing.md + the DES-089 ADR first; they are the
+    settled identity model your transport/trust design serves). The operator ruled
+    cross-host multi-Hub IN SCOPE and wants the whole thing designed ONCE, right,
+    before any code. You (djb) own the security/transport-boundary half: how a
+    single user's Display safely aggregates Hubs running on OTHER machines, which
+    today's AF_UNIX-localhost-trust transport cannot do.
+
+    Work on branch design/addressing-model (same branch as the addressing doc, so
+    the two docs land together) — coordinate commits so you do not edit the same
+    lines as any other worker; you are the only worker on it now. DO NOT redesign
+    the addressing model; satisfy its stated interface. This is a security design
+    first — correctness and attack surface are non-negotiable; simplicity reduces
+    attack surface (your own discipline). Surface any genuine fork the operator's
+    requirement does NOT determine by DECIDING it yourself with a justified default
+    and stating it — do not hand the operator a security quiz; only escalate to the
+    leader if two options both fail a hard requirement. Docs-only; the design goes
+    into docs/, no code.

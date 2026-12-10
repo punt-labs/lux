@@ -1,0 +1,97 @@
+results:
+    - mission: m-2026-10-23-012
+      round: 1
+      created_at: "2026-10-23T05:25:15Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .oo-audit.jsonl
+          added: 4
+          removed: 0
+        - path: .oo-baseline.json
+          added: 38
+          removed: 25
+        - path: .oo-coupling-audit.jsonl
+          added: 3
+          removed: 0
+        - path: .oo-coupling-baseline.json
+          added: 23
+          removed: 16
+        - path: src/punt_lux/applets/applet_board.py
+          added: 14
+          removed: 8
+        - path: src/punt_lux/applets/beads_service.py
+          added: 12
+          removed: 26
+        - path: src/punt_lux/applets/board_channel.py
+          added: 6
+          removed: 11
+        - path: src/punt_lux/applets/board_load.py
+          added: 0
+          removed: 11
+        - path: src/punt_lux/applets/board_work.py
+          added: 4
+          removed: 2
+        - path: src/punt_lux/applets/leg.py
+          added: 2
+          removed: 4
+        - path: src/punt_lux/applets/menu_entry.py
+          added: 34
+          removed: 0
+        - path: src/punt_lux/applets/service.py
+          added: 3
+          removed: 12
+        - path: src/punt_lux/cli/callback.py
+          added: 3
+          removed: 6
+        - path: src/punt_lux/display/menus/wire.py
+          added: 5
+          removed: 4
+        - path: src/punt_lux/display/menus/wire_field.py
+          added: 21
+          removed: 13
+        - path: src/punt_lux/operations/display_control.py
+          added: 2
+          removed: 1
+        - path: src/punt_lux/operations/models/callbacks.py
+          added: 5
+          removed: 1
+        - path: tests/CLAUDE.md
+          added: 5
+          removed: 1
+        - path: tests/applets/test_beads_service.py
+          added: 5
+          removed: 5
+        - path: tests/applets/test_board_ordering.py
+          added: 9
+          removed: 4
+        - path: tests/applets/test_leg.py
+          added: 18
+          removed: 72
+        - path: tests/applets/test_runner.py
+          added: 3
+          removed: 2
+        - path: tests/cli/test_callback.py
+          added: 34
+          removed: 4
+        - path: tests/conftest.py
+          added: 41
+          removed: 0
+        - path: tests/test_tmp_hygiene.py
+          added: 40
+          removed: 0
+        - path: tests/tmp_guard.py
+          added: 38
+          removed: 0
+      evidence:
+        - name: make check (exit 0, 6532 passed) .tmp/work/check8.txt
+          status: pass
+        - name: make test-integration (92 passed) .tmp/work/integ5.txt
+          status: pass
+        - name: make update-coupling refused nothing (.tmp/work/ucp.txt)
+          status: pass
+      open_questions:
+        - AppletBoard prefetch and BoardWork push moved to their honest owners; efferent rises were blessed by the leader (DES-096).
+      prose: |
+        Commits 6654c65d (Part B, per-test TMPDIR plus session leak guard) and c2504c5c (Part A, the seven coupling regressions fixed by responsibility). Details in .tmp/missions/results-debt/m-2026-10-23-012.md.

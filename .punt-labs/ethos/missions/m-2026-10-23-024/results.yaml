@@ -1,0 +1,130 @@
+results:
+    - mission: m-2026-10-23-024
+      round: 1
+      created_at: "2026-10-24T02:17:38Z"
+      author: jms
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: docs/listener_lifecycle.tex
+          added: 822
+          removed: 363
+        - path: docs/listener_lifecycle_coverage.md
+          added: 206
+          removed: 91
+        - path: docs/listener_lifecycle_nowait_buggy.tex
+          added: 647
+          removed: 0
+        - path: docs/listener_lifecycle_ack_key_only_buggy.tex
+          added: 819
+          removed: 0
+        - path: docs/listener_lifecycle_pong_unkeyed_buggy.tex
+          added: 818
+          removed: 0
+        - path: docs/listener_lifecycle_query_plain_buggy.tex
+          added: 796
+          removed: 0
+        - path: docs/listener_lifecycle_repeat_buggy.tex
+          added: 843
+          removed: 0
+        - path: docs/listener_lifecycle_lose_buggy.tex
+          added: 838
+          removed: 0
+        - path: docs/listener_lifecycle_reader_restart_buggy.tex
+          added: 764
+          removed: 0
+        - path: docs/listener_lifecycle_lock_expiry_buggy.tex
+          added: 833
+          removed: 0
+        - path: docs/listener_lifecycle_perlink_lock_buggy.tex
+          added: 832
+          removed: 0
+      evidence:
+        - name: 'fuzz on the fixed specification and all 13 control files: clean, exit 0, no output'
+          status: pass
+        - name: 'fixed, -model_check -coverage -goal ALL (disjunction of the negated L1q L1w L2 L3 L4a L4b L5 L6 L7 L8 L9), -card T 1 -card C 1: 184249 states, 815678 transitions, no counter example, deadlocked 0, 0 of 29 operations uncovered'
+          status: pass
+        - name: 'fixed, same, -card T 2 -card C 1: 1640422 states, 8059331 transitions, no counter example, deadlocked 0, 0 uncovered'
+          status: pass
+        - name: 'fixed, same, -card T 1 -card C 2: 3702061 states, 23474491 transitions, no counter example, deadlocked 0, 0 uncovered'
+          status: pass
+        - name: 'nowait control (round-2 design plus SendNoWait): L6 found in 9 steps (jra''s trace), L1q L1w L2 L3 L4a L4b L5 not found over 159100 states'
+          status: pass
+        - name: 'new controls ack_key_only, pong_unkeyed, query_plain, repeat, lose, reader_restart (L6) and lock_expiry (L7), perlink_lock (L8): each violates its invariant, shortest trace recorded'
+          status: pass
+        - name: 'round-2 controls current, production, gate_only, stale_reply re-run unchanged: results identical to the evaluators, 0 uncovered'
+          status: pass
+        - name: 'reachability on the fixed specification: afterStop = 1, abandoned reader with successor, show answered by own ack after unawaited scene ack dropped, broken then waiter, lock waiter: all found'
+          status: pass
+        - name: two readers with two callers, and three reader slots, not run to completion (intractable at this carrier); stated in the specification and the coverage note
+          status: skip
+      open_questions:
+        - 'Operator: Option A (no wire change; sound under A1 and A2 and Decision 9, pinned by display tests) or Option B (request ids on the wire, version gate for DES-090)? Recommend A.'
+      prose: |
+        Full report: .tmp/missions/results-listener-model-r3/m-2026-10-23-024.md, including the
+        numbered implementation rules that supersede section 6 of jra-eval-r2.md. Commit 1178fc22.
+    - mission: m-2026-10-23-024
+      round: 2
+      created_at: "2026-10-24T04:41:59Z"
+      author: jms
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: docs/listener_lifecycle.tex
+          added: 135
+          removed: 18
+        - path: docs/listener_lifecycle_ack_key_only_buggy.tex
+          added: 28
+          removed: 0
+        - path: docs/listener_lifecycle_coverage.md
+          added: 69
+          removed: 37
+        - path: docs/listener_lifecycle_inline_skip_buggy.tex
+          added: 871
+          removed: 0
+        - path: docs/listener_lifecycle_lock_expiry_buggy.tex
+          added: 28
+          removed: 0
+        - path: docs/listener_lifecycle_lose_buggy.tex
+          added: 33
+          removed: 4
+        - path: docs/listener_lifecycle_perlink_lock_buggy.tex
+          added: 28
+          removed: 0
+        - path: docs/listener_lifecycle_pong_unkeyed_buggy.tex
+          added: 28
+          removed: 0
+        - path: docs/listener_lifecycle_query_plain_buggy.tex
+          added: 28
+          removed: 0
+        - path: docs/listener_lifecycle_reader_restart_buggy.tex
+          added: 28
+          removed: 0
+        - path: docs/listener_lifecycle_repeat_buggy.tex
+          added: 28
+          removed: 0
+        - path: docs/listener_lifecycle_route_skip_buggy.tex
+          added: 874
+          removed: 0
+        - path: docs/listener_lifecycle_write_fail_keep_buggy.tex
+          added: 872
+          removed: 0
+      evidence:
+        - name: 'fuzz on the fixed specification and all 16 control files: clean, exit 0, no output'
+          status: pass
+        - name: 'fixed (with Sever), -model_check -coverage -goal ALL, T1 C1: 299195 states, 1327520 transitions, no counter example, deadlocked 0, 0 of 30 uncovered'
+          status: pass
+        - name: 'fixed, same, T2 C1: 2671285 states, 13224325 transitions, no counter example, deadlocked 0, 0 uncovered'
+          status: pass
+        - name: 'fixed, same, T1 C2: 6100145 states, 38739050 transitions, no counter example, deadlocked 0, 0 uncovered'
+          status: pass
+        - name: 'all 11 round-3 controls re-run from docs/: ack_key_only, pong_unkeyed, query_plain, repeat, lose, reader_restart, write_fail_keep, route_skip, inline_skip find L6; lock_expiry L7; perlink_lock L8'
+          status: pass
+        - name: 'nowait and the four round-2 controls: unchanged files, unchanged results, no -card passed'
+          status: pass
+        - name: 'lock-order model docs/listener_locks.tex: not in this round by the leader''s decision; the specification says the main deadlock check is trivial'
+          status: skip
+      open_questions:
+        - 'Display repository change needed for rule 17: close the connection when send_to_client defers or misses its deadline, and stop discarding its result in _handle_scene; plus the F7c backpressure test.'
+      prose: |
+        Report: .tmp/missions/results-listener-model-r3/m-2026-10-23-024.md (Round 2 section and the 25 numbered rules). Commit: see git log.

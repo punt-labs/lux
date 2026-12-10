@@ -1,0 +1,44 @@
+mission_id: m-2026-10-22-049
+status: closed
+type: implement
+created_at: "2026-10-22T22:35:34Z"
+updated_at: "2026-10-22T22:50:16Z"
+closed_at: "2026-10-22T22:50:16Z"
+leader: claude
+worker: gvr
+evaluator:
+    handle: rmh
+    pinned_at: "2026-10-22T22:35:34Z"
+    hash: 136239bc638e8bac4acb8bc9ce38b35b457b525291976893ac067f0d29f71d0b
+inputs:
+    files:
+        - DESIGN.md
+        - docs/WORKFLOW.md
+        - docs/architecture/connection-rung-design.md
+        - docs/architecture/hub-display-narrowing.md
+        - docs/frame_info_popup.tex
+write_set:
+    - docs/architecture/connection-rung-design.md
+    - .tmp/missions/results/
+success_criteria:
+    - DESIGN ONLY. Amend docs/architecture/connection-rung-design.md to cover two settled rulings, and write no code. The amended doc names the implementation write-set.
+    - 'RULING 1, DES-100 (DESIGN.md, operator 2026-10-22). The connection rung is ALWAYS shown on a frame with an owning session, as label :: title, with one session or many. It amends DES-089''s elision for the connection rung only. The Hub rung keeps DES-089''s rule. There is no collision or ambiguity test. Remove the doc''s collision logic (old Decision 3 and ''Exactly when the connection rung shows'') and replace it with the always rule. Keep: the frame_scope_label wire field, label moves pushed on DES-064 renumbering, hidden_id unchanged, and Windows-menu and dock-pill titles through the one AddressRendering seam.'
+    - 'RULING 2, DES-099 amendment (DESIGN.md). The i popup and the Details window report the connection''s hosts. Client host = the peer address the Hub OBSERVED on the connection''s transport at connect, never a client declaration (the DES-090 principle). Hub host = the frame''s HubId.hostname. Both ride the existing owner facts (frame_owner_facts) and the Details scene; no new message and no reverse DNS. Design where the observed peer address is captured for each front door: MCP streamable HTTP, REST, the WebSocket listen leg, and the cross-host Hub-to-Display leg. Design where it is stored (ClientSession or the registry) and how it flows into FrameOwnerFacts and ClientDetails. A local client is 127.0.0.1 or ::1. Say how a client that reaches the Hub over several transports with one identity (DES-057) reports its host.'
+    - Scope proportionately. The operator dislikes hacks and over-engineering equally. Add no new abstraction that a concrete field does not need. The ratchet metrics are signals, never targets. Predict which files grow and say so honestly.
+    - 'Cite every governing ADR: DES-057, 064, 067, 086, 088, 089, 090, 099, 100, 101. Say for each whether the design builds on it or amends it. Check the client-door shape now on the branch (DES-101: consumers take ClientLifecycle, HubClientRegistry or ClientListing directly, with no reach-through) and keep to it.'
+    - Include a test plan (happy, invalid, boundary, missing-dependency) and the commit order. Each commit must be able to pass make check.
+    - STANDING WORKER CONTRACT (docs/WORKFLOW.md Level 3 step 1) applies verbatim. Write no ratchet files and run no bless. Do not restore files from git, rm, clean, or switch branches. Do not push or touch a PR. Do not call MCP tools. Never pipe a gate. If a question is not settled by the ADRs, stop and report it.
+    - Commit the doc only, with `git add docs/architecture/connection-rung-design.md`. `npx markdownlint-cli2` on it must report zero issues. Submit the result with ethos mission result.
+budget:
+    rounds: 2
+    reflection_after_each: false
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    DESIGN MISSION for bead lux-xrli plus the DES-099 host-facts amendment, on
+    branch fix/lux-ghhf-details-frame-id. Both rulings are settled ADRs; do not
+    re-open them. They share the owner-facts path the Hub sends with each frame,
+    so one design covers both. gvr designs, rmh evaluates, and the leader
+    reviews before any implementation mission.

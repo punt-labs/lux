@@ -1,0 +1,36 @@
+mission_id: m-2026-11-04-010
+status: closed
+type: implement
+created_at: "2026-11-04T21:39:30Z"
+updated_at: "2026-11-04T21:52:44Z"
+closed_at: "2026-11-04T21:52:44Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-11-04T21:39:30Z"
+    hash: a2e034c4e74041274b9bb797df5f5ab92c12c900b8018b2c6b1d65076f8719b8
+inputs:
+    files:
+        - DESIGN.md
+        - docs/WORKFLOW.md
+        - ../punt-kit/standards/architecture.md
+        - ../punt-kit/standards/plugins.md
+        - ../punt-kit/standards/cli.md
+write_set:
+    - docs/architecture/plugin-command-naming-design.md
+    - .tmp/missions/results-j3dx/
+success_criteria:
+    - 'DESIGN ONLY, no renames. Worktree <repo>/.claude/worktrees/skill-names, branch design/lux-j3dx-skill-names. Produce docs/architecture/plugin-command-naming-design.md for bead lux-j3dx (read it: bd show lux-j3dx).'
+    - 'ROOT CAUSE FIRST: establish, with evidence, where the bare (unprefixed) copies of lux''s 22 commands and 3 skills come from in a Claude Code session: the lux-dev plugin, a user- or settings-level copy, or how plugin/commands and plugin/skills are registered. Check the Claude Code plugin docs (claude-code-guide agent is not available to you; use the docs via context7 or the installed docs, and the actual on-disk plugin caches under ~/.claude/plugins) rather than guessing. State the fix that removes the source.'
+    - 'NAMING: settle one convention consistent with the MCP tool vocabulary (noun_verb; punt-kit architecture.md ''Vocabulary and Renames Across the Four Surfaces''; DES-087). Read DES-087 and every DESIGN.md ADR that names plugin commands or skills (grep ''^## DES-'' DESIGN.md) in full and cite them. Survey how vox, biff, quarry and z-spec name their commands and skills (sibling repos ../vox, ../biff, ../quarry, ../z-spec) and say whether lux''s choice matches the org pattern. Resolve: dotted noun.verb vs skill ids like scene-beads; display.screenshot (''currently unsupported'' — keep, rename, or delete); lux.md as enable/disable; anything else inconsistent.'
+    - 'Deliver: the root cause and its fix; the convention with its rationale; a full old-name -> new-name table for every command and skill; every place each name is referenced (README, docs, hooks, other repos'' docs that cite lux commands) so the rename train is complete; cross-repo impact; test plan (how to show the session skill list has no bare lux entries); implementation write-set and commit order; open questions each with a recommendation. Rename train, no aliases.'
+    - STANDING WORKER CONTRACT (docs/WORKFLOW.md Level 3 step 1) applies verbatim. No ratchet files, no bless, no restoring files from git, rm, clean, stash or branch switch, no push, no PR, no MCP tools that write, never pipe a gate.
+    - 'Commit the doc only with `git add docs/architecture/plugin-command-naming-design.md`; `npx markdownlint-cli2` zero; message ends with Co-Authored-By: Claude Opus 5.5 <[redacted-email]>. Write .tmp/missions/results-j3dx/result-r1.yaml and submit with ethos mission result.'
+budget:
+    rounds: 2
+    reflection_after_each: false
+current_round: 2
+context: |
+    Design mission for lux-j3dx. mdm designs (CLI surface owner), rop evaluates.
+    The naming is a user-facing decision the operator ratifies before any rename.

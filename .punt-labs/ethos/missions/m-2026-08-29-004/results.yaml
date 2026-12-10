@@ -1,0 +1,304 @@
+results:
+    - mission: m-2026-08-29-004
+      round: 1
+      created_at: "2026-08-29T12:21:59Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.9
+      files_changed:
+        - path: docs/design-des065-visibility.md
+          added: 515
+          removed: 0
+        - path: docs/frame-visibility-lifecycle.tex
+          added: 676
+          removed: 0
+        - path: docs/frame-visibility-lifecycle_buggy.tex
+          added: 409
+          removed: 0
+        - path: docs/frame_visibility_lifecycle_coverage.md
+          added: 212
+          removed: 0
+      evidence:
+        - name: fuzz -t docs/frame-visibility-lifecycle.tex (exit 0)
+          status: pass
+        - name: fuzz -t docs/frame-visibility-lifecycle_buggy.tex (exit 0)
+          status: pass
+        - name: npx markdownlint-cli2 on both .md artifacts (0 errors)
+          status: pass
+        - name: audit - enumerated all six close_frame call sites and the Hub-side frame_close dispatch
+          status: pass
+        - name: probcli model-check of both specs (goals specified, traces hand-derived)
+          status: fail
+      open_questions:
+        - 'ProB is not installed on this host: the Makefile''s prob target resolves $(HOME)/Applications/ProB/probcli and that directory holds only a 314-byte probcli.zip that unzip rejects as not an archive. The criterion''s ''model-checked with ProB over a bounded carrier'' leg is therefore SPECIFIED AND UNEXECUTED. Both specs carry the exact goal predicates with required verdicts (NOT found / FOUND) and hand-derived witness traces. Recommendation: accept for the design mission, require the real ProB run before the implementation mission closes, where the environment can be fixed once for the repo.'
+        - 'F3 in the design note: retiring the is_new side effect removes the ONLY path by which a closed frame can reopen today (bug B is that path). A client owning no menu entry - a plain agent show() scene - would have no way back at all. The fix therefore has to carry its own remedy: the Windows menu gains a list of closed frames, and Expand All covers closed as well as docked. That is a small piece of new UI inside a bug-fix change; confirm it stays in scope.'
+        - 'F4 in the design note: the Hub must stop deleting scenes on frame_close. Today render_loop._close_frame sends the event, HubInteractionDispatch._close_frame calls hub_display.frames.remove_frame, and the replicator pushes those scenes back EMPTY - which is the dispose path. A Display-only fix would be undone one round trip later. The recommendation is to retire the frame_close wire event entirely (closing is Display-owned); FrameLifecycle.remove_frame stays for the TTL sweep. This widens the write-set into src/punt_lux/domain/hub/ - confirm.'
+        - 'Section 8.4: the tab close button has the same defect one level down (dismiss_framed_scene calls forget_scene, so the next push re-adds the tab). Fixing it needs PER-SCENE visibility, which this design''s per-frame visibility does not provide. Recommendation: file a bead, do not grow this write-set.'
+        - 'Cross-repo: vox-640w''s fix (call raise_frame on menu click) depends on this landing - without the closed frame being retained, raise_frame has nothing to act on. The vox agent should be notified before merge, per the cross-repo breaking-change protocol, and the two fixes verified together.'
+      prose: |
+        Design complete; escalating on the ProB gap and three scope confirmations, not
+        on the design itself.
+
+        THE DESIGN. Two authorities write to a frame and today they write to the same
+        fields. The rule this design establishes is one line: a content event never
+        writes visibility, and a visibility event never writes content. Both shipped
+        bugs are that rule broken, once in each direction.
+
+        Bug A: SceneReplica.close_frame pops the frame out of FrameBook, so
+        FrameCommands.raise_it finds nothing and answers raised:false - the one
+        mechanism that exists to restore a frame on a user gesture cannot act on a
+        frame the user closed. Bug B: the same close calls forget_scene, returning the
+        scene ids to unseen, so the next background push reads as is_new and the
+        is_new branch un-minimizes and requests focus.
+
+        Realization: closed becomes a third frame-visibility value beside open and
+        minimized, rather than the absence of the frame. A closed frame stays in the
+        FrameBook with its scenes, widget state, active tab and cascade index; it is
+        simply not painted. Three things follow for free - raise_frame works on it
+        with no change to its logic, there is one store rather than a live set plus a
+        graveyard, and the mission's "known-but-unframed" state needs no
+        representation of its own (it is "known-and-framed" where the frame happens to
+        be CLOSED). close_frame splits into a visibility-only close and a content-only
+        dispose; of its six call sites exactly one means the former.
+
+        CRITERION 2 IS RESOLVED, NOT ESCALATED. The question contains an equivocation
+        on "appear". R8's acceptance tests are every one of them about the WINDOW and
+        about FOCUS ("window stays hidden", "no focus steal") - none says a new frame
+        may not exist on the canvas, and none could, because R8's own final test
+        ("user opens window via menubar: the scene is visible") requires that arriving
+        scenes did get frames while the window was hidden. So: a frame is born OPEN,
+        never takes focus, never opens the window, never disturbs another frame. That
+        satisfies R8's literal cases and the operator's "only a new frame may
+        magically appear". It also satisfies the stricter workspace-model.tex reading
+        DES-060 left open, which constrains EXISTING frames (AddSceneToFrame keeps
+        frameVis) and whose CreateFrame already assigns fvNormal. Display-owned
+        because the Display derives newness from its own replica and decides at the
+        one place a frame is constructed; the Hub sends no "this is new" flag and this
+        design adds none. Recommendation: no preference knob - one default, no
+        configuration.
+
+        CRITERION 3 IS SATISFIED. frame.minimized=False and request_focus leave
+        upsert_scene_in_frame's is_new branch entirely. The design adds a third
+        affordance to what R8 retires: the active-tab steal. DES-060 gated three
+        things to new scenes - un-minimize, focus, active-tab - and R8's language
+        retires the first two by name. The third is the same kind of thing, a
+        user-owned selection, and a second scene arriving in a frame the user is
+        reading pulls the selection off what they were looking at. New rule: a new
+        scene takes the tab only when the frame has no active tab.
+
+        CRITERION 7 IS CONFIRMED, and it is the load-bearing confirmation. raise_frame
+        is untouched by R8; it is the only operation in the model that both opens a
+        frame and takes focus, and it is enabled from every visibility state. Open and
+        minimized behave exactly as today. Closed goes from "not found, raised:false,
+        applet pushes, frame reappears ONLY because is_new fires the side effect R8
+        retires" to "found, opened, focused". That middle column is the mission's most
+        important finding: the closed-frame case works today BY ACCIDENT, and the
+        accident is precisely what criterion 3 removes.
+
+        THE MODEL. docs/frame-visibility-lifecycle.tex - nine flat state components
+        (four content, three visibility, two ghosts recording what the user did),
+        eleven operation schemas, four invariants stated outside the state schema so a
+        violating state stays reachable. fuzz -t exits 0. Style follows
+        display_lifecycle.tex as the contract asked.
+
+        FIDELITY (mandatory criterion). docs/frame-visibility-lifecycle_buggy.tex is
+        the same model with today's behaviour restored in exactly three schemas -
+        Close disposes, and the two new-scene pushes carry the is_new side effect.
+        fuzz -t exits 0. All four goals that the intact spec must NOT reach are
+        reachable there:
+          autoFocused /= {}                            1 step  - the focus steal
+          tabStolen /= {}                              2 steps - the tab steal
+          userClosed /\ frames /= userClosed           2 steps - BUG A
+          card({f|f:frames & f:userClosed & vis(f)=vOpen})>0  3 steps - BUG B
+        Bug B's trace is the whole defect: PushNewFrame(s1,f1), Close(f1),
+        PushNewFrame(s1,f1). The third step is enabled ONLY because the second
+        returned s1 to the unseen pool. Under the intact spec the third step is
+        PushRepeat - a Xi operation - and the frame stays closed. The bug is created
+        by the close, not by the push.
+
+        WRITE-SET HANDED BACK. Section 7 of the design note names the concerns, not
+        the diffs: the visibility type and its predicates/mutators on Frame; the
+        queries FrameBook should answer so the renderer stops testing a flag; the
+        close/dispose split and the is_new retirement in SceneReplica; raise_it;
+        render_loop's paint/close/dispose/fit-all routing and the retired frame_close
+        send; dock_bar and menus/projections asking the book; own_menus' closed list;
+        hub_reconciliation; hub_interaction_dispatch; introspection; seven test
+        modules; DESIGN.md, workspace-model.tex (FrameVis gains fvClosed),
+        target/target.md, CHANGELOG.md. The specialist decides module shape and may
+        extract new ones. No migration, compat shim, dual path, minimized alias,
+        feature flag, or grace period - the boolean is replaced and its callers change
+        with it.
+
+        Four consequences are stated in section 8 rather than left to be discovered:
+        closing no longer tells the client anything; a closed frame's scenes stay in
+        the Hub's store until the client disposes them or disconnects; closed does not
+        survive a Display restart (it is session state like focus and cascade
+        position, and persisting it would replicate a Display-owned value back to the
+        Hub - the exact coupling this design severs); and the planned client-surface
+        "lux frame close" is a dispose, not a close, so the parity work needs a
+        different name for one of them.
+    - mission: m-2026-08-29-004
+      round: 2
+      created_at: "2026-08-29T13:39:15Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: docs/design-des065-visibility.md
+          added: 596
+          removed: 0
+        - path: docs/frame-visibility-lifecycle.tex
+          added: 793
+          removed: 0
+        - path: docs/frame-visibility-lifecycle_buggy.tex
+          added: 478
+          removed: 0
+        - path: docs/frame_visibility_lifecycle_coverage.md
+          added: 237
+          removed: 0
+      evidence:
+        - name: fuzz -t docs/frame-visibility-lifecycle.tex (exit 0)
+          status: pass
+        - name: fuzz -t docs/frame-visibility-lifecycle_buggy.tex (exit 0)
+          status: pass
+        - name: 'probcli -model_check intact: 95 states, 845 transitions, ALL OPERATIONS COVERED, no deadlock'
+          status: pass
+        - name: 'probcli -model_check intact at DEFAULT_SETSIZE 3: 2593 states, 34939 transitions, no deadlock'
+          status: pass
+        - name: 'probcli 5 invariant goals on the intact spec: all NOT found'
+          status: pass
+        - name: 'probcli 5 invariant goals on the fidelity control: all FOUND (1030 states, ALL OPERATIONS COVERED)'
+          status: pass
+        - name: 'probcli -t replay ''PushNewFrame; Close; PushNewFrame'': fails at step 3 on intact, replays on control (bug B)'
+          status: pass
+        - name: 'probcli -t replay ''PushNewFrame; Close; Raise'': replays on intact, fails at step 3 on control (bug A)'
+          status: pass
+        - name: 'deadlock-detection positive control (n:NAT, n<=2): -model_check reports the real deadlock at state 2, so the clean result is not vacuous'
+          status: pass
+        - name: 'cbc_deadlock artifact isolated: reported state violates Sys (vis non-functional, dom vis != frames); reproduced on 4 other repo specs; persists at DEFAULT_SETSIZE 2/3/4/6'
+          status: pass
+        - name: npx markdownlint-cli2 on both .md artifacts (0 errors)
+          status: pass
+        - name: audit - enumerated all six close_frame call sites and the Hub-side frame_close dispatch
+          status: pass
+      prose: |
+        Round 1's four escalated items are all resolved; submitting pass.
+
+        WHAT THE DESIGN SAYS. Two authorities write to a frame and today they write to
+        the same fields. One rule: a content event never writes visibility, a
+        visibility event never writes content. Both shipped bugs are that rule broken,
+        once in each direction. Bug A - close_frame pops the frame out of FrameBook,
+        so raise_frame finds nothing and the one mechanism that restores a frame on a
+        user gesture cannot act on a frame the user closed. Bug B - the same close
+        calls forget_scene, so the next push reads as is_new and the is_new branch
+        un-minimizes and focuses.
+
+        Realization: "closed" becomes a third frame-visibility value beside open and
+        minimized rather than the absence of the frame. A closed frame stays in the
+        book with its scenes, widget state, tab and cascade index; it is simply not
+        painted. raise_frame then works on it unchanged, there is one store rather
+        than a live set plus a graveyard, and the mission's "known-but-unframed" needs
+        no representation of its own. close_frame splits into a visibility-only close
+        and a content-only dispose; of its six call sites exactly one means the
+        former.
+
+        CRITERION-BY-CRITERION.
+
+        1 (three states per scene id, content push never changes visibility, known
+        survives close) - section 2 of the design note. The three states are two facts
+        read together, not three stores. Known survives because close stops calling
+        forget_scene: achieved by deletion, not addition.
+
+        2 (new-scene auto-surface as a Display-owned policy) - RESOLVED from existing
+        docs, no operator ruling needed. The question equivocates on "appear". Every
+        R8 acceptance test is about the WINDOW and about FOCUS; none says a new frame
+        may not exist on the canvas, and none could, since R8's own last test requires
+        that arriving scenes got frames while the window was hidden. A frame is born
+        OPEN, never takes focus, never opens the window, never disturbs another frame.
+        Consistent with workspace-model.tex, which constrains existing frames and
+        whose CreateFrame already assigns fvNormal. Display-owned because the Display
+        derives newness from its own replica; the Hub sends no "this is new" flag and
+        this design adds none. Recommended no preference knob.
+
+        3 (retire the is_new side effect) - done, and extended: the active-tab steal
+        is the third affordance DES-060 gated to new scenes and belongs with the two
+        R8 retires by name. New rule: a new scene takes the tab only when the frame
+        has none.
+
+        4 (z-spec, fuzz-clean, ProB-checked, MANDATORY fidelity) - satisfied and
+        independently re-verified by the leader. Six invariants; five as goals plus
+        deadlock freedom. Intact: 95 states, 845 transitions, ALL OPERATIONS COVERED,
+        no deadlock, no counter-example to any goal; also clean at DEFAULT_SETSIZE 3.
+        Control: 1030 states, every goal found.
+
+        5 (no line-level diffs; hand back a write-set) - section 7 names concerns, not
+        diffs, and leaves module shape to the specialist.
+
+        6 (no migration/compat/shim) - none. The boolean is replaced and its callers
+        change with it, in one commit series. No alias, no flag, no grace period.
+
+        7 (raise_frame unaffected, works for minimized and closed) - section 6, and it
+        is the load-bearing confirmation. raise_frame is the only operation in the
+        model that both opens a frame and takes focus, enabled from every visibility
+        state. Open and minimized behave exactly as today; closed goes from "not
+        found, raised:false" to "found, opened, focused".
+
+        THE FINDING THAT MATTERS MOST. The two halves of the fix cannot ship
+        separately. Today bug B IS the only path by which a closed frame ever reopens.
+        Retiring the is_new side effect while leaving close destructive turns the
+        close button into a one-way door. The two probcli -t replays show this
+        mechanically, and the direction inverts between them:
+
+          PushNewFrame; Close; PushNewFrame   control: replays        intact: FAILS
+          PushNewFrame; Close; Raise          control: FAILS          intact: replays
+
+        WHAT THE ROUNDS ADDED. Round 1 delivered the design and both fuzz-clean specs
+        with the ProB leg unexecuted (probcli was not installed). Round 2 ran it and
+        corrected two things rather than papering over them. First, my bug-B trace was
+        an unwitnessed claim: invariants 1-4 are about frame identity, but the symptom
+        vox reports is that the very scene shut is back on screen, and the model could
+        not witness that - nor could a goal be written for it, since probcli rejects a
+        goal naming a given-set element (FRAME2 : frames raises type_expression_error)
+        and a rejected goal reports "no counter example" VACUOUSLY. The model gained a
+        closedScenes ghost and invariant 5. Second, witness traces are not stable
+        across runs (3 steps on one invocation, 6 on the next), so the cited evidence
+        became two deterministic trace replays instead.
+
+        THE DEADLOCK QUESTION, raised by the leader. The cbc_deadlock report is a ProB
+        Z-mode artifact, not a defect and not a carrier-size effect. The reported
+        state violates the spec's own Sys schema - vis maps one frame to two values so
+        it is not a function, and dom vis = {FRAME1} while frames = {}. The minimal
+        proof is a control declaring n : NAT bounded n <= 2, whose only real deadlock
+        is n=2: cbc_deadlock reports the deadlocking state as n = -2, enumerating over
+        INTEGER. It persists at DEFAULT_SETSIZE 2/3/4/6, and appears on
+        display_lifecycle.tex, workspace-model.tex, hub_replicator.tex and
+        listen_lifecycle.tex - the leader independently reproduced it on
+        display_lifecycle.tex. The authoritative check is -model_check, which reports
+        no reachable deadlock and whose detection is proven live by the positive
+        control. Deadlock freedom is now stated explicitly as Invariant 6; the leader
+        was right that leaving it implicit was a reporting gap. Follow-ups filed as
+        lux-7isl and lux-a49h, correctly outside this mission.
+
+        HANDOFF. Section 7 carries the implementation write-set: the visibility type
+        and its predicates/mutators on Frame; the queries FrameBook should answer so
+        the renderer stops testing a flag; the close/dispose split and the is_new
+        retirement in SceneReplica; raise_it; render_loop's paint/close/dispose/
+        fit-all routing and the retired frame_close send; dock_bar and
+        menus/projections; own_menus' closed list; hub_reconciliation;
+        hub_interaction_dispatch; introspection; seven test modules; DESIGN.md,
+        workspace-model.tex (FrameVis gains fvClosed), target/target.md, CHANGELOG.md.
+        The partition audit is the test plan, with three REPLACE rows naming tests
+        that today assert behaviour R8 retires, and two partitions - R5/X3 and A3/A5 -
+        that carry the whole change.
+
+        Section 8 states five consequences rather than leaving them to be discovered:
+        closing no longer tells the client anything; a closed frame's scenes stay in
+        the Hub's store until disposed or disconnected; closed does not survive a
+        Display restart; the tab close button has the same defect one level down and
+        needs per-scene visibility (filed as lux-ksdw); and the planned client-surface
+        "lux frame close" is a dispose, not a close, so the parity work needs a
+        different name for one of them.
+
+        One cross-repo dependency stands: vox-640w's fix requires this one, since
+        without the closed frame being retained raise_frame has nothing to act on. The
+        vox agent should be notified before merge and the two verified together.

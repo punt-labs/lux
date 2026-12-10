@@ -1,0 +1,36 @@
+mission_id: m-2026-11-04-004
+status: closed
+type: implement
+created_at: "2026-11-04T13:19:05Z"
+updated_at: "2026-11-04T13:49:51Z"
+closed_at: "2026-11-04T13:49:51Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-11-04T13:19:05Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    files:
+        - pyproject.toml
+        - DESIGN.md
+write_set:
+    - docs/architecture/fastmcp4-migration-design.md
+    - .tmp/missions/results-fastmcp4/
+success_criteria:
+    - 'Design mission (no code). Produce docs/architecture/fastmcp4-migration-design.md: how lux moves from fastmcp 3.x (locked 3.4.11, capped <4) to fastmcp 4.1.4, which sits on the MCP Python SDK 2.x. Dependabot PR punt-labs/lux#506 (branch dependabot/uv/fastmcp-4.0.10) bumps only the lock and fails lint, test, integration, slow, e2e-macos. Read its CI logs (gh -R punt-labs/lux run view --log-failed on the #506 checks) for the concrete breakage.'
+    - 'Known breakage from a first look (verify, do not trust): Server type parameters changed; run(stateless=) removed; isError renamed is_error; client call-result tuple shape changed; httpx no longer a transitive dependency of fastmcp (lux imports it directly in places, so it must become an explicit dependency if still used).'
+    - 'Precedent to study: quarry migrated MCP SDK 1.28 -> 2.2 in punt-labs/quarry#516 (commit 74ac563 in ../quarry): FastMCP -> MCPServer, mcp_server.py decomposed into ResourceCatalog and DocumentTools. quarry uses the SDK''s built-in server, not standalone fastmcp, so state which parts of that precedent transfer and which do not. Also read fastmcp''s own 4.0 upgrade guide / changelog (use context7 or the installed package source in a scratch venv under .tmp/).'
+    - 'Cross-repo constraints: vox pins fastmcp>=3.4.10,!=4.0.*,!=4.1.0.*,!=4.1.1.* (security advisory on 4.0-4.1.1) and gets fastmcp through punt-lux; biff caps fastmcp<4 independently. State the dependency floor lux must declare (fastmcp>=4.1.2 at minimum, mcp>=2.x floor) and whether any sibling repo must move in lockstep.'
+    - 'Consult DESIGN.md before designing: grep ''^## DES-'' DESIGN.md and read in full at least DES-036, DES-055, DES-057, DES-062, DES-063, DES-094. Cite every ADR the design builds on or supersedes. The MCP tools are zero-logic adapters over the Operations facade (DES-055); the migration must keep that — no logic moves into tool modules. Per-session identity/lease handling at the MCP boundary (DES-057, DES-062) must keep its behavior; name exactly which fastmcp/SDK hooks lux uses for session lifecycle and how each maps in 4.x.'
+    - 'The design must contain: (1) an inventory of every lux touchpoint on fastmcp/mcp APIs (file:line), grouped by API; (2) the 3.x -> 4.x mapping per API; (3) the target structure — what is created, split, or changed, with responsibilities (OO rules PY-OO-5, composition, Literal over str, fewer Optionals; the OO and coupling ratchets apply to the implementation); (4) the test plan, including which existing tests change and the integration/e2e coverage that proves the MCP surface still works end to end (streamable HTTP at /mcp, the plugin connection); (5) whether this needs a z-spec model (only if a lifecycle/concurrency behavior changes); (6) the implementation write-set; (7) risks and open questions for the operator, each with a recommendation.'
+    - 'Do not edit any file outside the write set. Do not push, do not touch PRs, do not call MCP tools that write. Forbidden: restoring files from git, rm, clean, stash, switching branches.'
+    - 'Work only in the worktree <repo>/.claude/worktrees/fastmcp4 on branch feat/fastmcp4-migration. Commit the design doc on that branch with explicit git add; end the commit message with: Co-Authored-By: Claude Opus 5.5 <[redacted-email]>. Run npx markdownlint-cli2 on the doc to zero findings before committing.'
+    - 'RESULT: write .tmp/missions/results-fastmcp4/result-r1.yaml summarizing the design and its open questions; submit with ethos mission result.'
+budget:
+    rounds: 3
+    reflection_after_each: false
+current_round: 2
+context: |
+    Operator asked to design the fastmcp 4 upgrade (Dependabot #506). Design first,
+    operator ratification before any implementation mission.

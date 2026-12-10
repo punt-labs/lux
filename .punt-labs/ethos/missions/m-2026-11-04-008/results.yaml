@@ -1,0 +1,67 @@
+results:
+    - mission: m-2026-11-04-008
+      round: 1
+      created_at: "2026-11-04T21:15:42Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: docs/architecture/frame-gesture-hub-scope-design.md
+          added: 614
+          removed: 0
+      evidence:
+        - name: 'defect reproduced on origin/main acf043f4 via repro.py: close/minimize/unscoped restore land on the last-writing Hub; flattened frames view holds 1 of 2'
+          status: pass
+        - name: 'npx markdownlint-cli2 docs/architecture/frame-gesture-hub-scope-design.md: 0 issues'
+          status: pass
+        - name: committed 39941e36 on design/lux-oshd-frame-scope, doc only
+          status: pass
+      open_questions:
+        - 'Q1 RULE: gesture target is a HubScopedKey (not a Frame, not a (str, HubId) pair). Recommend as designed.'
+        - 'Q2 RULE: a set_frame_state query from a connection with no HubId errors instead of guessing a Hub. Recommend accept.'
+        - 'Q3: FrameCommands.raise_it has no query registration; recommend scoping it with the rest, not designing a new client operation.'
+        - 'Q4: bare scene-id lookups (frame_of_scene, SceneIndex flatten) and the geometry recorder keyed by bare frame_id remain; recommend out of this unit unless the leader folds them in.'
+        - 'Q5: merge OpenFrame into HubScopedKey (commit 4); recommend yes, first thing to drop if the unit must shrink.'
+        - 'Q6: DES-089 addendum rather than a new ADR; leader-authored.'
+      prose: |
+        Defect is real. Bead is partly stale: fit-all restore (_apply_fit_all) holds
+        Frame objects and is not defective; menu-leaf raise is already Hub-scoped.
+        Two defects beyond the bead: the Windows menu reads the flattened frames
+        view so a shadowed Hub's closed frame has no reopen entry, and FrameTiling
+        keys tiles by bare frame_id. Core decision: gestures take HubScopedKey
+        (Frame.key), FrameBook.frames becomes Mapping[HubScopedKey, Frame], so a
+        bare lookup is a type error. No z-spec needed (single-threaded).
+    - mission: m-2026-11-04-008
+      round: 2
+      created_at: "2026-11-04T21:23:47Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: docs/architecture/frame-gesture-hub-scope-design.md
+          added: 667
+          removed: 0
+      evidence:
+        - name: 'F1: commits re-derived by walking each type-check surface; 6 commits; purge_sweep.py:43 and frame_commands.py placed correctly'
+          status: pass
+        - name: 'F2: close-drain and delivery keyed via Display-local scene_key on the event, no wire change; also found interaction_delivery.py:105 routes clicks by bare scene id'
+          status: pass
+        - name: 'F3/F4: guard forbids flatten/remove_all outright (both deleted), entries() only in frames; frames uses existing entries()'
+          status: pass
+        - name: 'F5: raise_it, its tests and docstrings deleted; F6/F7 corrected'
+          status: pass
+        - name: Q4 folded in (introspection reads, geometry, SceneIndex); stub-Hub rule stated via HubReconciliation.hub_of
+          status: pass
+        - name: 'npx markdownlint-cli2 on the doc: 0 issues; committed c56e92a7'
+          status: pass
+      open_questions:
+        - 'Q2 wording: origin resolves via hub_of(sock) (stub fallback), so an unidentified or kind=test connection gets not-found, not a dedicated error. Same access result; recommend accept.'
+        - 'Q-A: element-id staleness left out of the rule (survivor-aware, can only drop too few). Recommend as written.'
+        - 'Q-B: recommend djb evaluates commits 1 and 5 (connection-derived Hub identity authorizes reads).'
+        - 'Q-C: scene_key/scene_id pair on an event states one fact twice; implementer may find a single-field form with identical to_dict.'
+      prose: |
+        repro2.py shows widget_state_for(scene_id) with the default stub Hub returns
+        None for a scene held under a real Hub, and render_loop.py:704 uses exactly
+        that call. Folded into commit 4 with a render-path test; the leader should
+        expect visible widget-state behavior to change and hold the demo gate on a
+        multi-widget scene.

@@ -1,0 +1,69 @@
+mission_id: m-2026-09-08-001
+status: closed
+type: implement
+created_at: "2026-09-08T04:26:25Z"
+updated_at: "2026-09-08T04:52:14Z"
+closed_at: "2026-09-08T04:52:14Z"
+leader: claude
+worker: jms
+evaluator:
+    handle: rmh
+    pinned_at: "2026-09-08T04:26:25Z"
+    hash: 136239bc638e8bac4acb8bc9ce38b35b457b525291976893ac067f0d29f71d0b
+inputs:
+    files:
+        - src/punt_lux/display/socket_server.py
+        - src/punt_lux/domain/hub/
+write_set:
+    - docs/
+    - .tmp/missions/results/
+success_criteria:
+    - MODEL the Hub's client-connection reaping lifecycle as a Z specification (design phase of bead lux-d84d, z-spec-REQUIRED). This is the MODELING mission only — no production code changes. Produce docs/<name>.tex (flat state schema, operations, invariants; bounded carrier, single Init for ProB) plus a coverage audit doc mapping test partitions. Read the ACTUAL current lease/registration code first (SocketListener in src/punt_lux/display/socket_server.py — register/remove/poll/lease; and the Hub's connection registry + scene/frame ownership in src/punt_lux/domain/hub/) via z-spec code2model, and model the entity as it really is so the model can reproduce the observed defect.
+    - 'THE OBSERVED DEFECT the model MUST be able to reproduce (fidelity control, mandatory): a connection whose transport is gone persists in the Hub registry, keeps its lease from firing, and RETAINS ownership of its scenes and frames, so a live client reconnecting under the same identity owns nothing and is shadowed by the dead connection''s last render. Concretely observed: two connections for identity ''voxd'' simultaneously — a 25.79h dead one owning vox.music that survived two process restarts, and a 0.18h live one owning nothing; the 30s lease never evicted the dead one. Build a `_buggy` fidelity variant (lease/reap step removed or the not-firing bug encoded) that ProB shows reaching the bad state, and show the fixed design has no such trace.'
+    - 'INVARIANTS to encode and model-check (every one, plus deadlock-freedom, over a bounded carrier setsize 2-3): (I1) transport-gone => eventually reaped: a connection whose transport is no longer live is removed from the registry within the lease discipline. (I2) reap-releases-ownership: reaping a connection releases every scene and frame it owned — no scene/frame remains owned by a reaped/absent connection (the orphan-ownership property; this is the damaging part). (I3) at-most-one-live-owner-per-identity: at most one LIVE connection owns a given identity''s scenes at once; a reconnecting client under the same identity is never shadowed by a dead predecessor that still owns content. (I4) reconnect-inherits-nothing-special (operator-ruled, SETTLED — do NOT re-litigate): a reconnecting client does not inherit the predecessor''s scenes; correctness comes from reaping the corpse, not from transfer. Model the reconnect interleaving (new connection under same identity arrives before / during / after the dead one''s reap) and prove I2/I3 hold across all interleavings.'
+    - 'The SETTLED design (do not re-open): the lease is the reaping mechanism (it exists and is not firing — the model must show why the fixed lease discipline evicts a transport-gone connection); reconnect does nothing special. If, while modeling, you find a genuine gap the ruling does not cover (e.g., what defines ''transport-gone'' detection precisely, or an ordering the lease discipline cannot make safe), surface it to the leader as a concrete design question with a recommendation — do NOT silently invent policy.'
+    - 'z-spec toolchain gates (all must pass, this is the merge gate for the model): fuzz type-check clean; probcli -model_check green for EVERY invariant AND the deadlock check over the bounded carrier; the `_buggy` fidelity control reproduces the exact orphan-ownership defect (drop the fix -> ProB returns the bad interleaving), and the fixed model has no such trace. Then z-spec partition + audit: derive the test partitions from the spec and record which behaviours an implementation must cover (kill-transport-then-reap; reconnect-before-reap; reconnect-after-reap; multiple identities; lease-renewal-keeps-live). Commit the spec (docs/<name>.tex) and coverage doc as regression artifacts.'
+    - 'Report in your result: the model file path(s), the fuzz + model-check output (invariants + deadlock all green), proof the _buggy control reproduces the defect and the fixed model does not, the derived test partitions the implementation phase must cover, and any design gap you had to surface. This model becomes the contract the implementation mission (rmh, separate) builds and its integration tests are audited against.'
+    - Commit incrementally — one commit per logical step (initial model + fuzz-clean; invariants + model-check; the _buggy fidelity control; the coverage/partition doc). Each commit's .tex must fuzz clean. Do not accumulate more than 30 minutes of uncommitted changes. Do NOT touch or stage the pre-existing modified .claude/agents/*.md files.
+budget:
+    rounds: 3
+    reflection_after_each: false
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    DESIGN/MODELING MISSION (ethos flow), bead lux-d84d (P1), first unit of the
+    testability-optimized sequence after W1 shipped. This is z-spec-REQUIRED:
+    a connection-lifecycle lease/reaping state machine with a reconnect
+    interleaving and an "at most one live owner" safety property — the exact
+    class where model-checking proves in one pass what empirical testing chases
+    across rounds. The SAME defect (lease not firing, orphan retains ownership)
+    is the recurrence signal that mandates formalization.
+
+    The bead's causation claim (that this caused a vox widget flip) was RETRACTED
+    by the operator — do not model the widget symptom. What is VALID and being
+    fixed: a transport-gone connection persisting in the registry and retaining
+    scene/frame ownership, with the 30s lease failing to evict it. Model THAT.
+
+    This is the MODEL only. rmh (evaluator here) will separately implement the
+    reap/lease fix against this model, with integration tests that kill a
+    connection and assert — via the introspection APIs (list_scenes /
+    inspect_scene / list_frames) — that its scenes and frames are released. jms:
+    the model is the contract those tests are audited against, so make the
+    partitions concrete and implementable.
+
+    Reference existing lux Z artifacts for house style and ProB-compatibility:
+    docs/display_lifecycle.tex (+ coverage), docs/hub_replicator.tex,
+    docs/frame_expiry.tex. Keep it flat-schema, bounded, single Init, no
+    B-keyword identifier collisions.
+
+    rmh (evaluator): confirm the model faithfully abstracts the ACTUAL current
+    lease/registration/ownership code (not an idealized version), that the
+    _buggy control genuinely reproduces the observed orphan-ownership defect,
+    that all invariants + deadlock model-check green, and that the derived
+    partitions are concrete enough to write integration tests against.
+
+    Worker commits locally; the leader owns push/PR/review/merge and will review
+    the model for fidelity + escalate any substantive design gap to the operator
+    BEFORE dispatching the implementation mission.

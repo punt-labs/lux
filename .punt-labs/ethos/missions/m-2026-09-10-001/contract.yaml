@@ -1,0 +1,24 @@
+mission_id: m-2026-09-10-001
+status: closed
+type: implement
+created_at: "2026-09-10T04:20:48Z"
+updated_at: "2026-09-10T05:30:29Z"
+closed_at: "2026-09-10T05:30:29Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-09-10T04:20:48Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs: {}
+write_set:
+    - docs/architecture/display-presence-demand-driven.md
+success_criteria:
+    - 'DESIGN MISSION — produce a design doc only; do NOT write implementation code and do NOT prescribe an implementation write-set (the design OUTPUT is that write-set). Problem (bead lux-81t3.1, epic lux-81t3): demand-driven display presence. The lux-display is now a managed launchd/systemd service, not luxd-keepalive-spawned. Defect: closing the window terminates luxd-display.service and nothing restarts it, so a scene pushed to a Hub whose display is closed renders NOWHERE (Hub accepts the push; no window appears). The demand path content->ensure-a-display-exists->render is unwired: DisplayLiveness/ensure no longer starts the service on demand. READ FIRST (design docs, then the real code): bead lux-81t3.1 and epic lux-81t3, DES-088 (Display owns the visibility axis; content events never write visibility) and DES-089 (identity is a path; multi-Hub) in DESIGN.md, docs/display_lifecycle.tex + coverage (the process-singleton socket lifecycle this must reconcile with), docs/architecture/service-lifecycle-migration.md (managed-service model), and the actual DisplayLiveness/ensure, ServiceManager and DISPLAY_SPEC code. REQUIRED behavior/invariants: (1) content pushed to a Hub with no live display ENSURES the display service starts and renders; (2) the display STAYS closed when the Hub is idle (no force-spawn); (3) a user close is HONORED but NOT permanent — the next content push reopens it (closed != off); (4) display:off is an ABSOLUTE veto — a content push must NOT open the display while off; (5) keepalive MAINTAINS a wanted display rather than spawning an unwanted one; (6) empty-but-open is valid (the window is also the launcher); (7) multi-host caveat (DES-089): a push to Hub A never renders on a display watching Hub B — surface this in introspection so an agent can detect it. DELIVERABLES in docs/architecture/display-presence-demand-driven.md: the presence STATE MACHINE (states incl. off/closed/open/idle, transitions, triggers); where presence sits relative to DES-088 content vs visibility axes; the demand-path wiring against the managed-service model (ensure = start the service via ServiceManager, not fork-spawn); the honored-non-permanent-close mechanism; the display:off veto point; the keepalive-maintains change; the multi-host introspection surface; the concrete IMPLEMENTATION write-set for the follow-on mission; and — because this is a lifecycle state machine with interleaving (content-push vs user-close vs display:off vs keepalive vs service start/stop) — an explicit list of the SAFETY INVARIANTS to z-spec model-check BEFORE implementation (e.g. off=>never-open; wanted-and-not-off=>eventually-a-display; user-close-while-idle=>stays-closed; no two-display race). Use OO standards for any type sketches (PY-OO-5, families-via-Protocol, Literal over str-with-comment, discriminated states over |None). Design only; the z-spec model and implementation are separate missions after operator ratification.'
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []

@@ -1,0 +1,73 @@
+results:
+    - mission: m-2026-11-03-004
+      round: 1
+      created_at: "2026-11-03T15:39:25Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: docs/architecture/wire-serialization-design.md
+          added: 877
+          removed: 0
+      evidence:
+        - name: 'npx markdownlint-cli2 docs/architecture/wire-serialization-design.md: 0 issues'
+          status: pass
+        - name: 'PoC: a scene frame with a pickled print() ran code inside FrameReader.drain_typed, before any identity gate'
+          status: pass
+        - name: 'Probe: globals emitted by PickledElementCodec include builtins.getattr (restricted unpickler needs reducer rewrite)'
+          status: pass
+        - name: Committed 02b94ee9 on design/lux-i3uo-wire-serialization; no code changes
+          status: pass
+      open_questions:
+        - 'Decision 1: defect under T5 and Invariant 1 (recommended 1b), or accept the risk (1a) and amend system.tex?'
+        - 'Decision 2: Option A (recommended) or the cheaper Option C, which drops typed handlers to markers?'
+        - 'Sub-decision 2b: may the Hub-only FilteredTableModel cross as an inert stand-in?'
+        - 'Decision 3: resolve PathImage to DataImage on the Hub for cross-host Displays?'
+      prose: |
+        Result summary is in .tmp/missions/results-i3uo-design/m-2026-11-03-004.md.
+        Performance of the options was not measured; the class count (about 60) comes from a
+        noisy scratch probe and is stated as plus or minus five in the document.
+    - mission: m-2026-11-03-004
+      round: 2
+      created_at: "2026-11-03T15:44:05Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: docs/architecture/wire-serialization-design.md
+          added: 1048
+          removed: 0
+      evidence:
+        - name: 'npx markdownlint-cli2 docs/architecture/wire-serialization-design.md: 0 issues'
+          status: pass
+        - name: 'H1: cycles close by not serializing back-references (three-level decode, refs to earlier levels only); children inline-only, one parent per element, node cap after expansion; DAG and cycle cases in the corpus'
+          status: pass
+        - name: M1-M5 addressed in sections 4.2, 4.3, 5.2, 5.7, 6, 7.2, 7.3
+          status: pass
+      open_questions:
+        - 'Decision 1: 1b (recommended) or 1a; the leaked-key versus compromised-machine distinction is now stated.'
+        - 'Decision 3: refuse remote PathImage on the Display (recommended) or inline on the Hub under rules the documents do not yet give.'
+      prose: |
+        New finding: SceneReader and field_realization.py deepcopy elements through the reducers, so
+        deleting the reducers needs a replacement copy path (added to the cost list).
+    - mission: m-2026-11-03-004
+      round: 3
+      created_at: "2026-11-03T15:45:53Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: docs/architecture/wire-serialization-design.md
+          added: 1065
+          removed: 0
+      evidence:
+        - name: 'npx markdownlint-cli2 docs/architecture/wire-serialization-design.md: 0 issues'
+          status: pass
+        - name: 'N1: level 2 holds only FilteredTableModel; element-owned models rebuilt at level 1; wrapped handlers nest inline'
+          status: pass
+        - name: 'N2: data-leg catches (ValueError, OSError); DecompressionBombError derives from Exception only; no claim of a crash'
+          status: pass
+        - name: 'L1: nesting scan cited as json_payload.py:60-67, called from protocol/__init__.py:261'
+          status: pass
+      open_questions:
+        - Decisions 1, 2, 2b and 3 remain with the operator.

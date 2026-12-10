@@ -1,0 +1,26 @@
+results:
+    - mission: m-2026-09-10-004
+      round: 1
+      created_at: "2026-09-10T08:02:25Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed: []
+      evidence:
+        - name: full mypy src/ tests/ (1076 files) 0 errors; pyright 0 errors; ruff check + format clean
+          status: pass
+        - name: unit + integration (-m integration) + e2e non-gui test tiers all pass
+          status: pass
+        - name: three critical obligations pinned by tests (reset-on-clean-send; wait_for_reconnect holds no lock; lost-wakeup window documented)
+          status: pass
+        - name: grep-provable guard test — domain/hub never references ServiceManager/DISPLAY_SPEC
+          status: pass
+      prose: |
+        Core §10 items 1-13 implemented across 9 commits (b8c8f94a..736b4752),
+        matching the verified display_linkage.tex model. Two disclosed check-oo
+        residuals (replicator_ports.py avg_params +0.05 from the Protocol widening;
+        operations/__init__.py module_size +2 from the public re-export) — both
+        structural, self-heal on merge. One disclosed scope gap being completed in a
+        follow-on surface-parity mission: the REST route + `lux display link` CLI verb
+        for display_link_get (needed rest/ + client/, outside this write-set).
+        Evaluator (gvr) review + leader run-and-prove happen on the full diff pre-PR.

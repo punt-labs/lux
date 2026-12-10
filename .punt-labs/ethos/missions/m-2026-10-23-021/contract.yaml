@@ -1,0 +1,48 @@
+mission_id: m-2026-10-23-021
+status: closed
+type: implement
+created_at: "2026-10-23T22:09:53Z"
+updated_at: "2026-10-23T23:08:47Z"
+closed_at: "2026-10-23T23:08:47Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-10-23T22:09:53Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    files:
+        - <repo>/.tmp/missions/review-r3-findings.md
+        - <repo>/.tmp/missions/review-r3-code.md
+        - <repo>/.tmp/missions/review-r3-silent.md
+        - <repo>/.tmp/missions/review-r3-invariants.md
+        - <repo>/.tmp/missions/review-r3-types.md
+        - docs/WORKFLOW.md
+        - DESIGN.md
+write_set:
+    - src/punt_lux/
+    - tests/
+    - .oo-baseline.json
+    - .oo-audit.jsonl
+    - .oo-coupling-baseline.json
+    - .oo-coupling-audit.jsonl
+success_criteria:
+    - 'WORK IN THE WORKTREE <repo>/.claude/worktrees/r3-fixes on branch fix/lux-ghhf-r3-fixes (every command runs there: make -C, git -C, absolute paths). Do not touch the main checkout at <repo>, where another worker is writing docs/listener_lifecycle*. FIX EVERY FINDING in review-r3-findings.md EXCEPT LL-1 (blocked on the listener-lifecycle model; do not touch listener_thread.py''s on_broken/stopping logic or DisplayReplies.end). T3-2 (typed() listener-thread guard) may be done here. D3-4 is the leader''s (done). Order: W-1, W-2, P3-1, P3-2, P3-3, G3-1, G3-2, T3-2, D3-1, D3-2. D3-3 (lock-spec comments) is routed separately after the model mission. Fix by giving each responsibility to the right object. If a finding is wrong on reading the code, report the finding, the reason and file:line evidence instead of fixing.'
+    - 'W-1: the linear scan must be the JsonPayload''s own behavior (not a free function), bounded in work by the input length; the regression test asserts the bound structurally (e.g. a pathological 1-4 MiB input completes, or a counted-steps assertion), never a tight wall clock. W-2: whoever owns the socket closes it on a refused type, on every path; the hostile-display test asserts the close.'
+    - 'P3-1: every lease renewal derives from a Scope (contact(scope) or renew taking a Scope); no renewal path ignores provenance. docs/menu_presence.tex must stay true; if this changes what the model describes, stop and report.'
+    - 'G3-1/G3-2: guards inspect the code (AST: resolved imports, mutations of the registry''s session state, what is sent for the board''s frame), not names or substrings; each guard has a test that a planted violation fails it (pytester or a fixture module).'
+    - Tests lead; every bug fix starts from a failing test. The test count never drops without a stated reason. One finding group per commit, explicit git add (git add -N new files before make check).
+    - 'STANDING WORKER CONTRACT (docs/WORKFLOW.md Level 3 step 1), verbatim. Goal. Good SOLID object-oriented design, stated as responsibilities: which object owns what, who depends on what. The OO and coupling ratchet numbers are signals of that design, never targets. A change that moves a number without improving responsibilities (a grab-bag class, a bundle of collaborators handed out for callers to reach through, a second facade forwarding to the first) is rejected even when the gate goes green. Forbidden. Writing .oo-baseline.json, .oo-audit.jsonl, .oo-coupling-baseline.json, or .oo-coupling-audit.jsonl by any means other than make update-oo / make update-coupling. Running --rebaseline-files (a bless) at all; it is the leader''s act alone, under DES-096/097. Restoring any file from git (git show REV:path > path, checkout --, restore, reset, stash), rm, clean, or switching branches. Pushing, or touching a PR. Calling MCP tools. Piping a gate through head, tail, or grep. On any ratchet regression: stop. Do not extract a class to move the number, do not bless, do not commit. Report the design and the numbers to the leader, who decides. Evidence, not claims. Run make check with output saved to a file under .tmp/; cite the file and its final summary line. A commit is made only after that file shows exit 0. The evaluator and the leader re-run it; a report that disagrees with their run rejects the work.'
+    - 'RATCHET PROCEDURE: find regressions with make check and `python tools/oo_coupling.py src/punt_lux/ --check`; report the exact rows and keep working on the next finding while the leader decides; the leader blesses; run update-* only once clean or blessed. Over-cap means redesign. make test-integration on every commit. Never run gui/e2e tests that open windows, never pytest -m "". Do not touch DESIGN.md, CHANGELOG.md, docs/, .envrc, .claude/ (except your worktree), .github/ or .punt-labs/. RESULT: <repo>/.tmp/missions/results-r3fix/<mission-id>.md, submit with ethos mission result.'
+budget:
+    rounds: 3
+    reflection_after_each: false
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    REVIEW-FIX MISSION for local review round 3 on the lux-ghhf branch, in a
+    separate worktree so it runs in parallel with the listener-lifecycle model
+    mission (jms) in the main checkout. rmh fixes, gvr evaluates. The leader
+    merges fix/lux-ghhf-r3-fixes back into fix/lux-ghhf-details-frame-id.

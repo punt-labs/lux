@@ -1,0 +1,250 @@
+results:
+    - mission: m-2026-10-25-002
+      round: 1
+      created_at: "2026-10-25T15:59:06Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.85
+      files_changed:
+        - path: .oo-audit.jsonl
+          added: 1
+          removed: 0
+        - path: .oo-baseline.json
+          added: 13
+          removed: 0
+        - path: .oo-coupling-audit.jsonl
+          added: 1
+          removed: 0
+        - path: .oo-coupling-baseline.json
+          added: 7
+          removed: 0
+        - path: src/punt_lux/display/framebuffer_capture.py
+          added: 70
+          removed: 0
+        - path: src/punt_lux/display/render_loop.py
+          added: 9
+          removed: 51
+        - path: src/punt_lux/display/screenshot_queue.py
+          added: 58
+          removed: 0
+        - path: src/punt_lux/display/socket_server.py
+          added: 3
+          removed: 3
+        - path: src/punt_lux/domain/hub/batch_sender.py
+          added: 165
+          removed: 0
+        - path: src/punt_lux/domain/hub/clients.py
+          added: 4
+          removed: 3
+        - path: src/punt_lux/domain/hub/connection_closed.py
+          added: 16
+          removed: 1
+        - path: src/punt_lux/domain/hub/cross_host_link.py
+          added: 4
+          removed: 7
+        - path: src/punt_lux/domain/hub/dial_generation.py
+          added: 128
+          removed: 82
+        - path: src/punt_lux/domain/hub/dial_reader.py
+          added: 16
+          removed: 6
+        - path: src/punt_lux/domain/hub/display_connection.py
+          added: 41
+          removed: 27
+        - path: src/punt_lux/domain/hub/display_link.py
+          added: 48
+          removed: 15
+        - path: src/punt_lux/domain/hub/display_listener.py
+          added: 6
+          removed: 2
+        - path: src/punt_lux/domain/hub/display_replies.py
+          added: 31
+          removed: 17
+        - path: src/punt_lux/domain/hub/display_requests.py
+          added: 67
+          removed: 93
+        - path: src/punt_lux/domain/hub/display_workers.py
+          added: 5
+          removed: 8
+        - path: src/punt_lux/domain/hub/event_port.py
+          added: 36
+          removed: 0
+        - path: src/punt_lux/domain/hub/inbound_router.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/domain/hub/interaction_handlers.py
+          added: 5
+          removed: 1
+        - path: src/punt_lux/domain/hub/keepalive_ports.py
+          added: 51
+          removed: 0
+        - path: src/punt_lux/domain/hub/leg_writes.py
+          added: 12
+          removed: 17
+        - path: src/punt_lux/domain/hub/listener_thread.py
+          added: 63
+          removed: 53
+        - path: src/punt_lux/domain/hub/liveness.py
+          added: 20
+          removed: 63
+        - path: src/punt_lux/domain/hub/liveness_probe.py
+          added: 63
+          removed: 0
+        - path: src/punt_lux/domain/hub/reader_slot.py
+          added: 84
+          removed: 0
+        - path: src/punt_lux/domain/hub/recovery.py
+          added: 26
+          removed: 1
+        - path: src/punt_lux/domain/hub/replicator.py
+          added: 25
+          removed: 91
+        - path: src/punt_lux/domain/hub/replicator_ports.py
+          added: 8
+          removed: 2
+        - path: src/punt_lux/domain/hub/reply_sink.py
+          added: 108
+          removed: 61
+        - path: src/punt_lux/domain/nesting_cap.py
+          added: 74
+          removed: 0
+        - path: src/punt_lux/domain/submission_gate.py
+          added: 15
+          removed: 15
+        - path: src/punt_lux/operations/display_connection.py
+          added: 46
+          removed: 36
+        - path: src/punt_lux/protocol/json_payload.py
+          added: 13
+          removed: 2
+        - path: tests/applets/test_board_ordering.py
+          added: 131
+          removed: 63
+        - path: tests/characterization/exerciser.py
+          added: 10
+          removed: 1
+        - path: tests/dial_double.py
+          added: 19
+          removed: 0
+        - path: tests/display/test_reply_discipline.py
+          added: 83
+          removed: 0
+        - path: tests/display/test_reply_sites_guard.py
+          added: 168
+          removed: 0
+        - path: tests/domain/test_dial_model_lock_discipline.py
+          added: 286
+          removed: 0
+        - path: tests/domain/test_display_connection.py
+          added: 21
+          removed: 19
+        - path: tests/domain/test_display_link.py
+          added: 4
+          removed: 5
+        - path: tests/domain/test_hub_replicator.py
+          added: 56
+          removed: 1
+        - path: tests/domain/test_inbound_router.py
+          added: 17
+          removed: 13
+        - path: tests/domain/test_interaction_handlers.py
+          added: 21
+          removed: 0
+        - path: tests/domain/test_leg_writes.py
+          added: 6
+          removed: 12
+        - path: tests/domain/test_link_generations.py
+          added: 178
+          removed: 51
+        - path: tests/domain/test_listener_thread.py
+          added: 25
+          removed: 19
+        - path: tests/domain/test_nesting_cap.py
+          added: 70
+          removed: 0
+        - path: tests/domain/test_presence_writes_only_through_lifecycle.py
+          added: 148
+          removed: 1
+        - path: tests/domain/test_recovery.py
+          added: 56
+          removed: 13
+        - path: tests/domain/test_reply_sink.py
+          added: 65
+          removed: 30
+        - path: tests/domain/test_single_writer.py
+          added: 211
+          removed: 52
+        - path: tests/domain/test_tls_generation.py
+          added: 2
+          removed: 2
+        - path: tests/integration/test_crash_quarantine.py
+          added: 9
+          removed: 1
+        - path: tests/integration/test_hub_display_reconciliation.py
+          added: 1
+          removed: 1
+        - path: tests/integration/test_subprocess_lifecycle.py
+          added: 4
+          removed: 1
+        - path: tests/oo_coupling/test_rebaseline_files.py
+          added: 15
+          removed: 0
+        - path: tests/oo_ratchet/test_oo_ratchet.py
+          added: 17
+          removed: 0
+        - path: tests/operations/test_display_connection.py
+          added: 68
+          removed: 13
+        - path: tests/source_imports.py
+          added: 74
+          removed: 0
+        - path: tests/test_e2e.py
+          added: 4
+          removed: 1
+        - path: tests/test_hostile_display.py
+          added: 5
+          removed: 2
+        - path: tests/test_liveness.py
+          added: 50
+          removed: 16
+        - path: tests/tools/test_inspect_scene_geometry.py
+          added: 8
+          removed: 0
+        - path: tools/oo_coupling.py
+          added: 2
+          removed: 0
+        - path: tools/oo_ratchet/writer.py
+          added: 2
+          removed: 0
+      evidence:
+        - name: 'make lint type test (.tmp/ltt-final.txt): exit 0, 6863 passed'
+          status: pass
+        - name: 'make test-integration (.tmp/integration-pre.txt): exit 0, 92 passed'
+          status: pass
+        - name: 'pytest -m slow tests/oo_ratchet tests/oo_coupling: 75 passed'
+          status: pass
+        - name: 'make check-oo / make check-coupling: regressed rows listed in the result file, awaiting the leader''s bless'
+          status: fail
+      open_questions:
+        - Bless the ratchet rows listed in results-r4fix/m-2026-10-25-002.md, then I run make update-oo, make update-coupling, make check and make test-integration.
+        - 'R8: ReadyMessage severs instead of holding. For one client sending two screenshot requests the error reply to the second precedes the first''s answer.'
+      prose: |
+        Every finding in the five round-4 review files is fixed across seven commits on
+        fix/lux-ghhf-r3-fixes. Full report, red-first record, mutation runs and the
+        ratchet rows: .tmp/missions/results-r4fix/m-2026-10-25-002.md.
+    - mission: m-2026-10-25-002
+      round: 2
+      created_at: "2026-10-25T17:12:58Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/domain/nesting_cap.py
+          added: 1
+          removed: 1
+      evidence:
+        - name: 'make check at 655656c4 (.tmp/check-r2.txt): exit 0, 6887 passed'
+          status: pass
+        - name: 'make test-integration at 655656c4 (.tmp/integration-r2f.txt): exit 0, 92 passed'
+          status: pass
+      prose: Round 2 fixes M1 and A1-A8 per gvr's evaluation; see the result markdown.

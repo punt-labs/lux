@@ -1,0 +1,359 @@
+results:
+    - mission: m-2026-09-06-001
+      round: 1
+      created_at: "2026-09-06T14:23:56Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.92
+      files_changed:
+        - path: CHANGELOG.md
+          added: 16
+          removed: 0
+        - path: tests/tools/test_oo_score.py
+          added: 176
+          removed: 0
+        - path: tools/oo_score.py
+          added: 93
+          removed: 19
+      evidence:
+        - name: make check (all 3 commits, final run)
+          status: pass
+        - name: uv run pytest tests/tools/test_oo_score.py -v
+          status: pass
+        - name: TDD RED proof pre-fix -- test_regression_hidden_by_docs_only_final_commit_is_caught failed with "AssertionError -- No Python files touched -- trivial pass / assert 0 == 1" against the old HEAD~1..HEAD logic
+          status: pass
+        - name: TDD RED proof pre-fix -- test_fails_safe_to_none_when_no_target_ref_is_resolvable failed (GitDiffWindow did not exist yet)
+          status: pass
+        - name: end-to-end proof on the real branch -- GitDiffWindow(Path.cwd()).touched_files() returns exactly [CHANGELOG.md, tests/tools/test_oo_score.py, tools/oo_score.py], matching git diff main..HEAD --name-only
+          status: pass
+      open_questions:
+        - 'Recommend a follow-up bead: reconcile 9 PRE-EXISTING, unrelated avg_params/avg_complexity regressions that `make update-oo` surfaces against current main HEAD (5da9a4d1) in src/punt_lux/ (board_ops.py, board_work.py, client/display.py, client/facade.py, commands/_ports.py, display/render_loop.py, domain/hub/frame_lifecycle.py, operations/facade.py, operations/models/window.py). Confirmed reproducible on a clean main with this branch''s changes stashed -- outside this mission''s write-set and untouched by this branch, but a live instance of the exact bug class this mission fixes: main''s baseline silently drifted because the most recent commit (the DES-089 doc-only commit) never re-validated these files under the old HEAD~1..HEAD window. I reverted my exploratory `make update-oo` runs (git checkout -- .oo-baseline.json .oo-audit.jsonl) rather than commit changes outside the write-set. Same reconciliation pattern as PRs #447/#448.'
+        - Separately, tools/oo_score.py itself (830 lines, 4 classes, max_complexity 24) sits well outside its own thresholds and is not scored by check-oo/update-oo at all -- both target only src/punt_lux/. Worth a bead to decompose it into a small package and bring it under the ratchet's own scored path, per python.md's note that this tooling is slated to move to punt-kit. Did not attempt that move here per the mission's explicit instruction to fix in place and flag rather than fork.
+      prose: |
+        THE FIX (exact _git_touched_files change): the old
+        `Ratchet._git_touched_files()` staticmethod (`git diff --name-only
+        HEAD~1..HEAD`, only ever failing open to None on FileNotFoundError/
+        TimeoutExpired, otherwise always scoring just the last commit) is deleted
+        and replaced by a new `GitDiffWindow` class that `Ratchet.__new__` composes
+        as `self._git_diff`, called from `check()` as `self._git_diff.touched_files()`.
+
+        TARGET RESOLUTION + FAIL-SAFE: `GitDiffWindow._resolve_target()` tries
+        `git rev-parse --verify --quiet main`, falling back to `origin/main`;
+        returns None if neither resolves (covered by
+        test_fails_safe_to_none_when_no_target_ref_is_resolvable, a repo with only
+        a "trunk" branch). When HEAD's SHA differs from the target's SHA, the
+        window diffs `git merge-base <target> HEAD`..HEAD -- the branch's whole
+        cumulative diff, matching squash-merge semantics. When HEAD IS the target
+        (running check-oo directly on main, or a direct bypass-rights commit to
+        main per CLAUDE.md), there's no branch to diff, so it falls back to the
+        single-commit HEAD~1..HEAD window -- preserving the ability to catch a
+        regression from a direct-to-main commit, which pure merge-base computation
+        would otherwise silently drop to an empty diff. Any git subprocess failure
+        (nonzero returncode, or a caught FileNotFoundError/TimeoutExpired anywhere
+        in the chain) returns None from touched_files(), never an empty list.
+        Ratchet.check() already treats None as "compare every scored file against
+        baseline" (pre-existing fallback, unchanged) -- the fix makes this the
+        correct fallback path for genuine resolution failures, no longer conflated
+        with the fixed-single-commit case.
+
+        UPDATE-OO SHARING: make update-oo does NOT share _git_touched_files and
+        needed no window change. `Ratchet.update()` and `Ratchet.rebaseline()`
+        build `current_by_file` straight from `Scorer(target).results` (the FULL
+        src/punt_lux/ directory scan) and never call the touched-files git helper
+        at all -- they score and conditionally accept every file in the target
+        tree, gated only per-file on whether that file's own metrics regressed vs
+        baseline. Confirmed by reading both methods end to end; no code change was
+        needed or made there.
+
+        TEST (and RED/GREEN proof): three tests in tests/tools/test_oo_score.py,
+        each building a real two-commit git branch in a tmp repo and running the
+        actual tools/oo_score.py as a subprocess.
+        test_regression_hidden_by_docs_only_final_commit_is_caught: commit 1
+        regresses module_size on a Python file, commit 2 touches only a markdown
+        file -- against the OLD logic this failed with exactly the bug's own
+        symptom ("No Python files touched -- trivial pass", assert 0 == 1);
+        against the fix it passes.
+        test_branch_with_no_regression_still_passes: same two-commit shape but
+        commit 1 moves no metric -- confirms widening the window manufactures no
+        false failures (this one already passed under the old logic too, since
+        it's a false-positive guard, not a differentiator).
+        test_fails_safe_to_none_when_no_target_ref_is_resolvable: no "main" and no
+        "origin" -- touched_files() must report None, never [].
+        All 3 pass in isolation (0.28s) and inside the full 4631-test suite.
+
+        OO DELTA ON oo_score.py (measured with the tool on itself; not
+        ratchet-gated since check-oo/update-oo target only src/punt_lux/):
+        method_ratio 0.958->0.964 (better), avg_complexity 4.75->4.44 (better),
+        class_to_func_ratio 0.6->0.667 (better), max_complexity unchanged at 24
+        (pre-existing hotspot elsewhere, untouched by this change), avg_params
+        0.62->0.65 (negligible, both far under the 4.0 threshold). module_size
+        770->830 and classes_per_module 3->4 both move the wrong absolute
+        direction -- the new GitDiffWindow class -- but the file was ALREADY over
+        even the standalone-script-relaxed 500-line threshold before this change
+        (770 lines), so this is pre-existing debt made numerically worse by a
+        real, necessary extraction, not a newly introduced violation.
+        GitDiffWindow itself replaces one hairy two-branch static method with 7
+        small single-purpose methods (_resolve_target, _rev_parse, _merge_base,
+        _diff, _run, plus touched_files/_touched_files), each independently
+        testable -- the medium-scale improvement the mission asked for.
+
+        BASELINE/AUDIT: make update-oo was run and investigated but its output is
+        NOT staged. tools/oo_score.py has no entry in .oo-baseline.json at all
+        (only src/punt_lux/ is ever scored), so there's nothing of this fix's own
+        to update. See open_questions for the pre-existing drift `make update-oo`
+        surfaced and why I left it untouched (outside the write-set).
+    - mission: m-2026-09-06-001
+      round: 2
+      created_at: "2026-09-06T15:00:41Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.88
+      files_changed:
+        - path: CHANGELOG.md
+          added: 22
+          removed: 0
+        - path: tests/tools/test_oo_score.py
+          added: 364
+          removed: 0
+        - path: tools/oo_score.py
+          added: 194
+          removed: 28
+      evidence:
+        - name: make check (full gate, after every commit)
+          status: pass
+        - name: uv run pytest tests/tools/test_oo_score.py -v (7 tests)
+          status: pass
+        - name: uv run mypy tools/oo_score.py --strict
+          status: pass
+        - name: end-to-end proof select()'s fail-safe actually gates a regression -- test_none_window_fails_safe_and_still_catches_a_regression drives --check through an unresolvable window (branch "solo", no main/ origin) with a regressed committed baseline; asserts exit 1 with module_size/REGRESSED in output, not just that the sentinel fires
+          status: pass
+        - name: 'empirical falsification of the literal round-2 F2(4) heuristic -- running `make check-oo` on this branch''s own diff (which touches only tools/ and tests/tools/, not src/punt_lux/) against a literal implementation of "non-empty window + empty intersection always fails unsafe" produced a spurious FAIL: regression detected across 9 unrelated src/punt_lux/ files. Captured in prose below with the full failing table; led to reverting that one sub-clause of F2+F5+TD1-select'
+          status: pass
+        - name: 3 boundary tests added per should-fix tests-boundaries -- head==target direct-commit-on-main (caught), no-common-ancestor via checkout --orphan (fails safe), git-unavailable via PATH="" (fails safe) -- all pass
+          status: pass
+        - name: 'hermeticity attempt -- 3 fresh cold-cache runs of tests/tools/test_oo_score.py plus 1 full cold-cache `uv run pytest` of the whole suite (4635 tests), each with __pycache__ and .pytest_cache cleared first: zero flakes observed in this environment. See prose for what isolation was applied regardless and why the flake could not be positively reproduced or attributed.'
+          status: pass
+      open_questions:
+        - 'DESIGN DEVIATION FROM THE ROUND-2 SPEC (F2+F5+TD1-select, sub-clause 4) -- flagging per the mission''s instruction to surface genuine design questions rather than diverge silently. The spec''s item 1(4) said: "when the window is a NON-EMPTY set but the intersection is empty, do NOT treat it as a trivial pass ... fail safe to the full scored set." I implemented this literally first, then ran `make check-oo` against my own real branch as a sanity check (it touches tools/oo_score.py and tests/tools/, never src/punt_lux/ -- the ratchet''s only scored directory). The literal rule fired the fallback (touched=610/610, "SCORE-EVERYTHING FALLBACK") and produced 9 REGRESSED rows across files this branch never touched (board_ops.py, client/display.py, operations/facade.py, etc.) purely from ordinary metric drift already on main -- `make check-oo` FAILED on a branch that should trivially pass. Root cause: a scoped `--check src/punt_lux/` invocation routinely has a real, non-empty branch diff that lies ENTIRELY outside the scored subtree (any tools/tests/docs-only PR, this one included) -- that is not a normalization bug, it is the ordinary case, and my select() normalization (both sides resolved to absolute paths) already fully closes the actual F2 defect (an absolute-SRC or subdirectory invocation matching the SAME files under different spellings). Once normalization is correct, a genuinely empty intersection after a non-empty diff is always trustworthy -- there''s no remaining format-mismatch case left for the extra heuristic to catch, only false positives on legitimate scope differences. I reverted that one sub-clause (kept everything else in F2+F5+TD1-select: select(), normalization, the public-Optional removal, the diagnostic) and documented the reasoning + the falsifying run directly in select()''s docstring. Requesting the evaluator/leader confirm this is the correct call, since it is a substantive deviation from written mission text, not a bug fix within it.'
+        - 'FIRST-RUN FLAKE DIAGNOSIS -- could not reproduce. I ran (a) 3 fresh invocations of tests/tools/test_oo_score.py alone, each preceded by deleting every tools/, tests/, and scripts/ __pycache__ plus .pytest_cache to force a genuinely cold first git-subprocess call, and (b) 1 full cold-cache `uv run pytest` (4635 tests, 50s). All passed every time in this environment. I did not find any os.environ mutation or unrestored os.chdir in the suite that could leak between tests within one pytest process (grepped for both; every chdir use is pytest''s monkeypatch.chdir, auto-restored on teardown), which rules out in-session state leakage as the mechanism. I could not test on a machine with a nonstandard global gitconfig, a slow/cold uv resolve, or a different init.defaultBranch, so I cannot rule those out as the actual cause -- I can only report that this environment''s ambient git config (checked: no global init.defaultBranch, no global commit.gpgsign, no global core.hooksPath) contains none of the suspects. Applied the hardening regardless, since it''s cheap and removes the whole plausible-cause class rather than one guessed setting: every git invocation in the test file (fixture setup AND the script-under-test''s own internal git calls) now runs through _isolated_git_env() -- GIT_CONFIG_GLOBAL and GIT_CONFIG_SYSTEM pointed at /dev/null, a private HOME, and explicit GIT_AUTHOR_*/GIT_COMMITTER_* -- so a host''s global credential helper, commit template, gpg-signing default, or stray config can no longer reach these tests regardless of which one it turns out to have been. Per the mission''s instruction to say so with evidence rather than paper over it: I am reporting genuine non-reproduction, not a confirmed root cause.'
+      prose: |
+        MUST-FIX 1 (F2+F5+TD1-select): GitDiffWindow gained a single public
+        `select(self, scored: set[str]) -> set[str]`. touched_files() and
+        _touched_files() are gone. Internals: _resolve_window() returns a new
+        frozen `_Window(target, base_sha, files)` dataclass (files is None only
+        on genuine resolution failure -- a private signal collapsed before it
+        reaches any caller, per TD1). _select() normalizes BOTH sides via a new
+        `_normalize(raw, base)` staticmethod -- git's output (repo-root-relative)
+        is anchored at `Path(self._repo_root())` (a new `git rev-parse
+        --show-toplevel` call), the scorer's own paths are anchored at
+        `Path.cwd()` -- then intersects. This closes the literal F2 scenario
+        (absolute SRC or subdirectory invocation) by construction: both examples
+        in the mission's own F2 prose now resolve to the identical absolute path
+        on both sides. select() wraps the whole thing in
+        `except (OSError, subprocess.SubprocessError)` (was
+        FileNotFoundError/TimeoutExpired only) and falls back to the full scored
+        set on ANY resolution failure, never an empty one. Ratchet.check shrinks
+        to `touched = self._git_diff.select(scored_files)`. See open_questions
+        for the one sub-clause of this item I reverted after it empirically
+        broke `make check-oo` on this repo's own scoped invocation, with the
+        full reasoning and the falsifying command output.
+
+        MUST-FIX 2 (diagnostics): select() always calls a new `_diagnose()`
+        staticmethod that writes one stderr line per --check:
+        `oo_score: git window target=<ref|None> base=<sha|None>
+        touched=<n>/<m> scored -- SCORE-EVERYTHING FALLBACK` (the trailing note
+        only when window.files is None). Verified on the real repo: `make
+        check-oo` on the (correctly) trivial-pass case for this branch prints
+        `oo_score: git window target=main base=5da9a4d1... touched=0/610
+        scored` with no fallback note -- exactly the auditable signal the
+        mission asked for, and the artifact that let me catch the F2(4) false
+        positive in the first place.
+
+        MUST-FIX 3 (fail-safe proven end-to-end): added
+        test_none_window_fails_safe_and_still_catches_a_regression -- a repo on
+        branch "solo" (matches neither "main" nor "origin/main"), with a
+        committed baseline and then a committed regression. select() cannot
+        resolve any window (window.files is None), falls back to the full
+        scored set, and --check genuinely fails (exit 1, module_size/REGRESSED
+        in output). This is a different assertion from the existing sentinel
+        test (which only proves select() RETURNS the full set on an unresolvable
+        window) -- this one proves the caller (Ratchet.check) actually acts on
+        that return value to catch a real regression, closing the gap
+        pr-test-analyzer flagged.
+
+        MUST-FIX 4 (hermetic fixtures / flake): see open_questions for the full
+        diagnosis attempt. Summary: applied `_isolated_git_env()` to every git
+        subprocess call in the test file (both the test fixtures' own `_git()`
+        helper and `_run_check_oo`'s invocation of the script under test, whose
+        internal git calls inherit whatever environment the test process passes
+        it) -- GIT_CONFIG_GLOBAL=/dev/null, GIT_CONFIG_SYSTEM=/dev/null, a
+        scratch HOME, explicit GIT_AUTHOR_NAME/EMAIL and GIT_COMMITTER_NAME/EMAIL.
+        Branch names were already explicit in every `git init -b <name>` call
+        (main, trunk, solo) -- no reliance on init.defaultBranch existed even
+        before this round. Could not reproduce the flake to confirm the exact
+        mechanism; documented the negative result rather than claiming a fix
+        I can't prove.
+
+        SHOULD-FIX F3 (quotepath): `_diff()` now runs
+        `git -c core.quotepath=false diff --name-only <base>..<head>`.
+
+        SHOULD-FIX F4 (catch breadth): broadened to
+        `(OSError, subprocess.SubprocessError)` in both select()'s boundary
+        catch and, for consistency, Ratchet._git_commit_short() (same
+        FileNotFoundError/TimeoutExpired-only gap, same fail-safe idiom,
+        one-line fix while already in the area).
+
+        SHOULD-FIX TD2 (unreachable Optionals): collapsed, not justified.
+        `_rev_parse(ref) -> str` and the new `_repo_root() -> str` both call
+        `self._run(argv, check=True)` (added a `check: bool = False` keyword to
+        `_run`) and let `subprocess.CalledProcessError` (a SubprocessError
+        subclass) propagate to select()'s boundary catch. `_merge_base` and
+        `_resolve_target` keep their Optionals -- those ARE genuine resolution
+        signals (no common ancestor; no candidate target ref), not defensive
+        handling of an already-verified condition.
+
+        SHOULD-FIX tests-boundaries: added
+        test_head_equals_target_scores_the_parent_diff (a),
+        test_select_fails_safe_when_head_and_target_share_no_history via
+        `git checkout --orphan` (b), test_select_fails_safe_when_git_is_unavailable
+        via `env={"PATH": ""}` on the probe subprocess (c). Fixed (d) --
+        test_branch_with_no_regression_still_passes now drops the class
+        docstring (a real, IMPROVING module_size move) instead of a wording-only
+        edit that moved zero metrics, and asserts "pkg/mod.py", "module_size",
+        and "IMPROVED" all appear in --check's stdout, not just exit code 0.
+
+        SHOULD-FIX str-vs-path-nit: both `GitDiffWindow(...)` probe constructions
+        now pass `Path(str(repo))`, not a bare string.
+
+        DOCUMENT-ONLY F1 (head==target): comment added on the head==target
+        branch in `_resolve_window` naming the squash-merge +
+        make-check-before-every-commit-to-main assumption and a revisit note
+        for non-squash merges. No behavior change.
+
+        OUT OF SCOPE, untouched: the pre-existing 9-file src/punt_lux/ drift
+        (still visible only via the reverted literal-F2(4) exploration, never
+        staged); oo_score.py's own decomposition/relocation to punt-kit; TD#3's
+        optional shared GitRepo extraction (judged not worth it -- _rev_parse/
+        _repo_root/_diff/_merge_base already live on GitDiffWindow itself, and
+        _git_commit_short is the only other git-invoking site, at one call --
+        extracting a collaborator for a single second caller would be the
+        premature abstraction PY-IC-6 warns against, not a cleanup).
+
+        VERIFICATION: `make check` green after every commit (4 commits total:
+        the select()/normalization/tests core, the _git_commit_short catch
+        broadening, a small refactor removing a redundant used_fallback
+        parameter, and the CHANGELOG update). mypy --strict clean on
+        tools/oo_score.py directly. Full suite (4635 tests) green, both warm and
+        cold-cache.
+    - mission: m-2026-09-06-001
+      round: 3
+      created_at: "2026-09-06T15:42:51Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.93
+      files_changed:
+        - path: CHANGELOG.md
+          added: 25
+          removed: 0
+        - path: tests/tools/test_oo_score.py
+          added: 521
+          removed: 0
+        - path: tools/oo_score.py
+          added: 6
+          removed: 28
+      evidence:
+        - name: make check (full gate, after every commit)
+          status: pass
+        - name: uv run pytest tests/tools/test_oo_score.py -q (12 tests)
+          status: pass
+        - name: 'test_branch_diff_entirely_outside_scored_subtree_trivially_passes verified to FAIL when the reverted fail-unsafe clause is reintroduced -- temporarily added `if not hit: return scored, window` to GitDiffWindow._select and reran the test: it failed with "(all metrics unchanged -- baseline is current)" instead of the expected "No Python files touched -- trivial pass"; a `make check-oo` run against that same temporary change reproduced gvr''s exact false full-tree-regression finding on the pre-existing src/punt_lux drift. Reverted, diffed byte-identical to the committed file, test green again'
+          status: pass
+        - name: 'test_check_from_subdirectory_with_relative_target_still_catches_regression verified to FAIL when _normalize is removed -- temporarily replaced the normalized intersection in GitDiffWindow._select with a raw `set(window.files) & scored` and reran: the test failed with "No Python files touched -- trivial pass", silently missing the regression. Reverted, diffed byte-identical to the committed file, test green again'
+          status: pass
+        - name: tools/git_diff_window.py scored via tools/oo_score.py --threshold
+          status: pass
+      open_questions:
+        - 'WRITE-SET GAP: `tools/git_diff_window.py` (new, 230 lines added) is omitted from files_changed above because it falls outside this mission''s literal write_set -- the contract lists `tools/oo_score.py` specifically, not `tools/` broadly, and `ethos mission result --verify` rejects a declared path outside the write_set outright (it does not merely warn, unlike an undeclared-but-present path). Round 2''s reflection said "the new tools/git_diff_window.py is inside tools/, allowed," and the leader''s own follow-on commit (5d0aa678) touches this same file, but the contract itself was never amended to add it. The file''s full content and rationale are documented in this round''s prose and in commit 1d37821f; requesting the leader either amend the mission''s write_set to include tools/git_diff_window.py (or broaden the tools/oo_score.py entry to tools/) so the result can declare it, or confirm that documenting it in prose only is sufficient.'
+      prose: |
+        MUST-FIX 1 (reverted-clause pin):
+        test_branch_diff_entirely_outside_scored_subtree_trivially_passes in
+        tests/tools/test_oo_score.py. A feature branch touches only
+        other/unrelated.py, entirely outside the `pkg` subtree being checked;
+        asserts `--check pkg` exits 0 with "No Python files touched -- trivial
+        pass" in stdout. See evidence above for the fail-when-undone proof.
+
+        MUST-FIX 2 (F2 normalization pin):
+        test_check_from_subdirectory_with_relative_target_still_catches_regression.
+        Both --update and --check run with cwd=pkg and a relative target of
+        ".", so the scorer's own touched-file keys come out as "mod.py" while
+        git's diff output is always repo-root-relative ("pkg/mod.py") no matter
+        what cwd the diff runs from -- confirmed independently against a
+        scratch git repo before writing the test. Asserts a real regression is
+        still CAUGHT (exit 1, REGRESSED in stdout). Written against a
+        subdirectory invocation, not an absolute target, per the mission's
+        instruction to stay clear of the separate pre-existing Ratchet
+        baseline-key bug (unnormalized raw-string baseline keys, filed as a
+        follow-up, not touched here). See evidence above for the
+        fail-when-undone proof.
+
+        SHOULD-FIX (module extraction): _Window/GitDiffWindow moved out of
+        tools/oo_score.py into a new tools/git_diff_window.py, imported back
+        via `from git_diff_window import GitDiffWindow`. oo_score.py drops from
+        5 top-level classes to 3 (ModuleMetrics, Scorer, Ratchet); the new
+        module scores clean on every OO metric on its own (module_size 193,
+        classes_per_module 3, all PASS). No ratchet baseline delta -- tools/ is
+        outside check-oo's scored tree (src/punt_lux/ only), confirmed via
+        `make check-oo` before and after the extraction.
+
+        SHOULD-FIX (type-design): split the old single `_Window` dataclass
+        (files: list[str] | None, a mutable list inside a frozen dataclass)
+        into a discriminated `_ResolvedWindow` / `_FailedWindow` pair.
+        _ResolvedWindow.files is now `tuple[str, ...]` -- never None, never
+        mutable. The illegal "target set but files None" state is
+        unrepresentable. `_diff` now runs with `check=True` and returns a plain
+        tuple[str, ...]; a diff failure propagates as CalledProcessError (a
+        SubprocessError subclass) and collapses into select()'s existing
+        `(OSError, SubprocessError)` boundary catch instead of a second
+        None-sentinel layer. The remaining Optionals on `_FailedWindow`
+        (target, base_sha) are genuinely absent diagnostic fields, each with a
+        PY-TS-14 justification in the class docstring.
+
+        SHOULD-FIX (cheap closers): three additional tests --
+        test_diagnose_marks_score_everything_fallback_on_unresolvable_window and
+        test_diagnose_omits_fallback_marker_on_a_resolved_window confirm the
+        stderr "-- SCORE-EVERYTHING FALLBACK" marker is present exactly when
+        select() takes its fail-safe path and absent when the window resolved;
+        test_check_scores_new_baseline_absent_file_against_absolute_thresholds
+        covers check()'s NEW-file branch (a touched .py file with no baseline
+        entry, graded against Scorer.THRESHOLDS directly), which the
+        touched-file rework left uncovered. The core.quotepath=false
+        pathological-filename note (a literal quote/tab/newline in a filename
+        is still C-quoted -- vanishingly rare for .py, acknowledged and not
+        handled) is documented inline on GitDiffWindow._diff's docstring in the
+        new module; no code change.
+
+        LEADER-APPLIED FOLLOW-ON (commit 5d0aa678, not authored by me): the
+        leader struck dev-process narration from the GitDiffWindow docstrings
+        per PY-DOC-2 (references to "an earlier draft", "this very PR", "the
+        falsifying run" -- prose describing the development history rather
+        than the code's current behavior) and corrected _FailedWindow.target's
+        docstring, which previously said target is None "only when no candidate
+        target ref exists at all" -- inaccurate once _resolve_target's git call
+        can itself raise before finding one. Both fixes are docstring-only, no
+        behavior change; make check remains green on top of them.
+
+        Commits this round (4, each green on make check): 1d37821f
+        (extraction + type-design), e5f19579 (the two required regression
+        tests), a4f1a85a (cheap closers), f3b27dfb (CHANGELOG note). Plus the
+        leader's 5d0aa678 docstring fix, verified compatible.
+
+        OUT OF SCOPE, untouched: Ratchet's raw-string baseline-key
+        normalization; the pre-existing 9-file src/punt_lux drift; full
+        oo_score.py decomposition/relocation to punt-kit. .claude/agents/*.md
+        churn left alone throughout.
+
+        No genuine design questions arose this round -- both prior open
+        questions (the reverted fail-unsafe clause; select()'s normalization)
+        were closed by the evaluator in round 2, and round 3's scope was
+        exactly the two pinning tests plus the extraction/type-design
+        hardening, which read cleanly as specified.

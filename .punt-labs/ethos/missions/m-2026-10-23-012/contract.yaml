@@ -1,0 +1,43 @@
+mission_id: m-2026-10-23-012
+status: closed
+type: implement
+created_at: "2026-10-23T04:46:32Z"
+updated_at: "2026-10-23T05:30:34Z"
+closed_at: "2026-10-23T05:30:34Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-10-23T04:46:32Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    files:
+        - docs/WORKFLOW.md
+        - DESIGN.md
+write_set:
+    - src/punt_lux/
+    - tests/
+    - .oo-baseline.json
+    - .oo-audit.jsonl
+    - .oo-coupling-baseline.json
+    - .oo-coupling-audit.jsonl
+    - .tmp/missions/results-debt/
+success_criteria:
+    - 'PART A, MAIN''S COUPLING DEBT. `make update-coupling` refuses seven files that this branch never touched, because main already carries their regressions against main''s own baseline: src/punt_lux/applets/applet_board.py, applets/board_channel.py and applets/board_work.py (max/avg LCOM), cli/callback.py (efferent coupling), display/menus/wire_field.py and operations/display_control.py (max/avg LCOM), and operations/models/callbacks.py (efferent coupling). Find out for each exactly what regressed and why: compare the baseline value with today''s score, and use git log -p on the file. Then fix the design so the file is at or better than its baseline: a cohesive split by responsibility, a moved method, or a dependency removed. After the fix, `make update-coupling` must refuse nothing. This is real design work, not a number move: no grab-bag class, no collaborator bundle handed out, no second facade. If a file''s regression is the honest cost of a correct design that a later change chose, stop and report the file, the metric and the reason instead of restructuring it.'
+    - 'PART B, TEST TEMP-DIR LEAK. One full `make test` leaves about 115 `lux-*` directories under TMPDIR, and .tmp/ holds about 146,000 of them. Causes: the per-file `_server()` helper in about 30 test modules calls `tempfile.mkdtemp(prefix="lux-")` and never removes the directory (for example tests/test_progress_element.py:49-51); there are about 63 `mkdtemp(prefix="lux-")` sites in tests/; and tests/conftest.py:197 and tests/display/test_socket_server.py:83 leave `test.sock` dirs. Fix it with one shared fixture built on pytest''s tmp_path, or `tempfile.TemporaryDirectory`, so the copies of `_server()` collapse to one helper. Add a regression test or check that fails if a test run leaves `lux-*` directories behind, for example a session-scoped fixture that compares a private TMPDIR before and after. Do NOT delete the existing 146,000 directories; the leader does that.'
+    - 'STANDING WORKER CONTRACT (docs/WORKFLOW.md Level 3 step 1), verbatim. Goal. Good SOLID object-oriented design, stated as responsibilities: which object owns what, who depends on what. The OO and coupling ratchet numbers are signals of that design, never targets. A change that moves a number without improving responsibilities (a grab-bag class, a bundle of collaborators handed out for callers to reach through, a second facade forwarding to the first) is rejected even when the gate goes green. Forbidden. Writing .oo-baseline.json, .oo-audit.jsonl, .oo-coupling-baseline.json, or .oo-coupling-audit.jsonl by any means other than make update-oo / make update-coupling. Running --rebaseline-files (a bless) at all; it is the leader''s act alone, under DES-096/097. Restoring any file from git (git show REV:path > path, checkout --, restore, reset, stash), rm, clean, or switching branches. Pushing, or touching a PR. Calling MCP tools. Piping a gate through head, tail, or grep. On any ratchet regression: stop. Do not extract a class to move the number, do not bless, do not commit. Report the design and the numbers to the leader, who decides. Evidence, not claims. Run make check with output saved to a file under .tmp/; cite the file and its final summary line. A commit is made only after that file shows exit 0. The evaluator and the leader re-run it; a report that disagrees with their run rejects the work.'
+    - 'RATCHET PROCEDURE: find regressions with make check and `python tools/oo_coupling.py src/punt_lux/ --check`. Run make update-oo / update-coupling only once those are clean or the leader has blessed. Run make test-integration on every commit too. Never run gui/e2e tests that open windows.'
+    - 'Commit one file group per commit, with explicit git add. Tests lead: each structural change keeps or adds behaviour tests, and the test count never drops. Do not touch docs/, DESIGN.md, CHANGELOG.md, .envrc, .claude/, .github/ or .punt-labs/. RESULT: write .tmp/missions/results-debt/m-<id>.md and submit with ethos mission result.'
+budget:
+    rounds: 3
+    reflection_after_each: false
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    DEBT MISSION on fix/lux-ghhf-details-frame-id. Local review found that the
+    WORKFLOW audit rule is contradicted by `fail` lines that main's own coupling
+    regressions produce on every full-tree update; per the operator's rule (no
+    pre-existing excuse) they are fixed in this PR. The test temp-dir leak was
+    found while fixing a flaky test. rmh fixes, gvr evaluates.

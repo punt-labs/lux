@@ -1,0 +1,36 @@
+mission_id: m-2026-08-31-008
+status: closed
+type: implement
+created_at: "2026-08-31T16:05:52Z"
+updated_at: "2026-09-01T05:12:32Z"
+closed_at: "2026-09-01T05:12:32Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-08-31T16:05:52Z"
+    hash: bed4ef40a9ff7e6e141bf8dda627413a91c9e85569bd8bbbf272be9fc512e3d0
+inputs: {}
+write_set:
+    - src/punt_lux/applets
+    - src/punt_lux/domain/hub
+    - src/punt_lux/display
+    - src/punt_lux/operations
+    - tests
+    - docs/frame-visibility-lifecycle.tex
+success_criteria:
+    - |-
+      Fix lux-81t3.2 (see the bead for full root-cause + evidence): on 0.32.0, reopening a CLOSED frame via its menu entry does not restore it. The applet already raises on every click (HeldBoard.answered:75 calls work.raise_frame()); the defect is that a CLIENT-initiated raise_frame on a Display-local CLOSED frame does not restore it after DES-088. Display log shows raises for vox/beads-biff frames 'applied' but NO 'raise frame=...beads-lux applied' on the reopen.
+
+      REQUIRED:
+      1. Reproduce with logs (luxd + display + applet), close a beads frame and re-click its menu entry; capture that the raise does/does not reach the display and what frame_id it targets vs the closed frame's id.
+      2. Trace applet->Hub->display raise path (board_channel.raised -> client.raise_frame -> Hub raise op -> display restore). Find where a raise of a closed frame is dropped: (a) Hub not forwarding to display, (b) frame_id mismatch (connection-id stability), or (c) display restore path rejecting/not-applying a closed-frame raise. Fix so a client raise_frame restores a closed frame (DES-088 promises 'raise_frame works on a closed frame').
+      3. Fix BoardChannel.raised (applets/board_channel.py:54) swallowing a real OpError raise as return True — an errored raise is NOT 'the board is up'.
+      4. Regression test: close a beads/table frame, re-issue the menu click/raise, assert the frame returns to on_screen and the board paints. Cover the applet path end to end where feasible.
+      5. Z-SPEC: DES-088 has docs/frame-visibility-lifecycle.tex (ProB-verified). Check whether it covers the CLIENT-initiated raise-of-closed-frame transition. If not, extend it and model-check (fuzz clean + all invariants + deadlock); this regression in a modeled state machine is the recurrence signal to strengthen the model. If the fix is purely a missing method-call with no new interleaving, state that explicitly and add the empirical regression test instead.
+      6. Commit incrementally — one commit per logical step (file group, single concern, or single PR-equivalent slice). Each commit must pass make check. Do not accumulate more than 30 minutes of uncommitted changes.
+      7. make check must pass (mypy via --extra display, npx pyright, oo ratchet). Improve OO scores on touched files, never regress. Do not suppress. This is a 0.32.0 regression -> likely a 0.32.1 patch after merge (leave the release to the leader).
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 2

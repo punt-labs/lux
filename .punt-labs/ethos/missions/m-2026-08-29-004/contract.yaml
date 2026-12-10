@@ -1,0 +1,43 @@
+mission_id: m-2026-08-29-004
+status: closed
+type: design
+created_at: "2026-08-29T12:01:11Z"
+updated_at: "2026-08-29T13:39:27Z"
+closed_at: "2026-08-29T13:39:27Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-08-29T12:01:11Z"
+    hash: bed4ef40a9ff7e6e141bf8dda627413a91c9e85569bd8bbbf272be9fc512e3d0
+inputs:
+    ticket: lux-mxvy.8
+write_set:
+    - docs/design-des065-visibility.md
+    - docs/frame-visibility-lifecycle.tex
+    - docs/frame-visibility-lifecycle_buggy.tex
+    - docs/frame_visibility_lifecycle_coverage.md
+success_criteria:
+    - 'Design (do not implement) how display/replica scene/frame bookkeeping represents three states per scene id: never-seen, known-and-framed (open, possibly minimized), and known-but-unframed (closed) -- such that a content push (show()/update()) NEVER changes visibility for any of them, and ''known'' status survives a close (does not reset to never-seen)'
+    - Design how 'should a genuinely-new scene auto-surface' becomes a Display-owned policy decision rather than Hub-replica-forced behavior -- per DES-065's R8 spec, which says agent-driven show() must not raise/focus/unminimize even on first appearance; reconcile this with the operator's 'only a new frame may magically appear, and even then it's the Display's choice' framing (i.e. confirm whether that Display-choice defaults to 'never', matching R8's literal test cases, or whether a Display-local preference is genuinely wanted -- surface this as an open question for the leader/operator if the mission cannot resolve it from existing docs)
+    - Retire the is_new-triggered frame.minimized=False / request_focus side effect from upsert_scene_in_frame entirely, per R8's shipped test cases (agent show()/update() never raises regardless of hidden/visible/new state)
+    - 'z-spec REQUIRED (this repo''s CLAUDE.md Formal Verification rule: ''stateful protocols / lifecycle state machines... a defined set of states and transitions''). Model the frame-visibility lifecycle as a Z spec: flat state schema (per-scene-id state: unseen/framed/closed; per-frame minimized/focused/active-tab where applicable), one operation schema per transition (content push, minimize, close, explicit raise, new-scene arrival), invariants (a content push never changes visibility state; ''known'' survives close). fuzz-clean, model-checked with ProB over a bounded carrier. MANDATORY fidelity check: the model must reproduce bug A and bug B when the fix is removed (revert to today''s is_new-only bookkeeping) -- if it cannot reproduce them, the model is too abstract. Commit as docs/frame-visibility-lifecycle.tex, following the style of the existing docs/display_lifecycle.tex'
+    - Do not prescribe exact line-level diffs -- decide the write-set for the follow-on implementation mission and hand it back, per this repo's 'design mission never prescribes a write-set' rule
+    - No migration/compat/shim/dual-path code
+    - Produce a design note at docs/design-des065-visibility.md covering the state model, the z-spec's findings, the resulting write-set for implementation, and explicit confirmation that raise_frame (DES-063's explicit user-gesture path) is unaffected and still works for both minimized and closed frames
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 2
+context: |-
+    lux-mxvy.8 (R8, part of epic lux-mxvy): 'show() is a notification, not a window-raise.' Already SETTLED per DES-065 in DESIGN.md and the operator's own words on the bead: 'an agent saying show should trigger in my mind a notification, not force the window to be visible. The notification is from hub -> display (where the user is).' This design mission is to work out HOW to implement that correctly, informed by two concrete bugs found downstream in vox (a client of this Hub/Display protocol):
+
+    BUG A (vox-640w): clicking a menu entry (an applet's own registered entry, e.g. voxd's 'Music') to bring a minimized frame forward does not work. Root cause: display/replica/scene_replica.py's upsert_scene_in_frame only un-minimizes+focuses a frame when the scene id is new to that frame (is_new = msg.id not in frame.scenes) -- a repeat show()/install on an already-known (just-minimized) scene id never touches frame.minimized or focus at all.
+
+    BUG B (vox-7l2d): closing a frame (not minimizing) causes it to reopen the next time its content changes in the background (e.g. a track change in vox's music player). Root cause: close_frame (same file) fully forgets the scene's identity (_book.forget_scene, frame.scenes.pop), so the NEXT content push for that scene id looks exactly like 'never seen before' (is_new = True again) -- and under the CURRENT (pre-R8) code that triggers an unwanted show/raise.
+
+    Operator's stated model for the fix (verbatim, paraphrased slightly): 'A closed frame should conceptually work like a minimized frame -- it's state owned by the Display and User, and content-data changes should have no effect on it. The only time a frame should magically appear is if the frame is new, and in that case it should be the Display that chooses to make it visible, not the Hub -- that would fix the whole class of hub-triggering-visibility bugs.'
+
+    This aligns with DES-065/R8's already-ratified direction (agent-driven show()/update() must NEVER raise, focus, or un-minimize a frame, regardless of new-or-not) but adds a specific refinement DES-065's existing spec doesn't cover: minimized and closed must be represented as the SAME category from the content-push's point of view (known-but-hidden, persists across content changes), distinct from genuinely-never-seen. And the decision to auto-surface a genuinely-new scene, if it happens at all, must be a Display-owned policy point, not something the Hub-side replica code forces mechanically via is_new.
+
+    Explicit user-initiated actions (an applet's own menu-entry click, per DES-063's 'raise-first' pattern, calling raise_frame) must continue to work regardless -- that mechanism is unaffected by R8 and is how vox's own menu-click fix (vox-640w, tracked separately in the vox repo) will restore frames on legitimate user gesture.

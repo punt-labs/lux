@@ -1,0 +1,9 @@
+id: d-2026-10-25-159
+tier: B
+mission: m-2026-10-25-009
+parent_session: e924e06e-6841-4afb-b48a-b3ec793585be
+agent_type: jms
+created_at: "2026-10-25T21:56:38Z"
+closed_at: "2026-10-26T00:29:26Z"
+verdict: pass
+bound_via: active_mission_sidecar_dispatch
