@@ -20,6 +20,9 @@ def _run_install_tail(
     verify step to the end are the script's own text, run by ``sh`` as shipped.
     """
     script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    for marker in (_SETTINGS_END, _VERIFY):
+        # Without both markers the split would run the whole real installer.
+        assert marker in script, f"install.sh lost the marker {marker!r}"
     preamble = script.split(_SETTINGS_END, 1)[0]
     tail = script.split(_VERIFY, 1)[1]
     binary = tmp_path / "lux"

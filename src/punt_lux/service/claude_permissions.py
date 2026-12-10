@@ -68,6 +68,10 @@ class ProjectPermissions:
         """Validate and plan a settings update while holding the settings lock."""
         return self._settings.prepare(add=add)
 
+    def has_retired_rules(self) -> bool:
+        """Say whether the settings hold a retired rule, without taking the lock."""
+        return self._settings.has_retired_rules()
+
     def prepare_retirement(self) -> AbstractContextManager[PermissionEdit]:
         """Plan removing only the retired rules, granting nothing."""
         return self._settings.prepare_retirement()

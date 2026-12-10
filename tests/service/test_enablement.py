@@ -331,6 +331,57 @@ def test_inherited_local_enable_with_nothing_to_strip_needs_no_private_lock(
     assert state.notice is None
 
 
+def test_inherited_local_enable_with_clean_settings_leaves_git_status_unchanged(
+    lock_unignored_checkout: Checkout,
+) -> None:
+    root = lock_unignored_checkout.root
+    Enablement(lock_unignored_checkout, "project").apply("enable")
+    local = root / ".claude/settings.local.json"
+    local.write_text(json.dumps({"permissions": {"ask": ["Bash(ls:*)"]}}))
+    before = git(root, "status", "--porcelain", "--untracked-files=all")
+    Enablement(lock_unignored_checkout, "local").apply("enable")
+    assert git(root, "status", "--porcelain", "--untracked-files=all") == before
+    assert not (root / ".claude/.settings.local.json.punt-import.lock").exists()
+
+
+def test_inherited_local_enable_with_clean_settings_works_in_a_read_only_claude_dir(
+    lock_unignored_checkout: Checkout,
+) -> None:
+    claude = lock_unignored_checkout.root / ".claude"
+    Enablement(lock_unignored_checkout, "project").apply("enable")
+    (claude / "settings.local.json").write_text("{}")
+    claude.chmod(0o555)
+    try:
+        state = Enablement(lock_unignored_checkout, "local").apply("enable")
+    finally:
+        claude.chmod(0o755)
+    assert state.enabled
+
+
+def test_refused_strip_leaves_no_lock_file(
+    lock_unignored_checkout: Checkout,
+) -> None:
+    root = lock_unignored_checkout.root
+    Enablement(lock_unignored_checkout, "project").apply("enable")
+    (root / ".claude/settings.local.json").write_text(
+        json.dumps({"permissions": {"ask": ["Bash(lux hub stop:*)"]}})
+    )
+    with pytest.raises(ValueError, match="ignored and untracked"):
+        Enablement(lock_unignored_checkout, "local").apply("enable")
+    assert not (root / ".claude/.settings.local.json.punt-import.lock").exists()
+
+
+def test_inherited_local_enable_names_a_malformed_local_settings_file(
+    checkout: Checkout,
+) -> None:
+    Enablement(checkout, "project").apply("enable")
+    (checkout.root / ".claude/settings.local.json").write_text("{")
+    with pytest.raises(
+        ValueError, match=r"\.claude/settings\.local\.json is not valid"
+    ):
+        Enablement(checkout, "local").apply("enable")
+
+
 def test_inherited_local_enable_refuses_to_strip_when_the_lock_is_not_private(
     lock_unignored_checkout: Checkout,
 ) -> None:

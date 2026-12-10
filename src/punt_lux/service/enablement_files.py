@@ -87,23 +87,31 @@ class EnablementFiles:
             yield batch
 
     @contextmanager
-    def retirement(self) -> Generator[WriteBatch]:
+    def retirement(self, private_paths: tuple[Path, ...]) -> Generator[WriteBatch]:
         """Strip the retired rules from this scope's settings, granting nothing.
+
+        ``private_paths`` are the settings file and its lock file; they must be
+        private before the lock file is created, and only when a rule is stripped.
 
         The settings lock is held for the life of the batch, as in
         :meth:`integration`, so a rollback never restores over another tool's
-        edit. The files must be private only when there is a rule to strip.
+        edit. With no retired rule nothing is locked, written or created; with
+        one, the files must be private before the lock file is created.
 
         Raises:
             ValueError: A retired rule is present and the settings file or its
-                lock is not ignored and untracked.
+                lock is not ignored and untracked, or the file is malformed.
         """
+        permissions = ProjectPermissions(self.root, self.scope)
+        if not permissions.has_retired_rules():
+            with self.WriteBatch.writes() as batch:
+                yield batch
+            return
+        Checkout(self.root).require_private(*private_paths)
         with (
-            ProjectPermissions(self.root, self.scope).prepare_retirement() as edit,
+            permissions.prepare_retirement() as edit,
             self.WriteBatch.writes() as batch,
         ):
-            if edit.retired:
-                Checkout(self.root).require_private(edit.file.path, edit.file.lock_path)
             batch.write(edit.file, edit.data)
             batch.note(edit.change.removal_line)
             yield batch
