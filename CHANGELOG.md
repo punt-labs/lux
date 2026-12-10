@@ -105,7 +105,8 @@
   prompts until its next `lux enable` or `lux disable`, which removes them from
   the settings file of the scope it runs for (`.claude/settings.local.json` by
   default, the tracked `.claude/settings.json` with `--scope project`) and
-  prints the rules it removed.
+  prints the rules it removed. The `--json` key `refresh_notice` is renamed
+  `notice`, because it now also carries the removed rules.
 - `install.sh` now fails the install when `lux doctor` reports a failed check,
   instead of printing "is ready!" and exiting 0.
 - A frame's × now ends only the showing it was drawn on. When a frame id is

@@ -112,6 +112,32 @@ class TestGrant:
         assert all(rule in lines[0] for rule in _ALL)
 
 
+class TestErrorsNameTheFile:
+    @pytest.mark.parametrize(
+        ("content", "reason"),
+        [
+            ("{", "is not valid JSON"),
+            ("[]", "is not a JSON object"),
+            ('{"permissions": []}', "'permissions' is not an object"),
+            ('{"permissions": {"ask": "x"}}', "'permissions.ask' is not a list"),
+        ],
+    )
+    def test_local_scope_error_names_the_local_file(
+        self, tmp_path: Path, content: str, reason: str
+    ) -> None:
+        local = tmp_path / ".claude" / "settings.local.json"
+        local.parent.mkdir()
+        local.write_text(content)
+        change = ProjectPermissions(tmp_path, "local").grant()
+        assert ".claude/settings.local.json" in change.error
+        assert reason in change.error
+
+    def test_project_scope_error_names_the_project_file(self, tmp_path: Path) -> None:
+        _write(tmp_path, [])
+        change = ProjectPermissions(tmp_path).grant()
+        assert change.error.startswith(".claude/settings.json is not")
+
+
 class TestRevoke:
     def test_removes_exactly_lux_rules(self, tmp_path: Path) -> None:
         _write(

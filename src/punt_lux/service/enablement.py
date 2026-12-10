@@ -94,9 +94,7 @@ class Enablement:
         return batch.notice
 
     def _enable_inherited(self, *, refresh: bool) -> str | None:
-        with EnablementFiles.WriteBatch.writes() as batch:
-            self.checkout.require_private(*self._settings_paths)
-            self._files.retire_permissions(batch)
+        with self._files.retirement() as batch:
             if refresh:
                 self._refresh_local_guide(batch)
             self._unmute()

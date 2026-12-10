@@ -13,7 +13,7 @@ from pathlib import Path
 from punt_lux.service.activation_file import ActivationFile
 from punt_lux.service.claude_import import ClaudeImport
 from punt_lux.service.claude_permissions import ProjectPermissions
-from punt_lux.service.repo_activation import Scope
+from punt_lux.service.repo_activation import Checkout, Scope
 
 logger = logging.getLogger(__name__)
 
@@ -86,11 +86,27 @@ class EnablementFiles:
             batch.note(edit.change.removal_line)
             yield batch
 
-    def retire_permissions(self, batch: WriteBatch) -> None:
-        """Strip the retired rules from this scope's settings without granting."""
-        with ProjectPermissions(self.root, self.scope).prepare_retirement() as edit:
+    @contextmanager
+    def retirement(self) -> Generator[WriteBatch]:
+        """Strip the retired rules from this scope's settings, granting nothing.
+
+        The settings lock is held for the life of the batch, as in
+        :meth:`integration`, so a rollback never restores over another tool's
+        edit. The files must be private only when there is a rule to strip.
+
+        Raises:
+            ValueError: A retired rule is present and the settings file or its
+                lock is not ignored and untracked.
+        """
+        with (
+            ProjectPermissions(self.root, self.scope).prepare_retirement() as edit,
+            self.WriteBatch.writes() as batch,
+        ):
+            if edit.retired:
+                Checkout(self.root).require_private(edit.file.path, edit.file.lock_path)
             batch.write(edit.file, edit.data)
             batch.note(edit.change.removal_line)
+            yield batch
 
 
 @dataclass(frozen=True, slots=True)

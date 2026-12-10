@@ -85,7 +85,7 @@ class RepoCommands:
             report: EnablementReport = {
                 "enabled": result.enabled,
                 "deciding_file": str(result.deciding_file),
-                "refresh_notice": result.notice,
+                "notice": result.notice,
             }
             typer.echo(json.dumps(report) if flags.json else result.describe())
 

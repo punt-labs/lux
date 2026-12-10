@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import shutil
@@ -301,6 +302,71 @@ def test_inherited_local_refresh_notice_follows_the_removal_line(
     assert refresh == "No active local Lux guide to refresh; guide files unchanged."
 
 
+@pytest.fixture
+def lock_unignored_checkout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Checkout:
+    """A checkout whose .gitignore leaves the settings lock file visible.
+
+    Global and system git config are ignored so a developer's own excludes file
+    cannot hide the lock file from the privacy check.
+    """
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    git(tmp_path, "init", "--quiet")
+    (tmp_path / ".gitignore").write_text(
+        ".claude/settings.local.json\nCLAUDE.local.md\n.punt-labs/local/\n"
+    )
+    git(tmp_path, "add", ".gitignore")
+    git(tmp_path, "commit", "-qm", "baseline")
+    return Checkout(tmp_path)
+
+
+def test_inherited_local_enable_with_nothing_to_strip_needs_no_private_lock(
+    lock_unignored_checkout: Checkout,
+) -> None:
+    Enablement(lock_unignored_checkout, "project").apply("enable")
+    state = Enablement(lock_unignored_checkout, "local").apply("enable")
+    assert state.enabled
+    assert state.notice is None
+
+
+def test_inherited_local_enable_refuses_to_strip_when_the_lock_is_not_private(
+    lock_unignored_checkout: Checkout,
+) -> None:
+    Enablement(lock_unignored_checkout, "project").apply("enable")
+    local = lock_unignored_checkout.root / ".claude/settings.local.json"
+    original = json.dumps({"permissions": {"ask": ["Bash(lux hub stop:*)"]}})
+    local.write_text(original)
+    with pytest.raises(ValueError, match="ignored and untracked"):
+        Enablement(lock_unignored_checkout, "local").apply("enable")
+    assert local.read_text() == original
+
+
+def test_inherited_local_enable_holds_the_settings_lock_for_the_whole_batch(
+    checkout: Checkout, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    Enablement(checkout, "project").apply("enable")
+    local = ActivationFile(checkout.root / ".claude/settings.local.json")
+    local.path.write_text(
+        json.dumps({"permissions": {"ask": ["Bash(lux hub stop:*)"]}})
+    )
+    held: list[bool] = []
+
+    def probe(_self: Enablement) -> None:
+        with local.lock_path.open("w") as other:
+            try:
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                held.append(True)
+            else:
+                held.append(False)
+
+    monkeypatch.setattr(Enablement, "_unmute", probe)
+    Enablement(checkout, "local").apply("enable")
+    assert held == [True]
+
+
 def test_inherited_local_enable_without_local_settings_creates_none(
     checkout: Checkout,
 ) -> None:
@@ -360,8 +426,24 @@ def test_skipped_local_refresh_is_reported_as_json(
     assert json.loads(result.output) == {
         "enabled": True,
         "deciding_file": str(checkout.root / SHARED / "enabled"),
-        "refresh_notice": notice,
+        "notice": notice,
     }
+
+
+def test_json_report_carries_removed_permissions_in_notice(
+    checkout: Checkout, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    Enablement(checkout, "project").apply("enable")
+    local = checkout.root / ".claude/settings.local.json"
+    local.write_text(json.dumps({"permissions": {"ask": ["Bash(lux hub stop:*)"]}}))
+    monkeypatch.chdir(checkout.root)
+    result = CliRunner().invoke(app, ["enable", "--scope", "local", "--json"])
+    assert result.exit_code == 0
+    report = json.loads(result.output)
+    assert "refresh_notice" not in report
+    assert report["notice"].startswith(
+        "Permissions removed from .claude/settings.local.json:"
+    )
 
 
 def test_opt_out_refusal_leaves_both_scopes_untouched(checkout: Checkout) -> None:

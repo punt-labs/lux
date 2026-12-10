@@ -189,19 +189,22 @@ class PermissionSettings:
         except FileNotFoundError:
             return {}
         except json.JSONDecodeError as exc:
-            msg = f".claude/settings.json is not valid JSON ({exc.msg})"
+            msg = f"{self._label} is not valid JSON ({exc.msg})"
             raise ValueError(msg) from exc
         except UnicodeDecodeError as exc:
-            msg = ".claude/settings.json is not valid UTF-8"
+            msg = f"{self._label} is not valid UTF-8"
             raise ValueError(msg) from exc
         if not isinstance(data, dict):
-            msg = ".claude/settings.json is not a JSON object"
+            msg = f"{self._label} is not a JSON object"
             raise ValueError(msg)
         return cast("dict[str, object]", data)
 
-    @staticmethod
+    @property
+    def _label(self) -> str:
+        return f".claude/{self._file.path.name}"
+
     def _rule_list(
-        settings: dict[str, object], tier: str, *, create: bool
+        self, settings: dict[str, object], tier: str, *, create: bool
     ) -> list[object]:
         """Return ``permissions.<tier>``, created if absent and *create*.
 
@@ -211,11 +214,11 @@ class PermissionSettings:
         """
         permissions = settings.setdefault("permissions", {})
         if not isinstance(permissions, dict):
-            msg = ".claude/settings.json 'permissions' is not an object"
+            msg = f"{self._label} 'permissions' is not an object"
             raise ValueError(msg)
         tiers = cast("dict[str, object]", permissions)
         rules = tiers.setdefault(tier, []) if create else tiers.get(tier, [])
         if not isinstance(rules, list):
-            msg = f".claude/settings.json 'permissions.{tier}' is not a list"
+            msg = f"{self._label} 'permissions.{tier}' is not a list"
             raise ValueError(msg)
         return cast("list[object]", rules)
