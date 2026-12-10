@@ -43,20 +43,6 @@ def test_read_refuses_non_utf8_naming_the_file(tmp_path: Path) -> None:
         SettingsDocument.read(path)
 
 
-def test_read_refuses_a_special_file_without_blocking(tmp_path: Path) -> None:
-    fifo = tmp_path / "settings.json"
-    os.mkfifo(fifo)
-    with pytest.raises(ValueError, match=r"\.claude/settings\.json is not a regular"):
-        SettingsDocument.read(fifo)
-
-
-def test_read_refuses_an_oversized_file(tmp_path: Path) -> None:
-    path = tmp_path / "settings.json"
-    path.write_bytes(b" " * (_MAX_SETTINGS_BYTES + 1))
-    with pytest.raises(ValueError, match=r"\.claude/settings\.json is larger"):
-        SettingsDocument.read(path)
-
-
 def test_wrong_typed_permissions_names_the_file(tmp_path: Path) -> None:
     path = _write(tmp_path / "settings.json", '{"permissions": []}')
     with pytest.raises(ValueError, match="'permissions' is not an object"):

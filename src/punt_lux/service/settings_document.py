@@ -3,35 +3,10 @@
 from __future__ import annotations
 
 import json
-import os
-import stat
 from pathlib import Path
 from typing import Self, cast
 
 from punt_lux.service.permission_rules import LUX_RULES, RETIRED_RULES
-
-# Settings are small JSON objects; a larger target is refused, not read whole.
-_MAX_SETTINGS_BYTES = 1 << 20
-
-
-def _read_settings_bytes(path: Path, label: str) -> bytes:
-    """Read a regular settings file without blocking on special files.
-
-    Raises:
-        FileNotFoundError: The path does not exist.
-        ValueError: The target is not a regular file or exceeds the size limit.
-    """
-    # O_NONBLOCK keeps a FIFO from blocking the open; fstat then refuses it.
-    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
-    with os.fdopen(fd, "rb") as handle:
-        if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
-            msg = f"{label} is not a regular file"
-            raise ValueError(msg)
-        data = handle.read(_MAX_SETTINGS_BYTES + 1)
-    if len(data) > _MAX_SETTINGS_BYTES:
-        msg = f"{label} is larger than {_MAX_SETTINGS_BYTES} bytes"
-        raise ValueError(msg)
-    return data
 
 
 class SettingsDocument:
@@ -54,16 +29,14 @@ class SettingsDocument:
         """Return the document at *path*, empty when absent; refuse a non-object.
 
         Raises:
-            ValueError: The file is not a regular file of at most the size limit,
-                is not UTF-8 JSON holding an object; the message names the file.
+            ValueError: The file is not UTF-8 JSON holding an object; the message
+                names the file.
         """
         label = f".claude/{path.name}"
         try:
-            raw = _read_settings_bytes(path, label)
+            data: object = json.loads(path.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return cls(label, {})
-        try:
-            data: object = json.loads(raw.decode("utf-8"))
         except json.JSONDecodeError as exc:
             msg = f"{label} is not valid JSON ({exc.msg})"
             raise ValueError(msg) from exc
