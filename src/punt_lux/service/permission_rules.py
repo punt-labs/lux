@@ -9,7 +9,7 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import Final
 
-__all__ = ["LUX_RULES"]
+__all__ = ["LUX_RULES", "RETIRED_RULES"]
 
 # Broad allow per surface with exact ask carve-outs (permissions.md § 6): ask
 # beats allow, so only commands that change what is installed or enabled prompt
@@ -21,6 +21,7 @@ __all__ = ["LUX_RULES"]
 _ROOT_VERBS: Final = ("install", "uninstall", "enable", "disable", "hook")
 _GROUPS: Final = ("hub", "display")
 _SETUP: Final = ("install", "uninstall")
+_LIFECYCLE: Final = ("start", "stop", "restart", "doctor")
 
 LUX_RULES: Final[MappingProxyType[str, tuple[str, ...]]] = MappingProxyType(
     {
@@ -31,5 +32,24 @@ LUX_RULES: Final[MappingProxyType[str, tuple[str, ...]]] = MappingProxyType(
             "Bash(lux display serve:*)",
             "mcp__plugin_lux_lux__enablement",
         ),
+    }
+)
+
+# Rules an earlier lux enable granted and this one does not. A checkout enabled
+# by that version still holds them, so grant and revoke both strip them.
+# ``Bash(lux -*)`` made ``lux --version`` prompt; display mode is only a personal
+# preference; service lifecycle commands act on a service the user already
+# installed and no longer prompt.
+RETIRED_RULES: Final[MappingProxyType[str, tuple[str, ...]]] = MappingProxyType(
+    {
+        "ask": (
+            "Bash(lux -*)",
+            "Bash(lux display mode:*)",
+            *(
+                f"Bash(lux {group} {verb}:*)"
+                for group in _GROUPS
+                for verb in _LIFECYCLE
+            ),
+        )
     }
 )

@@ -2435,3 +2435,5 @@
 {"ts":"2026-12-09T16:14:49Z","commit":"0203cf9","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-10T01:39:52Z","commit":"91724c9b","source":null,"files_scored":1104,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-10T01:39:58Z","commit":"91724c9b","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-10T01:47:40Z","commit":"cd581537","source":null,"files_scored":1104,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/service/permission_rules.py":{"module_size":[18.0,32.0]},"src/punt_lux/service/permission_settings.py":{"module_size":[135.0,132.0]}},"removed":[]}
+{"ts":"2026-12-10T01:47:42Z","commit":"cd581537","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}

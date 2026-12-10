@@ -174,7 +174,8 @@ Claude Code asks before running:
 - the Lux MCP `enablement` tool
 
 `lux hub` and `lux display` `start`, `stop`, `restart`, and `doctor` run without
-a prompt.
+a prompt. A checkout enabled by an earlier version still holds the old prompts
+for them; the next `lux enable` or `lux disable` removes those rules.
 
 Each command is written as a `Bash(<command>:*)` rule, for example
 `Bash(lux hub install:*)`. A command that starts with an option, such as

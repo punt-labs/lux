@@ -7,18 +7,11 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, Self, cast
+from typing import Self, cast
 
 from punt_lux.service.activation_file import ActivationFile
-from punt_lux.service.permission_rules import LUX_RULES
+from punt_lux.service.permission_rules import LUX_RULES, RETIRED_RULES
 from punt_lux.service.repo_activation import Scope
-
-# Rules an earlier lux enable granted and this one does not; grant and revoke
-# both strip them. ``Bash(lux -*)`` made ``lux --version`` prompt (DES-039);
-# display mode now only changes a personal preference.
-_LEGACY_RULES: Final[dict[str, tuple[str, ...]]] = {
-    "ask": ("Bash(lux -*)", "Bash(lux display mode:*)")
-}
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,7 +130,7 @@ class PermissionSettings:
     def _retire_legacy(self, settings: dict[str, object]) -> tuple[str, ...]:
         """Remove every legacy lux rule from *settings*; return those removed."""
         retired: tuple[str, ...] = ()
-        for tier, legacy in _LEGACY_RULES.items():
+        for tier, legacy in RETIRED_RULES.items():
             rules = self._rule_list(settings, tier, create=False)
             retired = (*retired, *(rule for rule in legacy if rule in rules))
             rules[:] = [rule for rule in rules if rule not in legacy]

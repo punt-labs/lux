@@ -186,6 +186,34 @@ def test_legacy_flag_rule_is_stripped(tmp_path: Path, *, add: bool) -> None:
     assert kept == sorted(["Bash(ls:*)", *(_ASK if add else ())])
 
 
+_RETIRED_SERVICE_RULES = tuple(
+    f"Bash(lux {group} {verb}:*)"
+    for group in ("hub", "display")
+    for verb in ("start", "stop", "restart", "doctor")
+)
+
+
+@pytest.mark.parametrize("add", [True, False])
+def test_retired_service_rules_are_stripped(tmp_path: Path, *, add: bool) -> None:
+    _write(
+        tmp_path,
+        {"permissions": {"ask": ["Bash(ls:*)", *_RETIRED_SERVICE_RULES]}},
+    )
+    perms = ProjectPermissions(tmp_path)
+    change = perms.grant() if add else perms.revoke()
+    assert set(_RETIRED_SERVICE_RULES) <= set(change.changed) or add
+    kept = json.loads(_settings(tmp_path).read_text())["permissions"]["ask"]
+    assert set(kept) == {"Bash(ls:*)", *(_ASK if add else ())}
+
+
+def test_second_grant_after_retiring_does_not_rewrite(tmp_path: Path) -> None:
+    _write(tmp_path, {"permissions": {"ask": list(_RETIRED_SERVICE_RULES)}})
+    ProjectPermissions(tmp_path).grant()
+    before = _settings(tmp_path).stat().st_mtime_ns
+    ProjectPermissions(tmp_path).grant()
+    assert _settings(tmp_path).stat().st_mtime_ns == before
+
+
 def test_ask_set_is_exactly_the_install_and_enablement_commands() -> None:
     assert set(_ASK) == {
         "Bash(lux install:*)",
