@@ -1,0 +1,41 @@
+results:
+    - mission: m-2026-12-10-006
+      round: 1
+      created_at: "2026-12-10T03:52:20Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/service/settings_document.py
+          added: 119
+          removed: 0
+        - path: src/punt_lux/service/permission_settings.py
+          added: 28
+          removed: 99
+        - path: src/punt_lux/service/enablement_files.py
+          added: 14
+          removed: 6
+        - path: src/punt_lux/service/enablement.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/service/claude_permissions.py
+          added: 4
+          removed: 0
+        - path: tests/service/test_settings_document.py
+          added: 73
+          removed: 0
+        - path: tests/service/test_enablement.py
+          added: 51
+          removed: 0
+        - path: tests/test_install_sh_verify.py
+          added: 3
+          removed: 0
+      evidence:
+        - name: focused tests .tmp/enable-ask/green6.txt (96 passed)
+          status: pass
+        - name: 'full gate .tmp/enable-ask/gate10.txt: 12757 passed, 2 skipped, 202 deselected in 484.02s'
+          status: pass
+        - name: check-coupling permission_settings.py max_lcom/avg_lcom 0.600 -> 0.583 IMPROVED, no bless
+          status: pass
+      prose: |
+        SettingsDocument owns the parsed object, rule lists, retired-rule detection and removal, owned-rule edits, serialization and file-naming errors. PermissionSettings keeps file, lock, home refusal and planning. Commit b8b6db83.

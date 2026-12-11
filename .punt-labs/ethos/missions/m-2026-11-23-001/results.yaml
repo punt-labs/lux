@@ -1,0 +1,25 @@
+results:
+    - mission: m-2026-11-23-001
+      round: 1
+      created_at: "2026-11-23T21:19:04Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.8
+      files_changed:
+        - path: CHANGELOG.md
+          added: 4
+          removed: 0
+      evidence:
+        - name: 'pytest tests/tools/test_demo_class.py: 30 passed'
+          status: pass
+        - name: make check gates before unit tests (check-oo, coupling, suppressions, layers, models, lint, pyright 0 errors); log .tmp/demo-class-check.log
+          status: pass
+        - name: make demo-class prints per-file verdicts and interactive(pr)/rendering(pr)/demo_exempt(all) summary
+          status: pass
+        - name: full make test stalls on macOS (known divergence; Linux CI is the gate); no exit-0 make check line
+          status: fail
+      open_questions:
+        - Write set names only CHANGELOG.md; the commit also changes tools/demo_class.py, tests/tools/test_demo_class.py, Makefile, pyproject.toml (pyright env for tests/tools) and docs/WORKFLOW.md, as the success criteria require.
+      prose: |
+        Commit f974e8ab (one commit, not pushed) adds tools/demo_class.py (AST decision), tests/tools/test_demo_class.py, the make demo-class target, docs/WORKFLOW.md references, a pyright environment for tests/tools, and the CHANGELOG bullet.
+        Verdict is escalate because make check has no exit-0 line on macOS and files outside the declared write set changed.

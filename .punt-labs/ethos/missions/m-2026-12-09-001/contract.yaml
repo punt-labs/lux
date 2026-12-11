@@ -1,0 +1,42 @@
+mission_id: m-2026-12-09-001
+status: closed
+type: implement
+created_at: "2026-12-09T00:42:02Z"
+updated_at: "2026-12-09T16:58:08Z"
+closed_at: "2026-12-09T16:58:08Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: mdm
+    pinned_at: "2026-12-09T00:42:02Z"
+    hash: 2d2dec8f77ce56ea0a0222c8aa3b828c3a6cea068894db7eb3482df04dad3810
+inputs:
+    ticket: PL-1816
+write_set:
+    - src/punt_lux/commands/
+    - src/punt_lux/cli/
+    - src/punt_lux/tools/
+    - src/punt_lux/rest/
+    - src/punt_lux/operations/
+    - src/punt_lux/hub/
+    - packages/punt-lux-client/src/punt_lux/
+    - plugin/
+    - tests/
+    - CHANGELOG.md
+    - README.md
+    - docs/
+    - .punt-labs/oo-ratchet/
+success_criteria:
+    - 'Tests written first and seen failing: lux frame end runs a frame''s declared end action exactly as the display''s x button does, on all four doors: CLI lux frame end, MCP tool frame_end, a REST route, a client library method.'
+    - A frame declared end_action none is refused as rejected on every door; an unknown frame is refused; every door returns the same result for the same request (a parity test).
+    - One command class in src/punt_lux/commands/ holds the logic (DES-087); the four adapters only parse, call and format.
+    - Each door ends the frame's current showing without the caller supplying a generation; a stale close from the display (an older generation) is still refused.
+    - make check-oo check-coupling check-suppressions check-layers lint type test passes with output saved under .tmp/ and cited; no ratchet regression; CHANGELOG [Unreleased] entry; README updated where it lists frame commands.
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'DES-109 decision 8 (lux frame end is the same event from the four doors), DES-087 (one command class, four thin adapters), DES-107 (owner relay used by end_action owner). Hub logic exists: FrameLifecycle.end in src/punt_lux/hub/frame_lifecycle.py returns FrameEnded / FrameEndRefused / FrameEndRelayed (frame_end_outcome.py); the x path enters through hub_interaction_dispatch.py with a generation (PL-1815, #671). lux frame today offers only remove.'

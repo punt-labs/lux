@@ -1,0 +1,32 @@
+mission_id: m-2026-11-23-001
+status: closed
+type: implement
+created_at: "2026-11-23T19:03:40Z"
+updated_at: "2026-11-23T21:48:41Z"
+closed_at: "2026-11-23T21:48:41Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-11-23T19:03:40Z"
+    hash: 3bcbf001fd081c9202a4057ea1d60c2ca189f44c6f9caf3213586eadb2a8d75b
+inputs: {}
+write_set:
+    - CHANGELOG.md
+extract_into:
+    - tests
+success_criteria:
+    - 'A tools/demo_class.py module (or a small package under tools/) exposes one object that, given the list of paths a PR changes (default: git diff --name-only against origin/main), reports for each path whether it is interactive, rendering, exempt, or none, and prints a summary the leader pastes into the demo comment; decided by AST, not regex: a src/punt_lux/display file is interactive when it calls an ImGui input query (is_item_clicked, is_item_active, is_item_hovered WITHOUT the for_tooltip flag, is_window_hovered, is_mouse_*, get_mouse_pos, is_key_*, set_keyboard_focus_here, begin_popup_modal) or a changed-flag widget (button, invisible_button excluded, checkbox, slider_*, drag_*, input_text*, combo, radio_button, selectable, color_edit*, color_picker*, begin of a top-level window: begin not begin_child/begin_table/begin_group), or defines a class whose name or module forwards interactions (interaction_delivery, pending_interactions, frame_commands, auto_click, interaction in the module name); wire/model/handlers, wire/model/compositions and plugin/ are interactive by path; hub/ files are interactive when they call a fire or dispatch on a handler; rendering is by path (src/punt_lux/display/, wire/model/elements/, wire/model/compositions/, applets/); exempt matches demo_exempt in docs/WORKFLOW.md (*.md, docs/, tests/, .github/ except .github/workflows/, the ratchet baseline and audit files; never plugin/)'
+    - 'Tests under tests/tools/ (mirroring the module) prove the classification on real repo files: render_loop.py, dock_pill.py, frame_commands.py, interaction_delivery.py are interactive; renderers/text_renderer.py, renderers/image_renderer.py, framebuffer_capture.py, socket_server.py, paint_telemetry.py are NOT interactive; renderers/button_renderer.py and renderers/imgui/dialog.py are interactive; applets/beads/beads_board.py is rendering and not interactive; wire/model/handlers/button_catalog.py is interactive by path; plugin/commands/display.screenshot.md is interactive and not exempt; docs/WORKFLOW.md is exempt; .github/workflows/test.yml is not exempt; a synthetic file calling is_item_hovered(imgui.HoveredFlags_.for_tooltip.value) is not interactive and one calling is_item_hovered() with no flag is'
+    - A make target demo-class (documented in make help) runs the tool against origin/main and prints the summary; make check is unchanged
+    - 'docs/WORKFLOW.md: interactive(pr) and rendering(pr) in the comment block say ''as reported by make demo-class (tools/demo_class.py); the demo comment quotes its summary'' and keep the one-line intent of each; the step D comment line and the demoed_head definition reference the pasted summary; nothing else in the document changes; markdownlint clean'
+    - 'CHANGELOG.md Unreleased: one bullet under Added for the tool and target'
+    - make check exit 0 with output saved under .tmp/ and cited in the result; first commit within 30 minutes; one commit per logical step
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Lux PR #614 rewrites the demo gate in docs/WORKFLOW.md: the leader reads the screenshot back; the operator judges interaction feel only for an interactive(pr) change. Two review rounds proved that a definition of interactive(pr) written in words (a directory list, then a prose grep) is not decidable: it missed display/render_loop.py, dock_pill.py and frame_commands.py, over-included text/image/separator adapters, and its own grep matched renderers/text_renderer.py via is_item_hovered(for_tooltip), a tooltip hover that is not an interaction. The decision must be a program the gate ships, whose output the demo comment quotes. The current prose definitions are in the comment block in docs/WORKFLOW.md around lines 270-310 (interactive(pr), rendering(pr), demoed_head, demo_exempt, demo_confirmed, demo_ok) and step C/D of the pseudocode; keep those names and replace only the decision text with a reference to the tool. Standing worker contract applies verbatim (docs/WORKFLOW.md, Level 3, item 1): SOLID responsibilities, ratchet numbers are signals never targets, no baseline/audit writes by hand, no --rebaseline-files, no git restore/checkout/stash/reset/rm/clean/branch switch, no push, no PR, no MCP tools, no piping a gate through head/tail/grep; on any ratchet regression stop and report; evidence is a saved make check output under .tmp/ with exit 0 before any commit. OO rules in .claude/rules/python-*.md apply (PY-CC-1 __new__, PY-EN-1 no public attrs, Literal not str-with-comment, minimal Optional, PY-OO-5 behavior on the data). The existing tools/layer_contract.py is the model for a Makefile-wired AST tool.'

@@ -1,0 +1,29 @@
+mission_id: m-2026-12-10-006
+status: closed
+type: implement
+created_at: "2026-12-10T03:40:42Z"
+updated_at: "2026-12-10T03:55:50Z"
+closed_at: "2026-12-10T03:55:50Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-10T03:40:42Z"
+    hash: 3bcbf001fd081c9202a4057ea1d60c2ca189f44c6f9caf3213586eadb2a8d75b
+inputs: {}
+write_set:
+    - src/punt_lux/service/
+    - tests/service/
+    - tests/test_install_sh_verify.py
+    - .punt-labs/oo-ratchet/
+    - CHANGELOG.md
+    - docs/user-guide.md
+success_criteria:
+    - 'PermissionSettings splits by responsibility: the parsed settings document (rule lists, retired-rule detection and removal, shape errors naming the file) is its own class; PermissionSettings keeps the file, lock and planning. The inherited local enable takes no lock and creates no file when no retired rule is present, checks privacy before locking when one is, and re-reads under the lock. check-coupling passes with no bless on permission_settings.py; full gate passes; round-3 tests stay green.'
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []

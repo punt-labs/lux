@@ -1,0 +1,133 @@
+results:
+    - mission: m-2026-12-06-007
+      round: 1
+      created_at: "2026-12-06T13:32:05Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 14
+          removed: 0
+        - path: .punt-labs/oo-ratchet/coupling-baseline.json
+          added: 79
+          removed: 16
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 27
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 182
+          removed: 137
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/end_notices.py
+          added: 33
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/listen.py
+          added: 7
+          removed: 4
+        - path: packages/punt-lux-client/src/punt_lux/wire/operations/scene_results.py
+          added: 3
+          removed: 0
+        - path: src/punt_lux/hub/client_lifecycle.py
+          added: 28
+          removed: 0
+        - path: src/punt_lux/hub/frame_end_outcome.py
+          added: 71
+          removed: 4
+        - path: src/punt_lux/hub/frame_expiry.py
+          added: 8
+          removed: 0
+        - path: src/punt_lux/hub/frame_generations.py
+          added: 34
+          removed: 0
+        - path: src/punt_lux/hub/frame_lifecycle.py
+          added: 81
+          removed: 13
+        - path: src/punt_lux/hub/hub_display.py
+          added: 12
+          removed: 1
+        - path: src/punt_lux/hub/hub_interaction_dispatch.py
+          added: 8
+          removed: 11
+        - path: src/punt_lux/hub/owed_end_notices.py
+          added: 47
+          removed: 0
+        - path: src/punt_lux/hub/owned_frame_grace.py
+          added: 82
+          removed: 0
+        - path: src/punt_lux/hub/owner_end_relay.py
+          added: 102
+          removed: 0
+        - path: src/punt_lux/hub/owner_ends.py
+          added: 97
+          removed: 0
+        - path: src/punt_lux/hub/owner_legs.py
+          added: 42
+          removed: 0
+        - path: src/punt_lux/hub/owner_presence_port.py
+          added: 64
+          removed: 0
+        - path: src/punt_lux/hub/scene_presentation.py
+          added: 21
+          removed: 0
+        - path: src/punt_lux/hub/ws_listen.py
+          added: 24
+          removed: 9
+        - path: src/punt_lux/operations/scene_installer.py
+          added: 2
+          removed: 2
+        - path: tests/client/test_end_notices.py
+          added: 230
+          removed: 0
+        - path: tests/client/test_rest_transport.py
+          added: 9
+          removed: 5
+        - path: tests/hub/owned_frame_rig.py
+          added: 123
+          removed: 0
+        - path: tests/hub/test_frame_end.py
+          added: 0
+          removed: 25
+        - path: tests/hub/test_owed_end_notices.py
+          added: 272
+          removed: 0
+        - path: tests/hub/test_owned_frame_declaration.py
+          added: 168
+          removed: 0
+        - path: tests/hub/test_owned_frame_grace.py
+          added: 143
+          removed: 0
+        - path: tests/hub/test_ws_listen.py
+          added: 5
+          removed: 1
+        - path: tests/rest/test_scene_routes.py
+          added: 2
+          removed: 2
+        - path: tests/test_model_scripts_long_path.py
+          added: 7
+          removed: 4
+        - path: tests/wire/model/test_callback_menu.py
+          added: 0
+          removed: 3
+        - path: tests/wire/model/test_expiry_sweep.py
+          added: 2
+          removed: 0
+        - path: tests/wire/model/test_frame_lifecycle.py
+          added: 2
+          removed: 0
+        - path: tests/wire/model/test_menu_presence_model.py
+          added: 0
+          removed: 1
+      evidence:
+        - name: 'full gate (check-oo check-coupling check-suppressions check-layers lint type test) .tmp/gate7.log: 12326 passed, exit 0; commit 3 then changed only OwnerEndRelay, new OwnerLegs and the dispatch caller, re-verified by type, check-oo, check-coupling, check-layers, check-suppressions and tests/hub tests/client tests/rest'
+          status: pass
+        - name: failing-first with stubs, .tmp/stub-failing.txt, then 21 new tests pass
+          status: pass
+        - name: grace tests failing with owner_left disabled, .tmp/grace-fail.txt, 10 pass with real code
+          status: pass
+      open_questions:
+        - 'files outside the write set were also changed and cannot be declared: scripts/*.sh (leader-ordered fix), packages/punt-lux-client/src/punt_lux/client/ (hub_client, end_server, facade, _rest_transport) and wire/model/messages are in wire/ but client/ is not'
+        - lux frame end on the four doors (DES unit 5) is not built, so test_lux_frame_end_on_owned_frame_with_owner_away_runs_hub_remove has no counterpart
+        - CHANGELOG.md was not updated
+        - The Hub has no error log of its own; owner refusals are logged with the Hub logger at ERROR
+      prose: |
+        Commits: 14700104 scripts fix, cac7d88c slow-mark, 7d9d265f owned-frame grace removal and owned-show tests, 4523a7d1 end notices (relay for connected owner, owed notice for absent owner).

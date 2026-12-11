@@ -1,0 +1,36 @@
+mission_id: m-2026-12-06-002
+status: closed
+type: implement
+created_at: "2026-12-06T08:01:42Z"
+updated_at: "2026-12-06T10:16:16Z"
+closed_at: "2026-12-06T10:16:16Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-06T08:01:42Z"
+    hash: 3bcbf001fd081c9202a4057ea1d60c2ca189f44c6f9caf3213586eadb2a8d75b
+inputs:
+    ticket: PL-1214
+write_set:
+    - src/punt_lux/pty
+    - tests/pty
+    - tests/display
+    - tests/e2e
+    - tests/service
+    - CHANGELOG.md
+    - docs/architecture/terminal-lifecycle.md
+    - .punt-labs/oo-ratchet
+success_criteria:
+    - Every shell luxd-pty starts has LUX_TERM_SESSION set to its session id; a test that fails on current main starts a real session and reads the variable from the shell's environment
+    - A regression test replays the terminal model's swap trace (two terminals whose windows must not exchange content after reconnect), named for it; it fails if the swap guard is removed
+    - A test proves a Display reconnect keeps three running terminals attached with their screens intact, driving the real helper and daemon, not stubs of them
+    - CHANGELOG entry under Unreleased; focused pytest output saved under .tmp/ and cited; no ratchet regression (stop and report if one appears)
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Worktree <repo>/.worktrees/pl-1214 on branch feat/pl-1214-term-session. Finish PL-1214 (many named terminals on one machine). Design: docs/architecture/terminal-lifecycle.md, docs/terminal_lifecycle.tex, DES-103, DES-106. The model is not changed by this mission.'

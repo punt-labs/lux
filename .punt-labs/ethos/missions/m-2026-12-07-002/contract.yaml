@@ -1,0 +1,37 @@
+mission_id: m-2026-12-07-002
+status: closed
+type: implement
+created_at: "2026-12-07T22:53:30Z"
+updated_at: "2026-12-09T00:19:06Z"
+closed_at: "2026-12-09T00:19:06Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: djb
+    pinned_at: "2026-12-07T22:53:30Z"
+    hash: b6baef9da5762debfbc8bedc29ffcde2f17b687bd3156325ff332a122bbbace3
+inputs:
+    ticket: PL-1892
+write_set:
+    - src/punt_lux/hub/
+    - src/punt_lux/rest/
+    - packages/punt-lux-client/src/punt_lux/
+    - tests/
+    - CHANGELOG.md
+    - DESIGN.md
+    - docs/
+    - .punt-labs/oo-ratchet/
+success_criteria:
+    - 'Tests written first and seen failing: a REST request with a non-loopback Host is refused; a /ws upgrade with a foreign browser Origin is refused; the same requests with a loopback Host and no Origin or a loopback Origin succeed (127.0.0.1, localhost, [::1], with and without port).'
+    - One loopback-host rule owned by one class is used by /mcp, the REST app and /ws; the existing /mcp allowlist is not duplicated.
+    - Non-browser clients (the CLI, the library, LuxHubClient over /ws, which send no Origin) keep working; existing integration and e2e tests pass.
+    - Every refusal is logged with the offending header value at WARNING, never silently dropped.
+    - make check-oo check-coupling check-suppressions check-layers lint type test passes, output saved under .tmp/ and cited; no ratchet regression; CHANGELOG [Unreleased] entry.
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'The Hub (luxd) checks Host and Origin only on /mcp (hub/mcp_session_manager.py loopback allowlist). REST routes have CORS only (hub/luxd.py); the /ws upgrade has no Origin check. A DNS-rebinding web page is same-origin after the rebind and can call any REST route with X-Lux-Client-* identity headers. PL-1254 will add POST /terminals, which launches a login shell, so this must land first. ADRs: DES-055 (REST front door), DES-087 (surface parity), DES-090 (cross-host Hub-to-Display listener - a separate mTLS listener, not REST; do not break it). One rule for loopback names should serve /mcp, REST and /ws - no second copy of the allowlist.'
