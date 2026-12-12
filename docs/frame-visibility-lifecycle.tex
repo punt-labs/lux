@@ -95,7 +95,7 @@ bystander, one scene that is pushed again and one that arrives new.
   VIS ::= vOnScreen | vDocked \\
   LIFE ::= detached | owned \\
   VIOL ::= vLostDetached | vWipedEarly | vAckEarly | vSkippedBlind
-    | vEndedLater
+    | vEndedLater | vDupAsk
 \end{zed}
 
 A frame's visibility, and the whole of it.  \texttt{vOnScreen}: painted as an
@@ -138,6 +138,8 @@ device with no counterpart in the code, and they are named where they appear.
   inbox : OWNER \rel NOTICE \\
   handled : OWNER \rel NOTICE \\
   ended : OWNER \rel NOTICE \\
+  asked : FRAME \pfun (1 \upto 2) \\
+  inflight : \power NOTICE \\
   viol : \power VIOL
 \where
   \dom vis = frames \\
@@ -220,6 +222,8 @@ very defects this model exists to catch.
   inbox' = \emptyset \\
   handled' = \emptyset \\
   ended' = \emptyset \\
+  asked' = \emptyset \\
+  inflight' = \emptyset \\
   viol' = \emptyset
 \end{schema}
 
@@ -281,6 +285,8 @@ its owner registers one.
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
   viol' = viol
 \end{schema}
 
@@ -322,6 +328,8 @@ new scene joins the tab strip without taking the selection.
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
   viol' = viol
 \end{schema}
 
@@ -392,6 +400,8 @@ request in flight belong to the frame and are untouched.
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
   viol' = viol
 \end{schema}
 
@@ -433,6 +443,8 @@ frame with no end handler.
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
+  asked' = \{ f? \} \ndres asked \\
+  inflight' = inflight \\
   viol' = viol
 \end{schema}
 
@@ -475,6 +487,8 @@ been pushed is not an operation of this model.
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
   viol' = viol
 \end{schema}
 
@@ -519,6 +533,8 @@ never asked for is not ended by this operation.
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
+  asked' = \{ f? \} \ndres asked \\
+  inflight' = inflight \\
   viol' = viol
 \end{schema}
 
@@ -566,6 +582,8 @@ state and gains a dock pill; \texttt{userDocked} records that the user did it.
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
   viol' = viol
 \end{schema}
 
@@ -610,6 +628,8 @@ that excluded one is gone.
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
   viol' = viol
 \end{schema}
 
@@ -654,6 +674,8 @@ frame on screen and takes focus.
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
   viol' = viol
 \end{schema}
 
@@ -701,6 +723,8 @@ event, and so it writes no content.
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
   viol' = viol
 \end{schema}
 
@@ -742,6 +766,8 @@ told apart.
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
   viol' = viol
 \end{schema}
 
@@ -780,6 +806,8 @@ it.  Modelled so that focus does not accumulate and the system stays live.
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
   viol' = viol
 \end{schema}
 
@@ -834,6 +862,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
   viol' = viol
 \end{schema}
 
@@ -868,6 +898,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
   viol' = viol
 \end{schema}
 
@@ -901,6 +933,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
   viol' = viol
 \end{schema}
 
@@ -940,6 +974,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
   viol' = viol
 \end{schema}
 
@@ -973,6 +1009,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   inbox' = inbox \cup (\{ o? \} \dres owed) \\
   handled' = handled \\
   ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
   viol' = viol
 \end{schema}
 
@@ -1011,6 +1049,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   inbox' = \{ o? \} \ndres inbox \\
   handled' = \{ o? \} \ndres handled \\
   ended' = ended \\
+  asked' = gone? \ndres asked \\
+  inflight' = inflight \\
   viol' = viol \cup \{ v : \{ vWipedEarly \} | gone? \neq \emptyset \}
 \end{schema}
 
@@ -1046,6 +1086,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
+  asked' = gone? \ndres asked \\
+  inflight' = inflight \\
   viol' = viol \cup \{ v : \{ vLostDetached \} | gone? \setminus \dom owner \neq \emptyset \}
 \end{schema}
 
@@ -1084,6 +1126,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \cup \{ owner~f? \mapsto (f?, genctr~f?) \} \\
+  asked' = gone? \ndres asked \\
+  inflight' = inflight \\
   viol' = viol
 \end{schema}
 
@@ -1122,6 +1166,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   inbox' = inbox \setminus \{ o? \mapsto (f?, g?) \} \\
   handled' = handled \cup \{ o? \mapsto (f?, g?) \} \\
   ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
   viol' = viol \cup \{ v : \{ vEndedLater \} | \exists f : gone? @ (o?, f) \in held \land genctr~f > g? \}
 \end{schema}
 
@@ -1159,6 +1205,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   inbox' = inbox \setminus \{ o? \mapsto (f?, g?) \} \\
   handled' = handled \cup \{ o? \mapsto (f?, g?) \} \\
   ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
   viol' = viol \cup \{ v : \{ vSkippedBlind \} | (o?, f?) \notin held \}
 \end{schema}
 
@@ -1194,6 +1242,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   inbox' = inbox \setminus \{ o? \mapsto (f?, g?) \} \\
   handled' = handled \setminus \{ o? \mapsto (f?, g?) \} \\
   ended' = ended \setminus \{ o? \mapsto (f?, g?) \} \\
+  asked' = asked \\
+  inflight' = inflight \\
   viol' = viol \cup \{ v : \{ vAckEarly \} | (o?, (f?, g?)) \notin handled \}
 \end{schema}
 
@@ -1229,9 +1279,100 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
   viol' = viol
 \end{schema}
 
+
+% ============================================================
+\section{Owner End Requests}
+% ============================================================
+
+The Hub asks an owner to end a frame, and remembers that it asked, so that a
+second $\times$ on the same showing does not send a second request.  The
+memory is \texttt{asked}: the generation of the showing the owner was asked
+about.  \texttt{inflight} is a ghost holding every request the owner has
+received and not yet answered, as a frame and the generation it named.  Owners
+reuse frame ids, so a request outstanding for one showing can still be
+answered after the frame has been shown again; the answer names the showing it
+is for.  \texttt{vDupAsk} records a request sent while one for the same
+showing was already outstanding.
+
+\paragraph{AskOwner.}  The Hub asks the owner of a frame whose leg is live.  It is refused while the mark names the frame's live generation; a mark left by an older showing is replaced.
+
+\begin{schema}{AskOwner}
+  \Delta Sys \\
+  f? : FRAME
+\where
+  f? \in frames \\
+  f? \in \dom owner \\
+  owner~f? \in legs \\
+  (f? \in \dom asked) \implies asked~f? \neq genctr~f? \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \oplus \{ f? \mapsto genctr~f? \} \\
+  inflight' = inflight \cup \{ (f?, genctr~f?) \} \\
+  viol' = viol \cup \{ v : \{ vDupAsk \} | (f?, genctr~f?) \in inflight @ v \}
+\end{schema}
+
+\paragraph{AnswerOwner.}  The owner answers, or its request fails, for the showing \texttt{g?}.  The mark is cleared only when it was set for that showing; an answer for an older showing leaves a newer mark standing.
+
+\begin{schema}{AnswerOwner}
+  \Delta Sys \\
+  f? : FRAME \\
+  g? : 1 \upto 2
+\where
+  (f?, g?) \in inflight \\
+  (f? \in \dom asked \land asked~f? = g?) \implies asked' = \{ f? \} \ndres asked \\
+  \lnot (f? \in \dom asked \land asked~f? = g?) \implies asked' = asked \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  inflight' = inflight \setminus \{ (f?, g?) \} \\
+  viol' = viol
+\end{schema}
 
 % ============================================================
 \section{Invariants}
@@ -1295,7 +1436,7 @@ cycles rather than terminating; and \texttt{PushNewFrame} is enabled in the
 empty state.  This is a property of the reachable state space, discharged by
 the model check in Section~\ref{sec:verify} rather than by a goal.
 
-\paragraph{Invariants 6 to 16 --- the owned lifetime (DES-109).}
+\paragraph{Invariants 6 to 18 --- the owned lifetime (DES-109).}
 Each is a state predicate, written as the negated goal of
 Section~\ref{sec:verify}; \texttt{viol} is empty unless an operation wrote it.
 \begin{enumerate}
@@ -1320,6 +1461,11 @@ Section~\ref{sec:verify}; \texttt{viol} is empty unless an operation wrote it.
     $\texttt{vEndedLater} \notin viol$.
   \item[16.] An owner holding no later generation always acts:
     $\texttt{vSkippedBlind} \notin viol$.
+  \item[17.] A request is never sent while one for the same showing is
+    outstanding: $\texttt{vDupAsk} \notin viol$.
+  \item[18.] A showing with a request outstanding holds its mark:
+    $\{ f : frames | (f, genctr~f) \in inflight \land (f \notin \dom asked \lor
+    asked~f \neq genctr~f) \} = \emptyset$.
 \end{enumerate}
 An owned frame has exactly one owner because \texttt{owner} is a function.
 
@@ -1382,8 +1528,8 @@ rather than vacuous.
 
 \paragraph{Results.}  The numbers are recorded by the verification script
 (Section~\ref{sec:script}) on every run; the figures below are ProB 1.15.1
-at \texttt{DEFAULT\_SETSIZE 2}: the reachable state space is \textbf{39651
-states, 660015 transitions}, with no deadlock, checked with one \texttt{OWNER} (\texttt{-card OWNER 1}) and \texttt{SYMMETRY\_MODE hash}.  Invariants 6 to 16 are checked in one run, on the disjunction of their goals (\texttt{owned-lifetime-invariants}).
+at \texttt{DEFAULT\_SETSIZE 2}: the reachable state space is \textbf{292802
+states, 5323552 transitions}, with no deadlock, checked with one \texttt{OWNER} (\texttt{-card OWNER 1}) and \texttt{SYMMETRY\_MODE hash}.  Invariants 6 to 18 are checked in one run, on the disjunction of their goals (\texttt{owned-lifetime-invariants}).
 
 \begin{center}
 \begin{tabular}{llr}
@@ -1397,7 +1543,7 @@ states, 660015 transitions}, with no deadlock, checked with one \texttt{OWNER} (
 \end{tabular}
 \end{center}
 
-\texttt{ALL OPERATIONS COVERED}: every one of the twenty-five operation schemas
+\texttt{ALL OPERATIONS COVERED}: every one of the twenty-seven operation schemas
 fires, so no invariant is discharged vacuously by an operation that never
 ran.
 
@@ -1457,8 +1603,18 @@ state the corresponding invariant forbids.
     ignores the generation & 15 \\
   \texttt{restart\_skips\_notice\_buggy} & \texttt{HandleSkip} also skips
     with no generation in hand & 16 \\
+  \texttt{answer\_ignores\_generation\_buggy} & \texttt{AnswerOwner}
+    clears the mark whatever showing it names & 17, 18 \\
 \end{tabular}
 \end{center}
+
+\paragraph{\texttt{answer\_ignores\_generation\_buggy}.}  The answer for an
+older showing clears the mark of a newer one.  The owner is asked about
+showing 1, the frame is ended and shown again, the owner is asked about
+showing 2, the late answer for showing 1 clears the mark, and the next $\times$
+sends a second request for showing 2 while the first is still outstanding.  In
+the intact model the late answer clears nothing, because the mark names
+showing 2.
 
 \paragraph{\texttt{push-arrival}.}  This is today's pre-DES-088 behaviour,
 kept as the control for the content-never-writes-visibility rule: a content
