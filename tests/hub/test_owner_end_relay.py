@@ -99,3 +99,17 @@ def test_a_programmer_error_propagates_and_still_frees_the_frame() -> None:
     with pytest.raises(ProgrammerError):
         relay.relay.ask(relay.request)
     assert relay.asked_again()
+
+
+def test_a_stale_request_that_fails_does_not_free_the_newer_showing() -> None:
+    relay = _Relay(_RaisingLeg(OSError("broken pipe")))
+    frames = relay.rig.factory.display.frames
+    frames.remove_frame(_FRAME)
+    relay.rig.show(_OWNER, "s-owned", frame="owned", end_action="owner")
+    newer = frames.end_current(_FRAME)
+    assert isinstance(newer, FrameEndRelayed)
+    assert newer.generation != relay.request.generation
+
+    assert relay.relay.ask(relay.request) == "failed"
+
+    assert not relay.asked_again()

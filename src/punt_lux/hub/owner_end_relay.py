@@ -42,8 +42,8 @@ type EndDelivery = Literal["sent", "owner_gone", "replaced", "busy", "failed"]
 class EndAnswers(Protocol):
     """What the frame store does when an owner answers, or fails to answer."""
 
-    def end_answered(self, frame_id: str) -> None:
-        """Free ``frame_id`` to be asked again."""
+    def end_answered(self, request: FrameEndRelayed) -> None:
+        """Free the showing ``request`` asked about to be asked again."""
         ...
 
     def owner_lost(self, request: FrameEndRelayed) -> frozenset[SceneId]:
@@ -122,7 +122,7 @@ class OwnerEndRelay:
             logger.exception("owner end request for frame %s failed", request.frame_id)
         finally:
             if not sent:
-                self._frames.end_answered(request.frame_id)
+                self._frames.end_answered(request)
         return why
 
     def _await(self, request: FrameEndRelayed, call: PendingCall) -> None:
@@ -144,7 +144,7 @@ class OwnerEndRelay:
         except Exception:
             logger.exception("owner end for frame %s failed", request.frame_id)
         finally:
-            self._frames.end_answered(request.frame_id)
+            self._frames.end_answered(request)
 
     def _owner_left(self, request: FrameEndRelayed) -> bool:
         """Remove the frame of an owner that is gone; say whether anything was removed.

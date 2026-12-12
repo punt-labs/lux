@@ -152,6 +152,9 @@
 
 ### Fixed
 
+- A late answer from a frame's owner about an older showing no longer lets the
+  Hub send the owner a second end request for the frame's newer showing while
+  the first is still pending.
 - `make restart` no longer fails with "display did not come back within 30s"
   after an install. `make install` now reinstalls only lux's three packages
   and compiles bytecode, so the first start is not slowed by Python compiling
