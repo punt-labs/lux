@@ -47,7 +47,7 @@ The operator owns requirements and design direction, rules on genuine design
 forks, and judges interaction feel at the demo of an `interactive(pr)`
 change. Claude runs everything else:
 the backlog, the missions, the review cycles, the demos, and the merges. Review of code is done by agents
-— the local review agents before the PR, then Qodo and Bugbot on the PR. There
+— the local review agents before the PR, then Qodo on the PR. There
 is no human review gate. The operator reads code in the IDE, but that inspection is
 separate, feeds design discussion only, and nothing in these loops waits on
 it.
@@ -250,19 +250,17 @@ function pr_loop(unit):
             #   the operator confirmed it
         # a later push that changes a non-exempt file repeats step C on the
         #   new head and posts a new "demo confirmed:" comment (demo_ok)
-        # Qodo reviews once, on open (.pr_agent.toml); Bugbot reviews once,
-        #   on its own, at open (Cursor dashboard: once per PR) — no
-        #   "bugbot run" comment for round 1
+        # Qodo reviews once, on open (.pr_agent.toml)
     if the operator asked for Copilot: request one review, at open   # never
                                           #   by default, never on push
     schedule a background poll with /loop 3m  # never gh pr checks --watch,
                                               # never foreground sleep loops
 
 # poll_tick, merge_gate, close_out, local_review, and every term they use
-# (round, qodo_in, bugbot_in, pending, finding, answered, reviewed_head,
-# delta_head, bugbot_open, escalation, ...) are specified once, in
+# (round, qodo_in, pending, finding, answered, reviewed_head,
+# delta_head, escalation, ...) are specified once, in
 # punt-kit/standards/pr-review.md, and model-checked in that repo's
-# pr-review-model.tex / pr-review-model-bugbot.tex. Run them exactly as
+# pr-review-model.tex. Run them exactly as
 # written there. This repo adds only the lux-specific deltas:
 #   - required CI checks: lint, test, docs, integration, check-oo, check-coupling
 #   - CI failure: gh run view --log-failed; fix in this PR
@@ -343,10 +341,6 @@ ExitPR ≙ [ Δ LoopState; pr : PR |
   ∧ ciGreen(head(pr))
   ∧ ¬ pending(pr)                         -- every requested review is in
   ∧ demoOk(pr)                            -- demo_ok held at the merge
-  ∧ ¬ bugbotOpen(pr)                      -- no Bugbot run on any commit of
-                                          --   the PR was open at merge
-  ∧ bugbotRerunsPosted(pr)                -- each round with a failed run
-                                          --   had its rerun(N)
   ∧ reviewedHead(pr) = head(pr)           -- merged code was reviewed, bot-
                                           --   authored PRs included
   ∧ (∀ f : findings(pr) • answered(f))    -- fixed on head, or reasoned
@@ -385,35 +379,32 @@ specific reason it does not apply, and the code reference. Opening a PR with
 unresolved local findings is a procedural violation. Nothing is deferred to a
 issue.
 
-### Remote review: Qodo and Bugbot, at most two rounds
+### Remote review: Qodo, at most two rounds
 
 Remote review is automated-only and runs on already-clean code, so findings
 should be few. The full specification is
 [`punt-kit/standards/pr-review.md`](https://github.com/punt-labs/punt-kit/blob/main/standards/pr-review.md);
 this section names what lux does with it.
 
-Qodo is the primary remote reviewer (`.pr_agent.toml`). It reviews when the PR
+Qodo is the only remote reviewer (`.pr_agent.toml`). It reviews when the PR
 opens and never on push. High findings post inline as threads, and the
 `required_review_thread_resolution` ruleset rule makes each one block the
 merge. Medium findings appear in the summary. Lows are dropped by
-`comments_routing`. Bugbot reviews each PR once, on its own, when the PR opens
-(Cursor dashboard setting); a push draws no Bugbot review. Its findings are
-handled whenever they arrive.
+`comments_routing`.
 
-Round 1 is the review at open. Round 2 — one `/agentic_review` plus one
-`bugbot run` — happens only when round 1's fixes included a High, and it is
-the last. A new High in round 2 goes to the operator.
+Round 1 is the review at open. Round 2 — one `/agentic_review` comment —
+happens only when round 1's fixes included a High, and it is the last. A new
+High in round 2 goes to the operator.
 
 Copilot is not a default reviewer. Repo rulesets carry no
 `copilot_code_review` rule, so Copilot reviews only when requested: at most
 one request per PR, at open, never on push. Its findings are findings like any
 other.
 
-This holds only when four settings are in place: `.pr_agent.toml` is on
+This holds only when three settings are in place: `.pr_agent.toml` is on
 `main` (Qodo reads it from the default branch); "Review every push" is
-Disabled in the Qodo portal; Bugbot is set to review each PR once, at open;
-and the ruleset has no `copilot_code_review` rule. If a push still starts a
-Bugbot run, its findings are findings like any other.
+Disabled in the Qodo portal; and the ruleset has no `copilot_code_review`
+rule.
 
 ### The demo gate
 
@@ -515,7 +506,7 @@ defect.
 the worker's result inside the mission before the leader accepts it.
 
 **Remote review findings are the one delegation that is not a mission.**
-When Qodo or Bugbot report on the PR, the leader reads each finding and
+When Qodo reports on the PR, the leader reads each finding and
 hands the mechanical fix to a bare agent, then pushes and resolves the thread
 itself. The exception covers *mechanical* fixes only: a fix that changes a
 design — new classes, moved responsibilities, a ratchet regression to resolve
