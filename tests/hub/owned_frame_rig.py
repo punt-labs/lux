@@ -55,11 +55,13 @@ class Leg:
 
     _calls: ClientCalls
     _ticket: SessionTicket
+    _sent: list[PendingCall]
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._calls = ClientCalls(boot="rig")
         self._ticket = self._calls.open_session()
+        self._sent = []
         return self
 
     def wake(self) -> None:
@@ -69,7 +71,13 @@ class Leg:
         self, service: str, operation: str, payload: dict[str, object]
     ) -> PendingCall:
         """Enter the request in this leg's own call table."""
-        return self._calls.enter(self._ticket, service, operation, payload)
+        call = self._calls.enter(self._ticket, service, operation, payload)
+        self._sent.append(call)
+        return call
+
+    def holds_pending_calls(self) -> bool:
+        """Return whether any request entered on this leg still awaits an outcome."""
+        return any(self._calls.is_pending(call.frame.request_id) for call in self._sent)
 
     def end_calls(self) -> None:
         """Resolve every call pending on this leg as lost."""

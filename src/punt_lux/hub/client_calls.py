@@ -78,6 +78,14 @@ class PendingCall:
         """
         return self._calls.await_outcome(self._frame.request_id, self._entry)
 
+    def abandon(self) -> None:
+        """Stop waiting: a call still pending ends as timed out and frees its slot.
+
+        For a caller that entered a call and then could not start its waiter. A call
+        with an outcome is left as it is; a reply that arrives later is dropped.
+        """
+        self._calls.abandon(self._frame.request_id, self._entry)
+
 
 @final
 class ClientCalls:
@@ -209,6 +217,18 @@ class ClientCalls:
                 self._pending.pop(request_id, None)
         entry.wake()
         return outcome
+
+    def abandon(self, request_id: str, entry: CallEntry) -> None:
+        """Conclude a still-pending entry as timed out, pop it, and wake its waiter.
+
+        ``TimedOut`` is the outcome because the Hub gave up waiting: the provider
+        may be alive and may yet act, unlike ``Lost``, which says its session ended.
+        """
+        with self._lock:
+            if entry.outcome is None:
+                entry.conclude(TimedOut())
+                self._pending.pop(request_id, None)
+        entry.wake()
 
     def is_pending(self, request_id: str) -> bool:
         """Whether ``request_id``'s call still awaits an outcome."""

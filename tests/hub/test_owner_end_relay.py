@@ -131,5 +131,6 @@ def test_a_wait_thread_that_cannot_start_frees_the_showing(
         monkeypatch.undo()
         assert answer == "failed"
         assert relay.asked_again()
+        assert not leg.holds_pending_calls()
     finally:
         leg.end_calls()

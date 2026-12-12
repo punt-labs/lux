@@ -88,9 +88,9 @@ class OwnerEndRelay:
             asked again.
 
         When the wait thread cannot start, the request may already be on the
-        owner's leg, so a later close can send it again. End handlers are required
-        to be idempotent, and a pending call cannot be cancelled: the orphaned call
-        times out on its own.
+        owner's leg, so a later close can send it again; end handlers are required
+        to be idempotent. The call is abandoned, which frees its slot on the
+        session, and a late reply from the owner is dropped as unknown.
         """
         delivery: EndDelivery = "failed"
         try:
@@ -113,9 +113,13 @@ class OwnerEndRelay:
         call = self._send(leg, request)
         if isinstance(call, str):
             return call
-        threading.Thread(
-            target=self._await, args=(request, call), name="owner-end", daemon=True
-        ).start()
+        try:
+            threading.Thread(
+                target=self._await, args=(request, call), name="owner-end", daemon=True
+            ).start()
+        except BaseException:
+            call.abandon()
+            raise
         return "sent"
 
     @staticmethod
