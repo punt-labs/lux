@@ -1,0 +1,54 @@
+mission_id: m-2026-12-07-001
+status: closed
+type: implement
+created_at: "2026-12-07T13:36:07Z"
+updated_at: "2026-12-07T18:15:39Z"
+closed_at: "2026-12-07T18:15:39Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-07T13:36:07Z"
+    hash: 3bcbf001fd081c9202a4057ea1d60c2ca189f44c6f9caf3213586eadb2a8d75b
+inputs:
+    ticket: PL-1815
+write_set:
+    - src/punt_lux/display/
+    - src/punt_lux/hub/
+    - src/punt_lux/wire/
+    - src/punt_lux/operations/
+    - packages/punt-lux-client/src/
+    - tests/
+    - .punt-labs/oo-ratchet/
+    - .oo-baseline.json
+    - .oo-audit.jsonl
+    - .oo-coupling-baseline.json
+    - .oo-coupling-audit.jsonl
+success_criteria:
+    - 'First commit: a failing test that a delayed x carrying an older generation does not end a replacement frame with the same frame id and scene id; record failing and passing output in the commit message'
+    - A x carrying the live generation still ends the frame on every end_action path (hub_remove, owner relayed, owner owed)
+    - Audit PL-1815's Done-when list against tests on main and report each item with the test that covers it; add a test for any item not covered
+    - 'Standing worker contract: goal is SOLID OO design stated as responsibilities; ratchet numbers are signals, not targets. Forbidden: writing ratchet baselines or audits other than via make update-oo / make update-coupling; any --rebaseline-files; restoring files from git, rm, clean, branch switches; pushing or touching a PR; MCP tools; piping a gate through head/tail/grep. On any ratchet regression stop and report design and numbers to the leader. Evidence: run make check with output saved under .tmp/ and cite the file and final summary line; commit only after exit 0.'
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 3
+round_decisions:
+    version: 1
+    entries:
+        - id: d29dfd6db9dc0ae43a3549732bc22d08
+          round: 1
+          created_at: "2026-12-07T17:58:22Z"
+          author: claude
+          recommendation: continue
+        - id: f5a672a1df7c23e443783c541bc1a4fa
+          round: 2
+          created_at: "2026-12-07T17:59:58Z"
+          author: claude
+          recommendation: continue
+        - id: 1a235d199079cc6a8d7dbd94c5b6a41e
+          round: 3
+          created_at: "2026-12-07T18:15:32Z"
+          author: claude
+          recommendation: continue
+context: 'PL-1815 final gap (DES-109 decisions 3 and 7). The Display''s frame close button (display/replica/frame_end_button.py) sends a frame_end invocation carrying only frame id and scene id; FrameLifecycle.end_frame(frame_id, scene_id) checks only that the scene belongs to the frame and the frame is endable. A x delayed in flight can therefore end a replacement frame recreated with the same frame id and scene id. The Hub already assigns per-frame generations (wire/model/frame_generation.py, FrameLifecycle.open_frame). Required: the Display learns the generation of each frame it renders, the x request carries it, and the Hub ends the frame only when the generation matches the live one; a stale x is refused and logged like other FrameEndRefused outcomes. No backward-compatibility shims (operator rule: no migration or bridge code; update every caller in the same change). The design of how the generation reaches the Display is yours.'

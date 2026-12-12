@@ -1,0 +1,37 @@
+results:
+    - mission: m-2026-12-10-001
+      round: 1
+      created_at: "2026-12-10T01:41:51Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/service/permission_rules.py
+          added: 13
+          removed: 11
+        - path: tests/service/test_claude_permissions.py
+          added: 22
+          removed: 9
+        - path: install.sh
+          added: 1
+          removed: 0
+        - path: docs/user-guide.md
+          added: 7
+          removed: 4
+        - path: CHANGELOG.md
+          added: 4
+          removed: 0
+      evidence:
+        - name: 'red: .tmp/enable-ask/red.txt, 5 failures on the unfixed code'
+          status: pass
+        - name: 'green: .tmp/enable-ask/green.txt, 7 passed'
+          status: pass
+        - name: 'gate: .tmp/enable-ask/gate.txt ends 12723 passed, 2 skipped'
+          status: pass
+      open_questions:
+        - 'Leader review: existing enabled checkouts keep the eight retired ask rules; permission_settings.py is outside this write-set, so the retire step is a follow-on mission'
+      prose: |
+        LUX_RULES ask set trimmed to the eleven rules in the contract, committed as
+        cd581537. The leader read the diff and the ratchet audit lines. The retire
+        step for already-enabled checkouts needs permission_settings.py and goes to
+        a second mission.

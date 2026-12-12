@@ -1,0 +1,31 @@
+mission_id: m-2026-12-06-009
+status: closed
+type: implement
+created_at: "2026-12-06T22:12:29Z"
+updated_at: "2026-12-07T08:06:06Z"
+closed_at: "2026-12-07T08:06:06Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-06T22:12:29Z"
+    hash: 3bcbf001fd081c9202a4057ea1d60c2ca189f44c6f9caf3213586eadb2a8d75b
+inputs:
+    ticket: PL-1817
+write_set:
+    - src/punt_lux/pty/
+    - src/punt_lux/terminal/
+    - tests/pty/
+    - tests/terminal/
+    - CHANGELOG.md
+    - .punt-labs/oo-ratchet/
+success_criteria:
+    - The terminal helper (TerminalMenu and its window keeper) shows each terminal window as lifetime=owned with end_action=owner, through the client library with an EndServer. Pressing x on a terminal window asks the helper, whose end handler ends that terminal's shell through the daemon; the window then goes. An owed end delivered on reconnect ends that shell too. If the helper dies, its windows are removed 5 minutes later. Tests drive each case against the real daemon and helper; make check passes on every commit. Time box 120 minutes; first commit within 30 minutes.
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'PR #669 (b0d7e99f) shipped owned frames, the relayed frame.end to a connected owner, owed ends for an absent one, FrameGeneration and EndServer in packages/punt-lux-client/src/punt_lux/client/end_server.py. Terminal ids are never reused, so each window''s frame id is unique. The vox and lux-beads parts of PL-1817 are not in this mission.'

@@ -1,0 +1,71 @@
+results:
+    - mission: m-2026-12-06-002
+      round: 1
+      created_at: "2026-12-06T08:59:51Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 4
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 34
+          removed: 49
+        - path: CHANGELOG.md
+          added: 5
+          removed: 0
+        - path: src/punt_lux/pty/environment.py
+          added: 7
+          removed: 1
+        - path: src/punt_lux/pty/holder.py
+          added: 4
+          removed: 2
+        - path: src/punt_lux/pty/process_factory.py
+          added: 11
+          removed: 4
+        - path: src/punt_lux/pty/pty_spawn.py
+          added: 7
+          removed: 4
+        - path: src/punt_lux/pty/session_birth.py
+          added: 1
+          removed: 1
+        - path: tests/pty/fake_process.py
+          added: 3
+          removed: 2
+        - path: tests/pty/launchers.py
+          added: 15
+          removed: 6
+        - path: tests/pty/test_core_close_budget.py
+          added: 3
+          removed: 2
+        - path: tests/pty/test_failure_codes.py
+          added: 4
+          removed: 3
+        - path: tests/pty/test_left_behind_process.py
+          added: 2
+          removed: 1
+        - path: tests/pty/test_new_tokens.py
+          added: 6
+          removed: 5
+        - path: tests/pty/test_reconnect_keeps_terminals_live.py
+          added: 104
+          removed: 0
+        - path: tests/pty/test_session_core.py
+          added: 1
+          removed: 1
+        - path: tests/pty/test_swap_trace.py
+          added: 97
+          removed: 0
+        - path: tests/pty/test_term_session_environment.py
+          added: 55
+          removed: 0
+      evidence:
+        - name: 'LUX_TERM_SESSION test failed before the change (.tmp/term_env_fail.log: shell printed ''SID=:END''), passes after (.tmp/term_env_pass.log)'
+          status: pass
+        - name: swap trace test fails with session ids made reusable (.tmp/swap_fail.log, .tmp/swap_fail2.log), passes with the guard
+          status: pass
+        - name: reconnect test with three terminals passes against the real daemon, helper and RemotePool (.tmp/new_pass.log)
+          status: pass
+        - name: 'gate .tmp/gate.log: 12272 passed, 2 skipped, exit=0 (check-oo check-coupling check-suppressions check-layers lint type test)'
+          status: pass

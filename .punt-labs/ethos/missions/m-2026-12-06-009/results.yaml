@@ -1,0 +1,21 @@
+results:
+    - mission: m-2026-12-06-009
+      round: 1
+      created_at: "2026-12-07T08:05:59Z"
+      author: claude
+      verdict: escalate
+      confidence: 1
+      files_changed: []
+      evidence:
+        - name: PR 670 merged as 507983ee; required CI green; operator demo on 5fb5dc10
+          status: pass
+        - name: 'leader gate on 5fb5dc10: 12373 unit + 166 integration passed'
+          status: pass
+      open_questions:
+        - 'Write set was too narrow: the work needed packages/punt-lux-client/src/punt_lux/client/facade.py and _rest_transport.py, which are outside it'
+      prose: |
+        Recorded by the leader. The worker (rmh) finished the work and it merged
+        in PR 670, but its result could not be submitted because two client
+        library files it had to change lie outside the contract's write set.
+        Closing as escalated for that scope gap; the shipped change itself was
+        verified by the leader gate, CI and an operator demo.

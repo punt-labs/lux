@@ -1,0 +1,157 @@
+results:
+    - mission: m-2026-12-07-001
+      round: 1
+      created_at: "2026-12-07T17:42:27Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 7
+          removed: 0
+        - path: .punt-labs/oo-ratchet/coupling-baseline.json
+          added: 19
+          removed: 12
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 8
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 53
+          removed: 74
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/frame_generation.py
+          added: 8
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/scene.py
+          added: 7
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/scene_codec.py
+          added: 20
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/scene_presentation.py
+          added: 10
+          removed: 2
+        - path: src/punt_lux/display/replica/frame.py
+          added: 3
+          removed: 1
+        - path: src/punt_lux/display/replica/frame_book.py
+          added: 2
+          removed: 1
+        - path: src/punt_lux/display/replica/frame_end_button.py
+          added: 16
+          removed: 6
+        - path: src/punt_lux/hub/frame_generations.py
+          added: 2
+          removed: 2
+        - path: src/punt_lux/hub/frame_lifecycle.py
+          added: 60
+          removed: 27
+        - path: src/punt_lux/hub/hub_interaction_dispatch.py
+          added: 13
+          removed: 1
+        - path: src/punt_lux/hub/owner_ends.py
+          added: 9
+          removed: 18
+        - path: src/punt_lux/hub/scene_snapshot.py
+          added: 5
+          removed: 1
+        - path: tests/display/replica/test_address_rendering.py
+          added: 2
+          removed: 0
+        - path: tests/display/replica/test_frame_end_button.py
+          added: 41
+          removed: 0
+        - path: tests/display/test_frame_info_button.py
+          added: 2
+          removed: 0
+        - path: tests/display/test_frame_stack_layout.py
+          added: 2
+          removed: 0
+        - path: tests/display/test_glyph_set.py
+          added: 2
+          removed: 0
+        - path: tests/e2e/rig.py
+          added: 7
+          removed: 1
+        - path: tests/e2e/test_frame_close_e2e.py
+          added: 1
+          removed: 0
+        - path: tests/hub/test_frame_end.py
+          added: 84
+          removed: 16
+        - path: tests/hub/test_frame_generations.py
+          added: 25
+          removed: 0
+        - path: tests/hub/test_owed_end_notices.py
+          added: 63
+          removed: 1
+        - path: tests/menu_doubles.py
+          added: 2
+          removed: 0
+        - path: tests/test_display_state.py
+          added: 2
+          removed: 0
+        - path: tests/test_dock_bar.py
+          added: 2
+          removed: 0
+        - path: tests/test_frame_geometry_timing.py
+          added: 2
+          removed: 0
+        - path: tests/wire/model/test_scene_presentation.py
+          added: 38
+          removed: 3
+      evidence:
+        - name: 'make check-oo check-coupling check-suppressions check-layers lint type test: exit 0, 12389 passed, 2 skipped (.tmp/pl1815-gate.txt, .tmp/pl1815-gate.exit)'
+          status: pass
+        - name: 'first commit c26b8549: delayed close of older generation test failed red (assert [] != []), passes at 5ed3f339'
+          status: pass
+        - name: 'ProB not run: no .tex model changed (operator ruling); frame_lifecycle.py LCOM rise blessed by leader'
+          status: pass
+      prose: |
+        DES-109 decisions 3 and 7. FrameGeneration.never_shown(); SceneMessage.frame_generation; SceneSnapshot captures the live generation; FrameEndButton sends it as the frame_end value; FrameLifecycle._refuse_close refuses a stale close (FrameEndRefused, logged); FrameGenerations is shared by FrameLifecycle and OwnerEnds. Done-when audit table was sent to the leader by message; the delayed-x item was the only gap and is now covered.
+    - mission: m-2026-12-07-001
+      round: 3
+      created_at: "2026-12-07T18:10:58Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 2
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 2
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 6
+          removed: 9
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/lifecycle.py
+          added: 1
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/messages/scene_codec.py
+          added: 4
+          removed: 4
+        - path: src/punt_lux/hub/hub_interaction_dispatch.py
+          added: 4
+          removed: 2
+        - path: tests/hub/test_frame_end.py
+          added: 20
+          removed: 3
+        - path: tests/hub/test_handshake_connector.py
+          added: 2
+          removed: 2
+        - path: tests/hub/test_ready_handshake.py
+          added: 2
+          removed: 2
+        - path: tests/test_protocol.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_display_link.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_scene_codec_generation.py
+          added: 38
+          removed: 0
+      evidence:
+        - name: 'make check-oo check-coupling check-suppressions check-layers lint type test: exit 0, 12396 passed, 2 skipped (.tmp/pl1815-gate3.txt)'
+          status: pass
+      prose: PROTOCOL_VERSION 0.4 to 0.5 (handshake refuses old Display); generation-less close refused and resynced; never_shown close test; codec absent/malformed test.

@@ -1,0 +1,10 @@
+id: d-2026-11-26-008
+tier: B
+mission: m-2026-11-26-001
+parent_session: f1eb80a1-6161-488d-86f0-e1080d70afa3
+agent_type: rmh
+created_at: "2026-11-26T07:40:37Z"
+closed_at: "2026-12-06T08:01:36Z"
+verdict: aborted
+prompt_hash: dd2d3b0a0e8bc9637dcba8181dc04f2cf425597a02067084fa3c1d88e7691b0e
+bound_via: active_mission_sidecar_dispatch

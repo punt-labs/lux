@@ -1,0 +1,39 @@
+results:
+    - mission: m-2026-12-09-001
+      round: 1
+      created_at: "2026-12-09T16:58:02Z"
+      author: claude
+      verdict: pass
+      confidence: 0.95
+      files_changed:
+        - path: src/punt_lux/operations/frame_ender.py
+          added: 117
+          removed: 0
+        - path: src/punt_lux/hub/owner_end_relay.py
+          added: 52
+          removed: 18
+        - path: src/punt_lux/tools/frame_tools.py
+          added: 59
+          removed: 0
+        - path: tests/test_frame_end_doors.py
+          added: 340
+          removed: 0
+      evidence:
+        - name: PR 674 merged as 1fc23615, every required CI check green
+          status: pass
+        - name: 'Leader gate on 06ce8aeb in a clean worktree: 12641 passed, 2 skipped'
+          status: pass
+        - name: Live demo A-G on the reloaded Hub, re-demo on 99c9461b
+          status: pass
+      open_questions:
+        - 'PL-1988: the owner-asked guard is keyed by frame id, not by showing'
+      prose: |
+        rmh wrote the four doors, FrameEnder, end_current and the door parity
+        tests, then stalled on a stuck shell command after about 40 minutes with
+        nothing committed. The leader stopped rmh and finished the unit: moved
+        the frame MCP tools to tools/frame_tools.py and imported the new result
+        and command from their own modules so three over-cap registry modules
+        did not grow, fixed two load-dependent replicator tests, and fixed every
+        review finding across three local rounds (relay delivery result, blank
+        names, slash routes, replaced frames, docs). Qodo Fixer pushed a
+        wording commit (e9ad217b) that was reviewed and kept.
