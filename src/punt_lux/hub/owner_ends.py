@@ -1,4 +1,4 @@
-"""OwnerEnds — what the close button of an ``owner`` frame means (DES-109).
+"""OwnerEnds — what the close button of an ``owner`` frame means.
 
 A frame declared ``owner`` is ended by its owner. This object holds what that takes:
 each frame's generation, the showing each owner was asked about, and the ends owed to

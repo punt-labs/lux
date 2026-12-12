@@ -104,9 +104,10 @@ def test_a_lost_owner_for_the_live_showing_removes_it_and_frees_the_ask() -> Non
     request = _asked(rig)
 
     removed = rig.factory.display.frames.owner_lost(request)
+    assert removed
+    assert not rig.holds_content(_OWNER, "s1")
     _show(rig)
 
-    assert removed
     assert _may_be_asked_again(rig)
 
 

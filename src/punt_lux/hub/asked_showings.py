@@ -1,4 +1,4 @@
-"""AskedShowings — which showing of each frame its owner was asked to end (DES-109)."""
+"""AskedShowings — which showing of each frame its owner was asked to end."""
 
 from __future__ import annotations
 

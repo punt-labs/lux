@@ -86,6 +86,11 @@ class OwnerEndRelay:
             wait could not be started. Only ``sent`` leaves the frame waiting on
             the owner; every other answer, and every exception, frees it to be
             asked again.
+
+        When the wait thread cannot start, the request may already be on the
+        owner's leg, so a later close can send it again. End handlers are required
+        to be idempotent, and a pending call cannot be cancelled: the orphaned call
+        times out on its own.
         """
         delivery: EndDelivery = "failed"
         try:
@@ -95,7 +100,8 @@ class OwnerEndRelay:
         except Exception:
             logger.exception("owner end request for frame %s failed", request.frame_id)
         finally:
-            if delivery != "sent":
+            # ``owner_gone`` and ``replaced`` were already released by owner_lost.
+            if delivery not in ("sent", "owner_gone", "replaced"):
                 self._frames.end_answered(request)
         return delivery
 
