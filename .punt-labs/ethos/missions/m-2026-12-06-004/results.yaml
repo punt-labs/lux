@@ -1,0 +1,41 @@
+results:
+    - mission: m-2026-12-06-004
+      round: 1
+      created_at: "2026-12-06T08:58:14Z"
+      author: jms
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: docs/frame-visibility-lifecycle.tex
+          added: 716
+          removed: 20
+        - path: docs/frame_visibility_lifecycle_coverage.md
+          added: 66
+          removed: 0
+        - path: scripts/prob_model_check.sh
+          added: 4
+          removed: 2
+        - path: scripts/verify_frame_visibility_model.sh
+          added: 93
+          removed: 4
+        - path: scripts/verify_peripheral_registry_model.sh
+          added: 2
+          removed: 1
+        - path: scripts/verify_readiness_model.sh
+          added: 2
+          removed: 1
+        - path: tests/test_model_scripts_long_path.py
+          added: 44
+          removed: 0
+      evidence:
+        - name: 'nice -n 19 scripts/verify_frame_visibility_model.sh (.tmp/verify-3.log, last line: PASS: all frame visibility model checks)'
+          status: pass
+        - name: 'nice -n 19 uv run pytest tests/test_model_scripts_long_path.py -k frame_visibility (.tmp/longpath-1.log, run on the PL-1884 commit: 1 passed)'
+          status: pass
+        - name: fuzz -t docs/frame-visibility-lifecycle.tex after final prose edit (.tmp/fuzz-2.log, exit 0)
+          status: pass
+      open_questions:
+        - Model checked with one OWNER (-card OWNER 1) and SYMMETRY_MODE hash; two owners reached 250k+ states without finishing.
+        - Long-path test not re-run after the PROB_EXTRA change; the verify run used the default output dir.
+      prose: |
+        Model adds 14 new schemas on top of the 11 old ones, with 13 fidelity variants each reaching its named goal.

@@ -1,0 +1,38 @@
+mission_id: m-2026-11-26-001
+status: escalated
+type: implement
+created_at: "2026-11-26T07:40:30Z"
+updated_at: "2026-12-06T08:01:36Z"
+closed_at: "2026-12-06T08:01:36Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-11-26T07:40:30Z"
+    hash: 3bcbf001fd081c9202a4057ea1d60c2ca189f44c6f9caf3213586eadb2a8d75b
+inputs:
+    ticket: PL-1214
+write_set:
+    - src/punt_lux/pty
+    - src/punt_lux/wire/stream
+    - src/punt_lux/display
+    - src/punt_lux/kernel
+    - tests
+    - .oo-baseline.json
+    - .oo-audit.jsonl
+    - .oo-coupling-baseline.json
+    - .oo-coupling-audit.jsonl
+success_criteria:
+    - Two or more terminals can run at once on one luxd-pty, each with its own id and unique label; a duplicate live label is refused; the limit of 16 is enforced
+    - attach(id) of an unknown or exited id is refused and never spawns a shell; ids are never reused
+    - Shell exit sends CLOSE to every viewer then removes the session and frees its label; watchers receive created and ended events; a watcher that overflows its bounded queue is dropped
+    - Display releases a terminal replica when its element leaves the scene; a hidden frame keeps its replica; a replica in a terminal phase is not resurrected
+    - tests/pty/test_core_lifecycle.py, test_session_watchers.py, test_session_watch_reconcile.py (daemon side), tests/display/terminal/test_remote_pool_release.py exist, fail on the unfixed code, and pass; make check exits 0 with output saved under .tmp/
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Daemon unit of docs/architecture/terminal-lifecycle.md section 7 under DES-103 (ratified): many named terminals per luxd-pty. Today pty/menu_projection.py hard-codes session luxd-pty-terminal so only one terminal exists. Build: SessionIds, SessionLabels, SessionWatchers, ExitedSessions in pty/, create(NewRequest) and attach(id) in core.py replacing acquire (resume never spawns), control_dispatch handling new and watch, exit removes session after CLOSE, label carried by session.describe(), and the Display RemotePool.release wired to scene element removal. NewRequest, WatchRequest, SessionEvent already exist in wire/stream. Tests lead and must fail on current code. Cite OO rules PY-OO-5 classes own behavior, Literal over str-with-comment, fewer Optionals. Work in this directory on branch feat/terminal-daemon-sessions; commit locally only, one logical step per commit, each passing make check; never push, branch, or touch the ratchet baselines except via make update-oo.'

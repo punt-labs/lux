@@ -1,0 +1,30 @@
+mission_id: m-2026-12-09-003
+status: closed
+type: design
+created_at: "2026-12-09T00:43:27Z"
+updated_at: "2026-12-09T16:58:09Z"
+closed_at: "2026-12-09T16:58:09Z"
+leader: claude
+worker: gvr
+evaluator:
+    handle: djb
+    pinned_at: "2026-12-09T00:43:27Z"
+    hash: b6baef9da5762debfbc8bedc29ffcde2f17b687bd3156325ff332a122bbbace3
+inputs:
+    ticket: PL-566
+write_set:
+    - DESIGN.md
+success_criteria:
+    - 'A proposed ADR appended to DESIGN.md (status: proposed) that replaces the pickled Hub-to-Display element encoding with JSON decoded through the per-kind JsonXDecoder codecs, a closed list of kinds, typed fields, and caps on message size and tree depth.'
+    - It says how the Display rebuilds each element's handler wrappers for remote dispatch (D21) from the JSON alone, with every interaction routed back to the owning Hub, and how the Hub keeps the authoritative handlers.
+    - It says how image elements stop carrying Display-side file paths across the wire, and what replaces PathImage for remote Hubs.
+    - It lists the hostile-payload tests (unknown kind, oversized tree, deep nesting, path image, crafted pickle, wrong field types) and the CI gate against import pickle under src/ and packages/, and checks that the Hub listener's WireVocabulary restriction still holds.
+    - It names the classes and modules to create, change and delete (the implementation write set), the order of mergeable steps, and every open fork stated as a concrete decision with a recommendation. It cites the DES entries it builds on or supersedes.
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'PL-566 (Linear) holds the full problem statement, code locations and djb''s earlier review: a restricted find_class allowlist is not a fix; delete PickledElementCodec; per-kind JSON codecs with closed dispatch; renderer and emit injected locally on the Display; no __reduce__/__setstate__ on wire classes. Relevant ADRs to read in DESIGN.md: D21 two-tier handler dispatch (CLAUDE.md), DES-039 self-validation, DES-089/090 multi-Hub and cross-host listener, DES-087 surface parity. Read docs/architecture/target/target.md and ui-model.md first.'
