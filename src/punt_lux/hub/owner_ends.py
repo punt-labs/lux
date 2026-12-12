@@ -1,7 +1,7 @@
 """OwnerEnds — what the close button of an ``owner`` frame means (DES-109).
 
 A frame declared ``owner`` is ended by its owner. This object holds what that takes:
-each frame's generation, the marks of showings already asked, and the ends owed to
+each frame's generation, the showing each owner was asked about, and the ends owed to
 owners that could not be asked. An owner holding a listen leg is asked once per
 showing and the content stays until it clears its scenes; an owner with none is
 never waited on, so the caller removes the content and the end stays owed until
@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.hub.asked_showings import AskedShowings
 from punt_lux.hub.frame_end_outcome import FrameEndRefused, FrameEndRelayed
 from punt_lux.hub.owed_end_notices import OwedEndNotices
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
@@ -22,7 +23,6 @@ from punt_lux.wire.model.messages.end_notices import OwedEnd
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from punt_lux.hub.asked_showings import AskedShowings
     from punt_lux.hub.frame_generations import FrameGenerations
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model.frame_ending import FrameEnding
@@ -44,13 +44,12 @@ class OwnerEnds:
     def __new__(
         cls,
         generations: FrameGenerations,
-        asked: AskedShowings,
         owner_has_leg: Callable[[ConnectionId], bool],
     ) -> Self:
         self = super().__new__(cls)
         self._generations = generations
         self._owed = OwedEndNotices()
-        self._asked = asked
+        self._asked = AskedShowings()
         self._owner_has_leg = owner_has_leg
         return self
 
@@ -93,6 +92,17 @@ class OwnerEnds:
             OwedEnd(frame_id=request.owner_frame, generation=request.generation),
         )
         return True
+
+    def answered(self, request: FrameEndRelayed) -> None:
+        """Free the showing ``request`` asked about: its owner answered or failed.
+
+        An answer for an older showing leaves a newer showing's pending ask alone.
+        """
+        self._asked.answered(request.frame_id, request.generation)
+
+    def forget(self, frame_id: str) -> None:
+        """Drop ``frame_id``'s pending ask: the frame is gone, whatever its showing."""
+        self._asked.forget(frame_id)
 
     def owed_to(self, owner: ConnectionId) -> tuple[OwedEnd, ...]:
         """Return every end ``owner`` has not acknowledged."""

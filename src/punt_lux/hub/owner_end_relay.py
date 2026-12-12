@@ -82,10 +82,25 @@ class OwnerEndRelay:
             the owner had no leg and its content was removed, ``replaced`` when
             the owner had no leg and the frame had been shown again (nothing is
             removed), ``busy`` when the owner already holds its limit of pending
-            calls, and ``failed`` when the request could not be written. Only
-            ``sent`` leaves the frame waiting on the owner; every other answer
-            frees it to be asked again.
+            calls, and ``failed`` when the request could not be written or its
+            wait could not be started. Only ``sent`` leaves the frame waiting on
+            the owner; every other answer, and every exception, frees it to be
+            asked again.
         """
+        delivery: EndDelivery = "failed"
+        try:
+            delivery = self._deliver(request)
+        except ProgrammerError:
+            raise
+        except Exception:
+            logger.exception("owner end request for frame %s failed", request.frame_id)
+        finally:
+            if delivery != "sent":
+                self._frames.end_answered(request)
+        return delivery
+
+    def _deliver(self, request: FrameEndRelayed) -> EndDelivery:
+        """Put the request on the owner's leg and start the wait for its answer."""
         leg = self._legs.of(request.owner)
         if leg is None:
             return "owner_gone" if self._owner_left(request) else "replaced"
@@ -97,33 +112,30 @@ class OwnerEndRelay:
         ).start()
         return "sent"
 
+    @staticmethod
     def _send(
-        self, leg: RelayLeg, request: FrameEndRelayed
+        leg: RelayLeg, request: FrameEndRelayed
     ) -> PendingCall | Literal["busy", "failed"]:
-        """Put the request on the leg; on any failure free the frame and say why."""
-        payload: dict[str, object] = {
-            "frame_id": request.owner_frame,
-            "generation": request.generation.model_dump(),
-        }
-        sent = False
-        why: Literal["busy", "failed"] = "failed"
+        """Put the request on the leg; say why when it could not be sent."""
         try:
-            call = leg.relay("frame", "end", payload)
-            sent = True
-            return call
+            return leg.relay(
+                "frame",
+                "end",
+                {
+                    "frame_id": request.owner_frame,
+                    "generation": request.generation.model_dump(),
+                },
+            )
         except ProviderBusyError:
-            why = "busy"
             logger.error(
                 "owner did not end frame %s: the owner is busy", request.frame_id
             )
+            return "busy"
         except ProgrammerError:
             raise
         except Exception:
             logger.exception("owner end request for frame %s failed", request.frame_id)
-        finally:
-            if not sent:
-                self._frames.end_answered(request)
-        return why
+            return "failed"
 
     def _await(self, request: FrameEndRelayed, call: PendingCall) -> None:
         """Wait for the owner's answer and act on it; always free the frame."""

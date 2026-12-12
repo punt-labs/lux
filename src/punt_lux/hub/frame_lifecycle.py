@@ -26,7 +26,6 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Protocol, Self, final, runtime_checkable
 
-from punt_lux.hub.asked_showings import AskedShowings
 from punt_lux.hub.frame_end_outcome import FrameEnded, FrameEndRefused
 from punt_lux.hub.frame_expiry import FrameExpiry
 from punt_lux.hub.frame_generations import FrameGenerations
@@ -83,11 +82,9 @@ class FrameLifecycle:
     _generations: FrameGenerations
     _grace: OwnedFrameGrace
     _owner_ends: OwnerEnds
-    _asked: AskedShowings
     _lock: StoreLock
     _holds_roots: Callable[[SceneId], bool]
     __slots__ = (
-        "_asked",
         "_expiry",
         "_frames",
         "_generations",
@@ -114,8 +111,7 @@ class FrameLifecycle:
         self._expiry = expiry
         self._grace = OwnedFrameGrace(frames, FrameExpiry(clock), holds_roots)
         self._generations = FrameGenerations()
-        self._asked = AskedShowings()
-        self._owner_ends = OwnerEnds(self._generations, self._asked, owner_has_leg)
+        self._owner_ends = OwnerEnds(self._generations, owner_has_leg)
         self._lock = lock
         self._holds_roots = holds_roots
         return self
@@ -417,7 +413,7 @@ class FrameLifecycle:
         A newer showing of the same frame id keeps its own pending ask.
         """
         with self._lock.write():
-            self._asked.answered(request.frame_id, request.generation)
+            self._owner_ends.answered(request)
 
     def owner_lost(self, request: FrameEndRelayed) -> frozenset[SceneId]:
         """Remove the frame of an owner that left unanswered; return its scenes.
@@ -426,7 +422,7 @@ class FrameLifecycle:
         shown again since the request is left alone.
         """
         with self._lock.write():
-            self._asked.answered(request.frame_id, request.generation)
+            self._owner_ends.answered(request)
             if not self._owner_ends.owe_lost(request):
                 return frozenset()
             self._disarm(request.frame_id)
@@ -436,7 +432,7 @@ class FrameLifecycle:
         """Drop both of ``frame_id``'s deadlines: its TTL and its owner's grace."""
         self._expiry.disarm(frame_id)
         self._grace.disarm(frame_id)
-        self._asked.forget(frame_id)
+        self._owner_ends.forget(frame_id)
 
     def _tear_down(self, frame_id: str) -> frozenset[SceneId]:
         """Drop the roots of every scene in ``frame_id``; return the scenes. Locked."""

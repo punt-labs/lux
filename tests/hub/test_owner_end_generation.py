@@ -8,9 +8,10 @@ late answer must not free the newer showing to be asked a second time.
 from __future__ import annotations
 
 from punt_lux.hub.frame_end_outcome import FrameEndRefused, FrameEndRelayed
+from punt_lux.hub.scene_writer import HubSceneWriter
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
-from punt_lux.wire.operations import OpError
+from punt_lux.wire.operations import OpError, Scope
 from tests.hub.owned_frame_rig import Rig
 
 _OWNER = ConnectionId("agent-1")
@@ -63,11 +64,14 @@ def test_a_second_end_of_the_same_showing_is_refused_while_pending() -> None:
 
 
 def test_a_stale_answer_does_not_free_the_newer_showing() -> None:
-    rig, first, _second = _reshown_and_asked()
+    rig, first, second = _reshown_and_asked()
+    frames = rig.factory.display.frames
 
-    rig.factory.display.frames.end_answered(first)
+    frames.end_answered(first)
 
-    assert not _may_be_asked_again(rig)
+    assert isinstance(frames.end_current(_FRAME), FrameEndRefused)
+    frames.end_answered(second)
+    assert _may_be_asked_again(rig)
 
 
 def test_a_matching_answer_frees_the_showing_to_be_asked_again() -> None:
@@ -78,14 +82,14 @@ def test_a_matching_answer_frees_the_showing_to_be_asked_again() -> None:
     assert _may_be_asked_again(rig)
 
 
-def test_a_newer_showing_is_asked_although_an_older_ask_is_pending() -> None:
+def test_a_newer_showing_is_asked_although_an_older_mark_stands() -> None:
     rig = Rig()
     rig.connect(_OWNER)
     _show(rig)
     first = _asked(rig)
-    # Shown again without the old ask being answered or the mark cleared by a
-    # removal: the old mark names showing one, the live showing is two.
-    rig.factory.display.frames.remove_frame(_FRAME)
+    # Clear the scene's content without removing the frame, so no removal
+    # forgets the mark: the next show opens a new showing under the old mark.
+    HubSceneWriter(rig.factory.display).clear(Scope.in_process(_OWNER))
     _show(rig)
 
     second = _asked(rig)
@@ -100,9 +104,10 @@ def test_a_lost_owner_for_the_live_showing_removes_it_and_frees_the_ask() -> Non
     request = _asked(rig)
 
     removed = rig.factory.display.frames.owner_lost(request)
+    _show(rig)
 
     assert removed
-    assert not rig.holds_content(_OWNER, "s1")
+    assert _may_be_asked_again(rig)
 
 
 def test_removing_a_frame_clears_its_pending_ask() -> None:

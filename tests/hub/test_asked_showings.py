@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+import logging
+from typing import TYPE_CHECKING
+
 from punt_lux.hub.asked_showings import AskedShowings
 from punt_lux.wire.model.frame_generation import FrameGeneration
+
+if TYPE_CHECKING:
+    import pytest
 
 _ONE = FrameGeneration(boot="b", serial=1)
 _TWO = FrameGeneration(boot="b", serial=2)
@@ -60,3 +66,21 @@ def test_marks_of_other_frames_are_independent() -> None:
     asked.ask("f", _ONE)
 
     assert asked.ask("g", _ONE)
+
+
+def test_an_answer_reports_whether_it_cleared_a_stale_or_absent_mark() -> None:
+    asked = AskedShowings()
+    assert asked.answered("f", _ONE) == "absent"
+    asked.ask("f", _TWO)
+    assert asked.answered("f", _ONE) == "stale"
+    assert asked.answered("f", _TWO) == "cleared"
+
+
+def test_a_stale_answer_is_logged_at_info(caplog: pytest.LogCaptureFixture) -> None:
+    asked = AskedShowings()
+    asked.ask("f", _TWO)
+
+    with caplog.at_level(logging.INFO, logger="punt_lux.hub.asked_showings"):
+        asked.answered("f", _ONE)
+
+    assert "answer for frame f was stale" in caplog.text
