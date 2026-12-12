@@ -407,10 +407,13 @@ class FrameLifecycle:
             ]
             return min(waits, default=None)
 
-    def end_answered(self, frame_id: str) -> None:
-        """Free ``frame_id`` to be asked again once its owner answered or failed."""
+    def end_answered(self, request: FrameEndRelayed) -> None:
+        """Free the showing ``request`` asked about once its owner answered or failed.
+
+        A newer showing of the same frame id keeps its own pending ask.
+        """
         with self._lock.write():
-            self._owner_ends.answered(frame_id)
+            self._owner_ends.answered(request)
 
     def owner_lost(self, request: FrameEndRelayed) -> frozenset[SceneId]:
         """Remove the frame of an owner that left unanswered; return its scenes.
@@ -419,7 +422,7 @@ class FrameLifecycle:
         shown again since the request is left alone.
         """
         with self._lock.write():
-            self._owner_ends.answered(request.frame_id)
+            self._owner_ends.answered(request)
             if not self._owner_ends.owe_lost(request):
                 return frozenset()
             self._disarm(request.frame_id)
@@ -429,7 +432,7 @@ class FrameLifecycle:
         """Drop both of ``frame_id``'s deadlines: its TTL and its owner's grace."""
         self._expiry.disarm(frame_id)
         self._grace.disarm(frame_id)
-        self._owner_ends.answered(frame_id)
+        self._owner_ends.forget(frame_id)
 
     def _tear_down(self, frame_id: str) -> frozenset[SceneId]:
         """Drop the roots of every scene in ``frame_id``; return the scenes. Locked."""

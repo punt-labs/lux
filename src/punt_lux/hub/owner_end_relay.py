@@ -42,8 +42,8 @@ type EndDelivery = Literal["sent", "owner_gone", "replaced", "busy", "failed"]
 class EndAnswers(Protocol):
     """What the frame store does when an owner answers, or fails to answer."""
 
-    def end_answered(self, frame_id: str) -> None:
-        """Free ``frame_id`` to be asked again."""
+    def end_answered(self, request: FrameEndRelayed) -> None:
+        """Free the showing ``request`` asked about to be asked again."""
         ...
 
     def owner_lost(self, request: FrameEndRelayed) -> frozenset[SceneId]:
@@ -82,48 +82,70 @@ class OwnerEndRelay:
             the owner had no leg and its content was removed, ``replaced`` when
             the owner had no leg and the frame had been shown again (nothing is
             removed), ``busy`` when the owner already holds its limit of pending
-            calls, and ``failed`` when the request could not be written. Only
-            ``sent`` leaves the frame waiting on the owner; every other answer
-            frees it to be asked again.
+            calls, and ``failed`` when the request could not be written or its
+            wait could not be started. Only ``sent`` leaves the frame waiting on
+            the owner; every other answer, and every exception, frees it to be
+            asked again.
+
+        When the wait thread cannot start, the request may already be on the
+        owner's leg, so a later close can send it again; end handlers are required
+        to be idempotent. The call is abandoned, which frees its slot on the
+        session, and a late reply from the owner is dropped as unknown.
         """
+        delivery: EndDelivery = "failed"
+        try:
+            delivery = self._deliver(request)
+        except ProgrammerError:
+            raise
+        except Exception:
+            logger.exception("owner end request for frame %s failed", request.frame_id)
+        finally:
+            # ``owner_gone`` and ``replaced`` were already released by owner_lost.
+            if delivery not in ("sent", "owner_gone", "replaced"):
+                self._frames.end_answered(request)
+        return delivery
+
+    def _deliver(self, request: FrameEndRelayed) -> EndDelivery:
+        """Put the request on the owner's leg and start the wait for its answer."""
         leg = self._legs.of(request.owner)
         if leg is None:
             return "owner_gone" if self._owner_left(request) else "replaced"
         call = self._send(leg, request)
         if isinstance(call, str):
             return call
-        threading.Thread(
-            target=self._await, args=(request, call), name="owner-end", daemon=True
-        ).start()
+        try:
+            threading.Thread(
+                target=self._await, args=(request, call), name="owner-end", daemon=True
+            ).start()
+        except BaseException:
+            call.abandon()
+            raise
         return "sent"
 
+    @staticmethod
     def _send(
-        self, leg: RelayLeg, request: FrameEndRelayed
+        leg: RelayLeg, request: FrameEndRelayed
     ) -> PendingCall | Literal["busy", "failed"]:
-        """Put the request on the leg; on any failure free the frame and say why."""
-        payload: dict[str, object] = {
-            "frame_id": request.owner_frame,
-            "generation": request.generation.model_dump(),
-        }
-        sent = False
-        why: Literal["busy", "failed"] = "failed"
+        """Put the request on the leg; say why when it could not be sent."""
         try:
-            call = leg.relay("frame", "end", payload)
-            sent = True
-            return call
+            return leg.relay(
+                "frame",
+                "end",
+                {
+                    "frame_id": request.owner_frame,
+                    "generation": request.generation.model_dump(),
+                },
+            )
         except ProviderBusyError:
-            why = "busy"
             logger.error(
                 "owner did not end frame %s: the owner is busy", request.frame_id
             )
+            return "busy"
         except ProgrammerError:
             raise
         except Exception:
             logger.exception("owner end request for frame %s failed", request.frame_id)
-        finally:
-            if not sent:
-                self._frames.end_answered(request.frame_id)
-        return why
+            return "failed"
 
     def _await(self, request: FrameEndRelayed, call: PendingCall) -> None:
         """Wait for the owner's answer and act on it; always free the frame."""
@@ -144,7 +166,7 @@ class OwnerEndRelay:
         except Exception:
             logger.exception("owner end for frame %s failed", request.frame_id)
         finally:
-            self._frames.end_answered(request.frame_id)
+            self._frames.end_answered(request)
 
     def _owner_left(self, request: FrameEndRelayed) -> bool:
         """Remove the frame of an owner that is gone; say whether anything was removed.

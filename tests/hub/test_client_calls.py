@@ -307,3 +307,49 @@ def test_a_reply_larger_than_the_cap_by_its_frame_size_is_a_fault() -> None:
     outcome = call.wait()
     assert isinstance(outcome, Refused)
     assert outcome.code == "fault"
+
+
+def test_an_abandoned_call_frees_its_session_slot() -> None:
+    calls = _calls()
+    ticket = calls.open_session()
+    held = [
+        calls.enter(ticket, "frame", "end", {})
+        for _ in range(ClientCalls.PER_SESSION_LIMIT)
+    ]
+    with pytest.raises(ProviderBusyError):
+        calls.enter(ticket, "frame", "end", {})
+
+    held[0].abandon()
+
+    assert not calls.is_pending(held[0].frame.request_id)
+    calls.enter(ticket, "frame", "end", {})
+
+
+def test_an_abandoned_call_reports_that_the_hub_gave_up_waiting() -> None:
+    calls = _calls()
+    ticket = calls.open_session()
+    call = calls.enter(ticket, "frame", "end", {})
+
+    call.abandon()
+
+    assert call.wait() == TimedOut()
+
+
+def test_a_reply_for_an_abandoned_call_is_dropped() -> None:
+    calls = _calls()
+    ticket = calls.open_session()
+    call = calls.enter(ticket, "frame", "end", {})
+    call.abandon()
+
+    assert not calls.reply(ticket, ReplyFrame(request_id="cb1.1", payload={}))
+
+
+def test_abandoning_a_call_that_has_an_outcome_leaves_it_as_is() -> None:
+    calls = _calls()
+    ticket = calls.open_session()
+    call = calls.enter(ticket, "frame", "end", {})
+    calls.reply(ticket, ReplyFrame(request_id="cb1.1", payload={"a": 1}))
+
+    call.abandon()
+
+    assert call.wait() == Replied({"a": 1})
