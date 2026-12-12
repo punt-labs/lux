@@ -251,8 +251,6 @@ function pr_loop(unit):
         # a later push that changes a non-exempt file repeats step C on the
         #   new head and posts a new "demo confirmed:" comment (demo_ok)
         # Qodo reviews once, on open (.pr_agent.toml)
-    if the operator asked for Copilot: request one review, at open   # never
-                                          #   by default, never on push
     schedule a background poll with /loop 3m  # never gh pr checks --watch,
                                               # never foreground sleep loops
 
@@ -396,15 +394,12 @@ Round 1 is the review at open. Round 2 — one `/agentic_review` comment —
 happens only when round 1's fixes included a High, and it is the last. A new
 High in round 2 goes to the operator.
 
-Copilot is not a default reviewer. Repo rulesets carry no
-`copilot_code_review` rule, so Copilot reviews only when requested: at most
-one request per PR, at open, never on push. Its findings are findings like any
-other.
+There is no other remote reviewer. All review is `qodo review` and the local
+review agents before the PR, then Qodo on the PR.
 
-This holds only when three settings are in place: `.pr_agent.toml` is on
-`main` (Qodo reads it from the default branch); "Review every push" is
-Disabled in the Qodo portal; and the ruleset has no `copilot_code_review`
-rule.
+This holds only when two settings are in place: `.pr_agent.toml` is on
+`main` (Qodo reads it from the default branch), and "Review every push" is
+Disabled in the Qodo portal.
 
 ### The demo gate
 
