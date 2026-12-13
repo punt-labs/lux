@@ -549,7 +549,8 @@ def test_display_migrates_to_local_and_worktree_writes_main_checkout(
     legacy.parent.mkdir()
     original = '---\ndisplay: "y"\n---\n'
     legacy.write_text(original)
-    git(checkout.root, "add", str(LEGACY_CONFIG_PATH))
+    # The canonical .gitignore ignores the legacy path; old checkouts tracked it.
+    git(checkout.root, "add", "-f", str(LEGACY_CONFIG_PATH))
     git(checkout.root, "commit", "-qm", "old display mode")
     nested = linked / "nested"
     nested.mkdir()

@@ -203,13 +203,43 @@ class TestCrossHostConnect:
     @pytest.mark.skipif(
         not _ipv6_loopback_available(), reason="no IPv6 loopback on this host"
     )
-    def test_an_ipv6_display_is_reachable(self, tmp_path: Path) -> None:
+    def test_an_ipv6_display_is_reachable(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """getaddrinfo/AF_UNSPEC lets the Hub dial an IPv6-only Display. The
-        server binds ``::1`` only, so the connection succeeds solely because the
-        dialer tries the ``::1`` address ``localhost`` resolves to."""
+        server binds ``::1`` only and ``localhost`` resolves to 127.0.0.1 first,
+        then ``::1``, so the connection succeeds solely because the dialer moves
+        past the refused IPv4 address to the IPv6 one. The resolver answer is
+        fixed here because many hosts files map ``localhost`` to 127.0.0.1 alone."""
         ca = CertificateAuthority.create()
         server = _DisplayServer(_display_context(ca, tmp_path), bind_host="::1")
         server.start()
+        real_getaddrinfo = socket.getaddrinfo
+        requested_families: list[object] = []
+        dialed_families: list[int] = []
+
+        def resolve(host: str, port: int, *args: object, **kwargs: object) -> object:
+            if host != "localhost":
+                return real_getaddrinfo(host, port, *args, **kwargs)  # type: ignore[arg-type]
+            requested_families.append(kwargs.get("family", args[0] if args else 0))
+            stream = socket.SOCK_STREAM
+            return [
+                (socket.AF_INET, stream, 6, "", ("127.0.0.1", port)),
+                (socket.AF_INET6, stream, 6, "", ("::1", port, 0, 0)),
+            ]
+
+        class RecordingSocket(socket.socket):
+            """Record the family of each socket the dialer opens."""
+
+            def __init__(
+                self, family: int = -1, *args: object, **kwargs: object
+            ) -> None:
+                if kwargs.get("fileno") is None:
+                    dialed_families.append(family)
+                super().__init__(family, *args, **kwargs)  # type: ignore[arg-type]
+
+        monkeypatch.setattr(socket, "getaddrinfo", resolve)
+        monkeypatch.setattr(socket, "socket", RecordingSocket)
         connector = CrossHostConnector(
             host="localhost",
             port=server.port,
@@ -221,6 +251,8 @@ class TestCrossHostConnect:
             server.close()
             assert isinstance(result.ready, ReadyMessage)
             assert len(server.received) == 1
+            assert requested_families == [0]  # AF_UNSPEC: every family offered
+            assert dialed_families == [socket.AF_INET, socket.AF_INET6]
             result.sock.close()
         finally:
             server.close()
