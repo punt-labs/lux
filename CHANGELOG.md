@@ -19,6 +19,12 @@
 - `scene_dashboard` (MCP tool, `lux scene dashboard`, the REST route and
   `client.scene.dashboard()`). Use `scene_table` or `scene_show`.
 
+### Upgrading
+
+- Update the Lux plugin together with `punt-lux` and restart Claude Code. A
+  0.36.0 plugin against this Hub still lists `/lux:scene.dashboard` and the
+  `display_*_get` tools in its commands, and those calls now fail.
+
 ## [0.36.0] - 2026-12-13
 
 ### Security
