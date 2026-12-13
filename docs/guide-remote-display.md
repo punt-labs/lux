@@ -52,8 +52,8 @@ lux hub install
 lux display uninstall
 ```
 
-B must not run its own window. A local window owns the socket path and
-removes any other file it finds there, including the tunnel's socket.
+B must not run its own window. A window on B holds the same socket path the
+tunnel needs, so the tunnel cannot open while it runs.
 
 **2. Find where `luxd` will look for the window:**
 
@@ -97,8 +97,9 @@ lux display link
 lux scene show hello '{"elements":[{"kind":"text","id":"msg","content":"hello from B"}]}'
 ```
 
-`lux display link` prints `display:link:connected_idle`, `lux scene show`
-prints `shown:hello`, and the text appears in the window on A.
+`lux display link` prints a line starting `display:link:connected`,
+`lux scene show` prints `shown:hello`, and the text appears in the window on
+A.
 
 ## Persistent tunnel (optional)
 
@@ -120,14 +121,23 @@ autossh -M 0 -f -N machine-B
 
 ## Troubleshooting
 
-**`Error: remote port forwarding failed`:** a socket file from an earlier
-tunnel is still at B's path. sshd will not replace it unless B's
-`/etc/ssh/sshd_config` has `StreamLocalBindUnlink yes`. Add that line and
-reload sshd, or move the old file away before connecting.
+**`Error: remote port forwarding failed`:** something already exists at B's
+path. Run `lux display status` on B first:
 
-**The tunnel opens but nothing appears:** a window is running on B and has
-taken over the path. Run `lux display uninstall` on B, reconnect the tunnel,
-and run `lux hub restart`.
+- If it reports a running window, B is running its own window. Run
+  `lux display uninstall` on B, reconnect, and run `lux hub restart`.
+- If it reports nothing running, the file is left over from an earlier tunnel.
+  Move it away, for example
+  `mv /run/user/1000/lux/display.sock ~/stale-display.sock`, and reconnect.
+
+sshd can replace a leftover file by itself if B's `/etc/ssh/sshd_config` has
+`StreamLocalBindUnlink yes`. Only use it when no window ever runs on B: sshd
+also replaces a live window's socket, with no error, and `luxd` stays
+attached to B's window.
+
+**The tunnel opens but nothing appears on A:** `luxd` connected before the
+tunnel opened, or to a window on B. Run `lux hub restart` on B, then
+`lux display link`.
 
 **`lux display link` says not connected:** check the window on A with
 `lux display status`, then confirm the socket exists on B with

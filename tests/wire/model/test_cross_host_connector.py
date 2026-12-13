@@ -95,7 +95,7 @@ class _DisplayServer:
 
 
 def _ipv6_loopback_available() -> bool:
-    """Return whether ``::1`` can be bound and ``localhost`` resolves to it."""
+    """Return whether ``::1`` can be bound -- CI runners without IPv6 skip."""
     if not socket.has_ipv6:
         return False
     # A kernel built without IPv6 refuses the socket itself, not just the bind.
@@ -109,13 +109,7 @@ def _ipv6_loopback_available() -> bool:
         return False
     finally:
         probe.close()
-    # The test dials "localhost"; hosts files that map it to 127.0.0.1 alone
-    # (the Debian and Ubuntu default) never offer the ::1 address it needs.
-    try:
-        resolved = socket.getaddrinfo("localhost", None, type=socket.SOCK_STREAM)
-    except OSError:
-        return False
-    return any(sockaddr[0] == "::1" for *_, sockaddr in resolved)
+    return True
 
 
 class TestVerificationGuard:
@@ -207,16 +201,31 @@ class TestCrossHostConnect:
             server.close()
 
     @pytest.mark.skipif(
-        not _ipv6_loopback_available(),
-        reason="no IPv6 loopback, or localhost does not resolve to ::1",
+        not _ipv6_loopback_available(), reason="no IPv6 loopback on this host"
     )
-    def test_an_ipv6_display_is_reachable(self, tmp_path: Path) -> None:
+    def test_an_ipv6_display_is_reachable(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """getaddrinfo/AF_UNSPEC lets the Hub dial an IPv6-only Display. The
-        server binds ``::1`` only, so the connection succeeds solely because the
-        dialer tries the ``::1`` address ``localhost`` resolves to."""
+        server binds ``::1`` only and ``localhost`` resolves to 127.0.0.1 first,
+        then ``::1``, so the connection succeeds solely because the dialer moves
+        past the refused IPv4 address to the IPv6 one. The resolver answer is
+        fixed here because many hosts files map ``localhost`` to 127.0.0.1 alone."""
         ca = CertificateAuthority.create()
         server = _DisplayServer(_display_context(ca, tmp_path), bind_host="::1")
         server.start()
+        real_getaddrinfo = socket.getaddrinfo
+
+        def resolve(host: str, port: int, *args: object, **kwargs: object) -> object:
+            if host != "localhost":
+                return real_getaddrinfo(host, port, *args, **kwargs)  # type: ignore[arg-type]
+            stream = socket.SOCK_STREAM
+            return [
+                (socket.AF_INET, stream, 6, "", ("127.0.0.1", port)),
+                (socket.AF_INET6, stream, 6, "", ("::1", port, 0, 0)),
+            ]
+
+        monkeypatch.setattr(socket, "getaddrinfo", resolve)
         connector = CrossHostConnector(
             host="localhost",
             port=server.port,

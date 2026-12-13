@@ -15,6 +15,6 @@ Use the Lux skills for common layouts rather than rebuilding them from scratch.
   tunnel that forwards the window's Unix socket to the path `lux display
   status` prints; `lux display link` shows whether it is connected. In that
   setup, never start a window on the agent machine (`lux display start` or
-  `install`): a local window deletes the tunnel's socket. Setup and
+  `install`): it holds the same path and blocks the tunnel. Setup and
   troubleshooting:
   <https://github.com/punt-labs/lux/blob/main/docs/guide-remote-display.md>.
