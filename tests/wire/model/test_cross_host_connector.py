@@ -111,7 +111,10 @@ def _ipv6_loopback_available() -> bool:
         probe.close()
     # The test dials "localhost"; hosts files that map it to 127.0.0.1 alone
     # (the Debian and Ubuntu default) never offer the ::1 address it needs.
-    resolved = socket.getaddrinfo("localhost", None, type=socket.SOCK_STREAM)
+    try:
+        resolved = socket.getaddrinfo("localhost", None, type=socket.SOCK_STREAM)
+    except OSError:
+        return False
     return any(sockaddr[0] == "::1" for *_, sockaddr in resolved)
 
 

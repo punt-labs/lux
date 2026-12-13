@@ -62,10 +62,11 @@ lux display status
 ```
 
 The last line names the path, for example
-`/run/user/1000/lux/display.sock`. Create its directory if it is missing:
+`/run/user/1000/lux/display.sock`. Create its directory if it is missing,
+private to you:
 
 ```bash
-mkdir -p /run/user/1000/lux
+mkdir -p -m 700 /run/user/1000/lux
 ```
 
 ## Open the tunnel
