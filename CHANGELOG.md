@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-13
+
 ### Security
 
 - The Display no longer unpickles anything a Hub sends. A scene's elements cross
