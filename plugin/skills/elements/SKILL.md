@@ -40,7 +40,10 @@ Separator:    {"kind": "separator"}
 These change state in the displayed scene.
 
 ```text
-Slider:       {"kind": "slider", "id": "sl1", "label": "Vol"}
+Slider:       {"kind": "slider", "id": "sl1", "label": "Vol",
+               "value": 40, "min": 0, "max": 100}
+               (min 0 and max 100 by default; "integer": true for whole
+               numbers; "format" is a printf pattern such as "%.1f")
 Checkbox:     {"kind": "checkbox", "id": "cb1", "label": "On"}
 Combo:        {"kind": "combo", "id": "co1", "items": ["A","B"]}
 Input text:   {"kind": "input_text", "id": "it1", "label": "Name"}
