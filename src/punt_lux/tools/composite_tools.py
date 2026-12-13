@@ -45,13 +45,12 @@ def show_table(
     title: str | None = None,
     frame: FrameSpec | None = None,  # None frames the scene by its own id
 ) -> str:
-    """Show a filterable table: columns are headers and rows are lists in column order;
-    the Hub composes the search box, combos, grid, and a selection-bound detail
-    panel. filters (search or combo controls), detail (a drill-down panel parallel
-    to rows), and flags are described in the lux:elements skill. key_column (index
-    or name, default 0) is the unique id column; table_id names the table in a
-    multi-table scene; title and frame place it. Returns "shown:<scene_id>"; a bad
-    table raises a tool error.
+    """Show a filterable table: columns are headers, rows are lists in column order.
+    filters (search or combo controls), detail (a drill-down panel parallel to
+    rows), and flags are in the lux:elements skill. key_column (index or name,
+    default 0) is the unique id column; table_id prefixes the composed ids. Each
+    call replaces scene scene_id, so give each table its own scene_id. title and
+    frame place it. Returns "shown:<scene_id>"; a bad table raises a tool error.
     """
     request = RenderTableRequest.parse(
         {

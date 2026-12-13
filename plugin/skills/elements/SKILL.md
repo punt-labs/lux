@@ -16,8 +16,9 @@ are short on purpose. This is the reference they point to.
 ## scene_show
 
 `scene_show(scene_id, elements, ...)` creates or replaces the caller's scene under
-`scene_id`. Each element is a dict with a `kind` field (defaults to `"text"`).
-It returns `"shown:<scene_id>"` when the Hub accepts the scene, before it is
+`scene_id`. Each element is a dict. Every element, including every child inside
+a container, needs an explicit `kind`; an element without one is rejected. It
+returns `"shown:<scene_id>"` when the Hub accepts the scene, before it is
 drawn, and raises a tool error if the scene or frame request is invalid or the
 write is denied.
 
@@ -43,6 +44,9 @@ Slider:       {"kind": "slider", "id": "sl1", "label": "Vol"}
 Checkbox:     {"kind": "checkbox", "id": "cb1", "label": "On"}
 Combo:        {"kind": "combo", "id": "co1", "items": ["A","B"]}
 Input text:   {"kind": "input_text", "id": "it1", "label": "Name"}
+Input number: {"kind": "input_number", "id": "n1", "label": "Count",
+               "value": 3, "min": 0, "max": 10, "step": 1,
+               "integer": true}
 Radio:        {"kind": "radio", "id": "r1", "items": ["A","B"]}
 Color picker: {"kind": "color_picker", "id": "cp1", "label": "Bg"}
 ```
@@ -106,6 +110,42 @@ Window:       {"kind": "window", "id": "w1", "title": "Panel", "x": 50,
                "y": 50, "width": 300, "height": 200, "children": [...]}
 ```
 
+### Dialogs and modals
+
+A dialog asks the user a question. Its children must all be buttons. A button's
+`click` names what the dialog does: `"confirm"` records the answer and closes
+it; `"cancel"`, `"dismiss"` and `"close"` close it without confirming.
+
+```text
+Dialog:       {"kind": "dialog", "id": "dlg1", "title": "Delete file?",
+               "children": [
+                 {"kind": "button", "id": "yes", "label": "Delete",
+                  "click": "confirm"},
+                 {"kind": "button", "id": "no", "label": "Cancel",
+                  "click": "cancel"}]}
+```
+
+A modal is a popup over the scene that holds any elements. `open` defaults to
+true. When the user closes it, the Hub removes it from the scene.
+
+```text
+Modal:        {"kind": "modal", "id": "m1", "title": "Notice",
+               "children": [{"kind": "text", "id": "m1t",
+                 "content": "Saved."}]}
+```
+
+### Terminal
+
+A terminal shows a running terminal session. `session` is required and names a
+session the terminal service already holds: letters, digits, `_`, `.` and `-`,
+at most 128 characters. `command` is an optional command line sent when the
+terminal attaches. `height` is in points; `0`, the default, fills the remaining
+space.
+
+```text
+Terminal:     {"kind": "terminal", "id": "term1", "session": "build-1"}
+```
+
 All elements with an id support an optional `"tooltip"`, shown on hover.
 
 ### Frame sizing
@@ -130,11 +170,15 @@ declared differently is rejected, naming both declarations.
 - `frame_lifetime`: `"detached"` (default) or `"owned"`. An owned show requires
   the calling connection to hold a listen leg, and is refused as `push_required`
   without one.
-- `frame_end_action`: what the frame's close button does: `"hub_remove"`
-  (default), `"owner"` or `"none"`. `"owner"` requires `frame_lifetime` `"owned"`.
-  The button removes the frame's content for every value except `"none"`, which
-  draws no button. For `"owner"` the Hub logs that the declared action was
-  `"owner"`.
+- `frame_end_action`: what the frame's close button and `frame_end` do.
+  - `"hub_remove"` (default): the Hub removes the frame's scenes.
+  - `"owner"`: requires `frame_lifetime` `"owned"`. When the owner is connected
+    with a listen leg, the Hub sends it an end request and the owner ends the
+    content and clears its scenes. If the owner refuses or does not answer, the
+    content stays. The Hub removes the content itself only when the owner has no
+    listen leg, or loses it before answering; the Hub then records the end as
+    owed to the owner until the owner acknowledges it.
+  - `"none"`: no close button is drawn, and `frame_end` is rejected.
 
 ## scene_update
 
@@ -182,27 +226,36 @@ the table configuration is invalid or submission is denied.
    "body": ["Full description for row 1...", ...]}
   ```
 
-  `detail.rows` **and** `detail.body` must both be parallel to `rows`: same count,
-  same order. Each entry in `detail.body` is the expanded text for the
-  corresponding row.
+  `detail.rows` and `detail.body` are matched to `rows` by position: entry N
+  belongs to row N. Each entry in `detail.body` is the expanded text for its
+  row. `fields`, `rows` and `body` may each be omitted. An array shorter than
+  `rows`, or a detail row shorter than `fields`, leaves the missing values
+  blank.
 - `flags`: table flags (default `["borders", "row_bg"]`). Available: `"borders"`,
-  `"row_bg"`, `"resizable"`, `"sortable"`, `"copy_id"` (copy the first column to
-  the clipboard on row select).
+  `"row_bg"`, `"resizable"`, `"sortable"`, `"copy_id"`. `copy_id` copies the
+  selected row's `key_column` value (the first column by default) to the
+  clipboard, and copies it again when the selected row is clicked again. Rows
+  can be selected only when `filters` or `detail` is given, so `copy_id` does
+  nothing on a table with neither.
 - `key_column`: the column whose value is each row's stable id, as a column index
   or a column name (default `0`, the first column). Selection and detail address
   rows by this id, so it survives a reorder. Pick a column with unique,
   non-empty values.
-- `table_id`: the identity of the composed table within the scene (default
-  `"table"`). Set a distinct id for each table when a scene holds more than one,
-  so their synthesized control ids do not collide.
+- `table_id`: the prefix of the ids the Hub gives the composed table and its
+  controls (default `"table"`). Each `scene_table` call replaces the whole scene
+  named by `scene_id`, so two calls with the same `scene_id` never share it,
+  whatever their `table_id`. To show several tables, give each its own
+  `scene_id` (they may share one frame), or compose `table` elements yourself in
+  one `scene_show` call.
 - `title`: the window title.
 - `frame`: the frame to show into, as one object. Omit it to frame the scene by
   its own id. Fields: `frame_id` (target frame for tab isolation, e.g.
   `"beads-lux"`), `frame_title` (display title, e.g. `"Beads: lux"`), `lifetime`
   (`"detached"`, default, or `"owned"`: tied to this session, needs a listen leg),
-  `end_action` (what the close button does: `"hub_remove"`, default; `"owner"`,
-  which also removes and needs lifetime `"owned"`; or `"none"`, no close button).
-  One declaration per frame; a show that declares differently is rejected.
+  and `end_action` (`"hub_remove"`, default; `"owner"`, which needs lifetime
+  `"owned"`; or `"none"`). The end actions behave as described under
+  `frame_end_action` in [Frame ending](#frame-ending). One declaration per
+  frame; a show that declares differently is rejected.
 
 An issue explorer with search, a status filter, and detail:
 
@@ -244,18 +297,22 @@ scene_table(
 declared end action. `frame_id` is your own name for a frame you showed, or a
 frame's Hub id as `list_frames` shows it.
 
-The result's `outcome` is `removed` when the Hub removed the frame's scenes, or
-`owner_asked` when the end request was handed to the frame's owner. The owner
-then ends the content and clears its scenes, so the frame may still be on screen
-when the call returns. If the owner's connection drops while the request is
-still pending, the Hub removes the content and keeps the end owed only if that
-showing is still current.
+The result's `outcome` is one of two values:
+
+- `removed`: the Hub removed the frame's scenes. This happens for a
+  `hub_remove` frame, and for an `owner` frame whose owner has no listen leg.
+- `owner_asked`: the end request was sent to a connected owner. The owner ends
+  the content and clears its scenes, so the frame may still be on screen when
+  the call returns. If the owner refuses or does not answer, the content stays.
+  If the owner loses its listen leg before answering, the Hub removes the
+  content and records the end as owed, unless the frame was shown again in the
+  meantime.
 
 Refusals:
 
 - `invalid_request`: a blank name.
 - `not_found`: an unknown frame.
-- `rejected`: a frame declared `end_action: none`, or whose owner is already
-  being asked.
+- `rejected`: a frame declared `end_action: none`, a frame whose owner is
+  already being asked, or a frame shown again before it could be ended.
 - `provider_unavailable`: the owner is busy. Retryable; call again.
 - `fault`: the request could not be sent.
