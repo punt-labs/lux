@@ -1,0 +1,141 @@
+# Remote Display Setup
+
+Show what agents on a remote machine draw in the Lux window on the machine in
+front of you, through an SSH tunnel.
+
+## When you need this
+
+You sit at machine A (with a screen) and SSH to machine B (a headless server,
+cloud VM, or second workstation). You run Claude Code on B. When an agent on B
+shows a scene, you want to see it in the Lux window on A.
+
+## What runs where
+
+| Machine | Runs | Does not run |
+|---|---|---|
+| A (screen) | The window, `luxd-display` | — |
+| B (agents) | The background service, `luxd` | The window |
+
+Agents on B talk to `luxd` on B, as they always do. `luxd` on B reaches the
+window on A through a Unix socket that SSH forwards from A to B. Clicks travel
+back the same way.
+
+`luxd` looks for the window's socket at `$XDG_RUNTIME_DIR/lux/display.sock`,
+or at `/tmp/lux-$USER/display.sock` when `XDG_RUNTIME_DIR` is not set. The
+tunnel puts A's socket at that path on B.
+
+## On machine A (screen)
+
+**1. Install Lux and start the window:**
+
+```bash
+lux display install
+lux display start
+```
+
+**2. Find the window's socket path:**
+
+```bash
+lux display status
+```
+
+The last line names the socket, for example
+`/tmp/lux-alice/display.sock` on macOS or `/run/user/1000/lux/display.sock`
+on Linux.
+
+## On machine B (agents)
+
+**1. Install Lux and its background service, without a window:**
+
+```bash
+lux hub install
+lux display uninstall
+```
+
+B must not run its own window. A local window owns the socket path and
+removes any other file it finds there, including the tunnel's socket.
+
+**2. Find where `luxd` will look for the window:**
+
+```bash
+lux display status
+```
+
+The last line names the path, for example
+`/run/user/1000/lux/display.sock`. Create its directory if it is missing:
+
+```bash
+mkdir -p /run/user/1000/lux
+```
+
+## Open the tunnel
+
+From machine A, forward A's socket to B's path:
+
+```bash
+ssh -o ExitOnForwardFailure=yes \
+    -R /run/user/1000/lux/display.sock:/tmp/lux-alice/display.sock \
+    machine-B
+```
+
+The first path is the one on B; the second is the one on A. Replace both with
+what `lux display status` printed on each machine.
+
+Then, on B, restart the background service so it connects:
+
+```bash
+lux hub restart
+```
+
+## Test
+
+On B:
+
+```bash
+lux display link
+lux scene show hello '{"elements":[{"kind":"text","id":"msg","content":"hello from B"}]}'
+```
+
+`lux display link` prints `display:link:connected_idle`, `lux scene show`
+prints `shown:hello`, and the text appears in the window on A.
+
+## Persistent tunnel (optional)
+
+Add to `~/.ssh/config` on machine A:
+
+```text
+Host machine-B
+  HostName machine-B.example.com
+  RemoteForward /run/user/1000/lux/display.sock /tmp/lux-alice/display.sock
+  ExitOnForwardFailure yes
+```
+
+Every `ssh machine-B` now opens the tunnel. For a tunnel that reconnects on
+its own, use `autossh`:
+
+```bash
+autossh -M 0 -f -N machine-B
+```
+
+## Troubleshooting
+
+**`Error: remote port forwarding failed`:** a socket file from an earlier
+tunnel is still at B's path. sshd will not replace it unless B's
+`/etc/ssh/sshd_config` has `StreamLocalBindUnlink yes`. Add that line and
+reload sshd, or move the old file away before connecting.
+
+**The tunnel opens but nothing appears:** a window is running on B and has
+taken over the path. Run `lux display uninstall` on B, reconnect the tunnel,
+and run `lux hub restart`.
+
+**`lux display link` says not connected:** check the window on A with
+`lux display status`, then confirm the socket exists on B with
+`ls -l /run/user/1000/lux/display.sock`.
+
+**`luxd is not running`:** the background service on B is stopped. Run
+`lux hub start`.
+
+## Security
+
+The socket is created on B with your user's permissions, and SSH encrypts
+everything between the machines. No port is opened on either machine.
