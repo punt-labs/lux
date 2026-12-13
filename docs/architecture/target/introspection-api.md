@@ -28,11 +28,7 @@ The core read-only surface includes:
 - `error_ls`
 - `session_ls`
 - `menu_ls`
-- `display_info`
-- `display_state_get`
-- `display_window_get`
-- `display_theme_get`
-- `display_link_get`
+- `display_info` (`part`: `meta`, `window`, `theme`, `state`, `link`, `mode`)
 - `display_screenshot`
 
 Together these let an agent confirm things like:
@@ -83,7 +79,7 @@ inspection.
 ### Repo-scoped display config
 
 The display-mode operation is scoped to a caller-supplied repository, not to
-server-global state. The MCP tool `display_mode_get` requires an absolute
+server-global state. The MCP tool `display_info` with `part="mode"` requires an absolute
 `repo` path naming the caller's project. It reads the display preference from
 `.punt-labs/local/lux/display.local.md` in the repository's main checkout,
 falling back to the legacy `.punt-labs/lux.md` when the local file is absent.

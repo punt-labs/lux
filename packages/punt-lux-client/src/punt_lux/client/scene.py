@@ -10,7 +10,6 @@ if TYPE_CHECKING:
         Cleared,
         InspectScope,
         OpError,
-        RenderDashboardRequest,
         RenderRequest,
         RenderTableRequest,
         SceneInspection,
@@ -77,12 +76,4 @@ class SceneAccessor:
         """Render a filterable table scene (composite convenience)."""
         return await asyncio.to_thread(
             self._ops.render_table, request, scope=self._scope
-        )
-
-    async def dashboard(
-        self, request: RenderDashboardRequest | OpError
-    ) -> SceneShown | OpError:
-        """Render a dashboard scene (composite convenience)."""
-        return await asyncio.to_thread(
-            self._ops.render_dashboard, request, scope=self._scope
         )

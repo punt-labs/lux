@@ -4,5 +4,11 @@
     "ceiling": 1,
     "justify": "User-approved step 9a: one S606 exception on os.execv(sys.executable, args). The interpreter is fixed, module punt_lux.display is literal, all user options are argv values, and no shell is used; exec preserves foreground PID, terminal and exit status.",
     "added_at": "2026-11-23T18:12:29.796544Z"
+  },
+  {
+    "file": "src/punt_lux/tools/*.py",
+    "ceiling": 1,
+    "justify": "PL-2147: an MCP tool docstring is the tool description and must be one paragraph, because fastmcp sends only the first paragraph; D205 demands a blank line after the summary, so one per-file ignore replaces truncated descriptions on every tool",
+    "added_at": "2026-12-13T20:06:27.745232Z"
   }
 ]

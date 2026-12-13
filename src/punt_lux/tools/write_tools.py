@@ -50,20 +50,12 @@ def identify(
     agent: str | None = None,
     host: str | None = None,
 ) -> str:
-    """Declare who this session is so the Hub attributes the UI it installs.
-
-    ``kind`` is one of "mcp-session", "cli", or "app"; ``name`` is the label
-    introspection shows for you; ``repo`` is the absolute path of your project
-    (omit when headless); ``agent`` is your persona handle when you are an agent;
-    ``host`` is the machine you run on. Omit ``host`` and the Hub records the
-    address your connection arrived from; a caller reaching the Hub through a
-    tunnel appears as the tunnel's end, so declare ``host`` to be told apart.
-
-    Returns:
-        ``"identified:<name>"`` on success.
-
-    Raises:
-        ToolError: If the identity declaration is rejected.
+    """Declare who this session is so the Hub attributes the UI it installs. kind is
+    "mcp-session", "cli", or "app"; name is the label introspection shows; repo is your
+    project's absolute path (omit when headless); agent is your persona handle; host is
+    your machine, defaulting to the address your connection arrived from (a tunnel's
+    end), so declare it to be told apart. Returns "identified:<name>"; a rejected
+    declaration raises a tool error.
     """
     ctx: CommandCtx[SessionOps] = CommandCtx(
         ops=_core.OPERATIONS, identity=_core._identity()
@@ -101,88 +93,13 @@ def show(
     frame_lifetime: Literal["detached", "owned"] = "detached",
     frame_end_action: Literal["hub_remove", "owner", "none"] = "hub_remove",
 ) -> str:
-    r"""Display a scene in the Lux window.
-
-    Create or replace the caller's scene under the same ``scene_id``.
-    Each element is a dict with a ``kind`` field (defaults to "text").
-
-    Display elements:
-      Text:         {"kind": "text", "id": "t1", "content": "Hello",
-                     "color": "#FF3333", "style": "heading"}
-      Button:       {"kind": "button", "id": "b1", "label": "Click me"}
-      Image:        {"kind": "image", "id": "i1", "path": "/path/to/img.png"}
-      Separator:    {"kind": "separator"}
-
-    Interactive elements (change state in the displayed scene):
-      Slider:       {"kind": "slider", "id": "sl1", "label": "Vol"}
-      Checkbox:     {"kind": "checkbox", "id": "cb1", "label": "On"}
-      Combo:        {"kind": "combo", "id": "co1", "items": ["A","B"]}
-      Input text:   {"kind": "input_text", "id": "it1", "label": "Name"}
-      Radio:        {"kind": "radio", "id": "r1", "items": ["A","B"]}
-      Color picker: {"kind": "color_picker", "id": "cp1", "label": "Bg"}
-
-    List elements:
-      Selectable:   {"kind": "selectable", "id": "s1", "label": "Item"}
-      Tree:         {"kind": "tree", "id": "tr1", "label": "Files",
-                     "nodes": [{"label": "src", "children": [
-                       {"label": "main.py"}]}]}
-
-    Data elements:
-      Table:        {"kind": "table", "id": "tbl1",
-                     "columns": ["Name", "Score"],
-                     "rows": [["Alice", 95], ["Bob", 87]],
-                     "flags": ["borders", "row_bg"]}
-      Plot:         {"kind": "plot", "id": "p1", "title": "Trend",
-                     "x_label": "Time", "y_label": "Value",
-                     "series": [{"label": "y", "type": "line",
-                       "x": [1,2,3], "y": [10,20,15]}]}
-
-    Status elements:
-      Progress:     {"kind": "progress", "id": "pg1", "fraction": 0.73}
-      Spinner:      {"kind": "spinner", "id": "sp1", "label": "Loading..."}
-
-    Rich text:
-      Markdown:     {"kind": "markdown", "id": "md1", "content": "# Title\n**bold**"}
-
-    Canvas element:
-      Draw:         {"kind": "draw", "id": "d1", "commands": [...]}
-
-    Layout containers (nest other elements as children):
-      Group:        {"kind": "group", "id": "g1", "layout": "columns",
-                     "children": [{"kind": "text", ...}, ...]}
-      Tab bar:      {"kind": "tab_bar", "id": "tb1",
-                     "tabs": [{"label": "Tab 1", "children": [...]}, ...]}
-      Collapsing:   {"kind": "collapsing_header", "id": "ch1", "label": "Details",
-                     "default_open": true, "children": [...]}
-      Window:       {"kind": "window", "id": "w1", "title": "Panel", "x": 50,
-                     "y": 50, "width": 300, "height": 200, "children": [...]}
-
-    All elements with an id support an optional ``"tooltip"`` (shown on hover).
-
-    Frame sizing:
-      frame_size:  [width, height] in pixels — initial size hint (first use only).
-      frame_flags: ImGui window flag keys, each true/false — no_resize, no_collapse,
-        auto_resize, no_title_bar, no_background, no_scrollbar.
-      frame_layout: how multiple scenes share the frame — "tab" (one at a time via a
-        tab bar, default) or "stack" (stacked with collapsing headers).
-      frame_ttl_seconds: positive lifetime after which the Hub removes the frame and
-        its scenes, unless a re-show refreshes it; omit for a frame that never expires.
-
-    Frame ending (one declaration per frame, fixed by its first show; a show into a
-    frame that declared differently is rejected, naming both declarations):
-      frame_lifetime: "detached" (default) or "owned". An owned show requires the
-        calling connection to hold a listen leg and is refused as push_required
-        without one.
-      frame_end_action: what the frame's close button does: "hub_remove" (default),
-        "owner" or "none". "owner" requires frame_lifetime "owned". The button
-        removes the frame's content for every value except "none", which draws no
-        button; for "owner" the Hub logs that the declared action was "owner".
-
-    Returns:
-        ``"shown:<scene_id>"`` when the Hub accepts the scene, before it is drawn.
-
-    Raises:
-        ToolError: If the scene or frame request is invalid or the write is denied.
+    """Show or replace your scene scene_id in the Lux window. elements is a list of
+    dicts, each with a kind (default "text") and usually an id; the lux:elements
+    skill lists every kind, container, and frame option. title names the scene;
+    layout is single, rows, columns, or grid; the frame_* arguments place it in a
+    frame, one declaration per frame. Returns "shown:<scene_id>" once the Hub
+    accepts the scene, before it is drawn; an invalid scene or frame raises a tool
+    error.
     """
     request = RenderRequest.parse(
         {
@@ -211,17 +128,11 @@ def show(
 
 @mcp.tool(name="scene_update")
 def update(scene_id: str, patches: list[dict[str, Any]]) -> str:
-    """Update elements in the current scene without replacing everything.
-
-    Each patch targets an element by id and can set fields or remove it:
-      {"id": "t1", "set": {"content": "Updated text"}}  or  {"id": "b1", "remove": true}
-
-    Returns:
-        ``"shown:<scene_id>"`` when the Hub accepts the update.
-
-    Raises:
-        ToolError: If the scene is inaccessible or a patch is invalid.
-            A rejected batch does not change the scene.
+    """Patch elements of your shown scene scene_id in place. patches is a list; each
+    targets an element by id, either {"id": "t1", "set": {"content": "new"}} to change
+    fields or {"id": "b1", "remove": true} to delete it; the lux:elements skill has each
+    kind's fields. Returns "shown:<scene_id>". An inaccessible scene or an invalid patch
+    raises a tool error and the whole batch is rejected, leaving the scene unchanged.
     """
     ctx: CommandCtx[SceneOps] = CommandCtx(
         ops=_core.OPERATIONS, identity=_core._identity()
@@ -236,9 +147,8 @@ def update(scene_id: str, patches: list[dict[str, Any]]) -> str:
 
 @mcp.tool(name="scene_clear_all")
 def clear() -> str:
-    """Clear all scenes owned by this session.
-
-    Returns ``"cleared"``. Use ``scene_clear`` to clear just one scene.
+    """Clear all scenes owned by this session and return "cleared"; use scene_clear to
+    clear just one scene.
     """
     ctx: CommandCtx[SceneOps] = CommandCtx(
         ops=_core.OPERATIONS, identity=_core._identity()
@@ -249,13 +159,8 @@ def clear() -> str:
 
 @mcp.tool(name="scene_clear")
 def clear_scene(scene_id: str) -> str:
-    """Clear a scene using the local ID supplied to ``scene_show``.
-
-    Returns:
-        ``"cleared"`` when the Hub removes the scene.
-
-    Raises:
-        ToolError: If the scene ID is invalid, unknown, or not owned by this session.
+    """Clear your scene scene_id, the local id you gave scene_show, returning "cleared"
+    once the Hub removes it. An invalid, unknown, or not-yours id raises a tool error.
     """
     ctx: CommandCtx[SceneOps] = CommandCtx(
         ops=_core.OPERATIONS, identity=_core._identity()

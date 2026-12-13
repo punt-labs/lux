@@ -46,3 +46,9 @@ private name. Models can read these docstrings at runtime, so give them a
 fuller contract: when to use the tool, how to supply inputs, what the result
 means, and when to expect errors. Keep the contract accurate without
 duplicating type annotations or narrating edits.
+
+In lux, the model sees an MCP tool's description only up to its first section,
+so a tool docstring is one paragraph of at most 500 characters with no
+sections and no blank lines (DES-112). Put what `Args:`, `Returns:` and
+`Raises:` would say into that paragraph, and move longer reference text into
+the `lux:elements` skill.

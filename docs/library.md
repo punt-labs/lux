@@ -76,7 +76,7 @@ The library facade exposes eight accessors:
 
 | Accessor | Verbs |
 |----------|-------|
-| `client.scene` | `show`, `update`, `clear`, `clear_all`, `inspect`, `ls`, `table`, `dashboard` |
+| `client.scene` | `show`, `update`, `clear`, `clear_all`, `inspect`, `ls`, `table` |
 | `client.frame` | `remove`, `end` |
 | `client.menu` | `ls`, `set` |
 | `client.session` | `ls`, `identify` |
@@ -249,7 +249,6 @@ public for callers that hold the listen leg directly.
 | `LuxRestClient.for_identity(...)` (removed) | `LuxClient.for_identity(...)` |
 | `client.render(req)` | `await client.scene.show(req)` |
 | `client.render_table(req)` | `await client.scene.table(req)` |
-| `client.render_dashboard(req)` | `await client.scene.dashboard(req)` |
 | `client.update(sid, req)` | `await client.scene.update(sid, req)` |
 | `client.clear_scene(sid)` | `await client.scene.clear(sid)` |
 | `client.clear()` | `await client.scene.clear_all()` |

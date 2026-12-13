@@ -15,7 +15,6 @@ from punt_lux.client.rest_transport import HttpResponse
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.operations import (
-    RenderDashboardRequest,
     RenderRequest,
     RenderTableRequest,
 )
@@ -57,12 +56,7 @@ async def _table(client: LuxClient, frame: FrameSpec) -> object:
     return await client.scene.table(request)
 
 
-async def _dashboard(client: LuxClient, frame: FrameSpec) -> object:
-    request = RenderDashboardRequest(scene_id="music", frame=frame)
-    return await client.scene.dashboard(request)
-
-
-_SHOWS = pytest.mark.parametrize("show", [_render, _table, _dashboard])
+_SHOWS = pytest.mark.parametrize("show", [_render, _table])
 
 
 def _listen(

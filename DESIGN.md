@@ -3758,7 +3758,7 @@ kinds migrate.
 ## DES-040: Interaction Model and Tool/Skill Surface — View Logic vs Business Logic, `show` as the Universal API, Widgets as Skills
 
 **Date:** 2026-07-04
-**Status:** ACCEPTED (design direction; implementation downstream)
+**Status:** SUPERSEDED by DES-112 for the tool surface (tool descriptions and the removed `scene_dashboard`); the view/business-logic split stands
 **Decided by:** the operator
 **Companion docs:** `docs/architecture/target/ui-model.md`,
 `docs/architecture/target/introspection-api.md`
@@ -9470,3 +9470,45 @@ wire, and nothing loads foreign bytes through them.
 - An agent may now send `split_ratio` on a group, under the same checks.
 - A Display built from the same per-kind JSON, such as the Rust port, can read
   the Hub's scenes without Python.
+
+## DES-112: MCP Tool Descriptions — One Paragraph, 500 Characters, Reference in a Skill
+
+**Date:** 2026-12-13
+**Status:** ACCEPTED
+**Decided by:** the operator
+**Supersedes:** DES-040 (tool surface only)
+
+### Problem
+
+fastmcp sends only the free text before the first docstring section
+(`Args:`, `Returns:`, ...) as a tool's description. `scene_show` carried 3,999
+characters of docstring and the model saw 168; parameter meaning was lost.
+Six display-reading tools and `scene_dashboard` crowded the tool list.
+
+### Decision
+
+1. Every MCP tool description is one paragraph of at most 500 characters with
+   no sections and no blank lines, complete on its own: what, when, each
+   parameter. `tests/tools/test_tool_descriptions.py` asserts that the
+   description equals `inspect.getdoc(fn)`, has no blank line, and fits 500.
+2. Reference text (element catalogue, layout and frame options, patch syntax,
+   `scene_table` filter and detail shapes, `frame_end` refusals) lives in one
+   skill, `plugin/skills/elements/SKILL.md` (`lux:elements`). `scene_show`,
+   `scene_update`, `scene_table` and `frame_end` name it.
+3. `display_info(part=...)` replaces `display_info`, `display_window_get`,
+   `display_theme_get`, `display_state_get`, `display_link_get` and
+   `display_mode_get`. `part` is `meta` (default), `window`, `theme`,
+   `state`, `link` or `mode`. No aliases (no migration shims). The CLI verbs
+   and REST routes keep one per part: they adapt the same commands, and a
+   per-part verb reads naturally there. This is a considered exception to the
+   one-name-across-surfaces rule of DES-087.
+4. `scene_dashboard` is deleted from the MCP tool, operation, REST route, CLI
+   verb and client library. `scene_table` stays.
+5. `FastMCP` reports the `punt-lux` package version.
+6. `src/punt_lux/tools/*.py` ignores ruff D205, because a one-paragraph
+   description cannot have a blank line after its summary. PY-DOC-3 is amended.
+
+### Impacts on other ADRs
+
+- **DES-040** - SUPERSEDED for the tool surface.
+- **DES-087** - EXCEPTION recorded for `display_info(part)`.

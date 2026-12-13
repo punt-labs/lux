@@ -32,7 +32,6 @@ _SCHEMAS = (
                     "clear",
                     "clear_scene",
                     "render_table",
-                    "render_dashboard",
                     "list_frames",
                     "remove_frame",
                     "end_frame",

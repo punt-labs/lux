@@ -24,7 +24,11 @@ from typer.testing import CliRunner
 from punt_lux.cli.__main__ import app as cli_app
 from punt_lux.operations.display_reply import DisplayReplied
 from punt_lux.rest import RestSurface
-from punt_lux.tools.read_tools import get_display_link
+from punt_lux.tools.read_tools import get_display_info
+from punt_lux.wire.operations.display_link import (
+    ConnectedLinkState,
+    DisconnectedLinkState,
+)
 from tests.rest._fakes import ForbiddenPort, StubPort, make_facade
 
 if TYPE_CHECKING:
@@ -85,8 +89,9 @@ class TestConnected:
     def test_mcp_tool(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr("punt_lux.tools.tools.OPERATIONS", _connected_facade())
 
-        result = get_display_link()
+        result = get_display_info(part="link")
 
+        assert isinstance(result, ConnectedLinkState | DisconnectedLinkState)
         assert result.model_dump(mode="json") == _CONNECTED
 
     def test_rest_route(self) -> None:
@@ -124,8 +129,9 @@ class TestDisconnected:
     def test_mcp_tool(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr("punt_lux.tools.tools.OPERATIONS", _disconnected_facade())
 
-        result = get_display_link()
+        result = get_display_info(part="link")
 
+        assert isinstance(result, ConnectedLinkState | DisconnectedLinkState)
         assert result.model_dump(mode="json") == _DISCONNECTED
 
     def test_rest_route(self) -> None:

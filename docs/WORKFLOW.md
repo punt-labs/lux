@@ -233,7 +233,7 @@ function pr_loop(unit):
     write down the expected outcome, then drive the real entry point
     capture machine evidence with the introspection tools, on both tiers:
         Hub store (scene_inspect, scene_ls, event_ls, error_ls) and
-        Display state (display_state_get)
+        Display state (display_info part="state")
     if rendering(pr): capture the pixels with lux display screenshot (or
         the display_screenshot MCP tool) and READ the PNG back: the leader
         confirms the widgets are drawn as the expected outcome says

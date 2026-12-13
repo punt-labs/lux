@@ -211,7 +211,7 @@ Query `scene_inspect` and assert, without looking at pixels, that
 `resolved_props` reads back the element's state including defaults. This is how
 an element is verified programmatically rather than by eyeballing the window.
 `scene_inspect` reads luxd's authoritative `HubDisplay`, not the Display's
-replica; to check what the Display holds, use `display_state_get`.
+replica; to check what the Display holds, use `display_info(part="state")`.
 
 ### Level 6 — Live visual confirmation (tier 4, required for rendering)
 

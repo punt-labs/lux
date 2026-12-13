@@ -16,7 +16,6 @@ from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.operations import (
-    RenderDashboardRequest,
     RenderRequest,
     RenderTableRequest,
 )
@@ -104,13 +103,7 @@ def _table(client: LuxClient, frame: FrameSpec) -> object:
     return asyncio.run(client.scene.table(request))
 
 
-def _dashboard(client: LuxClient, frame: FrameSpec) -> object:
-    return asyncio.run(
-        client.scene.dashboard(RenderDashboardRequest(scene_id="music", frame=frame))
-    )
-
-
-_SHOWS = pytest.mark.parametrize("show", [_render, _table, _dashboard])
+_SHOWS = pytest.mark.parametrize("show", [_render, _table])
 
 
 @_SHOWS
@@ -174,6 +167,6 @@ def test_an_owner_frame_needs_an_end_handler_not_just_an_end_server(
         ends=EndServer(None),
     )
 
-    for show in (_render, _table, _dashboard):
+    for show in (_render, _table):
         with pytest.raises(ProgrammerError, match="end handler"):
             show(client, _owner_frame())

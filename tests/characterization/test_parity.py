@@ -47,8 +47,6 @@ SNAPSHOT_DIR = Path(__file__).parent / "snapshots"
 STRUCTURED_TOOLS = frozenset(
     {
         "get_display_info",
-        "get_theme",
-        "get_window_settings",
         "inspect_scene",
         "list_clients",
         "list_errors",

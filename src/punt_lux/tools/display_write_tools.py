@@ -7,9 +7,7 @@ from typing import Any
 
 from punt_lux.commands import (
     Ctx as CommandCtx,
-    DisplayModeOps,
     MenuOps,
-    display_mode_get as display_mode_get_command,
     menu_set as menu_set_command,
 )
 from punt_lux.tools import tools as _core
@@ -17,21 +15,17 @@ from punt_lux.tools._signal import signal
 from punt_lux.tools.server import mcp
 from punt_lux.wire.operations import SetMenuRequest
 
-__all__ = ["display_mode", "set_menu"]
+__all__ = ["set_menu"]
 
 
 @mcp.tool(name="menu_set")
 def set_menu(menus: list[dict[str, Any]]) -> str:
-    """Add custom menus to the Lux display menu bar; clicks arrive via recv().
-
-    Each menu: {"label": "Tools", "items": [{"label": "Run", "id": "run_btn",
-    "frame_id": "dash"}, {"label": "---"}]} — a ``"---"`` label is a separator.
-    An item's optional ``frame_id`` names a frame the item raises on click (a
-    frame you created with ``show(..., frame_id=...)``); it raises that frame AND
-    reports the click. On click, a ``{"menu": ..., "item": "<id>"}`` event lands
-    on your inbox — drain it with ``recv()``, no ``topic_subscribe`` needed. The
-    bar is owned by this session, so identify first; two sessions' bars never
-    clobber, and yours leaves the display when the session ends.
+    """Set your session's menu bar. menus is a list of {"label": "Tools", "items":
+    [{"label": "Run", "id": "run", "frame_id": "dash"}, {"label": "---"}]}; a "---"
+    label is a separator, and an item's optional frame_id raises that frame (one you
+    showed with frame_id) as well as reporting the click. A click reaches your inbox
+    as {"menu": ..., "item": "<id>"}; read it with topic_recv. Identify first;
+    sessions' bars never clobber, and yours leaves with your session.
     """
     ctx: CommandCtx[MenuOps] = CommandCtx(
         ops=_core.OPERATIONS, identity=_core._identity()
@@ -40,16 +34,3 @@ def set_menu(menus: list[dict[str, Any]]) -> str:
         menu_set_command(ctx, SetMenuRequest.parse(menus), scope=_core.scope())
     )
     return signal(result)
-
-
-@mcp.tool(name="display_mode_get")
-def display_mode(repo: str) -> str:
-    """Read the current display mode: "display:on" or "display:off".
-
-    ``repo`` must be the caller's absolute project path; read from
-    the main checkout's local preference.
-    """
-    ctx: CommandCtx[DisplayModeOps] = CommandCtx(
-        ops=_core.OPERATIONS, identity=_core._identity()
-    )
-    return asyncio.run(display_mode_get_command(ctx, repo)).text

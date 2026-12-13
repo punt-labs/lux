@@ -28,7 +28,6 @@ from punt_lux.commands import (
     SceneOps,
     scene_clear,
     scene_clear_all,
-    scene_dashboard,
     scene_inspect,
     scene_ls,
     scene_show,
@@ -38,7 +37,6 @@ from punt_lux.commands import (
 from punt_lux.wire.operations import (
     InspectScope,
     OpError,
-    RenderDashboardRequest,
     RenderRequest,
     RenderTableRequest,
     UpdateRequest,
@@ -242,32 +240,3 @@ def table(
         _fail(request)
     ctx: Ctx[SceneOps] = Ctx(ops=connect_client(identity=identity), identity=identity)
     run(scene_table(ctx, request, scope=scope_for(identity)), flags)
-
-
-@scene_app.command("dashboard")
-def dashboard(
-    scene_id: Annotated[str, typer.Argument(help="Scene id for the dashboard.")],
-    payload: _Payload = None,
-    from_file: _FromFile = None,
-    *,
-    as_: AsFlag = None,
-    kind: KindFlag = None,
-    name: NameFlag = None,
-    repo: RepoFlag = None,
-    agent: AgentFlag = None,
-    json_out: JsonFlag = False,
-    verbose: VerboseFlag = False,
-    quiet: QuietFlag = False,
-) -> None:
-    """Render a metrics/charts/table dashboard. Body is a RenderDashboardRequest."""
-    flags = OutputFlags(json_out=json_out, verbose=verbose, quiet=quiet)
-    identity = identity_from_flags(
-        as_=as_, kind=kind, name=name, repo=repo, agent=agent
-    )
-    raw = read_json_payload(payload, from_file)
-    raw.setdefault("scene_id", scene_id)
-    request = RenderDashboardRequest.parse(raw)
-    if isinstance(request, OpError):
-        _fail(request)
-    ctx: Ctx[SceneOps] = Ctx(ops=connect_client(identity=identity), identity=identity)
-    run(scene_dashboard(ctx, request, scope=scope_for(identity)), flags)
