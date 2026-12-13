@@ -8,8 +8,8 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # The shippable plugin surface lives under plugin/, so the marketplace's
 # git-subdir source can fetch it alone. COMMANDS_DIR is the plugin's own
-# commands directory — the one session-start.sh deploys from, skipping
-# *-dev.md — not .claude/commands, which lux has never had.
+# commands directory — where the *-dev.md files live — not .claude/commands,
+# which lux has never had.
 #
 # Two spellings of each path, and they are not interchangeable: the _REL forms
 # are pathspecs for `git -C "$REPO_ROOT"`, resolved against the worktree; the

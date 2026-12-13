@@ -93,6 +93,10 @@ def _applet(
     if path_first is not None:
         path = f"{path_first}{os.pathsep}{path}"
     (home / ".punt-labs" / "lux").mkdir(parents=True)
+    # The applet refuses a group-writable ancestor of its state directory, and a
+    # umask of 002 would leave these that way.
+    for private in (home, home / ".punt-labs", home / ".punt-labs" / "lux"):
+        private.chmod(0o700)
     # The applet's ``bd`` children can outlive the test and write scratch files
     # (a workstation's ``bd`` keeps a circuit-breaker file under TMPDIR). Keep
     # them out of the guarded per-test TMPDIR, which is removed when the test ends.

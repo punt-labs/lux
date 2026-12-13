@@ -9512,3 +9512,57 @@ Six display-reading tools and `scene_dashboard` crowded the tool list.
 
 - **DES-040** - SUPERSEDED for the tool surface.
 - **DES-087** - EXCEPTION recorded for `display_info(part)`.
+## DES-113: Plugin Commands and Skills Use Hyphens and Are Reached Only as `lux:<name>`
+
+**Decision.** Every file in `plugin/commands/` and every skill directory in
+`plugin/skills/` is named with hyphens, never dots (`scene-show.md`,
+`scene-data-explorer`). Each is reached only under the plugin prefix, as
+`/lux:scene-show`. The one exception is the bare `/lux` command of DES-108,
+which stays because it must work when Lux is off in a checkout.
+
+Session start installs only `lux.md` into `~/.claude/commands/`. It no longer
+copies the other commands, so a command named `ping` cannot collide with another
+plugin's bare `/ping`. Each MCP tool has a pass-through command named after it,
+in the shape of punt-kit DES-027: `status`, `list-frames`, `topic-recv`,
+`callback-register`, `session-identify`, `service-ls` and `service-register`
+join the existing ones. Three groups have none. Enablement needs none, because
+`/lux` (`lux.md`) is its command. The six display getters are one tool,
+`display_info(part)` (DES-112), so `display-info` is their one command and takes
+the `part` argument; `scene_dashboard` no longer exists (DES-112).
+`callback-register` and `service-register` ship by operator ruling, although the
+plugin's MCP connection holds no listen leg, so both return `push_required`.
+
+**Cleanup.** Earlier hooks copied every command into `~/.claude/commands/` and
+never removed one, so a user still holds `frame.close.md` and `frame.raise.md`
+after `frame.raise` left the plugin. Session start now deletes an earlier copy
+only when its file name and its sha256 match a version some release tag shipped.
+`plugin/hooks/legacy-commands.sh` stores one `<sha256>  <name>` line per version
+of each dotted command file, and `ping.md`, found in the tags (`v*`); a test
+recomputes the list from git and fails on drift. A same-named file with other
+bytes, whether the user's own or an edited copy, stays, and so does a symlink.
+Each removal, each file that cannot be read and each failure to remove is
+reported on stderr. The hook stays async, and cleanup never fails the session,
+including when the list cannot be loaded.
+
+**Alternatives rejected.**
+
+- *Delete every file the hook once copied, by name alone.* It would remove a
+  user's own `ping.md`.
+- *Keep copying bare commands for convenience.* Each lux command then appears
+  twice, and a bare name can collide with another plugin.
+- *Delete by name and a marker string.* It would remove a user's own or edited
+  command that names a Lux tool.
+
+**Impacts on other ADRs.**
+
+- **DES-108** — EXTENDED. The bare `/lux` copy is the only one installed.
+- **DES-027 (punt-kit)** — RELIED ON for one command per MCP tool.
+
+**Consequences.**
+
+- `punt-kit/standards/plugins.md` ("Command Deployment") tells every plugin's
+  session-start hook to copy all `commands/*.md` to `~/.claude/commands/` and
+  has no cleanup step. Lux departs from it; PL-2189 updates the standard in
+  that repo.
+- The `scene.beads` and `scene.dashboard` skills are gone; the issue board is
+  `lux beads`.

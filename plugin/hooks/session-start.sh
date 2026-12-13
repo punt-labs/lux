@@ -30,24 +30,58 @@ deploy_command() {
   fi
 }
 
+file_sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum -- "$1" | cut -d' ' -f1
+  else
+    shasum -a 256 -- "$1" | cut -d' ' -f1
+  fi
+}
+
+# Remove copies an earlier hook made. A file goes only when its name and its
+# exact bytes match a version some release shipped, so a user's own or edited
+# command stays. Every outcome is reported on stderr; nothing here may fail the
+# session.
+remove_legacy_commands() {
+  local entry name want path have
+  if [[ -z "${LUX_LEGACY_COMMAND_HASHES[*]-}" ]]; then
+    echo "session-start: no command list, old lux command copies stay" >&2
+    return 0
+  fi
+  for entry in "${LUX_LEGACY_COMMAND_HASHES[@]}"; do
+    want="${entry%% *}"
+    name="${entry##* }"
+    path="$COMMANDS_DIR/$name"
+    [[ -L "$path" ]] && continue
+    [[ -f "$path" ]] || continue
+    if [[ ! -r "$path" ]] || ! have="$(file_sha256 "$path")"; then
+      echo "session-start: cannot read ${path}, left in place" >&2
+      continue
+    fi
+    [[ "$have" == "$want" ]] || continue
+    if rm -f -- "$path" && [[ ! -e "$path" ]]; then
+      echo "session-start: removed old lux command copy ${path}" >&2
+    else
+      echo "session-start: cannot remove old lux command copy ${path}" >&2
+    fi
+  done
+}
+
 if [[ "$DEV_MODE" == "false" ]]; then
-  deploy_command "$PLUGIN_ROOT/commands/lux.md"
+  deploy_command "$PLUGIN_ROOT/commands/lux.md" ||
+    echo "session-start: cannot install lux.md in ${COMMANDS_DIR}" >&2
+  # shellcheck source=plugin/hooks/legacy-commands.sh
+  if source "$(dirname "$0")/legacy-commands.sh"; then
+    remove_legacy_commands ||
+      echo "session-start: cleanup of old lux command copies failed" >&2
+  else
+    echo "session-start: cannot load legacy-commands.sh, old copies stay" >&2
+  fi
 fi
 
 # shellcheck source=plugin/hooks/repo-enabled.sh
 source "$(dirname "$0")/repo-enabled.sh"
 lux_repo_enabled || exit 0
-
-# ── Deploy top-level commands (prod mode only) ───────────────────────
-if [[ "$DEV_MODE" == "false" ]]; then
-  for cmd_file in "$PLUGIN_ROOT/commands/"*.md; do
-    [[ -f "$cmd_file" ]] || continue
-    case "${cmd_file##*/}" in
-      lux.md|*-dev.md) continue ;;
-    esac
-    deploy_command "$cmd_file"
-  done
-fi
 
 # ── Launch this session's applets ────────────────────────────────────
 # An applet is a session-bound program that owns an entry in the Lux menu and
