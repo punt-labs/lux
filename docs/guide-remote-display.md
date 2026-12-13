@@ -122,15 +122,20 @@ autossh -M 0 -f -N machine-B
 ## Troubleshooting
 
 **`Error: remote port forwarding failed`:** something already exists at B's
-path. Run `lux display status` on B first:
+path. On B, first check for a window process:
 
-- `display running` with a pid: B is running its own window. Run
-  `lux display uninstall` on B, reconnect, and run `lux hub restart`.
-- `display running (pid unknown)`: an earlier SSH connection to B still holds
-  the path. Close it (`ssh -O exit machine-B` for a shared connection, or end
-  that session or `autossh`) and reconnect.
-- `Display not running`: the file is left over from an earlier tunnel. Move
-  it away, for example
+```bash
+pgrep -l luxd-display
+```
+
+- It prints a process: B is running its own window. Run `lux display stop`
+  and `lux display uninstall` on B, reconnect, and run `lux hub restart`.
+- It prints nothing, and `lux display status` says `display running`: an
+  earlier SSH connection to B still holds the path. Close it
+  (`ssh -O exit machine-B` for a shared connection, or end that session or
+  `autossh`) and reconnect.
+- It prints nothing, and `lux display status` says `Display not running`: the
+  file is left over from an earlier tunnel. Move it away, for example
   `mv /run/user/1000/lux/display.sock ~/stale-display.sock`, and reconnect.
 
 sshd can replace a leftover file by itself if B's `/etc/ssh/sshd_config` has
