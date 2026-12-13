@@ -11,3 +11,10 @@ Use the Lux skills for common layouts rather than rebuilding them from scratch.
   repo integration, permissions or the terminal service.
 - If enabled but the window is unavailable, run `lux doctor`. Do not register
   or poll for clicks on applet-owned menus; their applets handle those clicks.
+- The window may be on another machine. `luxd` here reaches it through an SSH
+  tunnel that forwards the window's Unix socket to the path `lux display
+  status` prints; `lux display link` shows whether it is connected. In that
+  setup, never start a window on the agent machine (`lux display start` or
+  `install`): a local window deletes the tunnel's socket. Setup and
+  troubleshooting:
+  <https://github.com/punt-labs/lux/blob/main/docs/guide-remote-display.md>.
