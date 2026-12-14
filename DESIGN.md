@@ -9470,3 +9470,56 @@ wire, and nothing loads foreign bytes through them.
 - An agent may now send `split_ratio` on a group, under the same checks.
 - A Display built from the same per-kind JSON, such as the Rust port, can read
   the Hub's scenes without Python.
+
+## DES-112: The Hub's Operator Sets the Owned-Frame Grace Period; Owners Still Cannot
+
+**Status:** SETTLED (leader decision 2026-12-13, PL-1309). Amends DES-109
+decision 5. Builds on DES-106 and DES-107.
+
+**Problem.** DES-109 decision 5 fixed the period between an owner's listen leg
+dropping and the Hub removing its owned frames at 5 minutes, as a constant in
+the Hub. A terminal daemon (`luxd-pty`) that is killed leaves its windows for
+that period. No test could restart a real daemon and observe the removal
+without waiting 5 minutes, so the crash path had no end-to-end proof. The first
+such test failed for exactly that reason: with the new daemon under a different
+client identity, the killed daemon's windows were still in the Hub after 23
+seconds.
+
+**Decision.**
+
+1. **The period is a Hub setting.** The Hub reads
+   `LUX_OWNED_FRAME_GRACE_SECONDS` from its own environment at start. Unset, the
+   period is 300 seconds, as DES-109 chose.
+2. **A bad value stops the Hub at start.** A value that is not a positive,
+   finite number raises `ValueError` naming the variable. The Hub does not fall
+   back to the default.
+3. **Owners still cannot change it.** No field on a show, a frame or a client
+   identity carries a period. DES-109's reason stands: one value for every
+   owner.
+4. **Removal of a dead owner's frames does not depend on the next owner's
+   identity.** The Hub's grace sweep removes them. A new terminal helper that
+   shares the old one's identity may adopt and close them sooner; that is an
+   optimisation, and the restart tests pass with a different identity, as each
+   daemon instance will have under PL-1256.
+
+**Alternatives rejected.**
+
+- *Patch the constant in the test.* The test starts the Hub as a real process;
+  a patch would have to reach into it, and would prove a Hub nobody runs.
+- *A CLI flag on `luxd-hub`.* The service files start the Hub; a flag there is
+  a second place to configure it. The environment is where the Hub's other
+  operator settings already are (`LUX_LOG_LEVEL`, `LUX_TELEMETRY`).
+- *Let the owner declare its period.* Rejected by DES-109 and not reopened.
+
+**Impacts on other ADRs.**
+
+- **DES-109** — AMENDED. Decision 5's period is the Hub's setting with a
+  default of 5 minutes, not a constant.
+
+**Consequences.**
+
+- `tests/pty/test_daemon_restart_windows_live.py` restarts a real `luxd-pty`
+  against a real Hub, cleanly and by SIGKILL, with the same and with a
+  different helper identity, and finds only the new instance's windows.
+- An operator who wants a crashed daemon's windows gone sooner can shorten the
+  period; one who restarts daemons slowly can lengthen it.

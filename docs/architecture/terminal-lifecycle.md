@@ -65,15 +65,14 @@ and `closed` are internal cleanup states.)
 | remove window | `ended` event | helper | Clear scene `terminal-<id>`; DES-056 removes the frame. | Hub pushes the removal; the Display drops the replica (section 5). |
 | remove session | Every viewer has been sent `CLOSE`, or has gone, or 30 s have passed | daemon | Delete from the session map; the label is free. Does not wait for the helper. | Nobody needs to learn: the id is dead. |
 | dock | The user clicks – on the frame | Display | The frame is `DOCKED` instead of `ON_SCREEN`. Local; the Hub never hears of it, and content is untouched. | None. |
-| × | The user clicks × on the frame | Display, Hub | The Display sends the frame-end event to the Hub, which runs the frame's declared end action. A terminal window declares none, so the Hub removes the scene. The shell keeps running. | The Hub pushes the removal; the Display drops the replica. |
+| × | The user clicks × on the frame | Display, Hub, helper | The Display sends the frame-end event to the Hub. The window's frame is `owned` with end action `owner`, so the Hub relays the event to the helper, which asks the daemon to kill the shell. While the helper has no listen leg, the Hub removes the window itself and owes the helper the end. | The shell ends as in exit; the Hub pushes the removal; the Display drops the replica. |
 | viewer reconnect | The socket drops and returns | Display | Replica goes `DISCONNECTED`, then re-attaches by id; if the session is gone it fails as in resume. | Status line. |
 | watch lost | The helper's watch socket drops or overflows | helper | Re-dial; reconcile (below). | None. |
 | Hub restart | The Hub loses its scenes | helper | Reconcile against the daemon's list. | Windows of running sessions reappear. |
-| daemon restart | supervisor | daemon, helper | Every shell the restart can end ends (SIGHUP, then SIGKILL to the shell's process group after a grace period). A shell that survives SIGKILL, such as a process in uninterruptible I/O, keeps running; the daemon logs its pid and exits with a failure status. New boot value. The helper restarts with the daemon. | Replicas go `DISCONNECTED`, then fail on re-attach (`unknown session`). |
+| daemon restart | supervisor | daemon, helper, Hub | Every shell the restart can end ends (SIGHUP, then SIGKILL to the shell's process group after a grace period). A shell that survives SIGKILL, such as a process in uninterruptible I/O, keeps running; the daemon logs its pid and exits with a failure status. New boot value. The helper restarts with the daemon. On a clean stop the helper removes every window it shows before it exits (bounded at 0.2 s). When the daemon and helper are killed instead, the Hub removes each window 5 minutes after the helper's listen leg went, the owned-frame grace of DES-109 (the Hub's operator sets another period in seconds with `LUX_OWNED_FRAME_GRACE_SECONDS` in the Hub's environment; an owner cannot). A new helper that declares the same Hub identity as the old one removes the windows of sessions that are not running as soon as it connects. No window outlives its daemon instance by more than the grace period, whatever identity the new helper declares. | Replicas go `DISCONNECTED`, then fail on re-attach (`unknown session`). Windows of the old instance leave the Hub as above. |
 
-The shell does not end when its window's × is clicked. Making × end the shell
-needs the owner-declared end action of DES-109 (`end_action: owner`), which the
-terminal helper does not yet declare.
+Closing the window ends the shell: × and `exit` both end in the daemon reporting
+`ended` and the helper clearing the scene.
 
 **Reconcile.** On every connect of the watch socket, and after every overflow,
 the helper sends `list` only after the daemon acknowledges its `watch`
