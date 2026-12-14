@@ -6,7 +6,9 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from punt_lux.wire.model.agent_factory import agent_element_factory
 from punt_lux.wire.model.container_interaction import ModalClosed
+from punt_lux.wire.model.elements.dialog import DialogElement
 from punt_lux.wire.model.elements.modal import ModalElement
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 from punt_lux.wire.operations import Scope
@@ -17,6 +19,12 @@ if TYPE_CHECKING:
 
 _SCENE = SceneId("s1")
 _ID = ElementId("m")
+
+
+@pytest.fixture(autouse=True)
+def _dispatcher_installed() -> None:
+    """Build the agent factory: it installs the container decode dispatcher."""
+    agent_element_factory()
 
 
 def _modal() -> ModalElement:
@@ -135,3 +143,59 @@ def test_the_close_event_carries_the_generation_it_was_given() -> None:
     )
 
     assert event.generation == 7
+
+
+# -- the same contract for a dialog ---------------------------------------------
+
+
+def _show_dialog(hub: IsolatedHub, owner: ConnectionId) -> DialogElement:
+    dialog = DialogElement.from_dict({"kind": "dialog", "id": "m", "title": "t"})
+    hub.display.replace_scene(Scope.in_process(owner), _SCENE, [dialog])
+    return dialog
+
+
+def _close_dialog(hub: IsolatedHub, generation: object) -> None:
+    hub.click(_SCENE, _ID, event_kind="dialog_closed", value=generation)
+
+
+def test_a_dialog_close_of_the_current_showing_removes_the_dialog_and_repushes(
+    hub: IsolatedHub, owner: ConnectionId
+) -> None:
+    dialog = _show_dialog(hub, owner)
+
+    _close_dialog(hub, dialog.generation)
+
+    assert not _alive(hub)
+    assert hub.dirtied() == [_SCENE]
+
+
+def test_a_dialog_close_of_an_older_showing_is_dropped(
+    hub: IsolatedHub, owner: ConnectionId
+) -> None:
+    old = _show_dialog(hub, owner)
+    _show_dialog(hub, owner)
+
+    _close_dialog(hub, old.generation)
+
+    assert _alive(hub)
+    assert hub.dirtied() == []
+
+
+@pytest.mark.parametrize("missing", [None, "1", True])
+def test_a_dialog_close_with_no_integer_generation_is_dropped(
+    hub: IsolatedHub, owner: ConnectionId, missing: object
+) -> None:
+    _show_dialog(hub, owner)
+
+    _close_dialog(hub, missing)
+
+    assert _alive(hub)
+    assert hub.dirtied() == []
+
+
+def test_a_dialog_generation_roundtrips_through_the_wire() -> None:
+    dialog = DialogElement.from_dict(
+        {"kind": "dialog", "id": "d", "title": "t", "generation": 6}
+    )
+
+    assert DialogElement.from_dict(dialog.to_dict()).generation == 6

@@ -31,11 +31,17 @@ def popups(monkeypatch: pytest.MonkeyPatch) -> Iterator[RealImguiPopups]:
     display.destroy()
 
 
-def _show(popups: RealImguiPopups, kind: str, element_id: str, frame: str) -> None:
+def _show(
+    popups: RealImguiPopups,
+    kind: str,
+    element_id: str,
+    frame: str,
+    generation: int = 0,
+) -> None:
     if kind == "modal":
-        popups.show_modal(element_id, frame=frame)
+        popups.show_modal(element_id, frame=frame, generation=generation)
     else:
-        popups.show_dialog(element_id, frame=frame)
+        popups.show_dialog(element_id, frame=frame, generation=generation)
 
 
 def _coherent(popups: RealImguiPopups, *element_ids: str) -> bool:
@@ -828,3 +834,27 @@ def test_p4_the_same_element_id_from_two_hubs_keeps_independent_state(
 
     popups.click_close_button("p")
     assert popups.closes == ["p", "p"]
+
+
+# -- the close the Hub receives -------------------------------------------------
+
+
+@pytest.mark.parametrize("how", ["close_button", "escape"])
+@pytest.mark.parametrize("kind", _KINDS)
+def test_a_dismissal_queues_exactly_one_close_naming_its_showing_for_the_hub(
+    popups: RealImguiPopups, kind: str, how: str
+) -> None:
+    """What the Hub receives, not what the renderer says it sent."""
+    _show(popups, kind, "p", "f", generation=3)
+    popups.frames(4)
+
+    if how == "close_button":
+        popups.click_close_button("p")
+    else:
+        popups.press_escape()
+    popups.frames(3)
+
+    closes = [e for e in popups.queued if e.event_kind == f"{kind}_closed"]
+    assert [(e.element_id, e.scene_id, e.value) for e in closes] == [
+        ("p", "scene-f", 3)
+    ]

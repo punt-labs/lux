@@ -19,6 +19,8 @@ from typing import TYPE_CHECKING, Self, final
 from imgui_bundle import imgui
 
 from punt_lux.display.renderers.imgui.title_bar_width import TitleBarWidth
+from punt_lux.wire.model.dialog_interaction import DialogClosed
+from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 
 if TYPE_CHECKING:
     from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
@@ -82,11 +84,17 @@ class ImGuiDialogRenderer:
         self._factory.apply_tooltip(self._elem)
 
     def _report_dismissed(self) -> None:
-        """Close the model after the user's dismissal.
+        """Route the user's dismissal to the Hub, where the dialog is removed.
 
-        The model's ``close()`` fires its observer cascade (``mark_removed`` →
-        parent composites) so the rest of the system sees it; without it
-        ``model._visible`` stays True while the popup is gone.
+        The ``visible`` guard skips a dialog already closed on the Hub whose
+        replica has not yet been dropped.
         """
         if self._elem.visible:
-            self._elem.model.close()
+            self._elem.fire(
+                DialogClosed(
+                    scene_id=SceneId("__display__"),
+                    element_id=ElementId(self._elem.id),
+                    owner_id=ClientId("__display__"),
+                    generation=self._elem.generation,
+                )
+            )

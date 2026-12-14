@@ -17,7 +17,8 @@ from imgui_bundle import imgui
 from punt_lux.display import RenderLoop
 from punt_lux.wire.model import Element, SceneMessage, TextElement
 from punt_lux.wire.model.container_interaction import ModalClosed
-from punt_lux.wire.model.elements.dialog import DialogElement, DialogModel
+from punt_lux.wire.model.dialog_interaction import DialogClosed
+from punt_lux.wire.model.elements.dialog import DialogElement
 from punt_lux.wire.model.elements.modal import ModalElement
 from punt_lux.wire.model.identity import HubId
 
@@ -25,6 +26,8 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     import pytest
+
+    from punt_lux.wire.model import RemoteEventHandlerInvocation
 
 __all__ = ["OTHER_HUB", "RealImguiPopups"]
 
@@ -42,9 +45,8 @@ class RealImguiPopups:
     _server: RenderLoop
     _closes: list[str]
     _generations: list[int]
-    _dialog_ids: dict[int, str]
     _titles: dict[str, str]
-    __slots__ = ("_closes", "_dialog_ids", "_generations", "_server", "_titles")
+    __slots__ = ("_closes", "_generations", "_server", "_titles")
 
     def __new__(cls, monkeypatch: pytest.MonkeyPatch) -> Self:
         self = super().__new__(cls)
@@ -57,29 +59,29 @@ class RealImguiPopups:
         self._server = RenderLoop("/tmp/test-lux-popups-real.sock")
         self._closes = []
         self._generations = []
-        self._dialog_ids = {}
         self._titles = {}
         self._record_closes(monkeypatch)
         return self
 
     def _record_closes(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Record each close that would reach the Hub, then let it proceed."""
-        closes, dialog_ids = self._closes, self._dialog_ids
-        generations = self._generations
-        fire, close = ModalElement.fire, DialogModel.close
+        """Record each close fired toward the Hub, then let it proceed."""
+        closes, generations = self._closes, self._generations
+        modal_fire, dialog_fire = ModalElement.fire, DialogElement.fire
 
-        def record_fire(elem: ModalElement, event: object) -> None:
+        def record_modal(elem: ModalElement, event: object) -> None:
             if isinstance(event, ModalClosed):
                 closes.append(elem.id)
                 generations.append(event.generation)
-            fire(elem, event)
+            modal_fire(elem, event)
 
-        def record_close(model: DialogModel) -> None:
-            closes.append(dialog_ids[id(model)])
-            close(model)
+        def record_dialog(elem: DialogElement, event: object) -> None:
+            if isinstance(event, DialogClosed):
+                closes.append(elem.id)
+                generations.append(event.generation)
+            dialog_fire(elem, event)
 
-        monkeypatch.setattr(ModalElement, "fire", record_fire)
-        monkeypatch.setattr(DialogModel, "close", record_close)
+        monkeypatch.setattr(ModalElement, "fire", record_modal)
+        monkeypatch.setattr(DialogElement, "fire", record_dialog)
 
     def destroy(self) -> None:
         """Tear the ImGui context down."""
@@ -125,13 +127,25 @@ class RealImguiPopups:
         }
 
     def show_dialog(
-        self, element_id: str, *, frame: str, title: str = "", hub: HubId = _HUB
+        self,
+        element_id: str,
+        *,
+        frame: str,
+        title: str = "",
+        hub: HubId = _HUB,
+        generation: int = 0,
     ) -> None:
         """Push a one-dialog scene into ``frame``."""
         title = title or element_id
         self._titles[element_id] = title
-        dialog = DialogElement(id=element_id, title=title)
-        self._dialog_ids[id(dialog.model)] = element_id
+        dialog = DialogElement.from_dict(
+            {
+                "kind": "dialog",
+                "id": element_id,
+                "title": title,
+                "generation": generation,
+            }
+        )
         self._push(frame, dialog, hub=hub)
 
     def show_text(self, frame: str) -> None:
@@ -241,6 +255,11 @@ class RealImguiPopups:
     def shown_count(self) -> int:
         """How many popups the arbiter believes ImGui holds open."""
         return len(self._server._interaction_delivery._popups.shown())
+
+    @property
+    def queued(self) -> list[RemoteEventHandlerInvocation]:
+        """Every interaction the Display has queued for the Hub, in order."""
+        return list(self._server._event_queue)
 
     @property
     def close_generations(self) -> list[int]:

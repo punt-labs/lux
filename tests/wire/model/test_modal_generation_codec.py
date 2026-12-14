@@ -2,10 +2,19 @@
 
 from __future__ import annotations
 
+import pytest
+
+from punt_lux.wire.model.agent_factory import agent_element_factory
 from punt_lux.wire.model.container_interaction import ModalClosed
 from punt_lux.wire.model.elements.modal import ModalElement
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInvocation
+
+
+@pytest.fixture(autouse=True)
+def _dispatcher_installed() -> None:
+    """Build the agent factory: it installs the container decode dispatcher."""
+    agent_element_factory()
 
 
 def _modal(**extra: object) -> ModalElement:

@@ -79,6 +79,9 @@ class InteractionExpectation:
 
     event_kind: str
     value: object
+    # The payload is a showing number the Hub assigned, so only its kind is
+    # known ahead of time; the Hub accepting the close proves it was current.
+    value_is_generation: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -1026,8 +1029,9 @@ class Scenario:
                 },
             ),
             target_element_id="dismiss-modal",
-            # The close names the showing it closes: the first one in a fresh Hub.
-            interaction=InteractionExpectation(event_kind="modal_closed", value=1),
+            interaction=InteractionExpectation(
+                event_kind="modal_closed", value=None, value_is_generation=True
+            ),
             publish=WirePublish.modal_close("modal_dismissed"),
             react=(
                 ReactPatch(element_id="mdl-progress", field="fraction", value=1.0),

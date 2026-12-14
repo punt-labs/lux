@@ -19,13 +19,8 @@ import time
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.kernel.tracing import trace
-from punt_lux.wire.model.container_interaction import (
-    HeaderToggled,
-    ModalClosed,
-    TabChanged,
-)
 from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInvocation
-from punt_lux.wire.model.selection_interaction import RowSelectionChanged
+from punt_lux.wire.model.wire_event import WireEvent
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -97,39 +92,15 @@ class RemoteDispatchGroup:
 
     @trace
     def __call__(self, event: Event) -> None:
-        # Lazy import avoids circular dependency; interaction.py imports
-        # nothing from this module so the cycle is clean.
-        from punt_lux.wire.model.interaction import (  # noqa: PLC0415
-            ButtonClicked,
-            ValueChanged,
-        )
+        if not isinstance(event, WireEvent):
+            _log.warning(
+                "RemoteDispatchGroup unrecognized event type %s for element_id=%s",
+                type(event).__name__,
+                self._element_id,
+            )
+            return
 
-        # Each kind states its own wire payload — a value-per-type match, not
-        # an if-ladder — so a new interactive kind is one more ``case``.
-        match event:
-            case ValueChanged():
-                value: object = event.value
-            case ButtonClicked():
-                value = True
-            case HeaderToggled():
-                value = event.open
-            case TabChanged():
-                value = event.tab_id
-            case RowSelectionChanged():
-                # A set + an anchor: the payload carries both so the Hub can
-                # rebuild the selection and name the last-interacted row.
-                value = {"row_ids": list(event.row_ids), "anchor": event.anchor}
-            case ModalClosed():
-                # The close names the showing it closes; the Hub drops any other.
-                value = event.generation
-            case _:
-                _log.warning(
-                    "RemoteDispatchGroup unrecognized event type %s for element_id=%s",
-                    type(event).__name__,
-                    self._element_id,
-                )
-                return
-
+        value = event.to_wire_value()
         _log.debug(
             "remote_dispatch sending element_id=%s action=%s "
             "event_kind=%s grouped_handlers=%d",

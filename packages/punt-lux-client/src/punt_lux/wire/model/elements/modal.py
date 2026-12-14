@@ -303,6 +303,7 @@ class ModalElement(Element):
         return {
             "title": self._title,
             "open": self._model.visible,
+            "generation": self._model.generation,
             "children": [child.id for child in self._children_tuple],
             "tooltip": self._tooltip,
         }

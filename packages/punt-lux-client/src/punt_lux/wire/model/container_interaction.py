@@ -72,6 +72,10 @@ class TabChanged:
             ),
         )
 
+    def to_wire_value(self) -> object:
+        """Return the wire value a tab change sends: the new tab's id."""
+        return self.tab_id
+
     def to_payload(self) -> Mapping[str, object]:
         """Return the published payload: identity plus the newly-active ``tab_id``."""
         return EventPayload.of(self, self.kind).to_mapping(tab_id=self.tab_id)
@@ -129,6 +133,10 @@ class HeaderToggled:
                 "a header_toggled payload (bool open state)"
             ),
         )
+
+    def to_wire_value(self) -> object:
+        """Return the wire value a toggle sends: the new open state."""
+        return self.open
 
     def to_payload(self) -> Mapping[str, object]:
         """Return the published payload: identity plus the new ``open`` state."""
@@ -196,6 +204,10 @@ class ModalClosed:
             f"a close of showing {generation}",
             f"a close of showing {self.generation}",
         )
+
+    def to_wire_value(self) -> object:
+        """Return the wire value a close sends: the showing it closes."""
+        return self.generation
 
     def to_payload(self) -> Mapping[str, object]:
         """Return the published payload: identity alone; the generation is plumbing."""

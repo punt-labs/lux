@@ -83,6 +83,7 @@ class JsonDialogDecoder:
             id=ctx.require_id(raw),
             title=ctx.optional_str(raw, "title", default=""),
             tooltip=ctx.optional_nullable_str(raw, "tooltip"),
+            generation=ctx.optional_int_with_default(raw, "generation", default=0),
         )
         children = self._decode_children(raw, dialog.model)
         dialog.install_children(children)
@@ -179,6 +180,7 @@ class JsonDialogEncoder:
             "id": elem.id,
             "title": elem.title or None,
             "tooltip": elem.tooltip,
+            "generation": elem.generation,
         }
         children = elem.children
         if children:
