@@ -26,11 +26,12 @@ if TYPE_CHECKING:
 
     import pytest
 
-__all__ = ["RealImguiPopups"]
+__all__ = ["OTHER_HUB", "RealImguiPopups"]
 
 # A real Hub id, as production passes: the Display keys a scene's state by
 # (hub, scene), so a stub Hub id would hide a lookup that forgets the Hub.
 _HUB = HubId("hub.example.com", 4242)
+OTHER_HUB = HubId("other.example.com", 4343)
 _DISPLAY = (1000.0, 800.0)
 
 
@@ -89,6 +90,7 @@ class RealImguiPopups:
         frame: str,
         title: str = "",
         inside: Mapping[str, object] | None = None,
+        hub: HubId = _HUB,
     ) -> None:
         """Push a one-modal scene into ``frame``; ``inside`` nests a modal in it."""
         title = title or element_id
@@ -99,7 +101,7 @@ class RealImguiPopups:
         modal = ModalElement.from_dict(
             {"kind": "modal", "id": element_id, "title": title, "children": body}
         )
-        self._push(frame, modal)
+        self._push(frame, modal, hub=hub)
 
     @staticmethod
     def modal_spec(element_id: str, title: str = "") -> dict[str, object]:
@@ -111,29 +113,41 @@ class RealImguiPopups:
             "children": [{"kind": "text", "id": f"{element_id}-t", "content": "x"}],
         }
 
-    def show_dialog(self, element_id: str, *, frame: str, title: str = "") -> None:
+    def show_dialog(
+        self, element_id: str, *, frame: str, title: str = "", hub: HubId = _HUB
+    ) -> None:
         """Push a one-dialog scene into ``frame``."""
         title = title or element_id
         self._titles[element_id] = title
         dialog = DialogElement(id=element_id, title=title)
         self._dialog_ids[id(dialog.model)] = element_id
-        self._push(frame, dialog)
+        self._push(frame, dialog, hub=hub)
 
     def show_text(self, frame: str) -> None:
         """Push a plain text scene into ``frame``: it fixes the frame's render order."""
         self._push(frame, TextElement(id=f"{frame}-text", content="x"))
 
-    def _push(self, frame: str, element: Element) -> None:
+    def show_text_and_modal(self, element_id: str, *, frame: str) -> None:
+        """Push a scene holding a text and a modal, as ``scene_update`` would."""
+        modal = ModalElement.from_dict(self.modal_spec(element_id))
+        self._titles[element_id] = element_id
+        self._push(frame, TextElement(id=f"{frame}-text", content="x"), modal)
+
+    def _push(self, frame: str, *elements: Element, hub: HubId = _HUB) -> None:
         msg = SceneMessage(
             id=f"scene-{frame}",
-            elements=[element],
+            elements=list(elements),
             frame_id=frame,
             frame_owner_facts=(("Client", "lux"),),
         )
         self._server._wrap_abc_elements(msg)
-        self._server._scenes.handle_framed_scene(msg, owner_fd=1, hub=_HUB)
+        self._server._scenes.handle_framed_scene(msg, owner_fd=1, hub=hub)
 
-    def remove_scene(self, frame: str) -> None:
+    def dispose_frame(self, frame: str, hub: HubId = _HUB) -> None:
+        """Dispose ``frame`` directly, as a session end does."""
+        self._server._scenes.dispose_frame(frame, hub)
+
+    def remove_scene(self, frame: str, hub: HubId = _HUB) -> None:
         """Remove ``frame``'s scene as the Hub does: an empty push for its id."""
         msg = SceneMessage(
             id=f"scene-{frame}",
@@ -141,7 +155,7 @@ class RealImguiPopups:
             frame_id=frame,
             frame_owner_facts=(("Client", "lux"),),
         )
-        self._server._scenes.handle_framed_scene(msg, owner_fd=1, hub=_HUB)
+        self._server._scenes.handle_framed_scene(msg, owner_fd=1, hub=hub)
 
     # -- time and input ------------------------------------------------------
 
@@ -186,9 +200,10 @@ class RealImguiPopups:
     def _window(self, element_id: str) -> imgui.internal.Window:
         # ImGui keeps the name a window was created with; ``###id`` is its identity.
         suffix = f"###{element_id}"
-        return next(
+        named = [
             w for w in imgui.get_current_context().windows if w.name.endswith(suffix)
-        )
+        ]
+        return next((w for w in named if w.was_active), named[0])
 
     def painted(self, element_id: str) -> bool:
         """Whether ``element_id``'s popup was drawn in the last frame."""
@@ -202,6 +217,19 @@ class RealImguiPopups:
         """Every widget-state key the replica holds, across scenes."""
         snapshots = self._server._scenes.all_widget_snapshots()
         return {key for snapshot in snapshots.values() for key in snapshot}
+
+    def rendered(self, element_id: str) -> bool:
+        """Whether ``element_id``'s popup window is active in the current frame."""
+        suffix = f"###{element_id}"
+        return any(
+            w.name.endswith(suffix) and w.active
+            for w in imgui.get_current_context().windows
+        )
+
+    @property
+    def shown_count(self) -> int:
+        """How many popups the arbiter believes ImGui holds open."""
+        return len(self._server._interaction_delivery._popups.shown())
 
     @property
     def closes(self) -> list[str]:

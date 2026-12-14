@@ -9,15 +9,16 @@ reach the Hub.
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 import pytest
 from imgui_bundle import imgui
 
-from tests.display.real_imgui_popups import RealImguiPopups
+from tests.display.real_imgui_popups import OTHER_HUB, RealImguiPopups
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
 _KINDS = ("modal", "dialog")
 
@@ -39,7 +40,7 @@ def _show(popups: RealImguiPopups, kind: str, element_id: str, frame: str) -> No
 
 def _coherent(popups: RealImguiPopups, *element_ids: str) -> bool:
     """Whether ImGui holds exactly the popups the test sees painted."""
-    return popups.stack_depth == sum(popups.painted(e) for e in element_ids)
+    return popups.stack_depth == sum(popups.rendered(e) for e in element_ids)
 
 
 # -- H: Hub and removal operations -------------------------------------------
@@ -445,6 +446,19 @@ def test_k5_k6_escape_dismisses_a_popup_and_reports_it_once(
     assert popups.closes == ["p"]
 
 
+@pytest.mark.parametrize("kind", _KINDS)
+def test_k7_a_popup_paints_by_its_second_frame(
+    popups: RealImguiPopups, kind: str
+) -> None:
+    """ImGui hides a popup's first frame while it sizes itself; none is later."""
+    _show(popups, kind, "p", "f")
+
+    popups.frames(2)
+
+    assert popups.painted("p")
+    assert popups.closes == []
+
+
 # -- S: state sequences and exactly-once -------------------------------------
 
 
@@ -527,3 +541,263 @@ def test_s6_a_title_change_on_an_open_popup_neither_closes_nor_hides_it(
     assert popups.painted("p")
     assert popups.closes == []
     assert imgui.get_current_context().open_popup_stack
+
+
+# -- H: the remaining removal paths --------------------------------------------
+
+
+@pytest.mark.parametrize("kind", _KINDS)
+def test_h3_h4_a_disposed_frame_then_the_same_popup_shown_again_paints(
+    popups: RealImguiPopups, kind: str
+) -> None:
+    _show(popups, kind, "p", "f")
+    popups.frames(4)
+
+    popups.dispose_frame("f")
+    popups.frames(2)
+    _show(popups, kind, "p", "f")
+    popups.frames(4)
+
+    assert popups.painted("p")
+    assert popups.closes == []
+
+
+@pytest.mark.parametrize("kind", _KINDS)
+def test_h9_a_dismissed_popup_whose_frame_is_disposed_owes_no_close(
+    popups: RealImguiPopups, kind: str
+) -> None:
+    _show(popups, kind, "p", "f")
+    popups.frames(4)
+
+    popups.begin_dismiss("p")
+    popups.dispose_frame("f")
+    popups.frames(3)
+
+    assert popups.closes == []
+    _show(popups, kind, "p", "f")
+    popups.frames(4)
+    assert popups.painted("p")
+
+
+@pytest.mark.parametrize("kind", _KINDS)
+def test_h10_a_popup_shown_again_after_a_dismissed_one_was_removed_stays_painted(
+    popups: RealImguiPopups, kind: str
+) -> None:
+    """The Display half of a close arriving late: nothing here ends the new popup."""
+    _show(popups, kind, "p", "f")
+    popups.frames(4)
+    popups.click_close_button("p")
+    popups.remove_scene("f")
+    popups.frames(2)
+
+    _show(popups, kind, "p", "f")
+    popups.frames(2)  # ImGui hides a popup's first frame while it sizes itself
+    for _ in range(30):
+        popups.frames(1)
+        assert popups.painted("p")
+
+    assert popups.closes == ["p"]
+
+
+# -- N: the rest of nesting ----------------------------------------------------
+
+
+def test_n2_a_click_on_a_parent_its_child_covers_dismisses_the_child_alone(
+    popups: RealImguiPopups,
+) -> None:
+    """A modal child blocks its parent, so the parent is never dismissed through it."""
+    popups.show_modal("a", frame="f", inside=popups.modal_spec("b"))
+    popups.frames(5)
+
+    popups.click_close_button("a")
+    popups.frames(3)
+
+    assert popups.closes == ["b"]
+    assert popups.painted("a")
+
+
+@pytest.mark.parametrize("order", [("fa", "fc"), ("fc", "fa")])
+def test_n6_a_nested_popup_opens_over_its_own_parent_never_over_another(
+    popups: RealImguiPopups, order: tuple[str, str]
+) -> None:
+    for frame in order:
+        popups.show_text(frame)
+    popups.show_modal("a", frame="fa", inside=popups.modal_spec("b"))
+    popups.show_modal("c", frame="fc")
+    popups.frames(6)
+
+    assert popups.closes == []
+    assert _coherent(popups, "a", "b", "c")
+    if order[0] == "fa":  # c opens last and takes the level from a and its child
+        assert popups.painted("c")
+        assert not popups.painted("a")
+        assert not popups.painted("b")
+    else:  # a opens last, and b opens one level over a
+        assert popups.painted("a")
+        assert popups.painted("b")
+        assert not popups.painted("c")
+
+
+# -- S: progress, coherence and the rest of exactly-once ------------------------
+
+
+@pytest.mark.parametrize("kind", _KINDS)
+def test_s2_two_frames_without_an_answer_keep_the_popup_shut_and_one_close(
+    popups: RealImguiPopups, kind: str
+) -> None:
+    _show(popups, kind, "p", "f")
+    popups.frames(4)
+    popups.click_close_button("p")
+
+    popups.frames(2)
+
+    assert not popups.painted("p")
+    assert popups.closes == ["p"]
+
+
+def test_s7_a_waiting_popup_paints_within_two_frames_of_its_level_freeing(
+    two_frames: RealImguiPopups,
+) -> None:
+    two_frames.show_modal("a", frame="fa")
+    two_frames.frames(3)
+    two_frames.show_modal("b", frame="fb")
+    two_frames.frames(3)
+    two_frames.begin_dismiss("b")
+
+    two_frames.frames(2)
+
+    assert two_frames.painted("a")
+
+
+def test_s8_imguis_stack_is_the_arbiters_shown_set_after_every_frame(
+    popups: RealImguiPopups,
+) -> None:
+    for frame in ("fa", "fc", "fd"):
+        popups.show_text(frame)
+    # (step, settles) -- ImGui drops a removed scene's popups one frame late.
+    steps: tuple[tuple[Callable[[], None], int], ...] = (
+        (partial(popups.show_modal, "a", frame="fa", inside=popups.modal_spec("b")), 0),
+        (partial(popups.show_modal, "c", frame="fc"), 0),
+        (partial(popups.show_dialog, "d", frame="fd"), 0),
+        (partial(popups.click_close_button, "d"), 0),
+        (partial(popups.remove_scene, "fc"), 0),
+        (partial(popups.remove_scene, "fa"), 1),
+    )
+
+    for step, settles in steps:
+        step()
+        for tick in range(4):
+            popups.frames(1)
+            if tick >= settles:
+                assert popups.stack_depth == popups.shown_count
+
+
+# -- T: delay and resurrection (the Display's half) -----------------------------
+
+
+@pytest.mark.parametrize("kind", _KINDS)
+def test_t5_clicking_where_a_dismissed_popup_was_reports_nothing_more(
+    popups: RealImguiPopups, kind: str
+) -> None:
+    _show(popups, kind, "p", "f")
+    popups.frames(4)
+    popups.click_close_button("p")
+    _show(popups, kind, "p", "f")  # a push queued before the Hub saw the close
+    popups.frames(2)
+
+    popups.click_close_button("p")
+
+    assert popups.closes == ["p"]
+
+
+@pytest.mark.parametrize("kind", _KINDS)
+def test_t7_a_removal_followed_by_a_show_leaves_no_state_from_before(
+    popups: RealImguiPopups, kind: str
+) -> None:
+    _show(popups, kind, "p", "f")
+    popups.frames(4)
+    popups.click_close_button("p")
+
+    popups.remove_scene("f")
+    _show(popups, kind, "p", "f")  # no frame ran between the two pushes
+    popups.frames(4)
+
+    assert popups.painted("p")
+    assert popups.closes == ["p"]
+
+
+# -- P: producer paths ----------------------------------------------------------
+
+
+def test_p1_a_modal_added_by_a_scene_update_has_the_same_lifecycle(
+    popups: RealImguiPopups,
+) -> None:
+    popups.show_text("f")
+    popups.frames(2)
+    popups.show_text_and_modal("p", frame="f")  # scene_update adds the modal
+    popups.frames(4)
+    assert popups.painted("p")
+
+    popups.click_close_button("p")
+    assert popups.closes == ["p"]
+
+    popups.show_text("f")  # the Hub's answer: the modal leaves the scene
+    popups.frames(2)
+    popups.show_text_and_modal("p", frame="f")
+    popups.frames(4)
+
+    assert popups.painted("p")
+    assert popups.closes == ["p"]
+
+
+def test_p2_an_applet_scene_removed_at_session_end_closes_nothing(
+    popups: RealImguiPopups,
+) -> None:
+    popups.show_modal("p", frame="applet")
+    popups.frames(4)
+
+    popups.dispose_frame("applet")
+    popups.frames(3)
+
+    assert popups.closes == []
+    assert popups.stack_depth == 0
+
+
+def test_p3_a_restarted_display_paints_what_the_hub_pushes_again_without_closes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first = RealImguiPopups(monkeypatch)
+    first.show_modal("a", frame="f", inside=first.modal_spec("b"))
+    first.frames(5)
+    first.destroy()
+
+    restarted = RealImguiPopups(monkeypatch)
+    try:
+        restarted.show_modal("a", frame="f", inside=restarted.modal_spec("b"))
+        restarted.frames(5)
+
+        assert restarted.painted("a")
+        assert restarted.painted("b")
+        assert restarted.closes == []
+    finally:
+        restarted.destroy()
+
+
+def test_p4_the_same_element_id_from_two_hubs_keeps_independent_state(
+    popups: RealImguiPopups,
+) -> None:
+    popups.show_text("f1")
+    popups.show_text("f2")
+    popups.show_modal("p", frame="f1")
+    popups.frames(3)
+    popups.show_modal("p", frame="f2", hub=OTHER_HUB)
+    popups.frames(4)
+
+    popups.click_close_button("p")  # dismisses the Other Hub's, shown last
+    popups.frames(3)
+
+    assert popups.closes == ["p"]
+    assert popups.painted("p")  # the first Hub's popup resumes, unretired
+
+    popups.click_close_button("p")
+    assert popups.closes == ["p", "p"]
