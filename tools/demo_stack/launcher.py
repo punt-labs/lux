@@ -103,7 +103,7 @@ class StackLauncher:
             with self._interruptible():  # handlers are restored when this exits
                 self._launch()
         except BaseException as exc:
-            survivors = self._abort()
+            survivors = self._abort(exc)
             if survivors:
                 msg = (
                     f"start failed ({exc}) and these children survived SIGKILL: "
@@ -116,15 +116,13 @@ class StackLauncher:
 
     @contextmanager
     def _interruptible(self) -> Iterator[None]:
-        """Turn SIGTERM and SIGHUP into an exception so ``start`` cleans up."""
+        """Turn SIGINT, SIGTERM and SIGHUP into StackError so ``start`` cleans up."""
 
         def handler(number: int, _frame: FrameType | None) -> None:
             msg = f"start interrupted by signal {number}"
             raise StackError(msg)
 
-        previous = {
-            sig: signal.signal(sig, handler) for sig in (signal.SIGTERM, signal.SIGHUP)
-        }
+        previous = {sig: signal.signal(sig, handler) for sig in sorted(_INTERRUPTS)}
         try:
             yield
         finally:
@@ -332,15 +330,22 @@ class StackLauncher:
         )
         return StackError(msg)
 
-    def _abort(self) -> list[str]:
-        """Kill every child's group; return the survivors, drop the state if none."""
+    def _abort(self, failure: BaseException) -> list[str]:
+        """Kill every child's group; return the survivors, drop the state if none.
+
+        A state file that cannot be removed is noted on ``failure``, never
+        allowed to replace it.
+        """
         survivors = [
             f"{name} (pid {proc.pid})"
             for name, proc in reversed(self._children.items())
             if not self._kill(proc)
         ]
         if not survivors:
-            StackState.forget(self._state_path)
+            try:
+                StackState.forget(self._state_path)
+            except StackError as exc:
+                failure.add_note(str(exc))
         return survivors
 
     @staticmethod

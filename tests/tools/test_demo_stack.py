@@ -543,3 +543,45 @@ def test_a_failed_release_is_noted_on_the_original_error(
         driver.click(1, 2)
     assert "mousedown failed" in str(caught.value)
     assert any("button 1 may still be held" in n for n in caught.value.__notes__)
+
+
+def test_forget_that_cannot_unlink_is_a_stack_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state_path = tmp_path / "state.json"
+    state_path.write_text("{}")
+
+    def refuse(_self: Path, missing_ok: bool = False) -> None:
+        assert missing_ok
+        raise PermissionError(errno.EACCES, "denied")
+
+    monkeypatch.setattr(Path, "unlink", refuse)
+    with pytest.raises(StackError, match="cannot remove the stack state"):
+        StackState.forget(state_path)
+
+
+@pytest.mark.integration
+@needs_proc
+def test_a_state_that_cannot_be_removed_is_noted_not_substituted(
+    x_tools: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    hub = bin_dir / "luxd-hub"
+    hub.write_text(
+        f"#!{sys.executable}\nprint('boom: cannot bind')\nraise SystemExit(3)\n"
+    )
+    hub.chmod(0o755)
+
+    def refuse(_path: Path) -> None:
+        msg = "cannot remove the stack state: denied"
+        raise StackError(msg)
+
+    monkeypatch.setattr(StackState, "forget", staticmethod(refuse))
+    launcher = StackLauncher(tmp_path / "state.json", bin_dir)
+    try:
+        with pytest.raises(StackError, match="boom: cannot bind") as caught:
+            launcher.start()
+        assert any("cannot remove the stack state" in n for n in caught.value.__notes__)
+    finally:
+        shutil.rmtree(launcher.state.root, ignore_errors=True)

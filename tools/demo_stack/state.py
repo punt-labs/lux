@@ -157,8 +157,12 @@ class StackState:
     @staticmethod
     def forget(path: Path) -> None:
         """Delete the state file and any temp file a failed save left."""
-        path.unlink(missing_ok=True)
-        path.with_name(f"{path.name}.tmp").unlink(missing_ok=True)
+        try:
+            path.unlink(missing_ok=True)
+            path.with_name(f"{path.name}.tmp").unlink(missing_ok=True)
+        except OSError as exc:
+            msg = f"cannot remove the stack state {path}: {exc}"
+            raise StackError(msg) from exc
 
     @classmethod
     def load(cls, path: Path) -> Self:
