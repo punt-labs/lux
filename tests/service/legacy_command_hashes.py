@@ -36,7 +36,14 @@ class ReleasedCommands:
         ).stdout
 
     def _tags(self) -> list[str]:
-        return self._git("tag", "-l", "v*").decode().split()
+        tags = self._git("tag", "-l", "v*").decode().split()
+        if not tags:
+            msg = (
+                f"no v* release tags in {self._root}: this needs a full clone "
+                "with tags (CI: actions/checkout with fetch-depth: 0)"
+            )
+            raise LookupError(msg)
+        return tags
 
     def _files(self, tag: str) -> list[str]:
         listing = self._git("ls-tree", "-r", "--name-only", tag, "--", *_COMMAND_DIRS)

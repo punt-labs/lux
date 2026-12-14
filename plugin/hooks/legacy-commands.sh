@@ -7,7 +7,8 @@
 #
 # Regenerate from the release tags, from the repository root:
 #   python3 tests/service/legacy_command_hashes.py
-# tests/service/test_legacy_command_hashes.py fails when this list drifts.
+# test_stored_hashes_match_the_release_tags in
+# tests/service/test_session_start_commands.py fails when this list drifts.
 
 LUX_LEGACY_COMMAND_HASHES=(
   "abefde8f5a5a5f6e94320eeaf88daa9d4052044735d2b61ee081d09640503e16  callback.pending.md"
