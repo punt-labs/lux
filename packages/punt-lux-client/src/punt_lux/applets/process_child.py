@@ -25,6 +25,7 @@ import os
 import signal
 import subprocess
 import threading
+import time
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import TYPE_CHECKING, Self, final
@@ -42,6 +43,11 @@ __all__ = ["ProcessChild", "ProcessLeash"]
 # process group answers at once; a child still alive after this is stuck in the
 # kernel, and the thread must not wait on it for ever.
 _REAP_SECONDS = 5.0
+
+# How long a refused group signal waits for the leader's exit to show. The kernel
+# can refuse the signal a few milliseconds before it reports the exit of a leader
+# it is tearing down; a leader still running after this is stuck, not dying.
+_EXIT_VISIBLE_SECONDS = 0.5
 
 
 @final
@@ -134,8 +140,23 @@ class ProcessLeash:
         with self._lock:
             self._cancelled = True
             running = tuple(self._children)
-        for child in running:
-            child.end()
+        errors = self._end_each(running)
+        if errors:
+            first, *rest = errors
+            for error in rest:
+                first.add_note(f"also failed: {error!r}")
+            raise first
+
+    @staticmethod
+    def _end_each(children: tuple[ProcessChild, ...]) -> list[OSError]:
+        """End every child, whatever one of them raises, and return the failures."""
+        errors: list[OSError] = []
+        for child in children:
+            try:
+                child.end()
+            except OSError as error:
+                errors.append(error)
+        return errors
 
 
 # None is the documented state of a thread with no call behind it.
@@ -196,18 +217,58 @@ class ProcessChild:
         """SIGKILL the child's group; a group with nothing left to signal is fine.
 
         The leader may have exited between the caller's check and the signal
-        (``ProcessLookupError``). macOS also refuses to signal a group whose only
-        member is an unreaped zombie (``PermissionError``) where Linux succeeds.
-        After a refused signal the leader is polled: one that has exited left
-        nothing to signal, and any other refusal is raised.
+        (``ProcessLookupError``). A refusal (``PermissionError``) while the leader
+        is still running is raised once the leader's exit has had a moment to
+        show; a refusal after it exited is settled by :meth:`_sweep_group`.
         """
         try:
             os.killpg(self._process.pid, signal.SIGKILL)
         except ProcessLookupError:
             return
         except PermissionError:
-            if self._process.poll() is None:
+            if not self._leader_exit_visible():
                 raise
+            self._sweep_group()
+
+    def _leader_exit_visible(self) -> bool:
+        """Wait briefly for the leader's exit to show, and reap it when it does.
+
+        The kernel refuses a group signal a few milliseconds before the exit of a
+        leader it is tearing down is visible, and ``poll`` answers ``None`` without
+        checking while another thread waits in ``communicate``. So a leader that
+        looks alive is polled until it shows its exit or the wait runs out.
+        """
+        deadline = time.monotonic() + _EXIT_VISIBLE_SECONDS
+        while self._process.poll() is None:
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.002)
+        return True
+
+    def _sweep_group(self) -> None:
+        """Signal the group once more after its leader was reaped.
+
+        macOS refuses to signal a group whose only member is an unreaped zombie,
+        where Linux succeeds, so the first refusal proves nothing about the other
+        members. With the leader reaped the group holds only what it started:
+        ``ProcessLookupError`` means it is empty, success means a remaining member
+        was just killed, and a second refusal is logged and left.
+
+        The group id is the leader's pid, which was reaped an instant ago. A
+        process id is not reused until the counter wraps the whole pid space, so
+        nothing else can hold it in that instant; a group that still has members
+        keeps the id from being reused at all.
+        """
+        try:
+            os.killpg(self._process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            return
+        except PermissionError:
+            logger.debug(
+                "process group %d: killpg refused with EPERM after the leader "
+                "was reaped",
+                self._process.pid,
+            )
 
     def output(self, timeout: float) -> ProcessExit:
         """Return what the child wrote and how it exited, once it ends.

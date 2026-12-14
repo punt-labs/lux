@@ -208,7 +208,14 @@ def _stopped_and_restarted(
         raise
     report = reap_all(daemons)
     if report.errors:
-        raise report.errors[0]
+        first, *rest = report.errors
+        for error in rest:
+            first.add_note(f"reaping a daemon failed: {error!r}")
+        if report.survivors:
+            first.add_note(
+                f"processes of the test's daemons outlived it: {report.survivors}"
+            )
+        raise first
     assert not report.survivors, (
         f"processes of the test's daemons outlived it: {report.survivors}"
     )

@@ -525,6 +525,15 @@ def test_a_seen_pid_that_is_now_another_process_is_left_alone(
         _reap_for_real(parent)
 
 
+def _state(pid: int) -> str:
+    return subprocess.run(
+        ["/bin/ps", "-o", "stat=", "-p", str(pid)],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.strip()
+
+
 def test_a_stopped_pid_is_frozen_not_killed(sandbox: Sandbox) -> None:
     parent, shell = _parent_and_shell(sandbox)
     family = ProcessFamily(parent, ProcessGuard())
@@ -536,12 +545,3 @@ def test_a_stopped_pid_is_frozen_not_killed(sandbox: Sandbox) -> None:
     finally:
         ProcessGuard().kill_process(shell)
         _reap_for_real(parent)
-
-
-def _state(pid: int) -> str:
-    return subprocess.run(
-        ["/bin/ps", "-o", "stat=", "-p", str(pid)],
-        capture_output=True,
-        text=True,
-        check=False,
-    ).stdout.strip()

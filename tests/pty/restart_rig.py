@@ -661,13 +661,15 @@ class DaemonProcess:
         self._child.stop_cleanly(timeout=20)
 
     def kill_with_helper(self) -> None:
-        """End the daemon, then its helper, with SIGKILL, so neither cleans up.
+        """End the daemon and its helper with SIGKILL, so neither cleans up.
 
-        The daemon goes first, as a crash would take it. The helper watches its
-        owner and takes its windows down the moment the owner is gone, within
-        milliseconds, so it is frozen with SIGSTOP before the daemon dies and
-        killed after: it never runs between the two. Each signal goes only to a
-        process seen below the daemon, still itself.
+        The helper watches its owner and takes its windows down the moment the
+        owner is gone, within milliseconds, so two kills one after the other are
+        no crash of both. The daemon starts the helper in a session of its own,
+        so no single group signal reaches both. The helper is frozen with SIGSTOP,
+        the daemon is killed, then the frozen helper is: it never runs between
+        the two. Each signal goes only to a process seen below the daemon, still
+        itself.
 
         Raises:
             AssertionError: No helper was found to kill, or the daemon or a helper

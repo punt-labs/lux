@@ -8,11 +8,14 @@ a database and without a clock to race.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import os
+import signal
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, cast
 
@@ -28,6 +31,12 @@ if TYPE_CHECKING:
 _SLEEP = [sys.executable, "-c", "import time; time.sleep(60)"]
 _QUICK = [sys.executable, "-c", "print('done')"]
 _JOIN_SECONDS = 10
+_SPAWNS_GRANDCHILD = (
+    "import pathlib, subprocess, sys\n"
+    "grandchild = subprocess.Popen(['/bin/sleep', '60'])\n"
+    "pathlib.Path(sys.argv[1]).write_text(str(grandchild.pid))\n"
+)
+_EXITS_SOON = "import time; time.sleep(0.1)"
 
 
 def _silent_bd(directory: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
@@ -500,3 +509,101 @@ class TestProcessExit:
 
     def test_a_silent_failure_names_its_status(self) -> None:
         assert ProcessExit("", " \n", 3).failure(200) == "exit 3"
+
+
+def test_a_refused_signal_after_the_leader_exited_still_reaches_the_group(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pid_file = tmp_path / "grandchild.pid"
+    child = ProcessChild(
+        [sys.executable, "-c", _SPAWNS_GRANDCHILD, str(pid_file)], ProcessLeash()
+    )
+    _await(pid_file)
+    grandchild = int(pid_file.read_text())
+    deadline = time.monotonic() + 10
+    while not _is_zombie(child.pid) and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert _is_zombie(child.pid), "the leader never exited"
+    real_killpg = os.killpg
+    sent: list[int] = []
+
+    def _refuses_once(pgid: int, sig: int) -> None:
+        sent.append(pgid)
+        if len(sent) == 1:
+            raise PermissionError(pgid)  # macOS, leader an unreaped zombie
+        real_killpg(pgid, sig)
+
+    try:
+        monkeypatch.setattr(os, "killpg", _refuses_once)
+        child.end()
+        monkeypatch.undo()
+
+        assert len(sent) == 2, "the group was signalled once, then not again"
+        assert _gone(grandchild), "a member of the group outlived end()"
+    finally:
+        monkeypatch.undo()
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(grandchild, signal.SIGKILL)
+        child.output(10)  # reaps the leader
+
+
+def _gone(pid: int) -> bool:
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if not _alive(pid) or _is_zombie(pid):
+            return True
+        time.sleep(0.02)
+    return False
+
+
+def test_a_refusal_just_before_the_leaders_exit_shows_is_not_an_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    child = ProcessChild([sys.executable, "-c", _EXITS_SOON], ProcessLeash())
+    real_killpg = os.killpg
+    refused: list[int] = []
+
+    def _refuses_while_exiting(pgid: int, sig: int) -> None:
+        if not refused:
+            refused.append(pgid)
+            raise PermissionError(pgid)  # leader exiting, its exit not yet visible
+        real_killpg(pgid, sig)
+
+    try:
+        monkeypatch.setattr(os, "killpg", _refuses_while_exiting)
+
+        child.end()  # the leader exits within 0.1 s: it must be waited for
+    finally:
+        monkeypatch.undo()
+        child.output(10)
+
+
+def test_cancel_ends_every_child_even_when_one_will_not_end(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    leash = ProcessLeash()
+    first = ProcessChild(_SLEEP, leash)
+    second = ProcessChild(_SLEEP, leash)
+    real_end = ProcessChild.end
+    attempted: list[ProcessChild] = []
+    ended: list[ProcessChild] = []
+
+    def _first_fails(self: ProcessChild) -> None:
+        attempted.append(self)
+        if len(attempted) == 1:
+            raise PermissionError("refused")
+        real_end(self)
+        ended.append(self)
+
+    monkeypatch.setattr(ProcessChild, "end", _first_fails)
+    try:
+        with pytest.raises(PermissionError, match="refused"):
+            leash.cancel()
+
+        assert len(ended) == 1, "the child after the failing one was not ended"
+    finally:
+        monkeypatch.undo()
+        for child in (first, second):
+            child.end()
+            with contextlib.suppress(ProcessCancelledError):
+                child.output(10)  # the leash is cancelled, so this reads as cancelled
