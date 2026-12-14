@@ -31,7 +31,7 @@ from punt_lux.display.menus.frame_info_button import FrameInfoButton
 from punt_lux.display.pending_interactions import PendingInteractions
 from punt_lux.display.query_dispatcher import QueryRouter
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
-from punt_lux.display.replica import Frame, SceneReplica, WidgetState
+from punt_lux.display.replica import Frame, PopupLedger, SceneReplica, WidgetState
 from punt_lux.display.replica.menu_replica import MenuReplica, OwnMenus
 from punt_lux.display.setup import DisplaySetup
 from punt_lux.display.socket_server import SocketListener, SocketListenerCallbacks
@@ -106,7 +106,9 @@ class RenderLoop:
         self = super().__new__(cls)
         self._display_paths = DisplayPaths(Path(socket_path) if socket_path else None)
         self._socket_path = self._display_paths.socket_path
+        popups = PopupLedger()
         self._scenes = SceneReplica(
+            popups=popups,
             on_scene_replaced=self._drain_stale_events,
             on_terminals_held=TerminalActivity.retain,
         )
@@ -154,6 +156,7 @@ class RenderLoop:
             socket_listener=self._socket_listener,
             sender=self._sender,
             scenes=self._scenes,
+            popups=popups,
         )
         self._identity = IdentityGuard(
             socket_listener=self._socket_listener,
@@ -181,6 +184,7 @@ class RenderLoop:
         self._current_scene_id = None
         self._imgui_renderer_factory = ImGuiRendererFactory(
             widget_state=WidgetState(),  # the active scene's, swapped per scene
+            popups=popups,
             texture_cache=self._textures,
             # Display-tier emit is a no-op; interactions route to the Hub.
             emit=lambda _msg: None,
@@ -419,6 +423,7 @@ class RenderLoop:
         imgui.get_style().font_scale_main = self._settings.font_scale
 
         DisplaySetup.background(imgui)
+        self._imgui_renderer_factory.popups.begin_frame()
 
         # World menu: background click to toggle, floating panel.
         self._menus.check_world_menu_background_click(imgui)
@@ -570,8 +575,7 @@ class RenderLoop:
     def _render_framed_scene(self, frame: Frame, scene_id: str) -> None:
         """Render a scene's elements inside a frame."""
         ws = self._scenes.widget_state_for(scene_id, frame.hub)
-        if ws is not None:
-            self._imgui_renderer_factory.widget_state = ws
+        self._imgui_renderer_factory.enter_scene(frame.hub, scene_id, ws)
         # ``_emit_event`` stamps scene_id from ``self._current_scene_id``
         # for any RemoteEventHandlerInvocation whose scene_id is None —
         # without this assignment, clicks inside framed scenes would carry
@@ -579,7 +583,6 @@ class RenderLoop:
         # Hub could never resolve which scene the click belongs to.
         self._current_scene_id = scene_id
         self._turn.scene_painted(scene_id)
-        self._imgui_renderer_factory.geometry.enter_scene(scene_id)
         scene = frame.scenes[scene_id]
         # Every kind is an Element-ABC subclass, so painting is one render() call.
         for elem in scene.elements:

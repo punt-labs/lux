@@ -1,0 +1,214 @@
+"""A headless ImGui display for popup-lifecycle tests: real ImGui, real RenderLoop.
+
+Nothing here stubs ImGui or its popup stack. Elements reach the production
+``RenderLoop`` the way the Hub's pushes do (``_wrap_abc_elements`` then
+``handle_framed_scene`` under a real ``HubId``); frames are stepped explicitly
+between ``imgui.new_frame()`` and ``imgui.render()``; the mouse and keyboard
+are ImGui's own input queue. Observation is limited to what reaches the Hub:
+a ``ModalClosed`` fired on a modal, a ``close`` on a dialog's model.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Self, final
+
+from imgui_bundle import imgui
+
+from punt_lux.display import RenderLoop
+from punt_lux.wire.model import Element, SceneMessage, TextElement
+from punt_lux.wire.model.container_interaction import ModalClosed
+from punt_lux.wire.model.elements.dialog import DialogElement, DialogModel
+from punt_lux.wire.model.elements.modal import ModalElement
+from punt_lux.wire.model.identity import HubId
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    import pytest
+
+__all__ = ["RealImguiPopups"]
+
+# A real Hub id, as production passes: the Display keys a scene's state by
+# (hub, scene), so a stub Hub id would hide a lookup that forgets the Hub.
+_HUB = HubId("hub.example.com", 4242)
+_DISPLAY = (1000.0, 800.0)
+
+
+@final
+class RealImguiPopups:
+    """One display, its ImGui context, and a record of every close sent."""
+
+    _server: RenderLoop
+    _closes: list[str]
+    _dialog_ids: dict[int, str]
+    _titles: dict[str, str]
+    __slots__ = ("_closes", "_dialog_ids", "_server", "_titles")
+
+    def __new__(cls, monkeypatch: pytest.MonkeyPatch) -> Self:
+        self = super().__new__(cls)
+        imgui.create_context()
+        io = imgui.get_io()
+        io.set_ini_filename(None)
+        io.display_size = imgui.ImVec2(*_DISPLAY)
+        io.config_flags |= imgui.ConfigFlags_.docking_enable.value
+        io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
+        self._server = RenderLoop("/tmp/test-lux-popups-real.sock")
+        self._closes = []
+        self._dialog_ids = {}
+        self._titles = {}
+        self._record_closes(monkeypatch)
+        return self
+
+    def _record_closes(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Record each close that would reach the Hub, then let it proceed."""
+        closes, dialog_ids = self._closes, self._dialog_ids
+        fire, close = ModalElement.fire, DialogModel.close
+
+        def record_fire(elem: ModalElement, event: object) -> None:
+            if isinstance(event, ModalClosed):
+                closes.append(elem.id)
+            fire(elem, event)
+
+        def record_close(model: DialogModel) -> None:
+            closes.append(dialog_ids[id(model)])
+            close(model)
+
+        monkeypatch.setattr(ModalElement, "fire", record_fire)
+        monkeypatch.setattr(DialogModel, "close", record_close)
+
+    def destroy(self) -> None:
+        """Tear the ImGui context down."""
+        imgui.destroy_context()
+
+    # -- the Hub's side ------------------------------------------------------
+
+    def show_modal(
+        self,
+        element_id: str,
+        *,
+        frame: str,
+        title: str = "",
+        inside: Mapping[str, object] | None = None,
+    ) -> None:
+        """Push a one-modal scene into ``frame``; ``inside`` nests a modal in it."""
+        title = title or element_id
+        self._titles[element_id] = title
+        body: list[object] = [{"kind": "text", "id": f"{element_id}-t", "content": "x"}]
+        if inside is not None:
+            body.append(inside)
+        modal = ModalElement.from_dict(
+            {"kind": "modal", "id": element_id, "title": title, "children": body}
+        )
+        self._push(frame, modal)
+
+    @staticmethod
+    def modal_spec(element_id: str, title: str = "") -> dict[str, object]:
+        """Return the wire dict of a modal, for nesting inside another."""
+        return {
+            "kind": "modal",
+            "id": element_id,
+            "title": title or element_id,
+            "children": [{"kind": "text", "id": f"{element_id}-t", "content": "x"}],
+        }
+
+    def show_dialog(self, element_id: str, *, frame: str, title: str = "") -> None:
+        """Push a one-dialog scene into ``frame``."""
+        title = title or element_id
+        self._titles[element_id] = title
+        dialog = DialogElement(id=element_id, title=title)
+        self._dialog_ids[id(dialog.model)] = element_id
+        self._push(frame, dialog)
+
+    def show_text(self, frame: str) -> None:
+        """Push a plain text scene into ``frame``: it fixes the frame's render order."""
+        self._push(frame, TextElement(id=f"{frame}-text", content="x"))
+
+    def _push(self, frame: str, element: Element) -> None:
+        msg = SceneMessage(
+            id=f"scene-{frame}",
+            elements=[element],
+            frame_id=frame,
+            frame_owner_facts=(("Client", "lux"),),
+        )
+        self._server._wrap_abc_elements(msg)
+        self._server._scenes.handle_framed_scene(msg, owner_fd=1, hub=_HUB)
+
+    def remove_scene(self, frame: str) -> None:
+        """Remove ``frame``'s scene as the Hub does: an empty push for its id."""
+        msg = SceneMessage(
+            id=f"scene-{frame}",
+            elements=[],
+            frame_id=frame,
+            frame_owner_facts=(("Client", "lux"),),
+        )
+        self._server._scenes.handle_framed_scene(msg, owner_fd=1, hub=_HUB)
+
+    # -- time and input ------------------------------------------------------
+
+    def frames(self, count: int = 1) -> None:
+        """Run ``count`` full render passes."""
+        for _ in range(count):
+            imgui.get_io().delta_time = 1 / 60
+            imgui.new_frame()
+            self._server._render_scene()
+            imgui.render()
+
+    def begin_dismiss(self, element_id: str) -> None:
+        """Click ``element_id``'s title-bar ✕ and stop on the frame ImGui closes it.
+
+        The popup is gone from ImGui's stack when this returns, but no later
+        frame has yet run, so nothing has had a chance to notice.
+        """
+        window = self._window(element_id)
+        io = imgui.get_io()
+        io.add_mouse_pos_event(window.pos.x + window.size.x - 14, window.pos.y + 10)
+        self.frames(2)
+        io.add_mouse_button_event(0, True)
+        self.frames(2)
+        io.add_mouse_button_event(0, False)
+        self.frames(1)
+
+    def click_close_button(self, element_id: str) -> None:
+        """Dismiss ``element_id`` with its ✕ and let two more frames pass."""
+        self.begin_dismiss(element_id)
+        self.frames(2)
+
+    def press_escape(self) -> None:
+        """Press and release Escape."""
+        io = imgui.get_io()
+        io.add_key_event(imgui.Key.escape, True)
+        self.frames(1)
+        io.add_key_event(imgui.Key.escape, False)
+        self.frames(2)
+
+    # -- what the test can see -----------------------------------------------
+
+    def _window(self, element_id: str) -> imgui.internal.Window:
+        # ImGui keeps the name a window was created with; ``###id`` is its identity.
+        suffix = f"###{element_id}"
+        return next(
+            w for w in imgui.get_current_context().windows if w.name.endswith(suffix)
+        )
+
+    def painted(self, element_id: str) -> bool:
+        """Whether ``element_id``'s popup was drawn in the last frame."""
+        suffix = f"###{element_id}"
+        return any(
+            w.name.endswith(suffix) and w.was_active
+            for w in imgui.get_current_context().windows
+        )
+
+    def widget_keys(self) -> set[str]:
+        """Every widget-state key the replica holds, across scenes."""
+        snapshots = self._server._scenes.all_widget_snapshots()
+        return {key for snapshot in snapshots.values() for key in snapshot}
+
+    @property
+    def closes(self) -> list[str]:
+        """Element ids whose close reached the Hub, in order."""
+        return list(self._closes)
+
+    @property
+    def stack_depth(self) -> int:
+        """How many popups ImGui holds open."""
+        return len(imgui.get_current_context().open_popup_stack)

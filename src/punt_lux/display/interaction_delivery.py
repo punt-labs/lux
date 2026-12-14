@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
     from punt_lux.display.client_sender import ClientSender
     from punt_lux.display.evictions import Evictions
-    from punt_lux.display.replica import SceneReplica
+    from punt_lux.display.replica import PopupLedger, SceneReplica
     from punt_lux.display.socket_server import SocketListener
     from punt_lux.wire.model import RemoteEventHandlerInvocation
 
@@ -40,6 +40,7 @@ class InteractionDelivery:
     _socket_listener: SocketListener
     _sender: ClientSender
     _scenes: SceneReplica
+    _popups: PopupLedger
 
     def __new__(
         cls,
@@ -47,11 +48,13 @@ class InteractionDelivery:
         socket_listener: SocketListener,
         sender: ClientSender,
         scenes: SceneReplica,
+        popups: PopupLedger,
     ) -> Self:
         self = super().__new__(cls)
         self._socket_listener = socket_listener
         self._sender = sender
         self._scenes = scenes
+        self._popups = popups
         return self
 
     @trace
@@ -127,6 +130,7 @@ class InteractionDelivery:
         """
         if event.scene_id is None:
             return
+        self._popups.reopen(event.scene_id, event.element_id)
         ws = self._scenes.widget_state_for(event.scene_id)
         if ws is None:
             return

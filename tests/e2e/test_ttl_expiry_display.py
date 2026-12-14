@@ -19,6 +19,7 @@ import time
 import pytest
 
 from punt_lux.display.replica import SceneReplica
+from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.hub import hub, hub_display, hub_lifecycle
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model import SceneMessage, TextElement
@@ -41,7 +42,7 @@ def test_ttl_expiry_removes_the_frame_from_the_display_tier() -> None:
     conn = ConnectionId("ttl-e2e-conn")
     scene = SceneId(_SCENE)
     leaf = TextElement(id="t", content="hi")
-    display = SceneReplica(on_scene_replaced=lambda _stale: None)
+    display = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _stale: None)
     try:
         # Hub tier: show the framed scene with a short TTL — real install + arm.
         hub_display.show_scene(

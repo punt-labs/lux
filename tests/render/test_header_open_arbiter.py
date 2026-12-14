@@ -21,6 +21,7 @@ from punt_lux.display.renderers.imgui.collapsing_header import (
     ImGuiCollapsingHeaderRenderer,
 )
 from punt_lux.display.renderers.imgui.header_open_arbiter import HeaderOpenArbiter
+from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.agent_factory import agent_element_factory
 from punt_lux.wire.model.elements.collapsing_header import CollapsingHeaderElement
@@ -256,6 +257,7 @@ class _HeaderRig:
             socket_listener=cast("Any", None),
             sender=cast("Any", None),
             scenes=cast("Any", _SceneReplicaDouble(self._state)),
+            popups=PopupLedger(),
         ).compensate_evicted(Evictions.of([lost], ()))
 
     def repush(self, *, open: bool) -> None:

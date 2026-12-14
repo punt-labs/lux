@@ -8,6 +8,7 @@ from typing import Self
 import pytest
 
 from punt_lux.display.replica import SceneReplica
+from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.terminal.remote_phase import RemotePhase
 from punt_lux.display.terminal.remote_pool import RemotePool
 from punt_lux.wire.model import Element, GroupElement, SceneMessage, TextElement
@@ -53,7 +54,11 @@ def held() -> Held:
 
 @pytest.fixture
 def replica(held: Held) -> SceneReplica:
-    return SceneReplica(on_scene_replaced=lambda _ids: None, on_terminals_held=held)
+    return SceneReplica(
+        popups=PopupLedger(),
+        on_scene_replaced=lambda _ids: None,
+        on_terminals_held=held,
+    )
 
 
 def test_empty_push_releases(replica: SceneReplica, held: Held) -> None:
@@ -101,7 +106,9 @@ def test_cache_leak_trace_name_reuse_gets_fresh_replica() -> None:
     """Model trace: shell exits, scene cleared, same name returns for a new shell."""
     pool = RemotePool(Path("/nonexistent/luxd-pty.sock"))
     replica = SceneReplica(
-        on_scene_replaced=lambda _ids: None, on_terminals_held=pool.retain_only
+        popups=PopupLedger(),
+        on_scene_replaced=lambda _ids: None,
+        on_terminals_held=pool.retain_only,
     )
     replica.handle_framed_scene(_scene("terminal-n", "n"), 1)  # ReplicaAttach
     dead = pool.get("n", "")
@@ -121,7 +128,11 @@ def test_moving_a_scene_to_another_frame_keeps_its_session() -> None:
     def record(names: frozenset[str]) -> None:
         reports.append(names)
 
-    moving = SceneReplica(on_scene_replaced=lambda _ids: None, on_terminals_held=record)
+    moving = SceneReplica(
+        popups=PopupLedger(),
+        on_scene_replaced=lambda _ids: None,
+        on_terminals_held=record,
+    )
     moving.handle_framed_scene(_scene("s1", "t1"), 1)
     reports.clear()
     moved = SceneMessage(

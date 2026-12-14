@@ -1,0 +1,132 @@
+"""PopupArbiter — the one place that opens modal popups and notices dismissals.
+
+ImGui keeps one open popup per stack level, and opening another at that level
+closes the first. A popup that vanishes from the stack therefore means one of
+two things the renderer cannot tell apart from inside its own ``begin``: the user
+dismissed it, or the arbiter itself displaced it. The arbiter removes the
+guess. Every ``open_popup`` goes through :meth:`admit`, which marks each popup
+it displaces as waiting at that moment; :meth:`begin_frame` then treats a shown
+popup that has left the stack, with no other popup in its place, as dismissed.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Self, final
+
+from imgui_bundle import imgui
+
+from punt_lux.display.replica.popup_ledger import PopupLedger, PopupState
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
+from punt_lux.wire.model.identity import HubId
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from punt_lux.display.replica.popup_ledger import PopupSlot
+
+__all__ = ["PopupArbiter"]
+
+
+@final
+class PopupArbiter:
+    """Open popups, wait the displaced ones, and report each dismissal once."""
+
+    _ledger: PopupLedger
+    _scene: HubScopedKey
+    _frame: int
+    __slots__ = ("_frame", "_ledger", "_scene")
+
+    def __new__(cls, ledger: PopupLedger) -> Self:
+        self = super().__new__(cls)
+        self._ledger = ledger
+        self._scene = HubScopedKey(HubId.stub(), "")
+        self._frame = 0
+        return self
+
+    def enter_scene(self, scene: HubScopedKey) -> None:
+        """Scope the popups admitted from now on to ``scene``."""
+        self._scene = scene
+
+    def begin_frame(self) -> None:
+        """Report what the user dismissed since the last frame, before any element."""
+        self._frame += 1
+        self._sweep()
+
+    def _sweep(self) -> None:
+        """Report the popup the user dismissed and wait the ones that left with it.
+
+        The lowest shown popup that left the stack with nothing at its level was
+        dismissed. Anything above it left with it, and a popup replaced by
+        another popup, or one nobody rendered lately, is only waiting.
+        """
+        stack = [p.popup_id for p in imgui.get_current_context().open_popup_stack]
+        is_lowest_gone = True
+        for slot in self._ledger.shown():
+            if self._is_in_stack(slot, stack):
+                continue
+            is_dismissed = (
+                is_lowest_gone
+                and len(stack) <= slot.level
+                and slot.seen >= self._frame - 1
+            )
+            if is_dismissed:
+                slot.close()
+            else:
+                slot.wait()
+            is_lowest_gone = False
+
+    def admit(
+        self,
+        element_id: str,
+        popup_name: str,
+        *,
+        is_shown: bool,
+        report: Callable[[], None],
+    ) -> bool:
+        """Open ``element_id``'s popup if it may be open now; return whether it is.
+
+        Args:
+            element_id: The popup element's id within the current scene.
+            popup_name: The ImGui popup name, pinned to the element id by ``###``.
+            is_shown: Whether the element is open; a closed one has no slot.
+            report: Tells the Hub the user dismissed the element.
+        """
+        slot = self._ledger.slot(self._scene, element_id)
+        if slot.state is PopupState.CLOSING:
+            # Only retirement ends a close in flight: the Display's own copy of a
+            # dialog turns invisible the moment it reports, before the Hub answers.
+            return False
+        if not is_shown:
+            self._ledger.forget(self._scene, element_id)
+            return False
+        if slot.state is PopupState.SHOWN:
+            slot.refresh(self._frame, report)
+            return True
+        # A dismissal earlier in this frame must be seen before it reads as a
+        # displacement by the popup about to open.
+        self._sweep()
+        level = len(imgui.get_current_context().begin_popup_stack)
+        if slot.state is PopupState.WAIT and self._level_is_held(level):
+            return False
+        imgui.open_popup(popup_name)
+        self._ledger.displace(level, slot)
+        slot.show(level, imgui.get_id(popup_name), self._frame, report)
+        return True
+
+    @staticmethod
+    def close_on_escape() -> None:
+        """Close the focused popup when Escape is pressed.
+
+        Real ImGui does not close a modal on Escape. The close is seen as any
+        other dismissal at the next frame start.
+        """
+        if imgui.is_window_focused() and imgui.is_key_pressed(imgui.Key.escape):
+            imgui.close_current_popup()
+
+    @staticmethod
+    def _level_is_held(level: int) -> bool:
+        return len(imgui.get_current_context().open_popup_stack) > level
+
+    @staticmethod
+    def _is_in_stack(slot: PopupSlot, stack: list[int]) -> bool:
+        return len(stack) > slot.level and stack[slot.level] == slot.popup_id

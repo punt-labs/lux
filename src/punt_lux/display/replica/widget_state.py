@@ -14,13 +14,6 @@ type WireScalar = str | float | bool | tuple[str, ...] | tuple[float, ...]
 class WidgetState:
     """Key-value store for interactive widget state across ImGui frames."""
 
-    # A modal/dialog's open/dismiss latch, shared by every producer and by
-    # ``discard_for``. The open latch is kept across a re-push; the dismiss
-    # latch is not (``reset_dismissals``): it bridges only the gap until the
-    # Hub's answer to the dismiss arrives.
-    OPEN_SUFFIX: ClassVar[str] = "__open"
-    DISMISS_SUFFIX: ClassVar[str] = "__dismissed"
-
     # Per-render-session slots, reset on a re-push. Honoured = the tab/header
     # state last force-selected (echo); pending = the change outstanding.
     HONOURED_SUFFIX: ClassVar[str] = ":active_honoured"
@@ -57,8 +50,6 @@ class WidgetState:
     # True only for the width of one in-flight click -- excluded from
     # ``observable_snapshot``.
     _GESTURE_SUFFIXES: ClassVar[tuple[str, ...]] = (
-        OPEN_SUFFIX,
-        DISMISS_SUFFIX,
         PENDING_SUFFIX,
         HEADER_OPEN_PENDING_SUFFIX,
         CONTINUOUS_EDIT_BUFFER_SUFFIX,
@@ -119,9 +110,8 @@ class WidgetState:
         """Discard a removed element's key and every per-element slot beside it."""
         if not element_id:
             return
-        self.discard(element_id)
-        for suffix in self._ALL_SUFFIXES:
-            self.discard(f"{element_id}{suffix}")
+        for suffix in ("", *self._ALL_SUFFIXES):
+            self._state.pop(f"{element_id}{suffix}", None)
 
     def reset_session_slots(self) -> None:
         """Discard every per-render-session slot; durable user state survives."""
@@ -129,19 +119,6 @@ class WidgetState:
             key: value
             for key, value in self._state.items()
             if not key.endswith(self._SESSION_SUFFIXES)
-        }
-
-    def reset_dismissals(self) -> None:
-        """Discard every dismiss latch: the Hub's push supersedes a user dismiss.
-
-        A modal or dialog the user closed stays shut only until the Hub answers
-        the close. A scene that arrives afterwards and still holds the element
-        shows a new modal under the old id, which must open.
-        """
-        self._state = {
-            key: value
-            for key, value in self._state.items()
-            if not key.endswith(self.DISMISS_SUFFIX)
         }
 
     def clear(self) -> None:

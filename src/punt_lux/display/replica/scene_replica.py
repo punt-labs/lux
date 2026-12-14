@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from punt_lux.display.replica._wiring import (
     Frame,
@@ -19,6 +19,9 @@ from punt_lux.display.replica.element_walk import SceneTreeWalk
 from punt_lux.display.replica.owner_facts_cache import OwnerFactsStore
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.identity import HubId, HubScopedKey
+
+if TYPE_CHECKING:
+    from punt_lux.display.replica.popup_ledger import PopupLedger
 
 __all__ = ["OnSceneReplacedFn", "SceneReplica"]
 
@@ -50,11 +53,12 @@ class SceneReplica:
         cls,
         *,
         on_scene_replaced: OnSceneReplacedFn,
+        popups: PopupLedger,
         on_terminals_held: _OnTerminalsHeldFn = lambda _names: None,
     ) -> Self:
         self = super().__new__(cls)
         self._book = FrameBook()
-        self._widget_state = WidgetStateStore()
+        self._widget_state = WidgetStateStore(popups)
         self._stale = StaleIds(self._book, on_scene_replaced)
         self._owner_facts = OwnerFactsStore()
         self._departure = SceneDeparture(self._book, self._owner_facts, self)

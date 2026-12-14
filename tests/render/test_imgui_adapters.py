@@ -8,7 +8,7 @@ tested here; the live interaction loops are the leader-run e2e.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
 from punt_lux.display.geometry_capture import GeometryCapture
@@ -27,9 +27,11 @@ from punt_lux.display.renderers.imgui.dialog import ImGuiDialogRenderer
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.group import ImGuiGroupRenderer
 from punt_lux.display.renderers.imgui.modal import ImGuiModalRenderer
+from punt_lux.display.renderers.imgui.popup_arbiter import PopupArbiter
 from punt_lux.display.renderers.imgui.tab_bar import ImGuiTabBarRenderer
 from punt_lux.display.renderers.imgui.text import ImGuiTextRenderer
 from punt_lux.display.renderers.imgui.window import ImGuiWindowRenderer
+from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.display.texture_cache import TextureCache
 from punt_lux.wire.model.elements.abc_kind_table import DEFAULT_ABC_REGISTRY
@@ -52,13 +54,25 @@ def _no_emit(_msg: object) -> None:
     """No-op Display-tier emit."""
 
 
-def _factory(widget_state: WidgetState | None = None) -> ImGuiRendererFactory:
-    ws = widget_state or WidgetState()
-    return ImGuiRendererFactory(
-        widget_state=ws,
+def _admitting_arbiter() -> PopupArbiter:
+    """Return an arbiter that admits every popup, so no ImGui frame is needed."""
+    arbiter = MagicMock(spec=PopupArbiter)
+    arbiter.admit.return_value = True
+    return arbiter
+
+
+def _factory(
+    widget_state: WidgetState | None = None, popups: PopupArbiter | None = None
+) -> ImGuiRendererFactory:
+    factory = ImGuiRendererFactory(
+        widget_state=widget_state or WidgetState(),
+        popups=PopupLedger(),
         texture_cache=TextureCache(),
         emit=_no_emit,
     )
+    if popups is not None:
+        factory._popups = popups
+    return factory
 
 
 # -- factory dispatch ------------------------------------------------------
@@ -194,80 +208,9 @@ def test_tab_bar_adapter_paints_no_tooltip_no_whole_bar_item() -> None:
 
 
 # -- dialog renderer (GL-free surface) -------------------------------------
-
-
-def test_dialog_renderer_latch_keys_derive_from_element_id() -> None:
-    factory = _factory()
-    renderer = ImGuiDialogRenderer(DialogElement(id="dlg", title="?"), factory)
-    assert renderer._open_key == "dlg__open"
-    assert renderer._dismiss_key == "dlg__dismissed"
-
-
-def test_dialog_begin_returns_false_and_clears_latches_when_hidden() -> None:
-    ws = WidgetState()
-    factory = _factory(ws)
-    dialog = DialogElement(id="dlg", title="?")
-    dialog.model.close()  # model no longer visible
-    ws.set("dlg__open", 1)
-    ws.set("dlg__dismissed", 1)
-
-    renderer = ImGuiDialogRenderer(dialog, factory)
-    # Hidden model: begin short-circuits to False without touching ImGui.
-    assert renderer.begin() is False
-    assert renderer._was_open is False
-    assert ws.get("dlg__open") == 0
-    assert ws.get("dlg__dismissed") == 0
-
-
-def test_dialog_external_close_fires_model_close_cascade() -> None:
-    ws = WidgetState()
-    factory = _factory(ws)
-    dialog = DialogElement(id="dlg", title="?")
-    removed: list[str] = []
-    dialog.add_observer(removed.append)
-
-    renderer = ImGuiDialogRenderer(dialog, factory)
-    renderer._handle_external_close()
-
-    # Escape/outside close dismisses the model and fires the mark_removed cascade.
-    assert dialog.visible is False
-    assert dialog.removed is True
-    assert removed == ["removed"]
-    assert ws.get("dlg__open") == 0
-    assert ws.get("dlg__dismissed") == 1
-
-
-def test_dialog_end_fires_external_close_when_was_open_and_not_opened() -> None:
-    # was_open=True this-frame-not-opened == Escape/outside close → dismiss.
-    ws = WidgetState()
-    dialog = DialogElement(id="dlg", title="?")
-    removed: list[str] = []
-    dialog.add_observer(removed.append)
-
-    renderer = ImGuiDialogRenderer(dialog, _factory(ws))
-    renderer._was_open = True
-    renderer.end(opened=False)  # opened=False → no end_popup, GL-free
-
-    assert dialog.visible is False
-    assert dialog.removed is True
-    assert removed == ["removed"]
-    assert ws.get("dlg__dismissed") == 1
-
-
-def test_dialog_end_does_not_dismiss_a_never_opened_dialog() -> None:
-    # Regression guard: was_open=False must NOT spuriously dismiss the model.
-    ws = WidgetState()
-    dialog = DialogElement(id="dlg", title="?")
-    removed: list[str] = []
-    dialog.add_observer(removed.append)
-
-    renderer = ImGuiDialogRenderer(dialog, _factory(ws))
-    renderer._was_open = False
-    renderer.end(opened=False)
-
-    assert dialog.visible is True
-    assert dialog.removed is False
-    assert removed == []
+#
+# Open, dismiss, Escape and displacement run through real ImGui in
+# tests/display/test_popup_lifecycle_real_imgui.py.
 
 
 def test_dialog_popup_id_pins_identity_with_triple_hash(
@@ -281,11 +224,13 @@ def test_dialog_popup_id_pins_identity_with_triple_hash(
     label was part of the identity and a rename read as an external close.
     """
     imgui = install_imgui_metrics(monkeypatch)
+    popups = _admitting_arbiter()
     dialog = DialogElement(id="dlg", title="Confirm")
 
-    ImGuiDialogRenderer(dialog, _factory()).begin()
+    ImGuiDialogRenderer(dialog, _factory(popups=popups)).begin()
 
-    imgui.open_popup.assert_called_once_with("Confirm###dlg")
+    admit = cast("MagicMock", popups.admit)
+    assert admit.call_args.args == ("dlg", "Confirm###dlg")
     imgui.begin_popup_modal.assert_called_once_with("Confirm###dlg", True)
 
 
@@ -340,7 +285,8 @@ def test_modal_adapter_records_after_children_before_end(
     monkeypatch.setattr("punt_lux.display.renderers.imgui.modal.imgui", imgui)
     _spy_record(monkeypatch, order)
     renderer = ImGuiModalRenderer(
-        ModalElement(id="m", title="C", open=True), _factory()
+        ModalElement(id="m", title="C", open=True),
+        _factory(popups=_admitting_arbiter()),
     )
 
     opened = renderer.begin()
@@ -359,7 +305,9 @@ def test_dialog_adapter_records_after_children_before_end(
     imgui.begin_popup_modal.return_value = (True, True)
     imgui.end_popup.side_effect = lambda: order.append("end")
     _spy_record(monkeypatch, order)
-    renderer = ImGuiDialogRenderer(DialogElement(id="d", title="C"), _factory())
+    renderer = ImGuiDialogRenderer(
+        DialogElement(id="d", title="C"), _factory(popups=_admitting_arbiter())
+    )
 
     opened = renderer.begin()
     renderer.paint()

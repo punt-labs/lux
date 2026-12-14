@@ -15,6 +15,7 @@ from punt_lux.display.interaction_delivery import InteractionDelivery
 from punt_lux.display.menus import MenuModel
 from punt_lux.display.menus.inventory import MenuInventory
 from punt_lux.display.replica.frame_visibility import FrameVisibility
+from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.wire.model.identity import HubId
 from tests.menu_doubles import (
     SEPARATOR,
@@ -467,6 +468,7 @@ class TestMenuClickRoutesToItsOwningHub:
             socket_listener=socket_listener,
             sender=socket_listener.sender,
             scenes=scenes,
+            popups=PopupLedger(),
         )
 
         delivery.deliver([event_for_a])

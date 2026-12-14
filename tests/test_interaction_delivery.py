@@ -15,7 +15,10 @@ from punt_lux.display.evictions import Evictions
 from punt_lux.display.interaction_delivery import InteractionDelivery
 from punt_lux.display.pending_interactions import PendingInteractions
 from punt_lux.display.replica import WidgetState
+from punt_lux.display.replica.popup_ledger import PopupLedger, PopupState
 from punt_lux.wire.model import RemoteEventHandlerInvocation
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
+from punt_lux.wire.model.identity import HubId
 
 
 def _build(
@@ -25,6 +28,7 @@ def _build(
     hub_fds: dict[str, int] | None = None,
     send_results: dict[object, bool] | None = None,
     widget_state: WidgetState | None = None,
+    popups: PopupLedger | None = None,
 ) -> tuple[InteractionDelivery, MagicMock]:
     socket_listener = MagicMock()
     socket_listener.fd_to_client = fd_to_client or {}
@@ -42,6 +46,7 @@ def _build(
         socket_listener=socket_listener,
         sender=socket_listener.sender,
         scenes=scenes,
+        popups=popups or PopupLedger(),
     )
     return delivery, socket_listener
 
@@ -311,16 +316,17 @@ class TestCompensateEvicted:
     value.
     """
 
-    def test_evicted_modal_close_clears_latches(self) -> None:
-        ws = WidgetState()
-        ws.set(f"m{WidgetState.OPEN_SUFFIX}", 1)
-        ws.set(f"m{WidgetState.DISMISS_SUFFIX}", 1)
-        delivery, _ = _build(widget_state=ws)
+    def test_evicted_modal_close_reopens_the_popup(self) -> None:
+        # A close that never reached the Hub leaves the Hub's modal open, so the
+        # popup the user dismissed waits to open again.
+        popups = PopupLedger()
+        slot = popups.slot(HubScopedKey(HubId("hub.example.com", 1), "s1"), "m")
+        slot.close()
+        delivery, _ = _build(popups=popups)
 
         delivery.compensate_evicted(_lost(_evicted("modal_closed", "m")))
 
-        assert ws.get(f"m{WidgetState.OPEN_SUFFIX}") is None
-        assert ws.get(f"m{WidgetState.DISMISS_SUFFIX}") is None
+        assert slot.state is PopupState.WAIT
 
     def test_evicted_row_selection_clears_pending_slot(self) -> None:
         # An evicted row_selection_changed leaves the optimistic pending selection
@@ -392,19 +398,20 @@ class TestCompensateEvicted:
         assert ws.get(f"i{WidgetState.CONTINUOUS_EDIT_BUFFER_SUFFIX}") == "still typing"
         assert ws.get(f"i{WidgetState.CONTINUOUS_EDIT_EDITING_SUFFIX}") is True
 
-    def test_a_button_click_latches_nothing_and_clears_nothing(self) -> None:
+    def test_a_lost_click_leaves_another_elements_closing_popup_alone(self) -> None:
         # A click's whole effect is Hub-side, so its eviction owes the display
-        # nothing — and must not reach for a neighbouring widget's latch.
-        ws = WidgetState()
-        ws.set(f"m{WidgetState.DISMISS_SUFFIX}", 1)
-        delivery, _ = _build(widget_state=ws)
+        # nothing — and must not reach for a neighbouring popup's dismissal.
+        popups = PopupLedger()
+        slot = popups.slot(HubScopedKey(HubId("hub.example.com", 1), "s1"), "m")
+        slot.close()
+        delivery, _ = _build(popups=popups)
         click = RemoteEventHandlerInvocation(
-            element_id="m", action="click", scene_id="s1", ts=1.0
+            element_id="b", action="click", scene_id="s1", ts=1.0
         )
 
         delivery.compensate_evicted(_lost(click))
 
-        assert ws.get(f"m{WidgetState.DISMISS_SUFFIX}") == 1
+        assert slot.state is PopupState.CLOSING
 
     def test_scene_less_event_is_ignored(self) -> None:
         delivery, _ = _build(widget_state=None)

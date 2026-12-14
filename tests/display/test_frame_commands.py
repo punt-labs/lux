@@ -15,6 +15,7 @@ import pytest
 
 from punt_lux.display.frame_commands import FrameCommands
 from punt_lux.display.replica import SceneReplica
+from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.wire.model import TextElement
 from punt_lux.wire.model.messages.scene import SceneMessage
 
@@ -23,7 +24,7 @@ _FRAME = "beads-lux"
 
 def _manager_with_a_frame() -> SceneReplica:
     """A scene manager holding one frame, the way a pushed scene leaves it."""
-    scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+    scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
     scenes.handle_framed_scene(
         SceneMessage(
             id="beads-lux",

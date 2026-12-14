@@ -272,6 +272,8 @@ def test_modal_shown_again_after_a_dismiss_paints(
     assert len(closed) == 1
     assert not display.modal_is_painted
 
+    display.remove_scene("s1", "ex-modal")  # the Hub's answer to the close
+    display.frames(2)
     display.show_modal()
     display.frames(4)
 

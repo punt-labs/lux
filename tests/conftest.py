@@ -140,6 +140,7 @@ def real_imgui_factory() -> ImGuiRendererFactory:
     local so importing this conftest never requires the display extra.
     """
     from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
+    from punt_lux.display.replica.popup_ledger import PopupLedger
     from punt_lux.display.replica.widget_state import WidgetState
     from punt_lux.display.texture_cache import TextureCache
 
@@ -148,6 +149,7 @@ def real_imgui_factory() -> ImGuiRendererFactory:
 
     return ImGuiRendererFactory(
         widget_state=WidgetState(),
+        popups=PopupLedger(),
         texture_cache=TextureCache(),
         emit=_no_emit,
     )

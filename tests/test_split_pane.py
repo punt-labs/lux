@@ -29,6 +29,7 @@ from imgui_bundle import imgui
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.split_pane import ImGuiSplitPaneRenderer
 from punt_lux.display.renderers.imgui.split_ratio_store import SplitRatioStore
+from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.element_factory import JsonElementFactory
 from punt_lux.wire.model.elements.split_pane import SplitPaneElement, SplitPaneRenderer
@@ -602,6 +603,7 @@ class TestFactoryDispatch:
         # stacked group. A real factory must yield the split renderer.
         factory = ImGuiRendererFactory(
             widget_state=WidgetState(),
+            popups=PopupLedger(),
             texture_cache=cast("TextureCache", MagicMock()),
             emit=lambda _payload: None,
         )

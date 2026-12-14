@@ -8,6 +8,7 @@ as a pure state machine — no ImGui, no sockets, no RenderLoop.
 from __future__ import annotations
 
 from punt_lux.display.replica import SceneReplica, WidgetState
+from punt_lux.display.replica.popup_ledger import PopupLedger, PopupState
 from punt_lux.wire.model import (
     ButtonElement,
     SceneMessage,
@@ -15,6 +16,7 @@ from punt_lux.wire.model import (
     TableElement,
     TextElement,
 )
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
 
 _HUB_A = HubId("hub-a.invalid", 1)
@@ -60,7 +62,9 @@ def _make_scene(
     )
 
 
-def _make_manager() -> tuple[SceneReplica, list[list[str]]]:
+def _make_manager(
+    popups: PopupLedger | None = None,
+) -> tuple[SceneReplica, list[list[str]]]:
     """Create a SceneReplica with captured stale-id callbacks.
 
     Returns (manager, stale_calls) where stale_calls collects every
@@ -71,7 +75,7 @@ def _make_manager() -> tuple[SceneReplica, list[list[str]]]:
     def on_replaced(stale_ids: list[str]) -> None:
         stale_calls.append(stale_ids)
 
-    mgr = SceneReplica(on_scene_replaced=on_replaced)
+    mgr = SceneReplica(popups=popups or PopupLedger(), on_scene_replaced=on_replaced)
     return mgr, stale_calls
 
 
@@ -142,15 +146,14 @@ class TestHandleSceneReplace:
         assert "t1" in stale_calls[0]
 
     def test_replace_preserves_survivor_state_discards_stale(self) -> None:
-        """A re-push keeps survivors' state and clears the departed's latches.
+        """A re-push keeps survivors' state and clears the departed's bare key.
 
         A narrow ``update`` re-pushes the whole root; each element that left the
-        tree has its bare id key and its ``__open``/``__dismissed`` latches
-        discarded so a re-added same-id element starts fresh. The default scene
-        has ``t1`` and ``b1``; the replacement keeps ``t1`` (selection and its
-        decorated table key survive) and drops ``b1`` (bare key and open latch
-        cleared). ``b1``'s table key embeds the id at the end, so it lingers
-        until scene clear — cosmetic, never a functional break.
+        tree has its bare id key discarded so a re-added same-id element starts
+        fresh. The default scene has ``t1`` and ``b1``; the replacement keeps
+        ``t1`` (selection and its decorated table key survive) and drops ``b1``
+        (bare key cleared). ``b1``'s table key embeds the id at the end, so it
+        lingers until scene clear — cosmetic, never a functional break.
         """
         mgr, _ = _make_manager()
         mgr.handle_framed_scene(_make_scene(), owner_fd=10)
@@ -159,7 +162,6 @@ class TestHandleSceneReplace:
         ws.set("t1", "survivor")
         ws.set("__tbl_sel_t1", 3)
         ws.set("b1", "stale")
-        ws.set("b1__open", True)
         ws.set("__tbl_sel_b1", 5)
 
         replacement = _make_scene(elements=[TextElement(id="t1", content="New")])
@@ -168,31 +170,38 @@ class TestHandleSceneReplace:
         assert ws.get("t1") == "survivor"
         assert ws.get("__tbl_sel_t1") == 3
         assert ws.get("b1") is None
-        assert ws.get("b1__open") is None
         assert ws.get("__tbl_sel_b1") == 5
 
-    def test_replace_clears_a_survivors_dismiss_latch_and_keeps_its_open_latch(
-        self,
-    ) -> None:
-        """A push that still holds a dismissed element is a new modal, not the old one.
+    def test_replace_retires_a_departed_popup_and_keeps_a_surviving_one(self) -> None:
+        """A re-push drops the popup slots of elements that left, not the survivors'.
 
-        The dismiss latch only bridges the gap until the Hub answers the close; a
-        later scene carrying the same id must open, while the open latch (what the
-        popup believes about itself) survives the re-push.
+        A survivor whose close is in flight stays closing: the push that carries
+        it is not the Hub's answer to the close.
         """
-        mgr, _ = _make_manager()
+        popups = PopupLedger()
+        mgr, _ = _make_manager(popups)
         mgr.handle_framed_scene(_make_scene(), owner_fd=10)
-        ws = mgr.widget_state_for("s1")
-        assert ws is not None
-        ws.set("t1__open", 1)
-        ws.set("t1__dismissed", 1)
+        scene = HubScopedKey(HubId.stub(), "s1")
+        popups.slot(scene, "t1").close()
+        popups.slot(scene, "b1").wait()
 
         mgr.handle_framed_scene(
             _make_scene(elements=[TextElement(id="t1", content="New")]), owner_fd=10
         )
 
-        assert ws.get("t1__dismissed") is None
-        assert ws.get("t1__open") == 1
+        assert popups.slot(scene, "t1").state is PopupState.CLOSING
+        assert popups.slot(scene, "b1").state is PopupState.NONE
+
+    def test_removing_a_scene_retires_its_popups(self) -> None:
+        popups = PopupLedger()
+        mgr, _ = _make_manager(popups)
+        mgr.handle_framed_scene(_make_scene(), owner_fd=10)
+        scene = HubScopedKey(HubId.stub(), "s1")
+        popups.slot(scene, "t1").close()
+
+        mgr.dispose_frame("s1")
+
+        assert popups.slot(scene, "t1").state is PopupState.NONE
 
     def test_widget_state_for_a_scene_id_alone_finds_a_real_hubs_scene(self) -> None:
         """A queued interaction names a scene id only; the Hub is not guessed.
@@ -811,25 +820,6 @@ class TestClearAll:
 
 
 class TestWidgetStateDiscardFor:
-    def test_clears_dialog_latches_so_re_add_reopens(self) -> None:
-        """Removing a dialog id clears its latches so a re-added dialog reopens.
-
-        A dismissed dialog leaves ``{id}__dismissed`` set to open. The adapter
-        reads that latch with a closed default, so unless the discard happens a
-        re-added same-id dialog reads the stale open value and never opens.
-        """
-        ws = WidgetState()
-        ws.set("confirm", "answered")
-        ws.set("confirm__open", 1)
-        ws.set("confirm__dismissed", 1)
-
-        ws.discard_for("confirm")
-
-        assert ws.get("confirm") is None
-        assert ws.get("confirm__open") is None
-        assert ws.get("confirm__dismissed") is None
-        assert ws.get("confirm__dismissed", 0) == 0
-
     def test_discards_only_the_exact_id_key(self) -> None:
         """``discard_for`` drops the removed element's own bare-id key only."""
         ws = WidgetState()

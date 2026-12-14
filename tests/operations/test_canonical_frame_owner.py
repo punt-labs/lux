@@ -10,6 +10,7 @@ import time
 from typing import TYPE_CHECKING, Self, cast, final
 
 from punt_lux.display.replica import SceneReplica
+from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.hub.client_lifecycle import ClientLifecycle
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_clients import HubClientRegistry
@@ -348,7 +349,9 @@ class _Pipeline:
     def __new__(cls, store: HubDisplay, clients: HubClientRegistry, hub: Hub) -> Self:
         self = super().__new__(cls)
         self._store = store
-        self._replica = SceneReplica(on_scene_replaced=_ignore_stale)
+        self._replica = SceneReplica(
+            popups=PopupLedger(), on_scene_replaced=_ignore_stale
+        )
         self._repl, self._sender, _provider, _lifecycle = _replicator(
             store, clients, owner_facts=_reader(store, clients, hub)
         )
