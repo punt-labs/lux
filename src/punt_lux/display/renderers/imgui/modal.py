@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, ClassVar, Self, final
 
 from imgui_bundle import imgui
 
+from punt_lux.display.renderers.imgui.title_bar_width import TitleBarWidth
 from punt_lux.wire.model.container_interaction import ModalClosed
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 
@@ -61,9 +62,12 @@ class ImGuiModalRenderer:
         ):
             return False
 
-        # Floor the width before the popup is created (see ``_MIN_WIDTH``).
+        # Floor the width before the popup is created: the fixed floor, or the
+        # title bar's width when the title is longer (see ``_MIN_WIDTH``).
+        title_width = TitleBarWidth.measure(self._elem.title or self._elem.id)
         imgui.set_next_window_size_constraints(
-            (self._MIN_WIDTH, 0.0), (imgui.FLT_MAX, imgui.FLT_MAX)
+            (max(self._MIN_WIDTH, title_width.minimum()), 0.0),
+            (imgui.FLT_MAX, imgui.FLT_MAX),
         )
         visible, _p_open = imgui.begin_popup_modal(popup_name, True)  # noqa: FBT003
         return visible

@@ -22,6 +22,7 @@ from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.display.texture_cache import TextureCache
 from punt_lux.wire.model.container_interaction import ModalClosed
 from punt_lux.wire.model.elements.modal import ModalElement
+from tests.render.imgui_metrics_double import imgui_with_metrics
 
 if TYPE_CHECKING:
     import pytest
@@ -73,6 +74,9 @@ def _factory(popups: MagicMock) -> ImGuiRendererFactory:
 def _patch(monkeypatch: pytest.MonkeyPatch) -> _FakeImgui:
     fake = _FakeImgui()
     monkeypatch.setattr("punt_lux.display.renderers.imgui.modal.imgui", fake)
+    monkeypatch.setattr(
+        "punt_lux.display.renderers.imgui.title_bar_width.imgui", imgui_with_metrics()
+    )
 
     def record_window(_self: object, _element_id: str, _kind: str) -> None: ...
 

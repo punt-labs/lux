@@ -7331,9 +7331,9 @@
   "src/punt_lux/display/renderers/imgui/dialog.py": {
     "encapsulation_ratio": 1.0,
     "avg_params": 0.6,
-    "max_complexity": 3.0,
-    "avg_complexity": 1.8,
-    "module_size": 46.0,
+    "max_complexity": 4.0,
+    "avg_complexity": 2.0,
+    "module_size": 51.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -7468,9 +7468,9 @@
   "src/punt_lux/display/renderers/imgui/modal.py": {
     "encapsulation_ratio": 1.0,
     "avg_params": 0.6,
-    "max_complexity": 3.0,
-    "avg_complexity": 1.8,
-    "module_size": 50.0,
+    "max_complexity": 4.0,
+    "avg_complexity": 2.0,
+    "module_size": 53.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -7751,6 +7751,16 @@
     "method_ratio": 1.0,
     "module_size": 11.0,
     "public_attr_violations": 0.0
+  },
+  "src/punt_lux/display/renderers/imgui/title_bar_width.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 1.67,
+    "max_complexity": 4.0,
+    "avg_complexity": 2.0,
+    "module_size": 49.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/display/renderers/imgui/tree.py": {
     "avg_complexity": 4.33,

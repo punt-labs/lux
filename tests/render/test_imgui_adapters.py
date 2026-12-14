@@ -277,12 +277,11 @@ def test_modal_adapter_records_after_children_before_end(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     order: list[str] = []
-    imgui = MagicMock()
+    imgui = install_imgui_metrics(monkeypatch)
     imgui.begin_popup_modal.return_value = (True, True)
     imgui.is_window_focused.return_value = True
     imgui.is_key_pressed.return_value = False  # Escape inert, popup stays open
     imgui.end_popup.side_effect = lambda: order.append("end")
-    monkeypatch.setattr("punt_lux.display.renderers.imgui.modal.imgui", imgui)
     _spy_record(monkeypatch, order)
     renderer = ImGuiModalRenderer(
         ModalElement(id="m", title="C", open=True),
