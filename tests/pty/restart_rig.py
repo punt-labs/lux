@@ -40,6 +40,7 @@ SHELL_ENVIRONMENT = "LUX_TEST_SHELL"
 _SOCKET_PATH_LIMIT = 104  # sun_path on macOS; Linux allows more
 _SHIM = Path(__file__).parent / "identity_shim"
 _STARTUP_S = 30.0
+_PROBE_TIMEOUT_S = 1.0
 _LOG_TAIL_LINES = 40
 _HELPER_MODULE = "punt_lux.pty.menu_entry"
 _DAEMON_MAIN = (
@@ -56,6 +57,33 @@ def wait_until(check: Callable[[], bool], timeout: float) -> bool:
             return True
         time.sleep(0.05)
     return check()
+
+
+def accepts_connections(path: Path) -> bool:
+    """Say whether a listener at ``path`` accepts a connection within a moment.
+
+    The attempt has its own timeout: a listener with a full backlog blocks a
+    connect, and the caller's deadline is only checked between attempts.
+    """
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+        probe.settimeout(_PROBE_TIMEOUT_S)
+        try:
+            probe.connect(str(path))
+        except OSError:  # a timeout is an OSError too
+            return False
+    return True
+
+
+def port_published(path: Path) -> bool:
+    """Say whether ``path`` holds a complete port number.
+
+    The Hub creates the file before it writes the port, so existing is not enough.
+    """
+    try:
+        text = path.read_text().strip()
+    except OSError:
+        return False
+    return text.isdigit() and int(text) > 0
 
 
 def _is_alive(pid: int) -> bool:
@@ -441,8 +469,12 @@ class ProcessFamily:
         """Kill the root and everything seen; return the pids that stayed.
 
         A shell's whole process group goes, so a shell that ignores SIGHUP and
-        its children are killed too. Failures to read or signal are absorbed:
-        this runs while a test failure propagates and must not replace it.
+        its children are killed too: members of a verified leader's group are
+        signalled by design. The leader is looked up again immediately before
+        each signal; one that is no longer itself (the group or pid was reused
+        while the root was being killed) is reported, never signalled. Failures
+        to read or signal are absorbed: this runs while a test failure propagates
+        and must not replace it.
 
         Raises:
             UnsafeKillError: A target was the test run's own pid or group; every other
@@ -470,6 +502,9 @@ class ProcessFamily:
         targets = {*ours, self._root.pid}
         self._root.kill()
         for pid, seen in ours.items():
+            if not self._is_still(pid, seen):
+                unverified.add(pid)
+                continue
             for kill, target in (
                 (self._guard.kill_group, seen.pgid),
                 (self._guard.kill_process, pid),
@@ -480,6 +515,14 @@ class ProcessFamily:
         if refusal is not None:
             raise refusal
         return tuple(sorted(pid for pid in targets | unverified if _is_alive(pid)))
+
+    def _is_still(self, pid: int, seen: _Process) -> bool:
+        """Say whether ``pid`` is, right now, the process ``seen``."""
+        try:
+            now = {row.pid: row for row in _process_table()}.get(pid)
+        except (OSError, subprocess.SubprocessError):
+            return False
+        return self._is_same(now, seen)
 
     @staticmethod
     def _is_same(now: _Process | None, seen: _Process) -> bool:
@@ -534,7 +577,9 @@ class HubProcess:
 
     def wait_listening(self) -> None:
         """Block until the Hub has published its port."""
-        self._child.wait_for(self._port_file.exists, "luxd-hub publishing its port")
+        self._child.wait_for(
+            lambda: port_published(self._port_file), "luxd-hub publishing its port"
+        )
 
     def stop(self) -> None:
         """Stop the Hub, and check it ended."""
@@ -567,8 +612,16 @@ class DaemonProcess:
         self._family = ProcessFamily(self._child, ProcessGuard())
         try:
             self._child.wait_for(self._accepting, "luxd-pty accepting connections")
-        except BaseException:
-            self._child.kill()
+        except BaseException as failure:
+            # The family, not only the root: a helper that started must not
+            # outlive the daemon that never came up.
+            try:
+                survivors = self._family.reap()
+            except (AssertionError, OSError, subprocess.SubprocessError) as error:
+                failure.add_note(f"reaping the daemon failed: {error!r}")
+            else:
+                if survivors:
+                    failure.add_note(f"processes outlived the daemon: {survivors}")
             raise
         return self
 
@@ -578,12 +631,7 @@ class DaemonProcess:
         A killed daemon leaves its socket file behind, so the file's existence
         says nothing about the new instance.
         """
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
-            try:
-                probe.connect(str(self._sandbox.daemon_socket))
-            except OSError:
-                return False
-        return True
+        return accepts_connections(self._sandbox.daemon_socket)
 
     def open_terminal(self) -> str:
         """Start a shell that reads no startup file; return its session id.

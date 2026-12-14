@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import signal
+import socket
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Self, final
 
@@ -16,12 +18,15 @@ import pytest
 from tests.pty import restart_rig
 from tests.pty.restart_rig import (
     ChildProcess,
+    DaemonProcess,
     ProcessFamily,
     ProcessGuard,
     ReapReport,
     Sandbox,
     UnsafeKillError,
     _is_alive,
+    accepts_connections,
+    port_published,
     reap_all,
     wait_until,
 )
@@ -65,6 +70,19 @@ def _reap_for_real(parent: ChildProcess) -> None:
     family.reap()
 
 
+def _started(child: ChildProcess, check: Callable[[], bool], what: str) -> None:
+    """Wait for ``check``; a child that never gets there is reaped before the failure.
+
+    A test's helper process is started before the test owns it; if the wait
+    fails, nothing else will clean it up.
+    """
+    try:
+        child.wait_for(check, what)
+    except BaseException:
+        _reap_for_real(child)
+        raise
+
+
 def _parent_and_shell(sandbox: Sandbox) -> tuple[ChildProcess, int]:
     log = sandbox.log_for("parent")
     parent = ChildProcess("parent", [sys.executable, "-c", _PARENT], {}, log)
@@ -72,7 +90,7 @@ def _parent_and_shell(sandbox: Sandbox) -> tuple[ChildProcess, int]:
     def _printed() -> bool:
         return bool(log.read_text().strip())
 
-    parent.wait_for(_printed, "the parent printing its shell's pid")
+    _started(parent, _printed, "the parent printing its shell's pid")
     return parent, int(log.read_text().split()[0])
 
 
@@ -205,7 +223,7 @@ def test_a_clean_stop_fails_when_sigterm_does_not_end_the_process(
         {},
         sandbox.log_for("stubborn"),
     )
-    stubborn.wait_for(ready.exists, "the process ignoring SIGTERM")
+    _started(stubborn, ready.exists, "the process ignoring SIGTERM")
 
     with pytest.raises(AssertionError, match="SIGTERM did not end it"):
         stubborn.stop_cleanly(timeout=0.5)
@@ -221,7 +239,7 @@ def test_a_process_that_exits_on_sigterm_stops_cleanly(sandbox: Sandbox) -> None
         {},
         sandbox.log_for("handled"),
     )
-    handled.wait_for(ready.exists, "the process handling SIGTERM")
+    _started(handled, ready.exists, "the process handling SIGTERM")
 
     handled.stop_cleanly(timeout=10)
 
@@ -239,7 +257,7 @@ def test_a_process_that_exits_nonzero_on_sigterm_has_not_stopped_cleanly(
         {},
         sandbox.log_for("failing"),
     )
-    failing.wait_for(ready.exists, "the process handling SIGTERM")
+    _started(failing, ready.exists, "the process handling SIGTERM")
 
     with pytest.raises(AssertionError, match="did not end it cleanly"):
         failing.stop_cleanly(timeout=10)
@@ -260,7 +278,7 @@ def test_a_process_killed_by_sigterm_itself_has_not_stopped_cleanly(
         {},
         sandbox.log_for("default"),
     )
-    default.wait_for(ready.exists, "the process with the default SIGTERM action")
+    _started(default, ready.exists, "the process with the default SIGTERM action")
 
     with pytest.raises(AssertionError, match="did not end it cleanly"):
         default.stop_cleanly(timeout=10)
@@ -336,7 +354,7 @@ _TWO_SHELLS = (
 def test_a_refused_target_does_not_spare_the_ones_after_it(sandbox: Sandbox) -> None:
     log = sandbox.log_for("two-shells")
     parent = ChildProcess("two-shells", [sys.executable, "-c", _TWO_SHELLS], {}, log)
-    parent.wait_for(lambda: bool(log.read_text().strip()), "the shells' pids")
+    _started(parent, lambda: bool(log.read_text().strip()), "the shells' pids")
     spared, victim = (int(word) for word in log.read_text().split()[:2])
     family = ProcessFamily(parent, _Refusing(spared))
     family.note()
@@ -367,7 +385,8 @@ def test_an_unreadable_process_table_reports_what_it_could_not_kill(
         assert survivors == (shell,)
     finally:
         monkeypatch.undo()
-        _reap_for_real(parent)
+        family.reap()  # the same family, ps working again: it still knows the shell
+    assert wait_until(lambda: not _is_alive(shell), 10.0), "the shell was left running"
 
 
 def test_a_failed_ps_does_not_make_a_running_process_dead(
@@ -545,3 +564,110 @@ def test_a_stopped_pid_is_frozen_not_killed(sandbox: Sandbox) -> None:
     finally:
         ProcessGuard().kill_process(shell)
         _reap_for_real(parent)
+
+
+def test_a_leader_that_is_no_longer_itself_at_the_signal_is_reported_not_killed(
+    sandbox: Sandbox, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    parent, shell = _parent_and_shell(sandbox)
+    family = ProcessFamily(parent, ProcessGuard())
+    family.note()
+    real_table = restart_rig._process_table
+    calls: list[int] = []
+
+    def _reused_after_the_snapshot() -> list[restart_rig._Process]:
+        calls.append(1)
+        rows = real_table()
+        if len(calls) <= 2:  # note, then the snapshot reap verifies against
+            return rows
+        return [
+            row._replace(started="reused") if row.pid == shell else row for row in rows
+        ]
+
+    monkeypatch.setattr(restart_rig, "_process_table", _reused_after_the_snapshot)
+    try:
+        survivors = family.reap()
+
+        assert survivors == (shell,)
+        assert _is_alive(shell), "a leader that changed under reap was signalled"
+    finally:
+        monkeypatch.undo()
+        ProcessGuard().kill_process(shell)
+        _reap_for_real(parent)
+
+
+def test_a_daemon_that_never_accepts_is_reaped_as_a_family(
+    sandbox: Sandbox, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reaped: list[ProcessFamily] = []
+    real_reap = ProcessFamily.reap
+
+    def _recording_reap(self: ProcessFamily) -> tuple[int, ...]:
+        reaped.append(self)
+        return real_reap(self)
+
+    monkeypatch.setattr(ProcessFamily, "reap", _recording_reap)
+
+    def _never(_daemon: DaemonProcess) -> bool:
+        return False
+
+    monkeypatch.setattr(DaemonProcess, "_accepting", _never)
+    monkeypatch.setattr(restart_rig, "_STARTUP_S", 3.0)
+
+    with pytest.raises(AssertionError, match="did not happen"):
+        DaemonProcess(sandbox, hostname=None, label="never")
+
+    assert len(reaped) == 1, "the failed start killed the root but not the family"
+
+
+def test_a_listener_that_never_accepts_does_not_block_the_probe(
+    sandbox: Sandbox,
+) -> None:
+    path = sandbox.home / "full.sock"
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    clients: list[socket.socket] = []
+    try:
+        listener.bind(str(path))
+        listener.listen(0)
+        for _ in range(4):  # fill the backlog; none of these is accepted
+            client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            client.setblocking(False)
+            clients.append(client)
+            with contextlib.suppress(OSError):
+                client.connect(str(path))
+        started = time.monotonic()
+
+        accepts_connections(path)
+
+        assert time.monotonic() - started < 10.0
+    finally:
+        for client in clients:
+            client.close()
+        listener.close()
+
+
+def test_a_listener_that_accepts_is_reported_as_accepting(sandbox: Sandbox) -> None:
+    path = sandbox.home / "open.sock"
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
+        listener.bind(str(path))
+        listener.listen(1)
+
+        assert accepts_connections(path)
+
+
+def test_nothing_listening_is_not_accepting(sandbox: Sandbox) -> None:
+    assert not accepts_connections(sandbox.home / "nobody.sock")
+
+
+@pytest.mark.parametrize(
+    ("content", "published"),
+    [(None, False), ("", False), ("not a port", False), ("0", False), ("8431", True)],
+)
+def test_a_port_file_is_published_only_once_it_holds_a_port(
+    sandbox: Sandbox, content: str | None, published: bool
+) -> None:
+    path = sandbox.home / "hub.port"
+    if content is not None:
+        path.write_text(content)
+
+    assert port_published(path) is published

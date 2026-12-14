@@ -23,8 +23,10 @@ The Hub's grace period decides which mechanism a case proves:
 
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Callable, Iterator
+from typing import NamedTuple, Self, final
 
 import pytest
 
@@ -45,18 +47,22 @@ _SHORT_GRACE_S = 3.0
 _PRODUCTION_GRACE_S = None
 _PRODUCTION_GRACE_NOMINAL_S = 300.0
 _WINDOWS_SHOWN_S = 30.0
-# Every bound counts from the moment the old daemon was signalled, so it includes
-# starting the new daemon and opening a terminal on it.
+# Starting the replacement daemon is bounded by its own startup timeout and is not
+# part of any bound below. A watcher polls the Hub from a thread of its own and
+# records when the old windows were first all gone, so a bound measures the Hub,
+# not how long the replacement took to start.
 #
 # The helper's takedown is bounded by 0.2 s; the rest is the Hub removing the
 # frames, the REST polls and scheduling on a loaded runner. The production grace
 # is 300 s, so this bound is far below anything the grace sweep could satisfy.
 _CLEAN_STOP_CLEARS_S = 15.0
-_CLEAN_RESTART_CLEARS_S = 45.0
-# The 3 s grace, the sweep interval, a daemon start, and slack.
-_KILL_SWEPT_S = _SHORT_GRACE_S + 40.0
-# Adoption happens when the new helper connects; the grace it beats is 300 s.
-_KILL_ADOPTED_S = 40.0
+# The 3 s grace, then the sweep running (it sleeps until the next expiry), the
+# REST polls and scheduling on a loaded runner.
+_SWEEP_MARGIN_S = 7.0
+_KILL_SWEPT_S = _SHORT_GRACE_S + _SWEEP_MARGIN_S
+# Adoption happens when the new helper connects, before the replacement has
+# opened its first terminal; the grace it beats is 300 s.
+_ADOPTED_AFTER_READY_S = 10.0
 
 _OLD_HOST = "pty-old"
 _NEW_HOST = "pty-new"
@@ -136,6 +142,56 @@ def _kill_and_expect_windows_to_outlive_it(
     return _end
 
 
+class Clearing(NamedTuple):
+    """When the old windows must be gone: ``within_s`` after the kill or the restart.
+
+    ``since_ready`` measures from the moment the replacement daemon has opened its
+    first terminal; otherwise from the moment the old daemon was ended.
+    """
+
+    within_s: float
+    since_ready: bool
+
+
+@final
+class _GoneWatch:
+    """Records when none of the given windows was held by the Hub any more."""
+
+    _old: frozenset[str]
+    _stopped: threading.Event
+    _gone_at: float | None
+    _thread: threading.Thread
+    __slots__ = ("_gone_at", "_old", "_stopped", "_thread")
+
+    def __new__(cls, old: frozenset[str]) -> Self:
+        self = super().__new__(cls)
+        self._old = old
+        self._stopped = threading.Event()
+        self._gone_at = None
+        self._thread = threading.Thread(target=self._poll, daemon=True)
+        self._thread.start()
+        return self
+
+    # PY-TS-14: None is "the windows were not yet seen gone"; a time would claim it.
+    @property
+    def gone_at(self) -> float | None:
+        """The ``time.monotonic`` instant the old windows were first all gone."""
+        return self._gone_at
+
+    def stop(self) -> None:
+        """Stop polling."""
+        self._stopped.set()
+        self._thread.join(timeout=30)
+
+    def _poll(self) -> None:
+        hub = HubWindows()  # its own client: one is not shared across threads
+        while not self._stopped.is_set():
+            if self._old.isdisjoint(hub.sessions()):
+                self._gone_at = time.monotonic()
+                return
+            self._stopped.wait(0.1)
+
+
 def _two_terminals(daemon: DaemonProcess, hub: HubWindows) -> frozenset[str]:
     first, second = daemon.open_terminal(), daemon.open_terminal()
     assert first != second, f"two terminals share the session id {first}"
@@ -169,7 +225,7 @@ def _stopped_and_restarted(
     hub: HubWindows,
     identity: str,
     end_old: Callable[[DaemonProcess], None],
-    clears_within_s: float,
+    clearing: Clearing,
 ) -> None:
     """Open two windows, end the old daemon, start a new one, check the Hub."""
     old_host, new_host = _hostnames(identity)
@@ -184,17 +240,29 @@ def _stopped_and_restarted(
             assert old_hosts == {_OLD_HOST}, f"old helper declared {sorted(old_hosts)}"
         ended_at = time.monotonic()
         end_old(old)
-
-        new = DaemonProcess(sandbox, hostname=new_host, label="new")
-        daemons.append(new)
-        fresh = new.open_terminal()
-        _assert_new_helper_declared(identity, old_hosts, fresh, hub)
-        assert _holds_within(
-            lambda: hub.sessions() == {fresh}, ended_at, clears_within_s
-        ), (
-            f"{clears_within_s:.0f} s after the old daemon was signalled the Hub "
-            f"holds {sorted(hub.sessions())}, expected only {fresh}; "
-            f"the old instance had {sorted(before)}"
+        watch = _GoneWatch(before)
+        try:
+            new = DaemonProcess(sandbox, hostname=new_host, label="new")
+            daemons.append(new)
+            fresh = new.open_terminal()
+            ready_at = time.monotonic()
+            _assert_new_helper_declared(identity, old_hosts, fresh, hub)
+            assert wait_until(lambda: watch.gone_at is not None, _WINDOWS_SHOWN_S), (
+                f"the old windows {sorted(before)} were still held "
+                f"{time.monotonic() - ended_at:.0f} s after the old daemon ended"
+            )
+        finally:
+            watch.stop()
+        gone_at = watch.gone_at
+        assert gone_at is not None
+        origin = ready_at if clearing.since_ready else ended_at
+        assert gone_at - origin <= clearing.within_s, (
+            f"the old windows were gone {gone_at - origin:.1f} s after "
+            f"{'the replacement was ready' if clearing.since_ready else 'the kill'}, "
+            f"later than the allowed {clearing.within_s:.0f} s"
+        )
+        assert wait_until(lambda: hub.sessions() == {fresh}, _WINDOWS_SHOWN_S), (
+            f"the Hub holds {sorted(hub.sessions())}, expected only {fresh}"
         )
         assert fresh not in before
     except BaseException as failure:
@@ -240,7 +308,11 @@ def test_clean_stop_and_restart_leaves_only_the_new_instances_windows(
         )
 
     _stopped_and_restarted(
-        sandbox, hub, identity, _stop_and_expect_windows_gone, _CLEAN_RESTART_CLEARS_S
+        sandbox,
+        hub,
+        identity,
+        _stop_and_expect_windows_gone,
+        Clearing(_CLEAN_STOP_CLEARS_S, False),
     )
 
 
@@ -257,7 +329,7 @@ def test_killed_daemon_and_helper_leave_only_the_new_instances_windows(
         hub,
         identity,
         _kill_and_expect_windows_to_outlive_it(hub, _SHORT_GRACE_S),
-        _KILL_SWEPT_S,
+        Clearing(_KILL_SWEPT_S, since_ready=False),
     )
 
 
@@ -271,5 +343,5 @@ def test_a_new_helper_with_the_same_identity_adopts_and_removes_the_dead_windows
         hub,
         "same",
         _kill_and_expect_windows_to_outlive_it(hub, _PRODUCTION_GRACE_NOMINAL_S),
-        _KILL_ADOPTED_S,
+        Clearing(_ADOPTED_AFTER_READY_S, since_ready=True),
     )
