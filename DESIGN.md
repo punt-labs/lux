@@ -9512,6 +9512,7 @@ Six display-reading tools and `scene_dashboard` crowded the tool list.
 
 - **DES-040** - SUPERSEDED for the tool surface.
 - **DES-087** - EXCEPTION recorded for `display_info(part)`.
+
 ## DES-113: Plugin Commands and Skills Use Hyphens and Are Reached Only as `lux:<name>`
 
 **Decision.** Every file in `plugin/commands/` and every skill directory in
