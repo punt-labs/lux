@@ -118,6 +118,7 @@ class TestLevel1Serialization:
             "id": "m",
             "title": "Confirm",
             "open": True,
+            "generation": 0,
             "children": [
                 {"kind": "text", "id": "t1", "content": "Delete?"},
                 {"kind": "button", "id": "b1", "label": "Yes"},
@@ -364,6 +365,7 @@ class TestDismiss:
                 scene_id=SceneId("s"),
                 element_id=ElementId("m"),
                 owner_id=ClientId("c"),
+                generation=modal.generation,
             )
         )
         assert modal.open is False
@@ -381,6 +383,7 @@ class TestDismiss:
                 scene_id=SceneId("s"),
                 element_id=ElementId("m"),
                 owner_id=ClientId("c"),
+                generation=modal.generation,
             )
         )
         assert seen == ["removed"]
@@ -398,12 +401,13 @@ class TestDismiss:
                 scene_id=SceneId("s"),
                 element_id=ElementId("m"),
                 owner_id=ClientId("c"),
+                generation=modal.generation,
             )
         )
         assert len(sent) == 1
         assert sent[0].event_kind == "modal_closed"
         assert sent[0].element_id == "m"
-        assert sent[0].value is None
+        assert sent[0].value == modal.generation
         # The display replica did not dismiss locally — the Hub owns removal.
         assert modal.open is True
         assert modal.removed is False

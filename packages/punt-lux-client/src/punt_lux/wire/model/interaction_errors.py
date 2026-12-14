@@ -67,6 +67,14 @@ class WrongKindError(InteractionError):
         """Return the error for ``got`` fired at an element that wants ``expected``."""
         return cls(scene_id, element_id, expected, got)
 
+    @classmethod
+    def require_match(
+        cls, scene_id: SceneId, element_id: ElementId, expected: str, got: str
+    ) -> None:
+        """Raise unless ``got`` is ``expected``: the invocation names another thing."""
+        if got != expected:
+            raise cls.of(scene_id, element_id, expected, got)
+
     @property
     def scene_id(self) -> SceneId:
         """The scene of the element."""

@@ -983,9 +983,9 @@ class Scenario:
     def modal_dismiss_progress(cls) -> Self:
         """A modal whose user-close removes it from the Hub, beside a survivor leaf.
 
-        The injected interaction is the modal's own ``modal_closed`` (value
-        ``None``) — a plain modal has no child button, so the modal itself is
-        the target. On the Hub the built-in dismiss handler runs
+        The injected interaction is the modal's own ``modal_closed`` (value the
+        modal's show generation) — a plain modal has no child button, so the
+        modal itself is the target. On the Hub the built-in dismiss handler runs
         ``ModalModel.close`` -> ``mark_removed``; the root-observer cascade
         drops the modal from ``HubDisplay`` and the dispatch re-push carries
         the shrunken tree, so the modal is present before the close and absent
@@ -1026,7 +1026,8 @@ class Scenario:
                 },
             ),
             target_element_id="dismiss-modal",
-            interaction=InteractionExpectation(event_kind="modal_closed", value=None),
+            # The close names the showing it closes: the first one in a fresh Hub.
+            interaction=InteractionExpectation(event_kind="modal_closed", value=1),
             publish=WirePublish.modal_close("modal_dismissed"),
             react=(
                 ReactPatch(element_id="mdl-progress", field="fraction", value=1.0),

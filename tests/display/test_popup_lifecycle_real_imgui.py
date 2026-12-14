@@ -726,6 +726,33 @@ def test_t7_a_removal_followed_by_a_show_leaves_no_state_from_before(
     assert popups.closes == ["p"]
 
 
+def test_t6_a_modal_shown_again_with_a_new_generation_replaces_the_open_one(
+    popups: RealImguiPopups,
+) -> None:
+    popups.show_modal("p", frame="f", generation=1)
+    popups.frames(4)
+    assert popups.painted("p")
+
+    popups.show_modal("p", frame="f", generation=2)  # the Hub's re-show
+    popups.frames(4)
+
+    assert popups.painted("p")
+    assert popups.closes == []
+
+
+def test_a_close_names_the_generation_the_display_was_shown(
+    popups: RealImguiPopups,
+) -> None:
+    popups.show_modal("p", frame="f", generation=1)
+    popups.frames(3)
+    popups.show_modal("p", frame="f", generation=2)
+    popups.frames(3)
+
+    popups.click_close_button("p")
+
+    assert popups.close_generations == [2]
+
+
 # -- P: producer paths ----------------------------------------------------------
 
 

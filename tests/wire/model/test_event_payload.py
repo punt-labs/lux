@@ -67,7 +67,9 @@ _EVENTS_AND_PAYLOADS: list[tuple[WireEvent, dict[str, object]]] = [
         },
     ),
     (
-        ModalClosed(scene_id=_SCENE, element_id=_ELEMENT, owner_id=_OWNER),
+        ModalClosed(
+            scene_id=_SCENE, element_id=_ELEMENT, owner_id=_OWNER, generation=2
+        ),
         {"kind": "modal_closed", "scene_id": "scene-1", "element_id": "elem-1"},
     ),
     (

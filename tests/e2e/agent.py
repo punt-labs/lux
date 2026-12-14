@@ -353,11 +353,11 @@ class SimulatedAgent:
                 anchor=anchor,
             )
         if isinstance(element, ModalElement):
-            # A dismissal carries no payload — the close itself is the event.
             return ModalClosed(
                 scene_id=SceneId("__display__"),
                 element_id=ElementId(element.id),
                 owner_id=ClientId("__display__"),
+                generation=element.generation,
             )
         msg = f"no synthetic event for element kind of {element.id!r}"
         raise TypeError(msg)

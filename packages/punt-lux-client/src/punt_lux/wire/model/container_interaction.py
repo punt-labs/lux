@@ -16,6 +16,7 @@ from typing import ClassVar, Literal, Self
 
 from punt_lux.wire.model.event_payload import EventPayload
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
+from punt_lux.wire.model.interaction_errors import WrongKindError
 from punt_lux.wire.model.wire_value import WireValue
 
 __all__ = ["HeaderToggled", "ModalClosed", "TabChanged"]
@@ -139,7 +140,9 @@ class ModalClosed:
     """A typed dismissal event for a ``modal`` — the user closed it.
 
     Unlike the other container events it carries no selection payload: a close
-    has no value beyond "it happened". The Hub fires the modal's built-in dismiss
+    names only the showing it closes (``generation``, the number the Hub stamped
+    when the modal entered its scene); the Hub drops a close of any other
+    showing. The Hub fires the modal's built-in dismiss
     handler (``model.close`` -> ``mark_removed``) so the removal cascade drops the
     modal from both tiers. Same ``init=False`` + ``__new__`` construction as the
     leaf events.
@@ -148,6 +151,7 @@ class ModalClosed:
     scene_id: SceneId
     element_id: ElementId
     owner_id: ClientId
+    generation: int
     kind: ClassVar[Literal["modal_closed"]] = "modal_closed"
 
     def __new__(
@@ -156,11 +160,13 @@ class ModalClosed:
         scene_id: SceneId,
         element_id: ElementId,
         owner_id: ClientId,
+        generation: int,
     ) -> Self:
         self = object.__new__(cls)
         object.__setattr__(self, "scene_id", scene_id)
         object.__setattr__(self, "element_id", element_id)
         object.__setattr__(self, "owner_id", owner_id)
+        object.__setattr__(self, "generation", generation)
         return self
 
     @classmethod
@@ -172,10 +178,25 @@ class ModalClosed:
         owner_id: ClientId,
         value: object,
     ) -> Self:
-        """Build the dismissal event; a close carries no payload, so ignore value."""
-        _ = value  # payload-less event; the shared WireEvent signature carries it
-        return cls(scene_id=scene_id, element_id=element_id, owner_id=owner_id)
+        """Build the dismissal event; ``value`` is the generation it closes."""
+        return cls(
+            scene_id=scene_id,
+            element_id=element_id,
+            owner_id=owner_id,
+            generation=WireValue(
+                value, scene_id=scene_id, element_id=element_id
+            ).as_int("a modal_closed payload (int generation)"),
+        )
+
+    def require_showing(self, generation: int) -> None:
+        """Raise ``WrongKindError`` unless this close names showing ``generation``."""
+        WrongKindError.require_match(
+            self.scene_id,
+            self.element_id,
+            f"a close of showing {generation}",
+            f"a close of showing {self.generation}",
+        )
 
     def to_payload(self) -> Mapping[str, object]:
-        """Return the published payload: identity alone — a close carries no data."""
+        """Return the published payload: identity alone; the generation is plumbing."""
         return EventPayload.of(self, self.kind).to_mapping()

@@ -120,8 +120,8 @@ class RemoteDispatchGroup:
                 # rebuild the selection and name the last-interacted row.
                 value = {"row_ids": list(event.row_ids), "anchor": event.anchor}
             case ModalClosed():
-                # A dismissal has no payload; the Hub builder ignores the value.
-                value = None
+                # The close names the showing it closes; the Hub drops any other.
+                value = event.generation
             case _:
                 _log.warning(
                     "RemoteDispatchGroup unrecognized event type %s for element_id=%s",

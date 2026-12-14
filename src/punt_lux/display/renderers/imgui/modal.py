@@ -103,5 +103,6 @@ class ImGuiModalRenderer:
                     scene_id=SceneId("__display__"),
                     element_id=ElementId(self._elem.id),
                     owner_id=ClientId("__display__"),
+                    generation=self._elem.generation,
                 )
             )

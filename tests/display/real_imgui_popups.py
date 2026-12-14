@@ -41,9 +41,10 @@ class RealImguiPopups:
 
     _server: RenderLoop
     _closes: list[str]
+    _generations: list[int]
     _dialog_ids: dict[int, str]
     _titles: dict[str, str]
-    __slots__ = ("_closes", "_dialog_ids", "_server", "_titles")
+    __slots__ = ("_closes", "_dialog_ids", "_generations", "_server", "_titles")
 
     def __new__(cls, monkeypatch: pytest.MonkeyPatch) -> Self:
         self = super().__new__(cls)
@@ -55,6 +56,7 @@ class RealImguiPopups:
         io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
         self._server = RenderLoop("/tmp/test-lux-popups-real.sock")
         self._closes = []
+        self._generations = []
         self._dialog_ids = {}
         self._titles = {}
         self._record_closes(monkeypatch)
@@ -63,11 +65,13 @@ class RealImguiPopups:
     def _record_closes(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Record each close that would reach the Hub, then let it proceed."""
         closes, dialog_ids = self._closes, self._dialog_ids
+        generations = self._generations
         fire, close = ModalElement.fire, DialogModel.close
 
         def record_fire(elem: ModalElement, event: object) -> None:
             if isinstance(event, ModalClosed):
                 closes.append(elem.id)
+                generations.append(event.generation)
             fire(elem, event)
 
         def record_close(model: DialogModel) -> None:
@@ -91,6 +95,7 @@ class RealImguiPopups:
         title: str = "",
         inside: Mapping[str, object] | None = None,
         hub: HubId = _HUB,
+        generation: int = 0,
     ) -> None:
         """Push a one-modal scene into ``frame``; ``inside`` nests a modal in it."""
         title = title or element_id
@@ -99,7 +104,13 @@ class RealImguiPopups:
         if inside is not None:
             body.append(inside)
         modal = ModalElement.from_dict(
-            {"kind": "modal", "id": element_id, "title": title, "children": body}
+            {
+                "kind": "modal",
+                "id": element_id,
+                "title": title,
+                "children": body,
+                "generation": generation,
+            }
         )
         self._push(frame, modal, hub=hub)
 
@@ -230,6 +241,11 @@ class RealImguiPopups:
     def shown_count(self) -> int:
         """How many popups the arbiter believes ImGui holds open."""
         return len(self._server._interaction_delivery._popups.shown())
+
+    @property
+    def close_generations(self) -> list[int]:
+        """The generation each modal close named, in order."""
+        return list(self._generations)
 
     @property
     def closes(self) -> list[str]:

@@ -52,6 +52,12 @@ class WireValue:
             return self._raw
         raise self._wrong_kind(expected)
 
+    def as_int(self, expected: str) -> int:
+        """Return the value as an int (never a bool), or raise ``WrongKindError``."""
+        if isinstance(self._raw, int) and not isinstance(self._raw, bool):
+            return self._raw
+        raise self._wrong_kind(expected)
+
     def as_str(self, expected: str) -> str:
         """Return the value as a string, or raise ``WrongKindError``."""
         if isinstance(self._raw, str):

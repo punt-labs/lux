@@ -612,7 +612,9 @@ def test_a_modal_close_fires_modal_closed_on_the_real_element(
     observed: list[ModalClosed] = []
     modal.add_handler(ModalClosed, observed.append)
 
-    hub.click(_SCENE, ElementId("m1"), event_kind="modal_closed", value=None)
+    hub.click(
+        _SCENE, ElementId("m1"), event_kind="modal_closed", value=modal.generation
+    )
 
     assert len(observed) == 1
     assert observed[0].element_id == ElementId("m1")

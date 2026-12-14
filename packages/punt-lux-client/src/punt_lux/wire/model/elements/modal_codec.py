@@ -111,6 +111,7 @@ class JsonModalDecoder:
             title=ctx.optional_str(raw, "title", default=""),
             open=ctx.optional_bool(raw, "open", default=True),
             tooltip=ctx.optional_nullable_str(raw, "tooltip"),
+            generation=ctx.optional_int_with_default(raw, "generation", default=0),
         )
         children = ctx.decode_children(
             modal.id, self._require_list(raw.get("children")), self._decode
@@ -191,6 +192,7 @@ class JsonModalEncoder:
             "id": elem.id,
             "title": elem.title,
             "open": elem.open,
+            "generation": elem.generation,
             "children": [recurse(child) for child in elem.children],
         }
         if elem.tooltip is not None:
