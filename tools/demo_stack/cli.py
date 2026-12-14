@@ -34,7 +34,7 @@ class StackCli:
         try:
             cli._dispatch()
         except StackError as exc:
-            print(f"demo-stack: {exc}", file=sys.stderr)
+            print(f"demo-stack: {exc.report()}", file=sys.stderr)
             return 1
         return 0
 

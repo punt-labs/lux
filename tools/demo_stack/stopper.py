@@ -63,7 +63,7 @@ class StackStopper:
             )
             raise StackError(msg)
         self._remove(state.root)
-        self._state_path.unlink(missing_ok=True)
+        StackState.forget(self._state_path)
         return report
 
     @staticmethod

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import errno
+import fcntl
 import json
 import os
 import shutil
@@ -19,7 +21,7 @@ from tools.demo_stack.errors import StackError
 from tools.demo_stack.launcher import StackLauncher
 from tools.demo_stack.lock import StackLock
 from tools.demo_stack.process import StackProcess
-from tools.demo_stack.state import ROOT_PARENT, ROOT_PREFIX, StackState
+from tools.demo_stack.state import PROCESS_ORDER, ROOT_PARENT, ROOT_PREFIX, StackState
 from tools.demo_stack.stopper import StackStopper
 
 X_TOOLS = ("Xvfb", "xdotool", "import")
@@ -337,6 +339,7 @@ def test_stop_leaves_nothing_running(
         assert process.is_gone(), f"{name} (pid {process.pid}) still running"
 
 
+@needs_proc
 def test_a_second_start_while_the_lock_is_held_fails_clearly(tmp_path: Path) -> None:
     state_path = tmp_path / "state.json"
     with StackLock(state_path), pytest.raises(StackError, match="another demo-stack"):
@@ -363,7 +366,15 @@ def test_save_leaves_no_temp_file_behind(tmp_path: Path) -> None:
     assert sorted(p.name for p in tmp_path.iterdir()) == ["state.json"]
 
 
-def _driver(tmp_path: Path, bin_dir: Path | None = None) -> StackDriver:
+def _driver(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bin_dir: Path | None = None
+) -> StackDriver:
+    """Return a driver whose stack-up check is off, to test one error path."""
+
+    def no_check(_self: StackDriver, _argv: list[str]) -> None:
+        return None
+
+    monkeypatch.setattr(StackDriver, "_require_stack_up", no_check)
     return StackDriver(StackState(tmp_path, ":5", 1), bin_dir)
 
 
@@ -390,7 +401,7 @@ def test_element_center_reports_what_is_wrong(
     monkeypatch.setattr(StackDriver, "inspect", fake_inspect)
     element = "b" if "malformed" in message else "missing"
     with pytest.raises(StackError, match=message):
-        _driver(tmp_path).element_center("scene", element)
+        _driver(tmp_path, monkeypatch).element_center("scene", element)
 
 
 def test_a_missing_binary_names_the_package_to_install(
@@ -398,7 +409,7 @@ def test_a_missing_binary_names_the_package_to_install(
 ) -> None:
     monkeypatch.setenv("PATH", str(tmp_path))
     with pytest.raises(StackError, match="install ImageMagick"):
-        _driver(tmp_path).screenshot(tmp_path / "shot")
+        _driver(tmp_path, monkeypatch).screenshot(tmp_path / "shot")
 
 
 def test_a_command_that_hangs_times_out_with_a_hint(
@@ -411,16 +422,37 @@ def test_a_command_that_hangs_times_out_with_a_hint(
     lux.chmod(0o755)
     monkeypatch.setattr("tools.demo_stack.driver.COMMAND_TIMEOUT", 0.3)
     with pytest.raises(StackError, match="timed out"):
-        _driver(tmp_path, bin_dir).scenes()
+        _driver(tmp_path, monkeypatch, bin_dir).scenes()
+
+
+def _full_state(root: Path, pid: int) -> StackState:
+    """Return a state naming all three children as the given dead pid."""
+    dead = StackProcess(pid, 1, "/nowhere")
+    state = StackState(root, ":5", 4321)
+    for name in PROCESS_ORDER:
+        state = state.with_process(name, dead)
+    return state
 
 
 def test_a_command_against_a_dead_stack_says_the_stack_is_gone(
     tmp_path: Path,
 ) -> None:
-    dead = StackProcess(2**22 + 1, 1, "/nowhere")
-    driver = StackDriver(StackState(tmp_path, ":5", 1).with_process("hub", dead))
+    driver = StackDriver(_full_state(tmp_path, 2**22 + 1))
     with pytest.raises(StackError, match=r"stack is gone .*scene ls"):
         driver.scenes()
+
+
+def test_a_state_missing_the_display_is_refused(tmp_path: Path) -> None:
+    dead = StackProcess(2**22 + 1, 1, "/nowhere")
+    state = StackState(tmp_path, ":5", 4321)
+    state = state.with_process("xvfb", dead).with_process("hub", dead)
+    with pytest.raises(StackError, match=r"did not finish starting \(missing: display"):
+        StackDriver(state).scenes()
+
+
+def test_an_empty_state_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(StackError, match="did not finish starting"):
+        StackDriver(StackState(tmp_path)).events(1)
 
 
 def test_a_failed_press_still_releases_the_button(
@@ -442,7 +474,7 @@ def test_a_failed_press_still_releases_the_button(
     monkeypatch.setattr(StackDriver, "_run", fake_run)
     monkeypatch.setattr("tools.demo_stack.driver.CLICK_SETTLE", 0)
     with pytest.raises(StackError, match="mousedown failed"):
-        _driver(tmp_path).click(1, 2)
+        _driver(tmp_path, monkeypatch).click(1, 2)
     assert calls[-1] == "mouseup"
 
 
@@ -468,3 +500,46 @@ def test_start_and_stop_write_nothing_into_the_callers_cwd(
     StackLauncher(state_path).start()
     StackStopper(state_path).stop()
     assert list(cwd.iterdir()) == []
+
+
+def test_a_lock_failure_other_than_contention_is_not_called_contention(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def broken(_handle: object, _operation: int) -> None:
+        raise OSError(errno.EIO, "input/output error")
+
+    monkeypatch.setattr(fcntl, "flock", broken)
+    with pytest.raises(StackError, match="cannot lock"), StackLock(tmp_path / "s.json"):
+        pass
+
+
+def test_a_save_that_cannot_write_is_a_stack_error_and_leaves_no_temp(
+    tmp_path: Path,
+) -> None:
+    blocker = tmp_path / "file"
+    blocker.write_text("not a directory")
+    with pytest.raises(StackError, match="cannot write the stack state"):
+        StackState(tmp_path / "root").save(blocker / "state.json")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["file"]
+
+
+def test_a_failed_release_is_noted_on_the_original_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def fake_run(_self: StackDriver, argv: list[str]) -> str:
+        if argv[1] == "mousemove":
+            return ""
+        msg = f"xdotool {argv[1]} failed"
+        raise StackError(msg)
+
+    def fake_window(_self: StackDriver) -> tuple[str, str]:
+        return "1", "Lux"
+
+    monkeypatch.setattr("tools.demo_stack.driver.CLICK_SETTLE", 0)
+    driver = _driver(tmp_path, monkeypatch)
+    monkeypatch.setattr(StackDriver, "window", fake_window)
+    monkeypatch.setattr(StackDriver, "_run", fake_run)
+    with pytest.raises(StackError) as caught:
+        driver.click(1, 2)
+    assert "mousedown failed" in str(caught.value)
+    assert any("button 1 may still be held" in n for n in caught.value.__notes__)

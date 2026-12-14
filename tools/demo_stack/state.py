@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Mapping
+from contextlib import suppress
 from pathlib import Path
 from typing import Literal, Self, final
 
@@ -136,7 +137,6 @@ class StackState:
 
     def save(self, path: Path) -> None:
         """Write the state file, creating its directory."""
-        path.parent.mkdir(parents=True, exist_ok=True)
         raw = {
             "root": str(self._root),
             "display": self._display,
@@ -144,8 +144,21 @@ class StackState:
             "processes": {n: p.to_json() for n, p in self._processes.items()},
         }
         temp = path.with_name(f"{path.name}.tmp")
-        temp.write_text(json.dumps(raw, indent=2))
-        temp.replace(path)  # atomic: a reader never sees a half-written file
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temp.write_text(json.dumps(raw, indent=2))
+            temp.replace(path)  # atomic: a reader never sees a half-written file
+        except OSError as exc:
+            with suppress(OSError):
+                temp.unlink(missing_ok=True)
+            msg = f"cannot write the stack state {path}: {exc}"
+            raise StackError(msg) from exc
+
+    @staticmethod
+    def forget(path: Path) -> None:
+        """Delete the state file and any temp file a failed save left."""
+        path.unlink(missing_ok=True)
+        path.with_name(f"{path.name}.tmp").unlink(missing_ok=True)
 
     @classmethod
     def load(cls, path: Path) -> Self:

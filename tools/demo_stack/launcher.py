@@ -30,7 +30,7 @@ LOG_TAIL_LINES = 20
 
 def _unblock_interrupts() -> None:
     """Run in the child before exec: a child must not inherit the blocked mask."""
-    signal.pthread_sigmask(signal.SIG_SETMASK, set())
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, _INTERRUPTS)
 
 
 @final
@@ -163,8 +163,15 @@ class StackLauncher:
         blocked = signal.pthread_sigmask(signal.SIG_BLOCK, _INTERRUPTS)
         try:
             self._spawn_blocked(name, argv, env, pass_fds)
-        finally:
-            signal.pthread_sigmask(signal.SIG_SETMASK, blocked)
+        except BaseException as original:
+            # A pending signal's handler runs when the mask is restored; keep the
+            # real failure and attach the interruption to it.
+            try:
+                signal.pthread_sigmask(signal.SIG_SETMASK, blocked)
+            except StackError as interrupted:
+                original.add_note(str(interrupted))
+            raise
+        signal.pthread_sigmask(signal.SIG_SETMASK, blocked)
 
     def _spawn_blocked(
         self,
@@ -333,7 +340,7 @@ class StackLauncher:
             if not self._kill(proc)
         ]
         if not survivors:
-            self._state_path.unlink(missing_ok=True)
+            StackState.forget(self._state_path)
         return survivors
 
     @staticmethod

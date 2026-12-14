@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import fcntl
 from pathlib import Path
 from types import TracebackType
@@ -39,6 +40,9 @@ class StackLock:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as exc:
             handle.close()
+            if exc.errno not in (errno.EWOULDBLOCK, errno.EAGAIN):
+                msg = f"cannot lock {self._path}: {exc}"
+                raise StackError(msg) from exc
             msg = (
                 f"another demo-stack start or stop holds {self._path}; "
                 "wait for it to finish, then retry"

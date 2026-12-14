@@ -6,12 +6,11 @@ import json
 import subprocess
 import sys
 import time
-from contextlib import suppress
 from pathlib import Path
 from typing import Any, Self, final
 
 from tools.demo_stack.errors import StackError
-from tools.demo_stack.state import StackState
+from tools.demo_stack.state import PROCESS_ORDER, StackState
 
 COMMAND_TIMEOUT = 30
 # ImGui reads input once per frame: rest on the target before pressing, and
@@ -101,9 +100,11 @@ class StackDriver:
         try:
             self._run(["xdotool", "mousedown", "1"])
             time.sleep(CLICK_SETTLE)
-        except BaseException:
-            with suppress(StackError):
+        except BaseException as exc:
+            try:
                 self._run(["xdotool", "mouseup", "1"])
+            except StackError as release:
+                exc.add_note(f"button 1 may still be held: {release}")
             raise
         self._run(["xdotool", "mouseup", "1"])
 
@@ -235,8 +236,20 @@ class StackDriver:
         return self._run([str(self._bin_dir / "lux"), *args])
 
     def _require_stack_up(self, argv: list[str]) -> None:
-        """Refuse a command when a recorded child is no longer the one we started."""
-        for name, process in self._state.processes.items():
+        """Refuse a command unless every child is recorded and still ours."""
+        recorded = self._state.processes
+        missing: list[str] = [n for n in PROCESS_ORDER if n not in recorded]
+        if not self._state.hub_port:
+            missing.append("hub port")
+        if not self._state.display:
+            missing.append("X display")
+        if missing:
+            msg = (
+                f"the stack did not finish starting (missing: {', '.join(missing)}); "
+                "run `make demo-stack ARGS=stop` and start again"
+            )
+            raise StackError(msg)
+        for name, process in recorded.items():
             identity = process.identity()
             if identity != "same":
                 msg = (

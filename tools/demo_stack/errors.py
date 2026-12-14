@@ -8,3 +8,7 @@ class StackError(RuntimeError):
 
     The message says what failed and how to fix it.
     """
+
+    def report(self) -> str:
+        """Return the message followed by any notes added on the way up."""
+        return "\n".join([str(self), *getattr(self, "__notes__", [])])
