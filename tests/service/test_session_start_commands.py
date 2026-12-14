@@ -85,7 +85,7 @@ def _run(
     path = f"{bin_dir}:{system_path}" if system_path else str(bin_dir)
     env = {**os.environ, "HOME": str(home), "PATH": path}
     return subprocess.run(
-        ["/bin/bash", str(plugin / "hooks/session-start.sh")],
+        [str(plugin / "hooks/session-start.sh")],
         capture_output=True,
         text=True,
         cwd=repo,
@@ -282,7 +282,7 @@ def test_no_hash_tool_is_named_and_removes_nothing(
     path = _shipped_copy(home, released, "frame.raise.md")
     bin_dir = home / "bin"
     bin_dir.mkdir()
-    tools = "cmp cp cut dirname git grep mkdir ps rm tr"
+    tools = "bash cmp cp cut dirname git grep mkdir nohup ps rm tr"
     for tool in tools.split():
         found = shutil.which(tool)
         assert found is not None, tool

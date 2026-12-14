@@ -37,7 +37,7 @@ def _panel(repo: Path, tool: str, response: object) -> str:
     jq_dir = Path(shutil.which("jq") or "/usr/bin/jq").parent
     env = {**os.environ, "PATH": f"{repo.parent / 'bin'}:{jq_dir}:/usr/bin:/bin"}
     result = subprocess.run(
-        ["/bin/bash", str(HOOK)],
+        [str(HOOK)],
         input=json.dumps(payload),
         capture_output=True,
         text=True,
