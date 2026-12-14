@@ -65,7 +65,7 @@ together) are not covered by the model; partition K8 is that gap.
 | Config | `-model_check` | Goals |
 |---|---|---|
 | comp | 55048 states, no deadlock, all operations covered | all six properties: no counter-example |
-| nest | 25846 states, no deadlock | all six: none |
+| nest | 60820 states, no deadlock | all six: none |
 | dlg | 55048 states, no deadlock | all six: none |
 
 **Mutations of the proposed model**, to show each rule is necessary:
@@ -216,7 +216,7 @@ dismissal per frame; snapshots are applied in order (T7).
 
 | Spec operation | Code (current) |
 |---|---|
-| `HubShowTop`, `HubShowNested`, `HubReplace`, `HubRemoveScene` | the Hub's scene store; each change is a whole-scene push |
+| `HubShowTop`, `HubShowNested`, `HubReplace`, `HubDropElement` (a scene replace that drops an element while others remain), `HubRemoveScene` | the Hub's scene store; each change is a whole-scene push |
 | `DisplayRecv*` | `SceneReplica.handle_framed_scene` (`_admit_new_scene`, `_replace_scene_state`, `dispose_frame`, an empty push) |
 | `HubProcessClose*` | the Hub's `ModalClosed` handler / `DialogModel.close()` then re-push |
 | `UserDismiss` | the popup's close button; Escape (`ImGuiModalRenderer._escape_dismissed`) |
@@ -344,3 +344,46 @@ probcli docs/popup_lifecycle.tex -model_check -nodead \
 Run each of comp, nest and dlg. Re-run all of them whenever `modal.py`,
 `dialog.py`, the popup arbiter, `widget_state.py`, `widget_state_store.py`,
 `scene_replica.py` or the Hub's close handler changes.
+
+## 7. Can the close reuse DES-109's frame generation?
+
+No. A per-element generation is needed.
+
+Variant modelled (nest config, same properties): the Hub keeps a generation
+per frame, bumped only when a show arrives at a scene with no open popup
+(a frame removal and re-show); every popup shown into a live scene keeps the
+scene's frame generation; the close carries that frame generation; the Hub
+accepts a close whose frame generation is the scene's live one. Ground truth
+is the element's true incarnation, so `wrongRemove` records a removal made on
+a close that was really for an older incarnation.
+
+`probcli t_framegen_nest.tex -model_check -bf -nodead -goal "wrongRemove/={}"`
+finds a counter-example at 12 steps:
+
+```text
+HubShowTopFresh(ma)        -- frame generation 1, ma is incarnation 1
+DisplayRecv; BeginFrame; HubShowTopLive(mb)   -- mb joins the live frame, same generation
+ArbiterOpen(ma); EndFrame; UserDismiss        -- the user dismisses ma; close (ma, frame gen 1)
+HubDropElement(ma)         -- a scene replace drops ma; mb keeps the frame live
+HubShowTopLive(ma)         -- a later replace re-adds ma: new incarnation, frame gen still 1
+BeginFrameReport(ma)
+HubProcessCloseCurrent     -- the close passes the frame-generation filter: the new ma is removed
+```
+
+The frame generation does not change on a replace inside a live frame, so a
+close for the old `ma` is indistinguishable from a close for the new one.
+The same variant also fails `resurrect` (the Display repaints `ma` while a
+close for "its" frame generation is in flight). With a per-element generation
+(the main model) the same operations, including `HubDropElement`, are clean in
+comp, nest and dlg (55048, 60820, 55048 states).
+
+Consequence: keep DES-109's frame generation for what it does (refusing a
+stale `frame_end`); give each popup element its own show generation, set by
+the Hub when the element enters a scene and carried in the push and the close.
+The frame generation is the wrong granularity here because the unit that is
+dismissed and re-added is the element, not the frame.
+
+The variant file is generated, not committed; to reproduce, keep the main
+model and make `HubShowTop*`/`HubShowNested` store the scene's frame generation
+as the element's generation, with the Hub accepting a close when the stored
+frame generation equals the scene's current one.

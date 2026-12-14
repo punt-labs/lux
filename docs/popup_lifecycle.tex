@@ -281,6 +281,39 @@ An agent re-pushing a scene unchanged (same generations).
   wrongRemove' = wrongRemove
 \end{schema}
 
+An agent replaces a live scene with one that no longer holds the element (and its children), other popups of the scene remaining.
+
+\begin{schema}{HubDropElement}
+  \Delta Sys \\
+  e? : ELEM \\
+  gone : \power ELEM
+\where
+  e? \in \dom hgen \\
+  gone = \{ e? \} \cup \{ c : ELEM | (c \mapsto e?) \in hpar \} \\
+  ((sceneElems~(sceneOf~e?)) \setminus gone) \cap \dom hgen \neq \emptyset \\
+  \# wire < 3 \\
+  hgen' = gone \ndres hgen \\
+  hpar' = (gone \ndres hpar) \nrres gone \\
+  wire' = wire \cat \langle (sceneOf~e?, (sceneElems~(sceneOf~e?)) \dres hgen', (sceneElems~(sceneOf~e?)) \dres hpar') \rangle \\
+  hnext' = hnext \\
+  closes' = closes \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  pst' = pst \\
+  stk' = stk \\
+  pending' = pending \\
+  rendered' = rendered \\
+  fphase' = fphase \\
+  owed' = owed \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove
+\end{schema}
+
 A frame removal, a scene removal and an empty push all reach the Display as an empty snapshot; the Display retires the scene's state the same way for each.
 
 \begin{schema}{HubRemoveScene}
