@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -54,11 +55,17 @@ def daemon() -> Iterator[Path]:
         try:
             process.wait(timeout=5)
         except subprocess.TimeoutExpired:
+            outlived = True
+            process.send_signal(signal.SIGUSR1)  # the daemon dumps its stacks
+            time.sleep(0.5)
             process.kill()
             process.wait(timeout=5)
+        else:
+            outlived = False
         assert process.stderr is not None
         errors = process.stderr.read().decode("utf-8", "replace")
         process.stderr.close()
+        assert not outlived, f"daemon outlived SIGTERM by 5 s; its stacks:\n{errors}"
         assert process.returncode == 0, errors
         assert not path.exists(), "daemon left its endpoint behind"
         temporary.cleanup()
