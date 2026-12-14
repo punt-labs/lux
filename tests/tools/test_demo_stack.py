@@ -160,6 +160,15 @@ def test_terminate_kills_the_group_after_its_leader_exited() -> None:
     assert not group.group_alive()
 
 
+def test_stop_succeeds_when_the_root_is_already_gone(tmp_path: Path) -> None:
+    root = Path(tempfile.mkdtemp(prefix=ROOT_PREFIX, dir=ROOT_PARENT))
+    state_path = tmp_path / "state.json"
+    StackState(root).save(state_path)
+    shutil.rmtree(root)
+    assert StackStopper(state_path).stop() == []
+    assert not state_path.exists()
+
+
 def test_stop_refuses_a_root_outside_tmp_lux_demo(tmp_path: Path) -> None:
     state_path = tmp_path / "state.json"
     StackState(tmp_path / "precious").save(state_path)

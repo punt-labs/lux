@@ -86,7 +86,8 @@ class StackStopper:
         left: list[str] = []
 
         def note(_func: object, path: str, exc: BaseException) -> None:
-            left.append(f"{path} ({exc})")
+            if not isinstance(exc, FileNotFoundError):  # already gone is the goal
+                left.append(f"{path} ({exc})")
 
         shutil.rmtree(root, onexc=note)
         if left:

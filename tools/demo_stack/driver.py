@@ -84,7 +84,7 @@ class StackDriver:
                 ``expect_element``).
         """
         window, title = self.window()
-        before = self._newest_event()
+        before = self._newest_event() if expect_event else None
         self._run(["xdotool", "mousemove", "--window", window, str(x), str(y)])
         time.sleep(CLICK_SETTLE)
         self._run(["xdotool", "mousedown", "1"])
@@ -135,7 +135,7 @@ class StackDriver:
     def key(self, name: str, *, expect_event: bool = False) -> str:
         """Focus the Display window, then press a key through XTEST."""
         window, title = self.window()
-        before = self._newest_event()
+        before = self._newest_event() if expect_event else None
         self._run(["xdotool", "windowfocus", "--sync", window])
         self._run(["xdotool", "key", name])
         done = f"pressed {name} in window {window} {title!r}"
