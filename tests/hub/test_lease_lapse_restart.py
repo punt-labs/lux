@@ -18,7 +18,7 @@ from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.elements.text import TextElement
 from punt_lux.wire.model.ids import ElementId, SceneId
 from punt_lux.wire.model.scope import Scope
-from punt_lux.wire.model.update import AddElement
+from punt_lux.wire.model.update import AddElement, RemoveElement
 from punt_lux.wire.operations import OpError
 from tests.hub.owned_frame_rig import Leg, Rig
 
@@ -210,3 +210,74 @@ def test_a_return_regrants_only_what_the_lapse_released_from_that_connection() -
     assert display.owner_of(_scene("window-1"), ElementId("other-root")) is None
     assert display.owner_of(_scene("window-1"), ElementId("t")) == _helper_id()
     assert display.owner_of(_scene("window-2"), ElementId("t")) == _helper_id()
+
+
+def test_an_element_replaced_during_the_grace_period_is_not_regranted() -> None:
+    rig = _two_windows_then_death_and_lapse()
+    other = ConnectionId("other")
+    display = rig.factory.display
+    scene = _scene("window-1")
+    display.apply(
+        Scope.in_process(other),
+        RemoveElement(scene_id=scene, element_id=ElementId("t")),
+    )
+    display.apply(
+        Scope.in_process(other),
+        AddElement(
+            scene_id=scene,
+            element=TextElement(id="t", content="replacement"),
+            parent_id=None,
+        ),
+    )
+    display.apply(
+        Scope.in_process(other),
+        RemoveElement(scene_id=scene, element_id=ElementId("t")),
+    )
+    display.apply(
+        Scope.in_process(other),
+        AddElement(
+            scene_id=scene,
+            element=TextElement(id="t", content="orphan"),
+            parent_id=None,
+        ),
+    )
+    assert display.owner_of(scene, ElementId("t")) == other, "the write was refused"
+    rig.factory.lifecycle.depart(other)
+    assert display.owner_of(scene, ElementId("t")) is None
+
+    rig.clock.now = _REPLACEMENT_AT_S
+    _attach(rig)
+
+    assert display.owner_of(scene, ElementId("t")) is None
+
+
+def test_an_element_a_later_app_installed_before_its_own_lapse_is_not_regranted() -> (
+    None
+):
+    rig = _two_windows_then_death_and_lapse()
+    display = rig.factory.display
+    scene = _scene("window-1")
+    rig.clock.now = 50.0
+    other_leg = _attach(rig, _OTHER)
+    other = _OTHER.connection_id
+    display.apply(
+        Scope.in_process(other),
+        RemoveElement(scene_id=scene, element_id=ElementId("t")),
+    )
+    display.apply(
+        Scope.in_process(other),
+        AddElement(
+            scene_id=scene,
+            element=TextElement(id="t", content="the other app's"),
+            parent_id=None,
+        ),
+    )
+    rig.disconnect(other, other_leg)
+    rig.clock.now = 100.0
+    assert other in rig.factory.lifecycle.depart_lapsed(frozenset())
+    assert display.owner_of(scene, ElementId("t")) is None
+
+    rig.clock.now = 120.0
+    _attach(rig)
+
+    assert display.owner_of(scene, ElementId("t")) is None

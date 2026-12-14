@@ -8,11 +8,14 @@ errors so the caller can distinguish ``unknown scene`` from
 
 from __future__ import annotations
 
-from typing import Self, final
+from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.wire.model.element import Element as WireElement
 from punt_lux.wire.model.element_identity import ElementIdentity, HasId
 from punt_lux.wire.model.ids import ElementId, SceneId
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 __all__ = ["ElementIndex", "UnknownElementError", "UnknownSceneError"]
 
@@ -203,6 +206,17 @@ class ElementIndex:
         """Return whether ``element_id`` is installed — ``lookup`` without a raise."""
         scene = self._by_scene.get(scene_id)
         return scene is not None and element_id in scene
+
+    def retained(
+        self, scene_id: SceneId, held: Mapping[ElementId, WireElement]
+    ) -> dict[ElementId, WireElement]:
+        """Return the entries of ``held`` the scene still holds, as those objects.
+
+        Identity, not id: an element removed and installed again under the same id
+        is a different object, so it is not retained.
+        """
+        scene = self._by_scene.get(scene_id, {})
+        return {eid: el for eid, el in held.items() if scene.get(eid) is el}
 
     def scene_roots(self, scene_id: SceneId) -> list[WireElement]:
         """Return the scene's root elements in install order (non-removed only).

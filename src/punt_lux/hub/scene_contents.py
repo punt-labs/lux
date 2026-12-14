@@ -5,8 +5,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from punt_lux.hub.owner import Owner
     from punt_lux.kernel.connection_id import ConnectionId
+    from punt_lux.wire.model.element import Element
     from punt_lux.wire.model.ids import ElementId, SceneId
 
 __all__ = ["SceneContents"]
@@ -20,14 +23,18 @@ class SceneContents(Protocol):
         """Return whether ``scene_id`` holds any root element."""
         ...
 
-    def owned_elements(
-        self, scene_id: SceneId, connection_id: ConnectionId
-    ) -> frozenset[ElementId]:
-        """Return the elements of ``scene_id`` that ``connection_id`` owns."""
+    def elements_owned_by(
+        self, connection_id: ConnectionId
+    ) -> Mapping[SceneId, Mapping[ElementId, Element]]:
+        """Return what ``connection_id`` owns, grouped by scene, in one pass."""
         ...
 
     def adopt(
-        self, scene_id: SceneId, element_ids: frozenset[ElementId], owner: Owner
+        self, scene_id: SceneId, held: Mapping[ElementId, Element], owner: Owner
     ) -> None:
-        """Make ``owner`` own each of ``element_ids`` that is live and unowned."""
+        """Make ``owner`` own each of ``held`` that is still live and unowned.
+
+        An element counts as live only when the scene still holds that same
+        object under the id, so a removed-and-recreated id is not ``held``.
+        """
         ...

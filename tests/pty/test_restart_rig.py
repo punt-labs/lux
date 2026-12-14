@@ -117,7 +117,13 @@ def test_a_survivor_is_reported_when_the_kill_is_withheld(sandbox: Sandbox) -> N
         survivors = family.reap()
         assert survivors == (shell,)
     finally:
-        _reap_for_real(parent)
+        # The first reap killed the parent and the withheld guard spared the
+        # shell, now reparented: end the two processes this test started, by the
+        # pids held since the start.
+        ProcessGuard().kill_process(shell)
+        parent.kill()
+    assert wait_until(lambda: not _is_alive(shell), 10.0), "the shell outlived the test"
+    assert parent.has_exited(), "the parent outlived the test"
 
 
 def test_a_recycled_pid_is_left_alone(sandbox: Sandbox) -> None:

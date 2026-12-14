@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
-from typing import Self, final
+from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.owner import Owner
 from punt_lux.hub.released_elements import ReleasedElements
 from punt_lux.hub.scene_presentation import ScenePresentationRegistry
 from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.wire.model.elements.text import TextElement
 from punt_lux.wire.model.frame_ending import FrameEnding
 from punt_lux.wire.model.ids import ElementId, SceneId
 from punt_lux.wire.model.scene_presentation import ScenePresentation
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from punt_lux.wire.model.element import Element
 
 _ME = ConnectionId("me")
 _OTHER = ConnectionId("other")
@@ -25,32 +31,41 @@ _C = ElementId("c")
 class _Contents:
     """Scene contents whose per-connection ownership the test sets."""
 
-    _owned: dict[tuple[SceneId, ConnectionId], frozenset[ElementId]]
-    __slots__ = ("_owned",)
+    _owned: dict[tuple[SceneId, ConnectionId], dict[ElementId, Element]]
+    queries: int
+    __slots__ = ("_owned", "queries")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._owned = {}
+        self.queries = 0
         return self
 
     def give(
         self, scene_id: SceneId, connection_id: ConnectionId, *ids: ElementId
     ) -> None:
-        self._owned[(scene_id, connection_id)] = frozenset(ids)
+        self._owned[(scene_id, connection_id)] = {
+            i: TextElement(id=str(i), content="") for i in ids
+        }
 
     def holds_roots(self, scene_id: SceneId) -> bool:
         _ = scene_id
         return True
 
-    def owned_elements(
-        self, scene_id: SceneId, connection_id: ConnectionId
-    ) -> frozenset[ElementId]:
-        return self._owned.get((scene_id, connection_id), frozenset())
+    def elements_owned_by(
+        self, connection_id: ConnectionId
+    ) -> Mapping[SceneId, Mapping[ElementId, Element]]:
+        self.queries += 1
+        return {
+            scene: held
+            for (scene, owner), held in self._owned.items()
+            if owner == connection_id
+        }
 
     def adopt(
-        self, scene_id: SceneId, element_ids: frozenset[ElementId], owner: Owner
+        self, scene_id: SceneId, held: Mapping[ElementId, Element], owner: Owner
     ) -> None:
-        _ = (scene_id, element_ids, owner)
+        _ = (scene_id, held, owner)
 
 
 def _memory(contents: _Contents) -> ReleasedElements:
@@ -69,7 +84,34 @@ def test_remember_gathers_the_owners_elements_in_every_scene_of_the_frame() -> N
 
     memory.remember("f", _ME)
 
-    assert memory.take("f") == {_S1: frozenset({_A}), _S2: frozenset({_B})}
+    taken = memory.take("f")
+
+    assert {scene: set(held) for scene, held in taken.items()} == {
+        _S1: {_A},
+        _S2: {_B},
+    }
+
+
+def test_gathering_asks_the_scenes_once_however_many_scenes_the_frame_has() -> None:
+    contents = _Contents()
+    contents.give(_S1, _ME, _A)
+    contents.give(_S2, _ME, _B)
+    memory = _memory(contents)
+
+    memory.remember("f", _ME)
+
+    assert contents.queries == 1
+
+
+def test_a_scene_outside_the_frame_is_not_gathered() -> None:
+    contents = _Contents()
+    contents.give(_S1, _ME, _A)
+    contents.give(SceneId("elsewhere"), _ME, _B)
+    memory = _memory(contents)
+
+    memory.remember("f", _ME)
+
+    assert SceneId("elsewhere") not in memory.take("f")
 
 
 def test_another_connections_elements_are_not_gathered() -> None:
@@ -80,7 +122,7 @@ def test_another_connections_elements_are_not_gathered() -> None:
 
     memory.remember("f", _ME)
 
-    assert memory.take("f")[_S1] == frozenset({_A})
+    assert set(memory.take("f")[_S1]) == {_A}
 
 
 def test_a_second_departure_adds_to_the_entry() -> None:
@@ -92,7 +134,7 @@ def test_a_second_departure_adds_to_the_entry() -> None:
 
     memory.remember("f", _ME)
 
-    assert memory.take("f")[_S1] == frozenset({_A, _C})
+    assert set(memory.take("f")[_S1]) == {_A, _C}
 
 
 def test_an_entry_is_gone_after_take() -> None:

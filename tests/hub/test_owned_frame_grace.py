@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Self, final
+from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.frame_expiry import FrameExpiry
 from punt_lux.hub.grace_period import GracePeriod
@@ -12,15 +12,22 @@ from punt_lux.hub.owner import Owner
 from punt_lux.hub.scene_presentation import ScenePresentationRegistry
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
+from punt_lux.wire.model.elements.text import TextElement
 from punt_lux.wire.model.frame_ending import FrameEnding
 from punt_lux.wire.model.ids import ElementId, SceneId
 from punt_lux.wire.model.scene_presentation import ScenePresentation
 from punt_lux.wire.operations import OpError
 from tests.hub.owned_frame_rig import Leg, Rig as _Rig
 
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from punt_lux.wire.model.element import Element
+
 _A = ConnectionId("a")
 _B = ConnectionId("b")
 _FIVE_MINUTES = 300.0
+_SCENE = SceneId(ConnectionScopedId.compose(_A, "s"))
 
 
 def _owned_and_left(rig: _Rig, owner: ConnectionId = _A) -> Leg:
@@ -202,17 +209,17 @@ class _Contents:
         _ = scene_id
         return True
 
-    def owned_elements(
-        self, scene_id: SceneId, connection_id: ConnectionId
-    ) -> frozenset[ElementId]:
-        _ = (scene_id, connection_id)
-        return self.owned
+    def elements_owned_by(
+        self, connection_id: ConnectionId
+    ) -> Mapping[SceneId, Mapping[ElementId, Element]]:
+        _ = connection_id
+        return {_SCENE: {i: TextElement(id=str(i), content="") for i in self.owned}}
 
     def adopt(
-        self, scene_id: SceneId, element_ids: frozenset[ElementId], owner: Owner
+        self, scene_id: SceneId, held: Mapping[ElementId, Element], owner: Owner
     ) -> None:
         _ = (scene_id, owner)
-        self.adopted.append(tuple(sorted(element_ids)))
+        self.adopted.append(tuple(sorted(held)))
 
 
 def _zero_clock() -> float:
@@ -224,7 +231,7 @@ def _grace_with_a_departed_owner() -> tuple[OwnedFrameGrace, _Contents, str]:
     frames = ScenePresentationRegistry()
     frame_id = ConnectionScopedId.compose(_A, "f")
     frames.record(
-        SceneId(ConnectionScopedId.compose(_A, "s")),
+        _SCENE,
         ScenePresentation(frame_id, ending=FrameEnding(lifetime="owned")),
     )
     grace = OwnedFrameGrace(

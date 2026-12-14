@@ -83,8 +83,8 @@ class OwnedFrameGrace:
         """
         for frame_id in sorted(self._cancellable(owner.connection_id)):
             self._deadlines.disarm(frame_id)
-            for scene_id, element_ids in self._released.take(frame_id).items():
-                self._scenes.adopt(scene_id, element_ids, owner)
+            for scene_id, held in self._released.take(frame_id).items():
+                self._scenes.adopt(scene_id, held, owner)
 
     def _cancellable(self, connection_id: ConnectionId) -> frozenset[str]:
         """Return ``connection_id``'s scheduled frames whose period has not run out."""

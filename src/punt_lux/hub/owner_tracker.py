@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from operator import methodcaller
 from typing import TYPE_CHECKING, Self, final
 
@@ -57,14 +58,20 @@ class OwnerTracker:
             key for key, _ in filter(lambda kv: owned(kv[1]), self._owners.items())
         )
 
-    def owned_in(
-        self, scene_id: SceneId, connection_id: ConnectionId
-    ) -> frozenset[ElementId]:
-        """Return the elements of ``scene_id`` this connection is recorded as owning."""
+    def owned_by(
+        self, connection_id: ConnectionId
+    ) -> dict[SceneId, frozenset[ElementId]]:
+        """Return the elements this connection is recorded as owning, by scene.
+
+        One pass over the table, however many scenes the caller then reads.
+        """
+        by_scene: defaultdict[SceneId, set[ElementId]] = defaultdict(set)
         held = filter(
             lambda item: item[1].owned_by(connection_id), self._owners.items()
         )
-        return frozenset(element for (scene, element), _ in held if scene == scene_id)
+        for (scene_id, element_id), _ in held:
+            by_scene[scene_id].add(element_id)
+        return {scene_id: frozenset(ids) for scene_id, ids in by_scene.items()}
 
     def scenes_of(self, connection_ids: Iterable[ConnectionId]) -> frozenset[SceneId]:
         """Return the scenes any of ``connection_ids`` installed an element in."""

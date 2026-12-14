@@ -140,23 +140,24 @@ class ProcessLeash:
     def cancel(self) -> None:
         """End every child this call has running, and admit no later one.
 
-        Every child is tried whatever one of them raises. An ordinary failure is
-        collected and raised after the last child, the first with the rest as
-        notes. A :class:`ProgrammerError` is a broken rule: it propagates at once,
-        after the children still waiting have been ended.
+        Every child is tried whatever any of them raises. After the last, the
+        first failure is raised with the others as notes; a :class:`ProgrammerError`
+        (a broken rule) comes before any ordinary failure, and a later one never
+        replaces an earlier one.
         """
         with self._lock:
             self._cancelled = True
             pending = deque(self._children)
+        rules: list[Exception] = []
         failures: list[Exception] = []
-        try:
-            while pending:
-                failures.extend(self._ended(pending.popleft()))
-        except ProgrammerError:
-            for child in pending:
-                self._ended(child)  # an ordinary failure here is logged, not raised
-            raise
-        self._raise_first(failures)
+        while pending:
+            child = pending.popleft()
+            try:
+                failures.extend(self._ended(child))
+            except ProgrammerError as rule:
+                logger.exception("ending a child broke a rule: pid=%d", child.pid)
+                rules.append(rule)
+        self._raise_first([*rules, *failures])
 
     @staticmethod
     def _ended(child: ProcessChild) -> list[Exception]:

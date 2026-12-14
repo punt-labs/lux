@@ -177,9 +177,12 @@ def test_adopt_leaves_an_element_another_connection_claimed_with_it() -> None:
     assert tracker.get(_SCENE, _OTHER_ELEMENT) == Owner(_OWNER)
 
 
-def test_owned_in_lists_only_this_connections_elements_of_that_scene() -> None:
+def test_owned_by_groups_this_connections_elements_by_scene() -> None:
     tracker = OwnerTracker()
     tracker.record(_SCENE, _ELEMENT, Owner(_OWNER))
     tracker.record(_SCENE, _OTHER_ELEMENT, Owner(_STRANGER))
     tracker.record(_OTHER_SCENE, _ELEMENT, Owner(_OWNER))
-    assert tracker.owned_in(_SCENE, _OWNER) == frozenset({_ELEMENT})
+    assert tracker.owned_by(_OWNER) == {
+        _SCENE: frozenset({_ELEMENT}),
+        _OTHER_SCENE: frozenset({_ELEMENT}),
+    }

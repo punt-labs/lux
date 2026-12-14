@@ -5,8 +5,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from punt_lux.hub.owner import Owner
     from punt_lux.kernel.connection_id import ConnectionId
+    from punt_lux.wire.model.element import Element
     from punt_lux.wire.model.ids import ElementId, SceneId
 
 __all__ = ["HeldScenes"]
@@ -26,15 +29,15 @@ class HeldScenes:
         _ = scene_id
         return True
 
-    def owned_elements(
-        self, scene_id: SceneId, connection_id: ConnectionId
-    ) -> frozenset[ElementId]:
-        """Return no elements: the scene holds nothing to re-own."""
-        _ = (scene_id, connection_id)
-        return frozenset()
+    def elements_owned_by(
+        self, connection_id: ConnectionId
+    ) -> Mapping[SceneId, Mapping[ElementId, Element]]:
+        """Return no elements: the scenes hold nothing to re-own."""
+        _ = connection_id
+        return {}
 
     def adopt(
-        self, scene_id: SceneId, element_ids: frozenset[ElementId], owner: Owner
+        self, scene_id: SceneId, held: Mapping[ElementId, Element], owner: Owner
     ) -> None:
         """Own nothing, so there is nothing to re-own."""
-        _ = (scene_id, element_ids, owner)
+        _ = (scene_id, held, owner)

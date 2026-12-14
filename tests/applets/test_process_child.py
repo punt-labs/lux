@@ -520,7 +520,9 @@ def test_a_refused_signal_after_the_leader_exited_still_reaches_the_group(
         [sys.executable, "-c", _SPAWNS_GRANDCHILD, str(pid_file)], ProcessLeash()
     )
     _await(pid_file)
+    written_by = time.monotonic() + 10
     while not pid_file.read_text().strip():  # created, not yet written
+        assert time.monotonic() < written_by, f"nothing was written to {pid_file}"
         time.sleep(0.01)
     grandchild = int(pid_file.read_text())
     deadline = time.monotonic() + 10
@@ -759,6 +761,37 @@ def test_a_later_childs_ordinary_failure_does_not_replace_a_programmer_error(
 
         assert len(attempted) == 3, "a child was never tried"
         assert len(ended) == 1, "the child after the failing ones was not ended"
+    finally:
+        monkeypatch.undo()
+        for child in children:
+            child.end()
+            with contextlib.suppress(ProcessCancelledError):
+                child.output(10)
+
+
+def test_every_child_is_ended_when_several_raise_programmer_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    leash = ProcessLeash()
+    children = [ProcessChild(_SLEEP, leash) for _ in range(3)]
+    real_end = ProcessChild.end
+    attempted: list[ProcessChild] = []
+    ended: list[ProcessChild] = []
+
+    def _two_rules_broken(self: ProcessChild) -> None:
+        attempted.append(self)
+        if len(attempted) <= 2:
+            raise ProgrammerError(f"rule {len(attempted)} was broken")
+        real_end(self)
+        ended.append(self)
+
+    monkeypatch.setattr(ProcessChild, "end", _two_rules_broken)
+    try:
+        with pytest.raises(ProgrammerError, match="rule 1 was broken") as raised:
+            leash.cancel()
+
+        assert len(ended) == 1, "the child after the two failures was not ended"
+        assert any("rule 2" in note for note in raised.value.__notes__)
     finally:
         monkeypatch.undo()
         for child in children:
