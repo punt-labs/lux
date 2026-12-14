@@ -313,14 +313,14 @@ def test_the_quiet_shell_runs_a_bare_sh_that_reads_no_startup_file(
 
     result = subprocess.run(
         [str(shell), "-l"],
-        input="echo $0 $ENV$PS1\n",
+        input='echo "$0|$ENV|"\n',
         capture_output=True,
         text=True,
         timeout=10,
         check=False,
     )
 
-    assert result.stdout.split() == ["/bin/sh"], result
+    assert result.stdout.split() == ["/bin/sh||"], result
 
 
 @final

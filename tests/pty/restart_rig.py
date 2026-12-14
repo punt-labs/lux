@@ -682,7 +682,7 @@ class DaemonProcess:
     def shell_pids(self) -> tuple[int, ...]:
         """Return the pids of this daemon's children that run the quiet shell."""
         listing = subprocess.run(
-            ["/bin/ps", "-axo", "pid=,ppid=,command="],
+            ["/bin/ps", "-axww", "-o", "pid=,ppid=,command="],
             capture_output=True,
             text=True,
             check=True,
@@ -704,7 +704,7 @@ class DaemonProcess:
         is a prefix of another's never claims the other's helper.
         """
         listing = subprocess.run(
-            ["/bin/ps", "-axo", "pid=,command="],
+            ["/bin/ps", "-axww", "-o", "pid=,command="],
             capture_output=True,
             text=True,
             check=True,
