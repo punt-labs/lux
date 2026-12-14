@@ -37,6 +37,8 @@ from punt_lux.hub.display_link import DisplayLink
 from punt_lux.hub.display_listener import DisplayListener
 from punt_lux.hub.display_not_connected import DisplayNotConnectedError
 from punt_lux.hub.frame_owner_facts import NoFrameOwnerFacts
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.recovery import SendRecovery
 from punt_lux.hub.respawn_backoff import RespawnBackoff
@@ -397,7 +399,7 @@ class _Signal:
 
 
 def _store(contents: dict[str, str]) -> HubStoreFactory:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     owner = ConnectionId("c")
     factory.lifecycle.arrive(owner, UNOBSERVED)
     for scene, content in contents.items():

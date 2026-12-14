@@ -23,6 +23,8 @@ from typing import Self, final
 
 import pytest
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.kernel.client_host import UNOBSERVED
@@ -124,7 +126,9 @@ class _World:
     serial: int = 0
 
     def __post_init__(self) -> None:
-        self.factory = HubStoreFactory(self.clock, Hub())
+        self.factory = HubStoreFactory(
+            GraceSetting(GracePeriod.default()), self.clock, Hub()
+        )
         self.factory.lifecycle.present_as(self.presence, self.presence)
         listing = ClientListing(
             self.factory.display, self.factory.clients, Hub(), lambda _c: 0

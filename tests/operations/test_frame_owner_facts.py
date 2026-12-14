@@ -8,6 +8,8 @@ record of a connection always agree.
 from __future__ import annotations
 
 from punt_lux.hub.client_lifecycle import ClientLifecycle
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_clients import HubClientRegistry
 from punt_lux.hub.hub_display import HubDisplay
@@ -58,7 +60,7 @@ class TestTheHostRowsInThePopup:
     """The popup and the Details table are one ``ClientDetails.rows()``."""
 
     def test_the_popup_reports_the_observed_host_and_the_hubs_own(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store, lifecycle, clients = factory.display, factory.lifecycle, factory.clients
         hub = Hub()
         conn = ConnectionId("c1")
@@ -79,7 +81,7 @@ class TestTheHostRowsInThePopup:
         assert fields["Hub host"] == hub.hostname
 
     def test_the_host_rows_follow_the_connection_row(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store, lifecycle, clients = factory.display, factory.lifecycle, factory.clients
         scene_id = _identified_scene(store, lifecycle, clients, "c1")
 
@@ -95,7 +97,7 @@ class TestTheHostRowsInThePopup:
 
 class TestASceneWithALiveOwner:
     def test_reports_the_owners_rows(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         lifecycle = factory.lifecycle
         clients = factory.clients
@@ -117,7 +119,7 @@ class TestASceneWithALiveOwner:
         # Proves the shared-source reuse the module docstring claims: the
         # labels come from a live ClientDetails.rows() call, not a parallel
         # hardcoded snapshot that could silently drift from the real order.
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         lifecycle = factory.lifecycle
         clients = factory.clients
@@ -144,7 +146,7 @@ class TestASceneWithALiveOwner:
         # Two connections both install roots in one scene (AddElement, not
         # replace_scene, so both roots stand); the senior owner (first-
         # appearance order) is the one Details points at too.
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         lifecycle = factory.lifecycle
         clients = factory.clients
@@ -183,7 +185,7 @@ class TestASceneWithALiveOwner:
 
 class TestASceneWithNoOwner:
     def test_an_unowned_scene_reports_none(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         clients = factory.clients
         hub = Hub()
@@ -196,7 +198,7 @@ class TestASceneWithNoOwner:
         # connection's records, so the reader can no longer resolve a session
         # for it -- the display's cached snapshot from before departure is
         # what preserves the popup's last-known facts, not this reader.
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         clients = factory.clients
         lifecycle = factory.lifecycle

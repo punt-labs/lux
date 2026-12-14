@@ -12,6 +12,8 @@ from typing import Self, final
 
 from punt_lux.hub.callback_hold import CallbackRouter
 from punt_lux.hub.callback_menu import CallbackMenuReplica
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_composition import HubComposition
 from punt_lux.hub.hub_store_factory import HubStoreFactory
@@ -34,7 +36,7 @@ class _Hub:
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
-        self.factory = HubStoreFactory()
+        self.factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         self.replicator = Recorder()
         self.menu_registry = HubMenuRegistry(self.factory.clients)
         return self

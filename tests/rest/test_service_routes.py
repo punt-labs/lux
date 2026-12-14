@@ -6,6 +6,8 @@ there is no generic "call any service" route (DES-107).
 
 from __future__ import annotations
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 
 from ._fakes import DEFAULT_CONNECTION, make_client
@@ -69,7 +71,7 @@ def test_list_without_identity_is_challenged() -> None:
 
 
 def test_listing_records_no_session_for_the_caller() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     client = make_client(factory=factory)
 
     assert client.get("/services").status_code == 200

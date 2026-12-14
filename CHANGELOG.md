@@ -36,11 +36,17 @@
 - Restarting `luxd-pty` leaves no terminal window of the old instance in the
   Hub. After a clean stop the helper has already removed its windows. After a
   kill of the daemon and its helper, the Hub removes each window 5 minutes after
-  the helper's listen leg went, whatever identity the new helper declares; a new
-  helper with the same identity removes them as soon as it connects. The Hub's
-  operator can set another period, in seconds, with the environment variable
-  `LUX_OWNED_FRAME_GRACE_SECONDS`; a value that is not a positive number stops
-  the Hub at start. Tests restart a real daemon both ways against a real Hub.
+  the helper's listen leg went (plus at most one second for the expiry sweep),
+  whatever identity the new helper declares; a new helper with the same identity
+  removes them as soon as it connects. The Hub's operator can set another period,
+  in seconds, with the environment variable `LUX_OWNED_FRAME_GRACE_SECONDS` in
+  the Hub's own environment. The Hub reads it once at start; a value that is not
+  a positive number logs an error naming the variable and the value to `lux.log`
+  and exits with status 1. Importing `punt_lux.hub` never reads it. The launchd
+  plist and systemd unit set no environment, so a supervised Hub needs a systemd
+  drop-in (Linux) or a hand-edited plist (macOS); see
+  `docs/architecture/terminal-lifecycle.md`. Tests restart a real daemon both
+  ways against a real Hub.
 - A split pane keeps its split across the Hub-to-Display wire: it crosses as a
   `group` with a `split_ratio`, which agents may also send. A `split_ratio`
   needs layout `rows`, exactly two children, a ratio between 0 and 1 and no

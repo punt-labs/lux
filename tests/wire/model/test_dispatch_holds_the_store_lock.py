@@ -12,6 +12,8 @@ import threading
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_interaction_dispatch import HubInteractionDispatch
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.kernel.client_host import UNOBSERVED
@@ -44,7 +46,7 @@ def _click() -> RemoteEventHandlerInvocation:
 def test_an_agents_show_waits_for_the_handler_that_is_running(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     factory.lifecycle.arrive(_OWNER, UNOBSERVED)
     scope = Scope.in_process(_OWNER)

@@ -14,6 +14,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 from unittest.mock import MagicMock
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_interaction_dispatch import HubInteractionDispatch
 from punt_lux.hub.hub_store_factory import HubStoreFactory
@@ -48,7 +50,7 @@ class IsolatedHub:
         import punt_lux.hub as hub_module
 
         self = super().__new__(cls)
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         self.display = factory.display
         self.lifecycle = factory.lifecycle
         self.clients = factory.clients

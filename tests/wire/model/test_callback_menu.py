@@ -16,6 +16,8 @@ from typing import final
 from punt_lux.hub.callback_menu import CallbackMenu, CallbackMenuReplica
 from punt_lux.hub.client_roster import ClientRoster
 from punt_lux.hub.client_session import ClientSession
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.named_sessions import NamedSessions
 from punt_lux.kernel.client_host import UNOBSERVED
@@ -546,7 +548,7 @@ class TestTheReplica:
     """What the replicator sends is the composed menu, as wire."""
 
     def test_replica_nests_a_client_under_clients(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         registry = factory.clients
         conn = ConnectionId("lux")
         leg = _SilentLeg()
@@ -580,7 +582,7 @@ class TestTheReplica:
     def test_the_replica_and_the_hub_read_name_a_client_the_same(self) -> None:
         """One roster: what the display shows and what list_menus reports agree."""
 
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         registry = factory.clients
         beads = SessionCallback(id="beads", label="Beads")
         for name in ("first", "second"):
@@ -612,7 +614,7 @@ class TestTheReplica:
         the ghost is let go the newcomer holds the base, and the next send says so.
         """
 
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         registry = factory.clients
         ghost, arriving = ConnectionId("outgoing"), ConnectionId("incoming")
         factory.lifecycle.identify(
@@ -646,7 +648,7 @@ class TestTheReplica:
         assert [client["label"] for client in clients] == ["lux"]
 
     def test_replica_is_empty_when_only_a_non_agent_holds_no_callback(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         registry = factory.clients
         # A cli is not the agent, so with no callback it earns no submenu.
         factory.lifecycle.identify(
@@ -660,7 +662,7 @@ class TestTheReplicasMenuRead:
     """The replica composes the same menu twice over: as menus and as wire."""
 
     def test_the_menus_and_the_wire_agree(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         clients = factory.clients
         conn = ConnectionId("a")
         identity = ClientIdentity(kind="mcp-session", name="claude", repo="/w/lux")

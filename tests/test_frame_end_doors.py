@@ -23,6 +23,7 @@ from typer.testing import CliRunner
 import punt_lux.tools as tools_pkg
 from punt_lux.cli.__main__ import app
 from punt_lux.client.frame import FrameAccessor
+from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.tools import tools as core
@@ -86,7 +87,7 @@ class Scenario:
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
-        self.rig = Rig()
+        self.rig = Rig(GracePeriod.default())
         self.leg = RecordingLeg()
         self.rig.legs[_OWNER] = self.leg
         lifecycle = self.rig.factory.lifecycle

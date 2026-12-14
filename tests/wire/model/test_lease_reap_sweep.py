@@ -15,6 +15,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal, Self, final
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.lease_reap_sweep import LeaseReapSweep
 from punt_lux.kernel.client_host import UNOBSERVED
@@ -68,7 +70,7 @@ def _cli(name: str) -> ClientIdentity:
 def test_sweep_reaps_a_lapsed_connection_with_no_other_activity() -> None:
     """TR1: kill the transport, wait, tick the reaper -- nothing else runs."""
     clock = _FakeClock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     display = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -90,7 +92,7 @@ def test_sweep_reaps_a_lapsed_connection_with_no_other_activity() -> None:
 
 def test_sweep_is_empty_when_nothing_has_lapsed() -> None:
     clock = _FakeClock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     lifecycle = factory.lifecycle
     clients = factory.clients
     live = ConnectionId("live-conn")
@@ -103,7 +105,7 @@ def test_sweep_is_empty_when_nothing_has_lapsed() -> None:
 
 def test_run_sweeps_until_cancelled() -> None:
     clock = _FakeClock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     lifecycle = factory.lifecycle
     clients = factory.clients
     dead = ConnectionId("dead-conn")

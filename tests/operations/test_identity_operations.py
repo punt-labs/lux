@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.kernel.client_host import UNOBSERVED
@@ -52,7 +54,7 @@ def _zero_inbox_depth(_connection_id: ConnectionId) -> int:
 
 
 def test_identify_records_the_identity_and_echoes_it() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     clients = factory.clients
     ops = IdentityOperations(lifecycle, clients)
@@ -70,7 +72,7 @@ def test_identify_records_the_identity_and_echoes_it() -> None:
 
 
 def test_identify_a_headless_cli_without_a_repo() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     clients = factory.clients
     result = IdentityOperations(lifecycle, clients).identify(
@@ -83,7 +85,7 @@ def test_identify_a_headless_cli_without_a_repo() -> None:
 def test_validate_returns_the_identity_and_records_nothing() -> None:
     # A capture-only writer needs a well-formed identity but no session: the
     # validate-only half of identify leaves the registry untouched.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     clients = factory.clients
     ops = IdentityOperations(factory.lifecycle, clients)
 
@@ -95,7 +97,7 @@ def test_validate_returns_the_identity_and_records_nothing() -> None:
 
 
 def test_validate_rejects_a_malformed_declaration_by_field() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     result = IdentityOperations(factory.lifecycle, factory.clients).validate(
         {"kind": "daemon", "name": "x"}
     )
@@ -105,7 +107,7 @@ def test_validate_rejects_a_malformed_declaration_by_field() -> None:
 
 
 def test_bad_kind_is_invalid_request_and_records_nothing() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     clients = factory.clients
     result = IdentityOperations(lifecycle, clients).identify(
@@ -119,7 +121,7 @@ def test_bad_kind_is_invalid_request_and_records_nothing() -> None:
 
 
 def test_missing_name_is_invalid_request() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     clients = factory.clients
     result = IdentityOperations(lifecycle, clients).identify(
@@ -131,7 +133,7 @@ def test_missing_name_is_invalid_request() -> None:
 
 
 def test_relative_repo_is_invalid_request() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     clients = factory.clients
     result = IdentityOperations(lifecycle, clients).identify(
@@ -143,7 +145,7 @@ def test_relative_repo_is_invalid_request() -> None:
 
 
 def test_list_clients_shows_the_record_only_for_identified_sessions() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients

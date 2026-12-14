@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.client_calls import ClientCalls
 from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_store_factory import HubStoreFactory
@@ -86,19 +87,18 @@ def identity(program: str) -> ClientIdentity:
     )
 
 
-_DEFAULT_GRACE = GracePeriod.default()
-
-
 class Rig:
     """One store with its clock, and the shows an owner makes into it."""
 
     clock: _Clock
     factory: HubStoreFactory
+    grace: GraceSetting
     legs: dict[ConnectionId, Leg]
 
-    def __init__(self, grace: GracePeriod = _DEFAULT_GRACE) -> None:
+    def __init__(self, period: GracePeriod) -> None:
         self.clock = _Clock()
-        self.factory = HubStoreFactory(self.clock, Hub(), grace)
+        self.grace = GraceSetting(period)
+        self.factory = HubStoreFactory(self.grace, self.clock, Hub())
         marker = _Marker()
         self.factory.lifecycle.present_as(marker, MarkMenusSink(marker))
         self.legs = {}

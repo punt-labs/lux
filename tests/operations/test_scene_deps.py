@@ -6,6 +6,8 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_store_factory import HubStoreFactory
@@ -24,12 +26,19 @@ class _Recorder:
 
 def _deps() -> SceneOperationsDeps:
     return SceneOperationsDeps(
-        HubStoreFactory().display, _Recorder(), hub_element_factory, Hub()
+        HubStoreFactory(GraceSetting(GracePeriod.default())).display,
+        _Recorder(),
+        hub_element_factory,
+        Hub(),
     )
 
 
 def test_every_field_round_trips() -> None:
-    display, replicator, hub = HubStoreFactory().display, _Recorder(), Hub()
+    display, replicator, hub = (
+        HubStoreFactory(GraceSetting(GracePeriod.default())).display,
+        _Recorder(),
+        Hub(),
+    )
     deps = SceneOperationsDeps(display, replicator, hub_element_factory, hub)
     assert deps.display is display
     assert deps.replicator is replicator

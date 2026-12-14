@@ -16,6 +16,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal, Self
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.scene_writer import HubSceneWriter, SceneScope
 from punt_lux.hub.write_result import WriteAccepted
@@ -69,7 +71,7 @@ class _FakeClock:
 
 def _seed_framed_scene() -> HubStoreFactory:
     """Install one owned root in ``_SCENE`` and record its custom frame."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub_display = factory.display
     lifecycle = factory.lifecycle
     lifecycle.arrive(_OWNER, UNOBSERVED)
@@ -186,7 +188,7 @@ def test_the_ttl_sweep_tears_down_a_scene_whose_owner_departed() -> None:
     the TTL sweep is the only teardown left to carry it.
     """
     clock = _FakeClock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     hub_display = factory.display
     lifecycle = factory.lifecycle
     lifecycle.arrive(_OWNER, UNOBSERVED)
@@ -276,7 +278,7 @@ def test_removing_last_root_via_update_keeps_the_frame() -> None:
     The scene ends empty, but its presentation is kept, so the replicator's next
     resend blanks it into the frame it was shown in rather than a default one.
     """
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub_display = factory.display
     lifecycle = factory.lifecycle
     lifecycle.arrive(_OWNER, UNOBSERVED)

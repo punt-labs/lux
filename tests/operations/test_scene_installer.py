@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Self, final
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.operations.scene_installer import SceneInstaller
@@ -52,7 +54,9 @@ def _scoped(local: str) -> SceneId:
 
 def _installed() -> tuple[SceneInstaller, _Marks]:
     marks = _Marks()
-    installer = SceneInstaller(HubStoreFactory().display, marks)
+    installer = SceneInstaller(
+        HubStoreFactory(GraceSetting(GracePeriod.default())).display, marks
+    )
     for scene in ("s1", "s2"):
         _show(installer, marks, scene, "shared")
     return installer, marks

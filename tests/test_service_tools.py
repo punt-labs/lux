@@ -12,6 +12,8 @@ from unittest import mock
 import pytest
 from fastmcp.exceptions import ToolError
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
@@ -28,7 +30,7 @@ _IDENTITY = ClientIdentity(kind="mcp-session", name="claude", repo="/w/lux")
 @pytest.fixture
 def factory() -> Generator[HubStoreFactory]:
     """Rebind the tools' facade to an isolated store for one test."""
-    built = HubStoreFactory()
+    built = HubStoreFactory(GraceSetting(GracePeriod.default()))
     facade = make_facade(display_port=ForbiddenPort(), factory=built)
     token = _session_key.set(_SESSION)
     with mock.patch.object(_core, "OPERATIONS", facade):

@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import os
 import time
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.client_lifecycle import ClientLifecycle
 from punt_lux.hub.departure_cascade import DepartureCascade
 from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub, hub as default_hub
 from punt_lux.hub.hub_clients import HubClientRegistry
 from punt_lux.hub.hub_display import HubDisplay
@@ -18,9 +18,13 @@ from punt_lux.hub.store_lock import StoreLock
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-__all__ = ["HubStoreFactory", "hub_clients", "hub_display", "hub_lifecycle"]
-
-_DEFAULT_GRACE = GracePeriod.default()
+__all__ = [
+    "HubStoreFactory",
+    "hub_clients",
+    "hub_display",
+    "hub_grace",
+    "hub_lifecycle",
+]
 
 
 @final
@@ -34,9 +38,9 @@ class HubStoreFactory:
 
     def __new__(
         cls,
+        grace: GraceSetting,
         clock: Callable[[], float] = time.monotonic,
         hub: Hub = default_hub,
-        grace: GracePeriod = _DEFAULT_GRACE,
     ) -> Self:
         self = super().__new__(cls)
         lock = StoreLock()
@@ -71,8 +75,9 @@ class HubStoreFactory:
 
 
 # The process's one store and its client door, built once and exported by name.
-# The Hub's operator sets the owned-frame grace in its environment.
-_store = HubStoreFactory(grace=GracePeriod.from_environment(os.environ))
+# The grace setting starts at the default; the Hub's start applies the operator's.
+hub_grace: GraceSetting = GraceSetting(GracePeriod.default())
+_store = HubStoreFactory(hub_grace)
 hub_display: HubDisplay = _store.display
 hub_lifecycle: ClientLifecycle = _store.lifecycle
 hub_clients: HubClientRegistry = _store.clients

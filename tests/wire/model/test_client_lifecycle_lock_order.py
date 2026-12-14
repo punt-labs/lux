@@ -14,6 +14,8 @@ from __future__ import annotations
 import threading
 from typing import TYPE_CHECKING, final
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_clients import HubClientRegistry
 from punt_lux.hub.hub_store_factory import HubStoreFactory
@@ -56,7 +58,7 @@ def _agent() -> ClientIdentity:
 
 
 def _wired() -> HubStoreFactory:
-    factory = HubStoreFactory(hub=Hub())
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
     marker = _Marker()
     factory.lifecycle.present_as(marker, MarkMenusSink(marker))
     return factory

@@ -9487,11 +9487,14 @@ seconds.
 
 **Decision.**
 
-1. **The period is a Hub setting.** The Hub reads
-   `LUX_OWNED_FRAME_GRACE_SECONDS` from its own environment at start. Unset, the
-   period is 300 seconds, as DES-109 chose.
+1. **The period is a Hub setting.** The Hub's entry point (`luxd.serve`) reads
+   `LUX_OWNED_FRAME_GRACE_SECONDS` from its own environment once, before it
+   accepts a connection, and sets the process's one `GraceSetting`. Unset, the
+   period is 300 seconds, as DES-109 chose. Importing `punt_lux.hub` never reads
+   the variable.
 2. **A bad value stops the Hub at start.** A value that is not a positive,
-   finite number raises `ValueError` naming the variable. The Hub does not fall
+   finite number is logged at ERROR to `lux.log` with the variable and the
+   value, written to stderr, and the Hub exits with status 1. It does not fall
    back to the default.
 3. **Owners still cannot change it.** No field on a show, a frame or a client
    identity carries a period. DES-109's reason stands: one value for every
@@ -9520,6 +9523,13 @@ seconds.
 
 - `tests/pty/test_daemon_restart_windows_live.py` restarts a real `luxd-pty`
   against a real Hub, cleanly and by SIGKILL, with the same and with a
-  different helper identity, and finds only the new instance's windows.
+  different helper identity, and finds only the new instance's windows. One
+  case sets a 300-second period and proves that a same-identity helper removes
+  the old windows on its own, well inside it.
 - An operator who wants a crashed daemon's windows gone sooner can shorten the
   period; one who restarts daemons slowly can lengthen it.
+- The launchd plist and the systemd unit pass the Hub no environment. A
+  supervised Hub gets the variable from a systemd drop-in on Linux or a
+  hand-added `EnvironmentVariables` key in the plist on macOS, which the next
+  `lux hub install` removes. `docs/architecture/terminal-lifecycle.md` gives
+  the steps.

@@ -10,6 +10,8 @@ from __future__ import annotations
 from typing import Self, final
 
 from punt_lux.hub.client_lifecycle import ClientLifecycle
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.null_dirty_marker import NullDirtyMarker
 from punt_lux.kernel.client_host import UNOBSERVED, ClientHost
@@ -40,7 +42,7 @@ class _CallSpy:
 
 def _armed(writer: _CallSpy, departure: _CallSpy) -> tuple[HubStoreFactory, MenuArming]:
     """A store whose shared menu sink is ``departure``, and an arming over it."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     clients = factory.clients
     lifecycle.present_as(NullDirtyMarker(), departure)
@@ -88,7 +90,7 @@ def test_refuses_an_unregistered_session() -> None:
 
 def test_admitting_on_behalf_of_a_lapsed_owner_does_not_revive_it() -> None:
     clock = _Clock()
-    factory = HubStoreFactory(clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock)
     arming = MenuArming(MenuArmingDeps(factory.lifecycle, factory.clients, _CallSpy()))
     conn = ConnectionId("quiet")
     factory.lifecycle.identify(

@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import pytest
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.elements import ButtonElement, TreeElement
@@ -41,7 +43,7 @@ def _screen() -> _Screen:
     status = TreeElement(id="status")
     overloaded = TreeElement(id="overloaded")
     dialog = DialogElement(id="d")
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     store.replace_scene(_OWNER, _SCENE, [button, status, overloaded, dialog])
     return _Screen(store, button, status, overloaded, dialog)
 

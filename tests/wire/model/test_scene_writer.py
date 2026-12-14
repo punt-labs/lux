@@ -17,6 +17,8 @@ from typing import final
 
 import pytest
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_display import UnknownElementError
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.scene_writer import HubSceneWriter, SceneScope
@@ -51,7 +53,7 @@ class _Clock:
 
 def _seed_one_text() -> HubStoreFactory:
     """Install a single ABC text root owned by ``_OWNER``."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub_display = factory.display
     lifecycle = factory.lifecycle
     lifecycle.arrive(_OWNER, UNOBSERVED)
@@ -203,7 +205,7 @@ def test_a_patch_only_client_keeps_its_lease_and_ownership_past_its_ttl() -> Non
     timer tick between calls; the client must survive every one.
     """
     clock = _Clock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     hub_display = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients

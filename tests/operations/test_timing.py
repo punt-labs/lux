@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.kernel.usage import capture_usage
@@ -113,7 +115,8 @@ def test_timed_records_a_raised_operation_as_an_error(database: Path) -> None:
 
 def test_a_render_through_the_facade_is_attested_once(database: Path) -> None:
     facade = make_facade(
-        display_port=StubPort(DisplayReplied({})), factory=HubStoreFactory()
+        display_port=StubPort(DisplayReplied({})),
+        factory=HubStoreFactory(GraceSetting(GracePeriod.default())),
     )
     with capture_usage():
         result = facade.render(_render_request("s1"), scope=_LOCAL)
@@ -125,7 +128,8 @@ def test_a_render_through_the_facade_is_attested_once(database: Path) -> None:
 
 def test_a_rejected_render_records_only_the_error_outcome(database: Path) -> None:
     facade = make_facade(
-        display_port=StubPort(DisplayReplied({})), factory=HubStoreFactory()
+        display_port=StubPort(DisplayReplied({})),
+        factory=HubStoreFactory(GraceSetting(GracePeriod.default())),
     )
     with capture_usage():
         request = RenderRequest.parse(
@@ -139,7 +143,8 @@ def test_a_rejected_render_records_only_the_error_outcome(database: Path) -> Non
 
 def test_list_scenes_is_not_attested(database: Path) -> None:
     facade = make_facade(
-        display_port=StubPort(DisplayReplied({})), factory=HubStoreFactory()
+        display_port=StubPort(DisplayReplied({})),
+        factory=HubStoreFactory(GraceSetting(GracePeriod.default())),
     )
     with capture_usage():
         facade.list_scenes()

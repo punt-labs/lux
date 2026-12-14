@@ -19,6 +19,8 @@ import pytest
 
 from punt_lux.hub.deferral_errors import StructuralFieldWriteError
 from punt_lux.hub.field_gate import FieldGate
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_display import HubDisplay, UnknownElementError
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.scene_writer import HubSceneWriter, SceneScope
@@ -78,7 +80,7 @@ def _assert_gate_names_field_under_adversarial_seed(
 
 def _seed_tab_bar() -> HubDisplay:
     """Install a ``TabBarElement`` root whose tab holds a child."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub_display = factory.display
     lifecycle = factory.lifecycle
     lifecycle.arrive(_CONN, UNOBSERVED)
@@ -146,7 +148,7 @@ def test_set_property_structural_field_is_rejected_fail_loud() -> None:
     can never reach the store primitive, so a later composite gaining a setter
     cannot reopen the desync.
     """
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub_display = factory.display
     lifecycle = factory.lifecycle
     lifecycle.arrive(_CONN, UNOBSERVED)
@@ -207,7 +209,7 @@ def test_reject_names_highest_precedence_structural_field() -> None:
 
 def test_set_property_non_structural_field_still_applies() -> None:
     """The gate blocks only structural fields — a scalar set still commits."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub_display = factory.display
     lifecycle = factory.lifecycle
     lifecycle.arrive(_CONN, UNOBSERVED)

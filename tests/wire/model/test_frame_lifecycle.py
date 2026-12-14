@@ -14,6 +14,7 @@ from typing import Self, final
 from punt_lux.hub.frame_expiry import FrameExpiry
 from punt_lux.hub.frame_lifecycle import FrameLifecycle
 from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.scene_presentation import ScenePresentationRegistry
 from punt_lux.hub.store_lock import StoreLock
 from punt_lux.kernel.connection_id import ConnectionId
@@ -74,7 +75,7 @@ def _lifecycle(clock: FakeClock, remover: _Remover) -> FrameLifecycle:
         remover,
         FrameExpiry(clock),
         clock,
-        GracePeriod.default(),
+        GraceSetting(GracePeriod.default()),
         StoreLock(),
         lambda _scene: True,
         lambda _owner: False,

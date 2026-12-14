@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING, Self, cast
 from punt_lux.hub import hub
 from punt_lux.hub.callback_hold import CallbackRouter
 from punt_lux.hub.callback_menu import CallbackMenuReplica
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_store_factory import HubStoreFactory
@@ -131,7 +133,7 @@ def _seed(store: HubDisplay) -> None:
 def test_inspect_scene_tool_carries_z_order_geometry(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients

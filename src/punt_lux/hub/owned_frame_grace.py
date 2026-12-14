@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.hub.frame_expiry import FrameExpiry
-    from punt_lux.hub.grace_period import GracePeriod
+    from punt_lux.hub.grace_setting import GraceSetting
     from punt_lux.hub.scene_presentation import ScenePresentationRegistry
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model.ids import SceneId
@@ -36,7 +36,7 @@ class OwnedFrameGrace:
     _frames: ScenePresentationRegistry
     _deadlines: FrameExpiry
     _holds_roots: Callable[[SceneId], bool]
-    _period: GracePeriod
+    _period: GraceSetting
     __slots__ = ("_deadlines", "_frames", "_holds_roots", "_period")
 
     def __new__(
@@ -44,7 +44,7 @@ class OwnedFrameGrace:
         frames: ScenePresentationRegistry,
         deadlines: FrameExpiry,
         holds_roots: Callable[[SceneId], bool],
-        period: GracePeriod,
+        period: GraceSetting,
     ) -> Self:
         self = super().__new__(cls)
         self._frames = frames

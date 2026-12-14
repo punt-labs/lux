@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.kernel.connection_identity import ConnectionSeed
 from punt_lux.operations.display_reply import DisplayReplied
@@ -25,7 +27,7 @@ def test_remove_frame_of_a_nonexistent_frame_is_not_found() -> None:
 
 
 def test_remove_frame_removes_the_callers_own_frame() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     client = make_client(display_port=StubPort(DisplayReplied({})), factory=factory)
     client.put(
@@ -45,7 +47,7 @@ def test_remove_frame_of_another_connections_frame_is_not_found() -> None:
     # DES-086: a frame named by another connection's local id is
     # indistinguishable from one that never existed, so this is not_found
     # too -- and the other caller's scene is left standing.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     owner_identity = {
         "X-Lux-Client-Kind": "cli",

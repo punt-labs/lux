@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_factory import hub_element_factory
@@ -56,7 +58,7 @@ def _show_framed(
 def test_remove_of_a_nonexistent_frame_is_not_found() -> None:
     # A frame never shown by anyone reports why, rather than a blanket
     # "removed" that tore nothing down.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     result = FrameRemover(store, recorder).remove("ghost", _CONNECTION)
@@ -71,7 +73,7 @@ def test_remove_of_another_connections_frame_is_not_found() -> None:
     # collision unrepresentable, so this is indistinguishable from "does not
     # exist" and reports the identical not_found. The other owner's scene is
     # left standing.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     stranger = ConnectionId("agent-b")
@@ -89,7 +91,7 @@ def test_remove_of_another_connections_frame_is_not_found() -> None:
 def test_remove_of_a_blank_local_id_is_invalid_request() -> None:
     # ConnectionScopedId.compose raises ValueError for a blank local id;
     # FrameRemover maps it to a typed refusal rather than an unhandled fault.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     result = FrameRemover(store, recorder).remove("   ", _CONNECTION)
@@ -101,7 +103,7 @@ def test_remove_of_a_blank_local_id_is_invalid_request() -> None:
 def test_remove_of_a_local_id_carrying_the_separator_is_invalid_request() -> None:
     # ConnectionScopedId.compose also raises for a local id carrying the unit
     # separator -- the same boundary condition, same typed refusal.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     result = FrameRemover(store, recorder).remove(f"a{ID_SEPARATOR}b", _CONNECTION)
@@ -111,7 +113,7 @@ def test_remove_of_a_local_id_carrying_the_separator_is_invalid_request() -> Non
 
 
 def test_remove_removes_the_callers_own_frame_and_marks_dirty() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     _show_framed(store, recorder, _CONNECTION, "board")

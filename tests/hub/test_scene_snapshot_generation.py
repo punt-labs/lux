@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import Self
 
 from punt_lux.hub.frame_owner_facts import NoFrameOwnerFacts
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_store_factory import HubStoreFactory
@@ -46,7 +48,7 @@ class _Pusher:
 
 
 def test_the_snapshot_resend_carries_the_generation_the_show_reported() -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     deps = SceneOperationsDeps(store, _Marks(), hub_element_factory, Hub())
     shown = SceneOperations(deps).render(
         RenderRequest.parse(

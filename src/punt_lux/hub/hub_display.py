@@ -61,7 +61,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Sequence
 
     from punt_lux.hub.client_lifecycle import ClientLifecycle
-    from punt_lux.hub.grace_period import GracePeriod
+    from punt_lux.hub.grace_setting import GraceSetting
     from punt_lux.hub.hub_clients import HubClientRegistry
     from punt_lux.hub.owner_tracker import OwnerTracker
     from punt_lux.hub.quarantine_record import QuarantineRecord
@@ -117,7 +117,7 @@ class HubDisplay:
         owners: OwnerTracker,
         lifecycle: ClientLifecycle,
         clients: HubClientRegistry,
-        grace: GracePeriod,
+        grace: GraceSetting,
         clock: Callable[[], float] = time.monotonic,
     ) -> Self:
         self = super().__new__(cls)

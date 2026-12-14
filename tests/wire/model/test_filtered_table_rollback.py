@@ -16,6 +16,8 @@ from typing import TYPE_CHECKING
 import pytest
 
 from punt_lux.hub.batch_judge import BatchJudge
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.transaction_errors import WriteDuringRollbackError
 from punt_lux.kernel.programmer_error import ProgrammerError
@@ -43,7 +45,7 @@ def _filtered() -> tuple[HubDisplay, TableElement, TreeElement, FilteredTableMod
         selected_row_ids=frozenset({"r1", "r2"}),
     )
     deep = TreeElement(id="deep")
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     store.replace_scene(_OWNER, _SCENE, [table, deep])
     model = FilteredTableModel(
         all_rows=tuple(tuple(r) for r in _ROWS),
@@ -147,7 +149,7 @@ class TestTheCheckpointIsItsOwnMessage:
             search_columns=(1,),
             table=table,
         )
-        store = HubStoreFactory().display
+        store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
 
         refusal = store.write_seam.transaction().run_handler(
             lambda: model.on_selection_gesture(frozenset({"r1"}))
@@ -159,7 +161,7 @@ class TestTheCheckpointIsItsOwnMessage:
 
 class TestNothingWritesWhileARollbackAnnounces:
     def test_a_write_an_observer_makes_then_is_a_programmer_error(self) -> None:
-        store = HubStoreFactory().display
+        store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
         table = TableElement(id="tb", columns=["c"], rows=[["r"]])
         deep = TreeElement(id="deep")
         shallow = TreeElement(id="shallow")

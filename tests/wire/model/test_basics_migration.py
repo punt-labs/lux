@@ -16,6 +16,8 @@ Markdown follow.
 
 from __future__ import annotations
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
@@ -98,7 +100,7 @@ def test_text_element_from_dict_accepts_arbitrary_style_string() -> None:
 
 def test_text_element_wire_path_through_hub_apply() -> None:
     """Wire-decoded TextElement reaches HubDisplay.apply and is installed."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     display = factory.display
     lifecycle = factory.lifecycle
     client = ConnectionId("alice")
@@ -192,7 +194,7 @@ def test_markdown_element_round_trip() -> None:
 
 def test_every_basics_kind_flows_through_hub_apply() -> None:
     """PY-RF-2: every new domain type has a production caller from day one."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     display = factory.display
     lifecycle = factory.lifecycle
     client = ConnectionId("alice")

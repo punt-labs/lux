@@ -17,6 +17,8 @@ import pytest
 
 from punt_lux.hub.dial_reader import DialReader
 from punt_lux.hub.element_invocation_resolver import ResolvedInteraction
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.interaction_handlers import InteractionHandlers
 from punt_lux.hub.lock_discipline_error import LockDisciplineError
@@ -56,7 +58,7 @@ def _fire(store: HubDisplay, button: ButtonElement) -> None:
 
 
 def _scene(*roots: WireElement) -> HubDisplay:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     store.replace_scene(_OWNER, _SCENE, list(roots))
     return store
 

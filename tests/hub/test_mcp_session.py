@@ -9,6 +9,8 @@ import anyio
 import pytest
 
 from punt_lux.hub import disconnect_connection
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.mcp_session import SessionRegistry
@@ -179,7 +181,7 @@ class TestSharedKeyDisconnectPreservesSubscriptions:
         not in which functions got called.
         """
         hub = Hub()
-        factory = HubStoreFactory(hub=hub)
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=hub)
         display = factory.display
         lifecycle = factory.lifecycle
         clients = factory.clients

@@ -38,7 +38,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.hub.frame_end_outcome import FrameEndOutcome, FrameEndRelayed
-    from punt_lux.hub.grace_period import GracePeriod
+    from punt_lux.hub.grace_setting import GraceSetting
     from punt_lux.hub.scene_presentation import ScenePresentationRegistry
     from punt_lux.hub.store_lock import StoreLock
     from punt_lux.wire.model import ConnectionId, SceneId
@@ -102,7 +102,7 @@ class FrameLifecycle:
         remover: SceneRootRemover,
         expiry: FrameExpiry,
         clock: Callable[[], float],
-        grace: GracePeriod,
+        grace: GraceSetting,
         lock: StoreLock,
         holds_roots: Callable[[SceneId], bool],
         owner_has_leg: Callable[[ConnectionId], bool],

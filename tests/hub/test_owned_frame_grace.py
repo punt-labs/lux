@@ -25,7 +25,7 @@ def _owned_and_left(rig: _Rig, owner: ConnectionId = _A) -> Leg:
 
 
 def test_grace_period_is_five_minutes() -> None:
-    rig = _Rig()
+    rig = _Rig(GracePeriod.default())
     _owned_and_left(rig)
 
     rig.clock.now = _FIVE_MINUTES - 1.0
@@ -36,7 +36,7 @@ def test_grace_period_is_five_minutes() -> None:
 
 
 def test_detach_removes_nothing_at_once() -> None:
-    rig = _Rig()
+    rig = _Rig(GracePeriod.default())
     _owned_and_left(rig)
 
     assert rig.sweep() == frozenset()
@@ -44,7 +44,7 @@ def test_detach_removes_nothing_at_once() -> None:
 
 
 def test_owned_frame_removed_after_grace() -> None:
-    rig = _Rig()
+    rig = _Rig(GracePeriod.default())
     _owned_and_left(rig)
 
     rig.clock.now = _FIVE_MINUTES
@@ -55,7 +55,7 @@ def test_owned_frame_removed_after_grace() -> None:
 
 
 def test_detached_frame_survives_owner_departure_and_grace() -> None:
-    rig = _Rig()
+    rig = _Rig(GracePeriod.default())
     leg = rig.connect(_A)
     rig.show(_A, "s1", lifetime="detached")
     rig.disconnect(_A, leg)
@@ -67,7 +67,7 @@ def test_detached_frame_survives_owner_departure_and_grace() -> None:
 
 
 def test_detach_schedules_removal_of_owned_frames_only() -> None:
-    rig = _Rig()
+    rig = _Rig(GracePeriod.default())
     leg = rig.connect(_A)
     rig.show(_A, "kept", frame="detached-frame", lifetime="detached")
     rig.show(_A, "gone", frame="owned-frame", lifetime="owned")
@@ -81,7 +81,7 @@ def test_detach_schedules_removal_of_owned_frames_only() -> None:
 
 
 def test_another_owners_frames_are_left_alone() -> None:
-    rig = _Rig()
+    rig = _Rig(GracePeriod.default())
     leg_a = rig.connect(_A)
     rig.connect(_B)
     rig.show(_A, "s1")
@@ -96,7 +96,7 @@ def test_another_owners_frames_are_left_alone() -> None:
 
 
 def test_reconnect_within_grace_cancels_removal() -> None:
-    rig = _Rig()
+    rig = _Rig(GracePeriod.default())
     _owned_and_left(rig)
 
     rig.clock.now = _FIVE_MINUTES - 1.0
@@ -108,7 +108,7 @@ def test_reconnect_within_grace_cancels_removal() -> None:
 
 
 def test_daemon_restart_within_grace_keeps_content() -> None:
-    rig = _Rig()
+    rig = _Rig(GracePeriod.default())
     old = rig.connect(_A)
     rig.show(_A, "s1")
 
@@ -122,7 +122,7 @@ def test_daemon_restart_within_grace_keeps_content() -> None:
 
 
 def test_a_second_departure_signal_does_not_extend_the_period() -> None:
-    rig = _Rig()
+    rig = _Rig(GracePeriod.default())
     _owned_and_left(rig)
 
     rig.clock.now = 200.0
@@ -133,7 +133,7 @@ def test_a_second_departure_signal_does_not_extend_the_period() -> None:
 
 
 def test_lease_lapse_schedules_removal_of_owned_frames() -> None:
-    rig = _Rig()
+    rig = _Rig(GracePeriod.default())
     rig.connect(_A)
     rig.show(_A, "s1")
 
@@ -146,7 +146,7 @@ def test_lease_lapse_schedules_removal_of_owned_frames() -> None:
 
 
 def test_a_reconnect_after_the_period_does_not_revive_an_overdue_frame() -> None:
-    rig = _Rig()
+    rig = _Rig(GracePeriod.default())
     _owned_and_left(rig)
 
     rig.clock.now = _FIVE_MINUTES + 1.0  # overdue, and no sweep has run yet
@@ -173,10 +173,21 @@ def test_an_unusable_setting_stops_the_hub_naming_the_setting(raw: str) -> None:
 
 
 def test_a_configured_period_governs_the_removal() -> None:
-    rig = _Rig(grace=GracePeriod(10.0))
+    rig = _Rig(GracePeriod(10.0))
     _owned_and_left(rig)
 
     rig.clock.now = 9.0
     assert rig.sweep() == frozenset(), "removed before the configured period"
     rig.clock.now = 10.0
     assert rig.sweep() != frozenset(), "held past the configured period"
+
+
+def test_a_setting_changed_after_the_store_was_built_governs_later_departures() -> None:
+    rig = _Rig(GracePeriod.default())
+    rig.grace.use(GracePeriod(10.0))
+    _owned_and_left(rig)
+
+    rig.clock.now = 9.0
+    assert rig.sweep() == frozenset(), "removed before the period in use"
+    rig.clock.now = 10.0
+    assert rig.sweep() != frozenset(), "held past the period in use"
