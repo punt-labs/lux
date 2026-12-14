@@ -40,6 +40,16 @@
   file only when its name and its exact content match a version Lux released;
   a command of your own, or a copy you edited, stays. Each removal is reported.
 
+### Fixed
+
+- The terminal daemon `luxd-pty` exits when sent SIGTERM or SIGINT. A stop
+  that arrived while it was handling a request could be lost, and the daemon
+  ran on until killed.
+- A stop sent to `luxd-pty` just after it opens its socket no longer kills it
+  with the socket file left behind. Stop signals are held until its handlers
+  are installed, and a stop during a failed start keeps the start's exit
+  status 1. Terminal sessions still receive Ctrl-C.
+
 ### Upgrading
 
 - Update the Lux plugin together with `punt-lux` and restart Claude Code. A
