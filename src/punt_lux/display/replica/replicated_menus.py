@@ -14,6 +14,7 @@ from punt_lux.display.menus.wire import WireMenu
 from punt_lux.display.replica.hub_menus import HubMenus
 from punt_lux.display.replica.menu_by_hub import MenuByHub
 from punt_lux.display.replica.menu_stats import MenuStats
+from punt_lux.display.replica.project_titles import ProjectTitles
 from punt_lux.wire.model.identity import HubId, HubScopedKey, HubScopedStore
 
 if TYPE_CHECKING:
@@ -36,12 +37,14 @@ class ReplicatedMenus:
 
     _agent_menus: HubScopedStore[tuple[WireMenu, ...]]
     _callback_menus: HubScopedStore[tuple[WireMenu, ...]]
-    __slots__ = ("_agent_menus", "_callback_menus")
+    _titles: ProjectTitles
+    __slots__ = ("_agent_menus", "_callback_menus", "_titles")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._agent_menus = HubScopedStore()
         self._callback_menus = HubScopedStore()
+        self._titles = ProjectTitles()
         return self
 
     @property
@@ -67,6 +70,8 @@ class ReplicatedMenus:
         """Take one Hub's ``Projects`` submenus; ``hub`` defaults to a stub."""
         menus = WireMenu.accepted(payloads, origin="callback_menus")
         self._callback_menus.put(HubScopedKey(hub, _CALLBACK_MENUS_LOCAL), menus)
+        self._titles.arrived(hub, menus)
+        self._titles.refresh(MenuByHub.pairs(self._callback_menus))
 
     def inventory_report(self, **_kwargs: object) -> dict[str, Any]:
         """Every menu line held, as the ``list_menus`` query reports it."""
@@ -79,12 +84,15 @@ class ReplicatedMenus:
         return HubMenus(
             list(MenuByHub.pairs(self._callback_menus)),
             list(MenuByHub.pairs(self._agent_menus)),
+            self._titles,
         )
 
     def forget_hub(self, hub: HubId) -> None:
         """Retire a departed Hub's agent and callback menus -- no stale entry."""
         self._agent_menus.drop_hub(hub)
         self._callback_menus.drop_hub(hub)
+        self._titles.forget(hub)
+        self._titles.refresh(MenuByHub.pairs(self._callback_menus))
 
     @property
     def stats(self) -> MenuStats:

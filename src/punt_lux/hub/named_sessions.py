@@ -209,6 +209,11 @@ class NamedGroup:
         return self._members
 
     @property
+    def key(self) -> ProjectKey:
+        """The project every member of this group shares."""
+        return self._members[0].project_key
+
+    @property
     def host(self) -> str:
         """The machine this submenu's first member runs on."""
         return self._members[0].host

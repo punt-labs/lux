@@ -27,9 +27,11 @@ applet that registered it — even when its sibling registered the entry next to
 
 from __future__ import annotations
 
+from threading import Lock
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.client_submenu import ClientSubmenu
+from punt_lux.hub.item_labels import ItemLabels
 from punt_lux.hub.project_labels import ProjectLabels
 from punt_lux.wire.model.menu_models import Menu
 
@@ -37,7 +39,8 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
 
     from punt_lux.hub.hub_clients import HubClientRegistry
-    from punt_lux.hub.named_sessions import NamedSessions
+    from punt_lux.hub.named_sessions import NamedGroup, NamedSessions
+    from punt_lux.hub.project_key import ProjectKey
     from punt_lux.wire.model.menu_models import MenuEntry
 
 __all__ = ["CallbackMenu", "CallbackMenuReplica"]
@@ -48,12 +51,25 @@ _PROJECTS_LABEL = "Projects"
 
 @final
 class CallbackMenu:
-    """Compose ``Projects ▸ <client> ▸ <command>`` from the live sessions."""
+    """Compose ``Projects ▸ <client> ▸ <command>`` from the live sessions.
 
-    __slots__ = ()
+    It remembers the titles and command labels it has handed out, so a label
+    holds from one read to the next while its owner is listed.
+    """
 
-    @classmethod
-    def from_named(cls, clients: NamedSessions) -> list[Menu]:
+    _titles: ProjectLabels
+    _items: dict[ProjectKey, ItemLabels]
+    _lock: Lock
+    __slots__ = ("_items", "_lock", "_titles")
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self._titles = ProjectLabels()
+        self._items = {}
+        self._lock = Lock()
+        return self
+
+    def read(self, clients: NamedSessions) -> list[Menu]:
         """Return the ``Projects`` menu the named live clients' commands contribute.
 
         Naming and membership answer different questions, and the read this is
@@ -67,10 +83,17 @@ class CallbackMenu:
         Submenus are ordered by label so the bar is stable across reads.
         """
         groups = list(clients.commanding_groups())
-        return cls._clients_menu(
-            ClientSubmenu(label, group.members)
-            for group, label in zip(groups, ProjectLabels.of(groups), strict=True)
-        )
+        with self._lock:
+            titles = self._titles.of(groups)
+            self._items = self._kept_items(groups)
+            return self._clients_menu(
+                ClientSubmenu(title, group.members, self._items[group.key])
+                for group, title in zip(groups, titles, strict=True)
+            )
+
+    def _kept_items(self, groups: list[NamedGroup]) -> dict[ProjectKey, ItemLabels]:
+        """Return each listed project's item labels, new for one not seen before."""
+        return {g.key: self._items.get(g.key) or ItemLabels() for g in groups}
 
     @staticmethod
     def _clients_menu(submenus: Iterable[ClientSubmenu]) -> list[Menu]:
@@ -94,18 +117,20 @@ class CallbackMenuReplica:
     """
 
     _clients: HubClientRegistry
-    __slots__ = ("_clients",)
+    _menu: CallbackMenu
+    __slots__ = ("_clients", "_menu")
 
     def __new__(cls, clients: HubClientRegistry) -> Self:
         self = super().__new__(cls)
         self._clients = clients
+        self._menu = CallbackMenu()
         return self
 
     def callback_menus(self) -> list[Menu]:
         """Return the ``Projects`` menu built from one read of the named clients."""
-        return CallbackMenu.from_named(self._clients.named_sessions())
+        return self._menu.read(self._clients.named_sessions())
 
     def callback_menu_wire(self) -> list[dict[str, object]]:
         """Return the ``Projects`` menu as wire payloads."""
-        menus = CallbackMenu.from_named(self._clients.named_sessions())
+        menus = self._menu.read(self._clients.named_sessions())
         return [menu.to_wire() for menu in menus]

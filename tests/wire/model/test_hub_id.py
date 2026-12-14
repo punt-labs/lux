@@ -85,11 +85,21 @@ class TestHostnameCanonicalization:
             HubId("faß.example", 1)
 
 
-@pytest.mark.parametrize("reverse_name", ["1.0.0.127.in-addr.arpa", "127.0.0.1", ""])
+@pytest.mark.parametrize(
+    "reverse_name",
+    [
+        "1.0.0.127.in-addr.arpa",
+        "1.0.0.127.IN-ADDR.ARPA.",
+        "1.0.0.127.in-addr.arpa.",
+        "::1",
+        "127.0.0.1",
+        "",
+    ],
+)
 def test_a_loopback_reverse_name_falls_back_to_the_machine_name(
     monkeypatch: pytest.MonkeyPatch, reverse_name: str
 ) -> None:
-    monkeypatch.setattr(socket, "getfqdn", lambda *_args: reverse_name)
+    monkeypatch.setattr(socket, "getfqdn", lambda: reverse_name)
     monkeypatch.setattr(socket, "gethostname", lambda: "okinos")
 
     assert HubId.current().hostname == "okinos"
@@ -98,7 +108,7 @@ def test_a_loopback_reverse_name_falls_back_to_the_machine_name(
 def test_the_fallback_is_logged_once_at_resolve_time(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    monkeypatch.setattr(socket, "getfqdn", lambda *_args: "1.0.0.127.in-addr.arpa")
+    monkeypatch.setattr(socket, "getfqdn", lambda: "1.0.0.127.in-addr.arpa")
     monkeypatch.setattr(socket, "gethostname", lambda: "okinos")
 
     with caplog.at_level(logging.INFO, logger="punt_lux.wire.model.machine_name"):

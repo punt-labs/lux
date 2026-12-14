@@ -71,7 +71,7 @@ def _menus(*sessions: tuple[str, ClientSession], roster: ClientRoster | None = N
     its lock. Passing a roster across calls makes several reads of one Hub.
     """
     live = {ConnectionId(name): session for name, session in sessions}
-    return CallbackMenu.from_named(NamedSessions.over(live, roster or ClientRoster()))
+    return CallbackMenu().read(NamedSessions.over(live, roster or ClientRoster()))
 
 
 def _clients_menu(menus: list[Menu]) -> Menu:
@@ -600,7 +600,7 @@ class TestTheReplica:
             factory.lifecycle.register_callback(conn, beads, UNOBSERVED)
 
         wire = CallbackMenuReplica(registry).callback_menu_wire()
-        read = CallbackMenu.from_named(registry.named_sessions())
+        read = CallbackMenu().read(registry.named_sessions())
 
         clients = wire[0]["items"]
         assert isinstance(clients, list)
@@ -642,7 +642,7 @@ class TestTheReplica:
         )
         replica = CallbackMenuReplica(registry)
         assert _labels_under(
-            _clients_menu(CallbackMenu.from_named(registry.named_sessions()))
+            _clients_menu(CallbackMenu().read(registry.named_sessions()))
         ) == ["lux"]
 
         factory.lifecycle.depart(ghost)

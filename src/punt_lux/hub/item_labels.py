@@ -1,54 +1,57 @@
 """ItemLabels: the order and numbering of the commands inside one project's submenu.
 
-Commands sort by label. Two that read the same are told apart with a number in
-the order their sessions connected, ``Beads`` then ``Beads (2)`` (DES-064's rule
-that a number never swaps, DES-103).
+Commands sort by label. Two that read the same are told apart with a number,
+``Beads`` then ``Beads (2)``, and a command keeps its number for as long as it is
+listed: a later command never takes a label an earlier one holds, and one that
+leaves frees its label without renaming the rest (DES-064, DES-103).
 """
 
 from __future__ import annotations
 
+from functools import partial
 from operator import attrgetter
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.wire.model.menu_name import MenuName
+from punt_lux.wire.model.menu_name import MenuNames
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Mapping
 
     from punt_lux.wire.model.menu_models import MenuAction
 
 __all__ = ["ItemLabels"]
 
+_LABEL = attrgetter("label")
+
 
 @final
 class ItemLabels:
-    """Number the commands of one submenu that would otherwise read the same."""
+    """The labels one submenu's commands hold, kept from one read to the next."""
 
-    _held: set[str]
-    _seen: set[str]
-    __slots__ = ("_held", "_seen")
+    _names: MenuNames[str]
+    __slots__ = ("_names",)
 
-    def __new__(cls, sent: Iterable[str]) -> Self:
+    def __new__(cls) -> Self:
         self = super().__new__(cls)
-        # Every label as it was sent is taken before any duplicate is numbered, so
-        # a numbered duplicate can never land on a label a client registered.
-        self._held = set(sent)
-        self._seen = set()
+        self._names = MenuNames()
         return self
 
-    @classmethod
-    def numbered(cls, actions: Iterable[MenuAction]) -> list[MenuAction]:
-        """Return *actions* in label order, equal labels numbered by arrival."""
-        ordered = sorted(actions, key=attrgetter("label"))
-        labels = cls(action.label for action in ordered)
-        return sorted(map(labels._one, ordered), key=attrgetter("label"))
+    def numbered(self, actions: Iterable[MenuAction]) -> list[MenuAction]:
+        """Return *actions* in label order, equal labels numbered by arrival.
 
-    def _one(self, action: MenuAction) -> MenuAction:
-        """Return *action*, renumbered if an earlier one already read the same."""
-        if action.label not in self._seen:
-            self._seen.add(action.label)
-            return action
-        label = MenuName.unheld(action.label, self._held).label
-        self._held.add(label)
-        self._seen.add(label)
-        return action.model_copy(update={"label": label})
+        A command is known by its id: the one that held ``Beads`` last read holds
+        it again, whatever else registered or left in between.
+        """
+        listed = list(actions)
+        labels = self._names.sync(self._bases(listed))
+        return sorted(map(partial(self._relabelled, labels), listed), key=_LABEL)
+
+    @staticmethod
+    def _bases(actions: list[MenuAction]) -> dict[str, str]:
+        """Return each command's label as it registered, by its id."""
+        return {action.id: action.label for action in actions}
+
+    @staticmethod
+    def _relabelled(labels: Mapping[str, str], action: MenuAction) -> MenuAction:
+        """Return *action* under the label it holds."""
+        return action.model_copy(update={"label": labels[action.id]})

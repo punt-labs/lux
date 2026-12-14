@@ -47,6 +47,7 @@ _VOXD_MENU = wire_menu(
                 {"label": SEPARATOR},
                 {"label": "Details", "id": "conn-7\x1f\x1fdetails"},
             ],
+            host="mac",
         )
     ],
 )

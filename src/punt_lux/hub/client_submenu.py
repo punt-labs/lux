@@ -10,11 +10,11 @@ from __future__ import annotations
 from itertools import chain
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.hub.item_labels import ItemLabels
 from punt_lux.hub.member_entries import MemberEntries
 from punt_lux.wire.model.menu_models import Menu
 
 if TYPE_CHECKING:
+    from punt_lux.hub.item_labels import ItemLabels
     from punt_lux.hub.named_sessions import NamedSession
     from punt_lux.wire.model.menu_models import MenuEntry
 
@@ -27,12 +27,16 @@ class ClientSubmenu:
 
     _label: str
     _members: tuple[NamedSession, ...]
-    __slots__ = ("_label", "_members")
+    _items: ItemLabels
+    __slots__ = ("_items", "_label", "_members")
 
-    def __new__(cls, label: str, members: tuple[NamedSession, ...]) -> Self:
+    def __new__(
+        cls, label: str, members: tuple[NamedSession, ...], items: ItemLabels
+    ) -> Self:
         self = super().__new__(cls)
         self._label = label
         self._members = members
+        self._items = items
         return self
 
     @property
@@ -49,4 +53,4 @@ class ClientSubmenu:
     def _ordered(self) -> list[MenuEntry]:
         """Return the menu contributions in label order, same labels numbered."""
         actions = chain.from_iterable(MemberEntries(m).actions() for m in self._members)
-        return list(ItemLabels.numbered(actions))
+        return list(self._items.numbered(actions))

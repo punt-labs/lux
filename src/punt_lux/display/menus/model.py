@@ -104,7 +104,10 @@ class Submenu:
         return entry.titled(next(titles)) if isinstance(entry, Submenu) else entry
 
     def titled(self, title: str) -> Self:
-        """Return this submenu showing *title*, keeping its hidden id salt."""
+        """Return this submenu showing *title*, keeping its hidden id salt.
+
+        *title* is an ImGui label already guarded by :class:`MenuHiddenId`.
+        """
         salt = "".join(self._label.partition("##")[1:])
         return type(self)(f"{title}{salt}", self._entries, self._host)
 

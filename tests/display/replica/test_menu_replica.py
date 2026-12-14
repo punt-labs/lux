@@ -11,9 +11,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
+import pytest
+
 from punt_lux.display.interaction_delivery import InteractionDelivery
 from punt_lux.display.menus import MenuModel
 from punt_lux.display.menus.inventory import MenuInventory
+from punt_lux.display.menus.wire import WireMenu
 from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.wire.model.identity import HubId
 from tests.menu_doubles import (
@@ -29,9 +32,8 @@ from tests.menu_doubles import (
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from pytest import MonkeyPatch
+    from pytest import LogCaptureFixture, MonkeyPatch
 
-    from punt_lux.display.menus.wire import WireMenu
     from punt_lux.display.replica.menu_replica import MenuReplica
     from punt_lux.wire.model import RemoteEventHandlerInvocation
 
@@ -632,3 +634,128 @@ class TestOneProjectsMenuAcrossHubs:
             "okinos :: build :: nightly",
             "keble :: vox",
         )
+
+
+_ZWSP = chr(0x200B)
+
+
+class TestProjectTitlesAreSettledWhenMenusArrive:
+    """Titles are numbered once per arrival, reserved as sent, and held while listed."""
+
+    @staticmethod
+    def _send(
+        manager: MenuReplica, hub: HubId, *titles: str, host: str | None = None
+    ) -> None:
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects",
+                    [
+                        wire_menu(t, [{"label": "B", "id": f"{t}\x1fb"}], host=host)
+                        for t in titles
+                    ],
+                )
+            ],
+            hub=hub,
+        )
+
+    @staticmethod
+    def _bar(manager: MenuReplica) -> tuple[str, ...]:
+        imgui = FakeImGui(("B",))
+        manager.render_bar(imgui)
+        return imgui.labels_under("Projects")
+
+    def test_a_number_never_lands_on_a_title_another_hub_sent(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "lux", host="mac")
+        self._send(manager, HubId("h", 2), "lux", "lux (2)", host="mac")
+
+        assert self._bar(manager) == ("lux", "lux (3)", "lux (2)")
+
+    def test_a_title_holds_while_another_hub_arrives_first_in_the_store(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "lux", host="mac")
+        self._send(manager, HubId("h", 2), "lux", host="mac")
+        self._send(manager, HubId("h", 3), "vox", host="mac")
+
+        assert self._bar(manager) == ("lux", "lux (2)", "vox")
+
+    def test_a_departing_hub_does_not_rename_the_others(self) -> None:
+        manager = _manager()
+        for n in (1, 2, 3):
+            self._send(manager, HubId("h", n), "lux", host="mac")
+        manager.forget_hub(HubId("h", 2))
+
+        assert self._bar(manager) == ("lux", "lux (3)")
+
+    def test_a_hash_in_a_title_is_still_shown(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "C#", "F#", "a##b", host="mac")
+
+        assert self._bar(manager) == (
+            f"C#{_ZWSP}",
+            f"F#{_ZWSP}",
+            f"a#{_ZWSP}#{_ZWSP}b",
+        )
+
+    def test_c_sharp_and_c_stay_two_submenus(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "C#", "C", host="mac")
+        imgui = FakeImGui(("B",))
+
+        manager.render_bar(imgui)
+
+        raw = imgui.raw_ids_under("Projects")
+        assert len(set(raw)) == 2
+
+    def test_a_hash_in_the_host_is_still_shown(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "lux", host="a##b")
+        self._send(manager, HubId("h", 2), "lux", host="c")
+
+        assert self._bar(manager) == (
+            f"a#{_ZWSP}#{_ZWSP}b :: lux",
+            "c :: lux",
+        )
+
+    def test_a_hostless_submenu_is_warned_about_once_per_hub(
+        self, caplog: LogCaptureFixture
+    ) -> None:
+        manager = _manager()
+        with caplog.at_level("WARNING", logger="punt_lux.display.replica"):
+            for _ in range(3):
+                self._send(manager, HubId("h", 1), "lux")
+            self._send(manager, HubId("h", 2), "lux")
+
+        warned = [r for r in caplog.records if "without a host" in r.getMessage()]
+        assert len(warned) == 2
+
+    def test_painting_the_bar_logs_nothing(self, caplog: LogCaptureFixture) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "lux")
+        caplog.clear()
+
+        with caplog.at_level("DEBUG"):
+            self._bar(manager)
+            self._bar(manager)
+
+        assert caplog.records == []
+
+    @staticmethod
+    @pytest.mark.parametrize("host", [123, None])
+    def test_a_host_that_is_not_text_rejects_the_menu(
+        host: object, caplog: LogCaptureFixture
+    ) -> None:
+        payload = {"label": "lux", "items": [], "host": host}
+
+        accepted = WireMenu.accepted([payload], origin="callback_menus")
+
+        assert accepted == ()
+
+    @staticmethod
+    def test_an_absent_host_reads_as_no_machine() -> None:
+        (menu,) = WireMenu.accepted(
+            [{"label": "lux", "items": []}], origin="callback_menus"
+        )
+
+        assert menu.host == ""

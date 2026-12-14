@@ -223,7 +223,8 @@ class WireMenu:
                 for index, item in enumerate(items)
             ],
             _text_or_empty(menu, "owner"),
-            _text_or_empty(menu, "host"),
+            # Absent reads as no machine; a host that is present must be text.
+            field.at("host").text(menu["host"]) if "host" in menu else "",
         )
 
     @property

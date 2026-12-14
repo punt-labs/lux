@@ -295,7 +295,7 @@ class TestTheFrameIdRoundTrip:
             .with_callback(callback)
         )
         named = NamedSessions.over({conn: session}, ClientRoster())
-        (clients_menu,) = CallbackMenu.from_named(named)
+        (clients_menu,) = CallbackMenu().read(named)
         (lux_submenu,) = [
             entry for entry in clients_menu.items if isinstance(entry, Menu)
         ]
@@ -378,7 +378,7 @@ def _bare_session(*callbacks: SessionCallback) -> ClientSession:
 
 def _click(named: NamedSessions, label: str) -> list[str]:
     """Wire every submenu to the Display, click ``label``, return what it raised."""
-    (clients_menu,) = CallbackMenu.from_named(named)
+    (clients_menu,) = CallbackMenu().read(named)
     raised: list[str] = []
     for submenu in clients_menu.items:
         assert isinstance(submenu, Menu)

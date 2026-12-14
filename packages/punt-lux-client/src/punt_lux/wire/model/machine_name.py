@@ -43,10 +43,12 @@ class MachineName:
     @staticmethod
     def _is_address(name: str) -> bool:
         """Return whether *name* is an address or its reverse-lookup spelling."""
-        if name.endswith(_REVERSE_SUFFIXES):
+        # DNS names are case-insensitive and may carry the root dot.
+        folded = name.lower().removesuffix(".")
+        if folded.endswith(_REVERSE_SUFFIXES):
             return True
         try:
-            ipaddress.ip_address(name)
+            ipaddress.ip_address(folded)
         except ValueError:
             return False
         return True

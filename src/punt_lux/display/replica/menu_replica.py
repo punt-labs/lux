@@ -96,7 +96,7 @@ class MenuReplica:
         return MenuModel(
             [
                 self._own.lux_section(),
-                *Submenu.joined(decoder.projects(by_hub.projects)),
+                *Submenu.joined(decoder.projects(by_hub.projects, by_hub.titles)),
                 *decoder.agent(by_hub.agent),
                 *self._own.chrome_sections(),
             ]

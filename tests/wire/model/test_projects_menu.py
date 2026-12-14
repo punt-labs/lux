@@ -44,7 +44,7 @@ def _session(
 
 def _menus(*sessions: tuple[str, ClientSession]) -> list[Menu]:
     live = {ConnectionId(name): session for name, session in sessions}
-    return CallbackMenu.from_named(NamedSessions.over(live, ClientRoster()))
+    return CallbackMenu().read(NamedSessions.over(live, ClientRoster()))
 
 
 def _submenus(menus: list[Menu]) -> dict[str, list[str]]:
@@ -158,7 +158,7 @@ def test_one_checkout_is_one_submenu_with_two_frame_labels() -> None:
     }
     named = NamedSessions.over(live, ClientRoster())
 
-    submenus = _submenus(CallbackMenu.from_named(named))
+    submenus = _submenus(CallbackMenu().read(named))
     scopes = [named.named(cid, "?") for cid in live]
 
     assert (list(submenus), [n.scope_label for n in scopes if n]) == (
@@ -187,7 +187,7 @@ def test_the_senior_session_leaving_leaves_its_checkout_named_lux() -> None:
     NamedSessions.over(live, roster)
     del live[ConnectionId("a")]
 
-    menus = CallbackMenu.from_named(NamedSessions.over(live, roster))
+    menus = CallbackMenu().read(NamedSessions.over(live, roster))
 
     assert {t: [i.label for i in m] for t, m in _items(menus).items()} == {
         "lux": ["Build"],
@@ -211,3 +211,39 @@ def test_a_registered_beads_2_does_not_collide_with_a_numbered_duplicate() -> No
     )
 
     assert _submenus(menus) == {"lux": ["Beads", "Beads (2)", "Beads (3)"]}
+
+
+def test_a_newer_sessions_beads_stays_beads_when_an_older_one_registers_later() -> None:
+    menu = CallbackMenu()
+    roster = ClientRoster()
+    live = {ConnectionId("new"): _session("claude", "/w/lux", "Beads")}
+    menu.read(NamedSessions.over(live, roster))
+
+    live = {
+        ConnectionId("old"): _session("claude", "/w/lux", "Beads"),
+        **live,
+    }
+    read = menu.read(NamedSessions.over(live, roster))
+
+    (projects,) = read
+    (lux,) = [e for e in projects.items if isinstance(e, Menu)]
+    held = {
+        i.id.split("\x1f")[1]: i.label for i in lux.items if isinstance(i, MenuAction)
+    }
+    assert held == {"new": "Beads", "old": "Beads (2)"}
+
+
+def test_the_first_session_leaving_does_not_swap_two_checkouts_on_the_bar() -> None:
+    menu = CallbackMenu()
+    roster = ClientRoster()
+    live = {
+        ConnectionId("a1"): _session("claude", "/x/lux", "Beads"),
+        ConnectionId("b"): _session("claude", "/y/lux", "Beads"),
+        ConnectionId("a2"): _session("claude", "/x/lux", "Build"),
+    }
+    menu.read(NamedSessions.over(live, roster))
+    del live[ConnectionId("a1")]
+
+    read = menu.read(NamedSessions.over(live, roster))
+
+    assert _submenus(read) == {"lux": ["Build"], "lux (2)": ["Beads"]}

@@ -26,7 +26,7 @@ from itertools import count
 from typing import TYPE_CHECKING, Self, final
 
 if TYPE_CHECKING:
-    from collections.abc import Container, Iterable
+    from collections.abc import Container, Iterable, Mapping, Set
 
 __all__ = ["MenuName", "MenuNames"]
 
@@ -59,6 +59,11 @@ class MenuName:
         return next(
             name for n in count(_FIRST) if (name := cls(base, n)).label not in held
         )
+
+    @property
+    def base(self) -> str:
+        """What this name is a number of: the text before any ordinal."""
+        return self._base
 
     @property
     def label(self) -> str:
@@ -105,13 +110,36 @@ class MenuNames[H]:
         self._names = {}
         return self
 
-    def take(self, holder: H, base: str) -> None:
+    def take(self, holder: H, base: str, reserved: Set[str] = frozenset()) -> None:
         """Give *holder* the lowest free name for *base*, unless it holds one already.
 
         A holder's name is its own for as long as it keeps it, so this never
-        renames anybody: taking is the one operation that adds.
+        renames anybody: taking is the one operation that adds. *reserved* are
+        labels other holders were sent as they are; a number never lands on one,
+        so a client's own ``lux (2)`` is never taken by the second ``lux``.
         """
-        self._names.setdefault(holder, MenuName.unheld(base, self._labels()))
+        if holder not in self._names:
+            avoid = self._labels() | (reserved - {base})
+            self._names[holder] = MenuName.unheld(base, avoid)
+
+    def sync(self, wanted: Mapping[H, str]) -> dict[H, str]:
+        """Make the holders exactly *wanted* and return each one's label.
+
+        This is the one numbering rule. Every base is reserved as it arrived
+        before any duplicate is numbered; a holder keeps its label for as long as
+        it is wanted under the same base; one that is not wanted frees its label
+        (and any base it freed goes to the senior holder numbered against it, as
+        :meth:`drop` says); nobody else is renamed.
+        """
+        self.drop(self._unwanted(wanted))
+        reserved = set(wanted.values())
+        for holder, base in wanted.items():
+            self.take(holder, base, reserved)
+        return {holder: self._names[holder].label for holder in wanted}
+
+    def _unwanted(self, wanted: Mapping[H, str]) -> list[H]:
+        """Return the holders *wanted* no longer asks for under the base they hold."""
+        return [h for h, name in self._names.items() if wanted.get(h) != name.base]
 
     def drop(self, holders: Iterable[H]) -> None:
         """Take back what *holders* held, and hand any freed base on.
