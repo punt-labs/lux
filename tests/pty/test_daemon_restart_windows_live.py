@@ -23,6 +23,7 @@ The Hub's grace period decides which mechanism a case proves:
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable, Iterator
 
 import pytest
@@ -40,14 +41,18 @@ pytestmark = pytest.mark.integration
 _SHORT_GRACE_S = 3.0
 _PRODUCTION_GRACE_S = None  # the Hub's own default, 300 s
 _WINDOWS_SHOWN_S = 30.0
+# Every bound counts from the moment the old daemon was signalled, so it includes
+# starting the new daemon and opening a terminal on it.
+#
 # The helper's takedown is bounded by 0.2 s; the rest is the Hub removing the
 # frames, the REST polls and scheduling on a loaded runner. The production grace
 # is 300 s, so this bound is far below anything the grace sweep could satisfy.
 _CLEAN_STOP_CLEARS_S = 15.0
-# The 3 s grace, the sweep interval, and slack.
-_KILL_SWEPT_S = _SHORT_GRACE_S + 20.0
+_CLEAN_RESTART_CLEARS_S = 45.0
+# The 3 s grace, the sweep interval, a daemon start, and slack.
+_KILL_SWEPT_S = _SHORT_GRACE_S + 40.0
 # Adoption happens when the new helper connects; the grace it beats is 300 s.
-_KILL_ADOPTED_S = 25.0
+_KILL_ADOPTED_S = 40.0
 
 _OLD_HOST = "pty-old"
 _NEW_HOST = "pty-new"
@@ -59,11 +64,12 @@ def sandbox(
 ) -> Iterator[Sandbox]:
     box = Sandbox()
     monkeypatch.setenv("HOME", str(box.home))
+    request.node.add_report_section(
+        "setup", "sandbox", f"{box.home} (kept when the test fails)"
+    )
     failed_before = request.session.testsfailed
     yield box
-    if request.session.testsfailed > failed_before:
-        print(f"sandbox kept for inspection: {box.home}")
-    else:
+    if request.session.testsfailed == failed_before:
         box.remove()
 
 
@@ -96,24 +102,21 @@ def _two_terminals(daemon: DaemonProcess, hub: HubWindows) -> frozenset[str]:
     return opened
 
 
-def _assert_declared_hosts(
-    identity: str, old_hosts: frozenset[str], hub: HubWindows
+def _assert_new_helper_declared(
+    identity: str, old_hosts: frozenset[str], fresh: str, hub: HubWindows
 ) -> None:
-    """Check the Hub's roster says the two instances really differ, or match.
+    """Check the helper that opened the new window declared the expected host.
 
-    The new helper registers a moment after its daemon starts accepting, so the
-    roster is polled for the new host rather than read once.
+    The owner of a window is the helper session that wrote it, so reading it back
+    names the new helper's own identity. The old helper's leased session cannot
+    satisfy this: it wrote none of the new window's content. With the same
+    identity the host is the old one; with a different identity it is the shim's
+    new host, which an identity shim that stopped loading would not produce.
     """
-    assert old_hosts, "the Hub lists no luxd-pty session for the old instance"
-    if identity == "same":
-        assert hub.daemon_hosts() == old_hosts, (
-            f"expected one identity, the Hub saw {sorted(old_hosts)} then "
-            f"{sorted(hub.daemon_hosts())}"
-        )
-        return
-    assert old_hosts == {_OLD_HOST}, f"old declared {sorted(old_hosts)}"
-    assert wait_until(lambda: _NEW_HOST in hub.daemon_hosts(), _WINDOWS_SHOWN_S), (
-        f"the Hub never listed a luxd-pty on {_NEW_HOST}: {sorted(hub.daemon_hosts())}"
+    expected = old_hosts if identity == "same" else frozenset({_NEW_HOST})
+    assert wait_until(lambda: hub.window_hosts(fresh) == expected, _WINDOWS_SHOWN_S), (
+        f"the window {fresh} is owned by hosts {sorted(hub.window_hosts(fresh))}, "
+        f"expected {sorted(expected)} (the old helper declared {sorted(old_hosts)})"
     )
 
 
@@ -126,28 +129,46 @@ def _stopped_and_restarted(
 ) -> None:
     """Open two windows, end the old daemon, start a new one, check the Hub."""
     old_host, new_host = _hostnames(identity)
-    old: DaemonProcess | None = None
-    new: DaemonProcess | None = None
-    survivors: list[int] = []
+    daemons: list[DaemonProcess] = []
     try:
         old = DaemonProcess(sandbox, hostname=old_host, label="old")
+        daemons.append(old)
         before = _two_terminals(old, hub)
-        old_hosts = hub.daemon_hosts()
+        old_hosts = hub.window_hosts(next(iter(before)))
+        assert len(old_hosts) == 1, f"the old windows are owned by {sorted(old_hosts)}"
+        if identity == "different":
+            assert old_hosts == {_OLD_HOST}, f"old helper declared {sorted(old_hosts)}"
+        ended_at = time.monotonic()
         end_old(old)
 
         new = DaemonProcess(sandbox, hostname=new_host, label="new")
+        daemons.append(new)
         fresh = new.open_terminal()
-        _assert_declared_hosts(identity, old_hosts, hub)
-        assert wait_until(lambda: hub.sessions() == {fresh}, clears_within_s), (
-            f"after {clears_within_s:.0f} s the Hub holds {sorted(hub.sessions())}, "
-            f"expected only {fresh}; the old instance had {sorted(before)}"
+        _assert_new_helper_declared(identity, old_hosts, fresh, hub)
+        remaining = max(0.0, clears_within_s - (time.monotonic() - ended_at))
+        assert wait_until(lambda: hub.sessions() == {fresh}, remaining), (
+            f"{clears_within_s:.0f} s after the old daemon was signalled the Hub "
+            f"holds {sorted(hub.sessions())}, expected only {fresh}; "
+            f"the old instance had {sorted(before)}"
         )
         assert fresh not in before
-    finally:
-        for daemon in (old, new):
-            if daemon is not None:
-                survivors.extend(daemon.reap())
+    except BaseException as failure:
+        survivors = _reaped(daemons)
+        if survivors:
+            failure.add_note(
+                f"processes of the test's daemons outlived it: {survivors}"
+            )
+        raise
+    survivors = _reaped(daemons)
     assert not survivors, f"processes of the test's daemons outlived it: {survivors}"
+
+
+def _reaped(daemons: list[DaemonProcess]) -> list[int]:
+    """Kill every daemon's processes and return the pids that would not die."""
+    survivors: list[int] = []
+    for daemon in daemons:
+        survivors.extend(daemon.reap())
+    return survivors
 
 
 @pytest.mark.parametrize("identity", ["same", "different"])
@@ -159,13 +180,16 @@ def test_clean_stop_and_restart_leaves_only_the_new_instances_windows(
     hub = start_hub(_PRODUCTION_GRACE_S)
 
     def _stop_and_expect_windows_gone(old: DaemonProcess) -> None:
+        signalled_at = time.monotonic()
         old.stop()
-        assert wait_until(lambda: not hub.sessions(), _CLEAN_STOP_CLEARS_S), (
-            f"windows left after a clean stop: {sorted(hub.sessions())}"
+        remaining = max(0.0, _CLEAN_STOP_CLEARS_S - (time.monotonic() - signalled_at))
+        assert wait_until(lambda: not hub.sessions(), remaining), (
+            f"windows left {_CLEAN_STOP_CLEARS_S:.0f} s after SIGTERM: "
+            f"{sorted(hub.sessions())}"
         )
 
     _stopped_and_restarted(
-        sandbox, hub, identity, _stop_and_expect_windows_gone, _WINDOWS_SHOWN_S
+        sandbox, hub, identity, _stop_and_expect_windows_gone, _CLEAN_RESTART_CLEARS_S
     )
 
 

@@ -34,17 +34,23 @@
 ### Added
 
 - Restarting `luxd-pty` leaves no terminal window of the old instance in the
-  Hub. After a clean stop the helper has already removed its windows. After a
-  kill of the daemon and its helper, the Hub removes each window 5 minutes after
-  the helper's listen leg went (plus at most one second for the expiry sweep),
-  whatever identity the new helper declares; a new helper with the same identity
-  removes them as soon as it connects. The Hub's operator can set another period,
-  in seconds, with the environment variable `LUX_OWNED_FRAME_GRACE_SECONDS` in
-  the Hub's own environment. The Hub reads it once at start; a value that is not
-  a positive number logs an error naming the variable and the value to `lux.log`
-  and exits with status 1. Importing `punt_lux.hub` never reads it. The launchd
-  plist and systemd unit set no environment, so a supervised Hub needs a systemd
-  drop-in (Linux) or a hand-edited plist (macOS); see
+  Hub. After a clean stop the helper removes its windows, within 0.2 s; when
+  the Hub does not answer in that time the helper logs a warning
+  ("Terminal windows left behind at shutdown") and exits, and the windows go as
+  after a kill. After a kill of the daemon and its helper, a new helper with a
+  different identity leaves the Hub to remove each window 5 minutes after the
+  old helper's listen leg went (plus at most one second for the expiry sweep).
+  A new helper with the same identity cancels that countdown when it connects
+  and removes the windows of sessions that are not running when it reconciles;
+  if reconciling fails it retries after 2 s, growing to 30 s while the failure
+  repeats, and the windows stay until it succeeds. The Hub's operator can set
+  another period, in seconds, with the environment variable
+  `LUX_OWNED_FRAME_GRACE_SECONDS` in the Hub's own environment. The Hub reads
+  it once at start; a value that is not a positive number logs a critical
+  record naming the variable and the value to `lux.log` and exits with status
+  1. Importing `punt_lux.hub` never reads it. The launchd plist and systemd unit
+  set no environment, so a supervised Hub needs a systemd drop-in (Linux) or a
+  hand-edited plist and a `launchctl bootout` and `bootstrap` (macOS); see
   `docs/architecture/terminal-lifecycle.md`. Tests restart a real daemon both
   ways against a real Hub.
 - A split pane keeps its split across the Hub-to-Display wire: it crosses as a

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
-
 from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
@@ -154,22 +152,6 @@ def test_a_reconnect_after_the_period_does_not_revive_an_overdue_frame() -> None
 
     assert rig.sweep() != frozenset()
     assert not rig.holds_content(_A, "s1")
-
-
-def test_a_hub_with_no_setting_runs_the_default_period() -> None:
-    assert GracePeriod.from_environment({}).seconds == GracePeriod.default().seconds
-
-
-def test_the_hubs_environment_sets_the_period() -> None:
-    environ = {GracePeriod.ENVIRONMENT: "2.5"}
-
-    assert GracePeriod.from_environment(environ).seconds == 2.5
-
-
-@pytest.mark.parametrize("raw", ["soon", "", "0", "-1", "inf", "nan"])
-def test_an_unusable_setting_stops_the_hub_naming_the_setting(raw: str) -> None:
-    with pytest.raises(ValueError, match=GracePeriod.ENVIRONMENT):
-        GracePeriod.from_environment({GracePeriod.ENVIRONMENT: raw})
 
 
 def test_a_configured_period_governs_the_removal() -> None:

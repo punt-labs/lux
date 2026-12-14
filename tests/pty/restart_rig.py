@@ -19,9 +19,9 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Self, final
+from typing import NamedTuple, Protocol, Self, final
 
 from punt_lux.client.facade import LuxClient
 from punt_lux.pty.terminal_scenes import TerminalScenes
@@ -36,6 +36,8 @@ from tests.pty.wire_client import WireClient
 
 GRACE_ENVIRONMENT = "LUX_OWNED_FRAME_GRACE_SECONDS"
 HOSTNAME_ENVIRONMENT = "LUX_TEST_HOSTNAME"
+SHELL_ENVIRONMENT = "LUX_TEST_SHELL"
+_SOCKET_PATH_LIMIT = 104  # sun_path on macOS; Linux allows more
 _SHIM = Path(__file__).parent / "identity_shim"
 _STARTUP_S = 30.0
 _LOG_TAIL_LINES = 40
@@ -56,33 +58,104 @@ def wait_until(check: Callable[[], bool], timeout: float) -> bool:
     return check()
 
 
-def kill_quietly(pid: int) -> None:
-    """SIGKILL ``pid``; a process that is already gone is the goal, not an error."""
-    with contextlib.suppress(ProcessLookupError):
-        os.kill(pid, signal.SIGKILL)
-
-
 def _is_alive(pid: int) -> bool:
-    """Say whether ``pid`` names a live process (a zombie awaiting reaping counts)."""
+    """Say whether ``pid`` names a running process; a zombie is already dead."""
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
     except PermissionError:
-        return True
-    return True
+        pass
+    state = subprocess.run(
+        ["/bin/ps", "-o", "stat=", "-p", str(pid)],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.strip()
+    return bool(state) and not state.startswith("Z")
 
 
-def _process_table() -> list[tuple[int, int, int]]:
-    """Return ``(pid, ppid, pgid)`` for every process."""
+class _Process(NamedTuple):
+    """One row of the process table; ``started`` tells a pid's reuse apart."""
+
+    pid: int
+    ppid: int
+    pgid: int
+    started: str
+
+
+def _process_table() -> list[_Process]:
+    """Return every process, with its parent, process group and start time."""
     listing = subprocess.run(
-        ["/bin/ps", "-axo", "pid=,ppid=,pgid="],
+        ["/bin/ps", "-axo", "pid=,ppid=,pgid=,lstart="],
         capture_output=True,
         text=True,
         check=True,
     ).stdout
-    rows = (line.split() for line in listing.splitlines() if line.strip())
-    return [(int(pid), int(ppid), int(pgid)) for pid, ppid, pgid in rows]
+    rows = (line.split(None, 3) for line in listing.splitlines() if line.strip())
+    return [_Process(int(pid), int(ppid), int(pgid), s) for pid, ppid, pgid, s in rows]
+
+
+class UnsafeKillError(AssertionError):
+    """The rig was asked to signal the test run itself."""
+
+
+class Signaller(Protocol):
+    """Whatever kills the processes a ``ProcessFamily`` found."""
+
+    def kill_process(self, pid: int) -> None:
+        """SIGKILL one process."""
+        ...
+
+    def kill_group(self, pgid: int) -> None:
+        """SIGKILL one process group."""
+        ...
+
+
+@final
+class ProcessGuard:
+    """Signals processes, and refuses the test run's own pid and process groups.
+
+    The run's own group is the pytest process, make and the shell job; the
+    parent's group is whatever started the run. Neither may ever be signalled.
+    """
+
+    _pids: frozenset[int]
+    _groups: frozenset[int]
+    __slots__ = ("_groups", "_pids")
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        parent = os.getppid()
+        self._pids = frozenset({0, 1, os.getpid(), parent})
+        self._groups = frozenset({0, 1, os.getpgrp(), os.getpgid(parent)})
+        return self
+
+    def kill_process(self, pid: int) -> None:
+        """SIGKILL ``pid``; one that is already gone is the goal, not an error.
+
+        Raises:
+            UnsafeKillError: ``pid`` is the test run or its parent.
+        """
+        if pid in self._pids:
+            raise UnsafeKillError(
+                f"refusing to signal pid {pid}: it is the test run's own"
+            )
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.kill(pid, signal.SIGKILL)
+
+    def kill_group(self, pgid: int) -> None:
+        """SIGKILL the process group ``pgid``.
+
+        Raises:
+            UnsafeKillError: ``pgid`` is the test run's group or its parent's.
+        """
+        if pgid in self._groups:
+            raise UnsafeKillError(
+                f"refusing to signal group {pgid}: it is the run's own"
+            )
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(pgid, signal.SIGKILL)
 
 
 class Sandbox:
@@ -92,7 +165,14 @@ class Sandbox:
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
-        self._root = Path(tempfile.mkdtemp(prefix="lxrst-", dir="/tmp"))
+        # Under /tmp, not the per-test TMPDIR: a socket path must stay below
+        # the AF_UNIX limit, and a failed run keeps its sandbox as evidence.
+        self._root = Path(tempfile.mkdtemp(prefix="lux-rst-", dir="/tmp"))
+        socket_path = str(self.daemon_socket)
+        if len(socket_path) >= _SOCKET_PATH_LIMIT:
+            shutil.rmtree(self._root)
+            msg = f"daemon socket path is too long for AF_UNIX: {socket_path}"
+            raise ValueError(msg)
         (self._root / "logs").mkdir()
         return self
 
@@ -115,17 +195,46 @@ class Sandbox:
         """Return the file the process called ``name`` writes its output to."""
         return self._root / "logs" / f"{name}.log"
 
-    def environment(self, *, hostname: str | None = None) -> dict[str, str]:
-        """Return a process environment confined to this sandbox."""
+    def quiet_shell(self) -> Path:
+        """Return a login shell that reads no startup file, creating it once.
+
+        The daemon starts ``$SHELL -l`` for the account in the password database,
+        and ``-l`` runs the user's profile. This one ignores its arguments and
+        runs a bare ``sh``.
+        """
+        path = self._root / "quiet-shell"
+        if not path.exists():
+            path.write_text(
+                f"#!{sys.executable}\n"
+                "import os, sys\n"
+                # ``-s`` makes the shell read commands from the terminal; its own
+                # path stays in the command line so the rig can find the process.
+                'os.execv("/bin/sh", ["sh", "-s", sys.argv[0]])\n'
+            )
+            path.chmod(0o700)
+        return path
+
+    def environment(
+        self, *, hostname: str | None = None, quiet_shell: bool = False
+    ) -> dict[str, str]:
+        """Return a process environment confined to this sandbox.
+
+        Every ``LUX_*`` variable of the test run is dropped, so nothing the
+        operator or an earlier test exported (a log level, a grace period)
+        reaches a child; the rig sets what it needs itself.
+        """
         environment = {
             key: value
             for key, value in os.environ.items()
-            if key not in {"LUX_PTY_NO_MENU", "LUX_PTY_SOCKET", "LUX_IN_TERMINAL"}
+            if not key.startswith("LUX_")
         }
         environment["HOME"] = str(self._root)
         environment["LUX_SOCKET"] = str(self.display_socket)
         if hostname is not None:
             environment[HOSTNAME_ENVIRONMENT] = hostname
+        if quiet_shell:
+            environment[SHELL_ENVIRONMENT] = str(self.quiet_shell())
+        if hostname is not None or quiet_shell:
             parts = [str(_SHIM), environment.get("PYTHONPATH", "")]
             environment["PYTHONPATH"] = os.pathsep.join(part for part in parts if part)
         return environment
@@ -161,8 +270,14 @@ class ChildProcess:
         self._name = name
         self._log = log
         with log.open("wb") as output:
+            # Its own session, so no signal aimed at this process or its group can
+            # reach the test run, and the run's group is never the child's.
             self._process = subprocess.Popen(
-                argv, env=environment, stdout=output, stderr=subprocess.STDOUT
+                argv,
+                env=environment,
+                stdout=output,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
             )
         return self
 
@@ -209,11 +324,116 @@ class ChildProcess:
         except subprocess.TimeoutExpired:
             self.kill()
 
+    def stop_cleanly(self, timeout: float) -> None:
+        """Stop with SIGTERM alone; a process that needs SIGKILL has failed.
+
+        The process is killed before the failure is raised, so nothing outlives it.
+
+        Raises:
+            AssertionError: SIGTERM did not end the process within ``timeout``.
+        """
+        self._process.terminate()
+        try:
+            self._process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            self.kill()
+            raise AssertionError(
+                self.describe(f"SIGTERM did not end it within {timeout:.0f} s")
+            ) from None
+
+    def stop(self, timeout: float) -> None:
+        """Stop with SIGTERM, escalating to SIGKILL, and check it ended.
+
+        Raises:
+            AssertionError: The process outlived both signals.
+        """
+        self.terminate(timeout)
+        assert self.has_exited(), self.describe("did not stop")
+
     def kill(self) -> None:
         """SIGKILL the process and wait for it; an ended process is left alone."""
         self._process.kill()
         with contextlib.suppress(subprocess.TimeoutExpired):
             self._process.wait(timeout=10)
+
+
+@final
+class ProcessFamily:
+    """Every process seen below a root, killed later only if it is still itself.
+
+    A killed root's children are reparented, so the tree can only be read while
+    the root lives; each sighting is kept with its process group and start time.
+    Before any signal the process is looked up again: a pid or group that now
+    belongs to an unrelated process (the numbers are reused) is left alone.
+    """
+
+    _root: ChildProcess
+    _guard: Signaller
+    _seen: dict[int, _Process]
+    __slots__ = ("_guard", "_root", "_seen")
+
+    def __new__(cls, root: ChildProcess, guard: Signaller) -> Self:
+        self = super().__new__(cls)
+        self._root = root
+        self._guard = guard
+        self._seen = {}
+        return self
+
+    def note(self) -> None:
+        """Remember every process below the root."""
+        table = _process_table()
+        frontier = {self._root.pid}
+        while frontier:
+            found = [row for row in table if row.ppid in frontier]
+            self._seen.update({row.pid: row for row in found})
+            frontier = {row.pid for row in found}
+
+    def reap(self, extra: Iterable[int] = ()) -> tuple[int, ...]:
+        """Kill the root, ``extra`` and everything seen; return the pids that stayed.
+
+        A shell's whole process group goes, so a shell that ignores SIGHUP and
+        its children are killed too. Failures to read or signal are absorbed:
+        this runs while a test failure propagates and must not replace it.
+
+        Raises:
+            UnsafeKillError: A target was the test run's own pid or group; every other
+                target has been killed first.
+        """
+        refusal: UnsafeKillError | None = None
+        try:
+            self.note()
+            table = {row.pid: row for row in _process_table()}
+        except (OSError, subprocess.SubprocessError):
+            table = {}
+        ours = {
+            pid: seen
+            for pid, seen in self._seen.items()
+            if self._is_same(table.get(pid), seen)
+        }
+        targets = {*ours, *extra, self._root.pid}
+        for pid in extra:
+            refusal = refusal or self._kill(self._guard.kill_process, pid)
+        self._root.kill()
+        for pid, seen in ours.items():
+            refusal = refusal or self._kill(self._guard.kill_group, seen.pgid)
+            refusal = refusal or self._kill(self._guard.kill_process, pid)
+        wait_until(lambda: not any(map(_is_alive, targets)), 10.0)
+        if refusal is not None:
+            raise refusal
+        return tuple(sorted(pid for pid in targets if _is_alive(pid)))
+
+    @staticmethod
+    def _is_same(now: _Process | None, seen: _Process) -> bool:
+        """Say whether ``now`` is the process ``seen`` (a reparented one still is)."""
+        return now is not None and (now.pgid, now.started) == (seen.pgid, seen.started)
+
+    @staticmethod
+    def _kill(kill: Callable[[int], None], target: int) -> UnsafeKillError | None:
+        try:
+            kill(target)
+        except UnsafeKillError as refusal:
+            return refusal
+        return None
 
 
 @final
@@ -251,8 +471,8 @@ class HubProcess:
         self._child.wait_for(self._port_file.exists, "luxd-hub publishing its port")
 
     def stop(self) -> None:
-        """Stop the Hub."""
-        self._child.terminate(timeout=15)
+        """Stop the Hub, and check it ended."""
+        self._child.stop(timeout=15)
 
 
 @final
@@ -261,8 +481,8 @@ class DaemonProcess:
 
     _sandbox: Sandbox
     _child: ChildProcess
-    _known: dict[int, int]  # pid -> process group, of everything seen below the daemon
-    __slots__ = ("_child", "_known", "_sandbox")
+    _family: ProcessFamily
+    __slots__ = ("_child", "_family", "_sandbox")
 
     def __new__(cls, sandbox: Sandbox, *, hostname: str | None, label: str) -> Self:
         """Start a daemon and wait for it to accept connections.
@@ -271,14 +491,14 @@ class DaemonProcess:
         """
         self = super().__new__(cls)
         self._sandbox = sandbox
-        self._known = {}
         sandbox.daemon_socket.parent.mkdir(mode=0o700, exist_ok=True)
         self._child = ChildProcess(
             f"luxd-pty {label}",
             [sys.executable, "-c", _DAEMON_MAIN, str(sandbox.daemon_socket)],
-            sandbox.environment(hostname=hostname),
+            sandbox.environment(hostname=hostname, quiet_shell=True),
             sandbox.log_for(f"daemon-{label}"),
         )
+        self._family = ProcessFamily(self._child, ProcessGuard())
         try:
             self._child.wait_for(self._accepting, "luxd-pty accepting connections")
         except BaseException:
@@ -299,21 +519,14 @@ class DaemonProcess:
                 return False
         return True
 
-    def _note_descendants(self) -> None:
-        """Remember every process below the daemon, with its process group.
-
-        A killed daemon's shells are reparented, so the tree can only be read while
-        the daemon lives; each sighting is kept for ``reap``.
-        """
-        table = _process_table()
-        frontier = {self._child.pid}
-        while frontier:
-            found = {(pid, pgid) for pid, ppid, pgid in table if ppid in frontier}
-            self._known.update(found)
-            frontier = {pid for pid, _ in found}
-
     def open_terminal(self) -> str:
-        """Start a login shell on the daemon and return its session id."""
+        """Start a shell that reads no startup file; return its session id.
+
+        Raises:
+            AssertionError: The daemon did not start the rig's quiet shell, so the
+                session would be running the account's own login shell.
+        """
+        before = self.shell_pids()
         client = WireClient(self._sandbox.daemon_socket)
         try:
             hello = HelloRequest(1, WIRE_VERSION, snapshot_version())
@@ -323,8 +536,28 @@ class DaemonProcess:
             session = str(reply.result["session"])
         finally:
             client.close()
-        self._note_descendants()
+        assert wait_until(lambda: len(self.shell_pids()) > len(before), 10.0), (
+            self._child.describe("no quiet shell appeared under the daemon")
+        )
+        self._family.note()
         return session
+
+    def shell_pids(self) -> tuple[int, ...]:
+        """Return the pids of this daemon's children that run the quiet shell."""
+        listing = subprocess.run(
+            ["/bin/ps", "-axo", "pid=,ppid=,command="],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        quiet = str(self._sandbox.quiet_shell())
+        found: list[int] = []
+        for line in listing.splitlines():
+            fields = line.split(None, 2)
+            is_child = len(fields) == 3 and int(fields[1]) == self._child.pid
+            if is_child and quiet in fields[2].split():
+                found.append(int(fields[0]))
+        return tuple(found)
 
     def helper_pids(self) -> tuple[int, ...]:
         """Return the pids of this daemon's menu helper.
@@ -354,9 +587,12 @@ class DaemonProcess:
         return tuple(found)
 
     def stop(self) -> None:
-        """Stop the daemon the way its supervisor does, with SIGTERM."""
-        self._child.terminate(timeout=20)
-        assert self._child.has_exited(), self._child.describe("daemon did not stop")
+        """Stop the daemon the way its supervisor does, with SIGTERM alone.
+
+        Raises:
+            AssertionError: The daemon needed SIGKILL, so it did not stop cleanly.
+        """
+        self._child.stop_cleanly(timeout=20)
 
     def kill_with_helper(self) -> None:
         """End the daemon and its helper with SIGKILL, so neither cleans up.
@@ -366,11 +602,12 @@ class DaemonProcess:
                 outlived the kill. Without a helper the test would exercise a
                 daemon-only death.
         """
-        self._note_descendants()
+        self._family.note()
         helpers = self.helper_pids()
         assert helpers, self._child.describe("no menu helper found to kill")
+        guard = ProcessGuard()
         for pid in helpers:
-            kill_quietly(pid)
+            guard.kill_process(pid)
         self._child.kill()
         assert wait_until(
             lambda: self._child.has_exited() and not self.helper_pids(), 10.0
@@ -379,26 +616,14 @@ class DaemonProcess:
     def reap(self) -> tuple[int, ...]:
         """Kill everything of this instance and return the pids that would not die.
 
-        The daemon, its helper, and every shell seen below the daemon (each shell's
-        whole process group, so a shell that ignores SIGHUP and its children go
-        too). Never raises: it runs while a failure is propagating, and must not
-        replace it. The caller asserts the result is empty on the success path.
+        Raises:
+            UnsafeKillError: see ``ProcessFamily.reap``.
         """
         try:
-            self._note_descendants()
-            pids = self.helper_pids()
+            helpers = self.helper_pids()
         except (OSError, subprocess.SubprocessError):
-            pids = ()
-        for pid in pids:
-            kill_quietly(pid)
-        self._child.kill()
-        for pid, pgid in self._known.items():
-            with contextlib.suppress(ProcessLookupError, PermissionError):
-                os.killpg(pgid, signal.SIGKILL)
-            kill_quietly(pid)
-        everything = {*self._known, *pids, self._child.pid}
-        wait_until(lambda: not any(map(_is_alive, everything)), 10.0)
-        return tuple(sorted(pid for pid in everything if _is_alive(pid)))
+            helpers = ()
+        return self._family.reap(helpers)
 
 
 @final
@@ -428,12 +653,19 @@ class HubWindows:
             if self._scenes.owns(scene.local_id)
         )
 
-    def daemon_hosts(self) -> frozenset[str]:
-        """Return the hosts the Hub's terminal-daemon sessions declared."""
-        result = asyncio.run(self._client.session.ls())
+    def window_hosts(self, session: str) -> frozenset[str]:
+        """Return the hosts declared by the helpers that own ``session``'s window.
+
+        The owner is the helper session that wrote the window, so this is the
+        identity of the helper that actually opened it.
+        """
+        result = asyncio.run(self._client.scene.ls())
         assert not isinstance(result, OpError), result
         return frozenset(
-            client.identity.host
-            for client in result.clients
-            if client.identity is not None and client.identity.name == "luxd-pty"
+            owner.identity.host
+            for scene in result.scenes
+            if self._scenes.owns(scene.local_id)
+            and self._scenes.session_of(scene.local_id) == session
+            for owner in scene.owners
+            if owner.identity is not None
         )

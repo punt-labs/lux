@@ -149,7 +149,7 @@ def serve(
     try:
         StartSettings.for_process().apply(os.environ)
     except ValueError as error:
-        logger.error("luxd cannot start: %s", error)
+        logger.critical("luxd cannot start: %s", error)
         sys.stderr.write(f"luxd: {error}\n")
         raise SystemExit(1) from error
     lifespan = HubLifespan(HubPaths())

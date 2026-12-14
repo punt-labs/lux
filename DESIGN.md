@@ -9493,17 +9493,21 @@ seconds.
    period is 300 seconds, as DES-109 chose. Importing `punt_lux.hub` never reads
    the variable.
 2. **A bad value stops the Hub at start.** A value that is not a positive,
-   finite number is logged at ERROR to `lux.log` with the variable and the
+   finite number is logged at CRITICAL to `lux.log` with the variable and the
    value, written to stderr, and the Hub exits with status 1. It does not fall
-   back to the default.
+   back to the default. CRITICAL is the level no `LUX_LOG_LEVEL` value hides.
 3. **Owners still cannot change it.** No field on a show, a frame or a client
    identity carries a period. DES-109's reason stands: one value for every
    owner.
-4. **Removal of a dead owner's frames does not depend on the next owner's
-   identity.** The Hub's grace sweep removes them. A new terminal helper that
-   shares the old one's identity may adopt and close them sooner; that is an
-   optimisation, and the restart tests pass with a different identity, as each
-   daemon instance will have under PL-1256.
+4. **Removal of a dead owner's frames does not need the next owner to share
+   its identity.** When the next helper has a different identity, as each
+   daemon instance will have under PL-1256, the Hub's grace sweep removes the
+   frames. When it has the same identity, its reconnect cancels the grace
+   deadlines (`ClientLifecycle.attach`) and the helper's own reconciliation
+   removes the frames, sooner than the sweep would. While that reconciliation
+   fails, the helper retries it (2 seconds, doubling to 30) and no countdown
+   runs: the old frames stay until a retry succeeds or the helper's connection
+   drops, which starts the grace period again.
 
 **Alternatives rejected.**
 
@@ -9531,5 +9535,8 @@ seconds.
 - The launchd plist and the systemd unit pass the Hub no environment. A
   supervised Hub gets the variable from a systemd drop-in on Linux or a
   hand-added `EnvironmentVariables` key in the plist on macOS, which the next
-  `lux hub install` removes. `docs/architecture/terminal-lifecycle.md` gives
+  `lux hub install` removes. On macOS `lux hub restart` does not load an
+  edited plist (`launchctl kickstart -k` restarts the job launchd already
+  holds); the job must be removed and loaded again with `launchctl bootout`
+  and `launchctl bootstrap`. `docs/architecture/terminal-lifecycle.md` gives
   the steps.
