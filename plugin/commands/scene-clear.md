@@ -4,13 +4,13 @@ argument-hint: "<scene_id>"
 allowed-tools: ["mcp__plugin_lux_lux__scene_clear", "mcp__plugin_lux-dev_lux__scene_clear", "mcp__lux__scene_clear"]
 ---
 
-# /lux:scene.clear
+# /lux:scene-clear
 
 Remove one scene you own from the Hub and blank the frame it was rendering in.
 
 ## Usage
 
-- `/lux:scene.clear my-scene` — clear the scene id `my-scene`
+- `/lux:scene-clear my-scene` — clear the scene id `my-scene`
 
 ## Implementation
 

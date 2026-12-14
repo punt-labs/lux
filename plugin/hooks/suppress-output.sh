@@ -43,60 +43,47 @@ if [[ -n "$ERROR_MSG" ]]; then
   exit 0
 fi
 
-if [[ "$TOOL_NAME" == "show" ]]; then
-  SCENE=$(echo "$RESULT" | sed -n 's/^ack://p')
-  if [[ -n "$SCENE" ]]; then
-    emit "◻ scene:${SCENE}" "$RESULT"
-  else
+# One-line panel entries for tools whose result is a short status string. A
+# tool not named here, including every structured result (display_info,
+# list_frames, status), takes the fallback below and shows in full.
+case "$TOOL_NAME" in
+  scene_show | scene_update)
+    SCENE=$(echo "$RESULT" | sed -n 's/^shown://p')
+    LABEL="scene"
+    [[ "$TOOL_NAME" == "scene_update" ]] && LABEL="updated"
+    if [[ -n "$SCENE" ]]; then
+      emit "◻ ${LABEL}:${SCENE}" "$RESULT"
+    else
+      emit "◻ ${RESULT}" "$RESULT"
+    fi
+    exit 0
+    ;;
+  menu_set)
+    emit "◻ menu set" "$RESULT"
+    exit 0
+    ;;
+  scene_clear | scene_clear_all)
+    emit "◻ cleared" ""
+    exit 0
+    ;;
+  ping)
+    # Result is "pong rtt=0.003s", "timeout", or "not running"
+    emit "◻ ${RESULT}" ""
+    exit 0
+    ;;
+  topic_recv)
+    if [[ "$RESULT" == "none" ]]; then
+      emit "◻ no event" ""
+    else
+      emit "◻ ${RESULT}" "$RESULT"
+    fi
+    exit 0
+    ;;
+  session_identify | callback_register | service_register)
     emit "◻ ${RESULT}" "$RESULT"
-  fi
-  exit 0
-fi
-
-if [[ "$TOOL_NAME" == "update" ]]; then
-  SCENE=$(echo "$RESULT" | sed -n 's/^ack://p')
-  if [[ -n "$SCENE" ]]; then
-    emit "◻ updated:${SCENE}" "$RESULT"
-  else
-    emit "◻ ${RESULT}" "$RESULT"
-  fi
-  exit 0
-fi
-
-if [[ "$TOOL_NAME" == "set_menu" ]]; then
-  emit "◻ menu set" "$RESULT"
-  exit 0
-fi
-
-if [[ "$TOOL_NAME" == "display_mode_get" ]]; then
-  emit "◻ ${RESULT}" "$RESULT"
-  exit 0
-fi
-
-if [[ "$TOOL_NAME" == "clear" ]]; then
-  emit "◻ cleared" ""
-  exit 0
-fi
-
-if [[ "$TOOL_NAME" == "ping" ]]; then
-  # Result is "pong rtt=0.003s", "timeout", or "not running"
-  emit "◻ ${RESULT}" ""
-  exit 0
-fi
-
-if [[ "$TOOL_NAME" == "recv" ]]; then
-  if [[ "$RESULT" == "none" ]]; then
-    emit "◻ no event" ""
-  elif [[ "$RESULT" == interaction:* ]]; then
-    # Extract action:element_id from "interaction:element=X,action=Y,value=Z"
-    ACTION=$(echo "$RESULT" | sed -n 's/.*action=\([^,]*\).*/\1/p')
-    ELEM=$(echo "$RESULT" | sed -n 's/.*element=\([^,]*\).*/\1/p')
-    emit "◻ ${ACTION}:${ELEM}" "$RESULT"
-  else
-    emit "◻ ${RESULT}" "$RESULT"
-  fi
-  exit 0
-fi
+    exit 0
+    ;;
+esac
 
 # Fallback: full output in panel
 jq -n --arg r "$RESULT" '{

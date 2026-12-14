@@ -13,11 +13,26 @@
   `lux:elements` skill. Models now see the whole description, where before
   `scene_show` showed 168 of 3,999 characters.
 - The MCP server reports the `punt-lux` package version.
+- Each Lux command and skill now shows once, as `/lux:<name>`. Session start
+  installs only the bare `/lux` command and no longer copies the others into
+  `~/.claude/commands/`, where a bare `/ping` could collide with another plugin
+  (DES-113).
+- Command and skill names use hyphens, not dots: `/lux:scene-show`,
+  `/lux:display-info`, `/lux:scene-data-explorer`.
+- New commands: `/lux:status`, `/lux:list-frames`, `/lux:topic-recv`,
+  `/lux:callback-register`, `/lux:session-identify`, `/lux:service-ls` and
+  `/lux:service-register`.
 
 ### Removed
 
-- `scene_dashboard` (MCP tool, `lux scene dashboard`, the REST route and
-  `client.scene.dashboard()`). Use `scene_table` or `scene_show`.
+- `scene_dashboard` (MCP tool, `lux scene dashboard`, the REST route,
+  `client.scene.dashboard()` and the `scene.dashboard` skill). Use
+  `scene_table` or `scene_show`.
+- The `scene.beads` skill. `lux beads` shows the issue board.
+- Session start deletes the command copies it made in earlier versions, such as
+  `frame.close.md` and `frame.raise.md` in `~/.claude/commands/`. It removes a
+  file only when its name and its exact content match a version Lux released;
+  a command of your own, or a copy you edited, stays. Each removal is reported.
 
 ### Upgrading
 

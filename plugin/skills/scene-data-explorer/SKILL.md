@@ -1,5 +1,5 @@
 ---
-name: scene.data-explorer
+name: scene-data-explorer
 description: >
   Display a data explorer in the Lux window with a filterable table, search
   box, and detail panel. Use when the user asks to "explore data", "browse
@@ -12,7 +12,7 @@ allowed-tools:
   - mcp__lux__scene_table
 ---
 
-# /lux:scene.data-explorer — Data Explorer
+# /lux:scene-data-explorer — Data Explorer
 
 Show tabular data with the `scene_table` tool. It builds a search box and combo filters above a table, with a detail panel for the selected row below it. The user filters and drills in; the Hub does the work.
 
