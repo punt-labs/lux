@@ -5,6 +5,10 @@ from __future__ import annotations
 import socket
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.integration
+
 
 def test_the_daemon_accepts_a_connection_the_moment_the_fixture_yields(
     daemon: Path,
