@@ -49,9 +49,10 @@ class WidgetStateStore:
         self._by_scene = HubScopedStore()
 
     def retire_elements(self, key: HubScopedKey, stale_ids: set[str]) -> None:
-        """Drop only the departed elements' state, then reset the session slots."""
+        """Drop departed elements' state; reset session slots and dismissals."""
         widget_state = self._by_scene.get(key)
         if widget_state is None:
             return
         deque(map(widget_state.discard_for, stale_ids), maxlen=0)
         widget_state.reset_session_slots()
+        widget_state.reset_dismissals()

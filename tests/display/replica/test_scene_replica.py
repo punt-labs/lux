@@ -171,6 +171,29 @@ class TestHandleSceneReplace:
         assert ws.get("b1__open") is None
         assert ws.get("__tbl_sel_b1") == 5
 
+    def test_replace_clears_a_survivors_dismiss_latch_and_keeps_its_open_latch(
+        self,
+    ) -> None:
+        """A push that still holds a dismissed element is a new modal, not the old one.
+
+        The dismiss latch only bridges the gap until the Hub answers the close; a
+        later scene carrying the same id must open, while the open latch (what the
+        popup believes about itself) survives the re-push.
+        """
+        mgr, _ = _make_manager()
+        mgr.handle_framed_scene(_make_scene(), owner_fd=10)
+        ws = mgr.widget_state_for("s1")
+        assert ws is not None
+        ws.set("t1__open", 1)
+        ws.set("t1__dismissed", 1)
+
+        mgr.handle_framed_scene(
+            _make_scene(elements=[TextElement(id="t1", content="New")]), owner_fd=10
+        )
+
+        assert ws.get("t1__dismissed") is None
+        assert ws.get("t1__open") == 1
+
     def test_replace_keeps_events_for_id_another_frame_still_holds(self) -> None:
         """Replacing a scene keeps events for an id a scene in another frame holds.
 

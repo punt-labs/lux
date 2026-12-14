@@ -18,6 +18,7 @@ from imgui_bundle import imgui
 from punt_lux.display import RenderLoop
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.container_interaction import ModalClosed
+from punt_lux.wire.model.elements.dialog import DialogElement
 from punt_lux.wire.model.elements.modal import ModalElement
 
 if TYPE_CHECKING:
@@ -72,6 +73,34 @@ class _Display:
         )
         self._server._wrap_abc_elements(msg)
         self._server._scenes.handle_framed_scene(msg, owner_fd=1)
+
+    def show_dialog(self) -> None:
+        """Replicate a one-dialog frame, as the Hub pushes it."""
+        dialog = DialogElement(id="dlg1", title="Question")
+        msg = SceneMessage(
+            id="s2",
+            elements=[dialog],
+            frame_id="ex-dialog",
+            frame_owner_facts=(("Client", "lux"),),
+        )
+        self._server._wrap_abc_elements(msg)
+        self._server._scenes.handle_framed_scene(msg, owner_fd=1)
+
+    def remove_scene(self, scene_id: str, frame_id: str) -> None:
+        """Remove a scene the way the Hub does: an empty push for its id."""
+        msg = SceneMessage(
+            id=scene_id,
+            elements=[],
+            frame_id=frame_id,
+            frame_owner_facts=(("Client", "lux"),),
+        )
+        self._server._scenes.handle_framed_scene(msg, owner_fd=1)
+
+    def popup_is_painted(self, name: str) -> bool:
+        """Whether the popup window ``name`` was drawn in the last frame."""
+        return any(
+            w.name == name and w.was_active for w in imgui.get_current_context().windows
+        )
 
     def frames(self, count: int) -> None:
         """Run ``count`` full render passes."""
@@ -210,3 +239,66 @@ def test_close_button_click_fires_one_modal_closed(
     display.frames(4)
 
     assert len(closed) == 1
+
+
+def _click_close_button(display: _Display) -> None:
+    window = next(
+        w for w in imgui.get_current_context().windows if w.name == _MODAL_WINDOW
+    )
+    io = imgui.get_io()
+    io.add_mouse_pos_event(window.pos.x + window.size.x - 14, window.pos.y + 10)
+    display.frames(2)
+    io.add_mouse_button_event(0, True)
+    display.frames(2)
+    io.add_mouse_button_event(0, False)
+    display.frames(4)
+
+
+def test_modal_shown_again_after_a_dismiss_paints(
+    display: _Display, closed: list[ModalClosed]
+) -> None:
+    """A dismiss belongs to the modal it closed, not to the id it carried.
+
+    The Hub answers a dismiss by removing the modal; a later ``scene_show`` of
+    the same scene and element id is a new modal and must open.
+    """
+    display.show_modal()
+    display.frames(4)
+    _click_close_button(display)
+    assert len(closed) == 1
+    assert not display.modal_is_painted
+
+    display.show_modal()
+    display.frames(4)
+
+    assert display.modal_is_painted
+
+
+def test_modal_shown_again_after_its_frame_is_removed_paints(
+    display: _Display,
+) -> None:
+    display.show_modal()
+    display.frames(4)
+    assert display.popup_is_painted(_MODAL_WINDOW)
+
+    display.remove_scene("s1", "ex-modal")
+    display.frames(3)
+    display.show_modal()
+    display.frames(4)
+
+    assert display.popup_is_painted(_MODAL_WINDOW)
+
+
+def test_dialog_shown_again_after_its_frame_is_removed_paints(
+    display: _Display,
+) -> None:
+    display.show_dialog()
+    display.frames(4)
+    assert display.popup_is_painted("Question###dlg1")
+
+    display.remove_scene("s2", "ex-dialog")
+    display.frames(3)
+    display.show_dialog()
+    display.frames(4)
+
+    assert display.popup_is_painted("Question###dlg1")

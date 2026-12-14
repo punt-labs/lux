@@ -15,7 +15,9 @@ class WidgetState:
     """Key-value store for interactive widget state across ImGui frames."""
 
     # A modal/dialog's open/dismiss latch, shared by every producer and by
-    # ``discard_for``. Kept across a re-push.
+    # ``discard_for``. The open latch is kept across a re-push; the dismiss
+    # latch is not (``reset_dismissals``): it bridges only the gap until the
+    # Hub's answer to the dismiss arrives.
     OPEN_SUFFIX: ClassVar[str] = "__open"
     DISMISS_SUFFIX: ClassVar[str] = "__dismissed"
 
@@ -127,6 +129,19 @@ class WidgetState:
             key: value
             for key, value in self._state.items()
             if not key.endswith(self._SESSION_SUFFIXES)
+        }
+
+    def reset_dismissals(self) -> None:
+        """Discard every dismiss latch: the Hub's push supersedes a user dismiss.
+
+        A modal or dialog the user closed stays shut only until the Hub answers
+        the close. A scene that arrives afterwards and still holds the element
+        shows a new modal under the old id, which must open.
+        """
+        self._state = {
+            key: value
+            for key, value in self._state.items()
+            if not key.endswith(self.DISMISS_SUFFIX)
         }
 
     def clear(self) -> None:
