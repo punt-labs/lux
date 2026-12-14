@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import math
+from unittest.mock import MagicMock
 
 import pytest
 
 from punt_lux.display.renderers.imgui.dialog import ImGuiDialogRenderer
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
+from punt_lux.display.renderers.imgui.popup_arbiter import PopupArbiter
 from punt_lux.display.renderers.imgui.title_bar_width import TitleBarWidth
+from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.display.texture_cache import TextureCache
 from punt_lux.wire.model.elements.dialog import DialogElement
@@ -25,11 +28,23 @@ def _no_emit(_msg: object) -> None:
     """No-op Display-tier emit."""
 
 
+def _factory() -> ImGuiRendererFactory:
+    """Return a factory whose arbiter admits every popup, so no ImGui frame runs."""
+    arbiter = MagicMock(spec=PopupArbiter)
+    arbiter.admit.return_value = True
+    factory = ImGuiRendererFactory(
+        widget_state=WidgetState(),
+        popups=PopupLedger(),
+        texture_cache=TextureCache(),
+        emit=_no_emit,
+    )
+    factory._popups = arbiter
+    return factory
+
+
 def _requested_min_width(monkeypatch: pytest.MonkeyPatch, title: str) -> float:
     imgui = install_imgui_metrics(monkeypatch)
-    factory = ImGuiRendererFactory(
-        widget_state=WidgetState(), texture_cache=TextureCache(), emit=_no_emit
-    )
+    factory = _factory()
 
     ImGuiDialogRenderer(DialogElement(id="dlg", title=title), factory).begin()
 
@@ -65,9 +80,7 @@ def test_dialog_width_ceiling_stays_unbounded(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     imgui = install_imgui_metrics(monkeypatch)
-    factory = ImGuiRendererFactory(
-        widget_state=WidgetState(), texture_cache=TextureCache(), emit=_no_emit
-    )
+    factory = _factory()
 
     ImGuiDialogRenderer(DialogElement(id="dlg", title="T"), factory).begin()
 

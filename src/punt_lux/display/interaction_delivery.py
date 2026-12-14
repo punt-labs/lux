@@ -1,20 +1,19 @@
 """Route queued display interactions only to their owning Hub.
 
-What cannot be delivered gives up its display-side optimism via ``Compensation``.
+What cannot be delivered is reported back; ``EvictionCompensator`` gives up its
+display-side optimism.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal, Self
 
-from punt_lux.display.evicted_compensation import CompensationTable
 from punt_lux.kernel.tracing import trace
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from punt_lux.display.client_sender import ClientSender
-    from punt_lux.display.evictions import Evictions
     from punt_lux.display.replica import SceneReplica
     from punt_lux.display.socket_server import SocketListener
     from punt_lux.wire.model import RemoteEventHandlerInvocation
@@ -34,7 +33,7 @@ class InteractionDelivery:
     """Send queued display interactions to their owning Hub client.
 
     Stateless across frames — holds only the collaborators it routes through.
-    The display calls :meth:`deliver` then :meth:`compensate_evicted` each flush.
+    The display calls :meth:`deliver` each flush.
     """
 
     _socket_listener: SocketListener
@@ -93,12 +92,12 @@ class InteractionDelivery:
     def _unresolved(event: RemoteEventHandlerInvocation) -> _SendOutcome:
         """Classify an interaction with no live target.
 
-        A menu event (no scene) whose Hub token did not resolve may be mid-reconnect --
-        ``deferred``, so the bounded buffer holds it for the reconnect window.
-        Everything else -- a scene gone from the replica, an event naming no target --
-        is ``dropped``.
+        An event whose Hub token did not resolve -- a menu click or a popup close --
+        may be mid-reconnect: ``deferred``, so the bounded buffer holds it for the
+        reconnect window. Everything else -- a scene gone from the replica, an event
+        naming no target -- is ``dropped``.
         """
-        if event.scene_id is None and event.hub_token is not None:
+        if event.hub_token is not None:
             return "deferred"
         return "dropped"
 
@@ -113,21 +112,3 @@ class InteractionDelivery:
         if event.scene_id:
             return self._scenes.scene_to_owner.get(event.scene_id)
         return None
-
-    def compensate_evicted(self, evicted: Evictions) -> None:
-        """Revert lost interactions unless a newer gesture superseded them."""
-        for event in evicted.compensable:
-            self._compensate_one(event)
-
-    def _compensate_one(self, event: RemoteEventHandlerInvocation) -> None:
-        """Revert the optimistic state for one lost interaction.
-
-        A scene-less event (a menu click) and one whose scene is gone both have no latch
-        to give up: it lives in per-scene widget state, so no scene means none.
-        """
-        if event.scene_id is None:
-            return
-        ws = self._scenes.widget_state_for(event.scene_id)
-        if ws is None:
-            return
-        CompensationTable.for_kind(event.event_kind).revert(ws, event.element_id)

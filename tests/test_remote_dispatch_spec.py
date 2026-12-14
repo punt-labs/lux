@@ -163,5 +163,5 @@ def _sample_value(event_kind: str) -> object:
         "header_toggled": True,
         "tab_changed": "tab",
         "button_clicked": True,
-        "modal_closed": None,
+        "modal_closed": 1,
     }[event_kind]

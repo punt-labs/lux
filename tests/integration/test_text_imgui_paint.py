@@ -13,6 +13,7 @@ import pytest
 
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.text import ImGuiTextRenderer
+from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.display.texture_cache import TextureCache
 from punt_lux.wire.model.agent_factory import agent_element_factory
@@ -35,6 +36,7 @@ def test_decoded_text_routes_to_imgui_text_renderer() -> None:
     """
     factory = ImGuiRendererFactory(
         widget_state=WidgetState(),
+        popups=PopupLedger(),
         texture_cache=TextureCache(),
         emit=_emit,
     )

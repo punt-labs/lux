@@ -56,9 +56,17 @@ class TestHeaderToggledFromWire:
 
 
 class TestModalClosedFromWire:
-    def test_builds_ignoring_the_vestigial_value(self) -> None:
-        # A dismissal has no payload; from_wire ignores the value it is given.
+    def test_builds_from_the_generation_value(self) -> None:
         event = ModalClosed.from_wire(
-            scene_id=_SCENE, element_id=_ELEM, owner_id=_OWNER, value={"stray": 1}
+            scene_id=_SCENE, element_id=_ELEM, owner_id=_OWNER, value=4
         )
-        assert event == ModalClosed(scene_id=_SCENE, element_id=_ELEM, owner_id=_OWNER)
+        assert event == ModalClosed(
+            scene_id=_SCENE, element_id=_ELEM, owner_id=_OWNER, generation=4
+        )
+
+    @pytest.mark.parametrize("value", [None, "4", True, 1.5, {"stray": 1}])
+    def test_refuses_a_value_that_is_not_an_integer(self, value: object) -> None:
+        with pytest.raises(WrongKindError):
+            ModalClosed.from_wire(
+                scene_id=_SCENE, element_id=_ELEM, owner_id=_OWNER, value=value
+            )

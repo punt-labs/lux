@@ -9647,3 +9647,67 @@ seconds.
   holds); the job must be removed and loaded again with `launchctl bootout`
   and `launchctl bootstrap`. `docs/architecture/terminal-lifecycle.md` gives
   the steps.
+
+## DES-115: One Popup Arbiter Decides Open, Displaced and Dismissed; Each Popup Show Has a Generation
+
+**Decision.** On the Display, one popup arbiter owns every `open_popup` call
+for `modal` and `dialog` elements. Each popup element is in exactly one state:
+not shown, waiting, shown or closing.
+
+- **Opening.** The arbiter opens a waiting popup when its level is free. When
+  it opens one over another, it marks the one it displaced as waiting at that
+  moment, so displacement is never inferred later from what ImGui shows.
+- **Dismissal.** At the start of every frame, before any element renders, the
+  arbiter sweeps. A shown popup that ImGui no longer holds at its level was
+  dismissed by the user. It moves to closing and sends exactly one close,
+  whatever the render order and whether its parent paints.
+- **Removal.** One retire step runs on every path that removes a popup: frame
+  removal, scene removal, a replace that drops it, and the Hub's removal after
+  a close. A popup shown again always starts fresh. A re-push of the same
+  showing, with the same generation, that still contains a closing popup
+  leaves it shut until the Hub removes it. A push that gives the popup a new
+  generation ends the close in flight at once and the popup opens fresh,
+  whether or not a push removed the old showing first: the Hub restamps an
+  element in place when it is shown again, drops the close of the replaced
+  showing, answers nothing, and resyncs the Display. The Display's slot
+  records the generation of the showing it holds to tell the two apart.
+- **Generation.** The Hub gives each popup element a show generation when it
+  enters a scene. The push carries it and the close echoes it. The Hub drops a
+  close whose generation is not the element's current one. The ready version
+  rises, so the Hub refuses a Display that cannot send it.
+
+Widget state is keyed by Hub and scene; a lookup with the stub Hub id missed
+every scene a real Hub owned.
+
+**Evidence.** `docs/popup_lifecycle.tex` models the design with message delay
+between Hub and Display. ProB finds no deadlock and no false, lost, stuck,
+resurrected or misdirected close in the two-modal, nested-modal and
+modal-with-dialog projections; a popup left closing with no answer coming
+counts as stuck. The model of the earlier design,
+`docs/popup_lifecycle_current_buggy.tex`, reproduces each defect the
+replaced code had:
+
+- two modals reopening each other while no close reached the Hub;
+- a nested modal that could never be dismissed;
+- a modal that closed a Lux dialog as if the user had dismissed it;
+- a dismissed modal that repainted and sent a second close;
+- a stale close that removed a popup shown again later.
+
+`docs/popup_lifecycle_coverage.md` lists the test partitions. Each runs in
+real headless ImGui through the production render loop.
+
+**Alternatives rejected.**
+
+- *Infer displacement from "another popup is open now".* A parent popup and a
+  popup that reopened earlier in the same frame both count as "another", which
+  is the defect.
+- *Reuse DES-109's frame generation for popup closes.* A scene replace inside a
+  live frame that drops and re-adds a popup keeps the frame generation, so a
+  stale close removes the new popup. ProB gives a 12-step trace.
+- *Clear dismissal state on every scene replace.* A replace that arrives while
+  a close is in flight repaints the dismissed popup.
+
+**Impacts on other ADRs.**
+
+- **DES-109** — RELIED ON. The frame generation still governs `frame_end`.
+- **DES-111** — EXTENDED. The modal and dialog JSON carry the show generation.

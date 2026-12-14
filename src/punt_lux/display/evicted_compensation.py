@@ -23,7 +23,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, ClassVar, Protocol, Self, final, runtime_checkable
 
-from punt_lux.display.replica import WidgetState
+from punt_lux.display.replica.widget_state import WidgetState
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -102,11 +102,6 @@ class CompensationTable:
     # that declared none, and a kind that latches nothing is simply absent; both
     # miss and take the null compensation, which is why the key type admits None.
     _BY_KIND: ClassVar[Mapping[str | None, Compensation]] = {
-        "modal_closed": SlotCompensation(
-            "a modal's dismiss",
-            WidgetState.OPEN_SUFFIX,
-            WidgetState.DISMISS_SUFFIX,
-        ),
         "row_selection_changed": SlotCompensation(
             "a table's pending selection",
             WidgetState.ROW_SELECTION_PENDING_SUFFIX,

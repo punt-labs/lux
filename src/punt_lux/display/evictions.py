@@ -33,7 +33,7 @@ __all__ = ["Evictions"]
 # What makes two interactions the same gesture continued: the same kind of event
 # on the same element of the same scene. The scene is part of it because the
 # latched state a compensation clears is per-scene widget state.
-type _Gesture = tuple[str | None, str, str | None]
+type _Gesture = tuple[str | None, str | None, str, str | None]
 
 
 @final
@@ -89,4 +89,4 @@ class Evictions:
     @staticmethod
     def _gesture(event: RemoteEventHandlerInvocation) -> _Gesture:
         """Return what identifies one continuing gesture across interactions."""
-        return (event.scene_id, event.element_id, event.event_kind)
+        return (event.hub_token, event.scene_id, event.element_id, event.event_kind)

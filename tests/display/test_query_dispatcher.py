@@ -6,6 +6,7 @@ from typing import Any
 
 from punt_lux.display.query_dispatcher import QueryRouter
 from punt_lux.display.replica import SceneReplica
+from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.wire.model import QueryResponse, SceneMessage, TextElement
 
 
@@ -14,7 +15,7 @@ def _make_dispatcher(scenes: SceneReplica | None = None) -> QueryRouter:
     sm = (
         scenes
         if scenes is not None
-        else SceneReplica(on_scene_replaced=lambda _i: None)
+        else SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _i: None)
     )
     return QueryRouter(sm)
 
@@ -138,7 +139,7 @@ class TestListScenesReportsVisibility:
         return {f["frame_id"]: f["visibility"] for f in result["frames"]}
 
     def test_each_visibility_is_reported_by_name(self) -> None:
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         qd = _make_dispatcher(scenes)
         for fid, sid in (("f1", "s1"), ("f2", "s2")):
             scenes.handle_framed_scene(_scene(sid, fid), owner_fd=10)
@@ -148,7 +149,7 @@ class TestListScenesReportsVisibility:
 
     def test_a_docked_frame_still_reports_the_scenes_it_holds(self) -> None:
         """Docked is not gone: the minimized window's content is still listed."""
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         qd = _make_dispatcher(scenes)
         scenes.handle_framed_scene(_scene("s1", "f1"), owner_fd=10)
 
@@ -170,7 +171,7 @@ class TestListScenesReportsVisibility:
 
 class TestDisplayStateQuery:
     def test_reports_curated_scene_widget_state_and_frame_presentations(self) -> None:
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         qd = _make_dispatcher(scenes)
         scenes.handle_framed_scene(_scene("s1", "f1"), owner_fd=10)
         state = scenes.widget_state_for("s1")

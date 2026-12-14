@@ -1,22 +1,29 @@
-"""Per-scene widget state, keyed by (Hub, scene id)."""
+"""Per-scene widget state and popup slots, keyed by (Hub, scene id)."""
 
 from __future__ import annotations
 
 from collections import deque
 from typing import Self
 
+from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.replica.widget_state import WidgetState, WireScalar
 from punt_lux.wire.model.identity import HubScopedKey, HubScopedStore
 
 
 class WidgetStateStore:
-    """Keep one display-side widget state per live Hub-scoped scene."""
+    """Keep one display-side widget state per live Hub-scoped scene.
+
+    The store also retires the popup slots of whatever it forgets, so every path
+    that takes a scene or an element out of the replica ends its popup state too.
+    """
 
     _by_scene: HubScopedStore[WidgetState]
+    _popups: PopupLedger
 
-    def __new__(cls) -> Self:
+    def __new__(cls, popups: PopupLedger) -> Self:
         self = super().__new__(cls)
         self._by_scene = HubScopedStore()
+        self._popups = popups
         return self
 
     def __len__(self) -> int:
@@ -41,15 +48,23 @@ class WidgetStateStore:
             for key, state in self._by_scene.entries()
         }
 
+    def of_scene(self, scene_id: str) -> WidgetState | None:
+        """Return the state of the scene named ``scene_id`` under any Hub."""
+        return self._by_scene.flatten().get(scene_id)
+
     def discard(self, key: HubScopedKey) -> None:
+        """Forget a scene's widget state and its popups."""
         self._by_scene.remove(key)
+        self._popups.retire_scene(key)
 
     def clear(self) -> None:
-        """Forget every scene's widget state."""
+        """Forget every scene's widget state and popups."""
         self._by_scene = HubScopedStore()
+        self._popups.clear()
 
     def retire_elements(self, key: HubScopedKey, stale_ids: set[str]) -> None:
-        """Drop only the departed elements' state, then reset the session slots."""
+        """Drop departed elements' state and popup slots; reset session slots."""
+        self._popups.retire(key, stale_ids)
         widget_state = self._by_scene.get(key)
         if widget_state is None:
             return

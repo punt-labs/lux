@@ -12,8 +12,8 @@ so a re-send does not re-derive it (DES-065 R8).
 from __future__ import annotations
 
 from punt_lux.display.replica.frame import Frame
-from punt_lux.display.replica.frame_visibility import FrameVisibility
+from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.replica.scene_replica import SceneReplica
 from punt_lux.display.replica.widget_state import WidgetState
 
-__all__ = ["Frame", "FrameVisibility", "SceneReplica", "WidgetState"]
+__all__ = ["Frame", "PopupLedger", "SceneReplica", "WidgetState"]

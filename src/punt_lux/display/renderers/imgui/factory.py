@@ -12,14 +12,18 @@ from punt_lux.display.geometry_capture import GeometryCapture
 from punt_lux.display.renderers.imgui.bar_series_plotter import BarSeriesPlotter
 from punt_lux.display.renderers.imgui.bindings import ImGuiRendererBindings
 from punt_lux.display.renderers.imgui.plot_audit import PlotAudit
+from punt_lux.display.renderers.imgui.popup_arbiter import PopupArbiter
 from punt_lux.display.renderers.tooltip_painter import TooltipPainter
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from punt_lux.display.replica.popup_ledger import PopupLedger
     from punt_lux.display.replica.widget_state import WidgetState
     from punt_lux.display.texture_cache import TextureCache
     from punt_lux.wire.model import Element, RemoteEventHandlerInvocation, SceneMessage
+    from punt_lux.wire.model.identity import HubId
     from punt_lux.wire.model.renderer import Emit, Renderer
 
 __all__ = ["ImGuiRendererFactory"]
@@ -32,6 +36,7 @@ class ImGuiRendererFactory:
     """Resolve an Element to its ImGui Renderer adapter."""
 
     _widget_state: WidgetState
+    _popups: PopupArbiter
     _texture_cache: TextureCache
     _emit: Emit
     # The one geometry capture the render loop writes and a query reads; owned
@@ -51,11 +56,13 @@ class ImGuiRendererFactory:
         cls,
         *,
         widget_state: WidgetState,
+        popups: PopupLedger,
         texture_cache: TextureCache,
         emit: Emit,
     ) -> Self:
         self = super().__new__(cls)
         self._widget_state = widget_state
+        self._popups = PopupArbiter(popups)
         self._texture_cache = texture_cache
         self._emit = emit
         self._geometry = GeometryCapture()
@@ -72,6 +79,27 @@ class ImGuiRendererFactory:
     def widget_state(self, value: WidgetState) -> None:
         """Bind renderers to the active scene's shared widget state."""
         self._widget_state = value
+
+    def enter_scene(
+        self,
+        hub: HubId,
+        scene_id: str,
+        widget_state: WidgetState | None,  # PY-TS-14: a scene with no state yet
+    ) -> None:
+        """Bind the shared renderers to the scene about to render.
+
+        Its widget state, its popup slots and its geometry capture all follow the
+        scene being painted; a scene with no widget state keeps the last one.
+        """
+        if widget_state is not None:
+            self._widget_state = widget_state
+        self._popups.enter_scene(HubScopedKey(hub, scene_id))
+        self._geometry.enter_scene(scene_id)
+
+    @property
+    def popups(self) -> PopupArbiter:
+        """Return the arbiter every popup renderer opens through."""
+        return self._popups
 
     @property
     def texture_cache(self) -> TextureCache:

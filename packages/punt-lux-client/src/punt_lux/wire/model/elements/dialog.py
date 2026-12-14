@@ -15,6 +15,7 @@ from collections.abc import Callable, Mapping
 from functools import partial
 from typing import TYPE_CHECKING, ClassVar, Literal, Self, cast
 
+from punt_lux.wire.model.dialog_interaction import CloseModelOnClose, DialogClosed
 from punt_lux.wire.model.element_abc import Element
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
 from punt_lux.wire.model.elements.dialog_codec import (
@@ -25,9 +26,12 @@ from punt_lux.wire.model.elements.patch_field import PatchField
 from punt_lux.wire.model.handler_writes import HandlerWrites
 from punt_lux.wire.model.handlers.publish_sink import PublishSink
 from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
+from punt_lux.wire.model.remote_dispatch_spec import RemoteDispatchSpec
 
 if TYPE_CHECKING:
+    from punt_lux.wire.model.ids import ClientId, SceneId
     from punt_lux.wire.model.renderer import Emit, RendererFactory
+    from punt_lux.wire.model.wire_event import WireEvent
 
 __all__ = ["DialogElement"]
 
@@ -51,16 +55,19 @@ class DialogModel:
 
     _visible: bool
     _confirmed: bool
+    _generation: int
     _on_dismiss: Callable[[], None]
     _before_change: Callable[[], None]
 
     def __new__(
         cls,
         *,
+        generation: int,
         on_dismiss: Callable[[], None],
         before_change: Callable[[], None],
     ) -> Self:
         self = super().__new__(cls)
+        self._generation = generation
         self._visible = True
         self._confirmed = False
         self._on_dismiss = on_dismiss
@@ -87,6 +94,15 @@ class DialogModel:
     def confirmed(self) -> bool:
         """Return whether the user confirmed the dialog before dismissal."""
         return self._confirmed
+
+    @property
+    def generation(self) -> int:
+        """Return the number of this showing; 0 until the Hub stamps it."""
+        return self._generation
+
+    def stamp_show(self, generation: int) -> None:
+        """Record the Hub's number for this showing."""
+        self._generation = generation
 
     def known_verbs(self) -> frozenset[str]:
         """Return the verb names ``invoke`` accepts (VerbVocabulary Protocol)."""
@@ -150,6 +166,7 @@ class DialogElement(Element):
         id: str,
         title: str = "",
         tooltip: str | None = None,
+        generation: int = 0,
     ) -> Self:
         self = super().__new__(cls, renderer_factory=renderer_factory, emit=emit)
         self._id = id
@@ -161,9 +178,13 @@ class DialogElement(Element):
         # single removal mechanism (agent RemoveElement, model dismiss,
         # connection disconnect) all converge.
         self._model = DialogModel(
+            generation=generation,
             on_dismiss=self.mark_removed,
             before_change=partial(HandlerWrites.will_derive, self),
         )
+        # The user's close removes the dialog on the Hub; the handler is part of
+        # what a dialog is, not something a decoder remembers to add.
+        self.add_handler(DialogClosed, CloseModelOnClose(self._model))
         return self
 
     # -- read-only accessors -----------------------------------------------
@@ -182,6 +203,15 @@ class DialogElement(Element):
     def title(self) -> str:
         """Return the dialog title text."""
         return self._title
+
+    @property
+    def generation(self) -> int:
+        """Return the number of this showing; 0 until the Hub stamps it."""
+        return self._model.generation
+
+    def stamp_show(self, generation: int) -> None:
+        """Record the Hub's number for this showing (see ``ShowStamped``)."""
+        self._model.stamp_show(generation)
 
     @property
     def visible(self) -> bool:
@@ -240,6 +270,26 @@ class DialogElement(Element):
         """Replace the tooltip text."""
         self._tooltip = PatchField("tooltip").as_optional_str(value)
 
+    def build_remote_event(
+        self,
+        *,
+        event_kind: str | None,
+        scene_id: SceneId,
+        owner_id: ClientId,
+        value: object,
+    ) -> WireEvent:
+        """Build the event, refusing a close of a showing that is not this one."""
+        event = super().build_remote_event(
+            event_kind=event_kind, scene_id=scene_id, owner_id=owner_id, value=value
+        )
+        if isinstance(event, DialogClosed):
+            event.require_showing(self._model.generation)
+        return event
+
+    def _remote_dispatch_specs(self) -> tuple[RemoteDispatchSpec, ...]:
+        """Return the dialog-closed bucket's spec under the element-id action."""
+        return (RemoteDispatchSpec(DialogClosed, self.id, "dialog_closed"),)
+
     # -- codec delegators --------------------------------------------------
 
     def to_dict(self) -> dict[str, object]:
@@ -277,4 +327,5 @@ class DialogElement(Element):
             "visible": self._model.visible,
             "confirmed": self._model.confirmed,
             "tooltip": self._tooltip,
+            "generation": self._model.generation,
         }

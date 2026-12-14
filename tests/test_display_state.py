@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock
 
 from punt_lux.display import RenderLoop
-from punt_lux.display.replica import WidgetState
+from punt_lux.display.replica.popup_ledger import PopupSlot, PopupState
 from punt_lux.wire.model import (
     ButtonElement,
     CheckboxElement,
@@ -24,6 +24,8 @@ from punt_lux.wire.model import (
     SeparatorElement,
     TextElement,
 )
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
+from punt_lux.wire.model.identity import HubId
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 from punt_lux.wire.model.interaction import ButtonClicked, ValueChanged
 
@@ -565,18 +567,18 @@ class TestModalDismissRevertOnUndeliverable:
 
     A modal dismiss is optimistic: the renderer latches the popup shut and fires
     ``ModalClosed`` toward the Hub. If that interaction never lands, the Hub
-    still holds the modal open — so the display latches are cleared to reopen the
-    replica, and a non-modal drop leaves latches untouched.
+    still holds the modal open — so the popup waits to open again, and a
+    non-modal drop leaves the dismissal untouched.
     """
 
     @staticmethod
-    def _latch_modal(server: RenderLoop, scene_id: str, element_id: str) -> WidgetState:
-        from punt_lux.wire.model.identity import HubId, HubScopedKey
-
-        ws = server._scenes._widget_state.open(HubScopedKey(HubId.stub(), scene_id))
-        ws.set(f"{element_id}{WidgetState.OPEN_SUFFIX}", 1)
-        ws.set(f"{element_id}{WidgetState.DISMISS_SUFFIX}", 1)
-        return ws
+    def _latch_modal(server: RenderLoop, scene_id: str, element_id: str) -> PopupSlot:
+        """Return the slot of a modal the user has dismissed."""
+        slot = server._scenes._popups.slot(
+            HubScopedKey(HubId.stub(), scene_id), element_id
+        )
+        slot.close()
+        return slot
 
     @staticmethod
     def _queue_modal_closed(server: RenderLoop, scene_id: str, element_id: str) -> None:
@@ -587,21 +589,20 @@ class TestModalDismissRevertOnUndeliverable:
                 event_kind="modal_closed",
                 scene_id=scene_id,
                 ts=1.0,
-                value=None,
+                value=0,
             )
         )
 
     def test_no_client_holds_modal_dismiss_within_bound(self) -> None:
         """A dropped connection holds the close for a reconnect, not reverts it."""
         server = _make_server()
-        ws = self._latch_modal(server, "s1", "m1")
+        slot = self._latch_modal(server, "s1", "m1")
         self._queue_modal_closed(server, "s1", "m1")
 
         server._flush_events()  # no client connected; within the buffer bound
 
         # The modal stays dismissed -- the close is held for a reconnect, not lost.
-        assert ws.get(f"m1{WidgetState.OPEN_SUFFIX}") == 1
-        assert ws.get(f"m1{WidgetState.DISMISS_SUFFIX}") == 1
+        assert slot.state is PopupState.CLOSING
         assert not server._pending.is_empty
         assert len(server._event_queue) == 0
 
@@ -613,13 +614,12 @@ class TestModalDismissRevertOnUndeliverable:
         server._pending = PendingInteractions(
             max_age=-1.0
         )  # any held event is past bound
-        ws = self._latch_modal(server, "s1", "m1")
+        slot = self._latch_modal(server, "s1", "m1")
         self._queue_modal_closed(server, "s1", "m1")
 
         server._flush_events()  # no client; the close ages out immediately
 
-        assert ws.get(f"m1{WidgetState.OPEN_SUFFIX}") is None
-        assert ws.get(f"m1{WidgetState.DISMISS_SUFFIX}") is None
+        assert slot.state is PopupState.WAIT
         assert server._pending.is_empty
         assert len(server._event_queue) == 0
 
@@ -654,13 +654,13 @@ class TestModalDismissRevertOnUndeliverable:
         server._socket_listener._registry._readers[10] = FrameReader()
         server._socket_listener._registry._fd_to_client[10] = sock
         _install_scene_owner(server, "s1", 10)
-        ws = self._latch_modal(server, "s1", "m1")
+        slot = self._latch_modal(server, "s1", "m1")
         self._queue_modal_closed(server, "s1", "m1")
 
         server._flush_events()
 
         assert sock not in server._socket_listener.clients  # dead peer removed
-        assert ws.get(f"m1{WidgetState.DISMISS_SUFFIX}") == 1  # held, not reverted
+        assert slot.state is PopupState.CLOSING  # held, not reverted
         assert not server._pending.is_empty
 
     def test_delivered_modal_dismiss_is_not_reverted(self) -> None:
@@ -669,18 +669,18 @@ class TestModalDismissRevertOnUndeliverable:
         server._socket_listener.clients.append(sock)
         server._socket_listener._registry._fd_to_client[10] = sock
         _install_scene_owner(server, "s1", 10)
-        ws = self._latch_modal(server, "s1", "m1")
+        slot = self._latch_modal(server, "s1", "m1")
         self._queue_modal_closed(server, "s1", "m1")
 
         server._flush_events()
 
         sock.send.assert_called_once()
-        # Delivered: the Hub will re-push the removal, so the latch must hold.
-        assert ws.get(f"m1{WidgetState.DISMISS_SUFFIX}") == 1
+        # Delivered: the Hub will re-push the removal, so the dismissal must hold.
+        assert slot.state is PopupState.CLOSING
 
     def test_non_modal_undelivered_event_leaves_latches_untouched(self) -> None:
         server = _make_server()
-        ws = self._latch_modal(server, "s1", "m1")
+        slot = self._latch_modal(server, "s1", "m1")
         server._event_queue.append(
             RemoteEventHandlerInvocation(
                 element_id="b1", action="click", scene_id="s1", ts=1.0
@@ -689,7 +689,7 @@ class TestModalDismissRevertOnUndeliverable:
 
         server._flush_events()  # no client connected
 
-        assert ws.get(f"m1{WidgetState.DISMISS_SUFFIX}") == 1
+        assert slot.state is PopupState.CLOSING
 
 
 class TestFrameSendBudget:
