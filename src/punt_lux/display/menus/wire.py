@@ -276,20 +276,27 @@ class WireMenu:
         )
 
     def retitled(self, titles: Iterator[str]) -> Self:
-        """Return this menu with nested menus labelled from *titles*, in order."""
-        return type(self)(
-            self._label,
-            [self._retitling(entry, titles) for entry in self._entries],
-            self._owner,
-            self._host,
-        )
+        """Return this menu with nested menus labelled from *titles*, in order.
+
+        There must be exactly one title per nested menu; any other count is an
+        error, not a shorter menu.
+        """
+        entries = [self._retitling(entry, titles) for entry in self._entries]
+        if next(titles, None) is not None:
+            msg = f"more titles than submenus under {self._label!r}"
+            raise ValueError(msg)
+        return type(self)(self._label, entries, self._owner, self._host)
 
     @staticmethod
     def _retitling(entry: WireEntry, titles: Iterator[str]) -> WireEntry:
         """Return *entry* under its next title if it is a nested menu."""
         if not isinstance(entry, WireMenu):
             return entry
-        return WireMenu(next(titles), entry.entries, entry._owner, entry._host)
+        title = next(titles, None)
+        if title is None:
+            msg = f"fewer titles than submenus, at {entry.label!r}"
+            raise ValueError(msg)
+        return WireMenu(title, entry.entries, entry._owner, entry._host)
 
     def lines(self, path: tuple[str, ...] = ()) -> Iterator[WireLineAt]:
         """Yield every line under this menu, each with the menus it sits under."""

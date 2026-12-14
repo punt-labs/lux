@@ -54,6 +54,12 @@ class RosterNames(Protocol):
         """Return the menu name of every given connection, assigning the new ones."""
         ...
 
+    def bases_for(
+        self, identities: Mapping[ConnectionId, ClientIdentity]
+    ) -> dict[ConnectionId, str]:
+        """Return what each given connection's name is a number of."""
+        ...
+
 
 @final
 class ClientRoster:
@@ -86,6 +92,19 @@ class ClientRoster:
             self._enrol(connection_id, identity)
         labels = self._names.labels()
         return {cid: labels[self._key_of[cid]] for cid in identities}
+
+    def bases_for(
+        self, identities: Mapping[ConnectionId, ClientIdentity]
+    ) -> dict[ConnectionId, str]:
+        """Return each connection's name without its number: ``lux``, not ``lux (2)``.
+
+        Numbering across the roster is for frame titles; a submenu is numbered
+        again within its machine, from this base.
+        """
+        for connection_id, identity in identities.items():
+            self._enrol(connection_id, identity)
+        bases = self._names.bases()
+        return {cid: bases[self._key_of[cid]] for cid in identities}
 
     def held(self) -> dict[ConnectionId, str]:
         """Return the current assignments, including fallback names."""

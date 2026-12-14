@@ -15,8 +15,9 @@
   the same are numbered (`Beads`, `Beads (2)`). Two checkouts with the same
   directory name stay separate (`lux`, `lux (2)`). One path on two machines
   is also separate: it shows as `host :: lux` for each machine once both are
-  visible, not as `lux (2)`. `menu_ls` reports the path `["Projects", "lux"]`; there is no
-  `Clients` alias (DES-103).
+  visible, not as `lux (2)`. `menu_ls` returns the nested tree
+  `Projects` > `lux`; the Display's `list_menus` query reports each entry's path
+  as `["Projects", "lux"]`. There is no `Clients` alias (DES-103).
 - With more than one Hub connected, the Display draws one **Projects** menu
   instead of one per Hub.
 - The six display-reading MCP tools are one tool, `display_info(part=...)`.

@@ -7,6 +7,7 @@ import socket
 
 import pytest
 
+from punt_lux.wire.model.hub_id import HubId
 from punt_lux.wire.model.machine_name import MachineName
 
 
@@ -56,3 +57,24 @@ def test_an_empty_fqdn_falls_back_to_the_plain_name(
     monkeypatch.setattr(socket, "gethostname", lambda: "okinos")
 
     assert MachineName.resolve() == "okinos"
+
+
+def test_a_non_ascii_machine_name_becomes_one_the_hub_id_accepts(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(socket, "getfqdn", lambda: "127.0.0.1")
+    monkeypatch.setattr(socket, "gethostname", lambda: "münchen")
+
+    with caplog.at_level(logging.INFO, logger="punt_lux.wire.model.machine_name"):
+        name = MachineName.resolve()
+
+    assert (HubId(name, 1).hostname, len(caplog.records)) == ("xn--mnchen-3ya", 2)
+
+
+def test_a_non_ascii_name_punycode_cannot_encode_falls_back_to_localhost(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(socket, "getfqdn", lambda: "")
+    monkeypatch.setattr(socket, "gethostname", lambda: "é" * 70)
+
+    assert HubId(MachineName.resolve(), 1).hostname == "localhost"

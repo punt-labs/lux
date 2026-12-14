@@ -6,10 +6,13 @@ Hub's menu arrives, and keeps the result: painting the bar only looks titles up.
 
 A submenu keeps its title for as long as its Hub keeps sending it. Every title is
 reserved exactly as it was sent before any duplicate is numbered, so a number
-never lands on a title another Hub sent, and one submenu leaving never renames
-another. Titles are numbered within one machine, and only afterwards, once the
-submenus name more than one machine, led with it, ``mac :: lux``; a machine
-joining or leaving therefore changes no number.
+never lands on a title another Hub sent. When a submenu leaves, nobody is
+renamed except that the senior holder numbered against the title it freed takes
+that title (DES-064). Titles are numbered within one machine, and only
+afterwards, once the submenus name more than one machine, led with it,
+``mac :: lux``; a machine joining or leaving therefore changes no number. A last
+pass numbers any two titles that would still read the same on the bar, such as
+a project with a host beside one with none.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.display.menus.wire import WireMenu
 from punt_lux.display.replica.settled_titles import SettledTitles, TitleKey
 from punt_lux.wire.model.host_menu_names import HostMenuNames
+from punt_lux.wire.model.menu_name import MenuNames
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -37,13 +41,15 @@ class ProjectTitles:
     """The numbered title each Hub's Projects submenu holds, kept between menus."""
 
     _names: HostMenuNames[TitleKey]
+    _visible: MenuNames[TitleKey]
     _settled: SettledTitles
     _warned: set[HubId]
-    __slots__ = ("_names", "_settled", "_warned")
+    __slots__ = ("_names", "_settled", "_visible", "_warned")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._names = HostMenuNames()
+        self._visible = MenuNames()
         self._settled = SettledTitles({})
         self._warned = set()
         return self
@@ -55,7 +61,8 @@ class ProjectTitles:
             {(hub, sub.label, sub.host): (sub.host, sub.label) for hub, sub in nested}
         )
         named = len({host for _, _, host in numbered} - {""}) > 1
-        self._settled = SettledTitles(self._led(numbered, named=named))
+        led = self._led(numbered, named=named)
+        self._settled = SettledTitles(self._visible.sync(led))
 
     @staticmethod
     def _nested(

@@ -247,3 +247,27 @@ def test_the_first_session_leaving_does_not_swap_two_checkouts_on_the_bar() -> N
     read = menu.read(NamedSessions.over(live, roster))
 
     assert _submenus(read) == {"lux": ["Build"], "lux (2)": ["Beads"]}
+
+
+def test_a_headless_app_on_two_machines_is_numbered_within_each() -> None:
+    menus = _menus(
+        ("a", _session("voxd", None, "Music", host="mac")),
+        ("b", _session("voxd", None, "Music", host="linux")),
+    )
+
+    assert _titled(menus) == [("voxd", "mac"), ("voxd", "linux")]
+
+
+def test_a_headless_app_keeps_its_title_when_another_machines_app_leaves() -> None:
+    menu = CallbackMenu()
+    roster = ClientRoster()
+    live = {
+        ConnectionId("a"): _session("voxd", None, "Music", host="mac"),
+        ConnectionId("b"): _session("voxd", None, "Music", host="linux"),
+    }
+    menu.read(NamedSessions.over(live, roster))
+    del live[ConnectionId("a")]
+
+    read = menu.read(NamedSessions.over(live, roster))
+
+    assert _titled(read) == [("voxd", "linux")]

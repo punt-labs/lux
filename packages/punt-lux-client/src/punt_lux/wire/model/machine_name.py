@@ -14,6 +14,9 @@ logger = logging.getLogger(__name__)
 # What a reverse lookup of an address returns instead of a machine name.
 _REVERSE_SUFFIXES = (".in-addr.arpa", ".ip6.arpa")
 
+# A name every Hub identity accepts, for a machine whose own name cannot be encoded.
+_FALLBACK_NAME = "localhost"
+
 
 @final
 class MachineName:
@@ -27,7 +30,8 @@ class MachineName:
 
         On a machine whose name does not resolve, ``getfqdn`` returns the reverse
         lookup of loopback (``1.0.0.127.in-addr.arpa``) or an address, which
-        would label every window of the Hub.
+        would label every window of the Hub. The fallback is always ASCII,
+        as a Hub's identity requires.
         """
         fqdn = socket.getfqdn()
         if fqdn and not MachineName._is_address(fqdn):
@@ -38,7 +42,19 @@ class MachineName:
             fqdn,
             name,
         )
-        return name
+        return MachineName._ascii(name)
+
+    @staticmethod
+    def _ascii(name: str) -> str:
+        """Return *name* as punycode when not ASCII, else ``localhost``."""
+        if name.isascii():
+            return name
+        try:
+            ascii_name = name.encode("idna").decode("ascii")
+        except UnicodeError:
+            ascii_name = _FALLBACK_NAME
+        logger.info("machine name: %r is not ASCII; using %r", name, ascii_name)
+        return ascii_name
 
     @staticmethod
     def _is_address(name: str) -> bool:

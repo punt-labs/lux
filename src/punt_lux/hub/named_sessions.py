@@ -19,6 +19,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.project_key import ProjectKey
+from punt_lux.hub.roster_name import RosterName
 from punt_lux.kernel.local_host import LocalHost
 
 if TYPE_CHECKING:
@@ -37,12 +38,15 @@ class NamedSession:
     """One live session and the name the menu calls the client that holds it."""
 
     _connection_id: ConnectionId
-    _name: str
+    _name: RosterName
     _session: ClientSession
     __slots__ = ("_connection_id", "_name", "_session")
 
     def __new__(
-        cls, connection_id: ConnectionId, name: str, session: ClientSession
+        cls,
+        connection_id: ConnectionId,
+        name: RosterName,
+        session: ClientSession,
     ) -> Self:
         self = super().__new__(cls)
         self._connection_id = connection_id
@@ -58,7 +62,7 @@ class NamedSession:
     @property
     def name(self) -> str:
         """What the menu calls this client."""
-        return self._name
+        return self._name.label
 
     @property
     def scope_label(self) -> str | None:
@@ -68,7 +72,7 @@ class NamedSession:
         it has no scope to show: its windows keep their plain titles (DES-100).
         """
         # None = the session declared no identity, hence no scope to label.
-        return None if self._session.identity is None else self._name
+        return None if self._session.identity is None else self._name.label
 
     @property
     def host(self) -> str:
@@ -85,13 +89,14 @@ class NamedSession:
     def project(self) -> str:
         """What this client is called before any number tells it from another.
 
-        A checkout names its project. A client with none keeps the name its
-        session holds in the roster, which every applet of that session shares and
-        which does not change when one of them leaves.
+        A checkout names its project. A client with none keeps the roster's base
+        name for its session, without the number the roster added across machines:
+        every applet of that session shares it, it does not change when one of them
+        leaves, and the per-machine numbering is left to number it.
         """
         identity = self._session.identity
         if identity is None or identity.checkout is None:
-            return self._name
+            return self._name.base
         return identity.menu_label
 
     @property
@@ -106,7 +111,7 @@ class NamedSession:
     def program(self) -> str:
         """What this one connection is called beneath its submenu, not its group."""
         identity = self._session.identity
-        return self._name if identity is None else identity.program
+        return self._name.label if identity is None else identity.program
 
     @property
     def callbacks(self) -> tuple[SessionCallback, ...]:
@@ -124,13 +129,13 @@ class NamedSessions:
     """The sessions live at one instant, and the name each identified one holds."""
 
     _sessions: Mapping[ConnectionId, ClientSession]
-    _names: Mapping[ConnectionId, str]
+    _names: Mapping[ConnectionId, RosterName]
     __slots__ = ("_names", "_sessions")
 
     def __new__(
         cls,
         sessions: Mapping[ConnectionId, ClientSession],
-        names: Mapping[ConnectionId, str],
+        names: Mapping[ConnectionId, RosterName],
     ) -> Self:
         self = super().__new__(cls)
         self._sessions = sessions
@@ -149,7 +154,10 @@ class NamedSessions:
         identities = {
             cid: s.identity for cid, s in sessions.items() if s.identity is not None
         }
-        return cls(dict(sessions), roster.names_for(identities))
+        names = RosterName.paired(
+            roster.names_for(identities), roster.bases_for(identities)
+        )
+        return cls(dict(sessions), names)
 
     @property
     def sessions(self) -> Mapping[ConnectionId, ClientSession]:
@@ -158,16 +166,15 @@ class NamedSessions:
 
     def name_of(self, connection_id: ConnectionId, fallback: str) -> str:
         """Return the connection's menu label, using the fallback if unnamed."""
-        return self._names.get(connection_id, fallback)
+        return self._names.get(connection_id, RosterName.unnumbered(fallback)).label
 
     def named(self, connection_id: ConnectionId, fallback: str) -> NamedSession | None:
         """Return the live session for *connection_id* with its name, or ``None``."""
         session = self._sessions.get(connection_id)
         if session is None:
             return None
-        return NamedSession(
-            connection_id, self.name_of(connection_id, fallback), session
-        )
+        name = self._names.get(connection_id, RosterName.unnumbered(fallback))
+        return NamedSession(connection_id, name, session)
 
     def commanding(self) -> Iterator[NamedSession]:
         """Yield each named client that earns a submenu, in connection order.

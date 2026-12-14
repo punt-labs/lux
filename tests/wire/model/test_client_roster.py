@@ -548,7 +548,7 @@ class TestTheReleaseIsGivenAwayOnce:
         # carries naming and nothing that renumbers.
         names = {n for n in vars(RosterNames) if not n.startswith("_")}
 
-        assert names == {"names_for"}
+        assert names == {"names_for", "bases_for"}
 
     def test_the_roster_itself_carries_no_release_method(self) -> None:
         assert not hasattr(ClientRoster, "release")

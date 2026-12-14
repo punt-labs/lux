@@ -154,6 +154,10 @@ class MenuNames[H]:
             self._names.pop(holder, None)
         self._reclaim_freed_bases()
 
+    def bases(self) -> dict[H, str]:
+        """Read what each holder is a number of, without any number."""
+        return {holder: name.base for holder, name in self._names.items()}
+
     def labels(self) -> dict[H, str]:
         """Read the current label assignments."""
         return {holder: name.label for holder, name in self._names.items()}

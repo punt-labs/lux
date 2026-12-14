@@ -878,3 +878,40 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
 
         paths = [tuple(row["path"]) for row in report["menu_items"]]
         assert paths == [("Projects", "lux"), ("Projects", "lux (2)")]
+
+    def test_one_hosted_and_one_hostless_project_never_read_the_same(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "lux", host="mac")
+        self._send(manager, HubId("h", 2), "lux")
+
+        assert self._bar(manager) == ("lux", "lux (2)")
+
+    def test_a_hostless_title_that_looks_like_a_prefixed_one_is_numbered(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "lux", host="mac")
+        self._send(manager, HubId("h", 2), "lux", host="pc")
+        self._send(manager, HubId("h", 3), "mac :: lux")
+
+        bar = self._bar(manager)
+
+        assert len(set(bar)) == len(bar) == 3
+
+    def test_the_inventory_never_reports_two_projects_under_one_title(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "lux", host="mac")
+        self._send(manager, HubId("h", 2), "lux")
+
+        report = manager.inventory_report()
+
+        paths = [tuple(row["path"]) for row in report["menu_items"]]
+        assert paths == [("Projects", "lux"), ("Projects", "lux (2)")]
+
+    def test_a_collision_numbered_for_the_bar_does_not_renumber_a_settled_title(
+        self,
+    ) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "lux", host="mac")
+        self._send(manager, HubId("h", 2), "lux")
+        self._send(manager, HubId("h", 3), "vox", host="mac")
+
+        assert self._bar(manager) == ("lux", "lux (2)", "vox")
