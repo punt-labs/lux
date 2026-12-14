@@ -25,6 +25,7 @@ from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 if TYPE_CHECKING:
     from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
     from punt_lux.wire.model.elements.dialog import DialogElement
+    from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 __all__ = ["ImGuiDialogRenderer"]
 
@@ -84,7 +85,7 @@ class ImGuiDialogRenderer:
             imgui.end_popup()
         self._factory.apply_tooltip(self._elem)
 
-    def _report_dismissed(self) -> None:
+    def _report_dismissed(self, scene: HubScopedKey) -> None:
         """Route the user's dismissal to the Hub, where the dialog is removed.
 
         The ``visible`` guard skips a dialog already closed on the Hub whose
@@ -93,9 +94,10 @@ class ImGuiDialogRenderer:
         if self._elem.visible:
             self._elem.fire(
                 DialogClosed(
-                    scene_id=SceneId("__display__"),
+                    scene_id=SceneId(scene.local),
                     element_id=ElementId(self._elem.id),
                     owner_id=ClientId("__display__"),
                     generation=self._elem.generation,
+                    hub_token=scene.hub.wire_token,
                 )
             )

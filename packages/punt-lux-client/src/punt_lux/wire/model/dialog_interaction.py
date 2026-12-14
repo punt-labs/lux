@@ -39,6 +39,7 @@ class DialogClosed:
     element_id: ElementId
     owner_id: ClientId
     generation: int
+    hub_token: str  # the Hub the Display's close is addressed to; "" off the Display
     kind: ClassVar[Literal["dialog_closed"]] = "dialog_closed"
 
     def __new__(
@@ -48,12 +49,14 @@ class DialogClosed:
         element_id: ElementId,
         owner_id: ClientId,
         generation: int,
+        hub_token: str = "",
     ) -> Self:
         self = object.__new__(cls)
         object.__setattr__(self, "scene_id", scene_id)
         object.__setattr__(self, "element_id", element_id)
         object.__setattr__(self, "owner_id", owner_id)
         object.__setattr__(self, "generation", generation)
+        object.__setattr__(self, "hub_token", hub_token)
         return self
 
     @classmethod

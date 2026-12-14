@@ -14,11 +14,13 @@ factories are identical on both sides.
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import time
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.kernel.tracing import trace
+from punt_lux.wire.model.addressed_event import AddressedEvent
 from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInvocation
 from punt_lux.wire.model.wire_event import WireEvent
 
@@ -109,12 +111,15 @@ class RemoteDispatchGroup:
             self._event_kind,
             self.wrapped_count,
         )
-        self._send(
-            RemoteEventHandlerInvocation(
-                element_id=self._element_id,
-                action=self._action,
-                event_kind=self._event_kind,
-                ts=time.time(),
-                value=value,
-            )
+        invocation = RemoteEventHandlerInvocation(
+            element_id=self._element_id,
+            action=self._action,
+            event_kind=self._event_kind,
+            ts=time.time(),
+            value=value,
         )
+        if isinstance(event, AddressedEvent) and event.hub_token:
+            invocation = dataclasses.replace(
+                invocation, scene_id=str(event.scene_id), hub_token=event.hub_token
+            )
+        self._send(invocation)

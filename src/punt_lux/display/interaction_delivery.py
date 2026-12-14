@@ -26,6 +26,7 @@ logger = logging.getLogger(__name__)
 
 _POPUP_CLOSES = frozenset({"modal_closed", "dialog_closed"})
 
+
 # _deliver_one's outcome: sent; dropped (unroutable -- compensate); deferred
 # (Hub absent this instant, perhaps mid-reconnect -- hold without stalling);
 # blocked (send budget/socket -- stop the line, retry next frame).

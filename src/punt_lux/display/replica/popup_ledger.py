@@ -37,14 +37,16 @@ class _Showing:
 class PopupSlot:
     """One popup element's state and what a dismissal of it must tell the Hub."""
 
+    _scene: HubScopedKey
     _state: PopupState
     _showing: _Showing
     _seen: int
-    _report: Callable[[], None]
-    __slots__ = ("_report", "_seen", "_showing", "_state")
+    _report: Callable[[HubScopedKey], None]
+    __slots__ = ("_report", "_scene", "_seen", "_showing", "_state")
 
-    def __new__(cls) -> Self:
+    def __new__(cls, scene: HubScopedKey) -> Self:
         self = super().__new__(cls)
+        self._scene = scene
         self._state = PopupState.NONE
         self._showing = _Showing(0, 0, 0)
         self._seen = 0
@@ -81,7 +83,7 @@ class PopupSlot:
         level: int,
         popup_id: int,
         frame: int,
-        report: Callable[[], None],
+        report: Callable[[HubScopedKey], None],
         generation: int,
     ) -> None:
         """Record that the popup, showing ``generation``, was opened at ``level``."""
@@ -89,7 +91,9 @@ class PopupSlot:
         self._showing = _Showing(level, popup_id, generation)
         self.refresh(frame, report, generation)
 
-    def refresh(self, frame: int, report: Callable[[], None], generation: int) -> None:
+    def refresh(
+        self, frame: int, report: Callable[[HubScopedKey], None], generation: int
+    ) -> None:
         """Record that the element, showing ``generation``, rendered in ``frame``.
 
         A close in flight stays tied to the showing it reported, so a refresh of
@@ -114,12 +118,12 @@ class PopupSlot:
         self._state = PopupState.WAIT
 
     def close(self) -> None:
-        """Mark the popup dismissed and tell the Hub, exactly once."""
+        """Mark the popup dismissed and tell its scene's Hub, exactly once."""
         self._state = PopupState.CLOSING
-        self._report()
+        self._report(self._scene)
 
 
-def _no_report() -> None:
+def _no_report(scene: HubScopedKey) -> None:
     """Stand in for the report of a popup nobody has opened yet."""
 
 
@@ -142,7 +146,7 @@ class PopupLedger:
 
     def slot(self, scene: HubScopedKey, element_id: str) -> PopupSlot:
         """Return the slot of ``element_id`` in ``scene``, creating it empty."""
-        return self._slots.setdefault((scene, element_id), PopupSlot())
+        return self._slots.setdefault((scene, element_id), PopupSlot(scene))
 
     def forget(self, scene: HubScopedKey, element_id: str) -> None:
         """Drop one element's slot: the Hub answered, or the element is gone."""

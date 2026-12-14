@@ -22,6 +22,8 @@ from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.display.texture_cache import TextureCache
 from punt_lux.wire.model.container_interaction import ModalClosed
 from punt_lux.wire.model.elements.modal import ModalElement
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
+from punt_lux.wire.model.identity import HubId
 from tests.render.imgui_metrics_double import imgui_with_metrics
 
 if TYPE_CHECKING:
@@ -139,6 +141,9 @@ def test_default_title_falls_back_to_id(monkeypatch: pytest.MonkeyPatch) -> None
     assert imgui.popup_begins == ["m###m"]
 
 
+_SCENE = HubScopedKey(HubId("hub.example.com", 4242), "s1")
+
+
 def _report_of(modal: ModalElement) -> tuple[MagicMock, list[ModalClosed]]:
     """Begin ``modal`` and return its arbiter and the ModalClosed events it fires."""
     popups = _arbiter()
@@ -154,9 +159,10 @@ def test_the_report_fires_one_modal_closed_for_the_element(
     _patch(monkeypatch)
     popups, seen = _report_of(ModalElement(id="m", title="Confirm", open=True))
 
-    popups.admit.call_args.kwargs["report"]()
+    popups.admit.call_args.kwargs["report"](_SCENE)
 
     assert [event.element_id for event in seen] == ["m"]
+    assert [(e.scene_id, e.hub_token) for e in seen] == [("s1", _SCENE.hub.wire_token)]
 
 
 def test_the_report_of_a_modal_already_closed_on_the_hub_fires_nothing(
@@ -165,6 +171,6 @@ def test_the_report_of_a_modal_already_closed_on_the_hub_fires_nothing(
     _patch(monkeypatch)
     popups, seen = _report_of(ModalElement(id="m", open=False))
 
-    popups.admit.call_args.kwargs["report"]()
+    popups.admit.call_args.kwargs["report"](_SCENE)
 
     assert seen == []

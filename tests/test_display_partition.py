@@ -913,7 +913,7 @@ class TestConnectMessagePartitions:
             sock, ConnectMessage(name="quarry", kind="test", hub_id="test.invalid\x1f0")
         )
 
-        assert server.client_name(10) == "quarry"
+        assert server.socket_listener.client_names.get(10) == "quarry"
 
     def test_identify_updates_name(self):
         """Sending ConnectMessage again updates the name (idempotent)."""
@@ -929,7 +929,7 @@ class TestConnectMessagePartitions:
             sock, ConnectMessage(name="biff", kind="test", hub_id="test.invalid\x1f0")
         )
 
-        assert server.client_name(10) == "biff"
+        assert server.socket_listener.client_names.get(10) == "biff"
 
     def test_disconnect_clears_name(self):
         """Disconnecting a client removes its name."""
@@ -943,7 +943,7 @@ class TestConnectMessagePartitions:
         )
         server._socket_listener.remove_client(sock)
 
-        assert server.client_name(10) is None
+        assert server.socket_listener.client_names.get(10) is None
 
     def test_unnamed_client_returns_none(self):
         """A client that never sent ConnectMessage has no name."""
@@ -952,7 +952,7 @@ class TestConnectMessagePartitions:
         _register(server, sock)
         server._socket_listener._registry._fd_to_client[10] = sock
 
-        assert server.client_name(10) is None
+        assert server.socket_listener.client_names.get(10) is None
 
 
 class TestDisposeFramePartitions:

@@ -9,6 +9,7 @@ scene widget state.
 
 from __future__ import annotations
 
+import dataclasses
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
@@ -16,7 +17,7 @@ from punt_lux.display.evictions import Evictions
 from punt_lux.display.interaction_delivery import InteractionDelivery
 from punt_lux.display.pending_interactions import PendingInteractions
 from punt_lux.display.replica import WidgetState
-from punt_lux.display.replica.popup_ledger import PopupLedger, PopupState
+from punt_lux.display.replica.popup_ledger import PopupLedger, PopupSlot, PopupState
 from punt_lux.wire.model import RemoteEventHandlerInvocation
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
@@ -122,6 +123,28 @@ class TestDeliver:
 
         assert delivery.deliver([event]) == ((event,), ())
         socket_listener.sender.send_to_client.assert_called_once_with(hub_sock, event)
+
+    def test_a_popup_close_reaches_only_the_hub_it_names(self) -> None:
+        # Two Hubs hold scene "s1"; the flattened scene-owner map points at Hub A.
+        # The close names Hub B by token, so only B's connection may receive it.
+        a_sock, b_sock = object(), object()
+        delivery, socket_listener = _build(
+            fd_to_client={7: a_sock, 8: b_sock},
+            scene_to_owner={"s1": 7},
+            hub_fds={"hub-a": 7, "hub-b": 8},
+        )
+        event = RemoteEventHandlerInvocation(
+            element_id="m",
+            action="changed",
+            event_kind="modal_closed",
+            scene_id="s1",
+            ts=1.0,
+            value=1,
+            hub_token="hub-b",
+        )
+
+        assert delivery.deliver([event]) == ((event,), ())
+        socket_listener.sender.send_to_client.assert_called_once_with(b_sock, event)
 
     def test_a_menu_click_never_reaches_a_second_live_hub(self) -> None:
         # Two Hubs connected; a click declaring hub-a's token must resolve to
@@ -331,7 +354,7 @@ class TestCompensateEvicted:
         hub = HubId("hub.example.com", 1)
         popups = PopupLedger()
         slot = popups.slot(HubScopedKey(hub, "s1"), "m")
-        slot.show(0, 1, 1, lambda: None, 5)
+        slot.show(0, 1, 1, lambda _scene: None, 5)
         slot.close()
         delivery, _ = _build(
             popups=popups, scene_to_owner={"s1": 7}, hub_of_fd={7: hub}
@@ -351,7 +374,7 @@ class TestCompensateEvicted:
         slot_a = popups.slot(HubScopedKey(hub_a, "s1"), "m")
         slot_b = popups.slot(HubScopedKey(hub_b, "s1"), "m")
         for slot in (slot_a, slot_b):
-            slot.show(0, 1, 1, lambda: None, 5)
+            slot.show(0, 1, 1, lambda _scene: None, 5)
             slot.close()
         delivery, _ = _build(
             popups=popups, scene_to_owner={"s1": 7}, hub_of_fd={7: hub_a, 8: hub_b}
@@ -361,6 +384,38 @@ class TestCompensateEvicted:
 
         assert (slot_a.state, slot_b.state) == (PopupState.WAIT, PopupState.CLOSING)
 
+    def test_a_lost_close_gives_back_only_the_popup_of_the_hub_it_names(self) -> None:
+        # Both Hubs hold scene "s1" with popup "m" at showing 1; the scene-owner
+        # map says Hub A, the lost close's token says Hub B.
+        hub_a, hub_b = HubId("a.example.com", 1), HubId("b.example.com", 1)
+        popups = PopupLedger()
+        slots: dict[HubId, PopupSlot] = {}
+        for hub in (hub_a, hub_b):
+            slots[hub] = popups.slot(HubScopedKey(hub, "s1"), "m")
+            slots[hub].show(0, 1, 1, lambda _scene: None, 1)
+            slots[hub].close()
+        delivery, _ = _build(
+            popups=popups,
+            scene_to_owner={"s1": 7},
+            hub_fds={hub_b.wire_token: 8},
+            hub_of_fd={7: hub_a, 8: hub_b},
+        )
+        lost = _evicted("modal_closed", "m", value=1)
+        lost = dataclasses.replace(lost, hub_token=hub_b.wire_token)
+
+        delivery.compensate_evicted(_lost(lost))
+
+        assert slots[hub_a].state is PopupState.CLOSING
+        assert slots[hub_b].state is PopupState.WAIT
+
+    def test_two_hubs_closes_of_one_scene_are_each_compensated(self) -> None:
+        events = [
+            dataclasses.replace(_evicted("modal_closed", "m", value=1), hub_token=tok)
+            for tok in ("hub-a", "hub-b")
+        ]
+
+        assert Evictions.of(events, ()).compensable == tuple(events)
+
     def test_evicted_close_of_an_older_showing_leaves_the_newer_one_closing(
         self,
     ) -> None:
@@ -369,7 +424,7 @@ class TestCompensateEvicted:
         hub = HubId("hub.example.com", 1)
         popups = PopupLedger()
         slot = popups.slot(HubScopedKey(hub, "s1"), "m")
-        slot.show(0, 1, 1, lambda: None, 6)
+        slot.show(0, 1, 1, lambda _scene: None, 6)
         slot.close()
         delivery, _ = _build(
             popups=popups, scene_to_owner={"s1": 7}, hub_of_fd={7: hub}
@@ -385,7 +440,7 @@ class TestCompensateEvicted:
         hub = HubId("hub.example.com", 1)
         popups = PopupLedger()
         slot = popups.slot(HubScopedKey(hub, "s1"), "m")
-        slot.show(0, 1, 1, lambda: None, 6)
+        slot.show(0, 1, 1, lambda _scene: None, 6)
         slot.close()
         delivery, _ = _build(
             popups=popups, scene_to_owner={"s1": 7}, hub_of_fd={7: hub}

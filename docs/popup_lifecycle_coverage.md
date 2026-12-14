@@ -248,8 +248,13 @@ dismissal per frame; snapshots are applied in order (T7).
 Driver for every row: real `RenderLoop`, headless ImGui, frames stepped
 explicitly; an event recorder wraps `ModalElement.fire` and `DialogModel.close`
 (observation only, as in the probes). "Painted" is `window.was_active` on the
-`title###id` window. "Close" means a `ModalClosed` or dialog close reaching the
-Hub. Mouse clicks go to the window's close button, as in
+`title###id` window. "Close" means a `ModalClosed` or dialog close fired on the
+Display element toward the Hub, recorded before delivery: the real-ImGui
+assertions show what the Display emits or queues, not that the Hub received
+it. Which Hub and scene a queued close names is asserted on the queued
+interaction (G rows); that delivery reaches only the named Hub, and that a lost
+close is given back only under that Hub, is asserted through
+`InteractionDelivery` in `tests/test_interaction_delivery.py`. Mouse clicks go to the window's close button, as in
 `probe/test_two_modals.py` and `probe_modal.py`. Pushes are queued and applied
 on demand so that a push can arrive after a dismiss.
 
@@ -328,6 +333,16 @@ on demand so that a push can arrive after a dismiss.
 | T8 | user dismisses (gen 5); the same showing is pushed again before the Hub answers | popup stays shut; exactly one close, naming gen 5 |
 | T9 | user dismisses (gen 5); a push gives the popup gen 6 (the Hub dropped the close and answers nothing) | popup paints at once; exactly one close, naming gen 5; a later dismissal sends a second close naming gen 6 |
 | T10 | a lost close of Hub A's scene `s` while Hub B's scene `s` holds the same element id, closing | only Hub A's popup is given back; Hub B's stays shut |
+
+### G: Addressing, Escape and layout moves
+
+| # | Partition | Expected |
+|---|---|---|
+| G1 | a popup in the first of two painted scenes is dismissed | the queued close names the first scene, not the one painted last |
+| G2 | a popup of a non-default Hub is dismissed | the queued close carries that Hub's wire token |
+| G3 | a nested popup under Escape | one Escape closes the child only; the parent still paints |
+| G4 | a second scene joins the popup's frame in stack layout, then leaves | the open popup keeps painting; zero closes |
+| G5 | two Hubs hold the same scene id, popup id and showing; a close names Hub B | delivery reaches only Hub B; a lost close gives back only Hub B's popup; each Hub's lost closes are compensated separately |
 
 ### S: State sequences and exactly-once
 

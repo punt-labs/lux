@@ -34,13 +34,15 @@ class PopupArbiter:
     _ledger: PopupLedger
     _scene: HubScopedKey
     _frame: int
-    __slots__ = ("_frame", "_ledger", "_scene")
+    _escaped: int
+    __slots__ = ("_escaped", "_frame", "_ledger", "_scene")
 
     def __new__(cls, ledger: PopupLedger) -> Self:
         self = super().__new__(cls)
         self._ledger = ledger
         self._scene = HubScopedKey(HubId.stub(), "")
         self._frame = 0
+        self._escaped = 0
         return self
 
     def enter_scene(self, scene: HubScopedKey) -> None:
@@ -82,7 +84,7 @@ class PopupArbiter:
         *,
         is_shown: bool,
         generation: int,
-        report: Callable[[], None],
+        report: Callable[[HubScopedKey], None],
     ) -> bool:
         """Open ``element_id``'s popup if it may be open now; return whether it is.
 
@@ -92,21 +94,16 @@ class PopupArbiter:
             is_shown: Whether the element is open; a closed one has no slot.
             generation: The showing the Hub stamped on the element. A close in
                 flight belongs to one showing; a different one starts fresh.
-            report: Tells the Hub the user dismissed the element.
+            report: Tells the Hub the user dismissed the element, given the
+                slot's own scene and Hub.
         """
-        slot = self._ledger.slot(self._scene, element_id)
+        slot = self._current_slot(element_id, generation)
         if slot.state is PopupState.CLOSING:
-            # The Hub answers a close by removing the element, which retires the
-            # slot. It drops the close of a showing it has since replaced and
-            # answers nothing, so a new showing is the only other way out.
-            if slot.generation == generation:
-                return False
-            self._ledger.forget(self._scene, element_id)
-            slot = self._ledger.slot(self._scene, element_id)
+            return False
         if not is_shown:
             self._ledger.forget(self._scene, element_id)
             return False
-        if slot.state is PopupState.SHOWN:
+        if slot.state is PopupState.SHOWN and self._is_placed(slot, popup_name):
             slot.refresh(self._frame, report, generation)
             return True
         # A dismissal earlier in this frame must be seen before it reads as a
@@ -120,14 +117,42 @@ class PopupArbiter:
         slot.show(level, imgui.get_id(popup_name), self._frame, report, generation)
         return True
 
+    def _current_slot(self, element_id: str, generation: int) -> PopupSlot:
+        """Return the slot of the showing ``generation`` of ``element_id``.
+
+        The Hub answers a close by removing the element, which retires the slot.
+        It drops the close of a showing it has since replaced and answers
+        nothing, so a new showing is the only other way out of closing.
+        """
+        slot = self._ledger.slot(self._scene, element_id)
+        if slot.state is PopupState.CLOSING and slot.generation != generation:
+            self._ledger.forget(self._scene, element_id)
+            slot = self._ledger.slot(self._scene, element_id)
+        return slot
+
     @staticmethod
-    def close_on_escape() -> None:
-        """Close the focused popup when Escape is pressed.
+    def _is_placed(slot: PopupSlot, popup_name: str) -> bool:
+        """Return whether ``slot`` is open where this render would open it.
+
+        A layout change, such as a second scene joining the frame, renders the
+        same popup under another id scope: its native id changes, and the open
+        popup must be opened again there.
+        """
+        level = len(imgui.get_current_context().begin_popup_stack)
+        return slot.level == level and slot.popup_id == imgui.get_id(popup_name)
+
+    def close_on_escape(self) -> None:
+        """Close the focused popup when Escape is pressed, one popup per frame.
 
         Real ImGui does not close a modal on Escape. The close is seen as any
-        other dismissal at the next frame start.
+        other dismissal at the next frame start. Popups end innermost first, and
+        focus returns to the parent once a child closes, so the first popup to
+        act on a press is the topmost and the press is spent on it.
         """
+        if self._escaped == self._frame:
+            return
         if imgui.is_window_focused() and imgui.is_key_pressed(imgui.Key.escape):
+            self._escaped = self._frame
             imgui.close_current_popup()
 
     @staticmethod

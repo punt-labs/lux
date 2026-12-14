@@ -375,10 +375,6 @@ class RenderLoop:
         )
         self._event_queue.append(event)
 
-    def client_name(self, fd: int) -> str | None:
-        """Return the display name for a connected client, or ``None``."""
-        return self._socket_listener.client_names.get(fd)
-
     def _handle_scene(self, sock: socket.socket, msg: SceneMessage) -> None:
         """Route a scene into its frame, creating the frame if needed."""
         if self._hub_reconciliation.reject_scene_unless_hub(sock):

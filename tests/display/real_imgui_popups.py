@@ -173,6 +173,25 @@ class RealImguiPopups:
         self._server._wrap_abc_elements(msg)
         self._server._scenes.handle_framed_scene(msg, owner_fd=1, hub=hub)
 
+    def add_scene(self, frame: str, name: str) -> None:
+        """Push a second, stack-layout scene into ``frame``, as a second agent does."""
+        self._push_second(frame, name, [TextElement(id=f"{frame}-{name}", content="x")])
+
+    def drop_scene(self, frame: str, name: str) -> None:
+        """Remove the scene ``add_scene`` pushed."""
+        self._push_second(frame, name, [])
+
+    def _push_second(self, frame: str, name: str, elements: list[Element]) -> None:
+        msg = SceneMessage(
+            id=f"scene-{frame}-{name}",
+            elements=elements,
+            frame_id=frame,
+            frame_layout="stack",
+            frame_owner_facts=(("Client", "lux"),),
+        )
+        self._server._wrap_abc_elements(msg)
+        self._server._scenes.handle_framed_scene(msg, owner_fd=1, hub=_HUB)
+
     def dispose_frame(self, frame: str, hub: HubId = _HUB) -> None:
         """Dispose ``frame`` directly, as a session end does."""
         self._server._scenes.dispose_frame(frame, hub)
