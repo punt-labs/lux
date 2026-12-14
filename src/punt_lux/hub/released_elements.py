@@ -44,8 +44,10 @@ class ReleasedElements:
 
         One departure asks the scenes for the connection's elements once and
         groups the recorded scenes by frame in one pass, however many frames
-        the connection left.
+        the connection left, and not at all when it left none.
         """
+        if not frame_ids:
+            return
         owned = self._scenes.elements_owned_by(connection_id)
         scenes_of = self._frames.scenes_by_frame(frame_ids)
         for frame_id in frame_ids:

@@ -124,6 +124,16 @@ def test_a_departure_from_many_frames_asks_the_scenes_once() -> None:
     }
 
 
+def test_a_departure_from_no_frames_asks_the_scenes_nothing() -> None:
+    contents = _Contents()
+    contents.give(_S1, _ME, _A)
+    memory = _memory(contents)
+
+    memory.remember([], _ME)
+
+    assert contents.queries == 0
+
+
 def test_a_scene_outside_the_frame_is_not_gathered() -> None:
     contents = _Contents()
     contents.give(_S1, _ME, _A)
