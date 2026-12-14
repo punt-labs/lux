@@ -863,6 +863,8 @@ def wire_menu(
     items: Iterable[dict[str, Any]],
     owner: str | None = None,
     host: str | None = None,
+    project: str | None = None,
+    base: str | None = None,
 ) -> dict[str, Any]:
     """Return a replicated menu payload in the shape the Hub sends.
 
@@ -875,6 +877,10 @@ def wire_menu(
         payload["owner"] = owner
     if host is not None:
         payload["host"] = host
+    if project is not None:
+        payload["project"] = project
+    if base is not None:
+        payload["base"] = base
     return payload
 
 

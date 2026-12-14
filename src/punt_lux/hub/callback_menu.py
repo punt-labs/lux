@@ -84,7 +84,7 @@ class CallbackMenu:
         titles = self._titles.of(groups)
         self._items = self._kept_items(groups)
         return self._clients_menu(
-            ClientSubmenu(title, group.members, self._items[group.key])
+            ClientSubmenu(title, group, self._items[group.key])
             for group, title in zip(groups, titles, strict=True)
         )
 

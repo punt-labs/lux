@@ -45,6 +45,16 @@ class ProjectKey:
             return cls(("checkout", LocalHost.canonical(identity.host), checkout))
         return cls(("session", *MenuGroupKey.of(connection_id, identity).payload))
 
+    @property
+    def identity(self) -> str:
+        """The key as one string the wire carries, its parts joined by a unit separator.
+
+        A checkout's starts ``checkout``; every Hub on the machine that relays
+        the checkout sends the same one, which is how the Display tells they are
+        one project. A headless client's starts ``session``.
+        """
+        return "\x1f".join(self._payload)
+
     def __eq__(self, other: object) -> bool:
         return isinstance(other, ProjectKey) and self._payload == other._payload
 

@@ -572,6 +572,8 @@ class TestTheReplica:
                     {
                         "label": "lux",
                         "host": LocalHost.name(),
+                        "project": f"checkout\x1f{LocalHost.name()}\x1f/w/lux",
+                        "base": "lux",
                         "items": [
                             {
                                 "label": "Beads",

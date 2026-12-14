@@ -108,6 +108,12 @@ class Menu(BaseModel):
     # The machine a Projects submenu's clients declared, so the display can name
     # the machine only once more than one is connected. Absent on every other menu.
     host: str | None = None
+    # Which project a Projects submenu is: its checkout, or for a headless client
+    # its session key, and the name it holds before any number. The display
+    # merges the submenus of one project across Hubs and numbers them on the
+    # base, never on a title a Hub has already numbered. Absent on every other menu.
+    project: str | None = None
+    base: str | None = None
 
     @classmethod
     def from_wire(cls, raw: object, *, index: int) -> Menu:
@@ -181,6 +187,10 @@ class Menu(BaseModel):
             wire["owner"] = self.owner
         if self.host is not None:
             wire["host"] = self.host
+        if self.project is not None:
+            wire["project"] = self.project
+        if self.base is not None:
+            wire["base"] = self.base
         return wire
 
     @staticmethod

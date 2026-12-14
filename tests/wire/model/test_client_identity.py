@@ -69,6 +69,11 @@ def test_a_repository_that_names_no_directory_falls_back_to_the_name(repo: str) 
     assert ClientIdentity(kind="cli", name="lux-cli", repo=repo).menu_label == "lux-cli"
 
 
+@pytest.mark.parametrize("repo", ["/", "//", "/.", "/./"])
+def test_a_root_repository_is_the_checkout_slash(repo: str) -> None:
+    assert ClientIdentity(kind="cli", name="lux-cli", repo=repo).checkout == "/"
+
+
 @pytest.mark.parametrize(
     "repo", [None, "/w/lux", "/w/lux/", "/", "//", "/.", "/./", "/ ", "/w/ lux "]
 )

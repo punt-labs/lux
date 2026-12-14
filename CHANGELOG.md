@@ -18,6 +18,11 @@
   visible, not as `lux (2)`. `menu_ls` returns the nested tree
   `Projects` > `lux`; the Display's `list_menus` query reports each entry's path
   as `["Projects", "lux"]`. There is no `Clients` alias (DES-103).
+- A Projects submenu declares its project (the checkout, or for a headless
+  client its session key) and its name before any number. The Display merges the
+  submenus of one checkout that several Hubs on a machine relay into one, and
+  numbers projects on the name before any number. A repository at `/` is the
+  checkout `/`, so sessions there share a submenu.
 - With more than one Hub connected, the Display draws one **Projects** menu
   instead of one per Hub.
 - The six display-reading MCP tools are one tool, `display_info(part=...)`.

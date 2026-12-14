@@ -22,13 +22,14 @@ from collections import Counter
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.menus.wire import WireMenu
-from punt_lux.display.replica.settled_titles import SettledTitles, TitleKey
+from punt_lux.display.replica.settled_titles import SettledTitles
 from punt_lux.wire.model.host_menu_names import HostMenuNames
 from punt_lux.wire.model.menu_name import MenuNames
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
+    from punt_lux.display.menus.project_ref import ProjectGroup
     from punt_lux.wire.model.identity import HubId
 
 logger = logging.getLogger(__name__)
@@ -40,8 +41,8 @@ __all__ = ["ProjectTitles"]
 class ProjectTitles:
     """The numbered title each Hub's Projects submenu holds, kept between menus."""
 
-    _names: HostMenuNames[TitleKey]
-    _visible: MenuNames[TitleKey]
+    _names: HostMenuNames[ProjectGroup]
+    _visible: MenuNames[ProjectGroup]
     _settled: SettledTitles
     _warned: set[HubId]
     __slots__ = ("_names", "_settled", "_visible", "_warned")
@@ -55,14 +56,24 @@ class ProjectTitles:
         return self
 
     def refresh(self, menus: Iterable[tuple[HubId, WireMenu]]) -> None:
-        """Renumber every Hub's submenus, keeping each title already held."""
+        """Renumber every project, keeping each title already held.
+
+        Projects are numbered on the name before any number, so a title a Hub
+        already numbered is never numbered again; the submenus of one project
+        share its title wherever they came from.
+        """
         nested = self._nested(menus)
         numbered = self._names.sync(
-            {(hub, sub.label, sub.host): (sub.host, sub.label) for hub, sub in nested}
+            {sub.project(hub): (sub.host, sub.base) for hub, sub in nested}
         )
-        named = len({host for _, _, host in numbered} - {""}) > 1
-        led = self._led(numbered, named=named)
-        self._settled = SettledTitles(self._visible.sync(led))
+        named = len({host for _, host, _ in numbered} - {""}) > 1
+        visible = self._visible.sync(self._led(numbered, named=named))
+        self._settled = SettledTitles(
+            {
+                (hub, sub.label, sub.host): visible[sub.project(hub)]
+                for hub, sub in nested
+            }
+        )
 
     @staticmethod
     def _nested(
@@ -77,10 +88,12 @@ class ProjectTitles:
         ]
 
     @staticmethod
-    def _led(numbered: dict[TitleKey, str], *, named: bool) -> dict[TitleKey, str]:
+    def _led(
+        numbered: dict[ProjectGroup, str], *, named: bool
+    ) -> dict[ProjectGroup, str]:
         """Return the titles, each led by its machine when several are named."""
         return {
-            key: f"{key[2]} :: {title}" if named and key[2] else title
+            key: f"{key[1]} :: {title}" if named and key[1] else title
             for key, title in numbered.items()
         }
 

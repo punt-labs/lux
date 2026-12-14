@@ -14,10 +14,14 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.menus.hidden_id import MenuHiddenId
 from punt_lux.display.menus.menu_click import ClickTarget
+from punt_lux.display.menus.project_ref import NO_PROJECT, ProjectRef
 from punt_lux.display.menus.wire_field import WireField
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping, Sequence
+
+    from punt_lux.display.menus.project_ref import ProjectGroup
+    from punt_lux.wire.model.identity import HubId
 
 logger = logging.getLogger(__name__)
 
@@ -173,8 +177,9 @@ class WireMenu:
     _label: str
     _owner: str
     _host: str
+    _project: ProjectRef
     _entries: tuple[WireEntry, ...]
-    __slots__ = ("_entries", "_host", "_label", "_owner")
+    __slots__ = ("_entries", "_host", "_label", "_owner", "_project")
 
     def __new__(
         cls,
@@ -182,11 +187,13 @@ class WireMenu:
         entries: Sequence[WireEntry],
         owner: str = "",
         host: str = "",
+        project: ProjectRef = NO_PROJECT,
     ) -> Self:
         self = super().__new__(cls)
         self._label = label
         self._owner = owner
         self._host = host
+        self._project = project
         self._entries = tuple(entries)
         return self
 
@@ -226,6 +233,7 @@ class WireMenu:
             ],
             _text_or_empty(menu, "owner"),
             cls._host_of(menu, field),
+            ProjectRef(_text_or_empty(menu, "project"), _text_or_empty(menu, "base")),
         )
 
     @staticmethod
@@ -250,6 +258,15 @@ class WireMenu:
     def label(self) -> str:
         """Return the title this menu shows."""
         return self._label
+
+    @property
+    def base(self) -> str:
+        """Return this menu's name before any number its Hub gave it."""
+        return self._project.base_or(self._label)
+
+    def project(self, hub: HubId) -> ProjectGroup:
+        """Return the project this submenu is, as sent by *hub*."""
+        return self._project.group(hub, self._host, self._label)
 
     @property
     def entries(self) -> tuple[WireEntry, ...]:
@@ -285,7 +302,7 @@ class WireMenu:
         if next(titles, None) is not None:
             msg = f"more titles than submenus under {self._label!r}"
             raise ValueError(msg)
-        return type(self)(self._label, entries, self._owner, self._host)
+        return type(self)(self._label, entries, self._owner, self._host, self._project)
 
     @staticmethod
     def _retitling(entry: WireEntry, titles: Iterator[str]) -> WireEntry:
@@ -296,7 +313,7 @@ class WireMenu:
         if title is None:
             msg = f"fewer titles than submenus, at {entry.label!r}"
             raise ValueError(msg)
-        return WireMenu(title, entry.entries, entry._owner, entry._host)
+        return WireMenu(title, entry.entries, entry._owner, entry._host, entry._project)
 
     def lines(self, path: tuple[str, ...] = ()) -> Iterator[WireLineAt]:
         """Yield every line under this menu, each with the menus it sits under."""

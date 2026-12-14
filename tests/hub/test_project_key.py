@@ -44,8 +44,8 @@ def test_applets_of_different_sessions_in_one_checkout_share() -> None:
     assert _key("a", first) == _key("b", second)
 
 
-def test_a_root_repository_names_no_checkout() -> None:
-    assert _key("a", _mcp("/")) != _key("b", _mcp("/"))
+def test_two_sessions_at_the_root_share_a_key() -> None:
+    assert _key("a", _mcp("/")) == _key("b", _mcp("//"))
 
 
 def test_a_daemon_is_its_own_key() -> None:

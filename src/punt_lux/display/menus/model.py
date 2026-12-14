@@ -20,7 +20,7 @@ job (PY-IC-6): this module holds a label and renders entries, nothing more.
 from __future__ import annotations
 
 from itertools import chain
-from typing import TYPE_CHECKING, Any, Self, final
+from typing import TYPE_CHECKING, Any, Self, cast, final
 
 from punt_lux.display.menus.wire_decode import WireMenuDecoder
 
@@ -76,10 +76,35 @@ class Submenu:
 
     @classmethod
     def _merged(cls, group: list[Self]) -> Self:
-        """Return *group* as one menu: the entries of all, the title of the first."""
+        """Return *group* as one menu: the entries of all, the title of the first.
+
+        Submenus of one title across the group are one project's, relayed by
+        several Hubs, and become one submenu holding every Hub's items.
+        """
         if len(group) == 1:
             return group[0]
-        return cls(group[0].label, list(chain.from_iterable(m.entries for m in group)))
+        entries = chain.from_iterable(m.entries for m in group)
+        return cls(group[0].label, cls._folded(entries))
+
+    @classmethod
+    def _folded(cls, entries: Iterable[MenuEntry]) -> list[MenuEntry]:
+        """Return *entries* with the submenus that read the same merged into one."""
+        slots: dict[object, list[MenuEntry]] = {}
+        for index, entry in enumerate(entries):
+            slots.setdefault(cls._slot_of(index, entry), []).append(entry)
+        return list(map(cls._joined_slot, slots.values()))
+
+    @staticmethod
+    def _slot_of(index: int, entry: MenuEntry) -> object:
+        """Return what *entry* is merged by: its title if a submenu, else itself."""
+        return entry.label if isinstance(entry, Submenu) else index
+
+    @classmethod
+    def _joined_slot(cls, slot: list[MenuEntry]) -> MenuEntry:
+        """Return the one entry a slot stands for: its submenus merged, or the leaf."""
+        if isinstance(slot[0], Submenu):
+            return cls._merged(cast("list[Self]", slot))
+        return slot[0]
 
     @property
     def host(self) -> str:

@@ -15,7 +15,7 @@ from punt_lux.wire.model.menu_models import Menu
 
 if TYPE_CHECKING:
     from punt_lux.hub.item_labels import ItemLabels
-    from punt_lux.hub.named_sessions import NamedSession
+    from punt_lux.hub.named_sessions import NamedGroup
     from punt_lux.wire.model.menu_models import MenuEntry
 
 __all__ = ["ClientSubmenu"]
@@ -26,16 +26,14 @@ class ClientSubmenu:
     """One submenu: a group's name over what its members contribute."""
 
     _label: str
-    _members: tuple[NamedSession, ...]
+    _group: NamedGroup
     _items: ItemLabels
-    __slots__ = ("_items", "_label", "_members")
+    __slots__ = ("_group", "_items", "_label")
 
-    def __new__(
-        cls, label: str, members: tuple[NamedSession, ...], items: ItemLabels
-    ) -> Self:
+    def __new__(cls, label: str, group: NamedGroup, items: ItemLabels) -> Self:
         self = super().__new__(cls)
         self._label = label
-        self._members = members
+        self._group = group
         self._items = items
         return self
 
@@ -47,10 +45,16 @@ class ClientSubmenu:
     def menu(self) -> Menu:
         """Build the submenu with each member's entries in label order."""
         return Menu(
-            label=self._label, items=self._ordered(), host=self._members[0].host
+            label=self._label,
+            items=self._ordered(),
+            host=self._group.host,
+            project=self._group.key.identity,
+            base=self._group.project,
         )
 
     def _ordered(self) -> list[MenuEntry]:
         """Return the menu contributions in label order, same labels numbered."""
-        actions = chain.from_iterable(MemberEntries(m).actions() for m in self._members)
+        actions = chain.from_iterable(
+            MemberEntries(m).actions() for m in self._group.members
+        )
         return list(self._items.numbered(actions))

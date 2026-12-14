@@ -915,3 +915,80 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
         self._send(manager, HubId("h", 3), "vox", host="mac")
 
         assert self._bar(manager) == ("lux", "lux (2)", "vox")
+
+    @staticmethod
+    def _send_projects(
+        manager: MenuReplica, hub: HubId, *projects: tuple[str, str, str, str]
+    ) -> None:
+        """Send submenus given as (title, project identity, base, item label)."""
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects",
+                    [
+                        wire_menu(
+                            title,
+                            [{"label": item, "id": f"{hub.pid}\x1f{item}"}],
+                            host="mac",
+                            project=identity,
+                            base=base,
+                        )
+                        for title, identity, base, item in projects
+                    ],
+                )
+            ],
+            hub=hub,
+        )
+
+    def test_one_checkout_relayed_by_two_hubs_is_one_submenu(self) -> None:
+        manager = _manager()
+        checkout = "checkout\x1fmac\x1f/w/lux"
+        self._send_projects(manager, HubId("h", 1), ("lux", checkout, "lux", "Beads"))
+        self._send_projects(manager, HubId("h", 2), ("lux", checkout, "lux", "Build"))
+        imgui = FakeImGui(("Beads", "Build"))
+
+        manager.render_bar(imgui)
+
+        assert (
+            imgui.labels_under("Projects"),
+            imgui.labels_under("Projects", "lux"),
+        ) == (("lux",), ("Beads", "Build"))
+
+    def test_three_checkouts_across_two_hubs_are_numbered_on_the_base(self) -> None:
+        manager = _manager()
+        one, two, three = (f"checkout\x1fmac\x1f/{d}/lux" for d in "abc")
+        self._send_projects(
+            manager,
+            HubId("h", 1),
+            ("lux", one, "lux", "A"),
+            ("lux (2)", two, "lux", "B"),
+        )
+        self._send_projects(manager, HubId("h", 2), ("lux", three, "lux", "C"))
+
+        assert self._bar(manager) == ("lux", "lux (2)", "lux (3)")
+
+    def test_numbered_titles_are_never_numbered_again(self) -> None:
+        manager = _manager()
+        a, b, c, d = (f"checkout\x1fmac\x1f/{x}/lux" for x in "abcd")
+        self._send_projects(
+            manager,
+            HubId("h", 1),
+            ("lux", a, "lux", "A"),
+            ("lux (2)", b, "lux", "B"),
+        )
+        self._send_projects(
+            manager,
+            HubId("h", 2),
+            ("lux", c, "lux", "C"),
+            ("lux (2)", d, "lux", "D"),
+        )
+
+        assert self._bar(manager) == ("lux", "lux (2)", "lux (3)", "lux (4)")
+
+    def test_a_headless_project_is_not_merged_across_hubs(self) -> None:
+        manager = _manager()
+        voxd = "session\x1fclient\x1fa"
+        self._send_projects(manager, HubId("h", 1), ("voxd", voxd, "voxd", "Play"))
+        self._send_projects(manager, HubId("h", 2), ("voxd", voxd, "voxd", "Stop"))
+
+        assert self._bar(manager) == ("voxd", "voxd (2)")

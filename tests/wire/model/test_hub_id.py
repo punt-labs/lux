@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
-import logging
 import os
 import socket
 
 import pytest
 
+from punt_lux.hub.client_session import ClientSession
+from punt_lux.hub.named_sessions import NamedSession
+from punt_lux.hub.roster_name import RosterName
+from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.kernel.local_host import LocalHost
+from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.hub_id import HubId
 
 
@@ -86,36 +91,33 @@ class TestHostnameCanonicalization:
 
 
 @pytest.mark.parametrize(
-    "reverse_name",
-    [
-        "1.0.0.127.in-addr.arpa",
-        "1.0.0.127.IN-ADDR.ARPA.",
-        "1.0.0.127.in-addr.arpa.",
-        "::1",
-        "127.0.0.1",
-        "",
-    ],
+    "reverse_name", ["1.0.0.127.in-addr.arpa", "127.0.0.1", "okinos.lan"]
 )
-def test_a_loopback_reverse_name_falls_back_to_the_machine_name(
+def test_the_declared_identity_is_the_fqdn_whatever_it_looks_like(
     monkeypatch: pytest.MonkeyPatch, reverse_name: str
 ) -> None:
+    # An enrolled certificate names the FQDN the Hub always declared; a reverse
+    # name is not swapped for the plain machine name.
     monkeypatch.setattr(socket, "getfqdn", lambda: reverse_name)
     monkeypatch.setattr(socket, "gethostname", lambda: "okinos")
 
-    assert HubId.current().hostname == "okinos"
+    assert HubId.current().hostname == reverse_name
 
 
-def test_the_fallback_is_logged_once_at_resolve_time(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+def test_the_menu_host_is_the_plain_machine_name_when_the_fqdn_is_reverse_dns(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(socket, "getfqdn", lambda: "1.0.0.127.in-addr.arpa")
     monkeypatch.setattr(socket, "gethostname", lambda: "okinos")
+    LocalHost.name.cache_clear()
+    try:
+        identity = ClientIdentity(kind="mcp-session", name="claude", host="127.0.0.1")
+        host = NamedSession(
+            ConnectionId("a"),
+            RosterName.unnumbered("claude"),
+            ClientSession(0.0).with_identity(identity),
+        ).host
+    finally:
+        LocalHost.name.cache_clear()
 
-    with caplog.at_level(logging.INFO, logger="punt_lux.wire.model.machine_name"):
-        HubId.current()
-
-    expected = (
-        "machine name: getfqdn returned '1.0.0.127.in-addr.arpa', which names no "
-        "machine; using 'okinos'"
-    )
-    assert [r.getMessage() for r in caplog.records] == [expected]
+    assert host == "okinos"

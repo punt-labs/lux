@@ -271,3 +271,40 @@ def test_a_headless_app_keeps_its_title_when_another_machines_app_leaves() -> No
     read = menu.read(NamedSessions.over(live, roster))
 
     assert _titled(read) == [("voxd", "linux")]
+
+
+def _project_menus(menus: list[Menu]) -> list[Menu]:
+    (projects,) = menus
+    return [e for e in projects.items if isinstance(e, Menu)]
+
+
+def test_a_checkout_submenu_declares_its_project_and_unnumbered_base() -> None:
+    menus = _menus(
+        ("a", _session("claude", "/a/lux", "Beads")),
+        ("b", _session("claude", "/b/lux", "Beads")),
+    )
+
+    declared = [(m.label, m.project, m.base) for m in _project_menus(menus)]
+
+    assert declared == [
+        ("lux", "checkout\x1fmac\x1f/a/lux", "lux"),
+        ("lux (2)", "checkout\x1fmac\x1f/b/lux", "lux"),
+    ]
+
+
+def test_a_headless_submenu_declares_its_session_key() -> None:
+    menus = _menus(("a", _session("voxd", None, "Music", host="mac")))
+
+    (menu,) = _project_menus(menus)
+
+    assert (menu.base, (menu.project or "").startswith("session\x1f")) == (
+        "voxd",
+        True,
+    )
+
+
+def test_project_and_base_are_on_the_wire_only_when_set() -> None:
+    plain = Menu(label="x", items=[])
+    named = Menu(label="x", items=[], project="p", base="b")
+
+    assert ("project" in plain.to_wire(), named.to_wire()["project"]) == (False, "p")

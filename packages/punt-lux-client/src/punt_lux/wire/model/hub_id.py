@@ -8,12 +8,12 @@ on a different machine entirely, per the operator's cross-host ruling.
 from __future__ import annotations
 
 import os
+import socket
 from dataclasses import dataclass
 from typing import Self, final
 
 from punt_lux.wire.model.hostname import Hostname
 from punt_lux.wire.model.id_separator import ID_SEPARATOR
-from punt_lux.wire.model.machine_name import MachineName
 
 __all__ = ["HubId"]
 
@@ -69,7 +69,7 @@ class HubId:
     @classmethod
     def current(cls) -> Self:
         """Return this process's Hub identity for display declarations."""
-        return cls(MachineName.resolve(), os.getpid())
+        return cls(socket.getfqdn(), os.getpid())
 
     @classmethod
     def stub(cls) -> Self:
