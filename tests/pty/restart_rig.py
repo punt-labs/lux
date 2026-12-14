@@ -121,6 +121,10 @@ class Signaller(Protocol):
         """SIGKILL one process."""
         ...
 
+    def signal_process(self, pid: int, number: signal.Signals) -> None:
+        """Send ``number`` to one process."""
+        ...
+
     def kill_group(self, pgid: int) -> None:
         """SIGKILL one process group."""
         ...
@@ -155,12 +159,20 @@ class ProcessGuard:
         Raises:
             UnsafeKillError: ``pid`` is the test run or its parent.
         """
+        self.signal_process(pid, signal.SIGKILL)
+
+    def signal_process(self, pid: int, number: signal.Signals) -> None:
+        """Send ``number`` to ``pid``; one that is already gone is not an error.
+
+        Raises:
+            UnsafeKillError: ``pid`` is the test run or its parent.
+        """
         if pid in self._pids:
             raise UnsafeKillError(
                 f"refusing to signal pid {pid}: it is the test run's own"
             )
         with contextlib.suppress(ProcessLookupError, PermissionError):
-            os.kill(pid, signal.SIGKILL)
+            os.kill(pid, number)
 
     def kill_group(self, pgid: int) -> None:
         """SIGKILL the process group ``pgid``.
@@ -225,7 +237,8 @@ class Sandbox:
             # ``-s`` makes the shell read commands from the terminal; the script's
             # own path stays in the command line so the rig can find the process.
             # The interpreter is /bin/sh, so the shebang is short on every kernel.
-            path.write_text('#!/bin/sh\nexec /bin/sh -s "$0"\n')
+            # ENV names a file an interactive sh would read as a startup file.
+            path.write_text('#!/bin/sh\nunset ENV\nexec /bin/sh -s "$0"\n')
             path.chmod(0o700)
         return path
 
@@ -343,18 +356,22 @@ class ChildProcess:
         """Stop with SIGTERM alone; a process that needs SIGKILL has failed.
 
         The process is killed before the failure is raised, so nothing outlives it.
+        A clean stop is exit status 0: a traceback (1) or a death by the signal
+        itself (a negative status) is a process that did not handle SIGTERM.
 
         Raises:
-            AssertionError: SIGTERM did not end the process within ``timeout``.
+            AssertionError: SIGTERM did not end the process within ``timeout``, or
+                it ended with a status other than 0.
         """
         self._process.terminate()
         try:
-            self._process.wait(timeout=timeout)
+            status = self._process.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
             self.kill()
             raise AssertionError(
                 self.describe(f"SIGTERM did not end it within {timeout:.0f} s")
             ) from None
+        assert status == 0, self.describe("SIGTERM did not end it cleanly")
 
     def stop(self, timeout: float) -> None:
         """Stop with SIGTERM, escalating to SIGKILL, and check it ended.
@@ -403,8 +420,25 @@ class ProcessFamily:
             self._seen.update({row.pid: row for row in found})
             frontier = {row.pid for row in found}
 
-    def reap(self, extra: Iterable[int] = ()) -> tuple[int, ...]:
-        """Kill the root, ``extra`` and everything seen; return the pids that stayed.
+    def signal_seen(self, pids: Iterable[int], number: signal.Signals) -> None:
+        """Send ``number`` to each of ``pids``, processes this family has seen.
+
+        A pid that is gone, or that now belongs to a process with another start
+        time (the number was reused), is left alone: the goal is already met.
+
+        Raises:
+            AssertionError: A pid was never seen below the root, so nothing proves
+                it is the process the caller means.
+            UnsafeKillError: A pid is the test run's own.
+        """
+        table = {row.pid: row for row in _process_table()}
+        for pid in pids:
+            assert pid in self._seen, f"pid {pid} was never seen below the root"
+            if self._is_same(table.get(pid), self._seen[pid]):
+                self._guard.signal_process(pid, number)
+
+    def reap(self) -> tuple[int, ...]:
+        """Kill the root and everything seen; return the pids that stayed.
 
         A shell's whole process group goes, so a shell that ignores SIGHUP and
         its children are killed too. Failures to read or signal are absorbed:
@@ -433,10 +467,7 @@ class ProcessFamily:
             if table is not None and self._is_same(table.get(pid), seen)
         }
         unverified = set(self._seen) if table is None else set()
-        targets = {*ours, *extra, self._root.pid}
-        for pid in extra:
-            attempt = self._kill(self._guard.kill_process, pid)
-            refusal = refusal or attempt
+        targets = {*ours, self._root.pid}
         self._root.kill()
         for pid, seen in ours.items():
             for kill, target in (
@@ -472,7 +503,14 @@ class HubProcess:
     _child: ChildProcess
     __slots__ = ("_child", "_sandbox")
 
-    def __new__(cls, sandbox: Sandbox, *, grace_seconds: float | None) -> Self:
+    def __new__(
+        cls,
+        sandbox: Sandbox,
+        *,
+        # PY-TS-14: None is a real state, "leave the variable unset" so the Hub
+        # runs its own production default; a number would restate that default.
+        grace_seconds: float | None,
+    ) -> Self:
         self = super().__new__(cls)
         self._sandbox = sandbox
         environment = sandbox.environment()
@@ -623,7 +661,13 @@ class DaemonProcess:
         self._child.stop_cleanly(timeout=20)
 
     def kill_with_helper(self) -> None:
-        """End the daemon and its helper with SIGKILL, so neither cleans up.
+        """End the daemon, then its helper, with SIGKILL, so neither cleans up.
+
+        The daemon goes first, as a crash would take it. The helper watches its
+        owner and takes its windows down the moment the owner is gone, within
+        milliseconds, so it is frozen with SIGSTOP before the daemon dies and
+        killed after: it never runs between the two. Each signal goes only to a
+        process seen below the daemon, still itself.
 
         Raises:
             AssertionError: No helper was found to kill, or the daemon or a helper
@@ -633,10 +677,9 @@ class DaemonProcess:
         self._family.note()
         helpers = self.helper_pids()
         assert helpers, self._child.describe("no menu helper found to kill")
-        guard = ProcessGuard()
-        for pid in helpers:
-            guard.kill_process(pid)
+        self._family.signal_seen(helpers, signal.SIGSTOP)
         self._child.kill()
+        self._family.signal_seen(helpers, signal.SIGKILL)
         assert wait_until(
             lambda: self._child.has_exited() and not self.helper_pids(), 10.0
         ), self._child.describe(f"daemon or helper {helpers} survived SIGKILL")
@@ -644,14 +687,12 @@ class DaemonProcess:
     def reap(self) -> tuple[int, ...]:
         """Kill everything of this instance and return the pids that would not die.
 
+        The menu helper is a descendant of the daemon, so the family has seen it.
+
         Raises:
             UnsafeKillError: see ``ProcessFamily.reap``.
         """
-        try:
-            helpers = self.helper_pids()
-        except (OSError, subprocess.SubprocessError):
-            helpers = ()
-        return self._family.reap(helpers)
+        return self._family.reap()
 
 
 class Reapable(Protocol):

@@ -40,7 +40,10 @@ from tests.pty.restart_rig import (
 pytestmark = pytest.mark.integration
 
 _SHORT_GRACE_S = 3.0
-_PRODUCTION_GRACE_S = None  # the Hub's own default, 300 s
+# PY-TS-14: None is a real state, "leave the variable unset", so the Hub runs its
+# own production default (300 s) instead of this file restating the number.
+_PRODUCTION_GRACE_S = None
+_PRODUCTION_GRACE_NOMINAL_S = 300.0
 _WINDOWS_SHOWN_S = 30.0
 # Every bound counts from the moment the old daemon was signalled, so it includes
 # starting the new daemon and opening a terminal on it.
@@ -95,8 +98,48 @@ def _hostnames(identity: str) -> tuple[str | None, str | None]:
     return (None, None) if identity == "same" else (_OLD_HOST, _NEW_HOST)
 
 
+def _holds_within(check: Callable[[], bool], started_at: float, bound_s: float) -> bool:
+    """Say whether ``check`` held no later than ``bound_s`` after ``started_at``.
+
+    ``wait_until`` evaluates its predicate once more after its deadline, so a
+    success is only inside the bound if the clock says so too.
+    """
+    remaining = max(0.0, bound_s - (time.monotonic() - started_at))
+    return wait_until(check, remaining) and time.monotonic() - started_at <= bound_s
+
+
+def _kill_and_expect_windows_to_outlive_it(
+    hub: HubWindows, grace_s: float
+) -> Callable[[DaemonProcess], None]:
+    """Return an end-of-life step: kill the daemon, check its windows still stand.
+
+    Right after the kill the Hub must still hold every window, well inside the
+    grace: a window already gone would have been taken down by the dying helper,
+    not removed by the sweep or adopted by the next instance.
+    """
+
+    def _end(old: DaemonProcess) -> None:
+        held = hub.sessions()
+        killed_at = time.monotonic()
+        old.kill_with_helper()
+        now_held = hub.sessions()
+        elapsed = time.monotonic() - killed_at
+        assert elapsed < grace_s, (
+            f"{elapsed:.1f} s passed after the kill, not inside the {grace_s:.0f} s "
+            "grace, so a window still standing would prove nothing"
+        )
+        assert now_held == held, (
+            f"{elapsed:.1f} s after SIGKILL the Hub holds {sorted(now_held)}, "
+            f"expected the old windows {sorted(held)} to outlive the daemon"
+        )
+
+    return _end
+
+
 def _two_terminals(daemon: DaemonProcess, hub: HubWindows) -> frozenset[str]:
-    opened = frozenset({daemon.open_terminal(), daemon.open_terminal()})
+    first, second = daemon.open_terminal(), daemon.open_terminal()
+    assert first != second, f"two terminals share the session id {first}"
+    opened = frozenset({first, second})
     assert wait_until(lambda: hub.sessions() == opened, _WINDOWS_SHOWN_S), (
         f"the Hub holds {sorted(hub.sessions())}, expected {sorted(opened)}"
     )
@@ -146,8 +189,9 @@ def _stopped_and_restarted(
         daemons.append(new)
         fresh = new.open_terminal()
         _assert_new_helper_declared(identity, old_hosts, fresh, hub)
-        remaining = max(0.0, clears_within_s - (time.monotonic() - ended_at))
-        assert wait_until(lambda: hub.sessions() == {fresh}, remaining), (
+        assert _holds_within(
+            lambda: hub.sessions() == {fresh}, ended_at, clears_within_s
+        ), (
             f"{clears_within_s:.0f} s after the old daemon was signalled the Hub "
             f"holds {sorted(hub.sessions())}, expected only {fresh}; "
             f"the old instance had {sorted(before)}"
@@ -181,8 +225,9 @@ def test_clean_stop_and_restart_leaves_only_the_new_instances_windows(
     def _stop_and_expect_windows_gone(old: DaemonProcess) -> None:
         signalled_at = time.monotonic()
         old.stop()
-        remaining = max(0.0, _CLEAN_STOP_CLEARS_S - (time.monotonic() - signalled_at))
-        assert wait_until(lambda: not hub.sessions(), remaining), (
+        assert _holds_within(
+            lambda: not hub.sessions(), signalled_at, _CLEAN_STOP_CLEARS_S
+        ), (
             f"windows left {_CLEAN_STOP_CLEARS_S:.0f} s after SIGTERM: "
             f"{sorted(hub.sessions())}"
         )
@@ -201,7 +246,11 @@ def test_killed_daemon_and_helper_leave_only_the_new_instances_windows(
     hub = start_hub(_SHORT_GRACE_S)
 
     _stopped_and_restarted(
-        sandbox, hub, identity, DaemonProcess.kill_with_helper, _KILL_SWEPT_S
+        sandbox,
+        hub,
+        identity,
+        _kill_and_expect_windows_to_outlive_it(hub, _SHORT_GRACE_S),
+        _KILL_SWEPT_S,
     )
 
 
@@ -211,5 +260,9 @@ def test_a_new_helper_with_the_same_identity_adopts_and_removes_the_dead_windows
     hub = start_hub(_PRODUCTION_GRACE_S)
 
     _stopped_and_restarted(
-        sandbox, hub, "same", DaemonProcess.kill_with_helper, _KILL_ADOPTED_S
+        sandbox,
+        hub,
+        "same",
+        _kill_and_expect_windows_to_outlive_it(hub, _PRODUCTION_GRACE_NOMINAL_S),
+        _KILL_ADOPTED_S,
     )

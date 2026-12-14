@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -43,6 +44,9 @@ class _Withheld:
     def kill_process(self, pid: int) -> None:
         """Do nothing."""
 
+    def signal_process(self, pid: int, number: signal.Signals) -> None:
+        """Do nothing."""
+
     def kill_group(self, pgid: int) -> None:
         """Do nothing."""
 
@@ -54,12 +58,11 @@ def sandbox() -> Iterator[Sandbox]:
     box.remove()
 
 
-def _alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    return True
+def _reap_for_real(parent: ChildProcess) -> None:
+    """Kill the parent and its shell with a guard that signals."""
+    family = ProcessFamily(parent, ProcessGuard())
+    family.note()
+    family.reap()
 
 
 def _parent_and_shell(sandbox: Sandbox) -> tuple[ChildProcess, int]:
@@ -82,7 +85,7 @@ def test_a_shell_that_ignores_sighup_is_killed_and_not_reported(
 
     survivors = family.reap()
 
-    assert (survivors, _alive(shell)) == ((), False)
+    assert (survivors, _is_alive(shell)) == ((), False)
 
 
 def test_a_survivor_is_reported_when_the_kill_is_withheld(sandbox: Sandbox) -> None:
@@ -93,7 +96,7 @@ def test_a_survivor_is_reported_when_the_kill_is_withheld(sandbox: Sandbox) -> N
         survivors = family.reap()
         assert survivors == (shell,)
     finally:
-        ProcessFamily(parent, ProcessGuard()).reap(extra=[shell])
+        _reap_for_real(parent)
 
 
 def test_a_recycled_pid_is_left_alone(sandbox: Sandbox) -> None:
@@ -104,7 +107,7 @@ def test_a_recycled_pid_is_left_alone(sandbox: Sandbox) -> None:
     family._seen[shell] = family._seen[shell]._replace(started="not its start time")
     try:
         family.reap()
-        assert _alive(shell)
+        assert _is_alive(shell)
     finally:
         ProcessGuard().kill_process(shell)
 
@@ -179,6 +182,19 @@ _IGNORES_SIGTERM = (
 )
 
 
+_DEFAULT_ON_SIGTERM = (
+    "import pathlib, sys, time\n"
+    "pathlib.Path(sys.argv[1]).write_text('ready')\n"
+    "time.sleep(300)\n"
+)
+_EXITS_ON_SIGTERM = (
+    "import pathlib, signal, sys, time\n"
+    "signal.signal(signal.SIGTERM, lambda *_: sys.exit({status}))\n"
+    "pathlib.Path(sys.argv[1]).write_text('ready')\n"
+    "time.sleep(300)\n"
+)
+
+
 def test_a_clean_stop_fails_when_sigterm_does_not_end_the_process(
     sandbox: Sandbox,
 ) -> None:
@@ -198,17 +214,56 @@ def test_a_clean_stop_fails_when_sigterm_does_not_end_the_process(
 
 
 def test_a_process_that_exits_on_sigterm_stops_cleanly(sandbox: Sandbox) -> None:
-    idle = ChildProcess(
-        "idle",
-        [sys.executable, "-c", "import time; time.sleep(300)"],
+    ready = sandbox.log_for("handled-ready")
+    handled = ChildProcess(
+        "handled",
+        [sys.executable, "-c", _EXITS_ON_SIGTERM.format(status=0), str(ready)],
         {},
-        sandbox.log_for("idle"),
+        sandbox.log_for("handled"),
     )
-    time.sleep(0.2)
+    handled.wait_for(ready.exists, "the process handling SIGTERM")
 
-    idle.stop_cleanly(timeout=10)
+    handled.stop_cleanly(timeout=10)
 
-    assert idle.has_exited()
+    assert handled.has_exited()
+
+
+@pytest.mark.parametrize("status", [1, 3])
+def test_a_process_that_exits_nonzero_on_sigterm_has_not_stopped_cleanly(
+    sandbox: Sandbox, status: int
+) -> None:
+    ready = sandbox.log_for("failing-ready")
+    failing = ChildProcess(
+        "failing",
+        [sys.executable, "-c", _EXITS_ON_SIGTERM.format(status=status), str(ready)],
+        {},
+        sandbox.log_for("failing"),
+    )
+    failing.wait_for(ready.exists, "the process handling SIGTERM")
+
+    with pytest.raises(AssertionError, match="did not end it cleanly"):
+        failing.stop_cleanly(timeout=10)
+
+
+def test_a_process_killed_by_sigterm_itself_has_not_stopped_cleanly(
+    sandbox: Sandbox,
+) -> None:
+    ready = sandbox.log_for("default-ready")
+    default = ChildProcess(
+        "default",
+        [
+            sys.executable,
+            "-c",
+            _DEFAULT_ON_SIGTERM,
+            str(ready),
+        ],
+        {},
+        sandbox.log_for("default"),
+    )
+    default.wait_for(ready.exists, "the process with the default SIGTERM action")
+
+    with pytest.raises(AssertionError, match="did not end it cleanly"):
+        default.stop_cleanly(timeout=10)
 
 
 def test_the_rig_environment_drops_every_lux_variable_of_the_run(
@@ -259,32 +314,41 @@ class _Refusing:
             raise UnsafeKillError(f"refused {pid}")
         self._real.kill_process(pid)
 
+    def signal_process(self, pid: int, number: signal.Signals) -> None:
+        self._real.signal_process(pid, number)
+
     def kill_group(self, pgid: int) -> None:
+        # A shell is its own group leader: refuse its group as well as the pid.
+        if pgid == self._refused:
+            raise UnsafeKillError(f"refused group {pgid}")
         self._real.kill_group(pgid)
 
 
+_TWO_SHELLS = (
+    "import subprocess, sys, time\n"
+    "shells = [subprocess.Popen(['/bin/sleep', '300'], start_new_session=True)"
+    " for _ in range(2)]\n"
+    "print(shells[0].pid, shells[1].pid, flush=True)\n"
+    "time.sleep(300)\n"
+)
+
+
 def test_a_refused_target_does_not_spare_the_ones_after_it(sandbox: Sandbox) -> None:
-    idle = ChildProcess(
-        "idle",
-        [sys.executable, "-c", "import time; time.sleep(300)"],
-        {},
-        sandbox.log_for("idle"),
-    )
-    spared = subprocess.Popen(["/bin/sleep", "300"])
-    victim = subprocess.Popen(["/bin/sleep", "300"])
+    log = sandbox.log_for("two-shells")
+    parent = ChildProcess("two-shells", [sys.executable, "-c", _TWO_SHELLS], {}, log)
+    parent.wait_for(lambda: bool(log.read_text().strip()), "the shells' pids")
+    spared, victim = (int(word) for word in log.read_text().split()[:2])
+    family = ProcessFamily(parent, _Refusing(spared))
+    family.note()
     try:
-        family = ProcessFamily(idle, _Refusing(spared.pid))
-
         with pytest.raises(UnsafeKillError):
-            family.reap(extra=[spared.pid, victim.pid])
+            family.reap()
 
-        assert victim.wait(timeout=10) is not None, "the target after the refusal"
-        assert spared.poll() is None, "the refused target must be left alone"
+        assert wait_until(lambda: not _is_alive(victim), 10.0), "the other target"
+        assert _is_alive(spared), "the refused target must be left alone"
     finally:
-        spared.kill()
-        spared.wait()
-        victim.kill()
-        victim.wait()
+        ProcessGuard().kill_process(spared)
+        ProcessGuard().kill_process(victim)
 
 
 def test_an_unreadable_process_table_reports_what_it_could_not_kill(
@@ -303,7 +367,7 @@ def test_an_unreadable_process_table_reports_what_it_could_not_kill(
         assert survivors == (shell,)
     finally:
         monkeypatch.undo()
-        ProcessFamily(parent, ProcessGuard()).reap(extra=[shell])
+        _reap_for_real(parent)
 
 
 def test_a_failed_ps_does_not_make_a_running_process_dead(
@@ -398,3 +462,86 @@ def test_a_root_that_has_exited_is_not_read_again_at_reap(
     family.reap()
 
     assert reads == [], "reap re-read the children of a root that had exited"
+
+
+def test_the_quiet_shell_does_not_pass_on_a_startup_file_through_env(
+    sandbox: Sandbox,
+) -> None:
+    result = subprocess.run(
+        [str(sandbox.quiet_shell()), "-l"],
+        input='echo "[${ENV}]"\n',
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+        env={"ENV": "/etc/profile", "PATH": os.environ["PATH"]},
+    )
+
+    assert result.stdout.split() == ["[]"], result
+
+
+def test_a_pid_never_seen_below_the_root_is_not_signalled(sandbox: Sandbox) -> None:
+    parent, _shell = _parent_and_shell(sandbox)
+    stranger = subprocess.Popen(["/bin/sleep", "300"])
+    try:
+        family = ProcessFamily(parent, ProcessGuard())
+        family.note()
+
+        with pytest.raises(AssertionError, match="never seen"):
+            family.signal_seen([stranger.pid], signal.SIGKILL)
+
+        assert stranger.poll() is None
+    finally:
+        stranger.kill()
+        stranger.wait()
+        _reap_for_real(parent)
+
+
+def test_a_seen_pid_is_signalled(sandbox: Sandbox) -> None:
+    parent, shell = _parent_and_shell(sandbox)
+    family = ProcessFamily(parent, ProcessGuard())
+    family.note()
+    try:
+        family.signal_seen([shell], signal.SIGKILL)
+
+        assert wait_until(lambda: not _is_alive(shell), 10.0)
+    finally:
+        _reap_for_real(parent)
+
+
+def test_a_seen_pid_that_is_now_another_process_is_left_alone(
+    sandbox: Sandbox,
+) -> None:
+    parent, shell = _parent_and_shell(sandbox)
+    family = ProcessFamily(parent, ProcessGuard())
+    family.note()
+    family._seen[shell] = family._seen[shell]._replace(started="not its start time")
+    try:
+        family.signal_seen([shell], signal.SIGKILL)
+
+        assert _is_alive(shell)
+    finally:
+        ProcessGuard().kill_process(shell)
+        _reap_for_real(parent)
+
+
+def test_a_stopped_pid_is_frozen_not_killed(sandbox: Sandbox) -> None:
+    parent, shell = _parent_and_shell(sandbox)
+    family = ProcessFamily(parent, ProcessGuard())
+    family.note()
+    try:
+        family.signal_seen([shell], signal.SIGSTOP)
+
+        assert wait_until(lambda: _state(shell).startswith("T"), 10.0)
+    finally:
+        ProcessGuard().kill_process(shell)
+        _reap_for_real(parent)
+
+
+def _state(pid: int) -> str:
+    return subprocess.run(
+        ["/bin/ps", "-o", "stat=", "-p", str(pid)],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.strip()

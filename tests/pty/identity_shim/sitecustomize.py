@@ -7,7 +7,8 @@ the new instance is a different Hub client from the one it replaces.
 
 Setting ``LUX_TEST_SHELL`` makes the account's login shell, as the daemon reads
 it from the password database, that program, so a terminal the daemon opens runs
-no startup file of the user's.
+no startup file of the user's. Its home directory is the process's own
+``HOME``, the rig's sandbox, never the account's real one.
 
 This module is found as ``sitecustomize`` through ``PYTHONPATH``, which is put
 first, so it replaces any other ``sitecustomize`` on the path (a virtualenv's or
@@ -20,6 +21,7 @@ import socket
 
 _HOSTNAME = os.environ.get("LUX_TEST_HOSTNAME", "")
 _SHELL = os.environ.get("LUX_TEST_SHELL", "")
+_HOME = os.environ.get("HOME", "")
 if _HOSTNAME:
     socket.gethostname = lambda: _HOSTNAME
 if _SHELL:
@@ -34,7 +36,7 @@ if _SHELL:
                 entry.pw_uid,
                 entry.pw_gid,
                 entry.pw_gecos,
-                entry.pw_dir,
+                _HOME or entry.pw_dir,
                 _SHELL,
             )
         )
