@@ -38,13 +38,17 @@ with patch("punt_lux.pty.server.SessionCore", core):
 """
 
 
-def _wait_until(condition: Callable[[], bool], what: str) -> None:
+def _wait_until(condition: Callable[[], bool], what: str, stderr: Path) -> None:
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
         if condition():
             return
         time.sleep(0.02)
-    pytest.fail(f"timed out waiting for {what}")
+    pytest.fail(f"timed out waiting for {what}; daemon stderr:\n{_text(stderr)}")
+
+
+def _text(path: Path) -> str:
+    return path.read_text(errors="replace") if path.exists() else ""
 
 
 def _accepts(path: Path) -> bool:
@@ -56,6 +60,20 @@ def _accepts(path: Path) -> bool:
         return True
 
 
+def _stop(daemon: subprocess.Popen[bytes], stderr: Path) -> None:
+    """End the daemon with SIGTERM and require the clean exit its handler gives."""
+    daemon.send_signal(signal.SIGTERM)
+    try:
+        daemon.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        daemon.kill()
+        daemon.wait()
+        pytest.fail(f"daemon outlived SIGTERM by 10 s; stderr:\n{_text(stderr)}")
+    assert daemon.returncode == 0, (
+        f"daemon exited {daemon.returncode}; stderr:\n{_text(stderr)}"
+    )
+
+
 def test_a_session_child_does_not_inherit_blocked_stop_signals() -> None:
     with tempfile.TemporaryDirectory(prefix="lxmask-", dir="/tmp") as directory:
         root = Path(directory)
@@ -64,31 +82,38 @@ def test_a_session_child_does_not_inherit_blocked_stop_signals() -> None:
         socket_path = root / "private" / "pty.sock"
         table = root / "launchers.json"
         mask = root / "mask.txt"
-        daemon = subprocess.Popen(
-            [sys.executable, "-c", _REAL_ENTRY_POINT, str(socket_path)],
-            env={
-                **os.environ,
-                "HOME": str(home),
-                "PYTHONPATH": str(Path(__file__).parents[2]),
-                ENVIRONMENT_KEY: str(table),
-            },
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        stderr = root / "daemon.err"
+        with stderr.open("wb") as err:
+            daemon = subprocess.Popen(
+                [sys.executable, "-c", _REAL_ENTRY_POINT, str(socket_path)],
+                env={
+                    **os.environ,
+                    "HOME": str(home),
+                    "PYTHONPATH": str(Path(__file__).parents[2]),
+                    ENVIRONMENT_KEY: str(table),
+                },
+                stdout=subprocess.DEVNULL,
+                stderr=err,
+            )
         try:
-            _wait_until(lambda: _accepts(socket_path), "the daemon to listen")
+            _wait_until(lambda: _accepts(socket_path), "the daemon to listen", stderr)
             Launch(socket_path, LauncherTable(table)).session(
                 f"sh -c 'grep SigBlk /proc/self/status > {mask}; sleep 30'"
             )
             _wait_until(
                 lambda: mask.exists() and bool(mask.read_text()),
                 "the child's mask",
+                stderr,
             )
         finally:
-            daemon.send_signal(signal.SIGTERM)
-            daemon.wait(timeout=10)
+            _stop(daemon, stderr)
         found = re.search(r"SigBlk:\s*([0-9a-f]+)", mask.read_text())
-        assert found is not None, "the child printed no SigBlk line"
+        assert found is not None, (
+            f"the child printed no SigBlk line; daemon stderr:\n{_text(stderr)}"
+        )
         blocked = int(found[1], 16)
         for number in (signal.SIGINT, signal.SIGTERM):
-            assert not blocked & (1 << (number - 1)), f"{number.name} is blocked"
+            assert not blocked & (1 << (number - 1)), (
+                f"{number.name} is blocked in the session child; "
+                f"daemon stderr:\n{_text(stderr)}"
+            )
