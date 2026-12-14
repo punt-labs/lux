@@ -50,21 +50,35 @@ class StackLock:
 
     def _open(self) -> IO[bytes]:
         """Open the lock file without truncating it or following a symlink."""
-        flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            msg = f"cannot create the lock directory {self._path.parent}: {exc}"
+            raise StackError(msg) from exc
+        flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC
+        try:
             fd = os.open(self._path, flags, 0o600)
         except OSError as exc:
-            msg = (
-                f"cannot open the lock file {self._path}: {exc} "
-                "(a symlink at that path is refused)"
-            )
-            raise StackError(msg) from exc
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise self._open_error(exc) from exc
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                os.close(fd)
+                raise StackError(self._not_regular())
+            return os.fdopen(fd, "r+b")
+        except OSError as exc:
             os.close(fd)
-            msg = f"the lock path {self._path} is not a regular file; remove it"
-            raise StackError(msg)
-        return os.fdopen(fd, "r+b")
+            msg = f"cannot inspect the lock file {self._path}: {exc}"
+            raise StackError(msg) from exc
+
+    def _not_regular(self) -> str:
+        return f"the lock path {self._path} is not a regular file; remove it"
+
+    def _open_error(self, exc: OSError) -> StackError:
+        if exc.errno == errno.ELOOP:
+            return StackError(f"the lock path {self._path} is a symlink; remove it")
+        if exc.errno in (errno.EISDIR, errno.ENXIO):
+            return StackError(self._not_regular())
+        return StackError(f"cannot open the lock file {self._path}: {exc}")
 
     def __exit__(
         self,

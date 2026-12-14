@@ -6,7 +6,6 @@ import json
 import os
 import tempfile
 from collections.abc import Mapping
-from contextlib import suppress
 from pathlib import Path
 from typing import Literal, Self, final
 
@@ -160,12 +159,17 @@ class StackState:
                 os.fsync(out.fileno())
             temp.replace(path)  # atomic: a reader never sees a half-written file
         except BaseException as exc:
-            with suppress(OSError):
-                temp.unlink(missing_ok=True)
+            failure: BaseException = exc
             if isinstance(exc, OSError):
                 msg = f"cannot write the stack state {path}: {exc}"
-                raise StackError(msg) from exc
-            raise
+                failure = StackError(msg)
+            try:
+                temp.unlink(missing_ok=True)
+            except OSError as leftover:
+                failure.add_note(f"temp file {temp} was left behind: {leftover}")
+            if failure is exc:
+                raise
+            raise failure from exc
 
     @staticmethod
     def forget(path: Path) -> None:

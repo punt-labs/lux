@@ -698,3 +698,91 @@ def test_a_failed_save_leaves_no_temp_file(
     with pytest.raises(StackError, match="cannot write the stack state"):
         StackState(tmp_path / "root").save(tmp_path / "state.json")
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores directory permissions")
+def test_an_unwritable_lock_directory_is_not_blamed_on_a_symlink(
+    tmp_path: Path,
+) -> None:
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    locked.chmod(0o500)
+    try:
+        with pytest.raises(StackError) as caught, StackLock(locked / "state.json"):
+            pass
+    finally:
+        locked.chmod(0o700)
+    assert "symlink" not in str(caught.value)
+    assert "cannot open the lock file" in str(caught.value)
+
+
+def test_a_directory_at_the_lock_path_is_not_a_regular_file(tmp_path: Path) -> None:
+    (tmp_path / "state.json.lock").mkdir()
+    with (
+        pytest.raises(StackError, match="not a regular file"),
+        StackLock(tmp_path / "state.json"),
+    ):
+        pass
+
+
+def test_a_fifo_at_the_lock_path_is_not_a_regular_file(tmp_path: Path) -> None:
+    os.mkfifo(tmp_path / "state.json.lock")
+    with (
+        pytest.raises(StackError, match="not a regular file"),
+        StackLock(tmp_path / "state.json"),
+    ):
+        pass
+
+
+def test_a_symlinked_lock_path_says_it_is_a_symlink(tmp_path: Path) -> None:
+    (tmp_path / "state.json.lock").symlink_to(tmp_path / "elsewhere")
+    with (
+        pytest.raises(StackError, match="is a symlink"),
+        StackLock(tmp_path / "state.json"),
+    ):
+        pass
+
+
+def test_taking_an_existing_lock_file_keeps_its_content(tmp_path: Path) -> None:
+    lock_file = tmp_path / "state.json.lock"
+    lock_file.write_text("keep me")
+    with StackLock(tmp_path / "state.json"):
+        pass
+    assert lock_file.read_text() == "keep me"
+
+
+def test_a_lock_directory_that_cannot_be_created_says_so(tmp_path: Path) -> None:
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    with pytest.raises(StackError, match="cannot create the lock directory"):
+        StackLock(blocker / "sub" / "state.json").__enter__()
+
+
+def test_an_interrupt_during_save_propagates_unwrapped_and_leaves_no_temp(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def interrupt(_self: Path, _target: Path) -> Path:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(Path, "replace", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        StackState(tmp_path / "root").save(tmp_path / "state.json")
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_failed_save_whose_cleanup_also_fails_names_the_leftover_temp(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def refuse_replace(_self: Path, _target: Path) -> Path:
+        raise OSError(errno.ENOSPC, "no space left")
+
+    def refuse_unlink(_self: Path, missing_ok: bool = False) -> None:
+        assert missing_ok
+        raise PermissionError(errno.EACCES, "denied")
+
+    monkeypatch.setattr(Path, "replace", refuse_replace)
+    monkeypatch.setattr(Path, "unlink", refuse_unlink)
+    with pytest.raises(StackError, match="cannot write the stack state") as caught:
+        StackState(tmp_path / "root").save(tmp_path / "state.json")
+    (leftover,) = tmp_path.glob(".state.json.*.tmp")
+    assert any(str(leftover) in note for note in caught.value.__notes__)
