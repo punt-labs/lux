@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- `make demo-stack` runs an isolated Hub and Display on a virtual X screen so
+  an agent can show scenes, click, press keys and take screenshots without
+  touching the operator's Lux. See `docs/demo-stack.md`.
+
 ### Changed
 
 - The six display-reading MCP tools are one tool, `display_info(part=...)`.

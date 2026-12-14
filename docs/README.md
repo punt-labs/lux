@@ -52,6 +52,8 @@ the code do today?", read `system.tex`.
 
 - [WORKFLOW.md](./WORKFLOW.md) — the three nested loops (backlog, PR, mission)
   every change in this repository runs through.
+- [demo-stack.md](./demo-stack.md) — `make demo-stack`: an isolated Hub and
+  Display on a virtual X screen where an agent clicks, for the demo gate.
 - [standards/python-oo.md](./standards/python-oo.md) — the repo-level
   implementation standard: Lux's OO-only policy and the ratchet that enforces
   it. It is not an architecture document.

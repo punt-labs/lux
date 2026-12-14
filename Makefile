@@ -117,6 +117,13 @@ demo-class: ## Classify this branch's committed changes for the demo gate (inter
 
 .PHONY: demo-class
 
+# Isolated stack on a virtual X screen; never touches the operator's Hub or Display.
+# Agent operations: make demo-stack ARGS="show scene-id elements.json" (see docs/demo-stack.md)
+demo-stack: ## Start an isolated Hub+Display on Xvfb (ARGS="stop|status|show|inspect|events|screenshot|click|key ...")
+	uv run --extra display python -m tools.demo_stack $(if $(ARGS),$(ARGS),start)
+
+.PHONY: demo-stack
+
 check-coupling: ## Coupling ratchet — must not regress against .punt-labs/oo-ratchet/coupling-baseline.json
 	uv run --extra display oo-ratchet coupling check $(LUX_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF),)
 	uv run --extra display oo-ratchet coupling check $(SERVICE_SOURCES) $(if $(BASE_REF),--base-ref $(BASE_REF),)
