@@ -84,7 +84,7 @@ class ReplicatedMenus:
         return HubMenus(
             list(MenuByHub.pairs(self._callback_menus)),
             list(MenuByHub.pairs(self._agent_menus)),
-            self._titles,
+            self._titles.settled,
         )
 
     def forget_hub(self, hub: HubId) -> None:

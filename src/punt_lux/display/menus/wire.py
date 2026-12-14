@@ -194,9 +194,11 @@ class WireMenu:
     def accepted(cls, payloads: Sequence[object], *, origin: str) -> tuple[Self, ...]:
         """Return the menus of *payloads* that are well-formed, logging the rest.
 
-        Rejection is per menu: one malformed payload costs its own menu, not
-        the whole bar. *origin* names where the menus arrived, so the logged
-        rejection locates the menu as well as the field.
+        Rejection is per top-level menu: one malformed payload costs its own
+        menu, not the whole bar, and a fault in a nested field costs the whole
+        top-level menu it sits in, its valid siblings included. *origin* names
+        where the menus arrived, so the logged rejection locates the menu as
+        well as the field.
         """
         menus: list[Self] = []
         for index, payload in enumerate(payloads):
@@ -223,9 +225,21 @@ class WireMenu:
                 for index, item in enumerate(items)
             ],
             _text_or_empty(menu, "owner"),
-            # Absent reads as no machine; a host that is present must be text.
-            field.at("host").text(menu["host"]) if "host" in menu else "",
+            cls._host_of(menu, field),
         )
+
+    @staticmethod
+    def _host_of(menu: Mapping[str, object], field: WireField) -> str:
+        """Return the declared machine; absent or empty reads as none.
+
+        A host that is present must be a string: ``null``, a number or a list is
+        malformed, not an absent machine.
+        """
+        host = menu.get("host", "")
+        if host is None:
+            msg = f"{field.at('host').loc}: expected a string, got None"
+            raise ValueError(msg)
+        return field.at("host").optional_text(host, "")
 
     @property
     def host(self) -> str:

@@ -2,7 +2,7 @@
 
 A click on a menu entry must route back to the Hub that sent it, so every menu is
 decoded with the handlers of its own Hub. The titles of the project submenus were
-settled when each Hub's menu arrived (:class:`ProjectTitles`); decoding only
+settled when each Hub's menu arrived (:class:`SettledTitles`); decoding only
 applies them.
 """
 
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.display.menus.wire import WireMenu
-    from punt_lux.display.replica.project_titles import ProjectTitles
+    from punt_lux.display.replica.settled_titles import SettledTitles
     from punt_lux.wire.model.identity import HubId
 
 __all__ = ["HubMenuDecoder"]
@@ -47,7 +47,7 @@ class HubMenuDecoder:
         return [self._decoded(hub, menu) for hub, menu in pairs]
 
     def projects(
-        self, pairs: list[tuple[HubId, WireMenu]], titles: ProjectTitles
+        self, pairs: list[tuple[HubId, WireMenu]], titles: SettledTitles
     ) -> list[Submenu]:
         """Decode every Hub's Projects menu, each submenu under its settled title."""
         return [

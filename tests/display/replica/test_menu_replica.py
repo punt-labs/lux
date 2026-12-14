@@ -14,10 +14,12 @@ from unittest.mock import MagicMock
 import pytest
 
 from punt_lux.display.interaction_delivery import InteractionDelivery
-from punt_lux.display.menus import MenuModel
+from punt_lux.display.menus import MenuModel, Submenu
 from punt_lux.display.menus.inventory import MenuInventory
 from punt_lux.display.menus.wire import WireMenu
 from punt_lux.display.replica.frame_visibility import FrameVisibility
+from punt_lux.display.replica.hub_menu_decoder import HubMenuDecoder
+from punt_lux.display.replica.replicated_menus import ReplicatedMenus
 from punt_lux.wire.model.identity import HubId
 from tests.menu_doubles import (
     SEPARATOR,
@@ -639,6 +641,14 @@ class TestOneProjectsMenuAcrossHubs:
 _ZWSP = chr(0x200B)
 
 
+def _ignore_event(*_args: object, **_kwargs: object) -> None:
+    """Accept an event and drop it."""
+
+
+def _ignore_raise(_frame: str, _hub: HubId) -> None:
+    """Accept a frame raise and drop it."""
+
+
 class TestProjectTitlesAreSettledWhenMenusArrive:
     """Titles are numbered once per arrival, reserved as sent, and held while listed."""
 
@@ -742,7 +752,7 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
         assert caplog.records == []
 
     @staticmethod
-    @pytest.mark.parametrize("host", [123, None])
+    @pytest.mark.parametrize("host", [123, None, 42, ["a"]])
     def test_a_host_that_is_not_text_rejects_the_menu(
         host: object, caplog: LogCaptureFixture
     ) -> None:
@@ -759,3 +769,66 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
         )
 
         assert menu.host == ""
+
+    @staticmethod
+    def test_an_empty_host_reads_as_no_machine() -> None:
+        (menu,) = WireMenu.accepted(
+            [{"label": "lux", "items": [], "host": ""}], origin="callback_menus"
+        )
+
+        assert menu.host == ""
+
+    @staticmethod
+    def test_a_bad_nested_host_costs_the_whole_top_level_menu(
+        caplog: LogCaptureFixture,
+    ) -> None:
+        good = wire_menu("ok", [{"label": "B", "id": "a\x1fb"}], host="mac")
+        bad = wire_menu("bad", [{"label": "B", "id": "c\x1fb"}], host="mac")
+        bad["host"] = 42
+
+        with caplog.at_level("ERROR"):
+            accepted = WireMenu.accepted(
+                [wire_menu("Projects", [good, bad])], origin="callback_menus"
+            )
+
+        assert (accepted, [r.levelname for r in caplog.records]) == ((), ["ERROR"])
+
+    def test_the_hostless_warning_names_the_hub_without_control_bytes(
+        self, caplog: LogCaptureFixture
+    ) -> None:
+        manager = _manager()
+        with caplog.at_level("WARNING", logger="punt_lux.display.replica"):
+            self._send(manager, HubId("h", 1), "lux")
+
+        assert all("\x1f" not in r.getMessage() for r in caplog.records)
+
+    def test_two_submenus_with_one_title_and_host_are_warned_about_per_arrival(
+        self, caplog: LogCaptureFixture
+    ) -> None:
+        manager = _manager()
+        with caplog.at_level("WARNING", logger="punt_lux.display.replica"):
+            for _ in range(2):
+                self._send(manager, HubId("h", 1), "lux", "lux", host="mac")
+            self._bar(manager)
+            self._bar(manager)
+
+        shared = [r for r in caplog.records if "share one title" in r.getMessage()]
+        assert len(shared) == 2
+
+    def test_a_menu_read_before_an_arrival_still_decodes_after_it(self) -> None:
+        menus = ReplicatedMenus()
+        hub = HubId("h", 1)
+        menus.replace_callback_menus(
+            [wire_menu("Projects", [wire_menu("lux", [], host="mac")])], hub=hub
+        )
+        before = menus.menus_by_hub()
+        menus.replace_callback_menus(
+            [wire_menu("Projects", [wire_menu("vox", [], host="mac")])], hub=hub
+        )
+
+        decoded = HubMenuDecoder(_ignore_event, _ignore_raise).projects(
+            before.projects, before.titles
+        )
+
+        nested = [e for s in decoded for e in s.entries if isinstance(e, Submenu)]
+        assert [e.label for e in nested] == ["lux"]

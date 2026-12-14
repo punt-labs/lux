@@ -14,13 +14,15 @@ machine, ``mac :: lux``.
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.menus.wire import WireMenu
+from punt_lux.display.replica.settled_titles import SettledTitles, TitleKey
 from punt_lux.wire.model.menu_name import MenuNames
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator
+    from collections.abc import Iterable
 
     from punt_lux.wire.model.identity import HubId
 
@@ -28,23 +30,20 @@ logger = logging.getLogger(__name__)
 
 __all__ = ["ProjectTitles"]
 
-# A submenu as one Hub sent it: which Hub, its title, and the machine it declared.
-type _Key = tuple[HubId, str, str]
-
 
 @final
 class ProjectTitles:
     """The numbered title each Hub's Projects submenu holds, kept between menus."""
 
-    _names: MenuNames[_Key]
-    _titles: dict[_Key, str]
+    _names: MenuNames[TitleKey]
+    _settled: SettledTitles
     _warned: set[HubId]
-    __slots__ = ("_names", "_titles", "_warned")
+    __slots__ = ("_names", "_settled", "_warned")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._names = MenuNames()
-        self._titles = {}
+        self._settled = SettledTitles({})
         self._warned = set()
         return self
 
@@ -57,37 +56,60 @@ class ProjectTitles:
             if isinstance(sub, WireMenu)
         ]
         named = len({sub.host for _, sub in nested} - {""}) > 1
-        self._titles = self._names.sync(
-            {
-                (hub, sub.label, sub.host): self._base(sub, named=named)
-                for hub, sub in nested
-            }
+        self._settled = SettledTitles(
+            self._names.sync(
+                {
+                    (hub, sub.label, sub.host): self._base(sub, named=named)
+                    for hub, sub in nested
+                }
+            )
         )
 
     def arrived(self, hub: HubId, menus: Iterable[WireMenu]) -> None:
-        """Warn once per Hub that sends a project with no machine named."""
-        hostless = any(
-            isinstance(sub, WireMenu) and not sub.host
-            for top in menus
-            for sub in top.entries
-        )
-        if hostless and hub not in self._warned:
+        """Warn about what a Hub's arrival leaves unnameable: no machine, same title.
+
+        A Hub that sends a project with no machine is warned about once. Two
+        submenus with one title and machine share a key, so they share a title;
+        that is warned about on every arrival that has it, never per frame.
+        """
+        subs = [s for top in menus for s in top.entries if isinstance(s, WireMenu)]
+        if hub not in self._warned and self._hostless(subs):
             self._warned.add(hub)
             logger.warning(
-                "Hub %s sent a Projects submenu without a host; its projects"
+                "Hub %r sent a Projects submenu without a host; its projects"
                 " cannot be told from another machine's",
-                hub.wire_token,
+                hub,
             )
+        self._warn_shared(hub, subs)
+
+    @staticmethod
+    def _hostless(subs: list[WireMenu]) -> bool:
+        """Say whether any of *subs* names no machine."""
+        return not all(sub.host for sub in subs)
+
+    @staticmethod
+    def _warn_shared(hub: HubId, subs: list[WireMenu]) -> None:
+        """Warn of each title and machine *hub* sent for more than one submenu."""
+        keys = Counter((sub.label, sub.host) for sub in subs)
+        for (label, host), count in sorted(keys.items()):
+            if count > 1:
+                logger.warning(
+                    "Hub %r sent %d Projects submenus titled %r on host %r;"
+                    " they share one title",
+                    hub,
+                    count,
+                    label,
+                    host,
+                )
 
     def forget(self, hub: HubId) -> None:
         """Let go of a departed Hub's warning; its titles go at the next refresh."""
         self._warned.discard(hub)
 
-    def of(self, hub: HubId, top: WireMenu) -> Iterator[str]:
-        """Yield the title of each submenu directly under *top*, in order."""
-        for sub in top.entries:
-            if isinstance(sub, WireMenu):
-                yield self._titles[(hub, sub.label, sub.host)]
+    @property
+    def settled(self) -> SettledTitles:
+        """The titles as of the latest arrival, unaffected by any later one."""
+        return self._settled
 
     @staticmethod
     def _base(sub: WireMenu, *, named: bool) -> str:
