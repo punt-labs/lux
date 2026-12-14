@@ -36,6 +36,9 @@ class LauncherDaemon:
         # A daemon that outlives SIGTERM is asked for its stacks before it is killed,
         # so the test failure names the call it is stuck in.
         faulthandler.register(signal.SIGUSR1, all_threads=True)
+        # The socket file exists from bind(), before listen() and before the
+        # handlers above; only this line says the daemon can be dialled and stopped.
+        print("ready", flush=True)
         server.run()
 
 

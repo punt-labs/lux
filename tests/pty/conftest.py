@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import select
 import signal
 import subprocess
 import sys
@@ -39,16 +40,16 @@ def daemon() -> Iterator[Path]:
     environment["PYTHONPATH"] = str(Path(__file__).parents[2])
     process = subprocess.Popen(
         [sys.executable, "-m", "tests.pty.launcher_daemon", "--socket", str(path)],
-        stdout=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         env=environment,
     )
     try:
-        deadline = time.monotonic() + 5
-        while not path.exists() and time.monotonic() < deadline:
-            assert process.poll() is None, "daemon exited during startup"
-            time.sleep(0.01)
-        assert path.exists(), "daemon did not bind its socket"
+        assert process.stdout is not None
+        # bind() creates the socket file before listen(), so the file proves nothing.
+        ready, _, _ = select.select([process.stdout], [], [], 10)
+        assert ready, "daemon did not report ready"
+        assert process.stdout.readline() == b"ready\n", "daemon exited during startup"
         yield path
     finally:
         process.terminate()
@@ -62,9 +63,11 @@ def daemon() -> Iterator[Path]:
             process.wait(timeout=5)
         else:
             outlived = False
+        assert process.stdout is not None
         assert process.stderr is not None
         errors = process.stderr.read().decode("utf-8", "replace")
         process.stderr.close()
+        process.stdout.close()
         assert not outlived, f"daemon outlived SIGTERM by 5 s; its stacks:\n{errors}"
         assert process.returncode == 0, errors
         assert not path.exists(), "daemon left its endpoint behind"
