@@ -21,7 +21,7 @@ _KINDS = ("modal", "dialog")
 
 @pytest.fixture
 def popups(monkeypatch: pytest.MonkeyPatch) -> Iterator[RealImguiPopups]:
-    """A headless display that records the closes reaching the Hub."""
+    """A headless display that records the closes queued for the Hub."""
     display = RealImguiPopups(monkeypatch)
     yield display
     display.destroy()

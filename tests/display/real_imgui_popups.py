@@ -4,8 +4,10 @@ Nothing here stubs ImGui or its popup stack. Elements reach the production
 ``RenderLoop`` the way the Hub's pushes do (``_wrap_abc_elements`` then
 ``handle_framed_scene`` under a real ``HubId``); frames are stepped explicitly
 between ``imgui.new_frame()`` and ``imgui.render()``; the mouse and keyboard
-are ImGui's own input queue. Observation is limited to what reaches the Hub:
-a ``ModalClosed`` fired on a modal, a ``close`` on a dialog's model.
+are ImGui's own input queue. Observation is limited to what the Display
+queues for the Hub: a ``ModalClosed`` fired on a modal, a ``close`` on a
+dialog's model. Delivery to the Hub is asserted in
+``tests/test_interaction_delivery.py``.
 """
 
 from __future__ import annotations

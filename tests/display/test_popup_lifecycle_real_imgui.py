@@ -3,8 +3,9 @@
 One test per partition of ``docs/popup_lifecycle_coverage.md``, driven through
 the production ``RenderLoop`` with a real ``HubId`` and real input
 (``tests/display/real_imgui_popups.py``). Each test states what the user and the
-Hub could observe: what paints, what ImGui's stack holds, and which closes
-reach the Hub.
+Display could observe: what paints, what ImGui's stack holds, and which closes
+the Display queues for the Hub. Delivery to the Hub is asserted in
+``tests/test_interaction_delivery.py``.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ _KINDS = ("modal", "dialog")
 
 @pytest.fixture
 def popups(monkeypatch: pytest.MonkeyPatch) -> Iterator[RealImguiPopups]:
-    """A headless display that records the closes reaching the Hub."""
+    """A headless display that records the closes queued for the Hub."""
     display = RealImguiPopups(monkeypatch)
     yield display
     display.destroy()
@@ -903,7 +904,7 @@ def test_p4_the_same_element_id_from_two_hubs_keeps_independent_state(
     assert popups.closes == ["p", "p"]
 
 
-# -- the close the Hub receives -------------------------------------------------
+# -- the close the Display queues for the Hub ------------------------------------
 
 
 @pytest.mark.parametrize("how", ["close_button", "escape"])
@@ -911,7 +912,10 @@ def test_p4_the_same_element_id_from_two_hubs_keeps_independent_state(
 def test_a_dismissal_queues_exactly_one_close_naming_its_showing_for_the_hub(
     popups: RealImguiPopups, kind: str, how: str
 ) -> None:
-    """What the Hub receives, not what the renderer says it sent."""
+    """What the Display queues for delivery, not what the renderer says it sent.
+
+    Delivery to the named Hub is asserted in ``tests/test_interaction_delivery.py``.
+    """
     _show(popups, kind, "p", "f", generation=3)
     popups.frames(4)
 
