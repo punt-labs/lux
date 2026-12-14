@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import select
 import signal
 import subprocess
 import sys
@@ -14,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.pty.daemon_readiness import DaemonLogs
 from tests.pty.launchers import ENVIRONMENT_KEY, Launch, LauncherTable
 
 
@@ -34,44 +34,56 @@ def no_leaked_terminal_markers(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def daemon() -> Iterator[Path]:
     temporary = tempfile.TemporaryDirectory(prefix="lxpty-", dir="/tmp")
-    path = Path(temporary.name) / "private" / "pty.sock"
-    environment = dict(os.environ)
-    environment[ENVIRONMENT_KEY] = str(Path(temporary.name) / "launchers.json")
-    environment["PYTHONPATH"] = str(Path(__file__).parents[2])
-    process = subprocess.Popen(
-        [sys.executable, "-m", "tests.pty.launcher_daemon", "--socket", str(path)],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        env=environment,
-    )
     try:
-        assert process.stdout is not None
-        # bind() creates the socket file before listen(), so the file proves nothing.
-        ready, _, _ = select.select([process.stdout], [], [], 10)
-        assert ready, "daemon did not report ready"
-        assert process.stdout.readline() == b"ready\n", "daemon exited during startup"
-        yield path
+        path = Path(temporary.name) / "private" / "pty.sock"
+        logs = DaemonLogs(Path(temporary.name))
+        environment = dict(os.environ)
+        environment[ENVIRONMENT_KEY] = str(Path(temporary.name) / "launchers.json")
+        environment["PYTHONPATH"] = str(Path(__file__).parents[2])
+        with logs.out_path.open("wb") as out, logs.err_path.open("wb") as err:
+            process = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "tests.pty.launcher_daemon",
+                    "--socket",
+                    str(path),
+                ],
+                stdout=out,
+                stderr=err,
+                env=environment,
+            )
+        logs.wait_ready(process)  # a daemon that never started is already dead
+        try:
+            yield path
+        finally:
+            _stop(process, logs)
+            assert not path.exists(), "daemon left its endpoint behind"
     finally:
-        process.terminate()
+        temporary.cleanup()  # whatever failed above, nothing leaks under /tmp
+
+
+def _stop(process: subprocess.Popen[bytes], logs: DaemonLogs) -> None:
+    """SIGTERM the daemon and require a clean exit; a hung one explains itself."""
+    process.terminate()
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.send_signal(signal.SIGUSR1)  # faulthandler dumps every stack
+        time.sleep(0.5)
+        masks = DaemonLogs.signal_masks(process.pid)
+        process.kill()
         try:
             process.wait(timeout=5)
         except subprocess.TimeoutExpired:
-            outlived = True
-            process.send_signal(signal.SIGUSR1)  # the daemon dumps its stacks
-            time.sleep(0.5)
-            process.kill()
-            process.wait(timeout=5)
-        else:
-            outlived = False
-        assert process.stdout is not None
-        assert process.stderr is not None
-        errors = process.stderr.read().decode("utf-8", "replace")
-        process.stderr.close()
-        process.stdout.close()
-        assert not outlived, f"daemon outlived SIGTERM by 5 s; its stacks:\n{errors}"
-        assert process.returncode == 0, errors
-        assert not path.exists(), "daemon left its endpoint behind"
-        temporary.cleanup()
+            pytest.fail(f"daemon survived SIGKILL; stderr:\n{logs.stderr}")
+        dump = logs.stderr
+        assert "Thread 0x" in dump or "Current thread" in dump, (
+            f"daemon outlived SIGTERM by 5 s and wrote no stack dump; {masks}; "
+            f"stderr:\n{dump}"
+        )
+        pytest.fail(f"daemon outlived SIGTERM by 5 s; {masks}; its stacks:\n{dump}")
+    assert process.returncode == 0, logs.stderr
 
 
 @pytest.fixture
