@@ -82,7 +82,7 @@ def test_remember_gathers_the_owners_elements_in_every_scene_of_the_frame() -> N
     contents.give(_S2, _ME, _B)
     memory = _memory(contents)
 
-    memory.remember("f", _ME)
+    memory.remember(["f"], _ME)
 
     taken = memory.take("f")
 
@@ -98,9 +98,30 @@ def test_gathering_asks_the_scenes_once_however_many_scenes_the_frame_has() -> N
     contents.give(_S2, _ME, _B)
     memory = _memory(contents)
 
-    memory.remember("f", _ME)
+    memory.remember(["f"], _ME)
 
     assert contents.queries == 1
+
+
+def test_a_departure_from_many_frames_asks_the_scenes_once() -> None:
+    contents = _Contents()
+    contents.give(_S1, _ME, _A)
+    contents.give(_S2, _ME, _B)
+    frames = ScenePresentationRegistry()
+    ending = FrameEnding(lifetime="owned")
+    frames.record(_S1, ScenePresentation("f1", ending=ending))
+    frames.record(_S2, ScenePresentation("f2", ending=ending))
+    memory = ReleasedElements(frames, contents)
+
+    memory.remember(["f1", "f2"], _ME)
+
+    assert contents.queries == 1
+    assert {scene: set(held) for scene, held in memory.take("f1").items()} == {
+        _S1: {_A}
+    }
+    assert {scene: set(held) for scene, held in memory.take("f2").items()} == {
+        _S2: {_B}
+    }
 
 
 def test_a_scene_outside_the_frame_is_not_gathered() -> None:
@@ -109,7 +130,7 @@ def test_a_scene_outside_the_frame_is_not_gathered() -> None:
     contents.give(SceneId("elsewhere"), _ME, _B)
     memory = _memory(contents)
 
-    memory.remember("f", _ME)
+    memory.remember(["f"], _ME)
 
     assert SceneId("elsewhere") not in memory.take("f")
 
@@ -120,7 +141,7 @@ def test_another_connections_elements_are_not_gathered() -> None:
     contents.give(_S1, _OTHER, _B)
     memory = _memory(contents)
 
-    memory.remember("f", _ME)
+    memory.remember(["f"], _ME)
 
     assert set(memory.take("f")[_S1]) == {_A}
 
@@ -129,10 +150,10 @@ def test_a_second_departure_adds_to_the_entry() -> None:
     contents = _Contents()
     contents.give(_S1, _ME, _A)
     memory = _memory(contents)
-    memory.remember("f", _ME)
+    memory.remember(["f"], _ME)
     contents.give(_S1, _ME, _A, _C)
 
-    memory.remember("f", _ME)
+    memory.remember(["f"], _ME)
 
     assert set(memory.take("f")[_S1]) == {_A, _C}
 
@@ -141,7 +162,7 @@ def test_an_entry_is_gone_after_take() -> None:
     contents = _Contents()
     contents.give(_S1, _ME, _A)
     memory = _memory(contents)
-    memory.remember("f", _ME)
+    memory.remember(["f"], _ME)
     memory.take("f")
 
     assert not memory.take("f")
@@ -151,7 +172,7 @@ def test_an_entry_is_gone_after_forget() -> None:
     contents = _Contents()
     contents.give(_S1, _ME, _A)
     memory = _memory(contents)
-    memory.remember("f", _ME)
+    memory.remember(["f"], _ME)
     memory.forget("f")
 
     assert not memory.take("f")

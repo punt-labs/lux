@@ -65,12 +65,13 @@ class OwnedFrameGrace:
         scheduled removal, so a return can take back exactly them. The memory is
         not ownership: it holds keys, and ends with the removal or the return.
         """
-        for frame_id in self._frames.owned_frame_ids(
+        frame_ids = self._frames.owned_frame_ids(
             connection_id, self._scenes.holds_roots
-        ):
+        )
+        for frame_id in frame_ids:
             if not self._deadlines.is_armed(frame_id):
                 self._deadlines.arm(frame_id, self._period.seconds)
-            self._released.remember(frame_id, connection_id)
+        self._released.remember(frame_ids, connection_id)
 
     def owner_returned(self, owner: Owner) -> None:
         """Cancel the scheduled removal of every frame ``owner`` created.

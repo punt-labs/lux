@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     from punt_lux.hub.scene_contents import SceneContents
     from punt_lux.hub.scene_presentation import ScenePresentationRegistry
@@ -39,12 +39,19 @@ class ReleasedElements:
         self._by_frame = {}
         return self
 
-    def remember(self, frame_id: str, connection_id: ConnectionId) -> None:
-        """Add what ``connection_id`` owns in the frame's scenes to its entry."""
-        held = self._by_frame.setdefault(frame_id, {})
+    def remember(self, frame_ids: Sequence[str], connection_id: ConnectionId) -> None:
+        """Add what ``connection_id`` owns in each frame's scenes to that frame's entry.
+
+        One departure asks the scenes for the connection's elements once and
+        groups the recorded scenes by frame in one pass, however many frames
+        the connection left.
+        """
         owned = self._scenes.elements_owned_by(connection_id)
-        for scene_id in self._frames.scenes_in_frame(frame_id):
-            held[scene_id] = {**held.get(scene_id, {}), **owned.get(scene_id, {})}
+        scenes_of = self._frames.scenes_by_frame(frame_ids)
+        for frame_id in frame_ids:
+            held = self._by_frame.setdefault(frame_id, {})
+            for scene_id in scenes_of[frame_id]:
+                held[scene_id] = {**held.get(scene_id, {}), **owned.get(scene_id, {})}
 
     def take(self, frame_id: str) -> Mapping[SceneId, Mapping[ElementId, Element]]:
         """Return and drop what ``frame_id`` remembers; empty if nothing."""
