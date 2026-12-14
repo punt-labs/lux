@@ -136,8 +136,9 @@ def test_discard_drops_the_identity_with_the_connection() -> None:
     assert reg.sessions() == {}
 
 
-def _cli(name: str = "lux") -> ClientIdentity:
-    return ClientIdentity(kind="cli", name=name, repo="/w/lux")
+def _cli(checkout: str = "lux") -> ClientIdentity:
+    """A cli in its own checkout of ``lux``; each checkout is its own submenu."""
+    return ClientIdentity(kind="cli", name="lux", repo=f"/w/{checkout}/lux")
 
 
 def test_live_sessions_filters_an_expired_session_without_sweeping_it() -> None:
@@ -205,7 +206,7 @@ def test_reap_lapsed_returns_who_lapsed_and_removes_only_them() -> None:
     clock = _Clock()
     reg = HubClientRegistry(clock)
     lapsing, staying = ConnectionId("cli"), ConnectionId("mcp")
-    _writes(reg).record(lapsing, _cli(), UNOBSERVED)
+    _writes(reg).record(lapsing, _cli("lapsing"), UNOBSERVED)
     _writes(reg).record(staying, _mcp(), UNOBSERVED)
 
     clock.advance(91.0)  # past the cli lease; the mcp lease (1800s) survives
@@ -311,8 +312,9 @@ def _beads() -> SessionCallback:
     return SessionCallback(id="beads", label="Beads")
 
 
-def _mcp() -> ClientIdentity:
-    return ClientIdentity(kind="mcp-session", name="claude", repo="/w/lux")
+def _mcp(checkout: str = "lux") -> ClientIdentity:
+    """An mcp session in its own checkout of ``lux``."""
+    return ClientIdentity(kind="mcp-session", name="claude", repo=f"/w/{checkout}/lux")
 
 
 @final
@@ -663,9 +665,9 @@ class _SlowIdentity(ClientIdentity):
         return super().menu_label
 
 
-def _slow_mcp() -> ClientIdentity:
-    """An mcp session in ``/w/lux`` whose menu name takes a moment to read."""
-    return _SlowIdentity(kind="mcp-session", name="claude", repo="/w/lux")
+def _slow_mcp(checkout: str) -> ClientIdentity:
+    """An mcp session in its own checkout whose menu name takes a moment to read."""
+    return _SlowIdentity(kind="mcp-session", name="claude", repo=f"/w/{checkout}/lux")
 
 
 def test_a_named_client_keeps_its_name_across_reads() -> None:
@@ -697,11 +699,11 @@ def test_a_lapsed_but_undeparted_session_keeps_its_name_reserved() -> None:
     clock = _Clock()
     reg = HubClientRegistry(clock)
     lapsing, arrival = ConnectionId("cli"), ConnectionId("later")
-    _writes(reg).record(lapsing, _cli(), UNOBSERVED)
+    _writes(reg).record(lapsing, _cli("lapsing"), UNOBSERVED)
     assert reg.named_sessions().name_of(lapsing, "client") == "lux"
 
     clock.advance(91.0)  # past the 90s cli lease; nobody has departed lapsing
-    _writes(reg).record(arrival, _cli(), UNOBSERVED)
+    _writes(reg).record(arrival, _cli("arrival"), UNOBSERVED)
 
     # lapsing still holds the base name — arrival is numbered against it.
     assert reg.named_sessions().name_of(arrival, "client") == "lux (2)"
@@ -712,10 +714,10 @@ def test_departing_a_lapsed_session_frees_its_name() -> None:
     clock = _Clock()
     reg = HubClientRegistry(clock)
     lapsing, arrival = ConnectionId("cli"), ConnectionId("later")
-    _writes(reg).record(lapsing, _cli(), UNOBSERVED)
+    _writes(reg).record(lapsing, _cli("lapsing"), UNOBSERVED)
     assert reg.named_sessions().name_of(lapsing, "client") == "lux"  # claims "lux"
     clock.advance(91.0)  # past the 90s cli lease
-    _writes(reg).record(arrival, _cli(), UNOBSERVED)
+    _writes(reg).record(arrival, _cli("arrival"), UNOBSERVED)
     assert reg.named_sessions().name_of(arrival, "client") == "lux (2)"
 
     _writes(reg).discard(lapsing)  # the coordinator's atomic departure
@@ -730,7 +732,7 @@ def test_discard_releases_the_name_with_the_session() -> None:
     reg.named_sessions()
 
     _writes(reg).discard(departing)
-    _writes(reg).record(arrival, _mcp(), UNOBSERVED)
+    _writes(reg).record(arrival, _mcp("arrival"), UNOBSERVED)
 
     assert reg.named_sessions().name_of(arrival, "client") == "lux"
 
@@ -746,8 +748,8 @@ def test_the_survivor_keeps_its_number_until_the_first_actually_departs() -> Non
     clock = _Clock()
     reg = HubClientRegistry(clock)
     lapsing, staying = ConnectionId("cli"), ConnectionId("mcp")
-    _writes(reg).record(lapsing, _cli(), UNOBSERVED)
-    _writes(reg).record(staying, _mcp(), UNOBSERVED)
+    _writes(reg).record(lapsing, _cli("lapsing"), UNOBSERVED)
+    _writes(reg).record(staying, _mcp("staying"), UNOBSERVED)
     assert reg.named_sessions().name_of(staying, "client") == "lux (2)"
 
     clock.advance(91.0)  # the cli lease lapses; the mcp session's has 1800s
@@ -767,8 +769,8 @@ def test_the_survivor_takes_the_plain_name_when_the_first_is_discarded() -> None
     """
     reg = HubClientRegistry()
     outgoing, arriving = ConnectionId("old-session"), ConnectionId("new-session")
-    _writes(reg).record(outgoing, _mcp(), UNOBSERVED)
-    _writes(reg).record(arriving, _mcp(), UNOBSERVED)
+    _writes(reg).record(outgoing, _mcp("outgoing"), UNOBSERVED)
+    _writes(reg).record(arriving, _mcp("arriving"), UNOBSERVED)
     assert reg.named_sessions().name_of(arriving, "client") == "lux (2)"
 
     _writes(reg).discard(outgoing)
@@ -780,12 +782,12 @@ def test_two_clients_that_are_both_here_keep_the_names_they_were_given() -> None
     """Only a removal moves a name: reads and arrivals leave the bar as it is."""
     reg = HubClientRegistry()
     first, second = ConnectionId("first"), ConnectionId("second")
-    _writes(reg).record(first, _mcp(), UNOBSERVED)
-    _writes(reg).record(second, _mcp(), UNOBSERVED)
+    _writes(reg).record(first, _mcp("first"), UNOBSERVED)
+    _writes(reg).record(second, _mcp("second"), UNOBSERVED)
     assert reg.named_sessions().name_of(second, "client") == "lux (2)"
 
     _writes(reg).record(
-        ConnectionId("third"), _mcp(), UNOBSERVED
+        ConnectionId("third"), _mcp("third"), UNOBSERVED
     )  # a third arrives on the same repo
 
     named = reg.named_sessions()
@@ -806,7 +808,7 @@ def test_a_name_survives_a_read_taken_while_another_client_arrives() -> None:
     reg = HubClientRegistry()
     conns = [ConnectionId(f"c{n}") for n in range(6)]
     for conn in conns:
-        _writes(reg).record(conn, _slow_mcp(), UNOBSERVED)
+        _writes(reg).record(conn, _slow_mcp(str(conn)), UNOBSERVED)
     reads: list[list[str]] = []
     failures: list[BaseException] = []
     stop = threading.Event()
@@ -823,7 +825,7 @@ def test_a_name_survives_a_read_taken_while_another_client_arrives() -> None:
     for reader in readers:
         reader.start()
     for late in range(6, 12):  # more clients arrive while the readers are inside
-        _writes(reg).record(ConnectionId(f"c{late}"), _slow_mcp(), UNOBSERVED)
+        _writes(reg).record(ConnectionId(f"c{late}"), _slow_mcp(f"c{late}"), UNOBSERVED)
     stop.set()
     for reader in readers:
         reader.join(timeout=5.0)
@@ -907,7 +909,8 @@ def test_attaching_over_callbacks_revises_the_menu_though_presence_held() -> Non
 
 
 def _lux(session: str) -> ClientIdentity:
-    return ClientIdentity(kind="mcp-session", name=session, repo="/w/lux")
+    """A session in its own checkout of ``lux``, so it is its own submenu."""
+    return ClientIdentity(kind="mcp-session", name=session, repo=f"/w/{session}/lux")
 
 
 class TestDepartureReportsWhoseNameMoved:

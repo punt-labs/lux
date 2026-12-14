@@ -19,7 +19,7 @@ renamed itself under the pointer would be worse than the gap a fallback
 leaves.
 
 Departure is told to the roster, never inferred by it, and only through a
-:class:`RosterRelease`. A release can renumber survivors, which changes the Clients
+:class:`RosterRelease`. A release can renumber survivors, which changes the Projects
 menu's labels, so it is presence and the presence writes' alone: the roster hands its
 :class:`RosterRelease` away exactly once (:meth:`ClientRoster.take_release`), the
 release is the only way to ask for the write (the roster does it, on state it

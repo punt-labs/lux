@@ -235,7 +235,7 @@ class TestTheLabelFollowsTheRevival:
     ) -> None:
         factory, marker, clock = _wired()
         factory.lifecycle.identify(_CONN, _agent(), UNOBSERVED)
-        factory.lifecycle.identify(_OTHER, _agent(), UNOBSERVED)
+        factory.lifecycle.identify(_OTHER, _agent("/w/other/lux"), UNOBSERVED)
         _show(factory, _CONN, "vox")
         survivor = _show(factory, _OTHER, "vox")
         factory.clients.named_sessions()  # lux, lux (2)

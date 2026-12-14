@@ -68,8 +68,8 @@ class TestNaming:
 
         assert named.name_of(ConnectionId("gone"), "client") == "client"
 
-    def test_two_clients_of_one_repository_are_numbered(self) -> None:
-        named = _over(("first", _session()), ("second", _session()))
+    def test_two_checkouts_of_one_directory_name_are_numbered(self) -> None:
+        named = _over(("first", _session("/a/lux")), ("second", _session("/b/lux")))
 
         assert named.name_of(ConnectionId("first"), "client") == "lux"
         assert named.name_of(ConnectionId("second"), "client") == "lux (2)"
@@ -131,20 +131,23 @@ class TestCommandingClients:
     def test_clients_come_in_connection_order(self) -> None:
         """The order that decides who is the plain ``lux`` decides this too."""
         named = _over(
-            ("early", _session("/Users/someone/lux", _beads())),
-            ("late", _session("/Users/someone/lux", _beads())),
+            ("early", _session("/a/lux", _beads())),
+            ("late", _session("/b/lux", _beads())),
         )
 
         assert [client.name for client in named.commanding()] == ["lux", "lux (2)"]
 
 
 def _applet_session(
-    pid: int, program: str, *commands: SessionCallback
+    pid: int,
+    program: str,
+    *commands: SessionCallback,
+    repo: str = "/Users/someone/lux",
 ) -> ClientSession:
     identity = ClientIdentity(
         kind="applet",
         name=format_name("lux", pid, program),
-        repo="/Users/someone/lux",
+        repo=repo,
     )
     session = ClientSession(0.0).with_identity(identity).attached(_SilentLeg())
     for command in commands:
@@ -185,13 +188,27 @@ class TestCommandingGroups:
         }
         assert member_labels == {"Beads", "Music"}
 
-    def test_two_applets_in_different_sessions_are_two_groups(self) -> None:
-        """DES-064's collision-numbering still fires between different sessions."""
+    def test_two_applets_in_different_sessions_of_one_checkout_are_one_group(
+        self,
+    ) -> None:
         beads = SessionCallback(id="beads", label="Beads")
 
         named = _over(
             ("a", _applet_session(0xAAAA, "lux-beads", beads)),
             ("b", _applet_session(0xBBBB, "lux-beads", beads)),
+        )
+
+        (group,) = named.commanding_groups()
+
+        assert (group.name, len(group.members)) == ("lux", 2)
+
+    def test_two_applets_in_different_checkouts_are_two_groups(self) -> None:
+        """DES-064's collision-numbering still fires between different checkouts."""
+        beads = SessionCallback(id="beads", label="Beads")
+
+        named = _over(
+            ("a", _applet_session(0xAAAA, "lux-beads", beads, repo="/a/lux")),
+            ("b", _applet_session(0xBBBB, "lux-beads", beads, repo="/b/lux")),
         )
 
         groups = list(named.commanding_groups())
@@ -245,7 +262,7 @@ class TestScopeLabel:
     """The name a client's windows carry: its roster name, never a fallback."""
 
     def test_an_identified_session_labels_its_windows_with_its_name(self) -> None:
-        named = _over(("first", _session()), ("second", _session()))
+        named = _over(("first", _session("/a/lux")), ("second", _session("/b/lux")))
 
         found = named.named(ConnectionId("second"), "client")
 

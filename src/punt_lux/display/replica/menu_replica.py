@@ -8,8 +8,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Self, final
 
 from punt_lux.display.menus import MenuModel, Submenu
-from punt_lux.display.menus.menu_click import MenuHandlers
 from punt_lux.display.menus.own_menus import OwnMenus as OwnMenus  # reexport
+from punt_lux.display.replica.hub_menu_decoder import HubMenuDecoder
 from punt_lux.display.replica.menu_surfaces import MenuSurfaces
 from punt_lux.display.replica.replicated_menus import ReplicatedMenus
 from punt_lux.wire.model.identity import HubId
@@ -73,7 +73,7 @@ class MenuReplica:
     def replace_callback_menus(
         self, payloads: Sequence[object], hub: HubId = _NO_HUB
     ) -> None:
-        """Take one Hub's ``Clients`` submenus."""
+        """Take one Hub's ``Projects`` submenus."""
         self._menus.replace_callback_menus(payloads, hub)
 
     def inventory_report(self, **_kwargs: object) -> dict[str, Any]:
@@ -91,14 +91,13 @@ class MenuReplica:
 
     def menu_model(self) -> MenuModel:
         """Compose the menu model for this frame with handlers scoped to their Hub."""
-        emit, raise_frame = self._emit_event, self._on_raise_frame
+        by_hub = self._menus.menus_by_hub()
+        decoder = HubMenuDecoder(self._emit_event, self._on_raise_frame)
         return MenuModel(
             [
                 self._own.lux_section(),
-                *(
-                    Submenu.from_wire(m, MenuHandlers(emit, raise_frame, hub))
-                    for hub, m in self._menus.hub_scoped_menus_by_hub()
-                ),
+                *Submenu.joined(decoder.projects(by_hub.projects)),
+                *decoder.agent(by_hub.agent),
                 *self._own.chrome_sections(),
             ]
         )

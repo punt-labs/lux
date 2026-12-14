@@ -10,9 +10,9 @@ import pytest
 from punt_lux.wire.model.hub_id import HubId
 
 
-def test_current_reports_this_process_fqdn_and_pid() -> None:
+def test_current_reports_this_machine_name_and_process_pid() -> None:
     hub_id = HubId.current()
-    assert hub_id.hostname == socket.getfqdn()
+    assert hub_id.hostname in {socket.getfqdn().lower(), socket.gethostname().lower()}
     assert hub_id.pid == os.getpid()
 
 
@@ -82,3 +82,13 @@ class TestHostnameCanonicalization:
         # rejection exists to close instead of trading for.
         with pytest.raises(ValueError, match="must be ASCII"):
             HubId("faß.example", 1)
+
+
+@pytest.mark.parametrize("reverse_name", ["1.0.0.127.in-addr.arpa", "127.0.0.1", ""])
+def test_a_loopback_reverse_name_falls_back_to_the_machine_name(
+    monkeypatch: pytest.MonkeyPatch, reverse_name: str
+) -> None:
+    monkeypatch.setattr(socket, "getfqdn", lambda *_args: reverse_name)
+    monkeypatch.setattr(socket, "gethostname", lambda: "okinos")
+
+    assert HubId.current().hostname == "okinos"

@@ -1,15 +1,16 @@
-"""ClientSubmenu — one client's place in the Clients menu.
+"""ClientSubmenu — one project's place in the Projects menu.
 
 A submenu is one group's name over its members' callbacks, plus one entry for
-each member that registered none, which the Hub answers itself.
+each member that registered none, which the Hub answers itself. Two entries that
+would read the same are numbered, ``Beads`` and ``Beads (2)`` (DES-103).
 """
 
 from __future__ import annotations
 
 from itertools import chain
-from operator import attrgetter
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.hub.item_labels import ItemLabels
 from punt_lux.hub.member_entries import MemberEntries
 from punt_lux.wire.model.menu_models import Menu
 
@@ -44,6 +45,6 @@ class ClientSubmenu:
         return Menu(label=self._label, items=self._ordered())
 
     def _ordered(self) -> list[MenuEntry]:
-        """Return the menu contributions grouped by label."""
+        """Return the menu contributions in label order, same labels numbered."""
         actions = chain.from_iterable(MemberEntries(m).actions() for m in self._members)
-        return sorted(actions, key=attrgetter("label"))
+        return list(ItemLabels.numbered(actions))

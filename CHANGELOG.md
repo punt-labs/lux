@@ -10,6 +10,14 @@
 
 ### Changed
 
+- The **Clients** menu is now **Projects**, grouped by repository checkout. Every
+  session in one checkout on one machine shares one submenu; entries that read
+  the same are numbered (`Beads`, `Beads (2)`). Two checkouts with the same
+  directory name, or one path on two machines, stay separate (`lux`,
+  `lux (2)`). `menu_ls` reports the path `["Projects", "lux"]`; there is no
+  `Clients` alias (DES-103).
+- With more than one Hub connected, the Display draws one **Projects** menu
+  instead of one per Hub.
 - The six display-reading MCP tools are one tool, `display_info(part=...)`.
   `part` is `meta` (default), `window`, `theme`, `state`, `link` or `mode`.
   `display_window_get`, `display_theme_get`, `display_state_get`,

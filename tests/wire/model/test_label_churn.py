@@ -62,7 +62,8 @@ class _Clock:
 
 
 def _repo(name: str) -> ClientIdentity:
-    return ClientIdentity(kind="mcp-session", name=name, repo="/w/lux")
+    """A session in its own checkout of ``lux``, so it is its own submenu."""
+    return ClientIdentity(kind="mcp-session", name=name, repo=f"/w/{name}/lux")
 
 
 def _wired() -> tuple[HubStoreFactory, _Marker, _Clock]:

@@ -75,7 +75,7 @@ def _menus(*sessions: tuple[str, ClientSession], roster: ClientRoster | None = N
 
 def _clients_menu(menus: list[Menu]) -> Menu:
     """Return the one ``Clients`` menu, failing loudly when there is not one."""
-    assert [menu.label for menu in menus] == ["Clients"]
+    assert [menu.label for menu in menus] == ["Projects"]
     return menus[0]
 
 
@@ -208,7 +208,7 @@ class TestEveryKindIsAClient:
             ),
         )
 
-        assert [menu.label for menu in menus] == ["Clients"]
+        assert [menu.label for menu in menus] == ["Projects"]
         assert _labels_under(_clients_menu(menus)) == ["lux", "voxd"]
 
 
@@ -260,7 +260,7 @@ class TestWhatANameIs:
     def test_two_clients_on_one_repository_are_numbered(self) -> None:
         menus = _menus(
             ("first", _session("claude", "/w/lux", _beads())),
-            ("second", _session("lux · lux · #4b97 · lux-beads", "/w/lux", _beads())),
+            ("second", _session("lux · lux · #4b97 · lux-beads", "/x/lux", _beads())),
         )
 
         assert _labels_under(_clients_menu(menus)) == ["lux", "lux (2)"]
@@ -275,7 +275,7 @@ class TestWhatANameIs:
         """
         roster = ClientRoster()
         first = ("first", _session("claude", "/w/lux", _beads()))
-        second = ("second", _session("claude", "/w/lux", _beads()))
+        second = ("second", _session("claude", "/x/lux", _beads()))
         assert _labels_under(_clients_menu(_menus(first, second, roster=roster))) == [
             "lux",
             "lux (2)",
@@ -289,7 +289,7 @@ class TestWhatANameIs:
         """A number is for telling two clients apart; alone, there is nobody to tell."""
         roster = ClientRoster()
         first = ("first", _session("claude", "/w/lux", _beads()))
-        second = ("second", _session("claude", "/w/lux", _beads()))
+        second = ("second", _session("claude", "/x/lux", _beads()))
         _menus(first, second, roster=roster)
 
         release_of(roster).release([ConnectionId("first")])
@@ -306,7 +306,7 @@ class TestWhatANameIs:
         """
         roster = ClientRoster()
         first = ("first", _session("claude", "/w/lux", _beads()))
-        second = ("second", _session("claude", "/w/lux", _beads()))
+        second = ("second", _session("claude", "/x/lux", _beads()))
         _menus(first, second, roster=roster)
         assert roster.held()[ConnectionId("second")] == "lux (2)"
 
@@ -323,7 +323,7 @@ class TestWhatANameIs:
     def test_the_name_the_departed_client_held_is_free_for_the_next(self) -> None:
         roster = ClientRoster()
         first = ("first", _session("claude", "/w/lux", _beads()))
-        second = ("second", _session("claude", "/w/lux", _beads()))
+        second = ("second", _session("claude", "/x/lux", _beads()))
         _menus(first, second, roster=roster)
 
         # The first goes — the registry says so as it removes the session — and a
@@ -385,7 +385,7 @@ class TestTheDetailsEntry:
     ) -> None:
         menus = _menus(
             ("a", _session("claude", "/w/lux")),
-            ("b", _session("claude", "/w/lux")),
+            ("b", _session("claude", "/x/lux")),
         )
 
         assert _labels_under(_clients_menu(menus)) == ["lux", "lux (2)"]
@@ -532,8 +532,7 @@ class TestAppletGrouping:
         assert by_label["Beads"].id == CallbackInvocation(beads_conn, "beads").menu_id
         assert by_label["Music"].id == CallbackInvocation(vox_conn, "music").menu_id
 
-    def test_two_different_sessions_are_still_two_submenus(self) -> None:
-        """DES-064's collision-numbering stays for its designed case."""
+    def test_two_sessions_in_one_checkout_are_one_submenu(self) -> None:
         beads = SessionCallback(id="b", label="B")
 
         menus = _menus(
@@ -541,7 +540,8 @@ class TestAppletGrouping:
             ("b", _applet_session(0xBBBB, "lux-beads", beads)),
         )
 
-        assert _labels_under(_clients_menu(menus)) == ["lux", "lux (2)"]
+        assert _labels_under(_clients_menu(menus)) == ["lux"]
+        assert _labels_under(_submenu(menus, "lux")) == ["B", "B (2)"]
 
 
 class TestTheReplica:
@@ -564,7 +564,7 @@ class TestTheReplica:
 
         assert wire == [
             {
-                "label": "Clients",
+                "label": "Projects",
                 "items": [
                     {
                         "label": "lux",
@@ -589,7 +589,7 @@ class TestTheReplica:
             conn, leg = ConnectionId(name), _SilentLeg()
             factory.lifecycle.attach(
                 conn,
-                ClientIdentity(kind="mcp-session", name=name, repo="/w/lux"),
+                ClientIdentity(kind="mcp-session", name=name, repo=f"/{name}/lux"),
                 leg,
                 UNOBSERVED,
             )
@@ -620,7 +620,7 @@ class TestTheReplica:
         factory.lifecycle.identify(
             ghost,
             ClientIdentity(
-                kind="applet", name="lux · lux · #4b97 · lux-beads", repo="/w/lux"
+                kind="applet", name="lux · lux · #4b97 · lux-beads", repo="/old/lux"
             ),
             UNOBSERVED,
         )
@@ -671,5 +671,5 @@ class TestTheReplicasMenuRead:
 
         menus = replica.callback_menus()
 
-        assert [menu.label for menu in menus] == ["Clients"]
+        assert [menu.label for menu in menus] == ["Projects"]
         assert replica.callback_menu_wire() == [menu.to_wire() for menu in menus]

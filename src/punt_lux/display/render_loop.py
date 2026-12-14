@@ -339,7 +339,7 @@ class RenderLoop:
         """Record the peer identity, preempt stale Hubs, and register title labels."""
         fd = sock.fileno()
         self._hub_reconciliation.handle_connect(sock, msg)
-        hub = self._socket_listener.hub_id_of(fd)
+        hub = self._socket_listener.peer_hub_id_of(fd)
         self._addressing.note_connection(hub, str(fd)) if hub is not None else None
 
     def _handle_hub_manifest(

@@ -247,7 +247,7 @@ class WireMenu:
         """Return the entry *item* describes: a nested menu, an action, or a rule.
 
         An entry carrying its own ``items`` is a menu (how the Hub nests a
-        client under ``Clients``); one carrying an id is an action; else it
+        client under ``Projects``); one carrying an id is an action; else it
         must be the separator.
         """
         entry = field.mapping(item)

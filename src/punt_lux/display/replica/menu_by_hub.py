@@ -2,7 +2,7 @@
 
 Split from :mod:`punt_lux.display.replica.replicated_menus` (PY-IC-6): flattening
 a ``HubScopedStore[tuple[WireMenu, ...]]`` into ``(hub, menu)`` pairs is the one
-routing primitive both the agent-defined bar and the ``Clients`` menu need
+routing primitive both the agent-defined bar and the ``Projects`` menu need
 identically, so it is written once here rather than duplicated per bar.
 """
 

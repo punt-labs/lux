@@ -31,8 +31,9 @@ def _identity(name: str, repo: str | None = None) -> ClientIdentity:
     return ClientIdentity(kind="mcp-session", name=name, repo=repo)
 
 
-def _lux() -> ClientIdentity:
-    return _identity("claude", "/Users/someone/lux")
+def _lux(checkout: str) -> ClientIdentity:
+    """A session in its own checkout of ``lux``, so it earns its own submenu."""
+    return _identity("claude", f"/Users/someone/{checkout}/lux")
 
 
 _LUX_REPO = "/Users/someone/lux"
@@ -48,7 +49,7 @@ class TestNaming:
     """What one client is called, before any collision."""
 
     def test_a_client_is_named_for_its_repository(self) -> None:
-        names = ClientRoster().names_for({ConnectionId("a"): _lux()})
+        names = ClientRoster().names_for({ConnectionId("a"): _lux("a")})
 
         assert names == {ConnectionId("a"): "lux"}
 
@@ -66,7 +67,7 @@ class TestCollisions:
 
     def test_the_second_client_of_a_name_is_numbered(self) -> None:
         names = ClientRoster().names_for(
-            {ConnectionId("a"): _lux(), ConnectionId("b"): _lux()}
+            {ConnectionId("a"): _lux("a"), ConnectionId("b"): _lux("b")}
         )
 
         assert list(names.values()) == ["lux", "lux (2)"]
@@ -74,9 +75,9 @@ class TestCollisions:
     def test_a_third_takes_the_next_number(self) -> None:
         names = ClientRoster().names_for(
             {
-                ConnectionId("a"): _lux(),
-                ConnectionId("b"): _lux(),
-                ConnectionId("c"): _lux(),
+                ConnectionId("a"): _lux("a"),
+                ConnectionId("b"): _lux("b"),
+                ConnectionId("c"): _lux("c"),
             }
         )
 
@@ -87,14 +88,14 @@ class TestCollisions:
         roster = ClientRoster()
 
         names = roster.names_for(
-            {ConnectionId("early"): _lux(), ConnectionId("late"): _lux()}
+            {ConnectionId("early"): _lux("early"), ConnectionId("late"): _lux("late")}
         )
 
         assert names[ConnectionId("early")] == "lux"
 
     def test_clients_of_different_names_are_never_numbered(self) -> None:
         names = ClientRoster().names_for(
-            {ConnectionId("a"): _lux(), ConnectionId("b"): _identity("voxd")}
+            {ConnectionId("a"): _lux("a"), ConnectionId("b"): _identity("voxd")}
         )
 
         assert sorted(names.values()) == ["lux", "voxd"]
@@ -114,7 +115,7 @@ class TestStabilityWhileClientsAreTogether:
 
     def test_a_name_survives_repeated_reads(self) -> None:
         roster = ClientRoster()
-        live = {ConnectionId("a"): _lux(), ConnectionId("b"): _lux()}
+        live = {ConnectionId("a"): _lux("a"), ConnectionId("b"): _lux("b")}
 
         first = roster.names_for(live)
         second = roster.names_for(live)
@@ -123,13 +124,13 @@ class TestStabilityWhileClientsAreTogether:
 
     def test_an_arrival_leaves_the_clients_already_here_alone(self) -> None:
         roster = ClientRoster()
-        roster.names_for({ConnectionId("a"): _lux(), ConnectionId("b"): _lux()})
+        roster.names_for({ConnectionId("a"): _lux("a"), ConnectionId("b"): _lux("b")})
 
         names = roster.names_for(
             {
-                ConnectionId("a"): _lux(),
-                ConnectionId("b"): _lux(),
-                ConnectionId("c"): _lux(),
+                ConnectionId("a"): _lux("a"),
+                ConnectionId("b"): _lux("b"),
+                ConnectionId("c"): _lux("c"),
             }
         )
 
@@ -142,8 +143,8 @@ class TestStabilityWhileClientsAreTogether:
         roster = ClientRoster()
         roster.names_for(
             {
-                ConnectionId("a"): _lux(),
-                ConnectionId("b"): _lux(),
+                ConnectionId("a"): _lux("a"),
+                ConnectionId("b"): _lux("b"),
                 ConnectionId("other"): _identity("voxd"),
             }
         )
@@ -156,10 +157,10 @@ class TestStabilityWhileClientsAreTogether:
     def test_a_client_that_reconnects_as_a_new_connection_is_named_afresh(self) -> None:
         """The name follows the connection, which is what its lifetime is."""
         roster = ClientRoster()
-        roster.names_for({ConnectionId("old"): _lux()})
+        roster.names_for({ConnectionId("old"): _lux("old")})
 
         release_of(roster).release([ConnectionId("old")])
-        names = roster.names_for({ConnectionId("new"): _lux()})
+        names = roster.names_for({ConnectionId("new"): _lux("new")})
 
         assert names == {ConnectionId("new"): "lux"}
 
@@ -175,7 +176,7 @@ class TestFallingBackToAFreedBase:
         no menu entry — and it wore that number for its whole connection.
         """
         roster = ClientRoster()
-        roster.names_for({ConnectionId("a"): _lux(), ConnectionId("b"): _lux()})
+        roster.names_for({ConnectionId("a"): _lux("a"), ConnectionId("b"): _lux("b")})
 
         release_of(roster).release([ConnectionId("a")])
 
@@ -183,19 +184,21 @@ class TestFallingBackToAFreedBase:
 
     def test_the_freed_name_is_what_the_next_read_reports(self) -> None:
         roster = ClientRoster()
-        roster.names_for({ConnectionId("a"): _lux(), ConnectionId("b"): _lux()})
+        roster.names_for({ConnectionId("a"): _lux("a"), ConnectionId("b"): _lux("b")})
 
         release_of(roster).release([ConnectionId("a")])
-        names = roster.names_for({ConnectionId("b"): _lux()})
+        names = roster.names_for({ConnectionId("b"): _lux("b")})
 
         assert names == {ConnectionId("b"): "lux"}
 
     def test_a_newcomer_is_numbered_behind_the_client_that_fell_back(self) -> None:
         roster = ClientRoster()
-        roster.names_for({ConnectionId("a"): _lux(), ConnectionId("b"): _lux()})
+        roster.names_for({ConnectionId("a"): _lux("a"), ConnectionId("b"): _lux("b")})
 
         release_of(roster).release([ConnectionId("a")])
-        names = roster.names_for({ConnectionId("b"): _lux(), ConnectionId("c"): _lux()})
+        names = roster.names_for(
+            {ConnectionId("b"): _lux("b"), ConnectionId("c"): _lux("c")}
+        )
 
         assert names[ConnectionId("b")] == "lux"
         assert names[ConnectionId("c")] == "lux (2)"
@@ -212,9 +215,9 @@ class TestFallingBackToAFreedBase:
         roster = ClientRoster()
         roster.names_for(
             {
-                ConnectionId("a"): _lux(),
-                ConnectionId("b"): _lux(),
-                ConnectionId("c"): _lux(),
+                ConnectionId("a"): _lux("a"),
+                ConnectionId("b"): _lux("b"),
+                ConnectionId("c"): _lux("c"),
             }
         )
 
@@ -227,9 +230,9 @@ class TestFallingBackToAFreedBase:
         roster = ClientRoster()
         roster.names_for(
             {
-                ConnectionId("a"): _lux(),
-                ConnectionId("b"): _lux(),
-                ConnectionId("c"): _lux(),
+                ConnectionId("a"): _lux("a"),
+                ConnectionId("b"): _lux("b"),
+                ConnectionId("c"): _lux("c"),
             }
         )
 
@@ -248,12 +251,18 @@ class TestFallingBackToAFreedBase:
         """
         roster = ClientRoster()
         first, old = ConnectionId("first"), ConnectionId("old")
-        roster.names_for({first: _lux(), ConnectionId("second"): _lux(), old: _lux()})
+        roster.names_for(
+            {
+                first: _lux("first"),
+                ConnectionId("second"): _lux("second"),
+                old: _lux("old"),
+            }
+        )
 
         release_of(roster).release(
             [ConnectionId("second")]
         )  # frees "lux (2)", not the base
-        roster.names_for({first: _lux(), ConnectionId("recent"): _lux()})
+        roster.names_for({first: _lux("first"), ConnectionId("recent"): _lux("recent")})
         release_of(roster).release([first])  # frees the base itself
 
         assert roster.held()[ConnectionId("old")] == "lux"
@@ -264,9 +273,9 @@ class TestFallingBackToAFreedBase:
         roster = ClientRoster()
         roster.names_for(
             {
-                ConnectionId("a"): _lux(),
-                ConnectionId("b"): _lux(),
-                ConnectionId("c"): _lux(),
+                ConnectionId("a"): _lux("a"),
+                ConnectionId("b"): _lux("b"),
+                ConnectionId("c"): _lux("c"),
             }
         )
 
@@ -278,8 +287,8 @@ class TestFallingBackToAFreedBase:
         roster = ClientRoster()
         roster.names_for(
             {
-                ConnectionId("a"): _lux(),
-                ConnectionId("b"): _lux(),
+                ConnectionId("a"): _lux("a"),
+                ConnectionId("b"): _lux("b"),
                 ConnectionId("vox"): _identity("voxd"),
             }
         )
@@ -291,7 +300,7 @@ class TestFallingBackToAFreedBase:
     def test_a_client_the_roster_never_named_frees_nothing(self) -> None:
         """A session swept before it identified took no name, so nothing moves."""
         roster = ClientRoster()
-        roster.names_for({ConnectionId("a"): _lux(), ConnectionId("b"): _lux()})
+        roster.names_for({ConnectionId("a"): _lux("a"), ConnectionId("b"): _lux("b")})
 
         release_of(roster).release([ConnectionId("anonymous")])
 
@@ -311,8 +320,8 @@ class TestWhoMayTakeANameAway:
         """
         roster = ClientRoster()
         first, second = ConnectionId("first"), ConnectionId("second")
-        stale = {first: _lux()}
-        roster.names_for({first: _lux(), second: _lux()})
+        stale = {first: _lux("first")}
+        roster.names_for({first: _lux("first"), second: _lux("second")})
 
         roster.names_for(stale)
 
@@ -320,7 +329,7 @@ class TestWhoMayTakeANameAway:
 
     def test_a_read_that_omits_every_named_client_releases_nothing(self) -> None:
         roster = ClientRoster()
-        roster.names_for({ConnectionId("a"): _lux()})
+        roster.names_for({ConnectionId("a"): _lux("a")})
 
         roster.names_for({})
 
@@ -329,7 +338,7 @@ class TestWhoMayTakeANameAway:
     def test_a_name_released_twice_is_no_error(self) -> None:
         """A session may be discarded after the sweep already took it."""
         roster = ClientRoster()
-        roster.names_for({ConnectionId("a"): _lux()})
+        roster.names_for({ConnectionId("a"): _lux("a")})
 
         release_of(roster).release([ConnectionId("a")])
         release_of(roster).release([ConnectionId("a")])
@@ -350,13 +359,13 @@ class TestWhatIsHeld:
 
     def test_held_reports_the_last_assignment(self) -> None:
         roster = ClientRoster()
-        roster.names_for({ConnectionId("a"): _lux()})
+        roster.names_for({ConnectionId("a"): _lux("a")})
 
         assert roster.held() == {ConnectionId("a"): "lux"}
 
     def test_held_is_a_copy_a_caller_cannot_write_through(self) -> None:
         roster = ClientRoster()
-        roster.names_for({ConnectionId("a"): _lux()})
+        roster.names_for({ConnectionId("a"): _lux("a")})
 
         roster.held()[ConnectionId("a")] = "something else"
 
@@ -395,7 +404,9 @@ class TestAppletGrouping:
         names = roster.names_for(
             {
                 ConnectionId("a"): _applet(111, "lux-beads"),
-                ConnectionId("b"): _applet(222, "lux-beads"),
+                ConnectionId("b"): _applet(
+                    222, "lux-beads", repo="/Users/someone/b/lux"
+                ),
             }
         )
 
@@ -409,7 +420,9 @@ class TestAppletGrouping:
             {
                 ConnectionId("a-beads"): _applet(0xAAAA, "lux-beads"),
                 ConnectionId("a-vox"): _applet(0xAAAA, "vox-panel"),
-                ConnectionId("b-beads"): _applet(0xBBBB, "lux-beads"),
+                ConnectionId("b-beads"): _applet(
+                    0xBBBB, "lux-beads", repo="/Users/someone/b/lux"
+                ),
             }
         )
 
@@ -439,7 +452,9 @@ class TestAppletGrouping:
             {
                 ConnectionId("a-beads"): _applet(0xAAAA, "lux-beads"),
                 ConnectionId("a-vox"): _applet(0xAAAA, "vox-panel"),
-                ConnectionId("b-beads"): _applet(0xBBBB, "lux-beads"),
+                ConnectionId("b-beads"): _applet(
+                    0xBBBB, "lux-beads", repo="/Users/someone/b/lux"
+                ),
             }
         )
 
@@ -454,7 +469,7 @@ class TestAppletGrouping:
         names = roster.names_for(
             {
                 ConnectionId("applet"): _applet(12345, "lux-beads"),
-                ConnectionId("mcp"): _lux(),
+                ConnectionId("mcp"): _lux("mcp"),
             }
         )
 
@@ -466,7 +481,7 @@ class TestReleaseReportsWhoseNameMoved:
 
     def test_the_survivor_that_inherits_the_base_name_is_reported(self) -> None:
         roster = ClientRoster()
-        roster.names_for({ConnectionId("a"): _lux(), ConnectionId("b"): _lux()})
+        roster.names_for({ConnectionId("a"): _lux("a"), ConnectionId("b"): _lux("b")})
 
         moved = release_of(roster).release((ConnectionId("a"),))
 
@@ -475,13 +490,13 @@ class TestReleaseReportsWhoseNameMoved:
 
     def test_a_release_that_moves_no_name_reports_nobody(self) -> None:
         roster = ClientRoster()
-        roster.names_for({ConnectionId("a"): _lux(), ConnectionId("b"): _lux()})
+        roster.names_for({ConnectionId("a"): _lux("a"), ConnectionId("b"): _lux("b")})
 
         assert release_of(roster).release((ConnectionId("b"),)) == frozenset()
 
     def test_a_departed_connection_is_never_among_the_moved(self) -> None:
         roster = ClientRoster()
-        roster.names_for({ConnectionId("a"): _lux(), ConnectionId("b"): _lux()})
+        roster.names_for({ConnectionId("a"): _lux("a"), ConnectionId("b"): _lux("b")})
 
         moved = release_of(roster).release((ConnectionId("a"), ConnectionId("b")))
 
@@ -496,9 +511,9 @@ class TestReleaseReportsWhoseNameMoved:
         roster = ClientRoster()
         roster.names_for(
             {
-                ConnectionId("a"): _lux(),
-                ConnectionId("b"): _lux(),
-                ConnectionId("c"): _lux(),
+                ConnectionId("a"): _lux("a"),
+                ConnectionId("b"): _lux("b"),
+                ConnectionId("c"): _lux("c"),
             }
         )
 
@@ -521,7 +536,7 @@ class TestTheReleaseIsGivenAwayOnce:
     def test_the_release_it_gives_drops_what_the_roster_named(self) -> None:
         roster = ClientRoster()
         first, second = ConnectionId("first"), ConnectionId("second")
-        roster.names_for({first: _lux(), second: _lux()})
+        roster.names_for({first: _lux("first"), second: _lux("second")})
 
         moved = roster.take_release().release([first])
 

@@ -11,12 +11,13 @@ from typing import TYPE_CHECKING, Any, Self, final
 
 from punt_lux.display.menus.inventory import MenuInventory
 from punt_lux.display.menus.wire import WireMenu
+from punt_lux.display.replica.hub_menus import HubMenus
 from punt_lux.display.replica.menu_by_hub import MenuByHub
 from punt_lux.display.replica.menu_stats import MenuStats
 from punt_lux.wire.model.identity import HubId, HubScopedKey, HubScopedStore
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Sequence
 
 __all__ = ["ReplicatedMenus"]
 
@@ -31,7 +32,7 @@ _NO_HUB = HubId.stub()
 
 @final
 class ReplicatedMenus:
-    """Own the agent-defined and Clients menu bars, both Hub-scoped."""
+    """Own the agent-defined and Projects menu bars, both Hub-scoped."""
 
     _agent_menus: HubScopedStore[tuple[WireMenu, ...]]
     _callback_menus: HubScopedStore[tuple[WireMenu, ...]]
@@ -57,13 +58,13 @@ class ReplicatedMenus:
 
     @property
     def callback_menus(self) -> tuple[WireMenu, ...]:
-        """Every live Hub's ``Clients`` menu, concatenated (not replaced)."""
+        """Every live Hub's ``Projects`` menu, concatenated (not replaced)."""
         return tuple(chain.from_iterable(self._callback_menus.values()))
 
     def replace_callback_menus(
         self, payloads: Sequence[object], hub: HubId = _NO_HUB
     ) -> None:
-        """Take one Hub's ``Clients`` submenus; ``hub`` defaults to a stub."""
+        """Take one Hub's ``Projects`` submenus; ``hub`` defaults to a stub."""
         menus = WireMenu.accepted(payloads, origin="callback_menus")
         self._callback_menus.put(HubScopedKey(hub, _CALLBACK_MENUS_LOCAL), menus)
 
@@ -73,10 +74,12 @@ class ReplicatedMenus:
             [("agent", self.agent_menus), ("session", self.callback_menus)]
         ).to_report()
 
-    def hub_scoped_menus_by_hub(self) -> Iterator[tuple[HubId, WireMenu]]:
-        """Yield each Hub's callback and agent menus with its routing identity."""
-        yield from MenuByHub.pairs(self._callback_menus)
-        yield from MenuByHub.pairs(self._agent_menus)
+    def menus_by_hub(self) -> HubMenus:
+        """Return each bar's menus paired with the Hub that sent them."""
+        return HubMenus(
+            list(MenuByHub.pairs(self._callback_menus)),
+            list(MenuByHub.pairs(self._agent_menus)),
+        )
 
     def forget_hub(self, hub: HubId) -> None:
         """Retire a departed Hub's agent and callback menus -- no stale entry."""

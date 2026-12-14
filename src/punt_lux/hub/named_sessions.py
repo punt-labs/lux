@@ -9,13 +9,17 @@ details frame come to disagree about which client is ``lux (2)``.
 Only identified sessions are named: an anonymous session contributes nothing to
 the bar and takes no place in the numbering.
 
-Two sessions the roster gave the same name belong to one submenu (the DES-067
-grouping); :meth:`~NamedSessions.commanding_groups` yields them together.
+Sessions in one checkout (or applet siblings of one session) belong to one
+submenu (DES-067, DES-103); :meth:`~NamedSessions.commanding_groups` yields them
+together, each session still holding its own roster name.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
+
+from punt_lux.hub.project_key import ProjectKey
+from punt_lux.kernel.local_host import LocalHost
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
@@ -65,6 +69,31 @@ class NamedSession:
         """
         # None = the session declared no identity, hence no scope to label.
         return None if self._session.identity is None else self._name
+
+    @property
+    def host(self) -> str:
+        """The machine this client runs on, loopback resolved to this machine's name.
+
+        An anonymous session declared none, so it is read as this machine.
+        """
+        identity = self._session.identity
+        return (
+            LocalHost.name() if identity is None else LocalHost.canonical(identity.host)
+        )
+
+    @property
+    def project(self) -> str:
+        """What this client is called before any number tells it from another."""
+        identity = self._session.identity
+        return self._name if identity is None else identity.menu_label
+
+    @property
+    def project_key(self) -> ProjectKey:
+        """The submenu this client's commands go under, apart from its name."""
+        identity = self._session.identity
+        if identity is None:
+            return ProjectKey(("anonymous", str(self._connection_id)))
+        return ProjectKey.of(self._connection_id, identity)
 
     @property
     def program(self) -> str:
@@ -152,16 +181,17 @@ class NamedSessions:
         two applets under one Claude Code session render as one submenu with
         the callbacks of both. A non-applet is a one-member group.
         """
-        groups: dict[str, list[NamedSession]] = {}
+        groups: dict[ProjectKey, list[NamedSession]] = {}
         for named in self.commanding():
-            groups.setdefault(named.name, []).append(named)
-        for name, members in groups.items():
-            yield NamedGroup(name, tuple(members))
+            groups.setdefault(named.project_key, []).append(named)
+        for members in groups.values():
+            # The senior member's roster name is unique among groups.
+            yield NamedGroup(members[0].name, tuple(members))
 
 
 @final
 class NamedGroup:
-    """One submenu's members: everyone the roster called by the same name."""
+    """One submenu's members: everyone whose commands share one project key."""
 
     _name: str
     _members: tuple[NamedSession, ...]
@@ -182,3 +212,13 @@ class NamedGroup:
     def members(self) -> tuple[NamedSession, ...]:
         """Every named session in this submenu, in the order they registered."""
         return self._members
+
+    @property
+    def host(self) -> str:
+        """The machine this submenu's first member runs on."""
+        return self._members[0].host
+
+    @property
+    def project(self) -> str:
+        """The submenu's name before any number, which its first member gives."""
+        return self._members[0].project

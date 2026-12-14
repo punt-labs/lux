@@ -474,3 +474,112 @@ class TestMenuClickRoutesToItsOwningHub:
         socket_listener.sender.send_to_client.assert_called_once_with(
             a_sock, event_for_a
         )
+
+
+class TestOneProjectsMenuAcrossHubs:
+    """Every Hub sends its own Projects menu; the bar shows one top-level entry."""
+
+    def test_two_hubs_projects_menus_are_one_top_level_menu(self) -> None:
+        manager = _manager()
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects", [wire_menu("lux", [{"label": "Beads", "id": "a\x1fb"}])]
+                )
+            ],
+            hub=HubId("host-a", 1),
+        )
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects", [wire_menu("vox", [{"label": "Music", "id": "b\x1fm"}])]
+                )
+            ],
+            hub=HubId("host-b", 2),
+        )
+
+        sections = [s.label for s in manager.menu_model().sections]
+
+        assert sections.count("Projects") == 1
+
+    def test_the_merged_menu_keeps_both_hubs_submenus(self) -> None:
+        manager = _manager()
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects", [wire_menu("lux", [{"label": "Beads", "id": "a\x1fb"}])]
+                )
+            ],
+            hub=HubId("host-a", 1),
+        )
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects", [wire_menu("vox", [{"label": "Music", "id": "b\x1fm"}])]
+                )
+            ],
+            hub=HubId("host-b", 2),
+        )
+        imgui = FakeImGui(("Beads", "Music"))
+
+        manager.render_bar(imgui)
+
+        assert imgui.labels_under("Projects") == ("host-a :: lux", "host-b :: vox")
+
+    def test_a_restarted_hub_leaves_one_projects_menu(self) -> None:
+        manager = _manager()
+        old, new = HubId("host-a", 1), HubId("host-a", 2)
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects", [wire_menu("lux", [{"label": "B", "id": "a\x1fb"}])]
+                )
+            ],
+            hub=old,
+        )
+        manager.forget_hub(old)
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects", [wire_menu("lux", [{"label": "B", "id": "a\x1fb"}])]
+                )
+            ],
+            hub=new,
+        )
+
+        sections = [s.label for s in manager.menu_model().sections]
+
+        assert sections.count("Projects") == 1
+
+    def test_one_hub_labels_its_submenus_without_a_host(self) -> None:
+        manager = _manager()
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects", [wire_menu("lux", [{"label": "B", "id": "a\x1fb"}])]
+                )
+            ],
+            hub=HubId("okinos", 1),
+        )
+        imgui = FakeImGui(("B",))
+
+        manager.render_bar(imgui)
+
+        assert imgui.labels_under("Projects") == ("lux",)
+
+    def test_two_hubs_with_one_repository_each_label_it_by_machine(self) -> None:
+        manager = _manager()
+        for host, pid in (("okinos", 1), ("pembroke", 2)):
+            manager.replace_callback_menus(
+                [
+                    wire_menu(
+                        "Projects", [wire_menu("lux", [{"label": "B", "id": "a\x1fb"}])]
+                    )
+                ],
+                hub=HubId(host, pid),
+            )
+        imgui = FakeImGui(("B",))
+
+        manager.render_bar(imgui)
+
+        assert imgui.labels_under("Projects") == ("okinos :: lux", "pembroke :: lux")

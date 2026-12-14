@@ -46,7 +46,7 @@ _BAR: dict[str, Any] = {
     "items": [{"label": "Open", "id": "file.open"}, {"label": "---"}],
 }
 _CLIENTS: dict[str, Any] = {
-    "label": "Clients",
+    "label": "Projects",
     "items": [{"label": "lux", "items": [{"label": "Beads", "id": "c1\x1fbeads"}]}],
 }
 # The payload that used to take the whole bar, and the whole query, with it.
@@ -106,14 +106,14 @@ class TestWhatIsAccepted:
 
     def test_an_action_may_carry_the_frame_it_owns(self) -> None:
         item = {"label": "Beads", "id": "beads", "frame_id": "beads-lux"}
-        action = _checked({"label": "Clients", "items": [item]}).entries[0]
+        action = _checked({"label": "Projects", "items": [item]}).entries[0]
 
         assert isinstance(action, WireAction)
         assert action.frame_id == "beads-lux"
 
     def test_an_action_with_no_frame_owns_none(self) -> None:
         item = {"label": "Details", "id": "d"}
-        action = _checked({"label": "Clients", "items": [item]}).entries[0]
+        action = _checked({"label": "Projects", "items": [item]}).entries[0]
 
         assert isinstance(action, WireAction)
         assert action.frame_id is None
@@ -181,7 +181,7 @@ class TestWhatIsRefused:
 
     def test_a_malformed_entry_deep_in_a_nest_names_its_place(self) -> None:
         nested = {
-            "label": "Clients",
+            "label": "Projects",
             "items": [{"label": "lux", "items": [{"label": "Beads", "id": 7}]}],
         }
 
@@ -195,7 +195,7 @@ class TestAcceptingWhatArrives:
     def test_every_well_formed_menu_is_kept_in_order(self) -> None:
         held = WireMenu.accepted([_BAR, _CLIENTS], origin="agent_menus")
 
-        assert [menu.label for menu in held] == ["File", "Clients"]
+        assert [menu.label for menu in held] == ["File", "Projects"]
 
     def test_a_malformed_menu_costs_itself_and_nothing_else(self) -> None:
         held = WireMenu.accepted([_ITEMS_NOT_A_LIST, _BAR], origin="callback_menus")
@@ -230,7 +230,7 @@ class TestWalkingTheLines:
         lines = list(_checked(_CLIENTS).lines())
 
         assert [(path, line.item_id) for path, line in lines] == [
-            (("Clients", "lux"), "c1\x1fbeads")
+            (("Projects", "lux"), "c1\x1fbeads")
         ]
 
     def test_a_menu_with_no_entries_walks_to_nothing(self) -> None:
@@ -248,7 +248,7 @@ class TestTheFrameIdRoundTrip:
             frame_id=callback.frame_id,
         )
 
-        menu = _checked({"label": "Clients", "items": [action.to_wire()]})
+        menu = _checked({"label": "Projects", "items": [action.to_wire()]})
 
         (wire_action,) = menu.entries
         assert isinstance(wire_action, WireAction)
@@ -262,7 +262,7 @@ class TestTheFrameIdRoundTrip:
             frame_id=callback.frame_id,
         )
 
-        menu = _checked({"label": "Clients", "items": [action.to_wire()]})
+        menu = _checked({"label": "Projects", "items": [action.to_wire()]})
 
         (wire_action,) = menu.entries
         assert isinstance(wire_action, WireAction)

@@ -1,0 +1,43 @@
+"""MachineName: what this machine is called on a network, as a Hub declares it."""
+
+from __future__ import annotations
+
+import ipaddress
+import socket
+from typing import final
+
+__all__ = ["MachineName"]
+
+# What a reverse lookup of an address returns instead of a machine name.
+_REVERSE_SUFFIXES = (".in-addr.arpa", ".ip6.arpa")
+
+
+@final
+class MachineName:
+    """The machine's fully qualified name, or its plain name when that is no name."""
+
+    __slots__ = ()
+
+    @staticmethod
+    def resolve() -> str:
+        """Return the FQDN, or the plain name when the FQDN names no machine.
+
+        On a machine whose name does not resolve, ``getfqdn`` returns the reverse
+        lookup of loopback (``1.0.0.127.in-addr.arpa``) or an address, which
+        would label every window of the Hub.
+        """
+        fqdn = socket.getfqdn()
+        if fqdn and not MachineName._is_address(fqdn):
+            return fqdn
+        return socket.gethostname()
+
+    @staticmethod
+    def _is_address(name: str) -> bool:
+        """Return whether *name* is an address or its reverse-lookup spelling."""
+        if name.endswith(_REVERSE_SUFFIXES):
+            return True
+        try:
+            ipaddress.ip_address(name)
+        except ValueError:
+            return False
+        return True

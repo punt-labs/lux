@@ -1,7 +1,7 @@
 """The menu model — the one description of the menu the display renders.
 
 A :class:`MenuModel` is the whole menu: the display's own menus, the bars an
-agent submitted with ``set_menu``, and the ``Clients`` menu the Hub composes
+agent submitted with ``set_menu``, and the ``Projects`` menu the Hub composes
 — one submenu per live client — in that order. Every surface that shows
 menus renders this one object, so no surface can hold a menu another cannot.
 
@@ -19,12 +19,13 @@ job (PY-IC-6): this module holds a label and renders entries, nothing more.
 
 from __future__ import annotations
 
+from itertools import chain
 from typing import TYPE_CHECKING, Any, Self, final
 
 from punt_lux.display.menus.wire_decode import WireMenuDecoder
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterable, Sequence
 
     from punt_lux.display.menus.entries import MenuEntry
     from punt_lux.display.menus.menu_click import MenuHandlers
@@ -57,6 +58,48 @@ class Submenu:
         decoder = WireMenuDecoder(handlers, cls.from_wire)
         label = menu.imgui_label(handlers.hub.wire_token)
         return cls(label, list(decoder.entries(menu)))
+
+    @classmethod
+    def joined(cls, menus: Iterable[Self]) -> list[Self]:
+        """Merge menus that read the same into one, in first-seen order.
+
+        Each Hub composes a complete ``Projects`` menu of its own, so several Hubs
+        would otherwise draw several top-level menus of one name. Entries keep the
+        handlers of the Hub that sent them.
+        """
+        by_label: dict[str, list[Self]] = {}
+        for menu in menus:
+            by_label.setdefault(menu.label, []).append(menu)
+        return [cls._merged(group) for group in by_label.values()]
+
+    @classmethod
+    def _merged(cls, group: list[Self]) -> Self:
+        """Return *group* as one menu: the entries of all, the title of the first."""
+        if len(group) == 1:
+            return group[0]
+        return cls(group[0].label, list(chain.from_iterable(m.entries for m in group)))
+
+    def hosted(self, host: str) -> Self:
+        """Return this menu with each submenu's title led by *host* and `` :: ``.
+
+        A submenu already naming its machine (``okinos :: lux``) keeps its title.
+        The ImGui id salt stays on the end, so ids stay unique.
+        """
+        return type(self)(
+            self._label,
+            [self._hosting(entry, f"{host} :: ") for entry in self._entries],
+        )
+
+    @staticmethod
+    def _hosting(entry: MenuEntry, lead: str) -> MenuEntry:
+        """Return *entry*, led by *lead* if it is a submenu; leaves stay as sent."""
+        return entry.titled(lead) if isinstance(entry, Submenu) else entry
+
+    def titled(self, lead: str) -> Self:
+        """Return this submenu with *lead* in front of its title, unless it has one."""
+        if " :: " in self.label:
+            return self
+        return type(self)(f"{lead}{self._label}", self._entries)
 
     @property
     def label(self) -> str:
