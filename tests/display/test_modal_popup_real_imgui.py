@@ -20,11 +20,15 @@ from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.container_interaction import ModalClosed
 from punt_lux.wire.model.elements.dialog import DialogElement
 from punt_lux.wire.model.elements.modal import ModalElement
+from punt_lux.wire.model.identity import HubId
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
 _DISPLAY = (1000.0, 800.0)
+# A real Hub id, as production passes: the Display keys a scene's widget state by
+# (hub, scene), so a stub Hub id would hide a lookup that forgets the Hub.
+_HUB = HubId("hub.example.com", 4242)
 _FOREIGN = "foreign_popup"
 _MODAL_WINDOW = "Notice###m1"
 
@@ -72,7 +76,7 @@ class _Display:
             frame_owner_facts=(("Client", "lux"),),
         )
         self._server._wrap_abc_elements(msg)
-        self._server._scenes.handle_framed_scene(msg, owner_fd=1)
+        self._server._scenes.handle_framed_scene(msg, owner_fd=1, hub=_HUB)
 
     def show_dialog(self) -> None:
         """Replicate a one-dialog frame, as the Hub pushes it."""
@@ -84,7 +88,7 @@ class _Display:
             frame_owner_facts=(("Client", "lux"),),
         )
         self._server._wrap_abc_elements(msg)
-        self._server._scenes.handle_framed_scene(msg, owner_fd=1)
+        self._server._scenes.handle_framed_scene(msg, owner_fd=1, hub=_HUB)
 
     def remove_scene(self, scene_id: str, frame_id: str) -> None:
         """Remove a scene the way the Hub does: an empty push for its id."""
@@ -94,7 +98,7 @@ class _Display:
             frame_id=frame_id,
             frame_owner_facts=(("Client", "lux"),),
         )
-        self._server._scenes.handle_framed_scene(msg, owner_fd=1)
+        self._server._scenes.handle_framed_scene(msg, owner_fd=1, hub=_HUB)
 
     def popup_is_painted(self, name: str) -> bool:
         """Whether the popup window ``name`` was drawn in the last frame."""

@@ -41,6 +41,10 @@ class WidgetStateStore:
             for key, state in self._by_scene.entries()
         }
 
+    def of_scene(self, scene_id: str) -> WidgetState | None:
+        """Return the state of the scene named ``scene_id`` under any Hub."""
+        return self._by_scene.flatten().get(scene_id)
+
     def discard(self, key: HubScopedKey) -> None:
         self._by_scene.remove(key)
 

@@ -194,6 +194,20 @@ class TestHandleSceneReplace:
         assert ws.get("t1__dismissed") is None
         assert ws.get("t1__open") == 1
 
+    def test_widget_state_for_a_scene_id_alone_finds_a_real_hubs_scene(self) -> None:
+        """A queued interaction names a scene id only; the Hub is not guessed.
+
+        Guessing the stub Hub misses a scene a real Hub holds, so compensating a
+        lost click reverted nothing in production.
+        """
+        mgr, _ = _make_manager()
+        hub = HubId("hub.example.com", 4242)
+        mgr.handle_framed_scene(_make_scene(), owner_fd=10, hub=hub)
+
+        assert mgr.widget_state_for("s1", HubId.stub()) is None
+        assert mgr.widget_state_for("s1") is mgr.widget_state_for("s1", hub)
+        assert mgr.widget_state_for("s1") is not None
+
     def test_replace_keeps_events_for_id_another_frame_still_holds(self) -> None:
         """Replacing a scene keeps events for an id a scene in another frame holds.
 

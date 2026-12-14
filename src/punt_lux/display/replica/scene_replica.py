@@ -259,8 +259,19 @@ class SceneReplica:
         return frozenset(self._book.scene_to_frame)
 
     def widget_state_for(
-        self, scene_id: str, hub: HubId = _NO_HUB
+        self,
+        scene_id: str,
+        hub: HubId | None = None,  # PY-TS-14: None = a queued interaction names no Hub
     ) -> WidgetState | None:
+        """Return a scene's widget state in ``hub``, or in any Hub when none is named.
+
+        A caller holding only a scene id (a queued interaction the user made at
+        the Display) cannot name the Hub, and guessing the stub Hub misses every
+        scene a real Hub owns. Two Hubs sharing a scene id resolve to one of them,
+        as :meth:`resolve_scene` does.
+        """
+        if hub is None:
+            return self._widget_state.of_scene(scene_id)
         return self._widget_state.get(HubScopedKey(hub, scene_id))
 
     def widget_snapshot(

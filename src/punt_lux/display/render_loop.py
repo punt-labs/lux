@@ -79,7 +79,6 @@ class RenderLoop:
     _interaction_delivery: InteractionDelivery
     _pending: PendingInteractions
     _textures: TextureCache
-    _widget_state: WidgetState
     _menus: MenuReplica
     _frame_info_button: FrameInfoButton
     _fit_all_frames: bool
@@ -178,11 +177,10 @@ class RenderLoop:
         self._event_queue = []
         self._pending = PendingInteractions()
         self._textures = TextureCache()
-        self._widget_state = WidgetState()  # active scene's state (swapped)
         self._test_auto_click = test_auto_click
         self._current_scene_id = None
         self._imgui_renderer_factory = ImGuiRendererFactory(
-            widget_state=self._widget_state,
+            widget_state=WidgetState(),  # the active scene's, swapped per scene
             texture_cache=self._textures,
             # Display-tier emit is a no-op; interactions route to the Hub.
             emit=lambda _msg: None,
@@ -333,7 +331,7 @@ class RenderLoop:
         self._interaction_delivery.compensate_evicted(self._pending.evict_all())
         self._scenes.clear_all()
         self._event_queue.clear()
-        self._widget_state = WidgetState()
+        self._imgui_renderer_factory.widget_state = WidgetState()
 
     def _handle_connect(self, sock: socket.socket, msg: ConnectMessage) -> None:
         """Record the peer identity, preempt stale Hubs, and register title labels."""
@@ -571,9 +569,8 @@ class RenderLoop:
 
     def _render_framed_scene(self, frame: Frame, scene_id: str) -> None:
         """Render a scene's elements inside a frame."""
-        ws = self._scenes.widget_state_for(scene_id)
+        ws = self._scenes.widget_state_for(scene_id, frame.hub)
         if ws is not None:
-            self._widget_state = ws
             self._imgui_renderer_factory.widget_state = ws
         # ``_emit_event`` stamps scene_id from ``self._current_scene_id``
         # for any RemoteEventHandlerInvocation whose scene_id is None —

@@ -7079,7 +7079,7 @@
     "avg_params": 0.94,
     "max_complexity": 8.0,
     "avg_complexity": 2.53,
-    "module_size": 456.0,
+    "module_size": 453.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -8277,17 +8277,14 @@
     "public_attr_violations": 0.0
   },
   "src/punt_lux/display/replica/scene_replica.py": {
-    "avg_complexity": 1.57,
-    "avg_params": 0.81,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 1.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 0.81,
     "max_complexity": 6.0,
-    "method_ratio": 1.0,
-    "module_size": 199.0,
-    "public_attr_violations": 0.0
+    "avg_complexity": 1.59,
+    "module_size": 203.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/display/replica/stale_ids.py": {
     "avg_complexity": 1.67,
@@ -8314,10 +8311,10 @@
   },
   "src/punt_lux/display/replica/widget_state_store.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.56,
+    "avg_params": 0.6,
     "max_complexity": 2.0,
-    "avg_complexity": 1.22,
-    "module_size": 37.0,
+    "avg_complexity": 1.2,
+    "module_size": 39.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
