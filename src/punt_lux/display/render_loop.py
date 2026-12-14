@@ -156,7 +156,6 @@ class RenderLoop:
             socket_listener=self._socket_listener,
             sender=self._sender,
             scenes=self._scenes,
-            popups=popups,
         )
         self._identity = IdentityGuard(
             socket_listener=self._socket_listener,
@@ -234,7 +233,7 @@ class RenderLoop:
         self._event_queue = [
             ev for ev in self._event_queue if ev.element_id not in stale
         ]
-        self._interaction_delivery.compensate_evicted(evicted)
+        self._scenes.compensate(evicted)
 
     # -- public entry point ------------------------------------------------
 
@@ -332,7 +331,7 @@ class RenderLoop:
 
     def _handle_clear(self) -> None:
         """Drop all scenes and reset per-frame state — the World-menu 'clear all'."""
-        self._interaction_delivery.compensate_evicted(self._pending.evict_all())
+        self._scenes.compensate(self._pending.evict_all())
         self._scenes.clear_all()
         self._event_queue.clear()
         self._imgui_renderer_factory.widget_state = WidgetState()
@@ -584,21 +583,6 @@ class RenderLoop:
         for elem in scene.elements:
             elem.render()
 
-    def _drop_queued_interactions(self, scene_ids: list[str]) -> None:
-        """Drop queued and held interactions that came from ``scene_ids``.
-
-        The scene-scoped counterpart to :meth:`_drain_stale_events`. That one
-        answers "these elements are gone"; this one answers "this frame's content
-        has ended", and the two need different scopings because an
-        element id can be held by more than one scene at once.
-        """
-        scenes = set(scene_ids)
-        evicted = self._pending.discard_scenes(scenes)
-        self._event_queue = [
-            ev for ev in self._event_queue if ev.scene_id not in scenes
-        ]
-        self._interaction_delivery.compensate_evicted(evicted)
-
     # -- event flushing ----------------------------------------------------
 
     def _record_queued_events(self) -> None:
@@ -629,7 +613,5 @@ class RenderLoop:
             )
             self._pending.discard_delivered(removed)
             if dropped:
-                self._interaction_delivery.compensate_evicted(
-                    self._pending.compensate_dropped(dropped)
-                )
-        self._interaction_delivery.compensate_evicted(expired)
+                self._scenes.compensate(self._pending.compensate_dropped(dropped))
+        self._scenes.compensate(expired)

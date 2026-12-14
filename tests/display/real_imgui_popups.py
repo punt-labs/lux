@@ -240,8 +240,16 @@ class RealImguiPopups:
         self, frame: str, element_id: str, generation: int, hub: HubId = _HUB
     ) -> None:
         """Give up the close of showing ``generation``, as an evicted close does."""
-        popups = self._server._interaction_delivery._popups
-        popups.reopen(f"scene-{frame}", element_id, hub, generation)
+        popups = self._server._scenes._popups
+        popups.reopen(f"scene-{frame}", element_id, hub.wire_token, generation)
+
+    def hold_escape(self, frames: int) -> None:
+        """Hold Escape down for ``frames`` frames, long enough to auto-repeat."""
+        io = imgui.get_io()
+        io.add_key_event(imgui.Key.escape, True)
+        self.frames(frames)
+        io.add_key_event(imgui.Key.escape, False)
+        self.frames(2)
 
     def press_escape(self) -> None:
         """Press and release Escape."""
@@ -285,7 +293,7 @@ class RealImguiPopups:
     @property
     def shown_count(self) -> int:
         """How many popups the arbiter believes ImGui holds open."""
-        return len(self._server._interaction_delivery._popups.shown())
+        return len(self._server._scenes._popups.shown())
 
     @property
     def queued(self) -> list[RemoteEventHandlerInvocation]:

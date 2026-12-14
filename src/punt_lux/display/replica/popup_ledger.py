@@ -10,7 +10,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
-    from punt_lux.wire.model.identity import HubId
 
 __all__ = ["PopupLedger", "PopupSlot", "PopupState"]
 
@@ -182,24 +181,26 @@ class PopupLedger:
 
     @staticmethod
     def _at(
-        key: tuple[HubScopedKey, str], where: tuple[str, str], hub: HubId | None
+        key: tuple[HubScopedKey, str], where: tuple[str, str], hub_token: str | None
     ) -> bool:
         """Return whether a slot key is the scene id and element id ``where``."""
         scene, eid = key
-        return (scene.local, eid) == where and (hub is None or scene.hub == hub)
+        return (scene.local, eid) == where and (
+            hub_token is None or scene.hub.wire_token == hub_token
+        )
 
     @staticmethod
     def _is_closing(
         slot: PopupSlot,
         key: tuple[HubScopedKey, str],
         want: tuple[str, str, int | None],
-        hub: HubId | None,
+        hub_token: str | None,
     ) -> bool:
         """Return whether ``slot`` is closing ``want``: scene id, element id, showing.
 
-        A showing of ``None`` and a ``hub`` of ``None`` each match any.
+        A showing of ``None`` and a ``hub_token`` of ``None`` each match any.
         """
-        return slot.is_closing(want[2]) and PopupLedger._at(key, want[:2], hub)
+        return slot.is_closing(want[2]) and PopupLedger._at(key, want[:2], hub_token)
 
     def closing(self, scene_id: str, element_id: str) -> int:
         """Return how many Hubs' popups of that scene and id are closing."""
@@ -212,23 +213,24 @@ class PopupLedger:
         self,
         scene_id: str,
         element_id: str,
-        hub: HubId | None,  # PY-TS-14: None = the lost close's Hub is unknown
+        hub_token: str | None,  # PY-TS-14: None = the lost close's Hub is unknown
         generation: int,
     ) -> int:
         """Give back the popup whose close of showing ``generation`` was lost.
 
         Only a closing slot of that scene, id and showing is given back, so a
-        newer showing's own close is left alone. With the Hub known, only its
-        scene's popup matches. Without one, a single match is unambiguous; two
-        Hubs' matches are left shut, since neither can be told to be the lost
-        one, and the caller is told the count to report. Return the number of
+        newer showing's own close is left alone. With the Hub's token known, only
+        its scene's popup matches, whether or not that Hub is still connected.
+        Without one, a single match is unambiguous; two Hubs' matches are left
+        shut, since neither can be told to be the lost one, and the caller is
+        told the count to report. Return the number of
         slots that matched.
         """
         want = (scene_id, element_id, generation)
         matched = [
             slot
             for key, slot in self._slots.items()
-            if self._is_closing(slot, key, want, hub)
+            if self._is_closing(slot, key, want, hub_token)
         ]
         if len(matched) == 1:
             matched[0].wait()

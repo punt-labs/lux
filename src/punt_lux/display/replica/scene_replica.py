@@ -16,11 +16,13 @@ from punt_lux.display.replica._wiring import (
     WireScalar,
 )
 from punt_lux.display.replica.element_walk import SceneTreeWalk
+from punt_lux.display.replica.eviction_compensator import EvictionCompensator
 from punt_lux.display.replica.owner_facts_cache import OwnerFactsStore
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.identity import HubId, HubScopedKey
 
 if TYPE_CHECKING:
+    from punt_lux.display.evictions import Evictions
     from punt_lux.display.replica.popup_ledger import PopupLedger
 
 __all__ = ["OnSceneReplacedFn", "SceneReplica"]
@@ -42,6 +44,8 @@ class SceneReplica:
     """
 
     _book: FrameBook
+    _compensator: EvictionCompensator
+    _popups: PopupLedger
     _widget_state: WidgetStateStore
     _stale: StaleIds
     _owner_facts: OwnerFactsStore
@@ -58,7 +62,11 @@ class SceneReplica:
     ) -> Self:
         self = super().__new__(cls)
         self._book = FrameBook()
+        self._popups = popups
         self._widget_state = WidgetStateStore(popups)
+        self._compensator = EvictionCompensator(
+            widget_state_for=self.widget_state_for, popups=popups
+        )
         self._stale = StaleIds(self._book, on_scene_replaced)
         self._owner_facts = OwnerFactsStore()
         self._departure = SceneDeparture(self._book, self._owner_facts, self)
@@ -261,6 +269,10 @@ class SceneReplica:
 
     def scene_ids(self) -> frozenset[str]:
         return frozenset(self._book.scene_to_frame)
+
+    def compensate(self, evicted: Evictions) -> None:
+        """Give back the display-side optimism of interactions that were lost."""
+        self._compensator.compensate(evicted)
 
     def widget_state_for(
         self,

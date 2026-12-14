@@ -110,7 +110,7 @@ class PopupArbiter:
         # displacement by the popup about to open.
         self._sweep()
         level = len(imgui.get_current_context().begin_popup_stack)
-        if slot.state is PopupState.WAIT and self._level_is_held(level):
+        if self._is_held_back(slot, level):
             return False
         imgui.open_popup(popup_name)
         self._ledger.displace(level, slot)
@@ -151,9 +151,22 @@ class PopupArbiter:
         """
         if self._escaped == self._frame:
             return
-        if imgui.is_window_focused() and imgui.is_key_pressed(imgui.Key.escape):
+        if imgui.is_window_focused() and imgui.is_key_pressed(
+            imgui.Key.escape, repeat=False
+        ):
             self._escaped = self._frame
             imgui.close_current_popup()
+
+    @staticmethod
+    def _is_held_back(slot: PopupSlot, level: int) -> bool:
+        """Return whether ``slot`` must not open at ``level`` now.
+
+        A popup whose own close was just reported stays shut, and a waiting one
+        yields to whatever is open at its level.
+        """
+        if slot.state is PopupState.CLOSING:
+            return True
+        return slot.state is PopupState.WAIT and PopupArbiter._level_is_held(level)
 
     @staticmethod
     def _level_is_held(level: int) -> bool:

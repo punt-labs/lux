@@ -27,10 +27,14 @@ def popups(monkeypatch: pytest.MonkeyPatch) -> Iterator[RealImguiPopups]:
     display.destroy()
 
 
+@pytest.mark.parametrize("kind", _KINDS)
 def test_a_close_names_the_scene_of_its_popup_not_the_one_painting(
-    popups: RealImguiPopups,
+    popups: RealImguiPopups, kind: str
 ) -> None:
-    popups.show_modal("a", frame="fa")
+    if kind == "modal":
+        popups.show_modal("a", frame="fa")
+    else:
+        popups.show_dialog("a", frame="fa")
     popups.show_text("fb")  # painted after fa: the last scene to render
     popups.frames(4)
 
@@ -59,6 +63,19 @@ def test_one_escape_closes_the_child_and_leaves_the_parent(
     popups.frames(5)
 
     popups.press_escape()
+    popups.frames(3)
+
+    assert popups.closes == ["b"]
+    assert popups.painted("a")
+
+
+def test_a_held_escape_closes_the_child_and_not_the_parent(
+    popups: RealImguiPopups,
+) -> None:
+    popups.show_modal("a", frame="f", inside=popups.modal_spec("b"))
+    popups.frames(5)
+
+    popups.hold_escape(60)  # a second: well past the key-repeat delay
     popups.frames(3)
 
     assert popups.closes == ["b"]

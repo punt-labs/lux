@@ -574,7 +574,7 @@ class TestModalDismissRevertOnUndeliverable:
     @staticmethod
     def _latch_modal(server: RenderLoop, scene_id: str, element_id: str) -> PopupSlot:
         """Return the slot of a modal the user has dismissed."""
-        slot = server._interaction_delivery._popups.slot(
+        slot = server._scenes._popups.slot(
             HubScopedKey(HubId.stub(), scene_id), element_id
         )
         slot.close()

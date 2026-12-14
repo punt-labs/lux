@@ -342,7 +342,7 @@ on demand so that a push can arrive after a dismiss.
 | G2 | a popup of a non-default Hub is dismissed | the queued close carries that Hub's wire token |
 | G3 | a nested popup under Escape | one Escape closes the child only; the parent still paints |
 | G4 | a second scene joins the popup's frame in stack layout, then leaves | the open popup keeps painting; zero closes |
-| G5 | two Hubs hold the same scene id, popup id and showing; a close names Hub B | delivery reaches only Hub B; a lost close gives back only Hub B's popup; each Hub's lost closes are compensated separately |
+| G5 | two Hubs hold the same scene id, popup id and showing; a close names Hub B | delivery reaches only Hub B; a lost close gives back only Hub B's popup, also when Hub B's connection is gone; a close whose Hub is reconnecting is held, not dropped; each Hub's lost closes are compensated separately |
 
 ### S: State sequences and exactly-once
 

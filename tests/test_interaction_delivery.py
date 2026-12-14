@@ -17,6 +17,7 @@ from punt_lux.display.evictions import Evictions
 from punt_lux.display.interaction_delivery import InteractionDelivery
 from punt_lux.display.pending_interactions import PendingInteractions
 from punt_lux.display.replica import WidgetState
+from punt_lux.display.replica.eviction_compensator import EvictionCompensator
 from punt_lux.display.replica.popup_ledger import PopupLedger, PopupSlot, PopupState
 from punt_lux.wire.model import RemoteEventHandlerInvocation
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
@@ -32,12 +33,8 @@ def _build(
     scene_to_owner: dict[str, int] | None = None,
     hub_fds: dict[str, int] | None = None,
     send_results: dict[object, bool] | None = None,
-    widget_state: WidgetState | None = None,
-    popups: PopupLedger | None = None,
-    hub_of_fd: dict[int, HubId] | None = None,
 ) -> tuple[InteractionDelivery, MagicMock]:
     socket_listener = MagicMock()
-    socket_listener.hub_id_of.side_effect = (hub_of_fd or {}).get
     socket_listener.fd_to_client = fd_to_client or {}
     socket_listener.fd_for_hub_token.side_effect = (hub_fds or {}).get
     results = send_results or {}
@@ -48,14 +45,21 @@ def _build(
     socket_listener.sender.send_to_client.side_effect = _send
     scenes = MagicMock()
     scenes.scene_to_owner = scene_to_owner or {}
-    scenes.widget_state_for.return_value = widget_state
     delivery = InteractionDelivery(
         socket_listener=socket_listener,
         sender=socket_listener.sender,
         scenes=scenes,
-        popups=popups or PopupLedger(),
     )
     return delivery, socket_listener
+
+
+def _compensator(
+    *, widget_state: WidgetState | None = None, popups: PopupLedger | None = None
+) -> EvictionCompensator:
+    return EvictionCompensator(
+        widget_state_for=lambda _scene_id: widget_state,
+        popups=popups or PopupLedger(),
+    )
 
 
 def _evicted(
@@ -72,6 +76,13 @@ def _evicted(
         scene_id=scene_id,
         ts=1.0,
         value=value,
+    )
+
+
+def _bound_for(hub: HubId, value: int) -> RemoteEventHandlerInvocation:
+    """Return a close of showing ``value`` addressed to ``hub``."""
+    return dataclasses.replace(
+        _evicted("modal_closed", "m", value=value), hub_token=hub.wire_token
     )
 
 
@@ -123,6 +134,26 @@ class TestDeliver:
 
         assert delivery.deliver([event]) == ((event,), ())
         socket_listener.sender.send_to_client.assert_called_once_with(hub_sock, event)
+
+    def test_a_popup_close_whose_hub_is_reconnecting_is_held_not_dropped(self) -> None:
+        sock = object()
+        hub_fds: dict[str, int] = {}
+        delivery, listener = _build(fd_to_client={9: sock})
+        listener.fd_for_hub_token.side_effect = hub_fds.get
+        event = RemoteEventHandlerInvocation(
+            element_id="m",
+            action="changed",
+            event_kind="modal_closed",
+            scene_id="s1",
+            ts=1.0,
+            value=1,
+            hub_token="hub-b",
+        )
+
+        assert delivery.deliver([event]) == ((), ())  # held for the reconnect
+
+        hub_fds["hub-b"] = 9
+        assert delivery.deliver([event]) == ((event,), ())
 
     def test_a_popup_close_reaches_only_the_hub_it_names(self) -> None:
         # Two Hubs hold scene "s1"; the flattened scene-owner map points at Hub A.
@@ -332,7 +363,7 @@ class TestDeliver:
         buf.discard_delivered(removed)
         assert [e.element_id for e in buf.pending_events()] == ["m"]  # held at first
 
-        delivery.compensate_evicted(buf.expire(now=104.0))  # past max_age
+        _compensator().compensate(buf.expire(now=104.0))  # past max_age
 
         assert buf.is_empty  # aged out once the reconnect window lapsed
         socket_listener.sender.send_to_client.assert_not_called()
@@ -356,11 +387,9 @@ class TestCompensateEvicted:
         slot = popups.slot(HubScopedKey(hub, "s1"), "m")
         slot.show(0, 1, 1, lambda _scene: None, 5)
         slot.close()
-        delivery, _ = _build(
-            popups=popups, scene_to_owner={"s1": 7}, hub_of_fd={7: hub}
-        )
+        delivery = _compensator(popups=popups)
 
-        delivery.compensate_evicted(_lost(_evicted("modal_closed", "m", value=5)))
+        delivery.compensate(_lost(_bound_for(hub, value=5)))
 
         assert slot.state is PopupState.WAIT
 
@@ -376,17 +405,15 @@ class TestCompensateEvicted:
         for slot in (slot_a, slot_b):
             slot.show(0, 1, 1, lambda _scene: None, 5)
             slot.close()
-        delivery, _ = _build(
-            popups=popups, scene_to_owner={"s1": 7}, hub_of_fd={7: hub_a, 8: hub_b}
-        )
+        delivery = _compensator(popups=popups)
 
-        delivery.compensate_evicted(_lost(_evicted("modal_closed", "m", value=5)))
+        delivery.compensate(_lost(_bound_for(hub_a, value=5)))
 
         assert (slot_a.state, slot_b.state) == (PopupState.WAIT, PopupState.CLOSING)
 
     def test_a_lost_close_gives_back_only_the_popup_of_the_hub_it_names(self) -> None:
-        # Both Hubs hold scene "s1" with popup "m" at showing 1; the scene-owner
-        # map says Hub A, the lost close's token says Hub B.
+        # Both Hubs hold scene "s1" with popup "m" at showing 1; the lost close's
+        # token says Hub B.
         hub_a, hub_b = HubId("a.example.com", 1), HubId("b.example.com", 1)
         popups = PopupLedger()
         slots: dict[HubId, PopupSlot] = {}
@@ -394,16 +421,35 @@ class TestCompensateEvicted:
             slots[hub] = popups.slot(HubScopedKey(hub, "s1"), "m")
             slots[hub].show(0, 1, 1, lambda _scene: None, 1)
             slots[hub].close()
-        delivery, _ = _build(
+        delivery = _compensator(
             popups=popups,
-            scene_to_owner={"s1": 7},
-            hub_fds={hub_b.wire_token: 8},
-            hub_of_fd={7: hub_a, 8: hub_b},
         )
         lost = _evicted("modal_closed", "m", value=1)
         lost = dataclasses.replace(lost, hub_token=hub_b.wire_token)
 
-        delivery.compensate_evicted(_lost(lost))
+        delivery.compensate(_lost(lost))
+
+        assert slots[hub_a].state is PopupState.CLOSING
+        assert slots[hub_b].state is PopupState.WAIT
+
+    def test_a_lost_close_of_a_vanished_hub_gives_back_only_that_hubs_popup(
+        self,
+    ) -> None:
+        # Hub B's connection is gone (no fd for its token), yet its lost close must
+        # still give back B's popup and leave A's shut.
+        hub_a, hub_b = HubId("a.example.com", 1), HubId("b.example.com", 1)
+        popups = PopupLedger()
+        slots: dict[HubId, PopupSlot] = {}
+        for hub in (hub_a, hub_b):
+            slots[hub] = popups.slot(HubScopedKey(hub, "s1"), "m")
+            slots[hub].show(0, 1, 1, lambda _scene: None, 1)
+            slots[hub].close()
+        delivery = _compensator(popups=popups)
+        lost = dataclasses.replace(
+            _evicted("modal_closed", "m", value=1), hub_token=hub_b.wire_token
+        )
+
+        delivery.compensate(_lost(lost))
 
         assert slots[hub_a].state is PopupState.CLOSING
         assert slots[hub_b].state is PopupState.WAIT
@@ -426,11 +472,9 @@ class TestCompensateEvicted:
         slot = popups.slot(HubScopedKey(hub, "s1"), "m")
         slot.show(0, 1, 1, lambda _scene: None, 6)
         slot.close()
-        delivery, _ = _build(
-            popups=popups, scene_to_owner={"s1": 7}, hub_of_fd={7: hub}
-        )
+        delivery = _compensator(popups=popups)
 
-        delivery.compensate_evicted(_lost(_evicted("modal_closed", "m", value=5)))
+        delivery.compensate(_lost(_bound_for(hub, value=5)))
 
         assert slot.state is PopupState.CLOSING
 
@@ -442,12 +486,10 @@ class TestCompensateEvicted:
         slot = popups.slot(HubScopedKey(hub, "s1"), "m")
         slot.show(0, 1, 1, lambda _scene: None, 6)
         slot.close()
-        delivery, _ = _build(
-            popups=popups, scene_to_owner={"s1": 7}, hub_of_fd={7: hub}
-        )
+        delivery = _compensator(popups=popups)
 
         with caplog.at_level("WARNING"):
-            delivery.compensate_evicted(_lost(_evicted("modal_closed", "m", value=5)))
+            delivery.compensate(_lost(_bound_for(hub, value=5)))
 
         assert "lost close of m in scene s1" in caplog.text
 
@@ -458,9 +500,9 @@ class TestCompensateEvicted:
         ws = WidgetState()
         ws.set(f"t{WidgetState.ROW_SELECTION_PENDING_SUFFIX}", frozenset({"A"}))
         ws.set(f"t{WidgetState.ROW_SELECTION_HONOURED_SUFFIX}", frozenset())
-        delivery, _ = _build(widget_state=ws)
+        delivery = _compensator(widget_state=ws)
 
-        delivery.compensate_evicted(_lost(_evicted("row_selection_changed", "t")))
+        delivery.compensate(_lost(_evicted("row_selection_changed", "t")))
 
         assert ws.get(f"t{WidgetState.ROW_SELECTION_PENDING_SUFFIX}") is None
         assert ws.get(f"t{WidgetState.ROW_SELECTION_HONOURED_SUFFIX}") is None
@@ -472,9 +514,9 @@ class TestCompensateEvicted:
         # user's optimistic open state against a Hub that never agreed.
         ws = WidgetState()
         ws.set(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}", True)
-        delivery, _ = _build(widget_state=ws)
+        delivery = _compensator(widget_state=ws)
 
-        delivery.compensate_evicted(_lost(_evicted("header_toggled", "h")))
+        delivery.compensate(_lost(_evicted("header_toggled", "h")))
 
         assert ws.get(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}") is None
 
@@ -487,9 +529,9 @@ class TestCompensateEvicted:
         ws = WidgetState()
         ws.set(f"tb{WidgetState.PENDING_SUFFIX}", "two")
         ws.set(f"tb{WidgetState.HONOURED_SUFFIX}", "one")
-        delivery, _ = _build(widget_state=ws)
+        delivery = _compensator(widget_state=ws)
 
-        delivery.compensate_evicted(_lost(_evicted("tab_changed", "tb")))
+        delivery.compensate(_lost(_evicted("tab_changed", "tb")))
 
         assert ws.get(f"tb{WidgetState.PENDING_SUFFIX}") is None
         assert ws.get(f"tb{WidgetState.HONOURED_SUFFIX}") is None
@@ -501,9 +543,9 @@ class TestCompensateEvicted:
         ws = WidgetState()
         ws.set(f"i{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}", "typed")
         ws.set(f"i{WidgetState.CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX}", "old")
-        delivery, _ = _build(widget_state=ws)
+        delivery = _compensator(widget_state=ws)
 
-        delivery.compensate_evicted(_lost(_evicted("value_changed", "i")))
+        delivery.compensate(_lost(_evicted("value_changed", "i")))
 
         assert ws.get(f"i{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}") is None
         assert ws.get(f"i{WidgetState.CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX}") is None
@@ -514,9 +556,9 @@ class TestCompensateEvicted:
         ws = WidgetState()
         ws.set(f"i{WidgetState.CONTINUOUS_EDIT_BUFFER_SUFFIX}", "still typing")
         ws.set(f"i{WidgetState.CONTINUOUS_EDIT_EDITING_SUFFIX}", True)
-        delivery, _ = _build(widget_state=ws)
+        delivery = _compensator(widget_state=ws)
 
-        delivery.compensate_evicted(_lost(_evicted("value_changed", "i")))
+        delivery.compensate(_lost(_evicted("value_changed", "i")))
 
         assert ws.get(f"i{WidgetState.CONTINUOUS_EDIT_BUFFER_SUFFIX}") == "still typing"
         assert ws.get(f"i{WidgetState.CONTINUOUS_EDIT_EDITING_SUFFIX}") is True
@@ -527,19 +569,19 @@ class TestCompensateEvicted:
         popups = PopupLedger()
         slot = popups.slot(HubScopedKey(HubId("hub.example.com", 1), "s1"), "m")
         slot.close()
-        delivery, _ = _build(popups=popups)
+        delivery = _compensator(popups=popups)
         click = RemoteEventHandlerInvocation(
             element_id="b", action="click", scene_id="s1", ts=1.0
         )
 
-        delivery.compensate_evicted(_lost(click))
+        delivery.compensate(_lost(click))
 
         assert slot.state is PopupState.CLOSING
 
     def test_scene_less_event_is_ignored(self) -> None:
-        delivery, _ = _build(widget_state=None)
+        delivery = _compensator(widget_state=None)
         # No scene_id → no widget state to revert; must not raise.
-        delivery.compensate_evicted(_lost(_evicted("modal_closed", "m", scene_id=None)))
+        delivery.compensate(_lost(_evicted("modal_closed", "m", scene_id=None)))
 
 
 class TestSupersededEvictionRevertsNothing:
@@ -555,10 +597,10 @@ class TestSupersededEvictionRevertsNothing:
     def test_a_superseded_header_toggle_leaves_the_pending_open_state(self) -> None:
         ws = WidgetState()
         ws.set(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}", True)
-        delivery, _ = _build(widget_state=ws)
+        delivery = _compensator(widget_state=ws)
         evicted, _buf = _aged_out_while_newer_held("header_toggled", "h")
 
-        delivery.compensate_evicted(evicted)
+        delivery.compensate(evicted)
 
         assert ws.get(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}") is True
 
@@ -566,10 +608,10 @@ class TestSupersededEvictionRevertsNothing:
         ws = WidgetState()
         ws.set(f"tb{WidgetState.PENDING_SUFFIX}", "three")
         ws.set(f"tb{WidgetState.HONOURED_SUFFIX}", "two")
-        delivery, _ = _build(widget_state=ws)
+        delivery = _compensator(widget_state=ws)
         evicted, _buf = _aged_out_while_newer_held("tab_changed", "tb")
 
-        delivery.compensate_evicted(evicted)
+        delivery.compensate(evicted)
 
         assert ws.get(f"tb{WidgetState.PENDING_SUFFIX}") == "three"
         assert ws.get(f"tb{WidgetState.HONOURED_SUFFIX}") == "two"
@@ -578,10 +620,10 @@ class TestSupersededEvictionRevertsNothing:
         ws = WidgetState()
         ws.set(f"i{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}", "second")
         ws.set(f"i{WidgetState.CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX}", "old")
-        delivery, _ = _build(widget_state=ws)
+        delivery = _compensator(widget_state=ws)
         evicted, _buf = _aged_out_while_newer_held("value_changed", "i")
 
-        delivery.compensate_evicted(evicted)
+        delivery.compensate(evicted)
 
         assert ws.get(f"i{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}") == "second"
         assert ws.get(f"i{WidgetState.CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX}") == "old"
@@ -591,11 +633,11 @@ class TestSupersededEvictionRevertsNothing:
         # nothing is left speaking for the header and the slot is handed back.
         ws = WidgetState()
         ws.set(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}", True)
-        delivery, _ = _build(widget_state=ws)
+        delivery = _compensator(widget_state=ws)
         first, buf = _aged_out_while_newer_held("header_toggled", "h")
-        delivery.compensate_evicted(first)
+        delivery.compensate(first)
 
-        delivery.compensate_evicted(buf.expire(now=110.0))
+        delivery.compensate(buf.expire(now=110.0))
 
         assert ws.get(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}") is None
 
@@ -606,14 +648,13 @@ class TestSupersededEvictionRevertsNothing:
         ws = WidgetState()
         ws.set(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}", True)
         owner_sock = object()
-        delivery, _ = _build(
-            fd_to_client={7: owner_sock}, scene_to_owner={"s1": 7}, widget_state=ws
-        )
+        delivery, _ = _build(fd_to_client={7: owner_sock}, scene_to_owner={"s1": 7})
+        compensator = _compensator(widget_state=ws)
         evicted, buf = _aged_out_while_newer_held("header_toggled", "h")
         removed, _dropped = delivery.deliver(buf.pending_events())
         buf.discard_delivered(removed)
         assert buf.is_empty  # the surviving toggle went to the Hub this frame
 
-        delivery.compensate_evicted(evicted)
+        compensator.compensate(evicted)
 
         assert ws.get(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}") is True

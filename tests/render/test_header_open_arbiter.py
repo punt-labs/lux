@@ -15,12 +15,12 @@ from itertools import pairwise
 from typing import TYPE_CHECKING, Any, Self, cast, final
 
 from punt_lux.display.evictions import Evictions
-from punt_lux.display.interaction_delivery import InteractionDelivery
 from punt_lux.display.renderers.imgui import collapsing_header as header_module
 from punt_lux.display.renderers.imgui.collapsing_header import (
     ImGuiCollapsingHeaderRenderer,
 )
 from punt_lux.display.renderers.imgui.header_open_arbiter import HeaderOpenArbiter
+from punt_lux.display.replica.eviction_compensator import EvictionCompensator
 from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.agent_factory import agent_element_factory
@@ -168,7 +168,7 @@ class _FactoryDouble:
 
 @final
 class _SceneReplicaDouble:
-    """The one lookup ``compensate_evicted`` makes of the scene manager."""
+    """The one lookup the compensator makes of the scene replica."""
 
     _widget_state: WidgetState
     __slots__ = ("_widget_state",)
@@ -246,19 +246,17 @@ class _HeaderRig:
         """Age the click's interaction out of the pending buffer, as the display does.
 
         The buffer hands an interaction it could not deliver to
-        ``InteractionDelivery.compensate_evicted``, and this drives that real
+        ``EvictionCompensator.compensate``, and this drives that real
         method with the invocation the click really sent — so the wire
         ``event_kind`` the renderer stamped is the one the compensation is looked
         up by. The scene id is the one the display's ``_emit_event`` stamps on the
         way out; the socket server is never reached on this path.
         """
         lost = dataclasses.replace(self._sent[-1], scene_id="scene")
-        InteractionDelivery(
-            socket_listener=cast("Any", None),
-            sender=cast("Any", None),
-            scenes=cast("Any", _SceneReplicaDouble(self._state)),
+        EvictionCompensator(
+            widget_state_for=_SceneReplicaDouble(self._state).widget_state_for,
             popups=PopupLedger(),
-        ).compensate_evicted(Evictions.of([lost], ()))
+        ).compensate(Evictions.of([lost], ()))
 
     def repush(self, *, open: bool) -> None:
         """Apply the Hub's answer, as a whole-scene re-push would.
