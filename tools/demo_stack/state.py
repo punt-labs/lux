@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 from collections.abc import Mapping
 from contextlib import suppress
 from pathlib import Path
@@ -143,23 +144,34 @@ class StackState:
             "hub_port": self._hub_port,
             "processes": {n: p.to_json() for n, p in self._processes.items()},
         }
-        temp = path.with_name(f"{path.name}.tmp")
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            temp.write_text(json.dumps(raw, indent=2))
-            temp.replace(path)  # atomic: a reader never sees a half-written file
+            handle, temp_name = tempfile.mkstemp(
+                prefix=f".{path.name}.", suffix=".tmp", dir=path.parent
+            )
         except OSError as exc:
-            with suppress(OSError):
-                temp.unlink(missing_ok=True)
             msg = f"cannot write the stack state {path}: {exc}"
             raise StackError(msg) from exc
+        temp = Path(temp_name)  # created exclusively by mkstemp, so it is ours
+        try:
+            with os.fdopen(handle, "w") as out:
+                out.write(json.dumps(raw, indent=2))
+                out.flush()
+                os.fsync(out.fileno())
+            temp.replace(path)  # atomic: a reader never sees a half-written file
+        except BaseException as exc:
+            with suppress(OSError):
+                temp.unlink(missing_ok=True)
+            if isinstance(exc, OSError):
+                msg = f"cannot write the stack state {path}: {exc}"
+                raise StackError(msg) from exc
+            raise
 
     @staticmethod
     def forget(path: Path) -> None:
-        """Delete the state file and any temp file a failed save left."""
+        """Delete the state file."""
         try:
             path.unlink(missing_ok=True)
-            path.with_name(f"{path.name}.tmp").unlink(missing_ok=True)
         except OSError as exc:
             msg = f"cannot remove the stack state {path}: {exc}"
             raise StackError(msg) from exc

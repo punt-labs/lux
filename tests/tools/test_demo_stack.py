@@ -638,3 +638,63 @@ def test_a_signal_during_the_link_wait_aborts_start_and_leaves_nothing(
         assert not (tmp_path / "state.json").exists()
     finally:
         shutil.rmtree(launcher.state.root, ignore_errors=True)
+
+
+def test_save_leaves_a_sibling_file_at_the_old_temp_name_alone(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    sibling = tmp_path / "state.json.tmp"
+    sibling.write_text("someone else's file")
+    StackState(tmp_path / "root").save(state_path)
+    assert sibling.read_text() == "someone else's file"
+    assert StackState.load(state_path).root == tmp_path / "root"
+
+
+def test_save_does_not_write_through_a_symlink_at_the_old_temp_name(
+    tmp_path: Path,
+) -> None:
+    state_path = tmp_path / "state.json"
+    target = tmp_path / "precious"
+    target.write_text("precious content")
+    (tmp_path / "state.json.tmp").symlink_to(target)
+    StackState(tmp_path / "root").save(state_path)
+    assert target.read_text() == "precious content"
+    assert StackState.load(state_path).root == tmp_path / "root"
+
+
+def test_forget_leaves_an_unrelated_temp_file_in_place(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    state_path.write_text("{}")
+    unrelated = tmp_path / "state.json.tmp"
+    unrelated.write_text("not ours")
+    StackState.forget(state_path)
+    assert not state_path.exists()
+    assert unrelated.read_text() == "not ours"
+
+
+@needs_proc
+@pytest.mark.parametrize("command", ["start", "stop"])
+def test_a_symlinked_lock_path_is_refused_and_its_target_untouched(
+    tmp_path: Path, command: str
+) -> None:
+    state_path = tmp_path / "state.json"
+    target = tmp_path / "precious"
+    target.write_text("precious content")
+    (tmp_path / "state.json.lock").symlink_to(target)
+    with pytest.raises(StackError, match="lock"):
+        if command == "start":
+            StackLauncher(state_path).start()
+        else:
+            StackStopper(state_path).stop()
+    assert target.read_text() == "precious content"
+
+
+def test_a_failed_save_leaves_no_temp_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def refuse(_self: Path, _target: Path) -> Path:
+        raise OSError(errno.ENOSPC, "no space left")
+
+    monkeypatch.setattr(Path, "replace", refuse)
+    with pytest.raises(StackError, match="cannot write the stack state"):
+        StackState(tmp_path / "root").save(tmp_path / "state.json")
+    assert list(tmp_path.iterdir()) == []

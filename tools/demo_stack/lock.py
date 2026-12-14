@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import errno
 import fcntl
+import os
+import stat
 from pathlib import Path
 from types import TracebackType
 from typing import IO, Self, final
@@ -30,12 +32,7 @@ class StackLock:
         return self
 
     def __enter__(self) -> Self:
-        try:
-            self._path.parent.mkdir(parents=True, exist_ok=True)
-            handle = self._path.open("wb")
-        except OSError as exc:
-            msg = f"cannot open the lock file {self._path}: {exc}"
-            raise StackError(msg) from exc
+        handle = self._open()
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as exc:
@@ -50,6 +47,24 @@ class StackLock:
             raise StackError(msg) from exc
         self._handle = handle
         return self
+
+    def _open(self) -> IO[bytes]:
+        """Open the lock file without truncating it or following a symlink."""
+        flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC
+        try:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            fd = os.open(self._path, flags, 0o600)
+        except OSError as exc:
+            msg = (
+                f"cannot open the lock file {self._path}: {exc} "
+                "(a symlink at that path is refused)"
+            )
+            raise StackError(msg) from exc
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            os.close(fd)
+            msg = f"the lock path {self._path} is not a regular file; remove it"
+            raise StackError(msg)
+        return os.fdopen(fd, "r+b")
 
     def __exit__(
         self,
