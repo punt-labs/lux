@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import subprocess
 import time
 from pathlib import Path
@@ -72,7 +73,8 @@ class DaemonLogs:
         state = "hung" if status is None else f"exited with {status}"
         if status is None:
             process.kill()
-            process.wait(timeout=5)
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                process.wait(timeout=5)  # still unkillable: report the hang anyway
         raise AssertionError(
             f"daemon {state} during startup; first line {self.stdout!r}; "
             f"its stderr:\n{self.stderr}"
