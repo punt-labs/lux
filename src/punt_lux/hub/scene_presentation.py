@@ -11,7 +11,7 @@ from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.id_separator import ID_SEPARATOR
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable
 
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model.frame_ending import FrameEnding
@@ -67,6 +67,17 @@ class ScenePresentationRegistry:
         """Return every recorded scene shown in ``frame_id``, oldest entrant first."""
         here = filter(lambda e: e[1].frame_id == frame_id, self._presentations.items())
         return [scene_id for scene_id, _ in here]
+
+    def scenes_by_frame(self, frame_ids: Iterable[str]) -> dict[str, list[SceneId]]:
+        """Return the recorded scenes of each of ``frame_ids``, in one pass.
+
+        Every requested frame has a key, empty when no scene is recorded in it.
+        """
+        grouped: dict[str, list[SceneId]] = {frame_id: [] for frame_id in frame_ids}
+        for scene_id, held in self._presentations.items():
+            if held.frame_id in grouped:
+                grouped[held.frame_id].append(scene_id)
+        return grouped
 
     def require_ending(
         self,

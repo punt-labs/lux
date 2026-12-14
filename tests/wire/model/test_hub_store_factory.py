@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import threading
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.kernel.client_host import UNOBSERVED
@@ -41,7 +43,7 @@ def _cli(name: str) -> ClientIdentity:
 
 
 def test_the_door_and_the_registry_share_one_registration() -> None:
-    factory = HubStoreFactory(hub=Hub())
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
     lifecycle = factory.lifecycle
     clients = factory.clients
 
@@ -52,7 +54,7 @@ def test_the_door_and_the_registry_share_one_registration() -> None:
 
 
 def test_a_departure_empties_the_registry_and_releases_ownership() -> None:
-    factory = HubStoreFactory(hub=Hub())
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
     display = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -75,7 +77,9 @@ def test_a_departure_empties_the_registry_and_releases_ownership() -> None:
 
 def test_a_write_by_a_registered_caller_renews_its_lease() -> None:
     clock = _Clock()
-    factory = HubStoreFactory(clock=clock, hub=Hub())
+    factory = HubStoreFactory(
+        GraceSetting(GracePeriod.default()), clock=clock, hub=Hub()
+    )
     display = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -97,7 +101,9 @@ def test_a_write_by_a_registered_caller_renews_its_lease() -> None:
 
 def test_a_write_sweeps_other_lapsed_connections_but_never_its_own_caller() -> None:
     clock = _Clock()
-    factory = HubStoreFactory(clock=clock, hub=Hub())
+    factory = HubStoreFactory(
+        GraceSetting(GracePeriod.default()), clock=clock, hub=Hub()
+    )
     display = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -120,7 +126,9 @@ def test_a_write_sweeps_other_lapsed_connections_but_never_its_own_caller() -> N
 
 def test_writing_as_renews_the_caller_and_holds_the_store_lock() -> None:
     clock = _Clock()
-    factory = HubStoreFactory(clock=clock, hub=Hub())
+    factory = HubStoreFactory(
+        GraceSetting(GracePeriod.default()), clock=clock, hub=Hub()
+    )
     display = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -157,7 +165,7 @@ def test_writing_as_renews_the_caller_and_holds_the_store_lock() -> None:
 
 
 def test_the_lifecycle_and_the_store_release_ownership_under_one_lock() -> None:
-    factory = HubStoreFactory(hub=Hub())
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
     display = factory.display
     lifecycle = factory.lifecycle
     held = threading.Event()
@@ -187,7 +195,7 @@ def test_the_lifecycle_and_the_store_release_ownership_under_one_lock() -> None:
 
 
 def test_arriving_as_registers_the_caller_and_holds_the_store_lock() -> None:
-    factory = HubStoreFactory(hub=Hub())
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
     display = factory.display
     clients = factory.clients
     entered = threading.Event()
@@ -218,7 +226,7 @@ def test_arriving_as_registers_the_caller_and_holds_the_store_lock() -> None:
 
 
 def test_a_write_through_apply_registers_nobody() -> None:
-    factory = HubStoreFactory(hub=Hub())
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
     display = factory.display
     clients = factory.clients
 

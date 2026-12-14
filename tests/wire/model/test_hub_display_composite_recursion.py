@@ -17,6 +17,8 @@ from typing import Literal, Self
 
 import pytest
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_display import HubDisplay, UnknownElementError
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.kernel.client_host import UNOBSERVED
@@ -75,7 +77,7 @@ class _Composite:
 
 def test_apply_add_element_installs_every_composite_descendant() -> None:
     """Every descendant of a composite root lands in the index."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub_display = factory.display
     lifecycle = factory.lifecycle
     lifecycle.arrive(_CONN, UNOBSERVED)
@@ -103,7 +105,7 @@ def test_apply_add_element_installs_every_composite_descendant() -> None:
 
 def test_remove_element_walks_subtree_recorded_by_install_recursion() -> None:
     """RemoveElement at the root drops every descendant installed by recursion."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub_display = factory.display
     lifecycle = factory.lifecycle
     lifecycle.arrive(_CONN, UNOBSERVED)
@@ -130,7 +132,7 @@ def test_remove_element_walks_subtree_recorded_by_install_recursion() -> None:
 
 def _install_tab_bar_scene() -> HubDisplay:
     """Install an ABC tab_bar (tabs → text children) as the sole scene root."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub_display = factory.display
     lifecycle = factory.lifecycle
     lifecycle.arrive(_CONN, UNOBSERVED)
@@ -201,7 +203,7 @@ def test_tab_change_repush_keeps_single_root_no_duplication() -> None:
 
 def test_header_toggle_repush_keeps_single_root_no_duplication() -> None:
     """A collapsing_header toggle re-push leaves exactly the original root."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub_display = factory.display
     lifecycle = factory.lifecycle
     lifecycle.arrive(_CONN, UNOBSERVED)

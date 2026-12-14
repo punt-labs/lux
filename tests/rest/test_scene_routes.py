@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.kernel.client_host import UNOBSERVED, ClientHost
 from punt_lux.kernel.connection_id import ConnectionId
@@ -311,7 +313,7 @@ def test_a_permanent_lease_survives_the_json_round_trip() -> None:
     structured caller the whole response. The two states are two types now, and
     this drives the real route to prove it — serialise, and parse back.
     """
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     lifecycle.identify(
         ConnectionId("voxd"), ClientIdentity(kind="app", name="voxd"), UNOBSERVED
@@ -328,7 +330,7 @@ def test_a_permanent_lease_survives_the_json_round_trip() -> None:
 
 
 def test_an_expiring_lease_round_trips_with_its_length() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     lifecycle.identify(
         ConnectionId("applet"),
@@ -360,7 +362,7 @@ def test_render_table_route_installs_the_live_composition() -> None:
     # The MCP surface's show_table works because render_table CONSTRUCTS the
     # composition (its filter handlers + FilteredTableModel) server-side. REST now
     # offers the same, so a REST-pushed composed table has live chrome.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     client = make_client(factory=factory)
     resp = client.put("/scenes/issues/table", json=_TABLE_BODY)
@@ -380,7 +382,7 @@ def test_replacing_a_composed_scene_does_not_leak_the_old_model() -> None:
     import gc
     import weakref
 
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     client = make_client(factory=factory)
     client.put("/scenes/issues/table", json=_TABLE_BODY)
@@ -415,7 +417,7 @@ def test_beads_board_request_installs_live_chrome_through_the_table_route() -> N
     ]
     request = BeadsBoard("beads-proj", "Beads: proj").request(BeadsRows.of(issues))
     assert isinstance(request, RenderTableRequest)  # issues yield a table, not text
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     client = make_client(factory=factory)
     resp = client.put("/scenes/beads-proj/table", json=request.model_dump())
@@ -450,7 +452,7 @@ def test_generic_render_of_composed_json_loses_the_composition_handlers() -> Non
         )
     )
     wire = [cast("WireElement", r).to_dict() for r in roots]
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     client = make_client(factory=factory)
     resp = client.put("/scenes/issues", json={"scene_id": "issues", "elements": wire})
@@ -468,7 +470,7 @@ def test_list_clients_reports_the_hosts_and_matches_the_library_read() -> None:
     One engine read, four surfaces: the route must serialise exactly what the
     operations facade returns, so a field one surface drops is caught here.
     """
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     factory.lifecycle.identify(
         ConnectionId("voxd"),
         ClientIdentity(kind="app", name="voxd"),

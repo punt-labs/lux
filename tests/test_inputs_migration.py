@@ -23,6 +23,8 @@ from pathlib import Path
 
 import pytest
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
@@ -225,7 +227,7 @@ def test_color_picker_round_trip_alpha_and_picker() -> None:
 
 def test_every_inputs_kind_flows_through_hub_apply() -> None:
     """PY-RF-2: every domain-routed wire kind has a production caller from day one."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     display = factory.display
     lifecycle = factory.lifecycle
     client = ConnectionId("alice")

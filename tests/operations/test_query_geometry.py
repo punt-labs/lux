@@ -14,6 +14,8 @@ from typing import Self, cast
 
 import pytest
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_store_factory import HubStoreFactory
@@ -108,7 +110,7 @@ _GEOMETRY_BLOCK = {
 
 
 def test_geometry_not_requested_by_default() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     clients = factory.clients
     _seed(store)
@@ -123,7 +125,7 @@ def test_geometry_not_requested_by_default() -> None:
 
 
 def test_geometry_present_carries_element_and_frame_rects() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     clients = factory.clients
     _seed(store)
@@ -156,7 +158,7 @@ def test_geometry_present_carries_element_and_frame_rects() -> None:
 
 
 def test_geometry_unavailable_when_display_faults() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     clients = factory.clients
     _seed(store)
@@ -171,7 +173,7 @@ def test_geometry_unavailable_when_display_faults() -> None:
 
 
 def test_geometry_unavailable_when_reply_omits_block() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     clients = factory.clients
     _seed(store)
@@ -188,7 +190,7 @@ def test_geometry_unavailable_when_reply_omits_block() -> None:
 
 
 def test_geometry_unavailable_when_a_rect_is_malformed() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     clients = factory.clients
     _seed(store)

@@ -23,6 +23,8 @@ from punt_lux.hub.clients import ClientRegistry
 from punt_lux.hub.crash_attribution import ATTRIBUTION_THRESHOLD
 from punt_lux.hub.display_link import DisplayLink
 from punt_lux.hub.frame_owner_facts import NoFrameOwnerFacts
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_factory import hub_element_factory
@@ -115,7 +117,7 @@ def _stack(
     redials (which re-marks every live scene), and the replicator's next push charges
     the death before it sends.
     """
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     monkeypatch.setattr("punt_lux.hub.clients.hub_display", store)
     registry = ClientRegistry()

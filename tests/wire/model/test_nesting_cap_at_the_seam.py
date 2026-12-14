@@ -16,6 +16,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.scene_writer import HubSceneWriter, SceneScope
 from punt_lux.hub.write_refusals import NestingExceededError
@@ -67,7 +69,7 @@ def _groups(levels: int) -> GroupElement:
 
 
 def _store_with(*roots: ButtonElement | TreeElement) -> HubDisplay:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     store.replace_scene(_OWNER, _SCENE, list(roots))
     return store
 
@@ -195,7 +197,7 @@ class TestAnInstall:
         assert [e.id for e in store.scene_roots(_SCENE)] == ["b"]
 
     def test_an_add_element_that_is_too_deep_is_refused(self) -> None:
-        store = HubStoreFactory().display
+        store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
 
         with pytest.raises(NestingExceededError):
             store.apply(

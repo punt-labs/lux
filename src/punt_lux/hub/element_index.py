@@ -8,11 +8,14 @@ errors so the caller can distinguish ``unknown scene`` from
 
 from __future__ import annotations
 
-from typing import Self, final
+from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.wire.model.element import Element as WireElement
 from punt_lux.wire.model.element_identity import ElementIdentity, HasId
 from punt_lux.wire.model.ids import ElementId, SceneId
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 __all__ = ["ElementIndex", "UnknownElementError", "UnknownSceneError"]
 
@@ -204,6 +207,17 @@ class ElementIndex:
         scene = self._by_scene.get(scene_id)
         return scene is not None and element_id in scene
 
+    def retained(
+        self, scene_id: SceneId, held: Mapping[ElementId, WireElement]
+    ) -> dict[ElementId, WireElement]:
+        """Return the entries of ``held`` the scene still holds, as those objects.
+
+        Identity, not id: an element removed and installed again under the same id
+        is a different object, so it is not retained.
+        """
+        scene = self._by_scene.get(scene_id, {})
+        return {eid: el for eid, el in held.items() if scene.get(eid) is el}
+
     def scene_roots(self, scene_id: SceneId) -> list[WireElement]:
         """Return the scene's root elements in install order (non-removed only).
 
@@ -231,6 +245,11 @@ class ElementIndex:
             for key in self._roots_by_scene.get(scene_id, {})
             if (elem := scene.get(key)) is not None and not self._is_removed(elem)
         ]
+
+    def element_ids(self, scene_id: SceneId) -> tuple[ElementId, ...]:
+        """Return the store key of every non-removed element, roots and children."""
+        scene = self._by_scene.get(scene_id, {})
+        return tuple(key for key, elem in scene.items() if not self._is_removed(elem))
 
     def scenes(self) -> tuple[SceneId, ...]:
         """Return every root-bearing scene key, live or since-emptied."""

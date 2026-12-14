@@ -14,6 +14,8 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Self, cast
 
 from punt_lux.hub.client_lifecycle import ClientLifecycle
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_store_factory import HubStoreFactory
@@ -177,7 +179,7 @@ def test_local_id_of_falls_back_to_the_raw_key_when_not_composed(
 
 
 def test_inspect_scene_reads_the_hub_without_touching_the_display() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -198,7 +200,7 @@ def test_inspect_scene_reads_the_hub_without_touching_the_display() -> None:
 
 
 def test_inspect_scene_geometry_round_trips_when_requested() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -238,7 +240,7 @@ def test_inspect_scene_geometry_round_trips_when_requested() -> None:
 
 def test_inspect_scene_geometry_not_requested_issues_zero_queries() -> None:
     # A bare scope wanting neither fact issues no round-trip at all.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -255,7 +257,7 @@ def test_inspect_scene_geometry_not_requested_issues_zero_queries() -> None:
 
 
 def test_inspect_scene_unknown_scene_is_not_found() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     ops = QueryOperations(
         store,
@@ -272,7 +274,7 @@ def test_inspect_scene_cannot_read_another_connections_scene() -> None:
     # put into the hub/display." B's "s1" must never answer A's read — not
     # distinguished from an unknown scene, and no fallback lookup may
     # silently resolve it for a connection that never wrote it.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -290,7 +292,7 @@ def test_inspect_scene_cannot_read_another_connections_scene() -> None:
 
 
 def test_inspect_scene_with_a_blank_scene_id_is_rejected_before_composition() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     ops = QueryOperations(
         store,
@@ -303,7 +305,7 @@ def test_inspect_scene_with_a_blank_scene_id_is_rejected_before_composition() ->
 
 
 def test_inspect_scene_with_a_separator_in_the_id_is_rejected() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     ops = QueryOperations(
         store,
@@ -316,7 +318,7 @@ def test_inspect_scene_with_a_separator_in_the_id_is_rejected() -> None:
 
 
 def test_inspect_scene_a_live_scene_carries_no_quarantine_info() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -336,7 +338,7 @@ def test_inspect_scene_a_live_scene_carries_no_quarantine_info() -> None:
 def test_inspect_scene_a_quarantined_scene_stays_inspectable() -> None:
     # The store keeps a quarantined scene for inspection — quarantine is a
     # replication decision, not a deletion.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -368,7 +370,7 @@ def test_list_scenes_reports_frame_visibility_when_asked() -> None:
     never replicated back --- so it is proxied from the running display, on the
     same terms ``inspect_scene`` proxies painted geometry: only when asked.
     """
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -401,7 +403,7 @@ def test_list_scenes_says_not_requested_rather_than_guessing() -> None:
     "Nobody asked" and "the frame is on screen" are different facts, and a
     nullable field would let a caller read the first as the second.
     """
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -420,7 +422,7 @@ def test_list_scenes_says_not_requested_rather_than_guessing() -> None:
 
 def test_list_scenes_marks_a_frame_the_display_never_mentioned_unavailable() -> None:
     """The question was put and went unanswered --- not the same as not asking."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -438,7 +440,7 @@ def test_list_scenes_marks_a_frame_the_display_never_mentioned_unavailable() -> 
 
 def test_list_scenes_survives_a_display_that_cannot_be_asked() -> None:
     """A down display costs the visibility, never the Hub-authoritative answer."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -455,7 +457,7 @@ def test_list_scenes_survives_a_display_that_cannot_be_asked() -> None:
 
 
 def test_list_scenes_reads_the_hub_without_touching_the_display() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -486,7 +488,7 @@ def test_list_scenes_lists_every_owning_connection_of_a_shared_scene() -> None:
     # Two sessions each install a root into one scene; the summary names both, in
     # first-appearance order — reporting only the first root's owner (the old
     # singular field) could name the wrong session.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -516,7 +518,7 @@ def test_list_scenes_surfaces_the_owner_declared_identity() -> None:
     # A session that declared its identity before installing is attributed by
     # that identity — kind, name, repo — not just its opaque connection id.
 
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -535,7 +537,7 @@ def test_list_scenes_surfaces_the_owner_declared_identity() -> None:
 
 
 def test_list_scenes_reports_live_status_by_default() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -552,7 +554,7 @@ def test_list_scenes_reports_live_status_by_default() -> None:
 
 
 def test_list_scenes_reports_a_quarantined_scene() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -574,7 +576,7 @@ def test_list_scenes_reports_a_quarantined_scene() -> None:
 
 
 def test_list_clients_reads_the_hub_session_registry() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -605,7 +607,7 @@ def test_list_clients_reads_the_hub_session_registry() -> None:
 
 
 def test_list_clients_reports_writer_bound_true_only_for_a_registered_writer() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -626,7 +628,7 @@ def test_list_clients_reports_writer_bound_true_only_for_a_registered_writer() -
 
 
 def test_list_clients_reports_inbox_depth_from_the_injected_port() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -646,7 +648,7 @@ def test_list_clients_owned_scenes_round_trips_into_inspect_scene() -> None:
     # The exact regression Bugbot flagged: an agent discovers a scene via
     # list_clients, then feeds that string straight back into inspect_scene.
     # A composed key here would separator-reject; a local id succeeds.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -669,7 +671,7 @@ def test_list_clients_owned_scenes_round_trips_into_inspect_scene() -> None:
 
 
 def test_list_clients_owned_scenes_reports_two_connections_separately() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -703,7 +705,7 @@ def test_list_recent_events_proxies_the_display() -> None:
         ],
         "total_buffered": 1,
     }
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     clients = factory.clients
     listing = ClientListing(store, clients, Hub(), _zero_inbox_depth)
@@ -732,7 +734,7 @@ def test_list_errors_accepts_the_live_display_payload() -> None:
         ],
         "total_buffered": 1,
     }
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     clients = factory.clients
     listing = ClientListing(store, clients, Hub(), _zero_inbox_depth)
@@ -745,7 +747,7 @@ def test_list_errors_accepts_the_live_display_payload() -> None:
 
 
 def test_list_errors_maps_a_down_display_to_op_error() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     clients = factory.clients
     listing = ClientListing(store, clients, Hub(), _zero_inbox_depth)
@@ -756,7 +758,7 @@ def test_list_errors_maps_a_down_display_to_op_error() -> None:
 
 
 def test_list_clients_reports_the_observed_hosts_and_the_hubs_own() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     clients = factory.clients
     factory.lifecycle.identify(
@@ -783,7 +785,7 @@ def test_list_clients_reports_the_observed_hosts_and_the_hubs_own() -> None:
 
 
 def test_a_client_no_host_was_observed_for_reports_no_hosts() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     factory.lifecycle.identify(
         ConnectionId("c1"), ClientIdentity(kind="cli", name="x"), UNOBSERVED

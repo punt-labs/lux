@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING
 import pytest
 
 from punt_lux.hub.batch_judge import BatchJudge
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.scene_writer import HubSceneWriter, SceneScope
 from punt_lux.hub.write_refusals import NestingExceededError
@@ -58,7 +60,7 @@ def _button_that_writes(handler: Callable[[ButtonClicked], None]) -> ButtonEleme
 
 
 def _two_scenes(button: ButtonElement, other: TreeElement) -> HubDisplay:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     store.replace_scene(_OWNER, _SCENE, [button])
     store.replace_scene(_OWNER, _OTHER, [other])
     return store
@@ -93,7 +95,7 @@ class TestAHandlerWritesAnElementOfAnotherScene:
         namesake = TreeElement(id="t")
         target = TreeElement(id="t")
         button = _button_that_writes(_writes_nodes(target, _DEEP))
-        store = HubStoreFactory().display
+        store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
         store.replace_scene(_OWNER, _SCENE, [button, namesake])
         store.replace_scene(_OWNER, _OTHER, [target])
 
@@ -135,7 +137,7 @@ def _table_with_a_deepening_observer(levels: int) -> tuple[TableElement, TreeEle
 
 
 def _store_of(table: TableElement, tree: TreeElement) -> HubDisplay:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     store.replace_scene(_OWNER, _SCENE, [table, tree])
     return store
 

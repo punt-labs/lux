@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import Self, final
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.menu_presence import MarkMenusSink
@@ -65,7 +67,7 @@ def _repo(name: str) -> ClientIdentity:
 
 def _wired() -> tuple[HubStoreFactory, _Marker, _Clock]:
     clock = _Clock()
-    factory = HubStoreFactory(clock, Hub())
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock, Hub())
     marker = _Marker()
     factory.lifecycle.present_as(marker, MarkMenusSink(marker))
     return factory, marker, clock

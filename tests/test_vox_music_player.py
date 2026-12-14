@@ -36,6 +36,8 @@ from punt_lux.hub.callback_hold import CallbackRouter
 from punt_lux.hub.callback_menu import CallbackMenu
 from punt_lux.hub.client_calls import ClientCalls
 from punt_lux.hub.client_lifecycle import ClientLifecycle
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_clients import HubClientRegistry
 from punt_lux.hub.hub_store_factory import HubStoreFactory
@@ -94,7 +96,7 @@ def _wired() -> tuple[
 ]:
     """Mount the production listen transport over fresh domain objects."""
     hub = Hub()
-    factory = HubStoreFactory(hub=hub)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=hub)
     lifecycle = factory.lifecycle
     clients = factory.clients
     router = CallbackRouter(clients)

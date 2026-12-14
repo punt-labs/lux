@@ -28,6 +28,8 @@ from punt_lux.hub.callback_hold import CallbackRouter
 from punt_lux.hub.callback_menu import CallbackMenuReplica
 from punt_lux.hub.client_lifecycle import ClientLifecycle
 from punt_lux.hub.details_binding import DetailsBinding
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_clients import HubClientRegistry
 from punt_lux.hub.hub_display import HubDisplay
@@ -117,7 +119,7 @@ class _Wired:
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         display = factory.display
         self._store = display
         self._clients = factory.clients

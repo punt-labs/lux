@@ -13,6 +13,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, cast
 
 from punt_lux.hub.client_lifecycle import ClientLifecycle
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_clients import HubClientRegistry
 from punt_lux.hub.hub_display import HubDisplay
@@ -129,7 +131,7 @@ class TestWhatDetailsReports:
     """The Hub's record of one connection, rendered."""
 
     def test_the_scene_carries_the_wire_identity_the_label_dropped(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -148,7 +150,7 @@ class TestWhatDetailsReports:
         assert rows["Connection"] == "c1"
 
     def test_it_reports_the_host_the_hub_observed_and_its_own(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -167,7 +169,7 @@ class TestWhatDetailsReports:
     def test_a_client_no_host_was_observed_for_reads_unknown_never_loopback(
         self,
     ) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -182,7 +184,7 @@ class TestWhatDetailsReports:
     def test_a_client_seen_from_two_hosts_lists_both_in_first_seen_order(
         self,
     ) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -203,7 +205,7 @@ class TestWhatDetailsReports:
         # (SceneInstaller.install), so the store holds it under the composed
         # key "c1\x1fboard" — the Scenes row must still read the caller's own
         # raw name, never the composed key with its embedded separator.
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -234,7 +236,7 @@ class TestWhatDetailsReports:
         assert rows["Scenes"] == "board"
 
     def test_an_empty_field_reads_as_none_rather_than_blank(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -252,7 +254,7 @@ class TestWhatDetailsReports:
         assert rows["Scenes"] == "none"
 
     def test_a_lease_that_never_lapses_reads_as_permanent(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -266,7 +268,7 @@ class TestWhatDetailsReports:
         assert _rows(store, "c1", result.scene_id)["Lease"] == "permanent"
 
     def test_a_declared_lease_reads_as_a_span_a_person_says(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -294,7 +296,7 @@ class TestHowItIsShown:
     """Where the scene lands, and who owns it."""
 
     def test_the_scene_is_owned_by_the_client_it_describes(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -309,7 +311,7 @@ class TestHowItIsShown:
         assert [str(owner.connection_id) for owner in owners] == ["c1"]
 
     def test_the_frame_is_titled_with_the_program_it_runs(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -324,7 +326,7 @@ class TestHowItIsShown:
         assert presentation.frame_title == "lux-beads"  # the program; Display qualifies
 
     def test_two_clients_details_are_two_scenes(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         lifecycle = factory.lifecycle
         clients = factory.clients
@@ -342,7 +344,7 @@ class TestHowItIsShown:
 
     def test_asking_twice_repaints_the_same_scene(self) -> None:
         """A second look at one client replaces its frame instead of stacking one."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         lifecycle = factory.lifecycle
         clients = factory.clients
@@ -361,7 +363,7 @@ class TestHowItIsShown:
 
     def test_the_install_marks_the_scene_for_the_replicator(self) -> None:
         """The Hub writes its store and marks; the replicator does every send."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         lifecycle = factory.lifecycle
         clients = factory.clients
@@ -379,7 +381,7 @@ class TestAClickThatOutlivedItsClient:
     """The menu is a replica; a lease can lapse between the paint and the pointer."""
 
     def test_a_connection_the_hub_no_longer_holds_is_refused(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         clients = factory.clients
         hub = Hub()
@@ -392,7 +394,7 @@ class TestAClickThatOutlivedItsClient:
         assert "gone" in result.reason
 
     def test_a_refusal_installs_no_scene(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         clients = factory.clients
         store = factory.display
         hub = Hub()
@@ -413,7 +415,7 @@ class TestAClickThatOutlivedItsClient:
         for a departed connection would otherwise register it again and put a
         client back in ``list_clients`` that nothing is on the other end of.
         """
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         lifecycle = factory.lifecycle
         clients = factory.clients
@@ -439,7 +441,7 @@ class TestAClickThatOutlivedItsClient:
         second read for the sweep to fall between.
         """
         clock = _Clock()
-        factory = HubStoreFactory(clock=clock)
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
         lifecycle = factory.lifecycle
         store = factory.display
         clients = factory.clients
@@ -472,7 +474,7 @@ class TestDetailsAreNotTheOwnersContact:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         clock = _Clock()
-        factory = HubStoreFactory(clock)
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock)
         clients = factory.clients
         _named(factory.lifecycle, clients, "c1", _identity())
         details, _marks = _wired(factory.display, clients, Hub())

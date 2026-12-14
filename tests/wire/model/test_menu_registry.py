@@ -9,6 +9,8 @@ sessions never clobber and a departed session's bar leaves the composed snapshot
 from __future__ import annotations
 
 from punt_lux.hub.client_lifecycle import ClientLifecycle
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.menu_registry import HubMenuRegistry
 from punt_lux.kernel.client_host import UNOBSERVED
@@ -19,7 +21,7 @@ from punt_lux.wire.model.session_callback import MenuLeaf
 
 
 def _live_registry() -> tuple[HubMenuRegistry, ClientLifecycle]:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     return HubMenuRegistry(factory.clients), factory.lifecycle
 
 

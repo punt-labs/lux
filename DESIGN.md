@@ -9568,7 +9568,87 @@ including when the list cannot be loaded.
 - The `scene.beads` and `scene.dashboard` skills are gone; the issue board is
   `lux beads`.
 
-## DES-114: One Popup Arbiter Decides Open, Displaced and Dismissed; Each Popup Show Has a Generation
+## DES-114: The Hub's Operator Sets the Owned-Frame Grace Period; Owners Still Cannot
+
+**Status:** SETTLED (leader decision 2026-12-13, PL-1309). Amends DES-109
+decision 5. Builds on DES-106 and DES-107.
+
+**Problem.** DES-109 decision 5 fixed the period between an owner's listen leg
+dropping and the Hub removing its owned frames at 5 minutes, as a constant in
+the Hub. A terminal daemon (`luxd-pty`) that is killed leaves its windows for
+that period. No test could restart a real daemon and observe the removal
+without waiting 5 minutes, so the crash path had no end-to-end proof. The first
+such test failed for exactly that reason: with the new daemon under a different
+client identity, the killed daemon's windows were still in the Hub after 23
+seconds.
+
+**Decision.**
+
+1. **The period is a Hub setting.** The Hub's entry point (`luxd.serve`) reads
+   `LUX_OWNED_FRAME_GRACE_SECONDS` from its own environment once, before it
+   accepts a connection, and sets the process's one `GraceSetting`. Unset, the
+   period is 300 seconds, as DES-109 chose. Importing `punt_lux.hub` never reads
+   the variable.
+2. **A bad value stops the Hub at start.** A value that is not a positive,
+   finite number is logged at CRITICAL to `lux.log` with the variable and the
+   value, written to stderr, and the Hub exits with status 1. It does not fall
+   back to the default. CRITICAL is the level no `LUX_LOG_LEVEL` value hides.
+3. **Owners still cannot change it.** No field on a show, a frame or a client
+   identity carries a period. DES-109's reason stands: one value for every
+   owner.
+4. **Removal of a dead owner's frames does not need the next owner to share
+   its identity.** When the next helper has a different identity, as each
+   daemon instance will have under PL-1256, the Hub's grace sweep removes the
+   frames. When it has the same identity, its reconnect cancels the grace
+   deadlines (`ClientLifecycle.attach`) and the helper's own reconciliation
+   removes the frames, sooner than the sweep would. A return after the lease
+   lapsed, which had released the owner records, re-grants the returning
+   connection ownership of exactly the elements the lapse released from that
+   same connection, and only those still unowned. The Hub remembers their keys
+   with the pending removal of the connection's frames. The memory is not
+   ownership: no owner record exists for a connection outside the registry. It
+   ends when the removal fires, when the frame is removed, or when the owner
+   returns. An element another connection claimed since keeps its owner;
+   an element another connection contributed to the same scene, whose lease also
+   lapsed, stays unowned. A frame whose period already ran out is not cancelled
+   and not re-granted. While that reconciliation
+   fails, the helper retries it (2 seconds, doubling to 30) and no countdown
+   runs: the old frames stay until a retry succeeds or the helper's connection
+   drops, which starts the grace period again.
+
+**Alternatives rejected.**
+
+- *Patch the constant in the test.* The test starts the Hub as a real process;
+  a patch would have to reach into it, and would prove a Hub nobody runs.
+- *A CLI flag on `luxd-hub`.* The service files start the Hub; a flag there is
+  a second place to configure it. The environment is where the Hub's other
+  operator settings already are (`LUX_LOG_LEVEL`, `LUX_TELEMETRY`).
+- *Let the owner declare its period.* Rejected by DES-109 and not reopened.
+
+**Impacts on other ADRs.**
+
+- **DES-109** — AMENDED. Decision 5's period is the Hub's setting with a
+  default of 5 minutes, not a constant.
+
+**Consequences.**
+
+- `tests/pty/test_daemon_restart_windows_live.py` restarts a real `luxd-pty`
+  against a real Hub, cleanly and by SIGKILL, with the same and with a
+  different helper identity, and finds only the new instance's windows. One
+  case sets a 300-second period and proves that a same-identity helper removes
+  the old windows on its own, well inside it.
+- An operator who wants a crashed daemon's windows gone sooner can shorten the
+  period; one who restarts daemons slowly can lengthen it.
+- The launchd plist and the systemd unit pass the Hub no environment. A
+  supervised Hub gets the variable from a systemd drop-in on Linux or a
+  hand-added `EnvironmentVariables` key in the plist on macOS, which the next
+  `lux hub install` removes. On macOS `lux hub restart` does not load an
+  edited plist (`launchctl kickstart -k` restarts the job launchd already
+  holds); the job must be removed and loaded again with `launchctl bootout`
+  and `launchctl bootstrap`. `docs/architecture/terminal-lifecycle.md` gives
+  the steps.
+
+## DES-115: One Popup Arbiter Decides Open, Displaced and Dismissed; Each Popup Show Has a Generation
 
 **Decision.** On the Display, one popup arbiter owns every `open_popup` call
 for `modal` and `dialog` elements. Each popup element is in exactly one state:

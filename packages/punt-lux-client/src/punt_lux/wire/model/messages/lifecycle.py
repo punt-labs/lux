@@ -27,7 +27,7 @@ __all__ = [
 
 
 # 0.6: scene elements cross as per-kind JSON, not pickles (DES-111).
-# 0.7: a modal carries its show generation and its close echoes it (DES-114).
+# 0.7: a modal carries its show generation and its close echoes it (DES-115).
 PROTOCOL_VERSION = "0.7"
 
 _Register = Callable[

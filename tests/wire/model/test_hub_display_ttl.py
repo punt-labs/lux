@@ -14,6 +14,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal, Self, final
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.kernel.connection_id import ConnectionId
@@ -80,7 +82,7 @@ def _show(
 
 def test_a_ttl_frame_expires_its_scene_after_the_deadline() -> None:
     clock = FakeClock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     display = factory.display
     scene = SceneId("s")
     _show(display, scene, ttl_seconds=5.0)
@@ -95,7 +97,7 @@ def test_a_ttl_frame_expires_its_scene_after_the_deadline() -> None:
 
 def test_expire_due_is_empty_before_the_deadline() -> None:
     clock = FakeClock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     display = factory.display
     scene = SceneId("s")
     _show(display, scene, ttl_seconds=5.0)
@@ -107,7 +109,7 @@ def test_expire_due_is_empty_before_the_deadline() -> None:
 
 def test_a_frame_without_ttl_never_expires() -> None:
     clock = FakeClock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     display = factory.display
     scene = SceneId("s")
     _show(display, scene, ttl_seconds=None)
@@ -120,7 +122,7 @@ def test_a_frame_without_ttl_never_expires() -> None:
 
 def test_a_reshow_with_a_new_ttl_refreshes_the_deadline() -> None:
     clock = FakeClock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     display = factory.display
     scene = SceneId("s")
     _show(display, scene, ttl_seconds=5.0)
@@ -137,7 +139,7 @@ def test_a_reshow_with_a_new_ttl_refreshes_the_deadline() -> None:
 
 def test_a_reshow_without_a_ttl_makes_the_frame_permanent() -> None:
     clock = FakeClock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     display = factory.display
     scene = SceneId("s")
     _show(display, scene, ttl_seconds=5.0)
@@ -151,7 +153,7 @@ def test_a_reshow_without_a_ttl_makes_the_frame_permanent() -> None:
 
 def test_forget_disarms_the_ttl_once_the_frame_empties() -> None:
     clock = FakeClock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     display = factory.display
     scene = SceneId("s")
     _show(display, scene, ttl_seconds=5.0)
@@ -162,7 +164,7 @@ def test_forget_disarms_the_ttl_once_the_frame_empties() -> None:
 
 def test_forget_keeps_the_ttl_while_another_scene_holds_the_frame() -> None:
     clock = FakeClock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     display = factory.display
     first = SceneId("a")
     second = SceneId("b")
@@ -178,7 +180,7 @@ def test_forget_keeps_the_ttl_while_another_scene_holds_the_frame() -> None:
 
 def test_expire_due_removes_every_scene_the_frame_holds() -> None:
     clock = FakeClock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     display = factory.display
     first = SceneId("a")
     second = SceneId("b")
@@ -195,7 +197,7 @@ def test_expire_due_removes_every_scene_the_frame_holds() -> None:
 
 def test_seconds_until_next_expiry_reports_the_soonest_deadline() -> None:
     clock = FakeClock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     display = factory.display
     _show(display, SceneId("a"), frame_id="fa", ttl_seconds=3.0)
     _show(display, SceneId("b"), frame_id="fb", ttl_seconds=1.0)
@@ -211,7 +213,7 @@ def test_reclaiming_a_blanked_ttl_frame_disarms_its_deadline() -> None:
     keeps waking until the stale deadline fires as a no-op.
     """
     clock = FakeClock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     display = factory.display
     scene = SceneId("s")
     _show(display, scene, ttl_seconds=5.0)
@@ -235,7 +237,7 @@ def test_a_reused_frame_id_does_not_inherit_a_reclaimed_frames_deadline() -> Non
     down prematurely by the departed scene's stale deadline.
     """
     clock = FakeClock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     display = factory.display
     first = SceneId("first")
     _show(display, first, ttl_seconds=5.0)  # _FRAME armed at 5s

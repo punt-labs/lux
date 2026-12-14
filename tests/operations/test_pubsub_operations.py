@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING, cast, final
 import pytest
 
 from punt_lux.hub import hub, hub_lifecycle
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_store_factory import HubStoreFactory, hub_clients
@@ -148,7 +150,7 @@ def test_a_pubsub_only_client_keeps_its_scene_ownership_past_its_ttl() -> None:
     the client sits between two ordinary unsubscribe calls.
     """
     clock = _Clock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     display = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -175,7 +177,7 @@ def test_a_pubsub_only_client_keeps_its_scene_ownership_past_its_ttl() -> None:
 def test_unsubscribing_on_behalf_of_a_lapsed_owner_does_not_revive_it() -> None:
     """Only the owner reaching the Hub renews its lease, whichever verb it is."""
     clock = _Clock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     owner = ConnectionId("quiet")
     factory.lifecycle.arrive(owner, UNOBSERVED)
     ops = PubSubOperations(Hub(), factory.lifecycle, _ports(lambda _c, _h: None))

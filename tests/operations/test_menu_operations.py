@@ -17,6 +17,8 @@ import pytest
 from pydantic import ValidationError
 
 from punt_lux.hub.client_lifecycle import ClientLifecycle
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_clients import HubClientRegistry
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.menu_registry import HubMenuRegistry
@@ -83,7 +85,7 @@ class _Ops:
 
     def __new__(cls, callback_menus: Sequence[Menu] = ()) -> Self:
         self = super().__new__(cls)
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         self.clients = clients
@@ -366,7 +368,7 @@ def test_set_menu_holds_the_write_lock_across_admit_and_store(
     the ``with`` (``enter, admit, exit, set_menus``) or the push moves inside it.
     """
     events: list[str] = []
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     clients = factory.clients
     registry = HubMenuRegistry(clients)
@@ -422,7 +424,7 @@ def test_set_menu_does_not_store_when_admit_refuses_under_the_lock(
     entered and exited with no ``set_menus`` and no push between.
     """
     events: list[str] = []
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     clients = factory.clients
     registry = HubMenuRegistry(clients)

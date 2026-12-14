@@ -24,6 +24,8 @@ from typing import TYPE_CHECKING, Literal, Self
 import pytest
 
 from punt_lux.hub.frame_owner_facts import NoFrameOwnerFacts
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_display import (
     HubDisplay,
     HubOwnershipError,
@@ -74,7 +76,7 @@ class _WireButton:
 
 def _store(*connections: str) -> tuple[HubStoreFactory, tuple[ConnectionId, ...]]:
     """Return a fresh store and the named connections registered as its clients."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     ids = tuple(ConnectionId(name) for name in connections)
     for connection_id in ids:

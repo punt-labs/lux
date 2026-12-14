@@ -14,6 +14,7 @@ import pytest
 
 from punt_lux.hub.call_outcomes import ProviderBusyError
 from punt_lux.hub.frame_end_outcome import FrameEndRelayed
+from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.owner_end_relay import OwnerEndRelay
 from punt_lux.hub.owner_legs import OwnerLegs
 from punt_lux.kernel.client_host import UNOBSERVED
@@ -53,7 +54,7 @@ class _Relay:
 
     def __new__(cls, leg: Leg) -> Self:
         self = super().__new__(cls)
-        self.rig = Rig()
+        self.rig = Rig(GracePeriod.default())
         self.rig.legs[_OWNER] = leg
         self.rig.factory.lifecycle.attach(_OWNER, identity("owner"), leg, UNOBSERVED)
         self.rig.show(_OWNER, "s-owned", frame="owned", end_action="owner")

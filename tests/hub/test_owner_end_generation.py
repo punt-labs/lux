@@ -8,6 +8,7 @@ late answer must not free the newer showing to be asked a second time.
 from __future__ import annotations
 
 from punt_lux.hub.frame_end_outcome import FrameEndRefused, FrameEndRelayed
+from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.scene_writer import HubSceneWriter
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
@@ -31,7 +32,7 @@ def _asked(rig: Rig) -> FrameEndRelayed:
 
 def _reshown_and_asked() -> tuple[Rig, FrameEndRelayed, FrameEndRelayed]:
     """Ask about showing one, clear and show again, ask about showing two."""
-    rig = Rig()
+    rig = Rig(GracePeriod.default())
     rig.connect(_OWNER)
     _show(rig)
     first = _asked(rig)
@@ -83,7 +84,7 @@ def test_a_matching_answer_frees_the_showing_to_be_asked_again() -> None:
 
 
 def test_a_newer_showing_is_asked_although_an_older_mark_stands() -> None:
-    rig = Rig()
+    rig = Rig(GracePeriod.default())
     rig.connect(_OWNER)
     _show(rig)
     first = _asked(rig)
@@ -98,7 +99,7 @@ def test_a_newer_showing_is_asked_although_an_older_mark_stands() -> None:
 
 
 def test_a_lost_owner_for_the_live_showing_removes_it_and_frees_the_ask() -> None:
-    rig = Rig()
+    rig = Rig(GracePeriod.default())
     rig.connect(_OWNER)
     _show(rig)
     request = _asked(rig)
@@ -112,7 +113,7 @@ def test_a_lost_owner_for_the_live_showing_removes_it_and_frees_the_ask() -> Non
 
 
 def test_removing_a_frame_clears_its_pending_ask() -> None:
-    rig = Rig()
+    rig = Rig(GracePeriod.default())
     rig.connect(_OWNER)
     _show(rig)
     _asked(rig)

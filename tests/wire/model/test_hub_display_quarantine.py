@@ -9,6 +9,8 @@ no orphan quarantine outlives its scene.
 
 from __future__ import annotations
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.quarantine_record import QuarantineRecord
@@ -26,7 +28,7 @@ _SCENE = SceneId("s1")
 
 def _seeded_with_quarantine(record: QuarantineRecord) -> HubDisplay:
     """Return a store holding one owned root under _SCENE, quarantined."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     lifecycle.arrive(_CONN, UNOBSERVED)
@@ -75,7 +77,7 @@ def test_ttl_expiry_fires_quarantine_cleared_observers() -> None:
     # the only Hub-side teardown left -- a user closing a frame on the Display
     # no longer reaches the Hub at all (DES-088).
     now = [1000.0]
-    factory = HubStoreFactory(clock=lambda: now[0])
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=lambda: now[0])
     store = factory.display
     lifecycle = factory.lifecycle
     lifecycle.arrive(_CONN, UNOBSERVED)
@@ -102,7 +104,7 @@ def test_observers_are_not_fired_on_a_clean_scene() -> None:
     # A teardown of a scene that was never quarantined must not fire a phantom
     # observer event — the callback names a real quarantine lift, not every
     # teardown.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     lifecycle.arrive(_CONN, UNOBSERVED)

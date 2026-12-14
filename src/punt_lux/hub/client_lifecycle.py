@@ -146,7 +146,7 @@ class ClientLifecycle:
         """Take the connection's listener slot, recording ``identity`` and ``host``."""
         with self._lock.write():
             attachment = self._writes.attach(connection_id, identity, listener, host)
-            self._frames.owner_returned(connection_id)
+            self._frames.owner_returned(connection_id, identity)
             if attachment.displaced is not None:
                 self._end_calls_of(attachment.displaced)
                 self._services.withdraw(connection_id)

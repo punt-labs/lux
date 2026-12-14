@@ -16,6 +16,8 @@ from typing import TYPE_CHECKING
 import pytest
 
 from punt_lux.hub.batch_transaction import BatchTransaction
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.scene_writer import HubSceneWriter, SceneScope
 from punt_lux.hub.write_refusals import NestingExceededError, UnheldTargetError
@@ -49,7 +51,7 @@ def _scene() -> tuple[HubDisplay, TableElement, TreeElement, TreeElement]:
     """A table and two trees an observer of the table may write."""
     table = TableElement(id="tb", columns=["c"], rows=[["r"]])
     shallow, deep = TreeElement(id="shallow"), TreeElement(id="deep")
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     store.replace_scene(_OWNER, _SCENE, [table, shallow, deep])
     return store, table, shallow, deep
 

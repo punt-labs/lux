@@ -12,6 +12,8 @@ from typing import TYPE_CHECKING, Self, cast, final
 from punt_lux.display.replica import SceneReplica
 from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.hub.client_lifecycle import ClientLifecycle
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_clients import HubClientRegistry
 from punt_lux.hub.hub_display import HubDisplay
@@ -74,7 +76,7 @@ class TestAFrameComposingScenesWithDifferentOwners:
     def test_resolves_the_earliest_appearing_owner(self) -> None:
         # Two scenes, each owned by a different connection, share one frame;
         # the frame's owner is the one of the scene that appeared first.
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -94,7 +96,7 @@ class TestAFrameComposingScenesWithDifferentOwners:
         # The frame first receives "z-scene" (owner "z"), then "a-scene"
         # (owner "a"). Seniority is first-appearance order, so the canonical
         # owner is "z" -- lexical scene-id order would wrongly pick "a".
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -111,7 +113,7 @@ class TestAFrameComposingScenesWithDifferentOwners:
         assert dict(rows)["Connection"] == "z"
 
     def test_a_scene_shown_elsewhere_no_longer_names_the_frames_owner(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -129,7 +131,7 @@ class TestAFrameComposingScenesWithDifferentOwners:
 
 class TestRowsAndLabelComeFromOneOwner:
     def test_the_label_is_the_canonical_owners_roster_name(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -147,7 +149,7 @@ class TestRowsAndLabelComeFromOneOwner:
         assert dict(ownership.rows)["Connection"] == "c1"
 
     def test_an_anonymous_owner_keeps_its_rows_but_has_no_scope_label(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -166,7 +168,7 @@ class TestRowsAndLabelComeFromOneOwner:
         assert dict(ownership.rows)["Kind"] == "unidentified"
 
     def test_an_owner_that_departed_yields_neither_rows_nor_label(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -182,7 +184,7 @@ class TestRowsAndLabelComeFromOneOwner:
 class TestASelfFramedScene:
     def test_reports_its_own_owner(self) -> None:
         # A scene with no recorded presentation is framed by its own id.
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         lifecycle = factory.lifecycle
         clients = factory.clients
@@ -195,7 +197,7 @@ class TestASelfFramedScene:
         assert dict(rows)["Connection"] == "c1"
 
     def test_a_frame_nobody_shows_reports_none(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         clients = factory.clients
         hub = Hub()
@@ -242,7 +244,7 @@ class TestAReplicatorSendRacingAReshow:
         # into "new" before its facts resolve. The push still lands in "old",
         # so the facts it carries must be "old"'s owner now -- c2 -- and not
         # "new"'s canonical owner, which is a1's own owner, c1.
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -279,7 +281,7 @@ class TestTheFramesCanonicalOwnerFollowsFrameEntryOrder:
         # s1 is registered first overall, but s2 entered "shared" first and s1
         # was only re-shown into it afterwards: the frame's entry order is
         # s2, s1, so s2's owner is canonical -- not global registration order's s1.
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -296,7 +298,7 @@ class TestTheFramesCanonicalOwnerFollowsFrameEntryOrder:
         assert dict(rows)["Connection"] == "c2"
 
     def test_a_re_show_in_place_keeps_the_canonical_owner(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -313,7 +315,7 @@ class TestTheFramesCanonicalOwnerFollowsFrameEntryOrder:
         assert dict(rows)["Connection"] == "c1"
 
     def test_when_the_canonical_scene_leaves_the_next_oldest_takes_over(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -403,7 +405,7 @@ class TestTheDisplayAdoptsTheNextCanonicalOwnerWhenTheCanonicalSceneLeaves:
 
     @staticmethod
     def _two_scene_frame() -> tuple[HubStoreFactory, Hub, SceneId, SceneId]:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display
@@ -458,7 +460,7 @@ class TestAMoveOutOfAFrameNeedsNoManualResend:
 
     @staticmethod
     def _shared() -> tuple[HubStoreFactory, Hub, str]:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         hub = Hub()

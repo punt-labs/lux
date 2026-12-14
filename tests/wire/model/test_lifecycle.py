@@ -11,6 +11,8 @@ user closing the frame, an agent clearing, or a frame TTL expiring.
 
 from __future__ import annotations
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.lifecycle import disconnect_connection
@@ -24,7 +26,7 @@ _CONN = ConnectionId("c1")
 
 
 def test_disconnect_leaves_the_sessions_scenes_standing() -> None:
-    factory = HubStoreFactory(hub=Hub())
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -48,7 +50,7 @@ def test_disconnect_leaves_the_sessions_scenes_standing() -> None:
 
 def test_disconnect_of_an_unknown_connection_is_a_noop() -> None:
     """A connection that never registered simply departs no one."""
-    factory = HubStoreFactory(hub=Hub())
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
     lifecycle = factory.lifecycle
     clients = factory.clients
 
@@ -59,7 +61,7 @@ def test_disconnect_of_an_unknown_connection_is_a_noop() -> None:
 
 def test_disconnect_fires_the_connections_registered_transport_sink() -> None:
     """The cascade's transport-sink leg still fires, now via HubDisplay itself."""
-    factory = HubStoreFactory(hub=Hub())
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
     lifecycle = factory.lifecycle
     lifecycle.arrive(_CONN, UNOBSERVED)
     released: list[ConnectionId] = []
