@@ -42,7 +42,9 @@ class ClientSubmenu:
 
     def menu(self) -> Menu:
         """Build the submenu with each member's entries in label order."""
-        return Menu(label=self._label, items=self._ordered())
+        return Menu(
+            label=self._label, items=self._ordered(), host=self._members[0].host
+        )
 
     def _ordered(self) -> list[MenuEntry]:
         """Return the menu contributions in label order, same labels numbered."""

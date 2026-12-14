@@ -24,18 +24,31 @@ __all__ = ["ItemLabels"]
 class ItemLabels:
     """Number the commands of one submenu that would otherwise read the same."""
 
-    __slots__ = ()
+    _held: set[str]
+    _seen: set[str]
+    __slots__ = ("_held", "_seen")
 
-    def __new__(cls) -> Self:
-        return super().__new__(cls)
+    def __new__(cls, sent: Iterable[str]) -> Self:
+        self = super().__new__(cls)
+        # Every label as it was sent is taken before any duplicate is numbered, so
+        # a numbered duplicate can never land on a label a client registered.
+        self._held = set(sent)
+        self._seen = set()
+        return self
 
-    @staticmethod
-    def numbered(actions: Iterable[MenuAction]) -> list[MenuAction]:
+    @classmethod
+    def numbered(cls, actions: Iterable[MenuAction]) -> list[MenuAction]:
         """Return *actions* in label order, equal labels numbered by arrival."""
-        held: set[str] = set()
-        out: list[MenuAction] = []
-        for action in sorted(actions, key=attrgetter("label")):
-            label = MenuName.unheld(action.label, held).label
-            held.add(label)
-            out.append(action.model_copy(update={"label": label}))
-        return sorted(out, key=attrgetter("label"))
+        ordered = sorted(actions, key=attrgetter("label"))
+        labels = cls(action.label for action in ordered)
+        return sorted(map(labels._one, ordered), key=attrgetter("label"))
+
+    def _one(self, action: MenuAction) -> MenuAction:
+        """Return *action*, renumbered if an earlier one already read the same."""
+        if action.label not in self._seen:
+            self._seen.add(action.label)
+            return action
+        label = MenuName.unheld(action.label, self._held).label
+        self._held.add(label)
+        self._seen.add(label)
+        return action.model_copy(update={"label": label})

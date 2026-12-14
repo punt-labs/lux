@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import ipaddress
+import logging
 import socket
 from typing import final
 
 __all__ = ["MachineName"]
+
+logger = logging.getLogger(__name__)
 
 # What a reverse lookup of an address returns instead of a machine name.
 _REVERSE_SUFFIXES = (".in-addr.arpa", ".ip6.arpa")
@@ -29,7 +32,13 @@ class MachineName:
         fqdn = socket.getfqdn()
         if fqdn and not MachineName._is_address(fqdn):
             return fqdn
-        return socket.gethostname()
+        name = socket.gethostname()
+        logger.info(
+            "machine name: getfqdn returned %r, which names no machine; using %r",
+            fqdn,
+            name,
+        )
+        return name
 
     @staticmethod
     def _is_address(name: str) -> bool:

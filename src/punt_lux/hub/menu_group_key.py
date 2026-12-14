@@ -54,13 +54,15 @@ class MenuGroupKey:
 
     @classmethod
     def of(cls, connection_id: ConnectionId, identity: ClientIdentity) -> Self:
-        """Return the submenu *connection_id* contributes to under *identity*.
+        """Return the numbered name *connection_id* holds under *identity*.
 
-        Applet connections in one session share a key; every other kind is
-        its own. An applet whose name does not parse — construction bypassed
-        the ClientIdentity model validator, or a legacy wire payload — falls
-        back to per-connection grouping and logs a warning so the failure
-        surfaces in luxd's log instead of a silent misgrouping.
+        This is the naming key, not the submenu key (see :class:`ProjectKey`):
+        two sessions in one checkout have two keys and so two names. Applet
+        connections in one session share a key; every other kind is its own. An
+        applet whose name does not parse — construction bypassed the
+        ClientIdentity model validator, or a legacy wire payload — falls back to
+        per-connection grouping and logs a warning so the failure surfaces in
+        luxd's log instead of a silent misgrouping.
         """
         if identity.kind == "applet":
             pid = session_pid_from_name(identity.name)

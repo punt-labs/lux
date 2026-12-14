@@ -175,38 +175,33 @@ class NamedSessions:
                 yield NamedSession(connection_id, name, session)
 
     def commanding_groups(self) -> Iterator[NamedGroup]:
-        """Yield each submenu's members together, in the order they registered.
+        """Yield each project's members together, in the order they registered.
 
-        Sibling sessions the roster gave one name land in one group (DES-067):
-        two applets under one Claude Code session render as one submenu with
-        the callbacks of both. A non-applet is a one-member group.
+        Sessions sharing a :class:`ProjectKey` land in one group (DES-103): every
+        session in one checkout on one host, so two sessions in ``~/work/lux``
+        and the applets they spawn render as one submenu with the callbacks of
+        all. A client with no repository is a group of its own, or of the
+        applet siblings of its session (DES-067). Each member keeps its own
+        roster name for frame titles.
         """
         groups: dict[ProjectKey, list[NamedSession]] = {}
         for named in self.commanding():
             groups.setdefault(named.project_key, []).append(named)
         for members in groups.values():
-            # The senior member's roster name is unique among groups.
-            yield NamedGroup(members[0].name, tuple(members))
+            yield NamedGroup(tuple(members))
 
 
 @final
 class NamedGroup:
     """One submenu's members: everyone whose commands share one project key."""
 
-    _name: str
     _members: tuple[NamedSession, ...]
-    __slots__ = ("_members", "_name")
+    __slots__ = ("_members",)
 
-    def __new__(cls, name: str, members: tuple[NamedSession, ...]) -> Self:
+    def __new__(cls, members: tuple[NamedSession, ...]) -> Self:
         self = super().__new__(cls)
-        self._name = name
         self._members = members
         return self
-
-    @property
-    def name(self) -> str:
-        """What the menu calls this submenu."""
-        return self._name
 
     @property
     def members(self) -> tuple[NamedSession, ...]:

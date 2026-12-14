@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from pytest import MonkeyPatch
 
     from punt_lux.display.menus.wire import WireMenu
+    from punt_lux.display.replica.menu_replica import MenuReplica
     from punt_lux.wire.model import RemoteEventHandlerInvocation
 
 
@@ -524,7 +525,7 @@ class TestOneProjectsMenuAcrossHubs:
 
         manager.render_bar(imgui)
 
-        assert imgui.labels_under("Projects") == ("host-a :: lux", "host-b :: vox")
+        assert imgui.labels_under("Projects") == ("lux", "vox")
 
     def test_a_restarted_hub_leaves_one_projects_menu(self) -> None:
         manager = _manager()
@@ -567,19 +568,67 @@ class TestOneProjectsMenuAcrossHubs:
 
         assert imgui.labels_under("Projects") == ("lux",)
 
-    def test_two_hubs_with_one_repository_each_label_it_by_machine(self) -> None:
+    @staticmethod
+    def _send(manager: MenuReplica, hub: HubId, host: str, title: str = "lux") -> None:
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects",
+                    [wire_menu(title, [{"label": "B", "id": "a\x1fb"}], host=host)],
+                )
+            ],
+            hub=hub,
+        )
+
+    def test_two_machines_label_each_submenu_with_the_host_it_declared(self) -> None:
         manager = _manager()
-        for host, pid in (("okinos", 1), ("pembroke", 2)):
-            manager.replace_callback_menus(
-                [
-                    wire_menu(
-                        "Projects", [wire_menu("lux", [{"label": "B", "id": "a\x1fb"}])]
-                    )
-                ],
-                hub=HubId(host, pid),
-            )
+        self._send(manager, HubId("okinos", 1), "okinos")
+        self._send(manager, HubId("pembroke", 2), "pembroke")
         imgui = FakeImGui(("B",))
 
         manager.render_bar(imgui)
 
         assert imgui.labels_under("Projects") == ("okinos :: lux", "pembroke :: lux")
+
+    def test_one_machine_under_two_hub_names_gets_no_host(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("okinos", 1), "okinos")
+        self._send(manager, HubId("okinos.lan", 2), "okinos", title="vox")
+        imgui = FakeImGui(("B",))
+
+        manager.render_bar(imgui)
+
+        assert imgui.labels_under("Projects") == ("lux", "vox")
+
+    def test_a_hubs_own_name_is_never_used_as_a_submenus_host(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("okinos.lan", 1), "pembroke")
+        self._send(manager, HubId("keble", 2), "okinos")
+        imgui = FakeImGui(("B",))
+
+        manager.render_bar(imgui)
+
+        assert imgui.labels_under("Projects") == ("pembroke :: lux", "okinos :: lux")
+
+    def test_two_hubs_serving_one_checkout_on_one_machine_are_numbered(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("okinos", 1), "okinos")
+        self._send(manager, HubId("okinos", 2), "okinos")
+        imgui = FakeImGui(("B",))
+
+        manager.render_bar(imgui)
+
+        assert imgui.labels_under("Projects") == ("lux", "lux (2)")
+
+    def test_a_title_that_reads_like_a_host_prefix_is_not_parsed(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("okinos", 1), "okinos", title="build :: nightly")
+        self._send(manager, HubId("keble", 2), "keble", title="vox")
+        imgui = FakeImGui(("B",))
+
+        manager.render_bar(imgui)
+
+        assert imgui.labels_under("Projects") == (
+            "okinos :: build :: nightly",
+            "keble :: vox",
+        )

@@ -105,6 +105,9 @@ class Menu(BaseModel):
     # hidden identity on (hub, owner, label), so two sessions' same-labelled menus
     # never collide (PY-TS-14: absence is the pre-stamp state, not a give-up).
     owner: str | None = None
+    # The machine a Projects submenu's clients declared, so the display can name
+    # the machine only once more than one is connected. Absent on every other menu.
+    host: str | None = None
 
     @classmethod
     def from_wire(cls, raw: object, *, index: int) -> Menu:
@@ -176,6 +179,8 @@ class Menu(BaseModel):
         }
         if self.owner is not None:
             wire["owner"] = self.owner
+        if self.host is not None:
+            wire["host"] = self.host
         return wire
 
     @staticmethod

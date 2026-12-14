@@ -22,6 +22,7 @@ from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.named_sessions import NamedSessions
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.kernel.local_host import LocalHost
 from punt_lux.wire.model.applet_name_format import format_name
 from punt_lux.wire.model.client_identity import ClientIdentity, ClientKind
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
@@ -269,8 +270,9 @@ class TestWhatANameIs:
         """A departure is stated by the registry, never inferred from a read.
 
         This read shows only the second client, but nobody told the roster the
-        first had gone, so its name is still held and the second is still the
-        second. A name moves when a session is removed — see
+        first had gone, so the second still holds its number as a session name
+        (frame titles). Its submenu is titled for the projects the read shows,
+        so it reads ``lux``. A name moves when a session is removed — see
         :meth:`test_the_client_left_alone_by_a_departure_loses_its_number`.
         """
         roster = ClientRoster()
@@ -283,7 +285,8 @@ class TestWhatANameIs:
 
         menus = _menus(second, roster=roster)
 
-        assert _labels_under(_clients_menu(menus)) == ["lux (2)"]
+        assert _labels_under(_clients_menu(menus)) == ["lux"]
+        assert roster.held()[ConnectionId("second")] == "lux (2)"
 
     def test_the_client_left_alone_by_a_departure_loses_its_number(self) -> None:
         """A number is for telling two clients apart; alone, there is nobody to tell."""
@@ -568,6 +571,7 @@ class TestTheReplica:
                 "items": [
                     {
                         "label": "lux",
+                        "host": LocalHost.name(),
                         "items": [
                             {
                                 "label": "Beads",
@@ -609,9 +613,9 @@ class TestTheReplica:
         """The live defect, end to end: what the display is sent after a restart.
 
         The outgoing session's applet still holds ``lux`` while owning no menu
-        entry, so the only submenu on the bar is the newcomer's, labelled
-        ``lux (2)`` — a number with nothing in sight to be a second of. The moment
-        the ghost is let go the newcomer holds the base, and the next send says so.
+        entry, so as a session name the newcomer is ``lux (2)``. Its submenu is
+        titled over the projects on the bar, so it reads ``lux`` before and after
+        the ghost is let go.
         """
 
         factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
@@ -639,7 +643,7 @@ class TestTheReplica:
         replica = CallbackMenuReplica(registry)
         assert _labels_under(
             _clients_menu(CallbackMenu.from_named(registry.named_sessions()))
-        ) == ["lux (2)"]
+        ) == ["lux"]
 
         factory.lifecycle.depart(ghost)
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import socket
 
@@ -92,3 +93,19 @@ def test_a_loopback_reverse_name_falls_back_to_the_machine_name(
     monkeypatch.setattr(socket, "gethostname", lambda: "okinos")
 
     assert HubId.current().hostname == "okinos"
+
+
+def test_the_fallback_is_logged_once_at_resolve_time(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(socket, "getfqdn", lambda *_args: "1.0.0.127.in-addr.arpa")
+    monkeypatch.setattr(socket, "gethostname", lambda: "okinos")
+
+    with caplog.at_level(logging.INFO, logger="punt_lux.wire.model.machine_name"):
+        HubId.current()
+
+    expected = (
+        "machine name: getfqdn returned '1.0.0.127.in-addr.arpa', which names no "
+        "machine; using 'okinos'"
+    )
+    assert [r.getMessage() for r in caplog.records] == [expected]

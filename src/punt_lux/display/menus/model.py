@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any, Self, final
 from punt_lux.display.menus.wire_decode import WireMenuDecoder
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Iterable, Iterator, Sequence
 
     from punt_lux.display.menus.entries import MenuEntry
     from punt_lux.display.menus.menu_click import MenuHandlers
@@ -40,12 +40,14 @@ class Submenu:
 
     _label: str
     _entries: tuple[MenuEntry, ...]
-    __slots__ = ("_entries", "_label")
+    _host: str
+    __slots__ = ("_entries", "_host", "_label")
 
-    def __new__(cls, label: str, entries: Sequence[MenuEntry]) -> Self:
+    def __new__(cls, label: str, entries: Sequence[MenuEntry], host: str = "") -> Self:
         self = super().__new__(cls)
         self._label = label
         self._entries = tuple(entries)
+        self._host = host
         return self
 
     @classmethod
@@ -57,7 +59,7 @@ class Submenu:
         """
         decoder = WireMenuDecoder(handlers, cls.from_wire)
         label = menu.imgui_label(handlers.hub.wire_token)
-        return cls(label, list(decoder.entries(menu)))
+        return cls(label, list(decoder.entries(menu)), menu.host)
 
     @classmethod
     def joined(cls, menus: Iterable[Self]) -> list[Self]:
@@ -79,27 +81,32 @@ class Submenu:
             return group[0]
         return cls(group[0].label, list(chain.from_iterable(m.entries for m in group)))
 
-    def hosted(self, host: str) -> Self:
-        """Return this menu with each submenu's title led by *host* and `` :: ``.
+    @property
+    def host(self) -> str:
+        """Return the machine this submenu's clients declared, or ``""``."""
+        return self._host
 
-        A submenu already naming its machine (``okinos :: lux``) keeps its title.
-        The ImGui id salt stays on the end, so ids stay unique.
+    def retitled(self, titles: Iterator[str]) -> Self:
+        """Return this menu with each nested submenu's shown title taken from *titles*.
+
+        Titles are consumed in the order the submenus appear, so a caller that has
+        numbered or prefixed every submenu of several menus hands each menu its share.
         """
         return type(self)(
             self._label,
-            [self._hosting(entry, f"{host} :: ") for entry in self._entries],
+            [self._retitling(entry, titles) for entry in self._entries],
+            self._host,
         )
 
     @staticmethod
-    def _hosting(entry: MenuEntry, lead: str) -> MenuEntry:
-        """Return *entry*, led by *lead* if it is a submenu; leaves stay as sent."""
-        return entry.titled(lead) if isinstance(entry, Submenu) else entry
+    def _retitling(entry: MenuEntry, titles: Iterator[str]) -> MenuEntry:
+        """Return *entry* with its next title if it is a submenu; leaves stay."""
+        return entry.titled(next(titles)) if isinstance(entry, Submenu) else entry
 
-    def titled(self, lead: str) -> Self:
-        """Return this submenu with *lead* in front of its title, unless it has one."""
-        if " :: " in self.label:
-            return self
-        return type(self)(f"{lead}{self._label}", self._entries)
+    def titled(self, title: str) -> Self:
+        """Return this submenu showing *title*, keeping its hidden id salt."""
+        salt = "".join(self._label.partition("##")[1:])
+        return type(self)(f"{title}{salt}", self._entries, self._host)
 
     @property
     def label(self) -> str:

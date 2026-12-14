@@ -56,6 +56,12 @@ def _submenus(menus: list[Menu]) -> dict[str, list[str]]:
     }
 
 
+def _titled(menus: list[Menu]) -> list[tuple[str, str | None]]:
+    """Each submenu's title and the host it declares, in bar order."""
+    (projects,) = menus
+    return [(e.label, e.host) for e in projects.items if isinstance(e, Menu)]
+
+
 def test_the_top_level_menu_is_named_projects() -> None:
     menus = _menus(("a", _session("claude", "/w/lux", "Beads")))
 
@@ -95,7 +101,7 @@ def test_one_path_on_two_machines_stays_separate() -> None:
         ("b", _session("claude", "/w/lux", "Beads", host="pembroke")),
     )
 
-    assert sorted(_submenus(menus)) == ["mac :: lux", "pembroke :: lux"]
+    assert sorted(_titled(menus)) == [("lux", "mac"), ("lux", "pembroke")]
 
 
 def test_a_program_with_no_repository_keeps_a_submenu_named_for_itself() -> None:
@@ -131,17 +137,17 @@ def test_one_machine_leaves_the_host_out_of_the_label() -> None:
     assert list(_submenus(menus)) == ["lux"]
 
 
-def test_a_second_machine_puts_each_submenu_under_its_host() -> None:
+def test_every_submenu_carries_the_host_its_clients_declared() -> None:
     menus = _menus(
         ("a", _session("claude", "/w/lux", "Beads", host="okinos")),
         ("b", _session("claude", "/w/lux", "Beads", host="pembroke")),
         ("v", _session("voxd", None, "Music", kind="app", host="okinos")),
     )
 
-    assert sorted(_submenus(menus)) == [
-        "okinos :: lux",
-        "okinos :: voxd",
-        "pembroke :: lux",
+    assert sorted(_titled(menus)) == [
+        ("lux", "okinos"),
+        ("lux", "pembroke"),
+        ("voxd", "okinos"),
     ]
 
 
@@ -159,3 +165,49 @@ def test_one_checkout_is_one_submenu_with_two_frame_labels() -> None:
         ["lux"],
         ["lux", "lux (2)"],
     )
+
+
+def test_a_second_checkout_is_lux_2_whatever_the_session_count() -> None:
+    menus = _menus(
+        ("a", _session("claude", "/work/lux", "Beads")),
+        ("b", _session("claude", "/work/lux", "Build")),
+        ("c", _session("claude", "/forks/lux", "Beads")),
+    )
+
+    assert sorted(_submenus(menus)) == ["lux", "lux (2)"]
+
+
+def test_the_senior_session_leaving_leaves_its_checkout_named_lux() -> None:
+    live = {
+        ConnectionId("a"): _session("claude", "/work/lux", "Beads"),
+        ConnectionId("b"): _session("claude", "/work/lux", "Build"),
+        ConnectionId("c"): _session("claude", "/forks/lux", "Beads"),
+    }
+    roster = ClientRoster()
+    NamedSessions.over(live, roster)
+    del live[ConnectionId("a")]
+
+    menus = CallbackMenu.from_named(NamedSessions.over(live, roster))
+
+    assert {t: [i.label for i in m] for t, m in _items(menus).items()} == {
+        "lux": ["Build"],
+        "lux (2)": ["Beads"],
+    }
+
+
+def _items(menus: list[Menu]) -> dict[str, list[MenuAction]]:
+    (projects,) = menus
+    return {
+        e.label: [i for i in e.items if isinstance(i, MenuAction)]
+        for e in projects.items
+        if isinstance(e, Menu)
+    }
+
+
+def test_a_registered_beads_2_does_not_collide_with_a_numbered_duplicate() -> None:
+    menus = _menus(
+        ("a", _session("claude", "/w/lux", "Beads", "Beads (2)")),
+        ("b", _session("claude", "/w/lux", "Beads")),
+    )
+
+    assert _submenus(menus) == {"lux": ["Beads", "Beads (2)", "Beads (3)"]}

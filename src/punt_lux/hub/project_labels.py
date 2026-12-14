@@ -1,12 +1,15 @@
-"""ProjectLabels: the titles of the Projects submenus (DES-103 decision 4).
+"""ProjectLabels: the titles of the Projects submenus (DES-103).
 
-One machine needs no host in a title. Once a second machine is connected, every
-submenu says which machine it is on, ``okinos :: lux``, and a number then tells
-apart only the checkouts that share a directory name on one machine.
+A title is the project's name, numbered against another project of the same
+name on the same machine: ``lux``, ``lux (2)``. Which machine a submenu is on is
+the submenu's own host field, not part of its title; the Display names the
+machine once more than one is connected. Session names are not used here, so a
+checkout is ``lux`` however many sessions work in it.
 """
 
 from __future__ import annotations
 
+from collections import defaultdict
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.wire.model.menu_name import MenuNames
@@ -28,11 +31,8 @@ class ProjectLabels:
 
     @staticmethod
     def of(groups: list[NamedGroup]) -> list[str]:
-        """Return one title per group: its roster name, or ``host :: project``."""
-        if len({group.host for group in groups}) <= 1:
-            return [group.name for group in groups]
-        names = MenuNames[int]()
+        """Return one title per group, numbered within its machine."""
+        by_host: defaultdict[str, MenuNames[int]] = defaultdict(MenuNames)
         for index, group in enumerate(groups):
-            names.take(index, f"{group.host} :: {group.project}")
-        held = names.labels()
-        return [held[index] for index in range(len(groups))]
+            by_host[group.host].take(index, group.project)
+        return [by_host[group.host].labels()[i] for i, group in enumerate(groups)]

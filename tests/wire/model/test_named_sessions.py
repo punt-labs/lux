@@ -156,14 +156,14 @@ def _applet_session(
 
 
 class TestCommandingGroups:
-    """The submenus a menu is composed from — one per group of shared name."""
+    """The submenus a menu is composed from — one per project."""
 
     def test_a_non_applet_is_a_one_member_group(self) -> None:
         named = _over(("a", _session("/Users/someone/lux", _beads())))
 
         groups = list(named.commanding_groups())
 
-        assert [group.name for group in groups] == ["lux"]
+        assert [group.project for group in groups] == ["lux"]
         assert [len(group.members) for group in groups] == [1]
 
     def test_two_applets_in_one_session_are_one_group(self) -> None:
@@ -179,7 +179,7 @@ class TestCommandingGroups:
 
         groups = list(named.commanding_groups())
 
-        assert [group.name for group in groups] == ["lux"]
+        assert [group.project for group in groups] == ["lux"]
         assert len(groups[0].members) == 2
         member_labels = {
             callback.label
@@ -200,7 +200,7 @@ class TestCommandingGroups:
 
         (group,) = named.commanding_groups()
 
-        assert (group.name, len(group.members)) == ("lux", 2)
+        assert (group.project, len(group.members)) == ("lux", 2)
 
     def test_two_applets_in_different_checkouts_are_two_groups(self) -> None:
         """DES-064's collision-numbering still fires between different checkouts."""
@@ -213,7 +213,8 @@ class TestCommandingGroups:
 
         groups = list(named.commanding_groups())
 
-        assert sorted(group.name for group in groups) == ["lux", "lux (2)"]
+        assert [group.project for group in groups] == ["lux", "lux"]
+        assert [group.members[0].name for group in groups] == ["lux", "lux (2)"]
 
     def test_the_senior_member_of_a_group_is_first(self) -> None:
         """The first-registered applet is the senior, whom Details points at."""

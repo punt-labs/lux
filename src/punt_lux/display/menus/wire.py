@@ -160,19 +160,33 @@ class WireAction:
         yield path, self
 
 
+def _text_or_empty(menu: Mapping[str, object], key: str) -> str:
+    """Return the optional string field *key*; any other value reads as absent."""
+    value = menu.get(key)
+    return value if isinstance(value, str) else ""
+
+
 @final
 class WireMenu:
     """A replicated menu: its label, and the entries the Hub sent under it."""
 
     _label: str
     _owner: str
+    _host: str
     _entries: tuple[WireEntry, ...]
-    __slots__ = ("_entries", "_label", "_owner")
+    __slots__ = ("_entries", "_host", "_label", "_owner")
 
-    def __new__(cls, label: str, entries: Sequence[WireEntry], owner: str = "") -> Self:
+    def __new__(
+        cls,
+        label: str,
+        entries: Sequence[WireEntry],
+        owner: str = "",
+        host: str = "",
+    ) -> Self:
         self = super().__new__(cls)
         self._label = label
         self._owner = owner
+        self._host = host
         self._entries = tuple(entries)
         return self
 
@@ -202,16 +216,20 @@ class WireMenu:
         """
         menu = field.mapping(payload)
         items = field.at(_ITEMS).sequence(menu.get(_ITEMS, ()))
-        raw_owner = menu.get("owner")
-        owner = raw_owner if isinstance(raw_owner, str) else ""
         return cls(
             field.at("label").text(menu.get("label")),
             [
                 cls._entry_of(item, field=field.at(_ITEMS).at(index))
                 for index, item in enumerate(items)
             ],
-            owner,
+            _text_or_empty(menu, "owner"),
+            _text_or_empty(menu, "host"),
         )
+
+    @property
+    def host(self) -> str:
+        """Return the machine this submenu's clients declared, or ``""``."""
+        return self._host
 
     @property
     def label(self) -> str:
@@ -234,7 +252,13 @@ class WireMenu:
         syntax. This derivation reads the menu's own label and owner, so it
         belongs on the menu, not its renderer.
         """
-        return MenuHiddenId.compose(self._label, hub_token, self._owner, self._label)
+        return MenuHiddenId.compose(
+            self._label,
+            hub_token,
+            self._owner,
+            self._label,
+            self._host,
+        )
 
     def lines(self, path: tuple[str, ...] = ()) -> Iterator[WireLineAt]:
         """Yield every line under this menu, each with the menus it sits under."""
