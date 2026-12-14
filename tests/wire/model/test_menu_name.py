@@ -215,3 +215,34 @@ class TestNobodyIsNumberedAgainstAFreeBase:
         names.drop([ConnectionId("a")])
 
         assert names.labels() == {}
+
+
+class TestSyncingToWhatIsWanted:
+    """A holder is never renamed; a literal colliding with a held one is numbered."""
+
+    def test_a_holder_keeps_its_label_when_a_literal_arrives_that_matches_it(
+        self,
+    ) -> None:
+        names: MenuNames[str] = MenuNames()
+        names.sync({"a": "lux", "b": "lux"})
+
+        held = names.sync({"a": "lux", "b": "lux", "c": "lux (2)"})
+
+        assert held == {"a": "lux", "b": "lux (2)", "c": "lux (2) (2)"}
+
+    def test_literals_arriving_together_are_all_reserved_before_numbering(
+        self,
+    ) -> None:
+        names: MenuNames[str] = MenuNames()
+
+        held = names.sync({"a": "lux", "b": "lux", "c": "lux (2)"})
+
+        assert held == {"a": "lux", "b": "lux (3)", "c": "lux (2)"}
+
+    def test_a_holder_no_longer_wanted_frees_its_label(self) -> None:
+        names: MenuNames[str] = MenuNames()
+        names.sync({"a": "lux", "b": "x"})
+
+        held = names.sync({"b": "x", "c": "lux"})
+
+        assert held == {"b": "x", "c": "lux"}

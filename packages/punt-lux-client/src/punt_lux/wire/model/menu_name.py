@@ -115,8 +115,10 @@ class MenuNames[H]:
 
         A holder's name is its own for as long as it keeps it, so this never
         renames anybody: taking is the one operation that adds. *reserved* are
-        labels other holders were sent as they are; a number never lands on one,
-        so a client's own ``lux (2)`` is never taken by the second ``lux``.
+        labels the holders still to be named arrived with; a number never lands
+        on one, so a client's own ``lux (2)`` is not taken by the second ``lux``.
+        A label already held is never reserved against its holder: a base equal
+        to it is numbered.
         """
         if holder not in self._names:
             avoid = self._labels() | (reserved - {base})
@@ -125,11 +127,12 @@ class MenuNames[H]:
     def sync(self, wanted: Mapping[H, str]) -> dict[H, str]:
         """Make the holders exactly *wanted* and return each one's label.
 
-        This is the one numbering rule. Every base is reserved as it arrived
-        before any duplicate is numbered; a holder keeps its label for as long as
-        it is wanted under the same base; one that is not wanted frees its label
-        (and any base it freed goes to the senior holder numbered against it, as
-        :meth:`drop` says); nobody else is renamed.
+        This is the one numbering rule. A holder is never renamed while it is
+        wanted under the same base. One that is not wanted frees its label, and
+        any base it freed goes to the senior holder numbered against it, as
+        :meth:`drop` says. Among holders new to this call, every base is reserved
+        as it arrived before any duplicate is numbered. A new base that collides
+        with a label a holder already holds is numbered like any duplicate.
         """
         self.drop(self._unwanted(wanted))
         reserved = set(wanted.values())

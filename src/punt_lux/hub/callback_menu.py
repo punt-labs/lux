@@ -59,14 +59,12 @@ class CallbackMenu:
 
     _titles: ProjectLabels
     _items: dict[ProjectKey, ItemLabels]
-    _lock: Lock
-    __slots__ = ("_items", "_lock", "_titles")
+    __slots__ = ("_items", "_titles")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._titles = ProjectLabels()
         self._items = {}
-        self._lock = Lock()
         return self
 
     def read(self, clients: NamedSessions) -> list[Menu]:
@@ -83,13 +81,12 @@ class CallbackMenu:
         Submenus are ordered by label so the bar is stable across reads.
         """
         groups = list(clients.commanding_groups())
-        with self._lock:
-            titles = self._titles.of(groups)
-            self._items = self._kept_items(groups)
-            return self._clients_menu(
-                ClientSubmenu(title, group.members, self._items[group.key])
-                for group, title in zip(groups, titles, strict=True)
-            )
+        titles = self._titles.of(groups)
+        self._items = self._kept_items(groups)
+        return self._clients_menu(
+            ClientSubmenu(title, group.members, self._items[group.key])
+            for group, title in zip(groups, titles, strict=True)
+        )
 
     def _kept_items(self, groups: list[NamedGroup]) -> dict[ProjectKey, ItemLabels]:
         """Return each listed project's item labels, new for one not seen before."""
@@ -118,19 +115,28 @@ class CallbackMenuReplica:
 
     _clients: HubClientRegistry
     _menu: CallbackMenu
-    __slots__ = ("_clients", "_menu")
+    _lock: Lock
+    __slots__ = ("_clients", "_lock", "_menu")
 
     def __new__(cls, clients: HubClientRegistry) -> Self:
         self = super().__new__(cls)
         self._clients = clients
         self._menu = CallbackMenu()
+        self._lock = Lock()
         return self
 
     def callback_menus(self) -> list[Menu]:
-        """Return the ``Projects`` menu built from one read of the named clients."""
-        return self._menu.read(self._clients.named_sessions())
+        """Return the ``Projects`` menu built from one read of the named clients.
+
+        The snapshot is taken under this lock, so a reader that snapshotted
+        earlier is numbered earlier. The registry's lock is the only one taken
+        inside it, and the registry never calls back into this class.
+        """
+        with self._lock:
+            return self._menu.read(self._clients.named_sessions())
 
     def callback_menu_wire(self) -> list[dict[str, object]]:
-        """Return the ``Projects`` menu as wire payloads."""
-        menus = self._menu.read(self._clients.named_sessions())
+        """Return the ``Projects`` menu as wire payloads, read as above."""
+        with self._lock:
+            menus = self._menu.read(self._clients.named_sessions())
         return [menu.to_wire() for menu in menus]
