@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Self, final
 
 from tools.demo_stack.errors import StackError
+from tools.demo_stack.lock import StackLock
 from tools.demo_stack.process import StackProcess
 from tools.demo_stack.state import PROCESS_ORDER, ProcessName, StackState
 
@@ -37,6 +38,10 @@ class StackStopper:
                 the process we started, or changed executable; or the directory
                 could not be fully removed. The state file is kept each time.
         """
+        with StackLock(self._state_path):
+            return self._stop_locked()
+
+    def _stop_locked(self) -> list[str]:
         state = StackState.load(self._state_path)
         if not state.is_demo_root():
             msg = (

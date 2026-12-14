@@ -46,12 +46,24 @@ class StackArguments:
         click = sub.add_parser("click", help="click at window coordinates")
         click.add_argument("x", type=int)
         click.add_argument("y", type=int)
-        click.add_argument("--expect-event", action="store_true")
+        click.add_argument(
+            "--expect-event",
+            action="store_true",
+            help="fail if the Display records no new event",
+        )
         elem = sub.add_parser("click-element", help="click an element's center")
         elem.add_argument("scene_id")
         elem.add_argument("element_id")
-        elem.add_argument("--expect-event", action="store_true")
+        elem.add_argument(
+            "--expect-event",
+            action="store_true",
+            help="fail unless the Display records a new event for this element",
+        )
         key = sub.add_parser("key", help="press a key (xdotool keysym) via XTEST")
         key.add_argument("name")
-        key.add_argument("--expect-event", action="store_true")
+        key.add_argument(
+            "--expect-event",
+            action="store_true",
+            help="fail if the Display records no new event",
+        )
         return parser

@@ -18,12 +18,19 @@ from typing import Self, final
 
 from tools.demo_stack.driver import StackDriver
 from tools.demo_stack.errors import StackError
+from tools.demo_stack.lock import StackLock
 from tools.demo_stack.process import GRACE_SECONDS, StackProcess
 from tools.demo_stack.state import ROOT_PARENT, ROOT_PREFIX, ProcessName, StackState
 
 SCREEN = "1280x800x24"
+_INTERRUPTS = {signal.SIGINT, signal.SIGTERM, signal.SIGHUP}
 START_TIMEOUT = 40.0
 LOG_TAIL_LINES = 20
+
+
+def _unblock_interrupts() -> None:
+    """Run in the child before exec: a child must not inherit the blocked mask."""
+    signal.pthread_sigmask(signal.SIG_SETMASK, set())
 
 
 @final
@@ -65,7 +72,19 @@ class StackLauncher:
         return tuple(self._children.values())
 
     def start(self) -> StackState:
-        """Bring the stack up and return its state; clean up if any step fails."""
+        """Bring the stack up and return its state; clean up if any step fails.
+
+        Raises:
+            StackError: not Linux, another start or stop is running, a stack is
+                already recorded, or a child failed to start.
+        """
+        if sys.platform != "linux":
+            msg = f"the demo stack needs Linux (/proc and Xvfb); this is {sys.platform}"
+            raise StackError(msg)
+        with StackLock(self._state_path):
+            return self._start_locked()
+
+    def _start_locked(self) -> StackState:
         if self._state_path.exists():
             msg = (
                 f"a demo stack is already recorded at {self._state_path}; "
@@ -141,16 +160,36 @@ class StackLauncher:
         if shutil.which(argv[0]) is None and not Path(argv[0]).exists():
             msg = f"{argv[0]} not found; install it (Xvfb: apt-get install xvfb)"
             raise StackError(msg)
+        blocked = signal.pthread_sigmask(signal.SIG_BLOCK, _INTERRUPTS)
+        try:
+            self._spawn_blocked(name, argv, env, pass_fds)
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, blocked)
+
+    def _spawn_blocked(
+        self,
+        name: ProcessName,
+        argv: list[str],
+        env: dict[str, str] | None,
+        pass_fds: tuple[int, ...],
+    ) -> None:
+        """Start, register and record one child with interrupts held off.
+
+        A signal that arrives meanwhile waits until the child is in the state
+        file, so cleanup can always find it.
+        """
         try:
             with (self.state.root / f"{name}.log").open("wb") as log:
                 proc = subprocess.Popen(
                     argv,
                     env=env,
+                    cwd=self.state.root,  # keeps imgui.ini out of the caller's cwd
                     stdout=log,
                     stderr=subprocess.STDOUT,
                     stdin=subprocess.DEVNULL,
                     pass_fds=pass_fds,
                     start_new_session=True,
+                    preexec_fn=_unblock_interrupts,
                 )
         except OSError as exc:
             msg = f"cannot start {name} ({argv[0]}): {exc}"
@@ -158,7 +197,10 @@ class StackLauncher:
         self._children[name] = proc
         try:
             recorded = StackProcess.of(proc.pid)
-        except StackError:
+        except StackError as exc:
+            if proc.poll() is None:
+                msg = f"cannot identify {name} (pid {proc.pid}) through /proc: {exc}"
+                raise StackError(msg) from exc
             return  # already exited; the readiness wait reports it with its log
         self._state = self.state.with_process(name, recorded)
         self._save()

@@ -143,7 +143,9 @@ class StackState:
             "hub_port": self._hub_port,
             "processes": {n: p.to_json() for n, p in self._processes.items()},
         }
-        path.write_text(json.dumps(raw, indent=2))
+        temp = path.with_name(f"{path.name}.tmp")
+        temp.write_text(json.dumps(raw, indent=2))
+        temp.replace(path)  # atomic: a reader never sees a half-written file
 
     @classmethod
     def load(cls, path: Path) -> Self:

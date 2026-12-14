@@ -17,11 +17,15 @@ import pytest
 from tools.demo_stack.driver import StackDriver
 from tools.demo_stack.errors import StackError
 from tools.demo_stack.launcher import StackLauncher
+from tools.demo_stack.lock import StackLock
 from tools.demo_stack.process import StackProcess
 from tools.demo_stack.state import ROOT_PARENT, ROOT_PREFIX, StackState
 from tools.demo_stack.stopper import StackStopper
 
 X_TOOLS = ("Xvfb", "xdotool", "import")
+needs_proc = pytest.mark.skipif(
+    sys.platform != "linux", reason="the demo stack identifies children through /proc"
+)
 
 
 def _button(element_id: str, label: str, click: str) -> dict[str, object]:
@@ -134,6 +138,7 @@ def test_env_points_every_lux_path_into_the_stack_root(
     assert "WAYLAND_DISPLAY" not in env
 
 
+@needs_proc
 def test_a_deleted_executable_suffix_does_not_change_identity() -> None:
     sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
     try:
@@ -147,6 +152,7 @@ def test_a_deleted_executable_suffix_does_not_change_identity() -> None:
         sleeper.wait()
 
 
+@needs_proc
 def test_terminate_kills_the_group_after_its_leader_exited() -> None:
     code = (
         "import subprocess, sys; "
@@ -160,6 +166,7 @@ def test_terminate_kills_the_group_after_its_leader_exited() -> None:
     assert not group.group_alive()
 
 
+@needs_proc
 def test_stop_succeeds_when_the_root_is_already_gone(tmp_path: Path) -> None:
     root = Path(tempfile.mkdtemp(prefix=ROOT_PREFIX, dir=ROOT_PARENT))
     state_path = tmp_path / "state.json"
@@ -169,6 +176,7 @@ def test_stop_succeeds_when_the_root_is_already_gone(tmp_path: Path) -> None:
     assert not state_path.exists()
 
 
+@needs_proc
 def test_stop_refuses_a_root_outside_tmp_lux_demo(tmp_path: Path) -> None:
     state_path = tmp_path / "state.json"
     StackState(tmp_path / "precious").save(state_path)
@@ -178,6 +186,7 @@ def test_stop_refuses_a_root_outside_tmp_lux_demo(tmp_path: Path) -> None:
     assert (tmp_path / "precious").is_dir()
 
 
+@needs_proc
 def test_stop_skips_a_pid_that_is_not_the_recorded_process(tmp_path: Path) -> None:
     root = Path(tempfile.mkdtemp(prefix=ROOT_PREFIX, dir=ROOT_PARENT))
     stranger = subprocess.Popen(
@@ -201,7 +210,10 @@ def test_stop_skips_a_pid_that_is_not_the_recorded_process(tmp_path: Path) -> No
         shutil.rmtree(root, ignore_errors=True)
 
 
+# Injects a failing child (a fake luxd-hub that exits) on purpose; marked integration
+# only because it starts a real Xvfb first.
 @pytest.mark.integration
+@needs_proc
 def test_a_child_that_exits_early_leaves_nothing_running_and_keeps_logs(
     x_tools: None, tmp_path: Path
 ) -> None:
@@ -323,3 +335,136 @@ def test_stop_leaves_nothing_running(
     assert not state_path.exists()
     for name, process in processes.items():
         assert process.is_gone(), f"{name} (pid {process.pid}) still running"
+
+
+def test_a_second_start_while_the_lock_is_held_fails_clearly(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    with StackLock(state_path), pytest.raises(StackError, match="another demo-stack"):
+        StackLauncher(state_path).start()
+
+
+def test_a_second_stop_while_the_lock_is_held_fails_clearly(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    with StackLock(state_path), pytest.raises(StackError, match="another demo-stack"):
+        StackStopper(state_path).stop()
+
+
+def test_start_refuses_a_platform_without_proc(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(sys, "platform", "darwin")
+    with pytest.raises(StackError, match="needs Linux"):
+        StackLauncher(tmp_path / "state.json").start()
+
+
+def test_save_leaves_no_temp_file_behind(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    StackState(tmp_path / "root").save(state_path)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["state.json"]
+
+
+def _driver(tmp_path: Path, bin_dir: Path | None = None) -> StackDriver:
+    return StackDriver(StackState(tmp_path, ":5", 1), bin_dir)
+
+
+@pytest.mark.parametrize(
+    ("tree", "message"),
+    [
+        ("not json", "is not JSON"),
+        ("[1]", "is not an object"),
+        ("{}", "no painted geometry"),
+        ('{"geometry": {"kind": "present", "elements": {"a": {}}}}', "painted ids: a"),
+        (
+            '{"geometry": {"kind": "present", "elements": {"b": {"rect": {}}}}}',
+            "malformed rect",
+        ),
+    ],
+)
+def test_element_center_reports_what_is_wrong(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, tree: str, message: str
+) -> None:
+    def fake_inspect(_self: StackDriver, _scene_id: str, *, geometry: bool) -> str:
+        assert geometry
+        return tree
+
+    monkeypatch.setattr(StackDriver, "inspect", fake_inspect)
+    element = "b" if "malformed" in message else "missing"
+    with pytest.raises(StackError, match=message):
+        _driver(tmp_path).element_center("scene", element)
+
+
+def test_a_missing_binary_names_the_package_to_install(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.raises(StackError, match="install ImageMagick"):
+        _driver(tmp_path).screenshot(tmp_path / "shot")
+
+
+def test_a_command_that_hangs_times_out_with_a_hint(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    lux = bin_dir / "lux"
+    lux.write_text(f"#!{sys.executable}\nimport time\ntime.sleep(30)\n")
+    lux.chmod(0o755)
+    monkeypatch.setattr("tools.demo_stack.driver.COMMAND_TIMEOUT", 0.3)
+    with pytest.raises(StackError, match="timed out"):
+        _driver(tmp_path, bin_dir).scenes()
+
+
+def test_a_command_against_a_dead_stack_says_the_stack_is_gone(
+    tmp_path: Path,
+) -> None:
+    dead = StackProcess(2**22 + 1, 1, "/nowhere")
+    driver = StackDriver(StackState(tmp_path, ":5", 1).with_process("hub", dead))
+    with pytest.raises(StackError, match=r"stack is gone .*scene ls"):
+        driver.scenes()
+
+
+def test_a_failed_press_still_releases_the_button(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls: list[str] = []
+
+    def fake_run(_self: StackDriver, argv: list[str]) -> str:
+        calls.append(argv[1])
+        if argv[1] == "mousedown":
+            msg = "xdotool mousedown failed"
+            raise StackError(msg)
+        return ""
+
+    def fake_window(_self: StackDriver) -> tuple[str, str]:
+        return "1", "Lux"
+
+    monkeypatch.setattr(StackDriver, "window", fake_window)
+    monkeypatch.setattr(StackDriver, "_run", fake_run)
+    monkeypatch.setattr("tools.demo_stack.driver.CLICK_SETTLE", 0)
+    with pytest.raises(StackError, match="mousedown failed"):
+        _driver(tmp_path).click(1, 2)
+    assert calls[-1] == "mouseup"
+
+
+@pytest.mark.integration
+def test_screenshot_is_a_png_whatever_the_suffix(
+    stack: tuple[StackState, Path, tuple[int | None, bool, int | None]],
+    tmp_path: Path,
+) -> None:
+    state, _, _ = stack
+    out = StackDriver(state).screenshot(tmp_path / "shot.dat")
+    assert out.read_bytes().startswith(b"\x89PNG")
+
+
+@pytest.mark.integration
+@needs_proc
+def test_start_and_stop_write_nothing_into_the_callers_cwd(
+    x_tools: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    cwd = tmp_path / "caller"
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+    state_path = tmp_path / "state.json"
+    StackLauncher(state_path).start()
+    StackStopper(state_path).stop()
+    assert list(cwd.iterdir()) == []

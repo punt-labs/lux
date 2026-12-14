@@ -6,6 +6,7 @@ import json
 import subprocess
 import sys
 import time
+from contextlib import suppress
 from pathlib import Path
 from typing import Any, Self, final
 
@@ -63,9 +64,9 @@ class StackDriver:
         return self._lux("ping", "--timeout", "1")
 
     def screenshot(self, out: Path) -> Path:
-        """Capture the whole Xvfb screen to ``out`` as a PNG."""
+        """Capture the whole Xvfb screen to ``out`` as a PNG, whatever its suffix."""
         out.parent.mkdir(parents=True, exist_ok=True)
-        self._run(["import", "-window", "root", str(out)])
+        self._run(["import", "-window", "root", f"png:{out}"])
         return out
 
     def click(
@@ -80,27 +81,40 @@ class StackDriver:
 
         Raises:
             StackError: no single Display window, or ``expect_event`` and the
-                Hub saw no new event (or one for an element other than
-                ``expect_element``).
+                Display recorded no new event (or one for an element other than
+                ``expect_element``). The event log is the Display's, so this
+                proves the Display saw the click, not that the Hub handled it;
+                check the Hub with ``inspect`` or ``scenes``.
         """
         window, title = self.window()
         before = self._newest_event() if expect_event else None
         self._run(["xdotool", "mousemove", "--window", window, str(x), str(y)])
         time.sleep(CLICK_SETTLE)
-        self._run(["xdotool", "mousedown", "1"])
-        time.sleep(CLICK_SETTLE)
-        self._run(["xdotool", "mouseup", "1"])
+        self._press()
         done = f"clicked ({x}, {y}) in window {window} {title!r}"
         if expect_event:
             self._await_event(before, done, expect_element)
         return done
+
+    def _press(self) -> None:
+        """Press and release button 1; release even if the press or wait failed."""
+        try:
+            self._run(["xdotool", "mousedown", "1"])
+            time.sleep(CLICK_SETTLE)
+        except BaseException:
+            with suppress(StackError):
+                self._run(["xdotool", "mouseup", "1"])
+            raise
+        self._run(["xdotool", "mouseup", "1"])
 
     def click_element(
         self, scene_id: str, element_id: str, *, expect_event: bool = False
     ) -> str:
         """Click the painted center of an element.
 
-        With ``expect_event`` the new Hub event must be for that element.
+        With ``expect_event`` the Display's new event must be for that element.
+        The Display's event record carries no scene id, so the scene is not
+        matched.
         """
         x, y = self.element_center(scene_id, element_id)
         done = self.click(x, y, expect_event=expect_event, expect_element=element_id)
@@ -170,13 +184,13 @@ class StackDriver:
             if newest is not None and newest != before:
                 if element_id and newest[1] != element_id:
                     msg = (
-                        f"{done}, but the new Hub event was for {newest[1]!r} "
+                        f"{done}, but the Display's new event was for {newest[1]!r} "
                         f"({newest[2]}), not {element_id!r}"
                     )
                     raise StackError(msg)
                 return
             time.sleep(0.1)
-        msg = f"{done}, but the Hub saw no new event in {EVENT_WAIT:.0f}s"
+        msg = f"{done}, but the Display recorded no new event in {EVENT_WAIT:.0f}s"
         raise StackError(msg)
 
     @staticmethod
@@ -220,7 +234,20 @@ class StackDriver:
     def _lux(self, *args: str) -> str:
         return self._run([str(self._bin_dir / "lux"), *args])
 
+    def _require_stack_up(self, argv: list[str]) -> None:
+        """Refuse a command when a recorded child is no longer the one we started."""
+        for name, process in self._state.processes.items():
+            identity = process.identity()
+            if identity != "same":
+                msg = (
+                    f"the stack is gone ({name} pid {process.pid}: {identity}); "
+                    f"cannot run `{' '.join(argv[:3])}`. Run "
+                    "`make demo-stack ARGS=stop`, then start again"
+                )
+                raise StackError(msg)
+
     def _run(self, argv: list[str]) -> str:
+        self._require_stack_up(argv)
         try:
             done = subprocess.run(
                 argv,
