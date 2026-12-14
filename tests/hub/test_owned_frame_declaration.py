@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 from typing import Self
 
-from punt_lux.hub.owned_frame_grace import OWNED_GRACE_SECONDS
+from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
@@ -150,7 +150,7 @@ def test_detach_cannot_fall_between_leg_check_and_frame_write() -> None:
         owner = ConnectionId(f"owner-{attempt}")
         rig = _race_show_against_detach(owner)
 
-        rig.clock.now = OWNED_GRACE_SECONDS
+        rig.clock.now = GracePeriod.default().seconds
         rig.sweep()
 
         assert not rig.holds_content(owner, "s1"), (

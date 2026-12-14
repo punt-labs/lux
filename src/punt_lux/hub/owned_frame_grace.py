@@ -3,7 +3,7 @@
 An owner that declared a frame ``owned`` tied its content to its connection. When
 that connection's listen leg goes, the content is not removed at once: a daemon
 that restarts reconnects as the same identity within seconds and expects its
-windows still there. The frame is scheduled for removal :data:`OWNED_GRACE_SECONDS`
+windows still there. The frame is scheduled for removal one :class:`GracePeriod`
 out; the owner's return cancels it. Detached frames are never scheduled.
 
 This component owns only the deadlines, on the monotonic clock, beside the TTL
@@ -21,14 +21,12 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.hub.frame_expiry import FrameExpiry
+    from punt_lux.hub.grace_period import GracePeriod
     from punt_lux.hub.scene_presentation import ScenePresentationRegistry
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model.ids import SceneId
 
-__all__ = ["OWNED_GRACE_SECONDS", "OwnedFrameGrace"]
-
-# One fixed period: owners cannot change it (DES-109 decision 5).
-OWNED_GRACE_SECONDS = 300.0
+__all__ = ["OwnedFrameGrace"]
 
 
 @final
@@ -38,18 +36,21 @@ class OwnedFrameGrace:
     _frames: ScenePresentationRegistry
     _deadlines: FrameExpiry
     _holds_roots: Callable[[SceneId], bool]
-    __slots__ = ("_deadlines", "_frames", "_holds_roots")
+    _period: GracePeriod
+    __slots__ = ("_deadlines", "_frames", "_holds_roots", "_period")
 
     def __new__(
         cls,
         frames: ScenePresentationRegistry,
         deadlines: FrameExpiry,
         holds_roots: Callable[[SceneId], bool],
+        period: GracePeriod,
     ) -> Self:
         self = super().__new__(cls)
         self._frames = frames
         self._deadlines = deadlines
         self._holds_roots = holds_roots
+        self._period = period
         return self
 
     def owner_left(self, connection_id: ConnectionId) -> None:
@@ -60,7 +61,7 @@ class OwnedFrameGrace:
         """
         for frame_id in self._frames.owned_frame_ids(connection_id, self._holds_roots):
             if not self._deadlines.is_armed(frame_id):
-                self._deadlines.arm(frame_id, OWNED_GRACE_SECONDS)
+                self._deadlines.arm(frame_id, self._period.seconds)
 
     def owner_returned(self, connection_id: ConnectionId) -> None:
         """Cancel the scheduled removal of every frame ``connection_id`` created.

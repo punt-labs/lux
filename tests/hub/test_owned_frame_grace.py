@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from punt_lux.hub.owned_frame_grace import OWNED_GRACE_SECONDS
+import pytest
+
+from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.ids import SceneId
@@ -30,7 +32,7 @@ def test_grace_period_is_five_minutes() -> None:
     assert rig.sweep() == frozenset(), "removed a second early"
     rig.clock.now = _FIVE_MINUTES
     assert rig.sweep() != frozenset(), "still held at exactly five minutes"
-    assert OWNED_GRACE_SECONDS == _FIVE_MINUTES
+    assert GracePeriod.default().seconds == _FIVE_MINUTES
 
 
 def test_detach_removes_nothing_at_once() -> None:
@@ -152,3 +154,29 @@ def test_a_reconnect_after_the_period_does_not_revive_an_overdue_frame() -> None
 
     assert rig.sweep() != frozenset()
     assert not rig.holds_content(_A, "s1")
+
+
+def test_a_hub_with_no_setting_runs_the_default_period() -> None:
+    assert GracePeriod.from_environment({}).seconds == GracePeriod.default().seconds
+
+
+def test_the_hubs_environment_sets_the_period() -> None:
+    environ = {GracePeriod.ENVIRONMENT: "2.5"}
+
+    assert GracePeriod.from_environment(environ).seconds == 2.5
+
+
+@pytest.mark.parametrize("raw", ["soon", "", "0", "-1", "inf", "nan"])
+def test_an_unusable_setting_stops_the_hub_naming_the_setting(raw: str) -> None:
+    with pytest.raises(ValueError, match=GracePeriod.ENVIRONMENT):
+        GracePeriod.from_environment({GracePeriod.ENVIRONMENT: raw})
+
+
+def test_a_configured_period_governs_the_removal() -> None:
+    rig = _Rig(grace=GracePeriod(10.0))
+    _owned_and_left(rig)
+
+    rig.clock.now = 9.0
+    assert rig.sweep() == frozenset(), "removed before the configured period"
+    rig.clock.now = 10.0
+    assert rig.sweep() != frozenset(), "held past the configured period"

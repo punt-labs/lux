@@ -19,6 +19,7 @@ import pytest
 from punt_lux.hub.expiry_sweep import ExpirySweep
 from punt_lux.hub.frame_expiry import FrameExpiry
 from punt_lux.hub.frame_lifecycle import FrameLifecycle
+from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.scene_presentation import ScenePresentationRegistry
@@ -181,6 +182,7 @@ def test_sweep_marks_the_surviving_frame_when_another_teardown_fails() -> None:
         _FailingRemover(bad),
         FrameExpiry(clock),
         clock,
+        GracePeriod.default(),
         StoreLock(),
         lambda _scene: True,
         lambda _owner: False,
