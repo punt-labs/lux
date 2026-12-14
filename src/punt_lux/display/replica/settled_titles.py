@@ -36,8 +36,9 @@ class SettledTitles:
     def of(self, hub: HubId, top: WireMenu) -> Iterator[str]:
         """Yield the title of each submenu directly under *top*, in order.
 
-        A submenu these titles never saw keeps the title it was sent under.
+        A submenu these titles never saw is a ``KeyError``: titles and menus are
+        read together, so a miss means they were not.
         """
         for sub in top.entries:
             if isinstance(sub, WireMenu):
-                yield self._titles.get((hub, sub.label, sub.host), sub.label)
+                yield self._titles[(hub, sub.label, sub.host)]

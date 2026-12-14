@@ -832,3 +832,49 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
 
         nested = [e for s in decoded for e in s.entries if isinstance(e, Submenu)]
         assert [e.label for e in nested] == ["lux"]
+
+    def test_a_blank_host_is_no_machine_and_is_warned_about(
+        self, caplog: LogCaptureFixture
+    ) -> None:
+        manager = _manager()
+        with caplog.at_level("WARNING", logger="punt_lux.display.replica"):
+            self._send(manager, HubId("h", 1), "lux", host="   ")
+
+        warned = [r for r in caplog.records if "without a host" in r.getMessage()]
+        assert len(warned) == 1
+
+    def test_a_host_is_read_without_its_padding(self) -> None:
+        (menu,) = WireMenu.accepted(
+            [{"label": "lux", "items": [], "host": " mac "}], origin="callback_menus"
+        )
+
+        assert menu.host == "mac"
+
+    def test_a_machine_joining_renumbers_no_surviving_title(self) -> None:
+        manager = _manager()
+        for n in (1, 2, 3):
+            self._send(manager, HubId("h", n), "lux", host="mac")
+        manager.forget_hub(HubId("h", 2))
+        self._send(manager, HubId("h", 4), "lux", host="pc")
+
+        assert self._bar(manager) == ("mac :: lux", "mac :: lux (3)", "pc :: lux")
+
+    def test_the_machine_prefix_going_away_renumbers_no_surviving_title(self) -> None:
+        manager = _manager()
+        for n in (1, 2, 3):
+            self._send(manager, HubId("h", n), "lux", host="mac")
+        self._send(manager, HubId("h", 4), "lux", host="pc")
+        manager.forget_hub(HubId("h", 4))
+        manager.forget_hub(HubId("h", 2))
+
+        assert self._bar(manager) == ("lux", "lux (3)")
+
+    def test_the_inventory_reports_the_titles_the_bar_shows(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "lux", host="mac")
+        self._send(manager, HubId("h", 2), "lux", host="mac")
+
+        report = manager.inventory_report()
+
+        paths = [tuple(row["path"]) for row in report["menu_items"]]
+        assert paths == [("Projects", "lux"), ("Projects", "lux (2)")]

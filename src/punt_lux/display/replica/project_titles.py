@@ -7,8 +7,9 @@ Hub's menu arrives, and keeps the result: painting the bar only looks titles up.
 A submenu keeps its title for as long as its Hub keeps sending it. Every title is
 reserved exactly as it was sent before any duplicate is numbered, so a number
 never lands on a title another Hub sent, and one submenu leaving never renames
-another. Once the submenus name more than one machine, each title leads with its
-machine, ``mac :: lux``.
+another. Titles are numbered within one machine, and only afterwards, once the
+submenus name more than one machine, led with it, ``mac :: lux``; a machine
+joining or leaving therefore changes no number.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.menus.wire import WireMenu
 from punt_lux.display.replica.settled_titles import SettledTitles, TitleKey
-from punt_lux.wire.model.menu_name import MenuNames
+from punt_lux.wire.model.host_menu_names import HostMenuNames
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -35,35 +36,46 @@ __all__ = ["ProjectTitles"]
 class ProjectTitles:
     """The numbered title each Hub's Projects submenu holds, kept between menus."""
 
-    _names: MenuNames[TitleKey]
+    _names: HostMenuNames[TitleKey]
     _settled: SettledTitles
     _warned: set[HubId]
     __slots__ = ("_names", "_settled", "_warned")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
-        self._names = MenuNames()
+        self._names = HostMenuNames()
         self._settled = SettledTitles({})
         self._warned = set()
         return self
 
     def refresh(self, menus: Iterable[tuple[HubId, WireMenu]]) -> None:
         """Renumber every Hub's submenus, keeping each title already held."""
-        nested = [
+        nested = self._nested(menus)
+        numbered = self._names.sync(
+            {(hub, sub.label, sub.host): (sub.host, sub.label) for hub, sub in nested}
+        )
+        named = len({host for _, _, host in numbered} - {""}) > 1
+        self._settled = SettledTitles(self._led(numbered, named=named))
+
+    @staticmethod
+    def _nested(
+        menus: Iterable[tuple[HubId, WireMenu]],
+    ) -> list[tuple[HubId, WireMenu]]:
+        """Return every submenu directly under each Hub's top-level menus."""
+        return [
             (hub, sub)
             for hub, top in menus
             for sub in top.entries
             if isinstance(sub, WireMenu)
         ]
-        named = len({sub.host for _, sub in nested} - {""}) > 1
-        self._settled = SettledTitles(
-            self._names.sync(
-                {
-                    (hub, sub.label, sub.host): self._base(sub, named=named)
-                    for hub, sub in nested
-                }
-            )
-        )
+
+    @staticmethod
+    def _led(numbered: dict[TitleKey, str], *, named: bool) -> dict[TitleKey, str]:
+        """Return the titles, each led by its machine when several are named."""
+        return {
+            key: f"{key[2]} :: {title}" if named and key[2] else title
+            for key, title in numbered.items()
+        }
 
     def arrived(self, hub: HubId, menus: Iterable[WireMenu]) -> None:
         """Warn about what a Hub's arrival leaves unnameable: no machine, same title.
@@ -110,8 +122,3 @@ class ProjectTitles:
     def settled(self) -> SettledTitles:
         """The titles as of the latest arrival, unaffected by any later one."""
         return self._settled
-
-    @staticmethod
-    def _base(sub: WireMenu, *, named: bool) -> str:
-        """Return *sub*'s title before numbering, led by its machine if named."""
-        return f"{sub.host} :: {sub.label}" if named and sub.host else sub.label

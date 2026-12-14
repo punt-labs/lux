@@ -230,7 +230,7 @@ class WireMenu:
 
     @staticmethod
     def _host_of(menu: Mapping[str, object], field: WireField) -> str:
-        """Return the declared machine; absent or empty reads as none.
+        """Return the declared machine; absent, empty or blank reads as none.
 
         A host that is present must be a string: ``null``, a number or a list is
         malformed, not an absent machine.
@@ -239,7 +239,7 @@ class WireMenu:
         if host is None:
             msg = f"{field.at('host').loc}: expected a string, got None"
             raise ValueError(msg)
-        return field.at("host").optional_text(host, "")
+        return field.at("host").optional_text(host, "").strip()
 
     @property
     def host(self) -> str:
@@ -274,6 +274,22 @@ class WireMenu:
             self._label,
             self._host,
         )
+
+    def retitled(self, titles: Iterator[str]) -> Self:
+        """Return this menu with nested menus labelled from *titles*, in order."""
+        return type(self)(
+            self._label,
+            [self._retitling(entry, titles) for entry in self._entries],
+            self._owner,
+            self._host,
+        )
+
+    @staticmethod
+    def _retitling(entry: WireEntry, titles: Iterator[str]) -> WireEntry:
+        """Return *entry* under its next title if it is a nested menu."""
+        if not isinstance(entry, WireMenu):
+            return entry
+        return WireMenu(next(titles), entry.entries, entry._owner, entry._host)
 
     def lines(self, path: tuple[str, ...] = ()) -> Iterator[WireLineAt]:
         """Yield every line under this menu, each with the menus it sits under."""

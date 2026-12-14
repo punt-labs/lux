@@ -909,3 +909,8 @@
 {"ts":"2026-12-14T18:35:51Z","commit":"a7b6f211","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-14T18:36:08Z","commit":"a7b6f211","source":null,"files_scored":1121,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-14T18:36:09Z","commit":"a7b6f211","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-14T19:09:37Z","commit":"2390642f","source":null,"files_scored":1122,"files_improved":1,"files_regressed":2,"verdict":"fail","reason":null,"deltas":{"src/punt_lux/display/menus/wire.py":{"avg_lcom":[0.486,0.439]}},"backfilled":["packages/punt-lux-client/src/punt_lux/wire/model/host_menu_names.py"]}
+{"ts":"2026-12-14T19:10:08Z","commit":"2390642f","source":null,"files_scored":1122,"files_improved":0,"files_regressed":1,"verdict":"fail","reason":null,"deltas":{}}
+{"ts":"2026-12-14T19:10:32Z","commit":"2390642f","source":null,"files_scored":1122,"files_improved":0,"files_regressed":1,"verdict":"fail","reason":null,"deltas":{}}
+{"ts":"2026-12-14T19:11:04Z","commit":"2390642f","source":null,"files_scored":1122,"files_improved":1,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/display/replica/replicated_menus.py":{"max_lcom":[0.306,0.167],"avg_lcom":[0.306,0.167]}}}
+{"ts":"2026-12-14T19:11:06Z","commit":"2390642f","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

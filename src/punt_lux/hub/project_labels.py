@@ -12,10 +12,9 @@ checkout never swaps the numbers of two others.
 
 from __future__ import annotations
 
-from collections import defaultdict
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.wire.model.menu_name import MenuNames
+from punt_lux.wire.model.host_menu_names import HostMenuNames
 
 if TYPE_CHECKING:
     from punt_lux.hub.named_sessions import NamedGroup
@@ -28,36 +27,20 @@ __all__ = ["ProjectLabels"]
 class ProjectLabels:
     """The titles the live projects hold, kept from one read to the next."""
 
-    _by_host: dict[str, MenuNames[ProjectKey]]
-    __slots__ = ("_by_host",)
+    _names: HostMenuNames[ProjectKey]
+    __slots__ = ("_names",)
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
-        self._by_host = {}
+        self._names = HostMenuNames()
         return self
 
     def of(self, groups: list[NamedGroup]) -> list[str]:
         """Return one title per group, numbered within its machine."""
-        wanted = self._wanted(groups)
-        # A machine with no project left is forgotten, so its numbers are freed.
-        self._by_host = dict(map(self._kept, wanted))
-        held = self._synced(wanted)
-        return [held[group.host][group.key] for group in groups]
-
-    def _synced(
-        self, wanted: dict[str, dict[ProjectKey, str]]
-    ) -> dict[str, dict[ProjectKey, str]]:
-        """Return the titles each machine's projects hold after this read."""
-        return {host: self._by_host[host].sync(names) for host, names in wanted.items()}
+        labels = self._names.sync(self._wanted(groups))
+        return [labels[group.key] for group in groups]
 
     @staticmethod
-    def _wanted(groups: list[NamedGroup]) -> dict[str, dict[ProjectKey, str]]:
-        """Return each machine's projects with the name each asks to be called."""
-        wanted: defaultdict[str, dict[ProjectKey, str]] = defaultdict(dict)
-        for group in groups:
-            wanted[group.host][group.key] = group.project
-        return wanted
-
-    def _kept(self, host: str) -> tuple[str, MenuNames[ProjectKey]]:
-        """Return *host* with the titles it already holds, or none yet."""
-        return host, self._by_host.get(host) or MenuNames()
+    def _wanted(groups: list[NamedGroup]) -> dict[ProjectKey, tuple[str, str]]:
+        """Return each project with its machine and the name it asks to be called."""
+        return {group.key: (group.host, group.project) for group in groups}

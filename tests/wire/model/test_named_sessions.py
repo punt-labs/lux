@@ -142,7 +142,7 @@ def _applet_session(
     pid: int,
     program: str,
     *commands: SessionCallback,
-    repo: str = "/Users/someone/lux",
+    repo: str | None = "/Users/someone/lux",
 ) -> ClientSession:
     identity = ClientIdentity(
         kind="applet",
@@ -280,3 +280,23 @@ class TestScopeLabel:
         assert found is not None
         assert found.name == "client"
         assert found.scope_label is None
+
+
+class TestHeadlessGroupName:
+    """A group with no repository keeps the name its session holds in the roster."""
+
+    def test_the_first_applet_leaving_does_not_rename_the_group(self) -> None:
+        beads = SessionCallback(id="beads", label="Beads")
+        music = SessionCallback(id="music", label="Music")
+        pid = 0xAAAA
+        roster = ClientRoster()
+        live = {
+            ConnectionId("b"): _applet_session(pid, "lux-beads", beads, repo=None),
+            ConnectionId("v"): _applet_session(pid, "vox-panel", music, repo=None),
+        }
+        (before,) = NamedSessions.over(live, roster).commanding_groups()
+
+        del live[ConnectionId("b")]
+        (after,) = NamedSessions.over(live, roster).commanding_groups()
+
+        assert after.project == before.project

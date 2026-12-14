@@ -83,9 +83,16 @@ class NamedSession:
 
     @property
     def project(self) -> str:
-        """What this client is called before any number tells it from another."""
+        """What this client is called before any number tells it from another.
+
+        A checkout names its project. A client with none keeps the name its
+        session holds in the roster, which every applet of that session shares and
+        which does not change when one of them leaves.
+        """
         identity = self._session.identity
-        return self._name if identity is None else identity.menu_label
+        if identity is None or identity.checkout is None:
+            return self._name
+        return identity.menu_label
 
     @property
     def project_key(self) -> ProjectKey:
