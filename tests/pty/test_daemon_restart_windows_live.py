@@ -172,7 +172,9 @@ class Clearing(NamedTuple):
     first terminal; otherwise from the moment the old daemon was ended.
     """
 
-    within_s: float
+    # None: the end-of-life step timed the clearing itself, and that observation
+    # is definitive; a later watcher poll must not re-judge it.
+    within_s: float | None
     since_ready: bool
 
 
@@ -240,11 +242,12 @@ def _stopped_and_restarted(
         gone_at = watch.gone_at
         assert gone_at is not None
         origin = ready_at if clearing.since_ready else ended_at
-        assert gone_at - origin <= clearing.within_s, (
-            f"the old windows were gone {gone_at - origin:.1f} s after "
-            f"{'the replacement was ready' if clearing.since_ready else 'the kill'}, "
-            f"later than the allowed {clearing.within_s:.0f} s"
-        )
+        if clearing.within_s is not None:
+            assert gone_at - origin <= clearing.within_s, (
+                f"the old windows were gone {gone_at - origin:.1f} s after "
+                f"{'the replacement was ready' if clearing.since_ready else 'the kill'}"
+                f", later than the allowed {clearing.within_s:.0f} s"
+            )
         assert wait_until(lambda: hub.sessions() == {fresh}, _WINDOWS_SHOWN_S), (
             f"the Hub holds {sorted(hub.sessions())}, expected only {fresh}"
         )
@@ -296,7 +299,7 @@ def test_clean_stop_and_restart_leaves_only_the_new_instances_windows(
         hub,
         identity,
         _stop_and_expect_windows_gone,
-        Clearing(_CLEAN_STOP_CLEARS_S, False),
+        Clearing(None, since_ready=False),
     )
 
 
