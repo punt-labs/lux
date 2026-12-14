@@ -5,6 +5,8 @@ from __future__ import annotations
 import signal
 from typing import TYPE_CHECKING
 
+import pytest
+
 from punt_lux.pty.stop_signals import StopSignals
 
 if TYPE_CHECKING:
@@ -30,9 +32,6 @@ def test_a_stop_signal_waits_for_the_block_to_end_then_runs_the_handler() -> Non
 
 def test_the_signal_mask_is_restored_when_the_block_raises() -> None:
     before = signal.pthread_sigmask(signal.SIG_BLOCK, set())
-    try:
-        with StopSignals.held():
-            raise RuntimeError("boom")
-    except RuntimeError:
-        pass
+    with pytest.raises(RuntimeError, match="boom"), StopSignals.held():
+        raise RuntimeError("boom")
     assert signal.pthread_sigmask(signal.SIG_BLOCK, set()) == before
