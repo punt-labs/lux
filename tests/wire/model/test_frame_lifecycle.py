@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from typing import Self, final
 
-from punt_lux.hub.frame_expiry import FrameExpiry
 from punt_lux.hub.frame_lifecycle import FrameLifecycle
 from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
@@ -20,6 +19,7 @@ from punt_lux.hub.store_lock import StoreLock
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.ids import SceneId
 from punt_lux.wire.model.scene_presentation import ScenePresentation
+from tests.wire.model.held_scenes import HeldScenes
 
 
 @final
@@ -73,11 +73,10 @@ def _lifecycle(clock: FakeClock, remover: _Remover) -> FrameLifecycle:
     return FrameLifecycle(
         ScenePresentationRegistry(),
         remover,
-        FrameExpiry(clock),
         clock,
         GraceSetting(GracePeriod.default()),
         StoreLock(),
-        lambda _scene: True,
+        HeldScenes(),
         lambda _owner: False,
     )
 

@@ -38,9 +38,9 @@ from punt_lux.hub.element_index import (
     UnknownElementError,
     UnknownSceneError,
 )
-from punt_lux.hub.frame_expiry import FrameExpiry
 from punt_lux.hub.frame_lifecycle import FrameLifecycle
 from punt_lux.hub.hub_reads import HubReads
+from punt_lux.hub.indexed_scene_contents import IndexedSceneContents
 from punt_lux.hub.owner import Owner
 from punt_lux.hub.ownership_error import HubOwnershipError
 from punt_lux.hub.quarantine_registry import QuarantineRegistry
@@ -153,11 +153,10 @@ class HubDisplay:
         self._frame_lifecycle = FrameLifecycle(
             self._frames,
             self._eviction,
-            FrameExpiry(clock),
             clock,
             grace,
             self._lock,
-            lambda scene_id: bool(self._index.scene_roots(scene_id)),
+            IndexedSceneContents(self._index, self._owners),
             lambda owner: (
                 (session := self._clients.session_of(owner)) is not None
                 and session.listener is not None

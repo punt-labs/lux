@@ -9504,7 +9504,14 @@ seconds.
    daemon instance will have under PL-1256, the Hub's grace sweep removes the
    frames. When it has the same identity, its reconnect cancels the grace
    deadlines (`ClientLifecycle.attach`) and the helper's own reconciliation
-   removes the frames, sooner than the sweep would. While that reconciliation
+   removes the frames, sooner than the sweep would. A return after the lease
+   lapsed, which had released the owner records, re-grants the returning
+   connection ownership of the elements of the scenes in the frames whose
+   removal it cancels, so the helper's reconciliation sees them as its own. The
+   re-grant covers every unowned element of a scene shown in those frames, and
+   leaves any element another connection has claimed since with that
+   connection. A frame whose
+   period already ran out is not cancelled and not re-granted. While that reconciliation
    fails, the helper retries it (2 seconds, doubling to 30) and no countdown
    runs: the old frames stay until a retry succeeds or the helper's connection
    drops, which starts the grace period again.

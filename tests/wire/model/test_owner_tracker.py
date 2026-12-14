@@ -160,3 +160,18 @@ class TestScenesOf:
 
     def test_no_connections_have_no_scenes(self) -> None:
         assert OwnerTracker().scenes_of(()) == frozenset()
+
+
+def test_adopt_owns_the_unowned_elements() -> None:
+    tracker = OwnerTracker()
+    tracker.adopt(_SCENE, (_ELEMENT, _OTHER_ELEMENT), Owner(_OWNER))
+    assert tracker.get(_SCENE, _ELEMENT) == Owner(_OWNER)
+    assert tracker.get(_SCENE, _OTHER_ELEMENT) == Owner(_OWNER)
+
+
+def test_adopt_leaves_an_element_another_connection_claimed_with_it() -> None:
+    tracker = OwnerTracker()
+    tracker.record(_SCENE, _ELEMENT, Owner(_STRANGER))
+    tracker.adopt(_SCENE, (_ELEMENT, _OTHER_ELEMENT), Owner(_OWNER))
+    assert tracker.get(_SCENE, _ELEMENT) == Owner(_STRANGER)
+    assert tracker.get(_SCENE, _OTHER_ELEMENT) == Owner(_OWNER)

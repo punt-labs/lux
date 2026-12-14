@@ -18,13 +18,12 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.wire.model.id_separator import ID_SEPARATOR
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from punt_lux.hub.frame_expiry import FrameExpiry
     from punt_lux.hub.grace_setting import GraceSetting
+    from punt_lux.hub.owner import Owner
+    from punt_lux.hub.scene_contents import SceneContents
     from punt_lux.hub.scene_presentation import ScenePresentationRegistry
     from punt_lux.kernel.connection_id import ConnectionId
-    from punt_lux.wire.model.ids import SceneId
 
 __all__ = ["OwnedFrameGrace"]
 
@@ -35,21 +34,21 @@ class OwnedFrameGrace:
 
     _frames: ScenePresentationRegistry
     _deadlines: FrameExpiry
-    _holds_roots: Callable[[SceneId], bool]
+    _scenes: SceneContents
     _period: GraceSetting
-    __slots__ = ("_deadlines", "_frames", "_holds_roots", "_period")
+    __slots__ = ("_deadlines", "_frames", "_period", "_scenes")
 
     def __new__(
         cls,
         frames: ScenePresentationRegistry,
         deadlines: FrameExpiry,
-        holds_roots: Callable[[SceneId], bool],
+        scenes: SceneContents,
         period: GraceSetting,
     ) -> Self:
         self = super().__new__(cls)
         self._frames = frames
         self._deadlines = deadlines
-        self._holds_roots = holds_roots
+        self._scenes = scenes
         self._period = period
         return self
 
@@ -59,21 +58,29 @@ class OwnedFrameGrace:
         A frame already scheduled keeps its first deadline: a second departure
         signal (the leg's detach, then the session's removal) never extends it.
         """
-        for frame_id in self._frames.owned_frame_ids(connection_id, self._holds_roots):
+        for frame_id in self._frames.owned_frame_ids(
+            connection_id, self._scenes.holds_roots
+        ):
             if not self._deadlines.is_armed(frame_id):
                 self._deadlines.arm(frame_id, self._period.seconds)
 
-    def owner_returned(self, connection_id: ConnectionId) -> None:
-        """Cancel the scheduled removal of every frame ``connection_id`` created.
+    def owner_returned(self, owner: Owner) -> None:
+        """Cancel the scheduled removal of every frame ``owner`` created, and re-own it.
 
         A frame whose period already ran out stays scheduled: its owner was gone for
         the whole period, so a reconnect that beats the sweep by moments must not
-        keep it.
+        keep it, and does not get its elements back.
         """
+        for frame_id in sorted(self._cancellable(owner.connection_id)):
+            self._deadlines.disarm(frame_id)
+            for scene_id in self._frames.scenes_in_frame(frame_id):
+                self._scenes.adopt(scene_id, owner)
+
+    def _cancellable(self, connection_id: ConnectionId) -> frozenset[str]:
+        """Return ``connection_id``'s scheduled frames whose period has not run out."""
         prefix = f"{connection_id}{ID_SEPARATOR}"
-        for frame_id in self._deadlines.armed_frames() - self._deadlines.due_frames():
-            if frame_id.startswith(prefix):
-                self._deadlines.disarm(frame_id)
+        pending = self._deadlines.armed_frames() - self._deadlines.due_frames()
+        return frozenset(f for f in pending if f.startswith(prefix))
 
     def disarm(self, frame_id: str) -> None:
         """Forget ``frame_id``'s scheduled removal; its frame is gone."""

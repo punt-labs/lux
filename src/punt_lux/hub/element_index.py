@@ -232,6 +232,11 @@ class ElementIndex:
             if (elem := scene.get(key)) is not None and not self._is_removed(elem)
         ]
 
+    def element_ids(self, scene_id: SceneId) -> tuple[ElementId, ...]:
+        """Return the store key of every non-removed element, roots and children."""
+        scene = self._by_scene.get(scene_id, {})
+        return tuple(key for key, elem in scene.items() if not self._is_removed(elem))
+
     def scenes(self) -> tuple[SceneId, ...]:
         """Return every root-bearing scene key, live or since-emptied."""
         return tuple(self._roots_by_scene)

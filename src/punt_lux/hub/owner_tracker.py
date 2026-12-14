@@ -30,6 +30,16 @@ class OwnerTracker:
         """Record ``owner`` — its connection and declared identity — for the element."""
         self._owners[(scene_id, element_id)] = owner
 
+    def adopt(
+        self, scene_id: SceneId, element_ids: Iterable[ElementId], owner: Owner
+    ) -> None:
+        """Record ``owner`` for each of ``element_ids`` that has no owner.
+
+        An element already owned, by anyone, keeps its owner.
+        """
+        for element_id in element_ids:
+            self._owners.setdefault((scene_id, element_id), owner)
+
     def get(self, scene_id: SceneId, element_id: ElementId) -> Owner | None:
         """Return the recorded owner, or ``None`` if unowned — the caller's to judge."""
         return self._owners.get((scene_id, element_id))

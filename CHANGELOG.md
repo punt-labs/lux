@@ -172,6 +172,11 @@
 
 ### Fixed
 
+- A terminal daemon restarted after its menu helper's 30 second lease lapsed, but
+  before the 300 second grace period ended, no longer leaves the old terminal
+  windows in the Hub. The returning same-identity connection is re-granted
+  ownership of the frames whose removal it cancels, so its helper closes them
+  (PL-1309).
 - `make restart` no longer fails with "display did not come back within 30s"
   after an install. `make install` now reinstalls only lux's three packages
   and compiles bytecode, so the first start is not slowed by Python compiling

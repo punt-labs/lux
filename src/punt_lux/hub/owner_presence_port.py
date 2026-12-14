@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Protocol, Self, final, runtime_checkable
 
 if TYPE_CHECKING:
     from punt_lux.kernel.connection_id import ConnectionId
+    from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.model.messages.end_notices import OwedEnd
 
 __all__ = ["NoOwnedFrames", "OwnerPresencePort"]
@@ -24,8 +25,14 @@ class OwnerPresencePort(Protocol):
         """Schedule removal of the frames ``connection_id`` owns."""
         ...
 
-    def owner_returned(self, connection_id: ConnectionId) -> None:
-        """Cancel the scheduled removal of the frames ``connection_id`` owns."""
+    def owner_returned(
+        self, connection_id: ConnectionId, identity: ClientIdentity
+    ) -> None:
+        """Cancel the scheduled removal of ``connection_id``'s frames and re-own them.
+
+        The unowned elements of the scenes in those frames become the
+        connection's, under ``identity``.
+        """
         ...
 
     def owed_ends(self, connection_id: ConnectionId) -> tuple[OwedEnd, ...]:
@@ -50,9 +57,11 @@ class NoOwnedFrames:
         """Own nothing, so schedule nothing."""
         _ = connection_id
 
-    def owner_returned(self, connection_id: ConnectionId) -> None:
-        """Own nothing, so cancel nothing."""
-        _ = connection_id
+    def owner_returned(
+        self, connection_id: ConnectionId, identity: ClientIdentity
+    ) -> None:
+        """Own nothing, so cancel and re-own nothing."""
+        _ = (connection_id, identity)
 
     def owed_ends(self, connection_id: ConnectionId) -> tuple[OwedEnd, ...]:
         """Owe nothing."""
