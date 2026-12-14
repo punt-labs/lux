@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import os
-import re
+import shlex
 import signal
 import socket
 import subprocess
@@ -18,6 +19,23 @@ import pytest
 from tests.pty.launchers import ENVIRONMENT_KEY, Launch, LauncherTable
 
 pytestmark = pytest.mark.integration
+
+# What the session child runs: it reports the signals it has blocked. The file
+# is renamed into place so the test never reads a partial answer.
+_PROBE = """
+import json
+import os
+import signal
+import sys
+
+blocked = sorted(
+    int(number) for number in signal.pthread_sigmask(signal.SIG_BLOCK, set())
+)
+partial = sys.argv[1] + ".partial"
+with open(partial, "w") as out:
+    json.dump(blocked, out)
+os.replace(partial, sys.argv[1])
+"""
 
 # The real entry point, which blocks the stop signals while it starts. Only the
 # process creator is replaced, so a session runs the command the test lists.
@@ -81,7 +99,9 @@ def test_a_session_child_does_not_inherit_blocked_stop_signals() -> None:
         home.mkdir(mode=0o700)
         socket_path = root / "private" / "pty.sock"
         table = root / "launchers.json"
-        mask = root / "mask.txt"
+        mask = root / "blocked.json"
+        probe = root / "probe.py"
+        probe.write_text(_PROBE)
         stderr = root / "daemon.err"
         with stderr.open("wb") as err:
             daemon = subprocess.Popen(
@@ -97,23 +117,14 @@ def test_a_session_child_does_not_inherit_blocked_stop_signals() -> None:
             )
         try:
             _wait_until(lambda: _accepts(socket_path), "the daemon to listen", stderr)
-            Launch(socket_path, LauncherTable(table)).session(
-                f"sh -c 'grep SigBlk /proc/self/status > {mask}; sleep 30'"
-            )
-            _wait_until(
-                lambda: mask.exists() and bool(mask.read_text()),
-                "the child's mask",
-                stderr,
-            )
+            command = shlex.join([sys.executable, str(probe), str(mask)])
+            Launch(socket_path, LauncherTable(table)).session(command)
+            _wait_until(mask.exists, "the session child's mask", stderr)
         finally:
             _stop(daemon, stderr)
-        found = re.search(r"SigBlk:\s*([0-9a-f]+)", mask.read_text())
-        assert found is not None, (
-            f"the child printed no SigBlk line; daemon stderr:\n{_text(stderr)}"
-        )
-        blocked = int(found[1], 16)
+        blocked = json.loads(mask.read_text())
         for number in (signal.SIGINT, signal.SIGTERM):
-            assert not blocked & (1 << (number - 1)), (
-                f"{number.name} is blocked in the session child; "
-                f"daemon stderr:\n{_text(stderr)}"
+            assert number not in blocked, (
+                f"{number.name} is blocked in the session child (blocked: "
+                f"{blocked}); daemon stderr:\n{_text(stderr)}"
             )
