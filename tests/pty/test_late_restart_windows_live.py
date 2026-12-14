@@ -23,7 +23,9 @@ from tests.pty.restart_rig import (
     wait_until,
 )
 
-pytestmark = pytest.mark.integration
+# Integration for the CI job that gates; slow because every bound here is a
+# wall-clock one that tracks machine load (``make test-slow`` runs it too).
+pytestmark = [pytest.mark.integration, pytest.mark.slow]
 
 _WINDOWS_SHOWN_S = 30.0
 # The helper's 30 s lease, the Hub's 15 s sweep interval, and slack.
@@ -52,8 +54,7 @@ def sandbox(
 
 @pytest.fixture
 def hub(sandbox: Sandbox) -> Iterator[HubWindows]:
-    # None leaves the grace variable unset, so the Hub runs its production 300 s.
-    process = HubProcess(sandbox, grace_seconds=None)
+    process = HubProcess.with_production_grace(sandbox)
     try:
         process.wait_listening()
         yield HubWindows()

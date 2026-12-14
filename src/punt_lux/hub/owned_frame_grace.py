@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.hub.released_elements import ReleasedElements
 from punt_lux.wire.model.id_separator import ID_SEPARATOR
 
 if TYPE_CHECKING:
@@ -36,7 +37,8 @@ class OwnedFrameGrace:
     _deadlines: FrameExpiry
     _scenes: SceneContents
     _period: GraceSetting
-    __slots__ = ("_deadlines", "_frames", "_period", "_scenes")
+    _released: ReleasedElements
+    __slots__ = ("_deadlines", "_frames", "_period", "_released", "_scenes")
 
     def __new__(
         cls,
@@ -50,6 +52,7 @@ class OwnedFrameGrace:
         self._deadlines = deadlines
         self._scenes = scenes
         self._period = period
+        self._released = ReleasedElements(frames, scenes)
         return self
 
     def owner_left(self, connection_id: ConnectionId) -> None:
@@ -57,24 +60,31 @@ class OwnedFrameGrace:
 
         A frame already scheduled keeps its first deadline: a second departure
         signal (the leg's detach, then the session's removal) never extends it.
+
+        The elements ``connection_id`` owns in those frames are remembered with the
+        scheduled removal, so a return can take back exactly them. The memory is
+        not ownership: it holds keys, and ends with the removal or the return.
         """
         for frame_id in self._frames.owned_frame_ids(
             connection_id, self._scenes.holds_roots
         ):
             if not self._deadlines.is_armed(frame_id):
                 self._deadlines.arm(frame_id, self._period.seconds)
+            self._released.remember(frame_id, connection_id)
 
     def owner_returned(self, owner: Owner) -> None:
-        """Cancel the scheduled removal of every frame ``owner`` created, and re-own it.
+        """Cancel the scheduled removal of every frame ``owner`` created.
 
-        A frame whose period already ran out stays scheduled: its owner was gone for
-        the whole period, so a reconnect that beats the sweep by moments must not
-        keep it, and does not get its elements back.
+        ``owner`` takes back the elements it owned when it left, those still
+        unowned; an element another connection claimed or contributed keeps its
+        owner or stays unowned. A frame whose period already ran out stays
+        scheduled: its owner was gone for the whole period, so a reconnect that
+        beats the sweep by moments must not keep it, and gets nothing back.
         """
         for frame_id in sorted(self._cancellable(owner.connection_id)):
             self._deadlines.disarm(frame_id)
-            for scene_id in self._frames.scenes_in_frame(frame_id):
-                self._scenes.adopt(scene_id, owner)
+            for scene_id, element_ids in self._released.take(frame_id).items():
+                self._scenes.adopt(scene_id, element_ids, owner)
 
     def _cancellable(self, connection_id: ConnectionId) -> frozenset[str]:
         """Return ``connection_id``'s scheduled frames whose period has not run out."""
@@ -83,8 +93,9 @@ class OwnedFrameGrace:
         return frozenset(f for f in pending if f.startswith(prefix))
 
     def disarm(self, frame_id: str) -> None:
-        """Forget ``frame_id``'s scheduled removal; its frame is gone."""
+        """Forget ``frame_id``'s scheduled removal and what it remembered."""
         self._deadlines.disarm(frame_id)
+        self._released.forget(frame_id)
 
     def due_frames(self) -> frozenset[str]:
         """Return the frames whose owner has been away for the whole period."""

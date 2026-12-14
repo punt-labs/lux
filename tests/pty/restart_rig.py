@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 import os
 import shutil
 import signal
@@ -18,8 +19,9 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import NamedTuple, Protocol, Self, final
 
@@ -33,6 +35,8 @@ from punt_lux.wire.stream.hello import HelloRequest
 from punt_lux.wire.stream.new_request import NewRequest
 from punt_lux.wire.stream.replies import SuccessReply
 from tests.pty.wire_client import WireClient
+
+logger = logging.getLogger(__name__)
 
 GRACE_ENVIRONMENT = "LUX_OWNED_FRAME_GRACE_SECONDS"
 HOSTNAME_ENVIRONMENT = "LUX_TEST_HOSTNAME"
@@ -136,6 +140,14 @@ def _process_table() -> list[_Process]:
     ).stdout
     rows = (line.split(None, 3) for line in listing.splitlines() if line.strip())
     return [_Process(int(pid), int(ppid), int(pgid), s) for pid, ppid, pgid, s in rows]
+
+
+class UnverifiedReapError(AssertionError):
+    """A reap could not read the process table, so it verified and killed nothing.
+
+    The message lists the recorded processes still running; an empty list is not
+    a claim that none remain.
+    """
 
 
 class UnsafeKillError(AssertionError):
@@ -479,6 +491,8 @@ class ProcessFamily:
         Raises:
             UnsafeKillError: A target was the test run's own pid or group; every other
                 target has been killed first.
+            UnverifiedReapError: The process table could not be read, so only the
+                root was killed and nothing else could be confirmed.
         """
         refusal: UnsafeKillError | None = None
         try:
@@ -514,7 +528,14 @@ class ProcessFamily:
         wait_until(lambda: not any(map(_is_alive, targets)), 10.0)
         if refusal is not None:
             raise refusal
-        return tuple(sorted(pid for pid in targets | unverified if _is_alive(pid)))
+        survivors = tuple(sorted(pid for pid in targets | unverified if _is_alive(pid)))
+        if table is None:
+            msg = (
+                "the process table was unreadable, so nothing but the root was "
+                f"verified or killed; recorded processes still running: {survivors}"
+            )
+            raise UnverifiedReapError(msg)
+        return survivors
 
     def _is_still(self, pid: int, seen: _Process) -> bool:
         """Say whether ``pid`` is, right now, the process ``seen``."""
@@ -546,19 +567,11 @@ class HubProcess:
     _child: ChildProcess
     __slots__ = ("_child", "_sandbox")
 
-    def __new__(
-        cls,
-        sandbox: Sandbox,
-        *,
-        # PY-TS-14: None is a real state, "leave the variable unset" so the Hub
-        # runs its own production default; a number would restate that default.
-        grace_seconds: float | None,
-    ) -> Self:
+    def __new__(cls, sandbox: Sandbox, extra_environment: Mapping[str, str]) -> Self:
+        """Start a Hub whose environment is the sandbox's plus ``extra_environment``."""
         self = super().__new__(cls)
         self._sandbox = sandbox
-        environment = sandbox.environment()
-        if grace_seconds is not None:
-            environment[GRACE_ENVIRONMENT] = str(grace_seconds)
+        environment = {**sandbox.environment(), **extra_environment}
         code = (
             "import sys; from punt_lux.hub.luxd import main; "
             "sys.argv = ['luxd-hub', '--port', '0']; main()"
@@ -570,6 +583,16 @@ class HubProcess:
             sandbox.log_for("hub"),
         )
         return self
+
+    @classmethod
+    def with_production_grace(cls, sandbox: Sandbox) -> Self:
+        """Start a Hub that leaves the grace period at its own default (300 s)."""
+        return cls(sandbox, {})
+
+    @classmethod
+    def with_grace(cls, sandbox: Sandbox, seconds: float) -> Self:
+        """Start a Hub whose owned frames expire ``seconds`` after their owner left."""
+        return cls(sandbox, {GRACE_ENVIRONMENT: str(seconds)})
 
     @property
     def _port_file(self) -> Path:
@@ -819,3 +842,79 @@ class HubWindows:
             for owner in scene.owners
             if owner.identity is not None
         )
+
+
+class SessionSource(Protocol):
+    """Whatever reports the terminal sessions a Hub holds."""
+
+    def sessions(self) -> frozenset[str]:
+        """Return the session ids of the windows held now."""
+        ...
+
+
+@final
+class GoneWatch:
+    """Records, from a thread of its own, when none of some windows is held any more.
+
+    The poll runs against a source made inside the thread (a client is not shared
+    across threads). A source that raises ends the poll; ``stop`` raises that
+    error, so the test fails at the Hub query and not later with a timeout.
+    """
+
+    _old: frozenset[str]
+    _stopped: threading.Event
+    _gone_at: float | None
+    _failure: Exception | None
+    _thread: threading.Thread
+    __slots__ = ("_failure", "_gone_at", "_old", "_stopped", "_thread")
+
+    def __new__(
+        cls, old: frozenset[str], make_source: Callable[[], SessionSource]
+    ) -> Self:
+        self = super().__new__(cls)
+        self._old = old
+        self._stopped = threading.Event()
+        self._gone_at = None
+        self._failure = None
+        self._thread = threading.Thread(
+            target=self._poll, args=(make_source,), daemon=True
+        )
+        self._thread.start()
+        return self
+
+    # PY-TS-14: None is "not yet seen gone"; a time would claim it had been.
+    @property
+    def gone_at(self) -> float | None:
+        """The ``time.monotonic`` instant the old windows were first all gone."""
+        return self._gone_at
+
+    @property
+    def settled(self) -> bool:
+        """Say whether the poll ended, having seen the windows gone or failed."""
+        return self._gone_at is not None or self._failure is not None
+
+    def stop(self) -> None:
+        """Stop polling and join the thread.
+
+        Raises:
+            AssertionError: The thread did not end.
+            Exception: Whatever the source raised, if it did.
+        """
+        self._stopped.set()
+        self._thread.join(timeout=30)
+        assert not self._thread.is_alive(), "the watcher thread did not stop"
+        if self._failure is not None:
+            raise self._failure
+
+    def _poll(self, make_source: Callable[[], SessionSource]) -> None:
+        try:
+            source = make_source()
+            while not self._stopped.is_set():
+                if self._old.isdisjoint(source.sessions()):
+                    self._gone_at = time.monotonic()
+                    return
+                self._stopped.wait(0.1)
+        except Exception as failure:
+            # Kept for ``stop`` to raise in the test's own thread.
+            logger.exception("the Hub watcher's query failed")
+            self._failure = failure

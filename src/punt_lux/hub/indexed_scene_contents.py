@@ -8,7 +8,8 @@ if TYPE_CHECKING:
     from punt_lux.hub.element_index import ElementIndex
     from punt_lux.hub.owner import Owner
     from punt_lux.hub.owner_tracker import OwnerTracker
-    from punt_lux.wire.model.ids import SceneId
+    from punt_lux.kernel.connection_id import ConnectionId
+    from punt_lux.wire.model.ids import ElementId, SceneId
 
 __all__ = ["IndexedSceneContents"]
 
@@ -31,10 +32,19 @@ class IndexedSceneContents:
         """Return whether ``scene_id`` holds any root element."""
         return bool(self._index.scene_roots(scene_id))
 
-    def adopt(self, scene_id: SceneId, owner: Owner) -> None:
-        """Make ``owner`` own every live element of ``scene_id`` that has no owner.
+    def owned_elements(
+        self, scene_id: SceneId, connection_id: ConnectionId
+    ) -> frozenset[ElementId]:
+        """Return the elements of ``scene_id`` that ``connection_id`` owns."""
+        return self._owners.owned_in(scene_id, connection_id)
 
-        An element another connection claimed keeps its owner. The caller holds
-        the store lock.
+    def adopt(
+        self, scene_id: SceneId, element_ids: frozenset[ElementId], owner: Owner
+    ) -> None:
+        """Make ``owner`` own each of ``element_ids`` that is live and has no owner.
+
+        An element another connection claimed keeps its owner; one since removed
+        is not recorded. The caller holds the store lock.
         """
-        self._owners.adopt(scene_id, self._index.element_ids(scene_id), owner)
+        live = frozenset(self._index.element_ids(scene_id))
+        self._owners.adopt(scene_id, element_ids & live, owner)

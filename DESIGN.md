@@ -9506,12 +9506,15 @@ seconds.
    deadlines (`ClientLifecycle.attach`) and the helper's own reconciliation
    removes the frames, sooner than the sweep would. A return after the lease
    lapsed, which had released the owner records, re-grants the returning
-   connection ownership of the elements of the scenes in the frames whose
-   removal it cancels, so the helper's reconciliation sees them as its own. The
-   re-grant covers every unowned element of a scene shown in those frames, and
-   leaves any element another connection has claimed since with that
-   connection. A frame whose
-   period already ran out is not cancelled and not re-granted. While that reconciliation
+   connection ownership of exactly the elements the lapse released from that
+   same connection, and only those still unowned. The Hub remembers their keys
+   with the pending removal of the connection's frames. The memory is not
+   ownership: no owner record exists for a connection outside the registry. It
+   ends when the removal fires, when the frame is removed, or when the owner
+   returns. An element another connection claimed since keeps its owner;
+   an element another connection contributed to the same scene, whose lease also
+   lapsed, stays unowned. A frame whose period already ran out is not cancelled
+   and not re-granted. While that reconciliation
    fails, the helper retries it (2 seconds, doubling to 30) and no countdown
    runs: the old frames stay until a retry succeeds or the helper's connection
    drops, which starts the grace period again.

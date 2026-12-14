@@ -24,6 +24,7 @@ import pytest
 from punt_lux.applets.process_child import ProcessChild, ProcessLeash
 from punt_lux.applets.process_exit import ProcessCancelledError, ProcessExit
 from punt_lux.beads.bd_command import BdOutput, BdRun, BoardScope
+from punt_lux.kernel.programmer_error import ProgrammerError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -519,6 +520,8 @@ def test_a_refused_signal_after_the_leader_exited_still_reaches_the_group(
         [sys.executable, "-c", _SPAWNS_GRANDCHILD, str(pid_file)], ProcessLeash()
     )
     _await(pid_file)
+    while not pid_file.read_text().strip():  # created, not yet written
+        time.sleep(0.01)
     grandchild = int(pid_file.read_text())
     deadline = time.monotonic() + 10
     while not _is_zombie(child.pid) and time.monotonic() < deadline:
@@ -607,3 +610,158 @@ def test_cancel_ends_every_child_even_when_one_will_not_end(
             child.end()
             with contextlib.suppress(ProcessCancelledError):
                 child.output(10)  # the leash is cancelled, so this reads as cancelled
+
+
+def test_cancel_ends_every_child_whatever_kind_of_error_one_raises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    leash = ProcessLeash()
+    first = ProcessChild(_SLEEP, leash)
+    second = ProcessChild(_SLEEP, leash)
+    real_end = ProcessChild.end
+    attempted: list[ProcessChild] = []
+    ended: list[ProcessChild] = []
+
+    def _first_breaks(self: ProcessChild) -> None:
+        attempted.append(self)
+        if len(attempted) == 1:
+            raise RuntimeError("not an OS error")
+        real_end(self)
+        ended.append(self)
+
+    monkeypatch.setattr(ProcessChild, "end", _first_breaks)
+    try:
+        with pytest.raises(RuntimeError, match="not an OS error"):
+            leash.cancel()
+
+        assert len(ended) == 1, "the child after the failing one was not ended"
+    finally:
+        monkeypatch.undo()
+        for child in (first, second):
+            child.end()
+            with contextlib.suppress(ProcessCancelledError):
+                child.output(10)
+
+
+def test_cancel_reports_every_failure_not_only_the_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    leash = ProcessLeash()
+    children = [ProcessChild(_SLEEP, leash), ProcessChild(_SLEEP, leash)]
+    real_end = ProcessChild.end
+
+    def _breaks(self: ProcessChild) -> None:
+        raise RuntimeError(f"broken {self.pid}")
+
+    monkeypatch.setattr(ProcessChild, "end", _breaks)
+    try:
+        with pytest.raises(RuntimeError) as raised:
+            leash.cancel()
+
+        assert len(raised.value.__notes__) == 1
+    finally:
+        monkeypatch.setattr(ProcessChild, "end", real_end)
+        for child in children:
+            child.end()
+            with contextlib.suppress(ProcessCancelledError):
+                child.output(10)
+
+
+def test_a_child_leads_a_process_group_of_its_own() -> None:
+    child = ProcessChild(_SLEEP, ProcessLeash())
+    try:
+        assert os.getpgid(child.pid) == child.pid != os.getpgrp()
+    finally:
+        child.end()
+        child.output(10)
+
+
+def test_a_second_refusal_after_the_leader_was_reaped_is_logged_at_warning(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    child = ProcessChild(_QUICK, ProcessLeash())
+    deadline = time.monotonic() + 10
+    while not _is_zombie(child.pid) and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert _is_zombie(child.pid)
+
+    def _always_refused(pgid: int, sig: int) -> None:
+        raise PermissionError(pgid)
+
+    try:
+        monkeypatch.setattr(os, "killpg", _always_refused)
+        with caplog.at_level(logging.DEBUG, logger="punt_lux.applets.process_child"):
+            child.end()
+    finally:
+        monkeypatch.undo()
+        child.output(10)
+
+    refusals = [r for r in caplog.records if "refused" in r.message]
+    levels = [record.levelno for record in refusals]
+    assert levels == [logging.WARNING]
+
+
+def test_a_programmer_error_from_ending_a_child_propagates_after_the_others_end(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    leash = ProcessLeash()
+    first = ProcessChild(_SLEEP, leash)
+    second = ProcessChild(_SLEEP, leash)
+    real_end = ProcessChild.end
+    attempted: list[ProcessChild] = []
+    ended: list[ProcessChild] = []
+
+    def _first_breaks_a_rule(self: ProcessChild) -> None:
+        attempted.append(self)
+        if len(attempted) == 1:
+            raise ProgrammerError("a rule was broken")
+        real_end(self)
+        ended.append(self)
+
+    monkeypatch.setattr(ProcessChild, "end", _first_breaks_a_rule)
+    try:
+        with pytest.raises(ProgrammerError, match="a rule was broken"):
+            leash.cancel()
+
+        assert len(ended) == 1, "the child after the failing one was not ended"
+    finally:
+        monkeypatch.undo()
+        for child in (first, second):
+            child.end()
+            with contextlib.suppress(ProcessCancelledError):
+                child.output(10)
+
+
+def test_a_later_childs_ordinary_failure_does_not_replace_a_programmer_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    leash = ProcessLeash()
+    children = [ProcessChild(_SLEEP, leash) for _ in range(3)]
+    real_end = ProcessChild.end
+    attempted: list[ProcessChild] = []
+    ended: list[ProcessChild] = []
+
+    def _rule_then_failure(self: ProcessChild) -> None:
+        attempted.append(self)
+        if len(attempted) == 1:
+            raise ProgrammerError("a rule was broken")
+        if len(attempted) == 2:
+            raise OSError("an ordinary failure")
+        real_end(self)
+        ended.append(self)
+
+    monkeypatch.setattr(ProcessChild, "end", _rule_then_failure)
+    try:
+        with pytest.raises(ProgrammerError, match="a rule was broken"):
+            leash.cancel()
+
+        assert len(attempted) == 3, "a child was never tried"
+        assert len(ended) == 1, "the child after the failing ones was not ended"
+    finally:
+        monkeypatch.undo()
+        for child in children:
+            child.end()
+            with contextlib.suppress(ProcessCancelledError):
+                child.output(10)

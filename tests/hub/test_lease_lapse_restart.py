@@ -170,3 +170,43 @@ def test_an_element_another_connection_claimed_after_the_lapse_keeps_its_owner()
     assert display.owner_of(_scene("window-1"), ElementId("claimed")) == claimant
     assert display.owner_of(_scene("window-1"), ElementId("t")) == _helper_id()
     assert display.owner_of(_scene("window-2"), ElementId("t")) == _helper_id()
+
+
+_OTHER = ClientIdentity(kind="app", name="other-app", lease_ttl=_LEASE_S)
+
+
+def _lapse_with_a_second_contributor() -> Rig:
+    """Show two windows, give window-1 a second app's root, and lapse both."""
+    rig = Rig(GracePeriod.default())
+    helper_leg = _attach(rig)
+    other_leg = _attach(rig, _OTHER)
+    for frame in _FRAMES:
+        shown = rig.show(_helper_id(), frame, frame=frame, lifetime="owned")
+        assert not isinstance(shown, OpError), shown
+    rig.factory.display.apply(
+        Scope.in_process(_OTHER.connection_id),
+        AddElement(
+            scene_id=_scene("window-1"),
+            element=TextElement(id="other-root", content="not the helper's"),
+            parent_id=None,
+        ),
+    )
+    rig.disconnect(_helper_id(), helper_leg)
+    rig.disconnect(_OTHER.connection_id, other_leg)
+
+    rig.clock.now = _LAPSE_SWEEP_AT_S
+    departed = rig.factory.lifecycle.depart_lapsed(frozenset())
+    assert departed == {_helper_id(), _OTHER.connection_id}
+    return rig
+
+
+def test_a_return_regrants_only_what_the_lapse_released_from_that_connection() -> None:
+    rig = _lapse_with_a_second_contributor()
+
+    rig.clock.now = _REPLACEMENT_AT_S
+    _attach(rig)
+
+    display = rig.factory.display
+    assert display.owner_of(_scene("window-1"), ElementId("other-root")) is None
+    assert display.owner_of(_scene("window-1"), ElementId("t")) == _helper_id()
+    assert display.owner_of(_scene("window-2"), ElementId("t")) == _helper_id()

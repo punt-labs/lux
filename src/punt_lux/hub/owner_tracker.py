@@ -57,6 +57,15 @@ class OwnerTracker:
             key for key, _ in filter(lambda kv: owned(kv[1]), self._owners.items())
         )
 
+    def owned_in(
+        self, scene_id: SceneId, connection_id: ConnectionId
+    ) -> frozenset[ElementId]:
+        """Return the elements of ``scene_id`` this connection is recorded as owning."""
+        held = filter(
+            lambda item: item[1].owned_by(connection_id), self._owners.items()
+        )
+        return frozenset(element for (scene, element), _ in held if scene == scene_id)
+
     def scenes_of(self, connection_ids: Iterable[ConnectionId]) -> frozenset[SceneId]:
         """Return the scenes any of ``connection_ids`` installed an element in."""
         wanted = frozenset(connection_ids)

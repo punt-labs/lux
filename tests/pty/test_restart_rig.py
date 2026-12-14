@@ -19,11 +19,14 @@ from tests.pty import restart_rig
 from tests.pty.restart_rig import (
     ChildProcess,
     DaemonProcess,
+    GoneWatch,
+    HubProcess,
     ProcessFamily,
     ProcessGuard,
     ReapReport,
     Sandbox,
     UnsafeKillError,
+    UnverifiedReapError,
     _is_alive,
     accepts_connections,
     port_published,
@@ -381,8 +384,8 @@ def test_an_unreadable_process_table_reports_what_it_could_not_kill(
 
     monkeypatch.setattr(restart_rig, "_process_table", _unreadable)
     try:
-        survivors = family.reap()
-        assert survivors == (shell,)
+        with pytest.raises(UnverifiedReapError, match=str(shell)):
+            family.reap()
     finally:
         monkeypatch.undo()
         family.reap()  # the same family, ps working again: it still knows the shell
@@ -671,3 +674,93 @@ def test_a_port_file_is_published_only_once_it_holds_a_port(
         path.write_text(content)
 
     assert port_published(path) is published
+
+
+def test_an_unreadable_table_is_not_reported_as_no_survivors(
+    sandbox: Sandbox, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    idle = ChildProcess(
+        "idle",
+        [sys.executable, "-c", "import time; time.sleep(300)"],
+        {},
+        sandbox.log_for("idle"),
+    )
+    family = ProcessFamily(idle, ProcessGuard())
+
+    def _unreadable() -> list[object]:
+        raise OSError("ps unavailable")
+
+    monkeypatch.setattr(restart_rig, "_process_table", _unreadable)
+    try:
+        with pytest.raises(UnverifiedReapError, match="unreadable"):
+            family.reap()
+    finally:
+        monkeypatch.undo()
+        idle.kill()
+
+
+@final
+class _Source:
+    """A session source that answers from a script, then optionally raises."""
+
+    _answers: list[frozenset[str]]
+    _failure: Exception | None
+
+    def __new__(
+        cls, answers: list[frozenset[str]], failure: Exception | None = None
+    ) -> Self:
+        self = super().__new__(cls)
+        self._answers = answers
+        self._failure = failure
+        return self
+
+    def sessions(self) -> frozenset[str]:
+        if self._answers:
+            return self._answers.pop(0)
+        if self._failure is not None:
+            raise self._failure
+        return frozenset()
+
+
+def test_a_watch_records_when_the_windows_are_gone() -> None:
+    old = frozenset({"a", "b"})
+    watch = GoneWatch(old, lambda: _Source([old, old, frozenset()]))
+
+    assert wait_until(lambda: watch.settled, 10.0)
+    watch.stop()
+
+    assert watch.gone_at is not None
+
+
+def test_a_hub_query_that_raises_surfaces_at_stop_not_as_a_timeout() -> None:
+    watch = GoneWatch(
+        frozenset({"a"}),
+        lambda: _Source([frozenset({"a"})], failure=OSError("hub unreachable")),
+    )
+
+    assert wait_until(lambda: watch.settled, 10.0), "the failure did not end the poll"
+    with pytest.raises(OSError, match="hub unreachable"):
+        watch.stop()
+    assert watch.gone_at is None
+
+
+def test_hub_processes_are_started_by_named_constructors(
+    sandbox: Sandbox, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started: list[dict[str, str]] = []
+
+    def _record(
+        name: str, argv: list[str], environment: dict[str, str], log: Path
+    ) -> None:
+        started.append(environment)
+        raise RuntimeError("stop before spawning")
+
+    monkeypatch.setattr(restart_rig, "ChildProcess", _record)
+    with pytest.raises(RuntimeError):
+        HubProcess.with_production_grace(sandbox)
+    with pytest.raises(RuntimeError):
+        HubProcess.with_grace(sandbox, 3.0)
+
+    production, short = started
+    assert "LUX_OWNED_FRAME_GRACE_SECONDS" not in production
+    assert short["LUX_OWNED_FRAME_GRACE_SECONDS"] == "3.0"

@@ -2,10 +2,19 @@
 
 from __future__ import annotations
 
+from typing import Self, final
+
+from punt_lux.hub.frame_expiry import FrameExpiry
 from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
+from punt_lux.hub.owned_frame_grace import OwnedFrameGrace
+from punt_lux.hub.owner import Owner
+from punt_lux.hub.scene_presentation import ScenePresentationRegistry
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
-from punt_lux.wire.model.ids import SceneId
+from punt_lux.wire.model.frame_ending import FrameEnding
+from punt_lux.wire.model.ids import ElementId, SceneId
+from punt_lux.wire.model.scene_presentation import ScenePresentation
 from punt_lux.wire.operations import OpError
 from tests.hub.owned_frame_rig import Leg, Rig as _Rig
 
@@ -173,3 +182,85 @@ def test_a_setting_changed_after_the_store_was_built_governs_later_departures() 
     assert rig.sweep() == frozenset(), "removed before the period in use"
     rig.clock.now = 10.0
     assert rig.sweep() != frozenset(), "held past the period in use"
+
+
+@final
+class _Contents:
+    """One scene whose elements are owned by whoever the test says."""
+
+    owned: frozenset[ElementId]
+    adopted: list[tuple[ElementId, ...]]
+    __slots__ = ("adopted", "owned")
+
+    def __new__(cls, owned: frozenset[ElementId]) -> Self:
+        self = super().__new__(cls)
+        self.owned = owned
+        self.adopted = []
+        return self
+
+    def holds_roots(self, scene_id: SceneId) -> bool:
+        _ = scene_id
+        return True
+
+    def owned_elements(
+        self, scene_id: SceneId, connection_id: ConnectionId
+    ) -> frozenset[ElementId]:
+        _ = (scene_id, connection_id)
+        return self.owned
+
+    def adopt(
+        self, scene_id: SceneId, element_ids: frozenset[ElementId], owner: Owner
+    ) -> None:
+        _ = (scene_id, owner)
+        self.adopted.append(tuple(sorted(element_ids)))
+
+
+def _zero_clock() -> float:
+    return 0.0
+
+
+def _grace_with_a_departed_owner() -> tuple[OwnedFrameGrace, _Contents, str]:
+    contents = _Contents(frozenset({ElementId("a"), ElementId("b")}))
+    frames = ScenePresentationRegistry()
+    frame_id = ConnectionScopedId.compose(_A, "f")
+    frames.record(
+        SceneId(ConnectionScopedId.compose(_A, "s")),
+        ScenePresentation(frame_id, ending=FrameEnding(lifetime="owned")),
+    )
+    grace = OwnedFrameGrace(
+        frames, FrameExpiry(_zero_clock), contents, GraceSetting(GracePeriod.default())
+    )
+    grace.owner_left(_A)
+    return grace, contents, frame_id
+
+
+def test_a_return_takes_back_what_the_owner_held_when_it_left() -> None:
+    grace, contents, _ = _grace_with_a_departed_owner()
+
+    grace.owner_returned(Owner(_A))
+
+    assert contents.adopted == [(ElementId("a"), ElementId("b"))]
+
+
+def test_a_second_return_regrants_nothing() -> None:
+    grace, contents, _ = _grace_with_a_departed_owner()
+    grace.owner_returned(Owner(_A))
+
+    contents.owned = frozenset()
+    grace.owner_left(_A)
+    grace.owner_returned(Owner(_A))
+
+    assert contents.adopted == [(ElementId("a"), ElementId("b")), ()]
+
+
+def test_a_removed_frame_leaves_nothing_to_regrant_when_its_owner_leaves_again() -> (
+    None
+):
+    grace, contents, frame_id = _grace_with_a_departed_owner()
+
+    grace.disarm(frame_id)
+    contents.owned = frozenset()
+    grace.owner_left(_A)
+    grace.owner_returned(Owner(_A))
+
+    assert contents.adopted == [()]

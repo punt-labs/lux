@@ -23,7 +23,6 @@ The Hub's grace period decides which mechanism a case proves:
 
 from __future__ import annotations
 
-import threading
 import time
 from collections.abc import Callable, Iterator
 from typing import NamedTuple, Self, final
@@ -32,6 +31,7 @@ import pytest
 
 from tests.pty.restart_rig import (
     DaemonProcess,
+    GoneWatch,
     HubProcess,
     HubWindows,
     Sandbox,
@@ -39,13 +39,12 @@ from tests.pty.restart_rig import (
     wait_until,
 )
 
-pytestmark = pytest.mark.integration
+# Integration for the CI job that gates; slow because every bound here is a
+# wall-clock one that tracks machine load (``make test-slow`` runs it too).
+pytestmark = [pytest.mark.integration, pytest.mark.slow]
 
 _SHORT_GRACE_S = 3.0
-# PY-TS-14: None is a real state, "leave the variable unset", so the Hub runs its
-# own production default (300 s) instead of this file restating the number.
-_PRODUCTION_GRACE_S = None
-_PRODUCTION_GRACE_NOMINAL_S = 300.0
+_PRODUCTION_GRACE_NOMINAL_S = 300.0  # the Hub's own default, which it is left at
 _WINDOWS_SHOWN_S = 30.0
 # Starting the replacement daemon is bounded by its own startup timeout and is not
 # part of any bound below. A watcher polls the Hub from a thread of its own and
@@ -83,20 +82,44 @@ def sandbox(
         box.remove()
 
 
-@pytest.fixture
-def start_hub(sandbox: Sandbox) -> Iterator[Callable[[float | None], HubWindows]]:
-    """Start the sandbox's Hub with the given grace (None: the production one)."""
-    started: list[HubProcess] = []
+@final
+class _Hubs:
+    """Starts the sandbox's Hub, and stops every Hub it started."""
 
-    def _start(grace_seconds: float | None) -> HubWindows:
-        process = HubProcess(sandbox, grace_seconds=grace_seconds)
-        started.append(process)
+    _sandbox: Sandbox
+    _started: list[HubProcess]
+    __slots__ = ("_sandbox", "_started")
+
+    def __new__(cls, sandbox: Sandbox) -> Self:
+        self = super().__new__(cls)
+        self._sandbox = sandbox
+        self._started = []
+        return self
+
+    def production(self) -> HubWindows:
+        """Start a Hub with the production grace period."""
+        return self._ready(HubProcess.with_production_grace(self._sandbox))
+
+    def with_grace(self, seconds: float) -> HubWindows:
+        """Start a Hub whose owned frames expire ``seconds`` after their owner left."""
+        return self._ready(HubProcess.with_grace(self._sandbox, seconds))
+
+    def stop(self) -> None:
+        """Stop every Hub started here."""
+        for process in self._started:
+            process.stop()
+
+    def _ready(self, process: HubProcess) -> HubWindows:
+        self._started.append(process)
         process.wait_listening()
         return HubWindows()
 
-    yield _start
-    for process in started:
-        process.stop()
+
+@pytest.fixture
+def hubs(sandbox: Sandbox) -> Iterator[_Hubs]:
+    launcher = _Hubs(sandbox)
+    yield launcher
+    launcher.stop()
 
 
 def _hostnames(identity: str) -> tuple[str | None, str | None]:
@@ -153,45 +176,6 @@ class Clearing(NamedTuple):
     since_ready: bool
 
 
-@final
-class _GoneWatch:
-    """Records when none of the given windows was held by the Hub any more."""
-
-    _old: frozenset[str]
-    _stopped: threading.Event
-    _gone_at: float | None
-    _thread: threading.Thread
-    __slots__ = ("_gone_at", "_old", "_stopped", "_thread")
-
-    def __new__(cls, old: frozenset[str]) -> Self:
-        self = super().__new__(cls)
-        self._old = old
-        self._stopped = threading.Event()
-        self._gone_at = None
-        self._thread = threading.Thread(target=self._poll, daemon=True)
-        self._thread.start()
-        return self
-
-    # PY-TS-14: None is "the windows were not yet seen gone"; a time would claim it.
-    @property
-    def gone_at(self) -> float | None:
-        """The ``time.monotonic`` instant the old windows were first all gone."""
-        return self._gone_at
-
-    def stop(self) -> None:
-        """Stop polling."""
-        self._stopped.set()
-        self._thread.join(timeout=30)
-
-    def _poll(self) -> None:
-        hub = HubWindows()  # its own client: one is not shared across threads
-        while not self._stopped.is_set():
-            if self._old.isdisjoint(hub.sessions()):
-                self._gone_at = time.monotonic()
-                return
-            self._stopped.wait(0.1)
-
-
 def _two_terminals(daemon: DaemonProcess, hub: HubWindows) -> frozenset[str]:
     first, second = daemon.open_terminal(), daemon.open_terminal()
     assert first != second, f"two terminals share the session id {first}"
@@ -240,19 +224,19 @@ def _stopped_and_restarted(
             assert old_hosts == {_OLD_HOST}, f"old helper declared {sorted(old_hosts)}"
         ended_at = time.monotonic()
         end_old(old)
-        watch = _GoneWatch(before)
+        watch = GoneWatch(before, HubWindows)
         try:
             new = DaemonProcess(sandbox, hostname=new_host, label="new")
             daemons.append(new)
             fresh = new.open_terminal()
             ready_at = time.monotonic()
             _assert_new_helper_declared(identity, old_hosts, fresh, hub)
-            assert wait_until(lambda: watch.gone_at is not None, _WINDOWS_SHOWN_S), (
+            assert wait_until(lambda: watch.settled, _WINDOWS_SHOWN_S), (
                 f"the old windows {sorted(before)} were still held "
                 f"{time.monotonic() - ended_at:.0f} s after the old daemon ended"
             )
         finally:
-            watch.stop()
+            watch.stop()  # raises what a failed Hub query raised
         gone_at = watch.gone_at
         assert gone_at is not None
         origin = ready_at if clearing.since_ready else ended_at
@@ -292,10 +276,10 @@ def _stopped_and_restarted(
 @pytest.mark.parametrize("identity", ["same", "different"])
 def test_clean_stop_and_restart_leaves_only_the_new_instances_windows(
     sandbox: Sandbox,
-    start_hub: Callable[[float | None], HubWindows],
+    hubs: _Hubs,
     identity: str,
 ) -> None:
-    hub = start_hub(_PRODUCTION_GRACE_S)
+    hub = hubs.production()
 
     def _stop_and_expect_windows_gone(old: DaemonProcess) -> None:
         signalled_at = time.monotonic()
@@ -319,10 +303,10 @@ def test_clean_stop_and_restart_leaves_only_the_new_instances_windows(
 @pytest.mark.parametrize("identity", ["same", "different"])
 def test_killed_daemon_and_helper_leave_only_the_new_instances_windows(
     sandbox: Sandbox,
-    start_hub: Callable[[float | None], HubWindows],
+    hubs: _Hubs,
     identity: str,
 ) -> None:
-    hub = start_hub(_SHORT_GRACE_S)
+    hub = hubs.with_grace(_SHORT_GRACE_S)
 
     _stopped_and_restarted(
         sandbox,
@@ -334,9 +318,9 @@ def test_killed_daemon_and_helper_leave_only_the_new_instances_windows(
 
 
 def test_a_new_helper_with_the_same_identity_adopts_and_removes_the_dead_windows(
-    sandbox: Sandbox, start_hub: Callable[[float | None], HubWindows]
+    sandbox: Sandbox, hubs: _Hubs
 ) -> None:
-    hub = start_hub(_PRODUCTION_GRACE_S)
+    hub = hubs.production()
 
     _stopped_and_restarted(
         sandbox,

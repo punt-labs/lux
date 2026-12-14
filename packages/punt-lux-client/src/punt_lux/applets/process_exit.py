@@ -65,3 +65,8 @@ class ProcessCancelledError(BaseException):
     that asked for it exist to turn failures into messages, and none of them
     should mistake a call that was walked away from for one.
     """
+
+    @classmethod
+    def ending(cls, argv: tuple[str, ...]) -> Self:
+        """Return the error for the child started with *argv*, worded as its command."""
+        return cls(" ".join(argv))
