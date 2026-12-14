@@ -98,6 +98,7 @@ class RealImguiPopups:
         inside: Mapping[str, object] | None = None,
         hub: HubId = _HUB,
         generation: int = 0,
+        hidden: bool = False,
     ) -> None:
         """Push a one-modal scene into ``frame``; ``inside`` nests a modal in it."""
         title = title or element_id
@@ -111,6 +112,7 @@ class RealImguiPopups:
                 "id": element_id,
                 "title": title,
                 "children": body,
+                "open": not hidden,
                 "generation": generation,
             }
         )
@@ -134,8 +136,9 @@ class RealImguiPopups:
         title: str = "",
         hub: HubId = _HUB,
         generation: int = 0,
+        hidden: bool = False,
     ) -> None:
-        """Push a one-dialog scene into ``frame``."""
+        """Push a one-dialog scene into ``frame``; ``hidden`` pushes it closed."""
         title = title or element_id
         self._titles[element_id] = title
         dialog = DialogElement.from_dict(
@@ -146,6 +149,8 @@ class RealImguiPopups:
                 "generation": generation,
             }
         )
+        if hidden:
+            dialog.model.close()
         self._push(frame, dialog, hub=hub)
 
     def show_text(self, frame: str) -> None:
@@ -211,6 +216,13 @@ class RealImguiPopups:
         """Dismiss ``element_id`` with its ✕ and let two more frames pass."""
         self.begin_dismiss(element_id)
         self.frames(2)
+
+    def lose_close(
+        self, frame: str, element_id: str, generation: int, hub: HubId = _HUB
+    ) -> None:
+        """Give up the close of showing ``generation``, as an evicted close does."""
+        popups = self._server._interaction_delivery._popups
+        popups.reopen(f"scene-{frame}", element_id, hub, generation)
 
     def press_escape(self) -> None:
         """Press and release Escape."""

@@ -99,6 +99,16 @@ class PopupSlot:
         self._report = report
         self._showing = replace(self._showing, generation=generation)
 
+    def is_closing(self, generation: int | None) -> bool:
+        """Return whether the dismissal of showing ``generation`` is in flight.
+
+        A ``generation`` of ``None`` matches any showing.
+        """
+        return self._state is PopupState.CLOSING and generation in (
+            None,
+            self._showing.generation,
+        )
+
     def wait(self) -> None:
         """Mark the popup as wanting to open again once its level is free."""
         self._state = PopupState.WAIT
@@ -167,38 +177,55 @@ class PopupLedger:
                 slot.wait()
 
     @staticmethod
+    def _at(
+        key: tuple[HubScopedKey, str], where: tuple[str, str], hub: HubId | None
+    ) -> bool:
+        """Return whether a slot key is the scene id and element id ``where``."""
+        scene, eid = key
+        return (scene.local, eid) == where and (hub is None or scene.hub == hub)
+
+    @staticmethod
     def _is_closing(
         slot: PopupSlot,
         key: tuple[HubScopedKey, str],
-        want: tuple[str, str],
+        want: tuple[str, str, int | None],
         hub: HubId | None,
     ) -> bool:
-        """Return whether ``slot`` is closing ``want`` (scene id, element id)."""
-        scene, eid = key
-        return (
-            slot.state is PopupState.CLOSING
-            and (scene.local, eid) == want
-            and (hub is None or scene.hub == hub)
+        """Return whether ``slot`` is closing ``want``: scene id, element id, showing.
+
+        A showing of ``None`` and a ``hub`` of ``None`` each match any.
+        """
+        return slot.is_closing(want[2]) and PopupLedger._at(key, want[:2], hub)
+
+    def closing(self, scene_id: str, element_id: str) -> int:
+        """Return how many Hubs' popups of that scene and id are closing."""
+        want = (scene_id, element_id, None)
+        return sum(
+            self._is_closing(slot, key, want, None) for key, slot in self._slots.items()
         )
 
     def reopen(
         self,
         scene_id: str,
         element_id: str,
-        hub: HubId | None,  # PY-TS-14: None = no Hub is left to name the lost close's
-    ) -> None:
-        """Give up a dismissal the Hub never got, in the Hub's ``scene_id``.
+        hub: HubId | None,  # PY-TS-14: None = the lost close's Hub is unknown
+        generation: int,
+    ) -> int:
+        """Give back the popup whose close of showing ``generation`` was lost.
 
-        With the Hub known, only its scene's popup is given back. Without one, a
-        single closing popup of that scene and id is unambiguous and is given
-        back; two Hubs' popups are left, since neither can be told to be the lost
-        one, and each is released by its own Hub's answer.
+        Only a closing slot of that scene, id and showing is given back, so a
+        newer showing's own close is left alone. With the Hub known, only its
+        scene's popup matches. Without one, a single match is unambiguous; two
+        Hubs' matches are left shut, since neither can be told to be the lost
+        one, and the caller is told the count to report. Return the number of
+        slots that matched.
         """
-        want = (scene_id, element_id)
-        closing = [
+        want = (scene_id, element_id, generation)
+        matched = [
             slot
             for key, slot in self._slots.items()
             if self._is_closing(slot, key, want, hub)
         ]
-        if len(closing) == 1:
-            closing[0].wait()
+        if len(matched) == 1:
+            matched[0].wait()
+        return len(matched)

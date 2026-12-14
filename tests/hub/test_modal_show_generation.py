@@ -81,6 +81,19 @@ def test_t4_a_close_of_an_older_showing_is_dropped(
     assert hub.dirtied() == [_SCENE]  # the Display resyncs to the current showing
 
 
+def test_a_close_of_a_showing_the_hub_never_made_is_refused_without_a_resync(
+    hub: IsolatedHub, owner: ConnectionId, caplog: pytest.LogCaptureFixture
+) -> None:
+    current = _show(hub, owner)
+
+    with caplog.at_level("WARNING"):
+        _close(hub, current.generation + 1)
+
+    assert _alive(hub)
+    assert hub.dirtied() == []
+    assert "hub dispatch denied" in caplog.text
+
+
 @pytest.mark.parametrize("missing", [None, "1", True, 1.5])
 def test_t4_a_close_with_no_integer_generation_is_dropped(
     hub: IsolatedHub, owner: ConnectionId, missing: object

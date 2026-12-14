@@ -37,11 +37,14 @@ def _show(
     element_id: str,
     frame: str,
     generation: int = 0,
+    hidden: bool = False,
 ) -> None:
     if kind == "modal":
-        popups.show_modal(element_id, frame=frame, generation=generation)
+        popups.show_modal(element_id, frame=frame, generation=generation, hidden=hidden)
     else:
-        popups.show_dialog(element_id, frame=frame, generation=generation)
+        popups.show_dialog(
+            element_id, frame=frame, generation=generation, hidden=hidden
+        )
 
 
 def _coherent(popups: RealImguiPopups, *element_ids: str) -> bool:
@@ -134,6 +137,39 @@ def test_h7b_a_new_showing_while_a_close_is_in_flight_opens_fresh(
     popups.click_close_button("p")
 
     _show(popups, kind, "p", "f", generation=6)  # the agent showed it again
+    popups.frames(5)
+
+    assert popups.painted("p")
+    assert popups.close_generations == [5]
+
+
+@pytest.mark.parametrize("kind", _KINDS)
+def test_h7d_a_new_showing_sent_closed_while_a_close_is_in_flight_stays_shut(
+    popups: RealImguiPopups, kind: str
+) -> None:
+    _show(popups, kind, "p", "f", generation=5)
+    popups.frames(4)
+    popups.click_close_button("p")
+
+    _show(popups, kind, "p", "f", generation=6, hidden=True)
+    popups.frames(5)
+
+    assert not popups.painted("p")
+    assert popups.close_generations == [5]
+
+
+@pytest.mark.parametrize("kind", _KINDS)
+def test_h7e_a_popup_given_back_by_a_lost_close_opens_with_a_new_generation(
+    popups: RealImguiPopups, kind: str
+) -> None:
+    _show(popups, kind, "p", "f", generation=5)
+    popups.frames(4)
+    popups.click_close_button("p")
+    popups.lose_close(
+        "f", "p", 5
+    )  # the close never reached the Hub: the slot waits again
+
+    _show(popups, kind, "p", "f", generation=6)
     popups.frames(5)
 
     assert popups.painted("p")

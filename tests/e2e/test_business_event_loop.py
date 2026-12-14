@@ -97,9 +97,8 @@ def test_a_dialog_shown_again_before_its_close_lands_stays_open(
     """The user dismisses; the agent shows the dialog again before the close lands.
 
     The close names the showing the Display held. The Hub has restamped the
-    dialog, drops that close and answers nothing except a resync, so the new
-    showing stays open on the Hub and the Display's replica carries its number:
-    the number the arbiter's slot compares to start the popup fresh.
+    dialog and drops that close, so the new showing stays open on the Hub and
+    the Display's replica carries the new number.
     """
     scenario = Scenario.dialog_dismiss_progress()
     agent = loop_env.agent("reshow-dialog-agent")

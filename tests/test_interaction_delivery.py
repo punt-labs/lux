@@ -9,6 +9,7 @@ scene widget state.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
 from punt_lux.display.evictions import Evictions
@@ -19,6 +20,9 @@ from punt_lux.display.replica.popup_ledger import PopupLedger, PopupState
 from punt_lux.wire.model import RemoteEventHandlerInvocation
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
+
+if TYPE_CHECKING:
+    import pytest
 
 
 def _build(
@@ -54,7 +58,10 @@ def _build(
 
 
 def _evicted(
-    event_kind: str, element_id: str, scene_id: str | None = "s1"
+    event_kind: str,
+    element_id: str,
+    scene_id: str | None = "s1",
+    value: object = None,
 ) -> RemoteEventHandlerInvocation:
     """Return an invocation of ``event_kind`` as the pending buffer held it."""
     return RemoteEventHandlerInvocation(
@@ -63,7 +70,7 @@ def _evicted(
         event_kind=event_kind,
         scene_id=scene_id,
         ts=1.0,
-        value=None,
+        value=value,
     )
 
 
@@ -324,12 +331,13 @@ class TestCompensateEvicted:
         hub = HubId("hub.example.com", 1)
         popups = PopupLedger()
         slot = popups.slot(HubScopedKey(hub, "s1"), "m")
+        slot.show(0, 1, 1, lambda: None, 5)
         slot.close()
         delivery, _ = _build(
             popups=popups, scene_to_owner={"s1": 7}, hub_of_fd={7: hub}
         )
 
-        delivery.compensate_evicted(_lost(_evicted("modal_closed", "m")))
+        delivery.compensate_evicted(_lost(_evicted("modal_closed", "m", value=5)))
 
         assert slot.state is PopupState.WAIT
 
@@ -342,15 +350,51 @@ class TestCompensateEvicted:
         popups = PopupLedger()
         slot_a = popups.slot(HubScopedKey(hub_a, "s1"), "m")
         slot_b = popups.slot(HubScopedKey(hub_b, "s1"), "m")
-        slot_a.close()
-        slot_b.close()
+        for slot in (slot_a, slot_b):
+            slot.show(0, 1, 1, lambda: None, 5)
+            slot.close()
         delivery, _ = _build(
             popups=popups, scene_to_owner={"s1": 7}, hub_of_fd={7: hub_a, 8: hub_b}
         )
 
-        delivery.compensate_evicted(_lost(_evicted("modal_closed", "m")))
+        delivery.compensate_evicted(_lost(_evicted("modal_closed", "m", value=5)))
 
         assert (slot_a.state, slot_b.state) == (PopupState.WAIT, PopupState.CLOSING)
+
+    def test_evicted_close_of_an_older_showing_leaves_the_newer_one_closing(
+        self,
+    ) -> None:
+        # Showing 5's close was queued, showing 6 arrived and was dismissed too;
+        # losing the old close must not give the new showing's dismissal back.
+        hub = HubId("hub.example.com", 1)
+        popups = PopupLedger()
+        slot = popups.slot(HubScopedKey(hub, "s1"), "m")
+        slot.show(0, 1, 1, lambda: None, 6)
+        slot.close()
+        delivery, _ = _build(
+            popups=popups, scene_to_owner={"s1": 7}, hub_of_fd={7: hub}
+        )
+
+        delivery.compensate_evicted(_lost(_evicted("modal_closed", "m", value=5)))
+
+        assert slot.state is PopupState.CLOSING
+
+    def test_an_unmatched_lost_close_is_logged(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        hub = HubId("hub.example.com", 1)
+        popups = PopupLedger()
+        slot = popups.slot(HubScopedKey(hub, "s1"), "m")
+        slot.show(0, 1, 1, lambda: None, 6)
+        slot.close()
+        delivery, _ = _build(
+            popups=popups, scene_to_owner={"s1": 7}, hub_of_fd={7: hub}
+        )
+
+        with caplog.at_level("WARNING"):
+            delivery.compensate_evicted(_lost(_evicted("modal_closed", "m", value=5)))
+
+        assert "lost close of m in scene s1" in caplog.text
 
     def test_evicted_row_selection_clears_pending_slot(self) -> None:
         # An evicted row_selection_changed leaves the optimistic pending selection

@@ -76,7 +76,15 @@ class DialogClosed:
         )
 
     def require_showing(self, generation: int) -> None:
-        """Raise ``StaleShowingError`` unless this close names ``generation``."""
+        """Raise unless this close names showing ``generation``.
+
+        Raises:
+            StaleShowingError: the close names a showing the Hub has replaced.
+            WrongKindError: the close names a showing the Hub never made.
+        """
+        StaleShowingError.require_made(
+            self.scene_id, self.element_id, self.generation, generation
+        )
         StaleShowingError.require_current(self.generation, generation)
 
     def to_wire_value(self) -> object:

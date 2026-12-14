@@ -5,6 +5,7 @@ What cannot be delivered gives up its display-side optimism via ``Compensation``
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Literal, Self
 
 from punt_lux.display.evicted_compensation import CompensationTable
@@ -20,6 +21,8 @@ if TYPE_CHECKING:
     from punt_lux.wire.model import RemoteEventHandlerInvocation
 
 __all__ = ["InteractionDelivery"]
+
+logger = logging.getLogger(__name__)
 
 _POPUP_CLOSES = frozenset({"modal_closed", "dialog_closed"})
 
@@ -124,11 +127,28 @@ class InteractionDelivery:
         for event in evicted.compensable:
             self._compensate_one(event)
 
-    def _reopen_popup(self, event: RemoteEventHandlerInvocation) -> None:
-        """Give up the close in the scene of the Hub the lost event was bound for."""
+    def _reopen_popup(self, scene_id: str, event: RemoteEventHandlerInvocation) -> None:
+        """Give up a lost popup close in its Hub's scene; warn when none matches."""
         fd = self._resolve_target(event)
         hub = None if fd is None else self._socket_listener.hub_id_of(fd)
-        self._popups.reopen(event.scene_id or "", event.element_id, hub)
+        generation = event.value
+        matched = (
+            self._popups.reopen(scene_id, event.element_id, hub, generation)
+            if isinstance(generation, int)
+            else 0
+        )
+        closing = self._popups.closing(scene_id, event.element_id)
+        if matched > 1 or (matched == 0 and closing > 0):
+            logger.warning(
+                "lost close of %s in scene %s: %d slots matched of %d closing "
+                "(hub=%s, showing=%r)",
+                event.element_id,
+                scene_id,
+                matched,
+                closing,
+                hub,
+                generation,
+            )
 
     def _compensate_one(self, event: RemoteEventHandlerInvocation) -> None:
         """Revert the optimistic state for one lost interaction.
@@ -139,7 +159,7 @@ class InteractionDelivery:
         if event.scene_id is None:
             return
         if event.event_kind in _POPUP_CLOSES:
-            self._reopen_popup(event)
+            self._reopen_popup(event.scene_id, event)
         ws = self._scenes.widget_state_for(event.scene_id)
         if ws is None:
             return

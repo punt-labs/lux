@@ -2093,7 +2093,7 @@
     "avg_lcom": 0.0
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/stale_showing.py": {
-    "efferent_coupling": 1.0,
+    "efferent_coupling": 2.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -4637,8 +4637,8 @@
     "efferent_coupling": 0.0,
     "public_names": 3.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.417,
-    "avg_lcom": 0.408
+    "max_lcom": 0.378,
+    "avg_lcom": 0.361
   },
   "src/punt_lux/display/replica/purge_sweep.py": {
     "efferent_coupling": 1.0,

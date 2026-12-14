@@ -896,3 +896,9 @@
 {"ts":"2026-12-14T15:23:10Z","commit":"22f592c5","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-14T15:23:57Z","commit":"22f592c5","source":null,"files_scored":1112,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-14T15:23:57Z","commit":"22f592c5","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-14T15:45:12Z","commit":"76518884","source":null,"files_scored":1112,"files_improved":2,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"packages/punt-lux-client/src/punt_lux/wire/model/stale_showing.py":{"efferent_coupling":[1.0,2.0]},"src/punt_lux/display/replica/popup_ledger.py":{"max_lcom":[0.417,0.4],"avg_lcom":[0.408,0.389]}}}
+{"ts":"2026-12-14T15:45:13Z","commit":"76518884","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-14T15:48:09Z","commit":"76518884","source":null,"files_scored":1112,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-14T15:48:10Z","commit":"76518884","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-14T15:49:04Z","commit":"76518884","source":null,"files_scored":1112,"files_improved":1,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/display/replica/popup_ledger.py":{"max_lcom":[0.4,0.378],"avg_lcom":[0.389,0.361]}}}
+{"ts":"2026-12-14T15:49:05Z","commit":"76518884","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

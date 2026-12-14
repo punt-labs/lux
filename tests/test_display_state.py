@@ -589,7 +589,7 @@ class TestModalDismissRevertOnUndeliverable:
                 event_kind="modal_closed",
                 scene_id=scene_id,
                 ts=1.0,
-                value=None,
+                value=0,
             )
         )
 
