@@ -129,6 +129,13 @@ CURRENT="$MODEL"
 mutate Depart "  o? \\notin gate \\\\" "  o? \\in legs \\\\"
 variant owned_gate_not_atomic_buggy
 
+CURRENT="$MODEL"
+mutate AnswerOwner "  (f? \\in \\dom asked \\land asked~f? = g?) \\implies asked' = \\{ f? \\} \\ndres asked \\\\" \
+  "  f? \\in \\dom asked \\implies asked' = \\{ f? \\} \\ndres asked \\\\"
+mutate AnswerOwner "  \\lnot (f? \\in \\dom asked \\land asked~f? = g?) \\implies asked' = asked \\\\" \
+  "  f? \\notin \\dom asked \\implies asked' = asked \\\\"
+variant answer_ignores_generation_buggy
+
 for model in "$MODEL" "$LOG_DIR"/*.tex; do
   label="$(basename "$model" .tex)"
   log="$LOG_DIR/$label-fuzz.log"
@@ -158,7 +165,9 @@ ACKEARLY='vAckEarly : viol'
 RESTOREFIRST='ready /\ dom(inbox) /= {}'
 REPLAYENDS='vEndedLater : viol'
 BLINDSKIP='vSkippedBlind : viol'
-ANYOWNED="($LOSTDETACHED) or ($WIPEDEARLY) or ($NOTCANCELLED) or ($DECLCHANGED) or ($OWNERGONE) or ($NOTICELOST) or ($UNCLEANED) or ($ACKEARLY) or ($RESTOREFIRST) or ($REPLAYENDS) or ($BLINDSKIP)"
+DUPASK='vDupAsk : viol'
+LOSTMARK='{f|f:frames & (f,genctr(f)):inflight & (f/:dom(asked) or asked(f)/=genctr(f))} /= {}'
+ANYOWNED="($LOSTDETACHED) or ($WIPEDEARLY) or ($NOTCANCELLED) or ($DECLCHANGED) or ($OWNERGONE) or ($NOTICELOST) or ($UNCLEANED) or ($ACKEARLY) or ($RESTOREFIRST) or ($REPLAYENDS) or ($BLINDSKIP) or ($DUPASK) or ($LOSTMARK)"
 check_model 3 "$MODEL" content-never-focuses 'not found' "$AUTOFOCUS"
 check_model 3 "$MODEL" content-never-steals-tab 'not found' "$TABSTEAL"
 check_model 3 "$MODEL" content-never-undocks 'not found' "$UNDOCKED"
@@ -192,6 +201,8 @@ check_model 3 "$LOG_DIR/restore_before_end_buggy.tex" restore_before_end_buggy-f
 check_model 3 "$LOG_DIR/replay_ignores_generation_buggy.tex" replay_ignores_generation_buggy-fidelity found "$REPLAYENDS"
 check_model 3 "$LOG_DIR/restart_skips_notice_buggy.tex" restart_skips_notice_buggy-fidelity found "$BLINDSKIP"
 check_model 3 "$LOG_DIR/owned_gate_not_atomic_buggy.tex" owned_gate_not_atomic_buggy-fidelity found "$UNCLEANED"
+check_model 3 "$LOG_DIR/answer_ignores_generation_buggy.tex" answer_ignores_generation_buggy-dup-fidelity found "$DUPASK"
+check_model 3 "$LOG_DIR/answer_ignores_generation_buggy.tex" answer_ignores_generation_buggy-mark-fidelity found "$LOSTMARK"
 
 # replay NAME EXPECTED STEP...: run the steps as a probcli trace. probcli exits 0
 # for a failed replay, so the verdict is read from its output.

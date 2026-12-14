@@ -768,7 +768,7 @@ def test_the_write_verbs_are_derived_from_the_surfaces_that_define_them() -> Non
     verbs = _board_write_verbs()
 
     assert {"render", "render_table"} <= verbs  # the board's own Protocol
-    assert {"update", "clear", "clear_scene", "render_dashboard"} <= verbs
+    assert {"update", "clear", "clear_scene"} <= verbs
     assert verbs.isdisjoint({"inspect_scene", "list_scenes", "ping"})
 
 

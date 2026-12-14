@@ -89,8 +89,8 @@ class TestRepoRootSubstitution:
     def test_to_file_replaces_local_path_with_token(self, tmp_path: Path) -> None:
         local = str(repo_root())
         snap = Snapshot(
-            tool="display_mode",
-            inputs=(("repo", f"{local}/subdir"),),
+            tool="get_display_info",
+            inputs=(("part", "mode"), ("repo", f"{local}/subdir")),
             setup={"display_running": False},
             response="display:off",
         )
@@ -104,8 +104,8 @@ class TestRepoRootSubstitution:
         local = str(repo_root())
         target = tmp_path / "snap.json"
         snap = Snapshot(
-            tool="display_mode",
-            inputs=(("repo", f"{local}/x"),),
+            tool="get_display_info",
+            inputs=(("part", "mode"), ("repo", f"{local}/x")),
             setup={"display_running": False},
             response="display:off",
         )

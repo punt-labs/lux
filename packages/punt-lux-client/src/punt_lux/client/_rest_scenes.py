@@ -1,7 +1,7 @@
 """The scene-family wire methods :class:`_RestTransport` composes and delegates to.
 
 Splits the largest cohesive cluster of REST verbs -- scene install, patch,
-clear, list, inspect, and the table/dashboard composites -- out of
+clear, list, inspect, and the table composite -- out of
 ``_rest_transport.py`` so that module stays under its size target. Both classes
 share one :class:`~punt_lux.client.rest_transport.HttpTransport` and one identity
 header set; :class:`_SceneRestOps` never constructs its own.
@@ -24,7 +24,6 @@ from punt_lux.client.rest_reply import RestReply
 from punt_lux.wire.operations import (
     Cleared,
     OpError,
-    RenderDashboardRequest,
     RenderRequest,
     RenderTableRequest,
     SceneInspection,
@@ -73,17 +72,6 @@ class _SceneRestOps:
             return request
         segment = quote(request.scene_id, safe="")
         path = f"/scenes/{segment}/table"
-        return self._send(HttpCall.write(path, request, self._headers))
-
-    def render_dashboard(
-        self, request: RenderDashboardRequest | OpError, *, scope: Scope
-    ) -> SceneShown | OpError:
-        """Construct a dashboard scene through ``PUT /scenes/{scene_id}/dashboard``."""
-        del scope
-        if isinstance(request, OpError):
-            return request
-        segment = quote(request.scene_id, safe="")
-        path = f"/scenes/{segment}/dashboard"
         return self._send(HttpCall.write(path, request, self._headers))
 
     def update(

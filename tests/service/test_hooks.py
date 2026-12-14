@@ -76,13 +76,14 @@ class TestHandleSessionStart:
         assert "do not register menu callbacks" in ctx
         assert "do not poll for clicks" in ctx
 
-    def test_display_on_points_at_the_skill_for_the_board(self) -> None:
-        # The board itself is still the agent's to build when asked for it.
+    def test_display_on_points_at_the_command_for_the_board(self) -> None:
+        # The board is a shell command, not a skill.
         with patch(
             "punt_lux.service.session_start.current_display", return_value=_DISPLAY_ON
         ):
             ctx = _ctx(handle_session_start())
-        assert "/lux:scene.beads" in ctx
+        assert "`lux beads`" in ctx
+        assert "/lux:" not in ctx
 
     def test_display_off_says_nothing_about_menus(self) -> None:
         with patch(

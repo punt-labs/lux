@@ -21,7 +21,6 @@ if TYPE_CHECKING:
         Ok,
         OpError,
         Pong,
-        RenderDashboardRequest,
         RenderRequest,
         RenderTableRequest,
         SceneInspection,
@@ -79,12 +78,6 @@ class SceneOps(Protocol):
         self, request: RenderTableRequest | OpError, *, scope: Scope
     ) -> SceneShown | OpError:
         """Render a filterable table scene."""
-        ...
-
-    def render_dashboard(
-        self, request: RenderDashboardRequest | OpError, *, scope: Scope
-    ) -> SceneShown | OpError:
-        """Render a dashboard scene."""
         ...
 
     def inspect_scene(

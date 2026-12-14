@@ -16,7 +16,6 @@ if TYPE_CHECKING:
         Cleared,
         InspectScope,
         OpError,
-        RenderDashboardRequest,
         RenderRequest,
         RenderTableRequest,
         SceneInspection,
@@ -103,16 +102,6 @@ class StubSceneOps:
         self, request: RenderTableRequest | OpError, *, scope: Scope
     ) -> SceneShown | OpError:
         self.last_call = {"method": "render_table", "request": request, "scope": scope}
-        return cast("SceneShown | OpError", self._show)
-
-    def render_dashboard(
-        self, request: RenderDashboardRequest | OpError, *, scope: Scope
-    ) -> SceneShown | OpError:
-        self.last_call = {
-            "method": "render_dashboard",
-            "request": request,
-            "scope": scope,
-        }
         return cast("SceneShown | OpError", self._show)
 
     def inspect_scene(

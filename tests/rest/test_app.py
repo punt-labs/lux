@@ -26,7 +26,7 @@ from ._fakes import ForbiddenPort, make_facade
 # reads back an MCP session's already-declared identity for the commands layer's
 # Ctx — REST resolves its own per-request identity straight from headers instead
 # (it never persists a session), so it has no use for this lookup and no route.
-# render_table/render_dashboard ARE routed: a composed table must be CONSTRUCTED
+# render_table IS routed: a composed table must be CONSTRUCTED
 # server-side (its handlers + model are not wire-expressible), so a REST caller
 # pushing composed JSON through the generic render gets dead chrome.
 _MCP_ONLY = {

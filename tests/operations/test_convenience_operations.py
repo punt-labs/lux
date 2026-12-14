@@ -17,7 +17,6 @@ from punt_lux.wire.model.ids import ElementId, SceneId
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.operations import (
     OpError,
-    RenderDashboardRequest,
     RenderTableRequest,
     SceneShown,
 )
@@ -59,23 +58,6 @@ def test_render_table_installs_a_table_element() -> None:
     assert table.kind == "table"
 
 
-def test_render_dashboard_installs_metric_and_table_sections() -> None:
-    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
-    store = factory.display
-    request = RenderDashboardRequest.parse(
-        {
-            "scene_id": "dash",
-            "metrics": [{"label": "Total", "value": "42"}],
-            "table_columns": ["Name"],
-            "table_rows": [["a"]],
-        }
-    )
-    result = _conveniences(store).render_dashboard(request, scope=_LOCAL)
-    assert isinstance(result, SceneShown)
-    assert store.resolve(_scoped("dash"), ElementId("metrics-row")).kind == "group"
-    assert store.resolve(_scoped("dash"), ElementId("dashboard-table")).kind == "table"
-
-
 def test_render_table_rejects_a_bad_filter_shape_without_raising() -> None:
     # The composition's fail-loud guards raise ValueError; render_table must fold
     # that into an OpError (no traceback out of show_table), like the render path.
@@ -100,16 +82,6 @@ def test_render_table_passes_an_op_error_straight_through() -> None:
         _conveniences(
             HubStoreFactory(GraceSetting(GracePeriod.default())).display
         ).render_table(error, scope=_LOCAL)
-        is error
-    )
-
-
-def test_render_dashboard_passes_an_op_error_straight_through() -> None:
-    error = OpError(code="invalid_request", reason="bad")
-    assert (
-        _conveniences(
-            HubStoreFactory(GraceSetting(GracePeriod.default())).display
-        ).render_dashboard(error, scope=_LOCAL)
         is error
     )
 
@@ -155,18 +127,19 @@ def test_a_table_declaring_owner_without_owned_is_invalid() -> None:
     assert result.code == "invalid_request"
 
 
-def test_a_dashboard_carries_its_frame_declaration() -> None:
+def test_a_table_carries_its_frame_declaration() -> None:
     store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     conveniences = _conveniences(store)
-    request = RenderDashboardRequest.parse(
+    request = RenderTableRequest.parse(
         {
             "scene_id": "d1",
-            "metrics": [{"label": "Total", "value": "1"}],
+            "columns": ["A"],
+            "rows": [["x"]],
             "frame": {"frame_id": "board", "end_action": "none"},
         }
     )
     assert not isinstance(request, OpError)
-    conveniences.render_dashboard(request, scope=_LOCAL)
+    conveniences.render_table(request, scope=_LOCAL)
 
     refused = conveniences.render_table(_table("t1"), scope=_LOCAL)
 

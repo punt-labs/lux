@@ -34,7 +34,7 @@ from punt_lux.service.display_paths import DisplayPaths
 from punt_lux.tools import (
     clear,
     clear_scene,
-    display_mode,
+    get_display_info,
     inspect_scene,
     list_scenes,
     ping,
@@ -42,7 +42,6 @@ from punt_lux.tools import (
     screenshot,
     set_menu,
     show,
-    show_dashboard,
     show_table,
     update,
 )
@@ -76,7 +75,13 @@ from punt_lux.wire.model.ids import ElementId, SceneId
 from punt_lux.wire.model.messages.observer import ObserverMessage
 from punt_lux.wire.model.scene_presentation import SceneLayout
 from punt_lux.wire.model.scope import Scope
-from punt_lux.wire.operations import FrameSpec, OpError, SceneInspection, SceneList
+from punt_lux.wire.operations import (
+    DisplayModeState,
+    FrameSpec,
+    OpError,
+    SceneInspection,
+    SceneList,
+)
 
 
 class TestElementFromDict:
@@ -885,63 +890,6 @@ class TestShowTableTool:
         assert table.flags.to_wire() == ["borders", "resizable"]
 
 
-class TestShowDashboardTool:
-    def test_dashboard_metrics_only(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
-        store = factory.display
-        _bind_store(monkeypatch, factory)
-
-        result = show_dashboard(
-            "d1",
-            metrics=[
-                {"label": "Users", "value": "100"},
-                {"label": "Revenue", "value": "$5k"},
-            ],
-        )
-        assert result == "shown:d1"
-        elements: list[object] = list(store.scene_roots(_scoped("d1")))
-        # metrics group only (no trailing separator for single section)
-        assert len(elements) == 1
-        group = elements[0]
-        assert isinstance(group, GroupElement)
-        assert len(group.children) == 2
-
-    def test_dashboard_all_sections(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
-        store = factory.display
-        _bind_store(monkeypatch, factory)
-
-        show_dashboard(
-            "d2",
-            metrics=[{"label": "Total", "value": "42"}],
-            charts=[
-                {
-                    "id": "c1",
-                    "title": "Trend",
-                    "series": [{"label": "y", "type": "line", "x": [1], "y": [1]}],
-                }
-            ],
-            table_columns=["Name", "Value"],
-            table_rows=[["test", "pass"]],
-            title="Dashboard",
-        )
-        kinds = [e.kind for e in store.scene_roots(_scoped("d2"))]
-        assert "group" in kinds  # metrics
-        assert "plot" in kinds  # chart
-        assert "table" in kinds  # table
-        assert kinds.count("separator") == 2
-
-    def test_dashboard_empty(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
-        store = factory.display
-        _bind_store(monkeypatch, factory)
-
-        result = show_dashboard("d3")
-
-        assert result == "shown:d3"
-        assert store.scene_roots(SceneId("d3")) == []
-
-
 def _seed_store(
     store: HubDisplay,
     *,
@@ -1746,11 +1694,15 @@ class TestDisplayModeTool:
         (tmp_path / ".punt-labs" / "lux.md").write_text(
             '---\ndisplay: "y"\n---\n', encoding="utf-8"
         )
-        assert display_mode(repo=str(tmp_path)) == "display:on"
+        assert get_display_info(part="mode", repo=str(tmp_path)) == DisplayModeState(
+            mode="on"
+        )
 
     def test_display_mode_returns_off_when_unset(self, tmp_path: Path) -> None:
         _init_display_mode_repo(tmp_path)
-        assert display_mode(repo=str(tmp_path)) == "display:off"
+        assert get_display_info(part="mode", repo=str(tmp_path)) == DisplayModeState(
+            mode="off"
+        )
 
 
 class TestDisplayModeRepoArg:
@@ -1758,18 +1710,22 @@ class TestDisplayModeRepoArg:
     the CLI writes ``DisplayModeStore`` directly (``cli/display.py``), so
     there is no ``set_display_mode`` MCP tool left to drive from here. These
     tests seed state the same way that write path does -- a direct
-    ``DisplayModeStore`` write -- and exercise the surviving ``display_mode``
-    read tool against it.
+    ``DisplayModeStore`` write -- and exercise the surviving ``display_info``
+    mode part against it.
     """
 
     def test_set_then_read_roundtrip_in_repo(self, tmp_path: Path) -> None:
         _init_display_mode_repo(tmp_path)
         assert DisplayModeStore(str(tmp_path)).write("y") is None
         assert (tmp_path / ".punt-labs/local/lux/display.local.md").exists()
-        assert display_mode(repo=str(tmp_path)) == "display:on"
+        assert get_display_info(part="mode", repo=str(tmp_path)) == DisplayModeState(
+            mode="on"
+        )
 
         assert DisplayModeStore(str(tmp_path)).write("n") is None
-        assert display_mode(repo=str(tmp_path)) == "display:off"
+        assert get_display_info(part="mode", repo=str(tmp_path)) == DisplayModeState(
+            mode="off"
+        )
 
     def test_repo_paths_are_isolated(self, tmp_path: Path) -> None:
         repo_a = tmp_path / "a"
@@ -1780,36 +1736,40 @@ class TestDisplayModeRepoArg:
         _init_display_mode_repo(repo_b)
         DisplayModeStore(str(repo_a)).write("y")
         DisplayModeStore(str(repo_b)).write("n")
-        assert display_mode(repo=str(repo_a)) == "display:on"
-        assert display_mode(repo=str(repo_b)) == "display:off"
+        assert get_display_info(part="mode", repo=str(repo_a)) == DisplayModeState(
+            mode="on"
+        )
+        assert get_display_info(part="mode", repo=str(repo_b)) == DisplayModeState(
+            mode="off"
+        )
 
     def test_repo_must_be_absolute(self) -> None:
-        # Matches every other tool's OpError shape: the error rides in the
-        # returned text, the tool call itself does not raise.
-        result = display_mode(repo="relative/path")
-        assert result.startswith("error:")
-        assert "absolute path" in result
+        result = get_display_info(part="mode", repo="relative/path")
+        assert isinstance(result, OpError)
+        assert "absolute path" in result.reason
 
     def test_repo_must_exist(self, tmp_path: Path) -> None:
-        result = display_mode(repo=str(tmp_path / "does-not-exist"))
-        assert result.startswith("error:")
-        assert "does not exist" in result
+        result = get_display_info(part="mode", repo=str(tmp_path / "does-not-exist"))
+        assert isinstance(result, OpError)
+        assert "does not exist" in result.reason
 
     def test_repo_must_be_directory(self, tmp_path: Path) -> None:
         file_path = tmp_path / "regular-file"
         file_path.write_text("not a directory")
-        result = display_mode(repo=str(file_path))
-        assert result.startswith("error:")
-        assert "must be a directory" in result
+        result = get_display_info(part="mode", repo=str(file_path))
+        assert isinstance(result, OpError)
+        assert "must be a directory" in result.reason
 
-    def test_repo_empty_string_raises(self) -> None:
-        result = display_mode(repo="")
-        assert result.startswith("error:")
-        assert "repo is required" in result
+    def test_repo_empty_string_is_refused(self) -> None:
+        result = get_display_info(part="mode", repo="")
+        assert isinstance(result, OpError)
+        assert "repo is required" in result.reason
 
-    def test_repo_is_required(self) -> None:
-        with pytest.raises(TypeError):
-            display_mode()  # type: ignore[call-arg]
+    def test_repo_is_required_for_the_mode_part(self) -> None:
+        result = get_display_info(part="mode")
+        assert result == OpError(
+            code="invalid_request", reason="repo is required for part=mode"
+        )
 
 
 class TestClearIsDisplayIndependent:

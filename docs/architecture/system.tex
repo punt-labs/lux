@@ -2703,17 +2703,18 @@ The registered tool names (decorator \texttt{name=} values, not the Python
 adapter function names) are:
 \begin{itemize}
   \item \textbf{Scenes:} \tool{scene\_show}, \tool{scene\_table},
-    \tool{scene\_dashboard}, \tool{scene\_update}, \tool{scene\_clear},
+    \tool{scene\_update}, \tool{scene\_clear},
     \tool{scene\_clear\_all}, \tool{scene\_inspect}, \tool{scene\_ls}.
   \item \textbf{Sessions and callbacks:} \tool{session\_identify},
     \tool{session\_ls}, \tool{callback\_register}, \tool{callback\_pending}.
   \item \textbf{Menus and frames:} \tool{menu\_set}, \tool{menu\_ls},
-    \tool{frame\_remove}, \tool{list\_frames}.
-  \item \textbf{Display facts:} \tool{display\_info},
-    \tool{display\_window\_get}, \tool{display\_theme\_get},
-    \tool{display\_state\_get}, \tool{display\_link\_get},
-    \tool{display\_mode\_get}, \tool{display\_screenshot}, \tool{ping},
-    \tool{event\_ls}, \tool{error\_ls}.
+    \tool{frame\_remove}, \tool{frame\_end}, \tool{list\_frames}.
+  \item \textbf{Display facts:} \tool{display\_info} (one \texttt{part}
+    argument: meta, window, theme, state, link or mode),
+    \tool{display\_screenshot}, \tool{ping}, \tool{event\_ls},
+    \tool{error\_ls}.
+  \item \textbf{Services and repository:} \tool{service\_register},
+    \tool{service\_ls}, \tool{status}, \tool{enablement}.
   \item \textbf{Session pub-sub:} \tool{topic\_subscribe},
     \tool{topic\_unsubscribe}, \tool{topic\_publish}, \tool{topic\_recv}.
 \end{itemize}

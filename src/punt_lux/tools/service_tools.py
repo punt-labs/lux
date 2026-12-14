@@ -31,19 +31,12 @@ class ServiceTools:
 
     @staticmethod
     def register(service: str) -> str:
-        """Register the service the calling session serves, keyed by its host.
-
-        Use this from a client that answers typed requests. The caller must have
-        identified itself and hold a listen connection, because requests for the
-        service are delivered over that connection; the registration ends with it.
-
-        Returns:
-            ``"registered:<service>"`` when the registration is active.
-
-        Raises:
-            ToolError: If the name is invalid, the caller has not identified
-                itself, has no listen connection, or another connection already
-                serves the same service on this host.
+        """Register the service the calling session serves (service is its name), keyed
+        by its host, from a client that answers typed requests. The caller must have
+        identified itself and hold a listen connection, which delivers the requests
+        and ends the registration. Returns "registered:<service>"; an invalid name,
+        a missing identity or listen connection, or another connection already
+        serving it on this host raises a tool error.
         """
         request = RegisterServiceRequest.parse(service)
         result = asyncio.run(
@@ -53,11 +46,8 @@ class ServiceTools:
 
     @staticmethod
     def ls() -> str:
-        """List which hosts serve which services.
-
-        Returns:
-            One ``<service> <host>`` line per registration, ordered by service then
-            host, or ``"no services registered"``.
+        """List which hosts serve which services: one "<service> <host>" line per
+        registration, ordered by service then host, or "no services registered".
         """
         result = asyncio.run(service_ls_command(ServiceTools._ctx(), scope=scope()))
         return signal(result)

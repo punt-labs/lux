@@ -26,7 +26,7 @@ def test_table_success_renders_shipped_shown_line() -> None:
 
 
 def test_table_rejection_shares_scene_show_rendering() -> None:
-    """Table and dashboard share ``SceneShowCommand.render_outcome`` verbatim."""
+    """Table shares ``SceneShowCommand.render_outcome`` with scene show verbatim."""
     ops = StubSceneOps(show=OpError(code="rejected", reason="bad columns"))
     ctx: Ctx[SceneOps] = Ctx(ops=ops, identity=identity())
 

@@ -7,6 +7,7 @@ its owner left is not removed.
 
 from __future__ import annotations
 
+import threading
 from typing import TYPE_CHECKING, Self, final
 
 import pytest
@@ -100,3 +101,37 @@ def test_a_programmer_error_propagates_and_still_frees_the_frame() -> None:
     with pytest.raises(ProgrammerError):
         relay.relay.ask(relay.request)
     assert relay.asked_again()
+
+
+def test_a_stale_request_that_fails_does_not_free_the_newer_showing() -> None:
+    relay = _Relay(_RaisingLeg(OSError("broken pipe")))
+    frames = relay.rig.factory.display.frames
+    frames.remove_frame(_FRAME)
+    relay.rig.show(_OWNER, "s-owned", frame="owned", end_action="owner")
+    newer = frames.end_current(_FRAME)
+    assert isinstance(newer, FrameEndRelayed)
+    assert newer.generation != relay.request.generation
+
+    assert relay.relay.ask(relay.request) == "failed"
+
+    assert not relay.asked_again()
+
+
+def test_a_wait_thread_that_cannot_start_frees_the_showing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    leg = Leg()
+    relay = _Relay(leg)
+
+    def cannot_start(self: threading.Thread) -> None:
+        raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr(threading.Thread, "start", cannot_start)
+    try:
+        answer = relay.relay.ask(relay.request)
+        monkeypatch.undo()
+        assert answer == "failed"
+        assert relay.asked_again()
+        assert not leg.holds_pending_calls()
+    finally:
+        leg.end_calls()

@@ -25,7 +25,13 @@ class _RepoTools:
         opt_out: bool = False,
         clear_opt_out: bool = False,
     ) -> str:
-        """Explicitly enable or disable Lux integration in your absolute repo path."""
+        """Explicitly enable or disable Lux integration in repo, your absolute project
+        path. action is "enable" or "disable"; scope is "local" (default, your
+        checkout) or "project" (the team's reviewed policy). refresh, with enable,
+        re-deposits the integration files; clear_opt_out, with enable, removes an
+        earlier opt-out; opt_out, with disable, records that you decline Lux.
+        Returns a description of the change, or "error: ..." text.
+        """
         try:
             checkout = _RepoTools._checkout(repo)
             if (refresh or clear_opt_out) and action != "enable":
@@ -41,7 +47,10 @@ class _RepoTools:
 
     @staticmethod
     def status(repo: str) -> str:
-        """Report what decides Lux integration, and the personal display preference."""
+        """Report what decides Lux integration for repo, your absolute project path,
+        and the personal display preference. Returns two lines of text, or "error:
+        ..." text when repo is not an absolute path.
+        """
         try:
             checkout = _RepoTools._checkout(repo)
         except ValueError as exc:

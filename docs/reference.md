@@ -34,9 +34,11 @@ and sends it to Lux.
 
 | Slash | What it does |
 |---|---|
-| `/lux:scene.beads` | Shows the repository's issue board: a table you can search and filter, with the selected issue's details below. `lux beads [--all]` shows the same board from a shell, with no agent. |
-| `/lux:scene.dashboard <request>` | Builds charts and a summary table, for example `/lux:scene.dashboard test results for the last five CI runs`. |
-| `/lux:scene.data-explorer <request>` | Builds a table you can search and filter, with a detail panel, for example `/lux:scene.data-explorer the largest files in this repo`. |
+| `/lux:scene-data-explorer <request>` | Builds a table you can search and filter, with a detail panel, for example `/lux:scene-data-explorer the largest files in this repo`. |
+
+`lux beads [--all]` shows the repository's issue board from a shell, with no
+agent: a table you can search and filter, with the selected issue's details
+below.
 
 You can also just ask: "show that as a chart in Lux" works without a slash
 command.
@@ -45,14 +47,14 @@ command.
 
 | Slash | Shell | What it does |
 |---|---|---|
-| `/lux:scene.ls` | `lux scene ls` | Lists the scenes and frames the background service holds. |
-| `/lux:scene.inspect <scene>` | `lux scene inspect <scene> [--geometry]` | Shows the element tree of a scene; with `--geometry` (or `want_geometry=true`), also where each element was painted. |
-| `/lux:display.screenshot` | `lux display screenshot` | Captures the window's next frame to a PNG and prints its path on the window's machine. |
-| `/lux:event.ls [count]` | `lux event ls [--count <n>]` | Lists recent clicks and value changes (default 50). |
-| `/lux:error.ls [count]` | `lux error ls [--count <n>]` | Lists recent errors and warnings (default 20). |
-| `/lux:menu.ls` | `lux menu ls` | Lists the menu bar and its items. |
-| `/lux:session.ls` | `lux session ls` | Lists the sessions connected to the background service. |
-| `/lux:display.info` | `lux display info` | Shows the window's backend, size, frame rate, process, and uptime. |
+| `/lux:scene-ls` | `lux scene ls` | Lists the scenes and frames the background service holds. |
+| `/lux:scene-inspect <scene>` | `lux scene inspect <scene> [--geometry]` | Shows the element tree of a scene; with `--geometry` (or `want_geometry=true`), also where each element was painted. |
+| `/lux:display-screenshot` | `lux display screenshot` | Captures the window's next frame to a PNG and prints its path on the window's machine. |
+| `/lux:event-ls [count]` | `lux event ls [--count <n>]` | Lists recent clicks and value changes (default 50). |
+| `/lux:error-ls [count]` | `lux error ls [--count <n>]` | Lists recent errors and warnings (default 20). |
+| `/lux:menu-ls` | `lux menu ls` | Lists the menu bar and its items. |
+| `/lux:session-ls` | `lux session ls` | Lists the sessions connected to the background service. |
+| `/lux:display-info` | `lux display info` | Shows the window's backend, size, frame rate, process, and uptime. |
 | `/lux:ping` | `lux ping` | Measures the round trip to the window. |
 | --- | `lux display perf` | Shows frame times, slow frames, and frames per second for the last minute. The window's **Help ▸ Performance** menu entry shows the same figures; see [The Performance Window](user-guide.md#the-performance-window). |
 
@@ -74,10 +76,10 @@ command.
 
 | Slash | Shell | What it does |
 |---|---|---|
-| `/lux:scene.clear <scene>` | `lux scene clear <scene>` | Removes one of your scenes and empties its frame. Refused for a scene you do not own. |
-| `/lux:scene.clear-all` | `lux scene clear-all` | Removes every scene you own. |
-| `/lux:frame.remove <frame>` | `lux frame remove <frame>` | Removes one of your frames and all of its scenes. |
-| `/lux:frame.end <frame>` | `lux frame end <frame>` | Ends a frame as its close button does: runs the end action the frame declared. Takes your own name for a frame or its Hub id (`list_frames`). Refused as `rejected` for a frame whose end action is `none`, and as `not_found` for an unknown one. |
+| `/lux:scene-clear <scene>` | `lux scene clear <scene>` | Removes one of your scenes and empties its frame. Refused for a scene you do not own. |
+| `/lux:scene-clear-all` | `lux scene clear-all` | Removes every scene you own. |
+| `/lux:frame-remove <frame>` | `lux frame remove <frame>` | Removes one of your frames and all of its scenes. |
+| `/lux:frame-end <frame>` | `lux frame end <frame>` | Ends a frame as its close button does: runs the end action the frame declared. Takes your own name for a frame or its Hub id (`list_frames`). Refused as `rejected` for a frame whose end action is `none`, and as `not_found` for an unknown one. |
 
 In the window, the close button (×) on a frame ends its content, and the
 collapse triangle minimizes it.
@@ -155,7 +157,6 @@ operations with `lux` commands or the [Python library](library.md).
 |---|---|---|
 | `scene_show(scene_id, elements)` | `lux scene show <scene> [<json>]` | Shows an element tree as a scene, replacing any scene with the same ID. Returns `shown:<scene>` once the background service holds it, before the window draws it. |
 | `scene_table(scene_id, columns, rows)` | `lux scene table <scene> [<json>]` | Shows a searchable, filterable table with an optional detail panel. |
-| `scene_dashboard(scene_id, ...)` | `lux scene dashboard <scene> [<json>]` | Shows charts and a summary table. |
 | `scene_update(scene_id, patches)` | `lux scene update <scene> [<json>]` | Changes or removes elements by ID. If any patch fails, none is applied. |
 | `scene_clear(scene_id)`, `scene_clear_all()`, `frame_remove(frame_id)`, `frame_end(frame_id)` | see [Clean Up](#clean-up) | Remove your scenes or frames, or end a frame as its close button does. |
 | `scene_inspect(scene_id)`, `scene_ls()` | see [See What Is on Screen](#see-what-is-on-screen) | Read back what you showed. |
@@ -177,7 +178,7 @@ these mean.
 | `frame_lifetime` | `detached` (the default) or `owned`. An `owned` frame needs a connection holding a listener connection, and is refused as `push_required` without one. |
 | `frame_end_action` | What × (and `lux frame end`) does: `hub_remove` (the default) removes the content; `owner` asks the frame's owner to end it, or removes the content when the owner is not connected, and needs `owned`; `none` draws no × and refuses `lux frame end`. |
 
-`scene_table` and `scene_dashboard` take the same settings in one `frame`
+`scene_table` takes the same settings in one `frame`
 object: `frame_id`, `frame_title`, `lifetime`, `end_action`. A frame's first
 show fixes its lifetime and end action; a later show that declares different
 ones is refused.
@@ -192,23 +193,22 @@ an applet can own a menu entry or a service; see
 
 | MCP tool | Shell | Slash | What it does |
 |---|---|---|---|
-| `menu_set(menus)` | `lux menu set [<json>]` | `/lux:menu.set <menus-json>` | Replaces your menus on the menu bar. An item with a `frame_id` raises that frame; an item without one sends a `lux.menu` event to `topic_recv`. |
-| `topic_subscribe(topic)` | --- | `/lux:topic.subscribe <topic>` | Subscribes this session to an app topic; events queue for it. |
-| `topic_unsubscribe(topic)` | --- | `/lux:topic.unsubscribe <topic>` | Stops the subscription. |
-| `topic_publish(topic, payload)` | --- | `/lux:topic.publish <topic> [<json>]` | Sends an event to every subscriber of the topic. |
-| `topic_recv()` | --- | --- | Takes the next queued event without waiting; returns `event:<topic>:<payload>` or `none`. |
-| `callback_register(callback_id, label)` | `lux callback register <id> <label>` | --- | Registers a menu entry your connection receives clicks on. Refused (`push_required`) without a listener connection, so a one-shot command is always refused. |
-| `callback_pending()` | --- | `/lux:callback.pending` | Shows clicks waiting for this session, without consuming them. |
-| `service_register(service)` | `lux service register <service>` | --- | Registers a service your connection serves. Refused without a listener connection. |
-| `service_ls()` | `lux service ls` | --- | Lists which hosts serve which services. |
-| `session_identify(kind, name, repo, agent)` | `lux session identify` | --- | Declares who this session is, so its frames are labeled. |
+| `menu_set(menus)` | `lux menu set [<json>]` | `/lux:menu-set <menus-json>` | Replaces your menus on the menu bar. An item with a `frame_id` raises that frame; an item without one sends a `lux.menu` event to `topic_recv`. |
+| `topic_subscribe(topic)` | --- | `/lux:topic-subscribe <topic>` | Subscribes this session to an app topic; events queue for it. |
+| `topic_unsubscribe(topic)` | --- | `/lux:topic-unsubscribe <topic>` | Stops the subscription. |
+| `topic_publish(topic, payload)` | --- | `/lux:topic-publish <topic> [<json>]` | Sends an event to every subscriber of the topic. |
+| `topic_recv()` | --- | `/lux:topic-recv` | Takes the next queued event without waiting; returns `event:<topic>:<payload>` or `none`. |
+| `callback_register(callback_id, label)` | `lux callback register <id> <label>` | `/lux:callback-register <id> <label>` | Registers a menu entry your connection receives clicks on. Refused (`push_required`) without a listener connection, so a one-shot command is always refused. |
+| `callback_pending()` | --- | `/lux:callback-pending` | Shows clicks waiting for this session, without consuming them. |
+| `service_register(service)` | `lux service register <service>` | `/lux:service-register <service>` | Registers a service your connection serves. Refused without a listener connection. |
+| `service_ls()` | `lux service ls` | `/lux:service-ls` | Lists which hosts serve which services. |
+| `session_identify(kind, name, repo, agent)` | `lux session identify` | `/lux:session-identify <kind> <name>` | Declares who this session is, so its frames are labeled. |
 
 ### Reading State
 
 These tools return what the matching commands in
-[See What Is on Screen](#see-what-is-on-screen) print: `display_info`,
-`display_theme_get`, `display_window_get`, `display_state_get`,
-`display_link_get`, `display_mode_get(repo)`, `display_screenshot`,
+[See What Is on Screen](#see-what-is-on-screen) print: `display_info(part)` (`meta`, `window`, `theme`, `state`, `link`, or
+`mode` with `repo`), `display_screenshot`,
 `event_ls(count)`, `error_ls(count)`, `session_ls`, `menu_ls`, and `ping`.
 
 ### Element Kinds
@@ -306,7 +306,7 @@ command    ::= "lux" noun verb [global]
              | "lux" setup [global]
 
 noun verb  ::= "scene"    ( "show" <scene> [body] | "table" <scene> [body]
-                          | "dashboard" <scene> [body] | "update" <scene> [body]
+                          | "update" <scene> [body]
                           | "clear" <scene> | "clear-all"
                           | "inspect" <scene> [ "--geometry" ] | "ls" )
              | "frame"    ( "remove" | "end" ) <frame>
@@ -341,8 +341,8 @@ identity   ::= [ "--as" "kind=K,name=N,repo=R,agent=A" ]
 kind       ::= "cli" | "mcp-session" | "applet" | "app"
 
 MCP tool   ::= noun "_" verb                ; e.g. scene_show, frame_remove
-             | "display_" reading "_get"    ; e.g. display_theme_get
-slash      ::= "/lux:" noun "." verb [operands]
+             | "display_info"               ; one tool, part=meta|window|theme|state|link|mode
+slash      ::= "/lux:" word { "-" word } [operands]  ; e.g. scene-show, status, ping
 ```
 
 </details>

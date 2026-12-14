@@ -41,7 +41,7 @@ INTERACTIVE_REAL_FILES = [
     (D + "menus/entries.py", "calls menu_item()"),
     (D + "renderers/imgui/tree.py", "calls tree_node()"),
     (C + "wire/model/handlers/button_catalog.py", "interactive by path"),
-    ("plugin/commands/display.screenshot.md", "interactive by path"),
+    ("plugin/commands/display-screenshot.md", "interactive by path"),
 ]
 
 DISPLAY_ONLY_REAL_FILES = [
@@ -79,7 +79,7 @@ def test_display_only_files_are_rendering_with_no_reason(
 
 
 def test_plugin_markdown_is_not_exempt(demo: DemoClass) -> None:
-    assert not demo.classify("plugin/commands/display.screenshot.md").is_exempt
+    assert not demo.classify("plugin/commands/display-screenshot.md").is_exempt
 
 
 @pytest.mark.parametrize(

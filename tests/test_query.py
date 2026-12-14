@@ -440,22 +440,22 @@ class TestTier1DisplayTools:
     def test_get_window_settings_not_running(self) -> None:
         from unittest.mock import patch
 
-        from punt_lux.tools import get_window_settings
+        from punt_lux.tools import get_display_info
         from punt_lux.wire.operations import OpError
 
         with patch.object(DisplayPaths, "is_running", return_value=False):
-            result = get_window_settings()
+            result = get_display_info(part="window")
         assert isinstance(result, OpError)
         assert result.code == "display_unavailable"
 
     def test_get_theme_not_running(self) -> None:
         from unittest.mock import patch
 
-        from punt_lux.tools import get_theme
+        from punt_lux.tools import get_display_info
         from punt_lux.wire.operations import OpError
 
         with patch.object(DisplayPaths, "is_running", return_value=False):
-            result = get_theme()
+            result = get_display_info(part="theme")
         assert isinstance(result, OpError)
         assert result.code == "display_unavailable"
 
