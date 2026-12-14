@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 _COMMAND_DIRS = ("plugin/commands", "commands")
 _NEVER_COPIED = ("lux.md",)
+_HASH_LIST = "plugin/hooks/legacy-commands.sh"
 
 
 class ReleasedCommands:
@@ -45,6 +46,11 @@ class ReleasedCommands:
             raise LookupError(msg)
         return tags
 
+    def _copied_every_command(self, tag: str) -> bool:
+        """A tag that ships the hash list installs only lux.md: not a legacy one."""
+        listing = self._git("ls-tree", "--name-only", tag, "--", _HASH_LIST)
+        return not listing.strip()
+
     def _files(self, tag: str) -> list[str]:
         listing = self._git("ls-tree", "-r", "--name-only", tag, "--", *_COMMAND_DIRS)
         return [
@@ -56,7 +62,7 @@ class ReleasedCommands:
     def versions(self) -> dict[tuple[str, str], bytes]:
         """Map (file name, sha256) to the bytes, one per released version."""
         found: dict[tuple[str, str], bytes] = {}
-        for tag in self._tags():
+        for tag in filter(self._copied_every_command, self._tags()):
             for path in self._files(tag):
                 blob = self._git("cat-file", "blob", f"{tag}:{path}")
                 found[(Path(path).name, hashlib.sha256(blob).hexdigest())] = blob
