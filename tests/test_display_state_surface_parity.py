@@ -28,9 +28,10 @@ from punt_lux.commands import Ctx
 from punt_lux.commands.display_state_get import display_state_get
 from punt_lux.operations.display_reply import DisplayReplied
 from punt_lux.rest import RestSurface
+from punt_lux.tools.read_tools import get_display_info
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
-from punt_lux.wire.operations import Scope
+from punt_lux.wire.operations import DisplayStateSnapshot, Scope
 from punt_lux.wire.ops.display_state import DisplayStateOps
 from tests.rest._fakes import (
     DEFAULT_CONNECTION,
@@ -79,7 +80,19 @@ def _shared_facade() -> Operations:
     return make_facade(display_port=StubPort(DisplayReplied(_PAYLOAD)))
 
 
-def test_mcp_tool_matches_the_expected_shape() -> None:
+def test_mcp_tool_matches_the_expected_shape(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("punt_lux.tools.tools.OPERATIONS", _shared_facade())
+    monkeypatch.setattr("punt_lux.tools.tools.scope", lambda: _SCOPE)
+
+    result = get_display_info(part="state")
+
+    assert isinstance(result, DisplayStateSnapshot)
+    assert result.model_dump(mode="json") == _EXPECTED
+
+
+def test_command_matches_the_expected_shape() -> None:
     facade = _shared_facade()
     ctx: Ctx[DisplayStateOps] = Ctx(ops=facade, identity=DEFAULT_IDENTITY_MODEL)
 

@@ -11,7 +11,6 @@ from pydantic import ValidationError
 from punt_lux.wire.operations import (
     DisplayModeRequest,
     OpError,
-    RenderDashboardRequest,
     RenderRequest,
     RenderTableRequest,
     UpdateRequest,
@@ -304,21 +303,6 @@ def test_render_table_parse_rejects_a_bool_key_column() -> None:
     )
     assert isinstance(result, OpError)
     assert "bool" in result.reason
-
-
-def test_render_dashboard_parse_falls_back_and_names_the_missing_field() -> None:
-    result = RenderDashboardRequest.parse(
-        {"scene_id": "s", "metrics": [{"label": "x"}]}
-    )
-    assert isinstance(result, OpError)
-    # The fallback carries the location path so the missing field is named.
-    assert result.reason == "metrics.0.value: Field required"
-
-
-def test_render_dashboard_parse_rejects_rows_without_columns() -> None:
-    result = RenderDashboardRequest.parse({"scene_id": "s", "table_rows": [["a"]]})
-    assert isinstance(result, OpError)
-    assert result.reason == "table_rows requires table_columns"
 
 
 def test_widget_snapshot_holds_every_wire_scalar_shape() -> None:

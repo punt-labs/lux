@@ -1,12 +1,11 @@
 """``scene show`` -- install a whole scene and render the shared result envelope.
 
-Text shapes match the shipped ``show``/``show_table``/``show_dashboard`` MCP
-tools byte-for-byte -- ``"shown:<scene_id>"`` and the two error-line shapes
+Text shapes match the shipped ``show``/``show_table`` MCP tools byte-for-byte --
+``"shown:<scene_id>"`` and the two error-line shapes
 :meth:`SceneShowCommand.render_outcome` renders -- so adapters that already
 print those lines pick up the command without changing output. That renderer
-is shared by :mod:`punt_lux.commands.scene_table` and
-:mod:`punt_lux.commands.scene_dashboard`, whose install path is the same
-``render``/``SceneShown`` outcome under a different composition.
+is shared by :mod:`punt_lux.commands.scene_table`, whose install path is the
+same ``render``/``SceneShown`` outcome under a different composition.
 """
 
 from __future__ import annotations
@@ -45,7 +44,7 @@ class SceneShowCommand:
 
     @staticmethod
     def render_outcome(result: SceneShown | OpError) -> CommandResult:
-        """Render a scene-install outcome shared by ``show``/``table``/``dashboard``.
+        """Render a scene-install outcome shared by ``show``/``table``.
 
         A parse-level ``invalid_request`` carries the specific legacy message with
         no prefix; every other rejection (submission gate, undecodable element) is

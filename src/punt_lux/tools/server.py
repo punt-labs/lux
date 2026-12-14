@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 from contextvars import ContextVar
+from importlib import metadata
 from typing import TYPE_CHECKING
 
 from fastmcp import FastMCP
@@ -25,6 +26,7 @@ logger = logging.getLogger(__name__)
 
 mcp = FastMCP(
     "lux",
+    version=metadata.version("punt-lux"),
     instructions=(
         "Lux is a visual output surface. Use these tools to display "
         "text, images, buttons, separators, and interactive elements "
@@ -41,10 +43,9 @@ mcp = FastMCP(
         "- Use window for floating panels (inspector, detail views)\n"
         "- Nest containers freely: groups inside tabs, windows inside groups\n\n"
         "Common patterns:\n"
-        "- Data explorer: use show_table() for filterable tables with detail\n"
-        "- Dashboard: use show_dashboard() for metrics + charts + table\n"
+        "- Data explorer: use scene_table for filterable tables with detail\n"
         "- Form: input_text + combo + checkbox + button for submission\n"
-        "- Custom layout: use show() to compose any element tree"
+        "- Custom layout: use scene_show to compose any element tree"
     ),
 )
 

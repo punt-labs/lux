@@ -45,15 +45,9 @@ def _topic_ctx() -> CommandCtx[TopicOps]:
 
 @mcp.tool(name="topic_subscribe")
 def subscribe(topic: str) -> str:
-    """Subscribe the calling session to ``topic`` within its own scope.
-
-    The first subscribe or publish declares the topic in this session's scope.
-
-    Returns:
-        ``"subscribed:<topic>"`` when the subscription is active.
-
-    Raises:
-        ToolError: If the topic is invalid or starts with the reserved ``lux.`` prefix.
+    """Subscribe the calling session to topic within its own scope; the first subscribe
+    or publish declares the topic there. Returns "subscribed:<topic>". An invalid
+    topic, or one starting with the reserved "lux." prefix, raises a tool error.
     """
     return signal(
         asyncio.run(topic_subscribe_command(_topic_ctx(), topic, scope=scope()))
@@ -62,13 +56,10 @@ def subscribe(topic: str) -> str:
 
 @mcp.tool(name="topic_unsubscribe")
 def unsubscribe(topic: str) -> str:
-    """Drop the calling session's subscription without affecting other sessions.
-
-    Returns:
-        ``"unsubscribed:<topic>"``, even if there was no subscription.
-
-    Raises:
-        ToolError: If the topic is invalid or starts with the reserved ``lux.`` prefix.
+    """Drop the calling session's subscription to topic without affecting other
+    sessions. Returns "unsubscribed:<topic>", even if there was no subscription. An
+    invalid topic, or one starting with the reserved "lux." prefix, raises a tool
+    error.
     """
     return signal(
         asyncio.run(topic_unsubscribe_command(_topic_ctx(), topic, scope=scope()))
@@ -77,16 +68,10 @@ def unsubscribe(topic: str) -> str:
 
 @mcp.tool(name="topic_publish")
 def publish(topic: str, payload: dict[str, object] | None = None) -> str:
-    """Fan ``payload`` out to ``topic``'s subscribers in the caller's scope.
-
-    Args:
-        payload: JSON object to send; omit it to send an empty object.
-
-    Returns:
-        ``"delivered:<count>"`` with the number of in-scope recipients.
-
-    Raises:
-        ToolError: If the topic is invalid or starts with the reserved ``lux.`` prefix.
+    """Fan payload, a JSON object (default empty), out to topic's subscribers in the
+    caller's scope. Returns "delivered:<count>" with the number of in-scope
+    recipients. An invalid topic, or one starting with the reserved "lux." prefix,
+    raises a tool error.
     """
     request = PublishRequest(payload=payload or {})
     return signal(
@@ -96,26 +81,19 @@ def publish(topic: str, payload: dict[str, object] | None = None) -> str:
 
 @mcp.tool(name="topic_recv")
 def recv() -> str:
-    """Take the next business event waiting for the calling session, or none.
-
-    Returns ``"event:<topic>:<json-payload>"`` for a waiting event, or ``"none"``
-    when the inbox is empty. Never blocks — it drains whatever is queued and
-    returns; to wait, poll on your own schedule. Two kinds of event land here:
-    an app event from ``Hub.publish`` on a topic this session subscribed to, and
-    a menu selection on the reserved ``lux.menu`` topic — when the user clicks an
-    item you registered with ``menu_set``, a ``{"menu": ..., "item": "<id>"}``
-    event arrives here with no ``topic_subscribe`` needed. Low-level scene-element
-    wire frames (button clicks, slider drags) are still not delivered here.
+    """Take the next business event waiting for this session without blocking: returns
+    "event:<topic>:<json-payload>", or "none" when the inbox is empty, so poll on
+    your own schedule. Events are app events published to topics you subscribed to,
+    and menu clicks as {"menu": ..., "item": "<id>"} on the reserved lux.menu topic,
+    which need no subscribe. Scene-element clicks and drags are not delivered here.
     """
     return signal(asyncio.run(topic_recv_command(_topic_ctx(), scope=scope())))
 
 
 @mcp.tool(name="callback_pending")
 def pending_callbacks() -> str:
-    """Return the caller's held callback invocations without draining them.
-
-    Returns ``"pending:<count>"``. A polling client peeks with this; the real
-    delivery still runs on the listen leg's ``take`` drain.
+    """Peek at the caller's held callback invocations without draining them, returning
+    "pending:<count>". Delivery still happens on the listen leg's take drain.
     """
     ctx: CommandCtx[CallbackPendingOps] = CommandCtx(
         ops=_core.OPERATIONS, identity=_core._identity()
@@ -126,14 +104,10 @@ def pending_callbacks() -> str:
 
 @mcp.tool(name="callback_register")
 def register_callback(callback_id: str, label: str) -> str:
-    """Register a menu callback until the caller's session lease ends.
-
-    Returns:
-        ``"registered:<callback_id>"`` when the callback is available.
-
-    Raises:
-        ToolError: If the fields are invalid or the caller has not identified
-            itself and connected a listener for push delivery.
+    """Register a menu callback, callback_id with menu label label, until the caller's
+    session lease ends. Returns "registered:<callback_id>". Invalid fields, or a
+    caller that has not identified itself and connected a listener for push
+    delivery, raise a tool error.
     """
     ctx: CommandCtx[CallbackRegisterOps] = CommandCtx(
         ops=_core.OPERATIONS, identity=_core._identity()

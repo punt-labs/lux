@@ -13,17 +13,15 @@ class TestResolve:
             ToolExerciser.call("not_a_tool", {}, {"display_running": False})
 
 
-class TestDisplayMode:
-    def test_returns_off_when_unset(self, tmp_path: object) -> None:
-        path = tmp_path  # pyright: ignore[reportUnknownVariableType]
-        # pytest's tmp_path may sit inside a checkout with its own display
-        # setting; standalone_repo stops the lookup from walking up into it.
-        result = ToolExerciser.call(
-            "display_mode",
-            {"repo": str(path)},
-            {"display_running": False, "standalone_repo": True},
-        )
-        assert result == "display:off"
+class TestStructuredTools:
+    def test_a_typed_result_is_refused(self, tmp_path: object) -> None:
+        # The corpus pins text responses; display_info returns a typed model.
+        with pytest.raises(ToolCallError, match="non-string"):
+            ToolExerciser.call(
+                "get_display_info",
+                {"part": "mode", "repo": str(tmp_path)},
+                {"display_running": False, "standalone_repo": True},
+            )
 
 
 class TestPing:
@@ -80,13 +78,13 @@ class TestRaisesOnBadSetup:
             ToolExerciser.call("ping", {}, {"display_running": True, "client": 7})
 
     def test_unexpected_query_method_raises(self) -> None:
-        # get_theme calls client.query("get_theme", ...). If the setup
+        # the theme part calls client.query("get_theme", ...). If the setup
         # spec advertises a different method, the stub raises rather than
         # silently returning the wrong result.
         with pytest.raises(ToolCallError, match="stub query called"):
             ToolExerciser.call(
-                "get_theme",
-                {},
+                "get_display_info",
+                {"part": "theme"},
                 {
                     "display_running": True,
                     "client": {
@@ -98,13 +96,13 @@ class TestRaisesOnBadSetup:
     def test_missing_stub_spec_raises(self) -> None:
         # A scenario that forgets to declare client.query but calls a query tool
         # would silently see None on the old contract. The stub raises instead so
-        # the missing declaration surfaces. get_theme reaches client.query
+        # the missing declaration surfaces. The theme part reaches client.query
         # unconditionally, so an empty client spec surfaces the missing
         # declaration.
         with pytest.raises(ToolCallError, match="stub 'query' called"):
             ToolExerciser.call(
-                "get_theme",
-                {},
+                "get_display_info",
+                {"part": "theme"},
                 {"display_running": True, "client": {}},
             )
 
@@ -113,14 +111,14 @@ class TestPassthroughAllowlist:
     def test_query_tool_runs_without_declaring_setup_apps_side_effects(self) -> None:
         # on_event is in _PASSTHROUGH_METHODS, so a query-path tool that declares
         # only its own query gets past a stray click-callback registration.
-        # get_theme then returns a typed ThemeState; the exerciser's str-only
+        # the theme part then returns a typed ThemeState; the exerciser's str-only
         # contract surfaces that as "returned non-string" — reaching it proves
         # the passthrough method and the query both ran without a missing-spec
         # ToolCallError.
         with pytest.raises(ToolCallError, match="returned non-string"):
             ToolExerciser.call(
-                "get_theme",
-                {},
+                "get_display_info",
+                {"part": "theme"},
                 {
                     "display_running": True,
                     "client": {

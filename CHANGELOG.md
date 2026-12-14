@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The six display-reading MCP tools are one tool, `display_info(part=...)`.
+  `part` is `meta` (default), `window`, `theme`, `state`, `link` or `mode`.
+  `display_window_get`, `display_theme_get`, `display_state_get`,
+  `display_link_get` and `display_mode_get` no longer exist (DES-112).
+- Every MCP tool description is one paragraph of at most 500 characters. The
+  element catalogue, layout and frame options and patch syntax moved to the
+  `lux:elements` skill. Models now see the whole description, where before
+  `scene_show` showed 168 of 3,999 characters.
+- The MCP server reports the `punt-lux` package version.
+
+### Removed
+
+- `scene_dashboard` (MCP tool, `lux scene dashboard`, the REST route and
+  `client.scene.dashboard()`). Use `scene_table` or `scene_show`.
+
+### Upgrading
+
+- Update the Lux plugin together with `punt-lux` and restart Claude Code. A
+  0.36.0 plugin against this Hub still lists `/lux:scene.dashboard` and the
+  `display_*_get` tools in its commands, and those calls now fail.
+
 ## [0.36.0] - 2026-12-13
 
 ### Security

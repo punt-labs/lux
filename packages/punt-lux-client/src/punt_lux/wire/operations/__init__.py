@@ -5,7 +5,6 @@ from __future__ import annotations
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.operations.common import OpError, OpErrorCode
 from punt_lux.wire.operations.config import DisplayModeRequest, DisplayModeState
-from punt_lux.wire.operations.dashboard import RenderDashboardRequest
 from punt_lux.wire.operations.display_frames import FrameState, FrameStates
 from punt_lux.wire.operations.display_info import DisplayInfo
 from punt_lux.wire.operations.display_probe import Pong, Screenshot
@@ -57,7 +56,6 @@ __all__ = [
     "Received",
     "RecentErrors",
     "RecentEvents",
-    "RenderDashboardRequest",
     "RenderRequest",
     "RenderTableRequest",
     "SceneInspection",

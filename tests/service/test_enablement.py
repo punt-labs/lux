@@ -723,17 +723,19 @@ async def test_mcp_dormancy_and_shared_enablement_service(checkout: Checkout) ->
         args = {"repo": str(checkout.root)}
         status = await client.call_tool("status", args)
         assert "integration: off" in str(status.data)
-        dormant = await client.call_tool("display_mode_get", args, raise_on_error=False)
+        dormant = await client.call_tool(
+            "display_info", {**args, "part": "mode"}, raise_on_error=False
+        )
         assert dormant.is_error
         assert "Run /lux enable" in str(dormant.content)
         on = await client.call_tool("enablement", {**args, "action": "enable"})
         assert "integration: enabled" in str(on.data)
         assert checkout.state().deciding_file == checkout.root / PERSONAL / "enabled"
-        active = await client.call_tool("display_mode_get", args)
-        assert active.data == "display:off"
+        active = await client.call_tool("display_info", {**args, "part": "mode"})
+        assert '"mode":"off"' in str(active.content)
         Enablement(checkout, "local").apply("disable")
         dormant_again = await client.call_tool(
-            "display_mode_get", args, raise_on_error=False
+            "display_info", {**args, "part": "mode"}, raise_on_error=False
         )
         assert dormant_again.is_error
         assert "Run /lux enable" in str(dormant_again.content)
@@ -756,7 +758,9 @@ async def test_mcp_activation_targets_the_invoking_worktree(
         assert not checkout.state().enabled
         status = await client.call_tool("status", args)
         assert "integration: enabled" in str(status.data)
-        assert not (await client.call_tool("display_mode_get", args)).is_error
+        assert not (
+            await client.call_tool("display_info", {**args, "part": "mode"})
+        ).is_error
         await client.call_tool("enablement", {**args, "action": "disable"})
         assert not Checkout(linked).state().enabled
         assert not checkout.state().enabled

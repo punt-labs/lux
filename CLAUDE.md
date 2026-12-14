@@ -232,7 +232,7 @@ re-dispatch.
 | `beads/` | `lux-beads`, the first bundled applet: `applet.py`, its service, the `bd` runner and board |
 | `beads/browser.py` | `BeadsBrowser` — loads and orders beads issues; `beads/beads_board.py` builds requests and `wire/model/compositions/table_composition.py` builds the Hub-side table UI |
 
-The wire element kinds cover ImGui's core primitives plus the `terminal` element. Primary consumers: beads issue browser (`client.scene.table()`), dashboards (`client.scene.dashboard()`), custom rendering (`draw` element). `SplitPaneElement` is a `GroupElement` refinement with the same JSON kind, not a separate wire kind.
+The wire element kinds cover ImGui's core primitives plus the `terminal` element. Primary consumers: beads issue browser (`client.scene.table()`), dashboards (`client.scene.show()`), custom rendering (`draw` element). `SplitPaneElement` is a `GroupElement` refinement with the same JSON kind, not a separate wire kind.
 
 Start with `docs/architecture/target/target.md`. Use
 `docs/architecture/target/ui-model.md` for the authoritative UI model and

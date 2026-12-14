@@ -60,7 +60,6 @@ if TYPE_CHECKING:
         DisplayModeState,
         DisplayStateSnapshot,
         InspectScope,
-        RenderDashboardRequest,
         SceneInspection,
         SceneList,
         Scope,
@@ -254,15 +253,6 @@ class _RestTransport:
         suffix = f"?{urlencode({'timeout': wait})}" if wait is not None else ""
         call = HttpCall.read(f"/display/ping{suffix}", self._headers)
         return RestReply(self._transport.request(call)).read(Pong)
-
-    def render_dashboard(
-        self, request: RenderDashboardRequest | OpError, *, scope: Scope
-    ) -> SceneShown | OpError:
-        """Construct a dashboard scene through ``PUT /scenes/{scene_id}/dashboard``."""
-        _require_served(request, self._ends)
-        shown = self._scenes.render_dashboard(request, scope=scope)
-        _note_shown(request, shown, self._ends)
-        return shown
 
     def update(
         self, scene_id: str, request: UpdateRequest | OpError, *, scope: Scope

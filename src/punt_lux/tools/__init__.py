@@ -14,8 +14,6 @@ from punt_lux.tools.repo_tools import mcp
 
 from punt_lux.tools.read_tools import (
     get_display_info,
-    get_theme,
-    get_window_settings,
     inspect_scene,
     list_clients,
     list_errors,
@@ -27,9 +25,9 @@ from punt_lux.tools.read_tools import (
 )
 
 from punt_lux.tools.write_tools import clear, clear_scene, identify, show, update
-from punt_lux.tools.display_write_tools import display_mode, set_menu
+from punt_lux.tools.display_write_tools import set_menu
 from punt_lux.tools.frame_tools import frame_end, frame_remove
-from punt_lux.tools.composite_tools import show_dashboard, show_table
+from punt_lux.tools.composite_tools import show_table
 from punt_lux.tools.service_tools import service_ls, service_register
 from punt_lux.tools.subscribe_tools import (
     pending_callbacks,
@@ -43,12 +41,9 @@ from punt_lux.tools.subscribe_tools import (
 __all__ = [
     "clear",
     "clear_scene",
-    "display_mode",
     "frame_end",
     "frame_remove",
     "get_display_info",
-    "get_theme",
-    "get_window_settings",
     "identify",
     "inspect_scene",
     "list_clients",
@@ -67,7 +62,6 @@ __all__ = [
     "service_register",
     "set_menu",
     "show",
-    "show_dashboard",
     "show_table",
     "subscribe",
     "unsubscribe",

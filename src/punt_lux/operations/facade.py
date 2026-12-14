@@ -53,7 +53,6 @@ if TYPE_CHECKING:
         Published,
         PublishRequest,
         Received,
-        RenderDashboardRequest,
         RenderRequest,
         RenderTableRequest,
         SceneShown,
@@ -214,13 +213,6 @@ class Operations:
     ) -> SceneShown | OpError:
         """Render a filterable table scene."""
         return self._conveniences.render_table(request, scope=scope)
-
-    @Timed("render_dashboard")
-    def render_dashboard(
-        self, request: RenderDashboardRequest | OpError, *, scope: Scope
-    ) -> SceneShown | OpError:
-        """Render a dashboard scene."""
-        return self._conveniences.render_dashboard(request, scope=scope)
 
     def subscribe(self, topic: str, *, scope: Scope) -> Subscribed | OpError:
         """Subscribe the caller's session to a topic (reserved topics refused)."""

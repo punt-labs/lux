@@ -68,7 +68,7 @@ def _identity() -> ClientIdentity:
 
 
 def _format_render(result: SceneShown | OpError) -> str:
-    """Render a ``render``/``render_table``/``render_dashboard`` result.
+    """Render a ``render``/``render_table`` result.
 
     A parse-level ``invalid_request`` carries the specific legacy message with no
     prefix; every other rejection (submission gate, undecodable element) is a

@@ -19,7 +19,6 @@ from punt_lux.commands import (
     SessionOps,
     scene_clear as scene_clear_command,
     scene_clear_all as scene_clear_all_command,
-    scene_dashboard as scene_dashboard_command,
     scene_inspect as scene_inspect_command,
     scene_ls as scene_ls_command,
     scene_show as scene_show_command,
@@ -33,7 +32,6 @@ from punt_lux.wire.operations import (
     ClientList,
     InspectScope,
     OpError,
-    RenderDashboardRequest,
     RenderRequest,
     RenderTableRequest,
     SceneInspection,
@@ -82,12 +80,6 @@ class SceneRoutes:
             name="render_table",
         )
         router.add_api_route(
-            "/scenes/{scene_id}/dashboard",
-            self.render_dashboard,
-            methods=["PUT"],
-            name="render_dashboard",
-        )
-        router.add_api_route(
             "/scenes/{scene_id}", self.update, methods=["PATCH"], name="update"
         )
         router.add_api_route("/scenes", self.clear, methods=["DELETE"], name="clear")
@@ -127,6 +119,14 @@ class SceneRoutes:
         """
         return CommandCtx(ops=self._ops, identity=identity)
 
+    @staticmethod
+    def _path_mismatch(scene_id: str, body_scene_id: str) -> OpError | None:
+        """Return the rejection when the body names a different scene than the path."""
+        if body_scene_id == scene_id:
+            return None
+        reason = f"body scene_id {body_scene_id!r} must match path {scene_id!r}"
+        return OpError(code="invalid_request", reason=reason)
+
     def render(
         self,
         scene_id: str,
@@ -135,9 +135,8 @@ class SceneRoutes:
         identity: CallerIdentity,
     ) -> SceneShown:
         """Install a whole scene named by the path; a mismatched body is rejected."""
-        if request.scene_id != scene_id:
-            reason = f"body scene_id {request.scene_id!r} must match path {scene_id!r}"
-            return self._errors.respond(OpError(code="invalid_request", reason=reason))
+        if mismatch := self._path_mismatch(scene_id, request.scene_id):
+            return self._errors.respond(mismatch)
         result = asyncio.run(
             scene_show_command.execute(self._ctx(identity), request, scope=scope)
         )
@@ -158,27 +157,10 @@ class SceneRoutes:
         the built-in handlers and leaves the composition dead. A mismatched body is
         rejected.
         """
-        if request.scene_id != scene_id:
-            reason = f"body scene_id {request.scene_id!r} must match path {scene_id!r}"
-            return self._errors.respond(OpError(code="invalid_request", reason=reason))
+        if mismatch := self._path_mismatch(scene_id, request.scene_id):
+            return self._errors.respond(mismatch)
         result = asyncio.run(
             scene_table_command.execute(self._ctx(identity), request, scope=scope)
-        )
-        return self._errors.respond(result)
-
-    def render_dashboard(
-        self,
-        scene_id: str,
-        request: RenderDashboardRequest,
-        scope: OwningScope,
-        identity: CallerIdentity,
-    ) -> SceneShown:
-        """Construct a dashboard scene server-side; the path names it."""
-        if request.scene_id != scene_id:
-            reason = f"body scene_id {request.scene_id!r} must match path {scene_id!r}"
-            return self._errors.respond(OpError(code="invalid_request", reason=reason))
-        result = asyncio.run(
-            scene_dashboard_command.execute(self._ctx(identity), request, scope=scope)
         )
         return self._errors.respond(result)
 

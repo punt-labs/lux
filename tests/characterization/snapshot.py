@@ -61,7 +61,7 @@ class Snapshot:
     ----------
     tool:
         The dotted attribute name of the tool function on ``punt_lux.tools``
-        (``"show"``, ``"display_mode"``, ...).
+        (``"show"``, ``"get_display_info"``, ...).
     inputs:
         Ordered keyword arguments passed to the tool. Stored as a tuple of
         pairs so the snapshot stays hashable and order-stable.

@@ -2,7 +2,7 @@
 
 Text shapes match the shipped ``show_table`` MCP tool byte-for-byte, sharing
 :meth:`~punt_lux.commands.scene_show.SceneShowCommand.render_outcome` with
-``scene show`` and ``scene dashboard`` -- installing a composed table is the
+``scene show`` -- installing a composed table is the
 same ``SceneShown``/``OpError`` outcome as installing a decoded tree.
 """
 

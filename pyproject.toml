@@ -149,9 +149,8 @@ stateless-values = "any"
 # that share no state with the others, so its cohesion metric counts concerns.
 "src/punt_lux/operations/facade.py" = { efferent_coupling = 20, max_lcom = 0.95, avg_lcom = 0.95 }
 "src/punt_lux/tools/subscribe_tools.py" = { efferent_coupling = 20 }
-# The package exposes every MCP tool by name, which the characterization corpus
-# and its every-tool-has-a-snapshot guard rely on, so its public names track the
-# tool count.
+# The package exports the tool functions the characterization corpus exercises
+# by name, so its public names track the tool count.
 "src/punt_lux/tools/__init__.py" = { public_names = 40 }
 # The client package re-exports one accessor per noun, plus the refusal error a
 # service provider raises, so its fan-out tracks the accessor count.
@@ -211,6 +210,10 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
+# An MCP tool docstring is one paragraph with no blank line, because the model
+# receives it whole as the tool description; D205 demands a blank line after the
+# summary.
+"src/punt_lux/tools/*.py" = ["D205"]
 "tools/*" = ["T20", "S603", "S607", "C901", "PERF403"]
 "tests/*" = ["S101", "S105", "S106", "S108", "S603", "T20", "SLF001", "ARG", "FBT", "PLC0415", "A002"]
 "tests/e2e/test_legacy_sweep.py" = ["S101", "S603", "S607"]

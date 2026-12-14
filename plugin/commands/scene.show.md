@@ -18,4 +18,4 @@ Display a scene — a tree of typed elements — in the Lux window. Creates the 
 
 Parse `$ARGUMENTS` as a scene id followed by an elements list (JSON) and optional `key=value` pairs (`title`, `layout`, `frame_id`, `frame_title`, `frame_size`, `frame_flags`, `frame_layout`, `frame_ttl_seconds`, `frame_lifetime`, `frame_end_action`). Call the `scene_show` MCP tool. Report `"shown:<scene_id>"` on success, or the error.
 
-Element kinds and full argument shape: see the `scene_show` tool description — it is the manual.
+Element kinds, layouts and frame options: see the `lux:elements` skill — it is the manual.
