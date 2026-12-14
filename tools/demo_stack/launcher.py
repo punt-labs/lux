@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
 from types import FrameType
@@ -24,6 +24,7 @@ from tools.demo_stack.state import ROOT_PARENT, ROOT_PREFIX, ProcessName, StackS
 
 SCREEN = "1280x800x24"
 _INTERRUPTS = {signal.SIGINT, signal.SIGTERM, signal.SIGHUP}
+type _Handler = Callable[[int, FrameType | None], object] | int | signal.Handlers | None
 START_TIMEOUT = 40.0
 LOG_TAIL_LINES = 20
 
@@ -122,18 +123,21 @@ class StackLauncher:
             msg = f"start interrupted by signal {number}"
             raise StackInterruptedError(msg)
 
-        previous = {sig: signal.signal(sig, handler) for sig in sorted(_INTERRUPTS)}
+        saved = signal.pthread_sigmask(signal.SIG_BLOCK, _INTERRUPTS)
+        previous: dict[int, _Handler] = {}
         try:
+            for sig in sorted(_INTERRUPTS):  # installed while the signals are held
+                previous[sig] = signal.signal(sig, handler)
+            signal.pthread_sigmask(signal.SIG_SETMASK, saved)
             yield
         finally:
-            # A signal arriving mid-restore must not leave our handler installed
-            # on the signals not yet restored.
-            held = signal.pthread_sigmask(signal.SIG_BLOCK, _INTERRUPTS)
+            # Handlers and mask are restored even if a signal fires mid-restore.
             try:
-                for sig, old in previous.items():
-                    signal.signal(sig, old)
+                signal.pthread_sigmask(signal.SIG_BLOCK, _INTERRUPTS)
             finally:
-                signal.pthread_sigmask(signal.SIG_SETMASK, held)
+                for number, old in previous.items():
+                    signal.signal(number, old)
+                signal.pthread_sigmask(signal.SIG_SETMASK, saved)
 
     def _launch(self) -> None:
         try:

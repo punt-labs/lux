@@ -7,6 +7,7 @@ import fcntl
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -625,9 +626,14 @@ def test_a_signal_during_the_link_wait_aborts_start_and_leaves_nothing(
         script.write_text(body.format(python=sys.executable))
         script.chmod(0o755)
     launcher = StackLauncher(tmp_path / "state.json", bin_dir)
+    watched = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    handlers = [signal.getsignal(sig) for sig in watched]
+    mask = signal.pthread_sigmask(signal.SIG_BLOCK, [])
     try:
         with pytest.raises(StackInterruptedError, match="interrupted"):
             launcher.start()
+        assert [signal.getsignal(sig) for sig in watched] == handlers
+        assert signal.pthread_sigmask(signal.SIG_BLOCK, []) == mask
         assert all(child.poll() is not None for child in launcher.children)
         assert not (tmp_path / "state.json").exists()
     finally:
