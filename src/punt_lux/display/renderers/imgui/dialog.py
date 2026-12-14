@@ -85,22 +85,11 @@ class ImGuiDialogRenderer:
         # The title bar is not content, so floor the width at the title's width;
         # wider content still grows the popup (unbounded max).
         imgui.set_next_window_size_constraints(
-            (self._title_bar_width(title).minimum(), 0.0),
+            (TitleBarWidth.measure(title).minimum(), 0.0),
             (imgui.FLT_MAX, imgui.FLT_MAX),
         )
         visible, _p_open = imgui.begin_popup_modal(popup_id, True)  # noqa: FBT003
         return visible
-
-    @staticmethod
-    def _title_bar_width(title: str) -> TitleBarWidth:
-        """Measure ``title`` against the live ImGui font and style."""
-        style = imgui.get_style()
-        return TitleBarWidth(
-            text_width=imgui.calc_text_size(title).x,
-            close_button_width=imgui.get_font_size(),
-            frame_padding_x=style.frame_padding.x,
-            inner_spacing_x=style.item_inner_spacing.x,
-        )
 
     def paint(self) -> None:
         """Paint no body widget because the dialog body consists of children.

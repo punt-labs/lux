@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import math
 from typing import Self, final
+
+from imgui_bundle import imgui
 
 __all__ = ["TitleBarWidth"]
 
@@ -34,8 +37,8 @@ class TitleBarWidth:
             ("frame_padding_x", frame_padding_x),
             ("inner_spacing_x", inner_spacing_x),
         ):
-            if value < 0.0:
-                msg = f"{name} must not be negative: {value}"
+            if not math.isfinite(value) or value < 0.0:
+                msg = f"{name} must be finite non-negative: {value}"
                 raise ValueError(msg)
         self = super().__new__(cls)
         self._text_width = text_width
@@ -43,6 +46,20 @@ class TitleBarWidth:
         self._frame_padding_x = frame_padding_x
         self._inner_spacing_x = inner_spacing_x
         return self
+
+    @classmethod
+    def measure(cls, title: str) -> Self:
+        """Measure ``title`` against the live ImGui font and style.
+
+        Text after ``##`` is hidden by ImGui, so it does not count.
+        """
+        style = imgui.get_style()
+        return cls(
+            text_width=imgui.calc_text_size(title, hide_text_after_double_hash=True).x,
+            close_button_width=imgui.get_font_size(),
+            frame_padding_x=style.frame_padding.x,
+            inner_spacing_x=style.item_inner_spacing.x,
+        )
 
     def minimum(self) -> float:
         """Return the smallest popup width that does not clip the title."""

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from punt_lux.display.renderers.imgui.dialog import ImGuiDialogRenderer
@@ -15,7 +17,7 @@ from tests.render.imgui_metrics_double import (
     FONT_PX,
     FRAME_PAD,
     INNER_SPACING,
-    imgui_with_metrics,
+    install_imgui_metrics,
 )
 
 
@@ -24,8 +26,7 @@ def _no_emit(_msg: object) -> None:
 
 
 def _requested_min_width(monkeypatch: pytest.MonkeyPatch, title: str) -> float:
-    imgui = imgui_with_metrics()
-    monkeypatch.setattr("punt_lux.display.renderers.imgui.dialog.imgui", imgui)
+    imgui = install_imgui_metrics(monkeypatch)
     factory = ImGuiRendererFactory(
         widget_state=WidgetState(), texture_cache=TextureCache(), emit=_no_emit
     )
@@ -63,8 +64,7 @@ def test_longer_title_requests_wider_popup(
 def test_dialog_width_ceiling_stays_unbounded(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    imgui = imgui_with_metrics()
-    monkeypatch.setattr("punt_lux.display.renderers.imgui.dialog.imgui", imgui)
+    imgui = install_imgui_metrics(monkeypatch)
     factory = ImGuiRendererFactory(
         widget_state=WidgetState(), texture_cache=TextureCache(), emit=_no_emit
     )
@@ -85,14 +85,30 @@ def test_title_bar_width_sums_text_button_and_padding() -> None:
     assert width.minimum() == 126.0
 
 
-@pytest.mark.parametrize("field", ["text_width", "close_button_width"])
-def test_title_bar_width_rejects_negative_measurements(field: str) -> None:
-    kwargs: dict[str, float] = {
-        "text_width": 1.0,
-        "close_button_width": 1.0,
-        "frame_padding_x": 1.0,
-        "inner_spacing_x": 1.0,
-    }
-    kwargs[field] = -1.0
-    with pytest.raises(ValueError, match=field):
+def test_title_text_after_double_hash_is_not_measured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # ImGui draws only the text before "##"; the popup must not widen for the rest.
+    plain = _requested_min_width(monkeypatch, "Save")
+    hashed = _requested_min_width(monkeypatch, "Save##some-long-hidden-suffix")
+    assert hashed == plain
+
+
+def test_measure_reads_live_font_and_style(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    install_imgui_metrics(monkeypatch)
+    expected = CHAR_PX * 5 + FONT_PX + INNER_SPACING + 2 * FRAME_PAD
+    assert TitleBarWidth.measure("Hello").minimum() == expected
+
+
+_FIELDS = ["text_width", "close_button_width", "frame_padding_x", "inner_spacing_x"]
+
+
+@pytest.mark.parametrize("bad", [-1.0, math.nan, math.inf, -math.inf])
+@pytest.mark.parametrize("field", _FIELDS)
+def test_title_bar_width_rejects_non_finite_or_negative(field: str, bad: float) -> None:
+    kwargs: dict[str, float] = dict.fromkeys(_FIELDS, 1.0)
+    kwargs[field] = bad
+    with pytest.raises(ValueError, match=f"{field} must be finite non-negative"):
         TitleBarWidth(**kwargs)

@@ -42,7 +42,7 @@ from punt_lux.wire.model.elements.modal import ModalElement
 from punt_lux.wire.model.elements.tab_bar import TabBarElement
 from punt_lux.wire.model.elements.text import TextElement
 from punt_lux.wire.model.elements.window import WindowElement
-from tests.render.imgui_metrics_double import imgui_with_metrics
+from tests.render.imgui_metrics_double import install_imgui_metrics
 
 if TYPE_CHECKING:
     import pytest
@@ -280,8 +280,7 @@ def test_dialog_popup_id_pins_identity_with_triple_hash(
     the same fix the modal adapter carries. Under the old ``##`` identity the
     label was part of the identity and a rename read as an external close.
     """
-    imgui = imgui_with_metrics()
-    monkeypatch.setattr("punt_lux.display.renderers.imgui.dialog.imgui", imgui)
+    imgui = install_imgui_metrics(monkeypatch)
     dialog = DialogElement(id="dlg", title="Confirm")
 
     ImGuiDialogRenderer(dialog, _factory()).begin()
@@ -356,10 +355,9 @@ def test_dialog_adapter_records_after_children_before_end(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     order: list[str] = []
-    imgui = imgui_with_metrics()
+    imgui = install_imgui_metrics(monkeypatch)
     imgui.begin_popup_modal.return_value = (True, True)
     imgui.end_popup.side_effect = lambda: order.append("end")
-    monkeypatch.setattr("punt_lux.display.renderers.imgui.dialog.imgui", imgui)
     _spy_record(monkeypatch, order)
     renderer = ImGuiDialogRenderer(DialogElement(id="d", title="C"), _factory())
 
