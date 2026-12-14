@@ -81,6 +81,7 @@ class PopupArbiter:
         popup_name: str,
         *,
         is_shown: bool,
+        generation: int,
         report: Callable[[], None],
     ) -> bool:
         """Open ``element_id``'s popup if it may be open now; return whether it is.
@@ -89,18 +90,24 @@ class PopupArbiter:
             element_id: The popup element's id within the current scene.
             popup_name: The ImGui popup name, pinned to the element id by ``###``.
             is_shown: Whether the element is open; a closed one has no slot.
+            generation: The showing the Hub stamped on the element. A close in
+                flight belongs to one showing; a different one starts fresh.
             report: Tells the Hub the user dismissed the element.
         """
         slot = self._ledger.slot(self._scene, element_id)
         if slot.state is PopupState.CLOSING:
-            # Only retirement ends a close in flight: the Display's own copy of a
-            # dialog turns invisible the moment it reports, before the Hub answers.
-            return False
+            # The Hub answers a close by removing the element, which retires the
+            # slot. It drops the close of a showing it has since replaced and
+            # answers nothing, so a new showing is the only other way out.
+            if slot.generation == generation:
+                return False
+            self._ledger.forget(self._scene, element_id)
+            slot = self._ledger.slot(self._scene, element_id)
         if not is_shown:
             self._ledger.forget(self._scene, element_id)
             return False
         if slot.state is PopupState.SHOWN:
-            slot.refresh(self._frame, report)
+            slot.refresh(self._frame, report, generation)
             return True
         # A dismissal earlier in this frame must be seen before it reads as a
         # displacement by the popup about to open.
@@ -110,7 +117,7 @@ class PopupArbiter:
             return False
         imgui.open_popup(popup_name)
         self._ledger.displace(level, slot)
-        slot.show(level, imgui.get_id(popup_name), self._frame, report)
+        slot.show(level, imgui.get_id(popup_name), self._frame, report, generation)
         return True
 
     @staticmethod

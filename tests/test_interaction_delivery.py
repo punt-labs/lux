@@ -29,8 +29,10 @@ def _build(
     send_results: dict[object, bool] | None = None,
     widget_state: WidgetState | None = None,
     popups: PopupLedger | None = None,
+    hub_of_fd: dict[int, HubId] | None = None,
 ) -> tuple[InteractionDelivery, MagicMock]:
     socket_listener = MagicMock()
+    socket_listener.hub_id_of.side_effect = (hub_of_fd or {}).get
     socket_listener.fd_to_client = fd_to_client or {}
     socket_listener.fd_for_hub_token.side_effect = (hub_fds or {}).get
     results = send_results or {}
@@ -319,14 +321,36 @@ class TestCompensateEvicted:
     def test_evicted_modal_close_reopens_the_popup(self) -> None:
         # A close that never reached the Hub leaves the Hub's modal open, so the
         # popup the user dismissed waits to open again.
+        hub = HubId("hub.example.com", 1)
         popups = PopupLedger()
-        slot = popups.slot(HubScopedKey(HubId("hub.example.com", 1), "s1"), "m")
+        slot = popups.slot(HubScopedKey(hub, "s1"), "m")
         slot.close()
-        delivery, _ = _build(popups=popups)
+        delivery, _ = _build(
+            popups=popups, scene_to_owner={"s1": 7}, hub_of_fd={7: hub}
+        )
 
         delivery.compensate_evicted(_lost(_evicted("modal_closed", "m")))
 
         assert slot.state is PopupState.WAIT
+
+    def test_evicted_modal_close_leaves_another_hubs_closing_popup_alone(
+        self,
+    ) -> None:
+        # Two Hubs can each hold scene "s1" with a modal "m". The lost close was
+        # bound for Hub A; Hub B's dismissed popup is still waiting on its answer.
+        hub_a, hub_b = HubId("a.example.com", 1), HubId("b.example.com", 1)
+        popups = PopupLedger()
+        slot_a = popups.slot(HubScopedKey(hub_a, "s1"), "m")
+        slot_b = popups.slot(HubScopedKey(hub_b, "s1"), "m")
+        slot_a.close()
+        slot_b.close()
+        delivery, _ = _build(
+            popups=popups, scene_to_owner={"s1": 7}, hub_of_fd={7: hub_a, 8: hub_b}
+        )
+
+        delivery.compensate_evicted(_lost(_evicted("modal_closed", "m")))
+
+        assert (slot_a.state, slot_b.state) == (PopupState.WAIT, PopupState.CLOSING)
 
     def test_evicted_row_selection_clears_pending_slot(self) -> None:
         # An evicted row_selection_changed leaves the optimistic pending selection

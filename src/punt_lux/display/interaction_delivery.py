@@ -21,6 +21,8 @@ if TYPE_CHECKING:
 
 __all__ = ["InteractionDelivery"]
 
+_POPUP_CLOSES = frozenset({"modal_closed", "dialog_closed"})
+
 # _deliver_one's outcome: sent; dropped (unroutable -- compensate); deferred
 # (Hub absent this instant, perhaps mid-reconnect -- hold without stalling);
 # blocked (send budget/socket -- stop the line, retry next frame).
@@ -122,6 +124,12 @@ class InteractionDelivery:
         for event in evicted.compensable:
             self._compensate_one(event)
 
+    def _reopen_popup(self, event: RemoteEventHandlerInvocation) -> None:
+        """Give up the close in the scene of the Hub the lost event was bound for."""
+        fd = self._resolve_target(event)
+        hub = None if fd is None else self._socket_listener.hub_id_of(fd)
+        self._popups.reopen(event.scene_id or "", event.element_id, hub)
+
     def _compensate_one(self, event: RemoteEventHandlerInvocation) -> None:
         """Revert the optimistic state for one lost interaction.
 
@@ -130,7 +138,8 @@ class InteractionDelivery:
         """
         if event.scene_id is None:
             return
-        self._popups.reopen(event.scene_id, event.element_id)
+        if event.event_kind in _POPUP_CLOSES:
+            self._reopen_popup(event)
         ws = self._scenes.widget_state_for(event.scene_id)
         if ws is None:
             return

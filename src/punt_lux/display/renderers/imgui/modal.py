@@ -58,6 +58,7 @@ class ImGuiModalRenderer:
             self._elem.id,
             popup_name,
             is_shown=self._elem.open,
+            generation=self._elem.generation,
             report=self._report_dismissed,
         ):
             return False

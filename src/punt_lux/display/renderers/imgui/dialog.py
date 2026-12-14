@@ -51,6 +51,7 @@ class ImGuiDialogRenderer:
             self._elem.id,
             popup_name,
             is_shown=self._elem.visible,
+            generation=self._elem.generation,
             report=self._report_dismissed,
         ):
             return False

@@ -64,9 +64,9 @@ together) are not covered by the model; partition K8 is that gap.
 
 | Config | `-model_check` | Goals |
 |---|---|---|
-| comp | 55048 states, no deadlock, all operations covered | all six properties: no counter-example |
-| nest | 60820 states, no deadlock | all six: none |
-| dlg | 55048 states, no deadlock | all six: none |
+| comp | 81242 states, no deadlock | all six properties: no counter-example |
+| nest | 81970 states, no deadlock, all operations covered | all six: none |
+| dlg | 81242 states, no deadlock | all six: none |
 
 **Mutations of the proposed model**, to show each rule is necessary:
 
@@ -75,14 +75,15 @@ together) are not covered by the model; partition K8 is that gap.
 | Hub does not check the generation on a close | `wrongRemove` found |
 | arbiter does not mark the popups it displaces | `falseClose` found |
 | frame-start sweep disabled (checked on the earlier model without queues) | `lost` found |
-| Display does not reset on a new generation | **not caught**, see below |
+| Display retires an element only when a push removes it, not when a push gives it a new generation | `stuck` found (D8, below) |
 
-The last row is a finding, not a gap in the check. Whole-scene snapshots are
-FIFO, so a push that carries a new generation is always preceded by the push
-that removed the old one, and the removal already retires the Display's state.
-The Display therefore needs no generation comparison; only the Hub's filter
-matters. (If pushes are ever coalesced, the Display must retire on a changed
-generation, and the mutation becomes necessary.)
+A push can give the Hub's popup a new generation without removing it first:
+`replace_scene` restamps the element in place (`HubReshow` in the model). So
+the Display must retire an element's state when its generation changes, not
+only when it leaves the scene. The same holds when the replicator coalesces
+pushes. `stuck` is measured with an element that is closing and has no answer
+coming (no close in flight, no push in flight that drops the generation it
+holds) counted as blind.
 
 ### Fidelity: counter-examples on the current design
 
@@ -155,6 +156,23 @@ HubShowTop(ma)   -- same id shown again, generation 2
 BeginFrame; ModalClose(ma)   -- the old close (ma, gen 1) is on the wire
 HubProcessClosePresent   -- the Hub removes ma by id: generation 2 content deleted
 ```
+
+**D8, a popup shown again while its close is in flight never paints** (the
+proposed model with the Display retiring on removal only, comp, goal
+`stuck/={}`, 17 steps; `-his` trace).
+
+```text
+HubShowTop(ma); DisplayRecv; BeginFrame; ArbiterOpen(ma); EndFrame;
+UserDismiss; BeginFrame/Report(ma)   -- one close (ma, gen 1) sent; ma is pClosing
+ArbiterSkip(ma); EndFrame;
+HubReshow(ma)        -- the Hub shows it again before the close lands: gen 2
+DisplayRecv          -- gen 2 arrives; ma is still held, so nothing retires it
+BeginFrame; ArbiterSkip(ma); EndFrame; BeginFrame; ArbiterSkip(ma); EndFrame
+                     -- two frames, blind: the Hub drops the gen 1 close and answers nothing
+```
+
+With retirement on a changed generation, the same carrier has no counter-example
+in any of the three configurations (table above).
 
 **D2 is not a state-machine defect.** The implementation worker found the
 cause: the Display looked up a scene's widget state with the stub Hub id
@@ -307,6 +325,9 @@ on demand so that a push can arrive after a dismiss.
 | T5 | after T1, the user clicks the close button again | no second close (the popup is not painted) |
 | T6 | re-show with a new generation while the old popup is still open on the Display | old state retired, new popup painted; zero closes |
 | T7 | pushes applied in order: removal then show | no state survives the removal |
+| T8 | user dismisses (gen 5); the same showing is pushed again before the Hub answers | popup stays shut; exactly one close, naming gen 5 |
+| T9 | user dismisses (gen 5); a push gives the popup gen 6 (the Hub dropped the close and answers nothing) | popup paints at once; exactly one close, naming gen 5; a later dismissal sends a second close naming gen 6 |
+| T10 | a lost close of Hub A's scene `s` while Hub B's scene `s` holds the same element id, closing | only Hub A's popup is given back; Hub B's stays shut |
 
 ### S: State sequences and exactly-once
 
@@ -341,7 +362,9 @@ probcli docs/popup_lifecycle.tex -model_check -nodead \
     -p DEFAULT_SETSIZE 2
 ```
 
-Run each of comp, nest and dlg. Re-run all of them whenever `modal.py`,
+The model reaches `-model_check` with the default three pushes in flight; each
+configuration visits all of its states in about three minutes. Run each of comp,
+nest and dlg. Re-run all of them whenever `modal.py`,
 `dialog.py`, the popup arbiter, `widget_state.py`, `widget_state_store.py`,
 `scene_replica.py` or the Hub's close handler changes.
 
@@ -375,7 +398,7 @@ close for the old `ma` is indistinguishable from a close for the new one.
 The same variant also fails `resurrect` (the Display repaints `ma` while a
 close for "its" frame generation is in flight). With a per-element generation
 (the main model) the same operations, including `HubDropElement`, are clean in
-comp, nest and dlg (55048, 60820, 55048 states).
+comp, nest and dlg (81242, 81970, 81242 states).
 
 Consequence: keep DES-109's frame generation for what it does (refusing a
 stale `frame_end`); give each popup element its own show generation, set by

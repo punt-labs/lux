@@ -9583,8 +9583,14 @@ not shown, waiting, shown or closing.
   whatever the render order and whether its parent paints.
 - **Removal.** One retire step runs on every path that removes a popup: frame
   removal, scene removal, a replace that drops it, and the Hub's removal after
-  a close. A popup shown again always starts fresh. A re-push that still
-  contains a closing popup leaves it shut until the Hub removes it.
+  a close. A popup shown again always starts fresh. A re-push of the same
+  showing, with the same generation, that still contains a closing popup
+  leaves it shut until the Hub removes it. A push that gives the popup a new
+  generation ends the close in flight at once and the popup opens fresh,
+  whether or not a push removed the old showing first: the Hub restamps an
+  element in place when it is shown again, drops the close of the replaced
+  showing, answers nothing, and resyncs the Display. The Display's slot
+  records the generation of the showing it holds to tell the two apart.
 - **Generation.** The Hub gives each popup element a show generation when it
   enters a scene. The push carries it and the close echoes it. The Hub drops a
   close whose generation is not the element's current one. The ready version
@@ -9596,7 +9602,8 @@ every scene a real Hub owned.
 **Evidence.** `docs/popup_lifecycle.tex` models the design with message delay
 between Hub and Display. ProB finds no deadlock and no false, lost, stuck,
 resurrected or misdirected close in the two-modal, nested-modal and
-modal-with-dialog projections. The model of the earlier design,
+modal-with-dialog projections; a popup left closing with no answer coming
+counts as stuck. The model of the earlier design,
 `docs/popup_lifecycle_current_buggy.tex`, reproduces each defect the
 replaced code had:
 

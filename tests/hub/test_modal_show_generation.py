@@ -78,7 +78,7 @@ def test_t4_a_close_of_an_older_showing_is_dropped(
     _close(hub, old.generation)
 
     assert _alive(hub)
-    assert hub.dirtied() == []
+    assert hub.dirtied() == [_SCENE]  # the Display resyncs to the current showing
 
 
 @pytest.mark.parametrize("missing", [None, "1", True, 1.5])
@@ -178,7 +178,7 @@ def test_a_dialog_close_of_an_older_showing_is_dropped(
     _close_dialog(hub, old.generation)
 
     assert _alive(hub)
-    assert hub.dirtied() == []
+    assert hub.dirtied() == [_SCENE]
 
 
 @pytest.mark.parametrize("missing", [None, "1", True])

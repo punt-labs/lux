@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, ClassVar, Literal, Self
 
 from punt_lux.wire.model.event_payload import EventPayload
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
-from punt_lux.wire.model.interaction_errors import WrongKindError
+from punt_lux.wire.model.stale_showing import StaleShowingError
 from punt_lux.wire.model.wire_value import WireValue
 
 if TYPE_CHECKING:
@@ -76,13 +76,8 @@ class DialogClosed:
         )
 
     def require_showing(self, generation: int) -> None:
-        """Raise ``WrongKindError`` unless this close names showing ``generation``."""
-        WrongKindError.require_match(
-            self.scene_id,
-            self.element_id,
-            f"a close of showing {generation}",
-            f"a close of showing {self.generation}",
-        )
+        """Raise ``StaleShowingError`` unless this close names ``generation``."""
+        StaleShowingError.require_current(self.generation, generation)
 
     def to_wire_value(self) -> object:
         """Return the wire value a close sends: the showing it closes."""

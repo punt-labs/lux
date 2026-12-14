@@ -27,6 +27,7 @@ from punt_lux.wire.model.ids import SceneId
 
 if TYPE_CHECKING:
     from punt_lux.wire.model import RemoteEventHandlerInvocation
+    from punt_lux.wire.model.interaction_errors import InteractionError
     from punt_lux.wire.model.session_callback import MenuLeaf
 
 logger = logging.getLogger(__name__)
@@ -112,7 +113,7 @@ class HubInteractionDispatch:
         )
         from punt_lux.hub.replicator_instance import hub_replicator
         from punt_lux.wire.model.ids import ClientId
-        from punt_lux.wire.model.interaction_errors import WrongKindError
+        from punt_lux.wire.model.interaction_errors import InteractionError
 
         resolved = ElementInvocationResolver(hub_display).resolve(msg)
         if resolved is None:
@@ -126,14 +127,33 @@ class HubInteractionDispatch:
                 owner_id=owner_id,
                 value=msg.value,
             )
-        except WrongKindError as exc:
-            logger.warning("hub dispatch denied element_id=%s: %s", msg.element_id, exc)
+        except InteractionError as exc:
+            HubInteractionDispatch._refuse(msg, resolved.scene_id, exc)
             return
         with hub_display.write_lock():  # handler writes walk the index show mutates
             resolved.fire(event, hub_display.write_seam.transaction())
         # A handler may have mutated the scene; the replicator (the sole display
         # writer) resends it. mark_dirty is queue-only, so a click never blocks.
         hub_replicator.mark_dirty(resolved.scene_id)
+
+    @staticmethod
+    def _refuse(
+        msg: RemoteEventHandlerInvocation, scene_id: SceneId, exc: InteractionError
+    ) -> None:
+        """Log an interaction the element refused; resync after a stale close.
+
+        A close of a showing the Hub has replaced is no fault of the Display: it
+        painted what it was last sent and will get no answer, so the scene is
+        resent. Any other refusal is a denied, malformed interaction.
+        """
+        from punt_lux.hub.replicator_instance import hub_replicator
+        from punt_lux.wire.model.stale_showing import StaleShowingError
+
+        if isinstance(exc, StaleShowingError):
+            logger.info("hub dispatch element_id=%s: %s", msg.element_id, exc)
+            hub_replicator.mark_dirty(scene_id)
+            return
+        logger.warning("hub dispatch denied element_id=%s: %s", msg.element_id, exc)
 
     @staticmethod
     def _dispatch_menu_click(msg: RemoteEventHandlerInvocation) -> None:

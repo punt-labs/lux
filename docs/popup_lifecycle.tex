@@ -72,7 +72,9 @@ both guesses.  \emph{One arbiter} opens every popup, so it knows whom it
 displaced; it sweeps for dismissals at frame start; every removal path
 retires the element's state; and the \emph{Hub} stamps each show with a
 generation number, which a close carries back, so a stale close is dropped
-by the Hub and a push for a new generation resets the Display's state.
+by the Hub and a push for a new generation resets the Display's state,
+whether or not an earlier push removed the old one: the Hub restamps an
+element in place when the agent shows it again (\texttt{HubReshow}).
 
 \section{Basic Types}
 
@@ -232,6 +234,39 @@ A popup nested in the body of another popup of the same scene.
   hnext' = hnext \oplus \{ e? \mapsto hnext~e? + 1 \} \\
   hgen' = hgen \cup \{ e? \mapsto hnext~e? + 1 \} \\
   hpar' = hpar \cup \{ e? \mapsto p? \} \\
+  wire' = wire \cat \langle (sceneOf~e?, (sceneElems~(sceneOf~e?)) \dres hgen', (sceneElems~(sceneOf~e?)) \dres hpar') \rangle \\
+  closes' = closes \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  pst' = pst \\
+  stk' = stk \\
+  pending' = pending \\
+  rendered' = rendered \\
+  fphase' = fphase \\
+  owed' = owed \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove
+\end{schema}
+
+The agent shows an open popup again under the same id, before the Hub has heard of any close: the Hub restamps it in place (\texttt{replace\_scene} keeps the element and gives it a new generation) and pushes.  No push that removes the old showing precedes this one, so the Display sees a new generation for an element it already holds.  Only an element with no nesting is re-shown, to keep the model finite.
+
+\begin{schema}{HubReshow}
+  \Delta Sys \\
+  e? : ELEM
+\where
+  e? \in \dom hgen \\
+  e? \notin \dom hpar \\
+  e? \notin \ran hpar \\
+  hnext~e? < 2 \\
+  \# wire < 3 \\
+  hnext' = hnext \oplus \{ e? \mapsto hnext~e? + 1 \} \\
+  hgen' = hgen \oplus \{ e? \mapsto hnext~e? + 1 \} \\
+  hpar' = hpar \\
   wire' = wire \cat \langle (sceneOf~e?, (sceneElems~(sceneOf~e?)) \dres hgen', (sceneElems~(sceneOf~e?)) \dres hpar') \rangle \\
   closes' = closes \\
   held' = held \\
@@ -562,15 +597,20 @@ is visited inside its parent's begin and end: only after its parent painted
 and before any other element.
 
 \texttt{EndFrame} takes the measurements.  An element is \emph{blind} when it
-is held, owes no close, awaits no Hub answer, did not paint, and its level
-is free.  Blind at two consecutive frame ends is \texttt{stuck}.
+is held, owes no close, did not paint, its level is free, and it is not
+\texttt{pClosing} with an answer on its way.  An answer is on its way when
+its close is still in the queue, or a push in flight no longer holds the
+generation the Display holds for it (the removal, or a re-show).  A closing
+element with neither is stranded.  Blind at two consecutive frame ends is \texttt{stuck}.
 \begin{schema}{EndFrame}
   \Delta Sys \\
-  blindNow : \power ELEM
+  blindNow : \power ELEM \\
+  awaiting : \power ELEM
 \where
   fphase = fRun \\
   \forall e : pending @ \exists p : ELEM @ (e \mapsto p) \in parent \land p \notin pending \land p \notin rendered \\
-  blindNow = \{ x : held | x \notin owed \land pst~x \neq pClosing \land x \notin rendered \land ((x \notin \dom parent \land stk = \langle \rangle) \lor (\exists y : ELEM @ (x \mapsto y) \in parent \land stk = \langle y \rangle \land y \in rendered)) \} \\
+  awaiting = \{ x : ELEM | (x \mapsto rgen~x) \in \ran closes \lor (\exists i : 1 \upto \# wire; s : SCENE; c : ELEM \pfun 0 \upto 2; n : ELEM \pfun ELEM @ wire~i = (s, c, n) \land s = sceneOf~x \land (x \mapsto rgen~x) \notin c) \} \\
+  blindNow = \{ x : held | x \notin owed \land \lnot (pst~x = pClosing \land x \in awaiting) \land x \notin rendered \land ((x \notin \dom parent \land stk = \langle \rangle) \lor (\exists y : ELEM @ (x \mapsto y) \in parent \land stk = \langle y \rangle \land y \in rendered)) \} \\
   stuck' = stuck \cup (blindNow \cap blindSeen) \\
   blindSeen' = blindNow \\
   lost' = lost \cup owed \\

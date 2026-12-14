@@ -102,26 +102,57 @@ def test_h6_a_dismissed_popup_the_hub_removed_paints_when_shown_again(
 
 
 @pytest.mark.parametrize("kind", _KINDS)
-def test_h7_a_repush_while_a_close_is_in_flight_keeps_the_popup_shut(
+def test_h7_a_repush_of_the_same_showing_while_a_close_is_in_flight_stays_shut(
     popups: RealImguiPopups, kind: str
 ) -> None:
-    _show(popups, kind, "p", "f")
+    _show(popups, kind, "p", "f", generation=5)
     popups.frames(4)
     popups.click_close_button("p")
 
-    _show(popups, kind, "p", "f")  # the Hub has not yet processed the close
+    _show(popups, kind, "p", "f", generation=5)  # the Hub has not handled the close
     popups.frames(5)
 
     assert not popups.painted("p")
-    assert popups.closes == ["p"]
+    assert popups.close_generations == [5]
 
-    popups.remove_scene("f")  # the Hub's answer to the close
+    popups.remove_scene("f")  # the Hub's answer to the close: it removed the popup
     popups.frames(2)
-    _show(popups, kind, "p", "f")
+    _show(popups, kind, "p", "f", generation=6)
     popups.frames(4)
 
     assert popups.painted("p")
-    assert popups.closes == ["p"]
+    assert popups.close_generations == [5]
+
+
+@pytest.mark.parametrize("kind", _KINDS)
+def test_h7b_a_new_showing_while_a_close_is_in_flight_opens_fresh(
+    popups: RealImguiPopups, kind: str
+) -> None:
+    """The Hub drops the close of showing 5 and sends no answer: showing 6 paints."""
+    _show(popups, kind, "p", "f", generation=5)
+    popups.frames(4)
+    popups.click_close_button("p")
+
+    _show(popups, kind, "p", "f", generation=6)  # the agent showed it again
+    popups.frames(5)
+
+    assert popups.painted("p")
+    assert popups.close_generations == [5]
+
+
+@pytest.mark.parametrize("kind", _KINDS)
+def test_h7c_the_new_showing_is_dismissed_by_its_own_close(
+    popups: RealImguiPopups, kind: str
+) -> None:
+    _show(popups, kind, "p", "f", generation=5)
+    popups.frames(4)
+    popups.click_close_button("p")
+    _show(popups, kind, "p", "f", generation=6)
+    popups.frames(5)
+
+    popups.click_close_button("p")
+
+    assert popups.close_generations == [5, 6]
 
 
 @pytest.mark.parametrize("kind", _KINDS)
