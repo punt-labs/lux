@@ -65,7 +65,12 @@ def _shipped_copy(home: Path, released: ReleasedCommands, name: str) -> Path:
 
 
 def _run(
-    plugin: Path, home: Path, repo: Path, applet_marker: Path | None = None
+    plugin: Path,
+    home: Path,
+    repo: Path,
+    applet_marker: Path | None = None,
+    *,
+    system_path: str = "/usr/bin:/bin",
 ) -> subprocess.CompletedProcess[str]:
     bin_dir = home / "bin"
     bin_dir.mkdir(exist_ok=True)
@@ -77,7 +82,8 @@ def _run(
         script = bin_dir / stub
         script.write_text(f"#!/bin/sh\n{body}\n")
         script.chmod(0o700)
-    env = {**os.environ, "HOME": str(home), "PATH": f"{bin_dir}:/usr/bin:/bin"}
+    path = f"{bin_dir}:{system_path}" if system_path else str(bin_dir)
+    env = {**os.environ, "HOME": str(home), "PATH": path}
     return subprocess.run(
         ["/bin/bash", str(plugin / "hooks/session-start.sh")],
         capture_output=True,
@@ -228,7 +234,7 @@ def test_a_broken_list_does_not_stop_the_hook(
     marker = home / "launched"
     result = _run(prod_plugin, home, repo, applet_marker=marker)
     assert result.returncode == 0
-    assert "legacy-commands.sh" in result.stderr
+    assert "cannot load legacy-commands.sh" in result.stderr
     deadline = time.monotonic() + 5
     while not marker.exists() and time.monotonic() < deadline:
         time.sleep(0.01)
@@ -246,3 +252,43 @@ def test_an_empty_list_is_reported_and_removes_nothing(
     assert result.returncode == 0
     assert path.exists()
     assert "no command list" in result.stderr
+
+
+def test_a_missing_list_is_reported_and_removes_nothing(
+    prod_plugin: Path, home: Path, repo: Path, released: ReleasedCommands
+) -> None:
+    (prod_plugin / "hooks/legacy-commands.sh").unlink()
+    path = _shipped_copy(home, released, "frame.raise.md")
+    result = _run(prod_plugin, home, repo)
+    assert result.returncode == 0
+    assert path.exists()
+    assert "cannot load legacy-commands.sh" in result.stderr
+
+
+def test_a_directory_named_lux_md_is_reported_not_filled(
+    prod_plugin: Path, home: Path, repo: Path
+) -> None:
+    blocker = home / ".claude/commands/lux.md"
+    blocker.mkdir()
+    result = _run(prod_plugin, home, repo)
+    assert result.returncode == 0
+    assert list(blocker.iterdir()) == []
+    assert "cannot install lux.md" in result.stderr
+
+
+def test_no_hash_tool_is_named_and_removes_nothing(
+    prod_plugin: Path, home: Path, repo: Path, released: ReleasedCommands
+) -> None:
+    path = _shipped_copy(home, released, "frame.raise.md")
+    bin_dir = home / "bin"
+    bin_dir.mkdir()
+    tools = "cmp cp cut dirname git grep mkdir ps rm tr"
+    for tool in tools.split():
+        found = shutil.which(tool)
+        assert found is not None, tool
+        (bin_dir / tool).symlink_to(found)
+    result = _run(prod_plugin, home, repo, system_path="")
+    assert result.returncode == 0
+    assert path.exists()
+    assert "no sha256 tool" in result.stderr
+    assert "cannot read" not in result.stderr

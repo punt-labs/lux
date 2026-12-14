@@ -25,17 +25,26 @@ fi
 deploy_command() {
   local src="$1" dest="$COMMANDS_DIR/${1##*/}"
   mkdir -p "$COMMANDS_DIR"
+  # cp onto a directory copies into it and succeeds, installing nothing.
+  if [[ -e "$dest" || -L "$dest" ]] && [[ ! -f "$dest" ]]; then
+    echo "session-start: ${dest} is not a regular file" >&2
+    return 1
+  fi
   if [[ ! -f "$dest" ]] || ! cmp -s "$src" "$dest"; then
     cp "$src" "$dest"
   fi
 }
 
+if command -v sha256sum >/dev/null 2>&1; then
+  SHA256_COMMAND=(sha256sum --)
+elif command -v shasum >/dev/null 2>&1; then
+  SHA256_COMMAND=(shasum -a 256 --)
+else
+  SHA256_COMMAND=()
+fi
+
 file_sha256() {
-  if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum -- "$1" | cut -d' ' -f1
-  else
-    shasum -a 256 -- "$1" | cut -d' ' -f1
-  fi
+  "${SHA256_COMMAND[@]}" "$1" | cut -d' ' -f1
 }
 
 # Remove copies an earlier hook made. A file goes only when its name and its
@@ -46,6 +55,10 @@ remove_legacy_commands() {
   local entry name want path have
   if [[ -z "${LUX_LEGACY_COMMAND_HASHES[*]-}" ]]; then
     echo "session-start: no command list, old lux command copies stay" >&2
+    return 0
+  fi
+  if [[ -z "${SHA256_COMMAND[*]-}" ]]; then
+    echo "session-start: no sha256 tool (sha256sum or shasum), old lux command copies stay" >&2
     return 0
   fi
   for entry in "${LUX_LEGACY_COMMAND_HASHES[@]}"; do
@@ -72,8 +85,9 @@ if [[ "$DEV_MODE" == "false" ]]; then
     echo "session-start: cannot install lux.md in ${COMMANDS_DIR}" >&2
   # shellcheck source=plugin/hooks/legacy-commands.sh
   if source "$(dirname "$0")/legacy-commands.sh"; then
-    remove_legacy_commands ||
-      echo "session-start: cleanup of old lux command copies failed" >&2
+    # Called on the left of || so errexit stays off inside it: the function
+    # reports each outcome itself, and nothing in it may end the session.
+    remove_legacy_commands || true
   else
     echo "session-start: cannot load legacy-commands.sh, old copies stay" >&2
   fi
