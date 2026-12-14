@@ -100,4 +100,5 @@ class StackCli:
         )
 
     def _key(self) -> None:
-        print(self._driver().key(self._args.name))
+        args = self._args
+        print(self._driver().key(args.name, expect_event=args.expect_event))

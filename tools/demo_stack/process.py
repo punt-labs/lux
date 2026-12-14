@@ -7,12 +7,14 @@ import signal
 import time
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Self, final
+from typing import Literal, Self, final
 
 from tools.demo_stack.errors import StackError
 
 GRACE_SECONDS = 5.0
 _STATE, _PGRP, _START = 0, 2, 19  # indexes into the fields after "(comm)"
+
+type Identity = Literal["same", "gone", "reused", "exe-changed"]
 
 
 @final
@@ -68,14 +70,40 @@ class StackProcess:
         except OSError:
             return True
 
-    def matches(self) -> bool:
-        """Return whether the pid still names the process this stack started."""
+    def identity(self) -> Identity:
+        """Say whether the pid still names the process this stack started.
+
+        The start time is unique per boot, so it alone decides reuse. The
+        executable is a second check; a ``(deleted)`` suffix (the binary was
+        upgraded while running) does not count as a change.
+        """
         try:
-            same_start = int(self._fields(self._pid)[_START]) == self._start
+            start = int(self._fields(self._pid)[_START])
             exe = str(Path(f"/proc/{self._pid}/exe").readlink())
-            return same_start and exe == self._exe
         except OSError:
-            return False
+            return "gone"
+        if start != self._start:
+            return "reused"
+        if self._bare(exe) != self._bare(self._exe):
+            return "exe-changed"
+        return "same"
+
+    def group_alive(self) -> bool:
+        """Return whether any non-zombie process is still in this pid's group."""
+        for entry in Path("/proc").iterdir():
+            if not entry.name.isdigit():
+                continue
+            try:
+                fields = self._fields(int(entry.name))
+            except OSError:
+                continue
+            if int(fields[_PGRP]) == self._pid and fields[_STATE] != "Z":
+                return True
+        return False
+
+    @staticmethod
+    def _bare(exe: str) -> str:
+        return exe.removesuffix(" (deleted)")
 
     def terminate(self) -> bool:
         """SIGTERM then SIGKILL the whole group; return whether it is all gone."""
@@ -93,23 +121,10 @@ class StackProcess:
     def _await_group_gone(self) -> bool:
         deadline = time.monotonic() + GRACE_SECONDS
         while time.monotonic() < deadline:
-            if not self._group_alive():
+            if not self.group_alive():
                 return True
             time.sleep(0.05)
-        return not self._group_alive()
-
-    def _group_alive(self) -> bool:
-        """Return whether any non-zombie process is still in this pid's group."""
-        for entry in Path("/proc").iterdir():
-            if not entry.name.isdigit():
-                continue
-            try:
-                fields = self._fields(int(entry.name))
-            except OSError:
-                continue
-            if int(fields[_PGRP]) == self._pid and fields[_STATE] != "Z":
-                return True
-        return False
+        return not self.group_alive()
 
     @staticmethod
     def _fields(pid: int) -> list[str]:

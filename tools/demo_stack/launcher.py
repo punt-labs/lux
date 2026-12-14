@@ -74,14 +74,25 @@ class StackLauncher:
             raise StackError(msg)
         # /tmp, not $TMPDIR: short for the AF_UNIX path cap, and its ancestors are
         # not group-writable, which Lux's home-path guard demands.
-        root = Path(tempfile.mkdtemp(prefix=ROOT_PREFIX, dir=ROOT_PARENT))
+        try:
+            root = Path(tempfile.mkdtemp(prefix=ROOT_PREFIX, dir=ROOT_PARENT))
+        except OSError as exc:
+            msg = f"cannot create a private directory under {ROOT_PARENT}: {exc}"
+            raise StackError(msg) from exc
         self._state = StackState(root)
-        with self._interruptible():
-            try:
+        try:
+            with self._interruptible():  # handlers are restored when this exits
                 self._launch()
-            except BaseException:
-                self._abort()
-                raise
+        except BaseException as exc:
+            survivors = self._abort()
+            if survivors:
+                msg = (
+                    f"start failed ({exc}) and these children survived SIGKILL: "
+                    f"{', '.join(survivors)}; state kept at {self._state_path}, "
+                    "run `make demo-stack ARGS=stop` after killing them"
+                )
+                raise StackError(msg) from exc
+            raise
         return self.state
 
     @contextmanager
@@ -102,9 +113,14 @@ class StackLauncher:
                 signal.signal(sig, old)
 
     def _launch(self) -> None:
-        root = self.state.root
-        (root / "home").mkdir(mode=0o700)
-        self.state.run_dir.mkdir(mode=0o700)
+        try:
+            self.state.home.mkdir(mode=0o700)
+            self.state.run_dir.mkdir(mode=0o700)
+        except OSError as exc:
+            msg = (
+                f"cannot create the stack's directories under {self.state.root}: {exc}"
+            )
+            raise StackError(msg) from exc
         display = self._start_xvfb()  # records xvfb in state before we extend it
         self._state = self.state.with_display(display)
         self._save()
@@ -125,16 +141,20 @@ class StackLauncher:
         if shutil.which(argv[0]) is None and not Path(argv[0]).exists():
             msg = f"{argv[0]} not found; install it (Xvfb: apt-get install xvfb)"
             raise StackError(msg)
-        with (self.state.root / f"{name}.log").open("wb") as log:
-            proc = subprocess.Popen(
-                argv,
-                env=env,
-                stdout=log,
-                stderr=subprocess.STDOUT,
-                stdin=subprocess.DEVNULL,
-                pass_fds=pass_fds,
-                start_new_session=True,
-            )
+        try:
+            with (self.state.root / f"{name}.log").open("wb") as log:
+                proc = subprocess.Popen(
+                    argv,
+                    env=env,
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    stdin=subprocess.DEVNULL,
+                    pass_fds=pass_fds,
+                    start_new_session=True,
+                )
+        except OSError as exc:
+            msg = f"cannot start {name} ({argv[0]}): {exc}"
+            raise StackError(msg) from exc
         self._children[name] = proc
         try:
             recorded = StackProcess.of(proc.pid)
@@ -197,12 +217,22 @@ class StackLauncher:
         deadline = time.monotonic() + START_TIMEOUT
         while time.monotonic() < deadline:
             self._require_alive("hub")
-            if port_file.is_file() and port_file.read_text().strip().isdigit():
-                self._state = self.state.with_hub_port(int(port_file.read_text()))
+            port = self._read_port(port_file)
+            if port:
+                self._state = self.state.with_hub_port(port)
                 self._save()
                 return
             time.sleep(0.1)
         raise self._failure("hub", f"wrote no port file in {START_TIMEOUT:.0f}s")
+
+    @staticmethod
+    def _read_port(port_file: Path) -> int:
+        """Return the Hub's port, or 0 while the file is absent or half-written."""
+        try:
+            text = port_file.read_text().strip()
+        except OSError:
+            return 0
+        return int(text) if text.isdigit() else 0
 
     def _start_display(self) -> None:
         display = str(self._bin_dir / "luxd-display")
@@ -220,12 +250,20 @@ class StackLauncher:
         """Wait until the Hub reports the Display linked, not merely listening."""
         driver = StackDriver(self.state, self._bin_dir)
         deadline = time.monotonic() + START_TIMEOUT
+        reason = "no ping attempted"
         while time.monotonic() < deadline:
             self._require_alive("display")
-            if driver.is_display_linked():
+            try:
+                driver.ping()
+            except StackError as exc:
+                reason = str(exc)
+            else:
                 return
             time.sleep(0.25)
-        raise self._failure("hub", f"never linked the Display in {START_TIMEOUT:.0f}s")
+        raise self._failure(
+            "hub",
+            f"never linked the Display in {START_TIMEOUT:.0f}s (last ping: {reason})",
+        )
 
     def _require_alive(self, name: ProcessName) -> None:
         if self._children[name].poll() is not None:
@@ -245,23 +283,21 @@ class StackLauncher:
         )
         return StackError(msg)
 
-    def _abort(self) -> None:
-        """Kill every child this launcher spawned and drop the state file."""
-        for proc in reversed(self.children):
-            self._kill(proc)
-        self._state_path.unlink(missing_ok=True)
+    def _abort(self) -> list[str]:
+        """Kill every child's group; return the survivors, drop the state if none."""
+        survivors = [
+            f"{name} (pid {proc.pid})"
+            for name, proc in reversed(self._children.items())
+            if not self._kill(proc)
+        ]
+        if not survivors:
+            self._state_path.unlink(missing_ok=True)
+        return survivors
 
     @staticmethod
-    def _kill(proc: subprocess.Popen[bytes]) -> None:
-        for sig in (signal.SIGTERM, signal.SIGKILL):
-            if proc.poll() is not None:
-                break
-            try:
-                os.killpg(proc.pid, sig)
-                proc.wait(timeout=GRACE_SECONDS)
-            except ProcessLookupError:
-                break
-            except subprocess.TimeoutExpired:
-                continue
+    def _kill(proc: subprocess.Popen[bytes]) -> bool:
+        """Kill the child's whole group, even if the leader already exited."""
+        gone = StackProcess(proc.pid, 0, "").terminate()
         with suppress(subprocess.TimeoutExpired):
-            proc.wait(timeout=GRACE_SECONDS)  # reap; a survivor is the OS's problem
+            proc.wait(timeout=GRACE_SECONDS)  # reap the leader
+        return gone

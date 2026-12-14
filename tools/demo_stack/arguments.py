@@ -53,4 +53,5 @@ class StackArguments:
         elem.add_argument("--expect-event", action="store_true")
         key = sub.add_parser("key", help="press a key (xdotool keysym) via XTEST")
         key.add_argument("name")
+        key.add_argument("--expect-event", action="store_true")
         return parser

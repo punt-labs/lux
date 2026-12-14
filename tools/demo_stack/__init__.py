@@ -12,3 +12,7 @@ See docs/demo-stack.md.
 """
 
 from __future__ import annotations
+
+from tools.demo_stack.errors import StackError
+
+__all__ = ["StackError"]

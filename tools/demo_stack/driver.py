@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Self, final
+from typing import Any, Self, final
 
 from tools.demo_stack.errors import StackError
 from tools.demo_stack.state import StackState
@@ -58,13 +58,9 @@ class StackDriver:
         """Return recent interaction events as JSON."""
         return self._lux("event", "ls", "--count", str(count), "--json")
 
-    def is_display_linked(self) -> bool:
-        """Return whether the Hub can reach the Display."""
-        try:
-            self._lux("ping", "--timeout", "1")
-        except StackError:
-            return False
-        return True
+    def ping(self) -> str:
+        """Ping the Display through the Hub; raise with the reason if unlinked."""
+        return self._lux("ping", "--timeout", "1")
 
     def screenshot(self, out: Path) -> Path:
         """Capture the whole Xvfb screen to ``out`` as a PNG."""
@@ -72,15 +68,23 @@ class StackDriver:
         self._run(["import", "-window", "root", str(out)])
         return out
 
-    def click(self, x: int, y: int, *, expect_event: bool = False) -> str:
+    def click(
+        self,
+        x: int,
+        y: int,
+        *,
+        expect_event: bool = False,
+        expect_element: str = "",
+    ) -> str:
         """Click at (x, y) in the Display window; return what was clicked.
 
         Raises:
             StackError: no single Display window, or ``expect_event`` and the
-                Hub saw no new event.
+                Hub saw no new event (or one for an element other than
+                ``expect_element``).
         """
         window, title = self.window()
-        before = self._event_total()
+        before = self._newest_event()
         self._run(["xdotool", "mousemove", "--window", window, str(x), str(y)])
         time.sleep(CLICK_SETTLE)
         self._run(["xdotool", "mousedown", "1"])
@@ -88,20 +92,24 @@ class StackDriver:
         self._run(["xdotool", "mouseup", "1"])
         done = f"clicked ({x}, {y}) in window {window} {title!r}"
         if expect_event:
-            self._await_event(before, done)
+            self._await_event(before, done, expect_element)
         return done
 
     def click_element(
         self, scene_id: str, element_id: str, *, expect_event: bool = False
     ) -> str:
-        """Click the painted center of an element."""
+        """Click the painted center of an element.
+
+        With ``expect_event`` the new Hub event must be for that element.
+        """
         x, y = self.element_center(scene_id, element_id)
-        done = self.click(x, y, expect_event=expect_event)
+        done = self.click(x, y, expect_event=expect_event, expect_element=element_id)
         return f"{element_id}: {done}"
 
     def element_center(self, scene_id: str, element_id: str) -> tuple[int, int]:
         """Return the painted center of an element, in window coordinates."""
-        geometry = json.loads(self.inspect(scene_id, geometry=True)).get("geometry", {})
+        tree = self._json(self.inspect(scene_id, geometry=True), f"scene {scene_id!r}")
+        geometry = tree.get("geometry", {})
         if geometry.get("kind") != "present":
             msg = (
                 f"scene {scene_id!r} has no painted geometry yet "
@@ -116,32 +124,84 @@ class StackDriver:
                 f"painted ids: {', '.join(sorted(rects)) or 'none'}"
             )
             raise StackError(msg)
-        rect = rects[element_id]["rect"]
-        center_x = round(rect["x"] + rect["width"] / 2)
-        return center_x, round(rect["y"] + rect["height"] / 2)
+        try:
+            rect = rects[element_id]["rect"]
+            center_x = round(rect["x"] + rect["width"] / 2)
+            return center_x, round(rect["y"] + rect["height"] / 2)
+        except (KeyError, TypeError) as exc:
+            msg = f"element {element_id!r} of scene {scene_id!r} has a malformed rect"
+            raise StackError(msg) from exc
 
-    def key(self, name: str) -> str:
+    def key(self, name: str, *, expect_event: bool = False) -> str:
         """Focus the Display window, then press a key through XTEST."""
         window, title = self.window()
+        before = self._newest_event()
         self._run(["xdotool", "windowfocus", "--sync", window])
         self._run(["xdotool", "key", name])
-        return f"pressed {name} in window {window} {title!r}"
+        done = f"pressed {name} in window {window} {title!r}"
+        if expect_event:
+            self._await_event(before, done, "")
+        return done
 
-    def _event_total(self) -> int:
-        return int(json.loads(self.events(1))["total_buffered"])
+    def _newest_event(self) -> tuple[float, str, str] | None:
+        """Return the newest event's identity, or None when there are none yet."""
+        raw = self._json(self.events(1), "event list")
+        try:
+            events = raw["events"]
+            if not events:
+                return None
+            newest = events[-1]
+            return (
+                float(newest["timestamp"]),
+                str(newest["element_id"]),
+                str(newest["event_kind"]),
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            msg = f"unexpected event list shape: {raw!r}"
+            raise StackError(msg) from exc
 
-    def _await_event(self, before: int, done: str) -> None:
+    def _await_event(
+        self, before: tuple[float, str, str] | None, done: str, element_id: str
+    ) -> None:
+        """Wait for an event newer than ``before``; check it names ``element_id``."""
         deadline = time.monotonic() + EVENT_WAIT
         while time.monotonic() < deadline:
-            if self._event_total() > before:
+            newest = self._newest_event()
+            if newest is not None and newest != before:
+                if element_id and newest[1] != element_id:
+                    msg = (
+                        f"{done}, but the new Hub event was for {newest[1]!r} "
+                        f"({newest[2]}), not {element_id!r}"
+                    )
+                    raise StackError(msg)
                 return
             time.sleep(0.1)
         msg = f"{done}, but the Hub saw no new event in {EVENT_WAIT:.0f}s"
         raise StackError(msg)
 
+    @staticmethod
+    # Any: parsed JSON from the Hub, whose shape is checked at each use.
+    def _json(text: str, what: str) -> dict[str, Any]:
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError as exc:
+            msg = f"the Hub's answer for {what} is not JSON: {text[:200]!r}"
+            raise StackError(msg) from exc
+        if not isinstance(parsed, dict):
+            msg = f"the Hub's answer for {what} is not an object: {text[:200]!r}"
+            raise StackError(msg)
+        return parsed
+
     def window(self) -> tuple[str, str]:
         """Return the one visible Display window's id and title."""
-        pid = self._state.processes["display"].pid
+        display = self._state.processes.get("display")
+        if display is None:
+            msg = (
+                "the state records no Display process: the stack did not finish "
+                "starting; run `make demo-stack ARGS=stop` and start again"
+            )
+            raise StackError(msg)
+        pid = display.pid
         found = self._run(
             ["xdotool", "search", "--onlyvisible", "--pid", str(pid)]
         ).split()

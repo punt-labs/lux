@@ -7,7 +7,8 @@ from pathlib import Path
 from typing import Self, final
 
 from tools.demo_stack.errors import StackError
-from tools.demo_stack.state import PROCESS_ORDER, StackState
+from tools.demo_stack.process import StackProcess
+from tools.demo_stack.state import PROCESS_ORDER, ProcessName, StackState
 
 
 @final
@@ -31,8 +32,10 @@ class StackStopper:
         """Stop everything recorded; return one report line per child.
 
         Raises:
-            StackError: the state names a directory that is not a demo root, or
-                a child survived SIGKILL (the state file is kept for a retry).
+            StackError: the state names a directory that is not a demo root; a
+                child survived SIGKILL, was skipped because its pid is no longer
+                the process we started, or changed executable; or the directory
+                could not be fully removed. The state file is kept each time.
         """
         state = StackState.load(self._state_path)
         if not state.is_demo_root():
@@ -42,29 +45,50 @@ class StackStopper:
             )
             raise StackError(msg)
         report: list[str] = []
-        survivors: list[str] = []
+        problems: list[str] = []
         recorded = state.processes
         for name in reversed(PROCESS_ORDER):
-            if name not in recorded:
-                continue
-            process = recorded[name]
-            if process.is_gone():
-                report.append(f"{name} (pid {process.pid}): already exited")
-            elif not process.matches():
-                report.append(
-                    f"{name} (pid {process.pid}): skipped, the pid now belongs to "
-                    "a process this stack did not start"
-                )
-            elif process.terminate():
-                report.append(f"{name} (pid {process.pid}): stopped")
-            else:
-                survivors.append(f"{name} (pid {process.pid})")
-        if survivors:
+            if name in recorded:
+                self._stop_one(name, recorded[name], report, problems)
+        if problems:
             msg = (
-                f"still running after SIGKILL: {', '.join(survivors)}; "
-                f"state kept at {self._state_path}, retry `stop`"
+                f"{'; '.join(problems)}. State kept at {self._state_path}: fix the "
+                "above (kill a survivor by hand, or delete the state file once you "
+                "are sure the stack is gone) and retry `stop`."
             )
             raise StackError(msg)
-        shutil.rmtree(state.root, ignore_errors=True)
+        self._remove(state.root)
         self._state_path.unlink(missing_ok=True)
         return report
+
+    @staticmethod
+    def _stop_one(
+        name: ProcessName,
+        process: StackProcess,
+        report: list[str],
+        problems: list[str],
+    ) -> None:
+        label = f"{name} (pid {process.pid})"
+        identity = process.identity()
+        if identity == "gone" and not process.group_alive():
+            report.append(f"{label}: already exited")
+        elif identity == "reused":
+            problems.append(f"{label} skipped: the pid now belongs to another process")
+        elif identity == "exe-changed":
+            problems.append(f"{label} skipped: its executable changed unexpectedly")
+        elif process.terminate():
+            report.append(f"{label}: stopped")
+        else:
+            problems.append(f"{label} still running after SIGKILL")
+
+    @staticmethod
+    def _remove(root: Path) -> None:
+        left: list[str] = []
+
+        def note(_func: object, path: str, exc: BaseException) -> None:
+            left.append(f"{path} ({exc})")
+
+        shutil.rmtree(root, onexc=note)
+        if left:
+            msg = f"could not remove everything under {root}: {'; '.join(left[:5])}"
+            raise StackError(msg)

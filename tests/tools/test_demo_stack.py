@@ -134,6 +134,32 @@ def test_env_points_every_lux_path_into_the_stack_root(
     assert "WAYLAND_DISPLAY" not in env
 
 
+def test_a_deleted_executable_suffix_does_not_change_identity() -> None:
+    sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        real = StackProcess.of(sleeper.pid).to_json()
+        suffixed = StackProcess.from_json({**real, "exe": f"{real['exe']} (deleted)"})
+        swapped = StackProcess.from_json({**real, "exe": "/bin/other"})
+        assert suffixed.identity() == "same"
+        assert swapped.identity() == "exe-changed"
+    finally:
+        sleeper.kill()
+        sleeper.wait()
+
+
+def test_terminate_kills_the_group_after_its_leader_exited() -> None:
+    code = (
+        "import subprocess, sys; "
+        "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])"
+    )
+    leader = subprocess.Popen([sys.executable, "-c", code], start_new_session=True)
+    leader.wait()
+    group = StackProcess(leader.pid, 0, "")
+    assert group.group_alive()
+    assert group.terminate()
+    assert not group.group_alive()
+
+
 def test_stop_refuses_a_root_outside_tmp_lux_demo(tmp_path: Path) -> None:
     state_path = tmp_path / "state.json"
     StackState(tmp_path / "precious").save(state_path)
@@ -156,15 +182,17 @@ def test_stop_skips_a_pid_that_is_not_the_recorded_process(tmp_path: Path) -> No
         forged = StackProcess.from_json(recorded)
         state_path = tmp_path / "state.json"
         StackState(root, ":9", 1).with_process("hub", forged).save(state_path)
-        report = StackStopper(state_path).stop()
-        assert any("skipped" in line for line in report)
+        with pytest.raises(StackError, match="skipped"):
+            StackStopper(state_path).stop()
         assert stranger.poll() is None
+        assert state_path.exists()
     finally:
         stranger.kill()
         stranger.wait()
         shutil.rmtree(root, ignore_errors=True)
 
 
+@pytest.mark.integration
 def test_a_child_that_exits_early_leaves_nothing_running_and_keeps_logs(
     x_tools: None, tmp_path: Path
 ) -> None:
@@ -226,7 +254,7 @@ def test_escape_on_a_modal_reaches_the_hub(
     elements.write_text(json.dumps(MODAL))
     driver = StackDriver(state)
     driver.show("demo-modal", elements)
-    driver.key("Escape")
+    driver.key("Escape", expect_event=True)
     events = json.loads(driver.events(10))["events"]
     assert [(e["element_id"], e["event_kind"]) for e in events] == [
         ("m", "modal_closed")
