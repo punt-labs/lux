@@ -1,0 +1,267 @@
+"""StackLauncher — start Xvfb, the Hub and the Display; clean up on any failure."""
+
+from __future__ import annotations
+
+import os
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
+from pathlib import Path
+from types import FrameType
+from typing import Self, final
+
+from tools.demo_stack.driver import StackDriver
+from tools.demo_stack.errors import StackError
+from tools.demo_stack.process import GRACE_SECONDS, StackProcess
+from tools.demo_stack.state import ROOT_PARENT, ROOT_PREFIX, ProcessName, StackState
+
+SCREEN = "1280x800x24"
+START_TIMEOUT = 40.0
+LOG_TAIL_LINES = 20
+
+
+@final
+class StackLauncher:
+    """Bring a stack up, recording each child as it spawns.
+
+    The state file is rewritten after every spawn, so a launcher killed midway
+    leaves a file ``stop`` can clean from. On any failure the children are
+    killed and the state file removed, but the private directory stays: its
+    logs are what the error message points at.
+    """
+
+    _state_path: Path
+    _bin_dir: Path
+    # None until start() creates the private directory (the documented contract).
+    _state: StackState | None
+    _children: dict[ProcessName, subprocess.Popen[bytes]]
+    __slots__ = ("_bin_dir", "_children", "_state", "_state_path")
+
+    def __new__(cls, state_path: Path, bin_dir: Path | None = None) -> Self:
+        self = super().__new__(cls)
+        self._state_path = state_path
+        self._bin_dir = bin_dir or Path(sys.executable).parent
+        self._state = None
+        self._children = {}
+        return self
+
+    @property
+    def state(self) -> StackState:
+        """Return the stack's state; raise if ``start`` has not run."""
+        if self._state is None:
+            msg = "stack not started"
+            raise StackError(msg)
+        return self._state
+
+    @property
+    def children(self) -> tuple[subprocess.Popen[bytes], ...]:
+        """Return every child spawned so far, for callers that reap them."""
+        return tuple(self._children.values())
+
+    def start(self) -> StackState:
+        """Bring the stack up and return its state; clean up if any step fails."""
+        if self._state_path.exists():
+            msg = (
+                f"a demo stack is already recorded at {self._state_path}; "
+                "run `make demo-stack ARGS=stop` first"
+            )
+            raise StackError(msg)
+        # /tmp, not $TMPDIR: short for the AF_UNIX path cap, and its ancestors are
+        # not group-writable, which Lux's home-path guard demands.
+        root = Path(tempfile.mkdtemp(prefix=ROOT_PREFIX, dir=ROOT_PARENT))
+        self._state = StackState(root)
+        with self._interruptible():
+            try:
+                self._launch()
+            except BaseException:
+                self._abort()
+                raise
+        return self.state
+
+    @contextmanager
+    def _interruptible(self) -> Iterator[None]:
+        """Turn SIGTERM and SIGHUP into an exception so ``start`` cleans up."""
+
+        def handler(number: int, _frame: FrameType | None) -> None:
+            msg = f"start interrupted by signal {number}"
+            raise StackError(msg)
+
+        previous = {
+            sig: signal.signal(sig, handler) for sig in (signal.SIGTERM, signal.SIGHUP)
+        }
+        try:
+            yield
+        finally:
+            for sig, old in previous.items():
+                signal.signal(sig, old)
+
+    def _launch(self) -> None:
+        root = self.state.root
+        (root / "home").mkdir(mode=0o700)
+        self.state.run_dir.mkdir(mode=0o700)
+        display = self._start_xvfb()  # records xvfb in state before we extend it
+        self._state = self.state.with_display(display)
+        self._save()
+        self._start_hub()
+        self._start_display()
+        self._await_linked()
+
+    def _save(self) -> None:
+        self.state.save(self._state_path)
+
+    def _spawn(
+        self,
+        name: ProcessName,
+        argv: list[str],
+        env: dict[str, str] | None = None,
+        pass_fds: tuple[int, ...] = (),
+    ) -> None:
+        if shutil.which(argv[0]) is None and not Path(argv[0]).exists():
+            msg = f"{argv[0]} not found; install it (Xvfb: apt-get install xvfb)"
+            raise StackError(msg)
+        with (self.state.root / f"{name}.log").open("wb") as log:
+            proc = subprocess.Popen(
+                argv,
+                env=env,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                stdin=subprocess.DEVNULL,
+                pass_fds=pass_fds,
+                start_new_session=True,
+            )
+        self._children[name] = proc
+        try:
+            recorded = StackProcess.of(proc.pid)
+        except StackError:
+            return  # already exited; the readiness wait reports it with its log
+        self._state = self.state.with_process(name, recorded)
+        self._save()
+
+    def _start_xvfb(self) -> str:
+        read_fd, write_fd = os.pipe()
+        try:
+            try:
+                self._spawn(
+                    "xvfb",
+                    [
+                        "Xvfb",
+                        "-displayfd",
+                        str(write_fd),
+                        "-screen",
+                        "0",
+                        SCREEN,
+                        "-nolisten",
+                        "tcp",
+                    ],
+                    pass_fds=(write_fd,),
+                )
+            finally:
+                os.close(write_fd)
+            number = self._read_display_number(read_fd)
+        finally:
+            os.close(read_fd)
+        return f":{number}"
+
+    def _read_display_number(self, read_fd: int) -> str:
+        """Read the display number Xvfb writes once it is ready, with a timeout."""
+        deadline = time.monotonic() + START_TIMEOUT
+        received = b""
+        while b"\n" not in received:
+            wait = deadline - time.monotonic()
+            if wait <= 0 or not select.select([read_fd], [], [], wait)[0]:
+                raise self._failure(
+                    "xvfb", f"reported no display in {START_TIMEOUT:.0f}s"
+                )
+            chunk = os.read(read_fd, 64)
+            if not chunk:
+                raise self._failure("xvfb", "exited before reporting a display")
+            received += chunk
+        number = received.split()[0].decode()
+        if not number.isdigit():
+            raise self._failure(
+                "xvfb", f"reported {number!r} instead of a display number"
+            )
+        return number
+
+    def _start_hub(self) -> None:
+        # Port 0 asks the OS for a free port; the Hub records the real one.
+        hub = str(self._bin_dir / "luxd-hub")
+        self._spawn("hub", [hub, "--port", "0"], self.state.env())
+        port_file = self.state.home / ".punt-labs" / "lux" / "hub.port"
+        deadline = time.monotonic() + START_TIMEOUT
+        while time.monotonic() < deadline:
+            self._require_alive("hub")
+            if port_file.is_file() and port_file.read_text().strip().isdigit():
+                self._state = self.state.with_hub_port(int(port_file.read_text()))
+                self._save()
+                return
+            time.sleep(0.1)
+        raise self._failure("hub", f"wrote no port file in {START_TIMEOUT:.0f}s")
+
+    def _start_display(self) -> None:
+        display = str(self._bin_dir / "luxd-display")
+        argv = [display, "--socket", str(self.state.socket)]
+        self._spawn("display", argv, self.state.env())
+        deadline = time.monotonic() + START_TIMEOUT
+        while time.monotonic() < deadline:
+            self._require_alive("display")
+            if self.state.socket.is_socket():
+                return
+            time.sleep(0.1)
+        raise self._failure("display", f"opened no socket in {START_TIMEOUT:.0f}s")
+
+    def _await_linked(self) -> None:
+        """Wait until the Hub reports the Display linked, not merely listening."""
+        driver = StackDriver(self.state, self._bin_dir)
+        deadline = time.monotonic() + START_TIMEOUT
+        while time.monotonic() < deadline:
+            self._require_alive("display")
+            if driver.is_display_linked():
+                return
+            time.sleep(0.25)
+        raise self._failure("hub", f"never linked the Display in {START_TIMEOUT:.0f}s")
+
+    def _require_alive(self, name: ProcessName) -> None:
+        if self._children[name].poll() is not None:
+            raise self._failure(name, "exited early")
+
+    def _failure(self, name: ProcessName, what: str) -> StackError:
+        """Build the error for a failed child, with the tail of its log."""
+        log = self.state.root / f"{name}.log"
+        try:
+            lines = log.read_text(errors="replace").splitlines()[-LOG_TAIL_LINES:]
+        except OSError:
+            lines = []
+        tail = "\n".join(lines) or "(log is empty)"
+        msg = (
+            f"{name} {what}; logs kept in {self.state.root}\n"
+            f"--- last lines of {name}.log ---\n{tail}"
+        )
+        return StackError(msg)
+
+    def _abort(self) -> None:
+        """Kill every child this launcher spawned and drop the state file."""
+        for proc in reversed(self.children):
+            self._kill(proc)
+        self._state_path.unlink(missing_ok=True)
+
+    @staticmethod
+    def _kill(proc: subprocess.Popen[bytes]) -> None:
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            if proc.poll() is not None:
+                break
+            try:
+                os.killpg(proc.pid, sig)
+                proc.wait(timeout=GRACE_SECONDS)
+            except ProcessLookupError:
+                break
+            except subprocess.TimeoutExpired:
+                continue
+        with suppress(subprocess.TimeoutExpired):
+            proc.wait(timeout=GRACE_SECONDS)  # reap; a survivor is the OS's problem

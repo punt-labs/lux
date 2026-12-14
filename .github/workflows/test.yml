@@ -49,6 +49,10 @@ jobs:
         with:
           python-version: "3.13"
       - run: uv sync --locked --extra display
+      # tests/tools/test_demo_stack.py drives a real Hub and Display on a virtual
+      # X screen; with CI set, a missing tool fails the test instead of skipping it.
+      - name: Install the demo stack's X tools
+        run: sudo apt-get install -y xvfb xdotool imagemagick
       - name: Integration + e2e tests (pytest -m integration, includes tests/e2e/)
         run: make test-integration
 

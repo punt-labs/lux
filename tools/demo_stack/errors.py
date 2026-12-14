@@ -1,0 +1,10 @@
+"""The one failure type every demo-stack operation raises."""
+
+from __future__ import annotations
+
+
+class StackError(RuntimeError):
+    """The stack could not start, was not running, or an operation failed.
+
+    The message says what failed and how to fix it.
+    """

@@ -4,9 +4,10 @@ The demo stack is a complete Lux Hub and Display on a virtual X screen
 (Xvfb). An agent drives clicks in it without touching the operator's desktop,
 Hub (port 8430), Display socket or `~/.punt-labs/lux`.
 
-Use it at the demo gate for any change that `make demo-class` reports as
-`interactive` or `rendering` (see [WORKFLOW.md](./WORKFLOW.md)). It replaces
-driving the operator's window. The operator still judges interaction feel.
+It adds a way for the leader to drive clicks and keys at the demo gate (see
+[WORKFLOW.md](./WORKFLOW.md)) without the operator's desktop. The gate itself is
+unchanged: `make restart`, the introspection tools and the screenshot read-back
+still apply, and the operator still judges interaction feel.
 
 ## Isolation
 
@@ -22,18 +23,33 @@ touches systemd, launchd or any running Lux service.
 Run from the worktree. `make demo-stack` with no `ARGS` is `start`.
 
 ```bash
-make demo-stack                                     # start; prints addresses and pids
+make demo-stack                                     # start (the default); prints addresses and pids
 make demo-stack ARGS="show scene-id elements.json"  # elements.json is a RenderRequest body
 make demo-stack ARGS="inspect scene-id --geometry"  # Hub tree plus painted rects
 make demo-stack ARGS="click-element scene-id btn"   # click an element's painted center
 make demo-stack ARGS="click 600 426"                # window coordinates
-make demo-stack ARGS="key Return"                   # xdotool keysym
+make demo-stack ARGS="click-element scene-id btn --expect-event"  # fail if no Hub event
+make demo-stack ARGS="key Escape"                   # focus the window, press via XTEST
 make demo-stack ARGS="events"                       # recent interaction events (JSON)
 make demo-stack ARGS="scenes"                       # live scenes (JSON)
 make demo-stack ARGS="screenshot .tmp/shot.png"     # whole Xvfb screen as PNG
 make demo-stack ARGS="status"                       # addresses again
 make demo-stack ARGS="stop"                         # kill everything, remove the directory
 ```
+
+Every click and key prints the window it hit. They fail if the Display has more
+or fewer than one visible window. `--expect-event` fails if the Hub receives no
+new event within three seconds.
+
+`start` returns only once the Hub reports the Display linked. If any child fails
+to start, the others are killed, but the private directory stays so its `*.log`
+files can be read; the error shows the last lines of the failing log. `stop`
+signals only processes whose start time and executable match what `start`
+recorded, and removes only a `/tmp/lux-demo-*` directory. If a process survives
+SIGKILL, `stop` fails and keeps the state file.
+
+The tool needs `Xvfb`, `xdotool` and ImageMagick's `import`
+(`apt-get install xvfb xdotool imagemagick`).
 
 State is in `.tmp/demo-stack.json` (override with `--state`). One stack per
 worktree at a time. Coordinates are in the Display window's own space, the same

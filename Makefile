@@ -118,9 +118,10 @@ demo-class: ## Classify this branch's committed changes for the demo gate (inter
 .PHONY: demo-class
 
 # Isolated stack on a virtual X screen; never touches the operator's Hub or Display.
-# Agent operations: make demo-stack ARGS="show scene-id elements.json" (see docs/demo-stack.md)
-demo-stack: ## Start an isolated Hub+Display on Xvfb (ARGS="stop|status|show|inspect|events|screenshot|click|key ...")
-	uv run --extra display python -m tools.demo_stack $(if $(ARGS),$(ARGS),start)
+# No ARGS starts it. Subcommands: stop status show inspect scenes events screenshot
+# click click-element key (see docs/demo-stack.md).
+demo-stack: ## Start an isolated Hub+Display on Xvfb; ARGS="<subcommand> ..." for show/inspect/scenes/events/screenshot/click/click-element/key/stop
+	uv run --extra display python -m tools.demo_stack $(ARGS)
 
 .PHONY: demo-stack
 
