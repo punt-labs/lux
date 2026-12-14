@@ -8,17 +8,20 @@ import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
-from typing import final
+from typing import Self, final
 
 import pytest
 
+from tests.pty import restart_rig
 from tests.pty.restart_rig import (
     ChildProcess,
     ProcessFamily,
     ProcessGuard,
+    ReapReport,
     Sandbox,
     UnsafeKillError,
     _is_alive,
+    reap_all,
     wait_until,
 )
 
@@ -235,4 +238,163 @@ def test_the_quiet_shell_runs_a_bare_sh_that_reads_no_startup_file(
         check=False,
     )
 
-    assert result.stdout.split() == ["sh"], result
+    assert result.stdout.split() == ["/bin/sh"], result
+
+
+@final
+class _Refusing:
+    """A guard that refuses one pid and kills every other process."""
+
+    _refused: int
+    _real: ProcessGuard
+
+    def __new__(cls, refused: int) -> Self:
+        self = super().__new__(cls)
+        self._refused = refused
+        self._real = ProcessGuard()
+        return self
+
+    def kill_process(self, pid: int) -> None:
+        if pid == self._refused:
+            raise UnsafeKillError(f"refused {pid}")
+        self._real.kill_process(pid)
+
+    def kill_group(self, pgid: int) -> None:
+        self._real.kill_group(pgid)
+
+
+def test_a_refused_target_does_not_spare_the_ones_after_it(sandbox: Sandbox) -> None:
+    idle = ChildProcess(
+        "idle",
+        [sys.executable, "-c", "import time; time.sleep(300)"],
+        {},
+        sandbox.log_for("idle"),
+    )
+    spared = subprocess.Popen(["/bin/sleep", "300"])
+    victim = subprocess.Popen(["/bin/sleep", "300"])
+    try:
+        family = ProcessFamily(idle, _Refusing(spared.pid))
+
+        with pytest.raises(UnsafeKillError):
+            family.reap(extra=[spared.pid, victim.pid])
+
+        assert victim.wait(timeout=10) is not None, "the target after the refusal"
+        assert spared.poll() is None, "the refused target must be left alone"
+    finally:
+        spared.kill()
+        spared.wait()
+        victim.kill()
+        victim.wait()
+
+
+def test_an_unreadable_process_table_reports_what_it_could_not_kill(
+    sandbox: Sandbox, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    parent, shell = _parent_and_shell(sandbox)
+    family = ProcessFamily(parent, ProcessGuard())
+    family.note()
+
+    def _unreadable() -> list[object]:
+        raise OSError("ps unavailable")
+
+    monkeypatch.setattr(restart_rig, "_process_table", _unreadable)
+    try:
+        survivors = family.reap()
+        assert survivors == (shell,)
+    finally:
+        monkeypatch.undo()
+        ProcessFamily(parent, ProcessGuard()).reap(extra=[shell])
+
+
+def test_a_failed_ps_does_not_make_a_running_process_dead(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def _failing_ps(
+        *args: object, **kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(args=[], returncode=1, stdout="")
+
+    monkeypatch.setattr("subprocess.run", _failing_ps)
+
+    assert _is_alive(os.getpid())
+
+
+def test_an_unrunnable_ps_does_not_make_a_running_process_dead(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def _missing_ps(
+        *args: object, **kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        raise FileNotFoundError("/bin/ps")
+
+    monkeypatch.setattr("subprocess.run", _missing_ps)
+
+    assert _is_alive(os.getpid())
+
+
+@final
+class _Owner:
+    """An owner whose ``reap`` returns survivors or raises."""
+
+    _outcome: tuple[int, ...] | Exception
+
+    def __new__(cls, outcome: tuple[int, ...] | Exception) -> Self:
+        self = super().__new__(cls)
+        self._outcome = outcome
+        return self
+
+    def reap(self) -> tuple[int, ...]:
+        if isinstance(self._outcome, Exception):
+            raise self._outcome
+        return self._outcome
+
+
+def test_a_failing_reap_does_not_skip_the_owners_after_it() -> None:
+    refusal = UnsafeKillError("refused")
+
+    report = reap_all([_Owner((1,)), _Owner(refusal), _Owner((7,))])
+
+    assert report == ReapReport(survivors=(1, 7), errors=(refusal,))
+
+
+def test_the_guard_survives_a_parent_that_is_gone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def _gone(pid: int) -> int:
+        raise ProcessLookupError(pid)
+
+    monkeypatch.setattr("os.getpgid", _gone)
+
+    guard = ProcessGuard()
+
+    with pytest.raises(UnsafeKillError):
+        guard.kill_group(os.getpgrp())
+
+
+def test_the_quiet_shell_has_a_short_shebang(sandbox: Sandbox) -> None:
+    first_line = sandbox.quiet_shell().read_text().splitlines()[0]
+
+    assert first_line == "#!/bin/sh"
+
+
+def test_a_root_that_has_exited_is_not_read_again_at_reap(
+    sandbox: Sandbox, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    idle = ChildProcess(
+        "idle",
+        [sys.executable, "-c", "import time; time.sleep(300)"],
+        {},
+        sandbox.log_for("idle"),
+    )
+    family = ProcessFamily(idle, ProcessGuard())
+    idle.kill()
+    reads: list[int] = []
+
+    def _note(_family: ProcessFamily) -> None:
+        reads.append(idle.pid)
+
+    monkeypatch.setattr(ProcessFamily, "note", _note)
+
+    family.reap()
+
+    assert reads == [], "reap re-read the children of a root that had exited"

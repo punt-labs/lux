@@ -190,11 +190,24 @@ class ProcessChild:
         """
         if self._process.returncode is not None:
             return
+        self._signal_group()
+
+    def _signal_group(self) -> None:
+        """SIGKILL the child's group; a group with nothing left to signal is fine.
+
+        The leader may have exited between the caller's check and the signal
+        (``ProcessLookupError``). macOS also refuses to signal a group whose only
+        member is an unreaped zombie (``PermissionError``) where Linux succeeds.
+        After a refused signal the leader is polled: one that has exited left
+        nothing to signal, and any other refusal is raised.
+        """
         try:
             os.killpg(self._process.pid, signal.SIGKILL)
         except ProcessLookupError:
-            # Exited between the check and the signal: the end we wanted.
             return
+        except PermissionError:
+            if self._process.poll() is None:
+                raise
 
     def output(self, timeout: float) -> ProcessExit:
         """Return what the child wrote and how it exited, once it ends.

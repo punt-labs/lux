@@ -104,17 +104,14 @@
     "public_attr_violations": 0.0
   },
   "packages/punt-lux-client/src/punt_lux/applets/process_child.py": {
-    "avg_complexity": 2.0,
-    "avg_params": 0.4,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 2.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 0.38,
     "max_complexity": 4.0,
-    "method_ratio": 1.0,
-    "module_size": 131.0,
-    "public_attr_violations": 0.0
+    "avg_complexity": 2.06,
+    "module_size": 136.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "packages/punt-lux-client/src/punt_lux/applets/process_exit.py": {
     "avg_complexity": 1.17,

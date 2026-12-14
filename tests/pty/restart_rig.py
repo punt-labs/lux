@@ -66,13 +66,27 @@ def _is_alive(pid: int) -> bool:
         return False
     except PermissionError:
         pass
-    state = subprocess.run(
-        ["/bin/ps", "-o", "stat=", "-p", str(pid)],
-        capture_output=True,
-        text=True,
-        check=False,
-    ).stdout.strip()
-    return bool(state) and not state.startswith("Z")
+    try:
+        state = subprocess.run(
+            ["/bin/ps", "-o", "stat=", "-p", str(pid)],
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return True  # only a zombie or a missing process is dead
+    if state.startswith("Z"):
+        return False
+    if not state:
+        # ps listed nothing: the process ended between the two calls, or ps
+        # failed. Only the kernel's answer says which.
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            pass
+    return True
 
 
 class _Process(NamedTuple):
@@ -127,8 +141,12 @@ class ProcessGuard:
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         parent = os.getppid()
+        groups = {0, 1, os.getpgrp()}
+        # A parent that is gone has no group to protect.
+        with contextlib.suppress(ProcessLookupError):
+            groups.add(os.getpgid(parent))
         self._pids = frozenset({0, 1, os.getpid(), parent})
-        self._groups = frozenset({0, 1, os.getpgrp(), os.getpgid(parent)})
+        self._groups = frozenset(groups)
         return self
 
     def kill_process(self, pid: int) -> None:
@@ -204,13 +222,10 @@ class Sandbox:
         """
         path = self._root / "quiet-shell"
         if not path.exists():
-            path.write_text(
-                f"#!{sys.executable}\n"
-                "import os, sys\n"
-                # ``-s`` makes the shell read commands from the terminal; its own
-                # path stays in the command line so the rig can find the process.
-                'os.execv("/bin/sh", ["sh", "-s", sys.argv[0]])\n'
-            )
+            # ``-s`` makes the shell read commands from the terminal; the script's
+            # own path stays in the command line so the rig can find the process.
+            # The interpreter is /bin/sh, so the shebang is short on every kernel.
+            path.write_text('#!/bin/sh\nexec /bin/sh -s "$0"\n')
             path.chmod(0o700)
         return path
 
@@ -401,26 +416,39 @@ class ProcessFamily:
         """
         refusal: UnsafeKillError | None = None
         try:
-            self.note()
-            table = {row.pid: row for row in _process_table()}
+            # An exited root's pid may belong to someone else by now; its
+            # children are only read while it is the root.
+            if not self._root.has_exited():
+                self.note()
+            table: dict[int, _Process] | None = {
+                row.pid: row for row in _process_table()
+            }
         except (OSError, subprocess.SubprocessError):
-            table = {}
+            table = None
+        # With no process table nothing seen can be confirmed to be itself, so
+        # none is signalled; the ones still running are reported, never dropped.
         ours = {
             pid: seen
             for pid, seen in self._seen.items()
-            if self._is_same(table.get(pid), seen)
+            if table is not None and self._is_same(table.get(pid), seen)
         }
+        unverified = set(self._seen) if table is None else set()
         targets = {*ours, *extra, self._root.pid}
         for pid in extra:
-            refusal = refusal or self._kill(self._guard.kill_process, pid)
+            attempt = self._kill(self._guard.kill_process, pid)
+            refusal = refusal or attempt
         self._root.kill()
         for pid, seen in ours.items():
-            refusal = refusal or self._kill(self._guard.kill_group, seen.pgid)
-            refusal = refusal or self._kill(self._guard.kill_process, pid)
+            for kill, target in (
+                (self._guard.kill_group, seen.pgid),
+                (self._guard.kill_process, pid),
+            ):
+                attempt = self._kill(kill, target)
+                refusal = refusal or attempt
         wait_until(lambda: not any(map(_is_alive, targets)), 10.0)
         if refusal is not None:
             raise refusal
-        return tuple(sorted(pid for pid in targets if _is_alive(pid)))
+        return tuple(sorted(pid for pid in targets | unverified if _is_alive(pid)))
 
     @staticmethod
     def _is_same(now: _Process | None, seen: _Process) -> bool:
@@ -624,6 +652,37 @@ class DaemonProcess:
         except (OSError, subprocess.SubprocessError):
             helpers = ()
         return self._family.reap(helpers)
+
+
+class Reapable(Protocol):
+    """A process owner that can kill everything it started."""
+
+    def reap(self) -> tuple[int, ...]:
+        """Kill the owner's processes and return the pids that would not die."""
+        ...
+
+
+class ReapReport(NamedTuple):
+    """What reaping several owners left behind and what went wrong doing it."""
+
+    survivors: tuple[int, ...]
+    errors: tuple[Exception, ...]
+
+
+def reap_all(owners: Iterable[Reapable]) -> ReapReport:
+    """Reap every owner, each on its own: one failing never skips the rest.
+
+    A refused kill (``UnsafeKillError``) and a failed process listing are
+    reported; any other exception is a defect and propagates.
+    """
+    survivors: list[int] = []
+    errors: list[Exception] = []
+    for owner in owners:
+        try:
+            survivors.extend(owner.reap())
+        except (AssertionError, OSError, subprocess.SubprocessError) as error:
+            errors.append(error)
+    return ReapReport(tuple(survivors), tuple(errors))
 
 
 @final

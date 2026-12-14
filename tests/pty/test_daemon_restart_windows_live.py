@@ -33,6 +33,7 @@ from tests.pty.restart_rig import (
     HubProcess,
     HubWindows,
     Sandbox,
+    reap_all,
     wait_until,
 )
 
@@ -153,22 +154,20 @@ def _stopped_and_restarted(
         )
         assert fresh not in before
     except BaseException as failure:
-        survivors = _reaped(daemons)
-        if survivors:
+        report = reap_all(daemons)
+        if report.survivors:
             failure.add_note(
-                f"processes of the test's daemons outlived it: {survivors}"
+                f"processes of the test's daemons outlived it: {report.survivors}"
             )
+        for error in report.errors:
+            failure.add_note(f"reaping a daemon failed: {error!r}")
         raise
-    survivors = _reaped(daemons)
-    assert not survivors, f"processes of the test's daemons outlived it: {survivors}"
-
-
-def _reaped(daemons: list[DaemonProcess]) -> list[int]:
-    """Kill every daemon's processes and return the pids that would not die."""
-    survivors: list[int] = []
-    for daemon in daemons:
-        survivors.extend(daemon.reap())
-    return survivors
+    report = reap_all(daemons)
+    if report.errors:
+        raise report.errors[0]
+    assert not report.survivors, (
+        f"processes of the test's daemons outlived it: {report.survivors}"
+    )
 
 
 @pytest.mark.parametrize("identity", ["same", "different"])

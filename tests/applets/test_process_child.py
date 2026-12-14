@@ -425,6 +425,50 @@ def test_a_cancel_that_loses_the_race_with_the_timeout_still_reads_as_cancelled(
         child.output(0.2)
 
 
+def _is_zombie(pid: int) -> bool:
+    state = subprocess.run(
+        ["/bin/ps", "-o", "stat=", "-p", str(pid)],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.strip()
+    return state.startswith("Z")
+
+
+def test_ending_a_child_twice_leaves_no_error_once_it_is_a_zombie() -> None:
+    child = ProcessChild(_SLEEP, ProcessLeash())
+    try:
+        child.end()
+        gone = threading.Event()
+        deadline = 0
+        while not _is_zombie(child.pid) and deadline < 200:
+            gone.wait(0.05)
+            deadline += 1
+        assert _is_zombie(child.pid), "the ended child never became a zombie"
+
+        child.end()  # signalling a group of one unreaped zombie is not an error
+    finally:
+        child.output(10)  # reaps the zombie
+
+
+def test_a_permission_error_while_the_child_runs_propagates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    child = ProcessChild(_SLEEP, ProcessLeash())
+
+    def _denied(pgid: int, sig: int) -> None:
+        raise PermissionError(pgid)
+
+    try:
+        monkeypatch.setattr(os, "killpg", _denied)
+        with pytest.raises(PermissionError):
+            child.end()
+    finally:
+        monkeypatch.undo()
+        child.end()
+        child.output(10)  # reaps the child
+
+
 def test_a_reap_that_gives_up_closes_the_pipes(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
