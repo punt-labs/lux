@@ -16,6 +16,8 @@ from fastapi.testclient import TestClient
 
 from punt_lux.hub.callback_hold import CallbackRouter
 from punt_lux.hub.callback_menu import CallbackMenuReplica
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_store_factory import HubStoreFactory
@@ -152,7 +154,11 @@ def make_facade(
     connection.
     """
     inbox = ForbiddenInbox()
-    built = factory if factory is not None else HubStoreFactory()
+    built = (
+        factory
+        if factory is not None
+        else HubStoreFactory(GraceSetting(GracePeriod.default()))
+    )
     clients = built.clients
     return Operations.for_store(
         built.display,
@@ -190,7 +196,11 @@ def make_client(
     """
     port = display_port if display_port is not None else ForbiddenPort()
     app = FastAPI()
-    built = factory if factory is not None else HubStoreFactory()
+    built = (
+        factory
+        if factory is not None
+        else HubStoreFactory(GraceSetting(GracePeriod.default()))
+    )
     router = CallbackRouter(built.clients)
     if listening:
         built.lifecycle.attach(

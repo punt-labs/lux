@@ -56,7 +56,7 @@
     "avg_lcom": 0.0
   },
   "packages/punt-lux-client/src/punt_lux/applets/process_child.py": {
-    "efferent_coupling": 1.0,
+    "efferent_coupling": 2.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
     "max_lcom": 0.524,
@@ -5386,8 +5386,8 @@
     "efferent_coupling": 3.0,
     "public_names": 3.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.379,
-    "avg_lcom": 0.379
+    "max_lcom": 0.341,
+    "avg_lcom": 0.341
   },
   "src/punt_lux/hub/element_invocation_resolver.py": {
     "efferent_coupling": 4.0,
@@ -5460,7 +5460,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/hub/frame_lifecycle.py": {
-    "efferent_coupling": 7.0,
+    "efferent_coupling": 8.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
     "max_lcom": 0.323,
@@ -5481,6 +5481,20 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/hub/generation_ref.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "src/punt_lux/hub/grace_period.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "src/punt_lux/hub/grace_setting.py": {
     "efferent_coupling": 0.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
@@ -5565,8 +5579,8 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/hub/hub_store_factory.py": {
-    "efferent_coupling": 7.0,
-    "public_names": 4.0,
+    "efferent_coupling": 9.0,
+    "public_names": 5.0,
     "circular_imports": 0.0,
     "max_lcom": 0.5,
     "avg_lcom": 0.5
@@ -5591,6 +5605,13 @@
     "circular_imports": 0.0,
     "max_lcom": 0.0,
     "avg_lcom": 0.0
+  },
+  "src/punt_lux/hub/indexed_scene_contents.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.2,
+    "avg_lcom": 0.2
   },
   "src/punt_lux/hub/interaction_handlers.py": {
     "efferent_coupling": 1.0,
@@ -5817,8 +5838,8 @@
     "avg_lcom": 0.333
   },
   "src/punt_lux/hub/owned_frame_grace.py": {
-    "efferent_coupling": 1.0,
-    "public_names": 2.0,
+    "efferent_coupling": 2.0,
+    "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
     "avg_lcom": 0.0
@@ -5862,8 +5883,8 @@
     "efferent_coupling": 2.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.417,
-    "avg_lcom": 0.417
+    "max_lcom": 0.345,
+    "avg_lcom": 0.345
   },
   "src/punt_lux/hub/ownership_error.py": {
     "efferent_coupling": 1.0,
@@ -5991,6 +6012,13 @@
     "max_lcom": 0.0,
     "avg_lcom": 0.0
   },
+  "src/punt_lux/hub/released_elements.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
   "src/punt_lux/hub/replicator.py": {
     "efferent_coupling": 7.0,
     "public_names": 2.0,
@@ -6056,6 +6084,13 @@
   },
   "src/punt_lux/hub/root_removal_router.py": {
     "efferent_coupling": 2.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "src/punt_lux/hub/scene_contents.py": {
+    "efferent_coupling": 0.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -6165,6 +6200,13 @@
     "circular_imports": 0.0,
     "max_lcom": 0.286,
     "avg_lcom": 0.286
+  },
+  "src/punt_lux/hub/start_settings.py": {
+    "efferent_coupling": 2.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_lux/hub/store_lock.py": {
     "efferent_coupling": 2.0,

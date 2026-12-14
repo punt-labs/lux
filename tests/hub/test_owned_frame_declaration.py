@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 from typing import Self
 
-from punt_lux.hub.owned_frame_grace import OWNED_GRACE_SECONDS
+from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
@@ -33,7 +33,7 @@ class _Provider(Leg):
 
 
 def test_owned_show_without_listen_leg_is_refused_push_required() -> None:
-    rig = Rig()
+    rig = Rig(GracePeriod.default())
 
     shown = rig.show(_A, "s1")
 
@@ -43,7 +43,7 @@ def test_owned_show_without_listen_leg_is_refused_push_required() -> None:
 
 
 def test_owned_show_with_listen_leg_is_accepted() -> None:
-    rig = Rig()
+    rig = Rig(GracePeriod.default())
     rig.connect(_A)
 
     shown = rig.show(_A, "s1")
@@ -53,7 +53,7 @@ def test_owned_show_with_listen_leg_is_accepted() -> None:
 
 
 def test_a_detached_show_needs_no_listen_leg() -> None:
-    rig = Rig()
+    rig = Rig(GracePeriod.default())
 
     shown = rig.show(_A, "s1", lifetime="detached")
 
@@ -61,7 +61,7 @@ def test_a_detached_show_needs_no_listen_leg() -> None:
 
 
 def test_owned_frame_has_exactly_one_owner() -> None:
-    rig = Rig()
+    rig = Rig(GracePeriod.default())
     rig.connect(_A)
     rig.connect(_B)
     rig.show(_A, "s1")
@@ -81,7 +81,7 @@ def test_owned_frame_has_exactly_one_owner() -> None:
 
 
 def test_second_show_from_other_connection_gets_its_own_frame() -> None:
-    rig = Rig()
+    rig = Rig(GracePeriod.default())
     rig.connect(_A)
     rig.connect(_B)
     rig.show(_A, "s1", lifetime="owned")
@@ -94,7 +94,7 @@ def test_second_show_from_other_connection_gets_its_own_frame() -> None:
 
 
 def test_second_show_with_other_lifetime_is_rejected_naming_both_values() -> None:
-    rig = Rig()
+    rig = Rig(GracePeriod.default())
     rig.connect(_A)
     rig.show(_A, "s1", lifetime="owned")
 
@@ -107,7 +107,7 @@ def test_second_show_with_other_lifetime_is_rejected_naming_both_values() -> Non
 
 
 def test_refused_owned_show_releases_the_store_lock() -> None:
-    rig = Rig()
+    rig = Rig(GracePeriod.default())
     rig.show(_A, "s1")
     taken = threading.Event()
 
@@ -124,7 +124,7 @@ def test_refused_owned_show_releases_the_store_lock() -> None:
 
 def _race_show_against_detach(owner: ConnectionId) -> Rig:
     """Run an owned show and the owner's detach at once; return the settled store."""
-    rig = Rig()
+    rig = Rig(GracePeriod.default())
     leg = rig.connect(owner)
     go = threading.Barrier(2)
 
@@ -150,7 +150,7 @@ def test_detach_cannot_fall_between_leg_check_and_frame_write() -> None:
         owner = ConnectionId(f"owner-{attempt}")
         rig = _race_show_against_detach(owner)
 
-        rig.clock.now = OWNED_GRACE_SECONDS
+        rig.clock.now = GracePeriod.default().seconds
         rig.sweep()
 
         assert not rig.holds_content(owner, "s1"), (
@@ -159,7 +159,7 @@ def test_detach_cannot_fall_between_leg_check_and_frame_write() -> None:
 
 
 def test_detach_drops_request_in_flight_as_provider_lost() -> None:
-    rig = Rig()
+    rig = Rig(GracePeriod.default())
     leg = _Provider()
     rig.factory.lifecycle.attach(_A, rig.identity("term"), leg, UNOBSERVED)
 

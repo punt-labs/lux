@@ -18,6 +18,8 @@ from punt_lux.hub.callback_menu import CallbackMenuReplica
 from punt_lux.hub.client_lifecycle import ClientLifecycle
 from punt_lux.hub.departure_cascade import DepartureCascade
 from punt_lux.hub.departure_sinks import DepartureSink
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.inbox import ensure_writer, inbox_depth_for, next_event
@@ -71,7 +73,7 @@ class _MarkerSpy:
 def _rig(
     clock: Callable[[], float] = time.monotonic,
 ) -> tuple[Operations, HubStoreFactory, _MarkerSpy]:
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients

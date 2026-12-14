@@ -17,6 +17,8 @@ from __future__ import annotations
 import pytest
 
 from punt_lux.hub.element_index import ElementIndex
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_display import HubDisplay, UnknownElementError
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.kernel.connection_id import ConnectionId
@@ -86,7 +88,7 @@ def _show(hub: HubDisplay, *roots: SeparatorElement | TextElement) -> None:
 
 def test_multiple_separators_survive_install() -> None:
     """Two separators around a named element all land as ordered roots."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub = factory.display
     sep_top = SeparatorElement()
     text = TextElement(id="a", content="one")
@@ -104,7 +106,7 @@ def test_both_separators_survive_a_re_push() -> None:
     ``scene_roots`` is what the interaction re-push resends; reading it twice
     must return both separators, not a single merged one.
     """
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub = factory.display
     sep_top = SeparatorElement()
     sep_bottom = SeparatorElement()
@@ -125,7 +127,7 @@ def test_re_show_does_not_accumulate_separators() -> None:
     re-show's owned-root cleanup clears the prior separators before installing
     the new ones — the root count stays flat across repeated shows.
     """
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub = factory.display
 
     _show(hub, SeparatorElement(), TextElement(id="a", content="1"), SeparatorElement())
@@ -139,7 +141,7 @@ def test_re_show_does_not_accumulate_separators() -> None:
 
 def test_named_lookup_and_removal_unaffected_by_anonymous_repeats() -> None:
     """Removing the named element leaves both separators intact."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub = factory.display
     sep_top = SeparatorElement()
     sep_bottom = SeparatorElement()

@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 
     from punt_lux.kernel.hub_paths import HubPaths
 
+
 logger = logging.getLogger(__name__)
 
 

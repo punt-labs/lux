@@ -7,6 +7,8 @@ from copy import deepcopy
 from typing import TYPE_CHECKING
 
 from punt_lux.hub import field_realization
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_factory import hub_element_factory
@@ -93,7 +95,7 @@ def _seed_header(store: HubDisplay, *, is_open: bool = False) -> None:
 
 
 def test_render_installs_scene_and_marks_dirty() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     request = RenderRequest.parse(
@@ -110,7 +112,7 @@ def test_render_without_a_frame_synthesizes_one_at_the_scene_id() -> None:
     # THE RULE at the operations path: a frameless request installs a scene whose
     # recorded presentation frames it by its own id — no scene reaches the store
     # unframed. All three surfaces (MCP show, REST PUT, CLI) inherit this here.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     request = RenderRequest.parse(
@@ -129,7 +131,7 @@ def test_synthesized_frame_is_a_lifecycle_citizen_the_sweep_retires_it() -> None
     # Asserted against the sweep because that is the only Hub-side teardown left
     # -- a user closing a frame on the Display no longer reaches the Hub (DES-088).
     now = [1000.0]
-    factory = HubStoreFactory(clock=lambda: now[0])
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=lambda: now[0])
     store = factory.display
     recorder = _Recorder()
     request = RenderRequest.parse(
@@ -159,13 +161,15 @@ def test_a_frameless_request_arms_no_ttl_the_synthesized_frame_is_permanent() ->
 def test_render_passes_an_op_error_straight_through() -> None:
     recorder = _Recorder()
     error = OpError(code="invalid_request", reason="bad layout")
-    result = _ops(HubStoreFactory().display, recorder).render(error, scope=_LOCAL)
+    result = _ops(
+        HubStoreFactory(GraceSetting(GracePeriod.default())).display, recorder
+    ).render(error, scope=_LOCAL)
     assert result is error
     assert recorder.dirtied == []
 
 
 def test_render_rejects_a_duplicate_id_and_installs_nothing() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     recorder = _Recorder()
     request = RenderRequest.parse(
         {
@@ -185,7 +189,7 @@ def test_render_rejects_a_duplicate_id_and_installs_nothing() -> None:
 
 
 def test_render_rejects_an_undecodable_element_without_raising() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     recorder = _Recorder()
     request = RenderRequest.parse(
         {"scene_id": "s1", "elements": [{"kind": "text", "id": "t1"}]}
@@ -200,7 +204,7 @@ def test_render_rejects_a_type_error_wire_shape_without_raising() -> None:
     # A wrong-typed wire shape raises TypeError (not ValueError) in the codec —
     # here a table's ``handlers`` that is not a list. The decode boundary must
     # catch it too, so show() returns a rejection, not a traceback/500.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     recorder = _Recorder()
     request = RenderRequest.parse(
         {
@@ -224,7 +228,7 @@ def test_render_rejects_a_type_error_wire_shape_without_raising() -> None:
 
 
 def test_render_with_a_blank_scene_id_is_rejected_before_composition() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     request = RenderRequest.parse(
@@ -238,7 +242,7 @@ def test_render_with_a_blank_scene_id_is_rejected_before_composition() -> None:
 
 
 def test_render_with_a_separator_in_the_scene_id_is_rejected() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     request = RenderRequest.parse(
@@ -258,7 +262,7 @@ def test_render_rejects_a_legacy_missing_id_without_raising() -> None:
     # A legacy dataclass decoder indexes required fields directly (d["id"]), so a
     # legacy-only wire (a paged group) missing id raises KeyError, not ValueError.
     # The decode boundary must catch it too, or malformed input becomes a 500.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     recorder = _Recorder()
     request = RenderRequest.parse(
         {"scene_id": "s1", "elements": [{"kind": "group", "layout": "paged"}]}
@@ -270,7 +274,7 @@ def test_render_rejects_a_legacy_missing_id_without_raising() -> None:
 
 
 def test_update_sets_a_field_and_marks_dirty() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     _seed_header(store, is_open=False)
@@ -284,7 +288,7 @@ def test_update_sets_a_field_and_marks_dirty() -> None:
 
 
 def test_update_rejects_an_unknown_element_and_leaves_the_store_untouched() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     _seed_header(store)
@@ -309,7 +313,7 @@ def test_update_rejection_from_another_owners_element_names_the_raw_scene_id() -
     # against an element it does not own raises HubOwnershipError, whose
     # __str__ also names the composed store key via repr() — the same
     # translation as UnknownElementError must apply here too.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     _seed_header(store, is_open=False)
@@ -332,7 +336,7 @@ def test_update_rejection_from_another_owners_element_names_the_raw_scene_id() -
 
 
 def test_update_with_a_blank_scene_id_is_rejected_before_composition() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     _seed_header(store, is_open=False)
@@ -347,7 +351,7 @@ def test_update_with_a_blank_scene_id_is_rejected_before_composition() -> None:
 
 
 def test_update_with_a_separator_in_the_scene_id_is_rejected() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     _seed_header(store, is_open=False)
@@ -365,7 +369,7 @@ def test_clear_empties_every_owned_scene_and_marks_each_dirty() -> None:
     # No-arg clear empties all the caller's scenes and marks each one dirty so the
     # replicator blanks each into its own frame — never a whole-display blank, which
     # would empty the Display while the Hub still held other owners' scenes.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     _seed_header(store)
@@ -383,7 +387,7 @@ def test_clear_empties_every_owned_scene_and_marks_each_dirty() -> None:
 def test_scene_scoped_clear_empties_only_the_named_scene() -> None:
     # clear(scene_id="s1") removes only that scene's roots and dirties only it; the
     # caller's other scene stays installed and is never marked for a blank.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     _seed_header(store)
@@ -402,7 +406,7 @@ def test_scene_scoped_clear_empties_only_the_named_scene() -> None:
 def test_scene_scoped_clear_of_an_unknown_scene_is_not_found() -> None:
     # A scene-scoped clear that removes nothing must not lie "cleared": an id no
     # scene holds is not_found — the same verdict inspect_scene returns for it.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     result = _ops(store, recorder).clear(scope=_LOCAL, scene_id="ghost")
@@ -419,7 +423,7 @@ def test_scene_scoped_clear_of_an_unowned_scene_is_rejected() -> None:
     # scenario ClearScene's ownership filter still has to answer: the exact
     # composed key _LOCAL's own clear("theirs") would resolve to already
     # holds roots owned by a different connection.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     store.replace_scene(
@@ -437,7 +441,7 @@ def test_scene_scoped_clear_of_an_unowned_scene_is_rejected() -> None:
 def test_scene_scoped_clear_with_a_blank_scene_id_is_rejected_before_composition() -> (
     None
 ):
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     _seed_header(store)
@@ -449,7 +453,7 @@ def test_scene_scoped_clear_with_a_blank_scene_id_is_rejected_before_composition
 
 
 def test_scene_scoped_clear_with_a_separator_in_the_scene_id_is_rejected() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     _seed_header(store)
@@ -466,7 +470,7 @@ class TestWhoAnInstallRegisters:
     def test_the_callers_own_install_registers_it(self) -> None:
         # A client that only ever shows still appears among the Hub's clients:
         # its show is its contact, and there may never be another kind.
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         clients = factory.clients
         recorder = _Recorder()
         request = RenderRequest.parse(
@@ -483,7 +487,7 @@ class TestWhoAnInstallRegisters:
         # The ghost: the Hub writes a per-client scene for a connection that has
         # gone since the read that named it. Attribution is not contact — the
         # install must leave the registry as the departure left it.
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         lifecycle = factory.lifecycle
         clients = factory.clients
@@ -502,7 +506,7 @@ class TestWhoAnInstallRegisters:
     def test_a_scene_written_for_an_unknown_client_registers_nobody(self) -> None:
         # The same rule where no session ever existed: nothing the Hub writes on a
         # connection's behalf may invent one.
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         clients = factory.clients
         recorder = _Recorder()
@@ -517,7 +521,7 @@ def test_scene_scoped_clear_preserves_a_custom_frame_binding() -> None:
     # A scene shown in a custom frame keeps its presentation through clear: the
     # writer no longer forgets the frame, so the replicator's empty-push blanks the
     # frame the scene was actually shown in, not one guessed from the scene id.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     recorder = _Recorder()
     store.show_scene(
@@ -536,7 +540,7 @@ class TestQuarantinedScenes:
     """A patch-style update against a quarantined scene is refused, not applied."""
 
     def test_update_against_a_quarantined_scene_is_rejected(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         recorder = _Recorder()
         _seed_header(store)
@@ -554,7 +558,7 @@ class TestQuarantinedScenes:
     def test_update_against_a_quarantined_scene_leaves_the_store_untouched(
         self,
     ) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         recorder = _Recorder()
         _seed_header(store, is_open=False)
@@ -577,7 +581,7 @@ class TestQuarantinedScenes:
         # by the caller's own raw local name — the only spelling it ever chose
         # to subscribe under — never the composed store key, which it never
         # sees and could not construct.
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         recorder = _Recorder()
         _seed_header(store)
@@ -610,7 +614,7 @@ class TestQuarantinedScenes:
         # fixed, and it is not gated the way a patch is. Quarantine is
         # recorded against the composed store key — render composes the
         # identical way, so the two agree on which key is quarantined.
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         recorder = _Recorder()
         store.replace_scene(
@@ -640,7 +644,7 @@ class TestQuarantinedScenes:
         # neither roots nor a quarantine record — a scene with nothing to render
         # is not "quarantined-and-empty," it is just gone. Otherwise the caller
         # could not re-show later without first hitting a spurious rejection.
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         recorder = _Recorder()
         _seed_header(store)
@@ -667,7 +671,7 @@ class TestQuarantinedScenes:
 def test_an_unidentified_session_that_only_shows_lists_the_host_it_showed_from() -> (
     None
 ):
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     request = RenderRequest.parse(
         {"scene_id": "s1", "elements": [{"kind": "text", "id": "t1", "content": "Hi"}]}
     )
@@ -681,7 +685,7 @@ def test_an_unidentified_session_that_only_shows_lists_the_host_it_showed_from()
 
 
 def test_a_show_from_an_in_process_caller_records_no_host() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     request = RenderRequest.parse(
         {"scene_id": "s1", "elements": [{"kind": "text", "id": "t1", "content": "Hi"}]}
     )
@@ -705,7 +709,7 @@ class TestAnUpdateCannotNestPastTheCap:
     """The cap on how deep an element nests holds for a patch as it does for show."""
 
     def test_a_patch_that_nests_an_element_past_the_cap_is_rejected_whole(self) -> None:
-        store = HubStoreFactory().display
+        store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
         recorder = _Recorder()
         store.replace_scene(_LOCAL, _scoped("s1"), [TreeElement(id="t")])
         request = UpdateRequest.parse(
@@ -725,7 +729,7 @@ class TestAnUpdateCannotNestPastTheCap:
     def test_a_refused_deep_patch_fires_no_observer(self) -> None:
         # A state the Hub refused must never be published, even briefly: nothing
         # is committed (so nothing is notified) before the projected depth is judged.
-        store = HubStoreFactory().display
+        store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
         tree = TreeElement(id="t")
         heard: list[str] = []
         tree.add_observer(heard.append)
@@ -740,7 +744,7 @@ class TestAnUpdateCannotNestPastTheCap:
         assert heard == []
 
     def test_an_accepted_patch_notifies_its_observer_once(self) -> None:
-        store = HubStoreFactory().display
+        store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
         tree = TreeElement(id="t")
         heard: list[str] = []
         tree.add_observer(heard.append)
@@ -757,7 +761,7 @@ class TestAnUpdateCannotNestPastTheCap:
     ) -> None:
         # The tree alone stays shallow; it is the ancestors above it that carry
         # the whole scene past the cap, so the root is what is measured.
-        store = HubStoreFactory().display
+        store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
         recorder = _Recorder()
         root: GroupElement | None = None
         levels = 1
@@ -780,7 +784,7 @@ class TestAnUpdateCannotNestPastTheCap:
         assert recorder.dirtied == []
 
     def test_two_independent_patches_each_within_the_cap_are_accepted(self) -> None:
-        store = HubStoreFactory().display
+        store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
         recorder = _Recorder()
         store.replace_scene(
             _LOCAL, _scoped("s1"), [TreeElement(id="a"), TreeElement(id="b")]
@@ -800,7 +804,7 @@ class TestAnUpdateCannotNestPastTheCap:
     def test_a_batch_with_one_patch_past_the_cap_changes_and_notifies_nothing(
         self,
     ) -> None:
-        store = HubStoreFactory().display
+        store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
         fine, deep = TreeElement(id="a"), TreeElement(id="b")
         heard: list[str] = []
         fine.add_observer(heard.append)
@@ -820,7 +824,7 @@ class TestAnUpdateCannotNestPastTheCap:
         assert fine.to_dict().get("nodes") in (None, [], ())
 
     def test_a_patch_within_the_cap_is_still_accepted(self) -> None:
-        store = HubStoreFactory().display
+        store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
         recorder = _Recorder()
         store.replace_scene(_LOCAL, _scoped("s1"), [TreeElement(id="t")])
         request = UpdateRequest.parse([{"id": "t", "set": {"nodes": [_nodes(2)]}}])
@@ -854,7 +858,7 @@ class TestAnUpdateProjectsTheSceneOnlyWhenAnElementGotDeeper:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         calls = self._count_projections(monkeypatch)
-        store = HubStoreFactory().display
+        store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
         store.replace_scene(_LOCAL, _scoped("s1"), [TreeElement(id="t")])
         request = UpdateRequest.parse([{"id": "t", "set": {"label": "renamed"}}])
 
@@ -867,7 +871,7 @@ class TestAnUpdateProjectsTheSceneOnlyWhenAnElementGotDeeper:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         calls = self._count_projections(monkeypatch)
-        store = HubStoreFactory().display
+        store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
         store.replace_scene(_LOCAL, _scoped("s1"), [TreeElement(id="t")])
         request = UpdateRequest.parse([{"id": "t", "set": {"nodes": [_nodes(2)]}}])
 
@@ -880,7 +884,7 @@ class TestAnUpdateProjectsTheSceneOnlyWhenAnElementGotDeeper:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         calls = self._count_projections(monkeypatch)
-        store = HubStoreFactory().display
+        store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
         store.replace_scene(_LOCAL, _scoped("s1"), [TreeElement(id="t")])
         request = UpdateRequest.parse([{"id": "t", "set": {"nodes": [_nodes(100)]}}])
 
@@ -901,7 +905,7 @@ class TestAnUpdateProjectsTheSceneOnlyWhenAnElementGotDeeper:
             return real(value)
 
         monkeypatch.setattr(field_realization, "deepcopy", counting)
-        store = HubStoreFactory().display
+        store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
         store.replace_scene(_LOCAL, _scoped("s1"), [TreeElement(id="t")])
         request = UpdateRequest.parse([{"id": "t", "set": {"nodes": [_nodes(2)]}}])
 

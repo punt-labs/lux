@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from typing import Self, final
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.menu_registry import HubMenuRegistry
 from punt_lux.kernel.client_host import UNOBSERVED
@@ -95,7 +97,7 @@ def test_a_lease_lapse_departure_withdraws_the_sessions_menu() -> None:
     bar, leaving a ``menuOwner`` with no ``registered`` session behind it.
     """
     clock = _Clock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     lifecycle = factory.lifecycle
     clients = factory.clients
     registry = HubMenuRegistry(clients)
@@ -127,7 +129,7 @@ def test_a_lease_lapse_departure_marks_the_menu_bar_for_re_push() -> None:
     old registry-only sink left ``menu_marks`` at zero.
     """
     clock = _Clock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     lifecycle = factory.lifecycle
     clients = factory.clients
     registry = HubMenuRegistry(clients)
@@ -150,7 +152,7 @@ def test_a_lease_lapse_departure_marks_the_menu_bar_for_re_push() -> None:
 def test_a_renewing_menu_owner_keeps_its_bar_across_reap_opportunities() -> None:
     """D2 companion: an owner that keeps renewing is never swept, so its bar stands."""
     clock = _Clock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     lifecycle = factory.lifecycle
     clients = factory.clients
     registry = HubMenuRegistry(clients)

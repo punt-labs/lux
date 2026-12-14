@@ -18,6 +18,8 @@ from typing import TYPE_CHECKING
 import pytest
 
 from punt_lux.hub.batch_judge import BatchJudge
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.scene_writer import HubSceneWriter, SceneScope
 from punt_lux.hub.write_result import WriteRejected
@@ -40,7 +42,7 @@ def _filtered() -> tuple[HubDisplay, TableElement, TreeElement, FilteredTableMod
         selected_row_ids=frozenset({"r1", "r2"}),
     )
     deep = TreeElement(id="deep")
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     store.replace_scene(_OWNER, _SCENE, [table, deep])
     model = FilteredTableModel(
         all_rows=tuple(tuple(r) for r in _ROWS),

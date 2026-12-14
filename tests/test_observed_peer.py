@@ -20,6 +20,8 @@ from starlette.requests import Request
 from punt_lux.hub.callback_hold import CallbackRouter
 from punt_lux.hub.client_calls import ClientCalls
 from punt_lux.hub.client_session import ClientSession
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.mcp_endpoint import McpAsgiApp
@@ -168,7 +170,7 @@ class TestClientHost:
 
 class TestRegistryRecordsThePeer:
     def test_identifying_records_the_peer_in_the_same_write(self) -> None:
-        factory = HubStoreFactory(hub=Hub())
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
 
         factory.lifecycle.identify(_CONN, _AGENT, ClientHost("127.0.0.1"))
 
@@ -177,7 +179,7 @@ class TestRegistryRecordsThePeer:
         assert session.client_hosts.names == ("127.0.0.1",)
 
     def test_a_contact_that_reports_no_peer_records_none(self) -> None:
-        factory = HubStoreFactory(hub=Hub())
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
 
         factory.lifecycle.identify(_CONN, _AGENT, UNOBSERVED)
 
@@ -186,7 +188,7 @@ class TestRegistryRecordsThePeer:
         assert session.client_hosts.names == ()
 
     def test_rest_then_websocket_from_one_host_reports_one_host(self) -> None:
-        factory = HubStoreFactory(hub=Hub())
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
         factory.lifecycle.identify(_CONN, _AGENT, ClientHost("127.0.0.1"))
 
         class _Leg:
@@ -200,7 +202,7 @@ class TestRegistryRecordsThePeer:
         assert session.client_hosts.names == ("127.0.0.1",)
 
     def test_a_second_distinct_host_appends_in_first_seen_order(self) -> None:
-        factory = HubStoreFactory(hub=Hub())
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
         factory.lifecycle.identify(_CONN, _AGENT, ClientHost("10.0.0.5"))
         factory.lifecycle.identify(_CONN, _AGENT, ClientHost("127.0.0.1"))
         factory.lifecycle.identify(_CONN, _AGENT, ClientHost("10.0.0.5"))
@@ -212,7 +214,7 @@ class TestRegistryRecordsThePeer:
     def test_a_declared_host_is_stored_apart_from_the_observed_peer(self) -> None:
         # The host a client declares is where it runs; the peer is the address its
         # socket arrived from. Both are kept, and neither overwrites the other.
-        factory = HubStoreFactory(hub=Hub())
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
         declared = ClientIdentity(kind="cli", name="x", host="okinos")
 
         factory.lifecycle.identify(_CONN, declared, ClientHost("10.0.0.5"))
@@ -245,7 +247,7 @@ class TestAHostFlowsToTheFacts:
     """A new distinct host resends the owner's scenes, so the popup row is fresh."""
 
     def test_a_new_peer_with_the_same_identity_marks_the_scenes_dirty(self) -> None:
-        factory = HubStoreFactory(hub=Hub())
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
         marker = _Marker()
         factory.lifecycle.present_as(marker, MarkMenusSink(marker))
         factory.lifecycle.identify(_CONN, _AGENT, ClientHost("127.0.0.1"))
@@ -260,7 +262,7 @@ class TestAHostFlowsToTheFacts:
         assert marker.scenes == [scene]
 
     def test_the_same_peer_again_marks_nothing(self) -> None:
-        factory = HubStoreFactory(hub=Hub())
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
         marker = _Marker()
         factory.lifecycle.present_as(marker, MarkMenusSink(marker))
         factory.lifecycle.identify(_CONN, _AGENT, ClientHost("127.0.0.1"))
@@ -276,7 +278,7 @@ class TestAHostFlowsToTheFacts:
 
 class TestIdentityOperationsPassesThePeer:
     def test_identify_records_the_scopes_peer(self) -> None:
-        factory = HubStoreFactory(hub=Hub())
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
         ops = IdentityOperations(factory.lifecycle, factory.clients)
 
         ops.identify(
@@ -289,7 +291,7 @@ class TestIdentityOperationsPassesThePeer:
         assert session.client_hosts.names == ("10.0.0.5",)
 
     def test_a_scope_without_a_peer_records_none(self) -> None:
-        factory = HubStoreFactory(hub=Hub())
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
         ops = IdentityOperations(factory.lifecycle, factory.clients)
 
         ops.identify({"kind": "cli", "name": "x"}, scope=Scope.in_process(_CONN))
@@ -444,7 +446,7 @@ class TestRestDoor:
         from punt_lux.rest.identity import RestCaller
         from punt_lux.rest.status import HttpErrorMap
 
-        factory = HubStoreFactory(hub=Hub())
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
         ops = _Ops(IdentityOperations(factory.lifecycle, factory.clients))
         # a double: only ``identify`` of the facade is reached
         return RestCaller(cast("Operations", ops), HttpErrorMap()), factory
@@ -523,7 +525,7 @@ class _Ops:
 class TestWebSocketDoor:
     def _wired(self) -> tuple[TestClient, HubStoreFactory]:
         hub = Hub()
-        factory = HubStoreFactory(hub=hub)
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=hub)
         marker = _Marker()
         factory.lifecycle.present_as(marker, MarkMenusSink(marker))
         app = FastAPI()

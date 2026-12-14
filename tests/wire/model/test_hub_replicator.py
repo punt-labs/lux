@@ -26,6 +26,8 @@ from punt_lux.hub.dial_death import DialDeath
 from punt_lux.hub.dirty_signal import DrainedBatch
 from punt_lux.hub.display_not_connected import DisplayNotConnectedError
 from punt_lux.hub.frame_owner_facts import NoFrameOwnerFacts
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_clients import HubClientRegistry
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_store_factory import HubStoreFactory
@@ -619,7 +621,7 @@ def _replicator(
 
 
 def test_a_dirty_scene_is_sent_to_the_display() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -637,7 +639,7 @@ def test_a_dirty_scene_is_sent_to_the_display() -> None:
 def test_menu_state_is_pushed_from_a_fresh_registry_read() -> None:
     # A menu change is Hub-owned and payload-less: the operation flags it, and this
     # one background writer reads the registry fresh and sends the agent bar.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -667,7 +669,7 @@ def test_menu_state_is_pushed_from_a_fresh_registry_read() -> None:
 def test_callback_submenus_are_pushed_on_a_menu_change() -> None:
     # A menu change also re-sends the live Clients menu, read
     # fresh from the session registry beside the agent bar.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     clients = factory.clients
     submenu: dict[str, object] = {
@@ -693,7 +695,7 @@ def test_a_menu_change_during_a_failed_send_wins_over_the_stale_state() -> None:
     # handshake: the first send is held until v2 has landed, then released to
     # fail; recovery re-marks the flag and the next send re-reads the registry, so
     # v2 ships. A drained v1 payload can never be re-pushed — there is no payload.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -727,7 +729,7 @@ def test_a_scene_only_reap_re_pushes_the_agent_bar() -> None:
     # unconditionally and the respawned display gets the bar re-pushed from a fresh
     # registry read. Without the unconditional re-mark the bar is silently lost
     # until some unrelated menu write.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -755,7 +757,7 @@ def test_a_wedged_menu_send_is_reaped_and_the_bar_re_delivered() -> None:
     # menu leg. The worker reaps and respawns, re-marks the menu, and re-delivers
     # the bar to the fresh display. This is the wedged/reap counterpart to the
     # dead-peer menu recovery the race test already covers.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -784,7 +786,7 @@ def test_a_generic_menu_send_error_restores_the_flag_and_retries() -> None:
     # reaches the cycle's outer guard, which restores the batch — menu flag and all
     # — and backs off. The retry re-reads the registry and re-delivers the bar;
     # nothing is dropped, and neither reap nor reconnect runs for a generic failure.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -826,7 +828,7 @@ class _FakeOwnerFacts:
 def test_the_resend_carries_the_owner_facts_the_reader_resolves() -> None:
     # The replicator attaches whatever the bound FrameOwnerFactsReader resolves
     # for the scene id -- populated fresh at every send, like the menu bar.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     clients = factory.clients
     lifecycle = factory.lifecycle
@@ -850,7 +852,7 @@ def test_the_resend_carries_the_owner_facts_the_reader_resolves() -> None:
 def test_an_unowned_scene_sends_none_owner_facts() -> None:
     # The reader reporting no facts for a scene (never resolved, or the
     # dict simply has no entry) sends None -- the display keeps its cache.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -871,7 +873,7 @@ def test_an_unowned_scene_sends_none_owner_facts() -> None:
 def test_the_resend_carries_the_recorded_frame() -> None:
     # A scene shown into a differently-named frame is resent into that frame,
     # never hoisted into a frame named for itself.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     clients = factory.clients
     store = factory.display
     lifecycle = factory.lifecycle
@@ -894,7 +896,7 @@ def test_the_resend_carries_the_recorded_frame() -> None:
 def test_the_resend_carries_the_stores_current_value() -> None:
     # The worker snapshots the store at send time, so a mutation that lands
     # before the send is carried, not a stale copy.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     clients = factory.clients
     store = factory.display
@@ -916,7 +918,7 @@ def test_the_resend_carries_the_stores_current_value() -> None:
 def test_a_wedged_display_is_reaped_respawned_and_repainted() -> None:
     # P3 / K1 / K2: BlockingIOError → reap (the service unit respawns it), drop
     # the dead fd, re-mark every live scene, and repaint the fresh display.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -942,7 +944,7 @@ def test_a_display_that_answers_but_never_drains_is_reaped_by_the_loops_cycles()
     None
 ):
     """Every iteration of the worker loop ticks stability; that must not forgive it."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     scene = _seed(store, factory.lifecycle, "s1")
     repl, sender, provider, lifecycle_spy = _replicator(store, factory.clients)
@@ -961,7 +963,7 @@ def test_a_display_that_answers_but_never_drains_is_reaped_by_the_loops_cycles()
 def test_a_dead_peer_reconnects_without_reaping() -> None:
     # P4 / RC1 / RC3: OSError → drop and reconnect, never reap; re-mark every
     # live scene so the fresh, empty display is repainted.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -983,7 +985,7 @@ def test_a_dial_the_hub_retired_is_reconnected_without_blaming_the_scene() -> No
     # A query timeout or a reply out of order ended the dial under this send: the
     # display did not die, so no strike, no reap, no isolation; just redial and
     # repaint.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     scene = _seed(store, factory.lifecycle, "s1")
     repl, sender, provider, lifecycle_spy = _replicator(store, factory.clients)
@@ -1003,7 +1005,7 @@ def test_a_dial_the_hub_retired_is_reconnected_without_blaming_the_scene() -> No
 def test_a_dial_the_display_ended_is_charged_to_the_scene_it_still_owed() -> None:
     # Contrast: the display's own end of the dial is evidence it died, and what it
     # still owed an ack for is what it died holding.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     scene = _seed(store, factory.lifecycle, "s1")
     repl, sender, _provider, _lifecycle = _replicator(store, factory.clients)
@@ -1019,7 +1021,7 @@ def test_a_dial_the_display_ended_is_charged_to_the_scene_it_still_owed() -> Non
 def test_a_failed_send_carries_the_cause_and_the_dial_it_went_out_on() -> None:
     # Nothing is read back from the sender afterwards: the failure names the cause
     # and the dial, which is all recovery drops.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     scene = _seed(store, factory.lifecycle, "s1")
     repl, sender, _provider, _lifecycle = _replicator(store, factory.clients)
@@ -1035,7 +1037,7 @@ def test_a_failed_send_carries_the_cause_and_the_dial_it_went_out_on() -> None:
 
 
 def test_a_failed_menu_send_with_nothing_in_flight_charges_no_scene() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     scene = _seed(store, factory.lifecycle, "s1")
     repl, sender, _provider, _lifecycle = _replicator(store, factory.clients)
@@ -1055,7 +1057,7 @@ def test_a_recovery_failure_restores_the_batch_and_retries() -> None:
     # display on the first try — must not drop the drained work. The worker puts
     # the batch back, backs off, and the next cycle retries it once the display
     # recovers, so nothing is lost when a kill transiently fails.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -1083,7 +1085,7 @@ def test_an_emptied_scene_is_blanked_into_its_frame() -> None:
     # session left, disappears from the display rather than lingering. The frame is
     # named distinctly from the scene so a regression that blanked into the default
     # frame (frame_id == scene id) would fail on the frames assertion.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     clients = factory.clients
     store = factory.display
     lifecycle = factory.lifecycle
@@ -1113,7 +1115,7 @@ def test_blanking_an_emptied_scene_reclaims_its_presentation() -> None:
     # the frame map does not grow for the process lifetime. A distinct frame name
     # makes the reclaim observable — presentation_for falls back to the self-framed
     # default (frame_id == scene id) once the recorded frame is dropped.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     clients = factory.clients
     store = factory.display
     lifecycle = factory.lifecycle
@@ -1145,7 +1147,7 @@ def test_a_failed_blank_is_re_marked_then_retried_and_the_frame_reclaimed() -> N
     # batch's own scenes, the retry blanks it into the frame it was shown in, and
     # only then is its presentation reclaimed. Forgetting waits for a delivered
     # blank, so the retry still has the recorded frame to blank into.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     clients = factory.clients
     store = factory.display
     lifecycle = factory.lifecycle
@@ -1188,7 +1190,7 @@ def test_a_reshow_during_the_blank_send_keeps_its_new_presentation() -> None:
     # frame. The reclaim re-checks rootless under the write lock, so it sees the new
     # roots and skips the forget — the new frame survives, not clobbered by a stale
     # reclaim of the scene the worker thought it had emptied.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     clients = factory.clients
     store = factory.display
     lifecycle = factory.lifecycle
@@ -1233,7 +1235,7 @@ def test_a_requeued_blank_targets_the_recorded_frame() -> None:
     # is deferred to a clean cycle, the blanked scene's frame is not forgotten
     # mid-cycle, so its retry blanks into the recorded frame — every blank of either
     # scene targets its recorded frame, never the self-framed default.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     clients = factory.clients
     store = factory.display
     lifecycle = factory.lifecycle
@@ -1275,7 +1277,7 @@ def test_a_recovered_cycle_backs_off_and_a_clean_cycle_resets(
     # deterministic and instant.
     slept: list[float] = []
     monkeypatch.setattr("punt_lux.hub.replicator.time.sleep", slept.append)
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -1303,7 +1305,7 @@ def test_a_dial_failure_drives_the_disconnected_branch_not_the_wedged_backoff(
     # It must never trip the wedged-display backoff (_back_off/time.sleep).
     slept: list[float] = []
     monkeypatch.setattr("punt_lux.hub.replicator.time.sleep", slept.append)
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -1328,7 +1330,7 @@ def test_a_non_dial_runtime_error_never_drives_the_disconnected_branch(
     # misclassified as "never connected" and routed onto the slow backoff.
     slept: list[float] = []
     monkeypatch.setattr("punt_lux.hub.replicator.time.sleep", slept.append)
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -1348,7 +1350,7 @@ def test_a_shutting_batch_skips_the_disconnected_wait() -> None:
     # not block on the (up to 120s) disconnected backoff -- mirrors
     # SendRecovery.recover's own early return on batch.shutting, so
     # HubReplicator.stop()'s bounded join is never left waiting behind it.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -1367,7 +1369,7 @@ def test_content_pushed_while_disconnected_is_held_then_delivered_on_reconnect()
 ):
     # Nothing is lost while disconnected (I1): the real worker thread restores
     # the batch and, once the display becomes reachable again, delivers it.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -1395,7 +1397,7 @@ def test_content_pushed_while_disconnected_is_held_then_delivered_on_reconnect()
 def test_the_disconnected_backoff_climbs_from_base_to_cap() -> None:
     # I4: the disconnected backoff is genuinely exponential and reaches its
     # own, higher, slow steady state -- 2s -> 4s -> ... -> 120s (design §6.2).
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -1425,7 +1427,7 @@ def test_the_disconnected_backoff_resets_on_a_clean_send_not_on_dial_success() -
     # (outcome == "clean"), not merely on the dial succeeding. A dial that
     # succeeds but whose send then fails is "recovered", not "clean", and
     # must leave the climbed disconnected delay untouched.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -1452,7 +1454,7 @@ def test_recovery_of_an_emptied_store_repaints_nothing() -> None:
     # K3: a live scene's send fails and triggers recovery; by the time recovery
     # re-marks, the store has been emptied, so live_scene_ids is empty and the
     # fresh display is repainted with nothing.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     clients = factory.clients
     store = factory.display
@@ -1484,7 +1486,7 @@ def test_recovery_of_an_emptied_store_repaints_nothing() -> None:
 def test_a_mutator_makes_progress_while_the_worker_is_stuck_sending() -> None:
     # P6: the whole point — a mutator completes a full replace while the worker
     # is blocked in a send to a wedged display. The agent path never waits on I/O.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     clients = factory.clients
     store = factory.display
     lifecycle = factory.lifecycle
@@ -1522,7 +1524,7 @@ def test_a_mutation_during_recovery_is_repainted_after_respawn() -> None:
     # K5: a mutation lands while the worker is reaping and respawning a wedged
     # display. The recovery re-marks every live scene, so the fresh display is
     # repainted with the latest state — including the scene added mid-recovery.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     clients = factory.clients
     store = factory.display
     lifecycle = factory.lifecycle
@@ -1559,7 +1561,7 @@ def test_the_worker_snapshot_waits_for_a_mutation_to_commit() -> None:
     # It waits for the write lock to release, then copies the committed value —
     # never a half-updated one. Asserting the pushed value equals the
     # post-mutation value proves the snapshot saw the whole commit, not a tear.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     clients = factory.clients
     store = factory.display
@@ -1591,7 +1593,7 @@ def test_stop_wakes_a_worker_parked_in_the_disconnected_wait_promptly() -> None:
     # must not be trapped behind it: stop() wakes the provider's own wait, not
     # merely the dirty signal, so the join below returns well under its own
     # timeout instead of surviving past it with a logged warning.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -1623,7 +1625,7 @@ def test_a_stop_flushes_a_send_in_flight_then_exits() -> None:
     # never abandons a send already in flight. The worker is parked mid-send via
     # the gate, so the flush is provably underway when the stop is requested, and
     # the stop runs on its own thread because it joins the worker it is stopping.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -1646,7 +1648,7 @@ def test_a_stop_flushes_a_send_in_flight_then_exits() -> None:
 def test_a_fresh_replicator_after_a_stop_starts_idle_and_works() -> None:
     # SH4: luxd restarting is a fresh replicator over the same store — idle, then
     # it sends on the first mark.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -1670,7 +1672,7 @@ def test_a_stop_before_start_makes_start_raise() -> None:
     # stop itself is a clean no-op, but it latches the dirty signal shutting, so a
     # later start would spawn a worker that exits at once and drops every mark. The
     # start must raise loudly, not fail silently.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     clients = factory.clients
     repl, _sender, _provider, _lifecycle = _replicator(store, clients)
@@ -1683,7 +1685,7 @@ def test_restarting_a_stopped_replicator_raises() -> None:
     # A6: a replicator that ran and stopped is terminal. Restarting it would
     # spawn a worker whose latched signal makes it exit at once, silently
     # dropping every later mark. The restart must raise, not fail silently.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     clients = factory.clients
     repl, _sender, _provider, _lifecycle = _replicator(store, clients)
@@ -1707,7 +1709,7 @@ def _wait_until(predicate: Callable[[], bool], timeout: float = 3.0) -> bool:
 
 
 def test_a_death_switches_the_replicator_to_isolating_mode() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -1727,7 +1729,7 @@ def test_a_deterministic_crasher_is_quarantined_and_never_sent() -> None:
     # render must reach the attribution threshold and stop being replicated —
     # it is never seen in sender.shows at all, since every genuine send attempt
     # raised before recording it.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     clients = factory.clients
     store = factory.display
@@ -1752,7 +1754,7 @@ def test_an_innocent_scene_co_batched_with_a_crasher_is_never_quarantined() -> N
     # between — the property under test is only that "good" stays clean, not
     # when it happens to be sent, so the "good in shows" check polls
     # separately, after quarantine has excluded "bad" from later batches.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     clients = factory.clients
     store = factory.display
@@ -1775,7 +1777,7 @@ def test_a_quarantined_scene_is_dropped_from_a_batch_that_still_carries_it() -> 
     # Invariant 1, enforced at send time regardless of what got re-marked
     # dirty: once quarantined, the scene is filtered out of every subsequent
     # batch before either send path runs.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     clients = factory.clients
     store = factory.display
@@ -1808,7 +1810,7 @@ def test_isolation_probe_blames_the_scene_whose_render_crashed_not_the_next() ->
     # to tally 1), then in the isolation cycle scene "left" is a deferred
     # crasher: its send succeeds, its probe returns False, and recovery
     # attributes to {"left"} (not {"right"}). Only "left" reaches THRESHOLD=2.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     clients = factory.clients
     store = factory.display
@@ -1834,7 +1836,7 @@ def test_menu_send_failure_does_not_smear_deaths_across_live_scenes() -> None:
     # writes no scene, so the dial it fails on owed none: no scene accrues a death
     # from that crash — the false-positive class isolation was written to prevent
     # stays closed on the menu path.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     lifecycle = factory.lifecycle
     store = factory.display
     clients = factory.clients
@@ -1876,7 +1878,7 @@ def test_isolation_exits_after_stable_interval_without_new_writes(
         return original(self)
 
     monkeypatch.setattr(CrashAttribution, "exit_isolation_if_stable", spy)
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     clients = factory.clients
     repl, _sender, _provider, _lifecycle = _replicator(store, clients)
@@ -1916,7 +1918,7 @@ def test_a_redial_that_finds_the_display_down_is_the_disconnected_path(
     # The send failed because the display died; the heal drops its dial and the
     # redial finds nobody there. That is the display being down, paced as such and
     # logged as such: not a replicator cycle that crashed.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     scene = _seed(store, factory.lifecycle, "s1")
     repl, sender, provider, _lifecycle = _replicator(store, factory.clients)
@@ -1935,7 +1937,7 @@ def test_a_redial_that_finds_the_display_down_is_the_disconnected_path(
 def test_a_batch_that_met_a_down_display_after_recovery_is_held_for_the_redial() -> (
     None
 ):
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     scene = _seed(store, factory.lifecycle, "s1")
     repl, sender, provider, _lifecycle = _replicator(store, factory.clients)
@@ -1953,7 +1955,7 @@ def test_a_batch_that_met_a_down_display_after_recovery_is_held_for_the_redial()
 def test_a_failed_isolation_probe_names_the_dial_the_probe_went_out_on() -> None:
     # The probe is a request of its own, pinned to the dial it was made on; when it
     # is not answered, recovery drops that dial, the one that failed to answer.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     scene = _seed(store, factory.lifecycle, "left")
     repl, sender, provider, _lifecycle = _replicator(store, factory.clients)
@@ -1986,7 +1988,7 @@ def test_an_idle_tick_that_raises_is_logged_and_the_worker_keeps_replicating(
             raise RuntimeError(msg)
 
     monkeypatch.setattr(BatchSender, "charge_deaths", refusing_once)
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     repl, _sender, _provider, _lifecycle = _replicator(factory.display, factory.clients)
     repl.start()
     try:
@@ -2004,7 +2006,7 @@ def test_a_scene_a_recorded_death_takes_to_the_threshold_is_not_sent_by_that_pus
 ):
     # Queued at discovery, charged first at the next push: the charge must come before
     # the batch is filtered, or the scene its own death quarantines goes out once more.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     scene = _seed(store, factory.lifecycle, "s1")
     repl, sender, _provider, _lifecycle = _replicator(store, factory.clients)

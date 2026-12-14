@@ -18,6 +18,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_factory import hub_element_factory
@@ -85,7 +87,7 @@ def _zero_inbox_depth(_connection_id: ConnectionId) -> int:
 
 def _stack() -> tuple[HubDisplay, SceneOperations, QueryOperations]:
     """One shared store, two independent connections' worth of operations."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     hub = Hub()
     deps = SceneOperationsDeps(store, _Recorder(), hub_element_factory, hub)

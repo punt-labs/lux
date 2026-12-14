@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_factory import hub_element_factory
@@ -45,7 +47,7 @@ def _conveniences(store: HubDisplay) -> ConvenienceOperations:
 
 
 def test_render_table_installs_a_table_element() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display
     request = RenderTableRequest.parse(
         {"scene_id": "tbl", "columns": ["A"], "rows": [["x"]]}
@@ -59,7 +61,7 @@ def test_render_table_installs_a_table_element() -> None:
 def test_render_table_rejects_a_bad_filter_shape_without_raising() -> None:
     # The composition's fail-loud guards raise ValueError; render_table must fold
     # that into an OpError (no traceback out of show_table), like the render path.
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     request = RenderTableRequest.parse(
         {
             "scene_id": "tbl",
@@ -77,7 +79,9 @@ def test_render_table_rejects_a_bad_filter_shape_without_raising() -> None:
 def test_render_table_passes_an_op_error_straight_through() -> None:
     error = OpError(code="invalid_request", reason="bad")
     assert (
-        _conveniences(HubStoreFactory().display).render_table(error, scope=_LOCAL)
+        _conveniences(
+            HubStoreFactory(GraceSetting(GracePeriod.default())).display
+        ).render_table(error, scope=_LOCAL)
         is error
     )
 
@@ -94,7 +98,7 @@ def _table(scene: str, **declaration: object) -> RenderTableRequest | OpError:
 
 
 def test_a_table_into_a_frame_declared_differently_is_refused() -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     conveniences = _conveniences(store)
     first = conveniences.render_table(_table("t1"), scope=_LOCAL)
 
@@ -107,7 +111,7 @@ def test_a_table_into_a_frame_declared_differently_is_refused() -> None:
 
 
 def test_a_table_into_a_frame_declared_the_same_is_accepted() -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     conveniences = _conveniences(store)
     conveniences.render_table(_table("t1", end_action="none"), scope=_LOCAL)
 
@@ -124,7 +128,7 @@ def test_a_table_declaring_owner_without_owned_is_invalid() -> None:
 
 
 def test_a_table_carries_its_frame_declaration() -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     conveniences = _conveniences(store)
     request = RenderTableRequest.parse(
         {

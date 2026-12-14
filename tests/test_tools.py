@@ -16,6 +16,8 @@ from fastmcp.exceptions import ToolError
 from punt_lux.hub import hub
 from punt_lux.hub.callback_hold import CallbackRouter
 from punt_lux.hub.callback_menu import CallbackMenuReplica
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_store_factory import HubStoreFactory
@@ -479,7 +481,7 @@ class TestSetMenuTool:
 
 class TestShowTool:
     def test_show_marks_the_scene_dirty(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         client = _bind_store(monkeypatch, factory)
 
         result = show("s1", [{"kind": "text", "id": "t1", "content": "Hi"}])
@@ -490,7 +492,7 @@ class TestShowTool:
     def test_show_returns_shown_without_waiting_on_the_display(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         client = _bind_store(monkeypatch, factory)
 
         result = show("s1", [{"kind": "text", "id": "t1", "content": "Hi"}])
@@ -502,7 +504,7 @@ class TestShowTool:
     def test_show_installs_scene_in_the_hub_store(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _bind_store(monkeypatch, factory)
 
@@ -514,7 +516,7 @@ class TestShowTool:
     def test_show_records_the_frame_for_the_scene(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _bind_store(monkeypatch, factory)
 
@@ -533,7 +535,7 @@ class TestShowTool:
     ) -> None:
         # THE RULE inherited at the MCP show surface: a call that names no frame
         # still records a frame named by the scene id — no scene goes unframed.
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _bind_store(monkeypatch, factory)
 
@@ -564,7 +566,7 @@ class TestShowTool:
 
     def test_show_valid_table_renders(self, monkeypatch: pytest.MonkeyPatch) -> None:
         # Demonstration (a): a well-formed table validates clean and is accepted.
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         client = _bind_store(monkeypatch, factory)
 
         result = show(
@@ -798,7 +800,7 @@ class TestShowTableTool:
     def test_show_table_takes_one_frame_object_carrying_its_ending(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         _bind_store(monkeypatch, factory)
 
         result = show_table(
@@ -814,7 +816,7 @@ class TestShowTableTool:
         assert held.ending.end_action == "none"
 
     def test_show_table_minimal(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _bind_store(monkeypatch, factory)
 
@@ -836,7 +838,7 @@ class TestShowTableTool:
     def test_show_table_with_filters_and_detail(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _bind_store(monkeypatch, factory)
 
@@ -877,7 +879,7 @@ class TestShowTableTool:
         assert table.selection_mode == "single"
 
     def test_show_table_custom_flags(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _bind_store(monkeypatch, factory)
 
@@ -980,7 +982,7 @@ def _bind_pubsub(
     def _no_writer(_connection_id: ConnectionId, _host: ClientHost) -> None:
         return None
 
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     display = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -1044,7 +1046,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """An agent ``update`` mutates the authoritative store and marks it dirty."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store, is_open=False)
         client = _bind_store(monkeypatch, factory)
@@ -1063,7 +1065,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A ``remove`` patch evicts the element from the authoritative store."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1080,7 +1082,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A patch that fails the element's self-validation is rejected in full."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store, label="Details")
         client = _bind_store(monkeypatch, factory)
@@ -1100,7 +1102,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Patching an id the Hub never installed fails loud, not silently."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1122,7 +1124,7 @@ class TestUpdateTool:
         The old ``from_wire`` silently dropped such a patch and still acked; now
         the whole batch is refused and the offending id is named.
         """
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1139,7 +1141,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A ``set`` whose value is not a mapping is rejected, not dropped."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1156,7 +1158,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A falsy ``remove`` with no ``set`` is malformed, not a silent no-op."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1178,7 +1180,7 @@ class TestUpdateTool:
         the ``set``; now the mutually-exclusive shape is rejected and the store
         is untouched.
         """
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1203,7 +1205,7 @@ class TestUpdateTool:
         The old ``from_wire`` treated any truthy value as a removal, so
         ``{"remove": "yes"}`` silently dropped the element; now it is rejected.
         """
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1222,7 +1224,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A patch with no ``id`` is a clean rejection, not a raw ``KeyError``."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1239,7 +1241,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Two patches on one id merge and commit as a single unit."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store, is_open=False, label="Details")
         client = _bind_store(monkeypatch, factory)
@@ -1268,7 +1270,7 @@ class TestUpdateTool:
         label) fails self-validation. The merged patch validates once as a unit,
         so neither half lands and the store keeps its original value.
         """
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store, is_open=False, label="Details")
         client = _bind_store(monkeypatch, factory)
@@ -1294,7 +1296,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A multi-element batch with one invalid patch commits nothing."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         first = CollapsingHeaderElement(id="a", label="First", open=False)
         second = CollapsingHeaderElement(id="b", label="Second", open=False)
@@ -1325,7 +1327,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """An invalid set in the batch prevents an otherwise-valid removal."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         keep = CollapsingHeaderElement(id="keep", label="Keep", open=False)
         drop = CollapsingHeaderElement(id="drop", label="Drop", open=False)
@@ -1360,7 +1362,7 @@ class TestUpdateTool:
         the mutation against an already-deleted id: update mutates the store and
         signals the replicator exactly once, then returns.
         """
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1377,7 +1379,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A set against an element owned by another connection is refused."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store, is_open=False)  # owned by "local"
         client = _bind_store(monkeypatch, factory)
@@ -1410,7 +1412,7 @@ class TestUpdateTool:
         rejection, and leaking nothing about whether "local"'s scene exists.
         Local's real header is what proves nothing crossed the boundary.
         """
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store)  # owned by "local"
         client = _bind_store(monkeypatch, factory)
@@ -1427,7 +1429,7 @@ class TestUpdateTool:
 
     def test_update_patches_nested_child(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """A non-root child inside a container is patchable through ``update``."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_group_with_child(store, child_id="t1", content="hi")
         client = _bind_store(monkeypatch, factory)
@@ -1444,7 +1446,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A ``set`` targeting ``id`` on an ABC element is refused, untouched."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1462,7 +1464,7 @@ class TestUpdateTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """An unknown field on an ABC element is a clean rejection."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1484,7 +1486,7 @@ class TestUpdateTool:
         branch-free, so a mixed batch commits through one uniform loop and the Hub
         re-pushes the affected scene exactly once.
         """
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         header = CollapsingHeaderElement(id="hdr", label="Details", open=False)
         selectable = agent_element_factory().element_from_dict(
@@ -1524,7 +1526,7 @@ class TestUpdateTool:
         is a real internal fault, so it surfaces rather than becoming an
         agent-facing "reason".
         """
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store)
         _bind_store(monkeypatch, factory)
@@ -1543,7 +1545,7 @@ class TestClearTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Clear empties the caller's authoritative scenes, blanking each one by one."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1561,7 +1563,7 @@ class TestClearTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """clear_scene(scene_id) removes just that scene; the others stay up."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store, scene="s1", header_id="a")
         _seed_store(store, scene="s2", header_id="b", label="B")
@@ -1578,7 +1580,7 @@ class TestClearTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A mistyped id must read as an error, never a false "cleared"."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         client = _bind_store(monkeypatch, factory)
 
         with pytest.raises(ToolError) as _exc:
@@ -1594,7 +1596,7 @@ class TestClearTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Clear empties only the caller's Hub scenes; another agent's survives."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store, scene="s1", header_id="hdr")  # owned by "local"
         other = CollapsingHeaderElement(id="other", label="Other", open=False)
@@ -1616,7 +1618,7 @@ class TestClearTool:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A caller owning several scenes gets every one emptied."""
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store, scene="s1", header_id="a")
         _seed_store(store, scene="s2", header_id="b", label="B")
@@ -1782,7 +1784,7 @@ class TestClearIsDisplayIndependent:
     def test_clear_never_probes_or_reaches_the_display(
         self, mock_get: MagicMock, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store)
         _bind_store(monkeypatch, factory)
@@ -1796,7 +1798,7 @@ class TestClearIsDisplayIndependent:
     def test_clear_empties_the_store_and_signals_a_scene_blank(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_store(store)
         client = _bind_store(monkeypatch, factory)
@@ -1814,7 +1816,7 @@ class TestClearIsDisplayIndependent:
     ) -> None:
         # An empty store has nothing to clear, but the tool still returns cleared
         # and never contacts the display.
-        _bind_store(monkeypatch, HubStoreFactory())
+        _bind_store(monkeypatch, HubStoreFactory(GraceSetting(GracePeriod.default())))
 
         result = clear()
 
@@ -1856,7 +1858,7 @@ class TestInspectSceneTool:
     def test_inspect_scene_returns_the_hub_tree(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_group_with_child(store, scene="s1", group_id="g1", child_id="t1")
         _bind_store(monkeypatch, factory)
@@ -1870,7 +1872,7 @@ class TestInspectSceneTool:
     def test_inspect_scene_unknown_scene_is_not_found(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _bind_store(monkeypatch, HubStoreFactory())
+        _bind_store(monkeypatch, HubStoreFactory(GraceSetting(GracePeriod.default())))
         result = inspect_scene("missing")
         assert isinstance(result, OpError)
         assert result.code == "not_found"
@@ -1882,7 +1884,7 @@ class TestListScenesTool:
     def test_list_scenes_returns_the_hub_scenes(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         _seed_group_with_child(store, scene="s1", group_id="g1", child_id="t1")
         _bind_store(monkeypatch, factory)
@@ -1892,7 +1894,7 @@ class TestListScenesTool:
         assert any(s.local_id == "s1" for s in result.scenes)
 
     def test_list_scenes_empty_store(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        _bind_store(monkeypatch, HubStoreFactory())
+        _bind_store(monkeypatch, HubStoreFactory(GraceSetting(GracePeriod.default())))
         result = list_scenes()
         assert isinstance(result, SceneList)
         assert result.scenes == []

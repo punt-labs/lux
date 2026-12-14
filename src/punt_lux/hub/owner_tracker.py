@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from operator import methodcaller
 from typing import TYPE_CHECKING, Self, final
 
@@ -30,6 +31,16 @@ class OwnerTracker:
         """Record ``owner`` — its connection and declared identity — for the element."""
         self._owners[(scene_id, element_id)] = owner
 
+    def adopt(
+        self, scene_id: SceneId, element_ids: Iterable[ElementId], owner: Owner
+    ) -> None:
+        """Record ``owner`` for each of ``element_ids`` that has no owner.
+
+        An element already owned, by anyone, keeps its owner.
+        """
+        for element_id in element_ids:
+            self._owners.setdefault((scene_id, element_id), owner)
+
     def get(self, scene_id: SceneId, element_id: ElementId) -> Owner | None:
         """Return the recorded owner, or ``None`` if unowned — the caller's to judge."""
         return self._owners.get((scene_id, element_id))
@@ -46,6 +57,21 @@ class OwnerTracker:
         return tuple(
             key for key, _ in filter(lambda kv: owned(kv[1]), self._owners.items())
         )
+
+    def owned_by(
+        self, connection_id: ConnectionId
+    ) -> dict[SceneId, frozenset[ElementId]]:
+        """Return the elements this connection is recorded as owning, by scene.
+
+        One pass over the table, however many scenes the caller then reads.
+        """
+        by_scene: defaultdict[SceneId, set[ElementId]] = defaultdict(set)
+        held = filter(
+            lambda item: item[1].owned_by(connection_id), self._owners.items()
+        )
+        for (scene_id, element_id), _ in held:
+            by_scene[scene_id].add(element_id)
+        return {scene_id: frozenset(ids) for scene_id, ids in by_scene.items()}
 
     def scenes_of(self, connection_ids: Iterable[ConnectionId]) -> frozenset[SceneId]:
         """Return the scenes any of ``connection_ids`` installed an element in."""

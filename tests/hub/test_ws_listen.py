@@ -40,6 +40,8 @@ from punt_lux.hub.client_calls import ClientCalls
 from punt_lux.hub.client_lifecycle import ClientLifecycle
 from punt_lux.hub.departure_cascade import DepartureCascade
 from punt_lux.hub.departure_sinks import DepartureSink
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_clients import HubClientRegistry
 from punt_lux.hub.hub_display import HubDisplay
@@ -136,7 +138,7 @@ def _wired(
     call_deadline_s: float = ClientCalls.DEADLINE_S,
 ) -> _Wiring:
     hub = Hub()
-    factory = HubStoreFactory(clock=clock, hub=hub)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock, hub=hub)
     display = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -350,7 +352,7 @@ class _GoneWebSocket:
 
 def _session_over(send_error: Exception) -> HubListenSession:
     hub = Hub()
-    factory = HubStoreFactory(hub=hub)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=hub)
     lifecycle = factory.lifecycle
     clients = factory.clients
     return HubListenSession(
@@ -396,7 +398,7 @@ def test_a_peer_that_dies_before_the_handshake_leaves_no_listener() -> None:
     what the registration gate checks for.
     """
     hub = Hub()
-    factory = HubStoreFactory(hub=hub)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=hub)
     lifecycle = factory.lifecycle
     clients = factory.clients
     router = CallbackRouter(clients)
@@ -701,7 +703,7 @@ def test_a_same_identity_ws_reconnect_never_lands_inside_an_open_departure_casca
     """
     clock = _Clock()
     hub = Hub()
-    factory = HubStoreFactory(clock=clock, hub=hub)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock, hub=hub)
     lifecycle = factory.lifecycle
 
     clients = factory.clients
@@ -759,7 +761,7 @@ def _agent_labels(clients: HubClientRegistry) -> list[str]:
 def test_a_listen_attach_of_an_agent_marks_menus_and_its_lapse_withdraws_it() -> None:
     """The second identify path: the handshake identity must reach the Display too."""
     clock, menus, hub = _Clock(), _MenuFlag(), Hub()
-    factory = HubStoreFactory(clock=clock, hub=hub)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock, hub=hub)
     lifecycle = factory.lifecycle
     clients = factory.clients
     lifecycle.present_as(menus, MarkMenusSink(menus))
@@ -824,7 +826,7 @@ class _AgentRig:
 
 def _agent_rig() -> _AgentRig:
     clock, menus, hub = _Clock(), _MenuFlag(), Hub()
-    factory = HubStoreFactory(clock=clock, hub=hub)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock, hub=hub)
     lifecycle = factory.lifecycle
     clients = factory.clients
     lifecycle.present_as(menus, MarkMenusSink(menus))
@@ -935,7 +937,7 @@ def test_the_menu_sink_ws_listen_binds_is_the_same_object_on_every_attach() -> N
 
 def test_no_bound_sink_references_a_departed_listen_session() -> None:
     clock, hub = _Clock(), Hub()
-    factory = HubStoreFactory(clock=clock, hub=hub)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock, hub=hub)
     lifecycle = factory.lifecycle
     clients = factory.clients
     session = _agent_listen_session(hub, lifecycle, clients)
@@ -968,7 +970,7 @@ class _SceneMarker:
 
 def test_a_read_loop_frame_from_a_lapsed_survivor_marks_its_scenes() -> None:
     clock, marker, hub = _Clock(), _SceneMarker(), Hub()
-    factory = HubStoreFactory(clock=clock, hub=hub)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock, hub=hub)
     factory.lifecycle.present_as(marker, MarkMenusSink(marker))
     app = FastAPI()
     HubListenTransport(

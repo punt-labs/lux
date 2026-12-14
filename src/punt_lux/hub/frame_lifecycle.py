@@ -30,6 +30,7 @@ from punt_lux.hub.frame_end_outcome import FrameEnded, FrameEndRefused
 from punt_lux.hub.frame_expiry import FrameExpiry
 from punt_lux.hub.frame_generations import FrameGenerations
 from punt_lux.hub.owned_frame_grace import OwnedFrameGrace
+from punt_lux.hub.owner import Owner
 from punt_lux.hub.owner_ends import OwnerEnds
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.frame_generation import FrameGeneration
@@ -38,9 +39,12 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.hub.frame_end_outcome import FrameEndOutcome, FrameEndRelayed
+    from punt_lux.hub.grace_setting import GraceSetting
+    from punt_lux.hub.scene_contents import SceneContents
     from punt_lux.hub.scene_presentation import ScenePresentationRegistry
     from punt_lux.hub.store_lock import StoreLock
     from punt_lux.wire.model import ConnectionId, SceneId
+    from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.model.messages.end_notices import OwedEnd
     from punt_lux.wire.model.scene_presentation import ScenePresentation
 
@@ -83,37 +87,37 @@ class FrameLifecycle:
     _grace: OwnedFrameGrace
     _owner_ends: OwnerEnds
     _lock: StoreLock
-    _holds_roots: Callable[[SceneId], bool]
+    _scenes: SceneContents
     __slots__ = (
         "_expiry",
         "_frames",
         "_generations",
         "_grace",
-        "_holds_roots",
         "_lock",
         "_owner_ends",
         "_remover",
+        "_scenes",
     )
 
     def __new__(
         cls,
         frames: ScenePresentationRegistry,
         remover: SceneRootRemover,
-        expiry: FrameExpiry,
         clock: Callable[[], float],
+        grace: GraceSetting,
         lock: StoreLock,
-        holds_roots: Callable[[SceneId], bool],
+        scenes: SceneContents,
         owner_has_leg: Callable[[ConnectionId], bool],
     ) -> Self:
         self = super().__new__(cls)
         self._frames = frames
         self._remover = remover
-        self._expiry = expiry
-        self._grace = OwnedFrameGrace(frames, FrameExpiry(clock), holds_roots)
+        self._expiry = FrameExpiry(clock)
+        self._grace = OwnedFrameGrace(frames, FrameExpiry(clock), scenes, grace)
         self._generations = FrameGenerations()
         self._owner_ends = OwnerEnds(self._generations, owner_has_leg)
         self._lock = lock
-        self._holds_roots = holds_roots
+        self._scenes = scenes
         return self
 
     def present(
@@ -141,7 +145,7 @@ class FrameLifecycle:
             FrameEndingConflictError: the frame holds a different declaration.
         """
         with self._lock.read():
-            self._frames.require_ending(presentation, self._holds_roots)
+            self._frames.require_ending(presentation, self._scenes.holds_roots)
 
     def end_frame(
         self, frame_id: str, scene_id: SceneId, generation: FrameGeneration
@@ -196,7 +200,7 @@ class FrameLifecycle:
 
     def _finish_end(self, frame_id: str, scenes: list[SceneId]) -> FrameEndOutcome:
         """Carry out an accepted end: ask the owner or remove the content. Locked."""
-        ending = self._frames.ending_of(frame_id, self._holds_roots)
+        ending = self._frames.ending_of(frame_id, self._scenes.holds_roots)
         asked = self._owner_ends.decide(ending, frame_id, scenes)
         if asked is not None:
             return asked
@@ -207,7 +211,7 @@ class FrameLifecycle:
         self, frame_id: str, scenes: list[SceneId], resend: tuple[SceneId, ...]
     ) -> _CloseVerdict:
         """Return whether the Hub holds content for ``frame_id``. Locked."""
-        if not any(map(self._holds_roots, scenes)):
+        if not any(map(self._scenes.holds_roots, scenes)):
             return FrameEndRefused(
                 frame_id, "the Hub holds no such frame", resend, "no_such_frame"
             )
@@ -215,7 +219,7 @@ class FrameLifecycle:
 
     def _judge_endable(self, frame_id: str, scenes: list[SceneId]) -> _CloseVerdict:
         """Return whether ``frame_id``'s end action lets it be ended. Locked."""
-        if not self._frames.ending_of(frame_id, self._holds_roots).endable:
+        if not self._frames.ending_of(frame_id, self._scenes.holds_roots).endable:
             return FrameEndRefused(
                 frame_id, "the frame is not endable (end_action none)", tuple(scenes)
             )
@@ -243,7 +247,7 @@ class FrameLifecycle:
         on_live = self._judge_generation(frame_id, generation, scenes)
         if isinstance(on_live, FrameEndRefused):
             return on_live
-        if not self._holds_roots(scene_id):
+        if not self._scenes.holds_roots(scene_id):
             return FrameEndRefused(
                 frame_id, f"scene {scene_id!r} was cleared (stale close)", tuple(scenes)
             )
@@ -281,7 +285,7 @@ class FrameLifecycle:
         """
         with self._lock.write():
             held = self._frames.scenes_in_frame(frame_id)
-            if any(map(self._holds_roots, held)):
+            if any(map(self._scenes.holds_roots, held)):
                 return self._generations.generation_of(frame_id)
             return self._generations.next(frame_id)
 
@@ -389,10 +393,15 @@ class FrameLifecycle:
         with self._lock.write():
             self._grace.owner_left(connection_id)
 
-    def owner_returned(self, connection_id: ConnectionId) -> None:
-        """Cancel the scheduled removal of ``connection_id``'s owned frames."""
+    def owner_returned(
+        self, connection_id: ConnectionId, identity: ClientIdentity
+    ) -> None:
+        """Cancel the scheduled removal of a returning owner's frames, then re-own them.
+
+        A frame whose period already ran out stays scheduled and is not re-owned.
+        """
         with self._lock.write():
-            self._grace.owner_returned(connection_id)
+            self._grace.owner_returned(Owner(connection_id, identity))
 
     def seconds_until_next(self) -> float | None:
         """Return the wait until the soonest deadline, or None when none are armed."""

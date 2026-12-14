@@ -11,6 +11,8 @@ exit.
 from __future__ import annotations
 
 from punt_lux.hub import inbox
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.lifecycle import disconnect_connection
@@ -35,7 +37,7 @@ def test_drop_session_releases_inbox_queue() -> None:
 def test_disconnect_cascade_fires_a_registered_sink() -> None:
     """The cascade's transport-sink leg fires whatever sink was bound."""
     connection_id = ConnectionId("cascade-sink-1")
-    factory = HubStoreFactory(hub=Hub())
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
     lifecycle = factory.lifecycle
     lifecycle.arrive(connection_id, UNOBSERVED)
     invocations: list[ConnectionId] = []
@@ -55,7 +57,7 @@ def test_disconnect_cascade_drops_real_inbox() -> None:
     connection_id = ConnectionId("cascade-inbox-1")
     original = inbox.inbox_for(connection_id)
     original.put(ObserverMessage(topic="t", payload={}))
-    factory = HubStoreFactory(hub=Hub())
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), hub=Hub())
     lifecycle = factory.lifecycle
     lifecycle.bind_sink(connection_id, inbox.drop_session)
 

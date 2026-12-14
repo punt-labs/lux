@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING, Self
 
 import pytest
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_interaction_dispatch import HubInteractionDispatch
@@ -82,7 +84,7 @@ def _scoped(local: str) -> str:
 
 
 def test_frame_end_removes_a_default_frame(monkeypatch: pytest.MonkeyPatch) -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     _show(store, "s1", {"frame_id": "board"})
     recorder = _isolate(monkeypatch, store)
     scene = SceneId(_scoped("s1"))
@@ -96,7 +98,7 @@ def test_frame_end_removes_a_default_frame(monkeypatch: pytest.MonkeyPatch) -> N
 def test_frame_end_on_a_none_frame_is_dropped(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     _show(store, "s1", {"frame_id": "board", "end_action": "none"})
     recorder = _isolate(monkeypatch, store)
     scene = SceneId(_scoped("s1"))
@@ -110,7 +112,7 @@ def test_frame_end_on_a_none_frame_is_dropped(
 def test_frame_end_for_an_unknown_frame_changes_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     recorder = _isolate(monkeypatch, store)
 
     scene = SceneId(_scoped("s1"))
@@ -121,7 +123,7 @@ def test_frame_end_for_an_unknown_frame_changes_nothing(
 
 
 def test_a_conflicting_declaration_into_one_frame_is_rejected() -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     _show(store, "s1", {"frame_id": "board"})
 
     result = _show(store, "s2", {"frame_id": "board", "end_action": "none"})
@@ -132,7 +134,7 @@ def test_a_conflicting_declaration_into_one_frame_is_rejected() -> None:
 
 
 def test_a_matching_declaration_joins_the_frame() -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     _show(store, "s1", {"frame_id": "board", "end_action": "none"})
 
     result = _show(store, "s2", {"frame_id": "board", "end_action": "none"})
@@ -148,7 +150,7 @@ _BOARD_CONFLICT = (
 
 
 def test_a_lone_scene_may_not_redeclare_its_own_frame() -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     _show(store, "s1", {"frame_id": "board"})
 
     result = _show(store, "s1", {"frame_id": "board", "end_action": "none"})
@@ -159,7 +161,7 @@ def test_a_lone_scene_may_not_redeclare_its_own_frame() -> None:
 
 
 def test_the_refusal_names_the_frame_and_both_declarations() -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     _show(store, "s1", {"frame_id": "board"})
 
     result = _show(store, "s2", {"frame_id": "board", "end_action": "none"})
@@ -169,7 +171,7 @@ def test_the_refusal_names_the_frame_and_both_declarations() -> None:
 
 
 def test_a_scene_moving_into_a_differently_declared_frame_is_refused() -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     _show(store, "s1", {"frame_id": "board"})
     _show(store, "s2", {"frame_id": "other", "end_action": "none"})
 
@@ -181,7 +183,7 @@ def test_a_scene_moving_into_a_differently_declared_frame_is_refused() -> None:
 
 
 def test_a_scene_moving_into_a_matching_frame_is_accepted() -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     _show(store, "s1", {"frame_id": "board", "end_action": "none"})
     _show(store, "s2", {"frame_id": "other"})
 
@@ -193,7 +195,7 @@ def test_a_scene_moving_into_a_matching_frame_is_accepted() -> None:
 def test_frame_end_naming_another_frames_scene_removes_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     _show(store, "s1", {"frame_id": "board"})
     _show(store, "s2", {"frame_id": "other"})
     recorder = _isolate(monkeypatch, store)
@@ -209,7 +211,7 @@ def test_frame_end_naming_another_frames_scene_removes_nothing(
 def test_a_dropped_frame_end_warns_with_frame_and_reason(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     _show(store, "s1", {"frame_id": "board", "end_action": "none"})
     _isolate(monkeypatch, store)
 
@@ -227,7 +229,7 @@ class _Leg:
 
 
 def test_owned_without_a_listen_leg_is_refused_as_push_required() -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
 
     result = _show(store, "s1", {"frame_id": "board", "lifetime": "owned"})
 
@@ -237,7 +239,7 @@ def test_owned_without_a_listen_leg_is_refused_as_push_required() -> None:
 
 
 def test_owned_with_a_listen_leg_is_accepted() -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     factory.lifecycle.attach(
         _OWNER, ClientIdentity(kind="app", name="owner"), _Leg(), UNOBSERVED
     )
@@ -248,7 +250,7 @@ def test_owned_with_a_listen_leg_is_accepted() -> None:
 
 
 def test_detached_needs_no_listen_leg() -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
 
     result = _show(store, "s1", {"frame_id": "board"})
 
@@ -258,7 +260,7 @@ def test_detached_needs_no_listen_leg() -> None:
 def test_a_cleared_frame_may_be_declared_afresh_before_the_display_reclaims_it() -> (
     None
 ):
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     deps = SceneOperationsDeps(store, _Recorder(), hub_element_factory, Hub())
     operations = SceneOperations(deps)
     _show(store, "s1", {"frame_id": "board"})
@@ -273,7 +275,7 @@ def test_a_cleared_frame_may_be_declared_afresh_before_the_display_reclaims_it()
 def test_a_cleared_scene_does_not_make_a_none_frame_endable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     deps = SceneOperationsDeps(store, _Recorder(), hub_element_factory, Hub())
     _show(store, "s1", {"frame_id": "board"})
     SceneOperations(deps).clear(scope=Scope.in_process(_OWNER))
@@ -289,7 +291,7 @@ def test_a_cleared_scene_does_not_make_a_none_frame_endable(
 def test_a_close_naming_a_cleared_scene_does_not_end_its_replacement(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     deps = SceneOperationsDeps(store, _Recorder(), hub_element_factory, Hub())
     _show(store, "a", {"frame_id": "board"})
     SceneOperations(deps).clear(scope=Scope.in_process(_OWNER))
@@ -320,7 +322,7 @@ def _end_at_generation(
 def test_a_delayed_close_of_an_older_generation_leaves_the_replacement_frame(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     first = _show(store, "s1", {"frame_id": "board"})
     assert not isinstance(first, OpError)
     assert first.frame_generation is not None
@@ -342,7 +344,7 @@ def test_a_delayed_close_of_an_older_generation_leaves_the_replacement_frame(
 def test_a_close_of_the_live_generation_ends_the_frame(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     shown = _show(store, "s1", {"frame_id": "board"})
     assert not isinstance(shown, OpError)
     assert shown.frame_generation is not None
@@ -357,7 +359,7 @@ def test_a_close_of_the_live_generation_ends_the_frame(
 def test_a_close_without_a_generation_is_dropped_and_the_display_resynced(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     _show(store, "s1", {"frame_id": "board"})
     recorder = _isolate(monkeypatch, store)
     scene = SceneId(_scoped("s1"))
@@ -380,7 +382,7 @@ def test_a_close_without_a_generation_is_dropped_and_the_display_resynced(
 def test_a_close_carrying_never_shown_is_refused(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     _show(store, "s1", {"frame_id": "board"})
     recorder = _isolate(monkeypatch, store)
     scene = SceneId(_scoped("s1"))
@@ -398,7 +400,7 @@ def test_a_close_carrying_never_shown_is_refused(
 def test_a_close_whose_serial_is_wrongly_typed_never_matches_the_live_generation(
     monkeypatch: pytest.MonkeyPatch, serial: object
 ) -> None:
-    store = HubStoreFactory().display
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
     shown = _show(store, "s1", {"frame_id": "board"})
     assert not isinstance(shown, OpError)
     assert shown.frame_generation is not None

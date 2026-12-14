@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
+import sys
 from collections.abc import AsyncGenerator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from socket import socket
@@ -141,8 +143,15 @@ def serve(
         raise SystemExit(2)
 
     from punt_lux.hub.hub_lifespan import HubLifespan
+    from punt_lux.hub.start_settings import StartSettings
     from punt_lux.kernel.hub_paths import HubPaths
 
+    try:
+        StartSettings.for_process().apply(os.environ)
+    except ValueError as error:
+        logger.critical("luxd cannot start: %s", error)
+        sys.stderr.write(f"luxd: {error}\n")
+        raise SystemExit(1) from error
     lifespan = HubLifespan(HubPaths())
     app = build_app(lifespan=lifespan.run)
 

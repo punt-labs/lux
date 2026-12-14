@@ -18,6 +18,8 @@ from punt_lux.hub.batch_judge import BatchJudge, _Written
 from punt_lux.hub.dial_drain import DialDrain
 from punt_lux.hub.dial_generation import DialEnds, DialGeneration
 from punt_lux.hub.drain_result import CutShort, Drained, DrainIncompleteError
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.settle_errors import UnendedDialError
 from punt_lux.hub.transaction_errors import JudgeReusedError
@@ -153,7 +155,7 @@ class TestTheBatchJudgeServesOneBatch:
 
 class TestTheFinalStateCheck:
     def test_an_element_no_scene_holds_is_refused_not_skipped(self) -> None:
-        store = HubStoreFactory().display
+        store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
         store.replace_scene(_OWNER, _SCENE, [TableElement(id="held", columns=["c"])])
         loose = TableElement(id="loose", columns=["c"])
 

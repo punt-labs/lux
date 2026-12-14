@@ -16,6 +16,8 @@ from typing import Self, final
 from punt_lux.hub.callback_hold import CallbackRouter
 from punt_lux.hub.callback_menu import CallbackMenuReplica
 from punt_lux.hub.client_lifecycle import ClientLifecycle
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_clients import HubClientRegistry
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.menu_presence import MarkMenusSink
@@ -108,7 +110,9 @@ class _Wired:
     def __new__(cls, *, clock: _Clock | None = None) -> Self:
         self = super().__new__(cls)
         factory = (
-            HubStoreFactory(clock=clock) if clock is not None else HubStoreFactory()
+            HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
+            if clock is not None
+            else HubStoreFactory(GraceSetting(GracePeriod.default()))
         )
         self._clients = factory.clients
         self._lifecycle = factory.lifecycle

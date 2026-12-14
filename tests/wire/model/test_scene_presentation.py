@@ -241,6 +241,20 @@ def test_scenes_in_frame_lists_them_in_the_order_they_entered() -> None:
     assert registry.scenes_in_frame("f") == [SceneId("s1"), SceneId("s2")]
 
 
+def test_scenes_by_frame_groups_each_requested_frame_in_entry_order() -> None:
+    registry = ScenePresentationRegistry()
+    registry.record(SceneId("s1"), ScenePresentation(frame_id="a"))
+    registry.record(SceneId("s2"), ScenePresentation(frame_id="b"))
+    registry.record(SceneId("s3"), ScenePresentation(frame_id="a"))
+    registry.record(SceneId("s4"), ScenePresentation(frame_id="other"))
+
+    assert registry.scenes_by_frame(["a", "b", "empty"]) == {
+        "a": [SceneId("s1"), SceneId("s3")],
+        "b": [SceneId("s2")],
+        "empty": [],
+    }
+
+
 def test_a_scene_moved_into_a_frame_enters_at_its_end() -> None:
     # s1 was recorded first overall, but it enters "shared" after s2 did.
     registry = ScenePresentationRegistry()

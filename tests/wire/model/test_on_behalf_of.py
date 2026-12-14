@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Self, final
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
@@ -59,7 +61,7 @@ def _lapsed_owner(factory: HubStoreFactory, clock: _Clock) -> None:
 
 def test_removing_on_behalf_of_a_lapsed_owner_does_not_revive_it() -> None:
     clock = _Clock()
-    factory = HubStoreFactory(clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock)
     _lapsed_owner(factory, clock)
 
     factory.display.apply(
@@ -72,7 +74,7 @@ def test_removing_on_behalf_of_a_lapsed_owner_does_not_revive_it() -> None:
 
 def test_installing_on_behalf_of_a_lapsed_owner_does_not_revive_it() -> None:
     clock = _Clock()
-    factory = HubStoreFactory(clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock)
     _lapsed_owner(factory, clock)
 
     factory.display.apply(
@@ -85,7 +87,7 @@ def test_installing_on_behalf_of_a_lapsed_owner_does_not_revive_it() -> None:
 
 def test_the_sweep_after_an_on_behalf_of_act_departs_the_owner() -> None:
     clock = _Clock()
-    factory = HubStoreFactory(clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock)
     _lapsed_owner(factory, clock)
     factory.display.apply(
         Scope.on_behalf_of(_OWNER),
@@ -99,7 +101,7 @@ def test_the_sweep_after_an_on_behalf_of_act_departs_the_owner() -> None:
 
 def test_an_ordinary_write_still_renews_the_writer() -> None:
     clock = _Clock()
-    factory = HubStoreFactory(clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock)
     _lapsed_owner(factory, clock)
 
     factory.display.apply(

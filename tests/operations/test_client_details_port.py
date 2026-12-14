@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING, Self, cast
 from punt_lux.hub.client_lifecycle import ClientLifecycle
 from punt_lux.hub.details_outcome import DetailsRefused, DetailsShown
 from punt_lux.hub.details_renderer import ClientDetailsRenderer
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_clients import HubClientRegistry
 from punt_lux.hub.hub_display import HubDisplay
@@ -103,7 +105,7 @@ class TestWhatTheDispatchGetsBack:
     """Shown, or nothing to show — and never an operations result type."""
 
     def test_a_live_client_is_shown(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         lifecycle = factory.lifecycle
         clients = factory.clients
@@ -113,7 +115,7 @@ class TestWhatTheDispatchGetsBack:
         assert port.render_details(_named(lifecycle, clients, "c1")) == DetailsShown()
 
     def test_a_client_the_hub_no_longer_holds_is_refused(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         clients = factory.clients
         hub = Hub()
@@ -123,7 +125,7 @@ class TestWhatTheDispatchGetsBack:
         assert port.render_details(gone) == DetailsRefused(gone)
 
     def test_a_refusal_installs_no_scene(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         clients = factory.clients
         store = factory.display
         hub = Hub()
@@ -135,7 +137,7 @@ class TestWhatTheDispatchGetsBack:
         assert list(store.live_scene_ids()) == []
 
     def test_the_port_satisfies_the_contract_the_dispatch_binds(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         clients = factory.clients
         hub = Hub()
@@ -148,7 +150,7 @@ class TestHowACompositionRootBuildsIt:
     """One recipe, called by both roots — two doors onto one Hub."""
 
     def test_the_recipe_wires_a_working_command_over_the_store(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
         lifecycle = factory.lifecycle
         clients = factory.clients
@@ -161,7 +163,7 @@ class TestHowACompositionRootBuildsIt:
         assert marks.marked == [composed]
 
     def test_either_root_shows_into_the_same_scene(self) -> None:
-        factory = HubStoreFactory()
+        factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         lifecycle = factory.lifecycle
         clients = factory.clients
         store = factory.display

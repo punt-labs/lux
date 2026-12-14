@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING, final
 from unittest.mock import MagicMock
 
 from punt_lux.hub.callback_hold import CallbackRouter
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_interaction_dispatch import HubInteractionDispatch
 from punt_lux.hub.hub_store_factory import HubStoreFactory
 from punt_lux.hub.peripherals import DISPLAY, peripherals
@@ -29,7 +31,7 @@ if TYPE_CHECKING:
 def test_hub_interaction_dispatch_runs_grouped_button_handlers_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     isolated_display = factory.display
     lifecycle = factory.lifecycle
     scene_id = SceneId("scene")
@@ -91,7 +93,7 @@ def test_an_owner_literally_named_unowned_is_distinct_from_a_genuinely_unowned_e
     otherwise a session literally named "unowned" would be indistinguishable
     from "no owner at all".
     """
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     isolated_display = factory.display
     lifecycle = factory.lifecycle
     scene_id = SceneId("scene")
@@ -145,7 +147,7 @@ def _isolated_router(
     monkeypatch: pytest.MonkeyPatch,
 ) -> tuple[HubStoreFactory, CallbackRouter, MagicMock]:
     """Swap the process router/replicator for fresh ones; return the three."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     router = CallbackRouter(factory.clients)
     replicator = MagicMock()
     monkeypatch.setattr("punt_lux.hub.replicator_instance.hub_callback_router", router)
@@ -471,7 +473,7 @@ def test_hub_interaction_dispatch_missing_scene_id_returns_silently(
     """When ``scene_id`` is None the dispatch logs a warning and returns."""
     import punt_lux.hub as hub_module
 
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     isolated_display = factory.display
     monkeypatch.setattr(hub_module, "hub_display", isolated_display)
 
@@ -492,7 +494,7 @@ def test_hub_interaction_dispatch_unknown_element_returns_silently(
     """When the element is not in the Hub index the dispatch returns."""
     import punt_lux.hub as hub_module
 
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     isolated_display = factory.display
     monkeypatch.setattr(hub_module, "hub_display", isolated_display)
 
@@ -530,7 +532,7 @@ def test_hub_interaction_dispatch_non_abc_element_returns_silently(
         def from_dict(cls, d: Mapping[str, object]) -> Self:
             return cls(id=str(d["id"]))
 
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     isolated_display = factory.display
     lifecycle = factory.lifecycle
     scene_id = SceneId("scene")
@@ -569,7 +571,7 @@ def test_hub_interaction_dispatch_marks_dirty_without_display_io(
     """
     import punt_lux.hub as hub_module
 
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     isolated_display = factory.display
     lifecycle = factory.lifecycle
     scene_id = SceneId("scene")
@@ -609,7 +611,7 @@ def test_hub_interaction_dispatch_marks_dirty_without_display_io(
 def test_hub_interaction_dispatch_runs_checkbox_value_changed_handler(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     isolated_display = factory.display
     lifecycle = factory.lifecycle
     scene_id = SceneId("scene")
@@ -659,7 +661,7 @@ def test_hub_interaction_dispatch_unknown_event_kind_returns_silently(
     """Unknown event_kind logs warning and returns without firing."""
     import punt_lux.hub as hub_module
 
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     isolated_display = factory.display
     lifecycle = factory.lifecycle
     scene_id = SceneId("scene")
@@ -712,7 +714,7 @@ def test_hub_interaction_dispatch_never_deletes_a_frames_scenes(
     """
     import punt_lux.hub as hub_module
 
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     isolated_display = factory.display
     lifecycle = factory.lifecycle
     scene_id = SceneId("framed")
@@ -768,7 +770,7 @@ def test_hub_interaction_dispatch_value_changed_rejects_non_scalar(
     """
     import punt_lux.hub as hub_module
 
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     isolated_display = factory.display
     lifecycle = factory.lifecycle
     scene_id = SceneId("scene")
@@ -811,7 +813,7 @@ def test_hub_interaction_dispatch_kindless_invocation_denied(
     """
     import punt_lux.hub as hub_module
 
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     isolated_display = factory.display
     lifecycle = factory.lifecycle
     scene_id = SceneId("scene")
@@ -861,7 +863,7 @@ def test_hub_interaction_dispatch_drops_click_on_dismissed_ancestors_child(
     """
     import punt_lux.hub as hub_module
 
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     isolated_display = factory.display
     lifecycle = factory.lifecycle
     scene_id = SceneId("scene")
@@ -922,7 +924,7 @@ def test_hub_interaction_dispatch_drops_click_on_the_dismissed_element_itself(
     """
     import punt_lux.hub as hub_module
 
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     isolated_display = factory.display
     lifecycle = factory.lifecycle
     scene_id = SceneId("scene")

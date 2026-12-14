@@ -11,8 +11,11 @@ import pytest
 from fastapi import FastAPI
 from starlette.testclient import TestClient
 
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.luxd import build_app, serve
 from punt_lux.hub.mcp_transport import McpHttpTransport
+from punt_lux.hub.start_settings import StartSettings
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -242,6 +245,13 @@ class TestGracefulShutdownBound:
 
         monkeypatch.setattr("punt_lux.hub.luxd.uvicorn.Config", _capture_config)
         monkeypatch.setattr("punt_lux.hub.luxd.uvicorn.Server", _NoRunServer)
+        # serve() applies the environment's grace period to the process's own
+        # setting; a setting of its own keeps that out of every later test.
+        monkeypatch.setattr(
+            StartSettings,
+            "for_process",
+            lambda: StartSettings(GraceSetting(GracePeriod.default())),
+        )
 
         serve(port=0)
 

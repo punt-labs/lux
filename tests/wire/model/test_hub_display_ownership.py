@@ -15,6 +15,8 @@ from typing import Literal, Self
 import pytest
 
 from punt_lux.hub.departure_cascade import DepartureCascade
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_store_factory import HubStoreFactory
@@ -74,7 +76,7 @@ class _WireLeaf:
 
 def _seed_owner_element() -> HubDisplay:
     """Install one element owned by ``_OWNER`` and return the populated display."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub_display = factory.display
     lifecycle = factory.lifecycle
     lifecycle.arrive(_OWNER, UNOBSERVED)
@@ -139,7 +141,7 @@ def test_owner_can_still_remove_their_own_element() -> None:
 
 def test_replace_scene_installs_fresh_roots() -> None:
     """``replace_scene`` with no prior scene installs all roots."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub_display = factory.display
     lifecycle = factory.lifecycle
     lifecycle.arrive(_OWNER, UNOBSERVED)
@@ -157,7 +159,7 @@ def test_replace_scene_installs_fresh_roots() -> None:
 
 def test_replace_scene_removes_old_roots_and_installs_new() -> None:
     """``replace_scene`` replaces the existing scene — old roots are gone."""
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub_display = factory.display
     lifecycle = factory.lifecycle
     lifecycle.arrive(_OWNER, UNOBSERVED)
@@ -187,7 +189,7 @@ def test_reshow_from_a_new_connection_replaces_a_departed_sessions_roots() -> No
     scene is the unit of replacement, the orphan is torn down and only the new
     roots remain, all owned by the new connection — no ghost content, no duplicate.
     """
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub_display = factory.display
     lifecycle = factory.lifecycle
     departed = ConnectionId("departed-session")
@@ -211,7 +213,7 @@ def test_show_scene_snapshots_the_identity_onto_every_owner() -> None:
     from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.model.scene_presentation import ScenePresentation
 
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub_display = factory.display
     lifecycle = factory.lifecycle
     identity = ClientIdentity(kind="cli", name="lux", repo="/w/lux")
@@ -238,7 +240,7 @@ def test_departing_a_connection_releases_ownership_but_keeps_the_content() -> No
     from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.model.scene_presentation import ScenePresentation
 
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub_display = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -267,7 +269,7 @@ def test_clear_leaves_a_root_another_connection_owns_in_a_shared_scene() -> None
     """
     from punt_lux.hub.scene_writer import HubSceneWriter
 
-    factory = HubStoreFactory()
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     hub_display = factory.display
     lifecycle = factory.lifecycle
     lifecycle.arrive(_OWNER, UNOBSERVED)
@@ -297,7 +299,7 @@ def test_reap_of_a_dead_connection_releases_its_scenes() -> None:
     scene is left with no owner at all.
     """
     clock = _Clock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     hub_display = factory.display
     lifecycle = factory.lifecycle
     dead = ConnectionId("dead-conn")
@@ -329,7 +331,7 @@ def test_a_reconnect_before_reap_is_blocked_from_the_predecessors_scene() -> Non
     other stranger would be, until the predecessor is actually reaped.
     """
     clock = _Clock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     hub_display = factory.display
     lifecycle = factory.lifecycle
     predecessor = ConnectionId("voxd-old")
@@ -365,7 +367,7 @@ def test_a_reconnect_after_reap_claims_the_released_scene() -> None:
     ownership check and the removal succeeds.
     """
     clock = _Clock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     hub_display = factory.display
     lifecycle = factory.lifecycle
     predecessor = ConnectionId("voxd-old")
@@ -399,7 +401,7 @@ def test_reaping_one_identitys_connection_never_blocks_an_unrelated_identity() -
     untouched by it.
     """
     clock = _Clock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     hub_display = factory.display
     lifecycle = factory.lifecycle
     dead = ConnectionId("voxd-old")
@@ -442,7 +444,7 @@ def test_continuous_renewal_keeps_ownership_through_repeated_reap_triggers() -> 
     for the lease, extended here to prove ownership survives it too.
     """
     clock = _Clock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     hub_display = factory.display
     lifecycle = factory.lifecycle
     steady = ConnectionId("steady-conn")
@@ -477,7 +479,7 @@ def test_a_read_alone_never_releases_or_strands_a_lapsed_connection() -> None:
     actually departs it.
     """
     clock = _Clock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     hub_display = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -520,7 +522,7 @@ def test_a_lapsed_writer_survives_its_own_next_apply() -> None:
     own write) that would otherwise still find it lapsed.
     """
     clock = _Clock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     hub_display = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -562,7 +564,7 @@ def test_a_lapsed_connection_is_reaped_by_the_timer_alone_on_an_idle_hub() -> No
     runs is the timer's own sweep, and it alone must reap and release.
     """
     clock = _Clock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     hub_display = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -585,7 +587,7 @@ def test_a_lapsed_connection_is_reaped_by_the_timer_alone_on_an_idle_hub() -> No
 def test_reap_lapsed_leases_touches_no_scene_when_nothing_has_lapsed() -> None:
     """TR3: the timer's sweep is a no-op on a Hub with no lapsed connection."""
     clock = _Clock()
-    factory = HubStoreFactory(clock=clock)
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()), clock=clock)
     hub_display = factory.display
     lifecycle = factory.lifecycle
     clients = factory.clients
@@ -615,7 +617,9 @@ def test_a_timer_reaped_connection_loses_its_full_cascade_not_just_registry_and_
     """
     clock = _Clock()
     isolated_hub = Hub()
-    factory = HubStoreFactory(clock=clock, hub=isolated_hub)
+    factory = HubStoreFactory(
+        GraceSetting(GracePeriod.default()), clock=clock, hub=isolated_hub
+    )
     hub_display = factory.display
     lifecycle = factory.lifecycle
     conn = ConnectionId("cascade-timer")
@@ -646,7 +650,9 @@ def test_apply_clears_a_swept_connections_full_cascade_as_a_side_effect() -> Non
     """CC2: Claim's embedded sweep-of-others clears the swept full cascade too."""
     clock = _Clock()
     isolated_hub = Hub()
-    factory = HubStoreFactory(clock=clock, hub=isolated_hub)
+    factory = HubStoreFactory(
+        GraceSetting(GracePeriod.default()), clock=clock, hub=isolated_hub
+    )
     hub_display = factory.display
     lifecycle = factory.lifecycle
     dead = ConnectionId("swept-dead")
@@ -682,7 +688,9 @@ def test_reaping_a_connection_with_no_side_state_touches_nothing_new() -> None:
     """CC3: a connection with no subscription, writer, or sink is a cascade no-op."""
     clock = _Clock()
     isolated_hub = Hub()
-    factory = HubStoreFactory(clock=clock, hub=isolated_hub)
+    factory = HubStoreFactory(
+        GraceSetting(GracePeriod.default()), clock=clock, hub=isolated_hub
+    )
     lifecycle = factory.lifecycle
     conn = ConnectionId("no-side-state")
     lifecycle.identify(conn, _cli("bare"), UNOBSERVED)
@@ -717,7 +725,9 @@ def test_a_reconnect_never_lands_inside_an_open_departure_cascade() -> None:
     """
     clock = _Clock()
     isolated_hub = Hub()
-    factory = HubStoreFactory(clock=clock, hub=isolated_hub)
+    factory = HubStoreFactory(
+        GraceSetting(GracePeriod.default()), clock=clock, hub=isolated_hub
+    )
     lifecycle = factory.lifecycle
     conn = ConnectionId("reconnect-race")
     lifecycle.identify(conn, _cli("race"), UNOBSERVED)
