@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- `make demo-stack` runs an isolated Hub and Display on a virtual X screen so
+  an agent can show scenes, click, press keys and take screenshots without
+  touching the operator's Lux. See `docs/demo-stack.md`.
+
 ### Changed
 
 - The six display-reading MCP tools are one tool, `display_info(part=...)`.
@@ -33,6 +39,16 @@
   `frame.close.md` and `frame.raise.md` in `~/.claude/commands/`. It removes a
   file only when its name and its exact content match a version Lux released;
   a command of your own, or a copy you edited, stays. Each removal is reported.
+
+### Fixed
+
+- The terminal daemon `luxd-pty` exits when sent SIGTERM or SIGINT. A stop
+  that arrived while it was handling a request could be lost, and the daemon
+  ran on until killed.
+- A stop sent to `luxd-pty` just after it opens its socket no longer kills it
+  with the socket file left behind. Stop signals are held until its handlers
+  are installed, and a stop during a failed start keeps the start's exit
+  status 1. Terminal sessions still receive Ctrl-C.
 
 ### Upgrading
 

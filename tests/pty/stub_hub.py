@@ -7,6 +7,7 @@ from typing import Self, cast
 
 from punt_lux.client.end_server import EndServer
 from punt_lux.client.hub_client import CallbackHandler, ConnectHandler
+from punt_lux.client.request_server import RequestHandler
 from punt_lux.client.rest_transport import HubUnavailableError
 from punt_lux.pty.menu_clients import TerminalClients
 from punt_lux.wire.model.client_identity import ClientIdentity
@@ -129,7 +130,10 @@ class StubHub:
         return self
 
     def listener(
-        self, callback: CallbackHandler, connected: ConnectHandler
+        self,
+        callback: CallbackHandler,
+        connected: ConnectHandler,
+        requests: RequestHandler,
     ) -> StubListener:
         return StubListener(callback, connected)
 

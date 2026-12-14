@@ -73,7 +73,10 @@ class PtyServer:
             self._clients.accept(listener)
         self._clients.service(ready, writable)
         self._dispatch.pump()
-        self._stopping |= self._clients.expired(len(self._core.describe()))
+        # ``self._stopping |= ...`` would read the flag before the call and write it
+        # back after: a SIGTERM handler that ran in between would be overwritten.
+        if self._clients.expired(len(self._core.describe())):
+            self.stop()
         return not self._stopping
 
     def close(self) -> None:
