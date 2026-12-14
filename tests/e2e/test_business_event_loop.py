@@ -24,6 +24,7 @@ from punt_lux.hub import hub_display
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.element_abc import Element as AbcElement
+from punt_lux.wire.model.elements.dialog import DialogElement
 from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInvocation
 
 from .conftest import LoopHarness
@@ -53,6 +54,39 @@ def test_business_event_loop(scenario: Scenario, loop_env: LoopHarness) -> None:
     agent = loop_env.agent("loop-agent")
     observation = agent.run(scenario)
     LoopInvariants(scenario, observation).assert_all()
+
+
+def test_a_stale_dialog_close_is_dropped(loop_env: LoopHarness) -> None:
+    """A close naming another showing of the dialog changes nothing on the Hub.
+
+    The Display's close carries the showing it was told about; a close from an
+    older showing arrives after the Hub showed the dialog again, and honouring it
+    would dismiss the new one. The Hub drops it: the dialog stays in the scene,
+    its handlers stay unfired, and nothing is published.
+    """
+    scenario = Scenario.dialog_dismiss_progress()
+    agent = loop_env.agent("stale-dialog-agent")
+    recorder = agent.show(scenario)
+    agent.subscribe(scenario.topic)
+    dialog = loop_env.rig.resolve_replica(scenario.target_element_id)
+    assert isinstance(dialog, DialogElement)
+    showing = dialog.generation
+
+    loop_env.rig.send_raw(
+        RemoteEventHandlerInvocation(
+            element_id=scenario.target_element_id,
+            action=scenario.target_element_id,
+            event_kind="dialog_closed",
+            scene_id=scenario.scene_id,
+            value=showing + 1,
+        )
+    )
+
+    assert recorder.fire_count == 0
+    assert agent.drain() == ()
+    assert InspectionView(agent.inspect(scenario.scene_id)).has(
+        scenario.target_element_id
+    )
 
 
 def test_recv_surface_delivers_business_event(loop_env: LoopHarness) -> None:

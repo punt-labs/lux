@@ -1042,6 +1042,45 @@ class Scenario:
         )
 
     @classmethod
+    def dialog_dismiss_progress(cls) -> Self:
+        """A dialog dismissed by its close button, beside a survivor leaf.
+
+        The injected interaction is the dialog's own ``dialog_closed`` (value the
+        dialog's show generation): the title-bar close button and Escape fire it,
+        and no child button is involved. On the Hub the built-in dismiss handler
+        runs ``DialogModel.close`` -> ``mark_removed``, the dispatch re-push
+        carries the shrunken tree, and an app-wired handler publishes
+        ``dialog_dismissed``. The sibling progress survives and carries the
+        agent's reaction.
+        """
+        return cls(
+            name="dialog-dismiss-progress",
+            scene_id="e2e-dialog-dismiss-scene",
+            elements=(
+                {"kind": "dialog", "id": "dismiss-dialog", "title": "Confirm ticket"},
+                {
+                    "kind": "progress",
+                    "id": "ddl-progress",
+                    "fraction": 0.0,
+                    "label": "idle",
+                },
+            ),
+            target_element_id="dismiss-dialog",
+            interaction=InteractionExpectation(
+                event_kind="dialog_closed", value=None, value_is_generation=True
+            ),
+            publish=PayloadPublish(
+                topic="dialog_dismissed", payload={"ticket_id": "T-7"}
+            ),
+            react=(
+                ReactPatch(element_id="ddl-progress", field="fraction", value=1.0),
+                ReactPatch(element_id="ddl-progress", field="label", value="dismissed"),
+            ),
+            display_only_id="ddl-progress",
+            repush=RemovedAfterDispatch("dismiss-dialog"),
+        )
+
+    @classmethod
     def payload_button_progress(cls) -> Self:
         """A button whose Hub handler publishes a payload of the app's own design.
 
@@ -1265,5 +1304,6 @@ SCENARIOS: tuple[Scenario, ...] = (
     Scenario.table_single_select_progress(),
     Scenario.dialog_confirm_progress(),
     Scenario.modal_dismiss_progress(),
+    Scenario.dialog_dismiss_progress(),
     Scenario.payload_button_progress(),
 )
