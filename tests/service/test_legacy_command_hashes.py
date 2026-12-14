@@ -10,11 +10,16 @@ from pathlib import Path
 from tests.service.legacy_command_hashes import ReleasedCommands
 
 _GIT = shutil.which("git") or "/usr/bin/git"
+# The throwaway repo must not depend on the developer's identity or signing setup.
+_ISOLATED = (
+    *("-c", "user.name=t", "-c", "user.email=t@t"),
+    *("-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"),
+)
 
 
 def _git(repo: Path, *args: str) -> None:
     subprocess.run(
-        [_GIT, "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+        [_GIT, "-C", str(repo), *_ISOLATED, *args],
         check=True,
         capture_output=True,
     )
