@@ -12,3 +12,10 @@ class StackError(RuntimeError):
     def report(self) -> str:
         """Return the message followed by any notes added on the way up."""
         return "\n".join([str(self), *getattr(self, "__notes__", [])])
+
+
+class StackInterruptedError(StackError):
+    """A signal arrived during ``start``; the stack is being rolled back.
+
+    Retry loops must let this through instead of treating it as a failed attempt.
+    """

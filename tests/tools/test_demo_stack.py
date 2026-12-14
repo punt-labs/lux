@@ -17,7 +17,7 @@ from typing import Self
 import pytest
 
 from tools.demo_stack.driver import StackDriver
-from tools.demo_stack.errors import StackError
+from tools.demo_stack.errors import StackError, StackInterruptedError
 from tools.demo_stack.launcher import StackLauncher
 from tools.demo_stack.lock import StackLock
 from tools.demo_stack.process import StackProcess
@@ -583,5 +583,52 @@ def test_a_state_that_cannot_be_removed_is_noted_not_substituted(
         with pytest.raises(StackError, match="boom: cannot bind") as caught:
             launcher.start()
         assert any("cannot remove the stack state" in n for n in caught.value.__notes__)
+    finally:
+        shutil.rmtree(launcher.state.root, ignore_errors=True)
+
+
+FAKE_HUB = """#!{python}
+import os, pathlib, time
+port = pathlib.Path(os.environ["HOME"]) / ".punt-labs" / "lux"
+port.mkdir(parents=True, exist_ok=True)
+(port / "hub.port").write_text("12345")
+time.sleep(60)
+"""
+FAKE_DISPLAY = """#!{python}
+import socket, sys, time
+server = socket.socket(socket.AF_UNIX)
+server.bind(sys.argv[2])
+server.listen()
+time.sleep(60)
+"""
+# `lux ping` signals its parent, as a Ctrl-C or kill would, then hangs.
+FAKE_LUX = """#!{python}
+import os, signal, time
+os.kill(os.getppid(), signal.SIGTERM)
+time.sleep(60)
+"""
+
+
+@pytest.mark.integration
+@needs_proc
+def test_a_signal_during_the_link_wait_aborts_start_and_leaves_nothing(
+    x_tools: None, tmp_path: Path
+) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name, body in (
+        ("luxd-hub", FAKE_HUB),
+        ("luxd-display", FAKE_DISPLAY),
+        ("lux", FAKE_LUX),
+    ):
+        script = bin_dir / name
+        script.write_text(body.format(python=sys.executable))
+        script.chmod(0o755)
+    launcher = StackLauncher(tmp_path / "state.json", bin_dir)
+    try:
+        with pytest.raises(StackInterruptedError, match="interrupted"):
+            launcher.start()
+        assert all(child.poll() is not None for child in launcher.children)
+        assert not (tmp_path / "state.json").exists()
     finally:
         shutil.rmtree(launcher.state.root, ignore_errors=True)

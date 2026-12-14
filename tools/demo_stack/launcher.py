@@ -17,7 +17,7 @@ from types import FrameType
 from typing import Self, final
 
 from tools.demo_stack.driver import StackDriver
-from tools.demo_stack.errors import StackError
+from tools.demo_stack.errors import StackError, StackInterruptedError
 from tools.demo_stack.lock import StackLock
 from tools.demo_stack.process import GRACE_SECONDS, StackProcess
 from tools.demo_stack.state import ROOT_PARENT, ROOT_PREFIX, ProcessName, StackState
@@ -120,14 +120,20 @@ class StackLauncher:
 
         def handler(number: int, _frame: FrameType | None) -> None:
             msg = f"start interrupted by signal {number}"
-            raise StackError(msg)
+            raise StackInterruptedError(msg)
 
         previous = {sig: signal.signal(sig, handler) for sig in sorted(_INTERRUPTS)}
         try:
             yield
         finally:
-            for sig, old in previous.items():
-                signal.signal(sig, old)
+            # A signal arriving mid-restore must not leave our handler installed
+            # on the signals not yet restored.
+            held = signal.pthread_sigmask(signal.SIG_BLOCK, _INTERRUPTS)
+            try:
+                for sig, old in previous.items():
+                    signal.signal(sig, old)
+            finally:
+                signal.pthread_sigmask(signal.SIG_SETMASK, held)
 
     def _launch(self) -> None:
         try:
@@ -302,6 +308,8 @@ class StackLauncher:
             self._require_alive("display")
             try:
                 driver.ping()
+            except StackInterruptedError:
+                raise  # a signal is not a failed ping; stop waiting
             except StackError as exc:
                 reason = str(exc)
             else:
