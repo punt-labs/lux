@@ -31,6 +31,9 @@ print("ready", flush=True)
 time.sleep(30)
 """
 
+# A stand-in that exits before it binds, as a daemon does when it cannot start.
+_EXITS_BEFORE_BIND = "import sys; sys.stderr.write('no socket\\n'); sys.exit(4)"
+
 _SILENT = "import time; time.sleep(30)"
 _DIED_BEFORE_READY = "import sys; sys.stderr.write('boom\\n'); sys.exit(3)"
 
@@ -56,19 +59,38 @@ class HeldDaemon:
     _path: Path
     _release: Path
 
-    def __new__(cls, directory: Path) -> Self:
+    def __new__(cls, directory: Path, code: str = _HELD_BEFORE_LISTEN) -> Self:
         self = super().__new__(cls)
         self._path = directory / "held.sock"
         self._release = directory / "release"
         self._logs = DaemonLogs(directory)
-        self._process = _start(
-            _HELD_BEFORE_LISTEN, self._logs, str(self._path), str(self._release)
-        )
+        self._process = _start(code, self._logs, str(self._path), str(self._release))
         return self
 
     @property
     def path(self) -> Path:
         return self._path
+
+    def wait_bound(self, timeout_s: float = 10) -> None:
+        """Return once the socket file exists; fail if the daemon cannot get there.
+
+        The release file stays the barrier: the daemon does not listen before the
+        test releases it, whatever this wait sees.
+        """
+        deadline = time.monotonic() + timeout_s
+        while not self._path.exists():
+            status = self._process.poll()
+            if status is not None:
+                pytest.fail(
+                    f"stand-in daemon exited with {status} before it bound "
+                    f"{self._path.name}; stderr:\n{self._logs.stderr}"
+                )
+            if time.monotonic() >= deadline:
+                pytest.fail(
+                    f"stand-in daemon did not bind {self._path.name} within "
+                    f"{timeout_s} s; stderr:\n{self._logs.stderr}"
+                )
+            time.sleep(0.005)
 
     def release(self) -> None:
         self._release.touch()
@@ -101,8 +123,7 @@ def test_the_socket_file_alone_does_not_mean_the_daemon_listens(
     held_daemon: HeldDaemon,
 ) -> None:
     """The wait the fixture used to make: the file exists, the dial is refused."""
-    while not held_daemon.path.exists():
-        time.sleep(0.005)
+    held_daemon.wait_bound()
     with pytest.raises(ConnectionRefusedError):
         _dial(held_daemon.path)  # the daemon is held, not slow: no timing involved
 
@@ -130,3 +151,27 @@ def test_a_daemon_that_stays_silent_is_reported_hung_and_killed(
     with pytest.raises(AssertionError, match="hung during startup"):
         logs.wait_ready(process, timeout_s=0.3)
     assert process.poll() is not None
+
+
+def test_a_stand_in_that_exits_before_bind_fails_the_wait_with_its_status(
+    tmp_path: Path,
+) -> None:
+    held = HeldDaemon(tmp_path, _EXITS_BEFORE_BIND)
+    try:
+        with pytest.raises(
+            pytest.fail.Exception, match=r"(?s)exited with 4.*no socket"
+        ):
+            held.wait_bound()
+    finally:
+        held.kill()
+
+
+def test_a_stand_in_that_never_binds_fails_the_wait_at_the_deadline(
+    tmp_path: Path,
+) -> None:
+    held = HeldDaemon(tmp_path, _SILENT)
+    try:
+        with pytest.raises(pytest.fail.Exception, match=r"did not bind held\.sock"):
+            held.wait_bound(timeout_s=0.3)
+    finally:
+        held.kill()
