@@ -502,27 +502,37 @@ class TestMenuModelDoesNoCompositionWhilePainting:
         assert calls == []
 
 
-class TestAMalformedProjectsMenu:
-    def test_the_error_names_the_hub_and_says_the_whole_menu_was_dropped(
-        self, caplog: pytest.LogCaptureFixture
-    ) -> None:
+class TestAMalformedTopMenu:
+    @staticmethod
+    def _drop(top: str, hub: HubId, caplog: pytest.LogCaptureFixture) -> list[str]:
+        """Send one malformed *top* menu from *hub*; return what was logged."""
         manager = make_menu_replica()
         bad = wire_menu("bad", [], host="mac")
         bad["host"] = 42
-
         with caplog.at_level(logging.ERROR):
-            manager.replace_callback_menus(
-                [wire_menu("Projects", [bad])], hub=HubId("okinos", 7)
-            )
+            manager.replace_callback_menus([wire_menu(top, [bad])], hub=hub)
+        return [r.getMessage() for r in caplog.records]
 
-        first, second = (r.getMessage() for r in caplog.records)
+    def test_the_error_names_the_hub_and_says_the_whole_menu_was_dropped(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        first, second = self._drop("Projects", HubId("okinos", 7), caplog)
+
         assert (
-            "Projects menu" in first and "callback_menus" not in first.split("(")[0],
+            "callback menu 'Projects'" in first,
             "okinos" in first,
             "dropped" in first,
-            "projects have left the bar" in second,
+            "callback menus have left the bar" in second,
             "okinos" in second,
         ) == (True, True, True, True, True)
+
+    @pytest.mark.parametrize("top", ["Services", "Terminals"])
+    def test_the_error_names_the_menu_that_was_dropped(
+        self, top: str, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        first, _second = self._drop(top, HubId("okinos", 7), caplog)
+
+        assert (f"'{top}'" in first, "Projects" in first) == (True, False)
 
 
 _HOSTS = ["mac", "pc", "linux", ""]

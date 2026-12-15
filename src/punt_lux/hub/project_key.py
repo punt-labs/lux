@@ -5,7 +5,8 @@ session that declares a repository on one host shares the submenu keyed by that
 host and the repository's full declared path, so two sessions in ``~/work/lux``
 read as one ``lux``, while ``~/work/lux`` and ``~/forks/lux``, or one path on two
 machines, are different submenus. A session with no repository keeps the
-submenu its roster name gives it (voxd, headless applet siblings).
+submenu its roster name gives it (voxd, headless applet siblings), which
+:class:`~punt_lux.wire.model.top_menu.TopMenu` lists under Services, not Projects.
 
 This is separate from the roster's name for the session, which keeps its own
 number so frame titles still tell sessions apart (DES-100).
