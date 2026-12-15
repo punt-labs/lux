@@ -84,13 +84,12 @@ class PlotView:
         """Decode the framing keys of a plot mapping; absent keys take defaults."""
         ctx = ElementWireContext.for_kind("plot")
         base = cls()
-        mode: InteractionMode = PatchField("interaction").as_choice(
-            raw.get("interaction", base.interaction), _MODES
-        )
         return cls(
             width=ctx.optional_number(raw, "width", default=base.width),
             height=ctx.optional_number(raw, "height", default=base.height),
             x_axis=base.x_axis.patched(raw.get("x_axis", {}), "x_axis"),
             y_axis=base.y_axis.patched(raw.get("y_axis", {}), "y_axis"),
-            interaction=mode,
+            interaction=PatchField("interaction").as_choice(
+                raw.get("interaction", base.interaction), _MODES
+            ),
         )

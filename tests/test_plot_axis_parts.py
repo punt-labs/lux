@@ -16,6 +16,7 @@ from punt_lux.wire.model.elements.plot_axis_rules import (
     CategorySlots,
     WholeNumbers,
 )
+from punt_lux.wire.model.elements.plot_view import PlotView
 
 
 def test_categorical_limits_ignore_the_data() -> None:
@@ -89,3 +90,8 @@ def test_whole_numbers_rule_flags_fractions() -> None:
 def test_rules_pass_clean_data() -> None:
     axis = PlotAxis(categories=("a", "b"), integer_ticks=True)
     assert axis.data_faults((0.0, 1.0)) == ()
+
+
+def test_view_decodes_width_before_interaction() -> None:
+    with pytest.raises(ValueError, match="width"):
+        PlotView.from_wire({"width": "wide", "interaction": "bogus"})
