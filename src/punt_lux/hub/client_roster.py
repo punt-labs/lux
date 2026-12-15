@@ -12,20 +12,18 @@ submenu (DES-067). Every other kind is its own submenu, keyed by connection
 id. The DES-064 collision-numbering still fires between two DIFFERENT sessions
 in the same repo, which are still ``lux`` and ``lux (2)``.
 
-A number lasts only while there is another submenu to be told apart from, so
-releasing the last connection of a group hands its base back to a survivor
-still numbered against it. Nothing else moves a label; a menu entry that
-renamed itself under the pointer would be worse than the gap a fallback
-leaves.
+A held number never changes while its submenu stays: releasing a group frees
+its number for the next newcomer and moves no survivor, because a menu entry that
+renamed itself under the pointer would be worse than the gap it leaves.
 
 Departure is told to the roster, never inferred by it, and only through a
-:class:`RosterRelease`. A release can renumber survivors, which changes the Clients
+:class:`RosterRelease`. A release frees names, which changes the Projects
 menu's labels, so it is presence and the presence writes' alone: the roster hands its
 :class:`RosterRelease` away exactly once (:meth:`ClientRoster.take_release`), the
 release is the only way to ask for the write (the roster does it, on state it
 alone holds), and what the registry hands its readers is
 a :class:`RosterNames`, which can only name. Nothing a reader is given can take a name
-away or promote anybody. The roster holds no lock and needs none; the registry owns it
+away. The roster holds no lock and needs none; the registry owns it
 and calls it under its own lock.
 """
 
@@ -52,6 +50,12 @@ class RosterNames(Protocol):
         self, identities: Mapping[ConnectionId, ClientIdentity]
     ) -> dict[ConnectionId, str]:
         """Return the menu name of every given connection, assigning the new ones."""
+        ...
+
+    def bases_for(
+        self, identities: Mapping[ConnectionId, ClientIdentity]
+    ) -> dict[ConnectionId, str]:
+        """Return what each given connection's name is a number of."""
         ...
 
 
@@ -87,6 +91,19 @@ class ClientRoster:
         labels = self._names.labels()
         return {cid: labels[self._key_of[cid]] for cid in identities}
 
+    def bases_for(
+        self, identities: Mapping[ConnectionId, ClientIdentity]
+    ) -> dict[ConnectionId, str]:
+        """Return each connection's name without its number: ``lux``, not ``lux (2)``.
+
+        Numbering across the roster is for frame titles; a submenu is numbered
+        again within its machine, from this base.
+        """
+        for connection_id, identity in identities.items():
+            self._enrol(connection_id, identity)
+        bases = self._names.bases()
+        return {cid: bases[self._key_of[cid]] for cid in identities}
+
     def held(self) -> dict[ConnectionId, str]:
         """Return the current assignments, including fallback names."""
         labels = self._names.labels()
@@ -96,8 +113,8 @@ class ClientRoster:
         """Hand over the one thing that can drop a connection, once.
 
         The release carries the roster's own drop and nothing of its state. Raises
-        ``ValueError`` on a second ask, so no second holder can renumber the
-        survivors.
+        ``ValueError`` on a second ask, so no second holder can free
+        names behind the presence writes.
         """
         if self._release_taken:
             msg = "the roster's release was already handed to the presence writes"
@@ -116,9 +133,9 @@ class ClientRoster:
     ) -> frozenset[ConnectionId]:
         """Drop *departed* connections and free any group whose last member left.
 
-        A group whose last connection departs frees its base, which is handed
-        on to a survivor still numbered against it. Returns the survivors whose
-        held name that hand-over changed, so their windows can be retitled.
+        A group whose last connection departs frees its name for the next
+        newcomer. Returns the survivors whose held name changed, so their windows
+        can be retitled; a survivor's held name never changes while it stays.
         Releasing a connection the roster never named is no error.
         """
         before = self.held()
@@ -132,7 +149,7 @@ class ClientRoster:
 
 @final
 class RosterRelease:
-    """Ask a roster to drop departed connections: the write that renumbers survivors.
+    """Ask a roster to drop departed connections: the write that frees their names.
 
     Holds the roster's own drop and no state of the roster's, so the roster stays
     the one owner of what it names.

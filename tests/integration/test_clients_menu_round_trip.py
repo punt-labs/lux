@@ -235,26 +235,26 @@ def _wired_with_two_agents() -> _Wired:
 def test_the_display_draws_what_the_hub_composed() -> None:
     imgui = _wired_with_two_clients().draw()
 
-    assert imgui.labels_under() == ("Clients",)
-    assert imgui.labels_under("Clients") == ("lux", "voxd")
-    assert imgui.labels_under("Clients", "lux") == ("Beads",)
-    assert imgui.labels_under("Clients", "voxd") == ("Music",)
+    assert imgui.labels_under() == ("Projects",)
+    assert imgui.labels_under("Projects") == ("lux", "voxd")
+    assert imgui.labels_under("Projects", "lux") == ("Beads",)
+    assert imgui.labels_under("Projects", "voxd") == ("Music",)
 
 
 def test_a_client_with_commands_gets_no_details_entry() -> None:
     imgui = _wired_with_two_clients().draw()
 
-    assert "Details" not in imgui.labels_under("Clients", "lux")
-    assert "Details" not in imgui.labels_under("Clients", "voxd")
+    assert "Details" not in imgui.labels_under("Projects", "lux")
+    assert "Details" not in imgui.labels_under("Projects", "voxd")
 
 
 def test_a_client_without_commands_is_one_entry_named_by_its_program() -> None:
     imgui = _wired_with_two_agents().draw()
 
-    assert imgui.labels_under("Clients") == ("ethos", "lux")
-    assert imgui.labels_under("Clients", "lux") == ("z-spec",)
-    assert imgui.labels_under("Clients", "ethos") == ("ethos",)
-    assert "Details" not in imgui.labels_under("Clients", "lux")
+    assert imgui.labels_under("Projects") == ("ethos", "lux")
+    assert imgui.labels_under("Projects", "lux") == ("z-spec",)
+    assert imgui.labels_under("Projects", "ethos") == ("ethos",)
+    assert "Details" not in imgui.labels_under("Projects", "lux")
 
 
 def test_a_command_click_reaches_the_client_that_registered_it(
@@ -288,20 +288,20 @@ def test_a_program_entry_click_is_answered_by_the_hub_with_that_clients_state(
     assert not wired.has_details(_ETHOS)  # only the clicked entry opened a frame
 
 
-def test_two_clients_on_one_repository_are_numbered_all_the_way_to_the_screen(
+def test_two_checkouts_of_one_name_are_numbered_all_the_way_to_the_screen(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     wired = _Wired()
-    for connection in ("first", "second"):
+    for connection, repo in (("first", "/w/lux"), ("second", "/forks/lux")):
         wired.connect_without_commands(
             ConnectionId(connection),
-            ClientIdentity(kind="mcp-session", name=connection, repo="/w/lux"),
+            ClientIdentity(kind="mcp-session", name=connection, repo=repo),
         )
 
     imgui = wired.draw("first", "second")
     wired.dispatch_sent(monkeypatch)
 
-    assert imgui.labels_under("Clients") == ("lux", "lux (2)")
+    assert imgui.labels_under("Projects") == ("lux", "lux (2)")
     # The frame each click opened is titled for the client the menu named.
     assert wired.scene_rows(ConnectionId("first"))["Client"] == "lux"
     assert wired.scene_rows(ConnectionId("second"))["Client"] == "lux (2)"

@@ -210,6 +210,30 @@ class ClientIdentity(BaseModel):
         return self._repo_name or self.name
 
     @property
+    def checkout(self) -> str | None:
+        """The declared repository path, or ``None`` when it names no directory.
+
+        What the Projects menu groups by (DES-103): the full path, not its last
+        directory, so two checkouts that share a directory name stay apart. A root
+        path (``/``, ``//``, ``/.``) is the checkout ``/``, so sessions there group
+        like any other; its label still falls back to the name (``menu_label``).
+        """
+        # None = headless client: it declared no repository.
+        if self.repo is None:
+            return None
+        # A path with no final component at all (not merely a blank one) is the root.
+        return self.repo if PurePath(self.repo).name else "/"
+
+    @property
+    def project_name(self) -> str:
+        """What the Projects menu calls this client's project, before any number.
+
+        The checkout's directory; ``/`` for a root checkout, so it does not change
+        with whichever client declared it; the client's own name with no repository.
+        """
+        return self._repo_name or self.checkout or self.name
+
+    @property
     def _repo_name(self) -> str:
         """The directory the declared repository ends in, blank when it ends in none.
 

@@ -116,7 +116,7 @@ Numbers match the model.
 | element | `terminal` with `session=<id>` |
 | title | the session label |
 
-One terminal, one scene, one frame. The menu is the Clients menu's entry for
+One terminal, one scene, one frame. The menu is the Projects menu's entry for
 the helper's identity, `luxd-pty`, holding one item, `New terminal`. The helper
 uses REST for menu registration and scene writes (`LuxClient`) and the
 WebSocket `/ws` listen leg for callbacks (`LuxHubClient`), not MCP. It

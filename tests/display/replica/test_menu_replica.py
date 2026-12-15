@@ -8,13 +8,20 @@ these tests exercise is what the user gets.
 
 from __future__ import annotations
 
+import logging
+import random
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
+import pytest
+
 from punt_lux.display.interaction_delivery import InteractionDelivery
-from punt_lux.display.menus import MenuModel
+from punt_lux.display.menus import MenuModel, Submenu
 from punt_lux.display.menus.inventory import MenuInventory
+from punt_lux.display.menus.wire import WireMenu
 from punt_lux.display.replica.frame_visibility import FrameVisibility
+from punt_lux.display.replica.projects_bar import ProjectsBar
+from punt_lux.display.replica.replicated_menus import ReplicatedMenus
 from punt_lux.wire.model.identity import HubId
 from tests.menu_doubles import (
     SEPARATOR,
@@ -29,9 +36,9 @@ from tests.menu_doubles import (
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from pytest import MonkeyPatch
+    from pytest import LogCaptureFixture, MonkeyPatch
 
-    from punt_lux.display.menus.wire import WireMenu
+    from punt_lux.display.replica.menu_replica import MenuReplica
     from punt_lux.wire.model import RemoteEventHandlerInvocation
 
 
@@ -474,3 +481,678 @@ class TestMenuClickRoutesToItsOwningHub:
         socket_listener.sender.send_to_client.assert_called_once_with(
             a_sock, event_for_a
         )
+
+
+class TestOneProjectsMenuAcrossHubs:
+    """Every Hub sends its own Projects menu; the bar shows one top-level entry."""
+
+    def test_two_hubs_projects_menus_are_one_top_level_menu(self) -> None:
+        manager = _manager()
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects", [wire_menu("lux", [{"label": "Beads", "id": "a\x1fb"}])]
+                )
+            ],
+            hub=HubId("host-a", 1),
+        )
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects", [wire_menu("vox", [{"label": "Music", "id": "b\x1fm"}])]
+                )
+            ],
+            hub=HubId("host-b", 2),
+        )
+
+        sections = [s.label for s in manager.menu_model().sections]
+
+        assert sections.count("Projects") == 1
+
+    def test_the_merged_menu_keeps_both_hubs_submenus(self) -> None:
+        manager = _manager()
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects", [wire_menu("lux", [{"label": "Beads", "id": "a\x1fb"}])]
+                )
+            ],
+            hub=HubId("host-a", 1),
+        )
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects", [wire_menu("vox", [{"label": "Music", "id": "b\x1fm"}])]
+                )
+            ],
+            hub=HubId("host-b", 2),
+        )
+        imgui = FakeImGui(("Beads", "Music"))
+
+        manager.render_bar(imgui)
+
+        assert imgui.labels_under("Projects") == ("lux", "vox")
+
+    def test_a_restarted_hub_leaves_one_projects_menu(self) -> None:
+        manager = _manager()
+        old, new = HubId("host-a", 1), HubId("host-a", 2)
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects", [wire_menu("lux", [{"label": "B", "id": "a\x1fb"}])]
+                )
+            ],
+            hub=old,
+        )
+        manager.forget_hub(old)
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects", [wire_menu("lux", [{"label": "B", "id": "a\x1fb"}])]
+                )
+            ],
+            hub=new,
+        )
+
+        sections = [s.label for s in manager.menu_model().sections]
+
+        assert sections.count("Projects") == 1
+
+    def test_one_hub_labels_its_submenus_without_a_host(self) -> None:
+        manager = _manager()
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects", [wire_menu("lux", [{"label": "B", "id": "a\x1fb"}])]
+                )
+            ],
+            hub=HubId("okinos", 1),
+        )
+        imgui = FakeImGui(("B",))
+
+        manager.render_bar(imgui)
+
+        assert imgui.labels_under("Projects") == ("lux",)
+
+    @staticmethod
+    def _send(manager: MenuReplica, hub: HubId, host: str, title: str = "lux") -> None:
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects",
+                    [wire_menu(title, [{"label": "B", "id": "a\x1fb"}], host=host)],
+                )
+            ],
+            hub=hub,
+        )
+
+    def test_a_second_machine_is_shown_on_the_submenu_it_brings(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("okinos", 1), "okinos")
+        self._send(manager, HubId("pembroke", 2), "pembroke")
+        imgui = FakeImGui(("B",))
+
+        manager.render_bar(imgui)
+
+        assert imgui.labels_under("Projects") == (
+            "okinos :: lux",
+            "pembroke :: lux (2)",
+        )
+
+    def test_one_machine_under_two_hub_names_gets_no_host(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("okinos", 1), "okinos")
+        self._send(manager, HubId("okinos.lan", 2), "okinos", title="vox")
+        imgui = FakeImGui(("B",))
+
+        manager.render_bar(imgui)
+
+        assert imgui.labels_under("Projects") == ("lux", "vox")
+
+    def test_a_hubs_own_name_is_never_used_as_a_submenus_host(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("okinos.lan", 1), "pembroke")
+        self._send(manager, HubId("keble", 2), "okinos")
+        imgui = FakeImGui(("B",))
+
+        manager.render_bar(imgui)
+
+        assert imgui.labels_under("Projects") == (
+            "pembroke :: lux",
+            "okinos :: lux (2)",
+        )
+
+    def test_two_hubs_serving_one_checkout_on_one_machine_are_numbered(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("okinos", 1), "okinos")
+        self._send(manager, HubId("okinos", 2), "okinos")
+        imgui = FakeImGui(("B",))
+
+        manager.render_bar(imgui)
+
+        assert imgui.labels_under("Projects") == ("lux", "lux (2)")
+
+    def test_a_title_that_reads_like_a_host_prefix_is_not_parsed(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("okinos", 1), "okinos", title="build :: nightly")
+        self._send(manager, HubId("keble", 2), "keble", title="vox")
+        imgui = FakeImGui(("B",))
+
+        manager.render_bar(imgui)
+
+        assert imgui.labels_under("Projects") == (
+            "okinos :: build :: nightly",
+            "keble :: vox",
+        )
+
+
+_ZWSP = chr(0x200B)
+
+
+def _ignore_event(*_args: object, **_kwargs: object) -> None:
+    """Accept an event and drop it."""
+
+
+def _ignore_raise(_frame: str, _hub: HubId) -> None:
+    """Accept a frame raise and drop it."""
+
+
+class TestProjectTitlesAreSettledWhenMenusArrive:
+    """Titles are numbered once per arrival, reserved as sent, and held while listed."""
+
+    @staticmethod
+    def _send(
+        manager: MenuReplica, hub: HubId, *titles: str, host: str | None = None
+    ) -> None:
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects",
+                    [
+                        wire_menu(t, [{"label": "B", "id": f"{t}\x1fb"}], host=host)
+                        for t in titles
+                    ],
+                )
+            ],
+            hub=hub,
+        )
+
+    @staticmethod
+    def _bar(manager: MenuReplica) -> tuple[str, ...]:
+        imgui = FakeImGui(("B",))
+        manager.render_bar(imgui)
+        return imgui.labels_under("Projects")
+
+    def test_a_number_never_lands_on_a_title_another_hub_sent(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "lux", host="mac")
+        self._send(manager, HubId("h", 2), "lux", "lux (2)", host="mac")
+
+        assert self._bar(manager) == ("lux", "lux (3)", "lux (2)")
+
+    def test_a_title_holds_while_another_hub_arrives_first_in_the_store(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "lux", host="mac")
+        self._send(manager, HubId("h", 2), "lux", host="mac")
+        self._send(manager, HubId("h", 3), "vox", host="mac")
+
+        assert self._bar(manager) == ("lux", "lux (2)", "vox")
+
+    def test_a_departing_hub_does_not_rename_the_others(self) -> None:
+        manager = _manager()
+        for n in (1, 2, 3):
+            self._send(manager, HubId("h", n), "lux", host="mac")
+        manager.forget_hub(HubId("h", 2))
+
+        assert self._bar(manager) == ("lux", "lux (3)")
+
+    def test_a_hash_in_a_title_is_still_shown(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "C#", "F#", "a##b", host="mac")
+
+        assert self._bar(manager) == (
+            f"C#{_ZWSP}",
+            f"F#{_ZWSP}",
+            f"a#{_ZWSP}#{_ZWSP}b",
+        )
+
+    def test_c_sharp_and_c_stay_two_submenus(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "C#", "C", host="mac")
+        imgui = FakeImGui(("B",))
+
+        manager.render_bar(imgui)
+
+        raw = imgui.raw_ids_under("Projects")
+        assert len(set(raw)) == 2
+
+    def test_a_hash_in_the_host_is_still_shown(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "lux", host="c")
+        self._send(manager, HubId("h", 2), "lux", host="a##b")
+
+        assert self._bar(manager) == ("c :: lux", f"a#{_ZWSP}#{_ZWSP}b :: lux (2)")
+
+    def test_a_hostless_submenu_is_warned_about_once_per_hub(
+        self, caplog: LogCaptureFixture
+    ) -> None:
+        manager = _manager()
+        with caplog.at_level("WARNING", logger="punt_lux.display.replica"):
+            for _ in range(3):
+                self._send(manager, HubId("h", 1), "lux")
+            self._send(manager, HubId("h", 2), "lux")
+
+        warned = [r for r in caplog.records if "without a host" in r.getMessage()]
+        assert len(warned) == 2
+
+    def test_painting_the_bar_logs_nothing(self, caplog: LogCaptureFixture) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "lux")
+        caplog.clear()
+
+        with caplog.at_level("DEBUG"):
+            self._bar(manager)
+            self._bar(manager)
+
+        assert caplog.records == []
+
+    @staticmethod
+    @pytest.mark.parametrize("host", [123, None, 42, ["a"]])
+    def test_a_host_that_is_not_text_rejects_the_menu(
+        host: object, caplog: LogCaptureFixture
+    ) -> None:
+        payload = {"label": "lux", "items": [], "host": host}
+
+        accepted = WireMenu.accepted(
+            [payload], origin="callback_menus", hub=HubId.stub()
+        )
+
+        assert accepted == ()
+
+    @staticmethod
+    def test_an_absent_host_reads_as_no_machine() -> None:
+        (menu,) = WireMenu.accepted(
+            [{"label": "lux", "items": []}], origin="callback_menus", hub=HubId.stub()
+        )
+
+        assert menu.host == ""
+
+    @staticmethod
+    def test_an_empty_host_reads_as_no_machine() -> None:
+        (menu,) = WireMenu.accepted(
+            [{"label": "lux", "items": [], "host": ""}],
+            origin="callback_menus",
+            hub=HubId.stub(),
+        )
+
+        assert menu.host == ""
+
+    @staticmethod
+    def test_a_bad_nested_host_costs_the_whole_top_level_menu(
+        caplog: LogCaptureFixture,
+    ) -> None:
+        good = wire_menu("ok", [{"label": "B", "id": "a\x1fb"}], host="mac")
+        bad = wire_menu("bad", [{"label": "B", "id": "c\x1fb"}], host="mac")
+        bad["host"] = 42
+
+        with caplog.at_level("ERROR"):
+            accepted = WireMenu.accepted(
+                [wire_menu("Projects", [good, bad])],
+                origin="callback_menus",
+                hub=HubId.stub(),
+            )
+
+        assert (accepted, [r.levelname for r in caplog.records]) == (
+            (),
+            ["ERROR", "ERROR"],
+        )
+
+    def test_the_hostless_warning_names_the_hub_without_control_bytes(
+        self, caplog: LogCaptureFixture
+    ) -> None:
+        manager = _manager()
+        with caplog.at_level("WARNING", logger="punt_lux.display.replica"):
+            self._send(manager, HubId("h", 1), "lux")
+
+        assert all("\x1f" not in r.getMessage() for r in caplog.records)
+
+    def test_two_submenus_with_one_title_and_host_are_warned_about_per_arrival(
+        self, caplog: LogCaptureFixture
+    ) -> None:
+        manager = _manager()
+        with caplog.at_level("WARNING", logger="punt_lux.display.replica"):
+            for _ in range(2):
+                self._send(manager, HubId("h", 1), "lux", "lux", host="mac")
+            self._bar(manager)
+            self._bar(manager)
+
+        shared = [r for r in caplog.records if "share one title" in r.getMessage()]
+        assert len(shared) == 2
+
+    def test_a_menu_read_before_an_arrival_still_decodes_after_it(self) -> None:
+        menus = ReplicatedMenus()
+        hub = HubId("h", 1)
+        menus.replace_callback_menus(
+            [wire_menu("Projects", [wire_menu("lux", [], host="mac")])], hub=hub
+        )
+        before = menus.callback_menus
+        menus.replace_callback_menus(
+            [wire_menu("Projects", [wire_menu("vox", [], host="mac")])], hub=hub
+        )
+
+        decoded = ProjectsBar(_ignore_event, _ignore_raise).sections(before)
+
+        nested = [e for s in decoded for e in s.entries if isinstance(e, Submenu)]
+        assert [e.label for e in nested] == ["lux"]
+
+    def test_a_blank_host_is_no_machine_and_is_warned_about(
+        self, caplog: LogCaptureFixture
+    ) -> None:
+        manager = _manager()
+        with caplog.at_level("WARNING", logger="punt_lux.display.replica"):
+            self._send(manager, HubId("h", 1), "lux", host="   ")
+
+        warned = [r for r in caplog.records if "without a host" in r.getMessage()]
+        assert len(warned) == 1
+
+    def test_a_host_is_read_without_its_padding(self) -> None:
+        (menu,) = WireMenu.accepted(
+            [{"label": "lux", "items": [], "host": " mac "}],
+            origin="callback_menus",
+            hub=HubId.stub(),
+        )
+
+        assert menu.host == "mac"
+
+    def test_a_machine_joining_renumbers_no_surviving_title(self) -> None:
+        manager = _manager()
+        for n in (1, 2, 3):
+            self._send(manager, HubId("h", n), "lux", host="mac")
+        manager.forget_hub(HubId("h", 2))
+        self._send(manager, HubId("h", 4), "lux", host="pc")
+
+        assert self._bar(manager) == ("mac :: lux", "mac :: lux (3)", "pc :: lux (2)")
+
+    def test_the_machine_prefix_going_away_renumbers_no_surviving_title(self) -> None:
+        manager = _manager()
+        for n in (1, 2, 3):
+            self._send(manager, HubId("h", n), "lux", host="mac")
+        self._send(manager, HubId("h", 4), "lux", host="pc")
+        manager.forget_hub(HubId("h", 4))
+        manager.forget_hub(HubId("h", 2))
+
+        assert self._bar(manager) == ("lux", "lux (3)")
+
+    def test_the_inventory_reports_the_titles_the_bar_shows(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "lux", host="mac")
+        self._send(manager, HubId("h", 2), "lux", host="mac")
+
+        report = manager.inventory_report()
+
+        paths = [tuple(row["path"]) for row in report["menu_items"]]
+        assert paths == [("Projects", "lux"), ("Projects", "lux (2)")]
+
+    def test_one_hosted_and_one_hostless_project_never_read_the_same(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "lux", host="mac")
+        self._send(manager, HubId("h", 2), "lux")
+
+        assert self._bar(manager) == ("lux", "lux (2)")
+
+    def test_a_hostless_title_that_looks_like_a_prefixed_one_is_numbered(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "lux", host="mac")
+        self._send(manager, HubId("h", 2), "lux", host="pc")
+        self._send(manager, HubId("h", 3), "mac :: lux")
+
+        bar = self._bar(manager)
+
+        assert len(set(bar)) == len(bar) == 3
+
+    def test_the_inventory_never_reports_two_projects_under_one_title(self) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "lux", host="mac")
+        self._send(manager, HubId("h", 2), "lux")
+
+        report = manager.inventory_report()
+
+        paths = [tuple(row["path"]) for row in report["menu_items"]]
+        assert paths == [("Projects", "lux"), ("Projects", "lux (2)")]
+
+    def test_a_collision_numbered_for_the_bar_does_not_renumber_a_settled_title(
+        self,
+    ) -> None:
+        manager = _manager()
+        self._send(manager, HubId("h", 1), "lux", host="mac")
+        self._send(manager, HubId("h", 2), "lux")
+        self._send(manager, HubId("h", 3), "vox", host="mac")
+
+        assert self._bar(manager) == ("lux", "lux (2)", "vox")
+
+    @staticmethod
+    def _send_projects(
+        manager: MenuReplica, hub: HubId, *projects: tuple[str, str, str, str]
+    ) -> None:
+        """Send submenus given as (title, project identity, base, item label)."""
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects",
+                    [
+                        wire_menu(
+                            title,
+                            [{"label": item, "id": f"{hub.pid}\x1f{item}"}],
+                            host="mac",
+                            project=identity,
+                            base=base,
+                        )
+                        for title, identity, base, item in projects
+                    ],
+                )
+            ],
+            hub=hub,
+        )
+
+    def test_one_checkout_relayed_by_two_hubs_is_one_submenu(self) -> None:
+        manager = _manager()
+        checkout = "checkout\x1fmac\x1f/w/lux"
+        self._send_projects(manager, HubId("h", 1), ("lux", checkout, "lux", "Beads"))
+        self._send_projects(manager, HubId("h", 2), ("lux", checkout, "lux", "Build"))
+        imgui = FakeImGui(("Beads", "Build"))
+
+        manager.render_bar(imgui)
+
+        assert (
+            imgui.labels_under("Projects"),
+            imgui.labels_under("Projects", "lux"),
+        ) == (("lux",), ("Beads", "Build"))
+
+    def test_three_checkouts_across_two_hubs_are_numbered_on_the_base(self) -> None:
+        manager = _manager()
+        one, two, three = (f"checkout\x1fmac\x1f/{d}/lux" for d in "abc")
+        self._send_projects(
+            manager,
+            HubId("h", 1),
+            ("lux", one, "lux", "A"),
+            ("lux (2)", two, "lux", "B"),
+        )
+        self._send_projects(manager, HubId("h", 2), ("lux", three, "lux", "C"))
+
+        assert self._bar(manager) == ("lux", "lux (2)", "lux (3)")
+
+    def test_numbered_titles_are_never_numbered_again(self) -> None:
+        manager = _manager()
+        a, b, c, d = (f"checkout\x1fmac\x1f/{x}/lux" for x in "abcd")
+        self._send_projects(
+            manager,
+            HubId("h", 1),
+            ("lux", a, "lux", "A"),
+            ("lux (2)", b, "lux", "B"),
+        )
+        self._send_projects(
+            manager,
+            HubId("h", 2),
+            ("lux", c, "lux", "C"),
+            ("lux (2)", d, "lux", "D"),
+        )
+
+        assert self._bar(manager) == ("lux", "lux (2)", "lux (3)", "lux (4)")
+
+    def test_a_headless_project_is_not_merged_across_hubs(self) -> None:
+        manager = _manager()
+        voxd = "session\x1fclient\x1fa"
+        self._send_projects(manager, HubId("h", 1), ("voxd", voxd, "voxd", "Play"))
+        self._send_projects(manager, HubId("h", 2), ("voxd", voxd, "voxd", "Stop"))
+
+        assert self._bar(manager) == ("voxd", "voxd (2)")
+
+    @staticmethod
+    def _send_one(
+        manager: MenuReplica, hub: HubId, title: str, item: str, host: str | None
+    ) -> None:
+        """Send one submenu whose single item names it, so a title can be traced."""
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects",
+                    [
+                        wire_menu(
+                            title,
+                            [{"label": item, "id": f"{hub.pid}\x1f{item}"}],
+                            host=host,
+                        )
+                    ],
+                )
+            ],
+            hub=hub,
+        )
+
+    @staticmethod
+    def _title_of_each_item(manager: MenuReplica, *items: str) -> dict[str, str]:
+        """Return the title each item sits under, without any machine prefix."""
+        imgui = FakeImGui(items)
+        manager.render_bar(imgui)
+        return {
+            line.label: line.path[1].rpartition(" :: ")[2]
+            for line in imgui.lines
+            if line.label in items and len(line.path) == 2
+        }
+
+    def test_a_machine_joining_and_leaving_changes_no_title(self) -> None:
+        manager = _manager()
+        self._send_one(manager, HubId("h", 1), "lux", "one", "mac")
+        self._send_one(manager, HubId("h", 2), "lux", "two", None)
+        before = self._title_of_each_item(manager, "one", "two")
+
+        self._send_one(manager, HubId("h", 3), "vox", "three", "pc")
+        manager.forget_hub(HubId("h", 3))
+
+        assert self._title_of_each_item(manager, "one", "two") == before
+
+    @pytest.mark.parametrize("seed", range(25))
+    def test_no_held_title_changes_as_other_machines_come_and_go(
+        self, seed: int
+    ) -> None:
+        rng = random.Random(seed)  # noqa: S311 - a test shuffle, not a secret
+        manager = _manager()
+        self._send_one(manager, HubId("h", 1), "lux", "one", "mac")
+        self._send_one(manager, HubId("h", 2), "lux", "two", None)
+        self._send_one(manager, HubId("h", 3), "lux", "three", "mac")
+        settled = self._title_of_each_item(manager, "one", "two", "three")
+        live: set[int] = set()
+
+        for _ in range(12):
+            pid = rng.randrange(10, 14)
+            if pid in live:
+                manager.forget_hub(HubId("h", pid))
+                live.discard(pid)
+            else:
+                host = rng.choice(["pc", "linux", "mac", None])
+                self._send_one(
+                    manager,
+                    HubId("h", pid),
+                    rng.choice(["lux", "vox"]),
+                    f"x{pid}",
+                    host,
+                )
+                live.add(pid)
+            assert self._title_of_each_item(manager, "one", "two", "three") == settled
+
+        for pid in sorted(live):
+            manager.forget_hub(HubId("h", pid))
+
+        assert self._title_of_each_item(manager, "one", "two", "three") == settled
+
+    def test_a_held_number_is_kept_when_a_machine_joins(self) -> None:
+        manager = _manager()
+        self._send_one(manager, HubId("h", 1), "lux", "one", "mac")
+        self._send_one(manager, HubId("h", 2), "lux", "two", None)
+
+        self._send_one(manager, HubId("h", 3), "vox", "three", "pc")
+
+        assert self._bar(manager) == ("mac :: lux", "lux (2)", "pc :: vox")
+
+    def test_two_hubs_relaying_one_checkout_number_a_repeated_item(self) -> None:
+        manager = _manager()
+        checkout = "checkout\x1fmac\x1f/w/lux"
+        self._send_projects(manager, HubId("h", 1), ("lux", checkout, "lux", "Beads"))
+        self._send_projects(manager, HubId("h", 2), ("lux", checkout, "lux", "Beads"))
+        imgui = FakeImGui(("Beads", "Beads (2)"))
+
+        manager.render_bar(imgui)
+        rows = manager.inventory_report()["menu_items"]
+
+        assert (
+            imgui.labels_under("Projects", "lux"),
+            [r["label"] for r in rows if r["path"] == ["Projects", "lux"]],
+        ) == (("Beads", "Beads (2)"), ["Beads", "Beads (2)"])
+
+    def test_the_bar_and_the_inventory_agree_on_one_merged_tree(self) -> None:
+        manager = _manager()
+        checkout = "checkout\x1fmac\x1f/w/lux"
+        self._send_projects(manager, HubId("h", 1), ("lux", checkout, "lux", "A"))
+        self._send_projects(manager, HubId("h", 2), ("lux", checkout, "lux", "B"))
+
+        rows = manager.inventory_report()["menu_items"]
+
+        assert [tuple(r["path"]) for r in rows] == [("Projects", "lux")] * 2
+
+    def test_two_checkouts_whose_titles_differ_only_by_a_zero_width_space(
+        self,
+    ) -> None:
+        manager = _manager()
+        one, two = (f"checkout\x1fmac\x1f/{d}" for d in ("a/lux", "b/lux"))
+        self._send_projects(manager, HubId("h", 1), ("lux", one, "lux", "A"))
+        self._send_projects(
+            manager, HubId("h", 2), ("lu\u200bx", two, "lu\u200bx", "B")
+        )
+
+        assert len(self._bar(manager)) == 2
+
+    def test_a_merged_title_keeps_its_hash_guard(self) -> None:
+        manager = _manager()
+        checkout = "checkout\x1fmac\x1f/w/foo##bar"
+        self._send_projects(
+            manager, HubId("h", 1), ("foo##bar", checkout, "foo##bar", "A")
+        )
+        self._send_projects(
+            manager, HubId("h", 2), ("foo##bar", checkout, "foo##bar", "B")
+        )
+
+        assert self._bar(manager) == (f"foo#{_ZWSP}#{_ZWSP}bar",)
+
+    def test_a_checkout_sent_with_two_bases_takes_the_oldest_hubs_and_warns(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        manager = _manager()
+        checkout = "checkout\x1fmac\x1f/w/lux"
+        self._send_projects(manager, HubId("h", 1), ("lux", checkout, "lux", "A"))
+
+        with caplog.at_level(logging.WARNING):
+            self._send_projects(manager, HubId("h", 2), ("lux", checkout, "lucks", "B"))
+
+        assert (
+            self._bar(manager),
+            [r.levelname for r in caplog.records if "base" in r.getMessage()],
+        ) == (("lux",), ["WARNING"])
