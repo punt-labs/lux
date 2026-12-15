@@ -80,8 +80,9 @@ carries one node id and no modifier keys. Only the agent can set several ids, wi
 `selected_node_ids`. The Hub reports the selection in `selected_node_ids`. A click
 on the arrow only opens or closes the branch.
 
-A selectable tree, or one with a declared handler, needs a unique `id` on every
-node; `validate` reports a node without one, and a duplicate, by its path.
+No two nodes may share an `id`, in any tree. A selectable tree, or one with a
+declared handler, also needs an `id` on every node. `validate` reports a
+duplicate, and a missing id where one is needed, by its path.
 
 To receive events, declare handlers and subscribe to the topics:
 

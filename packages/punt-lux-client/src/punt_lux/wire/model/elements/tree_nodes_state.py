@@ -46,7 +46,7 @@ class TreeNodesState:
         return self
 
     @property
-    def nodes(self) -> TreeNodes:
+    def tree_nodes(self) -> TreeNodes:
         """Return the node collection, which answers id and open-flag questions."""
         return self._nodes
 

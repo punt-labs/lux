@@ -91,12 +91,12 @@ class TreeElement(Element):
     @property
     def nodes(self) -> tuple[TreeNode, ...]:
         """Return the root nodes in display order."""
-        return self._model.content.nodes.roots
+        return self._model.content.tree_nodes.roots
 
     @property
     def tree_nodes(self) -> TreeNodes:
         """Return the node collection that answers id and open-flag questions."""
-        return self._model.content.nodes
+        return self._model.content.tree_nodes
 
     @property
     def flat(self) -> bool:

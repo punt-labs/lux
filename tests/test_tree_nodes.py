@@ -19,6 +19,18 @@ def _nodes() -> TreeNodes:
 
 
 class TestTreeNodes:
+    def test_ids_collects_across_nodes_and_descendants(self) -> None:
+        nodes = TreeNodes(
+            (
+                TreeNode(label="a", id="n0", children=(TreeNode(label="c", id="n1"),)),
+                TreeNode(label="b"),
+            )
+        )
+        assert nodes.ids() == frozenset({"n0", "n1"})
+
+    def test_ids_empty_for_no_nodes(self) -> None:
+        assert TreeNodes(()).ids() == frozenset()
+
     def test_has_finds_a_nested_id(self) -> None:
         assert _nodes().has("leaf")
 

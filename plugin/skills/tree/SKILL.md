@@ -93,7 +93,7 @@ scene_show(
 
 `selection_mode` is `"single"` so the clicked node stays highlighted. Selection modes alone send you nothing: only the `handlers` entry makes a node click publish to `suite.pick`. In `"multi"` mode a click still replaces the selection with the clicked node, because a click carries one node id and no modifier keys; only you can set several with `selected_node_ids`.
 
-Every node needs a unique `id` when the tree is selectable or has a handler. A node without one, or a repeated one, is reported when the scene is shown.
+No two nodes may share an `id`, in any tree: the Hub records each branch's open state by id. Every node needs an `id` only when the tree is selectable or has a handler. A repeated id, or a missing one where it is needed, is reported when the scene is shown.
 
 To also hear when the user opens a folder, add `{"event": "node_toggled", "publish": ["suite.folder"]}` to `handlers` and subscribe to `suite.folder`. That is how you load a folder's children on demand.
 
