@@ -94,6 +94,27 @@ class TestBoundedQueue:
         assert len(values) == CommitQueue.MAX_PENDING
         assert values[-1] == f"v{CommitQueue.MAX_PENDING * 5 - 1}"
 
+    def test_a_full_queue_replaces_the_newest_commit_and_keeps_older_ones(
+        self,
+    ) -> None:
+        queue: CommitQueue[str] = CommitQueue((), "h")
+        for n in range(CommitQueue.MAX_PENDING + 1):
+            queue = queue.appended(f"v{n}")
+        last = CommitQueue.MAX_PENDING
+        expected = (
+            *(f"v{n}" for n in range(CommitQueue.MAX_PENDING - 1)),
+            f"v{last}",
+        )
+        assert queue.memento()[0] == expected
+
+    def test_the_echo_of_the_oldest_commit_is_recognised_after_overflow(
+        self,
+    ) -> None:
+        queue: CommitQueue[str] = CommitQueue((), "h")
+        for n in range(CommitQueue.MAX_PENDING + 1):
+            queue = queue.appended(f"v{n}")
+        assert queue.accepts("v0")
+
     def test_a_queue_under_the_bound_keeps_every_commit(self) -> None:
         queue: CommitQueue[str] = CommitQueue((), "h").appended("a").appended("b")
         assert queue.memento()[0] == ("a", "b")

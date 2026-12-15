@@ -1489,9 +1489,10 @@ the window it pushes the value the window expects or a queued value.  A push to
 any other value is the code's override path, which ends the window at once; it is
 not modelled, and the invariants make no claim about it beyond the drain: the
 window closes within \texttt{DRAIN} frames and the Hub is then honoured.
-The bound \texttt{MAXQ} limits the number of commits in flight \emph{in the
-model}; it is a state-space bound for ProB, and the arbiter's queue has no bound.
-The properties are also checked at \texttt{MAXQ = 3}, which adds no violation, and
+The code bounds the arbiter's queue at \texttt{CommitQueue.MAX\_PENDING} (eight)
+with the same replace-newest rule the model uses; the model checks that rule at
+\texttt{MAXQ = 2} and \texttt{MAXQ = 3}.
+The properties at \texttt{MAXQ = 3} add no violation, and
 a deeper queue repeats the same interleaving of a later edit with an earlier echo.
 The earlier single-slot limitation --- two commits within one round-trip
 flickering the display back to an intermediate Hub value --- is closed: the queue
