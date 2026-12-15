@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast, final
+
+from punt_lux.wire.model.elements.plot_padding import Padding
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.elements.plot_axis import PlotAxis
@@ -82,12 +83,4 @@ class AxisPatch:
     @staticmethod
     def _padding(value: object, where: str) -> float:
         """Return ``value`` as a finite, non-negative number or raise."""
-        if (
-            isinstance(value, bool)
-            or not isinstance(value, int | float)
-            or not math.isfinite(value)
-            or value < 0
-        ):
-            msg = f"{where} must be a non-negative number; got {value!r}"
-            raise ValueError(msg)
-        return float(value)
+        return Padding.from_wire(value, where).value

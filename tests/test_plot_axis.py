@@ -212,6 +212,15 @@ class TestStrictWire:
         with pytest.raises(ValueError, match="padding"):
             PlotAxis.from_wire({"padding": bad}, "x_axis")
 
+    def test_oversized_integer_padding_is_a_padding_error_on_decode(self) -> None:
+        with pytest.raises(ValueError, match=r"x_axis\.padding must be"):
+            PlotAxis.from_wire({"padding": 10**400}, "x_axis")
+
+    def test_oversized_integer_padding_is_a_padding_error_on_patch(self) -> None:
+        plot = PlotElement(id="p")
+        with pytest.raises(ValueError, match=r"x_axis\.padding must be"):
+            plot.apply_patch({"x_axis": {"padding": 10**400}})
+
     @pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
     def test_non_finite_series_values_are_rejected(self, bad: float) -> None:
         with pytest.raises(ValueError, match=r"series\[0\].y\[1\]"):
