@@ -81,8 +81,11 @@ Bar chart:    {"kind": "plot", "id": "p2", "interaction": "static",
 ```
 
 Plot series types are `"line"` (trends), `"bar"` (comparisons) and `"scatter"`
-(correlations). Several series on one plot compare values. A series' `x`
-defaults to `0, 1, 2...` when omitted.
+(correlations). Several line or scatter series on one plot compare values;
+grouped bars are not supported yet (PL-2214), so a second bar series overdraws
+the first. A bar series' `x` defaults to `0, 1, 2...` when omitted; a line or
+scatter series without `x` is rejected. Series values must be finite numbers.
+A plot with one series shows no legend.
 
 Plot fields beyond the series:
 
@@ -90,10 +93,16 @@ Plot fields beyond the series:
   fits, right-click opens axis options) or `"static"` (a fixed chart: drag, scroll,
   box-select and menus do nothing and the axes are locked).
 - `x_axis`, `y_axis`: each an object with optional keys `categories` (list of
-  names for the slots `0..n-1`; fixes the axis limits to those slots),
-  `integer_ticks` (bool, default `false`; whole-number ticks only) and
-  `padding` (number, default `0.05`; the fraction of the data range left clear
-  on each side so lines do not touch the frame).
+  names for the slots `0..n-1`; fixes the axis limits to those slots; the
+  series on that axis must have at most n points with `x` as whole slot indices;
+  not allowed on `y_axis` of a bar chart),
+  `integer_ticks` (bool, default `false`; whole-number ticks, round steps in a
+  static plot; the data on the axis must be whole numbers) and
+  `padding` (finite number, default `0.05`; the fraction of the data range left
+  clear on each side so lines do not touch the frame; a bar chart's value axis
+  starts at exactly 0, or ends at 0 for all-negative bars). Any other key in an
+  axis object is rejected. A `scene_update` patch of `x_axis` or `y_axis` merges
+  the keys it names into the existing axis and keeps the rest.
 
 `/lux:chart` says when to choose static or interactive.
 

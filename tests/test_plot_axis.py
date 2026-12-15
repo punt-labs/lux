@@ -22,7 +22,34 @@ class TestAxisLimits:
         assert PlotAxis(categories=("a", "b", "c")).limits(0.0, 2.0) == (-0.5, 2.5)
 
 
+class TestAnchoredLimits:
+    def test_non_negative_bars_start_exactly_at_zero(self) -> None:
+        axis = PlotAxis(padding=0.1)
+        assert axis.limits(0.0, 10.0, anchored_at_zero=True) == (0.0, 11.0)
+
+    def test_all_negative_bars_end_exactly_at_zero(self) -> None:
+        axis = PlotAxis(padding=0.1)
+        assert axis.limits(-10.0, 0.0, anchored_at_zero=True) == (-11.0, 0.0)
+
+    def test_bars_spanning_zero_pad_both_sides(self) -> None:
+        axis = PlotAxis(padding=0.1)
+        assert axis.limits(-10.0, 10.0, anchored_at_zero=True) == (-12.0, 12.0)
+
+
 class TestAxisTicks:
+    def test_integer_ticks_use_a_round_step(self) -> None:
+        ticks = PlotAxis(integer_ticks=True).tick_values(-20.0, 433.0)
+        assert ticks == (0.0, 100.0, 200.0, 300.0, 400.0)
+
+    def test_integer_ticks_step_is_one_two_or_five_times_a_power_of_ten(self) -> None:
+        ticks = PlotAxis(integer_ticks=True).tick_values(0.0, 37.0)
+        assert ticks == (0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0)
+
+    @pytest.mark.parametrize("hi", [1, 3, 7, 12, 47, 433, 9000, 123456])
+    def test_integer_tick_count_stays_bounded(self, hi: int) -> None:
+        ticks = PlotAxis(integer_ticks=True).tick_values(0.0, float(hi))
+        assert len(ticks) <= 10
+
     def test_integer_ticks_are_whole_numbers_inside_the_range(self) -> None:
         assert PlotAxis(integer_ticks=True).tick_values(-0.1, 3.2) == (
             0.0,
@@ -31,20 +58,31 @@ class TestAxisTicks:
             3.0,
         )
 
-    def test_integer_ticks_thin_out_on_a_wide_range(self) -> None:
-        ticks = PlotAxis(integer_ticks=True).tick_values(0.0, 100.0)
-        assert len(ticks) <= 11
-        assert all(t == int(t) for t in ticks)
+    def test_the_skill_bar_example_gets_zero_based_round_ticks(self) -> None:
+        axis = PlotAxis(integer_ticks=True)
+        lo, hi = axis.limits(0.0, 412.0, anchored_at_zero=True)
+        ticks = axis.tick_values(lo, hi)
+        step = ticks[1] - ticks[0]
+        assert 0.0 in ticks
+        assert all(t >= 0 for t in ticks)
+        assert step in {m * 10**k for m in (1, 2, 5) for k in range(4)}
 
     def test_category_ticks_sit_on_the_slot_indices(self) -> None:
         axis = PlotAxis(categories=("a", "b"))
         assert axis.tick_values(0.0, 1.0) == (0.0, 1.0)
 
     def test_default_axis_sets_no_explicit_ticks(self) -> None:
-        assert PlotAxis().has_explicit_ticks is False
+        assert PlotAxis().has_explicit_ticks(is_static=True) is False
 
-    def test_integer_axis_has_explicit_ticks(self) -> None:
-        assert PlotAxis(integer_ticks=True).has_explicit_ticks is True
+    def test_a_static_integer_axis_has_explicit_ticks(self) -> None:
+        assert PlotAxis(integer_ticks=True).has_explicit_ticks(is_static=True)
+
+    def test_an_interactive_integer_axis_keeps_automatic_ticks(self) -> None:
+        # explicit ticks come from the data and would go stale after a zoom
+        assert not PlotAxis(integer_ticks=True).has_explicit_ticks(is_static=False)
+
+    def test_category_ticks_are_explicit_even_when_interactive(self) -> None:
+        assert PlotAxis(categories=("a",)).has_explicit_ticks(is_static=False)
 
 
 class TestAxisWire:
@@ -162,3 +200,106 @@ class TestPlotViewSize:
     def test_a_non_numeric_size_is_rejected(self) -> None:
         with pytest.raises(ValueError, match="width"):
             PlotElement.from_dict({"kind": "plot", "id": "p", "width": "wide"})
+
+
+class TestStrictWire:
+    def test_unknown_axis_keys_are_rejected(self) -> None:
+        with pytest.raises(ValueError, match=r"x_axis has unknown key.*integer_tick"):
+            PlotAxis.from_wire({"integer_tick": True}, "x_axis")
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf")])
+    def test_non_finite_padding_is_rejected(self, bad: float) -> None:
+        with pytest.raises(ValueError, match="padding"):
+            PlotAxis.from_wire({"padding": bad}, "x_axis")
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+    def test_non_finite_series_values_are_rejected(self, bad: float) -> None:
+        with pytest.raises(ValueError, match=r"series\[0\].y\[1\]"):
+            PlotElement.from_dict(
+                {
+                    "kind": "plot",
+                    "id": "p",
+                    "series": [
+                        {"label": "n", "type": "line", "x": [1, 2], "y": [1, bad]}
+                    ],
+                }
+            )
+
+    def test_an_omitted_line_x_is_a_ragged_series_error(self) -> None:
+        plot = PlotElement.from_dict(
+            {
+                "kind": "plot",
+                "id": "p",
+                "series": [{"label": "n", "type": "line", "y": [1, 2]}],
+            }
+        )
+        assert "x has 0 points, y has 2" in plot.validate()[0].message
+
+
+class TestPatchMergesAxisKeys:
+    def test_patching_one_key_keeps_the_others(self) -> None:
+        plot = PlotElement(id="p", x_axis=PlotAxis(categories=("a", "b")))
+        plot.apply_patch({"x_axis": {"integer_ticks": True}})
+        assert plot.view.x_axis.categories == ("a", "b")
+        assert plot.view.x_axis.integer_ticks is True
+
+    def test_a_patch_with_an_unknown_key_is_rejected(self) -> None:
+        plot = PlotElement(id="p")
+        with pytest.raises(ValueError, match="unknown key"):
+            plot.apply_patch({"y_axis": {"category": ["a"]}})
+
+
+def _errors(plot: PlotElement) -> list[str]:
+    return [e.message for e in plot.validate()]
+
+
+class TestAxisAgainstSeries:
+    def _bars(
+        self, x: tuple[float, ...], y: tuple[float, ...], cats: tuple[str, ...]
+    ) -> PlotElement:
+        return PlotElement(
+            id="p",
+            x_axis=PlotAxis(categories=cats),
+            series=(PlotSeries("tests", "bar", x, y),),
+        )
+
+    def test_matching_categories_and_bars_are_valid(self) -> None:
+        assert _errors(self._bars((0.0, 1.0), (3.0, 4.0), ("a", "b"))) == []
+
+    def test_more_bars_than_categories_names_the_series(self) -> None:
+        errors = _errors(self._bars((0.0, 1.0, 2.0), (1.0, 2.0, 3.0), ("a", "b")))
+        assert any(
+            "'tests'" in e and "3 points" in e and "2 categories" in e for e in errors
+        )
+
+    def test_one_based_x_with_categories_is_rejected(self) -> None:
+        errors = _errors(self._bars((1.0, 2.0, 3.0), (1.0, 2.0, 3.0), ("a", "b", "c")))
+        assert any("'tests'" in e and "slot" in e for e in errors)
+
+    def test_fractional_x_with_categories_is_rejected(self) -> None:
+        errors = _errors(self._bars((0.5, 1.0), (1.0, 2.0), ("a", "b")))
+        assert any("slot" in e for e in errors)
+
+    def test_y_axis_categories_on_a_bar_chart_are_rejected(self) -> None:
+        plot = PlotElement(
+            id="p",
+            y_axis=PlotAxis(categories=("a", "b")),
+            series=(PlotSeries("tests", "bar", (0.0, 1.0), (0.0, 1.0)),),
+        )
+        assert any("y_axis.categories" in e and "bar" in e for e in _errors(plot))
+
+    def test_integer_ticks_on_fractional_data_name_the_series(self) -> None:
+        plot = PlotElement(
+            id="p",
+            y_axis=PlotAxis(integer_ticks=True),
+            series=(PlotSeries("ratio", "line", (0.0, 1.0), (0.5, 1.5)),),
+        )
+        assert any("'ratio'" in e and "whole" in e for e in _errors(plot))
+
+    def test_integer_ticks_on_whole_data_are_valid(self) -> None:
+        plot = PlotElement(
+            id="p",
+            y_axis=PlotAxis(integer_ticks=True),
+            series=(PlotSeries("n", "line", (0.0, 1.0), (2.0, 3.0)),),
+        )
+        assert _errors(plot) == []

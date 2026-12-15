@@ -29,9 +29,8 @@ from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTOR
 from punt_lux.wire.model.elements.patch_field import PatchField
 from punt_lux.wire.model.elements.plot_axis import PlotAxis
 from punt_lux.wire.model.elements.plot_codec import JsonPlotDecoder, JsonPlotEncoder
-from punt_lux.wire.model.elements.plot_interaction import InteractionMode
 from punt_lux.wire.model.elements.plot_series import PlotSeries
-from punt_lux.wire.model.elements.plot_view import PlotView
+from punt_lux.wire.model.elements.plot_view import InteractionMode, PlotView
 from punt_lux.wire.model.validation import ValidationError
 
 if TYPE_CHECKING:
@@ -137,20 +136,16 @@ class PlotElement(Element):
         return self._tooltip
 
     def validate(self) -> tuple[ValidationError, ...]:
-        """Return one error per series whose ``x`` and ``y`` lengths differ.
+        """Return one error per series that is ragged or contradicts the axes.
 
-        A ragged series is the one malformation a typed ``PlotSeries`` can still
-        carry; every offending series is reported so the agent fixes them all at
-        once, and none reaches the renderer to fault mid-draw.
+        A ragged series (``x`` and ``y`` of unequal length) is the malformation a
+        typed ``PlotSeries`` can still carry; the view adds category-count,
+        slot-index and whole-number faults. Every offending series is reported so
+        the agent fixes them all at once, and none reaches the renderer.
         """
         return tuple(
-            ValidationError(
-                self._id,
-                self._kind,
-                f"series[{i}] {s.label!r}: x has {len(s.x)} points, y has {len(s.y)}",
-            )
-            for i, s in enumerate(self._series)
-            if s.is_ragged
+            ValidationError(self._id, self._kind, message)
+            for message in self._view.problems(self._series)
         )
 
     def _set_title(self, value: object) -> None:

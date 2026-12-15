@@ -1,20 +1,29 @@
 """PlotAxis — how one plot axis is padded, ticked and labelled by category.
 
-An axis is a small value class composed into ``PlotElement`` (once for x, once
-for y), not extra flat fields: it owns the limit and tick arithmetic so the
-renderer only forwards the answers to ImPlot. The wire form is the mapping
+An axis is a small value class composed into ``PlotView`` (once for x, once for
+y), not extra flat fields: it owns the limit and tick arithmetic so the renderer
+only forwards the answers to ImPlot. The wire form is the closed mapping
 ``{"categories": [...], "integer_ticks": true, "padding": 0.05}``; every key is
-optional and an absent key takes its default.
+optional, an absent key takes its default, and an unknown key is an error.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import cast, final
+from typing import final
+
+from punt_lux.wire.model.elements.plot_axis_limits import (
+    CategoricalLimits,
+    PaddedLimits,
+    ZeroAnchoredLimits,
+)
+from punt_lux.wire.model.elements.plot_axis_patch import AxisPatch
+from punt_lux.wire.model.elements.plot_axis_rules import AxisRules
 
 __all__ = ["PlotAxis"]
+
+_DATA_RULES = AxisRules()
 
 _MAX_INTEGER_TICKS = 8
 _DEFAULT_PADDING = 0.05
@@ -35,31 +44,46 @@ class PlotAxis:
     integer_ticks: bool = False
     padding: float = _DEFAULT_PADDING
 
-    @property
-    def has_explicit_ticks(self) -> bool:
-        """Return whether this axis replaces ImPlot's automatic ticks."""
-        return self.integer_ticks or bool(self.categories)
+    def has_explicit_ticks(self, *, is_static: bool) -> bool:
+        """Return whether this axis replaces ImPlot's automatic ticks.
 
-    def limits(self, lo: float, hi: float) -> tuple[float, float]:
-        """Return the padded ``(min, max)`` for data spanning ``lo`` to ``hi``."""
+        Category ticks sit on fixed slots, so they are always explicit. Integer
+        ticks are computed from the data, which only matches the view while the
+        axis cannot move, so an interactive axis keeps automatic ticks.
+        """
+        return bool(self.categories) or (self.integer_ticks and is_static)
+
+    def data_faults(self, values: tuple[float, ...]) -> tuple[str, ...]:
+        """Return why ``values`` plotted on this axis contradict its settings."""
+        return _DATA_RULES.faults(self, values)
+
+    def limits(
+        self, lo: float, hi: float, *, anchored_at_zero: bool = False
+    ) -> tuple[float, float]:
+        """Return the padded ``(min, max)`` for data spanning ``lo`` to ``hi``.
+
+        An axis anchored at zero (the value axis of a bar chart) takes no padding
+        on the side where the data already ends at zero, so bars rest on the
+        baseline instead of floating above a gap.
+        """
         if self.categories:
-            return (-0.5, len(self.categories) - 0.5)
-        span = hi - lo if hi > lo else 1.0
-        pad = span * self.padding
-        return (lo - pad, hi + pad)
+            return CategoricalLimits(len(self.categories)).span(lo, hi)
+        fit = ZeroAnchoredLimits if anchored_at_zero else PaddedLimits
+        return fit(self.padding).span(lo, hi)
 
     def tick_values(self, lo: float, hi: float) -> tuple[float, ...]:
         """Return explicit tick positions inside ``lo``..``hi``.
 
-        Category ticks sit on the slot indices; integer ticks are whole numbers,
-        thinned to a stride so a wide range does not crowd the axis.
+        Category ticks sit on the slot indices. Integer ticks are whole multiples
+        of a round step (1, 2 or 5 times a power of ten) so a range reads
+        0, 100, 200 rather than -20, 37, 94.
         """
         if self.categories:
             return tuple(float(i) for i in range(len(self.categories)))
-        first = math.ceil(lo)
-        last = math.floor(hi)
-        step = max(1, math.ceil((last - first) / _MAX_INTEGER_TICKS))
-        return tuple(float(v) for v in range(first, last + 1, step))
+        step = max(1, self._round_step((hi - lo) / _MAX_INTEGER_TICKS))
+        first = math.ceil(lo / step)
+        last = math.floor(hi / step)
+        return tuple(float(k * step) for k in range(first, last + 1))
 
     def to_dict(self) -> dict[str, object]:
         """Return the JSON-compatible wire mapping."""
@@ -72,47 +96,16 @@ class PlotAxis:
     @classmethod
     def from_wire(cls, raw: object, where: str) -> PlotAxis:
         """Decode a wire axis mapping, raising ``ValueError`` on a bad field."""
-        if not isinstance(raw, Mapping):
-            msg = f"{where} must be a mapping; got {type(raw).__name__}"
-            raise ValueError(msg)
-        axis = cast("Mapping[str, object]", raw)
-        return cls(
-            categories=cls._categories(
-                axis.get("categories", []), f"{where}.categories"
-            ),
-            integer_ticks=cls._flag(
-                axis.get("integer_ticks", False), f"{where}.integer_ticks"
-            ),
-            padding=cls._padding(
-                axis.get("padding", _DEFAULT_PADDING), f"{where}.padding"
-            ),
-        )
+        return cls().patched(raw, where)
+
+    def patched(self, raw: object, where: str) -> PlotAxis:
+        """Return this axis with the keys of ``raw`` replaced and the rest kept."""
+        return AxisPatch(where).apply(self, raw)
 
     @staticmethod
-    def _categories(value: object, where: str) -> tuple[str, ...]:
-        """Return ``value`` as a tuple of category names or raise."""
-        if not isinstance(value, list):
-            msg = f"{where} must be a list of strings; got {type(value).__name__}"
-            raise ValueError(msg)
-        names = cast("list[object]", value)
-        for i, name in enumerate(names):
-            if not isinstance(name, str):
-                msg = f"{where}[{i}] must be a string; got {type(name).__name__}"
-                raise ValueError(msg)
-        return tuple(cast("list[str]", names))
-
-    @staticmethod
-    def _flag(value: object, where: str) -> bool:
-        """Return ``value`` as a bool or raise."""
-        if not isinstance(value, bool):
-            msg = f"{where} must be a bool; got {type(value).__name__}"
-            raise ValueError(msg)
-        return value
-
-    @staticmethod
-    def _padding(value: object, where: str) -> float:
-        """Return ``value`` as a non-negative number or raise."""
-        if isinstance(value, bool) or not isinstance(value, int | float) or value < 0:
-            msg = f"{where} must be a non-negative number; got {value!r}"
-            raise ValueError(msg)
-        return float(value)
+    def _round_step(raw: float) -> int:
+        """Return the smallest 1, 2 or 5 times a power of ten that is >= ``raw``."""
+        if raw <= 1:
+            return 1
+        magnitude = int(10 ** math.floor(math.log10(raw)))
+        return next(m * magnitude for m in (1, 2, 5, 10) if m * magnitude >= raw)

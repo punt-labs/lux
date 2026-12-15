@@ -73,7 +73,8 @@ class TestAxisSetup:
     def test_integer_ticks_set_a_whole_number_format_and_explicit_ticks(
         self, fake: MagicMock
     ) -> None:
-        PlotAxisSetup(_bars(y_axis=PlotAxis(integer_ticks=True))).apply()
+        elem = _bars(y_axis=PlotAxis(integer_ticks=True), interaction="static")
+        PlotAxisSetup(elem).apply()
         assert _calls(fake, "setup_axis_format") == [(implot.ImAxis_.y1, "%.0f")]
         _, values, _ = _calls(fake, "setup_axis_ticks")[0]
         assert all(v == int(v) for v in cast("list[float]", values))
@@ -82,8 +83,44 @@ class TestAxisSetup:
         PlotAxisSetup(_bars()).apply()
         y_axis, lo, hi, _ = _calls(fake, "setup_axis_limits")[1]
         assert y_axis == implot.ImAxis_.y1
-        assert lo == pytest.approx(-0.25)  # zero baseline minus 5% of the 0..5 range
+        assert lo == 0.0  # bars rest on the baseline; padding is only at the top
         assert hi == pytest.approx(5.25)
+
+    def test_negative_bars_end_at_zero_with_padding_below(
+        self, fake: MagicMock
+    ) -> None:
+        elem = PlotElement(
+            id="p", series=(PlotSeries("n", "bar", (0.0, 1.0), (-2.0, -5.0)),)
+        )
+        PlotAxisSetup(elem).apply()
+        _, lo, hi, _ = _calls(fake, "setup_axis_limits")[1]
+        assert (lo, hi) == (pytest.approx(-5.25), 0.0)
+
+    def test_line_series_keep_padding_on_both_sides(self, fake: MagicMock) -> None:
+        elem = PlotElement(
+            id="p", series=(PlotSeries("n", "line", (0.0, 1.0), (0.0, 10.0)),)
+        )
+        PlotAxisSetup(elem).apply()
+        _, lo, hi, _ = _calls(fake, "setup_axis_limits")[1]
+        assert (lo, hi) == (pytest.approx(-0.5), pytest.approx(10.5))
+
+    def test_the_demo_chart_gets_round_ticks_from_zero(self, fake: MagicMock) -> None:
+        elem = PlotElement(
+            id="p",
+            interaction="static",
+            y_axis=PlotAxis(integer_ticks=True),
+            series=(PlotSeries("t", "bar", (0.0, 1.0, 2.0), (412.0, 58.0, 9.0)),),
+        )
+        PlotAxisSetup(elem).apply()
+        _, values, _ = _calls(fake, "setup_axis_ticks")[0]
+        assert values == [0.0, 100.0, 200.0, 300.0, 400.0]
+
+    def test_an_interactive_integer_axis_sets_the_format_but_no_explicit_ticks(
+        self, fake: MagicMock
+    ) -> None:
+        PlotAxisSetup(_bars(y_axis=PlotAxis(integer_ticks=True))).apply()
+        assert _calls(fake, "setup_axis_format") == [(implot.ImAxis_.y1, "%.0f")]
+        assert _calls(fake, "setup_axis_ticks") == []
 
     def test_default_axes_leave_ticks_to_implot(self, fake: MagicMock) -> None:
         PlotAxisSetup(_bars()).apply()
@@ -121,9 +158,23 @@ class TestPlotFlags:
             implot.Flags_.no_inputs
             | implot.Flags_.no_menus
             | implot.Flags_.no_box_select
+            | implot.Flags_.no_legend
         )
         assert flags == expected
 
-    def test_an_interactive_plot_keeps_the_defaults(self, fake: MagicMock) -> None:
+    def test_a_single_series_plot_hides_its_legend(self, fake: MagicMock) -> None:
         self._paint(_bars())
+        assert _calls(fake, "begin_plot")[0][2] == implot.Flags_.no_legend
+
+    def test_a_multi_series_interactive_plot_keeps_every_default(
+        self, fake: MagicMock
+    ) -> None:
+        elem = PlotElement(
+            id="p",
+            series=(
+                PlotSeries("a", "line", (0.0, 1.0), (1.0, 2.0)),
+                PlotSeries("b", "line", (0.0, 1.0), (2.0, 3.0)),
+            ),
+        )
+        self._paint(elem)
         assert _calls(fake, "begin_plot")[0][2] == implot.Flags_.none

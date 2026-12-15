@@ -13,6 +13,7 @@ every ragged series surfaces at once rather than faulting the renderer.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal, cast, final, get_args
@@ -89,18 +90,26 @@ class PlotSeries:
             raise ValueError(msg)
         series = cast("Mapping[str, object]", raw)
         y = cls._require_numbers(series.get("y", []), f"{where}.y")
-        # An omitted x is the index ramp, so a categorical bar series is just y.
-        x = (
-            cls._require_numbers(series["x"], f"{where}.x")
-            if "x" in series
-            else tuple(float(i) for i in range(len(y)))
-        )
+        kind = cls._require_type(series.get("type", "line"), f"{where}.type")
         return cls(
             label=cls._require_str(series.get("label", "data"), f"{where}.label"),
-            series_type=cls._require_type(series.get("type", "line"), f"{where}.type"),
-            x=x,
+            series_type=kind,
+            x=cls._decode_x(series, kind, len(y), where),
             y=y,
         )
+
+    @classmethod
+    def _decode_x(
+        cls, series: Mapping[str, object], kind: SeriesType, count: int, where: str
+    ) -> tuple[float, ...]:
+        """Return the x values; only a bar series may omit them (index ramp).
+
+        A bar series is one value per slot, so ``y`` alone names it. A line or
+        scatter series without ``x`` stays a ragged-series error.
+        """
+        if "x" in series:
+            return cls._require_numbers(series["x"], f"{where}.x")
+        return tuple(float(i) for i in range(count)) if kind == "bar" else ()
 
     @staticmethod
     def _require_str(value: object, where: str) -> str:
@@ -125,10 +134,18 @@ class PlotSeries:
             msg = f"{where} must be a list of numbers; got {type(value).__name__}"
             raise ValueError(msg)
         seq = cast("list[object]", value)
-        out: list[float] = []
-        for i, item in enumerate(seq):
-            if isinstance(item, bool) or not isinstance(item, int | float):
-                msg = f"{where}[{i}] must be a number; got {type(item).__name__}"
-                raise ValueError(msg)
-            out.append(float(item))
-        return tuple(out)
+        return tuple(
+            PlotSeries._require_number(item, f"{where}[{i}]")
+            for i, item in enumerate(seq)
+        )
+
+    @staticmethod
+    def _require_number(item: object, where: str) -> float:
+        """Return ``item`` as a finite float or raise (``bool`` rejected)."""
+        if isinstance(item, bool) or not isinstance(item, int | float):
+            msg = f"{where} must be a number; got {type(item).__name__}"
+            raise ValueError(msg)
+        if not math.isfinite(item):
+            msg = f"{where} must be finite; got {item!r}"
+            raise ValueError(msg)
+        return float(item)

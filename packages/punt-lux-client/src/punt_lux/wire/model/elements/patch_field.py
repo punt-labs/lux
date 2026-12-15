@@ -65,6 +65,14 @@ class PatchField:
             raise TypeError(msg)
         return value
 
+    def as_choice[T](self, value: object, choices: tuple[T, ...]) -> T:
+        """Return the member of ``choices`` equal to ``value``, else raise."""
+        for choice in choices:
+            if choice == value:
+                return choice
+        msg = f"{self._name} must be one of {choices}; got {value!r}"
+        raise ValueError(msg)
+
     def as_optional_number(self, value: object) -> float | None:
         """Return ``value`` as ``float | None`` or raise; ``None`` clears the field.
 

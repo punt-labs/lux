@@ -26,7 +26,17 @@ every field of the element; this skill says which ones to set and when.
 | Two measurements per item | `scatter` | none |
 
 A bar series needs only `y`; its `x` defaults to 0, 1, 2... which are the
-category slots.
+category slots. The number of categories must equal `len(y)`. An explicit `x`
+holds 0-based slot indices (whole numbers from 0 to the category count minus
+one), never 1-based; a longer series, or an `x` outside the slots, is rejected.
+Only a bar series may omit `x`; a line or scatter series without `x` is
+rejected.
+
+Grouped bars are not supported yet (PL-2214). A second bar series is drawn over
+the first, so draw one bar series per chart.
+
+Name bars with `x_axis.categories`; `y_axis.categories` on a bar chart is
+rejected.
 
 ## Phase 2: Pick static or interactive
 
@@ -46,11 +56,23 @@ anything the user must zoom into to read.
 ## Phase 3: Make the axes honest
 
 - Counts are whole numbers: set `y_axis.integer_ticks` to `true` so the axis never
-  shows 2.5 tests.
+  shows 2.5 tests. The data on that axis must be whole numbers; fractional
+  values with `integer_ticks` are rejected, naming the series. In a static chart
+  the ticks are round steps (1, 2 or 5 times a power of ten, such as 0, 100,
+  200). In an interactive chart the axis keeps automatic ticks with
+  whole-number labels, because computed ticks would go stale after a zoom; use
+  `"static"` when exact whole-number ticks matter.
 - Named groups: set `x_axis.categories`, in the order of the bars.
+- Bar charts start the value axis at exactly 0 (or end it at 0 for all-negative
+  bars); line and scatter charts pad both sides.
 - `padding` is the fraction of the data range left clear on each side
   (default `0.05`), so a line never touches the frame. Raise it for a looser
   chart.
+- A plot with a single series shows no legend, because its one entry only repeats
+  the title and axis labels and the legend box would cover data. With two or more
+  series the legend is shown.
+- An axis object accepts only `categories`, `integer_ticks` and `padding`; any
+  other key, or a `NaN` or infinite value, is rejected.
 - Always set `x_label` and `y_label` with units, and a `title`.
 
 ## Examples

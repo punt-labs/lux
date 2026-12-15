@@ -4,17 +4,22 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
-from typing import final
+from typing import TYPE_CHECKING, Final, Literal, final, get_args
 
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
 from punt_lux.wire.model.elements.patch_field import PatchField
 from punt_lux.wire.model.elements.plot_axis import PlotAxis
-from punt_lux.wire.model.elements.plot_interaction import (
-    InteractionMode,
-    PlotInteraction,
-)
+from punt_lux.wire.model.elements.plot_view_rules import SeriesRules
+
+if TYPE_CHECKING:
+    from punt_lux.wire.model.elements.plot_series import PlotSeries
 
 __all__ = ["PlotView"]
+
+_SERIES_RULES = SeriesRules()
+
+type InteractionMode = Literal["interactive", "static"]
+_MODES: Final[tuple[InteractionMode, ...]] = get_args(InteractionMode.__value__)
 
 
 @final
@@ -39,17 +44,22 @@ class PlotView:
         """Return whether the chart is a fixed picture that ignores drag and scroll."""
         return self.interaction == "static"
 
+    def problems(self, series: tuple[PlotSeries, ...]) -> tuple[str, ...]:
+        """Return one message per ragged series or way a series contradicts the axes."""
+        return _SERIES_RULES.problems(self, series)
+
     def with_x_axis(self, raw: object) -> PlotView:
-        """Return a view whose x axis is decoded from ``raw`` (a patch value)."""
-        return replace(self, x_axis=PlotAxis.from_wire(raw, "x_axis"))
+        """Return a view whose x axis takes the keys of ``raw`` (a patch value)."""
+        return replace(self, x_axis=self.x_axis.patched(raw, "x_axis"))
 
     def with_y_axis(self, raw: object) -> PlotView:
-        """Return a view whose y axis is decoded from ``raw`` (a patch value)."""
-        return replace(self, y_axis=PlotAxis.from_wire(raw, "y_axis"))
+        """Return a view whose y axis takes the keys of ``raw`` (a patch value)."""
+        return replace(self, y_axis=self.y_axis.patched(raw, "y_axis"))
 
     def with_interaction(self, raw: object) -> PlotView:
         """Return a view with the interaction mode decoded from ``raw``."""
-        return replace(self, interaction=PlotInteraction.require(raw))
+        mode = PatchField("interaction").as_choice(raw, _MODES)
+        return replace(self, interaction=mode)
 
     def with_width(self, raw: object) -> PlotView:
         """Return a view with the width decoded from ``raw`` (a patch value)."""
@@ -72,12 +82,15 @@ class PlotView:
     @classmethod
     def from_wire(cls, raw: Mapping[str, object]) -> PlotView:
         """Decode the framing keys of a plot mapping; absent keys take defaults."""
-        plot = raw
         ctx = ElementWireContext.for_kind("plot")
+        base = cls()
+        mode: InteractionMode = PatchField("interaction").as_choice(
+            raw.get("interaction", base.interaction), _MODES
+        )
         return cls(
-            width=ctx.optional_number(plot, "width", default=-1.0),
-            height=ctx.optional_number(plot, "height", default=300.0),
-            x_axis=PlotAxis.from_wire(plot.get("x_axis", {}), "x_axis"),
-            y_axis=PlotAxis.from_wire(plot.get("y_axis", {}), "y_axis"),
-            interaction=PlotInteraction.require(plot.get("interaction", "interactive")),
+            width=ctx.optional_number(raw, "width", default=base.width),
+            height=ctx.optional_number(raw, "height", default=base.height),
+            x_axis=base.x_axis.patched(raw.get("x_axis", {}), "x_axis"),
+            y_axis=base.y_axis.patched(raw.get("y_axis", {}), "y_axis"),
+            interaction=mode,
         )
