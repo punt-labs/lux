@@ -26,6 +26,17 @@ class TestCommitQueue:
         queue = CommitQueue(("a",), "h")
         assert queue.retire("h").values == ("a",)
 
+    def test_retire_of_an_unmoved_hub_keeps_a_later_equal_commit(self) -> None:
+        # The Hub is still on "h", which is also queued: it has not moved, so
+        # nothing is retired.
+        queue = CommitQueue(("a", "h"), "h")
+        assert queue.retire("h").values == ("a", "h")
+
+    def test_retire_drops_the_first_position_of_a_repeated_value(self) -> None:
+        queue = CommitQueue(("a", "b", "a"), "h").retire("a")
+        assert queue.values == ("b", "a")
+        assert queue.expected == "a"
+
     def test_retiring_the_last_commit_empties_the_queue(self) -> None:
         assert not CommitQueue(("a",), "h").retire("a")
 

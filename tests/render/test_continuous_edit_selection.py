@@ -162,10 +162,14 @@ class TestArbiterPipelinedCommits:
 
     def test_coalesced_echo_retires_the_commits_it_skips(self) -> None:
         # HubEcho n? > 1: the Hub jumped to "ab", retiring "a" and "ab" together.
-        arb = _arb(WidgetState(), "e")
+        ws = WidgetState()
+        arb = _arb(ws, "e")
         for value in ("a", "ab", "abc"):
             arb.commit(value, hub_value="")
         assert arb.resolve("ab") == "abc"  # "abc" is still in flight
+        # Only "abc" is left: an echo that kept the skipped commits would leave
+        # three here.
+        assert ws.get(f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}") == ("abc",)
         assert arb.resolve("abc") == "abc"  # last echo: settled
         assert arb.resolve("agent") == "agent"
 
@@ -175,17 +179,58 @@ class TestArbiterPipelinedCommits:
         arb = _arb(WidgetState(), "e")
         arb.commit("a", hub_value="")
         arb.commit("", hub_value="")
+        assert arb.resolve("") == ""  # a frame before any echo: Hub unmoved
+        assert arb.resolve("") == ""  # and another
         assert arb.resolve("a") == ""  # echo of "a": "" still in flight
         assert arb.resolve("") == ""  # echo of "": settled
         assert arb.resolve("a") == "a"  # agent push
 
+    def test_an_unmoved_hub_value_also_queued_later_retires_nothing(self) -> None:
+        # Type "a", "ab", then backspace to "a": queue ("a", "ab", "a").
+        ws = WidgetState()
+        arb = _arb(ws, "e")
+        key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
+        for value in ("a", "ab", "a"):
+            arb.commit(value, hub_value="")
+        assert arb.resolve("a") == "a"  # echo of the first "a"
+        for _ in range(3):  # idle frames: the Hub is unmoved
+            assert arb.resolve("a") == "a"
+        assert ws.get(key) == ("ab", "a")  # nothing retired by a standing Hub
+        assert arb.resolve("ab") == "a"  # the late "ab" echo does not show stale
+        assert arb.resolve("a") == "a"  # last echo: settled
+        assert ws.get(key) is None
+
+    def test_a_commit_while_the_hub_stands_still_keeps_the_queue(self) -> None:
+        # The same rule inside commit: the Hub value is also queued later.
+        ws = WidgetState()
+        arb = _arb(ws, "e")
+        key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
+        arb.commit("a", hub_value="")
+        arb.commit("", hub_value="")
+        arb.commit("c", hub_value="")  # Hub still "": unmoved, queue kept
+        assert ws.get(key) == ("a", "", "c")
+
     def test_a_lagging_hub_does_not_grow_the_record_without_bound(self) -> None:
         ws = WidgetState()
+        key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
         arb = _arb(ws, "e")
         for n in range(5):
             arb.commit(f"v{n}", hub_value="")
+        assert len(ws.get(key)) == 5  # a lagging Hub: every commit is in flight
         arb.resolve("v4")  # the last echo retires every queued commit
-        assert ws.get(f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}") is None
+        assert ws.get(key) is None
+
+    def test_echoes_landing_during_editing_bound_the_record(self) -> None:
+        # Commits keep arriving while the Hub echoes each one: commit retires
+        # what the Hub has applied, so the record stays at one entry.
+        ws = WidgetState()
+        key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
+        arb = _arb(ws, "e")
+        hub = ""
+        for n in range(6):
+            arb.commit(f"v{n}", hub_value=hub)
+            hub = f"v{n}"  # the Hub echoes it before the next commit
+        assert len(ws.get(key)) <= 2
 
     def test_agent_override_between_commits_is_honoured(self) -> None:
         arb = _arb(WidgetState(), "e")

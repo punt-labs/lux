@@ -50,6 +50,10 @@ class TableCompositionSpec:
 
         Out-of-range indices are dropped at build time, so an all-out-of-range
         config yields ``()`` and the model's search falls open to every column.
+
+        Raises:
+            ValueError: A ``column`` entry is not an integer index (a column
+                name, a bool or a float).
         """
         num_columns = len(self.columns)
         for spec in self.filters:
@@ -60,11 +64,14 @@ class TableCompositionSpec:
                     if isinstance(column, list)
                     else [column]
                 )
-                return tuple(
-                    c
-                    for c in cols
-                    if isinstance(c, int)
-                    and not isinstance(c, bool)
-                    and 0 <= c < num_columns
-                )
+                indices = tuple(self._column_index(c) for c in cols)
+                return tuple(i for i in indices if 0 <= i < num_columns)
         return ()
+
+    @staticmethod
+    def _column_index(raw: object) -> int:
+        """Return ``raw`` as a column index or raise naming the search filter."""
+        if isinstance(raw, bool) or not isinstance(raw, int):
+            msg = f"search filter 'column' must be int indices, got {raw!r}"
+            raise ValueError(msg)
+        return raw

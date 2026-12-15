@@ -4,8 +4,9 @@ The in-flight queue ``q`` of ``docs/commit_on_idle_reconciliation.tex``. The Hub
 echoes a commit by taking its value, in order but possibly coalescing, so a Hub
 value equal to a queued commit retires that commit and every older one. Until
 the next echo the Hub is still on the value the window expects: the one it held
-at the first commit, then the most recent echo. Reconciliation is by value
-equality alone.
+at the first commit, then the most recent echo. A Hub value equal to that
+expectation has not moved, so it retires nothing however often a frame reads it.
+Reconciliation is by value equality alone.
 """
 
 from __future__ import annotations
@@ -60,10 +61,12 @@ class CommitQueue[T]:
     def retire(self, hub_value: T) -> Self:
         """Return the queue after the echo ``hub_value``.
 
-        An echo of a queued commit drops it and every older one and becomes the
-        expected value; any other value leaves the queue unchanged.
+        An echo of a queued commit drops it, at its first position, and every older
+        one, and becomes the expected value. A Hub value that has not moved from
+        the expected one retires nothing, even when it is also queued later, and
+        neither does a value that is not queued.
         """
-        if hub_value not in self._values:
+        if hub_value == self._expected or hub_value not in self._values:
             return self
         position = self._values.index(hub_value)
         return type(self)(self._values[position + 1 :], hub_value)

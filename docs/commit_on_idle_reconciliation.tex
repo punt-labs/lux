@@ -278,7 +278,7 @@ the echo-latency window is about: after committing it, the Hub still holds
 \section{State}
 % ============================================================
 
-The state is flat: one schema, fourteen components.  Its predicate carries only
+The state is flat: one schema, sixteen components.  Its predicate carries only
 \emph{structural} coherence --- that a field can defer or be mid-edit only while
 it is focused, that the fire counter, the debounce counter and the in-flight
 queue stay in range.  These hold in every design, correct or buggy, so they act
@@ -293,6 +293,8 @@ a violating state remains reachable and ProB can find it.
   editing : ZBOOL \\
   edited : ZBOOL \\
   q : \seq VALUE \\
+  hq : \seq VALUE \\
+  exp : VALUE \\
   fires : 0 \upto MAXFIRE \\
   live : ZBOOL \\
   dirty : ZBOOL \\
@@ -353,6 +355,8 @@ is still uncommitted.
   editing' = zfalse \\
   edited' = zfalse \\
   q' = \langle \rangle \\
+  hq' = \langle \rangle \\
+  exp' = v0 \\
   fires' = 0 \\
   live' \in \{ ztrue, zfalse \} \\
   dirty' = zfalse \\
@@ -393,6 +397,8 @@ the current one, whose focus begins deferring at once
   disp' = disp \\
   hub' = hub \\
   q' = q \\
+  hq' = hq \\
+  exp' = exp \\
   live' = live \\
   dirty' = dirty \\
   quiet' = 0 \\
@@ -430,6 +436,8 @@ weaken that rule, have somewhere to trip it.
   focused' = focused \\
   hub' = hub \\
   q' = q \\
+  hq' = hq \\
+  exp' = exp \\
   live' = live \\
   fires' = fires \\
   clobbered' = clobbered \\
@@ -453,7 +461,10 @@ frame renders its last element, not the stale Hub value.
   editing = ztrue \\
   dirty = ztrue \\
   \# q < MAXQ \\
+  \# hq < MAXQ \\
+  exp' = exp \\
   q' = q \cat \langle disp \rangle \\
+  hq' = hq \cat \langle disp \rangle \\
   fires' = \IF fires < MAXFIRE \THEN fires + 1 \ELSE MAXFIRE \\
   focused' = zfalse \\
   editing' = zfalse \\
@@ -490,6 +501,8 @@ that discards an uncommitted edit is detectable.
   disp' = disp \\
   hub' = hub \\
   q' = q \\
+  hq' = hq \\
+  exp' = exp \\
   live' = live \\
   fires' = fires \\
   lost' = lost \\
@@ -520,6 +533,8 @@ until the user pauses.
   editing' = editing \\
   edited' = edited \\
   q' = q \\
+  hq' = hq \\
+  exp' = exp \\
   fires' = fires \\
   live' = live \\
   dirty' = dirty \\
@@ -548,7 +563,10 @@ wait for the debounce is detectable.
   dirty = ztrue \\
   quiet = DEBOUNCE \\
   \# q < MAXQ \\
+  \# hq < MAXQ \\
+  exp' = exp \\
   q' = q \cat \langle disp \rangle \\
+  hq' = hq \cat \langle disp \rangle \\
   fires' = \IF fires < MAXFIRE \THEN fires + 1 \ELSE MAXFIRE \\
   dirty' = zfalse \\
   early' = \IF quiet < DEBOUNCE \THEN ztrue \ELSE early \\
@@ -578,11 +596,14 @@ queue.
 \where
   focused = ztrue \\
   \# q < MAXQ \\
+  \# hq < MAXQ \\
+  exp' = exp \\
   lost' = \\
   \quad~ \IF editing = zfalse \land q \neq \langle \rangle
     \land disp \neq last~q \\
   \quad~ \THEN ztrue \ELSE lost \\
   q' = q \cat \langle e? \rangle \\
+  hq' = hq \cat \langle e? \rangle \\
   fires' = \IF fires < MAXFIRE \THEN fires + 1 \ELSE MAXFIRE \\
   dropped' = \\
   \quad~ \IF q' = \langle \rangle \lor last~q' \neq e? \\
@@ -620,6 +641,8 @@ started from.)
   disp' = \IF q \neq \langle \rangle \THEN last~q \ELSE hub \\
   hub' = hub \\
   q' = q \\
+  hq' = hq \\
+  exp' = exp \\
   fires' = fires \\
   live' = live \\
   lost' = lost \\
@@ -644,9 +667,11 @@ now equals the last committed value.
   \Delta Field \\
   n? : \nat_1
 \where
-  n? \leq \# q \\
-  hub' = q~n? \\
-  q' = (n? + 1 \upto \# q) \extract q \\
+  n? \leq \# hq \\
+  hub' = hq~n? \\
+  hq' = (n? + 1 \upto \# hq) \extract hq \\
+  q' = q \\
+  exp' = exp \\
   disp' = disp \\
   focused' = focused \\
   editing' = editing \\
@@ -660,6 +685,50 @@ now equals the last committed value.
   early' = early \\
   dropped' = dropped
 \end{schema}
+
+The Hub and the display keep separate books.  \texttt{hq} is the Hub's side: the
+commits it has received and not yet applied, oldest first, which \texttt{HubEcho}
+consumes.  \texttt{q} is the display's side: the commits it has not yet seen the
+Hub reflect.  The display learns of an echo only by comparing the Hub value it
+reads each frame with \texttt{exp}, the Hub value the window expects --- the one
+it held at the first commit, then the value at the last retirement.  \texttt{Retire}
+is that comparison.  It runs on a frame or at a commit, and acts only when the
+Hub has \emph{moved} (\texttt{hub} $\neq$ \texttt{exp}) to a value in \texttt{q}:
+it drops that commit, taken at its first position, and every older one, and
+takes the value as the new expectation.  A Hub value equal to \texttt{exp} is an
+unmoved Hub, so it retires nothing, even when the same value also appears later
+in \texttt{q}.
+
+\begin{schema}{Retire}
+  \Delta Field \\
+  n? : \nat_1
+\where
+  hub \neq exp \\
+  n? \leq \# q \\
+  q~n? = hub \\
+  (\forall j : 1 \upto n? - 1 \spot q~j \neq hub) \\
+  q' = (n? + 1 \upto \# q) \extract q \\
+  exp' = hub \\
+  hq' = hq \\
+  disp' = disp \\
+  hub' = hub \\
+  focused' = focused \\
+  editing' = editing \\
+  edited' = edited \\
+  fires' = fires \\
+  live' = live \\
+  dirty' = dirty \\
+  quiet' = quiet \\
+  lost' = lost \\
+  clobbered' = clobbered \\
+  early' = early \\
+  dropped' = dropped
+\end{schema}
+
+The display must never retire a commit the Hub has not applied.  That is
+invariant~8: \texttt{hq} is always a suffix of \texttt{q}, so every commit still
+in flight at the Hub is still in the display's window and its echo is recognised
+when it lands.
 
 \texttt{AgentPush} is an agent-driven change to the Hub value while the field is
 settled --- idle, not editing, no commit outstanding.  It is the checkbox-style
@@ -680,6 +749,8 @@ entangling with the echo-latency window.
   editing' = editing \\
   edited' = edited \\
   q' = q \\
+  hq' = hq \\
+  exp' = w? \\
   fires' = fires \\
   live' = live \\
   dirty' = dirty \\
@@ -721,6 +792,8 @@ Hub.  Deleting it, and making focus defer, is defect~(i).
   edited' = edited \\
   hub' = hub \\
   q' = q \\
+  hq' = hq \\
+  exp' = exp \\
   fires' = fires \\
   live' = live \\
   dirty' = dirty \\
@@ -742,6 +815,8 @@ Hub.  Deleting it, and making focus defer, is defect~(i).
   edited' = edited \\
   hub' = hub \\
   q' = q \\
+  hq' = hq \\
+  exp' = exp \\
   fires' = fires \\
   live' = live \\
   dirty' = dirty \\
@@ -775,7 +850,7 @@ which is why the machine cannot deadlock (Section~\ref{sec:inv}, invariant~5).
 \label{sec:inv}
 % ============================================================
 
-Seven properties must hold across all reachable states, in the on-commit mode
+Eight properties must hold across all reachable states, in the on-commit mode
 and in the live mode alike.  They are stated here as predicates over
 \texttt{Field}; how each is discharged is given in Section~\ref{sec:verify}.
 None is placed in the \texttt{Field} schema: a predicate placed there would be
@@ -845,6 +920,17 @@ never fire.  The bad event --- a blur of a dirty buffer --- latches
   dropped = zfalse.
 \]
 
+\paragraph{Invariant 8 --- no early retirement.}
+The display never retires a commit the Hub has not applied: every commit still in
+flight at the Hub is still in the display's window, so its echo is recognised and
+the field never shows a value older than the user's last commit.  A frame that
+reads an unchanged Hub value retires nothing.  \texttt{hq}, the Hub's pending
+commits, is a suffix of \texttt{q}, the display's:
+\[
+  \# hq \leq \# q \land
+  (\forall i : 1 \upto \# hq \spot hq~i = q~(\# q - \# hq + i)).
+\]
+
 \paragraph{Invariant 7 --- debounce.}
 A live commit never fires before the debounce interval has elapsed since the last
 keystroke, so typing a word sends one commit, not one per letter.  The bad
@@ -864,7 +950,7 @@ Type-checking is a \texttt{fuzz} pass:
   fuzz -t docs/commit_on_idle_reconciliation.tex
 \end{verbatim}
 
-Invariants 1, 2, 3, 4, 6, and 7 are state properties, checked by asking ProB
+Invariants 1, 2, 3, 4, 6, 7, and 8 are state properties, checked by asking ProB
 whether their negation is \emph{reachable}.  A goal that is not found means the
 invariant holds on every reachable state.  The initial state chooses the commit
 mode, so each run covers both modes:
@@ -892,6 +978,11 @@ mode, so each run covers both modes:
   # Invariant 7 -- debounce (must report: goal NOT found)
   probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
     -goal "early=ztrue" -p DEFAULT_SETSIZE 2
+
+  # Invariant 8 -- no early retirement (must report: goal NOT found)
+  probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+    -goal "card(hq)>card(q) or #i.(i:1..card(hq) & hq(i)/=q(card(q)-card(hq)+i))" \
+    -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
 Invariant 5 is the deadlock check over the full reachable state space:
@@ -900,10 +991,10 @@ Invariant 5 is the deadlock check over the full reachable state space:
   probcli docs/commit_on_idle_reconciliation.tex -model_check -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
-All seven return the same verdict at \texttt{DEFAULT\_SETSIZE 3}: the extra value
+All eight return the same verdict at \texttt{DEFAULT\_SETSIZE 3}: the extra value
 widens the interleaving of a second edit against an in-flight echo without
-adding a new reachable violation.  At size 2 the machine has 336 reachable
-states; at size 3, 1212.  Running \texttt{probcli} writes a
+adding a new reachable violation.  At size 2 the machine has 796 reachable
+states; at size 3, 3102.  Running \texttt{probcli} writes a
 \texttt{.fuzz} file beside the specification; it is a build artefact and is not
 committed.
 
@@ -1066,12 +1157,25 @@ character and deactivates in the same call, so nothing is pending, "abc" is neve
 sent and the box reverts to "ab".  The corrected \texttt{KeystrokeBlur} queues
 the changed text.
 
+\paragraph{Defect (viii) --- a frame retires on an unmoved Hub.}
+Edit: \texttt{Retire} loses its guard \texttt{hub $\neq$ exp}, so a frame that
+reads the Hub value it already expected still retires a queued commit with an
+equal value, as the arbiter did when it checked queue membership before checking
+whether the Hub had moved.  Goal found: invariant~8 in six steps: \texttt{Init}
+(live); \texttt{Focus}; \texttt{KeystrokeBlur($v_0$)}; \texttt{Focus};
+\texttt{Keystroke}; \texttt{Retire(1)}.  The Hub still holds $v_0$, the queue
+holds $\langle v_0 \rangle$, and the frame drops it --- the commit's echo has not
+landed, so the Hub's later application of it is no longer recognised.  In the
+code this is typing "a", then clearing the box: the queue is ("a", ""), the Hub
+is still on "", and the idle frame before the first echo retires both.  The
+corrected \texttt{Retire} requires the Hub to have moved.
+
 \paragraph{Summary.}
 Each defect's weakening makes its invariant's negation reachable; with the
-corrected design intact, the six reachability goals (\texttt{lost=ztrue},
+corrected design intact, the seven reachability goals (\texttt{lost=ztrue},
 \texttt{editing=ztrue \& edited=zfalse}, \texttt{clobbered=ztrue},
 \texttt{live=zfalse \& fires>1}, \texttt{dropped=ztrue}, and
-\texttt{early=ztrue}) all return \emph{not found} and the deadlock check reports
+\texttt{early=ztrue}, and the suffix predicate of invariant~8) all return \emph{not found} and the deadlock check reports
 none.  The difference is the evidence that the model detects the defects the
 code must prevent --- and, for defect~(ii), that deferring after the first edit
 is \emph{not} the fix on its own: the load-bearing change is honouring the
@@ -1095,15 +1199,19 @@ The second is \emph{honour the committed value through the echo-latency window}.
 The model's honour frames render the last element of \texttt{q} while it is
 non-empty, not the raw Hub value.  The arbiter keeps the same queue: the commits
 whose echoes have not landed, oldest first, and the Hub value the window expects
-until the next echo.  While not editing, \texttt{resolve} treats a Hub value equal
-to a queued commit as that commit's echo (the model's \texttt{HubEcho}, with
-\texttt{n?} the position): it drops that commit and every older one, then records
-the echoed value as the new expected Hub value.  While the queue is non-empty
+until the next echo.  While not editing, \texttt{resolve} compares the Hub value with the one the
+window expects.  A Hub value that has \emph{moved} to a queued commit is that
+commit's echo (the model's \texttt{Retire}, with \texttt{n?} the first position of
+the value): it drops that commit and every older one, then records the echoed
+value as the new expected Hub value.  A Hub value equal to the expected one has
+not moved and retires nothing, even if the same value is also queued later;
+\texttt{resolve} runs every frame, so this is the rule that keeps a repeated
+value from being retired before its own echo.  While the queue is non-empty
 \texttt{resolve} returns its last element; when the last queued value echoes the
 queue is empty, the record is forgotten and the Hub is honoured.  A Hub value that
 is neither queued nor the expected value is an agent override and ends the window.
 A commit appends to the queue; echoes that landed while the user was editing are
-retired at that moment.
+retired at that moment by the same rule.
 
 The third is the \emph{live commit}.  A text input declares
 \texttt{commit = "live"} on the wire (a \texttt{Literal} with the default
@@ -1135,10 +1243,12 @@ round-trip}.
 Equal values cannot be told apart.  An agent that drives the Hub value to a value
 still queued is taken for that commit's echo and masked until the queue drains.
 If a field commits \texttt{a}, then \texttt{b}, then \texttt{a} again before the
-first echo, an echo of \texttt{a} retires the oldest \texttt{a}, and when the Hub
-has been on the value the window began with, the later echoes can show one
-intermediate value.  The final value is still the user's.  The model's queue
-distinguishes commits by position, so it does not exhibit this.
+first echo, the first echo of \texttt{a} retires the oldest \texttt{a}; the Hub
+then holds \texttt{a}, which is the value the window expects, so the repeated
+\texttt{a} stays queued until the Hub moves.  An echo whose value equals the one
+the Hub already held is invisible to the arbiter, and the window then settles
+only when a different value arrives or the field is next edited.  The final
+value is still the user's.
 
 \paragraph{Relation to the verified model.}
 \texttt{AgentPush} is guarded to the settled state --- not focused, not editing,
@@ -1150,6 +1260,7 @@ The properties are also checked at \texttt{MAXQ = 3}, which adds no violation, a
 a deeper queue repeats the same interleaving of a later edit with an earlier echo.
 The earlier single-slot limitation --- two commits within one round-trip
 flickering the display back to an intermediate Hub value --- is closed: the queue
-holds both commits and the display stays on the last.
+holds both commits and the display stays on the last, and invariant~8 states that
+no frame drops a commit the Hub has yet to apply.
 
 \end{document}

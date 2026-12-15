@@ -93,9 +93,11 @@ class ContinuousEditArbiter[T]:
 
         While editing, the buffer wins (protecting the live edit). Otherwise the
         field keeps the commits whose echoes have not landed, oldest first. A Hub
-        value equal to one of them is that commit's echo: it retires the commit
-        and every older one. While any remain, honour the last — the optimistic
-        echo through the latency window — and when none remain the field has
+        value that has moved to one of them is that commit's echo: it retires the
+        commit and every older one. A Hub value equal to the expected one has not
+        moved and retires nothing, even if the same value is queued later. While
+        any remain, honour the last — the optimistic echo through the latency
+        window — and when none remain the field has
         settled: forget the record and honour the Hub. The Hub value at the last
         retirement (or at the first commit) is still the expected value until the
         next echo; any other value is an agent override, which ends the window.

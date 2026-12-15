@@ -214,16 +214,18 @@ class TestArbiterCommitEcho:
         assert arb.resolve("old") == "v1"  # window open, Hub still pre-echo "old"
         assert arb.resolve("v2") == "v2"  # override to a third value: honour Hub
 
-    def test_commit_value_equal_to_current_hub_settles_at_once(self) -> None:
-        # BOUNDARY commit(x, hub_value=x): the Hub already holds x, so no echo
-        # will ever move it; the window closes on the first frame.
+    def test_commit_value_equal_to_current_hub_keeps_the_window_open(self) -> None:
+        # BOUNDARY commit(x, hub_value=x): the Hub already holds x, so an echo
+        # cannot be told from the Hub standing still. The window stays open
+        # (harmless: it shows x, the value the Hub holds) until the Hub moves.
         ws = WidgetState()
         arb = _arb(ws, "it")
         committed_key = f"it{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
         arb.commit("same", hub_value="same")
         assert arb.resolve("same") == "same"
-        assert ws.get(committed_key) is None  # settled: nothing left to mask
-        assert arb.resolve("other") == "other"
+        assert ws.get(committed_key) == ("same",)
+        assert arb.resolve("other") == "other"  # the Hub moved off: an override
+        assert ws.get(committed_key) is None
 
 
 # -- fidelity: the naive implementations each invariant must beat ----------

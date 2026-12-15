@@ -460,20 +460,6 @@ class TestFilterRobustness:
                 TableCompositionSpec(columns=("A",), rows=(("x",),), table_id="  ")
             )
 
-    def test_search_with_name_columns_searches_all_columns(self) -> None:
-        # A search whose "column" is names (not int indices) must not silently
-        # empty the table — it falls back to searching every column (F3).
-        group = TableComposition.build(
-            TableCompositionSpec(
-                columns=("ID", "Title"),
-                rows=(("1", "alpha"), ("2", "beta")),
-                filters=({"type": "search", "column": ["Title"]},),
-            )
-        )[0]
-        assert isinstance(group, GroupElement)
-        _change(_search(group), "alpha")
-        assert [row[0] for row in _table(group).rows] == ["1"]
-
     def test_search_all_out_of_range_columns_searches_all_columns(self) -> None:
         # Search indices all out of range must not fail closed — they
         # drop to () at build time, so the model falls open to every column.
@@ -505,6 +491,19 @@ class TestFilterRobustness:
                     columns=("ID", "Status"),
                     rows=(("a", "open"),),
                     filters=({"type": "combo", "column": "Status", "items": ["All"]},),
+                )
+            )
+
+    @pytest.mark.parametrize(
+        "column", [["Title"], "Title", [0, "Title"], [True], [1.5]]
+    )
+    def test_search_non_int_column_is_rejected(self, column: object) -> None:
+        with pytest.raises(ValueError, match=r"search filter 'column' must be int"):
+            TableComposition.build(
+                TableCompositionSpec(
+                    columns=("ID", "Title"),
+                    rows=(("a", "x"),),
+                    filters=({"type": "search", "column": column},),
                 )
             )
 

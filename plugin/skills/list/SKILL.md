@@ -28,7 +28,7 @@ You need:
 
 ## Phase 2: Pick the Filters
 
-Always pass a `search` filter. Name every column the user would type against in `column`, as a list of 0-based integer column indices (`[0, 1]` for the first two columns); column names are silently ignored:
+Always pass a `search` filter. Name every column the user would type against in `column`, as a list of 0-based integer column indices (`[0, 1]` for the first two columns); a column name is rejected with an error:
 
 ```python
 {"type": "search", "column": [0, 1], "hint": "Type to filter..."}

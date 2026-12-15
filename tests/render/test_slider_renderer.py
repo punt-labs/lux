@@ -128,16 +128,18 @@ class TestArbiterCommitEcho:
         assert arb.resolve(20.0) == 80.0  # window open, Hub still pre-echo 20
         assert arb.resolve(55.0) == 55.0  # override to a third value: honour Hub
 
-    def test_commit_value_equal_to_current_hub_settles_at_once(self) -> None:
-        # BOUNDARY commit(x, hub_value=x): the Hub already holds x, so no echo
-        # will move it; the window closes on the first frame.
+    def test_commit_value_equal_to_current_hub_keeps_the_window_open(self) -> None:
+        # BOUNDARY commit(x, hub_value=x): the Hub already holds x, so an echo
+        # cannot be told from the Hub standing still. The window stays open
+        # (harmless: it shows x) until the Hub moves.
         ws = WidgetState()
         arb = _arb(ws, "s")
         committed_key = f"s{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
         arb.commit(50.0, hub_value=50.0)
         assert arb.resolve(50.0) == 50.0
-        assert ws.get(committed_key) is None  # settled: nothing left to mask
-        assert arb.resolve(70.0) == 70.0
+        assert ws.get(committed_key) == (50.0,)
+        assert arb.resolve(70.0) == 70.0  # the Hub moved off: an override
+        assert ws.get(committed_key) is None
 
 
 class TestArbiterFloatEquality:
