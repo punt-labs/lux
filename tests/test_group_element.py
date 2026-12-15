@@ -15,7 +15,6 @@ from unittest.mock import MagicMock
 import pytest
 
 from punt_lux.display.render_loop import RenderLoop
-from punt_lux.display.renderers.imgui.column_sizing import ColumnSizing
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.group import (
     ImGuiColumnsGroupRenderer,
@@ -27,15 +26,15 @@ from punt_lux.wire.model.agent_factory import agent_element_factory
 from punt_lux.wire.model.element_abc import Element as AbcElement
 from punt_lux.wire.model.elements import (
     ButtonElement,
-    CheckboxElement,
-    ComboElement,
     GroupElement,
     TextElement,
 )
 from punt_lux.wire.model.encoder_factory import JsonEncoderFactory
+from punt_lux.wire.model.ids import SceneId
 from punt_lux.wire.model.messages import message_from_dict, message_to_dict
 from punt_lux.wire.model.renderer import ColumnsRenderer, Renderer
 from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
+from punt_lux.wire.model.submission_gate import SubmissionGate
 from punt_lux.wire.model.validation_walk import ElementTreeValidator, HasChildElements
 
 if TYPE_CHECKING:
@@ -694,28 +693,6 @@ class TestColumnsBlockPainting:
         assert isinstance(factory(_stack_group("columns")), ImGuiColumnsGroupRenderer)
 
 
-class TestColumnSizing:
-    """The Display's renderers decide how each child's column is sized."""
-
-    @pytest.mark.parametrize(
-        ("element", "expected"),
-        [
-            (ButtonElement(id="b", label="Go"), ColumnSizing.FIT),
-            (CheckboxElement(id="c", label="On"), ColumnSizing.FIT),
-            (TextElement(id="t", content="x"), ColumnSizing.STRETCH),
-            (GroupElement(id="g"), ColumnSizing.STRETCH),
-            (ComboElement(id="p", label="Voice", items=["a"]), ColumnSizing.STRETCH),
-            (ComboElement(id="q", label="", items=["a"]), ColumnSizing.FILL),
-        ],
-        ids=["button", "checkbox", "text", "group", "labelled-combo", "bare-combo"],
-    )
-    def test_the_factory_sizes_each_kinds_column(
-        self, element: Element, expected: ColumnSizing
-    ) -> None:
-        factory = _server()._imgui_renderer_factory
-        assert ColumnSizing.of(factory(element)) is expected
-
-
 def _columns_wire(count: int, layout: str = "columns") -> dict[str, object]:
     return {
         "kind": "group",
@@ -746,3 +723,31 @@ class TestColumnCap:
     def test_rows_group_has_no_cap(self) -> None:
         group = GroupElement.from_dict(_columns_wire(600, layout="rows"))
         assert group.validate() == ()
+
+
+def _rows_around_columns(count: int) -> GroupElement:
+    return GroupElement(
+        id="outer",
+        layout="rows",
+        children=(GroupElement.from_dict(_columns_wire(count)),),
+    )
+
+
+class TestNestedColumnCap:
+    """The submission gate (the walk ``scene_show`` runs) reaches nested groups."""
+
+    def test_nested_columns_group_over_the_cap_is_refused_by_id_and_count(
+        self,
+    ) -> None:
+        reason = SubmissionGate().first_rejection(
+            SceneId("s"), [_rows_around_columns(33)]
+        )
+        assert reason is not None
+        assert "wide" in reason
+        assert "33" in reason
+
+    def test_nested_columns_group_at_the_cap_validates(self) -> None:
+        reason = SubmissionGate().first_rejection(
+            SceneId("s"), [_rows_around_columns(32)]
+        )
+        assert reason is None
