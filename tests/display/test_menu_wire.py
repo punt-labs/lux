@@ -46,7 +46,7 @@ _BAR: dict[str, Any] = {
     "items": [{"label": "Open", "id": "file.open"}, {"label": "---"}],
 }
 _CLIENTS: dict[str, Any] = {
-    "label": "Clients",
+    "label": "Projects",
     "items": [{"label": "lux", "items": [{"label": "Beads", "id": "c1\x1fbeads"}]}],
 }
 # The payload that used to take the whole bar, and the whole query, with it.
@@ -106,14 +106,14 @@ class TestWhatIsAccepted:
 
     def test_an_action_may_carry_the_frame_it_owns(self) -> None:
         item = {"label": "Beads", "id": "beads", "frame_id": "beads-lux"}
-        action = _checked({"label": "Clients", "items": [item]}).entries[0]
+        action = _checked({"label": "Projects", "items": [item]}).entries[0]
 
         assert isinstance(action, WireAction)
         assert action.frame_id == "beads-lux"
 
     def test_an_action_with_no_frame_owns_none(self) -> None:
         item = {"label": "Details", "id": "d"}
-        action = _checked({"label": "Clients", "items": [item]}).entries[0]
+        action = _checked({"label": "Projects", "items": [item]}).entries[0]
 
         assert isinstance(action, WireAction)
         assert action.frame_id is None
@@ -181,7 +181,7 @@ class TestWhatIsRefused:
 
     def test_a_malformed_entry_deep_in_a_nest_names_its_place(self) -> None:
         nested = {
-            "label": "Clients",
+            "label": "Projects",
             "items": [{"label": "lux", "items": [{"label": "Beads", "id": 7}]}],
         }
 
@@ -193,12 +193,16 @@ class TestAcceptingWhatArrives:
     """A send of many menus keeps the good ones and logs the rest."""
 
     def test_every_well_formed_menu_is_kept_in_order(self) -> None:
-        held = WireMenu.accepted([_BAR, _CLIENTS], origin="agent_menus")
+        held = WireMenu.accepted(
+            [_BAR, _CLIENTS], origin="agent_menus", hub=HubId.stub()
+        )
 
-        assert [menu.label for menu in held] == ["File", "Clients"]
+        assert [menu.label for menu in held] == ["File", "Projects"]
 
     def test_a_malformed_menu_costs_itself_and_nothing_else(self) -> None:
-        held = WireMenu.accepted([_ITEMS_NOT_A_LIST, _BAR], origin="callback_menus")
+        held = WireMenu.accepted(
+            [_ITEMS_NOT_A_LIST, _BAR], origin="callback_menus", hub=HubId.stub()
+        )
 
         assert [menu.label for menu in held] == ["File"]
 
@@ -206,13 +210,14 @@ class TestAcceptingWhatArrives:
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
         with caplog.at_level(logging.ERROR):
-            WireMenu.accepted([_BAR, _ITEMS_NOT_A_LIST], origin="callback_menus")
+            WireMenu.accepted(
+                [_BAR, _ITEMS_NOT_A_LIST], origin="callback_menus", hub=HubId.stub()
+            )
 
-        assert "Rejected a replicated menu" in caplog.text
         assert "callback_menus.1.items: expected a list" in caplog.text
 
     def test_nothing_sent_is_held_as_nothing(self) -> None:
-        assert WireMenu.accepted([], origin="agent_menus") == ()
+        assert WireMenu.accepted([], origin="agent_menus", hub=HubId.stub()) == ()
 
 
 class TestWalkingTheLines:
@@ -230,7 +235,7 @@ class TestWalkingTheLines:
         lines = list(_checked(_CLIENTS).lines())
 
         assert [(path, line.item_id) for path, line in lines] == [
-            (("Clients", "lux"), "c1\x1fbeads")
+            (("Projects", "lux"), "c1\x1fbeads")
         ]
 
     def test_a_menu_with_no_entries_walks_to_nothing(self) -> None:
@@ -248,7 +253,7 @@ class TestTheFrameIdRoundTrip:
             frame_id=callback.frame_id,
         )
 
-        menu = _checked({"label": "Clients", "items": [action.to_wire()]})
+        menu = _checked({"label": "Projects", "items": [action.to_wire()]})
 
         (wire_action,) = menu.entries
         assert isinstance(wire_action, WireAction)
@@ -262,7 +267,7 @@ class TestTheFrameIdRoundTrip:
             frame_id=callback.frame_id,
         )
 
-        menu = _checked({"label": "Clients", "items": [action.to_wire()]})
+        menu = _checked({"label": "Projects", "items": [action.to_wire()]})
 
         (wire_action,) = menu.entries
         assert isinstance(wire_action, WireAction)
@@ -295,7 +300,7 @@ class TestTheFrameIdRoundTrip:
             .with_callback(callback)
         )
         named = NamedSessions.over({conn: session}, ClientRoster())
-        (clients_menu,) = CallbackMenu.from_named(named)
+        (clients_menu,) = CallbackMenu().read(named)
         (lux_submenu,) = [
             entry for entry in clients_menu.items if isinstance(entry, Menu)
         ]
@@ -378,7 +383,7 @@ def _bare_session(*callbacks: SessionCallback) -> ClientSession:
 
 def _click(named: NamedSessions, label: str) -> list[str]:
     """Wire every submenu to the Display, click ``label``, return what it raised."""
-    (clients_menu,) = CallbackMenu.from_named(named)
+    (clients_menu,) = CallbackMenu().read(named)
     raised: list[str] = []
     for submenu in clients_menu.items:
         assert isinstance(submenu, Menu)

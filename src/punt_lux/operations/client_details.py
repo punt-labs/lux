@@ -1,6 +1,6 @@
 """ClientDetailsOperations — show one client's connection state as a scene.
 
-The Hub's own menu command. A client with no command is listed under Clients by
+The Hub's own menu command. A client with no command is listed under Projects by
 its own name; the Hub answers that entry itself rather than routing it to the
 client, because what it reports is the Hub's own record of that connection —
 the same record ``list_clients`` returns, narrowed to one client and rendered

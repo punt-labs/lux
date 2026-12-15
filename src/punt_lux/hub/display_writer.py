@@ -60,7 +60,7 @@ class DisplayWriter:
         self._generation.send(MenuMessage(menus=menus))
 
     def set_callback_menus(self, submenus: list[dict[str, object]]) -> None:
-        """Replace the display's Clients menu (Hub-composed)."""
+        """Replace the display's Projects menu (Hub-composed)."""
         self._generation.send(CallbackMenuMessage(submenus=submenus))
 
 

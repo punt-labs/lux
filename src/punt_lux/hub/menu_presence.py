@@ -1,4 +1,4 @@
-"""MenuPresence — what a change to who the Clients menu lists owes the Hub.
+"""MenuPresence — what a change to who the Projects menu lists owes the Hub.
 
 A change to who the menu lists is also a change to what a connection is
 *called*, and a label is part of a window's title, so the same debt-payer

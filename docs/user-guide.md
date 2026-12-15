@@ -21,7 +21,7 @@ The agent can check what it drew, by reading back what Lux is showing or
 taking a screenshot, and fix it. Ask for changes the same way: "make the
 failing rows red", "add a column for the author".
 
-**Use the menu.** The **Clients** menu in the Lux window lists each Claude Code
+**Use the menu.** The **Projects** menu in the Lux window lists each Claude Code
 session and each program that added entries there, such as **Beads** for a
 session's issue board, **Vox** and **Music** from vox, **Z-Spec Tutorial** from
 z-spec, and **New terminal**. Clicking an entry opens its frame.
@@ -71,10 +71,16 @@ To configure a session by hand and check the connection, see
   in the window. When an agent asks you something in Lux, your answer reaches
   it this way.
 
-## Sessions, Applets, and the Clients Menu
+## Sessions, Applets, and the Projects Menu
 
-Each Claude Code session connected to Lux gets its own submenu in the
-**Clients** menu, and so does each program that keeps a connection open.
+The **Projects** menu has one submenu per repository checkout. Every Claude
+Code session working in the same checkout on the same machine shares that
+submenu, and entries that read the same are numbered (**Beads**, **Beads (2)**).
+Two checkouts that share a directory name, such as `~/work/lux` and
+`~/forks/lux`, are separate submenus numbered `lux` and `lux (2)`. A program
+with no repository, such as vox's daemon, keeps a submenu named for itself.
+Which session a window belongs to stays in the window's title and its **i**
+popup.
 
 A session's MCP connection answers only when the agent calls a tool; it cannot
 be interrupted. So clicks on an agent's own menu items, and events on topics it
@@ -189,7 +195,7 @@ which earlier versions added.
 ## Terminals
 
 Run `lux terminal install` once on each machine whose shells you want in Lux.
-It starts the terminal service, which adds **New terminal** to the Clients
+It starts the terminal service, which adds **New terminal** to the Projects
 menu. Each click opens one more shell in its own frame, titled `Terminal N`
 with the lowest number no running terminal holds. A frame closes when its
 shell exits.

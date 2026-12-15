@@ -1,7 +1,7 @@
 """DetailsFrame — the frame one client's Details window lives in.
 
 The Hub installs a client's Details scene into a frame whose name is derived
-from the connection alone, and the Clients menu has to name that same frame
+from the connection alone, and the Projects menu has to name that same frame
 before any click happens so the Display can reopen it once the user has closed
 it. Both sites read the name from here, so it is spelled out exactly once.
 """

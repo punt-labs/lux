@@ -750,7 +750,7 @@ def _agent_labels(clients: HubClientRegistry) -> list[str]:
     """Every entry label under the Clients menu, as the next send would carry."""
     return [
         entry.label
-        for menu in CallbackMenu.from_named(clients.named_sessions())
+        for menu in CallbackMenu().read(clients.named_sessions())
         for submenu in menu.items
         if isinstance(submenu, Menu)
         for entry in submenu.items

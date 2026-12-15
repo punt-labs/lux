@@ -53,7 +53,7 @@ def test_register_callback_then_list_shows_the_client_under_clients() -> None:
     )
     listed = client.get("/menus").json()
     # One Clients menu, with the caller under it named for its repository.
-    assert [m["label"] for m in listed["menus"]] == ["Clients"]
+    assert [m["label"] for m in listed["menus"]] == ["Projects"]
     assert [m["label"] for m in listed["menus"][0]["items"]] == ["lux"]
 
 

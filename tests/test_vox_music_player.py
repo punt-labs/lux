@@ -157,12 +157,12 @@ def test_the_music_build_shows_one_voxd_submenu_with_a_music_leaf() -> None:
     )
     assert outcome == "registered"
 
-    menus = CallbackMenu.from_named(clients.named_sessions())
+    menus = CallbackMenu().read(clients.named_sessions())
 
     # voxd is a client like any other: one submenu under Clients, named for
     # itself because a daemon works in no repository, with the Music leaf whose
     # id round-trips a click back to voxd's connection.
-    assert [menu.label for menu in menus] == ["Clients"]
+    assert [menu.label for menu in menus] == ["Projects"]
     voxd = menus[0].items[0]
     assert isinstance(voxd, Menu)
     assert voxd.label == "voxd"

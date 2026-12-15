@@ -31,7 +31,7 @@ the code do today?", read `system.tex`.
 ## Users and Integrators
 
 - [user-guide.md](./user-guide.md) — how Lux works and how to use it: asking
-  the agent, the Clients menu, scenes and frames, applets, turning Lux on for a
+  the agent, the Projects menu, scenes and frames, applets, turning Lux on for a
   repository, terminals, and what to do when something looks wrong.
 - [reference.md](./reference.md) — every command, slash command, MCP tool, and
   element kind, for lookup.
@@ -144,7 +144,7 @@ cannot reproduce its defect is too abstract to trust.
 | [menu_lifecycle.tex](./menu_lifecycle.tex) | [menu_lifecycle_coverage.md](./menu_lifecycle_coverage.md) | Agent-menu ownership, inbox delivery and session departure (DES-098): no false-positive delivery, and menu-ownership integrity |
 | [menu_lifecycle_delivery.tex](./menu_lifecycle_delivery.tex) | [menu_lifecycle_coverage.md](./menu_lifecycle_coverage.md) | Refines the lifecycle model with the fate of an enqueued but undrained menu event across a departure |
 | [menu_lifecycle_bounded_inbox.tex](./menu_lifecycle_bounded_inbox.tex) | [menu_lifecycle_bounded_inbox_coverage.md](./menu_lifecycle_bounded_inbox_coverage.md) | The per-connection inbox bound: no overshoot past the cap, and drops are minimal |
-| [menu_presence.tex](./menu_presence.tex) | [menu_presence_coverage.md](./menu_presence_coverage.md) | Which sessions earn a Clients-menu entry, and what every change to that set owes the Hub |
+| [menu_presence.tex](./menu_presence.tex) | [menu_presence_coverage.md](./menu_presence_coverage.md) | Which sessions earn a Projects-menu entry, and what every change to that set owes the Hub |
 | [menu_presence_locks.tex](./menu_presence_locks.tex) | [menu_presence_coverage.md](./menu_presence_coverage.md) | The lock order of the menu-presence operations is deadlock-free |
 | [writer_publish_generation.tex](./writer_publish_generation.tex) | — | Session-writer publish atomicity: no cross-generation put, so no message lands in a detached queue or a later session of the same connection id |
 | [applet_session_claim.tex](./applet_session_claim.tex) | [applet_session_claim_coverage.md](./applet_session_claim_coverage.md) | Two applet starts for one session: only the holder of the kernel lock serves, and exit releases it |
