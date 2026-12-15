@@ -39,7 +39,7 @@ def _handlers(hub: HubId) -> MenuHandlers:
 
 
 def _clients_menu(items: list[dict[str, object]], *, hub: HubId) -> Submenu:
-    return Submenu.from_wire(checked_menu(wire_menu("Clients", items)), _handlers(hub))
+    return Submenu.from_wire(checked_menu(wire_menu("Projects", items)), _handlers(hub))
 
 
 class TestConflictDetectorFidelity:
@@ -47,21 +47,21 @@ class TestConflictDetectorFidelity:
 
     def test_two_same_labelled_unsalted_items_collide(self) -> None:
         # The pre-fix behaviour: the label alone is the ImGui id.
-        menu = Submenu("Clients", [MenuItem("Vox", ignore), MenuItem("Vox", ignore)])
+        menu = Submenu("Projects", [MenuItem("Vox", ignore), MenuItem("Vox", ignore)])
         with pytest.raises(AssertionError, match="conflicting ImGui id"):
             menu.render(FakeImGui(strict_ids=True))
 
     def test_distinct_salts_under_one_menu_do_not_collide(self) -> None:
         menu = Submenu(
-            "Clients",
+            "Projects",
             [MenuItem("Vox##a", ignore), MenuItem("Vox##b", ignore)],
         )
         imgui = FakeImGui(strict_ids=True)
 
         menu.render(imgui)  # no raise
 
-        assert imgui.labels_under("Clients") == ("Vox", "Vox")
-        assert len(set(imgui.raw_ids_under("Clients"))) == 2
+        assert imgui.labels_under("Projects") == ("Vox", "Vox")
+        assert len(set(imgui.raw_ids_under("Projects"))) == 2
 
 
 _ZWSP = chr(0x200B)
@@ -79,7 +79,7 @@ class TestLabelContainingHashHash:
 
         _clients_menu(items, hub=_HUB_A).render(imgui)  # no raise
 
-        assert len(set(imgui.raw_ids_under("Clients"))) == 2
+        assert len(set(imgui.raw_ids_under("Projects"))) == 2
 
     def test_the_visible_text_keeps_both_hashes(self) -> None:
         # ImGui shows the text before the salt's ``##``; the ZWSP guards render
@@ -89,7 +89,7 @@ class TestLabelContainingHashHash:
 
         menu.render(imgui)
 
-        (shown,) = imgui.labels_under("Clients")
+        (shown,) = imgui.labels_under("Projects")
         assert shown.replace(_ZWSP, "") == "a##b"
 
 
@@ -105,7 +105,7 @@ class TestLabelAccessors:
 
     def test_submenu_reports_its_human_title(self) -> None:
         menu = _clients_menu([{"label": "x", "id": "c1"}], hub=_HUB_A)
-        assert menu.label == "Clients"
+        assert menu.label == "Projects"
 
     def test_submenu_title_with_hashhash(self) -> None:
         menu = Submenu.from_wire(
@@ -160,7 +160,7 @@ class TestIdSuffixReset:
         one.render(a)  # no raise
         two.render(b)  # no raise
 
-        assert a.raw_ids_under("Clients") != b.raw_ids_under("Clients")
+        assert a.raw_ids_under("Projects") != b.raw_ids_under("Projects")
 
 
 class TestReplicatedLeafIdentity:
@@ -175,8 +175,8 @@ class TestReplicatedLeafIdentity:
 
         menu.render(imgui)  # no raise
 
-        assert imgui.labels_under("Clients") == ("Vox", "Vox", "Vox", "Vox")
-        assert len(set(imgui.raw_ids_under("Clients"))) == 4
+        assert imgui.labels_under("Projects") == ("Vox", "Vox", "Vox", "Vox")
+        assert len(set(imgui.raw_ids_under("Projects"))) == 4
 
     def test_the_visible_label_stays_the_human_label(self) -> None:
         menu = _clients_menu([{"label": "Vox", "id": "conn\x1fopen"}], hub=_HUB_A)
@@ -194,7 +194,7 @@ class TestReplicatedLeafIdentity:
         one.render(a)
         two.render(b)
 
-        assert a.raw_ids_under("Clients") != b.raw_ids_under("Clients")
+        assert a.raw_ids_under("Projects") != b.raw_ids_under("Projects")
 
 
 class TestSubmenuContainerIdentity:

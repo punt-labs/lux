@@ -2,7 +2,7 @@
 % menu_presence.tex
 %
 % A Z specification of which sessions earn menu presence -- the entries in the
-% Display's Clients menu -- of the two things every change to that set owes the
+% Display's Projects menu -- of the two things every change to that set owes the
 % rest of the Hub (a re-push of the menus, and exactly one bound departure
 % sink for the session), and of the third thing a lease lapse can strand: the
 % frame label of a renumbered survivor.
@@ -85,7 +85,7 @@
 %       so a label the lapse stranded is repushed (INV-2).
 %
 % Read first: DESIGN.md DES-057 (identity, leases), DES-058 (menu entries live
-% on the lease), DES-064 (the Clients menu), DES-067 (grouping), DES-094
+% on the lease), DES-064 (the Projects menu), DES-067 (grouping), DES-094
 % (liveness is a heuristic), DES-098 (menu dispatch / MenuDepartureSink),
 % DES-099 and DES-100 (the connection rung; frame heading and label),
 % DES-101 (the lifecycle seam), docs/connection_lease_reaping.tex (the
@@ -116,7 +116,7 @@
 \begin{document}
 
 \title{lux Menu Presence: a Z Specification}
-\author{Formal model of which sessions earn a Clients-menu entry, and of the
+\author{Formal model of which sessions earn a Projects-menu entry, and of the
   mark, the departure sink and the frame label every change to that set owes
   the Hub}
 \date{October 2026}
@@ -126,7 +126,7 @@
 \section{Introduction}
 % ============================================================
 
-The Display's Clients menu lists the sessions that hold a lease and have
+The Display's Projects menu lists the sessions that hold a lease and have
 something to show: a session that registered a command (a \emph{callback}), or
 an agent (an \texttt{mcp-session}), which is kept present on its kind alone
 (\texttt{ClientSession.earns\_menu\_presence}). The Hub does not push the menu

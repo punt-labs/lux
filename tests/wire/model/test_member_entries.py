@@ -6,6 +6,7 @@ from punt_lux.hub.client_session import ClientSession
 from punt_lux.hub.member_entries import MemberEntries
 from punt_lux.hub.menu_frames import MenuFrames
 from punt_lux.hub.named_sessions import NamedSession
+from punt_lux.hub.roster_name import RosterName
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.session_callback import CallbackInvocation, SessionCallback
@@ -26,7 +27,7 @@ def _member(name: str, *callbacks: SessionCallback) -> NamedSession:
     )
     for callback in callbacks:
         session = session.with_callback(callback)
-    return NamedSession(_CONN, "lux", session)
+    return NamedSession(_CONN, RosterName.unnumbered("lux"), session)
 
 
 class TestABareConnection:
