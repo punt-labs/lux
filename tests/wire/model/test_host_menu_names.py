@@ -41,13 +41,13 @@ def test_a_machine_with_nothing_wanted_is_forgotten() -> None:
     assert labels == {"b": "lux", "c": "lux"}
 
 
-def test_a_departed_key_frees_its_label_for_the_senior_holder() -> None:
+def test_a_departed_key_leaves_the_survivor_its_label() -> None:
     names: HostMenuNames[str] = HostMenuNames()
     names.sync({"a": ("mac", "lux"), "b": ("mac", "lux")})
 
     labels = names.sync({"b": ("mac", "lux")})
 
-    assert labels == {"b": "lux"}
+    assert labels == {"b": "lux (2)"}
 
 
 def test_nothing_wanted_holds_nothing() -> None:

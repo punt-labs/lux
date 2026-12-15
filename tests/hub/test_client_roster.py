@@ -165,33 +165,27 @@ class TestStabilityWhileClientsAreTogether:
         assert names == {ConnectionId("new"): "lux"}
 
 
-class TestFallingBackToAFreedBase:
-    """A number lasts only while there is another client to be told apart from."""
+class TestAHeldNameNeverChanges:
+    """A number stays with its client; a freed name goes to the next newcomer."""
 
-    def test_the_survivor_takes_the_plain_name_when_the_first_leaves(self) -> None:
-        """The defect: a lone client used to keep the number it arrived with.
-
-        Every session restart overlapped the outgoing session's lease, so the
-        arriving client was numbered against one that was already dying and owned
-        no menu entry — and it wore that number for its whole connection.
-        """
+    def test_the_survivor_keeps_its_number_when_the_first_leaves(self) -> None:
         roster = ClientRoster()
         roster.names_for({ConnectionId("a"): _lux("a"), ConnectionId("b"): _lux("b")})
 
         release_of(roster).release([ConnectionId("a")])
 
-        assert roster.held() == {ConnectionId("b"): "lux"}
+        assert roster.held() == {ConnectionId("b"): "lux (2)"}
 
-    def test_the_freed_name_is_what_the_next_read_reports(self) -> None:
+    def test_the_next_read_reports_the_held_name(self) -> None:
         roster = ClientRoster()
         roster.names_for({ConnectionId("a"): _lux("a"), ConnectionId("b"): _lux("b")})
 
         release_of(roster).release([ConnectionId("a")])
         names = roster.names_for({ConnectionId("b"): _lux("b")})
 
-        assert names == {ConnectionId("b"): "lux"}
+        assert names == {ConnectionId("b"): "lux (2)"}
 
-    def test_a_newcomer_is_numbered_behind_the_client_that_fell_back(self) -> None:
+    def test_a_newcomer_takes_the_freed_plain_name(self) -> None:
         roster = ClientRoster()
         roster.names_for({ConnectionId("a"): _lux("a"), ConnectionId("b"): _lux("b")})
 
@@ -200,18 +194,10 @@ class TestFallingBackToAFreedBase:
             {ConnectionId("b"): _lux("b"), ConnectionId("c"): _lux("c")}
         )
 
-        assert names[ConnectionId("b")] == "lux"
-        assert names[ConnectionId("c")] == "lux (2)"
+        assert names[ConnectionId("b")] == "lux (2)"
+        assert names[ConnectionId("c")] == "lux"
 
-    def test_only_the_senior_of_three_moves_and_the_rest_keep_their_numbers(
-        self,
-    ) -> None:
-        """One rename per departure: the gap is cheaper than a second rename.
-
-        ``lux (3)`` could be renumbered to ``lux (2)`` to close the gap, but that
-        would rename a second entry under the pointer to say nothing new — the
-        number is there to tell two clients apart, not to count them off.
-        """
+    def test_a_departure_moves_nobody_of_three(self) -> None:
         roster = ClientRoster()
         roster.names_for(
             {
@@ -223,10 +209,12 @@ class TestFallingBackToAFreedBase:
 
         release_of(roster).release([ConnectionId("a")])
 
-        assert roster.held() == {ConnectionId("b"): "lux", ConnectionId("c"): "lux (3)"}
+        assert roster.held() == {
+            ConnectionId("b"): "lux (2)",
+            ConnectionId("c"): "lux (3)",
+        }
 
-    def test_the_last_client_of_a_name_ends_up_holding_it_plainly(self) -> None:
-        """Each departure hands the base on, so the survivor of three is ``lux``."""
+    def test_the_last_client_of_three_keeps_its_number(self) -> None:
         roster = ClientRoster()
         roster.names_for(
             {
@@ -239,16 +227,11 @@ class TestFallingBackToAFreedBase:
         release_of(roster).release([ConnectionId("a")])
         release_of(roster).release([ConnectionId("b")])
 
-        assert roster.held() == {ConnectionId("c"): "lux"}
+        assert roster.held() == {ConnectionId("c"): "lux (3)"}
 
-    def test_the_senior_holder_moves_even_when_a_junior_is_lower_numbered(self) -> None:
-        """Seniority decides, not the number — the number is only what got printed.
-
-        ``old`` took ``lux (3)`` before ``recent`` took the ``lux (2)`` a departure
-        had freed. When ``lux`` goes it is ``old`` that has been here longest and
-        ``old`` that falls back, which is the same rule that gives the plain name
-        to the first of several clients arriving together.
-        """
+    def test_a_freed_number_goes_to_the_next_newcomer_not_the_oldest_client(
+        self,
+    ) -> None:
         roster = ClientRoster()
         first, old = ConnectionId("first"), ConnectionId("old")
         roster.names_for(
@@ -259,13 +242,11 @@ class TestFallingBackToAFreedBase:
             }
         )
 
-        release_of(roster).release(
-            [ConnectionId("second")]
-        )  # frees "lux (2)", not the base
+        release_of(roster).release([ConnectionId("second")])
         roster.names_for({first: _lux("first"), ConnectionId("recent"): _lux("recent")})
-        release_of(roster).release([first])  # frees the base itself
+        release_of(roster).release([first])
 
-        assert roster.held()[ConnectionId("old")] == "lux"
+        assert roster.held()[ConnectionId("old")] == "lux (3)"
         assert roster.held()[ConnectionId("recent")] == "lux (2)"
 
     def test_a_freed_number_promotes_nobody(self) -> None:
@@ -446,7 +427,7 @@ class TestAppletGrouping:
         assert roster.held() == {ConnectionId("vox"): "lux"}
 
     def test_releasing_the_last_sibling_frees_the_group_base(self) -> None:
-        """A different session numbered against the group falls back once empty."""
+        """A different session keeps its number once the group empties."""
         roster = ClientRoster()
         roster.names_for(
             {
@@ -460,7 +441,7 @@ class TestAppletGrouping:
 
         release_of(roster).release([ConnectionId("a-beads"), ConnectionId("a-vox")])
 
-        assert roster.held() == {ConnectionId("b-beads"): "lux"}
+        assert roster.held() == {ConnectionId("b-beads"): "lux (2)"}
 
     def test_a_non_applet_never_joins_an_applet_group(self) -> None:
         """A kind that is not ``applet`` is its own submenu, whatever it reads as."""
@@ -477,16 +458,16 @@ class TestAppletGrouping:
 
 
 class TestReleaseReportsWhoseNameMoved:
-    """Releasing a group's last member hands its base to a numbered survivor."""
+    """A held name never moves, so a release reports nobody."""
 
-    def test_the_survivor_that_inherits_the_base_name_is_reported(self) -> None:
+    def test_the_survivor_that_stays_is_not_reported(self) -> None:
         roster = ClientRoster()
         roster.names_for({ConnectionId("a"): _lux("a"), ConnectionId("b"): _lux("b")})
 
         moved = release_of(roster).release((ConnectionId("a"),))
 
-        assert moved == frozenset({ConnectionId("b")})
-        assert roster.held() == {ConnectionId("b"): "lux"}
+        assert moved == frozenset()
+        assert roster.held() == {ConnectionId("b"): "lux (2)"}
 
     def test_a_release_that_moves_no_name_reports_nobody(self) -> None:
         roster = ClientRoster()
@@ -507,21 +488,6 @@ class TestReleaseReportsWhoseNameMoved:
             release_of(ClientRoster()).release((ConnectionId("ghost"),)) == frozenset()
         )
 
-    def test_only_the_senior_numbered_survivor_moves(self) -> None:
-        roster = ClientRoster()
-        roster.names_for(
-            {
-                ConnectionId("a"): _lux("a"),
-                ConnectionId("b"): _lux("b"),
-                ConnectionId("c"): _lux("c"),
-            }
-        )
-
-        moved = release_of(roster).release((ConnectionId("a"),))
-
-        assert moved == frozenset({ConnectionId("b")})
-        assert roster.held()[ConnectionId("c")] == "lux (3)"
-
 
 class TestTheReleaseIsGivenAwayOnce:
     """Renumbering survivors is presence; the roster hands the one write away once."""
@@ -540,8 +506,8 @@ class TestTheReleaseIsGivenAwayOnce:
 
         moved = roster.take_release().release([first])
 
-        assert moved == frozenset({second})
-        assert roster.held() == {second: "lux"}
+        assert moved == frozenset()
+        assert roster.held() == {second: "lux (2)"}
 
     def test_a_reader_s_view_of_the_roster_has_no_write(self) -> None:
         # What the registry hands its readers is a ``RosterNames``: the protocol

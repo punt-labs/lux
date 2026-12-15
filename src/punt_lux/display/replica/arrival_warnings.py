@@ -51,10 +51,11 @@ class ArrivalWarnings:
     @staticmethod
     def _warn_shared(hub: HubId, subs: list[WireMenu]) -> None:
         """Warn of each title and machine *hub* sent for more than one project."""
-        projects = {sub.project(hub) for sub in subs}
-        keys = Counter((sub.label, sub.host) for sub in subs)
-        for (label, host), shared in sorted(keys.items()):
-            if shared > 1 and len(projects) < len(subs):
+        titled = Counter((sub.label, sub.host) for sub in subs)
+        distinct = {(sub.label, sub.host, sub.project(hub)) for sub in subs}
+        projects = Counter((label, host) for label, host, _ in distinct)
+        for (label, host), shared in sorted(titled.items()):
+            if shared > projects[(label, host)]:
                 logger.warning(
                     "Hub %r sent %d Projects submenus titled %r on host %r;"
                     " they share one title",

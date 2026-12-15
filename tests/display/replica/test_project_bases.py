@@ -27,7 +27,7 @@ def test_the_oldest_hubs_base_is_kept() -> None:
         [(HubId("h", 1), _sub("lux")), (HubId("h", 2), _sub("lucks"))]
     )
 
-    assert list(declared.values()) == [("mac", "lux")]
+    assert [(p.host, p.base) for p in declared.values()] == [("mac", "lux")]
 
 
 def test_a_dispute_is_warned_once_per_hub(caplog: pytest.LogCaptureFixture) -> None:
@@ -62,3 +62,34 @@ def test_agreeing_hubs_are_not_warned(caplog: pytest.LogCaptureFixture) -> None:
         bases.declared([(HubId("h", 1), _sub("lux")), (HubId("h", 2), _sub("lux"))])
 
     assert caplog.records == []
+
+
+def test_the_warning_names_the_host_and_both_bases_never_the_checkout(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    bases = ProjectBases()
+
+    with caplog.at_level(logging.WARNING):
+        bases.declared([(HubId("h", 1), _sub("lux")), (HubId("h", 2), _sub("lucks"))])
+
+    text = caplog.records[0].getMessage()
+    assert ("mac" in text, "lux" in text, "lucks" in text, "/w/lux" in text) == (
+        True,
+        True,
+        True,
+        False,
+    )
+
+
+def test_every_base_sent_for_a_project_is_known() -> None:
+    bases = ProjectBases()
+
+    (project,) = bases.declared(
+        [(HubId("h", 1), _sub("lux")), (HubId("h", 2), _sub("lucks"))]
+    ).values()
+
+    assert (project.is_sent("lux"), project.is_sent("lucks"), project.is_sent("x")) == (
+        True,
+        True,
+        False,
+    )

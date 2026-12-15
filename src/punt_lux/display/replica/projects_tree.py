@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.display.menus.held_item_labels import HeldItemLabels
 from punt_lux.display.menus.menu_merge import MenuMerge
 from punt_lux.display.menus.wire import WireMenu
 from punt_lux.display.replica.arrival_warnings import ArrivalWarnings
@@ -35,8 +36,9 @@ class ProjectsTree:
     _titles: ProjectTitles
     _bases: ProjectBases
     _warnings: ArrivalWarnings
+    _items: HeldItemLabels
     _menus: tuple[WireMenu, ...]
-    __slots__ = ("_bases", "_menus", "_sent", "_titles", "_warnings")
+    __slots__ = ("_bases", "_items", "_menus", "_sent", "_titles", "_warnings")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
@@ -44,6 +46,7 @@ class ProjectsTree:
         self._titles = ProjectTitles()
         self._bases = ProjectBases()
         self._warnings = ArrivalWarnings()
+        self._items = HeldItemLabels()
         self._menus = ()
         return self
 
@@ -59,7 +62,9 @@ class ProjectsTree:
 
     def replace(self, payloads: Sequence[object], hub: HubId) -> None:
         """Take one Hub's ``Projects`` menus and compose every Hub's again."""
-        menus = WireMenu.accepted(payloads, origin=_LOCAL, hub=hub)
+        menus = WireMenu.accepted(
+            payloads, origin=_LOCAL, hub=hub, bar="Projects menu", kind="projects"
+        )
         self._sent.put(HubScopedKey(hub, _LOCAL), menus)
         self._warnings.arrived(hub, menus)
         self._rebuild()
@@ -72,14 +77,16 @@ class ProjectsTree:
         self._rebuild()
 
     def _rebuild(self) -> None:
-        """Compose every Hub's menus again, keeping the title each project holds."""
+        """Compose every Hub's menus again, keeping each held title and number."""
         sent = list(MenuByHub.pairs(self._sent))
         listed = self._bases.declared(
             [(hub, sub) for hub, top in sent for sub in self._submenus(top)]
         )
         titles = self._titles.refresh(listed)
         tops = [self._owned(hub, top, titles) for hub, top in sent]
-        self._menus = tuple(MenuMerge.by_project().joined_by_label(tops))
+        items = HeldItemLabels(self._items.kept)
+        self._menus = tuple(MenuMerge.by_project(items).joined_by_label(tops))
+        self._items = items
 
     @staticmethod
     def _submenus(top: WireMenu) -> list[WireMenu]:

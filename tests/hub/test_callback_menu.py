@@ -323,22 +323,22 @@ class TestWhatANameIs:
         assert roster.held()[ConnectionId("first")] == "lux"
         assert roster.held()[ConnectionId("second")] == "lux (2)"
 
-    def test_the_name_the_departed_client_held_is_free_for_the_next(self) -> None:
+    def test_the_name_the_departed_client_held_goes_to_the_next(self) -> None:
         roster = ClientRoster()
         first = ("first", _session("claude", "/w/lux", _beads()))
         second = ("second", _session("claude", "/x/lux", _beads()))
         _menus(first, second, roster=roster)
 
         # The first goes — the registry says so as it removes the session — and a
-        # newcomer arrives on the repository it named. The survivor has the base
-        # by then, so the newcomer is the one that is numbered.
+        # newcomer arrives on the repository it named. The survivor keeps its number
+        # and the newcomer takes the freed plain name.
         release_of(roster).release([ConnectionId("first")])
         third = ("third", _session("claude", "/w/lux", _beads()))
         menus = _menus(second, third, roster=roster)
 
         assert _labels_under(_clients_menu(menus)) == ["lux", "lux (2)"]
-        assert roster.held()[ConnectionId("second")] == "lux"
-        assert roster.held()[ConnectionId("third")] == "lux (2)"
+        assert roster.held()[ConnectionId("second")] == "lux (2)"
+        assert roster.held()[ConnectionId("third")] == "lux"
 
 
 class TestTheDetailsEntry:

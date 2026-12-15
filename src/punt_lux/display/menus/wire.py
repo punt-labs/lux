@@ -147,6 +147,11 @@ class WireAction:
         )
 
     @property
+    def held_key(self) -> tuple[HubId | None, str]:
+        """Return what tells this command from every other: its Hub and item id."""
+        return (self._hub, self._item_id)
+
+    @property
     def label(self) -> str:
         """Return the text this line reads."""
         return self._label
@@ -235,7 +240,13 @@ class WireMenu:
 
     @classmethod
     def accepted(
-        cls, payloads: Sequence[object], *, origin: str, hub: HubId
+        cls,
+        payloads: Sequence[object],
+        *,
+        origin: str,
+        hub: HubId,
+        bar: str = "menu",
+        kind: str = "menus",
     ) -> tuple[Self, ...]:
         """Return the menus of *payloads* that are well-formed, logging the rest.
 
@@ -243,7 +254,9 @@ class WireMenu:
         menu, not the whole bar, and a fault in a nested field costs the whole
         top-level menu it sits in, its valid siblings included. *origin* names
         where the menus arrived and *hub* who sent them, so the logged rejection
-        locates the menu as well as the field.
+        locates the menu as well as the field. *bar* is what the menu is called
+        on screen and *kind* what its entries are; when payloads arrived and none
+        was accepted, the log says that Hub's *kind* have left the bar.
         """
         menus: list[Self] = []
         for index, payload in enumerate(payloads):
@@ -251,14 +264,39 @@ class WireMenu:
             try:
                 menus.append(cls.of_payload(payload, field=field))
             except ValueError as exc:
-                logger.error(
-                    "Hub %r sent a malformed %s menu; the whole top-level menu,"
-                    " every submenu under it, was dropped: %s",
-                    hub,
-                    origin,
-                    exc,
-                )
+                cls._report_dropped(hub, bar, origin, exc)
+        cls._report_none_accepted(hub, bar, kind, payloads, menus)
         return tuple(menus)
+
+    @staticmethod
+    def _report_dropped(hub: HubId, bar: str, origin: str, exc: ValueError) -> None:
+        """Log that one top-level menu *hub* sent was dropped whole, and why."""
+        logger.error(
+            "Hub %r sent a malformed %s (%s); the whole top-level menu,"
+            " every submenu under it, was dropped: %s",
+            hub,
+            bar,
+            origin,
+            exc,
+        )
+
+    @staticmethod
+    def _report_none_accepted(
+        hub: HubId,
+        bar: str,
+        kind: str,
+        payloads: Sequence[object],
+        menus: Sequence[object],
+    ) -> None:
+        """Log that nothing *hub* sent for *bar* was accepted, if it sent anything."""
+        if not payloads or menus:
+            return
+        logger.error(
+            "Nothing Hub %r sent for the %s was accepted; its %s have left the bar",
+            hub,
+            bar,
+            kind,
+        )
 
     @classmethod
     def of_payload(cls, payload: object, *, field: WireField) -> Self:

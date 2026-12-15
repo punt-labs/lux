@@ -13,10 +13,14 @@
 - The Projects menu is composed once, when a Hub's menu arrives or a Hub leaves,
   and the menu bar and `list_menus` read that same tree. A project's title no
   longer changes while it is listed: a Hub or machine joining or leaving never
-  renames it, and a newcomer that collides takes the next free number. A second
-  machine joining no longer adds a machine prefix to the first machine's titles.
-  Titles and item labels are compared by what shows on screen, so a label that
-  differs only by a zero-width character is numbered.
+  renames it, and a newcomer that collides takes the next free number, across
+  every machine. Nothing is promoted to a freed plain name, on the Display or
+  on the Hub. The machine's name leads every title (`mac :: lux`) exactly while
+  two or more machines are connected, and no title otherwise. A command label a
+  listed project holds does not change either. Titles and item labels are
+  compared by what shows on screen: composed, without format characters,
+  Hangul fillers or trailing space, and with a no-break space read as a space,
+  so labels that differ only by those are numbered.
 
 - The **Clients** menu is now **Projects**, grouped by repository checkout. Every
   session in one checkout on one machine shares one submenu; entries that read

@@ -11,8 +11,11 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from punt_lux.display.menus import Submenu
+from punt_lux.display.menus.distinct_text import DistinctText
+from punt_lux.display.menus.held_item_labels import HeldItemLabels
 from punt_lux.display.menus.menu_merge import MenuMerge
 from punt_lux.display.menus.wire import WireMenu
+from punt_lux.display.menus.wire_field import WireField
 from punt_lux.wire.model.identity import HubId
 from tests.menu_doubles import FakeImGui, make_menu_replica, wire_menu
 
@@ -119,15 +122,14 @@ class TestNumberingByWhatReadsOnScreen:
     def test_numbering_a_long_run_of_repeats_is_linear(self) -> None:
         count = 4000
         started = time.perf_counter()
-        MenuMerge.by_project().joined(
+        MenuMerge.by_project(HeldItemLabels()).joined(
             [
                 WireMenu.of_payload(
                     wire_menu("p", [_item("Beads", str(n)) for n in range(count)]),
-                    field=__import__(
-                        "punt_lux.display.menus.wire_field", fromlist=["WireField"]
-                    ).WireField("t"),
+                    field=WireField("t"),
                 )
-            ]
+            ],
+            ("p",),
         )
 
         assert time.perf_counter() - started < 2.0
@@ -248,7 +250,9 @@ class TestHeldTitles:
 
         assert _bar(manager).labels_under("Projects") == ("lux", "lux (3)", "lux (2)")
 
-    def test_a_base_dispute_changes_no_held_title(self) -> None:
+    def test_a_base_dispute_changes_no_held_title_while_the_older_hub_stays(
+        self,
+    ) -> None:
         manager = make_menu_replica()
         _send(manager, HubId("h", 1), _project("lux", [_item("A", "a")], path="/w/lux"))
         _send(
@@ -256,11 +260,47 @@ class TestHeldTitles:
             HubId("h", 2),
             _project("lux", [_item("B", "b")], path="/w/lux", base="lucks"),
         )
-        manager.forget_hub(HubId("h", 1))
 
         assert _bar(manager).labels_under("Projects") == ("lux",)
 
-    def test_a_newcomer_is_led_by_its_machine_once_two_machines_are_listed(
+    def test_a_projects_own_hub_renaming_it_retitles_it_and_logs_once(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        manager = make_menu_replica()
+        _send(manager, HubId("h", 1), _project("lux", [_item("A", "a")], path="/w/lux"))
+        _send(manager, HubId("h", 2), _project("lux", [_item("B", "b")], path="/x/lux"))
+
+        with caplog.at_level(logging.INFO):
+            _send(
+                manager,
+                HubId("h", 1),
+                _project("lucks", [_item("A", "a")], path="/w/lux", base="lucks"),
+            )
+            _send(
+                manager,
+                HubId("h", 1),
+                _project("lucks", [_item("A", "a")], path="/w/lux", base="lucks"),
+            )
+
+        renames = [r for r in caplog.records if r.levelno == logging.INFO]
+        assert (_bar(manager).labels_under("Projects"), len(renames)) == (
+            ("lucks", "lux (2)"),
+            1,
+        )
+
+    def test_a_rename_that_collides_takes_the_next_free_number(self) -> None:
+        manager = make_menu_replica()
+        _send(manager, HubId("h", 1), _project("lux", [_item("A", "a")], path="/w/lux"))
+        _send(manager, HubId("h", 2), _project("vox", [_item("B", "b")], path="/x/vox"))
+        _send(
+            manager,
+            HubId("h", 2),
+            _project("lux", [_item("B", "b")], path="/x/vox", base="lux"),
+        )
+
+        assert _bar(manager).labels_under("Projects") == ("lux", "lux (2)")
+
+    def test_every_project_is_led_by_its_machine_while_two_machines_are_listed(
         self,
     ) -> None:
         manager = make_menu_replica()
@@ -281,7 +321,10 @@ class TestHeldTitles:
         )
         manager.forget_hub(HubId("h", 1))
 
-        assert _bar(manager).labels_under("Projects") == ("pc :: lux", "mac :: lux")
+        assert _bar(manager).labels_under("Projects") == (
+            "pc :: lux (2)",
+            "mac :: lux (3)",
+        )
 
     def test_two_projects_whose_declared_text_differs_by_padding_are_two(self) -> None:
         manager = make_menu_replica()
@@ -312,6 +355,115 @@ class TestHeldTitles:
         _send(manager, HubId("h", 1), plain, odd)
 
         assert _bar(manager).labels_under("Projects") == ("lux", "lux (2)")
+
+
+class TestTitlesAcrossMachines:
+    def test_the_machine_leads_every_title_exactly_while_two_are_connected(
+        self,
+    ) -> None:
+        manager = make_menu_replica()
+        titles: list[tuple[str, ...]] = []
+
+        _send(manager, HubId("h", 1), _project("lux", [_item("A", "a")], path="/w/lux"))
+        titles.append(_bar(manager).labels_under("Projects"))
+        _send(
+            manager,
+            HubId("h", 2),
+            _project("lux", [_item("B", "b")], path="/w/lux", host="pc"),
+        )
+        titles.append(_bar(manager).labels_under("Projects"))
+        manager.forget_hub(HubId("h", 2))
+        titles.append(_bar(manager).labels_under("Projects"))
+        _send(manager, HubId("h", 3), wire_menu("lux", [_item("C", "c")]))
+        titles.append(_bar(manager).labels_under("Projects"))
+
+        assert titles == [
+            ("lux",),
+            ("mac :: lux", "pc :: lux (2)"),
+            ("lux",),
+            ("lux", "lux (2)"),
+        ]
+
+    def test_a_hub_that_names_no_machine_keeps_its_own_number_beside_two_machines(
+        self,
+    ) -> None:
+        manager = make_menu_replica()
+        _send(manager, HubId("h", 1), _project("lux", [_item("A", "a")], path="/w/lux"))
+        _send(manager, HubId("h", 2), wire_menu("lux", [_item("C", "c")]))
+        _send(
+            manager,
+            HubId("h", 3),
+            _project("lux", [_item("B", "b")], path="/w/lux", host="pc"),
+        )
+
+        assert _bar(manager).labels_under("Projects") == (
+            "mac :: lux",
+            "lux (2)",
+            "pc :: lux (3)",
+        )
+
+    def test_a_number_lives_on_when_the_first_machine_leaves(self) -> None:
+        manager = make_menu_replica()
+        _send(manager, HubId("h", 1), _project("lux", [_item("A", "a")], path="/w/lux"))
+        _send(
+            manager,
+            HubId("h", 2),
+            _project("lux", [_item("B", "b")], path="/w/lux", host="pc"),
+        )
+        manager.forget_hub(HubId("h", 1))
+
+        assert _bar(manager).labels_under("Projects") == ("lux (2)",)
+
+
+class TestHeldItemLabels:
+    def test_an_older_hub_adding_a_command_takes_nothing_from_a_listed_one(
+        self,
+    ) -> None:
+        manager = make_menu_replica()
+        _send(manager, HubId("h", 1), _project("lux", [_item("A", "a")], path="/w/lux"))
+        _send(
+            manager,
+            HubId("h", 2),
+            _project("lux", [_item("Build", "y")], path="/w/lux"),
+        )
+
+        _send(
+            manager,
+            HubId("h", 1),
+            _project("lux", [_item("A", "a"), _item("Build", "x")], path="/w/lux"),
+        )
+
+        assert {row["id"]: row["label"] for _, row in _inventory(manager)} == {
+            "a": "A",
+            "y": "Build",
+            "x": "Build (2)",
+        }
+
+    def test_a_listed_command_keeps_its_number_when_the_plain_one_leaves(self) -> None:
+        manager = make_menu_replica()
+        _send(
+            manager,
+            HubId("h", 1),
+            _project("lux", [_item("Build", "x")], path="/w/lux"),
+        )
+        _send(
+            manager,
+            HubId("h", 2),
+            _project("lux", [_item("Build", "y")], path="/w/lux"),
+        )
+        manager.forget_hub(HubId("h", 1))
+
+        assert _bar(manager).labels_under("Projects", "lux") == ("Build (2)",)
+
+
+def _inventory(manager: MenuReplica) -> list[tuple[int, dict[str, Any]]]:
+    return list(
+        enumerate(
+            row
+            for row in manager.inventory_report()["menu_items"]
+            if row["source"] == "session"
+        )
+    )
 
 
 class TestMenuModelDoesNoCompositionWhilePainting:
@@ -363,31 +515,40 @@ class TestAMalformedProjectsMenu:
                 [wire_menu("Projects", [bad])], hub=HubId("okinos", 7)
             )
 
-        (record,) = caplog.records
-        assert ("okinos" in record.getMessage(), "dropped" in record.getMessage()) == (
-            True,
-            True,
-        )
+        first, second = (r.getMessage() for r in caplog.records)
+        assert (
+            "Projects menu" in first and "callback_menus" not in first.split("(")[0],
+            "okinos" in first,
+            "dropped" in first,
+            "projects have left the bar" in second,
+            "okinos" in second,
+        ) == (True, True, True, True, True)
+
+
+_HOSTS = ["mac", "pc", "linux", ""]
 
 
 def _random_submenu(
-    rng: random.Random, hub: HubId, serial: list[int]
+    rng: random.Random, hub: HubId, serial: list[int], hosts: dict[str, str]
 ) -> dict[str, Any]:
     """Return one submenu: a shared checkout, a headless client or an old-wire one.
 
     Every item id names its project, its Hub and a serial: ``key|hub|serial``.
+    *hosts* learns the machine each project key is on.
     """
     kind = rng.choice(["checkout", "checkout", "headless", "old"])
-    host = rng.choice(["mac", "pc", "linux", ""])
+    host = rng.choice(_HOSTS)
     base = rng.choice(["lux", "vox", "lu\u200bx"])
     if kind == "checkout":
         path = f"/{rng.choice('abc')}/{base}"
         key, project = f"co:{host}:{path}", _checkout(path, host)
     elif kind == "headless":
         client = rng.choice("xy")
+        base = "lux" if client == "x" else "vox"
         key, project = f"hl:{hub.pid}:{host}:{client}", f"session\x1fclient\x1f{client}"
     else:
         key, project = f"ow:{hub.pid}:{host}:{base}", None
+    hosts[key] = host
     items: list[dict[str, Any]] = []
     for _ in range(rng.randint(1, 3)):
         serial[0] += 1
@@ -414,16 +575,23 @@ def _clicked(
     return imgui
 
 
+def _number_of(title: str, host: str) -> str:
+    """Return *title* without the machine that leads it."""
+    lead = f"{host} :: "
+    return title.removeprefix(lead) if host else title
+
+
 @pytest.mark.parametrize("seed", range(20))
-def test_churn_keeps_bar_and_inventory_equal_labels_unique_and_titles_held(
-    seed: int,
-) -> None:
+def test_churn_holds_numbers_and_labels_and_keeps_every_invariant(seed: int) -> None:
     rng = random.Random(seed)  # noqa: S311 - a test shuffle, not a secret
     sent: list[RemoteEventHandlerInvocation] = []
     manager = make_menu_replica(emit_event=sent.append)
     serial = [0]
+    hosts: dict[str, str] = {}
     live: dict[int, set[str]] = {}
-    titles: dict[str, str] = {}
+    machines: dict[int, set[str]] = {}
+    numbers: dict[str, str] = {}
+    item_labels: dict[str, str] = {}
 
     for _ in range(40):
         pid = rng.randrange(1, 7)
@@ -431,22 +599,47 @@ def test_churn_keeps_bar_and_inventory_equal_labels_unique_and_titles_held(
         if pid in live and rng.random() < 0.4:
             manager.forget_hub(hub)
             live.pop(pid)
+            machines.pop(pid)
         else:
-            subs = [_random_submenu(rng, hub, serial) for _ in range(rng.randint(1, 3))]
+            subs = [
+                _random_submenu(rng, hub, serial, hosts)
+                for _ in range(rng.randint(1, 3))
+            ]
             _send(manager, hub, *subs)
             live[pid] = {i["id"] for s in subs for i in s["items"]}
+            machines[pid] = {s["host"] for s in subs if s.get("host")}
 
         imgui = _clicked(manager, sent)
+        rows = {
+            row["id"]: row
+            for row in manager.inventory_report()["menu_items"]
+            if row["source"] == "session"
+        }
 
         assert Counter(_rows(manager)) == Counter(_bar_leaves(imgui))
         for path in {ln.path for ln in imgui.lines if ln.path[:1] == ("Projects",)}:
-            shown = [t.replace(_ZWSP, "") for t in imgui.labels_under(*path)]
+            shown = [DistinctText.visible(t) for t in imgui.labels_under(*path)]
             assert len(shown) == len(set(shown))
         assert {e.element_id for e in sent} == set().union(*live.values())
         assert all(
             e.hub_token == HubId("h", int(e.element_id.split("|")[1])).wire_token
+            and e.value["item"] == rows[e.element_id]["label"]
             for e in sent
         )
-        now = {e.element_id.split("|")[0]: str(e.value["menu"]) for e in sent}
-        assert all(titles[key] == title for key, title in now.items() if key in titles)
-        titles = now
+        named = len(set().union(*machines.values())) > 1
+        now_numbers: dict[str, str] = {}
+        for ident, row in rows.items():
+            key = ident.split("|")[0]
+            host = hosts[key]
+            title = row["path"][1]
+            assert title.startswith(f"{host} :: ") == (named and bool(host))
+            now_numbers[key] = _number_of(title, host if named else "")
+        assert all(numbers[k] == n for k, n in now_numbers.items() if k in numbers)
+        numbers = now_numbers
+        now_labels = {ident: row["label"] for ident, row in rows.items()}
+        assert all(
+            item_labels[i] == label
+            for i, label in now_labels.items()
+            if i in item_labels
+        )
+        item_labels = now_labels

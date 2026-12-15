@@ -722,7 +722,7 @@ def test_departing_a_lapsed_session_frees_its_name() -> None:
 
     _writes(reg).discard(lapsing)  # the coordinator's atomic departure
 
-    assert reg.named_sessions().name_of(arrival, "client") == "lux"  # the freed name
+    assert reg.named_sessions().name_of(arrival, "client") == "lux (2)"  # held
 
 
 def test_discard_releases_the_name_with_the_session() -> None:
@@ -741,9 +741,9 @@ def test_the_survivor_keeps_its_number_until_the_first_actually_departs() -> Non
     """A lapse alone does not free the base name — only a departure does.
 
     A mere read discovering the lapse changes nothing (RD2): the survivor
-    stays ``lux (2)`` until the coordinator (``discard``, here standing in
-    for a graceful disconnect or the background reap timer) actually departs
-    the lapsed connection, at which point the base name is theirs to inherit.
+    stays ``lux (2)``, and still does after the coordinator (``discard``, here
+    standing in for a graceful disconnect or the background reap timer) actually
+    departs the lapsed connection: a held name never changes.
     """
     clock = _Clock()
     reg = HubClientRegistry(clock)
@@ -757,15 +757,15 @@ def test_the_survivor_keeps_its_number_until_the_first_actually_departs() -> Non
 
     _writes(reg).discard(lapsing)  # the departure the timer or a disconnect performs
 
-    assert reg.named_sessions().name_of(staying, "client") == "lux"
+    assert reg.named_sessions().name_of(staying, "client") == "lux (2)"
 
 
-def test_the_survivor_takes_the_plain_name_when_the_first_is_discarded() -> None:
+def test_the_survivor_keeps_its_number_when_the_first_is_discarded() -> None:
     """The live defect: a session restart overlaps the outgoing session's lease.
 
     The outgoing session still holds ``lux`` while owning no menu entry, so the
     arriving one is numbered against a ghost. When the ghost's disconnect cascade
-    discards it the newcomer is alone, and a client alone wears no number.
+    discards it the newcomer keeps its number: a held name never changes.
     """
     reg = HubClientRegistry()
     outgoing, arriving = ConnectionId("old-session"), ConnectionId("new-session")
@@ -775,7 +775,7 @@ def test_the_survivor_takes_the_plain_name_when_the_first_is_discarded() -> None
 
     _writes(reg).discard(outgoing)
 
-    assert reg.named_sessions().name_of(arriving, "client") == "lux"
+    assert reg.named_sessions().name_of(arriving, "client") == "lux (2)"
 
 
 def test_two_clients_that_are_both_here_keep_the_names_they_were_given() -> None:
@@ -914,14 +914,14 @@ def _lux(session: str) -> ClientIdentity:
 
 
 class TestDepartureReportsWhoseNameMoved:
-    def test_discard_reports_the_survivor_that_inherits_the_base_name(self) -> None:
+    def test_discard_of_the_senior_moves_nobody(self) -> None:
         reg = HubClientRegistry()
         first, second = ConnectionId("first"), ConnectionId("second")
         _writes(reg).record(first, _lux("a"), UNOBSERVED)
         _writes(reg).record(second, _lux("b"), UNOBSERVED)
         reg.named_sessions()  # the read that names them: lux, lux (2)
 
-        assert _writes(reg).discard(first).relabelled == frozenset({second})
+        assert _writes(reg).discard(first).relabelled == frozenset()
 
     def test_discard_of_a_junior_moves_nobody(self) -> None:
         reg = HubClientRegistry()
@@ -956,7 +956,7 @@ class TestDepartureReportsWhoseNameMoved:
         assert reaped.lapsed == frozenset({lapsing})
         assert reaped.relabelled == frozenset()
 
-    def test_a_sweep_that_frees_a_shared_base_name_relabels_the_survivor(self) -> None:
+    def test_a_sweep_that_frees_a_shared_base_name_relabels_nobody(self) -> None:
         clock = _Clock()
         reg = HubClientRegistry(clock)
         first, second = ConnectionId("first"), ConnectionId("second")
@@ -971,4 +971,4 @@ class TestDepartureReportsWhoseNameMoved:
         reaped = _writes(reg).reap_lapsed()
 
         assert reaped.lapsed == frozenset({first})
-        assert reaped.relabelled == frozenset({second})
+        assert reaped.relabelled == frozenset()

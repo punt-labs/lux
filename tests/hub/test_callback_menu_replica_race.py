@@ -92,5 +92,5 @@ def test_a_stale_snapshot_read_first_is_numbered_before_a_fresh_one() -> None:
 
     assert results == {
         "stale": {"a": "lux", "b": "lux (2)"},
-        "fresh": {"b": "lux"},
+        "fresh": {"b": "lux (2)"},
     }

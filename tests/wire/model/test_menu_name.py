@@ -2,14 +2,11 @@
 
 A name prints as one string, but it is a base and an ordinal: the base is what a
 person calls the holder, the ordinal only separates holders that read the same
-way. The first of a name prints bare, a later one carries its number, and falling
-back to the base is asking the value for its plain form rather than reading a
-number back out of a label.
+way. The first of a name prints bare, a later one carries its number.
 
-Over a set of them one invariant holds through every operation: if anybody is
-``lux (2)``, somebody is ``lux``. Taking a name keeps it by handing out the
-lowest free one; dropping a name restores it by giving the base a departure
-freed to the senior holder still numbered against it.
+Over a set of them, a held name never changes while its holder stays. Taking a
+name hands out the lowest free one; dropping a holder frees its name and moves
+nobody, so a survivor is never promoted to a freed plain name.
 """
 
 from __future__ import annotations
@@ -30,46 +27,6 @@ class TestWhatANameReadsAs:
     def test_the_ordinal_one_is_the_bare_base(self) -> None:
         """Plain and numbered are one kind of value, so nothing case-splits on it."""
         assert MenuName("lux", 1).label == MenuName("lux").label
-
-
-class TestFallingBackToThePlainName:
-    """What a client is called once it is the only one of its name."""
-
-    def test_a_numbered_name_drops_its_number(self) -> None:
-        assert MenuName("lux", 3).plain.label == "lux"
-
-    def test_a_plain_name_is_already_plain(self) -> None:
-        assert MenuName("lux").plain.label == "lux"
-
-    def test_the_base_survives_a_label_that_would_be_ambiguous_to_parse(self) -> None:
-        """A repository may itself read like a numbered name; the base is no parse."""
-        numbered = MenuName("lux (2)", 2)
-
-        assert numbered.label == "lux (2) (2)"
-        assert numbered.plain.label == "lux (2)"
-
-
-class TestTakingTheLowestFreeName:
-    """What a new client of a name is called, given what is already held."""
-
-    def test_a_name_nobody_holds_is_taken_bare(self) -> None:
-        assert MenuName.unheld("lux", set()).label == "lux"
-
-    def test_the_second_of_a_name_is_numbered_two(self) -> None:
-        assert MenuName.unheld("lux", {"lux"}).label == "lux (2)"
-
-    def test_a_freed_number_is_reused_rather_than_skipped(self) -> None:
-        assert MenuName.unheld("lux", {"lux", "lux (3)"}).label == "lux (2)"
-
-    def test_names_of_other_bases_never_push_a_number_up(self) -> None:
-        assert MenuName.unheld("lux", {"voxd", "quarry (2)"}).label == "lux"
-
-
-class TestReadingANameInADiagnostic:
-    """The repr shows both parts, which the label alone hides."""
-
-    def test_repr_names_the_base_and_the_ordinal(self) -> None:
-        assert repr(MenuName("lux", 2)) == "MenuName('lux', 2)"
 
 
 def _held(*holders: str) -> MenuNames[ConnectionId]:
@@ -109,29 +66,27 @@ class TestTakingANameForAHolder:
         assert names.labels() == {ConnectionId("a"): "lux", ConnectionId("b"): "voxd"}
 
 
-class TestNobodyIsNumberedAgainstAFreeBase:
-    """The invariant: if anybody is ``lux (2)``, somebody is ``lux``."""
+class TestAHeldNameNeverChanges:
+    """Nobody is renamed while it stays; a freed name goes to the next newcomer."""
 
-    def test_the_survivor_of_two_holds_the_base(self) -> None:
+    def test_the_survivor_of_two_keeps_its_number(self) -> None:
         names = _held("a", "b")
 
         names.drop([ConnectionId("a")])
 
-        assert names.labels() == {ConnectionId("b"): "lux"}
+        assert names.labels() == {ConnectionId("b"): "lux (2)"}
 
-    def test_a_departure_moves_at_most_one_name(self) -> None:
-        """Closing the gap would rename a second entry to say nothing new."""
+    def test_a_departure_moves_nobody(self) -> None:
         names = _held("a", "b", "c")
 
         names.drop([ConnectionId("a")])
 
         assert names.labels() == {
-            ConnectionId("b"): "lux",
+            ConnectionId("b"): "lux (2)",
             ConnectionId("c"): "lux (3)",
         }
 
     def test_dropping_a_number_moves_nobody(self) -> None:
-        """Only a freed base moves a name; the numbers below it are simply free."""
         names = _held("a", "b", "c")
 
         names.drop([ConnectionId("b")])
@@ -141,26 +96,28 @@ class TestNobodyIsNumberedAgainstAFreeBase:
             ConnectionId("c"): "lux (3)",
         }
 
-    def test_a_vacated_label_frees_a_base_that_reads_the_same_way(self) -> None:
-        """A base may look like a numbered label; a promotion frees it too.
-
-        With ``lux`` and ``lux (2)`` held under the base ``lux``, a client whose
-        base is literally ``lux (2)`` is numbered against the label — and when
-        the ``lux`` holder departs, the promotion to ``lux`` vacates ``lux (2)``,
-        which must then fall to the base that reads that way. Left in the held
-        set, the vacated label would strand that client numbered against nobody.
-        """
+    def test_a_base_that_reads_like_a_label_stays_numbered_against_it(self) -> None:
         names: MenuNames[ConnectionId] = MenuNames()
         names.take(ConnectionId("a"), "lux")
         names.take(ConnectionId("b"), "lux")
         names.take(ConnectionId("c"), "lux (2)")
-        assert names.labels()[ConnectionId("c")] == "lux (2) (2)"
 
         names.drop([ConnectionId("a")])
 
         assert names.labels() == {
-            ConnectionId("b"): "lux",
-            ConnectionId("c"): "lux (2)",
+            ConnectionId("b"): "lux (2)",
+            ConnectionId("c"): "lux (2) (2)",
+        }
+
+    def test_the_freed_plain_name_goes_to_the_next_newcomer(self) -> None:
+        names = _held("a", "b")
+
+        names.drop([ConnectionId("a")])
+        names.take(ConnectionId("c"), "lux")
+
+        assert names.labels() == {
+            ConnectionId("b"): "lux (2)",
+            ConnectionId("c"): "lux",
         }
 
     def test_the_freed_number_goes_to_the_next_holder_to_take_one(self) -> None:
@@ -170,25 +127,6 @@ class TestNobodyIsNumberedAgainstAFreeBase:
         names.take(ConnectionId("d"), "lux")
 
         assert names.labels()[ConnectionId("d")] == "lux (2)"
-
-    def test_the_senior_holder_is_the_one_that_moves(self) -> None:
-        """Seniority is the order names were taken, not the order they read in."""
-        names = _held("first", "second", "old")
-
-        names.drop([ConnectionId("second")])  # frees "lux (2)"
-        names.take(ConnectionId("recent"), "lux")  # which "recent" then takes
-        names.drop([ConnectionId("first")])  # frees the base
-
-        assert names.labels()[ConnectionId("old")] == "lux"
-        assert names.labels()[ConnectionId("recent")] == "lux (2)"
-
-    def test_every_departure_hands_the_base_on_until_one_holder_is_left(self) -> None:
-        names = _held("a", "b", "c")
-
-        names.drop([ConnectionId("a")])
-        names.drop([ConnectionId("b")])
-
-        assert names.labels() == {ConnectionId("c"): "lux"}
 
     def test_holders_of_other_bases_are_left_alone(self) -> None:
         names = _held("a", "b")

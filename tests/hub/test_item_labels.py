@@ -52,10 +52,10 @@ def test_a_command_leaving_frees_its_label_without_renaming_the_rest() -> None:
     assert _labels(read) == {"a": "Beads", "c": "Beads (3)"}
 
 
-def test_the_plain_label_goes_to_the_senior_when_its_holder_leaves() -> None:
+def test_a_survivor_keeps_its_number_when_the_plain_holder_leaves() -> None:
     labels = ItemLabels()
     labels.numbered([_action("a", "Beads"), _action("b", "Beads")])
 
     read = labels.numbered([_action("b", "Beads")])
 
-    assert _labels(read) == {"b": "Beads"}
+    assert _labels(read) == {"b": "Beads (2)"}

@@ -62,11 +62,11 @@ def test_the_first_session_leaving_does_not_swap_two_checkouts() -> None:
     assert read == ["lux (2)", "lux"]
 
 
-def test_a_checkout_leaving_frees_its_title_for_the_next() -> None:
+def test_a_checkout_leaving_frees_its_title_for_the_next_newcomer() -> None:
     labels = ProjectLabels()
     labels.of(_groups(a=_session("/x/lux"), b=_session("/y/lux")))
     labels.of(_groups(b=_session("/y/lux")))
 
     read = labels.of(_groups(b=_session("/y/lux"), c=_session("/z/lux")))
 
-    assert read == ["lux", "lux (2)"]
+    assert read == ["lux (2)", "lux"]

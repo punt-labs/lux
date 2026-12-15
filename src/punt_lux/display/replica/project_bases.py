@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.display.replica.project_base import ProjectBase
+
 if TYPE_CHECKING:
     from punt_lux.display.menus.project_ref import ProjectGroup
     from punt_lux.display.menus.wire import WireMenu
@@ -34,32 +36,38 @@ class ProjectBases:
 
     def declared(
         self, nested: list[tuple[HubId, WireMenu]]
-    ) -> dict[ProjectGroup, tuple[str, str]]:
-        """Return each project's machine and base, in the order Hubs arrived."""
-        declared: dict[ProjectGroup, tuple[str, str]] = {}
+    ) -> dict[ProjectGroup, ProjectBase]:
+        """Return each project's machine and bases, in the order Hubs arrived."""
+        declared: dict[ProjectGroup, ProjectBase] = {}
         sent: set[tuple[HubId, ProjectGroup, str]] = set()
         for hub, sub in nested:
             key = sub.project(hub)
             sent.add((hub, key, sub.base))
-            kept = declared.setdefault(key, (sub.host, sub.base))
-            if kept[1] != sub.base:
-                self._warn(hub, key, kept[1], sub.base)
+            kept = declared.setdefault(key, ProjectBase(sub.host, sub.base))
+            kept.sent(sub.base)
+            if kept.base != sub.base:
+                self._warn(hub, key, kept, sub.base)
         self._warned &= sent
         return declared
 
-    def _warn(self, hub: HubId, key: ProjectGroup, kept: str, ignored: str) -> None:
-        """Warn once that *hub* names a base differently from an older Hub."""
+    def _warn(
+        self, hub: HubId, key: ProjectGroup, kept: ProjectBase, ignored: str
+    ) -> None:
+        """Warn once that *hub* names a base differently from an older Hub.
+
+        Names the machine and both bases, never the project's identity: a
+        checkout's identity holds its path on disk.
+        """
         if (hub, key, ignored) in self._warned:
             return
         self._warned.add((hub, key, ignored))
         logger.warning(
-            "Hub %r names the base of project %r on host %r as %r where an older"
-            " Hub sent %r; the older base is kept",
+            "Hub %r names a project on host %r %r where an older Hub named it %r;"
+            " the older base is kept",
             hub,
-            key[2],
-            key[1],
+            kept.host,
             ignored,
-            kept,
+            kept.base,
         )
 
     def forget(self, hub: HubId) -> None:

@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import unicodedata
 from typing import TYPE_CHECKING, ClassVar, Self, final
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Iterable
 
 __all__ = ["DistinctText"]
 
@@ -14,8 +15,11 @@ __all__ = ["DistinctText"]
 class DistinctText:
     """Hands out ordinals so that no two texts read the same once shown.
 
-    Texts are compared as they read: zero-width characters are not seen, so
-    ``lux`` and ``lu<ZWSP>x`` are the same line. The first holder of a text keeps
+    Texts are compared as they read: they are put in NFC, characters that draw
+    nothing (format characters such as the zero-width space and the direction
+    marks, and the Hangul fillers) are dropped, a no-break space reads as a
+    space, and trailing white space is not seen. So ``lux``, ``lu<ZWSP>x`` and
+    ``lux<NBSP>`` are the same line. The first holder of a text keeps
     it; a later one takes the lowest number whose shown text nobody holds and
     nobody has reserved. A reserved text is one a later line already reads as,
     so ``Beads``, ``Beads`` and a literal ``Beads (2)`` read ``Beads``,
@@ -23,7 +27,8 @@ class DistinctText:
     ascending order, so numbering a list is linear in its length.
     """
 
-    _INVISIBLE: ClassVar[dict[int, None]] = dict.fromkeys(map(ord, "­​‌‍⁠﻿"))
+    # The Hangul fillers draw nothing though Unicode does not class them as format.
+    _FILLERS: ClassVar[frozenset[str]] = frozenset("\u115f\u1160\u3164\uffa0")
 
     _taken: dict[str, int]
     _reserved: set[str]
@@ -37,19 +42,19 @@ class DistinctText:
 
     @classmethod
     def visible(cls, text: str) -> str:
-        """Return *text* as it reads: without the characters that draw nothing."""
-        return text.translate(cls._INVISIBLE)
+        """Return *text* as it reads on screen, the form two texts are compared in."""
+        drawn = "".join(filter(cls._draws, unicodedata.normalize("NFC", text)))
+        return drawn.replace("\xa0", " ").rstrip()
+
+    @classmethod
+    def _draws(cls, char: str) -> bool:
+        """Say whether *char* is seen: not a format character or a Hangul filler."""
+        return unicodedata.category(char) != "Cf" and char not in cls._FILLERS
 
     @staticmethod
     def shown(text: str, ordinal: int) -> str:
         """Return *text* as it reads at *ordinal*: plain at 1, ``text (n)`` after."""
         return text if ordinal == 1 else f"{text} ({ordinal})"
-
-    @classmethod
-    def ordinals(cls, texts: Sequence[str]) -> list[int]:
-        """Return each text's ordinal, every one of them reserved from the start."""
-        distinct = cls(texts)
-        return [distinct.take(text) for text in texts]
 
     def hold(self, text: str) -> None:
         """Record that *text* is already shown, as it is, by something kept."""

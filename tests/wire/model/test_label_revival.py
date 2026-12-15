@@ -230,7 +230,7 @@ class TestTheLabelFollowsTheRevival:
         assert scene in marker.scenes
         assert _facts(factory).facts_for(scene).scope_label == "lux"
 
-    def test_a_renumbered_lapsed_survivor_shows_its_current_label_after_reviving(
+    def test_a_lapsed_survivor_shows_its_held_label_after_reviving(
         self,
     ) -> None:
         factory, marker, clock = _wired()
@@ -249,4 +249,4 @@ class TestTheLabelFollowsTheRevival:
         factory.lifecycle.contact(Scope.in_process(_OTHER))
 
         assert survivor in marker.scenes
-        assert _facts(factory).facts_for(survivor).scope_label == "lux"
+        assert _facts(factory).facts_for(survivor).scope_label == "lux (2)"

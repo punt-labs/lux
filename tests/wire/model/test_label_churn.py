@@ -96,12 +96,12 @@ def _two_sessions_of_one_repo() -> tuple[
 
 
 class TestDeparture:
-    def test_the_survivor_that_inherits_the_base_name_is_marked(self) -> None:
-        factory, marker, _, _, second = _two_sessions_of_one_repo()
+    def test_the_survivor_of_a_departed_senior_is_not_marked(self) -> None:
+        factory, marker, _, _, _ = _two_sessions_of_one_repo()
 
         factory.lifecycle.depart(_FIRST)
 
-        assert marker.scenes == [second]
+        assert marker.scenes == []
 
     def test_a_departure_that_moves_no_name_marks_nothing(self) -> None:
         factory, marker, _, _, _ = _two_sessions_of_one_repo()
@@ -110,14 +110,14 @@ class TestDeparture:
 
         assert marker.scenes == []
 
-    def test_a_survivor_with_several_scenes_is_marked_once_per_scene(self) -> None:
-        factory, marker, _, _, second = _two_sessions_of_one_repo()
-        other = _show(factory, _SECOND, "beads")
+    def test_a_survivor_with_several_scenes_is_still_not_marked(self) -> None:
+        factory, marker, _, _, _ = _two_sessions_of_one_repo()
+        _show(factory, _SECOND, "beads")
         marker.scenes.clear()
 
         factory.lifecycle.depart(_FIRST)
 
-        assert sorted(marker.scenes) == sorted([second, other])
+        assert marker.scenes == []
 
     def test_departing_a_connection_nobody_knows_marks_nothing(self) -> None:
         factory, marker, _, _, _ = _two_sessions_of_one_repo()

@@ -1,23 +1,17 @@
 """What a client's menu name is, and how a set of them stays readable.
 
 What the menu prints is one string, ``lux`` or ``lux (2)``, but it is made of two
-things that behave differently. The base is what the client *is* called — the
+things that behave differently. The base is what the client *is* called -- the
 repository it works in, or what it calls itself. The ordinal exists only to
-separate clients that read the same way, and it is meaningful only while more
-than one of them is there. :class:`MenuName` is that pair; :class:`MenuNames` is
-every name held at once, and the discipline that keeps a number from outliving
-what it distinguished.
-
-Holding the base and the ordinal apart is what lets a freed base go back to a
-survivor. A collection that kept only the printed string would have to read a
-number back out of a label it once wrote to know what ``lux (2)`` is a second
-*of*; here the base was never thrown away, so falling back to it is
-:attr:`~MenuName.plain`, not a parse.
+separate clients that read the same way. :class:`MenuName` is that pair;
+:class:`MenuNames` is every name held at once. A name is held until its holder
+goes: a departure frees the number, a newcomer takes the lowest free one, and
+nobody is renamed to a freed plain name.
 
 Nothing here knows what a holder is beyond something to key names by. Who is
 still connected, and when a holder has gone, belong to
 :class:`~punt_lux.hub.client_roster.ClientRoster` and the registry above
-it — this only keeps the names it is told to keep.
+it -- this only keeps the names it is told to keep.
 """
 
 from __future__ import annotations
@@ -72,11 +66,6 @@ class MenuName:
             return self._base
         return f"{self._base} ({self._ordinal})"
 
-    @property
-    def plain(self) -> Self:
-        """This name with no number: what its holder is called once it is alone."""
-        return type(self)(self._base)
-
     def __repr__(self) -> str:
         """Show both parts, since a label alone hides which base a name is one of."""
         return f"MenuName({self._base!r}, {self._ordinal!r})"
@@ -84,22 +73,12 @@ class MenuName:
 
 @final
 class MenuNames[H]:
-    """The names held right now, with no holder numbered against a free base.
+    """The names held right now; a held name never changes while its holder stays.
 
-    That is the invariant every operation here leaves standing: if anybody is
-    ``lux (2)``, somebody is ``lux``. :meth:`take` keeps it by handing out the
-    lowest free name, and :meth:`drop` restores it by giving a base a departure
-    freed to the senior holder still numbered against it.
-
-    Senior means the one that took its name first — the order names were assigned
-    is the order this walks — which is the same rule that gives the plain name to
-    the first of several holders arriving together, and is state rather than a
-    number read back out of a label.
-
-    A departure moves at most one name. With ``lux``, ``lux (2)`` and ``lux (3)``
-    held and ``lux`` dropped, ``lux (2)`` becomes ``lux`` and ``lux (3)`` stays as
-    it is: a number tells two holders apart, and closing the gap would rename a
-    second entry to say nothing new.
+    :meth:`take` hands out the lowest free name. :meth:`drop` frees a departed
+    holder's name and moves nobody: with ``lux``, ``lux (2)`` and ``lux (3)`` held
+    and ``lux`` dropped, ``lux (2)`` and ``lux (3)`` stay as they are, and the next
+    ``lux`` to arrive takes the free ``lux``.
     """
 
     _names: dict[H, MenuName]
@@ -128,11 +107,10 @@ class MenuNames[H]:
         """Make the holders exactly *wanted* and return each one's label.
 
         This is the one numbering rule. A holder is never renamed while it is
-        wanted under the same base. One that is not wanted frees its label, and
-        any base it freed goes to the senior holder numbered against it, as
-        :meth:`drop` says. Among holders new to this call, every base is reserved
-        as it arrived before any duplicate is numbered. A new base that collides
-        with a label a holder already holds is numbered like any duplicate.
+        wanted under the same base. One that is not wanted frees its label. Among
+        holders new to this call, every base is reserved as it arrived before any
+        duplicate is numbered. A new base that collides with a label a holder
+        already holds is numbered like any duplicate.
         """
         self.drop(self._unwanted(wanted))
         reserved = set(wanted.values())
@@ -145,14 +123,13 @@ class MenuNames[H]:
         return [h for h, name in self._names.items() if wanted.get(h) != name.base]
 
     def drop(self, holders: Iterable[H]) -> None:
-        """Take back what *holders* held, and hand any freed base on.
+        """Take back what *holders* held; nobody else changes.
 
-        A holder that held no name is no error — the caller may be removing
+        A holder that held no name is no error -- the caller may be removing
         something that was never named.
         """
         for holder in holders:
             self._names.pop(holder, None)
-        self._reclaim_freed_bases()
 
     def bases(self) -> dict[H, str]:
         """Read what each holder is a number of, without any number."""
@@ -161,29 +138,6 @@ class MenuNames[H]:
     def labels(self) -> dict[H, str]:
         """Read the current label assignments."""
         return {holder: name.label for holder, name in self._names.items()}
-
-    def _reclaim_freed_bases(self) -> None:
-        """Hand each freed base on until every promotion has happened.
-
-        One pass promotes one name, and the vacated label may itself be another
-        base's plain form — so the pass repeats until nothing moves.
-        """
-        while self._promote_senior():
-            pass
-
-    def _promote_senior(self) -> bool:
-        """Promote the senior holder whose plain label is free, and say so.
-
-        Seniority is the dict's insertion order — the earliest holder of a
-        freed base moves. A holder already plain blocks itself: its own label
-        is among those held.
-        """
-        held = self._labels()
-        for holder, name in self._names.items():
-            if name.plain.label not in held:
-                self._names[holder] = name.plain
-                return True
-        return False
 
     def _labels(self) -> set[str]:
         """Every label held right now — what a new or falling-back name must miss."""

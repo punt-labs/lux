@@ -594,7 +594,10 @@ class TestOneProjectsMenuAcrossHubs:
 
         manager.render_bar(imgui)
 
-        assert imgui.labels_under("Projects") == ("lux", "pembroke :: lux")
+        assert imgui.labels_under("Projects") == (
+            "okinos :: lux",
+            "pembroke :: lux (2)",
+        )
 
     def test_one_machine_under_two_hub_names_gets_no_host(self) -> None:
         manager = _manager()
@@ -614,7 +617,10 @@ class TestOneProjectsMenuAcrossHubs:
 
         manager.render_bar(imgui)
 
-        assert imgui.labels_under("Projects") == ("lux", "okinos :: lux")
+        assert imgui.labels_under("Projects") == (
+            "pembroke :: lux",
+            "okinos :: lux (2)",
+        )
 
     def test_two_hubs_serving_one_checkout_on_one_machine_are_numbered(self) -> None:
         manager = _manager()
@@ -634,7 +640,10 @@ class TestOneProjectsMenuAcrossHubs:
 
         manager.render_bar(imgui)
 
-        assert imgui.labels_under("Projects") == ("build :: nightly", "keble :: vox")
+        assert imgui.labels_under("Projects") == (
+            "okinos :: build :: nightly",
+            "keble :: vox",
+        )
 
 
 _ZWSP = chr(0x200B)
@@ -722,7 +731,7 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
         self._send(manager, HubId("h", 1), "lux", host="c")
         self._send(manager, HubId("h", 2), "lux", host="a##b")
 
-        assert self._bar(manager) == ("lux", f"a#{_ZWSP}#{_ZWSP}b :: lux")
+        assert self._bar(manager) == ("c :: lux", f"a#{_ZWSP}#{_ZWSP}b :: lux (2)")
 
     def test_a_hostless_submenu_is_warned_about_once_per_hub(
         self, caplog: LogCaptureFixture
@@ -793,7 +802,10 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
                 hub=HubId.stub(),
             )
 
-        assert (accepted, [r.levelname for r in caplog.records]) == ((), ["ERROR"])
+        assert (accepted, [r.levelname for r in caplog.records]) == (
+            (),
+            ["ERROR", "ERROR"],
+        )
 
     def test_the_hostless_warning_names_the_hub_without_control_bytes(
         self, caplog: LogCaptureFixture
@@ -859,7 +871,7 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
         manager.forget_hub(HubId("h", 2))
         self._send(manager, HubId("h", 4), "lux", host="pc")
 
-        assert self._bar(manager) == ("lux", "lux (3)", "pc :: lux")
+        assert self._bar(manager) == ("mac :: lux", "mac :: lux (3)", "pc :: lux (2)")
 
     def test_the_machine_prefix_going_away_renumbers_no_surviving_title(self) -> None:
         manager = _manager()
@@ -1079,7 +1091,7 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
 
         self._send_one(manager, HubId("h", 3), "vox", "three", "pc")
 
-        assert self._bar(manager) == ("lux", "lux (2)", "pc :: vox")
+        assert self._bar(manager) == ("mac :: lux", "lux (2)", "pc :: vox")
 
     def test_two_hubs_relaying_one_checkout_number_a_repeated_item(self) -> None:
         manager = _manager()
