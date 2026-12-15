@@ -7,13 +7,24 @@ import socket
 
 import pytest
 
+from punt_lux.hub.client_session import ClientSession
+from punt_lux.hub.named_sessions import NamedSession
+from punt_lux.hub.roster_name import RosterName
+from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.kernel.local_host import LocalHost
+from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.hub_id import HubId
 
 
-def test_current_reports_this_process_fqdn_and_pid() -> None:
+def test_current_reports_this_machine_name_and_process_pid(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(socket, "getfqdn", lambda: "Okinos.Lan")
+    monkeypatch.setattr(socket, "gethostname", lambda: "okinos")
+
     hub_id = HubId.current()
-    assert hub_id.hostname == socket.getfqdn()
-    assert hub_id.pid == os.getpid()
+
+    assert (hub_id.hostname, hub_id.pid) == ("okinos.lan", os.getpid())
 
 
 def test_wire_token_joins_hostname_and_pid_with_the_unit_separator() -> None:
@@ -82,3 +93,36 @@ class TestHostnameCanonicalization:
         # rejection exists to close instead of trading for.
         with pytest.raises(ValueError, match="must be ASCII"):
             HubId("faß.example", 1)
+
+
+@pytest.mark.parametrize(
+    "reverse_name", ["1.0.0.127.in-addr.arpa", "127.0.0.1", "okinos.lan"]
+)
+def test_the_declared_identity_is_the_fqdn_whatever_it_looks_like(
+    monkeypatch: pytest.MonkeyPatch, reverse_name: str
+) -> None:
+    # An enrolled certificate names the FQDN the Hub always declared; a reverse
+    # name is not swapped for the plain machine name.
+    monkeypatch.setattr(socket, "getfqdn", lambda: reverse_name)
+    monkeypatch.setattr(socket, "gethostname", lambda: "okinos")
+
+    assert HubId.current().hostname == reverse_name
+
+
+def test_the_menu_host_is_the_plain_machine_name_when_the_fqdn_is_reverse_dns(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(socket, "getfqdn", lambda: "1.0.0.127.in-addr.arpa")
+    monkeypatch.setattr(socket, "gethostname", lambda: "okinos")
+    LocalHost.name.cache_clear()
+    try:
+        identity = ClientIdentity(kind="mcp-session", name="claude", host="127.0.0.1")
+        host = NamedSession(
+            ConnectionId("a"),
+            RosterName.unnumbered("claude"),
+            ClientSession(0.0).with_identity(identity),
+        ).host
+    finally:
+        LocalHost.name.cache_clear()
+
+    assert host == "okinos"

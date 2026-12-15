@@ -41,7 +41,7 @@ __all__ = [
 
 @runtime_checkable
 class CallbackMenuReader(Protocol):
-    """The live ``Clients`` menu, read fresh at send time.
+    """The live ``Projects`` menu, read fresh at send time.
 
     Composed from the session registry, so whatever sessions are in lease when
     the send runs is what the display renders -- the same read-at-send
@@ -49,7 +49,7 @@ class CallbackMenuReader(Protocol):
     """
 
     def callback_menu_wire(self) -> list[dict[str, object]]:
-        """Return the uniform ``Clients`` menu as wire payloads."""
+        """Return the uniform ``Projects`` menu as wire payloads."""
         ...
 
 
@@ -73,7 +73,7 @@ class DisplaySender(ScenePusher, Protocol):
 
     Extends ``ScenePusher`` (``send_scene``) with the two menu writes so the
     replicator is the sole writer of the menu state: ``set_menu`` for the agent
-    menu bar and ``set_callback_menus`` for the ``Clients`` menu. It is pinned to
+    menu bar and ``set_callback_menus`` for the ``Projects`` menu. It is pinned to
     one dial, which a failed send names to drop.
     """
 
@@ -86,7 +86,7 @@ class DisplaySender(ScenePusher, Protocol):
         """Replace the display's agent menu bar with the given wire menus."""
 
     def set_callback_menus(self, submenus: list[dict[str, object]]) -> None:
-        """Replace the display's Clients menu."""
+        """Replace the display's Projects menu."""
 
 
 @runtime_checkable

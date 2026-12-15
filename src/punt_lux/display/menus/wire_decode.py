@@ -11,6 +11,7 @@ rather than this module reaching for it.
 from __future__ import annotations
 
 import time
+from dataclasses import replace
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.menus.entries import MenuItem, MenuSeparator
@@ -24,6 +25,7 @@ if TYPE_CHECKING:
     from punt_lux.display.menus.entries import MenuEntry
     from punt_lux.display.menus.menu_click import MenuHandlers
     from punt_lux.display.menus.wire import WireAction
+    from punt_lux.wire.model.identity import HubId
 
 __all__ = ["WireMenuDecoder"]
 
@@ -50,6 +52,11 @@ class WireMenuDecoder:
         self._build_submenu = build_submenu
         return self
 
+    @staticmethod
+    def scoped(handlers: MenuHandlers, hub: HubId | None) -> MenuHandlers:
+        """Return *handlers* aimed at *hub*, or as they are when there is none."""
+        return handlers if hub is None else replace(handlers, hub=hub)
+
     def entries(self, menu: WireMenu) -> Iterator[MenuEntry]:
         """Yield entries, recursively building nested client menus."""
         for entry in menu.entries:
@@ -62,20 +69,22 @@ class WireMenuDecoder:
 
     def _wire_item(self, menu_label: str, action: WireAction) -> MenuItem:
         """Return the clickable line, ImGui-keyed on its ``(Hub, item id)`` salt."""
+        target = action.click_target(menu_label)
+        handlers = self.scoped(self._handlers, target.hub)
         return MenuItem(
-            action.imgui_label(self._handlers.hub.wire_token),
-            self._invoke(action.click_target(menu_label)),
+            action.imgui_label(handlers.hub.wire_token),
+            self._invoke(handlers, target),
             shortcut=action.shortcut,
             enabled=action.enabled,
         )
 
-    def _invoke(self, target: ClickTarget) -> Callable[[], None]:
+    @staticmethod
+    def _invoke(handlers: MenuHandlers, target: ClickTarget) -> Callable[[], None]:
         """Return the action that raises this item's frame, then reports the click.
 
         The raise runs first and Display-locally, before the Hub is even told
         the click happened — DES-088: only the Display moves a frame.
         """
-        handlers = self._handlers
 
         def activate() -> None:
             if target.frame_id is not None:

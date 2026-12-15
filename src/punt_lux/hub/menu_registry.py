@@ -7,7 +7,7 @@ bar and a departed session's bar leaves the display.
 
 ``wire_snapshot`` composes only the *live* sessions' bars, stamping each leaf id
 ``owner<US>item_id`` so a click round-trips to the session that owns it — the same
-read-at-send discipline the Clients menu uses, so a departed owner's bar drops on
+read-at-send discipline the Projects menu uses, so a departed owner's bar drops on
 the next push whether or not :meth:`drop_session` has pruned it yet. The live read
 runs first and outside this registry's lock — the client registry sweeps under
 *its* lock — so the two never nest (the ``CallbackRouter`` discipline).

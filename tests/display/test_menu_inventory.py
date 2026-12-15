@@ -14,6 +14,7 @@ from typing import Any
 
 from punt_lux.display.menus.inventory import MenuInventory
 from punt_lux.display.menus.wire import WireMenu
+from punt_lux.wire.model.identity import HubId
 
 # One flat menu and the nested Clients menu, as the Hub replicates them.
 _VOXD: dict[str, Any] = {
@@ -21,7 +22,7 @@ _VOXD: dict[str, Any] = {
     "items": [{"label": "Music", "id": "v\x1fmusic"}],
 }
 _CLIENTS: dict[str, Any] = {
-    "label": "Clients",
+    "label": "Projects",
     "items": [
         {"label": "lux", "items": [{"label": "Beads", "id": "c1\x1fbeads"}]},
         {"label": "quarry", "items": [{"label": "Beads", "id": "c2\x1fbeads"}]},
@@ -39,8 +40,11 @@ def _inventory(
     """Return the inventory of what the display holds from both sources."""
     return MenuInventory.of(
         [
-            ("agent", WireMenu.accepted(agent, origin="agent_menus")),
-            ("session", WireMenu.accepted(session, origin="callback_menus")),
+            ("agent", WireMenu.accepted(agent, origin="agent_menus", hub=HubId.stub())),
+            (
+                "session",
+                WireMenu.accepted(session, origin="callback_menus", hub=HubId.stub()),
+            ),
         ]
     )
 
@@ -59,8 +63,8 @@ class TestWhatIsHeld:
         inventory = _inventory(agent=[], session=[_CLIENTS])
 
         assert [(leaf.path, leaf.label) for leaf in inventory.leaves] == [
-            (("Clients", "lux"), "Beads"),
-            (("Clients", "quarry"), "Beads"),
+            (("Projects", "lux"), "Beads"),
+            (("Projects", "quarry"), "Beads"),
         ]
 
     def test_two_clients_sharing_a_label_are_told_apart_by_their_path(self) -> None:
@@ -76,7 +80,7 @@ class TestWhatIsHeld:
         assert [leaf.label for leaf in inventory.leaves] == ["Open", "---"]
 
     def test_a_menu_with_no_items_contributes_no_leaf(self) -> None:
-        inventory = _inventory(agent=[], session=[{"label": "Clients", "items": []}])
+        inventory = _inventory(agent=[], session=[{"label": "Projects", "items": []}])
 
         assert inventory.leaves == ()
 
@@ -99,7 +103,7 @@ class TestTheReport:
         assert report["menu_items"][2] == {
             "id": "c1\x1fbeads",
             "label": "Beads",
-            "path": ["Clients", "lux"],
+            "path": ["Projects", "lux"],
             "source": "session",
         }
 

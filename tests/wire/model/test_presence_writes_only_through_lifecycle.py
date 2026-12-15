@@ -62,7 +62,7 @@ _ROSTER_REL = "src/punt_lux/hub/client_roster.py"
 _NAMED_SESSIONS_REL = "src/punt_lux/hub/named_sessions.py"
 # What the roster itself offers: to name connections, to read the names held, and to
 # hand its release away. The release is the one place a survivor is renumbered.
-_ROSTER_OWN = {"names_for", "held", "take_release"}
+_ROSTER_OWN = {"names_for", "bases_for", "held", "take_release"}
 # The roster's one write, private to it: the release is the only way to ask for it.
 _ROSTER_DROP = "_release_departed"
 # Who may name the release: its home and the writes that hold it.
