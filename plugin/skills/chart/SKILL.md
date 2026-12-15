@@ -68,9 +68,9 @@ anything the user must zoom into to read.
 - `padding` is the fraction of the data range left clear on each side
   (default `0.05`), so a line never touches the frame. Raise it for a looser
   chart.
-- A plot with a single series shows no legend, because its one entry only repeats
-  the title and axis labels and the legend box would cover data. With two or more
-  series the legend is shown.
+- The legend is shown when any series has a `label`, including a plot with one
+  named series. Leave every `label` empty to hide it. A static chart's legend
+  entries do not toggle their series.
 - An axis object accepts only `categories`, `integer_ticks` and `padding`; any
   other key, or a `NaN` or infinite value, is rejected.
 - Always set `x_label` and `y_label` with units, and a `title`.

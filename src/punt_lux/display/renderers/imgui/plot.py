@@ -73,11 +73,11 @@ class ImGuiPlotRenderer(LeafRenderer[PlotElement]):
 
     @staticmethod
     def _plot_flags(elem: PlotElement) -> int:
-        """Return the plot flags for the element's mode and series count.
+        """Return the plot flags for the element's mode and series labels.
 
-        A static chart takes no input and offers no menus. A single series gets
-        no legend: its one entry only repeats the title and axis labels, and the
-        legend box would sit over the data.
+        A static chart takes no input and offers no menus. A legend appears only
+        when some series has a label to show; unlabelled entries would be blank
+        boxes sitting over the data.
         """
         flags = implot.Flags_.none
         if elem.view.is_static:
@@ -86,7 +86,7 @@ class ImGuiPlotRenderer(LeafRenderer[PlotElement]):
                 | implot.Flags_.no_menus
                 | implot.Flags_.no_box_select
             )
-        if len(elem.series) <= 1:
+        if not any(s.label for s in elem.series):
             flags |= implot.Flags_.no_legend
         return flags
 

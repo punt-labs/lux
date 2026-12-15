@@ -173,12 +173,29 @@ class TestPlotFlags:
             implot.Flags_.no_inputs
             | implot.Flags_.no_menus
             | implot.Flags_.no_box_select
-            | implot.Flags_.no_legend
         )
         assert flags == expected
 
-    def test_a_single_series_plot_hides_its_legend(self, fake: MagicMock) -> None:
+    def test_a_single_named_series_keeps_its_legend(self, fake: MagicMock) -> None:
         self._paint(_bars())
+        assert _calls(fake, "begin_plot")[0][2] == implot.Flags_.none
+
+    def test_a_single_unnamed_series_hides_its_legend(self, fake: MagicMock) -> None:
+        elem = PlotElement(
+            id="p", series=(PlotSeries("", "line", (0.0, 1.0), (1.0, 2.0)),)
+        )
+        self._paint(elem)
+        assert _calls(fake, "begin_plot")[0][2] == implot.Flags_.no_legend
+
+    def test_several_unnamed_series_hide_the_legend(self, fake: MagicMock) -> None:
+        elem = PlotElement(
+            id="p",
+            series=(
+                PlotSeries("", "line", (0.0, 1.0), (1.0, 2.0)),
+                PlotSeries("", "line", (0.0, 1.0), (2.0, 3.0)),
+            ),
+        )
+        self._paint(elem)
         assert _calls(fake, "begin_plot")[0][2] == implot.Flags_.no_legend
 
     def test_a_static_plot_legend_has_no_toggle_buttons(self, fake: MagicMock) -> None:

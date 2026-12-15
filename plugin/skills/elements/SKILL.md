@@ -85,7 +85,7 @@ Plot series types are `"line"` (trends), `"bar"` (comparisons) and `"scatter"`
 a plot takes at most one bar series, and a second is rejected by name. A bar
 series' `x` defaults to `0, 1, 2...` when omitted; a line or scatter series
 without `x` is rejected. Series values must be finite numbers.
-A plot with one series shows no legend.
+A plot shows a legend when any series has a label.
 
 Plot fields beyond the series:
 
