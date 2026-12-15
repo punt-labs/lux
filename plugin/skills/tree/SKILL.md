@@ -97,6 +97,8 @@ No two nodes may share an `id`, in any tree: the Hub records each branch's open 
 
 To also hear when the user opens a folder, add `{"event": "node_toggled", "publish": ["suite.folder"]}` to `handlers` and subscribe to `suite.folder`. That is how you load a folder's children on demand.
 
+Only a node with at least one child has an arrow, so only it can send `node_toggled`. A folder shown with empty `children` is a leaf: the user has nothing to open. Show an unloaded folder with one placeholder child that has its own unique `id`, for example `{"label": "loading…", "id": "test_hub/.loading"}`. When `node_toggled` arrives with `"open": true`, patch the folder's `nodes` entry to replace the placeholder with the real children, and set the folder's `open` to `true` in the same patch so it stays open. A folder that turns out to be empty after loading becomes a leaf, as it should.
+
 ## Phase 4: Receive a Click
 
 `topic_recv()` returns at once. Call it again after the user acts. It returns `none` when nothing is waiting, or one event as `event:<topic>:<json>`, for example:
