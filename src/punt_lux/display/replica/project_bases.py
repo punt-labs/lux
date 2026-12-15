@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.display.replica.hub_ordinal import HubOrdinal
 from punt_lux.display.replica.project_base import ProjectBase
 
 if TYPE_CHECKING:
@@ -49,6 +50,16 @@ class ProjectBases:
                 self._warn(hub, key, kept, sub.base)
         self._warned &= sent
         return declared
+
+    @staticmethod
+    def ordinals(
+        nested: list[tuple[HubId, WireMenu]],
+    ) -> dict[ProjectGroup, HubOrdinal]:
+        """Return the number the oldest Hub that sent each project gave it."""
+        ordinals: dict[ProjectGroup, HubOrdinal] = {}
+        for hub, sub in nested:
+            ordinals.setdefault(sub.project(hub), HubOrdinal(sub.label, sub.base))
+        return ordinals
 
     def _warn(
         self, hub: HubId, key: ProjectGroup, kept: ProjectBase, ignored: str

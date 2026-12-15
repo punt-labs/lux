@@ -9,6 +9,7 @@ from punt_lux.display.menus.distinct_text import DistinctText
 
 if TYPE_CHECKING:
     from punt_lux.display.menus.project_ref import ProjectGroup
+    from punt_lux.display.replica.hub_ordinal import HubOrdinal
     from punt_lux.display.replica.project_base import ProjectBase
 
 logger = logging.getLogger(__name__)
@@ -42,15 +43,19 @@ class ProjectTitles:
         return self
 
     def refresh(
-        self, listed: dict[ProjectGroup, ProjectBase]
+        self,
+        listed: dict[ProjectGroup, ProjectBase],
+        ordinals: dict[ProjectGroup, HubOrdinal],
     ) -> dict[ProjectGroup, str]:
         """Return every listed project's title, giving each newcomer its number.
 
-        *listed* maps each project to its machine and base, oldest first.
+        *listed* maps each project to its machine and base, oldest first. A
+        newcomer prefers the number its Hub gave it, from *ordinals*, so a Display
+        that starts over agrees with the Hubs.
         """
         held = self._current(listed)
         self._log_renames(listed, held)
-        self._held = self._numbered(listed, held)
+        self._held = self._numbered(listed, held, ordinals)
         return self._led(listed)
 
     def _current(
@@ -76,16 +81,22 @@ class ProjectTitles:
         cls,
         listed: dict[ProjectGroup, ProjectBase],
         held: dict[ProjectGroup, tuple[str, int]],
+        ordinals: dict[ProjectGroup, HubOrdinal],
     ) -> dict[ProjectGroup, tuple[str, int]]:
         """Return *held* with a number for each project in *listed* that has none."""
         occupied = cls._occupied(listed, held)
-        newcomers = {k: p for k, p in listed.items() if k not in held}
+        newcomers = dict(
+            sorted(
+                ((k, p) for k, p in listed.items() if k not in held),
+                key=lambda pair: ordinals[pair[0]].number,
+            )
+        )
         reserved = cls._occupied(
             newcomers, {key: (p.base, 1) for key, p in newcomers.items()}
         )
         numbered = dict(held)
         for key, project in newcomers.items():
-            ordinal = cls._free(project, occupied, reserved)
+            ordinal = cls._free(project, ordinals[key], occupied, reserved)
             occupied |= cls._forms(project.host, (project.base, ordinal))
             numbered[key] = (project.base, ordinal)
         return numbered
@@ -113,18 +124,26 @@ class ProjectTitles:
                 self._log_rename(listed[key], base)
 
     @classmethod
-    def _free(cls, project: ProjectBase, occupied: set[str], reserved: set[str]) -> int:
-        """Return the lowest ordinal whose title, led or not, nobody else reads as.
+    def _free(
+        cls,
+        project: ProjectBase,
+        hubs: HubOrdinal,
+        occupied: set[str],
+        reserved: set[str],
+    ) -> int:
+        """Return the first ordinal *hubs* offers whose title nobody else reads as.
 
-        Number 1 is never held back by a later newcomer's literal title; every
-        later number also avoids the titles the newcomers of this pass read as.
+        A title is read led or not. Number 1 is never held back by a later
+        newcomer's literal title; every later number also avoids the titles the
+        newcomers of this pass read as.
         """
-        ordinal = 1
-        while True:
-            forms = cls._forms(project.host, (project.base, ordinal))
-            if not forms & occupied and (ordinal == 1 or not forms & reserved):
-                return ordinal
-            ordinal += 1
+        return next(
+            ordinal
+            for ordinal in hubs.candidates()
+            if not (forms := cls._forms(project.host, (project.base, ordinal)))
+            & occupied
+            and (ordinal == 1 or not forms & reserved)
+        )
 
     @staticmethod
     def _forms(host: str, name: tuple[str, int]) -> set[str]:

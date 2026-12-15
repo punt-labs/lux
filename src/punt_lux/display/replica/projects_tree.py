@@ -79,10 +79,10 @@ class ProjectsTree:
     def _rebuild(self) -> None:
         """Compose every Hub's menus again, keeping each held title and number."""
         sent = list(MenuByHub.pairs(self._sent))
-        listed = self._bases.declared(
-            [(hub, sub) for hub, top in sent for sub in self._submenus(top)]
+        nested = [(hub, sub) for hub, top in sent for sub in self._submenus(top)]
+        titles = self._titles.refresh(
+            self._bases.declared(nested), self._bases.ordinals(nested)
         )
-        titles = self._titles.refresh(listed)
         tops = [self._owned(hub, top, titles) for hub, top in sent]
         items = HeldItemLabels(self._items.kept)
         self._menus = tuple(MenuMerge.by_project(items).joined_by_label(tops))
