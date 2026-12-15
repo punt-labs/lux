@@ -8,6 +8,7 @@ these tests exercise is what the user gets.
 
 from __future__ import annotations
 
+import random
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
@@ -992,3 +993,79 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
         self._send_projects(manager, HubId("h", 2), ("voxd", voxd, "voxd", "Stop"))
 
         assert self._bar(manager) == ("voxd", "voxd (2)")
+
+    @staticmethod
+    def _send_one(
+        manager: MenuReplica, hub: HubId, title: str, item: str, host: str | None
+    ) -> None:
+        """Send one submenu whose single item names it, so a title can be traced."""
+        manager.replace_callback_menus(
+            [
+                wire_menu(
+                    "Projects",
+                    [
+                        wire_menu(
+                            title,
+                            [{"label": item, "id": f"{hub.pid}\x1f{item}"}],
+                            host=host,
+                        )
+                    ],
+                )
+            ],
+            hub=hub,
+        )
+
+    @staticmethod
+    def _title_of_each_item(manager: MenuReplica, *items: str) -> dict[str, str]:
+        """Return the title each item sits under, without any machine prefix."""
+        imgui = FakeImGui(items)
+        manager.render_bar(imgui)
+        return {
+            line.label: line.path[1].rpartition(" :: ")[2]
+            for line in imgui.lines
+            if line.label in items and len(line.path) == 2
+        }
+
+    def test_a_machine_joining_and_leaving_changes_no_title(self) -> None:
+        manager = _manager()
+        self._send_one(manager, HubId("h", 1), "lux", "one", "mac")
+        self._send_one(manager, HubId("h", 2), "lux", "two", None)
+        before = self._title_of_each_item(manager, "one", "two")
+
+        self._send_one(manager, HubId("h", 3), "vox", "three", "pc")
+        manager.forget_hub(HubId("h", 3))
+
+        assert self._title_of_each_item(manager, "one", "two") == before
+
+    @pytest.mark.parametrize("seed", range(25))
+    def test_the_titles_return_when_the_other_machines_have_gone(
+        self, seed: int
+    ) -> None:
+        rng = random.Random(seed)  # noqa: S311 - a test shuffle, not a secret
+        manager = _manager()
+        self._send_one(manager, HubId("h", 1), "lux", "one", "mac")
+        self._send_one(manager, HubId("h", 2), "lux", "two", None)
+        self._send_one(manager, HubId("h", 3), "lux", "three", "mac")
+        settled = self._title_of_each_item(manager, "one", "two", "three")
+        live: set[int] = set()
+
+        for _ in range(12):
+            pid = rng.randrange(10, 14)
+            if pid in live:
+                manager.forget_hub(HubId("h", pid))
+                live.discard(pid)
+            else:
+                host = rng.choice(["pc", "linux", "mac", None])
+                self._send_one(
+                    manager,
+                    HubId("h", pid),
+                    rng.choice(["lux", "vox"]),
+                    f"x{pid}",
+                    host,
+                )
+                live.add(pid)
+
+        for pid in sorted(live):
+            manager.forget_hub(HubId("h", pid))
+
+        assert self._title_of_each_item(manager, "one", "two", "three") == settled

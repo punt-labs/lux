@@ -10,9 +10,9 @@ never lands on a title another Hub sent. When a submenu leaves, nobody is
 renamed except that the senior holder numbered against the title it freed takes
 that title (DES-064). Titles are numbered within one machine, and only
 afterwards, once the submenus name more than one machine, led with it,
-``mac :: lux``; a machine joining or leaving therefore changes no number. A last
-pass numbers any two titles that would still read the same on the bar, such as
-a project with a host beside one with none.
+``mac :: lux``. A last pass numbers any two titles that would still read the
+same on the bar, such as a project with a host beside one with none; the oldest
+project keeps the plain text, so a machine joining or leaving changes no number.
 """
 
 from __future__ import annotations
@@ -23,8 +23,8 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.menus.wire import WireMenu
 from punt_lux.display.replica.settled_titles import SettledTitles
+from punt_lux.display.replica.title_seniority import TitleSeniority
 from punt_lux.wire.model.host_menu_names import HostMenuNames
-from punt_lux.wire.model.menu_name import MenuNames
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -42,15 +42,15 @@ class ProjectTitles:
     """The numbered title each Hub's Projects submenu holds, kept between menus."""
 
     _names: HostMenuNames[ProjectGroup]
-    _visible: MenuNames[ProjectGroup]
+    _seniority: TitleSeniority
     _settled: SettledTitles
     _warned: set[HubId]
-    __slots__ = ("_names", "_settled", "_visible", "_warned")
+    __slots__ = ("_names", "_seniority", "_settled", "_warned")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._names = HostMenuNames()
-        self._visible = MenuNames()
+        self._seniority = TitleSeniority()
         self._settled = SettledTitles({})
         self._warned = set()
         return self
@@ -67,7 +67,8 @@ class ProjectTitles:
             {sub.project(hub): (sub.host, sub.base) for hub, sub in nested}
         )
         named = len({host for _, host, _ in numbered} - {""}) > 1
-        visible = self._visible.sync(self._led(numbered, named=named))
+        self._seniority.listed(numbered)
+        visible = self._seniority.distinct(self._led(numbered, named=named))
         self._settled = SettledTitles(
             {
                 (hub, sub.label, sub.host): visible[sub.project(hub)]
@@ -123,13 +124,13 @@ class ProjectTitles:
     def _warn_shared(hub: HubId, subs: list[WireMenu]) -> None:
         """Warn of each title and machine *hub* sent for more than one submenu."""
         keys = Counter((sub.label, sub.host) for sub in subs)
-        for (label, host), count in sorted(keys.items()):
-            if count > 1:
+        for (label, host), shared in sorted(keys.items()):
+            if shared > 1:
                 logger.warning(
                     "Hub %r sent %d Projects submenus titled %r on host %r;"
                     " they share one title",
                     hub,
-                    count,
+                    shared,
                     label,
                     host,
                 )

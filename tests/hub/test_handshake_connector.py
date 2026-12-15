@@ -91,20 +91,21 @@ class TestLazyHubIdentity:
             dns.assert_not_called()
 
     @pytest.mark.parametrize("fqdn", ["münchen.example", "hub.例"])
-    def test_an_invalid_identity_closes_the_socket_and_wraps_the_error(
+    def test_a_machine_name_a_hub_cannot_declare_is_replaced_by_one_it_can(
         self, fqdn: str
     ) -> None:
-        with patch("socket.getfqdn", return_value=fqdn):
+        with (
+            patch("socket.getfqdn", return_value=fqdn),
+            patch("socket.gethostname", return_value="okinos"),
+        ):
             connector = HandshakeConnector(name="lux", kind="hub")
             client, display = socket.socketpair()
             with client, display:
                 send_message(display, ReadyMessage())
-                with pytest.raises(DisplayNotConnectedError) as caught:
-                    connector.complete_handshake(client, "test", 1)
-                assert isinstance(caught.value.__cause__, ValueError)
-                assert client.fileno() == -1
-                display.settimeout(1)
-                assert display.recv(1) == b""
+                connector.complete_handshake(client, "test", 1)
+                message = recv_message(display, CLIENT_VOCABULARY, timeout=1)
+                assert isinstance(message, ConnectMessage)
+                assert message.hub_id == HubId("okinos", os.getpid()).wire_token
 
 
 class TestDisplayCompatibility:

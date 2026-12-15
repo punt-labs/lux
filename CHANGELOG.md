@@ -23,6 +23,10 @@
   submenus of one checkout that several Hubs on a machine relay into one, and
   numbers projects on the name before any number. A repository at `/` is the
   checkout `/`, so sessions there share a submenu.
+- A Hub starts on a machine whose name is not ASCII, has a control character,
+  or has a label over 63 characters: it declares the name as punycode, or
+  `localhost` with a warning logged once. A name it could always declare is
+  unchanged.
 - With more than one Hub connected, the Display draws one **Projects** menu
   instead of one per Hub.
 - The six display-reading MCP tools are one tool, `display_info(part=...)`.
