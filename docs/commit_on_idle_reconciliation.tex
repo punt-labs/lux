@@ -80,9 +80,13 @@
 %   probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
 %       -goal "editing=ztrue & edited=zfalse" -p DEFAULT_SETSIZE 2
 %   probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
-%       -goal "fires>1" -p DEFAULT_SETSIZE 2
+%       -goal "live=zfalse & fires>1" -p DEFAULT_SETSIZE 2
 %   probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
 %       -goal "clobbered=ztrue" -p DEFAULT_SETSIZE 2
+%   probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+%       -goal "dropped=ztrue" -p DEFAULT_SETSIZE 2
+%   probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+%       -goal "early=ztrue" -p DEFAULT_SETSIZE 2
 %
 % Formatting follows the fuzz house rules: \quad~ for continuation
 % indent (never \t1..\t9), schema lines under 80 columns, predicates
@@ -100,7 +104,7 @@
 \title{The lux Commit-on-Idle Reconciliation Discipline: a Z Specification}
 \author{Formal model of the honour / defer / commit-echo state machine\\
   shared by every continuous-edit element}
-\date{July 2026}
+\date{December 2026}
 \maketitle
 
 % ============================================================
@@ -145,6 +149,14 @@ authoritative and a Hub-driven value is \emph{deferred}, so that two edits in
 flight before a round trip returns cannot clobber the text under the user's
 fingers.  Exactly one \texttt{ValueChanged} fires when an edit commits --- on
 blur or Enter --- never per keystroke.
+
+The same machine also governs a second commit mode, the \emph{live} mode, chosen
+per field (\texttt{commit = "live"} on the wire).  A live field commits while
+it is still being edited, once the user pauses for a debounce interval, so that
+a search box refilters as the user types.  It stays \emph{editing} across its
+own commits, which is what lets a stale echo of an earlier commit arrive without
+clobbering the text; Section~\ref{sec:live} models it, and the invariants of
+Section~\ref{sec:inv} are checked for both modes.
 
 The subtlety the design must survive is the \emph{echo-latency window}.  The
 Hub and the Display are separate processes, potentially on separate machines.
@@ -231,12 +243,24 @@ A two-valued flag written as a free type rather than the toolkit \texttt{bool},
 so ProB animates it as a small enumerated set.
 
 \begin{zed}
-  MAXFIRE == 2
+  MAXFIRE == 2 \\
+  MAXQ == 2 \\
+  DEBOUNCE == 1
 \end{zed}
 
-The fire counter saturates at \texttt{MAXFIRE}.  One edit session may fire at
+The fire counter saturates at \texttt{MAXFIRE}.  An on-commit session fires at
 most once; a count of two is already a witness to a repeated-fire defect, so
 counting no higher keeps the state space small without hiding a violation.
+
+\texttt{MAXQ} bounds the number of commits whose echoes are in flight at once.
+It is a state-space bound, not a design limit: the \texttt{Commit} operations are
+guarded on it, so the queue stays finite for ProB, and a queue of two already
+exhibits every interleaving of a later edit against an earlier echo.
+
+\texttt{DEBOUNCE} is the number of quiet ticks --- ticks since the last
+keystroke --- a live field waits before it commits.  One tick stands for the
+renderer's debounce interval (about 150 ms); the model needs only that the
+interval is non-zero, so that a commit never follows a keystroke immediately.
 
 \begin{axdef}
   v0 : VALUE
@@ -251,13 +275,13 @@ the echo-latency window is about: after committing it, the Hub still holds
 \section{State}
 % ============================================================
 
-The state is flat: one schema, eleven components.  Its predicate carries only
+The state is flat: one schema, fourteen components.  Its predicate carries only
 \emph{structural} coherence --- that a field can defer or be mid-edit only while
-it is focused, and that the fire counter stays in range.  These hold in every
-design, correct or buggy, so they act as coherence constraints, not as the
-safety properties under test.  The safety properties (Section~\ref{sec:inv}) are
-deliberately \emph{absent} here, so that a violating state remains reachable and
-ProB can find it.
+it is focused, that the fire counter, the debounce counter and the in-flight
+queue stay in range.  These hold in every design, correct or buggy, so they act
+as coherence constraints, not as the safety properties under test.  The safety
+properties (Section~\ref{sec:inv}) are deliberately \emph{absent} here, so that
+a violating state remains reachable and ProB can find it.
 
 \begin{schema}{Field}
   disp : VALUE \\
@@ -265,14 +289,19 @@ ProB can find it.
   focused : ZBOOL \\
   editing : ZBOOL \\
   edited : ZBOOL \\
-  pending : ZBOOL \\
-  committed : VALUE \\
+  q : \seq VALUE \\
   fires : 0 \upto MAXFIRE \\
+  live : ZBOOL \\
+  dirty : ZBOOL \\
+  quiet : 0 \upto DEBOUNCE \\
   lost : ZBOOL \\
-  clobbered : ZBOOL
+  clobbered : ZBOOL \\
+  early : ZBOOL \\
+  dropped : ZBOOL
 \where
   editing = ztrue \implies focused = ztrue \\
-  edited = ztrue \implies focused = ztrue
+  edited = ztrue \implies focused = ztrue \\
+  \# q \leq MAXQ
 \end{schema}
 
 \texttt{disp} is the text ImGui currently renders --- the value a commit would
@@ -284,18 +313,29 @@ keystroke has changed the text since the current focus began; it distinguishes a
 field the user is merely focused on from one being edited, and it is the
 component the honour property is stated over.
 
-\texttt{pending} is the echo-latency flag: set from a commit until the echo
-lands, it marks the window in which the Hub has not yet caught up to the
-committed value.  \texttt{committed} is the value most recently committed --- the
-value the field optimistically displays while \texttt{pending}, and the value
-whose durability is under test.  \texttt{fires} counts commit fires since the
-current focus began, the window in which at most one fire is legitimate.
+\texttt{q} is the queue of commits whose echoes have not yet landed, oldest
+first: the echo-latency window, generalised from one commit to many.  It is
+empty when the Hub has caught up to everything the field committed.  While it is
+non-empty, the last element is the value the field optimistically displays and
+the value whose durability is under test.  The earlier single-commit model
+carried a flag and a value; a queue holds both (non-empty, and its last element)
+and adds the case the live mode needs, a second commit before the first echo.
+\texttt{fires} counts commit fires since the current focus began.
 
-The last two components are pure bookkeeping for the invariant checks, not part
+\texttt{live} is the commit mode, fixed at initialisation: \texttt{zfalse} is the
+on-commit mode (commit on blur or Enter, the default), \texttt{ztrue} is the live
+mode (commit on each debounced edit, for a search box).  \texttt{dirty} records
+that the buffer holds an edit that has not yet been committed; \texttt{quiet}
+counts the ticks since the last keystroke, saturating at \texttt{DEBOUNCE}.
+
+The last three components are pure bookkeeping for the invariant checks, not part
 of the renderer's own state.  \texttt{lost} latches \texttt{ztrue} the moment an
 edit session begins from a stale pre-echo base --- the durability failure.
 \texttt{clobbered} latches \texttt{ztrue} the moment an echo overwrites live
-post-edit text --- the no-clobber failure.
+post-edit text --- the no-clobber failure.  \texttt{early} latches \texttt{ztrue}
+the moment a live commit fires before the debounce interval has elapsed.
+\texttt{dropped} latches \texttt{ztrue} the moment focus is lost while an edit
+is still uncommitted.
 
 % ============================================================
 \section{Initialization}
@@ -309,16 +349,22 @@ post-edit text --- the no-clobber failure.
   focused' = zfalse \\
   editing' = zfalse \\
   edited' = zfalse \\
-  pending' = zfalse \\
-  committed' = v0 \\
+  q' = \langle \rangle \\
   fires' = 0 \\
+  live' \in \{ ztrue, zfalse \} \\
+  dirty' = zfalse \\
+  quiet' = 0 \\
   lost' = zfalse \\
-  clobbered' = zfalse
+  clobbered' = zfalse \\
+  early' = zfalse \\
+  dropped' = zfalse
 \end{schema}
 
-A single initial state: the field unfocused and not editing, display and Hub
-both on \texttt{v0}, no commit outstanding, nothing fired, neither failure
-latched.
+The field starts unfocused and not editing, display and Hub both on \texttt{v0},
+no commit outstanding, nothing fired, no failure latched.  The one nondeterministic
+choice is the commit mode: ProB explores both, so every invariant is checked for
+the on-commit mode and the live mode in one run.  The mode never changes after
+this point.
 
 % ============================================================
 \section{The Focus Session}
@@ -343,21 +389,26 @@ the current one, whose focus begins deferring at once
   fires' = 0 \\
   disp' = disp \\
   hub' = hub \\
-  pending' = pending \\
-  committed' = committed \\
+  q' = q \\
+  live' = live \\
+  dirty' = dirty \\
+  quiet' = 0 \\
   lost' = lost \\
-  clobbered' = clobbered
+  clobbered' = clobbered \\
+  early' = early \\
+  dropped' = dropped
 \end{schema}
 
 A keystroke changes the text.  It is the second half of the corrected design:
 deferring begins here, on the \emph{first} real edit of the session, not on
-focus.  The new text \texttt{e?} models whatever the user typed.  The durability
-latch reads the state at the instant deferring begins --- the transition
+focus.  The new text \texttt{e?} models whatever the user typed.  It marks the
+buffer \texttt{dirty} and restarts the debounce count.  The durability latch
+reads the state at the instant deferring begins --- the transition
 \texttt{editing} \texttt{zfalse} $\to$ \texttt{ztrue} --- and fires if that base
-is stale: a commit is still in flight (\texttt{pending}), yet the base the edit
-builds on is not the committed value.  Under the corrected honour rule this can
-never happen (Section~\ref{sec:inv}); the latch is here so that the fidelity
-variants, which weaken that rule, have somewhere to trip it.
+is stale: a commit is still in flight, yet the base the edit builds on is not the
+last committed value.  Under the corrected honour rule this can never happen
+(Section~\ref{sec:inv}); the latch is here so that the fidelity variants, which
+weaken that rule, have somewhere to trip it.
 
 \begin{schema}{Keystroke}
   \Delta Field \\
@@ -365,62 +416,149 @@ variants, which weaken that rule, have somewhere to trip it.
 \where
   focused = ztrue \\
   lost' = \\
-  \quad~ \IF editing = zfalse \land pending = ztrue \land disp \neq committed \\
+  \quad~ \IF editing = zfalse \land q \neq \langle \rangle
+    \land disp \neq last~q \\
   \quad~ \THEN ztrue \ELSE lost \\
   editing' = ztrue \\
   edited' = ztrue \\
+  dirty' = ztrue \\
+  quiet' = 0 \\
   disp' = e? \\
   focused' = focused \\
   hub' = hub \\
-  pending' = pending \\
-  committed' = committed \\
+  q' = q \\
+  live' = live \\
   fires' = fires \\
-  clobbered' = clobbered
+  clobbered' = clobbered \\
+  early' = early \\
+  dropped' = dropped
 \end{schema}
 
-A commit is the deactivation of a field that was being edited --- blur or Enter
-after a real edit.  It fires exactly once, records the committed value, and
-opens the echo-latency window (\texttt{pending}).  The Hub is \emph{not} updated
-here: the echo is delayed, and arrives only later, in \texttt{HubEcho}.  The
-display keeps the committed value: because \texttt{pending} is now set, the
-following honour frame renders \texttt{committed}, not the stale Hub value.
+A commit is the deactivation of a field that held an uncommitted edit --- blur or
+Enter after a real edit.  In the on-commit mode that is every edit session; in
+the live mode it flushes whatever the debounce has not yet sent, so the last
+keystrokes are never lost.  It fires exactly once, appends the committed value to
+the in-flight queue, and ends the session.  The Hub is \emph{not} updated here:
+the echo is delayed, and arrives only later, in \texttt{HubEcho}.  The display
+keeps the committed value: because the queue is non-empty, the following honour
+frame renders its last element, not the stale Hub value.
 
 \begin{schema}{Commit}
   \Delta Field
 \where
   focused = ztrue \\
   editing = ztrue \\
-  committed' = disp \\
-  pending' = ztrue \\
+  dirty = ztrue \\
+  \# q < MAXQ \\
+  q' = q \cat \langle disp \rangle \\
   fires' = \IF fires < MAXFIRE \THEN fires + 1 \ELSE MAXFIRE \\
   focused' = zfalse \\
   editing' = zfalse \\
   edited' = zfalse \\
+  dirty' = zfalse \\
+  quiet' = 0 \\
   disp' = disp \\
   hub' = hub \\
+  live' = live \\
   lost' = lost \\
-  clobbered' = clobbered
+  clobbered' = clobbered \\
+  early' = early \\
+  dropped' = dropped
 \end{schema}
 
-A field may also lose focus without ever having been edited: the user focused it
-and moved away.  This deactivation fires nothing --- there is no edit to commit
---- and is the reason a fire count is per session rather than global.
+A field may also lose focus with nothing to commit: the user focused it and moved
+away, or --- in the live mode --- the debounce already committed every edit, so
+blur has nothing left to send.  This deactivation fires nothing and is the reason
+a fire count is per session rather than global.  Its guard is that the buffer is
+clean; the \texttt{dropped} latch reads the \texttt{dirty} flag here, so a blur
+that discards an uncommitted edit is detectable.
 
 \begin{schema}{BlurNoEdit}
   \Delta Field
 \where
   focused = ztrue \\
-  editing = zfalse \\
+  dirty = zfalse \\
   focused' = zfalse \\
   edited' = zfalse \\
   editing' = zfalse \\
+  dirty' = zfalse \\
+  quiet' = 0 \\
+  dropped' = \IF dirty = ztrue \THEN ztrue \ELSE dropped \\
   disp' = disp \\
   hub' = hub \\
-  pending' = pending \\
-  committed' = committed \\
+  q' = q \\
+  live' = live \\
   fires' = fires \\
   lost' = lost \\
-  clobbered' = clobbered
+  clobbered' = clobbered \\
+  early' = early
+\end{schema}
+
+% ============================================================
+\section{Live Commit}
+\label{sec:live}
+% ============================================================
+
+The live mode commits while the field is still being edited.  Time passes in
+\texttt{Tick}s; each keystroke restarts the count, so a burst of typing waits
+until the user pauses.
+
+\begin{schema}{Tick}
+  \Delta Field
+\where
+  live = ztrue \\
+  editing = ztrue \\
+  dirty = ztrue \\
+  quiet < DEBOUNCE \\
+  quiet' = quiet + 1 \\
+  disp' = disp \\
+  hub' = hub \\
+  focused' = focused \\
+  editing' = editing \\
+  edited' = edited \\
+  q' = q \\
+  fires' = fires \\
+  live' = live \\
+  dirty' = dirty \\
+  lost' = lost \\
+  clobbered' = clobbered \\
+  early' = early \\
+  dropped' = dropped
+\end{schema}
+
+\texttt{LiveCommit} is the debounced commit.  Its guard is the debounce: the
+interval since the last keystroke has elapsed (\texttt{quiet = DEBOUNCE}).  It
+fires one \texttt{ValueChanged}, appends the buffer to the in-flight queue, and
+clears \texttt{dirty} --- but, unlike \texttt{Commit}, it leaves the field
+focused and \emph{editing}.  The buffer therefore stays authoritative and the
+echo of this commit, arriving while the user types on, is deferred: a stale Hub
+echo cannot overwrite the text under the user's fingers.  The \texttt{early}
+latch reads \texttt{quiet} at the instant of the commit, so a commit that did not
+wait for the debounce is detectable.
+
+\begin{schema}{LiveCommit}
+  \Delta Field
+\where
+  live = ztrue \\
+  focused = ztrue \\
+  editing = ztrue \\
+  dirty = ztrue \\
+  quiet = DEBOUNCE \\
+  \# q < MAXQ \\
+  q' = q \cat \langle disp \rangle \\
+  fires' = \IF fires < MAXFIRE \THEN fires + 1 \ELSE MAXFIRE \\
+  dirty' = zfalse \\
+  early' = \IF quiet < DEBOUNCE \THEN ztrue \ELSE early \\
+  disp' = disp \\
+  hub' = hub \\
+  focused' = focused \\
+  editing' = editing \\
+  edited' = edited \\
+  live' = live \\
+  quiet' = quiet \\
+  lost' = lost \\
+  clobbered' = clobbered \\
+  dropped' = dropped
 \end{schema}
 
 % ============================================================
@@ -428,25 +566,32 @@ and moved away.  This deactivation fires nothing --- there is no edit to commit
 % ============================================================
 
 Two operations move the Hub value.  \texttt{HubEcho} is the delayed echo of a
-commit: the committed value finally arrives at the Hub and the echo-latency
-window closes.  From here on an honour frame renders \texttt{hub}, which now
-equals \texttt{committed}, so the optimistic display and the real Hub value have
-converged.
+commit: a committed value finally arrives at the Hub and leaves the queue.  The
+Hub may coalesce several commits into one replicated update, so the echo may
+carry any queued value and retire it together with every older one
+(\texttt{n?} selects which).  When the last queued commit has echoed, the
+echo-latency window is closed, and an honour frame renders \texttt{hub}, which
+now equals the last committed value.
 
 \begin{schema}{HubEcho}
-  \Delta Field
+  \Delta Field \\
+  n? : \nat_1
 \where
-  pending = ztrue \\
-  hub' = committed \\
-  pending' = zfalse \\
+  n? \leq \# q \\
+  hub' = q~n? \\
+  q' = (n? + 1 \upto \# q) \extract q \\
   disp' = disp \\
   focused' = focused \\
   editing' = editing \\
   edited' = edited \\
-  committed' = committed \\
   fires' = fires \\
+  live' = live \\
+  dirty' = dirty \\
+  quiet' = quiet \\
   lost' = lost \\
-  clobbered' = clobbered
+  clobbered' = clobbered \\
+  early' = early \\
+  dropped' = dropped
 \end{schema}
 
 \texttt{AgentPush} is an agent-driven change to the Hub value while the field is
@@ -461,17 +606,21 @@ entangling with the echo-latency window.
 \where
   focused = zfalse \\
   editing = zfalse \\
-  pending = zfalse \\
+  q = \langle \rangle \\
   hub' = w? \\
   disp' = disp \\
   focused' = focused \\
   editing' = editing \\
   edited' = edited \\
-  pending' = pending \\
-  committed' = committed \\
+  q' = q \\
   fires' = fires \\
+  live' = live \\
+  dirty' = dirty \\
+  quiet' = quiet \\
   lost' = lost \\
-  clobbered' = clobbered
+  clobbered' = clobbered \\
+  early' = early \\
+  dropped' = dropped
 \end{schema}
 
 % ============================================================
@@ -481,11 +630,12 @@ entangling with the echo-latency window.
 
 Each frame in which the field is \emph{not} deferring honours: it drives the
 display to the value the field is currently authoritative for.  That value is
-the committed value while an echo is in flight (\texttt{pending}), and the raw
-Hub value otherwise.  Honouring the committed value during the window is the
-optimistic local echo that closes the durability defect: the display shows what
-the user just committed, so a re-focus that lands in the window --- and any edit
-begun from it --- builds on the committed value, not on a stale pre-echo one.
+the last committed value while an echo is in flight (the queue is non-empty), and
+the raw Hub value otherwise.  Honouring the committed value during the window is
+the optimistic local echo that closes the durability defect: the display shows
+what the user just committed, so a re-focus that lands in the window --- and any
+edit begun from it --- builds on the committed value, not on a stale pre-echo
+one.
 
 There are two honour frames, one idle and one focused, distinguished only by
 \texttt{focused}.  They share the same honour expression.  The focused one is
@@ -498,16 +648,20 @@ Hub.  Deleting it, and making focus defer, is defect~(i).
 \where
   focused = zfalse \\
   editing = zfalse \\
-  disp' = \IF pending = ztrue \THEN committed \ELSE hub \\
+  disp' = \IF q \neq \langle \rangle \THEN last~q \ELSE hub \\
   focused' = focused \\
   editing' = editing \\
   edited' = edited \\
   hub' = hub \\
-  pending' = pending \\
-  committed' = committed \\
+  q' = q \\
   fires' = fires \\
+  live' = live \\
+  dirty' = dirty \\
+  quiet' = quiet \\
   lost' = lost \\
-  clobbered' = clobbered
+  clobbered' = clobbered \\
+  early' = early \\
+  dropped' = dropped
 \end{schema}
 
 \begin{schema}{FocusedHonour}
@@ -515,16 +669,20 @@ Hub.  Deleting it, and making focus defer, is defect~(i).
 \where
   focused = ztrue \\
   editing = zfalse \\
-  disp' = \IF pending = ztrue \THEN committed \ELSE hub \\
+  disp' = \IF q \neq \langle \rangle \THEN last~q \ELSE hub \\
   focused' = focused \\
   editing' = editing \\
   edited' = edited \\
   hub' = hub \\
-  pending' = pending \\
-  committed' = committed \\
+  q' = q \\
   fires' = fires \\
+  live' = live \\
+  dirty' = dirty \\
+  quiet' = quiet \\
   lost' = lost \\
-  clobbered' = clobbered
+  clobbered' = clobbered \\
+  early' = early \\
+  dropped' = dropped
 \end{schema}
 
 A deferring frame --- \texttt{editing} set --- writes nothing to the display from
@@ -532,33 +690,36 @@ the Hub: the buffer is authoritative, so \texttt{disp} changes only by a further
 keystroke.  There is no separate schema for it; it is the absence of an honour
 frame while \texttt{editing} holds.  That absence is the whole of the no-clobber
 guarantee, and its removal --- an echo written to \texttt{disp} regardless of
-\texttt{editing} --- is defect~(iii).
+\texttt{editing} --- is defect~(iii).  In the live mode the guarantee carries
+more weight, because the field stays \texttt{editing} across its own commits:
+every intermediate echo lands on a deferring field.
 
 One of the frames or the session operations is always enabled: an unfocused
 non-deferring field can \texttt{IdleHonour}; a focused non-deferring field can
-\texttt{FocusedHonour}; a deferring field is focused and can \texttt{Keystroke}
-or \texttt{Commit}; and \texttt{HubEcho} is enabled whenever a commit is in
-flight.  A step is therefore always available, which is why the machine cannot
-deadlock (Section~\ref{sec:inv}, invariant~5).
+\texttt{FocusedHonour}; a deferring field is focused and can \texttt{Keystroke};
+a clean one can blur (\texttt{BlurNoEdit}), a dirty one can \texttt{Tick} toward
+its debounce, \texttt{LiveCommit} or \texttt{Commit}; and \texttt{HubEcho} is
+enabled whenever a commit is in flight.  A step is therefore always available,
+which is why the machine cannot deadlock (Section~\ref{sec:inv}, invariant~5).
 
 % ============================================================
 \section{Invariants}
 \label{sec:inv}
 % ============================================================
 
-Five properties must hold across all reachable states.  They are stated here as
-predicates over \texttt{Field}; how each is discharged is given in
-Section~\ref{sec:verify}.  None is placed in the \texttt{Field} schema: a
-predicate placed there would be enforced as a guard on every successor, silently
-disabling any operation that would break it and thereby masking the very defect
-this model exists to catch.
+Seven properties must hold across all reachable states, in the on-commit mode
+and in the live mode alike.  They are stated here as predicates over
+\texttt{Field}; how each is discharged is given in Section~\ref{sec:verify}.
+None is placed in the \texttt{Field} schema: a predicate placed there would be
+enforced as a guard on every successor, silently disabling any operation that
+would break it and thereby masking the very defect this model exists to catch.
 
 \paragraph{Invariant 1 --- commit durability.}
 No edit session begins from a stale pre-echo base, so a committed value is never
 silently overwritten by a re-focus and edit that started before its echo
 arrived.  The bad event --- deferring begun while a commit is in flight and the
-base is not the committed value --- latches \texttt{lost}; the invariant is that
-it never does:
+base is not the last committed value --- latches \texttt{lost}; the invariant is
+that it never does:
 \[
   lost = zfalse.
 \]
@@ -573,9 +734,7 @@ field reflects the latest Hub value rather than a frozen snapshot:
 The display-level reading --- a not-editing field's \texttt{disp} tracks the
 value it is authoritative for --- is a corollary: whenever \texttt{editing} is
 clear an honour frame is enabled and drives \texttt{disp} to that value, so no
-not-editing field is left frozen.  An \texttt{AgentPush} while idle is honoured
-on the next \texttt{IdleHonour}; an echo arriving at a focused-not-edited field
-is honoured on the next \texttt{FocusedHonour}.
+not-editing field is left frozen.
 
 \paragraph{Invariant 3 --- no clobber.}
 An echo never overwrites live post-edit text.  A deferring field's display is
@@ -587,21 +746,45 @@ invariant is that it never does:
 \]
 This is established by construction: \texttt{HubEcho} frames \texttt{disp}
 unchanged, and the only writers of \texttt{disp} are the two honour frames, both
-guarded on \texttt{editing = zfalse}, and \texttt{Keystroke}.
+guarded on \texttt{editing = zfalse}, and \texttt{Keystroke}.  In the live mode
+this is the property that lets a search box keep typing while the Hub refilters:
+the field stays \texttt{editing} across its own commits, so every echo of an
+earlier commit lands on a deferring field.
 
-\paragraph{Invariant 4 --- commit once.}
-A single focus session fires at most once.  With the counter reset on every
+\paragraph{Invariant 4 --- commit once per session (on-commit mode).}
+An on-commit focus session fires at most once.  With the counter reset on every
 focus, and a commit both requiring \texttt{editing} and clearing
 \texttt{focused}:
 \[
-  fires \leq 1.
+  live = zfalse \implies fires \leq 1.
 \]
+A live session fires once per debounced burst of edits, so the bound does not
+apply to it; invariants~6 and~7 govern its commits instead.
 
 \paragraph{Invariant 5 --- deadlock freedom.}
 No reachable state leaves the machine unable to progress.  The honour frames
 partition the not-deferring case by \texttt{focused}; a deferring field can
-always \texttt{Keystroke} or \texttt{Commit}; so a step is enabled in every
-state.
+always \texttt{Keystroke}; a clean one can blur, a dirty one can \texttt{Tick},
+\texttt{LiveCommit} or \texttt{Commit}; and \texttt{HubEcho} drains a full
+queue.  So a step is enabled in every state.
+
+\paragraph{Invariant 6 --- no edit is dropped.}
+Focus is never lost while the buffer holds an uncommitted edit: a live field
+flushes its last keystrokes on blur instead of waiting for a debounce that will
+never fire.  The bad event --- a blur of a dirty buffer --- latches
+\texttt{dropped}; the invariant is that it never does:
+\[
+  dropped = zfalse.
+\]
+
+\paragraph{Invariant 7 --- debounce.}
+A live commit never fires before the debounce interval has elapsed since the last
+keystroke, so typing a word sends one commit, not one per letter.  The bad
+event --- a live commit with \texttt{quiet} below \texttt{DEBOUNCE} --- latches
+\texttt{early}; the invariant is that it never does:
+\[
+  early = zfalse.
+\]
 
 % ============================================================
 \section{Verification}
@@ -613,9 +796,10 @@ Type-checking is a \texttt{fuzz} pass:
   fuzz -t docs/commit_on_idle_reconciliation.tex
 \end{verbatim}
 
-Invariants 1, 2, 3, and 4 are state properties, checked by asking ProB whether
-their negation is \emph{reachable}.  A goal that is not found means the invariant
-holds on every reachable state:
+Invariants 1, 2, 3, 4, 6, and 7 are state properties, checked by asking ProB
+whether their negation is \emph{reachable}.  A goal that is not found means the
+invariant holds on every reachable state.  The initial state chooses the commit
+mode, so each run covers both modes:
 \begin{verbatim}
   # Invariant 1 -- commit durability (must report: goal NOT found)
   probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
@@ -629,9 +813,17 @@ holds on every reachable state:
   probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
     -goal "clobbered=ztrue" -p DEFAULT_SETSIZE 2
 
-  # Invariant 4 -- commit once (must report: goal NOT found)
+  # Invariant 4 -- commit once, on-commit mode (must report: goal NOT found)
   probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
-    -goal "fires>1" -p DEFAULT_SETSIZE 2
+    -goal "live=zfalse & fires>1" -p DEFAULT_SETSIZE 2
+
+  # Invariant 6 -- no edit dropped (must report: goal NOT found)
+  probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+    -goal "dropped=ztrue" -p DEFAULT_SETSIZE 2
+
+  # Invariant 7 -- debounce (must report: goal NOT found)
+  probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+    -goal "early=ztrue" -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
 Invariant 5 is the deadlock check over the full reachable state space:
@@ -640,9 +832,12 @@ Invariant 5 is the deadlock check over the full reachable state space:
   probcli docs/commit_on_idle_reconciliation.tex -model_check -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
-All five return the same verdict at \texttt{DEFAULT\_SETSIZE 3}: the extra value
+All seven return the same verdict at \texttt{DEFAULT\_SETSIZE 3}: the extra value
 widens the interleaving of a second edit against an in-flight echo without
-adding a new reachable violation.
+adding a new reachable violation.  At size 2 the machine has 336 reachable
+states; at size 3, 1212.  Running \texttt{probcli} writes a
+\texttt{.fuzz} file beside the specification; it is a build artefact and is not
+committed.
 
 % ============================================================
 \section{Fidelity: reproducing the defects}
@@ -679,20 +874,20 @@ Trace for the durability failure:
 \begin{enumerate}
   \item \texttt{Init}; \texttt{Focus}; \texttt{Keystroke($v_1$)}:
     \texttt{disp = $v_1$}, \texttt{editing = ztrue}.
-  \item \texttt{Commit}: \texttt{committed = $v_1$}, \texttt{pending = ztrue},
+  \item \texttt{Commit}: \texttt{q = $\langle v_1 \rangle$},
     \texttt{hub = $v_0$} (echo delayed), \texttt{disp = $v_1$},
     \texttt{focused = zfalse}, \texttt{fires = 1}.
   \item \texttt{IdleHonour} in the buggy form: \texttt{disp' = hub = $v_0$} ---
     the display reverts to the stale pre-echo value.
   \item \texttt{Focus} in the buggy form: \texttt{editing} goes \texttt{zfalse}
-    $\to$ \texttt{ztrue} while \texttt{pending = ztrue} and \texttt{disp = $v_0$
+    $\to$ \texttt{ztrue} while \texttt{q} non-empty and \texttt{disp = $v_0$
     $\neq$ $v_1$ = committed} --- deferring begins from a stale base and
     \texttt{lost} latches.  The arriving echo is now deferred for the whole
     session, and the next commit will fire $v_0$, overwriting the committed
     $v_1$.
 \end{enumerate}
 Under the corrected design, \texttt{Focus} leaves \texttt{editing = zfalse}, and
-the honour frames keep \texttt{disp = $v_1$} while \texttt{pending}, so no base
+the honour frames keep \texttt{disp = $v_1$} while \texttt{q} is non-empty, so no base
 is ever stale.  ProB's own shortest witness for \texttt{lost} takes a different
 route to the same stale base: an \texttt{AgentPush} diverges \texttt{hub} from
 \texttt{disp}, and a commit fires with no prior keystroke --- itself possible
@@ -713,7 +908,7 @@ honour frames' \texttt{disp'} become \texttt{hub}; \texttt{Focus} and
 remains \emph{not found}.  Trace:
 \begin{enumerate}
   \item \texttt{Init}; \texttt{Focus}; \texttt{Keystroke($v_1$)};
-    \texttt{Commit}: \texttt{committed = $v_1$}, \texttt{pending = ztrue},
+    \texttt{Commit}: \texttt{q = $\langle v_1 \rangle$},
     \texttt{hub = $v_0$}, \texttt{disp = $v_1$}, \texttt{focused = zfalse}.
   \item \texttt{IdleHonour} in the buggy form: \texttt{disp' = hub = $v_0$} ---
     the field honours the raw pre-echo value and the display goes stale, exactly
@@ -722,7 +917,7 @@ remains \emph{not found}.  Trace:
     zfalse} (correct).
   \item \texttt{Keystroke($v_0$)}: the user types before the echo arrives.
     \texttt{editing} goes \texttt{zfalse} $\to$ \texttt{ztrue} while
-    \texttt{pending = ztrue} and \texttt{disp = $v_0$ $\neq$ $v_1$ = committed}
+    \texttt{q} non-empty and \texttt{disp = $v_0$ $\neq$ $v_1$ = committed}
     --- the base is stale and \texttt{lost} latches.  The committed $v_1$ is
     overwritten by an edit begun from $v_0$.
 \end{enumerate}
@@ -744,18 +939,18 @@ independent of whether the stale honour happened while idle or while focused.
 \paragraph{Defect (iii) --- echo over live text (the original clobber).}
 This is the first defect of the two, the one the commit-on-idle redesign was
 meant to prevent: an echo of an earlier edit arriving while a later edit is live.
-Edit: \texttt{HubEcho} additionally writes \texttt{disp' = committed} and, when
+Edit: \texttt{HubEcho} additionally writes \texttt{disp' = last~q} and, when
 it does so while \texttt{editing} holds, latches \texttt{clobbered} ---
 modelling an echo applied to the buffer without regard to whether the field is
 editing.  Goal found: invariant~3 (\texttt{clobbered=ztrue}).  Trace:
 \begin{enumerate}
   \item \texttt{Init}; \texttt{Focus}; \texttt{Keystroke($v_1$)};
-    \texttt{Commit}: \texttt{committed = $v_1$}, \texttt{pending = ztrue},
+    \texttt{Commit}: \texttt{q = $\langle v_1 \rangle$},
     \texttt{hub = $v_0$}.
   \item \texttt{Focus}; \texttt{Keystroke($v_2$)}: a second edit is now live ---
     \texttt{editing = ztrue}, \texttt{disp = $v_2$} --- while the first commit's
     echo is still in flight.
-  \item \texttt{HubEcho} in the buggy form: \texttt{disp' = committed = $v_1$}
+  \item \texttt{HubEcho} in the buggy form: \texttt{disp' = $v_1$}
     while \texttt{editing = ztrue} --- the echo of the first edit overwrites the
     live second edit and \texttt{clobbered} latches.
 \end{enumerate}
@@ -763,11 +958,41 @@ Under the corrected design, \texttt{HubEcho} frames \texttt{disp} unchanged: a
 deferring field's display is the buffer, moved only by a keystroke, so the echo
 updates \texttt{hub} silently and the live text stands.
 
+\paragraph{Defect (iv) --- no debounce (live mode).}
+Edit: \texttt{LiveCommit} loses its guard \texttt{quiet = DEBOUNCE}, so it may
+fire on the keystroke itself.  Goal found: invariant~7 (\texttt{early=ztrue}).
+Shortest trace, four steps: \texttt{Init} (live); \texttt{Focus};
+\texttt{Keystroke}; \texttt{LiveCommit} with \texttt{quiet = 0}, which latches
+\texttt{early}.  Every letter a user types would then reach the Hub as its own
+commit and its own table refilter.  Under the corrected design the same trace is
+blocked at the last step until a \texttt{Tick} has passed.
+
+\paragraph{Defect (v) --- echo over live text (the live-mode clobber).}
+Edit: as defect~(iii), \texttt{HubEcho} writes the echoed value to \texttt{disp}
+and latches \texttt{clobbered} when the field is \texttt{editing}.  Goal found:
+invariant~3, and in the live mode in six steps: \texttt{Init} (live);
+\texttt{Focus}; \texttt{Keystroke}; \texttt{Tick}; \texttt{LiveCommit};
+\texttt{HubEcho}.  The field is still focused and editing after its own commit,
+so the echo of that commit lands on live text: a search box that refilters on
+every pause would overwrite what the user typed in the meantime.  This is the
+Hub reconciliation guard of the live mode --- a deferring field ignores the Hub
+--- and the model shows the live mode is unsafe without it.
+
+\paragraph{Defect (vi) --- blur discards the dirty buffer.}
+Edit: \texttt{BlurNoEdit} loses its guard \texttt{dirty = zfalse}, so a field can
+lose focus with an edit the debounce has not yet sent.  Goal found: invariant~6
+(\texttt{dropped=ztrue}) in five steps: \texttt{Init}; \texttt{AgentPush};
+\texttt{Focus}; \texttt{Keystroke}; \texttt{BlurNoEdit}.  In the code this is a
+live search that stops listening when the user clicks away within 150 ms of the
+last key.  Under the corrected design blur of a dirty buffer is only enabled as
+\texttt{Commit}, which flushes it.
+
 \paragraph{Summary.}
 Each defect's weakening makes its invariant's negation reachable; with the
-corrected design intact, the four reachability goals (\texttt{lost=ztrue},
-\texttt{editing=ztrue \& edited=zfalse}, \texttt{clobbered=ztrue}, and
-\texttt{fires>1}) all return \emph{not found} and the deadlock check reports
+corrected design intact, the six reachability goals (\texttt{lost=ztrue},
+\texttt{editing=ztrue \& edited=zfalse}, \texttt{clobbered=ztrue},
+\texttt{live=zfalse \& fires>1}, \texttt{dropped=ztrue}, and
+\texttt{early=ztrue}) all return \emph{not found} and the deadlock check reports
 none.  The difference is the evidence that the model detects the defects the
 code must prevent --- and, for defect~(ii), that deferring after the first edit
 is \emph{not} the fix on its own: the load-bearing change is honouring the
@@ -777,73 +1002,39 @@ committed value locally through the echo-latency window.
 \section{From the Model to the Code}
 % ============================================================
 
-The corrected design is two changes to the arbiter and its renderer, matching the
-two corrected halves of the model.
+The corrected design is a few changes to the arbiter and its renderer, matching
+the corrected halves of the model.
 
 The first is \emph{defer after the first edit}, not on focus.  The model's
 \texttt{Focus} leaves \texttt{editing = zfalse}; only \texttt{Keystroke} sets it.
 In the renderer, the buffer is snapshotted and the editing flag set only when
-ImGui reports a genuine edit this frame (its \texttt{changed} return, or
-\texttt{is\_item\_edited}), not merely when \texttt{is\_item\_active} --- which is
-true on mere focus.  The arbiter's \texttt{keep} becomes conditional: it records
-the buffer and sets editing when an edit occurred or the field is already
-editing, and otherwise leaves the field honouring.  This restores invariant~2.
+ImGui reports a genuine edit this frame (its \texttt{changed} return), not merely
+when \texttt{is\_item\_active} --- which is true on mere focus.  This restores
+invariant~2.
 
 The second is \emph{honour the committed value through the echo-latency window}.
-The model's honour frames render \texttt{committed} while \texttt{pending}, not
-the raw Hub value.  In the arbiter, a commit no longer drops the buffer to the
-raw Hub value: it records the committed value and the Hub value observed at
-commit time, and while not editing \texttt{resolve} returns the committed value
-until the Hub value moves off that observed value --- the echo landing, or an
-agent override --- at which point it clears the record and returns the Hub value.
-This is the model's \texttt{pending}/\texttt{committed} pair and its
-\texttt{HubEcho} clearing \texttt{pending}, and it is the change that removes the
-stale base entirely, closing invariant~1 including the type-before-echo route
-that defer-after-first-edit alone leaves open.
+The model's honour frames render the last element of \texttt{q} while it is
+non-empty, not the raw Hub value.  In the arbiter, a commit records the committed
+value and the set of Hub values that are explained by the field's own commits
+(the Hub value at the first commit in the window, and every earlier committed
+value); while not editing, \texttt{resolve} returns the committed value until the
+Hub value equals it (the last echo landed) or leaves the explained set (an agent
+override), and then forgets the record.  This is the model's queue.  An echo that
+carries an earlier commit's value is explained and keeps the display on the last
+committed value, which is the model's \texttt{HubEcho} retiring only the head of
+the queue; a coalesced echo is the model's \texttt{n?} greater than one.
 
-Concretely, in \texttt{ContinuousEditArbiter}
-(\texttt{continuous\_edit\_selection.py}):
-
-\begin{itemize}
-  \item Add two slots beside the editing flag, under the element id with fresh
-    suffixes (a committed-value slot and a commit-time Hub-value slot), and clear
-    them in \texttt{WidgetState.discard\_for} alongside the editing flag so a
-    removed field starts clean.  They survive a re-push, like the editing flag,
-    because a commit may still be in flight across the resend.
-  \item Replace \texttt{keep(text)} with an edit-gated form,
-    \texttt{observe(edited, text)}: when \texttt{edited} or the field is already
-    editing, set the editing flag and record \texttt{text} as the buffer;
-    otherwise do nothing, leaving the field honouring.
-  \item Add \texttt{commit(text, hub\_value)}: record \texttt{text} as the
-    committed value and \texttt{hub\_value} as the commit-time Hub value.  Do not
-    clear the editing flag here; the deactivation path does.
-  \item Change \texttt{resolve(hub\_value)}: while editing, return the buffer
-    (unchanged); otherwise, if a committed value is recorded and
-    \texttt{hub\_value} still equals the recorded commit-time Hub value, return
-    the committed value; otherwise clear the recorded slots and return
-    \texttt{hub\_value}.
-  \item \texttt{release} clears the editing flag and drops the buffer on a
-    non-editing frame, but must \emph{not} clear the committed-value slots ---
-    they are cleared only when \texttt{resolve} observes the Hub value has moved.
-\end{itemize}
-
-In \texttt{InputTextRenderer.render}
-(\texttt{display/renderers/input\_text\_renderer.py}), thread the widget's
-\texttt{changed} return into the arbiter and record the commit:
-
-\begin{itemize}
-  \item Capture the \texttt{changed} flag from \texttt{input\_text\_with\_hint}.
-  \item On \texttt{is\_item\_active}, call \texttt{observe(changed, text)} in
-    place of \texttt{keep(text)}; otherwise call \texttt{release}.
-  \item On \texttt{is\_item\_deactivated\_after\_edit}, both \texttt{fire} the
-    \texttt{ValueChanged} and call \texttt{commit(text, elem.value)} so the
-    committed value is honoured locally until its echo returns.
-\end{itemize}
-
-No other honour- or commit-related behaviour changes.  In particular the
-deferring path is untouched: while a real edit is live the buffer remains
-authoritative and an echo updates only the Hub value, which is invariant~3
-standing as it did.
+The third is the \emph{live commit}.  A text input declares
+\texttt{commit = "live"} on the wire (a \texttt{Literal} with the default
+\texttt{"on\_commit"}); the table composition sets it on its search box.  In the
+renderer, a live input starts a debounce timer on every genuine edit
+(\texttt{Keystroke} restarts \texttt{quiet}).  Once the interval (about 150 ms)
+has elapsed with the buffer dirty, it fires one \texttt{ValueChanged} and records
+the commit (\texttt{LiveCommit}), leaving the field editing.  On deactivation it
+fires only when the buffer is dirty (\texttt{Commit}, the flush) and otherwise
+just releases (\texttt{BlurNoEdit}), so blur after a debounced commit sends no
+duplicate.  The render loop repaints every frame, so the timer needs no redraw
+request.
 
 % ============================================================
 \section{Scope and Known Limitations}
@@ -852,44 +1043,34 @@ standing as it did.
 
 The reconciliation is by \emph{value equality} alone.  A commit carries no echo
 token or version number, so the arbiter recognises an echo only by the Hub value
-returning to the value observed at commit time; and one committed / commit-time
-Hub-value slot pair records only the \emph{latest} commit.  Two limitations
-follow from that single design choice.  Both are transient display artefacts, not
-data loss --- the committed value still reaches the Hub and its own echo still
-lands --- and both require an event to fall \emph{within one echo round-trip}, so
-on localhost, where that window is sub-millisecond, neither is observable in
-practice.
+equalling one of the values the field itself committed.  Two limitations follow.
+Both are transient display artefacts, not data loss, and both require an event to
+fall \emph{within one echo round-trip}.
 
-\paragraph{Two commits within one round-trip.}
-If a field commits twice before the first echo returns, the single slot pair
-holds only the second commit and the first commit's Hub value.  While the first
-echo is in flight the display can transiently revert to the intermediate
-authoritative Hub value --- a flicker between the two committed values --- before
-the second commit's own echo lands and the display settles.  Widening the record
-to a queue or tagging each commit with a version would remove the flicker at the
-cost of the single-slot simplicity; the flicker is preferred while the window is
-sub-millisecond.
+\paragraph{Repeated values.}
+Value equality cannot tell two commits of the same value apart.  If a live field
+commits \texttt{a}, then \texttt{b}, then \texttt{a} again before the first echo
+returns, the first echo equals the last committed value and the window closes
+early; the display then follows the Hub through \texttt{b} to \texttt{a}.  The
+final value is still the user's.  The model's queue distinguishes the commits, so
+it does not exhibit this; the code accepts it in exchange for needing no echo
+token.
 
-\paragraph{Agent drive back to the commit-time value.}
-An agent that drives the Hub value \emph{back to the exact value observed at
-commit time} during the echo-latency window is indistinguishable, under
-value-equality reconciliation, from the pending echo of that commit.  The push is
-therefore masked --- treated as the awaited echo --- and does not re-render until
-the field next moves off that value.  A distinct third value is honoured
-immediately (the agent-override case of \texttt{resolve}); only the coincidence
-of the \emph{same} value collides.
+\paragraph{Agent drive to an explained value.}
+An agent that drives the Hub value to a value the field itself committed during
+the window is indistinguishable from the pending echo of that commit; the push is
+masked until the Hub value next moves.  A value the field never committed is
+honoured at once.
 
 \paragraph{Relation to the verified model.}
-Both limitations live outside this specification's verified scope by
-construction.  \texttt{AgentPush} (Section~``The Hub Value'') is guarded to the
-settled state --- \texttt{focused = zfalse}, \texttt{editing = zfalse},
-\texttt{pending = zfalse} --- so the model never drives the Hub value while a
-commit is in flight, and the single \texttt{committed} component admits only one
-outstanding commit.  The transitions that exhibit the two artefacts --- a second
-commit before an echo, and an agent push \emph{during} \texttt{pending} --- are
-thus not reachable in the model, and the five invariants make no claim about
-them.  They are documented here, rather than modelled, because closing them would
-trade the single-slot / value-equality simplicity for machinery the localhost
-round-trip does not justify.
+\texttt{AgentPush} is guarded to the settled state --- not focused, not editing,
+empty queue --- so the model never drives the Hub value while a commit is in
+flight, and the invariants make no claim about an agent push during the window.
+The bound \texttt{MAXQ} limits the number of commits in flight; it is a
+state-space bound, and a queue of two already contains every interleaving of a
+later edit with an earlier echo.  The earlier single-slot limitation --- two
+commits within one round-trip flickering the display back to an intermediate Hub
+value --- is closed: the queue holds both commits and the display stays on the
+last.
 
 \end{document}
