@@ -59,7 +59,14 @@ class TableValidator:
                     )
                 )
             errors.extend(self._cell_errors(row_index, row))
+        errors.extend(self._style_errors(width))
         return tuple(errors)
+
+    def _style_errors(self, width: int) -> tuple[ValidationError, ...]:
+        """Return the style's errors against this grid's columns and row ids."""
+        elem = self._elem
+        live = frozenset(elem.row_id(row) for row in elem.rows)
+        return tuple(self._error(m) for m in elem.style.errors(width, live))
 
     def _cell_errors(
         self, row_index: int, row: tuple[object, ...]

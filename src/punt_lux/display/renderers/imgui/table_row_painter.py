@@ -18,8 +18,10 @@ from typing import TYPE_CHECKING, Self, final
 
 from imgui_bundle import imgui
 
+from punt_lux.display.renderers.imgui.table_cell_painter import CellPainter
 from punt_lux.display.renderers.imgui.table_row_arbiter import TableSelectionArbiter
 from punt_lux.display.renderers.imgui.table_selection import TableRowSelection
+from punt_lux.wire.model.elements.table_style import TableStyle
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 from punt_lux.wire.model.selection_interaction import RowSelectionChanged
 
@@ -33,6 +35,7 @@ __all__ = ["Pair", "TableRowPainter"]
 
 _SPAN_ALL = int(imgui.SelectableFlags_.span_all_columns.value)
 _DISPLAY = "__display__"
+_PLAIN_STYLE = TableStyle()
 
 type Pair = tuple[str, tuple[object, ...]]
 
@@ -42,11 +45,15 @@ class TableRowPainter:
     """Paint a grid's row bodies and fire ``RowSelectionChanged`` on a user change."""
 
     _widget_state: WidgetState
-    __slots__ = ("_widget_state",)
+    _cells: CellPainter
+    __slots__ = ("_cells", "_widget_state")
 
-    def __new__(cls, widget_state: WidgetState) -> Self:
+    def __new__(
+        cls, widget_state: WidgetState, style: TableStyle = _PLAIN_STYLE
+    ) -> Self:
         self = super().__new__(cls)
         self._widget_state = widget_state
+        self._cells = CellPainter(style)
         return self
 
     @staticmethod
@@ -68,11 +75,13 @@ class TableRowPainter:
     def paint_plain(self, pairs: list[Pair], num_cols: int) -> None:
         """Paint a display-only grid — no selection affordance (mode ``none``)."""
         for index in self._visible_indices(len(pairs)):
-            _row_id, row = pairs[index]
+            row_id, row = pairs[index]
             imgui.table_next_row()
             for col in range(num_cols):
                 imgui.table_next_column()
-                imgui.text(self._cell_text(row, col))
+                text = self._cell_text(row, col)
+                with self._cells.styled(row_id, col, text):
+                    imgui.text(text)
 
     def paint_selectable(
         self, elem: TableElement, pairs: list[Pair], num_cols: int
@@ -156,15 +165,17 @@ class TableRowPainter:
             imgui.table_next_row()
             imgui.table_next_column()
             imgui.set_next_item_selection_user_data(index)
-            if imgui.selectable(
-                f"{self._cell_text(row, 0)}##row_{index}",
-                storage.contains(index),
-                _SPAN_ALL,
-            ):
-                clicked_id = row_id
+            label = self._cell_text(row, 0)
+            with self._cells.styled(row_id, 0, label, selectable=True):
+                if imgui.selectable(
+                    f"{label}##row_{index}", storage.contains(index), _SPAN_ALL
+                ):
+                    clicked_id = row_id
             for col in range(1, num_cols):
                 imgui.table_next_column()
-                imgui.text(self._cell_text(row, col))
+                text = self._cell_text(row, col)
+                with self._cells.styled(row_id, col, text):
+                    imgui.text(text)
         return clicked_id
 
     def _fire_if_changed(

@@ -17,12 +17,14 @@ and re-push.
 
 from __future__ import annotations
 
+import zlib
 from typing import TYPE_CHECKING, cast, final
 
 from imgui_bundle import imgui
 
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
 from punt_lux.display.renderers.imgui.table_column_weights import ColumnWeights
+from punt_lux.display.renderers.imgui.table_height import TableHeight
 from punt_lux.display.renderers.imgui.table_row_painter import Pair, TableRowPainter
 from punt_lux.display.renderers.imgui.table_sort import TableSort
 from punt_lux.wire.model.elements.table import TableElement
@@ -47,20 +49,16 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
         num_cols = len(elem.columns)
         if num_cols == 0:
             return
-        table_id = f"##table_{elem.id}"
-        height = self._reserve_height(
-            elem.scroll_reserve_lines, imgui.get_text_line_height_with_spacing()
-        )
-        outer_size = imgui.ImVec2(0.0, height)
+        outer_size = imgui.ImVec2(0.0, self._outer_height(elem))
         if not imgui.begin_table(
-            table_id, num_cols, self._table_flags(elem.flags), outer_size
+            self._table_id(elem), num_cols, self._table_flags(elem.flags), outer_size
         ):
             return
         try:
             self._setup_columns(elem)
             imgui.table_headers_row()
             pairs = self._ordered_pairs(elem)
-            painter = TableRowPainter(self._factory.widget_state)
+            painter = TableRowPainter(self._factory.widget_state, elem.style)
             if elem.selection_mode == "none":
                 painter.paint_plain(pairs, num_cols)
             else:
@@ -69,6 +67,32 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
             imgui.end_table()
 
     # -- table setup --------------------------------------------------------
+
+    @staticmethod
+    def _table_id(elem: TableElement) -> str:
+        """Return the ImGui table id, which changes when the column widths do.
+
+        ImGui keeps each column's width under the table id and ignores a new
+        initial width once the table has been drawn, so a re-shown table with new
+        ``column_widths`` would keep the old ones. Folding the widths into the id
+        makes new widths a new table; unchanged widths keep the id and so keep
+        the user's own drag-resizes.
+        """
+        if not elem.column_widths:
+            return f"##table_{elem.id}"
+        digest = zlib.crc32(repr(elem.column_widths).encode())
+        return f"##table_{elem.id}_w{digest:08x}"
+
+    def _outer_height(self, elem: TableElement) -> float:
+        """Return the outer height: the requested one, cut to the rows when short."""
+        line = imgui.get_text_line_height_with_spacing()
+        requested = self._reserve_height(elem.scroll_reserve_lines, line)
+        cell_pad = imgui.get_style().cell_padding.y
+        return TableHeight(
+            available=imgui.get_content_region_avail().y,
+            row_height=imgui.get_text_line_height() + 2.0 * cell_pad,
+            slack=2.0 * cell_pad + 2.0,
+        ).outer(requested, len(elem.rows))
 
     @staticmethod
     def _table_flags(flags: TableFlags) -> int:

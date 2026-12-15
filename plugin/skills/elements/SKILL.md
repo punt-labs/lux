@@ -76,6 +76,21 @@ Plot:         {"kind": "plot", "id": "p1", "title": "Trend",
                  "x": [1,2,3], "y": [10,20,15]}]}
 ```
 
+Table fields beyond `columns`, `rows` and `flags` (`/lux:table` shows them in use):
+
+- `column_widths`: one stretch weight per column. Showing the table again with
+  new weights applies them; the same weights keep any widths the user dragged.
+- `column_align`: one of `"left"`, `"right"`, `"center"` per column (default
+  `"left"`). Use `"right"` for numbers.
+- `column_colors`: one text colour per column, `"#RRGGBB"` or `"#RRGGBBAA"`;
+  `""` keeps the theme colour.
+- `cell_styles`: per-cell overrides, each `{"row_id": <key-column value>,
+  "column": <index>, "color": "#RRGGBB", "bg": "#RRGGBB"}` with `color`, `bg`,
+  or both. A cell's style wins over its column's. Every `row_id` must name a row
+  and every `column` a column, or the table is rejected.
+- A table with few rows is sized to its rows; a long one fills the frame and
+  scrolls. `scroll_reserve_lines` leaves that many text lines free below it.
+
 Plot series types are `"line"` (trends), `"bar"` (comparisons) and `"scatter"`
 (correlations). Several series on one plot compare values.
 

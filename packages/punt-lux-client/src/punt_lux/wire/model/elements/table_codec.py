@@ -23,6 +23,7 @@ from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTOR
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
 from punt_lux.wire.model.elements.selection_wire import SelectionWire
 from punt_lux.wire.model.elements.table_flags import TableFlags
+from punt_lux.wire.model.elements.table_style import TableStyle
 from punt_lux.wire.model.elements.table_wire import TableWire
 from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
 from punt_lux.wire.model.selection_interaction import RowSelectionChanged
@@ -135,6 +136,7 @@ class JsonTableDecoder:
             rows=TableWire.rows_from_wire(raw.get("rows", [])),
             flags=self._decode_flags(ctx, raw),
             column_widths=self._decode_column_widths(raw),
+            style=TableStyle.from_wire(raw),
             key_column=self._resolve_key_column(raw.get("key_column", 0), columns),
             selection_mode=self._decode_mode(raw),
             selected_row_ids=frozenset(self._decode_selected_ids(ctx, raw)),
@@ -278,6 +280,7 @@ class JsonTableEncoder:
         }
         if elem.column_widths:
             payload["column_widths"] = list(elem.column_widths)
+        elem.style.emit_fields(payload)
         SelectionWire.emit_fields(
             payload,
             mode=elem.selection_mode,

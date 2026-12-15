@@ -1,0 +1,288 @@
+"""The table adapter against real ImGui: alignment, colour, widths, short-table height.
+
+Nothing here stubs ImGui. A headless context steps real frames; what is read back
+is what ImGui itself reports — item rectangles, the pushed text colour, the
+cell width a column was given, and whether the table's scroll region has
+anything to scroll.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, cast
+from unittest.mock import MagicMock
+
+import pytest
+from imgui_bundle import imgui
+
+from punt_lux.display.renderers.imgui.table import ImGuiTableRenderer
+from punt_lux.display.renderers.imgui.table_cell_painter import CellPainter
+from punt_lux.display.renderers.imgui.table_row_painter import TableRowPainter
+from punt_lux.display.replica.widget_state import WidgetState
+from punt_lux.wire.model.elements.table import TableElement
+from punt_lux.wire.model.elements.table_style import Align, CellStyle, TableStyle
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
+
+_RED = (1.0, 0.0, 0.0, 1.0)
+
+
+def _in_table(body: Callable[[], None]) -> None:
+    """Run ``body`` in the first cell of a two-column table."""
+    if imgui.begin_table("t", 2):
+        imgui.table_setup_column("a")
+        imgui.table_setup_column("b")
+        imgui.table_next_row()
+        imgui.table_next_column()
+        body()
+        imgui.end_table()
+
+
+def _text_left_edge(
+    frame: Callable[[Callable[[], None]], None], align: Align, text: str
+) -> float:
+    """Paint ``text`` in column 0 aligned ``align``; return the left x of its item."""
+    painter = CellPainter(TableStyle(column_align=(align,)))
+    edge: list[float] = []
+
+    def body() -> None:
+        with painter.styled("r", 0, text):
+            imgui.text(text)
+        edge.append(imgui.get_item_rect_min().x)
+
+    frame(lambda: _in_table(body))
+    return edge[0]
+
+
+def _renderer(elem: TableElement) -> ImGuiTableRenderer:
+    factory = MagicMock()
+    factory.widget_state = WidgetState()
+    return ImGuiTableRenderer(elem, cast("ImGuiRendererFactory", factory))
+
+
+class TestAlignment:
+    def test_right_align_moves_the_text_toward_the_column_edge(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        left = _text_left_edge(frame, "left", "42")
+        center = _text_left_edge(frame, "center", "42")
+        right = _text_left_edge(frame, "right", "42")
+        assert right > center > left
+
+    def test_right_aligned_text_ends_at_the_column_content_edge(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        painter = CellPainter(TableStyle(column_align=("right",)))
+        measured: dict[str, float] = {}
+
+        def body() -> None:
+            right_edge = imgui.get_cursor_screen_pos().x + (
+                imgui.get_content_region_avail().x
+            )
+            with painter.styled("r", 0, "42"):
+                imgui.text("42")
+            measured["gap"] = right_edge - imgui.get_item_rect_max().x
+
+        frame(lambda: _in_table(body))
+        assert abs(measured["gap"]) < 1.0
+
+    def test_text_wider_than_the_column_does_not_move_left_of_it(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        wide = "x" * 400
+        left = _text_left_edge(frame, "left", wide)
+        assert _text_left_edge(frame, "right", wide) == left
+
+
+class TestColor:
+    def _pushed_text_color(
+        self, frame: Callable[[Callable[[], None]], None], style: TableStyle
+    ) -> tuple[float, ...]:
+        painter = CellPainter(style)
+        seen: list[tuple[float, ...]] = []
+
+        def body() -> None:
+            with painter.styled("r", 0, "x"):
+                c = imgui.get_style_color_vec4(imgui.Col_.text)
+                seen.append((c.x, c.y, c.z, c.w))
+
+        frame(lambda: _in_table(body))
+        return seen[0]
+
+    def test_a_cell_colour_is_the_text_colour_inside_the_cell(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        style = TableStyle(cell_styles=(CellStyle("r", 0, color="#FF0000"),))
+        assert self._pushed_text_color(frame, style) == _RED
+
+    def test_a_column_colour_is_the_text_colour_inside_the_column(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        style = TableStyle(column_colors=("#FF0000",))
+        assert self._pushed_text_color(frame, style) == _RED
+
+    def test_a_cell_colour_wins_over_its_column(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        style = TableStyle(
+            column_colors=("#00FF00",),
+            cell_styles=(CellStyle("r", 0, color="#FF0000"),),
+        )
+        assert self._pushed_text_color(frame, style) == _RED
+
+    def test_the_colour_is_popped_after_the_cell(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        painter = CellPainter(TableStyle(column_colors=("#FF0000",)))
+        after: list[tuple[float, ...]] = []
+        default: list[tuple[float, ...]] = []
+
+        def body() -> None:
+            c0 = imgui.get_style_color_vec4(imgui.Col_.text)
+            default.append((c0.x, c0.y, c0.z, c0.w))
+            with painter.styled("r", 0, "x"):
+                pass
+            c1 = imgui.get_style_color_vec4(imgui.Col_.text)
+            after.append((c1.x, c1.y, c1.z, c1.w))
+
+        frame(lambda: _in_table(body))
+        assert after == default
+
+    def test_a_cell_background_sets_the_cell_background(
+        self,
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        calls: list[tuple[object, int]] = []
+        real = imgui.table_set_bg_color
+
+        def spy(target: imgui.TableBgTarget_, color: int) -> None:
+            calls.append((target, color))
+            real(target, color)
+
+        monkeypatch.setattr(imgui, "table_set_bg_color", spy)
+        painter = CellPainter(
+            TableStyle(cell_styles=(CellStyle("r", 0, bg="#FF0000"),))
+        )
+
+        def body() -> None:
+            with painter.styled("r", 0, "x"):
+                imgui.text("x")
+
+        frame(lambda: _in_table(body))
+        expected = imgui.get_color_u32(imgui.ImVec4(*_RED))
+        assert calls == [(imgui.TableBgTarget_.cell_bg, expected)]
+
+
+class TestWidths:
+    @staticmethod
+    def _cell_widths(
+        frame: Callable[[Callable[[], None]], None],
+        widths: tuple[float, ...],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> tuple[float, float]:
+        """Show the table for two frames; return each column's content width."""
+        seen: list[tuple[float, float]] = []
+
+        def paint_plain(self: TableRowPainter, pairs: object, num_cols: int) -> None:
+            imgui.table_next_row()
+            imgui.table_next_column()
+            first = imgui.get_content_region_avail().x
+            imgui.table_next_column()
+            seen.append((first, imgui.get_content_region_avail().x))
+
+        monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
+        elem = TableElement(
+            id="t",
+            columns=("A", "B"),
+            rows=(("x", "y"),),
+            column_widths=widths,
+        )
+        for _ in range(2):
+            frame(_renderer(elem)._paint_widget)
+        return seen[-1]
+
+    def test_new_widths_apply_when_the_table_is_shown_again(
+        self,
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        first = self._cell_widths(frame, (1.0, 1.0), monkeypatch)
+        second = self._cell_widths(frame, (1.0, 3.0), monkeypatch)
+        assert first[1] / first[0] == pytest.approx(1.0, rel=0.1)
+        assert second[1] / second[0] == pytest.approx(3.0, rel=0.2)
+
+    def test_unchanged_widths_keep_one_table_id(self) -> None:
+        a = TableElement(id="t", columns=("A",), column_widths=(1.0,))
+        b = TableElement(id="t", columns=("A",), column_widths=(1.0,))
+        assert ImGuiTableRenderer._table_id(a) == ImGuiTableRenderer._table_id(b)
+
+    def test_changed_widths_change_the_table_id(self) -> None:
+        a = TableElement(id="t", columns=("A",), column_widths=(1.0,))
+        b = TableElement(id="t", columns=("A",), column_widths=(2.0,))
+        assert ImGuiTableRenderer._table_id(a) != ImGuiTableRenderer._table_id(b)
+
+    def test_without_widths_the_id_is_the_element_id(self) -> None:
+        elem = TableElement(id="t", columns=("A",))
+        assert ImGuiTableRenderer._table_id(elem) == "##table_t"
+
+
+class TestShortTable:
+    @staticmethod
+    def _scroll_and_height(
+        frame: Callable[[Callable[[], None]], None], row_count: int, reserve: int = 0
+    ) -> tuple[float, float]:
+        """Return ``(scroll_max_y, outer_height)`` for a ``row_count``-row table."""
+        elem = TableElement(
+            id="t",
+            columns=("A",),
+            rows=tuple((str(i),) for i in range(row_count)),
+            scroll_reserve_lines=reserve,
+        )
+        out: list[tuple[float, float]] = []
+
+        def body() -> None:
+            renderer = _renderer(elem)
+            height = renderer._outer_height(elem)
+            if imgui.begin_table(
+                "##x", 1, imgui.TableFlags_.scroll_y.value, imgui.ImVec2(0.0, height)
+            ):
+                imgui.table_setup_column("A")
+                imgui.table_setup_scroll_freeze(0, 1)
+                imgui.table_headers_row()
+                TableRowPainter(WidgetState()).paint_plain(
+                    [(str(i), (str(i),)) for i in range(row_count)], 1
+                )
+                out.append((imgui.get_scroll_max_y(), height))
+                imgui.end_table()
+
+        frame(body)
+        frame(body)
+        return out[-1]
+
+    def test_a_short_table_is_no_taller_than_its_rows(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        _, height = self._scroll_and_height(frame, 3)
+        assert 0.0 < height < 150.0
+
+    def test_a_short_table_has_nothing_to_scroll(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        scroll, _ = self._scroll_and_height(frame, 3)
+        assert scroll == 0.0
+
+    def test_a_short_table_with_a_reserve_is_still_sized_to_its_rows(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        _, height = self._scroll_and_height(frame, 3, reserve=2)
+        assert 0.0 < height < 150.0
+
+    def test_a_long_table_keeps_the_requested_height(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        scroll, height = self._scroll_and_height(frame, 500)
+        assert height == 0.0
+        assert scroll > 0.0
