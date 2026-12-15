@@ -262,6 +262,54 @@ def _errors(plot: PlotElement) -> list[str]:
     return [e.message for e in plot.validate()]
 
 
+_PLAIN_AXIS = PlotAxis()
+
+
+class TestFiniteExtent:
+    """A plot whose limits overflow is refused before it can reach the paint."""
+
+    @staticmethod
+    def _line(
+        *,
+        y: tuple[float, ...],
+        x_axis: PlotAxis = _PLAIN_AXIS,
+        y_axis: PlotAxis = _PLAIN_AXIS,
+    ) -> PlotElement:
+        return PlotElement(
+            id="p",
+            series=(PlotSeries("s", "line", (0.0, 1.0), y),),
+            x_axis=x_axis,
+            y_axis=y_axis,
+        )
+
+    def test_a_coordinate_span_that_overflows_is_refused(self) -> None:
+        plot = self._line(y=(-1e308, 1e308), y_axis=PlotAxis(integer_ticks=True))
+        assert _errors(plot) == ["y values span a range too wide to plot"]
+
+    def test_padding_that_overflows_the_limits_is_refused(self) -> None:
+        plot = self._line(y=(0.0, 1e300), y_axis=PlotAxis(padding=1e300))
+        assert _errors(plot) == ["y_axis.padding is too large for the y range"]
+
+    def test_x_padding_overflow_names_the_x_axis(self) -> None:
+        plot = self._line(y=(0.0, 1.0), x_axis=PlotAxis(padding=1e308))
+        assert _errors(plot) == ["x_axis.padding is too large for the x range"]
+
+    def test_a_patch_that_overflows_is_refused_and_rolled_back(self) -> None:
+        plot = self._line(y=(0.0, 1e300))
+        with pytest.raises(ValueError, match=r"y_axis\.padding is too large"):
+            plot.apply_patch({"y_axis": {"padding": 1e300}})
+        assert plot.view.y_axis.padding == PlotAxis().padding
+
+    def test_a_series_patch_that_overflows_is_refused(self) -> None:
+        plot = self._line(y=(0.0, 1.0))
+        series = [{"label": "s", "type": "line", "x": [0, 1], "y": [-1e308, 1e308]}]
+        with pytest.raises(ValueError, match="y values span a range too wide"):
+            plot.apply_patch({"series": series})
+
+    def test_ordinary_large_values_are_valid(self) -> None:
+        assert _errors(self._line(y=(0.0, 1e200))) == []
+
+
 class TestAxisAgainstSeries:
     def _bars(
         self, x: tuple[float, ...], y: tuple[float, ...], cats: tuple[str, ...]

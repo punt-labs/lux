@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Final, Literal, final, get_args
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
 from punt_lux.wire.model.elements.patch_field import PatchField
 from punt_lux.wire.model.elements.plot_axis import PlotAxis
+from punt_lux.wire.model.elements.plot_extent_rules import ViewRules
 from punt_lux.wire.model.elements.plot_view_rules import SeriesRules
 
 if TYPE_CHECKING:
@@ -17,6 +18,7 @@ if TYPE_CHECKING:
 __all__ = ["PlotView"]
 
 _SERIES_RULES = SeriesRules()
+_VIEW_RULES = ViewRules()
 
 type InteractionMode = Literal["interactive", "static"]
 _MODES: Final[tuple[InteractionMode, ...]] = get_args(InteractionMode.__value__)
@@ -45,8 +47,8 @@ class PlotView:
         return self.interaction == "static"
 
     def problems(self, series: tuple[PlotSeries, ...]) -> tuple[str, ...]:
-        """Return one message per ragged series or way a series contradicts the axes."""
-        return _SERIES_RULES.problems(self, series)
+        """Return one message per ragged series or way the data contradicts the axes."""
+        return _SERIES_RULES.problems(self, series) + _VIEW_RULES.faults(self, series)
 
     def with_x_axis(self, raw: object) -> PlotView:
         """Return a view whose x axis takes the keys of ``raw`` (a patch value)."""
