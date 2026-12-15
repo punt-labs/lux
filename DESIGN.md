@@ -9712,7 +9712,6 @@ real headless ImGui through the production render loop.
 - **DES-109** — RELIED ON. The frame generation still governs `frame_end`.
 - **DES-111** — EXTENDED. The modal and dialog JSON carry the show generation.
 
-
 ## DES-116: A Project's Number Is Held While It Is Listed; the Machine Leads a Title While Two Machines Are Listed
 
 **Status:** Accepted. Amends DES-103 decision 2. Drops the promotion in DES-064.
