@@ -21,6 +21,13 @@
 
 ### Changed
 
+- The **Projects** menu lists only repositories. A program with no repository,
+  such as vox's daemon, is listed under a new **Services** menu
+  (`["Services", "voxd"]` in `menu_ls`), and the terminal service's **New
+  terminal** is the one item of a new **Terminals** menu. The bar reads
+  Lux, Projects, Terminals, Services, Windows, Help; a menu with no entries is
+  not shown. Frame titles are unchanged (`voxd :: Music`). This amends DES-103
+  decision 2 (DES-117).
 - The Projects menu is composed once, when a Hub's menu arrives or a Hub leaves,
   and the menu bar and `list_menus` read that same tree. A project's title no
   longer changes while it is listed: a Hub or machine joining or leaving never

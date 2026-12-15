@@ -21,10 +21,12 @@ The agent can check what it drew, by reading back what Lux is showing or
 taking a screenshot, and fix it. Ask for changes the same way: "make the
 failing rows red", "add a column for the author".
 
-**Use the menu.** The **Projects** menu in the Lux window lists each Claude Code
-session and each program that added entries there, such as **Beads** for a
-session's issue board, **Vox** and **Music** from vox, **Z-Spec Tutorial** from
-z-spec, and **New terminal**. Clicking an entry opens its frame.
+**Use the menu.** The **Projects** menu in the Lux window lists each repository
+with Claude Code sessions, and the entries they and their programs added, such
+as **Beads** for a session's issue board and **Z-Spec Tutorial** from z-spec.
+Programs that run on the machine rather than in a repository are under
+**Services**, such as **Music** from vox, and **New terminal** is under
+**Terminals**. Clicking an entry opens its frame.
 
 ## How Lux Fits Together
 
@@ -78,8 +80,11 @@ Code session working in the same checkout on the same machine shares that
 submenu, and entries that read the same are numbered (**Beads**, **Beads (2)**).
 Two checkouts that share a directory name, such as `~/work/lux` and
 `~/forks/lux`, are separate submenus numbered `lux` and `lux (2)`. A program
-with no repository, such as vox's daemon, keeps a submenu named for itself.
-Which session a window belongs to stays in the window's title and its **i**
+with no repository is not a project. A machine-wide program such as vox's
+daemon is listed under the **Services** menu, in a submenu named for itself, and
+the terminal service under **Terminals**. A menu with nothing in it is not
+shown, so the bar reads Lux, Projects, Terminals, Services, Windows, Help only as
+far as each has entries. Which session a window belongs to stays in the window's title and its **i**
 popup.
 
 A session's MCP connection answers only when the agent calls a tool; it cannot
@@ -195,7 +200,7 @@ which earlier versions added.
 ## Terminals
 
 Run `lux terminal install` once on each machine whose shells you want in Lux.
-It starts the terminal service, which adds **New terminal** to the Projects
+It starts the terminal service, which adds **New terminal** to the Terminals
 menu. Each click opens one more shell in its own frame, titled `Terminal N`
 with the lowest number no running terminal holds. A frame closes when its
 shell exits.

@@ -10,7 +10,7 @@ an id-less entry that isn't that separator is malformed.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, Self, cast, final
 
 from punt_lux.display.menus.hidden_id import MenuHiddenId
 from punt_lux.display.menus.menu_click import ClickTarget
@@ -47,6 +47,7 @@ SEPARATOR_LABEL = "---"
 
 # The key that makes an entry a nested menu rather than a line.
 _ITEMS = "items"
+_LABEL = "label"
 
 
 @final
@@ -128,6 +129,17 @@ class WireAction:
             return self
         return type(self)(
             f"{self._label} ({ordinal})",
+            self._item_id,
+            shortcut=self._shortcut,
+            enabled=self._enabled,
+            frame_id=self._frame_id,
+            hub=self._hub,
+        )
+
+    def led_by(self, machine: str) -> Self:
+        """Return this line reading ``machine :: label``, so two machines differ."""
+        return type(self)(
+            f"{machine} :: {self._label}",
             self._item_id,
             shortcut=self._shortcut,
             enabled=self._enabled,
@@ -255,8 +267,10 @@ class WireMenu:
         top-level menu it sits in, its valid siblings included. *origin* names
         where the menus arrived and *hub* who sent them, so the logged rejection
         locates the menu as well as the field. *bar* is what the menu is called
-        on screen and *kind* what its entries are; when payloads arrived and none
-        was accepted, the log says that Hub's *kind* have left the bar.
+        on screen and *kind* what its entries are; a dropped menu that names
+        itself is logged by that name, so a bad Services menu is not reported as
+        a Projects one. When payloads arrived and none was accepted, the log says
+        that Hub's *kind* have left the bar.
         """
         menus: list[Self] = []
         for index, payload in enumerate(payloads):
@@ -264,9 +278,19 @@ class WireMenu:
             try:
                 menus.append(cls.of_payload(payload, field=field))
             except ValueError as exc:
-                cls._report_dropped(hub, bar, origin, exc)
+                cls._report_dropped(hub, cls._called(payload, bar), origin, exc)
         cls._report_none_accepted(hub, bar, kind, payloads, menus)
         return tuple(menus)
+
+    @staticmethod
+    def _called(payload: object, bar: str) -> str:
+        """Return *bar* followed by the menu's own label, when it declares one."""
+        label = (
+            cast("dict[str, object]", payload).get(_LABEL)
+            if isinstance(payload, dict)
+            else None
+        )
+        return f"{bar} {label[:64]!r}" if isinstance(label, str) else bar
 
     @staticmethod
     def _report_dropped(hub: HubId, bar: str, origin: str, exc: ValueError) -> None:
@@ -409,6 +433,15 @@ class WireMenu:
             self._host,
             self._project,
             hub,
+        )
+
+    def with_lines_led_by(self, machine: str) -> Self:
+        """Return this menu with each direct command led by *machine*."""
+        return self.joined_with(
+            [
+                entry.led_by(machine) if isinstance(entry, WireAction) else entry
+                for entry in self._entries
+            ]
         )
 
     def titled(self, title: Callable[[WireMenu], str]) -> Self:
