@@ -23,6 +23,7 @@ from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInv
 from punt_lux.wire.model.scene_presentation import ScenePresentation
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.update import AddElement
+from punt_lux.wire.operations.recv_wait import RecvWait
 
 if TYPE_CHECKING:
     import pytest
@@ -458,7 +459,7 @@ def test_agent_menu_set_click_round_trips_from_set_to_recv() -> None:
             )
         )
 
-        received = OPERATIONS.receive(scope=scope)
+        received = OPERATIONS.receive(scope=scope, wait=RecvWait())
         assert received.event is not None
         assert received.event.topic == "lux.menu"
         assert received.event.payload == {"menu": "Tools", "item": "run_btn"}

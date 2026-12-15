@@ -9,6 +9,7 @@ from punt_lux.wire.model.ids import Topic
 from punt_lux.wire.operations import OpError
 from punt_lux.wire.operations.pubsub import BusEvent, Received
 from punt_lux.wire.operations.pubsub_acks import Published, Subscribed, Unsubscribed
+from punt_lux.wire.operations.recv_wait import RecvWait
 
 if TYPE_CHECKING:
     from punt_lux.hub.client_lifecycle import ClientLifecycle
@@ -73,10 +74,16 @@ class PubSubOperations:
         sent = self._hub.publish(scope.connection_id, Topic(topic), request.payload)
         return Published(delivered=sent)
 
-    def receive(self, *, scope: Scope) -> Received:
-        """Take the next business event for the caller's session, or none."""
+    def receive(self, *, scope: Scope, wait: RecvWait) -> Received:
+        """Take the next business event for the caller's session, or none.
+
+        Waits up to ``wait`` on the session inbox's condition, which
+        releases its lock while parked: a producer is never stalled, and an event
+        put between the emptiness check and the park wakes the waiter instead of
+        being missed. Zero takes what is queued now.
+        """
         self._contact(scope)
-        message = self._ports.next_event(scope.connection_id, 0.0)
+        message = self._ports.next_event(scope.connection_id, wait.seconds)
         if message is None:
             return Received(event=None)
         event = BusEvent(topic=message.topic, payload=dict(message.payload))

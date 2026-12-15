@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, cast, final
 
@@ -31,7 +33,9 @@ from punt_lux.wire.model.messages.observer import ObserverMessage
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.update import AddElement
 from punt_lux.wire.operations import OpError, PublishRequest
+from punt_lux.wire.operations.pubsub import Received
 from punt_lux.wire.operations.pubsub_acks import Published, Subscribed, Unsubscribed
+from punt_lux.wire.operations.recv_wait import RecvWait
 
 if TYPE_CHECKING:
     from punt_lux.operations.display_port import DisplayPort
@@ -88,12 +92,12 @@ def test_subscribe_publish_receive_roundtrip(scope: Scope) -> None:
     assert isinstance(published, Published)
     assert published.delivered == 1
 
-    received = ops.receive(scope=scope)
+    received = ops.receive(scope=scope, wait=RecvWait())
     assert received.event is not None
     assert received.event.topic == "work.saved"
     assert received.event.payload == {"id": "b1"}
 
-    assert ops.receive(scope=scope).event is None
+    assert ops.receive(scope=scope, wait=RecvWait()).event is None
 
 
 def test_publish_with_no_subscribers_delivers_zero(scope: Scope) -> None:
@@ -117,7 +121,7 @@ def test_receive_drains_without_blocking(scope: Scope) -> None:
         return
 
     ops = PubSubOperations(hub, hub_lifecycle, _ports(next_event_fn=_record))
-    result = ops.receive(scope=scope)
+    result = ops.receive(scope=scope, wait=RecvWait())
     assert result.event is None
     assert seen == [0.0]
 
@@ -208,7 +212,7 @@ def test_publish_to_reserved_topic_is_refused_and_delivers_nothing(
     assert isinstance(result, OpError)
     assert result.code == "invalid_request"
     # Nothing was fanned out onto the inbox — the spoof never reached recv().
-    assert _ops().receive(scope=scope).event is None
+    assert _ops().receive(scope=scope, wait=RecvWait()).event is None
 
 
 def test_unsubscribe_from_reserved_topic_is_refused(scope: Scope) -> None:
@@ -228,7 +232,7 @@ def test_genuine_hub_menu_click_still_lands_on_recv(scope: Scope) -> None:
     )
     assert delivered is True
 
-    received = _ops().receive(scope=scope)
+    received = _ops().receive(scope=scope, wait=RecvWait())
     assert received.event is not None
     assert received.event.topic == MENU_TOPIC
     assert received.event.payload == {"menu": "File", "item": "save"}
@@ -266,8 +270,59 @@ def test_a_later_contact_from_a_second_host_is_listed_after_the_first(
         "work.saved", scope=Scope.observed(scope.connection_id, ClientHost("10.0.0.5"))
     )
 
-    ops.receive(scope=Scope.observed(scope.connection_id, ClientHost("127.0.0.1")))
+    ops.receive(
+        scope=Scope.observed(scope.connection_id, ClientHost("127.0.0.1")),
+        wait=RecvWait(),
+    )
 
     session = hub_clients.session_of(scope.connection_id)
     assert session is not None
     assert session.client_hosts.names == ("10.0.0.5", "127.0.0.1")
+
+
+def test_receive_waits_for_an_event_published_during_the_wait(scope: Scope) -> None:
+    """One bounded wait returns the event that arrives after the wait began."""
+    ops = _ops()
+    ops.subscribe("form.submit", scope=scope)
+    # The publisher runs only once the receiver is parked in the wait, so the
+    # event arrives strictly between "inbox checked empty" and "wait ended".
+    waiting = threading.Event()
+    real_next_event = next_event
+
+    def _signalling(
+        connection_id: ConnectionId, timeout: float
+    ) -> ObserverMessage | None:
+        waiting.set()
+        return real_next_event(connection_id, timeout)
+
+    waiter = PubSubOperations(hub, hub_lifecycle, _ports(next_event_fn=_signalling))
+    results: list[Received] = []
+    thread = threading.Thread(
+        target=lambda: results.append(waiter.receive(scope=scope, wait=RecvWait(5.0)))
+    )
+    thread.start()
+    assert waiting.wait(timeout=5.0)
+    ops.publish("form.submit", PublishRequest(payload={"ok": True}), scope=scope)
+    thread.join(timeout=5.0)
+
+    assert not thread.is_alive()
+    assert results[0].event is not None
+    assert results[0].event.payload == {"ok": True}
+
+
+def test_receive_times_out_cleanly_when_nothing_arrives(scope: Scope) -> None:
+    started = time.monotonic()
+    received = _ops().receive(scope=scope, wait=RecvWait(0.1))
+    assert received.event is None
+    assert time.monotonic() - started >= 0.09
+
+
+def test_receive_passes_the_wait_budget_to_the_inbox(scope: Scope) -> None:
+    seen: list[float] = []
+
+    def _record(_connection_id: ConnectionId, timeout: float) -> None:
+        seen.append(timeout)
+
+    ops = PubSubOperations(hub, hub_lifecycle, _ports(next_event_fn=_record))
+    ops.receive(scope=scope, wait=RecvWait(2.5))
+    assert seen == [2.5]

@@ -2,8 +2,9 @@
 
 Text shape matches the shipped ``recv`` MCP tool byte-for-byte:
 ``"event:<topic>:<json-payload>"`` for a delivered event, ``"none"`` for an
-empty inbox. Never blocks (see project memory
-``blocking-ux-not-blocking-impl``) -- the caller polls on its own schedule.
+empty inbox or an elapsed wait. A zero ``RecvWait`` never waits and the
+caller polls on its own schedule; a longer one parks on the inbox for at most
+that long and returns the moment an event arrives.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from punt_lux.commands._result import CommandResult
 if TYPE_CHECKING:
     from punt_lux.wire.operations import Scope
     from punt_lux.wire.operations.pubsub import Received
+    from punt_lux.wire.operations.recv_wait import RecvWait
     from punt_lux.wire.ops import Ctx, TopicOps
 
 
@@ -29,17 +31,21 @@ class TopicRecvCommand:
     def __new__(cls) -> Self:
         return super().__new__(cls)
 
-    async def execute(self, ctx: Ctx[TopicOps], *, scope: Scope) -> Received:
-        """Return the next event for ``scope`` (``event=None`` when the inbox is empty).
+    async def execute(
+        self, ctx: Ctx[TopicOps], *, scope: Scope, wait: RecvWait
+    ) -> Received:
+        """Return the next event for ``scope`` (``event=None`` when none arrives).
 
-        Threaded because ``ctx.ops.receive`` runs synchronously against the
-        inbox lock; the underlying `next_event` call is blocking I/O.
+        Threaded because ``ctx.ops.receive`` blocks on the inbox for up to
+        ``wait``; the event loop and other sessions stay free.
         """
-        return await asyncio.to_thread(ctx.ops.receive, scope=scope)
+        return await asyncio.to_thread(ctx.ops.receive, scope=scope, wait=wait)
 
-    async def __call__(self, ctx: Ctx[TopicOps], *, scope: Scope) -> CommandResult:
+    async def __call__(
+        self, ctx: Ctx[TopicOps], *, scope: Scope, wait: RecvWait
+    ) -> CommandResult:
         """Run :meth:`execute` and render its outcome into the shared envelope."""
-        result = await self.execute(ctx, scope=scope)
+        result = await self.execute(ctx, scope=scope, wait=wait)
         if result.event is None:
             return CommandResult(text="none", json_data={"event": None})
         payload = json.dumps(result.event.payload, sort_keys=True)

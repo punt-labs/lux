@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Self, cast, final
 
 from punt_lux.wire.operations import Ok
 from punt_lux.wire.operations.frame_end import FrameEndResult
+from punt_lux.wire.operations.recv_wait import RecvWait
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.session_callback import CallbackInvocation
@@ -223,8 +224,8 @@ class StubTopicOps:
         self.last_call = {"method": "unsubscribe", "topic": topic, "scope": scope}
         return cast("Unsubscribed | OpError", self._unsubscribe)
 
-    def receive(self, *, scope: Scope) -> Received:
-        self.last_call = {"method": "receive", "scope": scope}
+    def receive(self, *, scope: Scope, wait: RecvWait) -> Received:
+        self.last_call = {"method": "receive", "scope": scope, "wait": wait}
         return cast("Received", self._receive)
 
 

@@ -1,0 +1,110 @@
+---
+name: form
+description: >
+  Ask the user to fill in a form in the Lux window and read back the answers.
+  Use when the user asks you to "show a form", "ask me with fields", "collect
+  input", "get these settings from me", or when you need several typed answers,
+  a choice and a yes/no at once. Covers subscribing, showing the form, waiting
+  for Submit with one call, reading the answers, and ending the frame.
+allowed-tools:
+  - mcp__plugin_lux_lux__topic_subscribe
+  - mcp__plugin_lux_lux__scene_show
+  - mcp__plugin_lux_lux__topic_recv
+  - mcp__plugin_lux_lux__scene_inspect
+  - mcp__plugin_lux_lux__frame_end
+  - mcp__plugin_lux-dev_lux__topic_subscribe
+  - mcp__plugin_lux-dev_lux__scene_show
+  - mcp__plugin_lux-dev_lux__topic_recv
+  - mcp__plugin_lux-dev_lux__scene_inspect
+  - mcp__plugin_lux-dev_lux__frame_end
+  - mcp__lux__topic_subscribe
+  - mcp__lux__scene_show
+  - mcp__lux__topic_recv
+  - mcp__lux__scene_inspect
+  - mcp__lux__frame_end
+---
+
+# /lux:form — Ask the User With a Form
+
+A form is `input_text`, `combo` and `checkbox` fields plus a Submit `button` that
+publishes a topic. You subscribe first, show the form, wait once for Submit, read
+the answers from the Hub, and end the frame.
+
+## Step 1: Subscribe before you show
+
+Subscribe to the Submit topic so no click is missed. Pick a topic name of your
+own that does not start with `lux.`:
+
+```text
+topic_subscribe(topic="form.submit")
+```
+
+## Step 2: Show the form
+
+Give every field a stable `id`; you read the answers by those ids. Declare the
+Submit button's `publish` as a mapping with a `topic`:
+
+```text
+scene_show(
+  scene_id="settings-form",
+  title="Settings",
+  frame_id="settings-form",
+  elements=[
+    {"kind": "input_text", "id": "name", "label": "Name"},
+    {"kind": "combo", "id": "env", "items": ["dev", "staging", "prod"]},
+    {"kind": "checkbox", "id": "notify", "label": "Notify me"},
+    {"kind": "button", "id": "submit", "label": "Submit",
+     "publish": {"topic": "form.submit"}}
+  ])
+```
+
+## Step 3: Wait for Submit with one call
+
+```text
+topic_recv(timeout_seconds=60)
+```
+
+The call returns the moment the user clicks Submit, as
+`event:form.submit:{}`. If nobody clicks within `timeout_seconds` (0 to 60), it
+returns `none`: ask again, or tell the user you are still waiting. Without
+`timeout_seconds` the call never waits and returns `none` for an empty inbox.
+
+Other events can arrive on the same inbox, such as menu clicks on `lux.menu`.
+Only an event whose topic is your Submit topic means Submit.
+
+## Step 4: Read the answers
+
+The Submit event carries only what the button declared, which is empty above.
+Read the answers from the Hub's copy of the form:
+
+```text
+scene_inspect(scene_id="settings-form")
+```
+
+Each field's current state is in its `resolved_props`:
+
+| Field | Answer is in |
+|-------|-------------|
+| `input_text` | `value`, the typed text |
+| `checkbox` | `value`, true or false |
+| `combo` | `selected`, the index into `items` (so `items[selected]` is the choice) |
+
+Read answers with `scene_inspect`, not `display_info(part="state")`. The Hub holds
+the authoritative field values; the Display's state snapshot is a curated, facts-only
+view of the window and does not carry them.
+
+## Step 5: End the frame
+
+```text
+frame_end(frame_id="settings-form")
+```
+
+This closes the form the way its close button does. Do it once you have the
+answers, so the user sees the form is done.
+
+## Gotchas
+
+- Subscribe before `scene_show`, or a fast Submit can arrive before anyone is listening.
+- One `topic_recv` returns one event. Loop only if you need more than one.
+- A `topic_recv` wait longer than 60 seconds is refused; repeat the call instead.
+- A scene you replace with the same `scene_id` resets every field.

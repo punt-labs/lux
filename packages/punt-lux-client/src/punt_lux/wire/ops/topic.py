@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
+from punt_lux.wire.operations.recv_wait import RecvWait
+
 if TYPE_CHECKING:
     from punt_lux.wire.operations import OpError, Scope
     from punt_lux.wire.operations.pubsub import PublishRequest, Received
@@ -34,6 +36,6 @@ class TopicOps(Protocol):
         """Unsubscribe the caller's session from a topic (reserved topics refused)."""
         ...
 
-    def receive(self, *, scope: Scope) -> Received:
-        """Take the next business event for the caller's session."""
+    def receive(self, *, scope: Scope, wait: RecvWait) -> Received:
+        """Take the next business event, waiting up to ``wait`` for one."""
         ...

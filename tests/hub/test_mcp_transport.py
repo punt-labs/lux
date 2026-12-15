@@ -476,3 +476,80 @@ def test_two_concurrent_sessions_are_isolated() -> None:
     assert '"who": "A"' not in b_recv
     assert after_a_close == 1
     assert b_still_works is True
+
+
+@pytest.mark.integration
+def test_topic_recv_wait_returns_on_publish_and_stalls_no_other_call() -> None:
+    """One bounded ``topic_recv`` returns the event published while it waits.
+
+    The wait runs inside a tool call while the same session publishes and a
+    second session lists scenes: both complete promptly, so a parked wait holds
+    neither the event loop nor another session, and a nobody-publishes wait
+    times out to ``none``.
+    """
+
+    async def _drive(port: int) -> dict[str, object]:
+        url_a = f"http://127.0.0.1:{port}/mcp?session_key=waiter"
+        url_b = f"http://127.0.0.1:{port}/mcp?session_key=bystander"
+        out: dict[str, object] = {}
+        async with (
+            streamable_http_client(url_a) as (read_a, write_a),
+            ClientSession(read_a, write_a) as a,
+            streamable_http_client(url_b) as (read_b, write_b),
+            ClientSession(read_b, write_b) as b,
+        ):
+            await a.initialize()
+            await b.initialize()
+            await a.call_tool("topic_subscribe", {"topic": "wait.topic"})
+
+            async def _wait() -> None:
+                out["woke"] = _tool_text(
+                    await a.call_tool("topic_recv", {"timeout_seconds": 20})
+                )
+
+            started = time.monotonic()
+            async with anyio.create_task_group() as tg:
+                tg.start_soon(_wait)
+                await anyio.sleep(0.5)
+                bystander_started = time.monotonic()
+                out["bystander_ok"] = not (await b.call_tool("scene_ls", {})).is_error
+                out["bystander_seconds"] = time.monotonic() - bystander_started
+                await a.call_tool(
+                    "topic_publish", {"topic": "wait.topic", "payload": {"go": 1}}
+                )
+            out["wait_seconds"] = time.monotonic() - started
+            out["timed_out"] = _tool_text(
+                await a.call_tool("topic_recv", {"timeout_seconds": 0.2})
+            )
+        return out
+
+    with _running_luxd() as port:
+        out = anyio.run(_drive, port)
+
+    assert out["woke"] == 'event:wait.topic:{"go": 1}'
+    assert out["bystander_ok"] is True
+    bystander_seconds = out["bystander_seconds"]
+    wait_seconds = out["wait_seconds"]
+    assert isinstance(bystander_seconds, float)
+    assert isinstance(wait_seconds, float)
+    assert bystander_seconds < 5
+    assert wait_seconds < 10
+    assert out["timed_out"] == "none"
+
+
+@pytest.mark.integration
+def test_topic_recv_refuses_a_wait_over_the_bound_as_a_tool_error() -> None:
+    async def _drive(port: int) -> CallToolResult:
+        url = f"http://127.0.0.1:{port}/mcp?session_key=overlong"
+        async with (
+            streamable_http_client(url) as (read, write),
+            ClientSession(read, write) as session,
+        ):
+            await session.initialize()
+            return await session.call_tool("topic_recv", {"timeout_seconds": 61})
+
+    with _running_luxd() as port:
+        result = anyio.run(_drive, port)
+
+    assert result.is_error is True
+    assert "timeout_seconds must be between 0 and 60" in _tool_text(result)

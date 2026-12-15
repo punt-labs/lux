@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 
+from fastmcp.exceptions import ToolError
+
 from punt_lux.commands import (
     CallbackPendingOps,
     CallbackRegisterOps,
@@ -24,6 +26,7 @@ from punt_lux.tools.tools import scope
 from punt_lux.wire.operations import PublishRequest
 from punt_lux.wire.operations.callback_fields import CallbackFields
 from punt_lux.wire.operations.callbacks import RegisterCallbackRequest
+from punt_lux.wire.operations.recv_wait import RecvWait
 
 __all__ = [
     "drain_inbox",
@@ -80,14 +83,19 @@ def publish(topic: str, payload: dict[str, object] | None = None) -> str:
 
 
 @mcp.tool(name="topic_recv")
-def recv() -> str:
-    """Take the next business event waiting for this session without blocking: returns
-    "event:<topic>:<json-payload>", or "none" when the inbox is empty, so poll on
-    your own schedule. Events are app events published to topics you subscribed to,
-    and menu clicks as {"menu": ..., "item": "<id>"} on the reserved lux.menu topic,
-    which need no subscribe. Scene-element clicks and drags are not delivered here.
+def recv(timeout_seconds: float = 0.0) -> str:
+    """Take the next business event for this session: "event:<topic>:<json-payload>",
+    or "none" when none is waiting. timeout_seconds (0 to 60, default 0 polls) waits
+    up to that long and returns the moment an event arrives, so one call awaits a
+    Submit. Events are app events from topics you subscribed to, and menu clicks on
+    lux.menu, which need no subscribe. Element clicks and drags are not delivered.
     """
-    return signal(asyncio.run(topic_recv_command(_topic_ctx(), scope=scope())))
+    try:
+        wait = RecvWait(timeout_seconds)
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+    result = asyncio.run(topic_recv_command(_topic_ctx(), scope=scope(), wait=wait))
+    return signal(result)
 
 
 @mcp.tool(name="callback_pending")
