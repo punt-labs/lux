@@ -1,7 +1,7 @@
 """ImGuiGroupRenderer — paint a GroupElement as a rows or columns layout.
 
-The container counterpart to the leaf adapters. ``ImGuiGroupRenderer(elem,
-factory)`` builds the renderer for the group's layout: a rows group opens
+The container counterpart to the leaf adapters. ``ImGuiGroupRenderer.for_element``
+builds the renderer for the group's layout: a rows group opens
 imgui-bundle's vertical stack (``begin_vertical``) and the render skeleton
 paints the children through the default recursion; a columns group opens one
 table row with one equal-width column per child
