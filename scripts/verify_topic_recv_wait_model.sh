@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Verify the topic_recv wait model (docs/topic_recv_wait.tex): every invariant
 # and deadlock freedom at set sizes 2 and 3, reachability of each operation, and
-# the four fidelity variants, each of which must violate an invariant.
+# the five fidelity variants, each of which must violate an invariant. Each probcli
+# run is classified goal-found, no-goal or invalid (scripts/probcli_outcome.sh);
+# the intact model passes only on no-goal and a variant only on goal-found.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,6 +23,8 @@ else
 fi
 FUZZ="${FUZZ:-fuzz}"
 command -v "$FUZZ" >/dev/null
+# shellcheck source=scripts/probcli_outcome.sh
+source "$ROOT/scripts/probcli_outcome.sh"
 mkdir -p "$ROOT/.tmp"
 LOG_DIR="$(mktemp -d "$ROOT/.tmp/topic-recv-wait-model.XXXXXX")"
 echo "Verification logs: $LOG_DIR"
@@ -31,6 +35,7 @@ VARIANTS=(
   docs/topic_recv_wait_cancel_drops_buggy.tex
   docs/topic_recv_wait_close_strands_buggy.tex
   docs/topic_recv_wait_taken_cancel_buggy.tex
+  docs/topic_recv_wait_requeue_drops_buggy.tex
 )
 
 for spec in "$MODEL" "${VARIANTS[@]}"; do
@@ -42,73 +47,118 @@ done
 # Safe schema. An invariant holds when its negation is unreachable.
 LIVE='ran({w|w:WAIT & ws(w)=wholding} <| held)'
 TAKEN='ran({w|w:WAIT & ws(w)=wtaken} <| taken)'
-I1="(ran(queued)/\\ran(held)={} & ran(queued)/\\ran(taken)={} & ran(held)/\\ran(taken)={} & ran(taken)/\\consumed={} & ran(taken)/\\discarded={} & ran(queued)/\\consumed={} & ran(queued)/\\discarded={} & ran(held)/\\consumed={} & ran(held)/\\discarded={} & consumed/\\discarded={} & published = ran(queued) \\/ $LIVE \\/ $TAKEN \\/ consumed \\/ discarded)"
+I1="(ran(queued)/\\ran(held)={} & ran(queued)/\\ran(taken)={} & ran(held)/\\ran(taken)={} & ran(taken)/\\consumed={} & ran(taken)/\\discarded={} & ran(queued)/\\consumed={} & ran(queued)/\\discarded={} & ran(held)/\\consumed={} & ran(held)/\\discarded={} & consumed/\\discarded={} & overflowed/\\(ran(queued)\\/ran(held)\\/ran(taken)\\/consumed\\/discarded)={} & published = ran(queued) \\/ $LIVE \\/ $TAKEN \\/ consumed \\/ discarded \\/ overflowed)"
 I2='(dom(held)={w|w:WAIT & ws(w)=wholding} & dom(taken)={w|w:WAIT & ws(w)=wtaken})'
 I3='(ran(waiters)={w|w:WAIT & ws(w)=wparked} & size(waiters)=card(ran(waiters)))'
 I4='(queued/=<> => waiters=<>)'
 I5='(closed=ztrue => (waiters=<> & queued=<>))'
+I6='(size(queued)<=cap)'
+I7='(selfLost={})'
 
-# violated NAME PRED SPEC: true when a state falsifying PRED is reachable in SPEC.
-violated() {
-  local name="$1" pred="$2" spec="$3" log
-  log="$LOG_DIR/goal-$(basename "$spec" .tex)-$name.log"
-  "$PROBCLI" "$spec" -model_check -nodead -p DEFAULT_SETSIZE "${SETSIZE:-2}" \
-    -goal "not($pred)" >"$log" 2>&1 || true
-  grep -q "Found GOAL" "$log"
+# run_goal LOG SPEC SETSIZE GOAL: one goal search, log kept.
+run_goal() {
+  local log="$1" spec="$2" size="$3" goal="$4"
+  "$PROBCLI" "$spec" -model_check -nodead -p DEFAULT_SETSIZE "$size" \
+    -goal "$goal" >"$log" 2>&1 || true
+}
+
+# holds NAME PRED SPEC SIZE: the negation of PRED must be unreachable, the whole
+# state space visited.
+holds() {
+  local name="$1" pred="$2" spec="$3" size="$4" log
+  log="$LOG_DIR/goal-$(basename "$spec" .tex)-$name-$size.log"
+  run_goal "$log" "$spec" "$size" "not($pred)"
+  prob_expect "$log" no-goal "$name at setsize $size" || exit 1
 }
 
 # Deadlock freedom: the state space has no state without an enabled operation.
 for size in 2 3; do
   log="$LOG_DIR/deadlock-$size.log"
-  "$PROBCLI" "$MODEL" -model_check -p DEFAULT_SETSIZE "$size" >"$log" 2>&1
-  grep -q "No counter example found. ALL states visited." "$log"
+  "$PROBCLI" "$MODEL" -model_check -p DEFAULT_SETSIZE "$size" >"$log" 2>&1 || true
+  prob_expect "$log" no-goal "deadlock freedom at setsize $size" || exit 1
   echo "no deadlock at setsize $size: $(grep 'States analysed' "$log")"
 done
 
 # Each invariant holds at both set sizes.
 for size in 2 3; do
-  for inv in I1 I2 I3 I4 I5; do
-    pred="${!inv}"
-    if SETSIZE=$size violated "$inv" "$pred" "$MODEL"; then
-      echo "FAIL: $inv violated at setsize $size" >&2
-      exit 1
-    fi
+  for inv in I1 I2 I3 I4 I5 I6 I7; do
+    holds "$inv" "${!inv}" "$MODEL" "$size"
     echo "$inv holds at setsize $size"
   done
 done
 
-# Non-vacuity: each situation the invariants guard is reachable.
+# reach NAME GOAL [SPEC]: the situation is reachable.
 reach() {
-  local name="$1" goal="$2" log="$LOG_DIR/reach-$1.log"
-  "$PROBCLI" "$MODEL" -model_check -nodead -p DEFAULT_SETSIZE 2 \
-    -goal "$goal" >"$log" 2>&1 || true
-  grep -q "Found GOAL" "$log" || {
-    echo "FAIL: goal not reachable: $name" >&2
-    exit 1
-  }
+  local name="$1" goal="$2" spec="${3:-$MODEL}" log
+  log="$LOG_DIR/reach-$(basename "$spec" .tex)-$name.log"
+  run_goal "$log" "$spec" "${GOAL_SIZE:-2}" "$goal"
+  prob_expect "$log" goal-found "reachability of $name" || exit 1
   echo "reachable: $name"
 }
+# unreachable NAME GOAL SPEC: the goal is not reachable in a mutant of the model.
+unreachable() {
+  local name="$1" goal="$2" spec="$3" log
+  log="$LOG_DIR/unreachable-$(basename "$spec" .tex)-$name.log"
+  run_goal "$log" "$spec" "${GOAL_SIZE:-2}" "$goal"
+  prob_expect "$log" no-goal "unreachability of $name in $(basename "$spec")" || exit 1
+  echo "unreachable in mutant: $name"
+}
+
+# Non-vacuity: each situation the invariants guard is reachable.
 reach parked 'waiters /= <>'
 reach holding '#w.(w:WAIT & ws(w) = wholding)'
 reach queued 'queued /= <>'
-reach requeued-after-cancel '#w.(w:WAIT & ws(w) = wcancelled & queued /= <>)'
-reach handed-off-after-cancel '#(a,b).(a:WAIT & b:WAIT & a/=b & ws(a) = wcancelled & ws(b) = wholding)'
+reach full-queue 'size(queued) = cap'
+GOAL_SIZE=3 reach overflowed 'overflowed /= {}'
 reach taken '#w.(w:WAIT & ws(w) = wtaken)'
 reach ended '#w.(w:WAIT & ws(w) = wended)'
 reach timedout '#w.(w:WAIT & ws(w) = wtimedout)'
 reach discarded-after-close 'discarded /= {} & closed = ztrue'
+# The recovery paths. `fired` is set only by the cancel operations that give an
+# event back, so these goals cannot be met by an unrelated later publish.
+reach requeue-after-cancel 'wrequeue : fired'
+reach handoff-after-cancel 'whandoff : fired'
+GOAL_SIZE=3 reach requeue-evicts-newest 'wevict : fired'
+
+# Each recovery goal fails when its operation can no longer fire. The mutants add
+# an unsatisfiable conjunct to the guard of the operation under test.
+mutate() {
+  local out="$1"; shift
+  sed "$@" "$MODEL" >"$out"
+  cmp -s "$MODEL" "$out" && {
+    echo "FAIL: mutation left $MODEL unchanged: $*" >&2
+    exit 1
+  }
+  "$FUZZ" -t "$out" >"$out.fuzz.log" 2>&1 || {
+    echo "FAIL: mutant does not type-check: $out" >&2
+    cat "$out.fuzz.log" >&2
+    exit 1
+  }
+}
+mutate "$LOG_DIR/no_requeue.tex" \
+  -e '/\\begin{schema}{CancelHoldingRequeue}/,/\\end{schema}/s/\\land closed = zfalse \\land/\\land closed = zfalse \\land closed = ztrue \\land/'
+mutate "$LOG_DIR/no_requeue_full.tex" \
+  -e '/\\begin{schema}{CancelHoldingRequeueFull}/,/\\end{schema}/s/\\land closed = zfalse \\land/\\land closed = zfalse \\land closed = ztrue \\land/'
+mutate "$LOG_DIR/no_handoff.tex" \
+  -e '/\\begin{schema}{CancelHoldingHandOff}/,/\\end{schema}/s/waiters \\neq \\langle \\rangle \\\\/waiters \\neq \\langle \\rangle \\land zfalse = ztrue \\\\/'
+unreachable requeue-after-cancel 'wrequeue : fired' "$LOG_DIR/no_requeue.tex"
+GOAL_SIZE=3 unreachable requeue-evicts-newest 'wevict : fired' "$LOG_DIR/no_requeue_full.tex"
+unreachable handoff-after-cancel 'whandoff : fired' "$LOG_DIR/no_handoff.tex"
+# A mutant that removes only the room-case requeue still reaches the full case's
+# witness, so a goal on `fired` tells the two operations apart.
+GOAL_SIZE=3 reach full-requeue-without-room-case 'wevict : fired' "$LOG_DIR/no_requeue.tex"
 
 # Fidelity: each variant breaks the named invariant, which the model keeps.
 fidelity() {
-  local spec="$1" name="$2" pred="$3"
-  violated "$name" "$pred" "$spec" || {
-    echo "FAIL: $spec does not violate $name" >&2
-    exit 1
-  }
+  local spec="$1" name="$2" pred="$3" log
+  log="$LOG_DIR/fidelity-$(basename "$spec" .tex)-$name.log"
+  run_goal "$log" "$spec" "${GOAL_SIZE:-2}" "not($pred)"
+  prob_expect "$log" goal-found "$spec violates $name" || exit 1
   echo "fidelity reproduced: $spec violates $name"
 }
 fidelity docs/topic_recv_wait_orphan_buggy.tex I1 "$I1"
 fidelity docs/topic_recv_wait_cancel_drops_buggy.tex I1 "$I1"
 fidelity docs/topic_recv_wait_close_strands_buggy.tex I5 "$I5"
 fidelity docs/topic_recv_wait_taken_cancel_buggy.tex I1 "$I1"
+GOAL_SIZE=3 fidelity docs/topic_recv_wait_requeue_drops_buggy.tex I7 "$I7"
 echo "topic_recv wait model: OK"
