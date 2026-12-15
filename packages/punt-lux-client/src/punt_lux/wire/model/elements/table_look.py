@@ -47,16 +47,3 @@ class TableLook:
     def with_dataset_ids(self, row_ids: frozenset[str]) -> Self:
         """Return a copy that knows the rows of the wider dataset."""
         return replace(self, dataset_ids=row_ids)
-
-    def with_cell_styles(self, value: object, shown_ids: frozenset[str]) -> Self:
-        """Return a copy with ``cell_styles`` replaced from a wire value.
-
-        Each style must name a row of ``shown_ids`` or of the wider dataset, checked
-        now. A later change of the rows never re-checks: a styled row that goes
-        absent leaves its style dormant. A bad value raises ``ValueError``.
-        """
-        look = self.patched("cell_styles", value)
-        errors = look.style.unknown_rows(shown_ids | self.dataset_ids)
-        if errors:
-            raise ValueError(errors[0])
-        return look

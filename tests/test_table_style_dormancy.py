@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from punt_lux.wire.model.agent_factory import agent_element_factory
 from punt_lux.wire.model.compositions.filtered_table_model import FilteredTableModel
 from punt_lux.wire.model.elements.table import TableElement
 from punt_lux.wire.model.elements.table_style import CellStyle, TableStyle
@@ -72,3 +73,46 @@ def test_a_style_patch_naming_no_row_of_the_dataset_is_refused() -> None:
     with pytest.raises(ValueError, match="ghost"):
         table.apply_patch({"cell_styles": patch})
     assert table.style.cell_styles == (_RED,)
+
+
+def _decoded(table: TableElement) -> TableElement:
+    restored = agent_element_factory().element_from_dict(table.to_dict())
+    assert isinstance(restored, TableElement)
+    return restored
+
+
+def test_a_filtered_table_with_a_hidden_styled_row_decodes_on_the_display() -> None:
+    table, model = _bound()
+    model.on_search("ok")
+    assert _decoded(table).style.cell_styles == (_RED,)
+
+
+def test_a_table_whose_styled_row_was_dropped_by_a_rows_patch_decodes() -> None:
+    table, _ = _bound()
+    table.apply_patch({"rows": [["pass", "ok"]]})
+    assert _decoded(table).style.cell_styles == (_RED,)
+
+
+def test_cell_styles_then_rows_in_one_patch_is_accepted() -> None:
+    table, _ = _bound()
+    patch = [{"row_id": "new", "column": 0, "bg": "#330000"}]
+    table.apply_patch({"cell_styles": patch, "rows": [["new", "ok"]]})
+    assert table.style.cell_styles == (CellStyle("new", 0, bg="#330000"),)
+
+
+def test_rows_then_cell_styles_in_one_patch_is_accepted() -> None:
+    table, _ = _bound()
+    patch = [{"row_id": "new", "column": 0, "bg": "#330000"}]
+    table.apply_patch({"rows": [["new", "ok"]], "cell_styles": patch})
+    assert table.style.cell_styles == (CellStyle("new", 0, bg="#330000"),)
+
+
+def test_a_shown_table_styling_an_absent_row_is_refused_by_the_hub_walk() -> None:
+    table = TableElement(
+        id="t",
+        columns=("Test",),
+        rows=(("a",),),
+        style=TableStyle(cell_styles=(CellStyle("ghost", 0, bg="#330000"),)),
+    )
+    messages = _errors(table)
+    assert any("(row 'ghost', column 0): no such row" in m for m in messages)

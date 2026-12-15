@@ -80,7 +80,10 @@ class TableValidator:
         """Return the style's errors against this grid's columns and row ids."""
         elem = self._elem
         counts = Counter(elem.row_id(row) for row in elem.rows)
-        return tuple(self._error(m) for m in elem.style.errors(width, counts))
+        messages = list(elem.style.errors(width, counts))
+        if elem.styles_pending:
+            messages.extend(elem.style.unknown_rows(elem.known_row_ids))
+        return tuple(self._error(m) for m in messages)
 
     def _cell_errors(
         self, row_index: int, row: tuple[object, ...]

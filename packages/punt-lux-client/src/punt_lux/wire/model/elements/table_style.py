@@ -200,7 +200,7 @@ class TableStyle:
         dormant.
         """
         return tuple(
-            f"cell_styles names row {cell.row_id!r}, no such row"
+            f"cell_styles (row {cell.row_id!r}, column {cell.column}): no such row"
             for cell in self.cell_styles
             if cell.row_id not in known_row_ids
         )
@@ -227,13 +227,16 @@ class TableStyle:
                 )
         for cell in self.cell_styles:
             if cell.column >= column_count:
-                errors.append(f"cell_styles names column {cell.column}, no such column")
+                errors.append(
+                    f"cell_styles (row {cell.row_id!r}, column {cell.column}): "
+                    "no such column"
+                )
             matches = row_counts.get(cell.row_id, 0)
             if matches > 1:
                 errors.append(
-                    f"cell_styles names row {cell.row_id!r}, which matches "
-                    f"{matches} rows; key_column must be a column whose values "
-                    "are unique"
+                    f"cell_styles (row {cell.row_id!r}, column {cell.column}): "
+                    f"matches {matches} rows; key_column must be a column whose "
+                    "values are unique"
                 )
         return tuple(errors)
 

@@ -184,9 +184,12 @@ class TestValidate:
         style = TableStyle(cell_styles=(CellStyle("Bob", 5, color="#FFFFFF"),))
         assert any("column 5" in m for m in self._messages(_table(style=style)))
 
-    def test_a_style_for_an_absent_row_is_not_a_validation_error(self) -> None:
-        style = TableStyle(cell_styles=(CellStyle("Zed", 0, color="#FFFFFF"),))
-        assert self._messages(_table(style=style)) == []
+    def test_a_style_whose_row_goes_absent_after_it_was_vetted_is_dormant(self) -> None:
+        style = TableStyle(cell_styles=(CellStyle("Bob", 0, color="#FFFFFF"),))
+        table = _table(style=style)
+        assert self._messages(table) == []
+        table.apply_patch({"rows": [["Ann", 1]]})
+        assert self._messages(table) == []
 
     def test_a_styled_row_matching_several_rows_is_an_error(self) -> None:
         table = TableElement(
@@ -196,7 +199,7 @@ class TestValidate:
             style=TableStyle(cell_styles=(CellStyle("a", 0, color="#FFFFFF"),)),
         )
         assert any(
-            "'a', which matches 3 rows" in m and "unique" in m
+            "(row 'a', column 0)" in m and "matches 3 rows" in m and "unique" in m
             for m in self._messages(table)
         )
 
@@ -259,3 +262,12 @@ class TestStyleSettingWritesNothingOnFailure:
         with pytest.raises(ValueError, match=r"."):
             table.apply_patch({field: value})
         assert table.style == before
+
+
+def test_a_cell_style_error_names_the_row_and_the_column() -> None:
+    style = TableStyle(cell_styles=(CellStyle("Bob", 5, color="#FFFFFF"),))
+    table = TableElement(
+        id="t", columns=("Name", "Score"), rows=(("Bob", 1),), style=style
+    )
+    messages = [e.message for e in ElementTreeValidator().validate_tree([table]).errors]
+    assert "cell_styles (row 'Bob', column 5): no such column" in messages

@@ -40,7 +40,7 @@ class CellPainter:
     def __new__(cls, style: TableStyle) -> Self:
         self = super().__new__(cls)
         self._style = style
-        self._colors = CellColors(style)
+        self._colors = CellColors.of_style(style)
         return self
 
     @contextmanager

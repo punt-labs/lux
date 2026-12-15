@@ -1312,8 +1312,8 @@
     "efferent_coupling": 10.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.765,
-    "avg_lcom": 0.765
+    "max_lcom": 0.745,
+    "avg_lcom": 0.745
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/elements/table_codec.py": {
     "efferent_coupling": 10.0,

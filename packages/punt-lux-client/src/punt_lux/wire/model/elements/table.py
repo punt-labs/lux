@@ -65,6 +65,7 @@ class TableElement(Element):
     _columns: tuple[str, ...]
     _rows: tuple[tuple[object, ...], ...]
     _look: TableLook
+    _styles_pending: bool
     _key_column: int
     _selection: TableSelectionModel
     _tooltip: str | None
@@ -94,6 +95,7 @@ class TableElement(Element):
         self._id = id
         self._columns = tuple(columns)
         self._rows = tuple(tuple(row) for row in rows)
+        self._styles_pending = bool(style.cell_styles)
         self._look = TableLook(
             flags=flags,
             column_widths=tuple(column_widths),
@@ -228,8 +230,19 @@ class TableElement(Element):
         self._look = self._look.with_dataset_ids(row_ids)
 
     def _set_cell_styles(self, value: object) -> None:
-        """Replace the cell styles; each must name a row of the full dataset."""
-        self._look = self._look.with_cell_styles(value, self._live_ids_cache)
+        """Replace the cell styles; ``validate`` then checks their rows once."""
+        self._look = self._look.patched("cell_styles", value)
+        self._styles_pending = True
+
+    @property
+    def styles_pending(self) -> bool:
+        """Report whether the cell styles still have to be checked against the rows."""
+        return self._styles_pending
+
+    @property
+    def known_row_ids(self) -> frozenset[str]:
+        """Return the ids a cell style may name: the shown rows and the dataset."""
+        return self._live_ids_cache | self._look.dataset_ids
 
     def _patch_look(self, name: str, value: object) -> None:
         """Replace one look field; ``TableLook`` validates the value."""
@@ -288,7 +301,14 @@ class TableElement(Element):
         Delegated to ``TableValidator``: rows-vs-columns shape and renderable
         cells always; the key column, its values, and the selection when selectable.
         """
-        return TableValidator(self).errors()
+        errors = TableValidator(self).errors()
+        if self._styles_pending and not self._look.style.unknown_rows(
+            self.known_row_ids
+        ):
+            # Checked once, when the styles are set; after that a row that goes
+            # absent leaves its style dormant.
+            self._styles_pending = False
+        return errors
 
     # -- codec delegators ---------------------------------------------------
 

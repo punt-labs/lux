@@ -99,8 +99,12 @@ class TableColumnSync:
         return imgui.internal.get_current_table().is_reset_all_request
 
     def _saved_sort(self) -> SortSpecs:
-        """Return the sort saved before the reset, in priority order."""
+        """Return the sort saved before the reset, in priority order.
+
+        A column the table no longer has is dropped: it would index past ImGui's
+        column array.
+        """
+        columns = imgui.internal.get_current_table().columns_count
         saved = self._state.get_str(self._sort_key)
-        return tuple(
-            (int(item[:-1]), item[-1] == "a") for item in saved.split(",") if item
-        )
+        specs = ((int(item[:-1]), item[-1] == "a") for item in saved.split(",") if item)
+        return tuple(spec for spec in specs if spec[0] < columns)

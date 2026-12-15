@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.renderers._color import parse_hex_color
@@ -34,6 +35,12 @@ class CellColors:
             key: self._resolve(cell) for key, cell in style.cell_lookup().items()
         }
         return self
+
+    @staticmethod
+    @lru_cache(maxsize=64)
+    def of_style(style: TableStyle) -> CellColors:
+        """Return the resolution of ``style``, shared by every frame that paints it."""
+        return CellColors(style)
 
     def of(self, row_id: str, column: int) -> Resolved:
         """Return ``(text colour, background)`` for the cell; ``None`` is the default.

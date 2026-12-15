@@ -300,6 +300,39 @@ class TestWidthChangesKeepTheTable:
         assert ratios[-1] == pytest.approx(ratios[2], rel=0.01)
 
 
+class TestSortSurvivesAColumnShrink:
+    def test_a_saved_sort_on_a_dropped_column_is_discarded(
+        self,
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        def paint_nothing(_self: TableRowPainter, _pairs: object, _cols: int) -> None:
+            return
+
+        monkeypatch.setattr(TableRowPainter, "paint_plain", paint_nothing)
+        state = WidgetState()
+        flags = TableFlags.from_wire(["sortable", "resizable"])
+        four = TableElement(
+            id="t",
+            columns=("A", "B", "C", "D"),
+            rows=(("a", "b", "c", "d"),),
+            column_widths=(1.0, 1.0, 1.0, 1.0),
+            flags=flags,
+        )
+        for _ in range(2):
+            frame(_renderer(four, state)._paint_widget)
+        state.set("t" + WidgetState.TABLE_SORT_SUFFIX, "3d")
+        three = TableElement(
+            id="t",
+            columns=("A", "B", "C"),
+            rows=(("a", "b", "c"),),
+            column_widths=(1.0, 2.0, 1.0),
+            flags=flags,
+        )
+        for _ in range(3):
+            frame(_renderer(three, state)._paint_widget)
+
+
 class TestShortTable:
     @staticmethod
     def _scroll_and_height(
