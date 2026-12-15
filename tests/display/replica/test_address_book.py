@@ -79,7 +79,7 @@ class TestHubLabelNumbering:
         assert first.hub.label == "pembroke"
         assert second.hub.label == "okinos"
 
-    def test_a_departed_hub_frees_its_label_for_the_survivor(self) -> None:
+    def test_a_departed_hub_leaves_the_survivor_its_label(self) -> None:
         book = AddressBook()
         book.note_connection(_PEMBROKE_1, "c1")
         book.note_connection(_PEMBROKE_2, "c2")
@@ -87,7 +87,7 @@ class TestHubLabelNumbering:
         survivor = book.address_for(
             _PEMBROKE_2, Rung("c2", "lux"), Rung("leaf1", "Vox")
         )
-        assert survivor.hub.label == "pembroke"
+        assert survivor.hub.label == "pembroke (2)"
 
     def test_forgetting_an_unnoted_connection_is_not_an_error(self) -> None:
         book = AddressBook()

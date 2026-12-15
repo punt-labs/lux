@@ -1,4 +1,4 @@
-"""MenuListing — whether the Clients menu lists a session now, and how that changes.
+"""MenuListing — whether the Projects menu lists a session now, and how that changes.
 
 Presence is the lease-filtered set: a session is listed while it is registered,
 earns an entry, and its lease is live. An entry leaves when its lease lapses, with
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 __all__ = ["MenuListing", "PresenceChange"]
 
-# What a registry write did to who the Clients menu lists, as of the instant it
+# What a registry write did to who the Projects menu lists, as of the instant it
 # wrote. ``unchanged``: the Display already shows exactly this. ``gained``: the
 # session was not listed (unregistered, lapsed, or earning nothing) and now is.
 # ``revised``: it was listed and what the Display shows of it changed -- a
@@ -29,7 +29,7 @@ PresenceChange = Literal["unchanged", "gained", "revised"]
 
 @final
 class MenuListing:
-    """A session, or the absence of one, as the Clients menu lists it at ``now``."""
+    """A session, or the absence of one, as the Projects menu lists it at ``now``."""
 
     # None: the connection was unregistered, so it lists nothing.
     _session: ClientSession | None

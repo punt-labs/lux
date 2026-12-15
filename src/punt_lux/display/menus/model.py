@@ -1,7 +1,7 @@
 """The menu model — the one description of the menu the display renders.
 
 A :class:`MenuModel` is the whole menu: the display's own menus, the bars an
-agent submitted with ``set_menu``, and the ``Clients`` menu the Hub composes
+agent submitted with ``set_menu``, and the ``Projects`` menu the Hub composes
 — one submenu per live client — in that order. Every surface that shows
 menus renders this one object, so no surface can hold a menu another cannot.
 
@@ -55,8 +55,7 @@ class Submenu:
         emits one ``action="menu"`` invocation.
         """
         decoder = WireMenuDecoder(handlers, cls.from_wire)
-        label = menu.imgui_label(handlers.hub.wire_token)
-        return cls(label, list(decoder.entries(menu)))
+        return cls(menu.imgui_label(handlers.hub), list(decoder.entries(menu)))
 
     @property
     def label(self) -> str:
@@ -76,14 +75,19 @@ class Submenu:
         if not imgui.begin_menu(f"{self._label}{id_suffix}"):
             return False
         try:
-            return self._render_entries(imgui)
+            return self._render_entries(self._entries, imgui)
         finally:
             imgui.end_menu()
 
-    def _render_entries(self, imgui: Any) -> bool:
+    def __repr__(self) -> str:
+        """Return the title and entries, for diagnostics."""
+        return f"Submenu({self.label!r}, {list(self._entries)!r})"
+
+    @staticmethod
+    def _render_entries(entries: Sequence[MenuEntry], imgui: Any) -> bool:
         """Render every entry — all of them, whatever an earlier one returned."""
         fired = False
-        for entry in self._entries:
+        for entry in entries:
             fired = entry.render(imgui) or fired
         return fired
 

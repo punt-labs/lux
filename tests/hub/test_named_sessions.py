@@ -68,8 +68,8 @@ class TestNaming:
 
         assert named.name_of(ConnectionId("gone"), "client") == "client"
 
-    def test_two_clients_of_one_repository_are_numbered(self) -> None:
-        named = _over(("first", _session()), ("second", _session()))
+    def test_two_checkouts_of_one_directory_name_are_numbered(self) -> None:
+        named = _over(("first", _session("/a/lux")), ("second", _session("/b/lux")))
 
         assert named.name_of(ConnectionId("first"), "client") == "lux"
         assert named.name_of(ConnectionId("second"), "client") == "lux (2)"
@@ -131,20 +131,23 @@ class TestCommandingClients:
     def test_clients_come_in_connection_order(self) -> None:
         """The order that decides who is the plain ``lux`` decides this too."""
         named = _over(
-            ("early", _session("/Users/someone/lux", _beads())),
-            ("late", _session("/Users/someone/lux", _beads())),
+            ("early", _session("/a/lux", _beads())),
+            ("late", _session("/b/lux", _beads())),
         )
 
         assert [client.name for client in named.commanding()] == ["lux", "lux (2)"]
 
 
 def _applet_session(
-    pid: int, program: str, *commands: SessionCallback
+    pid: int,
+    program: str,
+    *commands: SessionCallback,
+    repo: str | None = "/Users/someone/lux",
 ) -> ClientSession:
     identity = ClientIdentity(
         kind="applet",
         name=format_name("lux", pid, program),
-        repo="/Users/someone/lux",
+        repo=repo,
     )
     session = ClientSession(0.0).with_identity(identity).attached(_SilentLeg())
     for command in commands:
@@ -153,14 +156,14 @@ def _applet_session(
 
 
 class TestCommandingGroups:
-    """The submenus a menu is composed from — one per group of shared name."""
+    """The submenus a menu is composed from — one per project."""
 
     def test_a_non_applet_is_a_one_member_group(self) -> None:
         named = _over(("a", _session("/Users/someone/lux", _beads())))
 
         groups = list(named.commanding_groups())
 
-        assert [group.name for group in groups] == ["lux"]
+        assert [group.project for group in groups] == ["lux"]
         assert [len(group.members) for group in groups] == [1]
 
     def test_two_applets_in_one_session_are_one_group(self) -> None:
@@ -176,7 +179,7 @@ class TestCommandingGroups:
 
         groups = list(named.commanding_groups())
 
-        assert [group.name for group in groups] == ["lux"]
+        assert [group.project for group in groups] == ["lux"]
         assert len(groups[0].members) == 2
         member_labels = {
             callback.label
@@ -185,8 +188,9 @@ class TestCommandingGroups:
         }
         assert member_labels == {"Beads", "Music"}
 
-    def test_two_applets_in_different_sessions_are_two_groups(self) -> None:
-        """DES-064's collision-numbering still fires between different sessions."""
+    def test_two_applets_in_different_sessions_of_one_checkout_are_one_group(
+        self,
+    ) -> None:
         beads = SessionCallback(id="beads", label="Beads")
 
         named = _over(
@@ -194,9 +198,23 @@ class TestCommandingGroups:
             ("b", _applet_session(0xBBBB, "lux-beads", beads)),
         )
 
+        (group,) = named.commanding_groups()
+
+        assert (group.project, len(group.members)) == ("lux", 2)
+
+    def test_two_applets_in_different_checkouts_are_two_groups(self) -> None:
+        """DES-064's collision-numbering still fires between different checkouts."""
+        beads = SessionCallback(id="beads", label="Beads")
+
+        named = _over(
+            ("a", _applet_session(0xAAAA, "lux-beads", beads, repo="/a/lux")),
+            ("b", _applet_session(0xBBBB, "lux-beads", beads, repo="/b/lux")),
+        )
+
         groups = list(named.commanding_groups())
 
-        assert sorted(group.name for group in groups) == ["lux", "lux (2)"]
+        assert [group.project for group in groups] == ["lux", "lux"]
+        assert [group.members[0].name for group in groups] == ["lux", "lux (2)"]
 
     def test_the_senior_member_of_a_group_is_first(self) -> None:
         """The first-registered applet is the senior, whom Details points at."""
@@ -245,7 +263,7 @@ class TestScopeLabel:
     """The name a client's windows carry: its roster name, never a fallback."""
 
     def test_an_identified_session_labels_its_windows_with_its_name(self) -> None:
-        named = _over(("first", _session()), ("second", _session()))
+        named = _over(("first", _session("/a/lux")), ("second", _session("/b/lux")))
 
         found = named.named(ConnectionId("second"), "client")
 
@@ -262,3 +280,23 @@ class TestScopeLabel:
         assert found is not None
         assert found.name == "client"
         assert found.scope_label is None
+
+
+class TestHeadlessGroupName:
+    """A group with no repository keeps the name its session holds in the roster."""
+
+    def test_the_first_applet_leaving_does_not_rename_the_group(self) -> None:
+        beads = SessionCallback(id="beads", label="Beads")
+        music = SessionCallback(id="music", label="Music")
+        pid = 0xAAAA
+        roster = ClientRoster()
+        live = {
+            ConnectionId("b"): _applet_session(pid, "lux-beads", beads, repo=None),
+            ConnectionId("v"): _applet_session(pid, "vox-panel", music, repo=None),
+        }
+        (before,) = NamedSessions.over(live, roster).commanding_groups()
+
+        del live[ConnectionId("b")]
+        (after,) = NamedSessions.over(live, roster).commanding_groups()
+
+        assert after.project == before.project

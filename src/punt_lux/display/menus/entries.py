@@ -74,6 +74,22 @@ class MenuItem:
         """Return a greyed line the user can read but not click."""
         return cls.inert(label, enabled=False)
 
+    def counted(self, ordinal: int) -> Self:
+        """Return this item numbered ``(n)`` after its label, keeping its id salt.
+
+        Ordinal 1 is the item as it is.
+        """
+        if ordinal == 1:
+            return self
+        head, salt, tail = self._label.partition("##")
+        return type(self)(
+            f"{head} ({ordinal}){salt}{tail}",
+            self._activate,
+            shortcut=self._shortcut,
+            checked=self._checked,
+            enabled=self._enabled,
+        )
+
     @property
     def label(self) -> str:
         """Return the visible text: before any ``##`` salt, ZWSP guards removed."""

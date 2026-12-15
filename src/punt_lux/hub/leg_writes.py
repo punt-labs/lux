@@ -60,7 +60,7 @@ class Registration:
 
     @property
     def presence(self) -> PresenceChange:
-        """How the write changed who the Clients menu lists; ``unchanged`` if none."""
+        """How the write changed who the Projects menu lists; ``unchanged`` if none."""
         return "unchanged" if self.write is None else self.write.presence
 
 
@@ -105,5 +105,5 @@ class Detachment:
 
     @property
     def presence(self) -> PresenceChange:
-        """How the write changed who the Clients menu lists; ``unchanged`` if none."""
+        """How the write changed who the Projects menu lists; ``unchanged`` if none."""
         return "unchanged" if self.write is None else self.write.presence

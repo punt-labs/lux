@@ -131,7 +131,7 @@ class ClientSession:
         return self._slot.owns(callback_id)
 
     def earns_menu_presence(self) -> bool:
-        """Whether this session earns a Clients submenu, command or not.
+        """Whether this session earns a Projects submenu, command or not.
 
         A session earns its place by registering a command; the agent (an
         mcp-session) is kept present on its kind alone, with an entry of its

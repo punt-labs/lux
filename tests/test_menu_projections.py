@@ -38,7 +38,7 @@ if TYPE_CHECKING:
 # One client — voxd, the machine-wide daemon — under the Clients menu, as the
 # Hub replicates it: its own command, a rule, and the Hub's Details command.
 _VOXD_MENU = wire_menu(
-    "Clients",
+    "Projects",
     [
         wire_menu(
             "voxd",
@@ -47,13 +47,14 @@ _VOXD_MENU = wire_menu(
                 {"label": SEPARATOR},
                 {"label": "Details", "id": "conn-7\x1f\x1fdetails"},
             ],
+            host="mac",
         )
     ],
 )
 # Two clients under the one Clients menu, as the Hub composes them: each with
 # its own command, a rule, and the Hub's Details command at the foot.
 _CLIENTS_MENU = wire_menu(
-    "Clients",
+    "Projects",
     [
         wire_menu(
             "lux",
@@ -148,8 +149,8 @@ class TestOneMenuTwoSurfaces:
         manager.replace_callback_menus([_VOXD_MENU])
 
         for imgui in (_draw_bar(manager), _draw_panel(manager)):
-            assert "Clients" in imgui.labels_under()
-            assert imgui.labels_under("Clients", "voxd")[0] == "Music"
+            assert "Projects" in imgui.labels_under()
+            assert imgui.labels_under("Projects", "voxd")[0] == "Music"
 
     def test_an_agent_bar_reaches_both_surfaces(self) -> None:
         manager = make_menu_replica()
@@ -162,13 +163,13 @@ class TestOneMenuTwoSurfaces:
     def test_a_swept_client_leaves_both_surfaces(self) -> None:
         manager = make_menu_replica()
         manager.replace_callback_menus([_VOXD_MENU])
-        assert "voxd" in _draw_bar(manager).labels_under("Clients")
+        assert "voxd" in _draw_bar(manager).labels_under("Projects")
 
         # The lease lapsed; the Hub re-sent the menu without that client.
         manager.replace_callback_menus([])
 
         for imgui in (_draw_bar(manager), _draw_panel(manager)):
-            assert "Clients" not in imgui.labels_under()
+            assert "Projects" not in imgui.labels_under()
 
     def test_both_surfaces_draw_every_section_of_the_model(self) -> None:
         manager = make_menu_replica()
@@ -176,7 +177,7 @@ class TestOneMenuTwoSurfaces:
         manager.replace_callback_menus([_VOXD_MENU])
         expected = tuple(s.label for s in manager.menu_model().sections)
 
-        assert expected == ("Lux", "Clients", "File", "Windows", "Help")
+        assert expected == ("Lux", "Projects", "File", "Windows", "Help")
         for imgui in (_draw_bar(manager), _draw_panel(manager)):
             assert _sections_drawn(imgui) == expected
 
@@ -204,14 +205,14 @@ class TestTheClientsMenu:
         manager.replace_callback_menus([_CLIENTS_MENU])
 
         for imgui in (_draw_bar(manager), _draw_panel(manager)):
-            assert "Clients" in imgui.labels_under()
-            assert imgui.labels_under("Clients") == ("lux", "quarry")
-            assert imgui.labels_under("Clients", "lux") == (
+            assert "Projects" in imgui.labels_under()
+            assert imgui.labels_under("Projects") == ("lux", "quarry")
+            assert imgui.labels_under("Projects", "lux") == (
                 "Beads",
                 SEPARATOR,
                 "Details",
             )
-            assert imgui.labels_under("Clients", "quarry") == (
+            assert imgui.labels_under("Projects", "quarry") == (
                 "Beads",
                 SEPARATOR,
                 "Details",
@@ -228,7 +229,7 @@ class TestTheClientsMenu:
         manager.replace_callback_menus([_CLIENTS_MENU])
 
         for imgui in (_draw_bar(manager), _draw_panel(manager)):
-            assert _sections_drawn(imgui) == ("Lux", "Clients", "Windows", "Help")
+            assert _sections_drawn(imgui) == ("Lux", "Projects", "Windows", "Help")
 
     def test_a_nested_leaf_click_routes_the_same_from_either_surface(self) -> None:
         sent: list[RemoteEventHandlerInvocation] = []
@@ -236,7 +237,7 @@ class TestTheClientsMenu:
         manager.replace_callback_menus(
             [
                 wire_menu(
-                    "Clients", [wire_menu("lux", [{"label": "Beads", "id": "c\x1fb"}])]
+                    "Projects", [wire_menu("lux", [{"label": "Beads", "id": "c\x1fb"}])]
                 )
             ]
         )
@@ -255,19 +256,19 @@ class TestTheClientsMenu:
     def test_a_client_that_left_takes_its_submenu_off_both_surfaces(self) -> None:
         manager = make_menu_replica()
         manager.replace_callback_menus([_CLIENTS_MENU])
-        assert "quarry" in _draw_bar(manager).labels_under("Clients")
+        assert "quarry" in _draw_bar(manager).labels_under("Projects")
 
         # One lease lapsed; the Hub re-sent the menu without that client.
         manager.replace_callback_menus(
             [
                 wire_menu(
-                    "Clients", [wire_menu("lux", [{"label": "Beads", "id": "c\x1fb"}])]
+                    "Projects", [wire_menu("lux", [{"label": "Beads", "id": "c\x1fb"}])]
                 )
             ]
         )
 
         for imgui in (_draw_bar(manager), _draw_panel(manager)):
-            assert imgui.labels_under("Clients") == ("lux",)
+            assert imgui.labels_under("Projects") == ("lux",)
 
     def test_the_last_client_leaving_takes_the_clients_menu_with_it(self) -> None:
         manager = make_menu_replica()
@@ -276,7 +277,7 @@ class TestTheClientsMenu:
         manager.replace_callback_menus([])  # every lease lapsed
 
         for imgui in (_draw_bar(manager), _draw_panel(manager)):
-            assert "Clients" not in imgui.labels_under()
+            assert "Projects" not in imgui.labels_under()
 
 
 class TestClickRouting:
@@ -357,8 +358,8 @@ class TestAMenuThatCannotBeDrawn:
 
         for imgui in (_draw_bar(manager), _draw_panel(manager)):
             drawn = _sections_drawn(imgui)
-            assert drawn == ("Lux", "Clients", "File", "Windows", "Help")
-            assert imgui.labels_under("Clients", "voxd")[0] == "Music"
+            assert drawn == ("Lux", "Projects", "File", "Windows", "Help")
+            assert imgui.labels_under("Projects", "voxd")[0] == "Music"
 
     def test_a_failing_action_still_closes_the_panels_window(
         self, caplog: pytest.LogCaptureFixture
