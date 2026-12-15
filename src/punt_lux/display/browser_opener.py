@@ -39,22 +39,28 @@ class BrowserOpener:
         cls,
         browser: Callable[[str], bool],
         record_error: ErrorRecorder,
-        start: Starter | None = None,  # PY-TS-14: None means a daemon thread
+        start: Starter,
     ) -> Self:
         self = super().__new__(cls)
         self._browser = browser
         self._record_error = record_error
-        self._start = start if start is not None else self._start_daemon
+        self._start = start
         return self
 
     @classmethod
     def desktop(cls, record_error: ErrorRecorder) -> Self:
         """Return an opener over the desktop's default browser."""
-        return cls(webbrowser.open, record_error)
+        return cls(webbrowser.open, record_error, cls.on_daemon_thread)
 
     def open(self, url: str, context: str) -> None:
         """Open ``url`` in the background; ``context`` labels a recorded failure."""
-        self._start(lambda: self._launch(url, context))
+        try:
+            self._start(lambda: self._launch(url, context))
+        except (RuntimeError, OSError) as exc:
+            # The caller is an ImGui link callback: a thread that cannot start
+            # must cost the click, never the frame being painted.
+            logger.warning("browser launch not scheduled: %s", type(exc).__name__)
+            self._record_error("error", f"{_REFUSED} ({type(exc).__name__})", context)
 
     def _launch(self, url: str, context: str) -> None:
         """Run the browser call, recording a refusal or a launch error."""
@@ -68,6 +74,6 @@ class BrowserOpener:
             self._record_error("error", _REFUSED, context)
 
     @staticmethod
-    def _start_daemon(work: Callable[[], None]) -> None:
+    def on_daemon_thread(work: Callable[[], None]) -> None:
         """Run ``work`` on a daemon thread."""
         threading.Thread(target=work, name="BrowserOpener", daemon=True).start()

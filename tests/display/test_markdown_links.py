@@ -4,14 +4,18 @@ from __future__ import annotations
 
 import logging
 import threading
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
 from punt_lux.display.agent_link_delivery import AgentLinkDelivery
 from punt_lux.display.browser_opener import BrowserOpener
 from punt_lux.display.markdown_links import MarkdownLinks
+from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
+from punt_lux.display.replica.popup_ledger import PopupLedger
+from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.display.setup import DisplaySetup
+from punt_lux.display.texture_cache import TextureCache
 from punt_lux.wire.model.elements.markdown import MarkdownElement
 from punt_lux.wire.model.interaction import ButtonClicked
 from punt_lux.wire.model.link_interaction import LinkClicked
@@ -62,6 +66,10 @@ class _Clicks:
 
     def __call__(self, event: LinkClicked) -> None:
         self.hrefs.append(event.href)
+
+
+def _no_emit(_msg: object) -> None:
+    """Drop the message."""
 
 
 def _inline(work: Callable[[], None]) -> None:
@@ -214,7 +222,8 @@ def test_the_browser_is_not_called_on_the_painting_thread() -> None:
 
     elem, _ = _doc()
     links = MarkdownLinks(
-        BrowserOpener(browser, _Errors()), AgentLinkDelivery(_Errors())
+        BrowserOpener(browser, _Errors(), BrowserOpener.on_daemon_thread),
+        AgentLinkDelivery(_Errors()),
     )
     with links.painting(elem):
         links.open_link("https://example.com/")
@@ -256,3 +265,31 @@ def test_the_event_is_not_a_button_click() -> None:
     with links.painting(elem):
         links.open_link("a.md")
     assert seen == []
+
+
+def _refusing_start(_work: Callable[[], None]) -> None:
+    raise RuntimeError(SECRET)
+
+
+def test_a_thread_that_cannot_start_is_recorded_without_the_href() -> None:
+    errors = _Errors()
+    elem, _ = _doc()
+    links = MarkdownLinks(
+        BrowserOpener(_Browser(), errors, _refusing_start), AgentLinkDelivery(errors)
+    )
+    with links.painting(elem):
+        links.open_link(f"https://example.com/?{SECRET}")
+    assert errors.entries == [
+        ("error", "could not open link in a browser (RuntimeError)", "markdown:doc")
+    ]
+
+
+def test_a_renderer_factory_requires_its_markdown_links() -> None:
+    build = cast("Callable[..., object]", ImGuiRendererFactory)
+    with pytest.raises(TypeError, match="markdown_links"):
+        build(
+            widget_state=WidgetState(),
+            popups=PopupLedger(),
+            texture_cache=TextureCache(),
+            emit=_no_emit,
+        )

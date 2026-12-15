@@ -3343,17 +3343,14 @@
     "future_annotations": 1.0
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/messages/remote_invocation.py": {
-    "avg_complexity": 2.33,
-    "avg_params": 0.67,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 0.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 0.5,
     "max_complexity": 5.0,
-    "method_ratio": 1.0,
-    "module_size": 47.0,
-    "public_attr_violations": 0.0
+    "avg_complexity": 2.5,
+    "module_size": 59.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/messages/scene.py": {
     "encapsulation_ratio": 1.0,
@@ -6145,7 +6142,7 @@
     "avg_params": 1.8,
     "max_complexity": 3.0,
     "avg_complexity": 1.6,
-    "module_size": 45.0,
+    "module_size": 49.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -6278,17 +6275,14 @@
     "public_attr_violations": 0.0
   },
   "src/punt_lux/display/display_log.py": {
-    "avg_complexity": 2.25,
-    "avg_params": 1.5,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 1.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 1.5,
     "max_complexity": 5.0,
-    "method_ratio": 1.0,
-    "module_size": 47.0,
-    "public_attr_violations": 0.0
+    "avg_complexity": 2.25,
+    "module_size": 52.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/display/dock_bar.py": {
     "avg_complexity": 2.17,
@@ -7173,8 +7167,8 @@
     "encapsulation_ratio": 1.0,
     "avg_params": 0.93,
     "max_complexity": 8.0,
-    "avg_complexity": 2.63,
-    "module_size": 443.0,
+    "avg_complexity": 2.6,
+    "module_size": 435.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -7460,8 +7454,8 @@
     "encapsulation_ratio": 1.0,
     "avg_params": 1.08,
     "max_complexity": 3.0,
-    "avg_complexity": 1.42,
-    "module_size": 99.0,
+    "avg_complexity": 1.33,
+    "module_size": 97.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

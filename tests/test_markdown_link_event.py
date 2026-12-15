@@ -137,3 +137,30 @@ def test_an_unknown_markdown_event_name_is_rejected() -> None:
     bad = {**_WIRE, "handlers": [{"event": "hover", "factory": "noop"}]}
     with pytest.raises(ValueError, match="not recognised"):
         MarkdownElement.from_dict(bad)
+
+
+_SECRET = "docs/token=hunter2.md"
+
+
+def _invocation(kind: str, value: object) -> RemoteEventHandlerInvocation:
+    return RemoteEventHandlerInvocation(
+        element_id="doc", action="clicked", event_kind=kind, value=value, ts=1.0
+    )
+
+
+def test_the_shared_event_log_entry_omits_the_href() -> None:
+    entry = _invocation("link_clicked", _SECRET).to_log_entry()
+    assert _SECRET not in repr(entry)
+
+
+def test_the_shared_event_log_entry_keeps_other_kinds_values() -> None:
+    entry = _invocation("slider_changed", 0.5).to_log_entry()
+    assert entry["value"] == 0.5
+
+
+def test_the_href_stays_on_the_wire_dict() -> None:
+    assert _invocation("link_clicked", _SECRET).to_dict()["value"] == _SECRET
+
+
+def test_a_formatted_invocation_does_not_show_the_href() -> None:
+    assert _SECRET not in repr(_invocation("link_clicked", _SECRET))

@@ -583,15 +583,7 @@ class RenderLoop:
     def _record_queued_events(self) -> None:
         """Copy queued events into the introspection ring buffer."""
         for event in self._event_queue:
-            self._query_router.record_event(
-                {
-                    "element_id": event.element_id,
-                    "action": event.action,
-                    "event_kind": event.event_kind,
-                    "value": event.value,
-                    "timestamp": event.ts if event.ts is not None else time.time(),
-                }
-            )
+            self._query_router.record_event(event.to_log_entry())
 
     def _flush_events(self) -> None:
         """Deliver queued interactions within one frame budget; hold the rest."""
