@@ -10,10 +10,9 @@ reuse it rather than duplicating the two checks.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
-from typing import cast, final
-
-from punt_lux.wire.model.elements.rgba_color import RgbaColor
+from typing import ClassVar, cast, final
 
 __all__ = ["WireRequire"]
 
@@ -21,6 +20,11 @@ __all__ = ["WireRequire"]
 @final
 class WireRequire:
     """Stateless isinstance-or-raise checks naming ``where`` on failure."""
+
+    # ``int(x, 16)`` accepts signs and whitespace, so the shape is checked first.
+    _HEX_COLOR: ClassVar[re.Pattern[str]] = re.compile(
+        r"#(?:[0-9A-Fa-f]{2}){3,4}", re.ASCII
+    )
 
     __slots__ = ()
 
@@ -64,10 +68,8 @@ class WireRequire:
 
     @staticmethod
     def _checked_hex(text: str, where: str) -> str:
-        """Return ``text`` if ``RgbaColor`` accepts it, else raise naming ``where``."""
-        try:
-            RgbaColor.from_hex(text)
-        except ValueError as exc:
+        """Return ``text`` if it is ``#`` and 6 or 8 ASCII hex digits, else raise."""
+        if not WireRequire._HEX_COLOR.fullmatch(text):
             msg = f"{where} must be '#RRGGBB' or '#RRGGBBAA'; got {text!r}"
-            raise ValueError(msg) from exc
+            raise ValueError(msg)
         return text
