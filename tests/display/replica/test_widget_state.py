@@ -103,8 +103,9 @@ class TestObservableSnapshot:
         assert ws.observable_snapshot() == {}
 
     def test_durable_facts_beside_gesture_slots_are_included(self) -> None:
-        # Honoured/commit-echo/focus/split-ratio slots are steady-state facts,
-        # not mid-click gesture state, so they survive the filter.
+        # Honoured/focus/split-ratio slots are steady-state facts, not mid-click
+        # gesture state, so they survive the filter. The commit queue is internal
+        # bookkeeping and never exported.
         ws = WidgetState()
         eid = "tabs"
         ws.set(f"{eid}{WidgetState.HONOURED_SUFFIX}", "tab1")
@@ -118,8 +119,6 @@ class TestObservableSnapshot:
 
         assert snapshot == {
             f"{eid}{WidgetState.HONOURED_SUFFIX}": "tab1",
-            f"{eid}{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}": 42.0,
-            f"{eid}{WidgetState.CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX}": 40.0,
             f"{eid}{WidgetState.ROW_SELECTION_HONOURED_SUFFIX}": "r2",
             f"{eid}{WidgetState.FOCUS_SEEN_SUFFIX}": True,
             f"{eid}{WidgetState.SPLIT_RATIO_SUFFIX}": 0.3,

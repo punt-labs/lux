@@ -83,8 +83,20 @@ class DisplayStateProxy:
         try:
             raw = _RawDisplayState.model_validate(payload)
         except ValidationError as exc:
-            return OpError.from_reply(exc)
+            return self._malformed(exc)
         return self._scoped(raw.to_snapshot(), scope)
+
+    @staticmethod
+    def _malformed(exc: ValidationError) -> OpError:
+        """Return a fault naming the reply section only, never a scene or widget.
+
+        The reply spans every connection, so the failing location may belong to
+        another caller; the section (``scenes`` or ``frames``) is all that is
+        safe to return.
+        """
+        section = str(exc.errors()[0]["loc"][0]) if exc.errors()[0]["loc"] else "reply"
+        logger.warning("malformed display_state reply in %s", section)
+        return OpError(code="fault", reason=f"malformed display_state reply: {section}")
 
     @staticmethod
     def _scoped(snapshot: DisplayStateSnapshot, scope: Scope) -> DisplayStateSnapshot:

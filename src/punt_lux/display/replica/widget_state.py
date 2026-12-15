@@ -65,13 +65,19 @@ class WidgetState:
         ROW_SELECTION_PENDING_SUFFIX,
         FOCUS_REFOCUS_SUFFIX,  # one-frame transient, armed by the enter-commit
     )
-    # Every per-element suffix -- what ``discard_for`` sweeps.
-    _ALL_SUFFIXES: ClassVar[tuple[str, ...]] = (
-        *_GESTURE_SUFFIXES,
-        HONOURED_SUFFIX,
+    # The commit queue's bookkeeping (pending carriers, expected Hub value, idle
+    # count): durable across a re-push but internal -- a pending colour edit is
+    # a tuple of tuples, which is no wire scalar, so it is never exported.
+    _COMMIT_QUEUE_SUFFIXES: ClassVar[tuple[str, ...]] = (
         CONTINUOUS_EDIT_COMMITTED_SUFFIX,
         CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX,
         CONTINUOUS_EDIT_IDLE_SUFFIX,
+    )
+    # Every per-element suffix -- what ``discard_for`` sweeps.
+    _ALL_SUFFIXES: ClassVar[tuple[str, ...]] = (
+        *_GESTURE_SUFFIXES,
+        *_COMMIT_QUEUE_SUFFIXES,
+        HONOURED_SUFFIX,
         ROW_SELECTION_HONOURED_SUFFIX,
         FOCUS_SEEN_SUFFIX,
         SPLIT_RATIO_SUFFIX,
@@ -134,13 +140,13 @@ class WidgetState:
         self._state.clear()
 
     def observable_snapshot(self) -> dict[str, WireScalar]:
-        """Return steady-state values; every gesture-window slot is excluded."""
+        """Return steady-state values; gesture and commit-queue slots are excluded."""
         observable = filter(lambda kv: self._is_observable(kv[0]), self._state.items())
         return {key: self._wire_value(value) for key, value in observable}
 
     @classmethod
     def _is_observable(cls, key: str) -> bool:
-        return not key.endswith(cls._GESTURE_SUFFIXES)
+        return not key.endswith((*cls._GESTURE_SUFFIXES, *cls._COMMIT_QUEUE_SUFFIXES))
 
     @staticmethod
     def _wire_value(value: Any) -> WireScalar:

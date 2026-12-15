@@ -25,6 +25,7 @@ You need:
 
 - **Rows** — one list entry per row.
 - **Columns** — 1 to 5 field names. A plain list is one column; add columns for the fields worth scanning (name, status, date).
+- **A key** — each row's key must be unique and non-empty. The first column is the key by default. When its values repeat (two files named `index.py`, two people named Sam), pass `key_column` naming an ID column that is unique for every row, adding one when the data has none. Rows that share a key share a selection, and the later row's detail overwrites the earlier one's.
 
 ## Phase 2: Pick the Filters
 
@@ -60,6 +61,19 @@ scene_table(
 ```
 
 Typing `display` leaves the first two rows; deleting the text brings all four back.
+
+When the first column repeats, key the rows on an ID column:
+
+```python
+scene_table(
+    scene_id="list",
+    title="People",
+    columns=["Name", "Team", "ID"],
+    rows=[["Sam", "Hub", "u1"], ["Sam", "Display", "u2"]],
+    key_column="ID",
+    filters=[{"type": "search", "column": [0, 1], "hint": "Type to filter..."}],
+)
+```
 
 `scene_table` returns `shown:<scene_id>` once the Hub accepts the scene, and raises an error when it does not.
 

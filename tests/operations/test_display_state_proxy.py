@@ -5,6 +5,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Self, final
 
+from punt_lux.display.renderers.imgui.continuous_edit_selection import (
+    ContinuousEditArbiter,
+)
+from punt_lux.display.renderers.rgba_buffer import RgbaBuffer
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.operations.display_reply import DisplayFault, DisplayReplied, DisplayReply
@@ -295,3 +299,44 @@ def test_snapshot_decodes_the_rgba_tuple_the_display_actually_emits() -> None:
 
     assert not isinstance(result, OpError)
     assert result.scenes["s1"].values == {"swatch": (0.1, 0.2, 0.3, 1.0)}
+
+
+def _state_with_pending_color_commit() -> WidgetState:
+    """Return the state a real color-picker release leaves: a queued commit."""
+    state = WidgetState()
+    arbiter = ContinuousEditArbiter(state, "swatch", RgbaBuffer())
+    arbiter.commit((0.5, 0.5, 0.5, 1.0), (0.1, 0.2, 0.3, 1.0))
+    return state
+
+
+def test_snapshot_survives_a_pending_color_commit_in_another_connections_scene() -> (
+    None
+):
+    # The commit queue is internal bookkeeping: a pending colour edit on c1's
+    # scene must neither fail c2's query nor surface in the snapshot.
+    state = _state_with_pending_color_commit()
+    payload = {
+        "scenes": {
+            ConnectionScopedId.compose(_C1, "s1"): state.observable_snapshot(),
+            ConnectionScopedId.compose(_C2, "s2"): {"label": "mine"},
+        },
+        "frames": [],
+    }
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    result = proxy.snapshot(_SCOPE_2)
+
+    assert not isinstance(result, OpError)
+    assert result.scenes["s2"].values == {"label": "mine"}
+
+
+def test_snapshot_fault_does_not_name_another_connections_scene() -> None:
+    other = ConnectionScopedId.compose(_C1, "secret-scene")
+    payload = {"scenes": {other: {"slot": [["bad"]]}}, "frames": []}
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    result = proxy.snapshot(_SCOPE_2)
+
+    assert isinstance(result, OpError)
+    assert "secret-scene" not in result.reason
+    assert "slot" not in result.reason
