@@ -363,3 +363,25 @@ class TestArbiterPipelinedCommits:
         assert arb.resolve("a") == "ab"
         assert arb.resolve("ab") == "ab"
         assert arb.resolve("x") == "x"
+
+
+class TestSustainedCommitsWithNoEcho:
+    def test_the_stored_queue_is_bounded_and_the_newest_is_honoured(self) -> None:
+        ws = WidgetState()
+        arbiter = ContinuousEditArbiter(ws, "e", StrValueAccessor())
+        total = CommitQueue.MAX_PENDING * 5
+        for n in range(total):
+            arbiter.observe(edited=True, value=f"v{n}")
+            arbiter.commit(f"v{n}", "hub")
+        stored = ws.get(f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}")
+        assert len(stored) == CommitQueue.MAX_PENDING
+        arbiter.release()
+        assert arbiter.resolve("hub") == f"v{total - 1}"
+
+    def test_the_unsent_edit_buffer_survives_the_bound(self) -> None:
+        ws = WidgetState()
+        arbiter = ContinuousEditArbiter(ws, "e", StrValueAccessor())
+        for n in range(CommitQueue.MAX_PENDING * 2):
+            arbiter.commit(f"v{n}", "hub")
+        arbiter.observe(edited=True, value="typing")
+        assert arbiter.resolve("hub") == "typing"

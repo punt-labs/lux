@@ -256,10 +256,18 @@ The fire counter saturates at \texttt{MAXFIRE}.  An on-commit session fires at
 most once; a count of two is already a witness to a repeated-fire defect, so
 counting no higher keeps the state space small without hiding a violation.
 
-\texttt{MAXQ} bounds the number of commits whose echoes are in flight at once.
-It is a state-space bound, not a design limit: the \texttt{Commit} operations are
-guarded on it, so the queue stays finite for ProB, and a queue of two already
-exhibits every interleaving of a later edit against an earlier echo.
+\texttt{MAXQ} bounds the number of commits whose echoes are in flight at once; it
+is \texttt{CommitQueue.MAX\_PENDING} in the code.  A commit at a full queue
+replaces the newest queued commit rather than appending, in \texttt{q} and in
+\texttt{hq} alike: every older commit stays recognisable, the newest value is
+always the one shown, and the Hub having coalesced the replaced commit is the
+only case the model adds.  Without a bound, a Hub that never echoes would grow
+the queue for the whole session.  A queue of two already exhibits every
+interleaving of a later edit against an earlier echo, so the model checks at
+two; the code keeps eight.  A commit at capacity waits for \texttt{Retire} when
+the Hub has moved to a queued value, because the code's commit retires the
+landed echoes before it appends; replacing the newest slot first would let a
+later \texttt{Retire} take the new commit for that echo and break invariant~8.
 
 \texttt{DEBOUNCE} is the number of quiet ticks --- ticks since the last
 keystroke --- a live field waits before it commits.  One tick stands for the
@@ -465,12 +473,13 @@ frame renders its last element, not the stale Hub value.
   focused = ztrue \\
   editing = ztrue \\
   dirty = ztrue \\
-  \# q < MAXQ \\
-  \# hq < MAXQ \\
+  (\# q < MAXQ \lor hub = exp \lor hub \notin \ran q) \\
   exp' = exp \\
   idle' = 0 \\
-  q' = q \cat \langle disp \rangle \\
-  hq' = hq \cat \langle disp \rangle \\
+  q' = \IF \# q < MAXQ \THEN q \cat \langle disp \rangle \\
+  \quad~ \ELSE ((1 \upto \# q - 1) \extract q) \cat \langle disp \rangle \\
+  hq' = \IF \# q < MAXQ \THEN hq \cat \langle disp \rangle \\
+  \quad~ \ELSE ((1 \upto \# hq - 1) \extract hq) \cat \langle disp \rangle \\
   fires' = \IF fires < MAXFIRE \THEN fires + 1 \ELSE MAXFIRE \\
   focused' = zfalse \\
   editing' = zfalse \\
@@ -570,12 +579,13 @@ wait for the debounce is detectable.
   editing = ztrue \\
   dirty = ztrue \\
   quiet = DEBOUNCE \\
-  \# q < MAXQ \\
-  \# hq < MAXQ \\
+  (\# q < MAXQ \lor hub = exp \lor hub \notin \ran q) \\
   exp' = exp \\
   idle' = 0 \\
-  q' = q \cat \langle disp \rangle \\
-  hq' = hq \cat \langle disp \rangle \\
+  q' = \IF \# q < MAXQ \THEN q \cat \langle disp \rangle \\
+  \quad~ \ELSE ((1 \upto \# q - 1) \extract q) \cat \langle disp \rangle \\
+  hq' = \IF \# q < MAXQ \THEN hq \cat \langle disp \rangle \\
+  \quad~ \ELSE ((1 \upto \# hq - 1) \extract hq) \cat \langle disp \rangle \\
   fires' = \IF fires < MAXFIRE \THEN fires + 1 \ELSE MAXFIRE \\
   dirty' = zfalse \\
   early' = \IF quiet < DEBOUNCE \THEN ztrue \ELSE early \\
@@ -604,16 +614,17 @@ queue.
   e? : VALUE
 \where
   focused = ztrue \\
-  \# q < MAXQ \\
-  \# hq < MAXQ \\
+  (\# q < MAXQ \lor hub = exp \lor hub \notin \ran q) \\
   exp' = exp \\
   idle' = 0 \\
   lost' = \\
   \quad~ \IF editing = zfalse \land q \neq \langle \rangle
     \land disp \neq last~q \\
   \quad~ \THEN ztrue \ELSE lost \\
-  q' = q \cat \langle e? \rangle \\
-  hq' = hq \cat \langle e? \rangle \\
+  q' = \IF \# q < MAXQ \THEN q \cat \langle e? \rangle \\
+  \quad~ \ELSE ((1 \upto \# q - 1) \extract q) \cat \langle e? \rangle \\
+  hq' = \IF \# q < MAXQ \THEN hq \cat \langle e? \rangle \\
+  \quad~ \ELSE ((1 \upto \# hq - 1) \extract hq) \cat \langle e? \rangle \\
   fires' = \IF fires < MAXFIRE \THEN fires + 1 \ELSE MAXFIRE \\
   dropped' = \\
   \quad~ \IF q' = \langle \rangle \lor last~q' \neq e? \\

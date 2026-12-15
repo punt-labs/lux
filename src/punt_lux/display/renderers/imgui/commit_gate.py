@@ -46,7 +46,10 @@ class CommitGate(Protocol):
 
 @final
 class OnCommitGate:
-    """Fire only on blur or Enter: never while the user is still typing."""
+    """Fire only on blur or Enter: never while the user is still typing.
+
+    Holds no state of its own; building one discards a stale live marker.
+    """
 
     __slots__ = ()
 
@@ -56,7 +59,11 @@ class OnCommitGate:
         element_id: str,
         clock: Callable[[], float] = time.monotonic,
     ) -> Self:
-        del state, element_id, clock  # an on-commit gate keeps no state
+        del clock
+        # An on-commit input never sets the live debounce marker, so one left by
+        # an earlier live mode of the same element id is stale: drop it, lest it
+        # fire again when the mode returns to live.
+        LiveCommitDebounce(state, element_id).clear()
         return super().__new__(cls)
 
     def fires_while_active(self, *, edited: bool) -> bool:

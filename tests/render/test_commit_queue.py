@@ -83,3 +83,17 @@ class TestCommitQueueMemento:
     def test_a_restored_queue_keeps_its_idle_count(self) -> None:
         queue = CommitQueue.restored((("a",), "a", CommitQueue.DRAIN_FRAMES - 1))
         assert not queue.after_frame("a").is_open
+
+
+class TestBoundedQueue:
+    def test_sustained_commits_with_no_echo_keep_only_the_newest(self) -> None:
+        queue: CommitQueue[str] = CommitQueue((), "h")
+        for n in range(CommitQueue.MAX_PENDING * 5):
+            queue = queue.appended(f"v{n}")
+        values = queue.memento()[0]
+        assert len(values) == CommitQueue.MAX_PENDING
+        assert values[-1] == f"v{CommitQueue.MAX_PENDING * 5 - 1}"
+
+    def test_a_queue_under_the_bound_keeps_every_commit(self) -> None:
+        queue: CommitQueue[str] = CommitQueue((), "h").appended("a").appended("b")
+        assert queue.memento()[0] == ("a", "b")

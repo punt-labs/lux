@@ -97,3 +97,24 @@ class TestGateFor:
 
     def test_on_commit_mode_selects_the_on_commit_gate(self) -> None:
         assert isinstance(gate_for("on_commit", WidgetState(), "it"), OnCommitGate)
+
+
+class TestModeSwitchOnTheSameElement:
+    def test_live_to_on_commit_to_live_does_not_refire_the_old_edit(self) -> None:
+        state, clock = WidgetState(), _Clock()
+        live = gate_for("live", state, "it", clock)
+        live.fires_while_active(edited=True)  # a dirty live edit
+        # The scene is replaced with the same id in on_commit mode; it blurs.
+        on_commit = gate_for("on_commit", state, "it", clock)
+        assert on_commit.flushes_on_blur(edited=False, cancelled=False)
+        on_commit.sent()
+        # Back to live, refocused with no new keystroke, long after the old edit.
+        clock.advance(5)
+        again = gate_for("live", state, "it", clock)
+        assert not again.fires_while_active(edited=False)
+
+    def test_a_same_mode_repush_keeps_the_live_edit_pending(self) -> None:
+        state, clock = WidgetState(), _Clock()
+        gate_for("live", state, "it", clock).fires_while_active(edited=True)
+        clock.advance(0.2)
+        assert gate_for("live", state, "it", clock).fires_while_active(edited=False)

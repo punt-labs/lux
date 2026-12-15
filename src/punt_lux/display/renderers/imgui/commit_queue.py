@@ -32,6 +32,12 @@ class CommitQueue[T]:
     # window closed.
     DRAIN_FRAMES: ClassVar[int] = 60
 
+    # The most commits kept in flight. A Hub that echoes nothing while the user
+    # keeps editing would otherwise grow the queue for the whole session; past
+    # the bound the oldest commit is dropped and the newest is always kept. It is
+    # the model's ``MAXQ``.
+    MAX_PENDING: ClassVar[int] = 8
+
     _values: tuple[T, ...]
     _expected: T
     _idle: int
@@ -109,5 +115,11 @@ class CommitQueue[T]:
         return hub_value == self._expected
 
     def appended(self, value: T) -> Self:
-        """Return the queue with ``value`` committed after the existing ones."""
-        return type(self)((*self._values, value), self._expected)  # idle restarts
+        """Return the queue with ``value`` committed after the existing ones.
+
+        Beyond ``MAX_PENDING`` the oldest commit is dropped. An echo of a dropped
+        commit is then not recognised, so the window closes and the field shows
+        the Hub; the newest commit is never dropped.
+        """
+        values = (*self._values, value)[-self.MAX_PENDING :]
+        return type(self)(values, self._expected)  # idle restarts

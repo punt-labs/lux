@@ -16,6 +16,11 @@
   last key, with no Enter. An `input_text` takes `commit: "live"` to fire
   after each pause in typing; the default `"on_commit"` still fires once on
   Enter or when focus leaves.
+  A colour edit waiting for its echo no longer breaks display-state queries, a
+  display-state fault names only the reply section, and the list skill asks for
+  a unique key per row. Switching an input from `live` to `on_commit` drops its
+  pending live edit, and a Hub that never echoes keeps at most eight commits
+  queued for an input.
 
 ### Changed
 

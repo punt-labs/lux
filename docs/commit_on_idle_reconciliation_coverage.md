@@ -92,6 +92,19 @@ Spec operation to code:
 
 ## Fidelity
 
-`.tmp` variants of the model each reproduce their defect under ProB (no
+The fidelity harness is `scripts/verify_commit_on_idle_model.sh`. It runs `fuzz -t`
+and ProB on the corrected model at set sizes 2 and 3 (every invariant not found,
+no deadlock, the drain and closed-window formulas true), then on eleven buggy
+variants, each a patch of the model in `docs/commit_on_idle_variants/`: no
 debounce, echo over live text, blur discards edit, a same-frame edit dropped at
-blur, retire on an unmoved Hub, no drain, idle only on the newest commit (with a push in the window), honour raw Hub, defer on focus); the corrected model finds none. See the Fidelity section of the spec.
+blur, retire on an unmoved Hub, no drain, idle only on the newest commit, an idle
+frame that does not count, a closed window that keeps the display, honour raw Hub
+and defer on focus. Each variant must make its invariant's goal found, or its
+formula false. `tests/test_verify_commit_on_idle_model.py` runs the script against
+stub tools in CI, proves every patch applies to the model and that the script
+checks each variant; the real run needs `fuzz` and `probcli`
+(`make check-models`). See the Fidelity section of the spec.
+
+The queue bound (`CommitQueue.MAX_PENDING`, the model's `MAXQ`) is covered by
+`tests/render/test_commit_queue.py::TestBoundedQueue` and
+`tests/render/test_continuous_edit_selection.py::TestSustainedCommitsWithNoEcho`.
