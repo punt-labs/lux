@@ -7,6 +7,10 @@
 - `make demo-stack` runs an isolated Hub and Display on a virtual X screen so
   an agent can show scenes, click, press keys and take screenshots without
   touching the operator's Lux. See `docs/demo-stack.md`.
+- The `lux:progress` skill shows a long task as a progress bar: show it once,
+  patch `fraction` and `label` per step, and leave the frame open on the done
+  line. The percentage shown when no label is set rounds half up, so 0.125
+  reads 13%.
 
 ### Changed
 
@@ -80,6 +84,10 @@
 
 ### Fixed
 
+- A progress bar's label is centred on the bar and readable over both the
+  filled and empty parts, where it used to straddle the fill edge. A label
+  wider than the bar is cut at the bar's edge. With no label, the percentage
+  is rounded, so 0.29 shows 29%, not 28%.
 - The terminal daemon `luxd-pty` exits when sent SIGTERM or SIGINT. A stop
   that arrived while it was handling a request could be lost, and the daemon
   ran on until killed.
