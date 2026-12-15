@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import threading
+import asyncio
 import time
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, cast, final
@@ -19,8 +19,9 @@ from punt_lux.hub.inbox import (
     drop_session,
     ensure_writer,
     inbox_depth_for,
-    next_event,
+    inbox_for,
     offer,
+    take_event,
 )
 from punt_lux.hub.menu_event import MENU_TOPIC, MenuSelection
 from punt_lux.kernel.client_host import UNOBSERVED, ClientHost
@@ -38,8 +39,9 @@ from punt_lux.wire.operations.pubsub_acks import Published, Subscribed, Unsubscr
 from punt_lux.wire.operations.recv_wait import RecvWait
 
 if TYPE_CHECKING:
+    from punt_lux.hub.client_lifecycle import ClientLifecycle
     from punt_lux.operations.display_port import DisplayPort
-    from punt_lux.operations.ports import EnsureWriter, NextEvent
+    from punt_lux.operations.ports import EnsureWriter, TakeEvent
 
 
 class _ForbiddenDisplayPort:
@@ -56,13 +58,13 @@ class _ForbiddenDisplayPort:
 
 def _ports(
     ensure_writer_fn: EnsureWriter = ensure_writer,
-    next_event_fn: NextEvent = next_event,
+    take_event_fn: TakeEvent = take_event,
 ) -> HubPorts:
     """The one Hub-ports collaborator pubsub needs, with the rest stubbed off."""
     return HubPorts(
         element_factory=hub_element_factory,
         ensure_writer=ensure_writer_fn,
-        next_event=next_event_fn,
+        take_event=take_event_fn,
         inbox_depth=inbox_depth_for,
         display_port=cast("DisplayPort", _ForbiddenDisplayPort()),
     )
@@ -70,6 +72,13 @@ def _ports(
 
 def _ops() -> PubSubOperations:
     return PubSubOperations(hub, hub_lifecycle, _ports())
+
+
+def _receive(ops: PubSubOperations, scope: Scope, seconds: float = 0.0) -> Received:
+    """Run one ``receive`` to completion and return its event outcome."""
+    result = asyncio.run(ops.receive(scope=scope, wait=RecvWait(seconds)))
+    assert isinstance(result, Received)
+    return result
 
 
 @pytest.fixture
@@ -92,12 +101,12 @@ def test_subscribe_publish_receive_roundtrip(scope: Scope) -> None:
     assert isinstance(published, Published)
     assert published.delivered == 1
 
-    received = ops.receive(scope=scope, wait=RecvWait())
+    received = _receive(ops, scope)
     assert received.event is not None
     assert received.event.topic == "work.saved"
     assert received.event.payload == {"id": "b1"}
 
-    assert ops.receive(scope=scope, wait=RecvWait()).event is None
+    assert _receive(ops, scope).event is None
 
 
 def test_publish_with_no_subscribers_delivers_zero(scope: Scope) -> None:
@@ -116,12 +125,11 @@ def test_receive_drains_without_blocking(scope: Scope) -> None:
     """recv passes timeout 0.0 so it takes what is queued now, never blocks."""
     seen: list[float] = []
 
-    def _record(_connection_id: ConnectionId, timeout: float) -> None:
+    async def _record(_connection_id: ConnectionId, timeout: float) -> None:
         seen.append(timeout)
-        return
 
-    ops = PubSubOperations(hub, hub_lifecycle, _ports(next_event_fn=_record))
-    result = ops.receive(scope=scope, wait=RecvWait())
+    ops = PubSubOperations(hub, hub_lifecycle, _ports(take_event_fn=_record))
+    result = _receive(ops, scope)
     assert result.event is None
     assert seen == [0.0]
 
@@ -140,7 +148,9 @@ class _Clock:
         self._now += seconds
 
 
-def _no_event(_connection_id: ConnectionId, _timeout: float) -> ObserverMessage | None:
+async def _no_event(
+    _connection_id: ConnectionId, _timeout: float
+) -> ObserverMessage | None:
     return None
 
 
@@ -212,7 +222,7 @@ def test_publish_to_reserved_topic_is_refused_and_delivers_nothing(
     assert isinstance(result, OpError)
     assert result.code == "invalid_request"
     # Nothing was fanned out onto the inbox — the spoof never reached recv().
-    assert _ops().receive(scope=scope, wait=RecvWait()).event is None
+    assert _receive(_ops(), scope).event is None
 
 
 def test_unsubscribe_from_reserved_topic_is_refused(scope: Scope) -> None:
@@ -232,7 +242,7 @@ def test_genuine_hub_menu_click_still_lands_on_recv(scope: Scope) -> None:
     )
     assert delivered is True
 
-    received = _ops().receive(scope=scope, wait=RecvWait())
+    received = _receive(_ops(), scope)
     assert received.event is not None
     assert received.event.topic == MENU_TOPIC
     assert received.event.payload == {"menu": "File", "item": "save"}
@@ -270,59 +280,175 @@ def test_a_later_contact_from_a_second_host_is_listed_after_the_first(
         "work.saved", scope=Scope.observed(scope.connection_id, ClientHost("10.0.0.5"))
     )
 
-    ops.receive(
-        scope=Scope.observed(scope.connection_id, ClientHost("127.0.0.1")),
-        wait=RecvWait(),
-    )
+    _receive(ops, Scope.observed(scope.connection_id, ClientHost("127.0.0.1")))
 
     session = hub_clients.session_of(scope.connection_id)
     assert session is not None
     assert session.client_hosts.names == ("10.0.0.5", "127.0.0.1")
 
 
-def test_receive_waits_for_an_event_published_during_the_wait(scope: Scope) -> None:
-    """One bounded wait returns the event that arrives after the wait began."""
-    ops = _ops()
-    ops.subscribe("form.submit", scope=scope)
-    # The publisher runs only once the receiver is parked in the wait, so the
-    # event arrives strictly between "inbox checked empty" and "wait ended".
-    waiting = threading.Event()
-    real_next_event = next_event
+async def _parked(connection_id: ConnectionId, count: int = 1) -> None:
+    """Return once ``count`` waits are registered on the connection's inbox."""
+    deadline = time.monotonic() + 5.0
+    while inbox_for(connection_id).waiting() < count:
+        assert time.monotonic() < deadline, "no wait parked within 5s"
+        await asyncio.sleep(0.005)
 
-    def _signalling(
-        connection_id: ConnectionId, timeout: float
-    ) -> ObserverMessage | None:
-        waiting.set()
-        return real_next_event(connection_id, timeout)
 
-    waiter = PubSubOperations(hub, hub_lifecycle, _ports(next_event_fn=_signalling))
-    results: list[Received] = []
-    thread = threading.Thread(
-        target=lambda: results.append(waiter.receive(scope=scope, wait=RecvWait(5.0)))
-    )
-    thread.start()
-    assert waiting.wait(timeout=5.0)
-    ops.publish("form.submit", PublishRequest(payload={"ok": True}), scope=scope)
-    thread.join(timeout=5.0)
+async def _wait_task(ops: PubSubOperations, scope: Scope, seconds: float) -> object:
+    return await ops.receive(scope=scope, wait=RecvWait(seconds))
 
-    assert not thread.is_alive()
-    assert results[0].event is not None
-    assert results[0].event.payload == {"ok": True}
+
+def test_a_parked_wait_returns_the_event_a_producer_thread_publishes(
+    scope: Scope,
+) -> None:
+    """The wait is visibly parked before the event is published from another thread."""
+
+    async def scenario() -> object:
+        ops = _ops()
+        ops.subscribe("form.submit", scope=scope)
+        wait = asyncio.create_task(_wait_task(ops, scope, 5.0))
+        await _parked(scope.connection_id)
+        await asyncio.to_thread(
+            ops.publish,
+            "form.submit",
+            PublishRequest(payload={"ok": True}),
+            scope=scope,
+        )
+        return await wait
+
+    result = asyncio.run(scenario())
+    assert isinstance(result, Received)
+    assert result.event is not None
+    assert result.event.payload == {"ok": True}
+
+
+def test_a_wait_cancelled_before_the_next_publish_leaves_it_for_the_retry(
+    scope: Scope,
+) -> None:
+    """Start a wait, cancel it, start a second wait, publish: the second gets it."""
+
+    async def scenario() -> object:
+        ops = _ops()
+        ops.subscribe("form.submit", scope=scope)
+        first = asyncio.create_task(_wait_task(ops, scope, 30.0))
+        await _parked(scope.connection_id)
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        assert inbox_for(scope.connection_id).waiting() == 0
+        second = asyncio.create_task(_wait_task(ops, scope, 5.0))
+        await _parked(scope.connection_id)
+        ops.publish("form.submit", PublishRequest(payload={"n": 2}), scope=scope)
+        return await second
+
+    result = asyncio.run(scenario())
+    assert isinstance(result, Received)
+    assert result.event is not None
+    assert result.event.payload == {"n": 2}
+
+
+def test_a_wait_cancelled_after_it_was_handed_an_event_gives_the_event_back(
+    scope: Scope,
+) -> None:
+    """The publish and the cancel land before the waiting task runs again.
+
+    The producer hands the event to the parked waiter and schedules its wake; the
+    cancel is delivered before the task resumes, so the task never returns the
+    event. It must go back to the front of the queue for the next call.
+    """
+
+    async def scenario() -> object:
+        ops = _ops()
+        ops.subscribe("form.submit", scope=scope)
+        first = asyncio.create_task(_wait_task(ops, scope, 30.0))
+        await _parked(scope.connection_id)
+        ops.publish("form.submit", PublishRequest(payload={"n": 1}), scope=scope)
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        return await ops.receive(scope=scope, wait=RecvWait())
+
+    result = asyncio.run(scenario())
+    assert isinstance(result, Received)
+    assert result.event is not None
+    assert result.event.payload == {"n": 1}
+
+
+def test_a_cancelled_wait_hands_its_event_to_the_next_parked_wait(
+    scope: Scope,
+) -> None:
+    async def scenario() -> object:
+        ops = _ops()
+        ops.subscribe("form.submit", scope=scope)
+        first = asyncio.create_task(_wait_task(ops, scope, 30.0))
+        await _parked(scope.connection_id)
+        second = asyncio.create_task(_wait_task(ops, scope, 5.0))
+        await _parked(scope.connection_id, count=2)
+        ops.publish("form.submit", PublishRequest(payload={"n": 1}), scope=scope)
+        first.cancel()  # first was handed the event; second is still parked
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        return await second
+
+    result = asyncio.run(scenario())
+    assert isinstance(result, Received)
+    assert result.event is not None
+    assert result.event.payload == {"n": 1}
 
 
 def test_receive_times_out_cleanly_when_nothing_arrives(scope: Scope) -> None:
     started = time.monotonic()
-    received = _ops().receive(scope=scope, wait=RecvWait(0.1))
+    received = _receive(_ops(), scope, 0.1)
     assert received.event is None
     assert time.monotonic() - started >= 0.09
+    assert inbox_for(scope.connection_id).waiting() == 0
 
 
 def test_receive_passes_the_wait_budget_to_the_inbox(scope: Scope) -> None:
     seen: list[float] = []
 
-    def _record(_connection_id: ConnectionId, timeout: float) -> None:
+    async def _record(_connection_id: ConnectionId, timeout: float) -> None:
         seen.append(timeout)
 
-    ops = PubSubOperations(hub, hub_lifecycle, _ports(next_event_fn=_record))
-    ops.receive(scope=scope, wait=RecvWait(2.5))
+    ops = PubSubOperations(hub, hub_lifecycle, _ports(take_event_fn=_record))
+    _receive(ops, scope, 2.5)
     assert seen == [2.5]
+
+
+def test_a_wait_whose_session_ends_is_told_so_not_none(scope: Scope) -> None:
+    async def scenario() -> object:
+        ops = _ops()
+        ops.subscribe("form.submit", scope=scope)
+        wait = asyncio.create_task(_wait_task(ops, scope, 30.0))
+        await _parked(scope.connection_id)
+        await asyncio.to_thread(drop_session, scope.connection_id)
+        return await wait
+
+    result = asyncio.run(scenario())
+    assert isinstance(result, OpError)
+    assert result.code == "not_found"
+    assert "session ended" in result.reason
+
+
+@final
+class _ContactSpy:
+    """A lifecycle that records each contact; only ``contact`` is reached."""
+
+    def __init__(self) -> None:
+        self.contacts = 0
+
+    def contact(self, scope: Scope) -> None:
+        del scope
+        self.contacts += 1
+
+
+def test_a_wait_that_ends_renews_the_lease_at_the_start_and_the_end(
+    scope: Scope,
+) -> None:
+    spy = _ContactSpy()
+    ops = PubSubOperations(hub, cast("ClientLifecycle", spy), _ports())
+
+    _receive(ops, scope, 0.05)
+
+    assert spy.contacts == 2

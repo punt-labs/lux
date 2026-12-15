@@ -18,7 +18,7 @@ from punt_lux.commands import (
     topic_subscribe as topic_subscribe_command,
     topic_unsubscribe as topic_unsubscribe_command,
 )
-from punt_lux.hub.inbox import drain_inbox, inbox_for, next_event
+from punt_lux.hub.inbox import drain_inbox, inbox_for
 from punt_lux.tools import tools as _core
 from punt_lux.tools._signal import signal
 from punt_lux.tools.server import mcp
@@ -31,7 +31,6 @@ from punt_lux.wire.operations.recv_wait import RecvWait
 __all__ = [
     "drain_inbox",
     "inbox_for",
-    "next_event",
     "pending_callbacks",
     "publish",
     "recv",
@@ -83,18 +82,19 @@ def publish(topic: str, payload: dict[str, object] | None = None) -> str:
 
 
 @mcp.tool(name="topic_recv")
-def recv(timeout_seconds: float = 0.0) -> str:
+async def recv(timeout_seconds: float = 0.0) -> str:
     """Take the next business event for this session: "event:<topic>:<json-payload>",
-    or "none" when none is waiting. timeout_seconds (0 to 60, default 0 polls) waits
-    up to that long and returns the moment an event arrives, so one call awaits a
-    Submit. Events are app events from topics you subscribed to, and menu clicks on
-    lux.menu, which need no subscribe. Element clicks and drags are not delivered.
+    or "none". timeout_seconds, 0 to 60 (default 0 polls; outside is an error), waits
+    that long and returns the moment an event arrives. Events come from topics you
+    subscribed to, and menu clicks as {"menu": ..., "item": "<id>"} on lux.menu,
+    which need no subscribe. Errors if the session ended. Element clicks and drags
+    are not delivered.
     """
     try:
         wait = RecvWait(timeout_seconds)
     except ValueError as exc:
         raise ToolError(str(exc)) from exc
-    result = asyncio.run(topic_recv_command(_topic_ctx(), scope=scope(), wait=wait))
+    result = await topic_recv_command(_topic_ctx(), scope=scope(), wait=wait)
     return signal(result)
 
 

@@ -11,16 +11,19 @@ allowed-tools:
   - mcp__plugin_lux_lux__scene_show
   - mcp__plugin_lux_lux__topic_recv
   - mcp__plugin_lux_lux__scene_inspect
+  - mcp__plugin_lux_lux__scene_ls
   - mcp__plugin_lux_lux__frame_end
   - mcp__plugin_lux-dev_lux__topic_subscribe
   - mcp__plugin_lux-dev_lux__scene_show
   - mcp__plugin_lux-dev_lux__topic_recv
   - mcp__plugin_lux-dev_lux__scene_inspect
+  - mcp__plugin_lux-dev_lux__scene_ls
   - mcp__plugin_lux-dev_lux__frame_end
   - mcp__lux__topic_subscribe
   - mcp__lux__scene_show
   - mcp__lux__topic_recv
   - mcp__lux__scene_inspect
+  - mcp__lux__scene_ls
   - mcp__lux__frame_end
 ---
 
@@ -65,12 +68,24 @@ topic_recv(timeout_seconds=60)
 ```
 
 The call returns the moment the user clicks Submit, as
-`event:form.submit:{}`. If nobody clicks within `timeout_seconds` (0 to 60), it
-returns `none`: ask again, or tell the user you are still waiting. Without
-`timeout_seconds` the call never waits and returns `none` for an empty inbox.
+`event:form.submit:{}`. It returns `none` when nothing came within
+`timeout_seconds` (0 to 60; a value outside that is an error). Decide what to do
+with each result:
 
-Other events can arrive on the same inbox, such as menu clicks on `lux.menu`.
-Only an event whose topic is your Submit topic means Submit.
+- **The topic is your Submit topic.** The form was submitted. Go to Step 4.
+- **Any other topic** (a menu click on `lux.menu`, another app's event): handle
+  it or note it, then call `topic_recv` again.
+- **`none`.** Nobody clicked in time. Check the form is still on screen with
+  `scene_ls`: if your `scene_id` (listed as `local_id`) is missing from it, the user closed the
+  form instead of submitting. Stop waiting and treat it as cancelled. If it is
+  still listed, call `topic_recv` again, or tell the user you are still waiting.
+- **An error that the session ended.** The Hub dropped your session while you
+  waited, and with it your subscription. Subscribe again, then show the form
+  again if you still need the answers.
+
+Closing the form removes it from the Hub and publishes no topic, so `scene_ls` is
+the only way to notice it. Without `timeout_seconds` the call never waits and
+returns `none` for an empty inbox.
 
 ## Step 4: Read the answers
 
@@ -105,6 +120,8 @@ answers, so the user sees the form is done.
 ## Gotchas
 
 - Subscribe before `scene_show`, or a fast Submit can arrive before anyone is listening.
-- One `topic_recv` returns one event. Loop only if you need more than one.
-- A `topic_recv` wait longer than 60 seconds is refused; repeat the call instead.
+- One `topic_recv` returns one event, and it may not be the one you want: check
+  the topic and call it again for any other.
+- A wait longer than 60 seconds is refused; repeat the call instead.
+- A `topic_recv` you cancel and repeat loses nothing: the new call gets the next event.
 - A scene you replace with the same `scene_id` resets every field.

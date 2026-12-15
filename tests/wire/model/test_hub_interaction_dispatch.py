@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, final
 from unittest.mock import MagicMock
@@ -23,6 +24,7 @@ from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInv
 from punt_lux.wire.model.scene_presentation import ScenePresentation
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.update import AddElement
+from punt_lux.wire.operations.pubsub import Received
 from punt_lux.wire.operations.recv_wait import RecvWait
 
 if TYPE_CHECKING:
@@ -459,7 +461,8 @@ def test_agent_menu_set_click_round_trips_from_set_to_recv() -> None:
             )
         )
 
-        received = OPERATIONS.receive(scope=scope, wait=RecvWait())
+        received = asyncio.run(OPERATIONS.receive(scope=scope, wait=RecvWait()))
+        assert isinstance(received, Received)
         assert received.event is not None
         assert received.event.topic == "lux.menu"
         assert received.event.payload == {"menu": "Tools", "item": "run_btn"}

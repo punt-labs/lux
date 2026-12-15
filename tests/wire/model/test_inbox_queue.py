@@ -8,17 +8,21 @@ undrained inbox never grows without end.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import sys
 import threading
 from collections import deque
+from collections.abc import Callable
 
 import pytest
 
-from punt_lux.hub import inbox_queue as inbox_queue_module
+from punt_lux.hub import bounded_queue as bounded_queue_module
+from punt_lux.hub.inbox_closed_error import InboxClosedError
 from punt_lux.hub.inbox_queue import INBOX_CAPACITY, BoundedInbox
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.messages.observer import ObserverMessage
+from tests.wire.model.inbox_phase_access import open_phase
 
 _CONN = ConnectionId("inbox-queue-test")
 
@@ -34,7 +38,7 @@ class _TearOnCheckDeque(deque[ObserverMessage]):
     This deque returns the true (full) length for that check but pops one element
     as a side effect first -- deterministically reproducing an unguarded consumer
     dequeuing between put's check and its drop. put then drops against a queue a
-    consumer has already made room in: the spurious drop the condition prevents.
+    consumer has already made room in: the spurious drop the lock prevents.
     Armed once so only the full-check tears, not the drop's own emptiness probe.
     """
 
@@ -84,7 +88,7 @@ def test_a_full_inbox_warns_when_it_drops(caplog: pytest.LogCaptureFixture) -> N
     inbox = BoundedInbox(_CONN, capacity=1)
     inbox.put(_msg("first"))
 
-    with caplog.at_level(logging.WARNING, logger="punt_lux.hub.inbox_queue"):
+    with caplog.at_level(logging.WARNING, logger="punt_lux.hub.bounded_queue"):
         inbox.put(_msg("second"))
 
     assert any(
@@ -94,14 +98,14 @@ def test_a_full_inbox_warns_when_it_drops(caplog: pytest.LogCaptureFixture) -> N
     assert [m.topic for m in inbox.drain()] == ["second"]
 
 
-def test_get_returns_the_next_message_then_times_out() -> None:
+def test_take_returns_the_next_message_then_times_out() -> None:
     inbox = BoundedInbox(_CONN, capacity=3)
     inbox.put(_msg("only"))
 
-    received = inbox.get(timeout=1.0)
+    received = asyncio.run(inbox.take(1.0))
     assert received is not None
     assert received.topic == "only"
-    assert inbox.get(timeout=0.0) is None  # empty -> timeout -> None
+    assert asyncio.run(inbox.take(0.0)) is None  # empty -> no wait -> None
 
 
 def test_default_capacity_is_the_shared_backstop() -> None:
@@ -186,9 +190,9 @@ def _drop_lengths(inbox: BoundedInbox, monkeypatch: pytest.MonkeyPatch) -> list[
     observed: list[int] = []
 
     def record(*_args: object, **_kwargs: object) -> None:
-        observed.append(len(inbox._queue))
+        observed.append(len(open_phase(inbox)._queue))
 
-    monkeypatch.setattr(inbox_queue_module.logger, "warning", record)
+    monkeypatch.setattr(bounded_queue_module.logger, "warning", record)
     return observed
 
 
@@ -205,14 +209,14 @@ def test_a_dequeue_between_puts_check_and_drop_causes_a_spurious_drop(
     between the check and the drop. put still sees "full" and drops, but the queue
     already had room, so the drop is observed at ``capacity - 2``: one message
     spuriously lost. The control -- nothing dequeuing mid-compound, which is what
-    the condition guarantees for a real consumer -- leaves ``capacity - 1``.
+    the lock guarantees for a real consumer -- leaves ``capacity - 1``.
     """
     capacity = 2
 
     torn = BoundedInbox(_CONN, capacity=capacity)
-    torn._queue = _TearOnCheckDeque(capacity)
+    open_phase(torn)._queue._items = _TearOnCheckDeque(capacity)
     for index in range(capacity):  # start full
-        torn._queue.append(_msg(f"seed-{index}"))
+        open_phase(torn)._queue._items.append(_msg(f"seed-{index}"))
     torn_drops = _drop_lengths(torn, monkeypatch)
     torn.put(_msg("newest"))
     # The tear: put dropped with only capacity-2 left -- a message that had room.
@@ -230,9 +234,9 @@ def test_a_dequeue_between_puts_check_and_drop_causes_a_spurious_drop(
 def test_a_real_guarded_consumer_never_tears_puts_compound(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A real ``get`` under the condition never lands inside ``put``'s compound.
+    """A real ``take`` under the lock never lands inside ``put``'s compound.
 
-    The fix routes ``get`` through the same condition as ``put``, so a concurrent
+    ``take`` runs under the same lock as ``put``, so a concurrent
     consumer cannot dequeue between put's full-check and its drop. Under a
     producer and consumer hammering one inbox with the switch interval shrunk to
     force hand-offs, every drop that fires is observed at ``capacity - 1`` -- never
@@ -257,9 +261,13 @@ def test_a_real_guarded_consumer_never_tears_puts_compound(
         stop.set()
 
     def consume() -> None:
-        start.wait()
-        while not stop.is_set():
-            inbox.get(0.001)
+        loop = asyncio.new_event_loop()
+        try:
+            start.wait()
+            while not stop.is_set():
+                loop.run_until_complete(inbox.take(0.0))
+        finally:
+            loop.close()
 
     threads = [threading.Thread(target=produce), threading.Thread(target=consume)]
     previous_interval = sys.getswitchinterval()
@@ -274,3 +282,102 @@ def test_a_real_guarded_consumer_never_tears_puts_compound(
 
     # Every drop the guarded consumer coexisted with fired at a full queue.
     assert all(remaining == capacity - 1 for remaining in observed)
+
+
+def _park(inbox: BoundedInbox, loop: asyncio.AbstractEventLoop) -> asyncio.Task[object]:
+    """Start a long wait on ``inbox`` and return its task, once it is parked."""
+
+    async def wait() -> object:
+        return await inbox.take(30.0)
+
+    task = loop.create_task(wait())
+    loop.run_until_complete(_until(lambda: inbox.waiting() == 1))
+    return task
+
+
+async def _until(condition: Callable[[], bool]) -> None:
+    for _ in range(1000):
+        if condition():
+            return
+        await asyncio.sleep(0.005)
+    msg = "condition not reached within 5s"
+    raise AssertionError(msg)
+
+
+def test_a_wait_on_a_closed_inbox_raises() -> None:
+    inbox = BoundedInbox(_CONN)
+    inbox.close()
+
+    with pytest.raises(InboxClosedError):
+        asyncio.run(inbox.take(1.0))
+
+
+def test_close_ends_every_parked_wait() -> None:
+    inbox = BoundedInbox(_CONN)
+    loop = asyncio.new_event_loop()
+    try:
+        first = _park(inbox, loop)
+        second = loop.create_task(inbox.take(30.0))
+        loop.run_until_complete(_until(lambda: inbox.waiting() == 2))
+
+        inbox.close()
+
+        for task in (first, second):
+            with pytest.raises(InboxClosedError):
+                loop.run_until_complete(task)
+        assert inbox.waiting() == 0
+    finally:
+        loop.close()
+
+
+def test_close_discards_the_queue_and_admits_nothing_after() -> None:
+    inbox = BoundedInbox(_CONN)
+    inbox.put(_msg("queued"))
+
+    inbox.close()
+    inbox.put(_msg("late"))
+
+    assert inbox.depth() == 0
+
+
+def test_a_wait_cancelled_after_close_discards_its_event() -> None:
+    inbox = BoundedInbox(_CONN)
+    loop = asyncio.new_event_loop()
+    try:
+        task = _park(inbox, loop)
+        inbox.put(_msg("handed"))  # the waiter now holds it; its wake is queued
+        inbox.close()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            loop.run_until_complete(task)
+        assert inbox.depth() == 0
+    finally:
+        loop.close()
+
+
+def test_a_waiter_on_a_closed_loop_is_skipped_and_the_message_queued() -> None:
+    inbox = BoundedInbox(_CONN)
+    dead = asyncio.new_event_loop()
+    dead.close()
+    open_phase(inbox)._waits.park(dead)
+
+    inbox.put(_msg("survives"))
+
+    assert inbox.waiting() == 0
+    assert [m.topic for m in inbox.drain()] == ["survives"]
+
+
+def test_a_message_handed_to_a_waiter_wins_when_the_bound_has_passed() -> None:
+    """``_settle`` returns the handed message, never ``None``, at the timeout edge."""
+    inbox = BoundedInbox(_CONN)
+    loop = asyncio.new_event_loop()
+    try:
+        waiter = open_phase(inbox)._waits.park(loop)
+        inbox.put(_msg("edge"))  # handed after the bound passed, before settle
+
+        settled = inbox._conclude(waiter)
+
+        assert settled is not None
+        assert settled.topic == "edge"
+    finally:
+        loop.close()

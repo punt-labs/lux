@@ -18,7 +18,7 @@ from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_store_factory import HubStoreFactory
-from punt_lux.hub.inbox import ensure_writer, inbox_depth_for, next_event
+from punt_lux.hub.inbox import ensure_writer, inbox_depth_for, take_event
 from punt_lux.hub.menu_registry import HubMenuRegistry
 from punt_lux.hub.peripherals import DISPLAY, peripherals
 from punt_lux.kernel.connection_id import ConnectionId
@@ -150,7 +150,7 @@ def test_inspect_scene_tool_carries_z_order_geometry(
         ports=HubPorts(
             element_factory=hub_element_factory,
             ensure_writer=ensure_writer,
-            next_event=next_event,
+            take_event=take_event,
             inbox_depth=inbox_depth_for,
             display_port=HubDisplayConnection(
                 is_running=lambda: True, clients=peripherals.require(DISPLAY)

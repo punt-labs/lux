@@ -98,7 +98,7 @@ class ForbiddenPort:
 class ForbiddenInbox:
     """Inbox port helpers that fail the test if pub-sub *delivery* is reached.
 
-    REST exposes no recv route, so ``next_event`` must never fire through these
+    REST exposes no recv route, so ``take_event`` must never fire through these
     fakes — wiring the process-singleton inbox here would smuggle global state
     into an otherwise-isolated fixture; failing loud surfaces an unexpected call
     instead (the ForbiddenPort philosophy). ``ensure_writer`` is a permitted
@@ -110,10 +110,10 @@ class ForbiddenInbox:
         """A permitted no-op: menu_set arms the writer; no queue is stood up here."""
         del connection_id, host
 
-    def next_event(
+    async def take_event(
         self, connection_id: ConnectionId, timeout: float
     ) -> ObserverMessage | None:
-        raise AssertionError(f"unexpected pub-sub: next_event({connection_id!r})")
+        raise AssertionError(f"unexpected pub-sub: take_event({connection_id!r})")
 
     def inbox_depth(self, connection_id: ConnectionId) -> int:
         """Report no queued messages -- ``list_clients`` reads this, not pub-sub."""
@@ -172,7 +172,7 @@ def make_facade(
         ports=HubPorts(
             element_factory=hub_element_factory,
             ensure_writer=inbox.ensure_writer,
-            next_event=inbox.next_event,
+            take_event=inbox.take_event,
             inbox_depth=inbox.inbox_depth,
             display_port=display_port,  # type: ignore[arg-type]  # DisplayPort protocol; fakes satisfy it structurally
         ),

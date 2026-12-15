@@ -2,8 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from punt_lux.kernel.connection_id import ConnectionId
-from punt_lux.wire.operations import Published, Scope, Subscribed, Unsubscribed
+from punt_lux.wire.operations import (
+    OpError,
+    Published,
+    Scope,
+    Subscribed,
+    Unsubscribed,
+)
 from punt_lux.wire.operations.pubsub import PublishRequest, Received
 from punt_lux.wire.operations.recv_wait import RecvWait
 from punt_lux.wire.ops.topic import TopicOps
@@ -26,7 +34,7 @@ class _Implementer:
         del scope
         return Unsubscribed(topic=topic)
 
-    def receive(self, *, scope: Scope, wait: RecvWait) -> Received:
+    async def receive(self, *, scope: Scope, wait: RecvWait) -> Received | OpError:
         del scope, wait
         return Received(event=None)
 
@@ -40,7 +48,9 @@ def test_an_object_missing_every_method_does_not_satisfy_it() -> None:
 
 
 def test_receive_takes_scope_and_a_wait() -> None:
-    result = _Implementer().receive(
-        scope=Scope.in_process(ConnectionId("c1")), wait=RecvWait()
+    result = asyncio.run(
+        _Implementer().receive(
+            scope=Scope.in_process(ConnectionId("c1")), wait=RecvWait()
+        )
     )
     assert result == Received(event=None)

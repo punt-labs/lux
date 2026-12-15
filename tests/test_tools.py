@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import shutil
 import subprocess
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import cast
 from unittest.mock import MagicMock, patch
@@ -21,7 +21,7 @@ from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_store_factory import HubStoreFactory
-from punt_lux.hub.inbox import ensure_writer, inbox_depth_for, next_event
+from punt_lux.hub.inbox import ensure_writer, inbox_depth_for, take_event
 from punt_lux.hub.menu_registry import HubMenuRegistry
 from punt_lux.hub.peripherals import DISPLAY, peripherals
 from punt_lux.kernel.client_host import UNOBSERVED, ClientHost
@@ -958,7 +958,7 @@ def _bind_store(monkeypatch: pytest.MonkeyPatch, factory: HubStoreFactory) -> Ma
         ports=HubPorts(
             element_factory=hub_element_factory,
             ensure_writer=ensure_writer,
-            next_event=next_event,
+            take_event=take_event,
             inbox_depth=inbox_depth_for,
             display_port=HubDisplayConnection(
                 is_running=lambda: DisplayPaths().is_running(),
@@ -975,7 +975,7 @@ def _bind_store(monkeypatch: pytest.MonkeyPatch, factory: HubStoreFactory) -> Ma
 
 def _bind_pubsub(
     monkeypatch: pytest.MonkeyPatch,
-    next_fn: Callable[[ConnectionId, float], ObserverMessage | None],
+    next_fn: Callable[[ConnectionId, float], Awaitable[ObserverMessage | None]],
 ) -> None:
     """Route the pub-sub adapters at a facade whose inbox is ``next_fn``."""
 
@@ -998,7 +998,7 @@ def _bind_pubsub(
         ports=HubPorts(
             element_factory=hub_element_factory,
             ensure_writer=_no_writer,
-            next_event=next_fn,
+            take_event=next_fn,
             inbox_depth=inbox_depth_for,
             display_port=HubDisplayConnection(
                 is_running=lambda: DisplayPaths().is_running(),
@@ -1667,18 +1667,24 @@ class TestRecvTool:
     def test_recv_business_event(self, monkeypatch: pytest.MonkeyPatch) -> None:
         message = ObserverMessage(topic="work.saved", payload={"id": "save_btn"})
 
-        def _queued(_connection_id: ConnectionId, _timeout: float) -> ObserverMessage:
+        async def _queued(
+            _connection_id: ConnectionId, _timeout: float
+        ) -> ObserverMessage:
             return message
 
         _bind_pubsub(monkeypatch, _queued)
-        assert recv() == 'event:work.saved:{"id": "save_btn"}'
+        assert asyncio.run(recv()) == 'event:work.saved:{"id": "save_btn"}'
 
     def test_recv_none(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        def _empty(_connection_id: ConnectionId, _timeout: float) -> None:
+        async def _empty(_connection_id: ConnectionId, _timeout: float) -> None:
             return None
 
         _bind_pubsub(monkeypatch, _empty)
-        assert recv() == "none"
+        assert asyncio.run(recv()) == "none"
+
+    def test_recv_refuses_a_wait_over_the_bound(self) -> None:
+        with pytest.raises(ToolError, match="timeout_seconds"):
+            asyncio.run(recv(timeout_seconds=61.0))
 
 
 def _init_display_mode_repo(root: Path) -> None:

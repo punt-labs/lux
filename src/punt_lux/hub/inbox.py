@@ -29,8 +29,8 @@ __all__ = [
     "ensure_writer",
     "inbox_depth_for",
     "inbox_for",
-    "next_event",
     "offer",
+    "take_event",
 ]
 
 logger = logging.getLogger(__name__)
@@ -56,23 +56,31 @@ def inbox_for(connection_id: ConnectionId) -> BoundedInbox:
 
 
 def drain_inbox(connection_id: ConnectionId) -> tuple[ObserverMessage, ...]:
-    """Snapshot then clear the connection's inbox; used by tests.
+    """Snapshot then close the connection's inbox; used by tests.
 
     Swaps the live inbox for a fresh one under the lock so a concurrent
     producer's ``put`` lands in the new inbox, never racing with the drain on
-    the snapshot.
+    the snapshot. The old inbox is closed, so a wait parked on it ends.
     """
     with _inboxes_lock:
         old = _inboxes.get(connection_id)
         if old is None:
             return ()
         _inboxes[connection_id] = BoundedInbox(connection_id)
-    return old.drain()
+    drained = old.drain()
+    old.close()
+    return drained
 
 
-def next_event(connection_id: ConnectionId, timeout: float) -> ObserverMessage | None:
-    """Block for the next inbox message; return ``None`` on timeout."""
-    return inbox_for(connection_id).get(timeout)
+async def take_event(
+    connection_id: ConnectionId, timeout: float
+) -> ObserverMessage | None:
+    """Take the next inbox message, parking up to ``timeout``; ``None`` if none came.
+
+    Raises:
+        InboxClosedError: the session's inbox closed before or while waiting.
+    """
+    return await inbox_for(connection_id).take(timeout)
 
 
 def ensure_writer(connection_id: ConnectionId, host: ClientHost) -> None:
@@ -135,9 +143,15 @@ def inbox_depth_for(connection_id: ConnectionId) -> int:
 
 
 def drop_session(connection_id: ConnectionId) -> None:
-    """Release the session's inbox on disconnect. Idempotent."""
+    """Close and release the session's inbox on disconnect. Idempotent.
+
+    Closing ends every wait parked on it, so a ``topic_recv`` wait learns its
+    session ended instead of timing out.
+    """
     with _inboxes_lock:
-        _inboxes.pop(connection_id, None)
+        inbox = _inboxes.pop(connection_id, None)
+    if inbox is not None:
+        inbox.close()
 
 
 def offer(connection_id: ConnectionId, message: ObserverMessage) -> bool:

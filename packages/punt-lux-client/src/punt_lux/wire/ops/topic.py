@@ -36,6 +36,6 @@ class TopicOps(Protocol):
         """Unsubscribe the caller's session from a topic (reserved topics refused)."""
         ...
 
-    def receive(self, *, scope: Scope, wait: RecvWait) -> Received:
+    async def receive(self, *, scope: Scope, wait: RecvWait) -> Received | OpError:
         """Take the next business event, waiting up to ``wait`` for one."""
         ...

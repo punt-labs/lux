@@ -186,7 +186,7 @@ class StubTopicOps:
     _publish: Published | OpError | None
     _subscribe: Subscribed | OpError | None
     _unsubscribe: Unsubscribed | OpError | None
-    _receive: Received | None
+    _receive: Received | OpError | None
     last_call: dict[str, object]
     __slots__ = ("_publish", "_receive", "_subscribe", "_unsubscribe", "last_call")
 
@@ -195,7 +195,7 @@ class StubTopicOps:
         publish: Published | OpError | None = None,
         subscribe: Subscribed | OpError | None = None,
         unsubscribe: Unsubscribed | OpError | None = None,
-        receive: Received | None = None,
+        receive: Received | OpError | None = None,
     ) -> Self:
         self = super().__new__(cls)
         self._publish = publish
@@ -224,9 +224,9 @@ class StubTopicOps:
         self.last_call = {"method": "unsubscribe", "topic": topic, "scope": scope}
         return cast("Unsubscribed | OpError", self._unsubscribe)
 
-    def receive(self, *, scope: Scope, wait: RecvWait) -> Received:
+    async def receive(self, *, scope: Scope, wait: RecvWait) -> Received | OpError:
         self.last_call = {"method": "receive", "scope": scope, "wait": wait}
-        return cast("Received", self._receive)
+        return cast("Received | OpError", self._receive)
 
 
 @final

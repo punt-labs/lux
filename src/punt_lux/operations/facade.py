@@ -229,9 +229,9 @@ class Operations:
         """Publish a payload to a topic's subscribers (reserved topics refused)."""
         return self._pubsub.publish(topic, request, scope=scope)
 
-    def receive(self, *, scope: Scope, wait: RecvWait) -> Received:
+    async def receive(self, *, scope: Scope, wait: RecvWait) -> Received | OpError:
         """Take the next business event, waiting up to ``wait`` for one."""
-        return self._pubsub.receive(scope=scope, wait=wait)
+        return await self._pubsub.receive(scope=scope, wait=wait)
 
     def read_display_mode(self, repo: str) -> DisplayModeState | OpError:
         """Read a project's display mode."""

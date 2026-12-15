@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
@@ -16,14 +16,14 @@ if TYPE_CHECKING:
     from punt_lux.operations.hub_collaborators import InboxDepth
     from punt_lux.wire.model.ids import SceneId
 
-__all__ = ["DirtyMarker", "ElementFactoryFor", "EnsureWriter", "HubPorts", "NextEvent"]
+__all__ = ["DirtyMarker", "ElementFactoryFor", "EnsureWriter", "HubPorts", "TakeEvent"]
 
 # A connection-scoped element decoder — one factory per calling session.
 type ElementFactoryFor = Callable[[ConnectionId], JsonElementFactory]
 # Bind the session's inbox writer; idempotent.
 type EnsureWriter = Callable[[ConnectionId, ClientHost], None]
-# Take the next queued business event, or ``None`` when the inbox is empty.
-type NextEvent = Callable[[ConnectionId, float], ObserverMessage | None]
+# Take the next business event, parking up to the timeout; ``None`` when none came.
+type TakeEvent = Callable[[ConnectionId, float], Awaitable[ObserverMessage | None]]
 
 
 @runtime_checkable
@@ -43,6 +43,6 @@ class HubPorts:
 
     element_factory: ElementFactoryFor
     ensure_writer: EnsureWriter
-    next_event: NextEvent
+    take_event: TakeEvent
     inbox_depth: InboxDepth
     display_port: DisplayPort

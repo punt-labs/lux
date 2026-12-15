@@ -6,7 +6,7 @@ import asyncio
 
 from punt_lux.commands import Ctx, TopicOps, topic_recv
 from punt_lux.kernel.connection_id import ConnectionId
-from punt_lux.wire.operations import Scope
+from punt_lux.wire.operations import OpError, Scope
 from punt_lux.wire.operations.pubsub import BusEvent, Received
 from punt_lux.wire.operations.recv_wait import RecvWait
 from tests.commands._family_stubs import StubTopicOps
@@ -60,3 +60,14 @@ def test_wait_budget_is_routed_to_ops() -> None:
         "scope": _SCOPE,
         "wait": RecvWait(7.5),
     }
+
+
+def test_a_session_ended_outcome_is_a_command_error() -> None:
+    refusal = OpError(code="not_found", reason="the session ended while waiting")
+    ops = StubTopicOps(receive=refusal)
+    ctx: Ctx[TopicOps] = Ctx(ops=ops, identity=identity())
+
+    result = asyncio.run(topic_recv(ctx, scope=_SCOPE, wait=RecvWait(1.0)))
+
+    assert result.error is True
+    assert "session ended" in result.text

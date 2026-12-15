@@ -6,6 +6,7 @@ process-global module state shared across the test session.
 
 from __future__ import annotations
 
+import asyncio
 from collections import deque
 from typing import Self, final
 
@@ -17,14 +18,15 @@ from punt_lux.hub.inbox import (
     ensure_writer,
     inbox_depth_for,
     inbox_for,
-    next_event,
     offer,
+    take_event,
 )
 from punt_lux.hub.inbox_queue import BoundedInbox
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.ids import Topic
 from punt_lux.wire.model.messages.observer import ObserverMessage
+from tests.wire.model.inbox_phase_access import open_phase
 
 
 @final
@@ -78,7 +80,7 @@ def test_offer_puts_under_the_inboxes_lock() -> None:
     connection = ConnectionId("c-offer-d1")
     spy = _LockWatchingQueue()
     inbox = BoundedInbox(connection)
-    inbox._queue = spy  # watch the inbox's underlying deque at delivery time
+    open_phase(inbox)._queue._items = spy  # watch the deque at delivery
     with inbox_mod._inboxes_lock:
         inbox_mod._inboxes[connection] = inbox
 
@@ -102,7 +104,7 @@ def test_writer_puts_under_the_inboxes_lock() -> None:
     topic = Topic("wg.topic")
     spy = _LockWatchingQueue()
     inbox = BoundedInbox(connection)
-    inbox._queue = spy  # watch the inbox's underlying deque at delivery time
+    open_phase(inbox)._queue._items = spy  # watch the deque at delivery
     with inbox_mod._inboxes_lock:
         inbox_mod._inboxes[connection] = inbox
 
@@ -244,7 +246,7 @@ def test_stale_writer_after_reconnect_does_not_deliver_into_the_new_session() ->
     ensure_writer(connection, UNOBSERVED)  # G2 reconnects on the same ConnectionId
 
     spy = _LockWatchingQueue()
-    inbox_for(connection)._queue = spy  # watch G2's live inbox for a delivery
+    open_phase(inbox_for(connection))._queue._items = spy  # watch G2 delivery
 
     stale_writer(ObserverMessage(topic=topic, payload={"k": "v"}))
 
@@ -324,7 +326,7 @@ def test_current_writer_delivers_after_a_drain_inbox_swap() -> None:
     delivered = hub.publish(connection, topic, {"k": "v"})
     assert delivered == 1
 
-    event = next_event(connection, timeout=1.0)
+    event = asyncio.run(take_event(connection, 1.0))
     assert event is not None
     assert event.payload == {"k": "v"}
 
@@ -369,7 +371,7 @@ def test_ensure_writer_installs_a_fresh_writer_after_a_same_identity_reap() -> N
     hub.subscribe(connection, topic)
     delivered = hub.publish(connection, topic, {"k": "v"})
     assert delivered == 1
-    event = next_event(connection, timeout=1.0)
+    event = asyncio.run(take_event(connection, 1.0))
     assert event is not None
     assert event.payload == {"k": "v"}
 

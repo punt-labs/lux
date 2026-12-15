@@ -553,3 +553,90 @@ def test_topic_recv_refuses_a_wait_over_the_bound_as_a_tool_error() -> None:
 
     assert result.is_error is True
     assert "timeout_seconds must be between 0 and 60" in _tool_text(result)
+
+
+@pytest.mark.integration
+def test_a_cancelled_topic_recv_does_not_take_the_next_event() -> None:
+    """A wait the caller cancelled leaves the next event for the retry.
+
+    Start a wait, cancel it, start a second wait, publish: the second wait gets
+    the event. A cancelled wait that stayed parked on the inbox would take the
+    event and drop it, and the retry would time out with ``none``.
+    """
+
+    async def _drive(port: int) -> str:
+        url = f"http://127.0.0.1:{port}/mcp?session_key=cancel-then-retry"
+        async with (
+            streamable_http_client(url) as (read, write),
+            ClientSession(read, write) as session,
+        ):
+            await session.initialize()
+            await session.call_tool("topic_subscribe", {"topic": "retry.topic"})
+            first = anyio.CancelScope()
+            retry: list[str] = []
+
+            async def _first() -> None:
+                with first:
+                    await session.call_tool("topic_recv", {"timeout_seconds": 30})
+
+            async def _retry() -> None:
+                retry.append(
+                    _tool_text(
+                        await session.call_tool("topic_recv", {"timeout_seconds": 5})
+                    )
+                )
+
+            async with anyio.create_task_group() as tg:
+                tg.start_soon(_first)
+                await anyio.sleep(0.5)
+                first.cancel()
+                await anyio.sleep(0.5)
+                tg.start_soon(_retry)
+                await anyio.sleep(0.5)
+                await session.call_tool(
+                    "topic_publish", {"topic": "retry.topic", "payload": {"go": 1}}
+                )
+            return retry[0]
+
+    with _running_luxd() as port:
+        assert anyio.run(_drive, port) == 'event:retry.topic:{"go": 1}'
+
+
+@pytest.mark.integration
+def test_parked_waits_do_not_delay_other_calls() -> None:
+    """More parked waits than the worker pool has threads delay no other call.
+
+    A parked wait must hold no pool thread: 60 of them (the pool has 40 tokens)
+    run beside a ``scene_ls`` on a second session, which still answers at once.
+    """
+    parked = 60
+
+    async def _drive(port: int) -> float:
+        url_a = f"http://127.0.0.1:{port}/mcp?session_key=parker"
+        url_b = f"http://127.0.0.1:{port}/mcp?session_key=lister"
+        async with (
+            streamable_http_client(url_a) as (read_a, write_a),
+            ClientSession(read_a, write_a) as a,
+            streamable_http_client(url_b) as (read_b, write_b),
+            ClientSession(read_b, write_b) as b,
+        ):
+            await a.initialize()
+            await b.initialize()
+
+            async def _park() -> None:
+                await a.call_tool("topic_recv", {"timeout_seconds": 20})
+
+            elapsed = float("inf")
+            async with anyio.create_task_group() as tg:
+                for _ in range(parked):
+                    tg.start_soon(_park)
+                await anyio.sleep(1.0)
+                started = time.monotonic()
+                listed = await b.call_tool("scene_ls", {})
+                elapsed = time.monotonic() - started
+                assert not listed.is_error
+                tg.cancel_scope.cancel()
+            return elapsed
+
+    with _running_luxd() as port:
+        assert anyio.run(_drive, port) < 5

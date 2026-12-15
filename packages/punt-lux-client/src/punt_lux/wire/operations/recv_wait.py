@@ -11,8 +11,10 @@ __all__ = ["RecvWait"]
 class RecvWait:
     """A validated wait budget: zero polls, up to :attr:`MAX_SECONDS` parks.
 
-    One wait holds a worker thread for its whole length, so the bound sits well
-    under the shortest session lease an agent can hold; a longer wait is made by
+    A wait that ends renews the session lease, as any contact does. A session that
+    declared a lease shorter than its wait can lapse mid-wait, and the wait then
+    ends with a session-ended error rather than none. The bound
+    keeps one call short enough for a caller to retry; a longer wait is made by
     repeating the call. Built once at the caller's boundary, so everything below
     takes a ``RecvWait`` and never re-checks a bare float.
     """

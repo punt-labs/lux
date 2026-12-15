@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.hub.inbox_closed_error import InboxClosedError
 from punt_lux.operations.reserved_topics import RESERVED_TOPICS
 from punt_lux.wire.model.ids import Topic
 from punt_lux.wire.operations import OpError
@@ -74,16 +76,29 @@ class PubSubOperations:
         sent = self._hub.publish(scope.connection_id, Topic(topic), request.payload)
         return Published(delivered=sent)
 
-    def receive(self, *, scope: Scope, wait: RecvWait) -> Received:
+    async def receive(self, *, scope: Scope, wait: RecvWait) -> Received | OpError:
         """Take the next business event for the caller's session, or none.
 
-        Waits up to ``wait`` on the session inbox's condition, which
-        releases its lock while parked: a producer is never stalled, and an event
-        put between the emptiness check and the park wakes the waiter instead of
-        being missed. Zero takes what is queued now.
+        Parks up to ``wait`` on the session inbox without holding a thread or a
+        lock; a cancelled wait gives back any event it was handed, so it never
+        takes an event it cannot return. A zero wait takes what is queued now.
+        Returns ``not_found`` when the session's inbox closes under the wait.
+
+        A wait that ends is contact: it renews the caller's lease, so an agent
+        that only ever waits is not swept between waits.
         """
-        self._contact(scope)
-        message = self._ports.next_event(scope.connection_id, wait.seconds)
+        await asyncio.to_thread(self._contact, scope)
+        try:
+            message = await self._ports.take_event(scope.connection_id, wait.seconds)
+        except InboxClosedError:
+            return OpError(
+                code="not_found",
+                reason=(
+                    "the session ended while waiting; subscriptions were "
+                    "dropped, so subscribe again"
+                ),
+            )
+        await asyncio.to_thread(self._lifecycle.contact, scope)
         if message is None:
             return Received(event=None)
         event = BusEvent(topic=message.topic, payload=dict(message.payload))
