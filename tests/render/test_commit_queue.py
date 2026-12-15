@@ -19,27 +19,64 @@ class TestCommitQueue:
 
     def test_retire_drops_the_echoed_commit_and_every_older_one(self) -> None:
         queue = CommitQueue(("a", "b", "c"), "h").retire("b")
-        assert queue.values == ("c",)
-        assert queue.expected == "b"
+        assert queue.memento()[0] == ("c",)
+        assert queue.memento()[1] == "b"
 
     def test_retire_of_the_expected_value_changes_nothing(self) -> None:
         queue = CommitQueue(("a",), "h")
-        assert queue.retire("h").values == ("a",)
+        assert queue.retire("h").memento()[0] == ("a",)
 
     def test_retire_of_an_unmoved_hub_keeps_a_later_equal_commit(self) -> None:
         # The Hub is still on "h", which is also queued: it has not moved, so
         # nothing is retired.
         queue = CommitQueue(("a", "h"), "h")
-        assert queue.retire("h").values == ("a", "h")
+        assert queue.retire("h").memento()[0] == ("a", "h")
 
     def test_retire_drops_the_first_position_of_a_repeated_value(self) -> None:
         queue = CommitQueue(("a", "b", "a"), "h").retire("a")
-        assert queue.values == ("b", "a")
-        assert queue.expected == "a"
+        assert queue.memento()[0] == ("b", "a")
+        assert queue.memento()[1] == "a"
 
     def test_retiring_the_last_commit_empties_the_queue(self) -> None:
         assert not CommitQueue(("a",), "h").retire("a")
 
     def test_appended_keeps_order_and_expectation(self) -> None:
         queue = CommitQueue(("a",), "h").appended("b")
-        assert (queue.values, queue.expected, queue.last) == (("a", "b"), "h", "b")
+        assert (queue.memento(), queue.last) == ((("a", "b"), "h", 0), "b")
+
+
+class TestCommitQueueDrain:
+    def test_a_fresh_queue_is_open(self) -> None:
+        assert CommitQueue(("a",), "h").is_open
+
+    def test_a_frame_on_the_shown_unmoved_value_adds_an_idle_frame(self) -> None:
+        assert CommitQueue(("a",), "a").after_frame("a").memento()[2] == 1
+
+    def test_a_frame_on_an_unmoved_value_that_is_not_shown_does_not_count(self) -> None:
+        # The Hub is on "h" but the display shows "b": the last echo is still due.
+        assert CommitQueue(("a", "b"), "h").after_frame("h").memento()[2] == 0
+
+    def test_a_moved_hub_restarts_the_count(self) -> None:
+        queue = CommitQueue(("a", "b"), "h", 5).after_frame("a")
+        assert queue.memento() == (("b",), "a", 0)
+
+    def test_the_bound_closes_the_window(self) -> None:
+        queue = CommitQueue(("a",), "a", CommitQueue.DRAIN_FRAMES - 1)
+        assert not queue.after_frame("a").is_open
+
+    def test_one_frame_short_of_the_bound_is_not_drained(self) -> None:
+        queue = CommitQueue(("a",), "a", CommitQueue.DRAIN_FRAMES - 2)
+        assert queue.after_frame("a").is_open
+
+    def test_appending_a_commit_restarts_the_count(self) -> None:
+        assert CommitQueue(("a",), "a", 7).appended("b").memento()[2] == 0
+
+
+class TestCommitQueueMemento:
+    def test_restoring_a_memento_gives_an_equal_queue(self) -> None:
+        queue = CommitQueue(("a", "b"), "h", 3)
+        assert CommitQueue.restored(queue.memento()).memento() == queue.memento()
+
+    def test_a_restored_queue_keeps_its_idle_count(self) -> None:
+        queue = CommitQueue.restored((("a",), "a", CommitQueue.DRAIN_FRAMES - 1))
+        assert not queue.after_frame("a").is_open

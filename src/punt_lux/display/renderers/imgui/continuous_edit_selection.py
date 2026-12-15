@@ -71,8 +71,7 @@ class ContinuousEditArbiter[T]:
     _accessor: ValueAccessor[T]
     _buffer_key: str
     _editing_key: str
-    _committed_key: str
-    _commit_hub_key: str
+    _commit_keys: tuple[str, str, str]
     __slots__ = tuple(__annotations__)
 
     def __new__(
@@ -84,8 +83,12 @@ class ContinuousEditArbiter[T]:
         ws = WidgetState
         self._buffer_key = f"{element_id}{ws.CONTINUOUS_EDIT_BUFFER_SUFFIX}"
         self._editing_key = f"{element_id}{ws.CONTINUOUS_EDIT_EDITING_SUFFIX}"
-        self._committed_key = f"{element_id}{ws.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
-        self._commit_hub_key = f"{element_id}{ws.CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX}"
+        # The queue's memento, one slot per part: commits, expected Hub value, idle.
+        self._commit_keys = (
+            f"{element_id}{ws.CONTINUOUS_EDIT_COMMITTED_SUFFIX}",
+            f"{element_id}{ws.CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX}",
+            f"{element_id}{ws.CONTINUOUS_EDIT_IDLE_SUFFIX}",
+        )
         return self
 
     def resolve(self, hub_value: T) -> T:
@@ -97,10 +100,16 @@ class ContinuousEditArbiter[T]:
         commit and every older one. A Hub value equal to the expected one has not
         moved and retires nothing, even if the same value is queued later. While
         any remain, honour the last — the optimistic echo through the latency
-        window — and when none remain the field has
-        settled: forget the record and honour the Hub. The Hub value at the last
-        retirement (or at the first commit) is still the expected value until the
-        next echo; any other value is an agent override, which ends the window.
+        window — and when none remain the field has settled: forget the record and
+        honour the Hub. The Hub value at the last retirement (or at the first
+        commit) is still the expected value until the next echo; any other value
+        is an agent override, which ends the window.
+
+        A window can also drain. When the Hub stands unmoved on the value the
+        field shows, each frame counts as idle, and after ``DRAIN_FRAMES`` of them
+        the record is forgotten, because nothing distinguishes an unseen last
+        echo (the Hub already held the committed value) from one that will never
+        come. A commit or a retirement restarts the count.
 
         Reconciliation is by value equality alone — a commit carries no echo
         token or version. Value equality assumes ``x == x`` is reflexive; a
@@ -109,18 +118,19 @@ class ContinuousEditArbiter[T]:
         the carrier finite (the slider by a ``math.isfinite`` guard, the color by
         the hex encoding, the text trivially), so the window closes as intended.
 
-        One limit follows, needing timing inside one echo round-trip (negligible
-        on localhost): equal values cannot be told apart, so an agent driving the
-        Hub to a value still queued is taken for that commit's echo.
+        One limit follows, needing timing inside the drain bound (about a second,
+        far above a local echo round-trip): equal values cannot be told apart, so
+        an agent driving the Hub to a value still queued, within the bound, is
+        taken for that commit's echo. Once the window has drained a push is always
+        shown.
         """
         if self._editing:
             return self._accessor.read(self._state, self._buffer_key, hub_value)
         queue = self._queue(hub_value)
         if queue.accepts(hub_value):
-            queue = queue.retire(hub_value)
-            if queue:
-                self._state.set(self._committed_key, queue.values)
-                self._state.set(self._commit_hub_key, queue.expected)
+            queue = queue.after_frame(hub_value)
+            if queue.is_open:
+                self._store(queue)
                 return self._accessor.coerce(queue.last)
         self._forget_commit()
         return hub_value
@@ -150,8 +160,7 @@ class ContinuousEditArbiter[T]:
             queue = queue.retire(hub_value)
         else:
             queue = CommitQueue((), hub_value)
-        self._state.set(self._committed_key, queue.appended(value).values)
-        self._state.set(self._commit_hub_key, queue.expected)
+        self._store(queue.appended(value))
 
     def release(self) -> None:
         """Mark the widget idle and drop the buffer, keeping the commit-echo record.
@@ -168,12 +177,21 @@ class ContinuousEditArbiter[T]:
         return self._state.get_bool(self._editing_key, default=False)
 
     def _queue(self, hub_value: T) -> CommitQueue[T]:
-        """Load the in-flight queue; an empty one expects the current Hub value."""
-        values = cast("tuple[T, ...]", self._state.get(self._committed_key, ()))
-        expected = cast("T", self._state.get(self._commit_hub_key, hub_value))
-        return CommitQueue(values, expected)
+        """Restore the in-flight queue; an empty one expects the current Hub value."""
+        defaults = ((), hub_value, 0)
+        parts = (
+            self._state.get(k, d)
+            for k, d in zip(self._commit_keys, defaults, strict=True)
+        )
+        memento = cast("tuple[tuple[T, ...], T, int]", tuple(parts))
+        return CommitQueue[T].restored(memento)
+
+    def _store(self, queue: CommitQueue[T]) -> None:
+        """Persist the queue's memento, one slot per part."""
+        for key, part in zip(self._commit_keys, queue.memento(), strict=True):
+            self._state.set(key, part)
 
     def _forget_commit(self) -> None:
         """Drop the in-flight queue once the window has closed."""
-        self._state.discard(self._committed_key)
-        self._state.discard(self._commit_hub_key)
+        for key in self._commit_keys:
+            self._state.discard(key)

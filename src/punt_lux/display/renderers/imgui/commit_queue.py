@@ -7,11 +7,17 @@ the next echo the Hub is still on the value the window expects: the one it held
 at the first commit, then the most recent echo. A Hub value equal to that
 expectation has not moved, so it retires nothing however often a frame reads it.
 Reconciliation is by value equality alone.
+
+A window whose last echo was invisible (the Hub already held the committed value)
+would stay open for ever and mask a later agent push to a queued value as an
+echo. The queue therefore counts the idle frames — the Hub unmoved on the value
+the display shows — and drains after ``DRAIN_FRAMES`` of them, the model's
+``Idle`` and ``Drain``. The bound exceeds an echo round trip by a wide margin.
 """
 
 from __future__ import annotations
 
-from typing import Self, final
+from typing import ClassVar, Self, final
 
 __all__ = ["CommitQueue"]
 
@@ -20,33 +26,44 @@ __all__ = ["CommitQueue"]
 class CommitQueue[T]:
     """An immutable queue of unechoed commits and the Hub value they expect."""
 
+    # About a second of frames at 60 fps: far above a local echo round trip, short
+    # enough that a push minutes later finds the window closed.
+    DRAIN_FRAMES: ClassVar[int] = 60
+
     _values: tuple[T, ...]
     _expected: T
-    __slots__ = ("_expected", "_values")
+    _idle: int
+    __slots__ = ("_expected", "_idle", "_values")
 
-    def __new__(cls, values: tuple[T, ...], expected: T) -> Self:
+    def __new__(cls, values: tuple[T, ...], expected: T, idle: int = 0) -> Self:
         self = super().__new__(cls)
         self._values = values
         self._expected = expected
+        self._idle = idle
         return self
-
-    @property
-    def values(self) -> tuple[T, ...]:
-        """Return the unechoed commits, oldest first."""
-        return self._values
-
-    @property
-    def expected(self) -> T:
-        """Return the Hub value the window expects until the next echo."""
-        return self._expected
 
     @property
     def last(self) -> T:
         """Return the newest commit — the value the field optimistically shows."""
         return self._values[-1]
 
+    @property
+    def is_open(self) -> bool:
+        """Return whether commits are in flight and the window has not drained."""
+        return bool(self._values) and self._idle < self.DRAIN_FRAMES
+
     def __bool__(self) -> bool:
         return bool(self._values)
+
+    def memento(self) -> tuple[tuple[T, ...], T, int]:
+        """Return the persisted state: commits, expected Hub value, idle count."""
+        return (self._values, self._expected, self._idle)
+
+    @classmethod
+    def restored(cls, memento: tuple[tuple[T, ...], T, int]) -> Self:
+        """Return the queue a ``memento`` was taken from."""
+        values, expected, idle = memento
+        return cls(values, expected, idle)
 
     def accepts(self, hub_value: T) -> bool:
         """Return whether ``hub_value`` belongs to this window.
@@ -71,6 +88,24 @@ class CommitQueue[T]:
         position = self._values.index(hub_value)
         return type(self)(self._values[position + 1 :], hub_value)
 
+    def after_frame(self, hub_value: T) -> Self:
+        """Return the queue after a frame that read ``hub_value``.
+
+        A Hub that moved to a queued commit retires it and restarts the idle
+        count. A Hub unmoved on the value the display shows (the last commit) adds
+        an idle frame; any other frame leaves the count alone.
+        """
+        retired = self.retire(hub_value)
+        if retired is not self:
+            return retired
+        if self._is_idle(hub_value):
+            return type(self)(self._values, self._expected, self._idle + 1)
+        return self
+
+    def _is_idle(self, hub_value: T) -> bool:
+        """Return whether the Hub stands unmoved on the value the display shows."""
+        return hub_value == self._expected and hub_value == self.last
+
     def appended(self, value: T) -> Self:
         """Return the queue with ``value`` committed after the existing ones."""
-        return type(self)((*self._values, value), self._expected)
+        return type(self)((*self._values, value), self._expected)  # idle restarts

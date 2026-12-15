@@ -25,14 +25,16 @@ class WidgetState:
         HEADER_OPEN_PENDING_SUFFIX,
     )
 
-    # A continuous-edit widget's commit-echo quad, kept across a re-push.
+    # A continuous-edit widget's commit-echo slots, kept across a re-push.
     # Buffer/editing = the live local edit and its flag; committed/commit-hub
     # = the queue of commits awaiting their echoes (the last is honoured
-    # optimistically) and the Hub value the window expects until the next echo.
+    # optimistically), the Hub value the window expects until the next echo, and
+    # the count of idle frames that drains a window whose echo was invisible.
     CONTINUOUS_EDIT_BUFFER_SUFFIX: ClassVar[str] = ":continuous_edit_buffer"
     CONTINUOUS_EDIT_EDITING_SUFFIX: ClassVar[str] = ":continuous_edit_editing"
     CONTINUOUS_EDIT_COMMITTED_SUFFIX: ClassVar[str] = ":continuous_edit_committed"
     CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX: ClassVar[str] = ":continuous_edit_commit_hub"
+    CONTINUOUS_EDIT_IDLE_SUFFIX: ClassVar[str] = ":continuous_edit_idle"
 
     # A live input's debounce: the monotonic time of its last uncommitted edit
     # (``LiveCommitDebounce``); present exactly while the buffer is dirty.
@@ -69,6 +71,7 @@ class WidgetState:
         HONOURED_SUFFIX,
         CONTINUOUS_EDIT_COMMITTED_SUFFIX,
         CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX,
+        CONTINUOUS_EDIT_IDLE_SUFFIX,
         ROW_SELECTION_HONOURED_SUFFIX,
         FOCUS_SEEN_SUFFIX,
         SPLIT_RATIO_SUFFIX,

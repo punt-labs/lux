@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import Self, final
 
+from punt_lux.display.renderers.imgui.commit_queue import CommitQueue
 from punt_lux.display.renderers.imgui.continuous_edit_accessors import StrValueAccessor
 from punt_lux.display.renderers.imgui.continuous_edit_selection import (
     ContinuousEditArbiter,
@@ -231,6 +232,77 @@ class TestArbiterPipelinedCommits:
             arb.commit(f"v{n}", hub_value=hub)
             hub = f"v{n}"  # the Hub echoes it before the next commit
         assert len(ws.get(key)) <= 2
+
+    def test_a_window_whose_last_echo_was_invisible_drains(self) -> None:
+        # Commit "a" then "" and the Hub applies both before the next frame: every
+        # frame reads "" == the expected value, so nothing is ever retired. The
+        # window must still close, or a push of "a" minutes later is taken for the
+        # queued echo and the field shows "" while the Hub holds "a".
+        ws = WidgetState()
+        key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
+        arb = _arb(ws, "e")
+        arb.commit("a", hub_value="")
+        arb.commit("", hub_value="")
+        for _ in range(CommitQueue.DRAIN_FRAMES - 1):
+            assert arb.resolve("") == ""
+        assert ws.get(key) == ("a", "")  # one frame short of the bound: still open
+        assert arb.resolve("") == ""  # the bound: the window closes
+        assert ws.get(key) is None
+        assert arb.resolve("a") == "a"  # the agent push is shown
+
+    def test_a_repeated_value_stays_flicker_free_within_the_bound(self) -> None:
+        # Type "a", "ab", backspace to "a": queue ("a", "ab", "a"). The late "ab"
+        # echo arrives after many idle frames but inside the bound.
+        ws = WidgetState()
+        key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
+        arb = _arb(ws, "e")
+        for value in ("a", "ab", "a"):
+            arb.commit(value, hub_value="")
+        assert arb.resolve("a") == "a"  # first echo
+        for _ in range(CommitQueue.DRAIN_FRAMES - 2):
+            assert arb.resolve("a") == "a"  # idle frames, inside the bound
+        assert ws.get(key) == ("ab", "a")
+        assert arb.resolve("ab") == "a"  # the late echo: no stale flicker
+        assert arb.resolve("a") == "a"
+        assert ws.get(key) is None
+
+    def test_commit_value_equal_to_the_hub_drains_after_the_bound(self) -> None:
+        # BOUNDARY commit(x, hub=x): the echo is invisible, so the window drains
+        # on idle frames and a later push is honoured.
+        ws = WidgetState()
+        key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
+        arb = _arb(ws, "e")
+        arb.commit("same", hub_value="same")
+        for _ in range(CommitQueue.DRAIN_FRAMES - 1):
+            assert arb.resolve("same") == "same"
+        assert ws.get(key) == ("same",)
+        assert arb.resolve("same") == "same"
+        assert ws.get(key) is None
+
+    def test_a_retirement_restarts_the_idle_count(self) -> None:
+        ws = WidgetState()
+        key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
+        arb = _arb(ws, "e")
+        arb.commit("a", hub_value="")
+        arb.commit("b", hub_value="")
+        for _ in range(CommitQueue.DRAIN_FRAMES - 1):
+            arb.resolve("")  # Hub unmoved on "", the display shows "b": idle
+        assert arb.resolve("a") == "b"  # the echo of "a" retires it: count restarts
+        for _ in range(CommitQueue.DRAIN_FRAMES - 2):
+            arb.resolve("a")  # still inside the new bound
+        assert ws.get(key) == ("b",)
+
+    def test_a_commit_restarts_the_idle_count(self) -> None:
+        ws = WidgetState()
+        key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
+        arb = _arb(ws, "e")
+        arb.commit("a", hub_value="")
+        for _ in range(CommitQueue.DRAIN_FRAMES - 1):
+            arb.resolve("")
+        arb.commit("b", hub_value="")  # a new commit before the bound
+        for _ in range(CommitQueue.DRAIN_FRAMES - 1):
+            arb.resolve("")
+        assert ws.get(key) == ("a", "b")
 
     def test_agent_override_between_commits_is_honoured(self) -> None:
         arb = _arb(WidgetState(), "e")
