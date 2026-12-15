@@ -72,6 +72,9 @@
 %       -- WidgetState: the per-scene shared CONTINUOUS_EDIT_* buffer/editing/
 %          commit-echo quad and its removal clear (discard_for)
 %
+% Test coverage: docs/commit_on_idle_reconciliation_coverage.md maps every
+% operation partition to the tests that cover it.
+%
 % Type-check:  fuzz -t docs/commit_on_idle_reconciliation.tex
 % Model-check (see Section "Verification" for the exact goal predicates):
 %   probcli docs/commit_on_idle_reconciliation.tex -model_check -p DEFAULT_SETSIZE 2
@@ -1018,7 +1021,7 @@ non-empty, not the raw Hub value.  In the arbiter, a commit records the committe
 value and the set of Hub values that are explained by the field's own commits
 (the Hub value at the first commit in the window, and every earlier committed
 value); while not editing, \texttt{resolve} returns the committed value until the
-Hub value equals it (the last echo landed) or leaves the explained set (an agent
+Hub value leaves the explained set (the last echo landed, or an agent
 override), and then forgets the record.  This is the model's queue.  An echo that
 carries an earlier commit's value is explained and keeps the display on the last
 committed value, which is the model's \texttt{HubEcho} retiring only the head of
@@ -1043,24 +1046,17 @@ request.
 
 The reconciliation is by \emph{value equality} alone.  A commit carries no echo
 token or version number, so the arbiter recognises an echo only by the Hub value
-equalling one of the values the field itself committed.  Two limitations follow.
-Both are transient display artefacts, not data loss, and both require an event to
-fall \emph{within one echo round-trip}.
-
-\paragraph{Repeated values.}
-Value equality cannot tell two commits of the same value apart.  If a live field
-commits \texttt{a}, then \texttt{b}, then \texttt{a} again before the first echo
-returns, the first echo equals the last committed value and the window closes
-early; the display then follows the Hub through \texttt{b} to \texttt{a}.  The
-final value is still the user's.  The model's queue distinguishes the commits, so
-it does not exhibit this; the code accepts it in exchange for needing no echo
-token.
+being one of the values the field's own commits explain.  One limitation
+follows.  It is a transient display artefact, not data loss, and it requires an
+event to fall \emph{within one echo round-trip}.
 
 \paragraph{Agent drive to an explained value.}
 An agent that drives the Hub value to a value the field itself committed during
 the window is indistinguishable from the pending echo of that commit; the push is
-masked until the Hub value next moves.  A value the field never committed is
-honoured at once.
+masked until the Hub value next leaves the explained set.  A value the field
+never committed is honoured at once.  Repeated committed values (\texttt{a},
+\texttt{b}, \texttt{a}) are harmless for the same reason: every echo is
+explained, and the display stays on the last commit.
 
 \paragraph{Relation to the verified model.}
 \texttt{AgentPush} is guarded to the settled state --- not focused, not editing,
