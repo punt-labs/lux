@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.hub.project_key import ProjectKey
 from punt_lux.hub.roster_name import RosterName
 from punt_lux.kernel.local_host import LocalHost
+from punt_lux.wire.model.top_menu import TopMenu
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
@@ -106,6 +107,15 @@ class NamedSession:
         if identity is None:
             return ProjectKey(("anonymous", str(self._connection_id)))
         return ProjectKey.of(self._connection_id, identity)
+
+    @property
+    def top_menu(self) -> TopMenu:
+        """The top-level menu this client is listed under.
+
+        An anonymous session declared no repository, so it is read as a service.
+        """
+        identity = self._session.identity
+        return TopMenu.SERVICES if identity is None else TopMenu.of(identity)
 
     @property
     def program(self) -> str:
@@ -226,6 +236,11 @@ class NamedGroup:
     def key(self) -> ProjectKey:
         """The project every member of this group shares."""
         return self._members[0].project_key
+
+    @property
+    def top_menu(self) -> TopMenu:
+        """The top-level menu every member is listed under, as its first one is."""
+        return self._members[0].top_menu
 
     @property
     def host(self) -> str:

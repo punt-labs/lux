@@ -235,17 +235,18 @@ def _wired_with_two_agents() -> _Wired:
 def test_the_display_draws_what_the_hub_composed() -> None:
     imgui = _wired_with_two_clients().draw()
 
-    assert imgui.labels_under() == ("Projects",)
-    assert imgui.labels_under("Projects") == ("lux", "voxd")
+    assert imgui.labels_under() == ("Projects", "Services")
+    assert imgui.labels_under("Projects") == ("lux",)
     assert imgui.labels_under("Projects", "lux") == ("Beads",)
-    assert imgui.labels_under("Projects", "voxd") == ("Music",)
+    assert imgui.labels_under("Services") == ("voxd",)
+    assert imgui.labels_under("Services", "voxd") == ("Music",)
 
 
 def test_a_client_with_commands_gets_no_details_entry() -> None:
     imgui = _wired_with_two_clients().draw()
 
-    assert "Details" not in imgui.labels_under("Projects", "lux")
-    assert "Details" not in imgui.labels_under("Projects", "voxd")
+    assert imgui.labels_under("Projects", "lux") == ("Beads",)
+    assert imgui.labels_under("Services", "voxd") == ("Music",)
 
 
 def test_a_client_without_commands_is_one_entry_named_by_its_program() -> None:

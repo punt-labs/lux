@@ -10,9 +10,20 @@
 - The `lux:dashboard` skill builds a dashboard with `scene_show`: two to four
   metric cards side by side, with a chart and a table when asked for, in a frame
   sized for them.
+- The `lux:progress` skill shows a long task as a progress bar: show it once,
+  patch `fraction` and `label` per step, and leave the frame open on the done
+  line. The percentage shown when no label is set rounds half up, so 0.125
+  reads 13%.
 
 ### Changed
 
+- The **Projects** menu lists only repositories. A program with no repository,
+  such as vox's daemon, is listed under a new **Services** menu
+  (`["Services", "voxd"]` in `menu_ls`), and the terminal service's **New
+  terminal** is the one item of a new **Terminals** menu. The bar reads
+  Lux, Projects, Terminals, Services, Windows, Help; a menu with no entries is
+  not shown. Frame titles are unchanged (`voxd :: Music`). This amends DES-103
+  decision 2 (DES-117).
 - The Projects menu is composed once, when a Hub's menu arrives or a Hub leaves,
   and the menu bar and `list_menus` read that same tree. A project's title no
   longer changes while it is listed: a Hub or machine joining or leaving never
@@ -91,6 +102,10 @@
   at most 32 children; `scene_show` refuses more with the group id and the
   count. A Display that receives a wider group from an older Hub paints it as
   successive rows of at most 32 columns and keeps the Hub connection.
+- A progress bar's label is centred on the bar and readable over both the
+  filled and empty parts, where it used to straddle the fill edge. A label
+  wider than the bar is cut at the bar's edge. With no label, the percentage
+  is rounded, so 0.29 shows 29%, not 28%.
 - The terminal daemon `luxd-pty` exits when sent SIGTERM or SIGINT. A stop
   that arrived while it was handling a request could be lost, and the daemon
   ran on until killed.
