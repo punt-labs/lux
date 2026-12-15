@@ -41,6 +41,11 @@ class MenuHiddenId:
         return f"{guarded[0]}{cls._SALT}{':'.join(guarded[1:])}"
 
     @classmethod
+    def guarded(cls, label: str) -> str:
+        """Return a visible *label* with every ``#`` neutralised, to carry a salt."""
+        return cls._guard(label)
+
+    @classmethod
     def _guard(cls, component: str) -> str:
         """Neutralise every ``#`` in one component so it cannot forge the salt."""
         return component.replace("#", f"#{cls._ZWSP}")

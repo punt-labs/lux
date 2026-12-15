@@ -3,7 +3,7 @@
 The registry renews a connection's lease on every write, so a write is always a
 ``before`` and an ``after`` read at one instant. This value keeps the pair, and it
 is what answers the two questions a caller owes the Hub: what the write did to the
-Clients menu, and what it did to the connection's listener slot.
+Projects menu, and what it did to the connection's listener slot.
 """
 
 from __future__ import annotations
@@ -118,7 +118,7 @@ class SessionWrite:
 
     @property
     def presence(self) -> PresenceChange:
-        """How the write changed who the Clients menu lists."""
+        """How the write changed who the Projects menu lists."""
         return MenuListing(self.before, self.now).change_to(
             MenuListing(self.after, self.now)
         )

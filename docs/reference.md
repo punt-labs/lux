@@ -1,7 +1,7 @@
 # Lux Reference
 
 Every command, slash command, MCP tool, and element kind, for when you know
-what you want. Most of the time you just ask your agent or use the Clients
+what you want. Most of the time you just ask your agent or use the Projects
 menu; the [user guide](user-guide.md) explains that and how Lux works.
 
 ## Set Up and Check Lux
@@ -190,7 +190,7 @@ ones is refused.
 
 Clicks and topic events wait in a queue until the agent reads them, and only
 an applet can own a menu entry or a service; see
-[Sessions, Applets, and the Clients Menu](user-guide.md#sessions-applets-and-the-clients-menu).
+[Sessions, Applets, and the Projects Menu](user-guide.md#sessions-applets-and-the-projects-menu).
 
 | MCP tool | Shell | Slash | What it does |
 |---|---|---|---|

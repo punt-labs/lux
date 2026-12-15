@@ -230,7 +230,7 @@ def test_an_identified_listening_session_registers_and_the_menu_is_pushed() -> N
     assert isinstance(wired.register(conn), Ok)
     assert wired.pushed > connected
     menus = wired.callback_menus()
-    assert [menu.label for menu in menus] == ["Clients"]
+    assert [menu.label for menu in menus] == ["Projects"]
     # The client is named for the repository it works in, not for its wire name.
     client = menus[0].items[0]
     assert isinstance(client, Menu)

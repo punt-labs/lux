@@ -269,6 +269,10 @@ class SocketListener:
         """Return the declared ``HubId`` for ``fd``, or ``None`` if unidentified."""
         return self._registry.hub_id_of(fd)
 
+    def peer_hub_id_of(self, fd: int) -> HubId | None:
+        """Return ``fd``'s ``HubId`` if it is a Hub, ``None`` for a probe or unknown."""
+        return self._registry.peer_hub_id_of(fd)
+
     def hub_fd_for(self, hub_id: HubId) -> int | None:
         """Return the live fd currently declaring ``kind="hub"`` with this ``HubId``."""
         return self._registry.hub_fd_for(hub_id)

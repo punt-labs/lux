@@ -7,9 +7,51 @@
 - `make demo-stack` runs an isolated Hub and Display on a virtual X screen so
   an agent can show scenes, click, press keys and take screenshots without
   touching the operator's Lux. See `docs/demo-stack.md`.
+- The `lux:progress` skill shows a long task as a progress bar: show it once,
+  patch `fraction` and `label` per step, and leave the frame open on the done
+  line. The percentage shown when no label is set rounds half up, so 0.125
+  reads 13%.
 
 ### Changed
 
+- The Projects menu is composed once, when a Hub's menu arrives or a Hub leaves,
+  and the menu bar and `list_menus` read that same tree. A project's title no
+  longer changes while it is listed: a Hub or machine joining or leaving never
+  renames it. A newcomer takes the number its Hub put in its label when no
+  listed project reads as that, across every machine, and otherwise the next
+  free number; newcomers from one Hub are numbered in the order of that Hub's
+  numbers, so a Display that restarts or a Hub that reconnects shows the titles
+  `menu_ls` shows. Nothing is promoted to a freed plain name, on the Display or
+  on the Hub. The machine's name leads every title (`mac :: lux`) exactly while
+  two or more machines are listed, and no title otherwise. A command label a
+  listed project holds does not change either. Titles and item labels are
+  compared by what shows on screen: composed, without format characters,
+  Hangul fillers or trailing space, and with a no-break space read as a space,
+  so labels that differ only by those are numbered.
+
+- The **Clients** menu is now **Projects**, grouped by repository checkout. Every
+  session in one checkout on one machine shares one submenu; entries that read
+  the same are numbered (`Beads`, `Beads (2)`). Two checkouts with the same
+  directory name stay separate (`lux`, `lux (2)`). One path on two machines
+  is also separate: it shows as `host :: lux` for each machine once both are
+  visible, not as `lux (2)`. `menu_ls` returns the nested tree
+  `Projects` > `lux`; the Display's `list_menus` query reports each entry's path
+  as `["Projects", "lux"]`. There is no `Clients` alias (DES-103).
+- A Projects submenu declares its project (the checkout, or for a headless
+  client its session key) and its name before any number. The Display merges the
+  submenus of one checkout that several Hubs on a machine relay into one, and
+  numbers projects on the name before any number. A repository at `/` is the
+  checkout `/`, so sessions there share a submenu.
+- A Hub starts on a machine whose name is not ASCII, has a control character,
+  or has a label over 63 characters: it declares the name as punycode, or
+  `localhost` with a warning logged once. A name it could always declare is
+  unchanged.
+- One checkout relayed by several Hubs is one submenu, joined by its declared
+  project rather than by its text; commands of the same label in it are
+  numbered (`Beads`, `Beads (2)`). A title a project holds does not change
+  while it is listed. A repository at `/` is called `/`.
+- With more than one Hub connected, the Display draws one **Projects** menu
+  instead of one per Hub.
 - The six display-reading MCP tools are one tool, `display_info(part=...)`.
   `part` is `meta` (default), `window`, `theme`, `state`, `link` or `mode`.
   `display_window_get`, `display_theme_get`, `display_state_get`,
@@ -42,6 +84,10 @@
 
 ### Fixed
 
+- A progress bar's label is centred on the bar and readable over both the
+  filled and empty parts, where it used to straddle the fill edge. A label
+  wider than the bar is cut at the bar's edge. With no label, the percentage
+  is rounded, so 0.29 shows 29%, not 28%.
 - The terminal daemon `luxd-pty` exits when sent SIGTERM or SIGINT. A stop
   that arrived while it was handling a request could be lost, and the daemon
   ran on until killed.

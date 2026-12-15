@@ -93,6 +93,15 @@ class ProgressElement(Element):
         """Return the hover-tooltip text, or ``None`` for no tooltip."""
         return self._tooltip
 
+    def percent_text(self) -> str:
+        """Return the fraction as a whole percentage, rounding halves up.
+
+        ``round`` rounds halves to even, so 0.125 would read ``12%`` while
+        0.375 reads ``38%``; the fraction is validated to ``[0, 1]``, so
+        ``floor(x + 0.5)`` is half-up.
+        """
+        return f"{math.floor(self._fraction * 100 + 0.5)}%"
+
     def _set_fraction(self, value: object) -> None:
         """Coerce and range-check the fraction; a bad value raises.
 
