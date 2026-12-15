@@ -105,16 +105,16 @@ class GroupElement(Element):
     # the Element ABC, which stores the tuple this group populates in ``__new__``.
 
     def _render_children(self, renderer: Renderer) -> None:
-        """Paint children; a columns group brackets each in its own vertical block.
+        """Paint children; a columns group brackets each in its own column block.
 
         A rows group stacks with the default recursion. A columns group places
-        children left-to-right, but a child whose expansion paints several items
-        must grow DOWN within its column rather than spread the row — so each
-        child renders inside its own ImGui block and the renderer advances to the
-        next column between blocks. The domain class drives the loop; the
-        ``ColumnsRenderer`` owns the ImGui (PY-IC-8), and a plain ``Renderer`` is
-        rejected here at the boundary, not deep in the loop with an opaque
-        ``AttributeError``.
+        children left-to-right, one per column, and a child whose expansion
+        paints several items must grow DOWN within its column rather than spread
+        the row — so each child renders inside its own block and the renderer
+        advances to the next column as each block opens. The domain class drives
+        the loop; the ``ColumnsRenderer`` owns the ImGui (PY-IC-8), and a plain
+        ``Renderer`` is rejected here at the boundary, not deep in the loop with
+        an opaque ``AttributeError``.
         """
         if self._layout != "columns":
             super()._render_children(renderer)
@@ -125,8 +125,8 @@ class GroupElement(Element):
                 f"(begin_child_block/end_child_block), got {type(renderer).__name__}"
             )
             raise TypeError(msg)
-        for index, child in enumerate(self._children()):
-            renderer.begin_child_block(first=index == 0)
+        for child in self._children():
+            renderer.begin_child_block()
             try:
                 child.render()
             finally:

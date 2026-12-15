@@ -16,7 +16,10 @@ import pytest
 
 from punt_lux.display.render_loop import RenderLoop
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
-from punt_lux.display.renderers.imgui.group import ImGuiGroupRenderer
+from punt_lux.display.renderers.imgui.group import (
+    ImGuiColumnsGroupRenderer,
+    ImGuiRowsGroupRenderer,
+)
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.agent_factory import agent_element_factory
 from punt_lux.wire.model.element_abc import Element as AbcElement
@@ -473,8 +476,8 @@ class _SpyColumnsRenderer:
 
     def end(self, *, opened: bool) -> None: ...
 
-    def begin_child_block(self, *, first: bool) -> None:
-        self._rec.events.append(f"begin_block(first={first})")
+    def begin_child_block(self) -> None:
+        self._rec.events.append("begin_block")
 
     def end_child_block(self) -> None:
         self._rec.events.append("end_block")
@@ -504,6 +507,7 @@ class _Layout:
     _col_x: float
     _col_w: float
     _y: float
+    _has_column: bool
     rects: dict[str, list[tuple[float, float, float, float]]]
 
     def __new__(cls) -> Self:
@@ -511,13 +515,15 @@ class _Layout:
         self._col_x = 0.0
         self._col_w = 0.0
         self._y = 0.0
+        self._has_column = False
         self.rects = {}
         return self
 
-    def next_column(self, *, first: bool) -> None:
-        """Open a column: after the first, ``same_line`` past the previous one."""
-        if not first:
+    def next_column(self) -> None:
+        """Open a column: after the first, move right past the previous one."""
+        if self._has_column:
             self._col_x += self._col_w
+        self._has_column = True
         self._col_w = 0.0
         self._y = 0.0
 
@@ -546,8 +552,8 @@ class _LayoutColumnsRenderer:
 
     def end(self, *, opened: bool) -> None: ...
 
-    def begin_child_block(self, *, first: bool) -> None:
-        self._layout.next_column(first=first)
+    def begin_child_block(self) -> None:
+        self._layout.next_column()
 
     def end_child_block(self) -> None: ...
 
@@ -613,10 +619,10 @@ class TestColumnsBlockPainting:
         group.bind_renderer_factory(_RecordingFactory(rec))
         group._render_children(_SpyColumnsRenderer(rec))
         assert rec.events == [
-            "begin_block(first=True)",
+            "begin_block",
             "render:t1",
             "end_block",
-            "begin_block(first=False)",
+            "begin_block",
             "render:b1",
             "end_block",
         ]
@@ -667,5 +673,15 @@ class TestColumnsBlockPainting:
         # The renderer the display actually builds must satisfy the gate the
         # group enforces for columns.
         factory = _server()._imgui_renderer_factory
-        renderer = ImGuiGroupRenderer(_stack_group("columns"), factory)
+        renderer = ImGuiColumnsGroupRenderer(_stack_group("columns"), factory)
         assert isinstance(renderer, ColumnsRenderer)
+
+    @pytest.mark.parametrize(
+        ("layout", "expected"),
+        [("rows", ImGuiRowsGroupRenderer), ("columns", ImGuiColumnsGroupRenderer)],
+    )
+    def test_display_factory_picks_the_renderer_by_layout(
+        self, layout: str, expected: type
+    ) -> None:
+        factory = _server()._imgui_renderer_factory
+        assert type(factory(_stack_group(layout))) is expected
