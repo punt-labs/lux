@@ -11,8 +11,19 @@
   patch `fraction` and `label` per step, and leave the frame open on the done
   line. The percentage shown when no label is set rounds half up, so 0.125
   reads 13%.
+- The `lux:tree` skill shows a hierarchy the user can explore and click. A
+  tree node takes a `color` (`#RRGGBB` or `#RRGGBBAA`) and an `open` flag, and
+  a tree with a `node_selected` or `node_toggled` handler publishes the clicked
+  node's `id` to the agent. The Hub owns each branch's open state: when the
+  user opens or closes a branch the Display reports it, and `scene_inspect`
+  shows it.
 
 ### Changed
+
+- No two nodes of a `tree` may share an `id`, including display-only trees,
+  because the Hub records each branch's open state by id. A tree that repeats
+  an id is refused when it is shown or patched. Every node still needs an `id`
+  only when the tree is selectable or has a handler.
 
 - The **Projects** menu lists only repositories. A program with no repository,
   such as vox's daemon, is listed under a new **Services** menu
