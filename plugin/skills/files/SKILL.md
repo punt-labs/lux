@@ -1,0 +1,166 @@
+---
+name: files
+description: >
+  Browse a directory in the Lux window as a file tree with a preview panel: open
+  folders to list them, click a file to see it. Use when the user asks to "browse
+  files", "show the file tree", "file browser", "explore this directory", or wants
+  to look through a project folder without a terminal. Folders load when opened,
+  so a large directory stays fast.
+allowed-tools:
+  - Read
+  - Glob
+  - Bash(ls:*)
+  - mcp__plugin_lux_lux__scene_show
+  - mcp__plugin_lux-dev_lux__scene_show
+  - mcp__lux__scene_show
+  - mcp__plugin_lux_lux__scene_update
+  - mcp__plugin_lux-dev_lux__scene_update
+  - mcp__lux__scene_update
+  - mcp__plugin_lux_lux__topic_subscribe
+  - mcp__plugin_lux-dev_lux__topic_subscribe
+  - mcp__lux__topic_subscribe
+  - mcp__plugin_lux_lux__topic_recv
+  - mcp__plugin_lux-dev_lux__topic_recv
+  - mcp__lux__topic_recv
+---
+
+# /lux:files — File Browser
+
+Show a directory as a `tree` beside a preview panel. The Display never reads a
+file: you list every folder and read every preview, and send them as scene
+content. Opening a folder tells you which folder; you answer with its children.
+Selecting a file tells you which file; you answer with its preview.
+
+## Phase 1: Pick the Root
+
+The root is `$ARGUMENTS`, else the current working directory. List it with
+`ls -1Ap <root>` (folders end in `/`). Sort folders first, then files, each
+alphabetically.
+
+Give every node a stable `id`: its path relative to the root (`src/punt_lux`).
+Never a position.
+
+## Phase 2: Subscribe, Then Show the Root
+
+Subscribe first so no event is missed. Then show the root listing. Each folder is
+an **unloaded** node: `"children_state": "unloaded"`, with no `children`. Its
+contents are not listed until the user opens it.
+
+```python
+topic_subscribe(topic="files.toggle")
+topic_subscribe(topic="files.pick")
+
+scene_show(
+    scene_id="files",
+    title="Files: <root>",
+    elements=[
+        {
+            "kind": "group",
+            "id": "browser",
+            "layout": "columns",
+            "children": [
+                {
+                    "kind": "tree",
+                    "id": "tree",
+                    "selection_mode": "single",
+                    "handlers": [
+                        {"event": "node_toggled", "publish": ["files.toggle"]},
+                        {"event": "node_selected", "publish": ["files.pick"]},
+                    ],
+                    "nodes": [
+                        {"label": "src", "id": "src", "children_state": "unloaded"},
+                        {"label": "docs", "id": "docs", "children_state": "unloaded"},
+                        {"label": "README.md", "id": "README.md"},
+                    ],
+                },
+                {
+                    "kind": "text",
+                    "id": "preview",
+                    "content": "Select a file to preview it.",
+                },
+            ],
+        }
+    ],
+)
+```
+
+A folder with nothing in it still starts `unloaded`; you find that out when you
+list it.
+
+## Phase 3: Answer Events
+
+Call `topic_recv()` to receive events. Each is one of two kinds.
+
+**A folder opened or closed** (`files.toggle`):
+
+```json
+{"kind": "node_toggled", "element_id": "tree", "node_id": "src", "open": true}
+```
+
+When `open` is true and the folder is still unloaded, list it with
+`ls -1Ap <root>/<node_id>` and patch the tree with that folder's children. A
+subfolder is again `unloaded`; a file is a plain node. A patch replaces `nodes`,
+so send the whole tree, with every folder you have already listed still loaded:
+
+```python
+scene_update(
+    scene_id="files",
+    patches=[
+        {
+            "id": "tree",
+            "set": {
+                "nodes": [
+                    {
+                        "label": "src",
+                        "id": "src",
+                        "children": [
+                            {
+                                "label": "util",
+                                "id": "src/util",
+                                "children_state": "unloaded",
+                            },
+                            {"label": "main.py", "id": "src/main.py"},
+                        ],
+                    },
+                    {"label": "docs", "id": "docs", "children_state": "unloaded"},
+                    {"label": "README.md", "id": "README.md"},
+                ]
+            },
+        }
+    ],
+)
+```
+
+Ignore an event with `open: false`. If two opens arrive for one folder, answer
+both: the second answer replaces the first with the same children. A folder you
+send `unloaded` again while the user has it open is asked for again, so keep a
+folder loaded once you have listed it.
+
+**A file selected** (`files.pick`):
+
+```json
+{"kind": "node_selected", "element_id": "tree", "node_id": "src/main.py"}
+```
+
+If `node_id` is a file, read it and replace the preview:
+
+```python
+scene_update(
+    scene_id="files",
+    patches=[{"id": "preview", "set": {"content": "<first 200 lines of the file>"}}],
+)
+```
+
+Preview a text file as text, cut at about 200 lines. For a binary or very large
+file, say so in the preview (`"binary file, 2.1 MB"`) instead of reading it. A
+selection that is a folder needs no answer.
+
+## Phase 4: Large Folders
+
+A folder of thousands of entries is fine: the Display draws only the rows in
+view. List it once, send all of its entries as children, and do not page them.
+
+## Phase 5: Keep Listening
+
+Repeat `topic_recv()` for as long as the user is browsing. Stop when they ask, or
+when the scene is closed.

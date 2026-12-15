@@ -69,7 +69,11 @@ Tree:         {"kind": "tree", "id": "tr1", "label": "Files",
 Tree node fields: `label` (required), `id` (a stable id; a node without one cannot
 be selected or reported), `children`, `open` (the branch starts expanded; applied
 once, so the user's own toggling survives a re-push; default `false`) and `color`
-(`"#RRGGBB"` text colour for that node; default is the theme's). Tree fields:
+(`"#RRGGBB"` text colour for that node; default is the theme's) and
+`children_state` (`"loaded"`, the default, or `"unloaded"`: a folder whose
+children you have not sent; it needs an `id` and no `children`, draws as a
+branch, and you answer its opening by patching `nodes` with its children; see
+`/lux:files`). Tree fields:
 `selection_mode` is `"none"` (default), `"single"` or `"multi"`; the Hub marks the
 clicked node selected and reports it in `selected_node_ids`. A click on a node's
 label is a node click; a click on its arrow only opens or closes it. To receive

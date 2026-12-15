@@ -9,6 +9,14 @@ from the Hub's selection; a node with its own ``color`` paints its label in it.
 A click on a node's label (not its arrow) fires ``NodeSelected`` for the Hub.
 ``flat`` toggles branches inline (``NoTreePushOnOpen``) and renders leaves as
 selectable items.
+
+A folder the agent has not listed yet (``children_state == "unloaded"``) draws as
+a branch with no rows under it; opened, it shows a dim "loading" hint until the
+agent's answer replaces it with a loaded folder. The Display never reads a file.
+
+A long run of siblings is clipped: only the rows in view are submitted
+(``ListClipper``), so a 5,000-entry folder costs the visible rows a frame. A
+loaded folder is taller than its siblings, so it ends a run and is painted whole.
 """
 
 from __future__ import annotations
@@ -25,7 +33,7 @@ from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 from punt_lux.wire.model.node_selection_interaction import NodeSelected
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Generator, Sequence
 
     from punt_lux.wire.model.elements.tree_node import TreeNode
 
@@ -46,6 +54,8 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
         | imgui.TreeNodeFlags_.draw_lines_to_nodes.value
     )
 
+    _CLIP_FROM: ClassVar[int] = 64
+
     __slots__ = ()
 
     def _paint_widget(self) -> None:
@@ -59,15 +69,53 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
         try:
             if elem.label:
                 imgui.text(elem.label)
-            for i, node in enumerate(elem.nodes):
-                self._paint_node(node, f"{elem.id}_{self._node_key(node, i)}")
+            self._paint_siblings(elem.nodes, elem.id)
         finally:
             imgui.pop_id()
+
+    def _paint_siblings(self, nodes: Sequence[TreeNode], parent_id: str) -> None:
+        """Paint ``nodes`` in order, clipping every run of single-row siblings."""
+        if len(nodes) < self._CLIP_FROM:
+            self._paint_range(nodes, 0, len(nodes), parent_id)
+            return
+        start = 0
+        for stop in (*(i for i, n in enumerate(nodes) if n.children), len(nodes)):
+            self._paint_clipped(nodes, start, stop, parent_id)
+            if stop < len(nodes):
+                self._paint_range(nodes, stop, stop + 1, parent_id)
+            start = stop + 1
+
+    def _paint_clipped(
+        self, nodes: Sequence[TreeNode], start: int, stop: int, parent_id: str
+    ) -> None:
+        """Paint ``nodes[start:stop]``, all one row tall, through the list clipper."""
+        if start >= stop:
+            return
+        clipper = imgui.ListClipper()
+        clipper.begin(stop - start)
+        while clipper.step():
+            self._paint_range(
+                nodes,
+                start + clipper.display_start,
+                start + clipper.display_end,
+                parent_id,
+            )
+
+    def _paint_range(
+        self, nodes: Sequence[TreeNode], start: int, stop: int, parent_id: str
+    ) -> None:
+        """Paint ``nodes[start:stop]``; a node's key is its index among ``nodes``."""
+        for i in range(start, stop):
+            node = nodes[i]
+            self._paint_node(node, f"{parent_id}_{self._node_key(node, i)}")
 
     def _paint_node(self, node: TreeNode, node_id: str) -> None:
         """Paint one node, report a click on it, and recurse into its children."""
         label = f"{node.label}##{node_id}"
-        if self._elem.flat and not node.children:
+        if node.children_state == "unloaded":
+            clicked = self._unloaded_node(node, label)
+            opened = False
+        elif self._elem.flat and not node.children:
             clicked = self._flat_leaf(node, label)
             opened = False
         else:
@@ -75,8 +123,7 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
         if clicked:
             self._select(node)
         if opened:
-            for i, child in enumerate(node.children):
-                self._paint_node(child, f"{node_id}_{self._node_key(child, i)}")
+            self._paint_siblings(node.children, node_id)
             if not self._elem.flat:
                 imgui.tree_pop()
 
@@ -93,6 +140,27 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
         # A leaf pushes no ImGui tree scope, so there is nothing to descend into
         # or pop even though ImGui reports it "open".
         return opened and bool(node.children), clicked
+
+    def _unloaded_node(self, node: TreeNode, label: str) -> bool:
+        """Draw a folder the agent has not listed; return whether it was clicked.
+
+        It is an arrow with no scope under it: the children arrive in a later
+        scene, so there is nothing to descend into or pop.
+        """
+        if node.open:
+            imgui.set_next_item_open(is_open=True, cond=self._ONCE)
+        with self._coloured(node):
+            opened = imgui.tree_node_ex(label, self._node_flags(node))
+        clicked = imgui.is_item_clicked() and not imgui.is_item_toggled_open()
+        if opened:
+            self._loading_hint()
+        return clicked
+
+    @staticmethod
+    def _loading_hint() -> None:
+        """Mark an open folder whose children have not arrived, on its own row."""
+        imgui.same_line()
+        imgui.text_disabled("loading...")
 
     @staticmethod
     @contextmanager
@@ -116,6 +184,8 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
     def _node_flags(self, node: TreeNode) -> int:
         """Return the ImGui flags for ``node``: its shape plus its selection."""
         flags = self._SELECTED if self._is_selected(node) else 0
+        if node.children_state == "unloaded":
+            return flags | self._NO_PUSH | self._BRANCH
         if not node.children:
             return flags | self._LEAF | self._NO_PUSH
         if self._elem.flat:

@@ -2599,3 +2599,5 @@
 {"ts":"2026-12-15T14:50:26Z","commit":"589a4030","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-15T14:53:51Z","commit":"589a4030","source":null,"files_scored":1124,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-15T14:53:53Z","commit":"589a4030","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-15T15:33:04Z","commit":"52063368","source":null,"files_scored":1124,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"packages/punt-lux-client/src/punt_lux/wire/model/elements/tree_node.py":{"avg_params":[1.25,1.17],"avg_complexity":[2.25,2.67],"module_size":[46.0,70.0]},"src/punt_lux/display/renderers/imgui/tree.py":{"avg_params":[1.33,1.71],"avg_complexity":[3.33,3.29],"module_size":[94.0,141.0]}},"removed":[]}
+{"ts":"2026-12-15T15:33:05Z","commit":"52063368","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}

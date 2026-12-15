@@ -18,11 +18,16 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass
 from itertools import chain
-from typing import final
+from typing import Literal, final
 
 from punt_lux.wire.model.elements.wire_require import WireRequire
 
 __all__ = ["TreeNode"]
+
+type ChildrenState = Literal["loaded", "unloaded"]
+_CHILDREN_STATES: tuple[ChildrenState, ...] = ("loaded", "unloaded")
+# ``loaded`` is the default, so it is the empty string the wire omits.
+_STATE_ON_WIRE: dict[ChildrenState, str] = {"loaded": "", "unloaded": "unloaded"}
 
 
 @final
@@ -32,6 +37,11 @@ class TreeNode:
 
     ``open`` is the node's initial expansion: the Display applies it once, when
     the node first appears, so the user's own toggling is not undone by a re-push.
+
+    ``children_state`` says whether the agent has sent this node's children.
+    ``unloaded`` is a folder whose contents the agent has not listed: it draws as
+    a branch, has no ``children``, and needs an ``id`` so an open can name it. The
+    agent answers an open by patching ``nodes`` with the folder ``loaded``.
     """
 
     label: str
@@ -39,6 +49,18 @@ class TreeNode:
     id: str = ""
     open: bool = False
     color: str = ""
+    children_state: ChildrenState = "loaded"
+
+    def __post_init__(self) -> None:
+        """Reject an ``unloaded`` node that has children or no id to be named by."""
+        if self.children_state != "unloaded":
+            return
+        if self.children:
+            msg = f"node {self.label!r} is unloaded but carries children"
+            raise ValueError(msg)
+        if not self.id:
+            msg = f"node {self.label!r} is unloaded and needs an id to be opened by"
+            raise ValueError(msg)
 
     def ids(self) -> Iterator[str]:
         """Return this node's own id (if set) and each descendant's, depth-first."""
@@ -52,6 +74,7 @@ class TreeNode:
             ("children", [TreeNode.to_dict(c) for c in node.children]),
             ("open", node.open),
             ("color", node.color),
+            ("children_state", _STATE_ON_WIRE[node.children_state]),
         )
         return {"label": node.label, **{k: v for k, v in optional if v}}
 
@@ -76,4 +99,15 @@ class TreeNode:
             color=WireRequire.string(
                 node.get("color", ""), f"{where}.color must be a string"
             ),
+            children_state=cls._decode_state(
+                node.get("children_state", "loaded"), where
+            ),
         )
+
+    @staticmethod
+    def _decode_state(raw: object, where: str) -> ChildrenState:
+        for state in _CHILDREN_STATES:
+            if raw == state:
+                return state
+        msg = f"{where}.children_state must be one of {_CHILDREN_STATES}; got {raw!r}"
+        raise ValueError(msg)
