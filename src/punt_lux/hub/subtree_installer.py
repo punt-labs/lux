@@ -15,14 +15,16 @@ stay coupled. Child Elements are observed by their parent composite, not here.
 
 from __future__ import annotations
 
+from itertools import count
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.wire.model.composite import Composite
 from punt_lux.wire.model.element_abc import Element as AbcElement
 from punt_lux.wire.model.ids import ElementId
+from punt_lux.wire.model.show_stamped import ShowStamped
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
     from punt_lux.hub.child_index import ChildIndex
     from punt_lux.hub.element_index import ElementIndex
@@ -44,7 +46,15 @@ class SubtreeInstaller:
     _roots: RootRegistry
     _children: ChildIndex
     _on_root_removed: Callable[[SceneId, ElementId], None]
-    __slots__ = ("_children", "_index", "_on_root_removed", "_owners", "_roots")
+    _shows: Iterator[int]
+    __slots__ = (
+        "_children",
+        "_index",
+        "_on_root_removed",
+        "_owners",
+        "_roots",
+        "_shows",
+    )
 
     def __new__(
         cls,
@@ -60,6 +70,9 @@ class SubtreeInstaller:
         self._roots = roots
         self._children = children
         self._on_root_removed = on_root_removed
+        # One counter for every showing, so a number is never reused: a close of
+        # an earlier showing of an id never matches a later one.
+        self._shows = count(1)
         return self
 
     def install(
@@ -76,6 +89,7 @@ class SubtreeInstaller:
         recursion, a Dialog whose Buttons live in ``children`` would land in
         the index alone and later clicks misroute.
         """
+        self._stamp_show(element)
         if parent_id is None:
             key = self._install_scene(scene_id, element, owner=owner)
         else:
@@ -83,6 +97,11 @@ class SubtreeInstaller:
         if isinstance(element, Composite):
             for child in element.children:
                 self.install(scene_id, child, parent_id=key, owner=owner)
+
+    def _stamp_show(self, element: WireElement) -> None:
+        """Stamp the next showing number on an element that records one."""
+        if isinstance(element, ShowStamped):
+            element.stamp_show(next(self._shows))
 
     def _install_scene(
         self, scene_id: SceneId, element: WireElement, *, owner: Owner

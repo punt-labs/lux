@@ -34,7 +34,9 @@ from punt_lux.wire.model.validation import ValidationError
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
+    from punt_lux.wire.model.ids import ClientId, SceneId
     from punt_lux.wire.model.renderer import Emit, RendererFactory
+    from punt_lux.wire.model.wire_event import WireEvent
 
 __all__ = ["ModalElement", "ModalModel"]
 
@@ -50,6 +52,7 @@ class ModalModel:
     """
 
     _visible: bool
+    _generation: int
     _on_dismiss: Callable[[], None]
     _before_change: Callable[[], None]
 
@@ -57,11 +60,13 @@ class ModalModel:
         cls,
         *,
         visible: bool,
+        generation: int,
         on_dismiss: Callable[[], None],
         before_change: Callable[[], None],
     ) -> Self:
         self = super().__new__(cls)
         self._visible = visible
+        self._generation = generation
         self._on_dismiss = on_dismiss
         # Told before the model's own state moves, so a transaction in force can
         # checkpoint it: the model changes in place, with no patch to name it.
@@ -81,6 +86,15 @@ class ModalModel:
     def visible(self) -> bool:
         """Return whether the modal should currently be drawn."""
         return self._visible
+
+    @property
+    def generation(self) -> int:
+        """Return the number of this showing; 0 until the Hub stamps it."""
+        return self._generation
+
+    def stamp_show(self, generation: int) -> None:
+        """Record the Hub's number for this showing."""
+        self._generation = generation
 
     def close(self) -> None:
         """Drop visibility and notify the owning Element through the callback."""
@@ -127,6 +141,7 @@ class ModalElement(Element):
         title: str = "",
         open: bool = True,
         tooltip: str | None = None,
+        generation: int = 0,
     ) -> Self:
         self = super().__new__(cls, renderer_factory=renderer_factory, emit=emit)
         self._id = id
@@ -138,6 +153,7 @@ class ModalElement(Element):
         # transition is the dismiss, which removes the modal via ``mark_removed``.
         self._model = ModalModel(
             visible=open,
+            generation=generation,
             on_dismiss=self.mark_removed,
             before_change=partial(HandlerWrites.will_derive, self),
         )
@@ -159,6 +175,15 @@ class ModalElement(Element):
     def title(self) -> str:
         """Return the modal title text."""
         return self._title
+
+    @property
+    def generation(self) -> int:
+        """Return the number of this showing; 0 until the Hub stamps it."""
+        return self._model.generation
+
+    def stamp_show(self, generation: int) -> None:
+        """Record the Hub's number for this showing (see ``ShowStamped``)."""
+        self._model.stamp_show(generation)
 
     @property
     def open(self) -> bool:
@@ -211,6 +236,22 @@ class ModalElement(Element):
         """Replace the tooltip text."""
         self._tooltip = PatchField("tooltip").as_optional_str(value)
 
+    def build_remote_event(
+        self,
+        *,
+        event_kind: str | None,
+        scene_id: SceneId,
+        owner_id: ClientId,
+        value: object,
+    ) -> WireEvent:
+        """Build the event, refusing a close of a showing that is not this one."""
+        event = super().build_remote_event(
+            event_kind=event_kind, scene_id=scene_id, owner_id=owner_id, value=value
+        )
+        if isinstance(event, ModalClosed):
+            event.require_showing(self._model.generation)
+        return event
+
     def _remote_dispatch_specs(self) -> tuple[RemoteDispatchSpec, ...]:
         """Return the modal-closed bucket's spec under the element-id action."""
         return (RemoteDispatchSpec(ModalClosed, self.id, "modal_closed"),)
@@ -262,6 +303,7 @@ class ModalElement(Element):
         return {
             "title": self._title,
             "open": self._model.visible,
+            "generation": self._model.generation,
             "children": [child.id for child in self._children_tuple],
             "tooltip": self._tooltip,
         }

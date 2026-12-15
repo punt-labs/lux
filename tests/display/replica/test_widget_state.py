@@ -93,8 +93,6 @@ class TestObservableSnapshot:
     def test_every_gesture_window_slot_is_excluded(self) -> None:
         ws = WidgetState()
         eid = "dlg"
-        ws.set(f"{eid}{WidgetState.OPEN_SUFFIX}", value=True)
-        ws.set(f"{eid}{WidgetState.DISMISS_SUFFIX}", value=False)
         ws.set(f"{eid}{WidgetState.PENDING_SUFFIX}", "tab2")
         ws.set(f"{eid}{WidgetState.HEADER_OPEN_PENDING_SUFFIX}", value=True)
         ws.set(f"{eid}{WidgetState.CONTINUOUS_EDIT_BUFFER_SUFFIX}", 0.5)

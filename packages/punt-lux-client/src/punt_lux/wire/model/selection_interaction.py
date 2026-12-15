@@ -87,6 +87,14 @@ class RowSelectionChanged:
             anchor=payload.field("anchor", "").as_str("anchor as a string"),
         )
 
+    def to_wire_value(self) -> object:
+        """Return the wire value a selection sends: the set and its anchor.
+
+        A set plus an anchor, so the Hub can rebuild the selection and name the
+        last-interacted row.
+        """
+        return {"row_ids": list(self.row_ids), "anchor": self.anchor}
+
     def to_payload(self) -> Mapping[str, object]:
         """Return the published payload: identity, the selection, and the anchor.
 

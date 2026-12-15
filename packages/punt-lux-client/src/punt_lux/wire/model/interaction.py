@@ -76,6 +76,10 @@ class ButtonClicked:
         _ = value  # payload-less event; the shared WireEvent signature carries it
         return cls(scene_id=scene_id, element_id=element_id, owner_id=owner_id)
 
+    def to_wire_value(self) -> object:
+        """Return the wire value a click sends: the click itself."""
+        return True
+
     def to_payload(self) -> Mapping[str, object]:
         """Return the published payload: identity alone — a click carries no data."""
         return EventPayload.of(self, self.kind).to_mapping()
@@ -138,6 +142,10 @@ class ValueChanged:
                 "a scalar value_changed payload (bool, int, float, or str)"
             ),
         )
+
+    def to_wire_value(self) -> object:
+        """Return the wire value an input change sends: the new value."""
+        return self.value
 
     def to_payload(self) -> Mapping[str, object]:
         """Return the published payload: identity plus the input's new ``value``."""

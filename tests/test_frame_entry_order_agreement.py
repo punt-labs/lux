@@ -13,6 +13,7 @@ from typing import Literal
 import pytest
 
 from punt_lux.display.replica import SceneReplica
+from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.hub.scene_presentation import ScenePresentationRegistry
 from punt_lux.wire.model import Element, SceneMessage, TextElement
 from punt_lux.wire.model.ids import SceneId
@@ -68,7 +69,7 @@ def _message(scene_id: str, frame_id: str, *, empty: bool) -> SceneMessage:
 def test_both_tiers_keep_the_same_order_for_every_frame(steps: list[_Step]) -> None:
     hub, display = (
         ScenePresentationRegistry(),
-        SceneReplica(on_scene_replaced=_ignore_stale),
+        SceneReplica(popups=PopupLedger(), on_scene_replaced=_ignore_stale),
     )
     for verb, scene_id, frame_id in steps:
         if verb == "show":

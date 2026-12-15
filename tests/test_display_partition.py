@@ -913,7 +913,7 @@ class TestConnectMessagePartitions:
             sock, ConnectMessage(name="quarry", kind="test", hub_id="test.invalid\x1f0")
         )
 
-        assert server.client_name(10) == "quarry"
+        assert server.socket_listener.client_names.get(10) == "quarry"
 
     def test_identify_updates_name(self):
         """Sending ConnectMessage again updates the name (idempotent)."""
@@ -929,7 +929,7 @@ class TestConnectMessagePartitions:
             sock, ConnectMessage(name="biff", kind="test", hub_id="test.invalid\x1f0")
         )
 
-        assert server.client_name(10) == "biff"
+        assert server.socket_listener.client_names.get(10) == "biff"
 
     def test_disconnect_clears_name(self):
         """Disconnecting a client removes its name."""
@@ -943,7 +943,7 @@ class TestConnectMessagePartitions:
         )
         server._socket_listener.remove_client(sock)
 
-        assert server.client_name(10) is None
+        assert server.socket_listener.client_names.get(10) is None
 
     def test_unnamed_client_returns_none(self):
         """A client that never sent ConnectMessage has no name."""
@@ -952,7 +952,7 @@ class TestConnectMessagePartitions:
         _register(server, sock)
         server._socket_listener._registry._fd_to_client[10] = sock
 
-        assert server.client_name(10) is None
+        assert server.socket_listener.client_names.get(10) is None
 
 
 class TestDisposeFramePartitions:
@@ -1180,77 +1180,6 @@ class TestFrameOwnershipPartitions:
 
         assert server._scenes.scene_to_owner["s1"] == 10
         assert server._scenes.scene_to_owner["s2"] == 20
-
-
-class TestFrameStaleEventDrainPartitions:
-    """Ending a frame drops this Display's queued interactions for its scenes."""
-
-    def test_dropping_a_frames_interactions_drains_its_events(self):
-        """X6 — a button in content the user just ended must not fire afterwards."""
-        server = _server()
-        sock = _sock(fd=10)
-        _register_hub(server, sock)
-        server._socket_listener._registry._fd_to_client[10] = sock
-        server._handle_message(
-            sock,
-            _framed_scene("s1", "f1", ButtonElement(id="b1", label="X")),
-        )
-        server._event_queue.append(
-            RemoteEventHandlerInvocation(
-                element_id="b1", action="clicked", ts=1.0, scene_id="s1"
-            )
-        )
-
-        server._drop_queued_interactions(["s1"])
-
-        # b1 event drained
-        remaining = [e for e in server._event_queue if e.element_id == "b1"]
-        assert len(remaining) == 0
-
-    def test_dropping_leaves_a_shared_id_alone_in_a_frame_still_up(self):
-        """The drain is scoped by scene, because element ids are not unique.
-
-        Two frames can each hold a button called ``save``. Draining by element id
-        would cancel the click the user is waiting on in the frame that is still
-        painted --- the same reason the stale path subtracts its survivors.
-        """
-        server = _server()
-        sock = _sock(fd=10)
-        _register_hub(server, sock)
-        server._socket_listener._registry._fd_to_client[10] = sock
-        server._handle_message(
-            sock, _framed_scene("s1", "f1", ButtonElement(id="save", label="Save"))
-        )
-        server._handle_message(
-            sock, _framed_scene("s2", "f2", ButtonElement(id="save", label="Save"))
-        )
-        for scene_id in ("s1", "s2"):
-            server._event_queue.append(
-                RemoteEventHandlerInvocation(
-                    element_id="save", action="clicked", ts=1.0, scene_id=scene_id
-                )
-            )
-
-        server._drop_queued_interactions(["s1"])
-
-        surviving = [(e.element_id, e.scene_id) for e in server._event_queue]
-        assert surviving == [("save", "s2")]
-
-    def test_dropping_leaves_a_menu_click_alone(self):
-        """A menu-bar click carries no scene, so it belongs to no frame."""
-        server = _server()
-        sock = _sock(fd=10)
-        _register_hub(server, sock)
-        server._handle_message(
-            sock, _framed_scene("s1", "f1", ButtonElement(id="b1", label="X"))
-        )
-        server._event_queue.append(
-            RemoteEventHandlerInvocation(element_id="leaf", action="menu", ts=1.0)
-        )
-
-        server._drop_queued_interactions(["s1"])
-
-        assert [e.action for e in server._event_queue] == ["menu"]
 
 
 class TestNoPushEverTakesFocus:

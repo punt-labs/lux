@@ -18,5 +18,6 @@ type EventKind = Literal[
     "tab_changed",
     "header_toggled",
     "modal_closed",
+    "dialog_closed",
     "row_selection_changed",
 ]

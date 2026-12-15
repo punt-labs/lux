@@ -25,6 +25,7 @@ INNER_SPACING = 4.0
 
 _IMGUI_USERS = (
     "punt_lux.display.renderers.imgui.dialog.imgui",
+    "punt_lux.display.renderers.imgui.modal.imgui",
     "punt_lux.display.renderers.imgui.title_bar_width.imgui",
 )
 

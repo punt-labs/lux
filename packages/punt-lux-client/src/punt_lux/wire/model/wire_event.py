@@ -4,7 +4,7 @@ An interaction the Display forwards arrives as an untyped value plus the triple
 naming where it happened. The event class turns that into itself
 (``from_wire``), reads the triple back to any caller that holds it, and says
 what a ``publish``-decorated handler announces for it (``to_payload``). Kept
-apart from the bare ``Event`` marker because this is a real contract with four
+apart from the bare ``Event`` marker because this is a real contract with a few
 members, while ``Event`` is an identity with none.
 """
 
@@ -65,6 +65,10 @@ class WireEvent(Event, Protocol):
         value: object,
     ) -> Self:
         """Build the typed event from a wire payload, validating its shape."""
+        ...
+
+    def to_wire_value(self) -> object:
+        """Return the payload ``from_wire`` reads back: what crosses to the Hub."""
         ...
 
     def to_payload(self) -> Mapping[str, object]:

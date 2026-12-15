@@ -14,11 +14,6 @@ type WireScalar = str | float | bool | tuple[str, ...] | tuple[float, ...]
 class WidgetState:
     """Key-value store for interactive widget state across ImGui frames."""
 
-    # A modal/dialog's open/dismiss latch, shared by every producer and by
-    # ``discard_for``. Kept across a re-push.
-    OPEN_SUFFIX: ClassVar[str] = "__open"
-    DISMISS_SUFFIX: ClassVar[str] = "__dismissed"
-
     # Per-render-session slots, reset on a re-push. Honoured = the tab/header
     # state last force-selected (echo); pending = the change outstanding.
     HONOURED_SUFFIX: ClassVar[str] = ":active_honoured"
@@ -55,8 +50,6 @@ class WidgetState:
     # True only for the width of one in-flight click -- excluded from
     # ``observable_snapshot``.
     _GESTURE_SUFFIXES: ClassVar[tuple[str, ...]] = (
-        OPEN_SUFFIX,
-        DISMISS_SUFFIX,
         PENDING_SUFFIX,
         HEADER_OPEN_PENDING_SUFFIX,
         CONTINUOUS_EDIT_BUFFER_SUFFIX,
@@ -117,9 +110,8 @@ class WidgetState:
         """Discard a removed element's key and every per-element slot beside it."""
         if not element_id:
             return
-        self.discard(element_id)
-        for suffix in self._ALL_SUFFIXES:
-            self.discard(f"{element_id}{suffix}")
+        for suffix in ("", *self._ALL_SUFFIXES):
+            self._state.pop(f"{element_id}{suffix}", None)
 
     def reset_session_slots(self) -> None:
         """Discard every per-render-session slot; durable user state survives."""

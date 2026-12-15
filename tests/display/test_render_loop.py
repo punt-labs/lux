@@ -175,32 +175,6 @@ class TestAClosePassesNoWord:
         owner_sock.send.assert_not_called()
         assert "f1" not in server._scenes.frames
 
-    def test_dropping_a_frames_queued_interactions_removes_only_its_scenes(
-        self,
-    ) -> None:
-        """A button in content the user ended must not fire afterwards.
-
-        The drain is Display-local: it reaches nothing outside this process, and
-        it is scoped by scene, so another frame's queued click stays.
-        """
-        server = _make_server()
-        owner_sock = _mock_sock(10)
-        server._socket_listener.register_client_identity(
-            10, kind="hub", name="owner", connect_time=0.0
-        )
-        server._handle_scene(owner_sock, _make_scene("s1", "f1"))
-        server._handle_scene(owner_sock, _make_scene("s2", "f2"))
-        for scene_id in ("s1", "s2"):
-            server._event_queue.append(
-                RemoteEventHandlerInvocation(
-                    element_id=f"{scene_id}-t", action="click", scene_id=scene_id
-                )
-            )
-
-        server._drop_queued_interactions(["s1"])
-
-        assert [e.element_id for e in server._event_queue] == ["s2-t"]
-
 
 class TestConnectMessageStillDispatchesThroughHandleMessage:
     """Baseline regression guard for the dispatch table itself."""

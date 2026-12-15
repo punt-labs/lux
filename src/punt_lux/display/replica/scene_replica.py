@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from punt_lux.display.replica._wiring import (
     Frame,
@@ -16,9 +16,14 @@ from punt_lux.display.replica._wiring import (
     WireScalar,
 )
 from punt_lux.display.replica.element_walk import SceneTreeWalk
+from punt_lux.display.replica.eviction_compensator import EvictionCompensator
 from punt_lux.display.replica.owner_facts_cache import OwnerFactsStore
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.identity import HubId, HubScopedKey
+
+if TYPE_CHECKING:
+    from punt_lux.display.evictions import Evictions
+    from punt_lux.display.replica.popup_ledger import PopupLedger
 
 __all__ = ["OnSceneReplacedFn", "SceneReplica"]
 
@@ -39,6 +44,8 @@ class SceneReplica:
     """
 
     _book: FrameBook
+    _compensator: EvictionCompensator
+    _popups: PopupLedger
     _widget_state: WidgetStateStore
     _stale: StaleIds
     _owner_facts: OwnerFactsStore
@@ -50,11 +57,16 @@ class SceneReplica:
         cls,
         *,
         on_scene_replaced: OnSceneReplacedFn,
+        popups: PopupLedger,
         on_terminals_held: _OnTerminalsHeldFn = lambda _names: None,
     ) -> Self:
         self = super().__new__(cls)
         self._book = FrameBook()
-        self._widget_state = WidgetStateStore()
+        self._popups = popups
+        self._widget_state = WidgetStateStore(popups)
+        self._compensator = EvictionCompensator(
+            widget_state_for=self.widget_state_for, popups=popups
+        )
         self._stale = StaleIds(self._book, on_scene_replaced)
         self._owner_facts = OwnerFactsStore()
         self._departure = SceneDeparture(self._book, self._owner_facts, self)
@@ -258,9 +270,24 @@ class SceneReplica:
     def scene_ids(self) -> frozenset[str]:
         return frozenset(self._book.scene_to_frame)
 
+    def compensate(self, evicted: Evictions) -> None:
+        """Give back the display-side optimism of interactions that were lost."""
+        self._compensator.compensate(evicted)
+
     def widget_state_for(
-        self, scene_id: str, hub: HubId = _NO_HUB
+        self,
+        scene_id: str,
+        hub: HubId | None = None,  # PY-TS-14: None = a queued interaction names no Hub
     ) -> WidgetState | None:
+        """Return a scene's widget state in ``hub``, or in any Hub when none is named.
+
+        A caller holding only a scene id (a queued interaction the user made at
+        the Display) cannot name the Hub, and guessing the stub Hub misses every
+        scene a real Hub owns. Two Hubs sharing a scene id resolve to one of them,
+        as :meth:`resolve_scene` does.
+        """
+        if hub is None:
+            return self._widget_state.of_scene(scene_id)
         return self._widget_state.get(HubScopedKey(hub, scene_id))
 
     def widget_snapshot(

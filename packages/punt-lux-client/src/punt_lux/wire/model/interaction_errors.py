@@ -2,9 +2,11 @@
 
 ``HubInteractionDispatch`` drops and logs most invalid interactions rather
 than raising (the Display is a replica; there is nobody local to hand an
-exception to). ``WrongKindError`` is the one domain-validation failure that
-still raises, at the element-mutation call site (``wire_value.py``,
-``event_handler_host.py``) rather than the dispatch itself.
+exception to). ``WrongKindError`` is the domain-validation failure that
+raises at the element-mutation call site (``wire_value.py``,
+``event_handler_host.py``) rather than the dispatch itself;
+``StaleShowingError`` (``stale_showing.py``) is the benign one, a popup close
+of a showing the Hub has replaced, which the dispatch answers with a resync.
 
 Distinct from ``wire.model.error`` and ``wire.model.ownership``, which house
 lookup/validation failures modeled as data (per PY-EH-8) rather than as

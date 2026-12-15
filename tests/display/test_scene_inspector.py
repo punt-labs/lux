@@ -14,6 +14,7 @@ import pytest
 
 from punt_lux.display.geometry import ElementRef, GeometryRecorder
 from punt_lux.display.replica import SceneReplica
+from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.scene_inspector import SceneInspector
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.elements import TextElement
@@ -24,7 +25,7 @@ if TYPE_CHECKING:
 
 
 def _replica_with(scene: SceneMessage) -> SceneReplica:
-    sm = SceneReplica(on_scene_replaced=lambda _ids: None)
+    sm = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
     sm.handle_framed_scene(scene, owner_fd=0)
     return sm
 
@@ -52,7 +53,9 @@ def test_inspect_reads_element_kind() -> None:
 
 def test_inspect_missing_scene_raises_lookup_error() -> None:
     with pytest.raises(LookupError, match="ghost"):
-        _inspector(SceneReplica(on_scene_replaced=lambda _ids: None)).inspect("ghost")
+        _inspector(
+            SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
+        ).inspect("ghost")
 
 
 def test_inspect_omits_geometry_unless_requested() -> None:

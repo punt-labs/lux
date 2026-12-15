@@ -29,12 +29,14 @@ from punt_lux.wire.model.container_interaction import (
     ModalClosed,
     TabChanged,
 )
+from punt_lux.wire.model.dialog_interaction import DialogClosed
 from punt_lux.wire.model.element_abc import Element as AbcElement
 from punt_lux.wire.model.elements.button import ButtonElement
 from punt_lux.wire.model.elements.checkbox import CheckboxElement
 from punt_lux.wire.model.elements.collapsing_header import CollapsingHeaderElement
 from punt_lux.wire.model.elements.color_picker import ColorPickerElement
 from punt_lux.wire.model.elements.combo import ComboElement
+from punt_lux.wire.model.elements.dialog import DialogElement
 from punt_lux.wire.model.elements.input_number import InputNumberElement
 from punt_lux.wire.model.elements.input_text import InputTextElement
 from punt_lux.wire.model.elements.modal import ModalElement
@@ -329,6 +331,10 @@ class SimulatedAgent:
                     owner_id=ClientId("__display__"),
                     value=value,
                 )
+        return self._container_event_for(element)
+
+    def _container_event_for(self, element: AbcElement) -> Event:
+        """Build the typed event a user's gesture on a container ``element`` fires."""
         if isinstance(element, CollapsingHeaderElement):
             return HeaderToggled(
                 scene_id=SceneId("__display__"),
@@ -353,11 +359,18 @@ class SimulatedAgent:
                 anchor=anchor,
             )
         if isinstance(element, ModalElement):
-            # A dismissal carries no payload — the close itself is the event.
             return ModalClosed(
                 scene_id=SceneId("__display__"),
                 element_id=ElementId(element.id),
                 owner_id=ClientId("__display__"),
+                generation=element.generation,
+            )
+        if isinstance(element, DialogElement):
+            return DialogClosed(
+                scene_id=SceneId("__display__"),
+                element_id=ElementId(element.id),
+                owner_id=ClientId("__display__"),
+                generation=element.generation,
             )
         msg = f"no synthetic event for element kind of {element.id!r}"
         raise TypeError(msg)
@@ -415,5 +428,7 @@ class SimulatedAgent:
             return RowSelectionChanged
         if isinstance(element, ModalElement):
             return ModalClosed
+        if isinstance(element, DialogElement):
+            return DialogClosed
         msg = f"no interaction event type for element kind of {element.id!r}"
         raise TypeError(msg)

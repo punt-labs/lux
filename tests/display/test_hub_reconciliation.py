@@ -15,6 +15,7 @@ from unittest.mock import MagicMock
 from punt_lux.display.hub_reconciliation import HubReconciliation
 from punt_lux.display.identity_guard import IdentityGuard
 from punt_lux.display.replica import SceneReplica
+from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.socket_listener_callbacks import SocketListenerCallbacks
 from punt_lux.display.socket_server import SocketListener
 from punt_lux.trust import CertificateAuthority
@@ -80,7 +81,7 @@ class TestHandleConnect:
 
     def test_a_kind_hub_identify_is_recorded(self) -> None:
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         reconciliation = _make_reconciliation(listener, scenes)
         sock = _mock_sock(10)
 
@@ -92,7 +93,7 @@ class TestHandleConnect:
 
     def test_a_test_identify_never_preempts_or_marks_hub(self) -> None:
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         reconciliation = _make_reconciliation(listener, scenes)
         sock = _mock_sock(10)
 
@@ -106,7 +107,7 @@ class TestHandleConnect:
     def test_a_second_hub_identify_forcibly_disconnects_the_first(self) -> None:
         """A reconnect under the *same* HubId preempts its own predecessor."""
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         reconciliation = _make_reconciliation(listener, scenes)
         old_sock, new_sock = _mock_sock(10), _mock_sock(20)
         listener.clients.append(old_sock)
@@ -133,7 +134,7 @@ class TestHandleConnect:
     def test_a_hub_identify_with_no_predecessor_preempts_nothing(self) -> None:
         """The ordinary restart case: the old process's socket is already gone."""
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         reconciliation = _make_reconciliation(listener, scenes)
         sock = _mock_sock(10)
 
@@ -145,7 +146,7 @@ class TestHandleConnect:
 
     def test_a_different_hub_id_identify_is_not_preempted(self) -> None:
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         reconciliation = _make_reconciliation(listener, scenes)
         first, second = _mock_sock(10), _mock_sock(20)
         listener.clients.extend([first, second])
@@ -169,7 +170,7 @@ class TestHandleConnect:
         (``_DISPLAY_CLIENT_NAME``), so two genuinely distinct Hubs sharing
         that name must coexist rather than preempt one another."""
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         reconciliation = _make_reconciliation(listener, scenes)
         first, second = _mock_sock(10), _mock_sock(20)
         listener.clients.extend([first, second])
@@ -195,7 +196,7 @@ class TestHandleConnect:
         """The declared name plays no role in preemption after W11 -- only
         the HubId identifies "the same process reconnecting"."""
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         reconciliation = _make_reconciliation(listener, scenes)
         old_sock, new_sock = _mock_sock(10), _mock_sock(20)
         listener.clients.append(old_sock)
@@ -219,7 +220,7 @@ class TestHandleConnect:
 
     def test_a_blank_name_is_ignored(self) -> None:
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         reconciliation = _make_reconciliation(listener, scenes)
         sock = _mock_sock(10)
 
@@ -234,7 +235,7 @@ class TestHandleConnect:
     ) -> None:
         """Every use of the backdoor leaves a durable, grep-able trace."""
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         reconciliation = _make_reconciliation(listener, scenes)
         sock = _mock_sock(10)
 
@@ -251,7 +252,7 @@ class TestHandleConnect:
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         reconciliation = _make_reconciliation(listener, scenes)
         sock = _mock_sock(10)
 
@@ -287,7 +288,7 @@ class TestCrossHostHostnameVerification:
 
     def test_a_matching_hostname_is_identified_normally(self) -> None:
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         reconciliation = _make_reconciliation(listener, scenes)
         sock = _ssl_mock_sock(10, _der_for("hub7.example.com"))
 
@@ -305,7 +306,7 @@ class TestCrossHostHostnameVerification:
         self,
     ) -> None:
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         reconciliation = _make_reconciliation(listener, scenes)
         sock = _ssl_mock_sock(10, _der_for("hub7.example.com"))
         listener.clients.append(sock)
@@ -327,7 +328,7 @@ class TestCrossHostHostnameVerification:
         """A rejected connect must not reach preemption -- there is nothing
         legitimate to preempt on behalf of an unverified declaration."""
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         reconciliation = _make_reconciliation(listener, scenes)
         live = _mock_sock(10)
         listener.register_client_identity(
@@ -352,7 +353,7 @@ class TestCrossHostHostnameVerification:
 
     def test_a_mismatch_surfaces_via_the_injected_record_error(self) -> None:
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         errors: list[str] = []
 
         def record_error(_sev: str, msg: str, _ctx: str) -> None:
@@ -376,7 +377,7 @@ class TestCrossHostHostnameVerification:
         """Invariant 4: a plain (non-TLS) socket is never subject to this
         gate, whatever hostname its ``hub_id`` declares."""
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         reconciliation = _make_reconciliation(listener, scenes)
         sock = _mock_sock(10)  # plain MagicMock -- not ssl.SSLSocket
 
@@ -398,7 +399,7 @@ class TestCrossHostHostnameVerification:
         live under ``hub1.example.com`` -- it must preempt, not coexist as
         a second, distinct identity (W11's at-most-one-per-HubId)."""
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         reconciliation = _make_reconciliation(listener, scenes)
         old_sock = _ssl_mock_sock(10, _der_for("hub1.example.com"))
         listener.clients.append(old_sock)
@@ -438,7 +439,7 @@ class TestCrossHostTestKindRefused:
         self,
     ) -> None:
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         reconciliation = _make_reconciliation(listener, scenes)
         sock = _ssl_mock_sock(10, _der_for("hub7.example.com"))
         listener.clients.append(sock)
@@ -456,7 +457,7 @@ class TestCrossHostTestKindRefused:
         """The gate is scoped to TLS sockets: a plain ``AF_UNIX`` test probe
         (the local development backdoor) still identifies normally."""
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         reconciliation = _make_reconciliation(listener, scenes)
         sock = _mock_sock(10)  # plain MagicMock -- not ssl.SSLSocket
 
@@ -484,7 +485,7 @@ class TestHandleManifest:
 
     def test_a_scene_outside_the_manifest_is_purged(self) -> None:
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         scenes.handle_framed_scene(_make_scene("s1", "f1"), owner_fd=10)
         reconciliation = _make_reconciliation(listener, scenes)
         sock = _mock_sock(20)
@@ -499,7 +500,7 @@ class TestHandleManifest:
         self,
     ) -> None:
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         for scene_id in ("s1", "s2"):
             scenes.handle_framed_scene(
                 SceneMessage(
@@ -520,7 +521,7 @@ class TestHandleManifest:
 
     def test_a_scene_in_the_manifest_survives(self) -> None:
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         scenes.handle_framed_scene(_make_scene("s1", "f1"), owner_fd=10)
         reconciliation = _make_reconciliation(listener, scenes)
         sock = _mock_sock(20)
@@ -538,7 +539,7 @@ class TestHandleManifest:
         stop -- a scene surviving only because it shares the sending
         connection's fd would undermine that authority."""
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         scenes.handle_framed_scene(_make_scene("s1", "f1"), owner_fd=20)
         reconciliation = _make_reconciliation(listener, scenes)
         sock = _mock_sock(20)
@@ -553,7 +554,7 @@ class TestHandleManifest:
         """The collision-safe property: Hub A's manifest never disowns Hub B's,
         even sharing a local scene id, as long as Hub B is still connected."""
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         scenes.handle_framed_scene(_make_scene("s1", "fA"), owner_fd=10, hub=_HUB_A)
         scenes.handle_framed_scene(_make_scene("s1", "fB"), owner_fd=11, hub=_HUB_B)
         reconciliation = _make_reconciliation(listener, scenes)
@@ -580,7 +581,7 @@ class TestHandleManifest:
         is swept, confirming the manifest applies strictly within the
         sender's own Hub scope."""
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         scenes.handle_framed_scene(_make_scene("s1", "fA"), owner_fd=10, hub=_HUB_A)
         scenes.handle_framed_scene(_make_scene("s1", "fB"), owner_fd=11, hub=_HUB_B)
         scenes.handle_framed_scene(_make_scene("s1", "fC"), owner_fd=12, hub=_HUB_C)
@@ -603,7 +604,7 @@ class TestHandleManifest:
 
     def test_a_mixed_frame_only_loses_its_ghost_scene(self) -> None:
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         scenes.handle_framed_scene(_make_scene("s1", "f1"), owner_fd=10)
         scenes.handle_framed_scene(_make_scene("s2", "f1"), owner_fd=10)
         reconciliation = _make_reconciliation(listener, scenes)
@@ -619,7 +620,7 @@ class TestHandleManifest:
         self,
     ) -> None:
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         scenes.handle_framed_scene(_make_scene("s1", "f1"), owner_fd=10)
         reconciliation = _make_reconciliation(listener, scenes)
         sock = _mock_sock(20)
@@ -634,7 +635,7 @@ class TestHandleManifest:
 
     def test_a_manifest_from_an_unidentified_fd_is_rejected(self) -> None:
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         scenes.handle_framed_scene(_make_scene("s1", "f1"), owner_fd=10)
         reconciliation = _make_reconciliation(listener, scenes)
         sock = _mock_sock(20)  # never sent a ConnectMessage at all
@@ -646,7 +647,7 @@ class TestHandleManifest:
 
     def test_a_rejected_manifest_surfaces_via_the_injected_record_error(self) -> None:
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         errors: list[str] = []
 
         def record_error(_sev: str, msg: str, _ctx: str) -> None:
@@ -674,7 +675,7 @@ class TestRejectSceneUnlessHub:
 
     def test_an_unidentified_fd_is_rejected_and_closed(self) -> None:
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         reconciliation = _make_reconciliation(listener, scenes)
         sock = _mock_sock(10)
         listener.clients.append(sock)
@@ -688,7 +689,7 @@ class TestRejectSceneUnlessHub:
 
     def test_a_hub_kind_fd_is_not_rejected(self) -> None:
         listener = _make_listener()
-        scenes = SceneReplica(on_scene_replaced=lambda _ids: None)
+        scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
         reconciliation = _make_reconciliation(listener, scenes)
         sock = _mock_sock(10)
         listener.register_client_identity(

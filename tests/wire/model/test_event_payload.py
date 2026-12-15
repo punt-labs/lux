@@ -17,6 +17,7 @@ from punt_lux.wire.model.container_interaction import (
     ModalClosed,
     TabChanged,
 )
+from punt_lux.wire.model.dialog_interaction import DialogClosed
 from punt_lux.wire.model.event_kinds import EventKind
 from punt_lux.wire.model.event_payload import EventPayload
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
@@ -67,8 +68,16 @@ _EVENTS_AND_PAYLOADS: list[tuple[WireEvent, dict[str, object]]] = [
         },
     ),
     (
-        ModalClosed(scene_id=_SCENE, element_id=_ELEMENT, owner_id=_OWNER),
+        ModalClosed(
+            scene_id=_SCENE, element_id=_ELEMENT, owner_id=_OWNER, generation=2
+        ),
         {"kind": "modal_closed", "scene_id": "scene-1", "element_id": "elem-1"},
+    ),
+    (
+        DialogClosed(
+            scene_id=_SCENE, element_id=_ELEMENT, owner_id=_OWNER, generation=2
+        ),
+        {"kind": "dialog_closed", "scene_id": "scene-1", "element_id": "elem-1"},
     ),
     (
         RowSelectionChanged(
