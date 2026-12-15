@@ -16,6 +16,12 @@ allowed-tools:
   - mcp__plugin_lux_lux__topic_recv
   - mcp__plugin_lux-dev_lux__topic_recv
   - mcp__lux__topic_recv
+  - mcp__plugin_lux_lux__scene_update
+  - mcp__plugin_lux-dev_lux__scene_update
+  - mcp__lux__scene_update
+  - mcp__plugin_lux_lux__error_ls
+  - mcp__plugin_lux-dev_lux__error_ls
+  - mcp__lux__error_ls
 ---
 
 # /lux:markdown — Markdown Documents
@@ -42,15 +48,16 @@ A link in the text does one of two things when the user clicks it.
 
 | Link target | What happens |
 |---|---|
-| `http://`, `https://`, `mailto:` | The user's desktop opens it in its browser. You are not told. |
+| `http://`, `https://`, `mailto:` | The user's desktop opens it in its browser. You are not sent the click. A browser that cannot be started appears in `error_ls`. |
 | Anything else: a relative path (`docs/README.md`), an anchor (`#usage`), `file:` | The click is sent to you as a `link_clicked` event. Nothing opens. |
 
 A relative link has no meaning to the Display: it does not know which directory
 the text came from. You decide what it means, for example by reading the file
 and showing it.
 
-To receive those clicks, declare a `publish` handler on the element and
-subscribe to its topic:
+To receive those clicks, declare a `link_clicked` handler with a `publish`
+decorator on the element, and subscribe to its topic **before** calling
+`scene_show`: a click made before you subscribe is lost.
 
 ```json
 {"kind": "markdown", "id": "readme",
@@ -59,16 +66,20 @@ subscribe to its topic:
                "wrap": [{"decorator": "publish", "topics": ["readme.link"]}]}]}
 ```
 
-Then call `topic_subscribe("readme.link")` before or after `scene_show`, and
-`topic_recv` to read what arrived:
+Call `topic_subscribe("readme.link")`, then `scene_show`, then `topic_recv`.
+`topic_recv` does not block. It returns `none` when nothing has arrived, or
+`event:<topic>:<json>` for a click:
 
-```json
-{"kind": "link_clicked", "scene_id": "docs", "element_id": "readme",
- "href": "docs/usage.md"}
+```text
+event:readme.link:{"kind": "link_clicked", "scene_id": "docs", "element_id": "readme", "href": "docs/usage.md"}
 ```
 
-`href` is the link target exactly as written in the markdown. Without a
-`publish` handler a relative link click is dropped.
+`scene_id` is the id you gave `scene_show`. `href` is the link target exactly as
+written in the markdown.
+
+A markdown element with no `link_clicked` handler drops a relative link click
+and records it: run `error_ls` to see "link clicked on markdown 'readme' which
+declares no link_clicked handler".
 
 ## Phase 3: Answer the Click
 

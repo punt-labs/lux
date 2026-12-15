@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import logging
+import threading
 from typing import TYPE_CHECKING
 
 import pytest
 
+from punt_lux.display.agent_link_delivery import AgentLinkDelivery
+from punt_lux.display.browser_opener import BrowserOpener
 from punt_lux.display.markdown_links import MarkdownLinks
 from punt_lux.display.setup import DisplaySetup
 from punt_lux.wire.model.elements.markdown import MarkdownElement
@@ -13,27 +17,39 @@ from punt_lux.wire.model.interaction import ButtonClicked
 from punt_lux.wire.model.link_interaction import LinkClicked
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from imgui_bundle import imgui_md
 
-
-def _options() -> imgui_md.MarkdownOptions:
-    addons = DisplaySetup.addons()
-    options: imgui_md.MarkdownOptions | None = addons.with_markdown_options
-    assert options is not None
-    return options
+SECRET = "token=hunter2"
 
 
 class _Browser:
-    """Records the URLs handed to the desktop browser."""
+    """Records the URLs handed to the desktop browser; may refuse or raise."""
 
-    __slots__ = ("opened",)
+    __slots__ = ("opened", "outcome")
 
-    def __init__(self) -> None:
+    def __init__(self, outcome: bool | Exception = True) -> None:
         self.opened: list[str] = []
+        self.outcome = outcome
 
     def __call__(self, url: str) -> bool:
         self.opened.append(url)
-        return True
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        return self.outcome
+
+
+class _Errors:
+    """Records what the Display's error recorder is told."""
+
+    __slots__ = ("entries",)
+
+    def __init__(self) -> None:
+        self.entries: list[tuple[str, str, str]] = []
+
+    def __call__(self, severity: str, message: str, context: str) -> None:
+        self.entries.append((severity, message, context))
 
 
 class _Clicks:
@@ -48,71 +64,184 @@ class _Clicks:
         self.hrefs.append(event.href)
 
 
-def _doc() -> tuple[MarkdownElement, _Clicks]:
+def _inline(work: Callable[[], None]) -> None:
+    work()
+
+
+def _links(browser: _Browser, errors: _Errors) -> MarkdownLinks:
+    return MarkdownLinks(
+        BrowserOpener(browser, errors, _inline), AgentLinkDelivery(errors)
+    )
+
+
+def _doc(*, handled: bool = True) -> tuple[MarkdownElement, _Clicks]:
     elem = MarkdownElement(id="doc", content="x")
     clicks = _Clicks()
-    elem.add_handler(LinkClicked, clicks)
+    if handled:
+        elem.add_handler(LinkClicked, clicks)
     return elem, clicks
 
 
+def _options(links: MarkdownLinks) -> imgui_md.MarkdownOptions:
+    options: imgui_md.MarkdownOptions | None = (
+        DisplaySetup.routing(links).addons().with_markdown_options
+    )
+    assert options is not None
+    return options
+
+
 def test_headings_are_strictly_ranked_by_size() -> None:
-    factors = [float(f) for f in _options().font_options.header_size_factors]
+    factors = [
+        float(f)
+        for f in _options(MarkdownLinks.detached()).font_options.header_size_factors
+    ]
     assert factors == sorted(set(factors), reverse=True)
 
 
 def test_h1_is_at_least_twice_the_body_size() -> None:
-    assert float(_options().font_options.header_size_factors[0]) >= 2.0
+    options = _options(MarkdownLinks.detached())
+    assert float(options.font_options.header_size_factors[0]) >= 2.0
 
 
-def test_setup_installs_the_link_handler() -> None:
-    assert _options().callbacks.on_open_link is not None
+def test_the_installed_callback_routes_a_click_to_the_painted_element() -> None:
+    elem, clicks = _doc()
+    links = _links(_Browser(), _Errors())
+    callback = _options(links).callbacks.on_open_link
+    with links.painting(elem):
+        callback("docs/README.md")
+    assert clicks.hrefs == ["docs/README.md"]
 
 
 @pytest.mark.parametrize(
-    "url",
-    ["http://example.com/a", "https://example.com/a?b=1", "mailto:a@example.com"],
+    ("href", "opened"),
+    [
+        ("http://example.com/a", "http://example.com/a"),
+        ("https://example.com/a?b=1", "https://example.com/a?b=1"),
+        ("mailto:a@example.com", "mailto:a@example.com"),
+        ("HTTPS://x", "https://x"),
+        (" http://x", "http://x"),
+        ("MAILTO:a@b", "mailto:a@b"),
+    ],
 )
-def test_a_web_link_opens_in_the_browser(url: str) -> None:
+def test_a_web_link_opens_the_normalized_url_in_the_browser(
+    href: str, opened: str
+) -> None:
     browser = _Browser()
     elem, clicks = _doc()
-    links = MarkdownLinks(browser)
+    links = _links(browser, _Errors())
     with links.painting(elem):
-        links.open_link(url)
-    assert (browser.opened, clicks.hrefs) == ([url], [])
+        links.open_link(href)
+    assert (browser.opened, clicks.hrefs) == ([opened], [])
 
 
 @pytest.mark.parametrize(
     "href",
-    ["docs/README.md", "./a.md#top", "#section", "file:///etc/passwd", "javascript:x"],
+    [
+        "docs/README.md",
+        "./a.md#top",
+        "#section",
+        "file:///etc/passwd",
+        "FILE:///etc/passwd",
+        "javascript:x",
+        " javascript:x",
+        "\tjavascript:x",
+        "http://[::1",
+    ],
 )
 def test_any_other_link_goes_to_the_agent_and_never_the_browser(href: str) -> None:
     browser = _Browser()
     elem, clicks = _doc()
-    links = MarkdownLinks(browser)
+    links = _links(browser, _Errors())
     with links.painting(elem):
         links.open_link(href)
     assert (browser.opened, clicks.hrefs) == ([], [href])
 
 
+def test_a_link_no_handler_hears_is_recorded_as_an_error_listing_entry() -> None:
+    errors = _Errors()
+    elem, _ = _doc(handled=False)
+    links = _links(_Browser(), errors)
+    with links.painting(elem):
+        links.open_link("docs/README.md")
+    assert errors.entries == [
+        (
+            "warning",
+            "link clicked on markdown 'doc' which declares no link_clicked handler",
+            "markdown:doc",
+        )
+    ]
+
+
+def test_a_browser_that_declines_is_recorded() -> None:
+    errors = _Errors()
+    elem, _ = _doc()
+    links = _links(_Browser(outcome=False), errors)
+    with links.painting(elem):
+        links.open_link("https://example.com/")
+    assert errors.entries == [
+        ("error", "could not open link in a browser", "markdown:doc")
+    ]
+
+
+def test_a_browser_that_raises_is_recorded_by_type_and_never_propagates() -> None:
+    errors = _Errors()
+    elem, _ = _doc()
+    links = _links(_Browser(outcome=OSError(SECRET)), errors)
+    with links.painting(elem):
+        links.open_link(f"https://example.com/?{SECRET}")
+    assert errors.entries == [
+        ("error", "could not open link in a browser (OSError)", "markdown:doc")
+    ]
+
+
+def test_no_log_line_carries_the_href(caplog: pytest.LogCaptureFixture) -> None:
+    elem, _ = _doc(handled=False)
+    links = _links(_Browser(outcome=OSError(SECRET)), _Errors())
+    with caplog.at_level(logging.DEBUG), links.painting(elem):
+        links.open_link(f"https://example.com/?{SECRET}")
+        links.open_link(f"docs/{SECRET}.md")
+    assert SECRET not in caplog.text
+
+
+def test_the_browser_is_not_called_on_the_painting_thread() -> None:
+    called_on: list[int] = []
+    done = threading.Event()
+
+    def browser(_url: str) -> bool:
+        called_on.append(threading.get_ident())
+        done.set()
+        return True
+
+    elem, _ = _doc()
+    links = MarkdownLinks(
+        BrowserOpener(browser, _Errors()), AgentLinkDelivery(_Errors())
+    )
+    with links.painting(elem):
+        links.open_link("https://example.com/")
+    assert done.wait(timeout=5)
+    assert called_on != [threading.get_ident()]
+
+
 def test_a_link_outside_any_painted_block_is_dropped() -> None:
     browser = _Browser()
-    links = MarkdownLinks(browser)
-    links.open_link("docs/README.md")
+    _links(browser, _Errors()).open_link("https://example.com/")
     assert browser.opened == []
 
 
-def test_the_painting_scope_ends_with_the_block() -> None:
-    elem, clicks = _doc()
-    links = MarkdownLinks(_Browser())
-    with links.painting(elem):
-        pass
-    links.open_link("docs/README.md")
-    assert clicks.hrefs == []
+def test_the_painting_scope_restores_the_outer_block() -> None:
+    outer, outer_clicks = _doc()
+    inner, inner_clicks = _doc()
+    links = _links(_Browser(), _Errors())
+    with links.painting(outer):
+        with links.painting(inner):
+            pass
+        links.open_link("a.md")
+    assert (outer_clicks.hrefs, inner_clicks.hrefs) == (["a.md"], [])
 
 
 def test_the_scope_ends_even_when_painting_raises() -> None:
     elem, clicks = _doc()
-    links = MarkdownLinks(_Browser())
+    links = _links(_Browser(), _Errors())
     with pytest.raises(RuntimeError), links.painting(elem):
         raise RuntimeError
     links.open_link("docs/README.md")
@@ -123,7 +252,7 @@ def test_the_event_is_not_a_button_click() -> None:
     elem, _ = _doc()
     seen: list[object] = []
     elem.add_handler(ButtonClicked, seen.append)
-    links = MarkdownLinks(_Browser())
+    links = _links(_Browser(), _Errors())
     with links.painting(elem):
         links.open_link("a.md")
     assert seen == []
