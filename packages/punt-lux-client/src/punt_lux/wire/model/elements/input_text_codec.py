@@ -12,7 +12,7 @@ so the element is born with its DI wired in, and installs the built-in
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, cast, final
+from typing import TYPE_CHECKING, Literal, Self, cast, final
 
 from punt_lux.kernel.tracing import trace
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
@@ -57,6 +57,7 @@ class _UpdateTextHandler:
         self._elem.apply_patch({"value": event.value})
 
 
+_COMMIT_MODES: tuple[Literal["on_commit", "live"], ...] = ("on_commit", "live")
 _INPUT_TEXT_EVENT_TYPES: dict[str, type[ValueChanged]] = {"changed": ValueChanged}
 
 
@@ -106,6 +107,9 @@ class JsonInputTextDecoder:
             hint=ctx.optional_str(raw, "hint", default=""),
             tooltip=ctx.optional_nullable_str(raw, "tooltip"),
             autofocus=ctx.optional_bool(raw, "autofocus", default=False),
+            commit=ctx.optional_choice(
+                raw, "commit", choices=_COMMIT_MODES, default="on_commit"
+            ),
         )
         elem.add_handler(ValueChanged, _UpdateTextHandler(elem))
         self._install_handlers(elem, raw)
@@ -164,7 +168,8 @@ class JsonInputTextEncoder:
     """Encode an ``InputTextElement`` to its JSON-compatible wire dict.
 
     Stateless. ``hint`` and ``tooltip`` are omitted when absent; ``value``
-    is always emitted.
+    is always emitted; ``autofocus`` and a non-default ``commit`` are omitted
+    when default.
     """
 
     __slots__ = ()
@@ -184,6 +189,8 @@ class JsonInputTextEncoder:
             d["hint"] = elem.hint
         if elem.tooltip is not None:
             d["tooltip"] = elem.tooltip
-        if elem.autofocus:
+        if elem.behavior.autofocus:
             d["autofocus"] = True
+        if elem.behavior.commit != "on_commit":
+            d["commit"] = elem.behavior.commit
         return d

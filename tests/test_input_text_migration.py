@@ -75,12 +75,28 @@ class TestLevel1Serialization:
         elem = InputTextElement(id="it", label="N", autofocus=True)
         restored = _decode(elem.to_dict())
         assert isinstance(restored, InputTextElement)
-        assert restored.autofocus is True
+        assert restored.behavior.autofocus is True
 
     def test_autofocus_defaults_to_false(self) -> None:
         restored = _decode(InputTextElement(id="it", label="N").to_dict())
         assert isinstance(restored, InputTextElement)
-        assert restored.autofocus is False
+        assert restored.behavior.autofocus is False
+
+    def test_live_commit_round_trips(self) -> None:
+        elem = InputTextElement(id="it", label="N", commit="live")
+        assert elem.to_dict()["commit"] == "live"
+        restored = _decode(elem.to_dict())
+        assert isinstance(restored, InputTextElement)
+        assert restored.behavior.commit == "live"
+
+    def test_commit_defaults_to_on_commit_and_is_omitted(self) -> None:
+        elem = InputTextElement(id="it", label="N")
+        assert elem.behavior.commit == "on_commit"
+        assert "commit" not in elem.to_dict()
+
+    def test_commit_is_reported_by_introspection(self) -> None:
+        elem = InputTextElement(id="it", label="N", commit="live")
+        assert elem.resolved_props()["commit"] == "live"
 
     def test_encoder_factory_encodes_without_raising(self) -> None:
         encoded = JsonEncoderFactory().encode(
@@ -96,6 +112,10 @@ class TestMalformedWireRejected:
     def test_non_string_value_is_rejected(self) -> None:
         with pytest.raises(ValueError, match=r"input_text element.*'value'"):
             InputTextElement.from_dict({"id": "it", "label": "N", "value": 7})
+
+    def test_unknown_commit_mode_is_rejected(self) -> None:
+        with pytest.raises(ValueError, match=r"input_text element.*'commit'"):
+            InputTextElement.from_dict({"id": "it", "label": "N", "commit": "eager"})
 
     def test_missing_id_is_rejected(self) -> None:
         with pytest.raises(ValueError, match=r"input_text element.*'id'"):

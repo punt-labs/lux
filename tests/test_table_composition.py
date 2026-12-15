@@ -181,7 +181,11 @@ class TestHubSideFiltering:
     def test_search_input_is_the_autofocus_target(self) -> None:
         # The composed search is the keyboard-focus target so the
         # user can type immediately; other scenes' inputs stay autofocus=False.
-        assert _search(self._explorer()).autofocus is True
+        assert _search(self._explorer()).behavior.autofocus is True
+
+    def test_search_input_commits_live(self) -> None:
+        # A search box refilters as the user types, not on Enter or blur.
+        assert _search(self._explorer()).behavior.commit == "live"
 
     def test_search_filters_hub_side(self) -> None:
         group = self._explorer()

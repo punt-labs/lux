@@ -136,3 +136,50 @@ class TestAccessorSeams:
 
         arb.resolve("pre")  # commit-echo window: coerce fires, read does not
         assert (spy.reads, spy.coerces) == (0, 1)
+
+
+class TestArbiterPipelinedCommits:
+    """Several commits in flight: the display stays on the last committed value.
+
+    Models ``HubEcho`` retiring the head of the in-flight queue in
+    ``docs/commit_on_idle_reconciliation.tex``: an echo of an earlier commit must
+    not drop the optimistic value of a later one.
+    """
+
+    def test_intermediate_echo_keeps_the_last_committed_value(self) -> None:
+        arb = _arb(WidgetState(), "e")
+        arb.commit("a", hub_value="")
+        arb.commit("ab", hub_value="")  # second commit before the first echo
+        assert arb.resolve("") == "ab"
+        assert arb.resolve("a") == "ab"  # echo of the first commit lands
+
+    def test_final_echo_settles_on_the_hub_value(self) -> None:
+        arb = _arb(WidgetState(), "e")
+        arb.commit("a", hub_value="")
+        arb.commit("ab", hub_value="")
+        assert arb.resolve("ab") == "ab"
+        assert arb.resolve("other") == "other"  # record forgotten once settled
+
+    def test_coalesced_echo_skips_the_intermediate_value(self) -> None:
+        arb = _arb(WidgetState(), "e")
+        arb.commit("a", hub_value="")
+        arb.commit("ab", hub_value="")
+        assert arb.resolve("ab") == "ab"  # Hub jumped straight to the last commit
+
+    def test_agent_override_between_commits_is_honoured(self) -> None:
+        arb = _arb(WidgetState(), "e")
+        arb.commit("a", hub_value="")
+        arb.commit("ab", hub_value="")
+        assert arb.resolve("agent") == "agent"  # a value we never committed
+
+    def test_commit_after_the_echo_landed_while_editing_starts_a_fresh_window(
+        self,
+    ) -> None:
+        arb = _arb(WidgetState(), "e")
+        arb.commit("a", hub_value="")
+        arb.observe(edited=True, value="ab")  # editing: resolve never ran
+        arb.commit("ab", hub_value="a")  # Hub already echoed "a"
+        arb.release()  # blur
+        assert arb.resolve("a") == "ab"
+        assert arb.resolve("ab") == "ab"
+        assert arb.resolve("x") == "x"

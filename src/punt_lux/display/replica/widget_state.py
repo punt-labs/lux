@@ -33,6 +33,10 @@ class WidgetState:
     CONTINUOUS_EDIT_COMMITTED_SUFFIX: ClassVar[str] = ":continuous_edit_committed"
     CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX: ClassVar[str] = ":continuous_edit_commit_hub"
 
+    # A live input's debounce: the monotonic time of its last uncommitted edit
+    # (``LiveCommitDebounce``); present exactly while the buffer is dirty.
+    LIVE_COMMIT_EDIT_AT_SUFFIX: ClassVar[str] = ":live_commit_edit_at"
+
     # A table's row-selection bridge (``TableSelectionArbiter``). Pending =
     # fired, held through the gesture-to-re-push window; honoured = confirmed.
     ROW_SELECTION_PENDING_SUFFIX: ClassVar[str] = ":row_selection_pending"
@@ -54,6 +58,7 @@ class WidgetState:
         HEADER_OPEN_PENDING_SUFFIX,
         CONTINUOUS_EDIT_BUFFER_SUFFIX,
         CONTINUOUS_EDIT_EDITING_SUFFIX,
+        LIVE_COMMIT_EDIT_AT_SUFFIX,
         ROW_SELECTION_PENDING_SUFFIX,
         FOCUS_REFOCUS_SUFFIX,  # one-frame transient, armed by the enter-commit
     )

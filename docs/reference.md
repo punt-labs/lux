@@ -34,6 +34,7 @@ and sends it to Lux.
 
 | Slash | What it does |
 |---|---|
+| `/lux:list <request>` | Shows a list you search as you type, with no Enter needed, for example `/lux:list the Python files under src`. |
 | `/lux:scene-data-explorer <request>` | Builds a table you can search and filter, with a detail panel, for example `/lux:scene-data-explorer the largest files in this repo`. |
 
 `lux beads [--all]` shows the repository's issue board from a shell, with no

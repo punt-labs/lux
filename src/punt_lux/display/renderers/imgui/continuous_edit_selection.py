@@ -20,7 +20,8 @@ The Hub and Display are separate processes, so a committed value returns as
 ``resolve`` honours the committed value locally — the optimistic echo — so a
 re-focus or edit in it builds on it; see ``resolve`` for the rule and limits.
 
-The four slots (buffer, editing, committed, commit-hub) and the whole
+The four slots (buffer, editing, committed, and the Hub values the field's own
+commits explain) and the whole
 honour/defer/commit/echo control flow are carrier-agnostic: they use only the
 untyped ``WidgetState`` accessors and Python ``==``. The two carrier-typed
 touches — the buffer read (with its per-type miss policy) and the committed
@@ -30,7 +31,7 @@ data-independent model is ``docs/commit_on_idle_reconciliation.tex`` (ProB-verif
 
 from __future__ import annotations
 
-from typing import Protocol, Self, final, runtime_checkable
+from typing import Protocol, Self, cast, final, runtime_checkable
 
 from punt_lux.display.replica.widget_state import WidgetState
 
@@ -90,31 +91,30 @@ class ContinuousEditArbiter[T]:
         """Return the value ImGui renders this frame.
 
         While editing, the buffer wins (protecting the live edit). Otherwise, if
-        a committed value is recorded and the Hub value still matches the value
-        observed at commit time, honour the committed value — the optimistic
-        echo through the latency window. Once the Hub value has moved, forget the
-        commit and honour the Hub.
+        a committed value is recorded and the Hub value is one the field's own
+        commits explain — the value at the first commit in the window, or an
+        earlier committed value whose echo is still landing — honour the
+        committed value: the optimistic echo through the latency window. Once the
+        Hub value leaves that set (the last echo landed, or an agent drove it),
+        forget the commit and honour the Hub.
 
         Reconciliation is by value equality alone — a commit carries no echo
-        token or version, and one committed/commit-hub pair holds only the latest
-        commit. Value equality assumes ``x == x`` is reflexive; a ``NaN`` carrier
-        would never compare equal to its commit-hub marker, so it would take the
-        forget branch and snap to the raw Hub. Each element's ``validate`` keeps
-        the carrier finite (the slider by a ``math.isfinite`` guard, the color by
-        the hex encoding, the text trivially), so the window closes as intended.
+        token or version. Value equality assumes ``x == x`` is reflexive; a
+        ``NaN`` carrier would never be in its own explained set, so it would take
+        the forget branch and snap to the raw Hub. Each element's ``validate``
+        keeps the carrier finite (the slider by a ``math.isfinite`` guard, the
+        color by the hex encoding, the text trivially), so the window closes as
+        intended.
 
-        Two non-data-loss limits follow from the single-slot design, each needing
-        timing inside one echo round-trip (negligible on localhost): two commits
-        within a round-trip can transiently revert the display to the
-        intermediate Hub value (a flicker — the second commit's echo still
-        lands); and an agent driving the Hub back to the exact commit-time value
-        in the window is masked as the pending echo until the value next moves off
-        it.
+        One limit follows, needing timing inside one echo round-trip (negligible
+        on localhost): an agent driving the Hub to a value the field itself
+        committed in the window is masked as the pending echo until the value
+        next leaves the explained set.
         """
         if self._editing:
             return self._accessor.read(self._state, self._buffer_key, hub_value)
         committed = self._state.get(self._committed_key)
-        if committed is not None and hub_value == self._state.get(self._commit_hub_key):
+        if committed is not None and hub_value in self._explained:
             return self._accessor.coerce(committed)
         self._forget_commit()
         return hub_value
@@ -131,13 +131,21 @@ class ContinuousEditArbiter[T]:
             self._state.set(self._buffer_key, value)
 
     def commit(self, value: T, hub_value: T) -> None:
-        """Record the committed value and the Hub value observed at commit time.
+        """Record the committed value and the Hub values its own commits explain.
 
         Opens the optimistic-echo window ``resolve`` honours until the Hub value
-        moves off ``hub_value``. The editing flag is left for ``release`` to clear.
+        leaves the explained set (the last echo landed, or an agent override). A
+        commit made while an earlier one is still in flight extends the set with
+        that earlier value, so the earlier echo does not end the window. The
+        editing flag is left for ``release`` to clear.
         """
+        previous = self._state.get(self._committed_key)
+        if previous is not None and hub_value in self._explained:
+            explained = (*self._explained, previous)
+        else:
+            explained = (hub_value,)
         self._state.set(self._committed_key, value)
-        self._state.set(self._commit_hub_key, hub_value)
+        self._state.set(self._commit_hub_key, explained)
 
     def release(self) -> None:
         """Mark the widget idle and drop the buffer, keeping the commit-echo record.
@@ -152,6 +160,11 @@ class ContinuousEditArbiter[T]:
     def _editing(self) -> bool:
         """Return whether the widget was being edited as of the last frame."""
         return self._state.get_bool(self._editing_key, default=False)
+
+    @property
+    def _explained(self) -> tuple[object, ...]:
+        """Return the Hub values the field's own in-flight commits account for."""
+        return cast("tuple[object, ...]", self._state.get(self._commit_hub_key, ()))
 
     def _forget_commit(self) -> None:
         """Drop the commit-echo record once the Hub value has moved past it."""

@@ -9711,3 +9711,38 @@ real headless ImGui through the production render loop.
 
 - **DES-109** — RELIED ON. The frame generation still governs `frame_end`.
 - **DES-111** — EXTENDED. The modal and dialog JSON carry the show generation.
+
+## DES-116: A Text Input Can Commit Live, Debounced; the Arbiter Honours Every In-Flight Commit
+
+**Decision.** `input_text` takes `commit: Literal["on_commit", "live"]`
+(default `"on_commit"`; the wire omits the default). A `live` input fires one
+`ValueChanged` after each pause in typing (150 ms, `LiveCommitDebounce`), keeps
+editing across its own commits, and flushes an unsent edit on blur without
+repeating one already sent. The table composition sets it on its search box, so
+the Hub refilters as the user types. An `on_commit` input is unchanged: one fire
+on Enter or blur.
+
+`ContinuousEditArbiter` now records the Hub values the field's own commits
+explain (the Hub value at the first commit in the window, plus each earlier
+committed value) instead of one commit-time value. While not editing it honours
+the last committed value until the Hub leaves that set. An echo of an earlier
+commit therefore no longer ends the window early.
+
+**Why.** A search box is the one field where Enter-or-blur commit is wrong, and
+a live commit puts several echoes in flight while the user is still typing. The
+model `docs/commit_on_idle_reconciliation.tex` was extended with the live mode
+and an in-flight commit queue (replacing the single pending slot), and checked:
+`fuzz` clean; ProB finds no violation of invariants 1 to 7 or of deadlock freedom
+at set sizes 2 and 3. Five fidelity variants each reproduce their defect: no
+debounce, an echo written over live text, a blur that drops an unsent edit,
+honouring the raw Hub value, and deferring on focus.
+
+**Builds on.** DES-046 (continuous input is Display-local), DES-048
+(commit-on-idle reconciliation), DES-049 (one shared arbiter). **Impacts.**
+DES-048 EXTENDED: the commit-echo window now covers several commits. The
+single-slot flicker limitation DES-048's model documented is closed.
+
+**Rejected.** Firing per keystroke (event spam and a refilter per letter, the
+failure DES-048 rejected); a debounce with no flush on blur (drops the last
+keystrokes, invariant 6); an echo token per commit (value equality still
+suffices over an exactly round-tripping carrier).

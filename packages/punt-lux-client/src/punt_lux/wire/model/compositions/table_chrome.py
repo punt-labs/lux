@@ -93,6 +93,7 @@ class TableChrome:
             label=str(filt.get("label", "Search")),
             hint=str(filt.get("hint", "")),
             autofocus=True,  # the search is the composition's keyboard-focus target
+            commit="live",  # refilter as the user types, not on Enter
         )
         search.add_handler(ValueChanged, ApplyPatchOnChange(search, field="value"))
         search.add_handler(ValueChanged, SearchFilterHandler(model))
