@@ -27,6 +27,10 @@
   or has a label over 63 characters: it declares the name as punycode, or
   `localhost` with a warning logged once. A name it could always declare is
   unchanged.
+- One checkout relayed by several Hubs is one submenu, joined by its declared
+  project rather than by its text; commands of the same label in it are
+  numbered (`Beads`, `Beads (2)`). A title a project holds does not change
+  while it is listed. A repository at `/` is called `/`.
 - With more than one Hub connected, the Display draws one **Projects** menu
   instead of one per Hub.
 - The six display-reading MCP tools are one tool, `display_info(part=...)`.

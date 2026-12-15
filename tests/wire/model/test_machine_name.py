@@ -74,8 +74,8 @@ def test_the_fallback_is_logged_once_at_warning_with_the_name_used(
         MachineName.resolve()
 
     assert [
-        (r.levelname, r.getMessage().rsplit(" ", 1)[-1]) for r in caplog.records
-    ] == [("WARNING", "'xn--caf-dma'")]
+        (r.levelname, "'xn--caf-dma'" in r.getMessage()) for r in caplog.records
+    ] == [("WARNING", True)]
 
 
 @pytest.mark.parametrize(
@@ -100,3 +100,33 @@ def test_a_lookup_that_raises_on_a_long_label_falls_back(
     monkeypatch.setattr(socket, "gethostname", lambda: "okinos")
 
     assert MachineName.resolve() == "okinos"
+
+
+def test_a_lookup_that_raised_is_logged_as_raised_not_as_empty(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def refuse() -> str:
+        raise UnicodeError("label too long")
+
+    monkeypatch.setattr(socket, "getfqdn", refuse)
+    monkeypatch.setattr(socket, "gethostname", lambda: "okinos")
+
+    with caplog.at_level(logging.WARNING, logger=_LOGGER):
+        MachineName.resolve()
+
+    (record,) = caplog.records
+    assert ("label too long" in record.getMessage(), "''" in record.getMessage()) == (
+        True,
+        False,
+    )
+
+
+def test_a_failed_punycode_is_named_in_the_warning(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    _host_named(monkeypatch, "é" + "a" * 70)
+
+    with caplog.at_level(logging.WARNING, logger=_LOGGER):
+        MachineName.resolve()
+
+    assert "punycode" in caplog.records[-1].getMessage()

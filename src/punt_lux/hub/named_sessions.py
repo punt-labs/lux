@@ -97,7 +97,7 @@ class NamedSession:
         identity = self._session.identity
         if identity is None or identity.checkout is None:
             return self._name.base
-        return identity.menu_label
+        return identity.project_name
 
     @property
     def project_key(self) -> ProjectKey:

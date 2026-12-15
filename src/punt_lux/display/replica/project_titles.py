@@ -19,9 +19,11 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
+from functools import partial
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.menus.wire import WireMenu
+from punt_lux.display.replica.project_bases import ProjectBases
 from punt_lux.display.replica.settled_titles import SettledTitles
 from punt_lux.display.replica.title_seniority import TitleSeniority
 from punt_lux.wire.model.host_menu_names import HostMenuNames
@@ -43,14 +45,16 @@ class ProjectTitles:
 
     _names: HostMenuNames[ProjectGroup]
     _seniority: TitleSeniority
+    _bases: ProjectBases
     _settled: SettledTitles
     _warned: set[HubId]
-    __slots__ = ("_names", "_seniority", "_settled", "_warned")
+    __slots__ = ("_bases", "_names", "_seniority", "_settled", "_warned")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._names = HostMenuNames()
         self._seniority = TitleSeniority()
+        self._bases = ProjectBases()
         self._settled = SettledTitles({})
         self._warned = set()
         return self
@@ -63,12 +67,14 @@ class ProjectTitles:
         share its title wherever they came from.
         """
         nested = self._nested(menus)
-        numbered = self._names.sync(
-            {sub.project(hub): (sub.host, sub.base) for hub, sub in nested}
-        )
+        declared = self._bases.declared(nested)
+        numbered = self._names.sync(declared)
         named = len({host for _, host, _ in numbered} - {""}) > 1
-        self._seniority.listed(numbered)
-        visible = self._seniority.distinct(self._led(numbered, named=named))
+        visible = self._seniority.titled(
+            numbered,
+            {key: base for key, (_, base) in declared.items()},
+            partial(self._lead, named=named),
+        )
         self._settled = SettledTitles(
             {
                 (hub, sub.label, sub.host): visible[sub.project(hub)]
@@ -89,14 +95,9 @@ class ProjectTitles:
         ]
 
     @staticmethod
-    def _led(
-        numbered: dict[ProjectGroup, str], *, named: bool
-    ) -> dict[ProjectGroup, str]:
-        """Return the titles, each led by its machine when several are named."""
-        return {
-            key: f"{key[1]} :: {title}" if named and key[1] else title
-            for key, title in numbered.items()
-        }
+    def _lead(key: ProjectGroup, *, named: bool) -> str:
+        """Return what leads a project's title: its machine, once several are named."""
+        return f"{key[1]} :: " if named and key[1] else ""
 
     def arrived(self, hub: HubId, menus: Iterable[WireMenu]) -> None:
         """Warn about what a Hub's arrival leaves unnameable: no machine, same title.
@@ -138,6 +139,7 @@ class ProjectTitles:
     def forget(self, hub: HubId) -> None:
         """Let go of a departed Hub's warning; its titles go at the next refresh."""
         self._warned.discard(hub)
+        self._bases.forget(hub)
 
     @property
     def settled(self) -> SettledTitles:

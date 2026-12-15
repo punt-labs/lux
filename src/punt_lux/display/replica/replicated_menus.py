@@ -6,8 +6,7 @@ collaborator.
 
 from __future__ import annotations
 
-from functools import partial
-from itertools import chain, starmap
+from itertools import chain
 from typing import TYPE_CHECKING, Any, Self, final
 
 from punt_lux.display.menus.inventory import MenuInventory
@@ -21,7 +20,6 @@ from punt_lux.wire.model.identity import HubId, HubScopedKey, HubScopedStore
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from punt_lux.display.replica.settled_titles import SettledTitles
 
 __all__ = ["ReplicatedMenus"]
 
@@ -32,11 +30,6 @@ _CALLBACK_MENUS_LOCAL = "callback_menus"
 # replace_callback_menus's own-Hub default; production dispatch always
 # resolves and passes the sender's real HubId.
 _NO_HUB = HubId.stub()
-
-
-def _retitled(titles: SettledTitles, hub: HubId, menu: WireMenu) -> WireMenu:
-    """Return *menu* with its submenus under their settled titles."""
-    return menu.retitled(titles.of(hub, menu))
 
 
 @final
@@ -87,9 +80,9 @@ class ReplicatedMenus:
         The Projects menus are reported under the titles the bar shows.
         """
         pairs = MenuByHub.pairs(self._callback_menus)
-        settled = starmap(partial(_retitled, self._titles.settled), pairs)
+        composed = WireMenu.composed(pairs, self._titles.settled)
         return MenuInventory.of(
-            [("agent", self.agent_menus), ("session", list(settled))]
+            [("agent", self.agent_menus), ("session", composed)]
         ).to_report()
 
     def menus_by_hub(self) -> HubMenus:

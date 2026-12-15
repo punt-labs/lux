@@ -35,41 +35,44 @@ class MachineName:
         for anything else), and ``localhost`` when that cannot be declared
         either.
         """
-        reported = MachineName._reported()
-        if MachineName._declarable(reported):
-            return reported
-        return MachineName.fallback(reported, socket.gethostname())
+        fqdn, reason = MachineName._lookup()
+        if reason is None:
+            return fqdn
+        return MachineName.fallback(reason, socket.gethostname())
 
     @staticmethod
     @cache
-    def fallback(reported: str, hostname: str) -> str:
-        """Return the name declared instead of *reported*, logged once per pair."""
-        name = MachineName._ascii(hostname)
+    def fallback(reason: str, hostname: str) -> str:
+        """Return the name declared instead, logged once per reason and hostname."""
+        try:
+            name, note = MachineName._ascii(hostname), ""
+        except UnicodeError as exc:
+            name, note = "", f"; its punycode failed ({exc})"
         declared = name if MachineName._declarable(name) else _FALLBACK_NAME
         logger.warning(
-            "machine name: getfqdn reported %r, which a Hub cannot declare; using %r",
-            reported,
+            "machine name: %s; using %r from hostname %r%s",
+            reason,
             declared,
+            hostname,
+            note,
         )
         return declared
 
     @staticmethod
-    def _reported() -> str:
-        """Return what ``getfqdn`` says, or ``""`` when its lookup cannot run."""
+    def _lookup() -> tuple[str, str | None]:
+        """Return the FQDN and why it cannot be declared, ``None`` when it can."""
         try:
-            return socket.getfqdn()
-        except UnicodeError:
-            return ""
+            reported = socket.getfqdn()
+        except UnicodeError as exc:
+            return "", f"getfqdn raised {exc!r}"
+        if MachineName._declarable(reported):
+            return reported, None
+        return reported, f"getfqdn reported {reported!r}, which a Hub cannot declare"
 
     @staticmethod
     def _ascii(name: str) -> str:
-        """Return *name* as punycode when it is not ASCII; ``""`` if it cannot be."""
-        if name.isascii():
-            return name
-        try:
-            return name.encode("idna").decode("ascii")
-        except UnicodeError:
-            return ""
+        """Return *name* as punycode when it is not ASCII; raise if it cannot be."""
+        return name if name.isascii() else name.encode("idna").decode("ascii")
 
     @staticmethod
     def _declarable(name: str) -> bool:

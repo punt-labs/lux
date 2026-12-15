@@ -308,3 +308,12 @@ def test_project_and_base_are_on_the_wire_only_when_set() -> None:
     named = Menu(label="x", items=[], project="p", base="b")
 
     assert ("project" in plain.to_wire(), named.to_wire()["project"]) == (False, "p")
+
+
+def test_sessions_at_the_root_share_one_submenu_whatever_they_are_called() -> None:
+    menus = _menus(
+        ("a", _session("claude", "/", "Beads")),
+        ("b", _session("codex", "/", "Build")),
+    )
+
+    assert _submenus(menus) == {"/": ["Beads", "Build"]}

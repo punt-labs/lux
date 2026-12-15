@@ -8,6 +8,7 @@ these tests exercise is what the user gets.
 
 from __future__ import annotations
 
+import logging
 import random
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
@@ -1038,7 +1039,7 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
         assert self._title_of_each_item(manager, "one", "two") == before
 
     @pytest.mark.parametrize("seed", range(25))
-    def test_the_titles_return_when_the_other_machines_have_gone(
+    def test_no_held_title_changes_as_other_machines_come_and_go(
         self, seed: int
     ) -> None:
         rng = random.Random(seed)  # noqa: S311 - a test shuffle, not a secret
@@ -1064,8 +1065,82 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
                     host,
                 )
                 live.add(pid)
+            assert self._title_of_each_item(manager, "one", "two", "three") == settled
 
         for pid in sorted(live):
             manager.forget_hub(HubId("h", pid))
 
         assert self._title_of_each_item(manager, "one", "two", "three") == settled
+
+    def test_a_held_number_is_kept_when_a_machine_joins(self) -> None:
+        manager = _manager()
+        self._send_one(manager, HubId("h", 1), "lux", "one", "mac")
+        self._send_one(manager, HubId("h", 2), "lux", "two", None)
+
+        self._send_one(manager, HubId("h", 3), "vox", "three", "pc")
+
+        assert self._bar(manager) == ("mac :: lux", "lux (2)", "pc :: vox")
+
+    def test_two_hubs_relaying_one_checkout_number_a_repeated_item(self) -> None:
+        manager = _manager()
+        checkout = "checkout\x1fmac\x1f/w/lux"
+        self._send_projects(manager, HubId("h", 1), ("lux", checkout, "lux", "Beads"))
+        self._send_projects(manager, HubId("h", 2), ("lux", checkout, "lux", "Beads"))
+        imgui = FakeImGui(("Beads", "Beads (2)"))
+
+        manager.render_bar(imgui)
+        rows = manager.inventory_report()["menu_items"]
+
+        assert (
+            imgui.labels_under("Projects", "lux"),
+            [r["label"] for r in rows if r["path"] == ["Projects", "lux"]],
+        ) == (("Beads", "Beads (2)"), ["Beads", "Beads (2)"])
+
+    def test_the_bar_and_the_inventory_agree_on_one_merged_tree(self) -> None:
+        manager = _manager()
+        checkout = "checkout\x1fmac\x1f/w/lux"
+        self._send_projects(manager, HubId("h", 1), ("lux", checkout, "lux", "A"))
+        self._send_projects(manager, HubId("h", 2), ("lux", checkout, "lux", "B"))
+
+        rows = manager.inventory_report()["menu_items"]
+
+        assert [tuple(r["path"]) for r in rows] == [("Projects", "lux")] * 2
+
+    def test_two_checkouts_whose_titles_differ_only_by_a_zero_width_space(
+        self,
+    ) -> None:
+        manager = _manager()
+        one, two = (f"checkout\x1fmac\x1f/{d}" for d in ("a/lux", "b/lux"))
+        self._send_projects(manager, HubId("h", 1), ("lux", one, "lux", "A"))
+        self._send_projects(
+            manager, HubId("h", 2), ("lu\u200bx", two, "lu\u200bx", "B")
+        )
+
+        assert len(self._bar(manager)) == 2
+
+    def test_a_merged_title_keeps_its_hash_guard(self) -> None:
+        manager = _manager()
+        checkout = "checkout\x1fmac\x1f/w/foo##bar"
+        self._send_projects(
+            manager, HubId("h", 1), ("foo##bar", checkout, "foo##bar", "A")
+        )
+        self._send_projects(
+            manager, HubId("h", 2), ("foo##bar", checkout, "foo##bar", "B")
+        )
+
+        assert self._bar(manager) == (f"foo#{_ZWSP}#{_ZWSP}bar",)
+
+    def test_a_checkout_sent_with_two_bases_takes_the_oldest_hubs_and_warns(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        manager = _manager()
+        checkout = "checkout\x1fmac\x1f/w/lux"
+        self._send_projects(manager, HubId("h", 1), ("lux", checkout, "lux", "A"))
+
+        with caplog.at_level(logging.WARNING):
+            self._send_projects(manager, HubId("h", 2), ("lux", checkout, "lucks", "B"))
+
+        assert (
+            self._bar(manager),
+            [r.levelname for r in caplog.records if "base" in r.getMessage()],
+        ) == (("lux",), ["WARNING"])

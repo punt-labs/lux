@@ -16,10 +16,15 @@ from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.hub_id import HubId
 
 
-def test_current_reports_this_machine_name_and_process_pid() -> None:
+def test_current_reports_this_machine_name_and_process_pid(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(socket, "getfqdn", lambda: "Okinos.Lan")
+    monkeypatch.setattr(socket, "gethostname", lambda: "okinos")
+
     hub_id = HubId.current()
-    assert hub_id.hostname in {socket.getfqdn().lower(), socket.gethostname().lower()}
-    assert hub_id.pid == os.getpid()
+
+    assert (hub_id.hostname, hub_id.pid) == ("okinos.lan", os.getpid())
 
 
 def test_wire_token_joins_hostname_and_pid_with_the_unit_separator() -> None:

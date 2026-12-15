@@ -221,7 +221,17 @@ class ClientIdentity(BaseModel):
         # None = headless client: it declared no repository.
         if self.repo is None:
             return None
-        return self.repo if self._repo_name else "/"
+        # A path with no final component at all (not merely a blank one) is the root.
+        return self.repo if PurePath(self.repo).name else "/"
+
+    @property
+    def project_name(self) -> str:
+        """What the Projects menu calls this client's project, before any number.
+
+        The checkout's directory; ``/`` for a root checkout, so it does not change
+        with whichever client declared it; the client's own name with no repository.
+        """
+        return self._repo_name or self.checkout or self.name
 
     @property
     def _repo_name(self) -> str:
