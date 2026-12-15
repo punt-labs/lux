@@ -17,12 +17,12 @@ and re-push.
 
 from __future__ import annotations
 
-import zlib
 from typing import TYPE_CHECKING, cast, final
 
 from imgui_bundle import imgui
 
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
+from punt_lux.display.renderers.imgui.table_column_sync import TableColumnSync
 from punt_lux.display.renderers.imgui.table_column_weights import ColumnWeights
 from punt_lux.display.renderers.imgui.table_height import TableHeight
 from punt_lux.display.renderers.imgui.table_row_painter import Pair, TableRowPainter
@@ -50,14 +50,19 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
         if num_cols == 0:
             return
         outer_size = imgui.ImVec2(0.0, self._outer_height(elem))
+        table_id = f"##table_{elem.id}"
+        sync = TableColumnSync(self._factory.widget_state, elem.id)
+        is_new_table = not sync.is_known(table_id)
         if not imgui.begin_table(
-            self._table_id(elem), num_cols, self._table_flags(elem.flags), outer_size
+            table_id, num_cols, self._table_flags(elem.flags), outer_size
         ):
             return
         try:
+            sync.begin(elem.column_widths, is_new_table=is_new_table)
             self._setup_columns(elem)
             imgui.table_headers_row()
-            pairs = self._ordered_pairs(elem)
+            sync.restore_sort()
+            pairs = self._ordered_pairs(elem, sync)
             painter = TableRowPainter(self._factory.widget_state, elem.style)
             if elem.selection_mode == "none":
                 painter.paint_plain(pairs, num_cols)
@@ -68,31 +73,18 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
 
     # -- table setup --------------------------------------------------------
 
-    @staticmethod
-    def _table_id(elem: TableElement) -> str:
-        """Return the ImGui table id, which changes when the column widths do.
-
-        ImGui keeps each column's width under the table id and ignores a new
-        initial width once the table has been drawn, so a re-shown table with new
-        ``column_widths`` would keep the old ones. Folding the widths into the id
-        makes new widths a new table; unchanged widths keep the id and so keep
-        the user's own drag-resizes.
-        """
-        if not elem.column_widths:
-            return f"##table_{elem.id}"
-        digest = zlib.crc32(repr(elem.column_widths).encode())
-        return f"##table_{elem.id}_w{digest:08x}"
-
     def _outer_height(self, elem: TableElement) -> float:
         """Return the outer height: the requested one, cut to the rows when short."""
         line = imgui.get_text_line_height_with_spacing()
         requested = self._reserve_height(elem.scroll_reserve_lines, line)
         cell_pad = imgui.get_style().cell_padding.y
+        text_line = imgui.get_text_line_height()
         return TableHeight(
             available=imgui.get_content_region_avail().y,
-            row_height=imgui.get_text_line_height() + 2.0 * cell_pad,
+            row_height=text_line + 2.0 * cell_pad,
+            line_height=text_line,
             slack=2.0 * cell_pad + 2.0,
-        ).outer(requested, len(elem.rows))
+        ).outer(requested, elem.rows)
 
     @staticmethod
     def _table_flags(flags: TableFlags) -> int:
@@ -138,12 +130,13 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
 
     # -- sort ---------------------------------------------------------------
 
-    def _ordered_pairs(self, elem: TableElement) -> list[Pair]:
+    def _ordered_pairs(self, elem: TableElement, sync: TableColumnSync) -> list[Pair]:
         """Return ``(row_id, row)`` pairs in the current Display-local sort order."""
         pairs: list[Pair] = [(elem.row_id(row), row) for row in elem.rows]
         if not elem.flags.sortable:
             return pairs
         specs = self._sort_specs()
+        sync.record_sort(specs)
         return TableSort().order(pairs, specs) if specs else pairs
 
     @staticmethod

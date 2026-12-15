@@ -105,6 +105,7 @@ class FilteredTableModel:
         # __new__-only: an apply_patch folds in like a gesture; a deep copy
         # restores via object.__new__ and never mutates the Hub copy.
         table.add_stateful(self)
+        table.declare_dataset_ids(self._dataset_ids())
         return self
 
     def checkpoint(self) -> FilteredTableCheckpoint:
@@ -207,10 +208,15 @@ class FilteredTableModel:
         folds in, atomic regardless of commit-flush order.
         """
         self._all_rows = self._table.rows
+        self._table.declare_dataset_ids(self._dataset_ids())
         live = {self._row_id(row) for row in self._all_rows}
         self._full_selection &= live
         self.on_selection_gesture(self._table.selected_row_ids)
         self._reproject()
+
+    def _dataset_ids(self) -> frozenset[str]:
+        """Return the id of every row of the full dataset, shown or hidden."""
+        return frozenset(self._row_id(row) for row in self._all_rows)
 
     def visible_ids(self) -> frozenset[str]:
         """Return visible row IDs using the cached filtered rows."""

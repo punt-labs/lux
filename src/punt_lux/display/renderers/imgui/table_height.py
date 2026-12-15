@@ -3,7 +3,8 @@
 A scrolling table asked for the available height fills it, leaving empty rows
 under a short table. The caller's request (full height, or full height minus
 reserved lines, in ``begin_table``'s outer-size convention) is kept when the rows
-need all of it, and replaced by the rows' own height when they need less.
+need all of it, and replaced by the rows' own height when they need less. A cell
+holding several lines makes its row that many lines tall.
 """
 
 from __future__ import annotations
@@ -17,25 +18,46 @@ __all__ = ["TableHeight"]
 class TableHeight:
     """The measurements needed to decide a table's outer height.
 
-    ``row_height`` is one table row: a text line plus the cell padding above and
-    below. ``slack`` covers the outer border and keeps a scrollbar from appearing
-    when the rows fit exactly.
+    ``row_height`` is one single-line row: a text line plus the cell padding above
+    and below. ``line_height`` is each further line of a multi-line cell.
+    ``slack`` covers the outer border and keeps a scrollbar from appearing when
+    the rows fit exactly.
     """
 
     available: float
     row_height: float
+    line_height: float
     slack: float
 
-    def outer(self, requested: float, row_count: int) -> float:
-        """Return ``begin_table``'s outer height for ``row_count`` rows.
+    def outer(self, requested: float, rows: tuple[tuple[object, ...], ...]) -> float:
+        """Return ``begin_table``'s outer height for ``rows``.
 
         ``requested`` is ``0`` (take the available height) or negative
         (available minus a reserve). The rows' natural height is the header plus
         every row; when it is smaller than what the request resolves to, the
-        natural height wins.
+        natural height wins. A table too long to fit is decided from its row count
+        alone, so a big grid costs no scan of its cells.
+        """
+        resolved = self._resolved(requested)
+        single_line = (len(rows) + 1) * self.row_height + self.slack
+        if single_line >= resolved:
+            return requested
+        natural = single_line + self._extra_lines(rows) * self.line_height
+        return natural if natural < resolved else requested
+
+    def _resolved(self, requested: float) -> float:
+        """Return the height ``requested`` resolves to, or ``0`` with no room.
+
+        With no available height ImGui is left to decide, so no row count can be
+        said to fit.
         """
         if self.available <= 0.0:
-            return requested
-        resolved = self.available + requested if requested < 0.0 else self.available
-        natural = (row_count + 1) * self.row_height + self.slack
-        return natural if natural < resolved else requested
+            return 0.0
+        return self.available + requested if requested < 0.0 else self.available
+
+    @staticmethod
+    def _extra_lines(rows: tuple[tuple[object, ...], ...]) -> int:
+        """Return the lines the rows hold beyond one each: the tallest cell per row."""
+        return sum(
+            max((str(cell).count("\n") for cell in row), default=0) for row in rows
+        )

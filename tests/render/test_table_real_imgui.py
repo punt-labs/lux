@@ -19,6 +19,7 @@ from punt_lux.display.renderers.imgui.table_cell_painter import CellPainter
 from punt_lux.display.renderers.imgui.table_row_painter import TableRowPainter
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.elements.table import TableElement
+from punt_lux.wire.model.elements.table_flags import TableFlags
 from punt_lux.wire.model.elements.table_style import Align, CellStyle, TableStyle
 
 if TYPE_CHECKING:
@@ -56,9 +57,11 @@ def _text_left_edge(
     return edge[0]
 
 
-def _renderer(elem: TableElement) -> ImGuiTableRenderer:
+def _renderer(
+    elem: TableElement, state: WidgetState | None = None
+) -> ImGuiTableRenderer:
     factory = MagicMock()
-    factory.widget_state = WidgetState()
+    factory.widget_state = state if state is not None else WidgetState()
     return ImGuiTableRenderer(elem, cast("ImGuiRendererFactory", factory))
 
 
@@ -214,19 +217,87 @@ class TestWidths:
         assert first[1] / first[0] == pytest.approx(1.0, rel=0.1)
         assert second[1] / second[0] == pytest.approx(3.0, rel=0.2)
 
-    def test_unchanged_widths_keep_one_table_id(self) -> None:
-        a = TableElement(id="t", columns=("A",), column_widths=(1.0,))
-        b = TableElement(id="t", columns=("A",), column_widths=(1.0,))
-        assert ImGuiTableRenderer._table_id(a) == ImGuiTableRenderer._table_id(b)
 
-    def test_changed_widths_change_the_table_id(self) -> None:
-        a = TableElement(id="t", columns=("A",), column_widths=(1.0,))
-        b = TableElement(id="t", columns=("A",), column_widths=(2.0,))
-        assert ImGuiTableRenderer._table_id(a) != ImGuiTableRenderer._table_id(b)
+class TestWidthChangesKeepTheTable:
+    """A width change re-initialises the columns once; the sort survives it."""
 
-    def test_without_widths_the_id_is_the_element_id(self) -> None:
-        elem = TableElement(id="t", columns=("A",))
-        assert ImGuiTableRenderer._table_id(elem) == "##table_t"
+    @staticmethod
+    def _show(
+        frame: Callable[[Callable[[], None]], None],
+        steps: list[tuple[float, ...]],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> tuple[list[float], list[tuple[int, bool]]]:
+        """Show each width set for three frames, sorting column 1 on the second.
+
+        Returns each frame's column-1/column-0 width ratio and the sort ImGui
+        reported that frame, as ``(column, ascending)``.
+        """
+        ratios: list[float] = []
+        sorts: list[tuple[int, bool]] = []
+
+        def paint_plain(self: TableRowPainter, pairs: object, num_cols: int) -> None:
+            imgui.table_next_row()
+            imgui.table_next_column()
+            first = imgui.get_content_region_avail().x
+            imgui.table_next_column()
+            ratios.append(imgui.get_content_region_avail().x / first)
+            specs = cast("imgui.TableSortSpecs | None", imgui.table_get_sort_specs())
+            if len(ratios) == 2:
+                imgui.internal.table_set_column_sort_direction(
+                    1, imgui.SortDirection.descending, False
+                )
+            sorts.append(
+                (
+                    specs.get_specs(0).column_index,
+                    int(specs.get_specs(0).sort_direction)
+                    == int(imgui.SortDirection.ascending),
+                )
+                if specs is not None and specs.specs_count
+                else (-1, True)
+            )
+
+        monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
+        state = WidgetState()
+        for widths in steps:
+            elem = TableElement(
+                id="t",
+                columns=("A", "B"),
+                rows=(("x", "y"),),
+                column_widths=widths,
+                flags=TableFlags.from_wire(["sortable", "resizable"]),
+            )
+            for _ in range(3):
+                frame(_renderer(elem, state)._paint_widget)
+        return ratios, sorts
+
+    def test_a_width_change_applies_and_keeps_the_sort(
+        self,
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        ratios, sorts = self._show(frame, [(1.0, 1.0), (1.0, 3.0)], monkeypatch)
+        assert ratios[2] == pytest.approx(1.0, rel=0.1)
+        assert ratios[-1] == pytest.approx(3.0, rel=0.2)
+        assert sorts[-1] == (1, False)
+
+    def test_removing_the_widths_fits_the_columns_once_and_keeps_the_sort(
+        self,
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        ratios, sorts = self._show(frame, [(1.0, 5.0), ()], monkeypatch)
+        assert ratios[2] == pytest.approx(5.0, rel=0.2)
+        assert ratios[-1] != pytest.approx(5.0, rel=0.2)
+        assert sorts[-1] == (1, False)
+
+    def test_unchanged_widths_do_not_reset_the_table(
+        self,
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        ratios, sorts = self._show(frame, [(1.0, 3.0), (1.0, 3.0)], monkeypatch)
+        assert sorts[-1] == (1, False)
+        assert ratios[-1] == pytest.approx(ratios[2], rel=0.01)
 
 
 class TestShortTable:

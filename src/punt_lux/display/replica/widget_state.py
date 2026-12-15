@@ -43,6 +43,12 @@ class WidgetState:
     FOCUS_SEEN_SUFFIX: ClassVar[str] = ":focus_seen"
     FOCUS_REFOCUS_SUFFIX: ClassVar[str] = ":focus_refocus"
 
+    # A table's last-applied column widths, the reset armed when they change, and
+    # the sort carried across that reset (``TableColumnSync``).
+    TABLE_WIDTHS_SUFFIX: ClassVar[str] = ":table_widths"
+    TABLE_RESET_SUFFIX: ClassVar[str] = ":table_reset"
+    TABLE_SORT_SUFFIX: ClassVar[str] = ":table_sort"
+
     # A split pane's grid/detail divider ratio (``SplitRatioStore``), applied
     # locally with no Hub round-trip on drag.
     SPLIT_RATIO_SUFFIX: ClassVar[str] = ":split_ratio"
@@ -66,6 +72,9 @@ class WidgetState:
         ROW_SELECTION_HONOURED_SUFFIX,
         FOCUS_SEEN_SUFFIX,
         SPLIT_RATIO_SUFFIX,
+        TABLE_WIDTHS_SUFFIX,
+        TABLE_RESET_SUFFIX,
+        TABLE_SORT_SUFFIX,
     )
 
     _state: dict[str, Any]

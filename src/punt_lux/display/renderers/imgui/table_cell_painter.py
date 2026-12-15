@@ -15,12 +15,13 @@ from typing import TYPE_CHECKING, Self, final
 
 from imgui_bundle import imgui
 
-from punt_lux.display.renderers._color import parse_hex_color
+from punt_lux.display.renderers.imgui.table_cell_colors import CellColors
 
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-    from punt_lux.wire.model.elements.table_style import Align, CellStyle, TableStyle
+    from punt_lux.display.renderers.imgui.table_cell_colors import Rgba
+    from punt_lux.wire.model.elements.table_style import Align, TableStyle
 
 __all__ = ["CellPainter"]
 
@@ -33,37 +34,32 @@ class CellPainter:
     """Apply a table's per-column and per-cell style around each cell's paint."""
 
     _style: TableStyle
-    _cells: dict[tuple[str, int], CellStyle]
-    __slots__ = ("_cells", "_style")
+    _colors: CellColors
+    __slots__ = ("_colors", "_style")
 
     def __new__(cls, style: TableStyle) -> Self:
         self = super().__new__(cls)
         self._style = style
-        self._cells = style.cell_lookup()
+        self._colors = CellColors(style)
         return self
 
     @contextmanager
     def styled(
-        self, row_id: str, column: int, text: str, *, selectable: bool = False
+        self, row_id: str, column: int, text: str, *, shift_cursor: bool = True
     ) -> Generator[None]:
         """Style the cell at (``row_id``, ``column``) for the paint in the block.
 
-        ``text`` is measured for alignment. ``selectable`` marks a span-all
-        selectable cell, which aligns its label through the selectable's own
-        text alignment, not a cursor move.
+        Sets the cell's background and text colour. A plain text cell is aligned
+        by moving the cursor before the block runs; a selectable first column
+        passes ``shift_cursor=False`` and aligns by ``label_offset`` and
+        ``label_at`` instead.
         """
-        cell = self._cells.get((row_id, column))
-        color = parse_hex_color(self._text_color(cell, column))
-        bg = parse_hex_color(cell.bg) if cell is not None and cell.bg else None
-        align = self._style.align_of(column)
-        if color is None and bg is None and align == "left":
+        color, bg = self._colors.of(row_id, column)
+        shift = self._room(self._style.align_of(column), text) if shift_cursor else 0.0
+        if color is None and bg is None and shift == 0.0:
             yield
             return
-        if bg is not None:
-            imgui.table_set_bg_color(
-                imgui.TableBgTarget_.cell_bg, imgui.get_color_u32(imgui.ImVec4(*bg))
-            )
-        pushed_vars = self._align(align, text, selectable=selectable)
+        self._place(bg, shift)
         if color is not None:
             imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(*color))
         try:
@@ -71,29 +67,37 @@ class CellPainter:
         finally:
             if color is not None:
                 imgui.pop_style_color()
-            if pushed_vars:
-                imgui.pop_style_var(pushed_vars)
-
-    def _text_color(self, cell: CellStyle | None, column: int) -> str:
-        """Return the cell's text colour: its own, else its column's, else ``""``."""
-        if cell is not None and cell.color:
-            return cell.color
-        return self._style.color_of(column)
 
     @staticmethod
-    def _align(align: Align, text: str, *, selectable: bool) -> int:
-        """Align the next item; return how many style vars were pushed."""
+    def _place(bg: Rgba | None, shift: float) -> None:
+        """Set the cell background and move the cursor ``shift`` along the cell."""
+        if bg is not None:
+            imgui.table_set_bg_color(
+                imgui.TableBgTarget_.cell_bg, imgui.get_color_u32(imgui.ImVec4(*bg))
+            )
+        if shift:
+            imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + shift)
+
+    def label_offset(self, column: int, text: str) -> float:
+        """Return how far a selectable's label sits right of the cell start.
+
+        ``0.0`` for a left-aligned column, and when the text fills the column. A
+        span-all selectable aligns its own label against the whole row, so an
+        aligned first column draws the selectable empty and places the label
+        itself.
+        """
+        return self._room(self._style.align_of(column), text)
+
+    @staticmethod
+    def label_at(origin: imgui.ImVec2, offset: float, text: str) -> None:
+        """Draw ``text`` on the cell that starts at ``origin``, ``offset`` along it."""
+        imgui.set_cursor_screen_pos(imgui.ImVec2(origin.x + offset, origin.y))
+        imgui.text(text)
+
+    @staticmethod
+    def _room(align: Align, text: str) -> float:
+        """Return the cursor shift that aligns ``text`` in the cell, never negative."""
         if align == "left":
-            return 0
-        if selectable:
-            imgui.push_style_var(
-                imgui.StyleVar_.selectable_text_align,
-                imgui.ImVec2(_ALIGN_FRACTION[align], 0.0),
-            )
-            return 1
+            return 0.0
         room = imgui.get_content_region_avail().x - imgui.calc_text_size(text).x
-        if room > 0.0:
-            imgui.set_cursor_pos_x(
-                imgui.get_cursor_pos_x() + room * _ALIGN_FRACTION[align]
-            )
-        return 0
+        return max(room, 0.0) * _ALIGN_FRACTION[align]

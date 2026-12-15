@@ -10,7 +10,7 @@ field is a single operation instead of one setter per field.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from typing import ClassVar, Self
+from typing import Self
 
 from punt_lux.wire.model.elements.table_flags import TableFlags
 from punt_lux.wire.model.elements.table_style import TableStyle
@@ -27,8 +27,9 @@ class TableLook:
     column_widths: tuple[float, ...] = ()
     style: TableStyle = field(default_factory=TableStyle)
     scroll_reserve_lines: int = 0
-
-    PATCHABLE: ClassVar[tuple[str, ...]] = ("flags", *TableStyle.FIELDS)
+    # Ids of the rows of a wider dataset this table shows a filtered part of; a
+    # cell style may name any of them, so it can outlive the filter hiding its row.
+    dataset_ids: frozenset[str] = frozenset()
 
     def patched(self, name: str, value: object) -> Self:
         """Return a copy with the field ``name`` replaced from a wire value.
@@ -42,3 +43,20 @@ class TableLook:
                 self, flags=TableFlags.from_wire(TableWire.str_list(value, "flags"))
             )
         return replace(self, style=self.style.patched(name, value))
+
+    def with_dataset_ids(self, row_ids: frozenset[str]) -> Self:
+        """Return a copy that knows the rows of the wider dataset."""
+        return replace(self, dataset_ids=row_ids)
+
+    def with_cell_styles(self, value: object, shown_ids: frozenset[str]) -> Self:
+        """Return a copy with ``cell_styles`` replaced from a wire value.
+
+        Each style must name a row of ``shown_ids`` or of the wider dataset, checked
+        now. A later change of the rows never re-checks: a styled row that goes
+        absent leaves its style dormant. A bad value raises ``ValueError``.
+        """
+        look = self.patched("cell_styles", value)
+        errors = look.style.unknown_rows(shown_ids | self.dataset_ids)
+        if errors:
+            raise ValueError(errors[0])
+        return look

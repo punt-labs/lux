@@ -8,6 +8,7 @@ the table is shown again, and a short table is as tall as its rows.
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
@@ -135,3 +136,76 @@ def test_a_short_table_is_no_taller_than_its_rows(frame: Frame) -> None:
 
 def test_a_long_table_still_fills_the_frame(frame: Frame) -> None:
     assert _height_used(frame, 500) > 300.0
+
+
+def test_painting_an_unstyled_table_logs_nothing(
+    frame: Frame, caplog: pytest.LogCaptureFixture
+) -> None:
+    elem = _table(column_colors=["", ""], column_align=["left", "right"])
+    caplog.set_level(logging.DEBUG)
+    caplog.clear()
+    for _ in range(3):
+        _paint(frame, elem)
+    assert caplog.records == []
+
+
+def _scroll_max_after_paint(
+    frame: Frame, elem: TableElement, monkeypatch: pytest.MonkeyPatch
+) -> float:
+    """Paint ``elem`` for two frames; return the table's scroll range at its end."""
+    scroll: list[float] = []
+    real_end = imgui.end_table
+
+    def spy() -> None:
+        scroll.append(imgui.get_scroll_max_y())
+        real_end()
+
+    monkeypatch.setattr(imgui, "end_table", spy)
+    for _ in range(2):
+        _paint(frame, elem)
+    return scroll[-1]
+
+
+@pytest.mark.parametrize("mode", ["none", "single"])
+def test_a_short_table_has_nothing_to_scroll_in_any_selection_mode(
+    frame: Frame, mode: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    elem = _table(selection_mode=mode)
+    assert _scroll_max_after_paint(frame, elem, monkeypatch) == 0.0
+
+
+def test_a_short_table_with_multi_line_cells_is_taller_than_one_line_per_row(
+    frame: Frame,
+) -> None:
+    heights: list[float] = []
+
+    def body() -> None:
+        for cell in ("a", "a\nb\nc\nd"):
+            elem = _table(rows=[["x", "1"], [cell, "2"]])
+            factory = MagicMock()
+            factory.widget_state = WidgetState()
+            renderer = ImGuiTableRenderer(elem, cast("ImGuiRendererFactory", factory))
+            heights.append(renderer._outer_height(elem))
+
+    frame(body)
+    one_line, four_lines = heights
+    assert four_lines > one_line + 2.0 * imgui.get_text_line_height()
+
+
+def test_a_right_aligned_key_column_keeps_its_label_inside_the_column(
+    frame: Frame, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = _cell_text_probe(monkeypatch)
+    column_start: list[float] = []
+    real_selectable = imgui.selectable
+
+    def spy(label: str, selected: bool, flags: int) -> bool:
+        column_start.append(imgui.get_cursor_screen_pos().x)
+        return bool(real_selectable(label, selected, flags))
+
+    monkeypatch.setattr(imgui, "selectable", spy)
+    elem = _table(selection_mode="single", column_align=["right", "left"])
+    for _ in range(2):
+        _paint(frame, elem)
+    assert seen["Alice"][0] > column_start[-1] + 5.0
+    assert seen["Alice"][0] < seen["42"][0]

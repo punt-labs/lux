@@ -223,6 +223,14 @@ class TableElement(Element):
         """Replace the column headers."""
         self._columns = TableWire.columns_from_wire(value)
 
+    def declare_dataset_ids(self, row_ids: frozenset[str]) -> None:
+        """Record the ids of a wider dataset this table shows a filtered part of."""
+        self._look = self._look.with_dataset_ids(row_ids)
+
+    def _set_cell_styles(self, value: object) -> None:
+        """Replace the cell styles; each must name a row of the full dataset."""
+        self._look = self._look.with_cell_styles(value, self._live_ids_cache)
+
     def _patch_look(self, name: str, value: object) -> None:
         """Replace one look field; ``TableLook`` validates the value."""
         self._look = self._look.patched(name, value)
@@ -231,7 +239,6 @@ class TableElement(Element):
     _set_flags = partialmethod(_patch_look, "flags")
     _set_column_align = partialmethod(_patch_look, "column_align")
     _set_column_colors = partialmethod(_patch_look, "column_colors")
-    _set_cell_styles = partialmethod(_patch_look, "cell_styles")
 
     def _set_selected_row_ids(self, value: object) -> None:
         """Replace the selection from an agent drive or the built-in handler.

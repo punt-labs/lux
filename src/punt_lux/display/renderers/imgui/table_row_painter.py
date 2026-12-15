@@ -166,11 +166,16 @@ class TableRowPainter:
             imgui.table_next_column()
             imgui.set_next_item_selection_user_data(index)
             label = self._cell_text(row, 0)
-            with self._cells.styled(row_id, 0, label, selectable=True):
+            offset = self._cells.label_offset(0, label)
+            with self._cells.styled(row_id, 0, label, shift_cursor=False):
+                origin = imgui.get_cursor_screen_pos()
+                shown = "" if offset else label
                 if imgui.selectable(
-                    f"{label}##row_{index}", storage.contains(index), _SPAN_ALL
+                    f"{shown}##row_{index}", storage.contains(index), _SPAN_ALL
                 ):
                     clicked_id = row_id
+                if offset:
+                    self._cells.label_at(origin, offset, label)
             for col in range(1, num_cols):
                 imgui.table_next_column()
                 text = self._cell_text(row, col)

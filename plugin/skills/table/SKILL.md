@@ -67,8 +67,14 @@ From `$ARGUMENTS` and the conversation, settle:
 | `scroll_reserve_lines` | Text lines to leave free below the table, for a sibling element. Default 0. |
 
 Colours are hex strings. `row_id` is a row's `key_column` value as text, so a
-cell style follows its row when the user sorts. Every `row_id` must name a row
-and every `column` a column, or the Hub rejects the table.
+cell style follows its row when the user sorts. Whenever `cell_styles` is set,
+`key_column` must be a real column whose values are all different, because a style
+names exactly one row; otherwise the Hub rejects the table, saying which `row_id`
+matches several rows. A `row_id` must name a row when the styles are set, and every
+`column` a column. After that, a style whose row is no longer shown (a search hides
+it, or a refresh of `rows` drops it) stays on the table unpainted and paints again
+when the row returns. `column_align`, `column_colors` and `column_widths` may not
+list more entries than the table has columns.
 
 ## Phase 3: Show It
 
@@ -83,10 +89,13 @@ scene_show(
 Layout behaviour to expect:
 
 - A table with only a few rows is as tall as its rows, with no empty space
-  below. A table with many rows fills the frame and scrolls, with the header row
-  kept visible.
+  below, counting each line of a multi-line cell. A table with many rows fills
+  the frame and scrolls, with the header row kept visible.
 - Showing the same table again with different `column_widths` applies the new
-  widths. Showing it again with the same widths keeps any widths the user dragged.
+  widths once, and keeps the user's sort and scroll. Showing it again with the
+  same widths changes nothing, so widths the user dragged stay.
+- Removing `column_widths` fits the columns to their content once. After that
+  they stay where the user leaves them.
 
 ## Phase 4: Change It Later
 

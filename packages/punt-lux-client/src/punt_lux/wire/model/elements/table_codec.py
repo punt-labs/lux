@@ -146,9 +146,18 @@ class JsonTableDecoder:
                 raw, "scroll_reserve_lines", default=0
             ),
         )
+        self._check_styled_rows(elem)
         install_selection_sync(elem)
         self._install_handlers(elem, raw)
         return elem
+
+    @staticmethod
+    def _check_styled_rows(elem: TableElement) -> None:
+        """Reject a ``cell_styles`` entry naming a row the table does not hold."""
+        live = frozenset(elem.row_id(row) for row in elem.rows)
+        errors = elem.style.unknown_rows(live)
+        if errors:
+            raise ValueError(errors[0])
 
     @staticmethod
     def _decode_flags(ctx: ElementWireContext, raw: Mapping[str, object]) -> TableFlags:

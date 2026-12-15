@@ -9,6 +9,7 @@ is selectable — the key column, the key values, and the selection set.
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.wire.model.validation import ValidationError
@@ -38,11 +39,17 @@ class TableValidator:
     def errors(self) -> tuple[ValidationError, ...]:
         """Return every error: the always-on grid checks plus the selection checks.
 
-        A display-only (``none``) grid has no key-column constraint — a repeated
-        key column is fine; only a selectable grid checks the key and selection.
+        A display-only (``none``) grid with no cell styles has no key-column
+        constraint — a repeated key column is fine. A selectable grid checks the
+        key and selection; a grid with cell styles checks the key, because a style
+        names exactly one row.
         """
+        elem = self._elem
         errors = list(self._grid_errors())
-        if self._elem.selection_mode != "none":
+        selectable = elem.selection_mode != "none"
+        if selectable or elem.style.cell_styles:
+            errors.extend(self._key_errors())
+        if selectable and 0 <= elem.key_column < len(elem.columns):
             errors.extend(self._selection_errors())
         return tuple(errors)
 
@@ -59,14 +66,21 @@ class TableValidator:
                     )
                 )
             errors.extend(self._cell_errors(row_index, row))
+        if len(self._elem.column_widths) > width:
+            errors.append(
+                self._error(
+                    f"column_widths has {len(self._elem.column_widths)} entries "
+                    f"but the table declares {width} column(s)"
+                )
+            )
         errors.extend(self._style_errors(width))
         return tuple(errors)
 
     def _style_errors(self, width: int) -> tuple[ValidationError, ...]:
         """Return the style's errors against this grid's columns and row ids."""
         elem = self._elem
-        live = frozenset(elem.row_id(row) for row in elem.rows)
-        return tuple(self._error(m) for m in elem.style.errors(width, live))
+        counts = Counter(elem.row_id(row) for row in elem.rows)
+        return tuple(self._error(m) for m in elem.style.errors(width, counts))
 
     def _cell_errors(
         self, row_index: int, row: tuple[object, ...]
@@ -84,14 +98,19 @@ class TableValidator:
                 )
         return tuple(errors)
 
-    def _selection_errors(self) -> tuple[ValidationError, ...]:
-        """Return the selectable-only errors: key column and selection set."""
+    def _key_errors(self) -> tuple[ValidationError, ...]:
+        """Return the key-column errors: out of range, or empty or repeated values."""
         elem = self._elem
         if not 0 <= elem.key_column < len(elem.columns):
             return (self._error(f"key_column {elem.key_column} names no column"),)
+        return self._key_value_errors()
+
+    def _selection_errors(self) -> tuple[ValidationError, ...]:
+        """Return the selectable-only errors: the selection set and its anchor."""
+        elem = self._elem
         selected = elem.selected_row_ids
         live = frozenset(elem.row_id(row) for row in elem.rows)
-        errors = list(self._key_value_errors())
+        errors: list[ValidationError] = []
         errors.extend(
             self._error(f"selected id {row_id!r} names no row")
             for row_id in sorted(selected - live)
