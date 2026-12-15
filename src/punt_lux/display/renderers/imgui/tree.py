@@ -1,22 +1,32 @@
 # pyright: reportMissingModuleSource=false
 """ImGuiTreeRenderer — Renderer-Protocol adapter for ``TreeElement``.
 
-A display-only leaf: the optional heading, then each top-level ``TreeNode``
-and its subtree. ``flat`` toggles branches inline (``NoTreePushOnOpen``) and
-renders leaves as selectable items. Node expansion is Display-local ImGui
-view state; the tree carries no interaction, so the walk is a pure paint.
+The optional heading, then each top-level ``TreeNode`` and its subtree. A node
+with children is a branch that opens on its arrow or a double click, starts open
+when ``open`` is set (applied once, so the user's own toggling survives a
+re-push), and draws guide lines to its children. A selected node is highlighted
+from the Hub's selection; a node with its own ``color`` paints its label in it.
+A click on a node's label (not its arrow) fires ``NodeSelected`` for the Hub.
+``flat`` toggles branches inline (``NoTreePushOnOpen``) and renders leaves as
+selectable items.
 """
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, ClassVar, final
 
-from imgui_bundle import imgui
+from imgui_bundle import ImVec4, imgui
 
+from punt_lux.display.renderers._color import parse_hex_color
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
 from punt_lux.wire.model.elements.tree import TreeElement
+from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
+from punt_lux.wire.model.node_selection_interaction import NodeSelected
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
+
     from punt_lux.wire.model.elements.tree_node import TreeNode
 
 __all__ = ["ImGuiTreeRenderer"]
@@ -28,6 +38,13 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
 
     _LEAF: ClassVar[int] = imgui.TreeNodeFlags_.leaf.value
     _NO_PUSH: ClassVar[int] = imgui.TreeNodeFlags_.no_tree_push_on_open.value
+    _ONCE: ClassVar[int] = imgui.Cond_.once.value
+    _SELECTED: ClassVar[int] = imgui.TreeNodeFlags_.selected.value
+    _BRANCH: ClassVar[int] = (
+        imgui.TreeNodeFlags_.open_on_arrow.value
+        | imgui.TreeNodeFlags_.open_on_double_click.value
+        | imgui.TreeNodeFlags_.draw_lines_to_nodes.value
+    )
 
     __slots__ = ()
 
@@ -48,22 +65,79 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
             imgui.pop_id()
 
     def _paint_node(self, node: TreeNode, node_id: str) -> None:
-        """Paint one node and recurse into its children."""
-        flat = self._elem.flat
-        if node.children:
-            if flat:
-                opened = imgui.tree_node_ex(f"{node.label}##{node_id}", self._NO_PUSH)
-            else:
-                opened = imgui.tree_node(f"{node.label}##{node_id}")
-            if opened:
-                for i, child in enumerate(node.children):
-                    self._paint_node(child, f"{node_id}_{self._node_key(child, i)}")
-                if not flat:
-                    imgui.tree_pop()
-        elif flat:
-            imgui.selectable(f"{node.label}##{node_id}", False)  # noqa: FBT003
+        """Paint one node, report a click on it, and recurse into its children."""
+        label = f"{node.label}##{node_id}"
+        if self._elem.flat and not node.children:
+            clicked = self._flat_leaf(node, label)
+            opened = False
         else:
-            imgui.tree_node_ex(f"{node.label}##{node_id}", self._LEAF | self._NO_PUSH)
+            opened, clicked = self._tree_node(node, label)
+        if clicked:
+            self._select(node)
+        if opened:
+            for i, child in enumerate(node.children):
+                self._paint_node(child, f"{node_id}_{self._node_key(child, i)}")
+            if not self._elem.flat:
+                imgui.tree_pop()
+
+    def _tree_node(self, node: TreeNode, label: str) -> tuple[bool, bool]:
+        """Draw a branch or a leaf; return ``(is_open, was_clicked)``.
+
+        A click on the arrow toggles the branch and is not a selection.
+        """
+        if node.open and node.children:
+            imgui.set_next_item_open(is_open=True, cond=self._ONCE)
+        with self._coloured(node):
+            opened = imgui.tree_node_ex(label, self._node_flags(node))
+        clicked = imgui.is_item_clicked() and not imgui.is_item_toggled_open()
+        # A leaf pushes no ImGui tree scope, so there is nothing to descend into
+        # or pop even though ImGui reports it "open".
+        return opened and bool(node.children), clicked
+
+    @staticmethod
+    @contextmanager
+    def _coloured(node: TreeNode) -> Generator[None]:
+        """Paint the enclosed label in the node's own colour, if it has one."""
+        color = parse_hex_color(node.color) if node.color else None
+        if color is None:
+            yield
+            return
+        imgui.push_style_color(imgui.Col_.text.value, ImVec4(*color))
+        try:
+            yield
+        finally:
+            imgui.pop_style_color()
+
+    def _flat_leaf(self, node: TreeNode, label: str) -> bool:
+        """Draw a leaf of a flat tree as a selectable row; return whether clicked."""
+        clicked, _ = imgui.selectable(label, self._is_selected(node))
+        return clicked
+
+    def _node_flags(self, node: TreeNode) -> int:
+        """Return the ImGui flags for ``node``: its shape plus its selection."""
+        flags = self._SELECTED if self._is_selected(node) else 0
+        if not node.children:
+            return flags | self._LEAF | self._NO_PUSH
+        if self._elem.flat:
+            return flags | self._NO_PUSH | self._BRANCH
+        return flags | self._BRANCH
+
+    def _is_selected(self, node: TreeNode) -> bool:
+        """Report whether the Hub's selection holds ``node``."""
+        return bool(node.id) and node.id in self._elem.selected_node_ids
+
+    def _select(self, node: TreeNode) -> None:
+        """Announce a click on ``node`` to the Hub; a node without an id is silent."""
+        if not node.id:
+            return
+        self._elem.fire(
+            NodeSelected(
+                scene_id=SceneId("__display__"),
+                element_id=ElementId(self._elem.id),
+                owner_id=ClientId("__display__"),
+                node_id=node.id,
+            )
+        )
 
     @staticmethod
     def _node_key(node: TreeNode, index: int) -> str:

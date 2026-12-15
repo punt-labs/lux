@@ -1264,6 +1264,82 @@ class Scenario:
             ),
         )
 
+    @classmethod
+    def tree_node_select_progress(cls) -> Self:
+        """A node clicked in a selectable tree — the node-picks-an-action loop.
+
+        The published payload names the clicked node in ``node_id``, the stable id
+        the agent acts on (the test file, the directory). The Hub marks it
+        selected, which the re-push carries back.
+        """
+        return cls(
+            name="tree-node-select-progress",
+            scene_id="e2e-tree-scene",
+            elements=(
+                {
+                    "kind": "group",
+                    "id": "tree-surface",
+                    "layout": "rows",
+                    "children": (
+                        {
+                            "kind": "tree",
+                            "id": "suite",
+                            "selection_mode": "single",
+                            "nodes": (
+                                {
+                                    "label": "tests",
+                                    "id": "tests",
+                                    "open": True,
+                                    "children": (
+                                        {"label": "test_a", "id": "tests/a"},
+                                        {
+                                            "label": "test_b",
+                                            "id": "tests/b",
+                                            "color": "#E5484D",
+                                        },
+                                    ),
+                                },
+                            ),
+                            "handlers": [
+                                {
+                                    "event": "node_selected",
+                                    "factory": "noop",
+                                    "wrap": [
+                                        {
+                                            "decorator": "publish",
+                                            "topics": ["node_chosen"],
+                                        }
+                                    ],
+                                }
+                            ],
+                        },
+                        {
+                            "kind": "progress",
+                            "id": "tree-progress",
+                            "fraction": 0.0,
+                            "label": "idle",
+                        },
+                    ),
+                },
+            ),
+            target_element_id="suite",
+            interaction=InteractionExpectation(
+                event_kind="node_selected", value="tests/b"
+            ),
+            publish=WirePublish.node("node_chosen", node_id="tests/b"),
+            react=(
+                ReactPatch(element_id="tree-progress", field="fraction", value=1.0),
+                ReactPatch(element_id="tree-progress", field="label", value="opening"),
+            ),
+            display_only_id="tree-progress",
+            repush=PropAfterDispatch(
+                element_id="suite",
+                field="selected_node_ids",
+                value=["tests/b"],
+                flipped=True,
+            ),
+        )
+
     def wire_elements(self) -> list[dict[str, object]]:
         """Return a fresh mutable copy of the wire tree for ``show``.
 
@@ -1302,6 +1378,7 @@ SCENARIOS: tuple[Scenario, ...] = (
     Scenario.tab_bar_button_progress(),
     Scenario.table_multi_select_progress(),
     Scenario.table_single_select_progress(),
+    Scenario.tree_node_select_progress(),
     Scenario.dialog_confirm_progress(),
     Scenario.modal_dismiss_progress(),
     Scenario.dialog_dismiss_progress(),

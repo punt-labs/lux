@@ -45,8 +45,10 @@ from punt_lux.wire.model.elements.selectable import SelectableElement
 from punt_lux.wire.model.elements.slider import SliderElement
 from punt_lux.wire.model.elements.tab_bar import TabBarElement
 from punt_lux.wire.model.elements.table import TableElement
+from punt_lux.wire.model.elements.tree import TreeElement
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId, Topic
 from punt_lux.wire.model.interaction import ButtonClicked, ValueChanged
+from punt_lux.wire.model.node_selection_interaction import NodeSelected
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.selection_interaction import RowSelectionChanged
 from punt_lux.wire.model.update import AddElement, SetProperty
@@ -358,6 +360,13 @@ class SimulatedAgent:
                 row_ids=row_ids,
                 anchor=anchor,
             )
+        if isinstance(element, TreeElement):
+            return NodeSelected(
+                scene_id=SceneId("__display__"),
+                element_id=ElementId(element.id),
+                owner_id=ClientId("__display__"),
+                node_id=self._last_node_id(element),
+            )
         if isinstance(element, ModalElement):
             return ModalClosed(
                 scene_id=SceneId("__display__"),
@@ -374,6 +383,15 @@ class SimulatedAgent:
             )
         msg = f"no synthetic event for element kind of {element.id!r}"
         raise TypeError(msg)
+
+    @staticmethod
+    def _last_node_id(element: TreeElement) -> str:
+        """Return the last addressable node's id — the node the user clicks."""
+        ids = [node_id for node in element.nodes for node_id in node.ids()]
+        if not ids:
+            msg = f"tree {element.id!r} has no addressable node to click"
+            raise ValueError(msg)
+        return ids[-1]
 
     @staticmethod
     def _other_tab(element: TabBarElement) -> str:
@@ -426,6 +444,8 @@ class SimulatedAgent:
             return TabChanged
         if isinstance(element, TableElement):
             return RowSelectionChanged
+        if isinstance(element, TreeElement):
+            return NodeSelected
         if isinstance(element, ModalElement):
             return ModalClosed
         if isinstance(element, DialogElement):

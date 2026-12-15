@@ -39,7 +39,7 @@ INTERACTIVE_REAL_FILES = [
     (C + "wire/model/standalone_button_handler.py", "references event ButtonClicked"),
     (C + "wire/model/elements/button.py", "references event ButtonClicked"),
     (D + "menus/entries.py", "calls menu_item()"),
-    (D + "renderers/imgui/tree.py", "calls tree_node()"),
+    (D + "renderers/imgui/tree.py", "calls tree_node_ex()"),
     (C + "wire/model/handlers/button_catalog.py", "interactive by path"),
     ("plugin/commands/display-screenshot.md", "interactive by path"),
 ]

@@ -22,6 +22,7 @@ from punt_lux.wire.model.event_kinds import EventKind
 from punt_lux.wire.model.event_payload import EventPayload
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 from punt_lux.wire.model.interaction import ButtonClicked, ValueChanged
+from punt_lux.wire.model.node_selection_interaction import NodeSelected
 from punt_lux.wire.model.selection_interaction import RowSelectionChanged
 from punt_lux.wire.model.wire_event import WireEvent
 
@@ -78,6 +79,17 @@ _EVENTS_AND_PAYLOADS: list[tuple[WireEvent, dict[str, object]]] = [
             scene_id=_SCENE, element_id=_ELEMENT, owner_id=_OWNER, generation=2
         ),
         {"kind": "dialog_closed", "scene_id": "scene-1", "element_id": "elem-1"},
+    ),
+    (
+        NodeSelected(
+            scene_id=_SCENE, element_id=_ELEMENT, owner_id=_OWNER, node_id="tests/b"
+        ),
+        {
+            "kind": "node_selected",
+            "scene_id": "scene-1",
+            "element_id": "elem-1",
+            "node_id": "tests/b",
+        },
     ),
     (
         RowSelectionChanged(

@@ -1,4 +1,4 @@
-"""Define a collapsible tree with Hub-authoritative selection."""
+"""Define a collapsible tree whose node clicks reach the Hub (``NodeSelected``)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,13 @@ from punt_lux.wire.model.elements.tree_selection_facade import (
     TreeSelectionModel,
     TreeValidator,
 )
+from punt_lux.wire.model.node_selection_interaction import NodeSelected
+from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
+from punt_lux.wire.model.remote_dispatch_spec import RemoteDispatchSpec
 from punt_lux.wire.model.setter_priority import SetterPriority
+from punt_lux.wire.model.standalone_node_selection_handler import (
+    build_standalone_node_selection_handler_decoder,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -136,6 +142,10 @@ class TreeElement(Element):
         self._model = self._model.anchored(value)
         self._notify_observers("selected_node_ids")
 
+    def _remote_dispatch_specs(self) -> tuple[RemoteDispatchSpec, ...]:
+        """Return the node-click dispatch spec the Display forwards to the Hub."""
+        return (RemoteDispatchSpec(NodeSelected, self._model.id, "node_selected"),)
+
     def validate(self) -> tuple[ValidationError, ...]:  # DES-039
         """Report invalid node and selection state without changing it."""
         return TreeValidator(self).errors()
@@ -148,7 +158,12 @@ class TreeElement(Element):
     def from_dict(cls, d: Mapping[str, object]) -> TreeElement:
         """Decode wire fields into a tree without display-side bindings."""
         decoder = JsonTreeDecoder(
-            renderer_factory=RAISING_FACTORY, emit=NO_EMIT, element_cls=cls
+            renderer_factory=RAISING_FACTORY,
+            emit=NO_EMIT,
+            element_cls=cls,
+            handler_decoder=build_standalone_node_selection_handler_decoder(
+                RaisingPublishSink("TreeElement.from_dict")
+            ),
         )
         return decoder.decode(d)
 

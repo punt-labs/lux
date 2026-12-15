@@ -40,6 +40,7 @@ from punt_lux.wire.model.elements.selectable import SelectableElement
 from punt_lux.wire.model.elements.slider import SliderElement
 from punt_lux.wire.model.elements.tab_bar import TabBarElement
 from punt_lux.wire.model.elements.table import TableElement
+from punt_lux.wire.model.elements.tree import TreeElement
 from punt_lux.wire.model.elements.value_change_handlers import ChangedField
 from punt_lux.wire.model.nesting_cap import NestingCap
 from tools.source_tree import SourceTree
@@ -70,6 +71,9 @@ _HANDLERS: dict[str, frozenset[str]] = {
     "wire/model/elements/tab_bar_codec.py": frozenset({"active_tab"}),
     "wire/model/elements/table_codec.py": frozenset(
         {"selected_row_ids", "anchor_row_id"}
+    ),
+    "wire/model/elements/tree_handlers.py": frozenset(
+        {"selected_node_ids", "anchor_node_id"}
     ),
     "wire/model/elements/value_change_handlers.py": frozenset(),  # a Literal field
 }
@@ -412,6 +416,8 @@ _SCALAR_FIELDS: list[tuple[str, _PatchableWire, str]] = [
     ("tab_bar", TabBarElement(id="e"), "active_tab"),
     ("table", TableElement(id="e", columns=["c"], rows=[["r"]]), "selected_row_ids"),
     ("table", TableElement(id="e", columns=["c"], rows=[["r"]]), "anchor_row_id"),
+    ("tree", TreeElement(id="e"), "selected_node_ids"),
+    ("tree", TreeElement(id="e"), "anchor_node_id"),
 ]
 
 

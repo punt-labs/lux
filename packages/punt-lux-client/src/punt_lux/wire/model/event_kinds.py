@@ -2,7 +2,7 @@
 
 The wire tag a ``RemoteEventHandlerInvocation`` carries and a
 ``RemoteDispatchSpec`` answers to. It spans every interactive kind — buttons,
-value inputs, tab bars, headers, modals, table selections — so it lives in its
+value inputs, tab bars, headers, modals, table and tree selections — so it lives in its
 own module rather than with any one event class (PY-IC-9).
 """
 
@@ -20,4 +20,5 @@ type EventKind = Literal[
     "modal_closed",
     "dialog_closed",
     "row_selection_changed",
+    "node_selected",
 ]

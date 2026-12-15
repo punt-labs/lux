@@ -13,12 +13,15 @@ from typing import TYPE_CHECKING, Self
 from punt_lux.wire.model.elements._util import strip_none
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
 from punt_lux.wire.model.elements.selection_wire import SelectionWire
+from punt_lux.wire.model.elements.tree_handlers import TreeHandlers
 from punt_lux.wire.model.elements.tree_node import TreeNode
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from punt_lux.wire.model.elements.tree import TreeElement
+    from punt_lux.wire.model.handler_decoder import HandlerDecoder
+    from punt_lux.wire.model.node_selection_interaction import NodeSelected
     from punt_lux.wire.model.renderer import Emit, RendererFactory
 
 __all__ = ["JsonTreeDecoder", "JsonTreeEncoder"]
@@ -27,12 +30,14 @@ __all__ = ["JsonTreeDecoder", "JsonTreeEncoder"]
 class JsonTreeDecoder:
     """Decode a wire dict to a fully-constructed ``TreeElement``.
 
-    Constructed once per tier with that tier's injected ``renderer_factory`` + ``emit``.
+    Constructed once per tier with that tier's injected ``renderer_factory``,
+    ``emit`` and ``HandlerDecoder``.
     """
 
     _rf: RendererFactory
     _emit: Emit
     _cls: type[TreeElement]
+    _handlers: TreeHandlers
 
     def __new__(
         cls,
@@ -40,16 +45,18 @@ class JsonTreeDecoder:
         renderer_factory: RendererFactory,
         emit: Emit,
         element_cls: type[TreeElement],
+        handler_decoder: HandlerDecoder[NodeSelected],
     ) -> Self:
         self = super().__new__(cls)
         self._rf = renderer_factory
         self._emit = emit
         self._cls = element_cls
+        self._handlers = TreeHandlers(handler_decoder)
         return self
 
     def decode(self, raw: Mapping[str, object]) -> TreeElement:
         ctx = ElementWireContext.for_kind("tree")
-        return self._cls(
+        elem = self._cls(
             renderer_factory=self._rf,
             emit=self._emit,
             id=ctx.require_id(raw),
@@ -63,6 +70,8 @@ class JsonTreeDecoder:
             ),
             anchor_node_id=ctx.optional_str(raw, "anchor_node_id", default=""),
         )
+        self._handlers.install(elem, raw)
+        return elem
 
 
 class JsonTreeEncoder:

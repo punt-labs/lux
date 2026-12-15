@@ -131,6 +131,11 @@ class WirePublish:
             fields={"row_ids": row_ids, "anchor": anchor},
         )
 
+    @classmethod
+    def node(cls, topic: str, *, node_id: str) -> Self:
+        """A ``node_selected`` publish carrying the clicked ``node_id``."""
+        return cls(topic, kind="node_selected", fields={"node_id": node_id})
+
     @property
     def topic(self) -> str:
         """Return the wire-declared topic."""

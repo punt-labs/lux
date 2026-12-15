@@ -59,9 +59,23 @@ Color picker: {"kind": "color_picker", "id": "cp1", "label": "Bg"}
 ```text
 Selectable:   {"kind": "selectable", "id": "s1", "label": "Item"}
 Tree:         {"kind": "tree", "id": "tr1", "label": "Files",
-               "nodes": [{"label": "src", "children": [
-                 {"label": "main.py"}]}]}
+               "selection_mode": "single",
+               "handlers": [{"event": "node_selected", "publish": ["tr1.pick"]}],
+               "nodes": [{"label": "src", "id": "src", "open": true,
+                 "children": [{"label": "main.py", "id": "src/main.py",
+                               "color": "#E5484D"}]}]}
 ```
+
+Tree node fields: `label` (required), `id` (a stable id; a node without one cannot
+be selected or reported), `children`, `open` (the branch starts expanded; applied
+once, so the user's own toggling survives a re-push; default `false`) and `color`
+(`"#RRGGBB"` text colour for that node; default is the theme's). Tree fields:
+`selection_mode` is `"none"` (default), `"single"` or `"multi"`; the Hub marks the
+clicked node selected and reports it in `selected_node_ids`. A click on a node's
+label is a node click; a click on its arrow only opens or closes it. To receive
+clicks, declare `"handlers": [{"event": "node_selected", "publish": ["<topic>"]}]`
+and call `topic_subscribe("<topic>")` then `topic_recv()`; the payload is
+`{"kind": "node_selected", "scene_id", "element_id", "node_id"}`. See `/lux:tree`.
 
 ### Data elements
 

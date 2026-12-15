@@ -42,3 +42,10 @@ class WireRequire:
         if not isinstance(raw, str):
             raise ValueError(f"{message}; got {raw!r}")
         return raw
+
+    @staticmethod
+    def boolean(raw: object, message: str) -> bool:
+        """Return ``raw`` as a ``bool``, or raise ``message`` naming its value."""
+        if not isinstance(raw, bool):
+            raise ValueError(f"{message}; got {raw!r}")
+        return raw
