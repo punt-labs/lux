@@ -18,6 +18,7 @@ from punt_lux.display.render_loop import RenderLoop
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.group import (
     ImGuiColumnsGroupRenderer,
+    ImGuiGroupRenderer,
     ImGuiRowsGroupRenderer,
 )
 from punt_lux.wire.model import SceneMessage
@@ -680,8 +681,42 @@ class TestColumnsBlockPainting:
         ("layout", "expected"),
         [("rows", ImGuiRowsGroupRenderer), ("columns", ImGuiColumnsGroupRenderer)],
     )
-    def test_display_factory_picks_the_renderer_by_layout(
+    def test_for_element_picks_the_renderer_by_layout(
         self, layout: str, expected: type
     ) -> None:
         factory = _server()._imgui_renderer_factory
-        assert type(factory(_stack_group(layout))) is expected
+        renderer = ImGuiGroupRenderer.for_element(_stack_group(layout), factory)
+        assert isinstance(renderer, expected)
+
+    def test_display_factory_builds_the_layouts_renderer(self) -> None:
+        factory = _server()._imgui_renderer_factory
+        assert isinstance(factory(_stack_group("columns")), ImGuiColumnsGroupRenderer)
+
+
+def _columns_wire(count: int, layout: str = "columns") -> dict[str, object]:
+    return {
+        "kind": "group",
+        "id": "wide",
+        "layout": layout,
+        "children": [
+            {"kind": "text", "id": f"t{n}", "content": "x"} for n in range(count)
+        ],
+    }
+
+
+class TestColumnCap:
+    """A columns group takes at most 32 children: ImGui refuses a 512-column table."""
+
+    def test_columns_group_at_the_cap_decodes(self) -> None:
+        group = GroupElement.from_dict(_columns_wire(32))
+        assert len(group.children) == 32
+
+    def test_columns_group_over_the_cap_names_the_group_and_its_child_count(
+        self,
+    ) -> None:
+        with pytest.raises(ValueError, match=r"group 'wide'.*33 children"):
+            GroupElement.from_dict(_columns_wire(33))
+
+    def test_rows_group_has_no_cap(self) -> None:
+        group = GroupElement.from_dict(_columns_wire(600, layout="rows"))
+        assert len(group.children) == 600

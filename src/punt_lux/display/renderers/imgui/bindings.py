@@ -78,7 +78,7 @@ class ImGuiRendererBindings:
         (WindowElement, ImGuiWindowRenderer),
         # SplitPaneElement subclasses GroupElement, so it must match first.
         (SplitPaneElement, ImGuiSplitPaneRenderer),
-        (GroupElement, ImGuiGroupRenderer),
+        (GroupElement, ImGuiGroupRenderer.for_element),
         (CollapsingHeaderElement, ImGuiCollapsingHeaderRenderer),
         (TabBarElement, ImGuiTabBarRenderer),
         (ProgressElement, ImGuiProgressRenderer),

@@ -21,7 +21,7 @@ are the only cases it sees.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, final
+from typing import TYPE_CHECKING, Self, final
 
 from imgui_bundle import imgui
 
@@ -35,22 +35,28 @@ __all__ = ["ImGuiGroupRenderer"]
 
 
 class ImGuiGroupRenderer(Renderer):
-    """Paint a ``GroupElement``; constructing it yields its layout's renderer."""
+    """Paint a ``GroupElement``; ``for_element`` builds its layout's renderer."""
 
     _elem: GroupElement
     _factory: ImGuiRendererFactory
 
-    def __new__(
-        cls, elem: GroupElement, factory: ImGuiRendererFactory
-    ) -> ImGuiGroupRenderer:
-        if cls is ImGuiGroupRenderer:
-            if elem.layout == "columns":
-                return ImGuiColumnsGroupRenderer(elem, factory)
-            return ImGuiRowsGroupRenderer(elem, factory)
+    def __new__(cls, elem: GroupElement, factory: ImGuiRendererFactory) -> Self:
         self = super().__new__(cls)
         self._elem = elem
         self._factory = factory
         return self
+
+    @classmethod
+    def for_element(
+        cls, elem: GroupElement, factory: ImGuiRendererFactory
+    ) -> ImGuiGroupRenderer:
+        """Return the renderer for ``elem``'s layout: the one place it is chosen."""
+        layout_cls = (
+            ImGuiColumnsGroupRenderer
+            if elem.layout == "columns"
+            else ImGuiRowsGroupRenderer
+        )
+        return layout_cls(elem, factory)
 
 
 class _ChildrenOnlyBody:
@@ -103,11 +109,16 @@ class ImGuiColumnsGroupRenderer(_ChildrenOnlyBody, _TableCells, ImGuiGroupRender
         """
         imgui.begin_group()
         count = len(self._elem.children)
-        return count > 0 and imgui.begin_table(
-            f"##columns_{self._elem.id}",
-            count,
-            int(imgui.TableFlags_.sizing_stretch_same.value),
-        )
+        try:
+            return count > 0 and imgui.begin_table(
+                f"##columns_{self._elem.id}",
+                count,
+                int(imgui.TableFlags_.sizing_stretch_same.value),
+            )
+        except BaseException:
+            # The render skeleton calls ``end`` only for a ``begin`` that returned.
+            imgui.end_group()
+            raise
 
     def end(self, *, opened: bool) -> None:
         """Close the table (if opened) and the group, then apply the tooltip."""
