@@ -55,6 +55,31 @@ class TestTreeNodes:
         assert "open" not in wire[0]
 
 
+class TestToggleableBranch:
+    def test_a_node_with_an_id_and_children_is_a_toggleable_branch(self) -> None:
+        child = TreeNode(label="c", id="c")
+        assert TreeNode(label="a", id="a", children=(child,)).is_toggleable_branch()
+
+    def test_a_leaf_is_not(self) -> None:
+        assert not TreeNode(label="a", id="a").is_toggleable_branch()
+
+    def test_a_node_without_an_id_is_not(self) -> None:
+        child = TreeNode(label="c", id="c")
+        assert not TreeNode(label="a", children=(child,)).is_toggleable_branch()
+
+    def test_branch_ids_covers_a_nested_branch_and_skips_a_leaf(self) -> None:
+        leaf = TreeNode(label="l", id="l")
+        inner = TreeNode(label="i", id="i", children=(leaf,))
+        outer = TreeNode(label="o", id="o", children=(inner,))
+        assert outer.branch_ids() == frozenset({"o", "i"})
+
+    def test_branch_ids_and_is_branch_apply_the_same_rule(self) -> None:
+        nodes = _nodes()
+        assert nodes.branch_ids() == frozenset({"root"})
+        assert nodes.is_branch("root")
+        assert not nodes.is_branch("leaf")
+
+
 class TestCopying:
     def test_a_deep_copy_keeps_the_nodes(self) -> None:
         nodes = _nodes()

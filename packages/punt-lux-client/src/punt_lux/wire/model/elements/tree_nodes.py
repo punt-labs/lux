@@ -36,11 +36,13 @@ class TreeNodes:
         """Report whether a node with ``node_id`` is in the tree."""
         return any(node_id in root.ids() for root in self._roots)
 
+    def branch_ids(self) -> frozenset[str]:
+        """Return the id of every node that has children."""
+        return frozenset(id_ for root in self._roots for id_ in root.branch_ids())
+
     def is_branch(self, node_id: str) -> bool:
         """Report whether ``node_id`` names a node that has children."""
-        return any(
-            node.id == node_id and bool(node.children) for _, node in self.walk()
-        )
+        return any(node_id in root.branch_ids() for root in self._roots)
 
     def accepts(self, event: NodeEvent) -> bool:
         """Report whether ``event`` still names what it acted on.

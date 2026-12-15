@@ -23,16 +23,24 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, ClassVar, Protocol, Self, final, runtime_checkable
 
+from punt_lux.display.replica.node_open_pending import NodeOpenPending
 from punt_lux.display.replica.widget_state import WidgetState
+from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
+from punt_lux.wire.model.node_toggle_interaction import NodeToggled
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+    from punt_lux.wire.model.messages.remote_invocation import (
+        RemoteEventHandlerInvocation,
+    )
 
 logger = logging.getLogger(__name__)
 
 __all__ = [
     "Compensation",
     "CompensationTable",
+    "NodeOpenCompensation",
     "NullCompensation",
     "SlotCompensation",
 ]
@@ -46,8 +54,8 @@ class Compensation(Protocol):
     is free to name them as the unused arguments they are.
     """
 
-    def revert(self, ws: WidgetState, element_id: str, /) -> None:
-        """Give up the optimism the lost interaction was speaking for."""
+    def revert(self, ws: WidgetState, event: RemoteEventHandlerInvocation, /) -> None:
+        """Give up the optimism the lost ``event`` was speaking for."""
         ...
 
 
@@ -60,7 +68,7 @@ class NullCompensation:
     def __new__(cls) -> Self:
         return super().__new__(cls)
 
-    def revert(self, _ws: WidgetState, _element_id: str, /) -> None:
+    def revert(self, _ws: WidgetState, _event: RemoteEventHandlerInvocation, /) -> None:
         """Do nothing — this kind left no display-side state to unwind."""
 
 
@@ -78,7 +86,7 @@ class SlotCompensation:
         self._suffixes = suffixes
         return self
 
-    def revert(self, ws: WidgetState, element_id: str, /) -> None:
+    def revert(self, ws: WidgetState, event: RemoteEventHandlerInvocation, /) -> None:
         """Discard every slot this kind latches, handing the element back to the Hub.
 
         Discarding is unconditional: a slot the widget never wrote is already in
@@ -86,11 +94,37 @@ class SlotCompensation:
         pending — the Hub's value.
         """
         for suffix in self._suffixes:
-            ws.discard(f"{element_id}{suffix}")
+            ws.discard(f"{event.element_id}{suffix}")
         logger.warning(
             "cleared %s for '%s' — the interaction never reached the Hub",
             self._what,
-            element_id,
+            event.element_id,
+        )
+
+
+@final
+class NodeOpenCompensation:
+    """Give up the one branch toggle a lost ``node_toggled`` was holding open."""
+
+    __slots__ = ()
+
+    def __new__(cls) -> Self:
+        return super().__new__(cls)
+
+    def revert(self, ws: WidgetState, event: RemoteEventHandlerInvocation, /) -> None:
+        """Release the toggled branch's pending state; other branches keep theirs."""
+        # The Display wrote this invocation, so a malformed payload is a bug: raise.
+        toggled = NodeToggled.from_wire(
+            scene_id=SceneId(event.scene_id or ""),
+            element_id=ElementId(event.element_id),
+            owner_id=ClientId(""),  # not carried by an invocation; unused here
+            value=event.value,
+        )
+        NodeOpenPending(ws, event.element_id).release(toggled.node_id)
+        logger.warning(
+            "cleared a tree's pending toggle of '%s' in '%s' — never reached the Hub",
+            toggled.node_id,
+            event.element_id,
         )
 
 
@@ -107,10 +141,7 @@ class CompensationTable:
             WidgetState.ROW_SELECTION_PENDING_SUFFIX,
             WidgetState.ROW_SELECTION_HONOURED_SUFFIX,
         ),
-        "node_toggled": SlotCompensation(
-            "a tree's pending branch toggles",
-            WidgetState.NODE_OPEN_PENDING_SUFFIX,
-        ),
+        "node_toggled": NodeOpenCompensation(),
         "header_toggled": SlotCompensation(
             "a header's pending toggle",
             WidgetState.HEADER_OPEN_PENDING_SUFFIX,

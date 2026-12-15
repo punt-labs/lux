@@ -61,7 +61,7 @@ class EvictionCompensator:
         ws = self._widget_state_for(event.scene_id)
         if ws is None:
             return
-        CompensationTable.for_kind(event.event_kind).revert(ws, event.element_id)
+        CompensationTable.for_kind(event.event_kind).revert(ws, event)
 
     def _reopen_popup(self, scene_id: str, event: RemoteEventHandlerInvocation) -> None:
         """Give back the popup of a lost close, in the Hub it named; warn if none."""

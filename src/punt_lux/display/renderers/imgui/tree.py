@@ -66,6 +66,7 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
         try:
             if elem.label:
                 imgui.text(elem.label)
+            arbiter.drop_gone(elem.tree_nodes.branch_ids())
             for i, node in enumerate(elem.nodes):
                 self._paint_node(node, self._node_key(node, i), arbiter)
         finally:
@@ -87,7 +88,7 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
         if self._elem.flat and not node.children:
             opened, clicked = False, self._flat_leaf(node, label)
         else:
-            opened, clicked = self._tree_node(node, label, path, arbiter)
+            opened, clicked = self._tree_node(node, label, arbiter)
         if clicked:
             self._select(node)
         if opened:
@@ -97,26 +98,24 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
                 imgui.tree_pop()
 
     def _tree_node(
-        self, node: TreeNode, label: str, path: str, arbiter: NodeOpenArbiter
+        self, node: TreeNode, label: str, arbiter: NodeOpenArbiter
     ) -> tuple[bool, bool]:
         """Draw a branch or a leaf; return ``(is_open, was_clicked)``.
 
         A click on the arrow toggles the branch and is not a selection.
         """
-        asked = self._ask_open(node, path, arbiter)
+        asked = self._ask_open(node, arbiter)
         with self._coloured(node):
             opened = imgui.tree_node_ex(label, self._node_flags(node))
         if asked is not None and opened != asked:
-            arbiter.note_pending(path, is_open=opened)
+            arbiter.note_pending(node.id, is_open=opened)
             self._toggled(node, is_open=opened)
         clicked = imgui.is_item_clicked() and not imgui.is_item_toggled_open()
         # A leaf pushes no ImGui tree scope, so there is nothing to descend into
         # or pop even though ImGui reports it "open".
         return opened and bool(node.children), clicked
 
-    def _ask_open(
-        self, node: TreeNode, path: str, arbiter: NodeOpenArbiter
-    ) -> bool | None:
+    def _ask_open(self, node: TreeNode, arbiter: NodeOpenArbiter) -> bool | None:
         """Write the open state ImGui must show; return it, or ``None`` if unowned.
 
         An addressed branch is written every frame (the Hub owns it) and a user
@@ -129,7 +128,7 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
             if node.open:
                 imgui.set_next_item_open(is_open=True, cond=self._ONCE)
             return None
-        asked = arbiter.effective_open(path, authoritative=node.open)
+        asked = arbiter.effective_open(node.id, authoritative=node.open)
         imgui.set_next_item_open(is_open=asked, cond=self._ALWAYS)
         return asked
 

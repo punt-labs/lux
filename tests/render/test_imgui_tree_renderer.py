@@ -345,3 +345,48 @@ def test_an_id_with_a_triple_hash_still_reaches_the_hub_unchanged(
     fake = _fake_imgui(clicked=True)
     fired = _paint(monkeypatch, tree, fake)
     assert [e.node_id for e in fired] == ["left###case"]
+
+
+def test_branches_whose_ids_look_like_a_path_toggle_independently(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Root "a/id:b" and the "b" nested under "a" must not share a pending slot.
+    tree = TreeElement(
+        id="t",
+        nodes=(
+            TreeNode(
+                label="a",
+                id="a",
+                open=True,
+                children=(
+                    TreeNode(
+                        label="nested", id="b", children=(TreeNode(label="x", id="x"),)
+                    ),
+                ),
+            ),
+            TreeNode(
+                label="other",
+                id="a/id:b",
+                children=(TreeNode(label="y", id="y"),),
+            ),
+        ),
+    )
+
+    def opens(label: str, _flags: int) -> bool:
+        return not label.startswith("other")
+
+    fake = _fake_imgui()
+    fake.tree_node_ex.side_effect = opens
+    fired: list[NodeToggled] = []
+    tree.add_handler(NodeToggled, fired.append)
+    factory = _factory()
+    monkeypatch.setattr(_IMGUI, fake)
+    ImGuiTreeRenderer(tree, cast("ImGuiRendererFactory", factory))._paint_widget()
+    second = _fake_imgui()
+    second.tree_node_ex.side_effect = opens
+    monkeypatch.setattr(_IMGUI, second)
+    ImGuiTreeRenderer(tree, cast("ImGuiRendererFactory", factory))._paint_widget()
+    asked = [c.kwargs["is_open"] for c in second.set_next_item_open.call_args_list]
+    # Hub: "a" open; "nested b" held open by the user's toggle; "a/id:b" closed.
+    assert asked == [True, True, False]
+    assert [e.node_id for e in fired] == ["b"]

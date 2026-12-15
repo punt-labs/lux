@@ -2444,17 +2444,17 @@
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/elements/tree_node.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.29,
+    "avg_params": 1.0,
     "max_complexity": 4.0,
-    "avg_complexity": 2.29,
-    "module_size": 65.0,
+    "avg_complexity": 2.33,
+    "module_size": 72.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/elements/tree_nodes.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.75,
+    "avg_params": 0.67,
     "max_complexity": 3.0,
     "avg_complexity": 2.0,
     "module_size": 39.0,
@@ -6303,10 +6303,10 @@
   },
   "src/punt_lux/display/evicted_compensation.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.33,
+    "avg_params": 1.25,
     "max_complexity": 2.0,
-    "avg_complexity": 1.17,
-    "module_size": 72.0,
+    "avg_complexity": 1.25,
+    "module_size": 94.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -7550,10 +7550,10 @@
   },
   "src/punt_lux/display/renderers/imgui/node_open_arbiter.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 2.0,
+    "avg_params": 1.75,
     "max_complexity": 1.0,
     "avg_complexity": 1.0,
-    "module_size": 21.0,
+    "module_size": 20.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -7844,10 +7844,10 @@
   },
   "src/punt_lux/display/renderers/imgui/tree.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.92,
+    "avg_params": 1.75,
     "max_complexity": 7.0,
     "avg_complexity": 3.0,
-    "module_size": 134.0,
+    "module_size": 133.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -8313,6 +8313,16 @@
     "module_size": 37.0,
     "public_attr_violations": 0.0
   },
+  "src/punt_lux/display/replica/node_open_pending.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 1.38,
+    "max_complexity": 4.0,
+    "avg_complexity": 2.0,
+    "module_size": 40.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
   "src/punt_lux/display/replica/owner_facts_cache.py": {
     "avg_complexity": 1.25,
     "avg_params": 0.75,
@@ -8476,7 +8486,7 @@
     "avg_params": 1.0,
     "max_complexity": 3.0,
     "avg_complexity": 1.77,
-    "module_size": 91.0,
+    "module_size": 90.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
