@@ -7,8 +7,20 @@
 - `make demo-stack` runs an isolated Hub and Display on a virtual X screen so
   an agent can show scenes, click, press keys and take screenshots without
   touching the operator's Lux. See `docs/demo-stack.md`.
+- The `lux:markdown` skill shows a document in a frame and answers link clicks.
+  A click on an `http`, `https` or `mailto` link opens the browser; any other
+  link (an anchor, a relative path, `file:`) reaches the agent as a
+  `link_clicked` event on the topic the block's handler publishes. Markdown
+  headings are drawn larger by rank.
 
 ### Changed
+
+- Agents now receive their own scene ids in every published event, including
+  `row_selection_changed` and `link_clicked`, instead of the Hub's internal
+  store key.
+- The Hub/Display Ready version is now `0.8`. A running Display from an older
+  release refuses scenes until it is restarted with `make restart` or
+  `lux service restart`.
 
 - The six display-reading MCP tools are one tool, `display_info(part=...)`.
   `part` is `meta` (default), `window`, `theme`, `state`, `link` or `mode`.
