@@ -35,21 +35,29 @@ class ImGuiProgressRenderer(LeafRenderer[ProgressElement]):
         """Draw the bar, then the label centred on its rect."""
         elem = self._elem
         imgui.progress_bar(elem.fraction, ImVec2(-1, 0), "")
-        self._paint_label(elem.label or f"{int(elem.fraction * 100)}%")
+        self._paint_label(elem.label or f"{round(elem.fraction * 100)}%")
 
     def _paint_label(self, text: str) -> None:
-        """Draw ``text`` centred on the bar just painted, with a thin shadow."""
+        """Draw ``text`` centred on the bar just painted, clipped to the bar.
+
+        A label wider than the bar keeps its start rather than its centre: it
+        begins one frame padding inside the left edge and the clip rect trims
+        the overflow, so a long label never spills onto neighbouring widgets.
+        """
         lo = imgui.get_item_rect_min()
         hi = imgui.get_item_rect_max()
         size = imgui.calc_text_size(text)
+        centred_x = lo.x + (hi.x - lo.x - size.x) / 2
         pos = ImVec2(
-            lo.x + (hi.x - lo.x - size.x) / 2,
+            max(lo.x + imgui.get_style().frame_padding.x, centred_x),
             lo.y + (hi.y - lo.y - size.y) / 2,
         )
         draw = imgui.get_window_draw_list()
+        draw.push_clip_rect(lo, hi, intersect_with_current_clip_rect=True)
         draw.add_text(
             ImVec2(pos.x + _SHADOW_OFFSET, pos.y + _SHADOW_OFFSET),
             _SHADOW_COLOR,
             text,
         )
         draw.add_text(pos, imgui.get_color_u32(imgui.Col_.text), text)
+        draw.pop_clip_rect()

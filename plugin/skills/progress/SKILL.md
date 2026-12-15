@@ -86,16 +86,40 @@ scene_update(
 )
 ```
 
-Then end the frame with `frame_end`, passing the `frame_id` (it defaults to the
-scene id, here `"progress"`). Do this once the user has had a chance to read the
-done line; ending it closes the window content as its close button does.
+Leave the frame open after the done line and close it only when the user asks.
+The user may want to read the result, and a window that vanishes on its own
+loses it. When the user asks, end it with `frame_end` (`frame_id` defaults to the
+scene id, here `"progress"`):
 
 ```python
 frame_end(frame_id="progress")
 ```
 
-If the task fails, do not set 1.0. Patch the `status` line with the failure and
-leave the bar where it stopped, then end the frame the same way when the user is done.
+Read the result's `outcome`: `removed` means the frame is closed. On a
+`provider_unavailable` error, retry once. Treat `not_found` as already closed.
+Report any other result to the user instead of retrying.
+
+## Failure
+
+If the task fails, do not set 1.0. Patch the label and the status line together,
+and leave the bar where it stopped:
+
+```python
+scene_update(
+    scene_id="progress",
+    patches=[
+        {"id": "bar", "set": {"label": "Failed at 3/4"}},
+        {"id": "status", "set": {"content": "Failed: could not migrate audit_log"}},
+    ],
+)
+```
+
+## If the User Closes the Window
+
+The default end action removes the scene when the user closes the frame. The next
+`scene_update` then fails as an unknown or inaccessible scene. Stop patching, do
+not show the scene again unless the user asks, and report progress in the
+conversation instead.
 
 ## Reference
 
