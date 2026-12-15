@@ -1,4 +1,4 @@
-"""Define a collapsible tree whose node clicks reach the Hub (``NodeSelected``)."""
+"""Define a collapsible tree whose node clicks and toggles reach the Hub."""
 
 from __future__ import annotations
 
@@ -7,13 +7,13 @@ from typing import TYPE_CHECKING, ClassVar, Literal, Self, final
 from punt_lux.wire.model.element_abc import Element
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
 from punt_lux.wire.model.elements.tree_codec import JsonTreeDecoder, JsonTreeEncoder
+from punt_lux.wire.model.elements.tree_handlers import TreeHandlers
 from punt_lux.wire.model.elements.tree_model import TreeModel
 from punt_lux.wire.model.elements.tree_selection_facade import (
     TreeNodesState,
     TreeSelectionModel,
     TreeValidator,
 )
-from punt_lux.wire.model.node_selection_interaction import NodeSelected
 from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
 from punt_lux.wire.model.remote_dispatch_spec import RemoteDispatchSpec
 from punt_lux.wire.model.setter_priority import SetterPriority
@@ -143,8 +143,18 @@ class TreeElement(Element):
         self._notify_observers("selected_node_ids")
 
     def _remote_dispatch_specs(self) -> tuple[RemoteDispatchSpec, ...]:
-        """Return the node-click dispatch spec the Display forwards to the Hub."""
-        return (RemoteDispatchSpec(NodeSelected, self._model.id, "node_selected"),)
+        """Return the click and toggle specs the Display forwards to the Hub."""
+        return TreeHandlers.remote_specs(self._model.id)
+
+    def has_node(self, node_id: str) -> bool:
+        """Report whether a node with ``node_id`` is in the tree."""
+        return self._model.has_node(node_id)
+
+    def nodes_wire_with_open(
+        self, node_id: str, *, is_open: bool
+    ) -> list[dict[str, object]]:
+        """Return the nodes as a patch value with branch ``node_id`` set."""
+        return self._model.nodes_wire_with_open(node_id, is_open=is_open)
 
     def validate(self) -> tuple[ValidationError, ...]:  # DES-039
         """Report invalid node and selection state without changing it."""

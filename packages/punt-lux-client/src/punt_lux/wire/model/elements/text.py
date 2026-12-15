@@ -24,6 +24,7 @@ from punt_lux.wire.model.element_abc import Element
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
 from punt_lux.wire.model.elements.patch_field import PatchField
 from punt_lux.wire.model.elements.text_codec import JsonTextDecoder, JsonTextEncoder
+from punt_lux.wire.model.elements.wire_require import WireRequire
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -126,7 +127,8 @@ class TextElement(Element):
 
     def _set_color(self, value: object) -> None:
         """Replace the color (``null`` coerces to "" matching decoder)."""
-        self._color = "" if value is None else PatchField("color").as_str(value)
+        raw = "" if value is None else PatchField("color").as_str(value)
+        self._color = WireRequire.color(raw, "text color")
 
     # -- codec delegators ---------------------------------------------------
 

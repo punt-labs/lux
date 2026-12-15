@@ -50,13 +50,15 @@ def _roundtrip(element: Element) -> Element:
 
 def test_text_json_wire_roundtrip() -> None:
     restored = _roundtrip(
-        TextElement(id="t1", content="hi", style="heading", tooltip="tip", color="#F00")
+        TextElement(
+            id="t1", content="hi", style="heading", tooltip="tip", color="#FF0000"
+        )
     )
     assert isinstance(restored, TextElement)
     assert restored.content == "hi"
     assert restored.style == "heading"
     assert restored.tooltip == "tip"
-    assert restored.color == "#F00"
+    assert restored.color == "#FF0000"
 
 
 def test_button_json_wire_roundtrip() -> None:

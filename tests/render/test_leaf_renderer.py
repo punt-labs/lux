@@ -38,6 +38,7 @@ from punt_lux.display.renderers.imgui.split_pane import ImGuiSplitPaneRenderer
 from punt_lux.display.renderers.imgui.tab_bar import ImGuiTabBarRenderer
 from punt_lux.display.renderers.imgui.tree import ImGuiTreeRenderer
 from punt_lux.display.renderers.imgui.window import ImGuiWindowRenderer
+from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.elements.text import TextElement
 from punt_lux.wire.model.elements.tree import TreeElement
 from punt_lux.wire.model.elements.tree_node import TreeNode
@@ -106,7 +107,14 @@ class _FactorySpy:
     tooltipped: list[object]
     order: list[str]
     group_open_at_tooltip: bool
-    __slots__ = ("geometry", "group_open_at_tooltip", "order", "tooltipped")
+    widget_state: WidgetState
+    __slots__ = (
+        "geometry",
+        "group_open_at_tooltip",
+        "order",
+        "tooltipped",
+        "widget_state",
+    )
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
@@ -114,6 +122,7 @@ class _FactorySpy:
         self.geometry = _CaptureSpy(self.order)
         self.tooltipped = []
         self.group_open_at_tooltip = True
+        self.widget_state = WidgetState()
         return self
 
     def apply_tooltip(self, elem: object) -> None:

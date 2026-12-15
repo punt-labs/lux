@@ -19,10 +19,12 @@ class WidgetState:
     HONOURED_SUFFIX: ClassVar[str] = ":active_honoured"
     PENDING_SUFFIX: ClassVar[str] = ":active_pending"
     HEADER_OPEN_PENDING_SUFFIX: ClassVar[str] = ":header_open_pending"
+    NODE_OPEN_PENDING_SUFFIX: ClassVar[str] = ":node_open_pending"
     _SESSION_SUFFIXES: ClassVar[tuple[str, ...]] = (
         HONOURED_SUFFIX,
         PENDING_SUFFIX,
         HEADER_OPEN_PENDING_SUFFIX,
+        NODE_OPEN_PENDING_SUFFIX,
     )
 
     # A continuous-edit widget's commit-echo quad, kept across a re-push.
@@ -52,6 +54,7 @@ class WidgetState:
     _GESTURE_SUFFIXES: ClassVar[tuple[str, ...]] = (
         PENDING_SUFFIX,
         HEADER_OPEN_PENDING_SUFFIX,
+        NODE_OPEN_PENDING_SUFFIX,
         CONTINUOUS_EDIT_BUFFER_SUFFIX,
         CONTINUOUS_EDIT_EDITING_SUFFIX,
         ROW_SELECTION_PENDING_SUFFIX,

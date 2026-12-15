@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
     from punt_lux.wire.model.elements.tree import TreeElement
     from punt_lux.wire.model.handler_decoder import HandlerDecoder
-    from punt_lux.wire.model.node_selection_interaction import NodeSelected
+    from punt_lux.wire.model.node_event import NodeEvent
     from punt_lux.wire.model.renderer import Emit, RendererFactory
 
 __all__ = ["JsonTreeDecoder", "JsonTreeEncoder"]
@@ -45,7 +45,7 @@ class JsonTreeDecoder:
         renderer_factory: RendererFactory,
         emit: Emit,
         element_cls: type[TreeElement],
-        handler_decoder: HandlerDecoder[NodeSelected],
+        handler_decoder: HandlerDecoder[NodeEvent],
     ) -> Self:
         self = super().__new__(cls)
         self._rf = renderer_factory

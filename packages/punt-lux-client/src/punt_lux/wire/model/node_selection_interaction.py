@@ -1,9 +1,11 @@
 """Typed node-click event for elements that show addressable nodes.
 
-A ``tree`` routes one click down the same remote-dispatch path as
-``ButtonClicked``: the Hub records the clicked node on the authoritative
-selection and any wire-declared ``publish`` handler hands the id to the agent.
-The event names a node by its stable id, so any element that lists nodes (a file
+A click on a node raises ``NodeSelected`` down the same remote-dispatch path as
+``ButtonClicked``: the Hub records the node on the authoritative selection, and
+any wire-declared ``publish`` handler hands it to the agent ("the user picked
+this node").
+
+It names a node by its stable id, so any element that lists nodes (a file
 browser, an outline) can raise it. Kept apart from ``selection_interaction``,
 which holds the table's row-set event.
 """

@@ -836,7 +836,7 @@ def test_anonymous_tree_scopes_paint_under_object_identity(
     renderer._paint_widget()
 
     assert mock_imgui.push_id.call_args_list[0].args[0] == f"anon-{id(tree)}"
-    mock_imgui.pop_id.assert_called_once()
+    assert mock_imgui.pop_id.call_count == mock_imgui.push_id.call_count
 
 
 def test_two_anonymous_trees_get_distinct_scopes(

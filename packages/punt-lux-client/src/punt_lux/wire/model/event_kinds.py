@@ -21,4 +21,5 @@ type EventKind = Literal[
     "dialog_closed",
     "row_selection_changed",
     "node_selected",
+    "node_toggled",
 ]

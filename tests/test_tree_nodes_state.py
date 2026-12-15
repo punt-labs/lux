@@ -76,7 +76,9 @@ class TestResolvedProps:
             nodes=(TreeNode(label="a", id="n0"),), selection=selection
         )
         assert state.resolved_props() == {
-            "nodes": [{"label": "a", "id": "n0"}],
+            "nodes": [
+                {"label": "a", "id": "n0", "open": False, "color": "", "children": []}
+            ],
             "selection_mode": "single",
             "selected_node_ids": ["n0"],
             "anchor_node_id": "",

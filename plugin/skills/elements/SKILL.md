@@ -66,16 +66,36 @@ Tree:         {"kind": "tree", "id": "tr1", "label": "Files",
                                "color": "#E5484D"}]}]}
 ```
 
-Tree node fields: `label` (required), `id` (a stable id; a node without one cannot
-be selected or reported), `children`, `open` (the branch starts expanded; applied
-once, so the user's own toggling survives a re-push; default `false`) and `color`
-(`"#RRGGBB"` text colour for that node; default is the theme's). Tree fields:
-`selection_mode` is `"none"` (default), `"single"` or `"multi"`; the Hub marks the
-clicked node selected and reports it in `selected_node_ids`. A click on a node's
-label is a node click; a click on its arrow only opens or closes it. To receive
-clicks, declare `"handlers": [{"event": "node_selected", "publish": ["<topic>"]}]`
-and call `topic_subscribe("<topic>")` then `topic_recv()`; the payload is
-`{"kind": "node_selected", "scene_id", "element_id", "node_id"}`. See `/lux:tree`.
+Tree node fields: `label` (required), `id` (a stable id, which may contain any
+characters), `children`, `open` (the branch is expanded; default `false`) and
+`color` (`"#RRGGBB"` or `"#RRGGBBAA"` label colour; default is the theme's; a
+malformed colour is rejected). The Hub owns each branch's open state: the Display
+shows what the Hub holds, a user's toggle is sent to the Hub, and a patch of
+`nodes` with `open: false` closes a branch.
+
+Tree fields: `selection_mode` is `"none"` (default), `"single"` or `"multi"`. In
+either selectable mode a click on a node's label replaces the selection with that
+node; the user cannot build a multi-node selection by clicking, because a click
+carries one node id and no modifier keys. Only the agent can set several ids, with
+`selected_node_ids`. The Hub reports the selection in `selected_node_ids`. A click
+on the arrow only opens or closes the branch.
+
+A selectable tree, or one with a declared handler, needs a unique `id` on every
+node; `validate` reports a node without one, and a duplicate, by its path.
+
+To receive events, declare handlers and subscribe to the topics:
+
+```text
+"handlers": [{"event": "node_selected", "publish": ["tr1.pick"]},
+             {"event": "node_toggled",  "publish": ["tr1.folder"]}]
+```
+
+Only a `handlers` publish entry reaches the agent; `selection_mode` alone does
+not. Call `topic_subscribe("<topic>")`, then `topic_recv()`. It returns at once,
+with `event:<topic>:<json>` or `none`, so call it again after the user acts. The
+payloads are `{"kind": "node_selected", "scene_id", "element_id", "node_id"}` and
+`{"kind": "node_toggled", "scene_id", "element_id", "node_id", "open"}`. See
+`/lux:tree`.
 
 ### Data elements
 

@@ -107,6 +107,10 @@ class CompensationTable:
             WidgetState.ROW_SELECTION_PENDING_SUFFIX,
             WidgetState.ROW_SELECTION_HONOURED_SUFFIX,
         ),
+        "node_toggled": SlotCompensation(
+            "a tree's pending branch toggles",
+            WidgetState.NODE_OPEN_PENDING_SUFFIX,
+        ),
         "header_toggled": SlotCompensation(
             "a header's pending toggle",
             WidgetState.HEADER_OPEN_PENDING_SUFFIX,

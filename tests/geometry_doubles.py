@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import Self
 
 from punt_lux.display.geometry_capture import GeometryCapture
+from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.geometry import Rect
 
 __all__ = ["EXPECTED_RECT", "FakeGeomImgui", "GeomFactory"]
@@ -30,12 +31,19 @@ class GeomFactory:
     """A minimal factory exposing a real ``GeometryCapture`` and a no-op tooltip."""
 
     _geometry: GeometryCapture
-    __slots__ = ("_geometry",)
+    _widget_state: WidgetState
+    __slots__ = ("_geometry", "_widget_state")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._geometry = GeometryCapture()
+        self._widget_state = WidgetState()
         return self
+
+    @property
+    def widget_state(self) -> WidgetState:
+        """Return the per-scene widget state an interactive adapter reads."""
+        return self._widget_state
 
     @property
     def geometry(self) -> GeometryCapture:
