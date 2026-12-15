@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+
 from punt_lux.wire.model.elements.tree_node import TreeNode
 from punt_lux.wire.model.elements.tree_nodes import TreeNodes
 
@@ -39,3 +41,10 @@ class TestTreeNodes:
         wire = _nodes().wire_with_open("leaf", is_open=True)
         assert wire[0]["children"] == [{"label": "leaf", "id": "leaf", "open": True}]
         assert "open" not in wire[0]
+
+
+class TestCopying:
+    def test_a_deep_copy_keeps_the_nodes(self) -> None:
+        nodes = _nodes()
+        copied = copy.deepcopy(nodes)
+        assert copied.roots == nodes.roots

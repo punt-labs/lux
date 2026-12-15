@@ -16,7 +16,6 @@ from typing import TYPE_CHECKING, Self
 
 from punt_lux.wire.model.elements._util import strip_none
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
-from punt_lux.wire.model.elements.wire_require import WireRequire
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -72,7 +71,7 @@ class JsonTextDecoder:
             content=ctx.require_str(raw, "content"),
             style=ctx.optional_nullable_str(raw, "style"),
             tooltip=ctx.optional_nullable_str(raw, "tooltip"),
-            color=WireRequire.color(color_raw or "", "text color"),
+            color=color_raw if color_raw is not None else "",
         )
 
 

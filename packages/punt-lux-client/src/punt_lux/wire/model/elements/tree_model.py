@@ -6,7 +6,6 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.wire.model.elements.patch_field import PatchField
-from punt_lux.wire.model.elements.tree_nodes import TreeNodes
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.elements.tree_selection_facade import (
@@ -45,16 +44,6 @@ class TreeModel:
     def with_content(self, content: TreeNodesState) -> Self:
         """Return the model holding ``content`` in place of its own."""
         return replace(self, content=content)
-
-    def has_node(self, node_id: str) -> bool:
-        """Report whether a node with ``node_id`` is in the tree."""
-        return TreeNodes(self.content.nodes).has(node_id)
-
-    def nodes_wire_with_open(
-        self, node_id: str, *, is_open: bool
-    ) -> list[dict[str, object]]:
-        """Return the nodes as a wire list with branch ``node_id`` set."""
-        return TreeNodes(self.content.nodes).wire_with_open(node_id, is_open=is_open)
 
     def anchored(self, value: object) -> Self:
         """Return the model with the selection anchor a patch carries."""

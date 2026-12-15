@@ -672,12 +672,14 @@ class TestNodesReconcileSelection:
 class TestValidate:
     """Selection self-validation (DES-039), mirroring TableValidator."""
 
-    def test_display_only_tree_with_duplicate_ids_is_valid(self) -> None:
-        # A ``none``-mode tree has no selection machinery to protect.
+    def test_display_only_tree_with_duplicate_ids_is_rejected(self) -> None:
+        # The Hub records each branch's open state by id, even with no selection.
         tree = TreeElement(
             id="tr", nodes=(TreeNode(label="a", id="x"), TreeNode(label="b", id="x"))
         )
-        assert tree.validate() == ()
+        assert [e.message for e in tree.validate()] == [
+            "nodes[1] has a duplicate node id 'x'"
+        ]
 
     def test_selectable_duplicate_id_is_rejected(self) -> None:
         tree = TreeElement(

@@ -249,17 +249,17 @@ class TestColourValidation:
         (node,) = TreeNode.decode_all([{"label": "a", "color": color}], "nodes")
         assert node.color == color
 
-    def test_a_malformed_text_colour_is_rejected_at_decode(self) -> None:
-        with pytest.raises(ValueError, match="color"):
-            TextElement.from_dict(
-                {"kind": "text", "id": "t", "content": "x", "color": "red"}
-            )
+    @pytest.mark.parametrize("color", ["red", "FF0000", "##FF0000", "#F00"])
+    def test_a_text_colour_is_not_validated_at_decode(self, color: str) -> None:
+        text = TextElement.from_dict(
+            {"kind": "text", "id": "t", "content": "x", "color": color}
+        )
+        assert text.color == color
 
-    def test_a_malformed_text_colour_is_rejected_by_a_patch(self) -> None:
+    def test_a_text_colour_is_not_validated_by_a_patch(self) -> None:
         text = TextElement(id="t", content="x")
-        with pytest.raises(ValueError, match="color"):
-            text.apply_patch({"color": "red"})
-        assert text.color == ""
+        text.apply_patch({"color": "FF0000"})
+        assert text.color == "FF0000"
 
     def test_a_null_text_colour_still_means_the_default(self) -> None:
         text = TextElement(id="t", content="x", color="#FF0000")
@@ -297,8 +297,24 @@ class TestIdsMatterWhenSelectableOrPublishing:
         tree = _tree(handlers=[{"event": "node_selected", "publish": ["t.pick"]}])
         assert any("duplicate node id 'x'" in e.message for e in tree.validate())
 
+    def test_a_display_only_tree_refuses_a_duplicate_id(self) -> None:
+        assert any("duplicate node id 'x'" in e.message for e in _tree().validate())
+
     def test_a_display_only_tree_needs_no_ids(self) -> None:
-        assert _tree().validate() == ()
+        tree = TreeElement.from_dict(
+            {"kind": "tree", "id": "t", "nodes": [{"label": "a"}, {"label": "b"}]}
+        )
+        assert tree.validate() == ()
+
+    def test_a_display_only_tree_may_mix_identified_and_anonymous_nodes(self) -> None:
+        tree = TreeElement.from_dict(
+            {
+                "kind": "tree",
+                "id": "t",
+                "nodes": [{"label": "a", "id": "a"}, {"label": "b"}],
+            }
+        )
+        assert tree.validate() == ()
 
     def test_a_valid_selectable_tree_validates_clean(self) -> None:
         tree = TreeElement.from_dict(

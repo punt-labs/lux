@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from punt_lux.wire.model.elements.tree_node import TreeNode
+    from punt_lux.wire.model.elements.tree_nodes import TreeNodes
     from punt_lux.wire.model.elements.tree_selection_facade import SelectionMode
     from punt_lux.wire.model.renderer import Emit, RendererFactory
     from punt_lux.wire.model.validation import ValidationError
@@ -90,6 +91,11 @@ class TreeElement(Element):
     @property
     def nodes(self) -> tuple[TreeNode, ...]:
         """Return the root nodes in display order."""
+        return self._model.content.nodes.roots
+
+    @property
+    def tree_nodes(self) -> TreeNodes:
+        """Return the node collection that answers id and open-flag questions."""
         return self._model.content.nodes
 
     @property
@@ -145,16 +151,6 @@ class TreeElement(Element):
     def _remote_dispatch_specs(self) -> tuple[RemoteDispatchSpec, ...]:
         """Return the click and toggle specs the Display forwards to the Hub."""
         return TreeHandlers.remote_specs(self._model.id)
-
-    def has_node(self, node_id: str) -> bool:
-        """Report whether a node with ``node_id`` is in the tree."""
-        return self._model.has_node(node_id)
-
-    def nodes_wire_with_open(
-        self, node_id: str, *, is_open: bool
-    ) -> list[dict[str, object]]:
-        """Return the nodes as a patch value with branch ``node_id`` set."""
-        return self._model.nodes_wire_with_open(node_id, is_open=is_open)
 
     def validate(self) -> tuple[ValidationError, ...]:  # DES-039
         """Report invalid node and selection state without changing it."""

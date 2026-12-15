@@ -19,10 +19,15 @@ class TreeNodes:
     _roots: tuple[TreeNode, ...]
     __slots__ = ("_roots",)
 
-    def __new__(cls, roots: tuple[TreeNode, ...]) -> Self:
+    def __new__(cls, roots: tuple[TreeNode, ...] = ()) -> Self:
         self = super().__new__(cls)
         self._roots = roots
         return self
+
+    @property
+    def roots(self) -> tuple[TreeNode, ...]:
+        """Return the top-level nodes, each a recursive ``TreeNode`` value."""
+        return self._roots
 
     def has(self, node_id: str) -> bool:
         """Report whether a node with ``node_id`` is in the tree."""

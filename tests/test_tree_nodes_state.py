@@ -12,7 +12,7 @@ from punt_lux.wire.model.elements.tree_selection_model import TreeSelectionModel
 class TestConstruction:
     def test_defaults_to_empty_nodes_and_display_only_selection(self) -> None:
         state = TreeNodesState()
-        assert state.nodes == ()
+        assert state.nodes.roots == ()
         assert state.selection.mode == "none"
 
     def test_computes_live_ids_from_the_given_nodes(self) -> None:
@@ -28,7 +28,7 @@ class TestReplacedNodes:
     def test_decodes_and_installs_the_new_nodes(self) -> None:
         state = TreeNodesState()
         replaced = state.replaced_nodes([{"label": "a", "id": "n0"}])
-        assert replaced.nodes == (TreeNode(label="a", id="n0"),)
+        assert replaced.nodes.roots == (TreeNode(label="a", id="n0"),)
 
     def test_reconciles_the_selection_against_the_new_live_ids(self) -> None:
         selection = TreeSelectionModel(mode="multi", selected=frozenset({"n0"}))
@@ -83,3 +83,10 @@ class TestResolvedProps:
             "selected_node_ids": ["n0"],
             "anchor_node_id": "",
         }
+
+
+class TestNodesCollection:
+    def test_the_state_holds_a_collection_that_knows_its_ids(self) -> None:
+        state = TreeNodesState(nodes=(TreeNode(label="a", id="n0"),))
+        assert state.nodes.has("n0")
+        assert not state.nodes.has("gone")

@@ -6,16 +6,16 @@ missing ``label``) is already rejected at the wire boundary by
 node *shape*. What remains — and what this class reports — is selection
 *content*, exactly the class of error ``TableValidator`` reports for a
 selectable grid: a selected id naming no live node, a single-mode selection
-holding more than one id, an anchor that is not itself selected, and a
-duplicate non-empty id among the live nodes (which would make a selected id
-ambiguous). A display-only (``none``-mode) tree has none of these
-constraints — selection machinery does not exist for it.
+holding more than one id, and an anchor that is not itself selected. A
+display-only (``none``-mode) tree has none of these constraints — selection
+machinery does not exist for it.
 
-Ids matter whenever something is addressed by them: a selectable tree, or one
-with a declared ``node_selected`` / ``node_toggled`` handler. There every node
-needs an id (a node without one cannot be clicked, selected or reported, and
-fails silently otherwise) and no two nodes may share one. Each is reported by the
-node's path, in the form a decode error uses.
+No two nodes may share an id, in any tree: the Hub records each branch's open
+state by id, so two nodes with one id would open together. In a tree addressed by
+id (a selectable one, or one with a declared ``node_selected`` / ``node_toggled``
+handler) every node also needs an id, since a node without one cannot be clicked,
+selected or reported, and fails silently otherwise. Each is reported by the node's
+path, in the form a decode error uses.
 """
 
 from __future__ import annotations
@@ -23,7 +23,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.wire.model.elements.tree_handlers import TreeHandlers
-from punt_lux.wire.model.elements.tree_nodes import TreeNodes
 from punt_lux.wire.model.validation import ValidationError
 
 if TYPE_CHECKING:
@@ -47,16 +46,17 @@ class TreeValidator:
         return self
 
     def errors(self) -> tuple[ValidationError, ...]:
-        """Return the id errors when ids matter, then the selection errors."""
-        ids = self._id_errors() if TreeHandlers.address_nodes_by_id(self._elem) else ()
-        return (*ids, *self._selection_errors())
+        """Return the id errors, then the selection errors."""
+        needs_ids = TreeHandlers.address_nodes_by_id(self._elem)
+        return (*self._id_errors(needs_ids=needs_ids), *self._selection_errors())
 
-    def _id_errors(self) -> Iterator[ValidationError]:
-        """Report each node without an id and each repeated id, by path."""
+    def _id_errors(self, *, needs_ids: bool) -> Iterator[ValidationError]:
+        """Report each repeated id, and each node without one when ``needs_ids``."""
         seen: set[str] = set()
-        for path, node in TreeNodes(self._elem.nodes).walk():
+        for path, node in self._elem.tree_nodes.walk():
             if not node.id:
-                yield self._error(f"{path} has no id, so it cannot be selected")
+                if needs_ids:
+                    yield self._error(f"{path} has no id, so it cannot be selected")
             elif node.id in seen:
                 yield self._error(f"{path} has a duplicate node id {node.id!r}")
             seen.add(node.id)
@@ -66,7 +66,7 @@ class TreeValidator:
         if self._elem.selection_mode == "none":
             return
         selected = self._elem.selected_node_ids
-        live = TreeNodes(self._elem.nodes).ids()
+        live = self._elem.tree_nodes.ids()
         for node_id in sorted(selected - live):
             yield self._error(f"selected id {node_id!r} names no node")
         if self._elem.selection_mode == "single" and len(selected) > 1:

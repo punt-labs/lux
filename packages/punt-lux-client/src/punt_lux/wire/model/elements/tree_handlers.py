@@ -45,7 +45,7 @@ class _LiveNodeOnly:
     _inner: Handler[NodeEvent]
 
     def __call__(self, event: NodeEvent) -> None:
-        if not self._elem.has_node(event.node_id):
+        if not self._elem.tree_nodes.has(event.node_id):
             logger.info(
                 "ignored %s on tree %s: node %r is no longer there",
                 event.kind,
@@ -79,7 +79,7 @@ class _UpdateNodeOpenHandler:
     def __call__(self, event: NodeToggled) -> None:
         self._elem.apply_patch(
             {
-                "nodes": self._elem.nodes_wire_with_open(
+                "nodes": self._elem.tree_nodes.wire_with_open(
                     event.node_id, is_open=event.open
                 )
             }
