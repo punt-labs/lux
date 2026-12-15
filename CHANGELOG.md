@@ -8,8 +8,8 @@
   an agent can show scenes, click, press keys and take screenshots without
   touching the operator's Lux. See `docs/demo-stack.md`.
 - The `lux:markdown` skill shows a document in a frame and answers link clicks.
-  A click on an `http`, `https` or `mailto` link opens the browser; any other
-  link (an anchor, a relative path, `file:`) reaches the agent as a
+  A click on an `http` or `https` link opens the browser; any other
+  link (`mailto:`, an anchor, a relative path, `file:`) reaches the agent as a
   `link_clicked` event on the topic the block's handler publishes. Markdown
   headings are drawn larger by rank.
 

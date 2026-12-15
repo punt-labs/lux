@@ -90,7 +90,7 @@ Spinner:      {"kind": "spinner", "id": "sp1", "label": "Loading..."}
 
 ```text
 Markdown:     {"kind": "markdown", "id": "md1", "content": "# Title\n**bold**"}
-              links to http(s)/mailto open in the browser; other links reach you as
+              links to http(s) open in the browser; other links reach you as
               link_clicked events when a publish handler is declared (see /lux:markdown)
 ```
 

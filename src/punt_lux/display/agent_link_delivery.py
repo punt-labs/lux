@@ -10,6 +10,7 @@ from punt_lux.wire.model.link_interaction import LinkClicked
 
 if TYPE_CHECKING:
     from punt_lux.display.display_log import ErrorRecorder
+    from punt_lux.display.link_target import LinkTarget
     from punt_lux.wire.model.elements.markdown import MarkdownElement
 
 __all__ = ["AgentLinkDelivery"]
@@ -28,15 +29,26 @@ class AgentLinkDelivery:
         self._record_error = record_error
         return self
 
-    def deliver(self, elem: MarkdownElement, href: str) -> None:
-        """Send ``href`` to ``elem``'s handlers, or record that none exist."""
+    def deliver(self, elem: MarkdownElement, target: LinkTarget) -> None:
+        """Send the target's href to ``elem``'s handlers, or record that none exist.
+
+        An href over 2048 bytes is not delivered; the report names the element,
+        never the href.
+        """
+        if not target.is_deliverable():
+            self._record_error(
+                "warning",
+                f"link on markdown '{elem.id}' is too long to deliver",
+                f"markdown:{elem.id}",
+            )
+            return
         if elem.handler_count(LinkClicked):
             elem.fire(
                 LinkClicked(
                     scene_id=SceneId("__display__"),
                     element_id=ElementId(elem.id),
                     owner_id=ClientId("__display__"),
-                    href=href,
+                    href=target.href,
                 )
             )
             return

@@ -66,7 +66,7 @@ class BrowserOpener:
         """Run the browser call, recording a refusal or a launch error."""
         try:
             opened = self._browser(url)
-        except (webbrowser.Error, OSError) as exc:
+        except (webbrowser.Error, OSError, ValueError) as exc:
             logger.warning("browser launch failed: %s", type(exc).__name__)
             self._record_error("error", f"{_REFUSED} ({type(exc).__name__})", context)
             return

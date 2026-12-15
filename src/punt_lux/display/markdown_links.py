@@ -1,9 +1,10 @@
 """Where a clicked markdown link goes: the desktop browser, or the agent.
 
 imgui_md reports a click with the URL alone, from inside its paint call, so this
-class remembers which markdown block is being painted. A web or mail link opens
-in the browser; every other target (a relative path, an anchor, ``file:``) is
-the agent's to answer and travels to the Hub as a ``LinkClicked`` interaction.
+class remembers which markdown block is being painted. A web link opens
+in the browser; every other target (``mailto:``, a relative path, an anchor,
+``file:``) is the agent's to answer and travels to the Hub as a
+``LinkClicked`` interaction.
 Nothing here may raise: the call arrives from imgui_md's C++ callback.
 """
 
@@ -11,11 +12,11 @@ from __future__ import annotations
 
 import logging
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Final, Self
-from urllib.parse import urlsplit
+from typing import TYPE_CHECKING, Self
 
 from punt_lux.display.agent_link_delivery import AgentLinkDelivery
 from punt_lux.display.browser_opener import BrowserOpener
+from punt_lux.display.link_target import LinkTarget
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -28,9 +29,6 @@ if TYPE_CHECKING:
 __all__ = ["MarkdownLinks"]
 
 logger = logging.getLogger(__name__)
-
-# Schemes the Display hands to the desktop; anything else is the agent's.
-_BROWSER_SCHEMES: Final = frozenset({"http", "https", "mailto"})
 
 
 class MarkdownLinks:
@@ -89,28 +87,15 @@ class MarkdownLinks:
         if elem is None:
             logger.warning("link clicked outside any markdown block")
             return
-        url = self._web_url(href)
-        if url is not None:
-            logger.info("markdown %s: opening a web link", elem.id)
-            self._browser.open(url, f"markdown:{elem.id}")
+        target = LinkTarget(href)
+        try:
+            url = target.browser_url()
+        except ValueError:
+            self._agent.deliver(elem, target)
             return
-        self._agent.deliver(elem, href)
+        logger.info("markdown %s: opening a web link", elem.id)
+        self._browser.open(url, f"markdown:{elem.id}")
 
     def install(self, options: imgui_md.MarkdownOptions) -> None:
         """Point imgui_md's link callback at :meth:`open_link`."""
         options.callbacks.on_open_link = self.open_link
-
-    @staticmethod
-    def _web_url(href: str) -> str | None:
-        """Return the normalized URL when ``href`` is for the browser, else ``None``.
-
-        ``None`` is the documented answer for "not a browser link", which includes
-        a string ``urlsplit`` cannot parse (an unclosed IPv6 host).
-        """
-        try:
-            parts = urlsplit(href)
-        except ValueError:
-            return None
-        if parts.scheme.lower() not in _BROWSER_SCHEMES:
-            return None
-        return parts.geturl()
