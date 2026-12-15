@@ -1,17 +1,18 @@
-"""Build the Clients menu from the live Hub sessions.
+"""Build the callback menus from the live Hub sessions.
 
-The menu nests one way and one way only: ``Clients ▸ <submenu> ▸ <command>``.
-One ``Clients`` menu holds one submenu per group of live clients that
-registered a callback: usually one session, but two applets in one Claude
-Code session share a submenu (DES-067) so a user reads the session as one
-entity. Otherwise the rule is uniform — voxd, an on-demand tool, an MCP
-session are all clients and all read the same way — with the DES-064
-collision-numbering telling two different submenus of the same name apart.
+The menu nests one way: ``<top menu> ▸ <submenu> ▸ <command>``. A client that
+declares a repository is listed under ``Projects``, one submenu per checkout; every
+session in one checkout on one host shares a submenu (DES-103). A client with no
+repository is a machine-wide service, listed under ``Services`` in a submenu named
+for itself (voxd). The terminal daemon is listed under ``Terminals`` with its one
+command directly under the menu (DES-117). DES-064's collision-numbering tells two
+different checkouts of one directory name apart (``lux``, ``lux (2)``), and entries
+that read the same within one submenu are numbered too (``Beads``, ``Beads (2)``).
 
 The menu is the live roster made visible. A submenu exists exactly while at
 least one of its members holds a lease — presence of those who registered,
 not of every connection; a cli invocation's short lease passes without
-touching the bar.
+touching the bar. A top-level menu with no submenu is not sent.
 
 The hierarchy is what tells clients apart, so the labels stop trying to. A
 submenu is named for the repository its clients work in
@@ -27,33 +28,43 @@ applet that registered it — even when its sibling registered the entry next to
 
 from __future__ import annotations
 
+from threading import Lock
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.client_submenu import ClientSubmenu
+from punt_lux.hub.item_labels import ItemLabels
+from punt_lux.hub.project_labels import ProjectLabels
 from punt_lux.wire.model.menu_models import Menu
+from punt_lux.wire.model.top_menu import TopMenu, TopMenuListing
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
-
     from punt_lux.hub.hub_clients import HubClientRegistry
-    from punt_lux.hub.named_sessions import NamedSessions
-    from punt_lux.wire.model.menu_models import MenuEntry
+    from punt_lux.hub.named_sessions import NamedGroup, NamedSessions
+    from punt_lux.hub.project_key import ProjectKey
 
 __all__ = ["CallbackMenu", "CallbackMenuReplica"]
-
-# The one menu every client's commands live under.
-_CLIENTS_LABEL = "Clients"
 
 
 @final
 class CallbackMenu:
-    """Compose ``Clients ▸ <client> ▸ <command>`` from the live sessions."""
+    """Compose ``<top menu> ▸ <client> ▸ <command>`` from the live sessions.
 
-    __slots__ = ()
+    It remembers the titles and command labels it has handed out, so a label
+    holds from one read to the next while its owner is listed.
+    """
 
-    @classmethod
-    def from_named(cls, clients: NamedSessions) -> list[Menu]:
-        """Return the ``Clients`` menu the named live clients' commands contribute.
+    _titles: ProjectLabels
+    _items: dict[ProjectKey, ItemLabels]
+    __slots__ = ("_items", "_titles")
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self._titles = ProjectLabels()
+        self._items = {}
+        return self
+
+    def read(self, clients: NamedSessions) -> list[Menu]:
+        """Return the top-level menus the named live clients' commands contribute.
 
         Naming and membership answer different questions, and the read this is
         given has already answered the first. Every live *identified* client is
@@ -62,27 +73,30 @@ class CallbackMenu:
         together (DES-067).
 
         With no client holding a command there is no menu at all, because the
-        menu is composed from clients rather than kept as an empty fixture.
-        Submenus are ordered by label so the bar is stable across reads.
+        menu is composed from clients rather than kept as an empty fixture; a
+        top-level menu none of them is listed under is left out. The menus come
+        in bar order and each one's submenus in label order, so the bar is
+        stable across reads.
         """
-        return cls._clients_menu(
-            ClientSubmenu(group.name, group.members)
-            for group in clients.commanding_groups()
+        groups = list(clients.commanding_groups())
+        titles = self._titles.of(groups)
+        self._items = self._kept_items(groups)
+        return TopMenu.menus_over(
+            TopMenuListing(
+                group.top_menu,
+                ClientSubmenu(title, group, self._items[group.key]).menu(),
+            )
+            for group, title in zip(groups, titles, strict=True)
         )
 
-    @staticmethod
-    def _clients_menu(submenus: Iterable[ClientSubmenu]) -> list[Menu]:
-        """Return the one ``Clients`` menu over *submenus*, or nothing when empty."""
-        ordered = sorted(submenus, key=lambda submenu: submenu.label)
-        if not ordered:
-            return []
-        clients: list[MenuEntry] = [submenu.menu() for submenu in ordered]
-        return [Menu(label=_CLIENTS_LABEL, items=clients)]
+    def _kept_items(self, groups: list[NamedGroup]) -> dict[ProjectKey, ItemLabels]:
+        """Return each listed project's item labels, new for one not seen before."""
+        return {g.key: self._items.get(g.key) or ItemLabels() for g in groups}
 
 
 @final
 class CallbackMenuReplica:
-    """The replicator's read of the live Clients menu, as wire.
+    """The replicator's read of the live callback menus, as wire.
 
     Reads the live sessions fresh on each send and composes them through
     :class:`CallbackMenu`, so the display always receives the clients in lease at
@@ -92,18 +106,29 @@ class CallbackMenuReplica:
     """
 
     _clients: HubClientRegistry
-    __slots__ = ("_clients",)
+    _menu: CallbackMenu
+    _lock: Lock
+    __slots__ = ("_clients", "_lock", "_menu")
 
     def __new__(cls, clients: HubClientRegistry) -> Self:
         self = super().__new__(cls)
         self._clients = clients
+        self._menu = CallbackMenu()
+        self._lock = Lock()
         return self
 
     def callback_menus(self) -> list[Menu]:
-        """Return the ``Clients`` menu built from one read of the named clients."""
-        return CallbackMenu.from_named(self._clients.named_sessions())
+        """Return the callback menus built from one read of the named clients.
+
+        The snapshot is taken under this lock, so a reader that snapshotted
+        earlier is numbered earlier. The registry's lock is the only one taken
+        inside it, and the registry never calls back into this class.
+        """
+        with self._lock:
+            return self._menu.read(self._clients.named_sessions())
 
     def callback_menu_wire(self) -> list[dict[str, object]]:
-        """Return the ``Clients`` menu as wire payloads."""
-        menus = CallbackMenu.from_named(self._clients.named_sessions())
+        """Return the callback menus as wire payloads, read as above."""
+        with self._lock:
+            menus = self._menu.read(self._clients.named_sessions())
         return [menu.to_wire() for menu in menus]

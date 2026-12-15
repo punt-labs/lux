@@ -24,7 +24,7 @@ path; it can use an isolated HOME/Hub/socket without supervisor registration.
 
 The owner declares one app identity, `luxd-pty`, for its REST and persistent Hub
 listen legs. After every handshake it registers callback `terminal`, label
-`New terminal`, which appears in the Clients menu. Lease renewal/reconnect uses the existing public LuxClient listener
+`New terminal`, which appears in the Projects menu. Lease renewal/reconnect uses the existing public LuxClient listener
 mechanism. No polling clicks, agent turn, hardcoded Display menu or Hub topology
 change is introduced. Registration does not start a shell.
 

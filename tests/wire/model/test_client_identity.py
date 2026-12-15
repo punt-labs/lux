@@ -69,6 +69,11 @@ def test_a_repository_that_names_no_directory_falls_back_to_the_name(repo: str) 
     assert ClientIdentity(kind="cli", name="lux-cli", repo=repo).menu_label == "lux-cli"
 
 
+@pytest.mark.parametrize("repo", ["/", "//", "/.", "/./"])
+def test_a_root_repository_is_the_checkout_slash(repo: str) -> None:
+    assert ClientIdentity(kind="cli", name="lux-cli", repo=repo).checkout == "/"
+
+
 @pytest.mark.parametrize(
     "repo", [None, "/w/lux", "/w/lux/", "/", "//", "/.", "/./", "/ ", "/w/ lux "]
 )
@@ -248,3 +253,15 @@ def test_a_host_header_with_an_edge_control_character_is_no_identity(
 def test_a_ten_thousand_character_host_header_is_no_identity() -> None:
     headers = {"X-Lux-Client-Name": "tool", "X-Lux-Client-Host": "h" * 10_000}
     assert ClientHeaders.identity_from(HeaderedPeer(headers)) is None
+
+
+def test_a_directory_named_by_a_space_is_not_the_root() -> None:
+    identity = ClientIdentity(kind="cli", name="lux-cli", repo="/work/ ")
+
+    assert identity.checkout == "/work/ "
+
+
+def test_a_root_checkout_is_named_by_its_path() -> None:
+    identity = ClientIdentity(kind="mcp-session", name="claude", repo="/")
+
+    assert identity.project_name == "/"

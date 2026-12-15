@@ -5,9 +5,10 @@ display actually received, so the two tiers can be compared rather than one
 trusted for the other: a session that reached the Hub and not the display shows
 up as a leaf the Hub has and the display does not.
 
-A leaf carries the menus it sits under, outermost first — ``["Clients", "lux"]``
-for a session's entry, ``["File"]`` for an agent bar's — because with the menu
-nested, the label alone no longer says which menu a line belongs to.
+A leaf carries the menus it sits under, outermost first — ``["Projects", "lux"]``
+for a repository's entry, ``["Services", "voxd"]`` for a daemon's, ``["File"]``
+for an agent bar's — because with the menu nested, the label alone no longer
+says which menu a line belongs to.
 
 The inventory reads checked menus (:mod:`punt_lux.display.menus.wire`), never
 payloads: what the display holds was narrowed when it arrived, so this query
