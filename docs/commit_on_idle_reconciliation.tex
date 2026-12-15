@@ -1033,16 +1033,21 @@ Once the Hub has applied every commit and stands on the value the window expects
 the echo-latency window closes within \texttt{DRAIN} frames, so the field honours
 the Hub again and an agent push that arrives after the window is always shown.
 The property is that every frame of a quiescent open window counts toward the
-drain: \texttt{Idle} or \texttt{Drain} is enabled, whatever the queue holds.
+drain, whatever the queue holds: \texttt{Idle} advances the count or
+\texttt{Drain} empties the queue.
 \texttt{AgentPush} is enabled on a non-empty queue once \texttt{hq} is empty, so
 the model reaches the state a push to the expected value leaves, with the Hub off
-the newest commit.  It is a CTL formula, because it asserts the enabledness of
-an operation:
+the newest commit.  It is a CTL formula, because it asserts what an operation
+does from a state:
 \[
   \mathrm{AG}\,\bigl( (q \neq \langle\rangle \land hq = \langle\rangle \land
   hub = exp \land editing = zfalse)
-  \implies (\mathrm{enabled}(Idle) \lor \mathrm{enabled}(Drain)) \bigr).
+  \implies (\mathrm{EX}[Idle]\{\,idle > 0\,\} \lor
+  \mathrm{EX}[Drain]\{\,q = \langle\rangle\,\}) \bigr).
 \]
+The formula is on the effect, not on enabledness: the antecedent is the guard of
+\texttt{Idle} and \texttt{Drain}, so a formula on enabledness would be true
+whatever they did.
 A window whose Hub value is the expected one but not the newest commit --- a
 commit the Hub dropped, or an agent push back to the expected value --- is
 therefore drained too: the stuck state
@@ -1136,7 +1141,7 @@ mode, so each run covers both modes:
   # Invariant 9 -- the window drains (must report: CTL Formula TRUE)
   probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
     -ctlformula "AG(({q/=[] & hq=[] & hub=exp & editing=zfalse}) \
-=> (e(Idle) or e(Drain)))" -p DEFAULT_SETSIZE 2
+=> (EX[Idle]{idle>0} or EX[Drain]{q=[]}))" -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
 Invariant 5 is the deadlock check over the full reachable state space:
@@ -1363,13 +1368,24 @@ be true.  The closed-window formula, which asserts the effect
 (\texttt{EX[IdleHonour]\{disp = hub\}}), is false.  In the code this is the
 field that keeps showing a stale value after its window has closed.
 
+\paragraph{Defect (xii) --- an idle frame does not count.}
+Edit: \texttt{Idle} loses its increment (\texttt{idle' = idle}), so a quiescent
+window never reaches \texttt{DRAIN} and \texttt{Drain} never fires.  \texttt{Idle}
+and \texttt{Drain} stay enabled in every state their guard names, so a formula on
+enabledness is still true.  The drain formula, which asserts that the count
+advances or the queue empties, is false: ProB returns a counterexample in which a
+quiescent window takes \texttt{Idle} and the count does not move.  In the code
+this is a frame that reads the Hub unmoved on the expected value and leaves the
+counter alone, so the window stays open for ever.
+
 \paragraph{Summary.}
 Each defect's weakening makes its invariant's negation reachable; with the
 corrected design intact, the seven reachability goals (\texttt{lost=ztrue},
 \texttt{editing=ztrue \& edited=zfalse}, \texttt{clobbered=ztrue},
 \texttt{live=zfalse \& fires>1}, \texttt{dropped=ztrue}, and
 \texttt{early=ztrue}, and the suffix predicate of invariant~8) all return
-\emph{not found}, the drain formula and the closed-window honour formula are true,
+\emph{not found}, the drain formula and the closed-window honour formula (each on the effect of
+its operation) are true,
 and the deadlock check reports none.  The difference is the evidence that the model detects the defects the
 code must prevent --- and, for defect~(ii), that deferring after the first edit
 is \emph{not} the fix on its own: the load-bearing change is honouring the
