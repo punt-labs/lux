@@ -1,10 +1,11 @@
 """ClientDetailsOperations — show one client's connection state as a scene.
 
-The Hub's own menu command. A client with no command is listed under Projects by
-its own name; the Hub answers that entry itself rather than routing it to the
-client, because what it reports is the Hub's own record of that connection —
-the same record ``list_clients`` returns, narrowed to one client and rendered
-by :class:`~punt_lux.operations.details_scene.DetailsScene`.
+The Hub's own menu command. A client with no command is listed under its
+top-level menu by its own name; the Hub answers that entry itself rather than
+routing it to the client, because what it reports is the Hub's own record of
+that connection — the same record ``list_clients`` returns, narrowed to one
+client and rendered by
+:class:`~punt_lux.operations.details_scene.DetailsScene`.
 
 The scene is owned by the client it describes, so it appears among that client's
 scenes and goes when that client's scenes are cleared. That ownership is
