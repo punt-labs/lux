@@ -87,8 +87,8 @@ async def recv(timeout_seconds: float = 0.0) -> str:
     or "none". timeout_seconds, 0 to 60 (default 0 polls; outside is an error), waits
     that long and returns the moment an event arrives. Events come from topics you
     subscribed to, and menu clicks as {"menu": ..., "item": "<id>"} on lux.menu,
-    which need no subscribe. Errors if the session ended: subscribe and call menu_set
-    again. Element clicks and drags are not delivered.
+    which need no subscribe. Errors if the session ended or never subscribed or
+    called menu_set: do both again. Element clicks and drags are not delivered.
     """
     try:
         wait = RecvWait(timeout_seconds)

@@ -99,8 +99,8 @@ class PubSubOperations:
             return OpError(
                 code="not_found",
                 reason=(
-                    "the session ended; its subscriptions and menus are gone; "
-                    "subscribe and call menu_set again"
+                    "the session ended, or never subscribed or called menu_set; "
+                    "subscribe again and call menu_set again"
                 ),
             )
         return Received(event=self._event(message))

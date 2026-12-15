@@ -82,10 +82,11 @@ with each result:
 - **An error that the session ended.** The Hub dropped your session, between
   calls or while you waited, and with it your subscription. Call `scene_ls`.
   If your form is still listed, subscribing again is enough: its Submit reaches
-  the new subscription, so wait again. If it is gone, read any answers you still
-  need with `scene_inspect` first (it errors if the Hub no longer holds the
-  form), then subscribe again and show the form again, because showing a form
-  again resets every field.
+  the new subscription, so wait again. If you mean to clear the form or show it
+  again, read its fields with `scene_inspect` first, because showing a form again
+  resets every field. If the form is not listed, its answers are lost
+  (`scene_inspect` reads the same scenes as `scene_ls`, so it cannot read them
+  either): subscribe again and show the form again.
 
 Closing the form removes it from the Hub and publishes no topic, so `scene_ls` is
 the only way to notice it. Without `timeout_seconds` the call never waits and
