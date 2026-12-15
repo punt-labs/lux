@@ -13,7 +13,6 @@ from punt_lux.display.link_target import LinkTarget
         ("http://example.com/a", "http://example.com/a"),
         ("https://example.com/a?b=1", "https://example.com/a?b=1"),
         ("HTTPS://x", "https://x"),
-        (" http://x", "http://x"),
     ],
 )
 def test_a_web_href_gives_its_normalized_browser_url(href: str, url: str) -> None:
@@ -33,6 +32,15 @@ def test_a_web_href_gives_its_normalized_browser_url(href: str, url: str) -> Non
         "https://example.com/a\nb",
         "https://example.com/a\x7fb",
         "https://example.com/" + "a" * 2048,
+        "http:",
+        "http:///etc",
+        "https://",
+        " http://x",
+        "http://a b/",
+        "http://x\u0085y/",
+        "http://x\u2028y/",
+        "http://x\u2029y/",
+        "http://x\u009fy/",
     ],
 )
 def test_any_other_href_is_refused_for_the_browser(href: str) -> None:

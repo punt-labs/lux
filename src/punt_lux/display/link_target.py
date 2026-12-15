@@ -13,8 +13,9 @@ __all__ = ["LinkTarget"]
 _BROWSER_SCHEMES: Final = frozenset({"http", "https"})
 _MAX_URL_CHARS: Final = 2048
 _MAX_HREF_BYTES: Final = 2048
-# C0 controls and DEL: a NUL reaches Popen, a newline splits a header.
-_CONTROL: Final = re.compile(r"[\x00-\x1f\x7f]")
+# Space, C0 and C1 controls, DEL, and the line and paragraph separators: a NUL
+# reaches Popen, a newline splits a header, and none belongs in a URL.
+_CONTROL: Final = re.compile(r"[\x00-\x20\x7f-\x9f\u2028\u2029]")
 # Fixed text: the href can carry a token, so no refusal quotes it.
 _NOT_BROWSER: Final = "href is not a safe browser link"
 
@@ -45,13 +46,13 @@ class LinkTarget:
 
         Raises:
             ValueError: the href is not a plain http or https link, carries a
-                control character, is over 2048 characters, or cannot be parsed.
-                The message never contains the href.
+                space or control character, is over 2048 characters, has no
+                host, or cannot be parsed. The message never contains the href.
         """
         if len(self._href) > _MAX_URL_CHARS or _CONTROL.search(self._href):
             raise ValueError(_NOT_BROWSER)
         parts = self._split()
-        if parts.scheme.lower() not in _BROWSER_SCHEMES:
+        if parts.scheme.lower() not in _BROWSER_SCHEMES or not parts.hostname:
             raise ValueError(_NOT_BROWSER)
         return parts.geturl()
 

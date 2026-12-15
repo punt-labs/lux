@@ -126,7 +126,6 @@ def test_the_installed_callback_routes_a_click_to_the_painted_element() -> None:
         ("http://example.com/a", "http://example.com/a"),
         ("https://example.com/a?b=1", "https://example.com/a?b=1"),
         ("HTTPS://x", "https://x"),
-        (" http://x", "http://x"),
     ],
 )
 def test_a_web_link_opens_the_normalized_url_in_the_browser(
@@ -155,6 +154,10 @@ def test_a_web_link_opens_the_normalized_url_in_the_browser(
         "FILE:///etc/passwd",
         "javascript:x",
         " javascript:x",
+        " http://x",
+        "http://a b/",
+        "http://x\u0085y/",
+        "http:///etc",
         "\tjavascript:x",
         "http://[::1",
     ],
