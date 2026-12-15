@@ -24,6 +24,9 @@
   because the Hub records each branch's open state by id. A tree that repeats
   an id is refused when it is shown or patched. Every node still needs an `id`
   only when the tree is selectable or has a handler.
+- Protocol version is now `0.8`: a tree registers a `node_toggled` handler
+  bucket an older Display rejects, so the Hub refuses a `0.7` Display. Restart
+  older Displays with `make restart` or `lux service restart`.
 
 - The **Projects** menu lists only repositories. A program with no repository,
   such as vox's daemon, is listed under a new **Services** menu
