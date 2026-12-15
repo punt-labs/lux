@@ -160,7 +160,7 @@ class TestSubmenuFromWire:
         menu = Submenu.from_wire(
             checked_menu(
                 wire_menu(
-                    "Clients",
+                    "Projects",
                     [wire_menu("lux", [{"label": "Beads", "id": "c\x1fb"}])],
                 )
             ),
@@ -169,8 +169,8 @@ class TestSubmenuFromWire:
 
         menu.render(imgui)
 
-        assert imgui.labels_under("Clients") == ("lux",)
-        assert imgui.labels_under("Clients", "lux") == ("Beads",)
+        assert imgui.labels_under("Projects") == ("lux",)
+        assert imgui.labels_under("Projects", "lux") == ("Beads",)
 
     def test_a_disabled_item_routes_nothing_when_clicked(self) -> None:
         sent: list[RemoteEventHandlerInvocation] = []
@@ -194,7 +194,7 @@ class TestSubmenuFromWire:
         menu = Submenu.from_wire(
             checked_menu(
                 wire_menu(
-                    "Clients",
+                    "Projects",
                     [{"label": "Beads", "id": "c\x1fbeads", "frame_id": "beads-lux"}],
                 )
             ),
@@ -213,7 +213,7 @@ class TestSubmenuFromWire:
         raised: list[str] = []
         menu = Submenu.from_wire(
             checked_menu(
-                wire_menu("Clients", [{"label": "Details", "id": "c\x1fdetails"}])
+                wire_menu("Projects", [{"label": "Details", "id": "c\x1fdetails"}])
             ),
             MenuHandlers(
                 ignore, lambda frame_id, _hub: raised.append(frame_id), HubId.stub()

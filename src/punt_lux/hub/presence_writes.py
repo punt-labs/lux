@@ -1,7 +1,7 @@
 """PresenceWrites — every write to the registry's sessions, under the registry's lock.
 
 A session's record, its lease, its listen leg and its menu callbacks decide who the
-Clients menu lists, so each write owes the Hub a mark and a bound sink -- paid only
+Projects menu lists, so each write owes the Hub a mark and a bound sink -- paid only
 by ``ClientLifecycle``. The registry therefore hands this write surface away exactly
 once, to the lifecycle (:meth:`HubClientRegistry.take_writes`), and keeps only reads.
 
@@ -140,7 +140,7 @@ class PresenceWrites:
 
         Records and takes the slot in one step; taking it clears the previous
         occupant's callbacks and reports ``attached_over_callbacks``, alongside how
-        the write changed who the Clients menu lists.
+        the write changed who the Projects menu lists.
         """
         with self._lock:
             write = SessionWrite.recorded(

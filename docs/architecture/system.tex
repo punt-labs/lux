@@ -1393,7 +1393,7 @@ today or imminently:
 \textbf{Surface} & \textbf{Rung 1 (today)} & \textbf{Rung 2 (today)} & \textbf{Rung 3 (design)} & \textbf{Current leaf renderer} \\
 \midrule
 \endhead
-Menus (Clients, Windows) & \field{register\_callback}'s \field{label} &
+Menus (Projects, Windows) & \field{register\_callback}'s \field{label} &
   \texttt{CallbackInvocation.menu\_id} & \field{hidden\_id} on
   \texttt{MenuItem} & \texttt{MenuItem(label, activate)} --- keys on the
   bare label today \\
@@ -1692,7 +1692,7 @@ carries \texttt{HubId} is the right-sized verification.
 DES-088 (visibility is the Display's own axis) is orthogonal:
 \texttt{LuxAddress} answers ``which storage slot, which widget id'';
 \texttt{FrameVisibility} answers ``is it painted.''  DES-064/DES-067
-(Clients-menu grouping and \texttt{(n)} numbering) are reused for
+(Projects-menu grouping and \texttt{(n)} numbering) are reused for
 labeling, not for elision --- the two are different jobs, kept distinct
 above.  DES-086 (scenes and frames cannot alias across connections) is
 unchanged at Rung 2; this design extends the identical discipline one
@@ -1849,7 +1849,7 @@ transport boundary, not a new field.
 \subsection{Client Host: Observed on the Transport}\label{sec:client-host}
 
 The same principle covers the other host a person reads in the frame
-\texttt{i} popup and the Clients-menu Details window (the DES-099
+\texttt{i} popup and the Projects-menu Details window (the DES-099
 amendment).  \textbf{Client host} is the address the Hub \emph{observed}
 on the connection's transport, never a value the client declares:
 \texttt{ClientIdentity} carries no host field and refuses unknown fields,

@@ -85,7 +85,7 @@ class TestHandleCallbackMenus:
         )
         menus, apply_theme = MagicMock(), MagicMock()
         gate = _make_gate(listener, menus, apply_theme)
-        msg = CallbackMenuMessage(submenus=[{"label": "Clients", "items": []}])
+        msg = CallbackMenuMessage(submenus=[{"label": "Projects", "items": []}])
 
         gate.handle_callback_menus(_mock_sock(10), msg)
 

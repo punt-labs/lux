@@ -9711,3 +9711,43 @@ real headless ImGui through the production render loop.
 
 - **DES-109** — RELIED ON. The frame generation still governs `frame_end`.
 - **DES-111** — EXTENDED. The modal and dialog JSON carry the show generation.
+
+## DES-116: A Project's Number Is Held While It Is Listed; the Machine Leads a Title While Two Machines Are Listed
+
+**Status:** Accepted. Amends DES-103 decision 2. Drops the promotion in DES-064.
+
+**Context.** DES-064 numbered clients that read alike (`lux`, `lux (2)`) and,
+when the holder of a plain name left, handed the plain name to a survivor. DES-103
+decision 2 showed the machine in a title once a second machine was listed.
+Together they renamed entries under the pointer: a departure renamed a survivor,
+and a machine joining changed which titles carried a prefix.
+
+**Decision.**
+
+1. A project's number is assigned when it first appears, across every machine,
+   and does not change while the project is listed. A newcomer takes the number its
+   Hub sent in its label when no listed project reads as that, and otherwise the
+   lowest free number; newcomers from one Hub are numbered in the order of the
+   Hub's numbers, so a Display that restarts or a Hub that reconnects agrees with
+   the Hub's `menu_ls`. Nothing is promoted to a freed plain name. A project that leaves
+   and returns is a newcomer.
+2. The machine's name is not part of the number. A title leads with its machine
+   (`mac :: lux`) on every project that names one while two or more machines are
+   listed, and on none otherwise. A project from a Hub that names no machine
+   keeps its own number and never leads with one.
+3. A project whose own Hubs stop sending the base it holds is renamed to the
+   base they send now, taking the next free number if that collides. A held title
+   is protected from other projects' churn, not from its own sender's rename.
+4. A command a listed project holds keeps its label. A newcomer's label that
+   reads like a listed one takes the next free number, whichever Hub sent it
+   first.
+5. The Hub follows decision 1: dropping a holder frees its name and moves
+   nobody, for client names, per-machine project names and item labels.
+6. Texts are compared by what shows on screen: in NFC, without format
+   characters and Hangul fillers, a no-break space read as a space, and without
+   trailing white space.
+
+**Consequences.** A restart that overlaps the old session leaves the new session
+numbered `lux (2)` until it leaves; the cost of a label that never moves under
+the pointer. The tests in `tests/display/replica/test_projects_tree.py` churn
+Hubs, machines and projects and assert decisions 1, 2 and 4 at every step.

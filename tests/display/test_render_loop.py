@@ -14,7 +14,7 @@ so it is gone too.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 from unittest.mock import MagicMock
 
 from punt_lux.display import RenderLoop
@@ -332,7 +332,7 @@ class TestContentRejectionFromUnidentifiedFd:
         sock = _mock_sock(10)
 
         server._handle_message(
-            sock, CallbackMenuMessage(submenus=[{"label": "Clients", "items": []}])
+            sock, CallbackMenuMessage(submenus=[{"label": "Projects", "items": []}])
         )
 
         assert server._menus.callback_menus == ()
@@ -345,7 +345,7 @@ class TestContentRejectionFromUnidentifiedFd:
         )
 
         server._handle_message(
-            sock, CallbackMenuMessage(submenus=[{"label": "Clients", "items": []}])
+            sock, CallbackMenuMessage(submenus=[{"label": "Projects", "items": []}])
         )
 
         assert len(server._menus.callback_menus) == 1
@@ -412,7 +412,7 @@ class TestClientDisconnectRetiresHubMenus:
             sock, MenuMessage(menus=[{"label": "File", "items": []}])
         )
         server._handle_message(
-            sock, CallbackMenuMessage(submenus=[{"label": "Clients", "items": []}])
+            sock, CallbackMenuMessage(submenus=[{"label": "Projects", "items": []}])
         )
         assert len(server._menus.agent_menus) > 0
         assert len(server._menus.callback_menus) > 0
@@ -421,6 +421,76 @@ class TestClientDisconnectRetiresHubMenus:
 
         assert len(server._menus.agent_menus) == 0
         assert len(server._menus.callback_menus) == 0
+
+
+class TestRestartedHubLeavesOneProjectsMenu:
+    """A Hub that restarts under a new pid never leaves its old menu behind."""
+
+    @staticmethod
+    def _connect(server: RenderLoop, fd: int, pid: int) -> MagicMock:
+        sock = _mock_sock(fd)
+        server._socket_listener.clients.append(sock)
+        server._socket_listener.fd_to_client[fd] = sock
+        server._handle_message(
+            sock,
+            ConnectMessage(name="lux-mcp", kind="hub", hub_id=f"pembroke\x1f{pid}"),
+        )
+        server._handle_message(
+            sock, CallbackMenuMessage(submenus=[{"label": "Projects", "items": []}])
+        )
+        return sock
+
+    def test_the_old_hubs_menu_goes_when_it_disconnects_after_the_new_one_connects(
+        self,
+    ) -> None:
+        server = _make_server()
+        old = self._connect(server, 10, 100)
+        self._connect(server, 11, 200)
+
+        server._socket_listener.remove_client(old)
+
+        assert len(server._menus.callback_menus) == 1
+
+    def test_the_old_hubs_menu_goes_when_it_disconnects_before_the_new_one_connects(
+        self,
+    ) -> None:
+        server = _make_server()
+        old = self._connect(server, 10, 100)
+        server._socket_listener.remove_client(old)
+        self._connect(server, 11, 200)
+
+        assert len(server._menus.callback_menus) == 1
+
+
+class TestOnlyHubsCountAsHubs:
+    """The Hub rung of a title appears only when two real Hubs are connected."""
+
+    @staticmethod
+    def _identify(
+        server: RenderLoop, fd: int, kind: Literal["hub", "test"], hub_id: str
+    ) -> MagicMock:
+        sock = _mock_sock(fd)
+        server._socket_listener.clients.append(sock)
+        server._socket_listener.fd_to_client[fd] = sock
+        server._handle_message(
+            sock, ConnectMessage(name="probe", kind=kind, hub_id=hub_id)
+        )
+        return sock
+
+    def test_a_test_connection_beside_one_hub_does_not_make_two_hubs(self) -> None:
+        server = _make_server()
+        self._identify(server, 10, "hub", "pembroke\x1f100")
+        self._identify(server, 11, "test", HubId.stub().wire_token)
+
+        assert not server._addressing._book.hub_ambiguous()
+
+    def test_a_restarted_hub_is_one_hub(self) -> None:
+        server = _make_server()
+        old = self._identify(server, 10, "hub", "pembroke\x1f100")
+        self._identify(server, 11, "hub", "pembroke\x1f200")
+        server._socket_listener.remove_client(old)
+
+        assert not server._addressing._book.hub_ambiguous()
 
 
 class TestTheQueriesTheLoopRegisters:

@@ -116,6 +116,18 @@ class ClientRegistry:
         """Return the declared ``HubId`` for ``fd``, or ``None`` if unidentified."""
         return self._client_hub_ids.get(fd)
 
+    def peer_hub_id_of(self, fd: int) -> HubId | None:
+        """Return the ``HubId`` of a connected Hub, or ``None`` for any other peer.
+
+        A test probe declares the stub id; counting it as a Hub would make one
+        real Hub plus a probe read as two, and add the Hub rung to every title.
+        """
+        return (
+            self._client_hub_ids.get(fd)
+            if self._client_kinds.get(fd) == "hub"
+            else None
+        )
+
     def hub_fd_for(self, hub_id: HubId) -> int | None:
         """Return the live Hub's descriptor by declared Hub identity, not by name."""
         for candidate_fd, kind in self._client_kinds.items():
