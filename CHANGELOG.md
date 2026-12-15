@@ -19,8 +19,8 @@
   `row_selection_changed` and `link_clicked`, instead of the Hub's internal
   store key.
 - The Hub/Display Ready version is now `0.8`. A running Display from an older
-  release refuses scenes until it is restarted with `make restart` or
-  `lux service restart`.
+  release refuses scenes until it is restarted with `lux display restart` (or
+  `make restart` in a source checkout).
 
 - The Projects menu is composed once, when a Hub's menu arrives or a Hub leaves,
   and the menu bar and `list_menus` read that same tree. A project's title no

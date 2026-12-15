@@ -128,7 +128,7 @@ class TestDisplayCompatibility:
             assert display.recv(1) == b""
         assert "protocol 0.8" in caplog.text
         assert "make restart" in caplog.text
-        assert "lux service restart" in caplog.text
+        assert "lux display restart" in caplog.text
 
     def test_the_current_display_is_accepted(self) -> None:
         connector = HandshakeConnector(name="lux", kind="test")
