@@ -52,9 +52,12 @@ class TestCommitQueueDrain:
     def test_a_frame_on_the_shown_unmoved_value_adds_an_idle_frame(self) -> None:
         assert CommitQueue(("a",), "a").after_frame("a").memento()[2] == 1
 
-    def test_a_frame_on_an_unmoved_value_that_is_not_shown_does_not_count(self) -> None:
-        # The Hub is on "h" but the display shows "b": the last echo is still due.
-        assert CommitQueue(("a", "b"), "h").after_frame("h").memento()[2] == 0
+    def test_a_frame_on_an_unmoved_value_counts_whatever_the_newest_commit(
+        self,
+    ) -> None:
+        # The Hub is on "h" but the display shows "b": the window still drains, or
+        # a dropped commit or a push taken for an echo would hold it open for ever.
+        assert CommitQueue(("a", "b"), "h").after_frame("h").memento()[2] == 1
 
     def test_a_moved_hub_restarts_the_count(self) -> None:
         queue = CommitQueue(("a", "b"), "h", 5).after_frame("a")

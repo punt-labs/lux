@@ -105,11 +105,12 @@ class ContinuousEditArbiter[T]:
         commit) is still the expected value until the next echo; any other value
         is an agent override, which ends the window.
 
-        A window can also drain. When the Hub stands unmoved on the value the
-        field shows, each frame counts as idle, and after ``DRAIN_FRAMES`` of them
-        the record is forgotten, because nothing distinguishes an unseen last
-        echo (the Hub already held the committed value) from one that will never
-        come. A commit or a retirement restarts the count.
+        A window can also drain. When the Hub stands unmoved on the expected
+        value, each frame counts as idle, and after ``DRAIN_FRAMES`` of them the
+        record is forgotten, because nothing distinguishes an unseen echo (the Hub
+        already held the committed value) from one that will never come: a commit
+        the Hub dropped, or an agent push taken for an echo. A commit or a
+        retirement restarts the count.
 
         Reconciliation is by value equality alone — a commit carries no echo
         token or version. Value equality assumes ``x == x`` is reflexive; a

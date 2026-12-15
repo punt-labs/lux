@@ -4,12 +4,13 @@ Companion to `docs/commit_on_idle_reconciliation.tex`. Partitions are derived
 from the Z operation schemas (TTF style) and mapped to the tests that cover them.
 A partition marked **rejected** is a state the schema's guard excludes; the test
 column then names the test that proves the code excludes it too, or says why none
-exists. Result: 53 partitions over 15 operations, 34 audited constraints, every
+exists. Result: 54 partitions over 15 operations, 35 audited constraints, every
 constraint covered, none uncovered. The audit found gaps, each now filled (marked
 **added**); a later review added `KeystrokeBlur` and `Cancel` and the settling
 rule, a second added `Retire` (a frame that reads an unmoved Hub retires
-nothing, invariant 8), and a third added `Idle` and `Drain` (the window
-drains, invariant 9), each with its test.
+nothing, invariant 8), a third added `Idle` and `Drain` (the window
+drains, invariant 9), and a fourth made an idle frame any frame with the Hub
+unmoved on the expected value, each with its test.
 
 Test files: `R` = `tests/render/test_input_text_renderer.py`,
 `A` = `tests/render/test_continuous_edit_selection.py`,
@@ -31,7 +32,7 @@ Spec operation to code:
 | `LiveCommit` | `_commit` on an active frame, when `gate.fires_while_active()` |
 | `HubEcho` | the Hub applying a commit: its value moves, which `resolve` reads on the next frame |
 | `Retire` | `CommitQueue.retire`, called by `ContinuousEditArbiter.resolve` on a frame and `commit` on a commit; the arbiter persists the queue as its `memento()` |
-| `Idle` | `CommitQueue.after_frame`: the Hub unmoved on the shown value adds an idle frame |
+| `Idle` | `CommitQueue.after_frame`: the Hub unmoved on the expected value adds an idle frame |
 | `Drain` | `CommitQueue.is_open` (false after `DRAIN_FRAMES` idle frames): `resolve` forgets the record and honours the Hub |
 | `AgentPush` | the Hub value moving to a value the field did not commit |
 
@@ -76,9 +77,10 @@ Spec operation to code:
 | Retire | Hub moved to a value queued twice: first position | Q `test_retire_drops_the_first_position_of_a_repeated_value`; A `test_an_unmoved_hub_value_also_queued_later_retires_nothing` |
 | Retire | rejected: Hub unmoved (`hub = exp`), also queued later | Q `test_retire_of_an_unmoved_hub_keeps_a_later_equal_commit`; A `test_an_unmoved_hub_value_also_queued_later_retires_nothing`, `test_the_window_settles_when_the_last_queued_value_echoes` (the pre-echo frames), `test_a_commit_while_the_hub_stands_still_keeps_the_queue` |
 | Retire | rejected: Hub value not queued (an override) | Q `test_rejects_an_agent_override`; A `test_agent_override_between_commits_is_honoured` |
-| Idle | Hub unmoved on the shown value, inside the bound | A `test_a_repeated_value_stays_flicker_free_within_the_bound`; Q `test_a_frame_on_the_shown_unmoved_value_adds_an_idle_frame` |
-| Idle | rejected: Hub unmoved but not the shown value | Q `test_a_frame_on_an_unmoved_value_that_is_not_shown_does_not_count` |
-| Idle | a retirement or a commit restarts the count | A `test_a_retirement_restarts_the_idle_count`, `test_a_commit_restarts_the_idle_count`; Q `test_a_moved_hub_restarts_the_count`, `test_appending_a_commit_restarts_the_count` |
+| Idle | Hub unmoved on the expected value, inside the bound | A `test_a_repeated_value_stays_flicker_free_within_the_bound`; Q `test_a_frame_on_the_shown_unmoved_value_adds_an_idle_frame` |
+| Idle | Hub unmoved on a value that is not the newest commit (a dropped commit, a push taken for an echo) | Q `test_a_frame_on_an_unmoved_value_counts_whatever_the_newest_commit`; A `test_a_push_taken_for_an_echo_does_not_hold_the_window_open` |
+| Idle | a retirement or a commit restarts the count | A `test_a_retirement_restarts_the_idle_count`, `test_a_commit_restarts_the_idle_count` (each idles to one frame short of the bound first, and fails if the restart is removed); Q `test_a_moved_hub_restarts_the_count`, `test_appending_a_commit_restarts_the_count` |
+| Drain | the stuck window: a push taken for an echo leaves an older commit queued | A `test_a_push_taken_for_an_echo_does_not_hold_the_window_open` |
 | Drain | the bound: the window closes, a later push is shown | A `test_a_window_whose_last_echo_was_invisible_drains`; Q `test_the_bound_closes_the_window` |
 | Drain | boundary: one frame short of the bound stays open | A `test_a_window_whose_last_echo_was_invisible_drains` (asserts the record at `DRAIN_FRAMES - 1`); Q `test_one_frame_short_of_the_bound_is_not_drained` |
 | Drain | boundary `commit(x, hub=x)`: an invisible echo drains | A `test_commit_value_equal_to_the_hub_drains_after_the_bound`; R `TestArbiterCommitEcho::test_commit_value_equal_to_current_hub_keeps_the_window_open` |
@@ -90,4 +92,4 @@ Spec operation to code:
 
 `.tmp` variants of the model each reproduce their defect under ProB (no
 debounce, echo over live text, blur discards edit, a same-frame edit dropped at
-blur, retire on an unmoved Hub, no drain, honour raw Hub, defer on focus); the corrected model finds none. See the Fidelity section of the spec.
+blur, retire on an unmoved Hub, no drain, idle only on the newest commit (with a push in the window), honour raw Hub, defer on focus); the corrected model finds none. See the Fidelity section of the spec.

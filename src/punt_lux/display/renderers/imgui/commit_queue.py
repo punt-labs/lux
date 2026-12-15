@@ -8,11 +8,12 @@ at the first commit, then the most recent echo. A Hub value equal to that
 expectation has not moved, so it retires nothing however often a frame reads it.
 Reconciliation is by value equality alone.
 
-A window whose last echo was invisible (the Hub already held the committed value)
-would stay open for ever and mask a later agent push to a queued value as an
-echo. The queue therefore counts the idle frames — the Hub unmoved on the value
-the display shows — and drains after ``DRAIN_FRAMES`` of them, the model's
-``Idle`` and ``Drain``. The bound exceeds an echo round trip by a wide margin.
+A window whose last echo was invisible (the Hub already held the committed value),
+or whose newest commit the Hub dropped, or whose Hub value an agent push moved to
+a queued one, would stay open for ever. The queue therefore counts the idle
+frames — the Hub unmoved on the expected value, whatever the newest commit — and
+drains after ``DRAIN_FRAMES`` of them, the model's ``Idle`` and ``Drain``. The
+bound exceeds an echo round trip by a wide margin.
 """
 
 from __future__ import annotations
@@ -92,8 +93,8 @@ class CommitQueue[T]:
         """Return the queue after a frame that read ``hub_value``.
 
         A Hub that moved to a queued commit retires it and restarts the idle
-        count. A Hub unmoved on the value the display shows (the last commit) adds
-        an idle frame; any other frame leaves the count alone.
+        count. A Hub unmoved on the expected value adds an idle frame, whether or not
+        that value is the newest commit; any other frame leaves the count alone.
         """
         retired = self.retire(hub_value)
         if retired is not self:
@@ -103,8 +104,8 @@ class CommitQueue[T]:
         return self
 
     def _is_idle(self, hub_value: T) -> bool:
-        """Return whether the Hub stands unmoved on the value the display shows."""
-        return hub_value == self._expected and hub_value == self.last
+        """Return whether the Hub stands unmoved on the value the window expects."""
+        return hub_value == self._expected
 
     def appended(self, value: T) -> Self:
         """Return the queue with ``value`` committed after the existing ones."""

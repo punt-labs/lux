@@ -739,10 +739,10 @@ in \texttt{q}.
 \end{schema}
 
 A window can also close with no further echo.  When the Hub has applied every
-commit (\texttt{hq} is empty) and sits on the value the window expects and the
-display shows, nothing distinguishes the window from one whose last echo
-\emph{was} the commit: the display cannot see \texttt{hq}, and a Hub value equal to
-\texttt{exp} retires nothing.  So \texttt{Idle} counts the frames on which that
+commit (\texttt{hq} is empty) and sits on the value the window expects, nothing
+distinguishes the window from one whose last echo \emph{was} the commit, or whose
+remaining commits the Hub dropped or rejected: the display cannot see
+\texttt{hq}, and a Hub value equal to \texttt{exp} retires nothing.  So \texttt{Idle} counts the frames on which that
 holds, and \texttt{Drain}, the \texttt{DRAIN}th of them, closes the window: the
 queue is dropped and the Hub is honoured from then on.  Without it the window
 never closes, and an agent push that arrives minutes later to a value still
@@ -762,7 +762,6 @@ to a transient stale value, never to a lost commit.
   q \neq \langle \rangle \\
   hq = \langle \rangle \\
   hub = exp \\
-  hub = last~q \\
   idle + 1 < DRAIN \\
   idle' = idle + 1 \\
   q' = q \\
@@ -790,7 +789,6 @@ to a transient stale value, never to a lost commit.
   q \neq \langle \rangle \\
   hq = \langle \rangle \\
   hub = exp \\
-  hub = last~q \\
   idle + 1 = DRAIN \\
   idle' = 0 \\
   q' = \langle \rangle \\
@@ -1021,17 +1019,20 @@ commits, is a suffix of \texttt{q}, the display's:
 \]
 
 \paragraph{Invariant 9 --- the window drains.}
-Once the Hub has applied every commit and stands on the value the display shows,
+Once the Hub has applied every commit and stands on the value the window expects,
 the echo-latency window closes within \texttt{DRAIN} frames, so the field honours
 the Hub again and an agent push that arrives after the window is always shown
-(\texttt{AgentPush} is enabled only on an empty queue).  The property is that,
-in a quiescent open window one frame short of the bound, \texttt{Drain} is
-enabled; it is a CTL formula, because it asserts the enabledness of an operation:
+(\texttt{AgentPush} is enabled only on an empty queue).  The property is that every
+frame of a quiescent open window counts toward the drain: \texttt{Idle} or
+\texttt{Drain} is enabled, whatever the queue holds.  It is a CTL formula,
+because it asserts the enabledness of an operation:
 \[
   \mathrm{AG}\,\bigl( (q \neq \langle\rangle \land hq = \langle\rangle \land
-  hub = exp \land hub = last~q \land editing = zfalse \land idle + 1 = DRAIN)
-  \implies \mathrm{enabled}(Drain) \bigr).
+  hub = exp \land editing = zfalse)
+  \implies (\mathrm{enabled}(Idle) \lor \mathrm{enabled}(Drain)) \bigr).
 \]
+A window whose Hub value is the expected one but not the newest commit --- a
+commit the Hub dropped, or a push taken for an echo --- is therefore drained too.
 The state predicate that no quiescent push is masked, the negation of
 \texttt{hq = $\langle\rangle$ $\land$ q $\neq$ $\langle\rangle$ $\land$ hub = exp
 $\land$ disp = last q $\land$ disp $\neq$ hub $\land$ editing = zfalse}, is
@@ -1098,8 +1099,8 @@ mode, so each run covers both modes:
 
   # Invariant 9 -- the window drains (must report: CTL Formula TRUE)
   probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
-    -ctlformula "AG(({q/=[] & hq=[] & hub=exp & hub=last(q) & editing=zfalse \
-& idle=1}) => e(Drain))" -p DEFAULT_SETSIZE 2
+    -ctlformula "AG(({q/=[] & hq=[] & hub=exp & editing=zfalse}) \
+=> (e(Idle) or e(Drain)))" -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
 Invariant 5 is the deadlock check over the full reachable state space:
@@ -1302,6 +1303,21 @@ queued echo and the field shows "" while the Hub holds "a".  The corrected desig
 counts the frames on which the Hub is quiescent and closes the window at
 \texttt{DRAIN}.
 
+\paragraph{Defect (x) --- an idle frame must be on the newest commit.}
+Edit: \texttt{Idle} and \texttt{Drain} regain the guard \texttt{hub = last q},
+and \texttt{AgentPush} is allowed on a non-empty queue once the Hub has applied
+every commit (\texttt{hq = $\langle\rangle$}).  The drain property fails: the
+push to a queued value is taken for that commit's echo (\texttt{Retire}), the
+queue is left holding an older commit, the Hub stays on the pushed value, and
+no later frame is idle because that value is not the newest commit.  In the code
+this is the Hub on "", the user typing "a" and then clearing the box, the Hub
+applying both, and an agent push of "a" inside the bound: the field shows "" for
+good.  A commit the Hub drops or rejects sticks the same way.  ProB reaches the stuck state
+(\texttt{hq = $\langle\rangle$ $\land$ q $\neq$ $\langle\rangle$ $\land$ hub = exp
+$\land$ hub $\neq$ last q}) in five steps: \texttt{Init}; \texttt{Focus};
+\texttt{KeystrokeBlur}; \texttt{HubEcho}; \texttt{AgentPush}.  The corrected
+guard counts any frame on which the Hub is unmoved on the expected value.
+
 \paragraph{Summary.}
 Each defect's weakening makes its invariant's negation reachable; with the
 corrected design intact, the eight reachability goals (\texttt{lost=ztrue},
@@ -1338,9 +1354,10 @@ the value): it drops that commit and every older one, then records the echoed
 value as the new expected Hub value.  A Hub value equal to the expected one has
 not moved and retires nothing, even if the same value is also queued later;
 \texttt{resolve} runs every frame, so this is the rule that keeps a repeated
-value from being retired before its own echo.  When the Hub is unmoved and the
-value it holds is the one the display shows (the last queued commit), the frame is
-\emph{idle} (\texttt{Idle}); the \texttt{DRAIN}th such frame in a row closes the
+value from being retired before its own echo.  When the Hub is unmoved on the
+expected value, the frame is \emph{idle} (\texttt{Idle}), whether or not that
+value is the newest commit, so a commit the Hub dropped or an agent push that was
+taken for an echo cannot hold the window open for ever; the \texttt{DRAIN}th such frame in a row closes the
 window (\texttt{Drain}), and a retirement or a commit restarts the count.  The
 code's \texttt{DRAIN} is 60 frames, about a second at 60 frames per second: well
 above the few milliseconds of a local echo round trip, so an echo that is merely

@@ -279,30 +279,57 @@ class TestArbiterPipelinedCommits:
         assert arb.resolve("same") == "same"
         assert ws.get(key) is None
 
+    def test_a_push_taken_for_an_echo_does_not_hold_the_window_open(self) -> None:
+        # The Hub is on "". The user types "a", then clears the box: ("a", "").
+        # The Hub applies both, and an agent pushes "a" inside the bound; the
+        # frame takes it for the echo of "a". The Hub then stays on "a" while the
+        # newest commit is "", so the window must still drain.
+        ws = WidgetState()
+        key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
+        arb = _arb(ws, "e")
+        arb.commit("a", hub_value="")
+        arb.commit("", hub_value="")
+        assert arb.resolve("a") == ""  # taken for the echo of "a"
+        for _ in range(CommitQueue.DRAIN_FRAMES - 1):
+            assert arb.resolve("a") == ""  # idle frames, still inside the bound
+        assert ws.get(key) == ("",)
+        assert arb.resolve("a") == "a"  # the bound: the Hub's value is shown
+        assert ws.get(key) is None
+
     def test_a_retirement_restarts_the_idle_count(self) -> None:
+        # Commit a, b, c; the Hub echoes "a" and then idles on it for all but one
+        # frame of the bound. The echo of "b" retires a commit and restarts the
+        # count, so a further DRAIN_FRAMES - 2 idle frames leave the window open.
+        ws = WidgetState()
+        key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
+        arb = _arb(ws, "e")
+        for value in ("a", "b", "c"):
+            arb.commit(value, hub_value="")
+        assert arb.resolve("a") == "c"  # the echo of "a"
+        for _ in range(CommitQueue.DRAIN_FRAMES - 1):
+            assert arb.resolve("a") == "c"  # idle: the Hub is unmoved on "a"
+        assert ws.get(key) == ("b", "c")
+        assert arb.resolve("b") == "c"  # retires "b": the count restarts
+        for _ in range(CommitQueue.DRAIN_FRAMES - 2):
+            assert arb.resolve("b") == "c"  # idle again, inside the new bound
+        assert ws.get(key) == ("c",)
+
+    def test_a_commit_restarts_the_idle_count(self) -> None:
+        # Commit a, b; the Hub echoes "a" and idles on it for all but one frame
+        # of the bound. A new commit restarts the count, so a further
+        # DRAIN_FRAMES - 2 idle frames leave the window open.
         ws = WidgetState()
         key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
         arb = _arb(ws, "e")
         arb.commit("a", hub_value="")
         arb.commit("b", hub_value="")
+        assert arb.resolve("a") == "b"  # the echo of "a"
         for _ in range(CommitQueue.DRAIN_FRAMES - 1):
-            arb.resolve("")  # Hub unmoved on "", the display shows "b": idle
-        assert arb.resolve("a") == "b"  # the echo of "a" retires it: count restarts
+            assert arb.resolve("a") == "b"  # idle: the Hub is unmoved on "a"
+        arb.commit("c", hub_value="a")  # a new commit: the count restarts
         for _ in range(CommitQueue.DRAIN_FRAMES - 2):
-            arb.resolve("a")  # still inside the new bound
-        assert ws.get(key) == ("b",)
-
-    def test_a_commit_restarts_the_idle_count(self) -> None:
-        ws = WidgetState()
-        key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
-        arb = _arb(ws, "e")
-        arb.commit("a", hub_value="")
-        for _ in range(CommitQueue.DRAIN_FRAMES - 1):
-            arb.resolve("")
-        arb.commit("b", hub_value="")  # a new commit before the bound
-        for _ in range(CommitQueue.DRAIN_FRAMES - 1):
-            arb.resolve("")
-        assert ws.get(key) == ("a", "b")
+            assert arb.resolve("a") == "c"  # idle again, inside the new bound
+        assert ws.get(key) == ("b", "c")
 
     def test_agent_override_between_commits_is_honoured(self) -> None:
         arb = _arb(WidgetState(), "e")
