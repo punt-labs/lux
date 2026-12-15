@@ -35,11 +35,9 @@ from punt_lux.hub.client_submenu import ClientSubmenu
 from punt_lux.hub.item_labels import ItemLabels
 from punt_lux.hub.project_labels import ProjectLabels
 from punt_lux.wire.model.menu_models import Menu
-from punt_lux.wire.model.top_menu import TopMenu
+from punt_lux.wire.model.top_menu import TopMenu, TopMenuListing
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
-
     from punt_lux.hub.hub_clients import HubClientRegistry
     from punt_lux.hub.named_sessions import NamedGroup, NamedSessions
     from punt_lux.hub.project_key import ProjectKey
@@ -83,19 +81,17 @@ class CallbackMenu:
         groups = list(clients.commanding_groups())
         titles = self._titles.of(groups)
         self._items = self._kept_items(groups)
-        return self._top_menus(
-            ClientSubmenu(title, group, self._items[group.key])
+        return TopMenu.menus_over(
+            TopMenuListing(
+                group.top_menu,
+                ClientSubmenu(title, group, self._items[group.key]).menu(),
+            )
             for group, title in zip(groups, titles, strict=True)
         )
 
     def _kept_items(self, groups: list[NamedGroup]) -> dict[ProjectKey, ItemLabels]:
         """Return each listed project's item labels, new for one not seen before."""
         return {g.key: self._items.get(g.key) or ItemLabels() for g in groups}
-
-    @staticmethod
-    def _top_menus(submenus: Iterable[ClientSubmenu]) -> list[Menu]:
-        """Return one menu per top-level menu that has a submenu, in bar order."""
-        return TopMenu.menus_over(submenus)
 
 
 @final

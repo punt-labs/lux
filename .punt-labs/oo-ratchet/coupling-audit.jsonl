@@ -1045,3 +1045,9 @@
 {"ts":"2026-12-15T16:03:55Z","commit":"f905c904","source":null,"files_scored":1,"files_improved":1,"files_regressed":0,"verdict":"rebaseline-files","reason":"PL-2215: ClientSubmenu exposes label, top_menu and entries() so TopMenu can build each top-level menu (DES-117); LCOM 0.167->0.200, under the 0.5 cap and below main's 0.333. Splitting the class only to move the number is forbidden by the worker contract.","deltas":{},"improved":{"src/punt_lux/hub/client_submenu.py":{"max_lcom":[0.333,0.2],"avg_lcom":[0.333,0.2]}}}
 {"ts":"2026-12-15T16:04:07Z","commit":"f905c904","source":null,"files_scored":1139,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-15T16:04:08Z","commit":"f905c904","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-15T16:09:32Z","commit":"e5524f2a","source":null,"files_scored":1139,"files_improved":1,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/hub/client_submenu.py":{"max_lcom":[0.2,0.167],"avg_lcom":[0.2,0.167]}}}
+{"ts":"2026-12-15T16:09:33Z","commit":"e5524f2a","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-15T16:10:18Z","commit":"e5524f2a","source":null,"files_scored":1139,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-15T16:10:19Z","commit":"e5524f2a","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-15T16:11:05Z","commit":"e5524f2a","source":null,"files_scored":1139,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-15T16:11:06Z","commit":"e5524f2a","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

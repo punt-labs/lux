@@ -65,7 +65,7 @@ class ProjectsTree:
     def replace(self, payloads: Sequence[object], hub: HubId) -> None:
         """Take one Hub's callback menus and compose every Hub's again."""
         menus = WireMenu.accepted(
-            payloads, origin=_LOCAL, hub=hub, bar="Projects menu", kind="projects"
+            payloads, origin=_LOCAL, hub=hub, bar="callback menu", kind="callback menus"
         )
         self._sent.put(HubScopedKey(hub, _LOCAL), menus)
         self._warnings.arrived(hub, menus)
