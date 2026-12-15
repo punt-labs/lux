@@ -7,6 +7,8 @@
 - `make demo-stack` runs an isolated Hub and Display on a virtual X screen so
   an agent can show scenes, click, press keys and take screenshots without
   touching the operator's Lux. See `docs/demo-stack.md`.
+- The `lux:dashboard` skill builds a dashboard with `scene_show`: two to four
+  metric cards side by side, a chart and a table, in a frame sized for them.
 
 ### Changed
 
@@ -42,6 +44,10 @@
 
 ### Fixed
 
+- A `group` with `layout: "columns"` shows every child side by side, each in
+  an equal-width column. Before, a full-width child such as a plot or input
+  pushed the next ones off-screen. A columns group takes at most 32 children;
+  more is refused at `scene_show` with the group id and the count.
 - The terminal daemon `luxd-pty` exits when sent SIGTERM or SIGINT. A stop
   that arrived while it was handling a request could be lost, and the daemon
   ran on until killed.
