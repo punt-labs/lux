@@ -64,7 +64,9 @@ def _beads() -> SessionCallback:
     return SessionCallback(id="beads", label="Beads")
 
 
-def _menus(*sessions: tuple[str, ClientSession], roster: ClientRoster | None = None):
+def _menus(
+    *sessions: tuple[str, ClientSession], roster: ClientRoster | None = None
+) -> list[Menu]:
     """Compose the menu for the given connections, in the order they connected.
 
     One read of the live clients, named — what the registry hands over from inside
