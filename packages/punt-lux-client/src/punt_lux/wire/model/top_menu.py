@@ -55,6 +55,11 @@ class TopMenu(Enum):
         return cls.SERVICES
 
     @classmethod
+    def of_label(cls, label: str) -> TopMenu:
+        """Return the menu titled *label*; an unknown title nests like Projects."""
+        return next((menu for menu in cls if menu.label == label), cls.PROJECTS)
+
+    @classmethod
     def rank(cls, label: str) -> int:
         """Return where a menu titled *label* sits in the bar; an unknown one last."""
         order = [menu.value for menu in cls]

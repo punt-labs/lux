@@ -3972,8 +3972,8 @@
     "efferent_coupling": 4.0,
     "public_names": 7.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.455,
-    "avg_lcom": 0.364
+    "max_lcom": 0.397,
+    "avg_lcom": 0.359
   },
   "src/punt_lux/display/menus/wire_decode.py": {
     "efferent_coupling": 4.0,
@@ -4675,6 +4675,13 @@
     "max_lcom": 0.0,
     "avg_lcom": 0.0
   },
+  "src/punt_lux/display/replica/machine_lead.py": {
+    "efferent_coupling": 1.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
   "src/punt_lux/display/replica/manifest_purge.py": {
     "efferent_coupling": 1.0,
     "public_names": 1.0,
@@ -4753,7 +4760,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/display/replica/projects_tree.py": {
-    "efferent_coupling": 9.0,
+    "efferent_coupling": 10.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.2,

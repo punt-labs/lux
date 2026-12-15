@@ -3831,10 +3831,10 @@
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/top_menu.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.57,
+    "avg_params": 0.62,
     "max_complexity": 6.0,
-    "avg_complexity": 2.86,
-    "module_size": 54.0,
+    "avg_complexity": 2.88,
+    "module_size": 57.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -6967,10 +6967,10 @@
   },
   "src/punt_lux/display/menus/wire.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.45,
+    "avg_params": 1.43,
     "max_complexity": 3.0,
-    "avg_complexity": 1.5,
-    "module_size": 308.0,
+    "avg_complexity": 1.52,
+    "module_size": 324.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -8206,6 +8206,16 @@
     "module_size": 34.0,
     "public_attr_violations": 0.0
   },
+  "src/punt_lux/display/replica/machine_lead.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 1.33,
+    "max_complexity": 3.0,
+    "avg_complexity": 2.33,
+    "module_size": 25.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
   "src/punt_lux/display/replica/manifest_purge.py": {
     "avg_complexity": 2.0,
     "avg_params": 1.75,
@@ -8333,7 +8343,7 @@
     "avg_params": 0.88,
     "max_complexity": 4.0,
     "avg_complexity": 1.62,
-    "module_size": 69.0,
+    "module_size": 71.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

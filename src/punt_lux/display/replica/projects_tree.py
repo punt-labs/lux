@@ -14,6 +14,7 @@ from punt_lux.display.menus.held_item_labels import HeldItemLabels
 from punt_lux.display.menus.menu_merge import MenuMerge
 from punt_lux.display.menus.wire import WireMenu
 from punt_lux.display.replica.arrival_warnings import ArrivalWarnings
+from punt_lux.display.replica.machine_lead import MachineLead
 from punt_lux.display.replica.menu_by_hub import MenuByHub
 from punt_lux.display.replica.project_bases import ProjectBases
 from punt_lux.display.replica.project_titles import ProjectTitles
@@ -81,11 +82,12 @@ class ProjectsTree:
     def _rebuild(self) -> None:
         """Compose every Hub's menus again, keeping each held title and number."""
         sent = list(MenuByHub.pairs(self._sent))
+        lead = MachineLead(sent)
         nested = [(hub, sub) for hub, top in sent for sub in self._submenus(top)]
         titles = self._titles.refresh(
             self._bases.declared(nested), self._bases.ordinals(nested)
         )
-        tops = [self._owned(hub, top, titles) for hub, top in sent]
+        tops = [lead.applied(hub, self._owned(hub, top, titles)) for hub, top in sent]
         items = HeldItemLabels(self._items.kept)
         joined = MenuMerge.by_project(items).joined_by_label(tops)
         # Hubs each send their menus in bar order, but one Hub may send only

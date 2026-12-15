@@ -104,3 +104,40 @@ def test_hubs_that_send_different_menus_still_give_one_bar_order() -> None:
     labels = [s.label for s in manager.menu_model().sections]
 
     assert labels == ["Lux", "Projects", "Services", "Windows", "Help"]
+
+
+def _terminal_hub(host: str, pid: int) -> tuple[HubId, list[dict[str, object]]]:
+    return HubId(host, pid), [wire_menu("Terminals", [_item("New terminal")])]
+
+
+def _terminal_lines(manager: MenuReplica) -> list[str]:
+    return sorted(
+        label for path, label in _display_leaves(manager) if path == ("Terminals",)
+    )
+
+
+def test_one_machine_keeps_the_bare_new_terminal() -> None:
+    manager = make_menu_replica()
+    hub, menus = _terminal_hub("mac", 1)
+    manager.replace_callback_menus(menus, hub=hub)
+
+    assert _terminal_lines(manager) == ["New terminal"]
+
+
+def test_two_machines_each_name_theirs() -> None:
+    manager = make_menu_replica()
+    for host, pid in (("mac", 1), ("pc", 2)):
+        hub, menus = _terminal_hub(host, pid)
+        manager.replace_callback_menus(menus, hub=hub)
+
+    assert _terminal_lines(manager) == ["mac :: New terminal", "pc :: New terminal"]
+
+
+def test_a_machine_leaving_returns_the_other_to_the_bare_label() -> None:
+    manager = make_menu_replica()
+    for host, pid in (("mac", 1), ("pc", 2)):
+        hub, menus = _terminal_hub(host, pid)
+        manager.replace_callback_menus(menus, hub=hub)
+    manager.forget_hub(HubId("pc", 2))
+
+    assert _terminal_lines(manager) == ["New terminal"]

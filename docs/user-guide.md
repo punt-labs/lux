@@ -21,10 +21,12 @@ The agent can check what it drew, by reading back what Lux is showing or
 taking a screenshot, and fix it. Ask for changes the same way: "make the
 failing rows red", "add a column for the author".
 
-**Use the menu.** The **Projects** menu in the Lux window lists each Claude Code
-session and each program that added entries there, such as **Beads** for a
-session's issue board, **Vox** and **Music** from vox, **Z-Spec Tutorial** from
-z-spec, and **New terminal**. Clicking an entry opens its frame.
+**Use the menu.** The **Projects** menu in the Lux window lists each repository
+with Claude Code sessions, and the entries they and their programs added, such
+as **Beads** for a session's issue board and **Z-Spec Tutorial** from z-spec.
+Programs that run on the machine rather than in a repository are under
+**Services**, such as **Music** from vox, and **New terminal** is under
+**Terminals**. Clicking an entry opens its frame.
 
 ## How Lux Fits Together
 

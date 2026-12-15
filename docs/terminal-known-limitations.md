@@ -26,7 +26,7 @@ terminal; P2 is polish.
 | 1.7 | No agent API to read the screen or send input | P1 | missing | The daemon holds an authoritative copy of each screen, so "what's on screen" and "is it waiting for input" are answerable without a Display; nothing exposes them. |
 | 1.8 | The shell inherits secrets from its directory's `.envrc` | P1 | missing | direnv exports API keys and tokens into the terminal, same as in kitty. A terminal that agents can start (1.3) should account for it. |
 | 1.9 | A daemon restart ends every shell | P2 | missing | The service stops its shells with SIGHUP, then SIGKILL, and new sessions get new ids. A window of an ended shell cannot re-attach. |
-| 1.10 | One daemon per user, 16 sessions | P2 | partial | The helper's **New terminal** entry is the one item of the Terminals menu; there is no host label, no terminal manager scene, and the Display routes to one local daemon only. |
+| 1.10 | One daemon per user, 16 sessions | P2 | partial | The helper's **New terminal** entry is the one item of the Terminals menu, led by its machine (`mac :: New terminal`) while two or more machines offer one; there is no terminal manager scene or per-machine submenu, and the Display routes to one local daemon only. |
 | 1.11 | Frames of a daemon that never returns are not removed | P2 | missing | The Hub keeps a departed owner's scenes; the frame stays until something removes it. |
 
 ## 2. Input

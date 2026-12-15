@@ -8185,6 +8185,9 @@ Two further problems surfaced in the same discussion.
    second machine is connected, by DES-089's Hub-rung rule. Only one
    checkout's several sessions merge.
 
+   *Amended by DES-117:* a connection with no repository is listed under
+   Services, not in a Projects submenu of its own.
+
 3. **Terminals groups by the shell's machine.** Each machine with a
    `luxd-pty` contributes its terminals. While one machine is connected the
    list is flat, with no machine level; with two or more, each machine is a
@@ -9801,4 +9804,6 @@ repository, and serve every project.
 **Consequences.** A repository-less `lux` command, such as `lux-cli` with a
 registered command, moves from Projects to Services. Tests that listed voxd
 under Projects assert Services. The Terminals menu holds one command until
-DES-103's machine grouping and launchers are built.
+DES-103's machine grouping and launchers are built. While two or more machines
+offer a Terminals command, each reads `machine :: New terminal`, as DES-116
+leads a project title; one machine keeps the bare label.
