@@ -13,6 +13,7 @@ from typing import Self, final
 import pytest
 
 from punt_lux.hub import hub_lifecycle, inbox as inbox_mod
+from punt_lux.hub.admitted_message import AdmittedMessage
 from punt_lux.hub.hub import hub
 from punt_lux.hub.inbox import (
     drain_inbox,
@@ -33,7 +34,7 @@ from tests.wire.model.inbox_phase_access import open_phase
 
 
 @final
-class _LockWatchingQueue(deque[ObserverMessage]):
+class _LockWatchingQueue(deque[AdmittedMessage]):
     """A deque that records whether ``_inboxes_lock`` is held during ``append``.
 
     ``BoundedInbox`` stores its messages in a deque and delivers via ``append``,
@@ -57,7 +58,7 @@ class _LockWatchingQueue(deque[ObserverMessage]):
         self._put_seen = False
         return self
 
-    def append(self, item: ObserverMessage) -> None:
+    def append(self, item: AdmittedMessage) -> None:
         self._held_at_put = inbox_mod._inboxes_lock.locked()
         self._put_seen = True
         super().append(item)

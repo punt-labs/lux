@@ -41,10 +41,10 @@ class BoundedInbox:
     Every message is in exactly one place: the queue, the hand of the wait it was
     given to, or gone (returned to a wait, or discarded at close). A producer hands
     a message to the first parked wait, else queues it; a wait cancelled after being
-    handed a message gives it back, to the next parked wait or the front of the
-    queue; ``close`` discards the queue and ends every parked wait. All of it runs
-    under one lock, so each is atomic against every other (``docs/topic_recv_wait.tex``,
-    invariants I1 to I5).
+    handed a message gives it back, to the next parked wait or its place in the
+    queue by publication order; ``close`` discards the queue and ends every parked
+    wait. All of it runs under one lock, so each is atomic against every other
+    (``docs/topic_recv_wait.tex``, invariants I1 to I7).
 
     Lock discipline. The lock is a strict LEAF: every holder touches only the phase
     object's queue, waiters and logger, and acquires no other lock. Waking a waiter
@@ -82,9 +82,11 @@ class BoundedInbox:
         ``None`` means nothing arrived: the queue was empty at a zero ``timeout``,
         or the wait ran out. The wait registers a waiter and parks on its future,
         holding no lock and no thread. Cancelling the wait deregisters its waiter,
-        and a message already handed to it goes back to the front of the queue (or
-        to the next waiter), so a cancelled wait never takes an event it cannot
-        return.
+        and a message already handed to it goes back into the queue at its place in
+        publication order (or to the next waiter), so a cancelled wait never takes an
+        event it cannot return. If that overfills the queue the newest queued
+        messages are evicted and logged: a returned message is lost only when more
+        were returned than the queue holds.
 
         Raises:
             InboxClosedError: the inbox was closed before or while waiting.

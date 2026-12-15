@@ -12,6 +12,7 @@ import asyncio
 from typing import TYPE_CHECKING, Self, final
 
 if TYPE_CHECKING:
+    from punt_lux.hub.admitted_message import AdmittedMessage
     from punt_lux.wire.model.messages.observer import ObserverMessage
 
 __all__ = ["RecvWaiter"]
@@ -25,7 +26,7 @@ class RecvWaiter:
     _woken: asyncio.Future[None]
     # None until a producer hands this waiter a message; the documented
     # "nothing delivered yet" state, not an absence of design.
-    _message: ObserverMessage | None
+    _message: AdmittedMessage | None
     _is_ended: bool
     __slots__ = ("_is_ended", "_loop", "_message", "_woken")
 
@@ -47,9 +48,9 @@ class RecvWaiter:
         """Return whether the inbox closed under this waiter."""
         return self._is_ended
 
-    def hand(self, message: ObserverMessage) -> bool:
-        """Give this waiter ``message`` and wake it; ``False`` if its loop is gone."""
-        self._message = message
+    def hand(self, admitted: AdmittedMessage) -> bool:
+        """Give this waiter ``admitted`` and wake it; ``False`` if its loop is gone."""
+        self._message = admitted
         if self._wake():
             return True
         self._message = None
@@ -64,10 +65,15 @@ class RecvWaiter:
         """Return whether the inbox closed under this waiter before handing it one."""
         return self._is_ended and self._message is None
 
-    def take_message(self) -> ObserverMessage | None:
+    def take_message(self) -> AdmittedMessage | None:
         """Return and clear the message handed to this waiter, if any."""
         message, self._message = self._message, None
         return message
+
+    def take_delivery(self) -> ObserverMessage | None:
+        """Return and clear the observer message handed to this waiter, if any."""
+        admitted, self._message = self._message, None
+        return None if admitted is None else admitted.message
 
     def _wake(self) -> bool:
         try:

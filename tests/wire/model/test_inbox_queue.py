@@ -18,6 +18,7 @@ from collections.abc import Callable
 import pytest
 
 from punt_lux.hub import bounded_queue as bounded_queue_module
+from punt_lux.hub.admitted_message import AdmittedMessage
 from punt_lux.hub.inbox_closed_error import InboxClosedError
 from punt_lux.hub.inbox_queue import INBOX_CAPACITY, BoundedInbox
 from punt_lux.kernel.connection_id import ConnectionId
@@ -31,7 +32,7 @@ def _msg(topic: str) -> ObserverMessage:
     return ObserverMessage(topic=topic, payload={})
 
 
-class _TearOnCheckDeque(deque[ObserverMessage]):
+class _TearOnCheckDeque(deque[AdmittedMessage]):
     """A deque that pops once at the instant ``put`` tests its full-check.
 
     ``put`` reads ``len(queue) >= capacity`` and then, if full, drops the oldest.
@@ -216,7 +217,9 @@ def test_a_dequeue_between_puts_check_and_drop_causes_a_spurious_drop(
     torn = BoundedInbox(_CONN, capacity=capacity)
     open_phase(torn)._queue._items = _TearOnCheckDeque(capacity)
     for index in range(capacity):  # start full
-        open_phase(torn)._queue._items.append(_msg(f"seed-{index}"))
+        open_phase(torn)._queue._items.append(
+            AdmittedMessage(index, _msg(f"seed-{index}"))
+        )
     torn_drops = _drop_lengths(torn, monkeypatch)
     torn.put(_msg("newest"))
     # The tear: put dropped with only capacity-2 left -- a message that had room.
@@ -413,5 +416,90 @@ def test_a_message_handed_to_a_waiter_wins_when_the_bound_has_passed() -> None:
 
         assert settled is not None
         assert settled.topic == "edge"
+    finally:
+        loop.close()
+
+
+def _cancel_all(loop: asyncio.AbstractEventLoop, *tasks: asyncio.Task[object]) -> None:
+    """Cancel ``tasks`` in the given order before any of them settles, then reap."""
+    for task in tasks:
+        task.cancel()
+    loop.run_until_complete(asyncio.gather(*tasks, return_exceptions=True))
+
+
+def _park_two(
+    inbox: BoundedInbox, loop: asyncio.AbstractEventLoop
+) -> tuple[asyncio.Task[object], asyncio.Task[object]]:
+    async def wait() -> object:
+        return await inbox.take(30.0)
+
+    first = loop.create_task(wait())
+    loop.run_until_complete(_until(lambda: inbox.waiting() == 1))
+    second = loop.create_task(wait())
+    loop.run_until_complete(_until(lambda: inbox.waiting() == 2))
+    return first, second
+
+
+def test_a_handed_event_survives_a_full_queue_when_its_wait_is_cancelled() -> None:
+    """The returned event goes to the front and the newest queued one is evicted."""
+    inbox = BoundedInbox(_CONN, capacity=2)
+    loop = asyncio.new_event_loop()
+    try:
+        task = _park(inbox, loop)
+        inbox.put(_msg("handed"))  # the waiter holds it
+        inbox.put(_msg("q1"))
+        inbox.put(_msg("q2"))  # the queue is full behind the hand-off
+
+        _cancel_all(loop, task)
+
+        assert [m.topic for m in inbox.drain()] == ["handed", "q1"]
+    finally:
+        loop.close()
+
+
+def test_the_eviction_a_returned_event_causes_is_logged(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    inbox = BoundedInbox(_CONN, capacity=1)
+    loop = asyncio.new_event_loop()
+    try:
+        task = _park(inbox, loop)
+        inbox.put(_msg("handed"))
+        inbox.put(_msg("newest"))
+        with caplog.at_level(logging.WARNING, logger="punt_lux.hub.bounded_queue"):
+            _cancel_all(loop, task)
+    finally:
+        loop.close()
+
+    assert "newest" in caplog.text
+
+
+def test_events_handed_to_two_cancelled_waits_return_in_publication_order() -> None:
+    inbox = BoundedInbox(_CONN)
+    loop = asyncio.new_event_loop()
+    try:
+        first, second = _park_two(inbox, loop)
+        inbox.put(_msg("one"))
+        inbox.put(_msg("two"))
+
+        _cancel_all(loop, first, second)
+
+        assert [m.topic for m in inbox.drain()] == ["one", "two"]
+    finally:
+        loop.close()
+
+
+def test_returned_events_keep_order_whichever_wait_is_cancelled_first() -> None:
+    inbox = BoundedInbox(_CONN)
+    loop = asyncio.new_event_loop()
+    try:
+        first, second = _park_two(inbox, loop)
+        inbox.put(_msg("one"))
+        inbox.put(_msg("two"))
+        inbox.put(_msg("three"))  # queued: both waits are already holding
+
+        _cancel_all(loop, second, first)
+
+        assert [m.topic for m in inbox.drain()] == ["one", "two", "three"]
     finally:
         loop.close()

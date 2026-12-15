@@ -9,15 +9,18 @@
 % waiter record registered with the inbox under its lock. A producer hands an
 % event to the first registered waiter and removes it, or queues the event if
 % none is registered. A waiter that is cancelled before it settles hands its
-% event back to the front of the queue, or to the next waiter. Closing the
+% event back into the queue (at its place in publication order; when that
+% overfills the queue the newest queued event is evicted), or to the next
+% waiter. Closing the
 % inbox (inbox.drop_session, inbox.drain_inbox) discards the queue and ends
 % every parked wait with a session-ended outcome.
 %
 % The first design held no waiter record: a cancelled wait kept its thread
 % parked on the inbox condition, so the next published event woke the dead
 % wait, which popped the event and threw the result away. The fidelity
-% variants (topic_recv_wait_orphan_buggy.tex and the two beside it) reproduce
-% that loss and two neighbours.
+% variants (topic_recv_wait_orphan_buggy.tex and the others beside it) reproduce
+% that loss and its neighbours, including a full-queue return that drops the
+% event it was given back (topic_recv_wait_requeue_drops_buggy.tex).
 %
 % Read first: src/punt_lux/hub/inbox_queue.py, inbox.py (drop_session,
 % drain_inbox, ensure_writer), operations/pubsub.py (receive).
@@ -46,7 +49,8 @@ terminal state and the deadlock check is meaningful.
 \begin{zed}
 [MSG, WAIT] \\
 WSTATE ::= wfresh | wparked | wholding | wtaken | wgot | wtimedout | wcancelled | wended \\
-ZBOOL ::= ztrue | zfalse
+ZBOOL ::= ztrue | zfalse \\
+WITNESS ::= wrequeue | whandoff | wevict
 \end{zed}
 
 \texttt{wparked}: registered in \texttt{waiters}, no event. \texttt{wholding}:
@@ -56,13 +60,26 @@ took an event, from the queue or from its hand, and has not yet returned it to
 its caller. \texttt{wgot}: returned the event. \texttt{wtimedout}: returned none. \texttt{wcancelled}: its caller
 cancelled it. \texttt{wended}: returned a session-ended error.
 
+The inbox holds at most \texttt{cap} queued events. Bounded admission is the
+code's drop-oldest backstop (\texttt{BoundedQueue}); the model uses a bound of
+two so a full queue is reachable at set size two and three. Publication order is
+not modelled: events are unordered members of \texttt{MSG}, and the order in
+which cancelled hand-offs return is checked by a test.
+
+\begin{axdef}
+cap : \nat
+\where
+cap = 2
+\end{axdef}
+
 \begin{schema}{Inbox}
 queued : \seq MSG \\
 waiters : \seq WAIT \\
 ws : WAIT \fun WSTATE \\
 held : WAIT \pfun MSG \\
 taken : WAIT \pfun MSG \\
-published, consumed, discarded : \power MSG \\
+published, consumed, discarded, overflowed, selfLost : \power MSG \\
+fired : \power WITNESS \\
 closed : ZBOOL
 \end{schema}
 
@@ -84,6 +101,16 @@ asks for a state where \texttt{Safe} is false and must not find one.
   never coexist, so a published event reaches a live wait when one is
   registered.
 \item[I5 closed means empty] A closed inbox has no parked wait and no queue.
+\item[I6 bounded admission] The queue never holds more than \texttt{cap}
+  events. Publication and a cancelled hand-off each respect the bound: a publish
+  to a full queue drops the oldest queued event, and a returned event to a full
+  queue evicts the newest queued event. Dropped events move to
+  \texttt{overflowed}, so I1 still accounts for every event.
+\item[I7 a return does not lose its own event] A cancelled wait that gives its
+  event back never discards that event. \texttt{selfLost} collects an event lost
+  by its own return and must stay empty. The guarantee is qualified by the
+  bound: an event already in the queue, or an earlier return, may still be
+  evicted to make room, because the queue holds at most \texttt{cap}.
 \end{description}
 
 \begin{schema}{Safe}
@@ -98,17 +125,20 @@ Inbox
   \ran queued \cap discarded = \{\} \land
   \ran held \cap consumed = \{\} \land
   \ran held \cap discarded = \{\} \land
-  consumed \cap discarded = \{\} \\
+  consumed \cap discarded = \{\} \land
+  overflowed \cap (\ran queued \cup \ran held \cup \ran taken \cup consumed \cup discarded) = \{\} \\
 published = \ran queued \cup
   \ran (\{ w : WAIT | ws~w = wholding \} \dres held) \cup
   \ran (\{ w : WAIT | ws~w = wtaken \} \dres taken) \cup
-  consumed \cup discarded \\
+  consumed \cup discarded \cup overflowed \\
 \dom held = \{ w : WAIT | ws~w = wholding \} \land
   \dom taken = \{ w : WAIT | ws~w = wtaken \} \\
 \ran waiters = \{ w : WAIT | ws~w = wparked \} \land
   \# waiters = \# (\ran waiters) \\
 queued \neq \langle \rangle \implies waiters = \langle \rangle \\
-closed = ztrue \implies (waiters = \langle \rangle \land queued = \langle \rangle)
+closed = ztrue \implies (waiters = \langle \rangle \land queued = \langle \rangle) \\
+\# queued \leq cap \\
+selfLost = \{\}
 \end{schema}
 
 \begin{schema}{Init}
@@ -117,7 +147,8 @@ Inbox'
 queued' = \langle \rangle \land waiters' = \langle \rangle \\
 ws' = \{ w : WAIT @ w \mapsto wfresh \} \land held' = \{\} \land taken' = \{\} \\
 published' = \{\} \land consumed' = \{\} \land discarded' = \{\} \\
-closed' = zfalse
+closed' = zfalse \\
+overflowed' = \{\} \land selfLost' = \{\} \land fired' = \{\}
 \end{schema}
 
 \section{Producers}
@@ -137,23 +168,46 @@ waiters' = tail~waiters \\
 published' = published \cup \{ e? \} \\
 queued' = queued \land consumed' = consumed \land discarded' = discarded \\
 closed' = closed \\
-taken' = taken
+taken' = taken \\
+overflowed' = overflowed \land selfLost' = selfLost \land fired' = fired
 \end{schema}
 
 \begin{schema}{PublishToQueue}
 \Delta Inbox \\
 e? : MSG
 \where
-closed = zfalse \land e? \notin published \land waiters = \langle \rangle \\
+closed = zfalse \land e? \notin published \land waiters = \langle \rangle \land
+  \# queued < cap \\
 queued' = queued \cat \langle e? \rangle \\
 published' = published \cup \{ e? \} \\
 ws' = ws \land held' = held \land waiters' = waiters \\
 consumed' = consumed \land discarded' = discarded \land closed' = closed \\
-taken' = taken
+taken' = taken \\
+overflowed' = overflowed \land selfLost' = selfLost \land fired' = fired
+\end{schema}
+
+
+When the queue is full a publish drops the oldest queued event, which moves to
+\texttt{overflowed}: the bounded backstop.
+
+\begin{schema}{PublishToFullQueue}
+\Delta Inbox \\
+e? : MSG
+\where
+closed = zfalse \land e? \notin published \land waiters = \langle \rangle \land
+  \# queued = cap \\
+queued' = (tail~queued) \cat \langle e? \rangle \\
+overflowed' = overflowed \cup \{ head~queued \} \\
+published' = published \cup \{ e? \} \\
+ws' = ws \land held' = held \land waiters' = waiters \\
+consumed' = consumed \land discarded' = discarded \land closed' = closed \\
+taken' = taken \\
+selfLost' = selfLost \land fired' = fired
 \end{schema}
 
 \begin{zed}
 Publish \defs PublishToWaiter \lor PublishToQueue
+  \lor PublishToFullQueue
 \end{zed}
 
 \section{A wait}
@@ -170,7 +224,8 @@ ws' = ws \oplus \{ w? \mapsto wtaken \} \\
 taken' = taken \cup \{ w? \mapsto head~queued \} \\
 queued' = tail~queued \\
 waiters' = waiters \land held' = held \land published' = published \\
-consumed' = consumed \land discarded' = discarded \land closed' = closed
+consumed' = consumed \land discarded' = discarded \land closed' = closed \\
+overflowed' = overflowed \land selfLost' = selfLost \land fired' = fired
 \end{schema}
 
 \begin{schema}{WaitParks}
@@ -182,7 +237,8 @@ ws' = ws \oplus \{ w? \mapsto wparked \} \\
 waiters' = waiters \cat \langle w? \rangle \\
 queued' = queued \land held' = held \land published' = published \\
 consumed' = consumed \land discarded' = discarded \land closed' = closed \\
-taken' = taken
+taken' = taken \\
+overflowed' = overflowed \land selfLost' = selfLost \land fired' = fired
 \end{schema}
 
 \begin{schema}{WaitFindsClosed}
@@ -194,7 +250,8 @@ ws' = ws \oplus \{ w? \mapsto wended \} \\
 waiters' = waiters \land queued' = queued \land held' = held \\
 published' = published \land consumed' = consumed \\
 discarded' = discarded \land closed' = closed \\
-taken' = taken
+taken' = taken \\
+overflowed' = overflowed \land selfLost' = selfLost \land fired' = fired
 \end{schema}
 
 \begin{zed}
@@ -208,8 +265,11 @@ A wait that took an event returns it to its caller (\texttt{Deliver}).
 A parked wait whose bound passes deregisters itself (\texttt{Timeout}). A
 parked wait whose caller cancels deregisters itself (\texttt{CancelParked}).
 A holding wait whose caller cancels gives its event back: to the next
-registered wait if there is one, else to the front of the queue
-(\texttt{CancelHoldingHandOff}, \texttt{CancelHoldingRequeue}).
+registered wait if there is one, else back into the queue
+(\texttt{CancelHoldingHandOff}, \texttt{CancelHoldingRequeue},
+\texttt{CancelHoldingRequeueFull}). \texttt{fired} records which of the two
+recovery paths ran; only those operations add to it, so a reachability goal on it
+cannot be met by an unrelated later publish.
 
 \begin{schema}{Settle}
 \Delta Inbox \\
@@ -220,7 +280,8 @@ ws' = ws \oplus \{ w? \mapsto wtaken \} \\
 taken' = taken \cup \{ w? \mapsto held~w? \} \\
 held' = \{ w? \} \ndres held \\
 queued' = queued \land waiters' = waiters \land published' = published \\
-consumed' = consumed \land discarded' = discarded \land closed' = closed
+consumed' = consumed \land discarded' = discarded \land closed' = closed \\
+overflowed' = overflowed \land selfLost' = selfLost \land fired' = fired
 \end{schema}
 
 \begin{schema}{Deliver}
@@ -232,7 +293,8 @@ ws' = ws \oplus \{ w? \mapsto wgot \} \\
 consumed' = consumed \cup \{ taken~w? \} \\
 taken' = \{ w? \} \ndres taken \\
 queued' = queued \land waiters' = waiters \land held' = held \\
-published' = published \land discarded' = discarded \land closed' = closed
+published' = published \land discarded' = discarded \land closed' = closed \\
+overflowed' = overflowed \land selfLost' = selfLost \land fired' = fired
 \end{schema}
 
 In the code, taking an event and returning it to the caller are one synchronous
@@ -252,7 +314,8 @@ ws' = ws \oplus \{ w? \mapsto wtimedout \} \\
 waiters' = waiters \filter (WAIT \setminus \{ w? \}) \\
 queued' = queued \land held' = held \land published' = published \\
 consumed' = consumed \land discarded' = discarded \land closed' = closed \\
-taken' = taken
+taken' = taken \\
+overflowed' = overflowed \land selfLost' = selfLost \land fired' = fired
 \end{schema}
 
 \begin{schema}{CancelParked}
@@ -264,7 +327,8 @@ ws' = ws \oplus \{ w? \mapsto wcancelled \} \\
 waiters' = waiters \filter (WAIT \setminus \{ w? \}) \\
 queued' = queued \land held' = held \land published' = published \\
 consumed' = consumed \land discarded' = discarded \land closed' = closed \\
-taken' = taken
+taken' = taken \\
+overflowed' = overflowed \land selfLost' = selfLost \land fired' = fired
 \end{schema}
 
 \begin{schema}{CancelHoldingHandOff}
@@ -274,23 +338,50 @@ w? : WAIT
 ws~w? = wholding \land waiters \neq \langle \rangle \\
 ws' = ws \oplus \{ w? \mapsto wcancelled, head~waiters \mapsto wholding \} \\
 held' = (\{ w? \} \ndres held) \oplus \{ head~waiters \mapsto held~w? \} \\
+fired' = fired \cup \{ whandoff \} \\
 waiters' = tail~waiters \\
 queued' = queued \land published' = published \\
 consumed' = consumed \land discarded' = discarded \land closed' = closed \\
-taken' = taken
+taken' = taken \\
+overflowed' = overflowed \land selfLost' = selfLost
 \end{schema}
 
 \begin{schema}{CancelHoldingRequeue}
 \Delta Inbox \\
 w? : WAIT
 \where
-ws~w? = wholding \land waiters = \langle \rangle \land closed = zfalse \\
+ws~w? = wholding \land waiters = \langle \rangle \land closed = zfalse \land
+  \# queued < cap \\
 ws' = ws \oplus \{ w? \mapsto wcancelled \} \\
 queued' = \langle held~w? \rangle \cat queued \\
+fired' = fired \cup \{ wrequeue \} \\
 held' = \{ w? \} \ndres held \\
 waiters' = waiters \land published' = published \\
 consumed' = consumed \land discarded' = discarded \land closed' = closed \\
-taken' = taken
+taken' = taken \\
+overflowed' = overflowed \land selfLost' = selfLost
+\end{schema}
+
+When the queue is full the returned event still goes to the front and the
+\emph{newest} queued event is evicted to \texttt{overflowed}
+(\texttt{CancelHoldingRequeueFull}). The returned event is the oldest event in
+the inbox, so it is the last one a bound should cost.
+
+\begin{schema}{CancelHoldingRequeueFull}
+\Delta Inbox \\
+w? : WAIT
+\where
+ws~w? = wholding \land waiters = \langle \rangle \land closed = zfalse \land
+  \# queued = cap \\
+ws' = ws \oplus \{ w? \mapsto wcancelled \} \\
+queued' = \langle held~w? \rangle \cat (1 \upto \# queued - 1) \dres queued \\
+overflowed' = overflowed \cup \{ queued~(\# queued) \} \\
+fired' = fired \cup \{ wrequeue, wevict \} \\
+held' = \{ w? \} \ndres held \\
+waiters' = waiters \land published' = published \\
+consumed' = consumed \land discarded' = discarded \land closed' = closed \\
+taken' = taken \\
+selfLost' = selfLost
 \end{schema}
 
 A holding wait cancelled after the inbox closed has no live inbox to give the
@@ -307,11 +398,12 @@ discarded' = discarded \cup \{ held~w? \} \\
 held' = \{ w? \} \ndres held \\
 queued' = queued \land waiters' = waiters \land published' = published \\
 consumed' = consumed \land closed' = closed \\
-taken' = taken
+taken' = taken \\
+overflowed' = overflowed \land selfLost' = selfLost \land fired' = fired
 \end{schema}
 
 \begin{zed}
-Cancel \defs CancelParked \lor CancelHoldingHandOff \lor CancelHoldingRequeue
+Cancel \defs CancelParked \lor CancelHoldingHandOff \lor CancelHoldingRequeue \lor CancelHoldingRequeueFull
   \lor CancelHoldingClosed
 \end{zed}
 
@@ -329,7 +421,8 @@ discarded' = discarded \cup \ran queued \\
 queued' = \langle \rangle \land waiters' = \langle \rangle \\
 ws' = ws \oplus \{ w : WAIT | ws~w = wparked @ w \mapsto wended \} \\
 held' = held \land published' = published \land consumed' = consumed \\
-taken' = taken
+taken' = taken \\
+overflowed' = overflowed \land selfLost' = selfLost \land fired' = fired
 \end{schema}
 
 \section{Making the model cyclic}
@@ -345,7 +438,8 @@ queued event, and together they leave no terminal state.
 closed = ztrue \land closed' = zfalse \\
 queued' = queued \land waiters' = waiters \land ws' = ws \land held' = held \\
 published' = published \land consumed' = consumed \land discarded' = discarded \\
-taken' = taken
+taken' = taken \\
+overflowed' = overflowed \land selfLost' = selfLost \land fired' = fired
 \end{schema}
 
 \begin{schema}{Recycle}
@@ -357,20 +451,23 @@ ws' = ws \oplus \{ w? \mapsto wfresh \} \\
 queued' = queued \land waiters' = waiters \land held' = held \\
 published' = published \land consumed' = consumed \land discarded' = discarded \\
 closed' = closed \\
-taken' = taken
+taken' = taken \\
+overflowed' = overflowed \land selfLost' = selfLost \land fired' = fired
 \end{schema}
 
 \begin{schema}{Retire}
 \Delta Inbox \\
 e? : MSG
 \where
-e? \in consumed \cup discarded \\
+e? \in consumed \cup discarded \cup overflowed \\
 consumed' = consumed \setminus \{ e? \} \\
 discarded' = discarded \setminus \{ e? \} \\
+overflowed' = overflowed \setminus \{ e? \} \\
 published' = published \setminus \{ e? \} \\
 queued' = queued \land waiters' = waiters \land ws' = ws \land held' = held \\
 closed' = closed \\
-taken' = taken
+taken' = taken \\
+selfLost' = selfLost \land fired' = fired
 \end{schema}
 
 \section{Verification}

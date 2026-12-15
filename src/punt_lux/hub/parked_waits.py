@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     import asyncio
     from collections.abc import Iterator
 
-    from punt_lux.wire.model.messages.observer import ObserverMessage
+    from punt_lux.hub.admitted_message import AdmittedMessage
 
 __all__ = ["ParkedWaits"]
 
@@ -42,13 +42,13 @@ class ParkedWaits:
         self._waiters.append(waiter)
         return waiter
 
-    def hand(self, message: ObserverMessage) -> bool:
-        """Give ``message`` to the first wait that can take it; ``False`` if none can.
+    def hand(self, admitted: AdmittedMessage) -> bool:
+        """Give ``admitted`` to the first wait that can take it; ``False`` if none can.
 
         A wait whose loop has closed is skipped and dropped, so the message goes to
         the next one or stays with the caller.
         """
-        return any(waiter.hand(message) for waiter in self._popping())
+        return any(waiter.hand(admitted) for waiter in self._popping())
 
     def discard(self, waiter: RecvWaiter) -> None:
         """Deregister ``waiter``; a no-op if a producer or a close already took it."""

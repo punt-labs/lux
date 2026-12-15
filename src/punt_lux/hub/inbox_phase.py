@@ -11,15 +11,19 @@ its lock. The protocol is specified in ``docs/topic_recv_wait.tex``.
 from __future__ import annotations
 
 import asyncio
+import itertools
 import logging
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.hub.admitted_message import AdmittedMessage
 from punt_lux.hub.bounded_queue import BoundedQueue
 from punt_lux.hub.inbox_closed_error import InboxClosedError
 from punt_lux.hub.inbox_waiter import RecvWaiter
 from punt_lux.hub.parked_waits import ParkedWaits
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model.messages.observer import ObserverMessage
 
@@ -61,13 +65,13 @@ class ClosedInbox:
         """
         if waiter.is_ended_empty():
             raise InboxClosedError(f"inbox of {self._connection_id} is closed")
-        return waiter.take_message()
+        return waiter.take_delivery()
 
     def abandon(self, waiter: RecvWaiter) -> None:
         """Drop the message a cancelled wait was handed; no queue remains for it."""
         dropped = waiter.take_message()
         if dropped is not None:
-            self._log_drop(dropped)
+            self._log_drop(dropped.message)
 
     def closed(self) -> Self:
         """Return itself: closing is idempotent."""
@@ -100,20 +104,23 @@ class OpenInbox:
     _connection_id: ConnectionId
     _queue: BoundedQueue
     _waits: ParkedWaits
-    __slots__ = ("_connection_id", "_queue", "_waits")
+    _sequence: Iterator[int]
+    __slots__ = ("_connection_id", "_queue", "_sequence", "_waits")
 
     def __new__(cls, connection_id: ConnectionId, capacity: int) -> Self:
         self = super().__new__(cls)
         self._connection_id = connection_id
         self._queue = BoundedQueue(connection_id, capacity)
         self._waits = ParkedWaits()
+        self._sequence = itertools.count()
         return self
 
     def admit(self, message: ObserverMessage) -> None:
-        """Hand ``message`` to the first parked wait, else queue it at the back."""
-        if self._waits.hand(message):
+        """Stamp ``message`` with its publication number, then hand off or queue it."""
+        admitted = AdmittedMessage(next(self._sequence), message)
+        if self._waits.hand(admitted):
             return
-        self._queue.append(message)
+        self._queue.append(admitted)
 
     def poll_or_park(self, timeout: float) -> ObserverMessage | RecvWaiter | None:
         """Take a queued message now, else park a new wait, else report none.
@@ -122,7 +129,7 @@ class OpenInbox:
         new wait wakes on the caller's event loop.
         """
         if len(self._queue):
-            return self._queue.popleft()
+            return self._queue.popleft().message
         return self._park(timeout)
 
     def conclude(self, waiter: RecvWaiter) -> ObserverMessage | None:
@@ -134,17 +141,19 @@ class OpenInbox:
         if waiter.is_ended_empty():
             raise InboxClosedError(f"inbox of {self._connection_id} is closed")
         self._waits.discard(waiter)
-        return waiter.take_message()
+        return waiter.take_delivery()
 
     def abandon(self, waiter: RecvWaiter) -> None:
         """Deregister a cancelled wait and give back any message handed to it.
 
-        The message goes to the next parked wait, else to the front of the queue.
+        The message goes to the next parked wait, else back into the queue at its
+        place in publication order; if that overfills the queue the newest queued
+        messages are evicted.
         """
         self._waits.discard(waiter)
-        message = waiter.take_message()
-        if message is not None:
-            self._readmit(message)
+        admitted = waiter.take_message()
+        if admitted is not None:
+            self._readmit(admitted)
 
     def closed(self) -> ClosedInbox:
         """Discard the queue, end every parked wait and return the closed phase."""
@@ -169,10 +178,10 @@ class OpenInbox:
             return None
         return self._waits.park(asyncio.get_running_loop())
 
-    def _readmit(self, message: ObserverMessage) -> None:
-        if self._waits.hand(message):
+    def _readmit(self, admitted: AdmittedMessage) -> None:
+        if self._waits.hand(admitted):
             return
-        self._queue.appendleft(message)
+        self._queue.restore(admitted)
 
     def _discard_queue(self) -> None:
         dropped = self._queue.drain()
