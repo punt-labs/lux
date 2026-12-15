@@ -60,6 +60,11 @@ class ImGuiPlotRenderer(LeafRenderer[PlotElement]):
         if not implot.begin_plot(elem.title, size, self._plot_flags(elem)):
             return
         try:
+            if elem.view.is_static:
+                # no_inputs does not reach legend entries, which still toggle series.
+                implot.setup_legend(
+                    implot.Location_.north_east, implot.LegendFlags_.no_buttons
+                )
             PlotAxisSetup(elem).apply()
             for index, series in enumerate(elem.series):
                 self._plot_series(series, index)

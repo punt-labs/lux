@@ -25,6 +25,8 @@ def _fake_implot() -> MagicMock:
     fake.ImAxis_ = implot.ImAxis_
     fake.AxisFlags_ = implot.AxisFlags_
     fake.Flags_ = implot.Flags_
+    fake.LegendFlags_ = implot.LegendFlags_
+    fake.Location_ = implot.Location_
     fake.begin_plot.return_value = True
     return fake
 
@@ -45,6 +47,19 @@ def _bars(
         y_axis=y_axis,
         interaction=interaction,
         series=(PlotSeries("n", "bar", (0.0, 1.0, 2.0), (2.0, 5.0, 3.0)),),
+    )
+
+
+def _two_lines(
+    *, interaction: Literal["interactive", "static"] = "interactive"
+) -> PlotElement:
+    return PlotElement(
+        id="p",
+        interaction=interaction,
+        series=(
+            PlotSeries("a", "line", (0.0, 1.0), (1.0, 2.0)),
+            PlotSeries("b", "line", (0.0, 1.0), (2.0, 3.0)),
+        ),
     )
 
 
@@ -165,6 +180,16 @@ class TestPlotFlags:
     def test_a_single_series_plot_hides_its_legend(self, fake: MagicMock) -> None:
         self._paint(_bars())
         assert _calls(fake, "begin_plot")[0][2] == implot.Flags_.no_legend
+
+    def test_a_static_plot_legend_has_no_toggle_buttons(self, fake: MagicMock) -> None:
+        self._paint(_two_lines(interaction="static"))
+        assert _calls(fake, "setup_legend")[0][1] == implot.LegendFlags_.no_buttons
+
+    def test_an_interactive_plot_legend_keeps_its_toggle_buttons(
+        self, fake: MagicMock
+    ) -> None:
+        self._paint(_two_lines())
+        assert _calls(fake, "setup_legend") == []
 
     def test_a_multi_series_interactive_plot_keeps_every_default(
         self, fake: MagicMock
