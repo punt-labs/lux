@@ -74,10 +74,16 @@ def _menus(*sessions: tuple[str, ClientSession], roster: ClientRoster | None = N
     return CallbackMenu().read(NamedSessions.over(live, roster or ClientRoster()))
 
 
+def _top_menu(menus: list[Menu], label: str) -> Menu:
+    """Return the one top-level menu named *label*, failing loudly otherwise."""
+    found = [menu for menu in menus if menu.label == label]
+    assert len(found) == 1, f"expected one {label!r} menu in {[m.label for m in menus]}"
+    return found[0]
+
+
 def _clients_menu(menus: list[Menu]) -> Menu:
-    """Return the one ``Clients`` menu, failing loudly when there is not one."""
-    assert [menu.label for menu in menus] == ["Projects"]
-    return menus[0]
+    """Return the ``Projects`` menu, failing loudly when there is not one."""
+    return _top_menu(menus, "Projects")
 
 
 def _labels_under(menu: Menu) -> list[str]:
@@ -85,11 +91,11 @@ def _labels_under(menu: Menu) -> list[str]:
     return [entry.label for entry in menu.items if not isinstance(entry, MenuSeparator)]
 
 
-def _submenu(menus: list[Menu], label: str) -> Menu:
-    """Return one client's submenu from under ``Clients``."""
+def _submenu(menus: list[Menu], label: str, top: str = "Projects") -> Menu:
+    """Return one client's submenu from under the top-level menu *top*."""
     found = [
         entry
-        for entry in _clients_menu(menus).items
+        for entry in _top_menu(menus, top).items
         if isinstance(entry, Menu) and entry.label == label
     ]
     assert len(found) == 1, f"expected one {label!r} submenu, got {len(found)}"
@@ -183,18 +189,19 @@ class TestTheClientsMenu:
 class TestEveryKindIsAClient:
     """A daemon and a session are both clients and read the same way."""
 
-    def test_a_machine_wide_daemon_sits_under_clients_like_any_other(self) -> None:
+    def test_a_machine_wide_daemon_is_a_service_not_a_project(self) -> None:
         voxd = _session(
             "voxd", None, SessionCallback(id="music", label="Music"), kind="app"
         )
 
         menus = _menus(("vox", voxd))
 
-        assert _labels_under(_clients_menu(menus)) == ["voxd"]
-        assert _labels_under(_submenu(menus, "voxd")) == ["Music"]
+        assert [menu.label for menu in menus] == ["Services"]
+        assert _labels_under(_top_menu(menus, "Services")) == ["voxd"]
+        assert _labels_under(_submenu(menus, "voxd", "Services")) == ["Music"]
 
-    def test_a_daemon_and_a_session_are_two_submenus_of_one_menu(self) -> None:
-        """No species split: one menu, one rule, whatever kind a client is."""
+    def test_a_daemon_and_a_session_are_listed_under_their_own_menus(self) -> None:
+        """A repository is a project; a machine-wide daemon is a service."""
         voxd = _session(
             "voxd", None, SessionCallback(id="music", label="Music"), kind="app"
         )
@@ -209,8 +216,9 @@ class TestEveryKindIsAClient:
             ),
         )
 
-        assert [menu.label for menu in menus] == ["Projects"]
-        assert _labels_under(_clients_menu(menus)) == ["lux", "voxd"]
+        assert [menu.label for menu in menus] == ["Projects", "Services"]
+        assert _labels_under(_clients_menu(menus)) == ["lux"]
+        assert _labels_under(_top_menu(menus, "Services")) == ["voxd"]
 
 
 class TestWhatANameIs:
@@ -237,7 +245,7 @@ class TestWhatANameIs:
 
         menus = _menus(("cli", session))
 
-        assert _labels_under(_clients_menu(menus)) == ["lux-cli"]
+        assert _labels_under(_top_menu(menus, "Services")) == ["lux-cli"]
 
     def test_a_client_working_at_the_root_is_the_project_slash(self) -> None:
         """``/`` is absolute, so it is an accepted repo — and it has no basename.

@@ -1,7 +1,8 @@
-"""ProjectsTree: the Projects menu of every Hub, composed once into one tree.
+"""ProjectsTree: the callback menus of every Hub, composed once into one tree.
 
-The bar draws this tree and ``list_menus`` reports it, so the two cannot differ.
-It is rebuilt when a Hub's menu arrives or a Hub is forgotten, never while
+The tree holds ``Projects``, ``Terminals`` and ``Services``, whichever of them a
+Hub sent. The bar draws this tree and ``list_menus`` reports it, so the two cannot
+differ. It is rebuilt when a Hub's menus arrive or a Hub is forgotten, never while
 painting. Each line in it carries the Hub its click routes to.
 """
 
@@ -17,6 +18,7 @@ from punt_lux.display.replica.menu_by_hub import MenuByHub
 from punt_lux.display.replica.project_bases import ProjectBases
 from punt_lux.display.replica.project_titles import ProjectTitles
 from punt_lux.wire.model.identity import HubId, HubScopedKey, HubScopedStore
+from punt_lux.wire.model.top_menu import TopMenu
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -30,7 +32,7 @@ __all__ = ["ProjectsTree"]
 
 @final
 class ProjectsTree:
-    """Every Hub's Projects submenus as one menu, each project under one title."""
+    """Every Hub's callback menus as one tree, each project under one title."""
 
     _sent: HubScopedStore[tuple[WireMenu, ...]]
     _titles: ProjectTitles
@@ -61,7 +63,7 @@ class ProjectsTree:
         return frozenset(self._sent.hubs())
 
     def replace(self, payloads: Sequence[object], hub: HubId) -> None:
-        """Take one Hub's ``Projects`` menus and compose every Hub's again."""
+        """Take one Hub's callback menus and compose every Hub's again."""
         menus = WireMenu.accepted(
             payloads, origin=_LOCAL, hub=hub, bar="Projects menu", kind="projects"
         )
@@ -85,7 +87,10 @@ class ProjectsTree:
         )
         tops = [self._owned(hub, top, titles) for hub, top in sent]
         items = HeldItemLabels(self._items.kept)
-        self._menus = tuple(MenuMerge.by_project(items).joined_by_label(tops))
+        joined = MenuMerge.by_project(items).joined_by_label(tops)
+        # Hubs each send their menus in bar order, but one Hub may send only
+        # Services where another sends Projects.
+        self._menus = tuple(sorted(joined, key=lambda menu: TopMenu.rank(menu.label)))
         self._items = items
 
     @staticmethod

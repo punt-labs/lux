@@ -9751,3 +9751,54 @@ and a machine joining changed which titles carried a prefix.
 numbered `lux (2)` until it leaves; the cost of a label that never moves under
 the pointer. The tests in `tests/display/replica/test_projects_tree.py` churn
 Hubs, machines and projects and assert decisions 1, 2 and 4 at every step.
+
+## DES-117: Projects Lists Repositories Only; Machine-Wide Daemons Are Services, the Terminal Daemon Is Terminals
+
+**Status:** Accepted (operator ruling 2026-12-15). Amends DES-103 decision 2.
+Builds on DES-058, DES-059, DES-064, DES-067, DES-089, DES-100 and DES-116.
+
+**Context.** DES-103 decision 2 left a connection with no repository, `voxd`,
+a submenu of its own inside Projects, and its decision 3 reserved a Terminals
+menu for terminal daemons. With both in place the bar read
+`Lux  Projects  Windows  Help` and Projects listed `lux`, a repository, beside
+`luxd-pty` and `voxd`, which are machine-wide programs with no repository. The
+menu named for repositories held things that are not one.
+
+**Decision.**
+
+1. Projects lists only connections that declare a repository. A connection with
+   no repository is not a project, and no longer keeps a submenu inside Projects.
+2. A connection with no repository is listed under a new top-level menu,
+   **Services**, in a submenu named for itself: `menu_ls` reports voxd's Music
+   command at `["Services", "voxd"]`. Every repository-less connection other than
+   the terminal daemon goes there.
+3. The terminal daemon, `luxd-pty`, is listed under **Terminals** (DES-103
+   decision 3). It registers one command, so **New terminal** sits directly under
+   Terminals, with no submenu named for the daemon. The machine grouping and
+   launchers of DES-103 decision 3 are not built by this entry.
+4. The bar reads **Lux, Projects, Terminals, Services, Windows, Help**. A
+   top-level menu with no entries is not sent and not shown. The order is one
+   fact, the declaration order of `TopMenu`, which the Hub reads to compose and the
+   Display reads to place the menus of several Hubs.
+5. `TopMenu.of(identity)` is the one place that decides which menu a client is
+   under: the terminal daemon first, then a declared repository, else Services.
+   The Hub groups sessions into submenus by `ProjectKey` as before (DES-067,
+   DES-103) and asks each group for its top-level menu.
+6. The menu bar and the World menu draw the one composed tree (DES-059), and the
+   Hub's `menu_ls` and the Display's inventory report the same paths, because
+   the Display composes every Hub's menus once (DES-116) and the bar reads that
+   tree.
+7. Frame titles are unchanged (DES-100): a voxd frame is still `voxd :: Music`.
+   Project numbering (DES-064, DES-116) still runs over every submenu, so a
+   service and a project that read alike on one machine are numbered apart.
+
+**Naming.** The menu is **Services**, not **Apps**. "App" already names a client
+kind (`kind="app"`, luxd's own built-ins, DES-057), and the sessionless clients
+are not all apps: voxd and `lux-cli` are listed here whatever kind they declare.
+"Services" says what they have in common: they run on the machine, not in a
+repository, and serve every project.
+
+**Consequences.** A repository-less `lux` command, such as `lux-cli` with a
+registered command, moves from Projects to Services. Tests that listed voxd
+under Projects assert Services. The Terminals menu holds one command until
+DES-103's machine grouping and launchers are built.
