@@ -88,8 +88,9 @@ class PubSubOperations:
         shorter than the wait can lapse under it.
 
         A session with no inbox -- it ended, its lease lapsed between calls, or it
-        never subscribed -- is not revived by this call: it returns ``not_found``,
-        and so does a wait whose inbox closes under it. Subscribe again.
+        never subscribed -- is not revived by this call: it returns ``not_found``
+        naming both recoveries (subscribe, call ``menu_set``), and so does a wait
+        whose inbox closes under it.
         """
         await asyncio.to_thread(self._lifecycle.contact, scope)
         try:
@@ -98,8 +99,8 @@ class PubSubOperations:
             return OpError(
                 code="not_found",
                 reason=(
-                    "the session ended, or never subscribed; its subscriptions "
-                    "are gone, so subscribe again"
+                    "the session ended; its subscriptions and menus are gone; "
+                    "subscribe and call menu_set again"
                 ),
             )
         return Received(event=self._event(message))

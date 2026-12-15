@@ -80,10 +80,12 @@ with each result:
   form instead of submitting. Stop waiting and treat it as cancelled. If it is
   still listed, call `topic_recv` again, or tell the user you are still waiting.
 - **An error that the session ended.** The Hub dropped your session, between
-  calls or while you waited, and with it your subscription, so a form you showed
-  may be gone. Read the fields with `scene_inspect` first if the form is still
-  listed, because showing the form again resets every field. Then subscribe
-  again and show the form again if you still need the answers.
+  calls or while you waited, and with it your subscription. Call `scene_ls`.
+  If your form is still listed, subscribing again is enough: its Submit reaches
+  the new subscription, so wait again. If it is gone, read any answers you still
+  need with `scene_inspect` first (it errors if the Hub no longer holds the
+  form), then subscribe again and show the form again, because showing a form
+  again resets every field.
 
 Closing the form removes it from the Hub and publishes no topic, so `scene_ls` is
 the only way to notice it. Without `timeout_seconds` the call never waits and

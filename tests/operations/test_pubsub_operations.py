@@ -535,7 +535,7 @@ def test_a_receive_never_revives_a_session_that_lapsed_between_calls(
     result = asyncio.run(ops.receive(scope=scope, wait=RecvWait()))
 
     assert isinstance(result, OpError)
-    assert "subscribe again" in result.reason
+    assert "subscribe" in result.reason
     assert offer(scope.connection_id, _message()) is False
 
 
@@ -549,3 +549,17 @@ def test_subscribing_again_after_the_session_ended_works(scope: Scope) -> None:
     ops.publish("form.submit", PublishRequest(payload={"n": 3}), scope=scope)
 
     assert _receive(ops, scope).event is not None
+
+
+def test_a_menu_only_session_that_lapsed_is_told_to_call_menu_set_again(
+    scope: Scope,
+) -> None:
+    """Menu clicks need no subscription, so "subscribe again" alone cannot recover."""
+    ensure_writer(scope.connection_id, UNOBSERVED)  # what menu_set arms
+    drop_session(scope.connection_id)
+
+    result = asyncio.run(_ops().receive(scope=scope, wait=RecvWait()))
+
+    assert isinstance(result, OpError)
+    assert "menu_set" in result.reason
+    assert "subscribe" in result.reason
