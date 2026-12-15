@@ -274,7 +274,9 @@ def test_an_id_with_hash_signs_cannot_reach_the_label(
     _paint(monkeypatch, tree, fake)
     label = fake.tree_node_ex.call_args_list[0].args[0]
     assert "a##b" not in label
-    assert any("a##b###c" in call.args[0] for call in fake.push_id.call_args_list)
+    assert any(
+        "a%23%23b%23%23%23c" in call.args[0] for call in fake.push_id.call_args_list
+    )
 
 
 def test_a_flat_leaf_takes_its_nodes_colour(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -309,3 +311,37 @@ def test_a_flat_branch_is_not_popped(monkeypatch: pytest.MonkeyPatch) -> None:
     fake.selectable.return_value = (False, False)
     _paint(monkeypatch, tree, fake)
     fake.tree_pop.assert_not_called()
+
+
+def _imgui_scope_id(text: str) -> str:
+    """Return what ImGui hashes for ``push_id(text)``: only the text after ``###``."""
+    return text.rpartition("###")[2]
+
+
+def test_siblings_whose_ids_differ_before_a_triple_hash_get_distinct_imgui_ids(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tree = TreeElement(
+        id="t",
+        nodes=(
+            TreeNode(label="left", id="left###case"),
+            TreeNode(label="right", id="right###case"),
+        ),
+    )
+    fake = _fake_imgui()
+    _paint(monkeypatch, tree, fake)
+    pushed = [call.args[0] for call in fake.push_id.call_args_list[1:]]
+    assert len({_imgui_scope_id(text) for text in pushed}) == 2
+
+
+def test_an_id_with_a_triple_hash_still_reaches_the_hub_unchanged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tree = TreeElement(
+        id="t",
+        selection_mode="single",
+        nodes=(TreeNode(label="left", id="left###case"),),
+    )
+    fake = _fake_imgui(clicked=True)
+    fired = _paint(monkeypatch, tree, fake)
+    assert [e.node_id for e in fired] == ["left###case"]

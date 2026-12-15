@@ -193,5 +193,11 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
 
     @staticmethod
     def _node_key(node: TreeNode, index: int) -> str:
-        """Stable ``id`` when set (so expand state follows a reorder), else position."""
-        return f"id:{node.id}" if node.id else f"pos:{index}"
+        """Stable ``id`` when set (so expand state follows a reorder), else position.
+
+        ImGui hashes only what follows a ``###``, so ``#`` is escaped: two ids that
+        differ before a ``###`` must not share a scope.
+        """
+        if not node.id:
+            return f"pos:{index}"
+        return "id:" + node.id.replace("%", "%25").replace("#", "%23")
