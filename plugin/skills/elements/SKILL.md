@@ -74,10 +74,28 @@ Plot:         {"kind": "plot", "id": "p1", "title": "Trend",
                "x_label": "Time", "y_label": "Value",
                "series": [{"label": "y", "type": "line",
                  "x": [1,2,3], "y": [10,20,15]}]}
+Bar chart:    {"kind": "plot", "id": "p2", "interaction": "static",
+               "x_axis": {"categories": ["unit", "e2e"]},
+               "y_axis": {"integer_ticks": true},
+               "series": [{"label": "tests", "type": "bar", "y": [412, 9]}]}
 ```
 
 Plot series types are `"line"` (trends), `"bar"` (comparisons) and `"scatter"`
-(correlations). Several series on one plot compare values.
+(correlations). Several series on one plot compare values. A series' `x`
+defaults to `0, 1, 2...` when omitted.
+
+Plot fields beyond the series:
+
+- `interaction`: `"interactive"` (default; drag pans, scroll zooms, double-click
+  fits, right-click opens axis options) or `"static"` (a fixed chart: drag, scroll,
+  box-select and menus do nothing and the axes are locked).
+- `x_axis`, `y_axis`: each an object with optional keys `categories` (list of
+  names for the slots `0..n-1`; fixes the axis limits to those slots),
+  `integer_ticks` (bool, default `false`; whole-number ticks only) and
+  `padding` (number, default `0.05`; the fraction of the data range left clear
+  on each side so lines do not touch the frame).
+
+`/lux:chart` says when to choose static or interactive.
 
 ### Status elements
 

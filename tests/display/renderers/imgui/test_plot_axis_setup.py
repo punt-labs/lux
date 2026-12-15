@@ -1,0 +1,129 @@
+"""PlotAxisSetup and the plot renderer forward padding, ticks and lock to ImPlot."""
+
+from __future__ import annotations
+
+from typing import Literal, cast
+from unittest.mock import MagicMock
+
+import pytest
+from imgui_bundle import imgui, implot
+
+from punt_lux.display.renderers.imgui.plot import ImGuiPlotRenderer
+from punt_lux.display.renderers.imgui.plot_axis_setup import PlotAxisSetup
+from punt_lux.wire.model.elements import PlotElement
+from punt_lux.wire.model.elements.plot_axis import PlotAxis
+from punt_lux.wire.model.elements.plot_series import PlotSeries
+
+_AXIS = PlotAxis()
+_SETUP_MOD = "punt_lux.display.renderers.imgui.plot_axis_setup"
+_PLOT_MOD = "punt_lux.display.renderers.imgui.plot"
+
+
+def _fake_implot() -> MagicMock:
+    """A fake implot that keeps the real enums and records every call."""
+    fake = MagicMock()
+    fake.ImAxis_ = implot.ImAxis_
+    fake.AxisFlags_ = implot.AxisFlags_
+    fake.Flags_ = implot.Flags_
+    fake.begin_plot.return_value = True
+    return fake
+
+
+def _bars(
+    *,
+    x_axis: PlotAxis = _AXIS,
+    y_axis: PlotAxis = _AXIS,
+    interaction: Literal["interactive", "static"] = "interactive",
+    x_label: str = "",
+    y_label: str = "",
+) -> PlotElement:
+    return PlotElement(
+        id="p",
+        x_label=x_label,
+        y_label=y_label,
+        x_axis=x_axis,
+        y_axis=y_axis,
+        interaction=interaction,
+        series=(PlotSeries("n", "bar", (0.0, 1.0, 2.0), (2.0, 5.0, 3.0)),),
+    )
+
+
+def _calls(fake: MagicMock, name: str) -> list[tuple[object, ...]]:
+    return [c.args for c in getattr(fake, name).call_args_list]
+
+
+@pytest.fixture
+def fake(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    fake = _fake_implot()
+    monkeypatch.setattr(f"{_SETUP_MOD}.implot", fake)
+    monkeypatch.setattr(f"{_PLOT_MOD}.implot", fake)
+    monkeypatch.setattr(f"{_PLOT_MOD}.imgui", MagicMock())
+    return fake
+
+
+class TestAxisSetup:
+    def test_category_labels_become_ticks_on_the_slot_indices(
+        self, fake: MagicMock
+    ) -> None:
+        elem = _bars(x_axis=PlotAxis(categories=("a", "b", "c")))
+        PlotAxisSetup(elem).apply()
+        x_ticks = _calls(fake, "setup_axis_ticks")[0]
+        assert x_ticks[1:] == ([0.0, 1.0, 2.0], ["a", "b", "c"])
+
+    def test_integer_ticks_set_a_whole_number_format_and_explicit_ticks(
+        self, fake: MagicMock
+    ) -> None:
+        PlotAxisSetup(_bars(y_axis=PlotAxis(integer_ticks=True))).apply()
+        assert _calls(fake, "setup_axis_format") == [(implot.ImAxis_.y1, "%.0f")]
+        _, values, _ = _calls(fake, "setup_axis_ticks")[0]
+        assert all(v == int(v) for v in cast("list[float]", values))
+
+    def test_limits_are_padded_beyond_the_data(self, fake: MagicMock) -> None:
+        PlotAxisSetup(_bars()).apply()
+        y_axis, lo, hi, _ = _calls(fake, "setup_axis_limits")[1]
+        assert y_axis == implot.ImAxis_.y1
+        assert lo == pytest.approx(-0.25)  # zero baseline minus 5% of the 0..5 range
+        assert hi == pytest.approx(5.25)
+
+    def test_default_axes_leave_ticks_to_implot(self, fake: MagicMock) -> None:
+        PlotAxisSetup(_bars()).apply()
+        assert _calls(fake, "setup_axis_ticks") == []
+
+    def test_an_interactive_plot_sets_limits_once(self, fake: MagicMock) -> None:
+        PlotAxisSetup(_bars()).apply()
+        assert _calls(fake, "setup_axis_limits")[0][3] == imgui.Cond_.once
+
+    def test_a_static_plot_pins_limits_every_frame_and_locks_the_axis(
+        self, fake: MagicMock
+    ) -> None:
+        PlotAxisSetup(_bars(interaction="static")).apply()
+        assert _calls(fake, "setup_axis_limits")[0][3] == imgui.Cond_.always
+        assert _calls(fake, "setup_axis")[0][2] == implot.AxisFlags_.lock
+
+    def test_axis_labels_are_forwarded(self, fake: MagicMock) -> None:
+        PlotAxisSetup(_bars(x_label="kind", y_label="count")).apply()
+        assert [c[1] for c in _calls(fake, "setup_axis")] == ["kind", "count"]
+
+
+class TestPlotFlags:
+    @staticmethod
+    def _paint(elem: PlotElement) -> None:
+        factory = MagicMock()
+        factory.bar_plotter.plot = MagicMock()
+        ImGuiPlotRenderer(elem, factory)._paint_plot(elem)
+
+    def test_a_static_plot_ignores_inputs_menus_and_box_select(
+        self, fake: MagicMock
+    ) -> None:
+        self._paint(_bars(interaction="static"))
+        flags = _calls(fake, "begin_plot")[0][2]
+        expected = (
+            implot.Flags_.no_inputs
+            | implot.Flags_.no_menus
+            | implot.Flags_.no_box_select
+        )
+        assert flags == expected
+
+    def test_an_interactive_plot_keeps_the_defaults(self, fake: MagicMock) -> None:
+        self._paint(_bars())
+        assert _calls(fake, "begin_plot")[0][2] == implot.Flags_.none

@@ -17,6 +17,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal, cast, final, get_args
 
+from punt_lux.wire.model.elements.plot_bounds import PlotBounds
+
 __all__ = ["PlotSeries", "SeriesType"]
 
 type SeriesType = Literal["line", "scatter", "bar"]
@@ -37,6 +39,23 @@ class PlotSeries:
     def is_ragged(self) -> bool:
         """Return whether ``x`` and ``y`` differ in length (an unplottable pair)."""
         return len(self.x) != len(self.y)
+
+    @property
+    def is_plottable(self) -> bool:
+        """Return whether the series has paired, non-empty coordinates."""
+        return bool(self.x) and not self.is_ragged
+
+    @property
+    def x_bounds(self) -> PlotBounds:
+        """Return the x extent; a bar series occupies half a slot each side."""
+        extent = PlotBounds(min(self.x), max(self.x))
+        return extent.widened(0.5) if self.series_type == "bar" else extent
+
+    @property
+    def y_bounds(self) -> PlotBounds:
+        """Return the y extent; a bar series always includes its zero baseline."""
+        extent = PlotBounds(min(self.y), max(self.y))
+        return extent.including(0.0) if self.series_type == "bar" else extent
 
     def to_dict(self) -> dict[str, object]:
         """Return the JSON-compatible wire mapping for this series."""
@@ -69,11 +88,18 @@ class PlotSeries:
             msg = f"{where} must be a mapping; got {type(raw).__name__}"
             raise ValueError(msg)
         series = cast("Mapping[str, object]", raw)
+        y = cls._require_numbers(series.get("y", []), f"{where}.y")
+        # An omitted x is the index ramp, so a categorical bar series is just y.
+        x = (
+            cls._require_numbers(series["x"], f"{where}.x")
+            if "x" in series
+            else tuple(float(i) for i in range(len(y)))
+        )
         return cls(
             label=cls._require_str(series.get("label", "data"), f"{where}.label"),
             series_type=cls._require_type(series.get("type", "line"), f"{where}.type"),
-            x=cls._require_numbers(series.get("x", []), f"{where}.x"),
-            y=cls._require_numbers(series.get("y", []), f"{where}.y"),
+            x=x,
+            y=y,
         )
 
     @staticmethod

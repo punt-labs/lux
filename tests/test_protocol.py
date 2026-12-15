@@ -187,16 +187,16 @@ class TestElements:
         assert e.kind == "plot"
         assert e.title == "Trend"
         assert len(e.series) == 1
-        assert e.width == -1
-        assert e.height == 300
+        assert e.view.width == -1
+        assert e.view.height == 300
 
     def test_plot_element_defaults(self):
         e = PlotElement(id="p1")
         assert e.title == ""
         assert e.x_label == ""
         assert e.y_label == ""
-        assert e.width == -1
-        assert e.height == 300
+        assert e.view.width == -1
+        assert e.view.height == 300
         assert e.series == ()
 
     def test_progress_element(self):
@@ -1028,8 +1028,8 @@ class TestSerialization:
         assert plot.title == "My Plot"
         assert plot.x_label == "X"
         assert plot.y_label == "Y"
-        assert plot.width == 500
-        assert plot.height == 400
+        assert plot.view.width == 500
+        assert plot.view.height == 400
         assert len(plot.series) == 2
 
     def test_plot_empty_roundtrip(self):

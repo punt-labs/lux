@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Self
 from punt_lux.wire.model.elements._util import strip_none
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
 from punt_lux.wire.model.elements.plot_series import PlotSeries
+from punt_lux.wire.model.elements.plot_view import PlotView
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -57,6 +58,7 @@ class JsonPlotDecoder:
     def decode(self, raw: Mapping[str, object]) -> PlotElement:
         """Construct a PlotElement from a JSON-decoded mapping."""
         ctx = ElementWireContext.for_kind("plot")
+        view = PlotView.from_wire(raw)
         return self._cls(
             renderer_factory=self._rf,
             emit=self._emit,
@@ -64,8 +66,11 @@ class JsonPlotDecoder:
             title=ctx.optional_str(raw, "title", default=""),
             x_label=ctx.optional_str(raw, "x_label", default=""),
             y_label=ctx.optional_str(raw, "y_label", default=""),
-            width=ctx.optional_number(raw, "width", default=-1.0),
-            height=ctx.optional_number(raw, "height", default=300.0),
+            width=view.width,
+            height=view.height,
+            x_axis=view.x_axis,
+            y_axis=view.y_axis,
+            interaction=view.interaction,
             series=PlotSeries.decode_all(raw.get("series", []), "series"),
             tooltip=ctx.optional_nullable_str(raw, "tooltip"),
         )
@@ -92,8 +97,7 @@ class JsonPlotEncoder:
                 "title": elem.title,
                 "x_label": elem.x_label,
                 "y_label": elem.y_label,
-                "width": elem.width,
-                "height": elem.height,
+                **elem.view.to_dict(),
                 "series": [series.to_dict() for series in elem.series],
                 "tooltip": elem.tooltip,
             }

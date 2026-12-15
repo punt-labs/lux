@@ -359,8 +359,8 @@ class TestElementFromDict:
         assert elem.title == ""
         assert elem.x_label == ""
         assert elem.y_label == ""
-        assert elem.width == -1
-        assert elem.height == 300
+        assert elem.view.width == -1
+        assert elem.view.height == 300
         assert elem.series == ()
 
     def test_progress_element(self) -> None:

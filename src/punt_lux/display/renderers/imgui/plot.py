@@ -25,6 +25,7 @@ import numpy as np
 from imgui_bundle import ImVec2, imgui, implot
 
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
+from punt_lux.display.renderers.imgui.plot_axis_setup import PlotAxisSetup
 from punt_lux.wire.model.elements.plot import PlotElement
 
 if TYPE_CHECKING:
@@ -55,20 +56,26 @@ class ImGuiPlotRenderer(LeafRenderer[PlotElement]):
 
     def _paint_plot(self, elem: PlotElement) -> None:
         """Open the ImPlot frame, set the axes, and paint every series."""
-        if not implot.begin_plot(elem.title, ImVec2(elem.width, elem.height)):
+        size = ImVec2(elem.view.width, elem.view.height)
+        if not implot.begin_plot(elem.title, size, self._plot_flags(elem)):
             return
         try:
-            self._setup_axes(elem)
+            PlotAxisSetup(elem).apply()
             for index, series in enumerate(elem.series):
                 self._plot_series(series, index)
         finally:
             implot.end_plot()
 
     @staticmethod
-    def _setup_axes(elem: PlotElement) -> None:
-        """Label the axes when the element names either of them."""
-        if elem.x_label or elem.y_label:
-            implot.setup_axes(elem.x_label or "", elem.y_label or "")
+    def _plot_flags(elem: PlotElement) -> int:
+        """Return the plot flags: a static chart takes no input and offers no menus."""
+        if elem.view.is_static:
+            return (
+                implot.Flags_.no_inputs
+                | implot.Flags_.no_menus
+                | implot.Flags_.no_box_select
+            )
+        return implot.Flags_.none
 
     def _plot_series(self, series: PlotSeries, index: int) -> None:
         """Plot one series (line / scatter / bar) from its typed coordinates.

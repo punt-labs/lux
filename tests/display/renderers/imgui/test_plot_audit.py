@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 
 _BAR_MOD = "punt_lux.display.renderers.imgui.bar_series_plotter"
 _PLOT_MOD = "punt_lux.display.renderers.imgui.plot"
+_AXIS_MOD = "punt_lux.display.renderers.imgui.plot_axis_setup"
 _Y_ONLY_DOC = (
     "plot_bars(label_id: str, values: ndarray[writable=False], "
     "bar_size: float = 0.67, shift: float = 0, spec: Spec | None = None) -> None"
@@ -140,6 +141,8 @@ def _painter(
     """Return a plot renderer whose imgui and implot are mocks, bars per the doc."""
     monkeypatch.setattr(f"{_PLOT_MOD}.imgui", MagicMock())
     monkeypatch.setattr(f"{_PLOT_MOD}.implot", MagicMock())
+    monkeypatch.setattr(f"{_AXIS_MOD}.imgui", MagicMock())
+    monkeypatch.setattr(f"{_AXIS_MOD}.implot", MagicMock())
     bar_implot = MagicMock()
     bar_implot.plot_bars.__doc__ = plot_bars_doc
     monkeypatch.setattr(f"{_BAR_MOD}.implot", bar_implot)

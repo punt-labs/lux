@@ -297,6 +297,9 @@ class TestLevel5Introspection:
             "y_label": "",
             "width": -1.0,
             "height": 300.0,
+            "x_axis": {"categories": [], "integer_ticks": False, "padding": 0.05},
+            "y_axis": {"categories": [], "integer_ticks": False, "padding": 0.05},
+            "interaction": "interactive",
             "series": [],
             "tooltip": None,
         }
@@ -345,6 +348,9 @@ def test_plot_adapter_records_a_painted_rect(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(geometry_capture, "imgui", FakeGeomImgui())
     monkeypatch.setattr("punt_lux.display.renderers.imgui.plot.imgui", MagicMock())
     monkeypatch.setattr("punt_lux.display.renderers.imgui.plot.implot", MagicMock())
+    axis_mod = "punt_lux.display.renderers.imgui.plot_axis_setup"
+    monkeypatch.setattr(f"{axis_mod}.imgui", MagicMock())
+    monkeypatch.setattr(f"{axis_mod}.implot", MagicMock())
     factory = GeomFactory()
     factory.geometry.enter_scene("s1")
 
