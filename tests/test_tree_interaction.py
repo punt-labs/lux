@@ -77,11 +77,19 @@ _SUITE: dict[str, object] = {
             "id": "t",
             "open": True,
             "children": [
-                {"label": "test_a", "id": "t.a"},
+                {
+                    "label": "test_a",
+                    "id": "t.a",
+                    "children": [{"label": "setup", "id": "t.a.s"}],
+                },
                 {"label": "test_b", "id": "t.b", "color": "#FF0000"},
             ],
         },
-        {"label": "docs", "id": "d"},
+        {
+            "label": "docs",
+            "id": "d",
+            "children": [{"label": "readme", "id": "d.r"}],
+        },
     ],
 }
 
@@ -445,6 +453,25 @@ class TestHubOwnsOpenState:
         before = tree.nodes
         tree.fire(_toggled("suite", "gone", open_=True))
         assert tree.nodes == before
+
+    def test_a_toggle_for_a_node_that_is_now_a_leaf_is_refused(self) -> None:
+        sink = _RecordingSink()
+        raw = {
+            **_SUITE,
+            "handlers": [{"event": "node_toggled", "publish": ["suite.folder"]}],
+        }
+        tree = _hub_decode(sink, raw)
+        tree.apply_patch({"nodes": [{"label": "tests", "id": "t", "children": []}]})
+        before = tree.nodes
+        tree.fire(_toggled("suite", "t", open_=True))
+        assert tree.nodes == before
+        assert sink.calls == []
+
+    def test_a_click_on_a_node_that_is_now_a_leaf_still_selects_it(self) -> None:
+        tree = _hub_decode(_RecordingSink(), _SUITE)
+        tree.apply_patch({"nodes": [{"label": "tests", "id": "t", "children": []}]})
+        tree.fire(_selected("suite", "t"))
+        assert tree.selected_node_ids == frozenset({"t"})
 
     def test_a_declared_toggle_publish_reaches_the_agent(self) -> None:
         sink = _RecordingSink()

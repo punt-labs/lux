@@ -5,9 +5,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.wire.model.elements.tree_node import TreeNode
+from punt_lux.wire.model.node_toggle_interaction import NodeToggled
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+
+    from punt_lux.wire.model.node_event import NodeEvent
 
 __all__ = ["TreeNodes"]
 
@@ -32,6 +35,22 @@ class TreeNodes:
     def has(self, node_id: str) -> bool:
         """Report whether a node with ``node_id`` is in the tree."""
         return any(node_id in root.ids() for root in self._roots)
+
+    def is_branch(self, node_id: str) -> bool:
+        """Report whether ``node_id`` names a node that has children."""
+        return any(
+            node.id == node_id and bool(node.children) for _, node in self.walk()
+        )
+
+    def accepts(self, event: NodeEvent) -> bool:
+        """Report whether ``event`` still names what it acted on.
+
+        Any event needs its node to exist. A toggle also needs it to be a branch:
+        an event from a scene where the node had children must not act on a leaf.
+        """
+        if isinstance(event, NodeToggled):
+            return self.is_branch(event.node_id)
+        return self.has(event.node_id)
 
     def ids(self) -> frozenset[str]:
         """Return every non-empty node id, including hidden descendants."""

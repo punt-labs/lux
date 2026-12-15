@@ -2454,10 +2454,10 @@
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/elements/tree_nodes.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.67,
+    "avg_params": 0.75,
     "max_complexity": 3.0,
-    "avg_complexity": 1.83,
-    "module_size": 29.0,
+    "avg_complexity": 2.0,
+    "module_size": 39.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

@@ -39,15 +39,15 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True, slots=True, eq=False)
 class _LiveNodeOnly:
-    """Run ``inner`` only when the event's node is still in the tree."""
+    """Run ``inner`` only when the event's node is still what the event acted on."""
 
     _elem: TreeElement
     _inner: Handler[NodeEvent]
 
     def __call__(self, event: NodeEvent) -> None:
-        if not self._elem.tree_nodes.has(event.node_id):
+        if not self._elem.tree_nodes.accepts(event):
             logger.info(
-                "ignored %s on tree %s: node %r is no longer there",
+                "ignored %s on tree %s: node %r is no longer there as it was",
                 event.kind,
                 self._elem.id,
                 event.node_id,
