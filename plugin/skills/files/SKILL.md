@@ -89,18 +89,22 @@ list it.
 
 ## Phase 3: Answer Events
 
-Call `topic_recv()` to receive events. Each is one of two kinds.
+Call `topic_recv()` to receive events. It returns `event:<topic>:<json>`, or
+`none` when nothing is waiting. Each event is one of two kinds.
 
 **A folder opened or closed** (`files.toggle`):
 
-```json
-{"kind": "node_toggled", "element_id": "tree", "node_id": "src", "open": true}
+```text
+event:files.toggle:{"kind": "node_toggled", "scene_id": "files", "element_id": "tree", "node_id": "src", "open": true}
 ```
 
-When `open` is true and the folder is still unloaded, list it with
-`ls -1Ap <root>/<node_id>` and patch the tree with that folder's children. A
-subfolder is again `unloaded`; a file is a plain node. A patch replaces `nodes`,
-so send the whole tree, with every folder you have already listed still loaded:
+The Hub records the folder's `open` state itself. When `open` is true and the
+folder is still unloaded, list it with `ls -1Ap <root>/<node_id>` and patch the
+tree with that folder's children. A subfolder is again `unloaded`; a file is a
+plain node. A patch replaces `nodes`, so send the whole tree. Keep every folder
+you have already listed loaded, and keep `"open": true` on each folder the user
+has open (the folder you are answering, and any other you saw opened), or the
+patch closes it:
 
 ```python
 scene_update(
@@ -113,6 +117,7 @@ scene_update(
                     {
                         "label": "src",
                         "id": "src",
+                        "open": True,
                         "children": [
                             {
                                 "label": "util",
@@ -131,15 +136,15 @@ scene_update(
 )
 ```
 
-Ignore an event with `open: false`. If two opens arrive for one folder, answer
+Ignore an event with `open: false`; the Hub has already recorded the close. If two opens arrive for one folder, answer
 both: the second answer replaces the first with the same children. A folder you
 send `unloaded` again while the user has it open is asked for again, so keep a
 folder loaded once you have listed it.
 
 **A file selected** (`files.pick`):
 
-```json
-{"kind": "node_selected", "element_id": "tree", "node_id": "src/main.py"}
+```text
+event:files.pick:{"kind": "node_selected", "scene_id": "files", "element_id": "tree", "node_id": "src/main.py"}
 ```
 
 If `node_id` is a file, read it and replace the preview:

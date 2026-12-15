@@ -136,6 +136,13 @@ class WirePublish:
         """A ``node_selected`` publish carrying the clicked ``node_id``."""
         return cls(topic, kind="node_selected", fields={"node_id": node_id})
 
+    @classmethod
+    def node_toggled(cls, topic: str, *, node_id: str, open_: bool) -> Self:
+        """A ``node_toggled`` publish carrying the node and its new ``open`` state."""
+        return cls(
+            topic, kind="node_toggled", fields={"node_id": node_id, "open": open_}
+        )
+
     @property
     def topic(self) -> str:
         """Return the wire-declared topic."""

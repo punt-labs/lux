@@ -31,6 +31,7 @@ reproduce the defects the invariants guard:
 ## Gaps
 
 `OpenAsk`, `OpenLoaded`, `Close` and the re-ask in `ReplaceUnloaded` are Hub-side:
-the open reaches the agent as the tree's node-toggled event, which the tree work
-(PL-2185 review) is adding. Their tests land with that event; until then the model
-fixes what they must do, not the code.
+the open reaches the agent as the tree's `node_toggled` event (PL-2185), which is
+not on this branch yet. `tests/e2e/test_folder_open.py` holds the scenario for
+`OpenAsk` and `Close`'s Hub-recorded `open`; it is skipped until that event lands.
+The re-ask has no test or code yet: the model fixes what it must do.

@@ -1340,6 +1340,87 @@ class Scenario:
             ),
         )
 
+    @classmethod
+    def tree_folder_open_loads_children(cls) -> Self:
+        """A folder opened in a lazy tree — the user-opens, agent-lists loop.
+
+        The ``src`` node is ``unloaded``: the agent has not listed it. Opening it
+        crosses as ``node_toggled`` carrying the node and ``open: true``; the Hub
+        records the open in the authoritative ``nodes`` and publishes the event
+        with the node id, which is what the agent lists the directory by. The
+        agent reacts by advancing a progress element.
+        """
+        return cls(
+            name="tree-folder-open-loads-children",
+            scene_id="e2e-files-scene",
+            elements=(
+                {
+                    "kind": "group",
+                    "id": "files-surface",
+                    "layout": "rows",
+                    "children": (
+                        {
+                            "kind": "tree",
+                            "id": "files",
+                            "nodes": (
+                                {
+                                    "label": "src",
+                                    "id": "src",
+                                    "children_state": "unloaded",
+                                },
+                                {"label": "README.md", "id": "README.md"},
+                            ),
+                            "handlers": [
+                                {
+                                    "event": "node_toggled",
+                                    "factory": "noop",
+                                    "wrap": [
+                                        {
+                                            "decorator": "publish",
+                                            "topics": ["folder_toggled"],
+                                        }
+                                    ],
+                                }
+                            ],
+                        },
+                        {
+                            "kind": "progress",
+                            "id": "files-progress",
+                            "fraction": 0.0,
+                            "label": "idle",
+                        },
+                    ),
+                },
+            ),
+            target_element_id="files",
+            interaction=InteractionExpectation(
+                event_kind="node_toggled",
+                value={"node_id": "src", "open": True},
+            ),
+            publish=WirePublish.node_toggled(
+                "folder_toggled", node_id="src", open_=True
+            ),
+            react=(
+                ReactPatch(element_id="files-progress", field="fraction", value=1.0),
+                ReactPatch(element_id="files-progress", field="label", value="listing"),
+            ),
+            display_only_id="files-progress",
+            repush=PropAfterDispatch(
+                element_id="files",
+                field="nodes",
+                value=[
+                    {
+                        "label": "src",
+                        "id": "src",
+                        "open": True,
+                        "children_state": "unloaded",
+                    },
+                    {"label": "README.md", "id": "README.md"},
+                ],
+                flipped=True,
+            ),
+        )
+
     def wire_elements(self) -> list[dict[str, object]]:
         """Return a fresh mutable copy of the wire tree for ``show``.
 
