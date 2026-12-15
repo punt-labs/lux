@@ -265,6 +265,34 @@ def _errors(plot: PlotElement) -> list[str]:
 _PLAIN_AXIS = PlotAxis()
 
 
+class TestSingleBarSeries:
+    @staticmethod
+    def _plot(*types: str) -> PlotElement:
+        return PlotElement(
+            id="p",
+            series=tuple(
+                PlotSeries(f"s{i}", "bar" if t == "bar" else "line", (0.0,), (1.0,))
+                for i, t in enumerate(types)
+            ),
+        )
+
+    def test_a_second_bar_series_is_refused_by_name(self) -> None:
+        expected = (
+            "series[1] 's1': a plot draws one bar series;"
+            " series[0] is already a bar series"
+        )
+        assert _errors(self._plot("bar", "bar")) == [expected]
+
+    def test_one_bar_series_beside_a_line_is_valid(self) -> None:
+        assert _errors(self._plot("bar", "line")) == []
+
+    def test_a_series_patch_with_two_bar_series_is_refused(self) -> None:
+        plot = self._plot("bar")
+        series = [{"label": n, "type": "bar", "y": [1]} for n in ("a", "b")]
+        with pytest.raises(ValueError, match="one bar series"):
+            plot.apply_patch({"series": series})
+
+
 class TestFiniteExtent:
     """A plot whose limits overflow is refused before it can reach the paint."""
 

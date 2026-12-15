@@ -32,8 +32,8 @@ one), never 1-based; a longer series, or an `x` outside the slots, is rejected.
 Only a bar series may omit `x`; a line or scatter series without `x` is
 rejected.
 
-Grouped bars are not supported yet (PL-2214). A second bar series is drawn over
-the first, so draw one bar series per chart.
+A plot takes at most one bar series: `show` and `update` reject a second one,
+naming it. Put a comparison in separate bar charts, or in line series.
 
 Name bars with `x_axis.categories`; `y_axis.categories` on a bar chart is
 rejected.

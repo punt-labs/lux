@@ -82,9 +82,9 @@ Bar chart:    {"kind": "plot", "id": "p2", "interaction": "static",
 
 Plot series types are `"line"` (trends), `"bar"` (comparisons) and `"scatter"`
 (correlations). Several line or scatter series on one plot compare values;
-grouped bars are not supported yet (PL-2214), so a second bar series overdraws
-the first. A bar series' `x` defaults to `0, 1, 2...` when omitted; a line or
-scatter series without `x` is rejected. Series values must be finite numbers.
+a plot takes at most one bar series, and a second is rejected by name. A bar
+series' `x` defaults to `0, 1, 2...` when omitted; a line or scatter series
+without `x` is rejected. Series values must be finite numbers.
 A plot with one series shows no legend.
 
 Plot fields beyond the series:

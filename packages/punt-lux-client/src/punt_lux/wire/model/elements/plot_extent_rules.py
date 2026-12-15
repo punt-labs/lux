@@ -29,11 +29,29 @@ class ViewRule(Protocol):
 class ViewRules:
     """The ordered rules a view applies to all of its series at once."""
 
-    rules: tuple[ViewRule, ...] = field(default_factory=lambda: (FiniteExtent(),))
+    rules: tuple[ViewRule, ...] = field(
+        default_factory=lambda: (_SingleBarSeries(), FiniteExtent())
+    )
 
     def faults(self, view: PlotView, series: tuple[PlotSeries, ...]) -> tuple[str, ...]:
         """Return every rule's messages, in rule order."""
         return tuple(f for rule in self.rules for f in rule.faults(view, series))
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class _SingleBarSeries:
+    """A plot draws at most one bar series: two would overdraw the same slots."""
+
+    def faults(self, view: PlotView, series: tuple[PlotSeries, ...]) -> tuple[str, ...]:
+        """Return a message naming each bar series after the first."""
+        del view  # the rule reads only the series
+        bars = [(i, s) for i, s in enumerate(series) if s.series_type == "bar"]
+        return tuple(
+            f"series[{i}] {s.label!r}: a plot draws one bar series; "
+            f"series[{bars[0][0]}] is already a bar series"
+            for i, s in bars[1:]
+        )
 
 
 @final
