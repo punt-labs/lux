@@ -41,7 +41,8 @@ class ClosedInbox:
         return self
 
     def admit(self, message: ObserverMessage) -> None:
-        """Drop ``message``: the session it was for is gone."""
+        """Drop ``message``, logging the loss: the session it was for is gone."""
+        self._log_drop(message)
 
     def poll_or_park(self, timeout: float) -> ObserverMessage | RecvWaiter | None:
         """Refuse a new wait.
@@ -64,7 +65,9 @@ class ClosedInbox:
 
     def abandon(self, waiter: RecvWaiter) -> None:
         """Drop the message a cancelled wait was handed; no queue remains for it."""
-        waiter.take_message()
+        dropped = waiter.take_message()
+        if dropped is not None:
+            self._log_drop(dropped)
 
     def closed(self) -> Self:
         """Return itself: closing is idempotent."""
@@ -81,6 +84,13 @@ class ClosedInbox:
     def waiting(self) -> int:
         """Return zero: a closed inbox has no parked waits."""
         return 0
+
+    def _log_drop(self, dropped: ObserverMessage) -> None:
+        logger.warning(
+            "%s inbox is closed; dropping undelivered observer message on %r",
+            self._connection_id,
+            dropped.topic,
+        )
 
 
 @final

@@ -79,9 +79,11 @@ with each result:
   `scene_ls`: if your `scene_id` (listed as `local_id`) is missing from it, the user closed the
   form instead of submitting. Stop waiting and treat it as cancelled. If it is
   still listed, call `topic_recv` again, or tell the user you are still waiting.
-- **An error that the session ended.** The Hub dropped your session while you
-  waited, and with it your subscription. Subscribe again, then show the form
-  again if you still need the answers.
+- **An error that the session ended.** The Hub dropped your session, between
+  calls or while you waited, and with it your subscription, so a form you showed
+  may be gone. Read the fields with `scene_inspect` first if the form is still
+  listed, because showing the form again resets every field. Then subscribe
+  again and show the form again if you still need the answers.
 
 Closing the form removes it from the Hub and publishes no topic, so `scene_ls` is
 the only way to notice it. Without `timeout_seconds` the call never waits and
@@ -123,5 +125,5 @@ answers, so the user sees the form is done.
 - One `topic_recv` returns one event, and it may not be the one you want: check
   the topic and call it again for any other.
 - A wait longer than 60 seconds is refused; repeat the call instead.
-- A `topic_recv` you cancel and repeat loses nothing: the new call gets the next event.
+- A `topic_recv` you cancel and repeat loses nothing: the new call gets the event the cancelled one would have returned.
 - A scene you replace with the same `scene_id` resets every field.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 import time
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, cast, final
@@ -295,6 +296,10 @@ async def _parked(connection_id: ConnectionId, count: int = 1) -> None:
         await asyncio.sleep(0.005)
 
 
+def _message() -> ObserverMessage:
+    return ObserverMessage(topic="t", payload={})
+
+
 async def _wait_task(ops: PubSubOperations, scope: Scope, seconds: float) -> object:
     return await ops.receive(scope=scope, wait=RecvWait(seconds))
 
@@ -398,8 +403,10 @@ def test_a_cancelled_wait_hands_its_event_to_the_next_parked_wait(
 
 
 def test_receive_times_out_cleanly_when_nothing_arrives(scope: Scope) -> None:
+    ops = _ops()
+    ops.subscribe("form.submit", scope=scope)
     started = time.monotonic()
-    received = _receive(_ops(), scope, 0.1)
+    received = _receive(ops, scope, 0.1)
     assert received.event is None
     assert time.monotonic() - started >= 0.09
     assert inbox_for(scope.connection_id).waiting() == 0
@@ -443,12 +450,102 @@ class _ContactSpy:
         self.contacts += 1
 
 
-def test_a_wait_that_ends_renews_the_lease_at_the_start_and_the_end(
-    scope: Scope,
-) -> None:
+def test_a_wait_renews_the_lease_once_before_it_parks(scope: Scope) -> None:
+    """The lease is renewed before the wait; nothing awaits while an event is held."""
     spy = _ContactSpy()
     ops = PubSubOperations(hub, cast("ClientLifecycle", spy), _ports())
+    ops.subscribe("form.submit", scope=scope)
+    spy.contacts = 0
 
     _receive(ops, scope, 0.05)
 
-    assert spy.contacts == 2
+    assert spy.contacts == 1
+
+
+@final
+class _BlockingContact:
+    """A lifecycle whose ``contact`` blocks, once armed, until it is released."""
+
+    def __init__(self) -> None:
+        self._armed = threading.Event()
+        self._release = threading.Event()
+
+    def arm(self) -> None:
+        self._armed.set()
+
+    def release(self) -> None:
+        self._release.set()
+
+    def contact(self, scope: Scope) -> None:
+        del scope
+        if self._armed.is_set():
+            self._release.wait(timeout=10.0)
+
+
+def test_a_wait_cancelled_after_it_was_handed_an_event_never_loses_it(
+    scope: Scope,
+) -> None:
+    """Block any contact after the hand-off, cancel the task: the event survives.
+
+    Whatever the wait does once it holds an event, a cancel at that moment must
+    leave the event either returned by that call or waiting for the next one.
+    """
+
+    async def scenario() -> list[object]:
+        spy = _BlockingContact()
+        ops = PubSubOperations(hub, cast("ClientLifecycle", spy), _ports())
+        ops.subscribe("form.submit", scope=scope)
+        first = asyncio.create_task(_wait_task(ops, scope, 30.0))
+        await _parked(scope.connection_id)
+        ops.publish("form.submit", PublishRequest(payload={"n": 1}), scope=scope)
+        spy.arm()
+        await asyncio.sleep(0.2)
+        first.cancel()
+        first_outcome = (await asyncio.gather(first, return_exceptions=True))[0]
+        spy.release()
+        retry = await ops.receive(scope=scope, wait=RecvWait())
+        return [first_outcome, retry]
+
+    outcomes = asyncio.run(scenario())
+    delivered = [r for r in outcomes if isinstance(r, Received) and r.event]
+    assert len(delivered) == 1
+
+
+def test_a_wait_right_after_its_session_was_dropped_is_told_so(scope: Scope) -> None:
+    """The drop lands between the call's start and its park; it must not park fresh."""
+    ops = _ops()
+    ops.subscribe("form.submit", scope=scope)
+    drop_session(scope.connection_id)
+
+    result = asyncio.run(ops.receive(scope=scope, wait=RecvWait(5.0)))
+
+    assert isinstance(result, OpError)
+    assert result.code == "not_found"
+    assert offer(scope.connection_id, _message()) is False
+
+
+def test_a_receive_never_revives_a_session_that_lapsed_between_calls(
+    scope: Scope,
+) -> None:
+    """The lapsed session's subscriptions are gone: say so, do not return none."""
+    ops = _ops()
+    ops.subscribe("form.submit", scope=scope)
+    drop_session(scope.connection_id)  # the lapse sweep's departure sink
+
+    result = asyncio.run(ops.receive(scope=scope, wait=RecvWait()))
+
+    assert isinstance(result, OpError)
+    assert "subscribe again" in result.reason
+    assert offer(scope.connection_id, _message()) is False
+
+
+def test_subscribing_again_after_the_session_ended_works(scope: Scope) -> None:
+    ops = _ops()
+    ops.subscribe("form.submit", scope=scope)
+    drop_session(scope.connection_id)
+    asyncio.run(ops.receive(scope=scope, wait=RecvWait()))
+
+    ops.subscribe("form.submit", scope=scope)
+    ops.publish("form.submit", PublishRequest(payload={"n": 3}), scope=scope)
+
+    assert _receive(ops, scope).event is not None

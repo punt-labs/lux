@@ -355,6 +355,40 @@ def test_a_wait_cancelled_after_close_discards_its_event() -> None:
         loop.close()
 
 
+def test_a_message_dropped_by_a_closed_inbox_is_logged_without_its_payload(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    inbox = BoundedInbox(_CONN)
+    inbox.close()
+
+    with caplog.at_level(logging.INFO):
+        inbox.put(ObserverMessage(topic="form.submit", payload={"secret": "hunter2"}))
+
+    assert f"{_CONN}" in caplog.text
+    assert "form.submit" in caplog.text
+    assert "hunter2" not in caplog.text
+
+
+def test_an_event_a_cancelled_wait_drops_after_close_is_logged(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    inbox = BoundedInbox(_CONN)
+    loop = asyncio.new_event_loop()
+    try:
+        task = _park(inbox, loop)
+        inbox.put(ObserverMessage(topic="form.submit", payload={"secret": "hunter2"}))
+        inbox.close()
+        with caplog.at_level(logging.INFO):
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                loop.run_until_complete(task)
+    finally:
+        loop.close()
+
+    assert "form.submit" in caplog.text
+    assert "hunter2" not in caplog.text
+
+
 def test_a_waiter_on_a_closed_loop_is_skipped_and_the_message_queued() -> None:
     inbox = BoundedInbox(_CONN)
     dead = asyncio.new_event_loop()

@@ -50,14 +50,15 @@ terminal state and the deadlock check is meaningful.
 
 \begin{zed}
 [MSG, WAIT] \\
-WSTATE ::= wfresh | wparked | wholding | wgot | wtimedout | wcancelled | wended \\
+WSTATE ::= wfresh | wparked | wholding | wtaken | wgot | wtimedout | wcancelled | wended \\
 ZBOOL ::= ztrue | zfalse
 \end{zed}
 
 \texttt{wparked}: registered in \texttt{waiters}, no event. \texttt{wholding}:
 a producer removed it from \texttt{waiters} and assigned it an event that the
-wait has not yet taken (the wake is on its way). \texttt{wgot}: returned the
-event. \texttt{wtimedout}: returned none. \texttt{wcancelled}: its caller
+wait has not yet taken (the wake is on its way). \texttt{wtaken}: the wait
+took an event, from the queue or from its hand, and has not yet returned it to
+its caller. \texttt{wgot}: returned the event. \texttt{wtimedout}: returned none. \texttt{wcancelled}: its caller
 cancelled it. \texttt{wended}: returned a session-ended error.
 
 \begin{schema}{Inbox}
@@ -65,6 +66,7 @@ queued : \seq MSG \\
 waiters : \seq WAIT \\
 ws : WAIT \fun WSTATE \\
 held : WAIT \pfun MSG \\
+taken : WAIT \pfun MSG \\
 published, consumed, discarded : \power MSG \\
 closed : ZBOOL
 \end{schema}
@@ -78,9 +80,10 @@ asks for a state where \texttt{Safe} is false and must not find one.
 
 \begin{description}
 \item[I1 conservation] Every published event is in exactly one place: the queue,
-  the hand of a wait that is still holding it, a wait's return, or the discard
-  pile. An event held by a wait that is no longer holding is nowhere.
-\item[I2 no event to a dead wait] Exactly the holding waits hold an event.
+  the hand of a wait that is still holding it, the hand of a wait that has taken
+  it and not yet returned it, a wait's return, or the discard pile. An event held by a wait that is no longer holding is nowhere.
+\item[I2 no event to a dead wait] Exactly the holding waits hold an event, and
+  exactly the taking waits carry one.
 \item[I3 registration] The registered waits are exactly the parked ones, each once.
 \item[I4 no queued event beside a parked wait] A parked wait and a queued event
   never coexist, so a published event reaches a live wait when one is
@@ -92,6 +95,10 @@ asks for a state where \texttt{Safe} is false and must not find one.
 Inbox
 \where
 \ran queued \cap \ran held = \{\} \land
+  \ran queued \cap \ran taken = \{\} \land
+  \ran held \cap \ran taken = \{\} \land
+  \ran taken \cap consumed = \{\} \land
+  \ran taken \cap discarded = \{\} \land
   \ran queued \cap consumed = \{\} \land
   \ran queued \cap discarded = \{\} \land
   \ran held \cap consumed = \{\} \land
@@ -99,8 +106,10 @@ Inbox
   consumed \cap discarded = \{\} \\
 published = \ran queued \cup
   \ran (\{ w : WAIT | ws~w = wholding \} \dres held) \cup
+  \ran (\{ w : WAIT | ws~w = wtaken \} \dres taken) \cup
   consumed \cup discarded \\
-\dom held = \{ w : WAIT | ws~w = wholding \} \\
+\dom held = \{ w : WAIT | ws~w = wholding \} \land
+  \dom taken = \{ w : WAIT | ws~w = wtaken \} \\
 \ran waiters = \{ w : WAIT | ws~w = wparked \} \land
   \# waiters = \# (\ran waiters) \\
 queued \neq \langle \rangle \implies waiters = \langle \rangle \\
@@ -111,7 +120,7 @@ closed = ztrue \implies (waiters = \langle \rangle \land queued = \langle \rangl
 Inbox'
 \where
 queued' = \langle \rangle \land waiters' = \langle \rangle \\
-ws' = \{ w : WAIT @ w \mapsto wfresh \} \land held' = \{\} \\
+ws' = \{ w : WAIT @ w \mapsto wfresh \} \land held' = \{\} \land taken' = \{\} \\
 published' = \{\} \land consumed' = \{\} \land discarded' = \{\} \\
 closed' = zfalse
 \end{schema}
@@ -132,7 +141,8 @@ held' = held \cup \{ head~waiters \mapsto e? \} \\
 waiters' = tail~waiters \\
 published' = published \cup \{ e? \} \\
 queued' = queued \land consumed' = consumed \land discarded' = discarded \\
-closed' = closed
+closed' = closed \\
+taken' = taken
 \end{schema}
 
 \begin{schema}{PublishToQueue}
@@ -143,7 +153,8 @@ closed = zfalse \land e? \notin published \land waiters = \langle \rangle \\
 queued' = queued \cat \langle e? \rangle \\
 published' = published \cup \{ e? \} \\
 ws' = ws \land held' = held \land waiters' = waiters \\
-consumed' = consumed \land discarded' = discarded \land closed' = closed
+consumed' = consumed \land discarded' = discarded \land closed' = closed \\
+taken' = taken
 \end{schema}
 
 \begin{zed}
@@ -160,11 +171,11 @@ and ends at once with a session-ended outcome if the inbox is closed.
 w? : WAIT
 \where
 ws~w? = wfresh \land closed = zfalse \land queued \neq \langle \rangle \\
-ws' = ws \oplus \{ w? \mapsto wgot \} \\
-consumed' = consumed \cup \{ head~queued \} \\
+ws' = ws \oplus \{ w? \mapsto wtaken \} \\
+taken' = taken \cup \{ w? \mapsto head~queued \} \\
 queued' = tail~queued \\
 waiters' = waiters \land held' = held \land published' = published \\
-discarded' = discarded \land closed' = closed
+consumed' = consumed \land discarded' = discarded \land closed' = closed
 \end{schema}
 
 \begin{schema}{WaitParks}
@@ -175,7 +186,8 @@ ws~w? = wfresh \land closed = zfalse \land queued = \langle \rangle \\
 ws' = ws \oplus \{ w? \mapsto wparked \} \\
 waiters' = waiters \cat \langle w? \rangle \\
 queued' = queued \land held' = held \land published' = published \\
-consumed' = consumed \land discarded' = discarded \land closed' = closed
+consumed' = consumed \land discarded' = discarded \land closed' = closed \\
+taken' = taken
 \end{schema}
 
 \begin{schema}{WaitFindsClosed}
@@ -186,7 +198,8 @@ ws~w? = wfresh \land closed = ztrue \\
 ws' = ws \oplus \{ w? \mapsto wended \} \\
 waiters' = waiters \land queued' = queued \land held' = held \\
 published' = published \land consumed' = consumed \\
-discarded' = discarded \land closed' = closed
+discarded' = discarded \land closed' = closed \\
+taken' = taken
 \end{schema}
 
 \begin{zed}
@@ -196,6 +209,7 @@ Wait \defs WaitTakes \lor WaitParks \lor WaitFindsClosed
 \section{Settling, timing out, cancelling}
 
 A wait that was handed an event takes it when its wake arrives (\texttt{Settle}).
+A wait that took an event returns it to its caller (\texttt{Deliver}).
 A parked wait whose bound passes deregisters itself (\texttt{Timeout}). A
 parked wait whose caller cancels deregisters itself (\texttt{CancelParked}).
 A holding wait whose caller cancels gives its event back: to the next
@@ -207,12 +221,32 @@ registered wait if there is one, else to the front of the queue
 w? : WAIT
 \where
 ws~w? = wholding \\
-ws' = ws \oplus \{ w? \mapsto wgot \} \\
-consumed' = consumed \cup \{ held~w? \} \\
+ws' = ws \oplus \{ w? \mapsto wtaken \} \\
+taken' = taken \cup \{ w? \mapsto held~w? \} \\
 held' = \{ w? \} \ndres held \\
 queued' = queued \land waiters' = waiters \land published' = published \\
-discarded' = discarded \land closed' = closed
+consumed' = consumed \land discarded' = discarded \land closed' = closed
 \end{schema}
+
+\begin{schema}{Deliver}
+\Delta Inbox \\
+w? : WAIT
+\where
+ws~w? = wtaken \\
+ws' = ws \oplus \{ w? \mapsto wgot \} \\
+consumed' = consumed \cup \{ taken~w? \} \\
+taken' = \{ w? \} \ndres taken \\
+queued' = queued \land waiters' = waiters \land held' = held \\
+published' = published \land discarded' = discarded \land closed' = closed
+\end{schema}
+
+In the code, taking an event and returning it to the caller are one synchronous
+step: nothing between them awaits, so a cancellation, which is delivered only at
+a suspension point, cannot land while the wait is in \texttt{wtaken}. The model
+therefore has no cancel operation for \texttt{wtaken}. The fidelity variant
+\texttt{topic\_recv\_wait\_taken\_cancel\_buggy.tex} adds one: the first
+revision awaited a lease renewal between the take and the return, and a
+cancellation or a failure in that hop lost the event.
 
 \begin{schema}{Timeout}
 \Delta Inbox \\
@@ -222,7 +256,8 @@ ws~w? = wparked \\
 ws' = ws \oplus \{ w? \mapsto wtimedout \} \\
 waiters' = waiters \filter (WAIT \setminus \{ w? \}) \\
 queued' = queued \land held' = held \land published' = published \\
-consumed' = consumed \land discarded' = discarded \land closed' = closed
+consumed' = consumed \land discarded' = discarded \land closed' = closed \\
+taken' = taken
 \end{schema}
 
 \begin{schema}{CancelParked}
@@ -233,7 +268,8 @@ ws~w? = wparked \\
 ws' = ws \oplus \{ w? \mapsto wcancelled \} \\
 waiters' = waiters \filter (WAIT \setminus \{ w? \}) \\
 queued' = queued \land held' = held \land published' = published \\
-consumed' = consumed \land discarded' = discarded \land closed' = closed
+consumed' = consumed \land discarded' = discarded \land closed' = closed \\
+taken' = taken
 \end{schema}
 
 \begin{schema}{CancelHoldingHandOff}
@@ -245,7 +281,8 @@ ws' = ws \oplus \{ w? \mapsto wcancelled, head~waiters \mapsto wholding \} \\
 held' = (\{ w? \} \ndres held) \oplus \{ head~waiters \mapsto held~w? \} \\
 waiters' = tail~waiters \\
 queued' = queued \land published' = published \\
-consumed' = consumed \land discarded' = discarded \land closed' = closed
+consumed' = consumed \land discarded' = discarded \land closed' = closed \\
+taken' = taken
 \end{schema}
 
 \begin{schema}{CancelHoldingRequeue}
@@ -257,7 +294,8 @@ ws' = ws \oplus \{ w? \mapsto wcancelled \} \\
 queued' = \langle held~w? \rangle \cat queued \\
 held' = \{ w? \} \ndres held \\
 waiters' = waiters \land published' = published \\
-consumed' = consumed \land discarded' = discarded \land closed' = closed
+consumed' = consumed \land discarded' = discarded \land closed' = closed \\
+taken' = taken
 \end{schema}
 
 A holding wait cancelled after the inbox closed has no live inbox to give the
@@ -273,7 +311,8 @@ ws' = ws \oplus \{ w? \mapsto wcancelled \} \\
 discarded' = discarded \cup \{ held~w? \} \\
 held' = \{ w? \} \ndres held \\
 queued' = queued \land waiters' = waiters \land published' = published \\
-consumed' = consumed \land closed' = closed
+consumed' = consumed \land closed' = closed \\
+taken' = taken
 \end{schema}
 
 \begin{zed}
@@ -293,7 +332,8 @@ settles normally.
 closed = zfalse \land closed' = ztrue \\
 discarded' = discarded \cup \ran queued \\
 queued' = \langle \rangle \land waiters' = waiters \land ws' = ws \\
-held' = held \land published' = published \land consumed' = consumed
+held' = held \land published' = published \land consumed' = consumed \\
+taken' = taken
 \end{schema}
 
 \section{Making the model cyclic}
@@ -308,7 +348,8 @@ queued event, and together they leave no terminal state.
 \where
 closed = ztrue \land closed' = zfalse \\
 queued' = queued \land waiters' = waiters \land ws' = ws \land held' = held \\
-published' = published \land consumed' = consumed \land discarded' = discarded
+published' = published \land consumed' = consumed \land discarded' = discarded \\
+taken' = taken
 \end{schema}
 
 \begin{schema}{Recycle}
@@ -319,7 +360,8 @@ ws~w? \in \{ wgot, wtimedout, wcancelled, wended \} \\
 ws' = ws \oplus \{ w? \mapsto wfresh \} \\
 queued' = queued \land waiters' = waiters \land held' = held \\
 published' = published \land consumed' = consumed \land discarded' = discarded \\
-closed' = closed
+closed' = closed \\
+taken' = taken
 \end{schema}
 
 \begin{schema}{Retire}
@@ -331,7 +373,8 @@ consumed' = consumed \setminus \{ e? \} \\
 discarded' = discarded \setminus \{ e? \} \\
 published' = published \setminus \{ e? \} \\
 queued' = queued \land waiters' = waiters \land ws' = ws \land held' = held \\
-closed' = closed
+closed' = closed \\
+taken' = taken
 \end{schema}
 
 \section{Verification}

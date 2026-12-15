@@ -963,3 +963,5 @@
 {"ts":"2026-12-15T15:41:25Z","commit":"0868005b","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-15T15:54:42Z","commit":"0868005b","source":null,"files_scored":1127,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-15T15:54:45Z","commit":"0868005b","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-15T16:29:45Z","commit":"7bc30dc7","source":null,"files_scored":1127,"files_improved":2,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/hub/inbox.py":{"efferent_coupling":[3.0,4.0]},"src/punt_lux/hub/inbox_phase.py":{"max_lcom":[0.917,0.867],"avg_lcom":[0.595,0.57]}}}
+{"ts":"2026-12-15T16:29:46Z","commit":"7bc30dc7","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

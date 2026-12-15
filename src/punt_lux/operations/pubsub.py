@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.client_lifecycle import ClientLifecycle
     from punt_lux.hub.hub import Hub
     from punt_lux.operations.ports import HubPorts
+    from punt_lux.wire.model.messages.observer import ObserverMessage
     from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.operations.pubsub import PublishRequest
 
@@ -79,30 +80,35 @@ class PubSubOperations:
     async def receive(self, *, scope: Scope, wait: RecvWait) -> Received | OpError:
         """Take the next business event for the caller's session, or none.
 
-        Parks up to ``wait`` on the session inbox without holding a thread or a
-        lock; a cancelled wait gives back any event it was handed, so it never
-        takes an event it cannot return. A zero wait takes what is queued now.
-        Returns ``not_found`` when the session's inbox closes under the wait.
+        Renews the caller's lease, then parks up to ``wait`` on the session inbox
+        without holding a thread or a lock. Nothing awaits between taking an event
+        and returning it, so a cancelled call never holds one it cannot return; a
+        wait cancelled before that gives back what it was handed. A zero wait takes
+        what is queued now. The lease is renewed when the wait starts, so a lease
+        shorter than the wait can lapse under it.
 
-        A wait that ends is contact: it renews the caller's lease, so an agent
-        that only ever waits is not swept between waits.
+        A session with no inbox -- it ended, its lease lapsed between calls, or it
+        never subscribed -- is not revived by this call: it returns ``not_found``,
+        and so does a wait whose inbox closes under it. Subscribe again.
         """
-        await asyncio.to_thread(self._contact, scope)
+        await asyncio.to_thread(self._lifecycle.contact, scope)
         try:
             message = await self._ports.take_event(scope.connection_id, wait.seconds)
         except InboxClosedError:
             return OpError(
                 code="not_found",
                 reason=(
-                    "the session ended while waiting; subscriptions were "
-                    "dropped, so subscribe again"
+                    "the session ended, or never subscribed; its subscriptions "
+                    "are gone, so subscribe again"
                 ),
             )
-        await asyncio.to_thread(self._lifecycle.contact, scope)
+        return Received(event=self._event(message))
+
+    @staticmethod
+    def _event(message: ObserverMessage | None) -> BusEvent | None:
         if message is None:
-            return Received(event=None)
-        event = BusEvent(topic=message.topic, payload=dict(message.payload))
-        return Received(event=event)
+            return None
+        return BusEvent(topic=message.topic, payload=dict(message.payload))
 
     def _contact(self, scope: Scope) -> None:
         """Renew the caller's lease and ensure its writer: authenticated contact."""

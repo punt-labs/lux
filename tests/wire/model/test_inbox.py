@@ -10,6 +10,8 @@ import asyncio
 from collections import deque
 from typing import Self, final
 
+import pytest
+
 from punt_lux.hub import hub_lifecycle, inbox as inbox_mod
 from punt_lux.hub.hub import hub
 from punt_lux.hub.inbox import (
@@ -21,6 +23,7 @@ from punt_lux.hub.inbox import (
     offer,
     take_event,
 )
+from punt_lux.hub.inbox_closed_error import InboxClosedError
 from punt_lux.hub.inbox_queue import BoundedInbox
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
@@ -376,3 +379,12 @@ def test_ensure_writer_installs_a_fresh_writer_after_a_same_identity_reap() -> N
     assert event.payload == {"k": "v"}
 
     hub_lifecycle.depart(connection)  # cleanup: production singletons
+
+
+def test_take_event_for_a_session_with_no_inbox_raises_and_creates_none() -> None:
+    connection = ConnectionId("take-event-no-inbox")
+
+    with pytest.raises(InboxClosedError):
+        asyncio.run(take_event(connection, 5.0))
+
+    assert offer(connection, ObserverMessage(topic="t", payload={})) is False

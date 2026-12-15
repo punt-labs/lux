@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Verify the topic_recv wait model (docs/topic_recv_wait.tex): every invariant
 # and deadlock freedom at set sizes 2 and 3, reachability of each operation, and
-# the three fidelity variants, each of which must violate an invariant.
+# the four fidelity variants, each of which must violate an invariant.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -30,6 +30,7 @@ VARIANTS=(
   docs/topic_recv_wait_orphan_buggy.tex
   docs/topic_recv_wait_cancel_drops_buggy.tex
   docs/topic_recv_wait_close_strands_buggy.tex
+  docs/topic_recv_wait_taken_cancel_buggy.tex
 )
 
 for spec in "$MODEL" "${VARIANTS[@]}"; do
@@ -40,8 +41,9 @@ done
 # The invariants as B predicates over the spec's variables, the same text as the
 # Safe schema. An invariant holds when its negation is unreachable.
 LIVE='ran({w|w:WAIT & ws(w)=wholding} <| held)'
-I1="(ran(queued)/\\ran(held)={} & ran(queued)/\\consumed={} & ran(queued)/\\discarded={} & ran(held)/\\consumed={} & ran(held)/\\discarded={} & consumed/\\discarded={} & published = ran(queued) \\/ $LIVE \\/ consumed \\/ discarded)"
-I2='dom(held)={w|w:WAIT & ws(w)=wholding}'
+TAKEN='ran({w|w:WAIT & ws(w)=wtaken} <| taken)'
+I1="(ran(queued)/\\ran(held)={} & ran(queued)/\\ran(taken)={} & ran(held)/\\ran(taken)={} & ran(taken)/\\consumed={} & ran(taken)/\\discarded={} & ran(queued)/\\consumed={} & ran(queued)/\\discarded={} & ran(held)/\\consumed={} & ran(held)/\\discarded={} & consumed/\\discarded={} & published = ran(queued) \\/ $LIVE \\/ $TAKEN \\/ consumed \\/ discarded)"
+I2='(dom(held)={w|w:WAIT & ws(w)=wholding} & dom(taken)={w|w:WAIT & ws(w)=wtaken})'
 I3='(ran(waiters)={w|w:WAIT & ws(w)=wparked} & size(waiters)=card(ran(waiters)))'
 I4='(queued/=<> => waiters=<>)'
 I5='(closed=ztrue => (waiters=<> & queued=<>))'
@@ -91,6 +93,7 @@ reach holding '#w.(w:WAIT & ws(w) = wholding)'
 reach queued 'queued /= <>'
 reach requeued-after-cancel '#w.(w:WAIT & ws(w) = wcancelled & queued /= <>)'
 reach handed-off-after-cancel '#(a,b).(a:WAIT & b:WAIT & a/=b & ws(a) = wcancelled & ws(b) = wholding)'
+reach taken '#w.(w:WAIT & ws(w) = wtaken)'
 reach ended '#w.(w:WAIT & ws(w) = wended)'
 reach timedout '#w.(w:WAIT & ws(w) = wtimedout)'
 reach discarded-after-close 'discarded /= {} & closed = ztrue'
@@ -107,4 +110,5 @@ fidelity() {
 fidelity docs/topic_recv_wait_orphan_buggy.tex I1 "$I1"
 fidelity docs/topic_recv_wait_cancel_drops_buggy.tex I1 "$I1"
 fidelity docs/topic_recv_wait_close_strands_buggy.tex I5 "$I5"
+fidelity docs/topic_recv_wait_taken_cancel_buggy.tex I1 "$I1"
 echo "topic_recv wait model: OK"

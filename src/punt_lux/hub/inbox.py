@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from punt_lux.hub.hub import hub
 from punt_lux.hub.hub_store_factory import hub_lifecycle
+from punt_lux.hub.inbox_closed_error import InboxClosedError
 from punt_lux.hub.inbox_queue import BoundedInbox
 
 if TYPE_CHECKING:
@@ -77,10 +78,19 @@ async def take_event(
 ) -> ObserverMessage | None:
     """Take the next inbox message, parking up to ``timeout``; ``None`` if none came.
 
+    Reads the inbox without creating one, as ``offer`` does: a session whose
+    ``drop_session`` already ran has no inbox, and a wait must not park on a fresh
+    empty one that nothing will ever fill.
+
     Raises:
-        InboxClosedError: the session's inbox closed before or while waiting.
+        InboxClosedError: the session has no inbox, or its inbox closed while waiting.
     """
-    return await inbox_for(connection_id).take(timeout)
+    with _inboxes_lock:
+        inbox = _inboxes.get(connection_id)
+    if inbox is None:
+        msg = f"{connection_id} has no inbox: its session ended"
+        raise InboxClosedError(msg)
+    return await inbox.take(timeout)
 
 
 def ensure_writer(connection_id: ConnectionId, host: ClientHost) -> None:
