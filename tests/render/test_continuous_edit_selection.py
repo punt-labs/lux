@@ -160,11 +160,32 @@ class TestArbiterPipelinedCommits:
         assert arb.resolve("ab") == "ab"
         assert arb.resolve("other") == "other"  # record forgotten once settled
 
-    def test_coalesced_echo_skips_the_intermediate_value(self) -> None:
+    def test_coalesced_echo_retires_the_commits_it_skips(self) -> None:
+        # HubEcho n? > 1: the Hub jumped to "ab", retiring "a" and "ab" together.
+        arb = _arb(WidgetState(), "e")
+        for value in ("a", "ab", "abc"):
+            arb.commit(value, hub_value="")
+        assert arb.resolve("ab") == "abc"  # "abc" is still in flight
+        assert arb.resolve("abc") == "abc"  # last echo: settled
+        assert arb.resolve("agent") == "agent"
+
+    def test_the_window_settles_when_the_last_queued_value_echoes(self) -> None:
+        # Commit "a" then "" before the echoes: after both land the record is
+        # gone, so a later agent push to "a" is honoured, not masked as an echo.
         arb = _arb(WidgetState(), "e")
         arb.commit("a", hub_value="")
-        arb.commit("ab", hub_value="")
-        assert arb.resolve("ab") == "ab"  # Hub jumped straight to the last commit
+        arb.commit("", hub_value="")
+        assert arb.resolve("a") == ""  # echo of "a": "" still in flight
+        assert arb.resolve("") == ""  # echo of "": settled
+        assert arb.resolve("a") == "a"  # agent push
+
+    def test_a_lagging_hub_does_not_grow_the_record_without_bound(self) -> None:
+        ws = WidgetState()
+        arb = _arb(ws, "e")
+        for n in range(5):
+            arb.commit(f"v{n}", hub_value="")
+        arb.resolve("v4")  # the last echo retires every queued commit
+        assert ws.get(f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}") is None
 
     def test_agent_override_between_commits_is_honoured(self) -> None:
         arb = _arb(WidgetState(), "e")

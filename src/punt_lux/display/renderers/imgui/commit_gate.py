@@ -10,14 +10,15 @@ deactivation after an edit fires. The model is ``Commit`` / ``LiveCommit`` /
 from __future__ import annotations
 
 import time
-from typing import TYPE_CHECKING, Literal, Protocol, Self, final
+from typing import TYPE_CHECKING, Final, Protocol, Self, final
 
 from punt_lux.display.renderers.imgui.live_commit_debounce import LiveCommitDebounce
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
     from punt_lux.display.replica.widget_state import WidgetState
+    from punt_lux.wire.model.elements.input_behavior import CommitMode
 
 __all__ = ["CommitGate", "LiveCommitGate", "OnCommitGate", "gate_for"]
 
@@ -29,8 +30,13 @@ class CommitGate(Protocol):
         """Return whether to fire now, on a frame the widget is still active."""
         ...
 
-    def flushes_on_blur(self) -> bool:
-        """Return whether deactivation after an edit fires a commit."""
+    def flushes_on_blur(self, *, edited: bool, cancelled: bool) -> bool:
+        """Return whether deactivation fires a commit.
+
+        ``edited`` is whether this very frame changed the text (a keystroke and
+        Enter, Tab or a click-away can land together); ``cancelled`` is whether
+        the user pressed Escape.
+        """
         ...
 
     def sent(self) -> None:
@@ -44,7 +50,13 @@ class OnCommitGate:
 
     __slots__ = ()
 
-    def __new__(cls) -> Self:
+    def __new__(
+        cls,
+        state: WidgetState,
+        element_id: str,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> Self:
+        del state, element_id, clock  # an on-commit gate keeps no state
         return super().__new__(cls)
 
     def fires_while_active(self, *, edited: bool) -> bool:
@@ -52,8 +64,9 @@ class OnCommitGate:
         del edited
         return False
 
-    def flushes_on_blur(self) -> bool:
+    def flushes_on_blur(self, *, edited: bool, cancelled: bool) -> bool:
         """Return True: every edit session commits when it ends."""
+        del edited, cancelled
         return True
 
     def sent(self) -> None:
@@ -83,22 +96,44 @@ class LiveCommitGate:
             self._debounce.touch()
         return self._debounce.is_due()
 
-    def flushes_on_blur(self) -> bool:
-        """Return whether an edit is still unsent, so blur never repeats a commit."""
-        return self._debounce.is_pending()
+    def flushes_on_blur(self, *, edited: bool, cancelled: bool) -> bool:
+        """Return whether an unsent edit ends the session, so blur never repeats.
+
+        Escape cancels the unsent edit: what the debounce already sent stands, so
+        the Hub filter and the box agree.
+        """
+        if cancelled:
+            return self._cancel(self._debounce)
+        return self._has_unsent(self._debounce, edited=edited)
+
+    @staticmethod
+    def _cancel(debounce: LiveCommitDebounce) -> bool:
+        """Discard the unsent edit; the sent text stands."""
+        debounce.clear()
+        return False
+
+    @staticmethod
+    def _has_unsent(debounce: LiveCommitDebounce, *, edited: bool) -> bool:
+        """Return whether this frame or an earlier one left text unsent."""
+        return edited or debounce.is_pending()
 
     def sent(self) -> None:
         """Mark the buffer clean: its edit was committed."""
         self._debounce.clear()
 
 
+# One gate per commit mode; a test pins the keys to ``COMMIT_MODES``.
+_GATES: Final[Mapping[CommitMode, type[OnCommitGate] | type[LiveCommitGate]]] = {
+    "on_commit": OnCommitGate,
+    "live": LiveCommitGate,
+}
+
+
 def gate_for(
-    mode: Literal["on_commit", "live"],
+    mode: CommitMode,
     state: WidgetState,
     element_id: str,
     clock: Callable[[], float] = time.monotonic,
 ) -> CommitGate:
     """Return the gate for a commit mode, chosen once per render."""
-    if mode == "live":
-        return LiveCommitGate(state, element_id, clock)
-    return OnCommitGate()
+    return _GATES[mode](state, element_id, clock)

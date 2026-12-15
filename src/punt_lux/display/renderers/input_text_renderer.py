@@ -81,7 +81,7 @@ class InputTextRenderer:
         else:
             arbiter.release()
         if imgui.is_item_deactivated_after_edit():
-            self._on_deactivated(elem, arbiter, gate, focus, text)
+            self._on_deactivated(elem, arbiter, gate, focus, edited=changed, text=text)
 
     @classmethod
     def _on_active(
@@ -105,10 +105,12 @@ class InputTextRenderer:
         arbiter: ContinuousEditArbiter[str],
         gate: CommitGate,
         focus: SearchFocusArbiter | None,
+        *,
+        edited: bool,
         text: str,
     ) -> None:
         """Flush an unsent edit on blur, then re-arm focus after an Enter."""
-        if gate.flushes_on_blur():
+        if gate.flushes_on_blur(edited=edited, cancelled=cls._escape_pressed()):
             cls._commit(elem, arbiter, gate, text)
         if focus is not None and cls._enter_committed():
             focus.arm_refocus()  # return focus here after the user's Enter
@@ -147,6 +149,11 @@ class InputTextRenderer:
             imgui.set_keyboard_focus_here()
             focus.record_focused()
         return focus
+
+    @staticmethod
+    def _escape_pressed() -> bool:
+        """Return whether Escape ended this edit (the widget reverts its text)."""
+        return imgui.is_key_pressed(imgui.Key.escape)
 
     @staticmethod
     def _enter_committed() -> bool:

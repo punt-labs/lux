@@ -4,9 +4,10 @@ Companion to `docs/commit_on_idle_reconciliation.tex`. Partitions are derived
 from the Z operation schemas (TTF style) and mapped to the tests that cover them.
 A partition marked **rejected** is a state the schema's guard excludes; the test
 column then names the test that proves the code excludes it too, or says why none
-exists. Result: 36 partitions over 10 operations, 25 audited constraints, every
-constraint covered, none uncovered. The audit found four gaps, each now filled
-(marked **added**).
+exists. Result: 42 partitions over 12 operations, 29 audited constraints, every
+constraint covered, none uncovered. The audit found gaps, each now filled (marked
+**added**); a later review added `KeystrokeBlur` and `Cancel` and the settling
+rule, each with its test.
 
 Test files: `R` = `tests/render/test_input_text_renderer.py`,
 `A` = `tests/render/test_continuous_edit_selection.py`,
@@ -21,6 +22,8 @@ Spec operation to code:
 | `Keystroke` | `observe(edited=True)` plus `CommitGate.fires_while_active(edited=True)` |
 | `Commit` | `InputTextRenderer._commit` on deactivation, when `gate.flushes_on_blur()` |
 | `BlurNoEdit` | deactivation with a clean buffer: `flushes_on_blur()` is false |
+| `KeystrokeBlur` | `CommitGate.flushes_on_blur(edited=changed)` on a deactivation frame |
+| `Cancel` | `CommitGate.flushes_on_blur(cancelled=True)`: Escape on a live input |
 | `Tick` | the clock read by `LiveCommitDebounce.is_due` |
 | `LiveCommit` | `_commit` on an active frame, when `gate.fires_while_active()` |
 | `HubEcho` | the Hub value moving; `ContinuousEditArbiter.resolve` |
@@ -41,7 +44,12 @@ Spec operation to code:
 | Commit | live, blur inside interval flushes | R `TestRendererLiveCommit::test_blur_inside_the_interval_flushes_the_dirty_buffer` |
 | Commit | commit already in flight | R `TestRendererPostCommit::test_edit_in_the_window_wins_over_the_pending_commit` |
 | Commit | rejected: dirty clear | R `TestRendererLiveCommit::test_blur_after_a_debounced_commit_fires_nothing_more` |
-| Commit | rejected: `#q = MAXQ` | n/a: a state-space bound of the model; the code keeps every commit in flight |
+| Commit | rejected: `#q = MAXQ` | n/a: a state-space bound of the model; the code queue is unbounded; the model is checked again at `MAXQ = 3` |
+| KeystrokeBlur | edit and Enter in one frame, nothing pending | R `TestRendererLiveSameFrameEnd::test_edit_and_enter_in_one_frame_from_a_clean_field` (**added**) |
+| KeystrokeBlur | edit and blur after a debounced commit | R `TestRendererLiveSameFrameEnd::test_edit_and_enter_in_one_frame_commits_the_new_text` (**added**); G `test_this_frames_edit_is_flushed_even_when_nothing_is_pending` |
+| Cancel | Escape with an unsent edit | R `TestRendererLiveEscape::test_escape_with_an_edit_pending_sends_nothing`, `test_the_box_returns_to_what_was_sent` (**added**) |
+| Cancel | Escape with everything sent | R `TestRendererLiveEscape::test_escape_with_everything_sent_sends_nothing` (**added**) |
+| Cancel | rejected: on-commit mode | G `TestGateFor::test_escape_does_not_change_an_on_commit_gate` |
 | BlurNoEdit | focused, never edited | R `TestRendererBlurWithoutEdit::test_blur_without_an_edit_fires_nothing` (**added**) |
 | BlurNoEdit | live, already committed | R `TestRendererLiveCommit::test_blur_after_a_debounced_commit_fires_nothing_more` |
 | BlurNoEdit | rejected: dirty set | R `test_blur_inside_the_interval_flushes_the_dirty_buffer` (blur of a dirty buffer is `Commit`) |
@@ -53,7 +61,8 @@ Spec operation to code:
 | LiveCommit | rejected: dirty clear | R `TestRendererLiveCommit::test_one_commit_per_pause_not_one_per_frame` |
 | HubEcho | one of one: window closes | A `TestArbiterPipelinedCommits::test_final_echo_settles_on_the_hub_value` |
 | HubEcho | one of two: later commit stays | A `test_intermediate_echo_keeps_the_last_committed_value`; R `TestRendererLiveCommitEchoWindow::test_idle_after_blur_keeps_the_last_commit_through_intermediate_echoes` (**added**) |
-| HubEcho | coalesced (n? = 2) | A `test_coalesced_echo_skips_the_intermediate_value` |
+| HubEcho | coalesced (n? = 2) | A `test_coalesced_echo_retires_the_commits_it_skips` |
+| HubEcho | last queued value echoes: settled, a later agent push honoured | A `test_the_window_settles_when_the_last_queued_value_echoes` (**added**), `test_a_lagging_hub_does_not_grow_the_record_without_bound` |
 | HubEcho | echo while editing defers | R `TestRendererLiveCommit::test_the_field_keeps_deferring_across_its_own_commit` |
 | AgentPush | settled, honoured | R `TestArbiterResolve::test_idle_tracks_the_latest_hub_value` |
 | AgentPush | during the window (outside the model) | A `test_agent_override_between_commits_is_honoured` |
@@ -62,5 +71,5 @@ Spec operation to code:
 ## Fidelity
 
 `.tmp` variants of the model each reproduce their defect under ProB (no
-debounce, echo over live text, blur discards edit, honour raw Hub, defer on
-focus); the corrected model finds none. See the Fidelity section of the spec.
+debounce, echo over live text, blur discards edit, a same-frame edit dropped at
+blur, honour raw Hub, defer on focus); the corrected model finds none. See the Fidelity section of the spec.

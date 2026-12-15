@@ -12,10 +12,11 @@ so the element is born with its DI wired in, and installs the built-in
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal, Self, cast, final
+from typing import TYPE_CHECKING, Self, cast, final
 
 from punt_lux.kernel.tracing import trace
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
+from punt_lux.wire.model.elements.input_behavior import COMMIT_MODES
 from punt_lux.wire.model.interaction import ValueChanged
 
 if TYPE_CHECKING:
@@ -57,7 +58,6 @@ class _UpdateTextHandler:
         self._elem.apply_patch({"value": event.value})
 
 
-_COMMIT_MODES: tuple[Literal["on_commit", "live"], ...] = ("on_commit", "live")
 _INPUT_TEXT_EVENT_TYPES: dict[str, type[ValueChanged]] = {"changed": ValueChanged}
 
 
@@ -108,7 +108,7 @@ class JsonInputTextDecoder:
             tooltip=ctx.optional_nullable_str(raw, "tooltip"),
             autofocus=ctx.optional_bool(raw, "autofocus", default=False),
             commit=ctx.optional_choice(
-                raw, "commit", choices=_COMMIT_MODES, default="on_commit"
+                raw, "commit", choices=COMMIT_MODES, default="on_commit"
             ),
         )
         elem.add_handler(ValueChanged, _UpdateTextHandler(elem))

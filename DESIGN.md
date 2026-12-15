@@ -9722,11 +9722,16 @@ repeating one already sent. The table composition sets it on its search box, so
 the Hub refilters as the user types. An `on_commit` input is unchanged: one fire
 on Enter or blur.
 
-`ContinuousEditArbiter` now records the Hub values the field's own commits
-explain (the Hub value at the first commit in the window, plus each earlier
-committed value) instead of one commit-time value. While not editing it honours
-the last committed value until the Hub leaves that set. An echo of an earlier
-commit therefore no longer ends the window early.
+`ContinuousEditArbiter` now keeps the ordered queue of commits whose echoes have
+not landed, as the model's in-flight queue does, instead of one commit-time
+value. A Hub value equal to a queued commit is its echo and retires that commit
+and every older one; while any remain the field honours the last, and when the
+queue empties it settles. An echo of an earlier commit therefore no longer ends
+the window early, and a settled field honours the next agent push.
+
+Escape in a `live` input cancels the unsent edit: what the debounce already sent
+stands, so the box and the Hub filter agree. A keystroke that lands in the same
+frame as Enter, Tab or a click-away is still sent.
 
 **Why.** A search box is the one field where Enter-or-blur commit is wrong, and
 a live commit puts several echoes in flight while the user is still typing. The
@@ -9737,10 +9742,13 @@ at set sizes 2 and 3. Five fidelity variants each reproduce their defect: no
 debounce, an echo written over live text, a blur that drops an unsent edit,
 honouring the raw Hub value, and deferring on focus.
 
-**Builds on.** DES-046 (continuous input is Display-local), DES-048
-(commit-on-idle reconciliation), DES-049 (one shared arbiter). **Impacts.**
-DES-048 EXTENDED: the commit-echo window now covers several commits. The
-single-slot flicker limitation DES-048's model documented is closed.
+**Builds on.** DES-046, DES-048 (commit-on-idle reconciliation), DES-049 (one
+shared arbiter). **Impacts.** DES-046 REFINED: it lists the text a user is
+mid-typing into a filter as Display-local, never re-pushed. A `live` input's
+text is now committed to the Hub (debounced) so the Hub can filter; the edit
+buffer itself stays Display-local and is never overwritten by an echo. DES-048
+EXTENDED: the commit-echo window now covers several commits, and the single-slot
+flicker limitation its model documented is closed.
 
 **Rejected.** Firing per keystroke (event spam and a refilter per letter, the
 failure DES-048 rejected); a debounce with no flush on blur (drops the last

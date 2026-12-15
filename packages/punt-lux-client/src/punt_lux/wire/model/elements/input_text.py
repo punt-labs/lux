@@ -14,11 +14,11 @@ authoritative text on each edit.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Self, final
 
 from punt_lux.wire.model.element_abc import Element
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
+from punt_lux.wire.model.elements.input_behavior import CommitMode, InputBehavior
 from punt_lux.wire.model.elements.input_text_codec import (
     JsonInputTextDecoder,
     JsonInputTextEncoder,
@@ -37,14 +37,6 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.renderer import Emit, RendererFactory
 
 __all__ = ["InputTextElement"]
-
-
-@dataclass(frozen=True, slots=True)
-class InputBehavior:
-    """How an input takes keyboard focus and when it fires its ``ValueChanged``."""
-
-    autofocus: bool
-    commit: Literal["on_commit", "live"]
 
 
 @final
@@ -75,7 +67,7 @@ class InputTextElement(Element):
         hint: str = "",
         tooltip: str | None = None,
         autofocus: bool = False,
-        commit: Literal["on_commit", "live"] = "on_commit",
+        commit: CommitMode = "on_commit",
     ) -> Self:
         self = super().__new__(cls, renderer_factory=renderer_factory, emit=emit)
         self._id = id

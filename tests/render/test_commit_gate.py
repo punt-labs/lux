@@ -5,11 +5,13 @@ from __future__ import annotations
 from typing import Self
 
 from punt_lux.display.renderers.imgui.commit_gate import (
+    _GATES,
     LiveCommitGate,
     OnCommitGate,
     gate_for,
 )
 from punt_lux.display.replica.widget_state import WidgetState
+from punt_lux.wire.model.elements.input_behavior import COMMIT_MODES
 
 
 class _Clock:
@@ -29,16 +31,18 @@ class _Clock:
 
 class TestOnCommitGate:
     def test_never_fires_while_active(self) -> None:
-        gate = OnCommitGate()
+        gate = OnCommitGate(WidgetState(), "it")
         assert not gate.fires_while_active(edited=True)
 
     def test_always_flushes_on_blur(self) -> None:
-        assert OnCommitGate().flushes_on_blur()
+        assert OnCommitGate(WidgetState(), "it").flushes_on_blur(
+            edited=False, cancelled=False
+        )
 
     def test_sent_is_a_no_op(self) -> None:
-        gate = OnCommitGate()
+        gate = OnCommitGate(WidgetState(), "it")
         gate.sent()
-        assert gate.flushes_on_blur()
+        assert gate.flushes_on_blur(edited=False, cancelled=False)
 
 
 class TestLiveCommitGate:
@@ -59,14 +63,37 @@ class TestLiveCommitGate:
         clock = _Clock()
         gate = LiveCommitGate(WidgetState(), "it", clock)
         gate.fires_while_active(edited=True)
-        assert gate.flushes_on_blur()
+        assert gate.flushes_on_blur(edited=False, cancelled=False)
         gate.sent()
-        assert not gate.flushes_on_blur()
+        assert not gate.flushes_on_blur(edited=False, cancelled=False)
+
+    def test_this_frames_edit_is_flushed_even_when_nothing_is_pending(self) -> None:
+        # A keystroke and Enter in one frame never reach fires_while_active.
+        gate = LiveCommitGate(WidgetState(), "it", _Clock())
+        assert gate.flushes_on_blur(edited=True, cancelled=False)
+
+    def test_escape_cancels_a_pending_edit(self) -> None:
+        gate = LiveCommitGate(WidgetState(), "it", _Clock())
+        gate.fires_while_active(edited=True)
+        assert not gate.flushes_on_blur(edited=True, cancelled=True)
+        assert not gate.flushes_on_blur(edited=False, cancelled=False)  # cleared
 
 
 class TestGateFor:
+    def test_every_commit_mode_has_a_gate(self) -> None:
+        for mode in COMMIT_MODES:
+            assert gate_for(mode, WidgetState(), "it") is not None
+
+    def test_the_gate_table_covers_exactly_the_commit_modes(self) -> None:
+        assert set(_GATES) == set(COMMIT_MODES)
+
     def test_live_mode_selects_the_live_gate(self) -> None:
         assert isinstance(gate_for("live", WidgetState(), "it"), LiveCommitGate)
+
+    def test_escape_does_not_change_an_on_commit_gate(self) -> None:
+        # The reverted text it commits is the value the edit started from.
+        gate = gate_for("on_commit", WidgetState(), "it")
+        assert gate.flushes_on_blur(edited=True, cancelled=True)
 
     def test_on_commit_mode_selects_the_on_commit_gate(self) -> None:
         assert isinstance(gate_for("on_commit", WidgetState(), "it"), OnCommitGate)

@@ -1,11 +1,12 @@
 ---
 name: list
 description: >
-  Show a list the user can search as they type, in the Lux window: a table with
-  a live search box, optional filter dropdowns and a detail panel. Use when the
-  user asks to "list", "show a list of", "search through", "find in a list", or
-  wants a short or long list they can narrow by typing. Also triggered by
-  "searchable list", "list the files", "list the issues", or "pick from a list".
+  Show a list in the Lux window that the user can search as they type: a table
+  with a live search box, optional filter dropdowns and a detail panel. Use only
+  when the user asks to show, display or browse something in Lux or on the
+  screen as a searchable list, for example "show me a searchable list of the
+  files in Lux" or "put the issues in a list I can filter". Do not use it for a
+  plain request to list files or items in the terminal.
 allowed-tools:
   - mcp__plugin_lux_lux__scene_table
   - mcp__plugin_lux-dev_lux__scene_table
@@ -27,7 +28,7 @@ You need:
 
 ## Phase 2: Pick the Filters
 
-Always pass a `search` filter. Name every column the user would type against in `column`:
+Always pass a `search` filter. Name every column the user would type against in `column`, as a list of 0-based integer column indices (`[0, 1]` for the first two columns); column names are silently ignored:
 
 ```python
 {"type": "search", "column": [0, 1], "hint": "Type to filter..."}

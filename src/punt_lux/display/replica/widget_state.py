@@ -27,7 +27,8 @@ class WidgetState:
 
     # A continuous-edit widget's commit-echo quad, kept across a re-push.
     # Buffer/editing = the live local edit and its flag; committed/commit-hub
-    # = the value honoured optimistically until the Hub's echo arrives.
+    # = the queue of commits awaiting their echoes (the last is honoured
+    # optimistically) and the Hub value the window expects until the next echo.
     CONTINUOUS_EDIT_BUFFER_SUFFIX: ClassVar[str] = ":continuous_edit_buffer"
     CONTINUOUS_EDIT_EDITING_SUFFIX: ClassVar[str] = ":continuous_edit_editing"
     CONTINUOUS_EDIT_COMMITTED_SUFFIX: ClassVar[str] = ":continuous_edit_committed"
