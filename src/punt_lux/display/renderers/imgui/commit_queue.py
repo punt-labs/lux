@@ -35,8 +35,9 @@ class CommitQueue[T]:
     # The most commits kept in flight. A Hub that echoes nothing while the user
     # keeps editing would otherwise grow the queue for the whole session; past
     # the bound a new commit replaces the newest queued one, so every older
-    # commit stays recognisable and the newest value is always the one shown. It
-    # is the model's ``MAXQ``.
+    # commit stays recognisable. The replaced commit was already sent: a Hub that
+    # echoes it on its own shows it for one frame, until the next echo. It is the
+    # model's ``MAXQ``.
     MAX_PENDING: ClassVar[int] = 8
 
     _values: tuple[T, ...]
@@ -120,7 +121,9 @@ class CommitQueue[T]:
 
         At ``MAX_PENDING`` the newest queued commit is replaced by ``value``, as
         the model's ``Commit`` does. Every older commit stays queued, so its echo
-        is still recognised and the field keeps showing the newest commit.
+        is still recognised. The replaced commit was already sent, so a Hub that
+        echoes it separately closes the window and the field shows it for one
+        frame; the model covers only a Hub that merges it into the next commit.
         """
         kept = self._values
         if len(kept) >= self.MAX_PENDING:

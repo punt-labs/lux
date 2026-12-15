@@ -378,9 +378,7 @@ class TestSustainedCommitsWithNoEcho:
         arbiter.release()
         assert arbiter.resolve("hub") == f"v{total - 1}"
 
-    def test_echoes_after_overflow_show_the_newest_commit_until_the_window_closes(
-        self,
-    ) -> None:
+    def test_every_echo_after_overflow_shows_the_exact_sequence(self) -> None:
         ws = WidgetState()
         arbiter = ContinuousEditArbiter(ws, "e", StrValueAccessor())
         total = CommitQueue.MAX_PENDING + 1
@@ -389,11 +387,13 @@ class TestSustainedCommitsWithNoEcho:
             arbiter.commit(f"v{n}", "hub")
         arbiter.release()
         newest = f"v{total - 1}"
-        # The Hub echoes v0, v1, ... in order; v(total-1) is the commit that
-        # replaced the dropped slot, so it is the last echo.
-        for n in range(CommitQueue.MAX_PENDING - 1):
-            assert arbiter.resolve(f"v{n}") == newest
-        assert arbiter.resolve(newest) == newest
+        replaced = f"v{total - 2}"
+        # The Hub echoes every commit in order. The replaced commit (v7) was
+        # already sent, so its echo is no longer queued: the window closes and
+        # the field shows v7 for one frame before the echo of the newest commit.
+        shown = [arbiter.resolve(f"v{n}") for n in range(total)]
+        expected = [newest] * (total - 2) + [replaced, newest]
+        assert shown == expected
 
     def test_the_unsent_edit_buffer_survives_the_bound(self) -> None:
         ws = WidgetState()
