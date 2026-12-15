@@ -25,10 +25,12 @@ from typing import TYPE_CHECKING, Self, final
 
 from imgui_bundle import imgui
 
+from punt_lux.display.renderers.imgui.column_plan import ColumnCursor, ColumnPlan
 from punt_lux.wire.model.renderer import Renderer
 
 if TYPE_CHECKING:
     from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
+    from punt_lux.wire.model.element_abc import Element
     from punt_lux.wire.model.elements.group import GroupElement
 
 __all__ = ["ImGuiGroupRenderer"]
@@ -68,19 +70,6 @@ class _ChildrenOnlyBody:
         """No-op — the group's only body is its children (default recursion)."""
 
 
-class _TableCells:
-    """The per-child block surface of a columns group: one table cell per child."""
-
-    __slots__ = ()
-
-    def begin_child_block(self) -> None:
-        """Move to the next column's cell, where the next columns child paints."""
-        imgui.table_next_column()
-
-    def end_child_block(self) -> None:
-        """Close the current child's block; a table cell needs no closing."""
-
-
 @final
 class ImGuiRowsGroupRenderer(_ChildrenOnlyBody, ImGuiGroupRenderer):
     """A vertical stack; the default recursion paints each child below the last."""
@@ -98,31 +87,39 @@ class ImGuiRowsGroupRenderer(_ChildrenOnlyBody, ImGuiGroupRenderer):
 
 
 @final
-class ImGuiColumnsGroupRenderer(_ChildrenOnlyBody, _TableCells, ImGuiGroupRenderer):
-    """One table row, one equal-width column per child."""
+class ImGuiColumnsGroupRenderer(_ChildrenOnlyBody, ImGuiGroupRenderer):
+    """One table row per ``GroupElement.COLUMN_LIMIT`` children, one column each."""
+
+    _cursor: ColumnCursor
+
+    def __new__(cls, elem: GroupElement, factory: ImGuiRendererFactory) -> Self:
+        self = super().__new__(cls, elem, factory)
+        plan = ColumnPlan.of(len(elem.children), elem.COLUMN_LIMIT)
+        self._cursor = ColumnCursor(plan, f"##columns_{elem.id}")
+        return self
 
     def begin(self) -> bool:
-        """Open a bounding group and, inside it, the table the children fill.
+        """Open a bounding group and, inside it, the first row's table.
 
         The group makes the hover tooltip cover every column. The children paint
         only while the table is open; an empty group opens no table.
         """
         imgui.begin_group()
-        count = len(self._elem.children)
         try:
-            return count > 0 and imgui.begin_table(
-                f"##columns_{self._elem.id}",
-                count,
-                int(imgui.TableFlags_.sizing_stretch_same.value),
-            )
+            return self._cursor.open()
         except BaseException:
             # The render skeleton calls ``end`` only for a ``begin`` that returned.
             imgui.end_group()
             raise
 
+    def paint_child(self, child: Element) -> None:
+        """Paint ``child`` in the next cell, if that cell's row opened."""
+        if self._cursor.next_cell():
+            child.render()
+
     def end(self, *, opened: bool) -> None:
-        """Close the table (if opened) and the group, then apply the tooltip."""
-        if opened:
-            imgui.end_table()
+        """Close the open table (if any) and the group, then apply the tooltip."""
+        _ = opened
+        self._cursor.close()
         imgui.end_group()
         self._factory.apply_tooltip(self._elem)

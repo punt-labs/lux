@@ -20,13 +20,14 @@ stays satisfied, mirroring the ``Dialog`` split precedent (PY-OO-2).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal, Self, cast
+from typing import TYPE_CHECKING, ClassVar, Literal, Self, cast
 
 from punt_lux.wire.model.element_abc import Element
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
 from punt_lux.wire.model.elements.container_dispatch import dispatch
 from punt_lux.wire.model.elements.group_codec import JsonGroupDecoder, JsonGroupEncoder
 from punt_lux.wire.model.renderer import ColumnsRenderer
+from punt_lux.wire.model.validation import ValidationError
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -49,6 +50,12 @@ class GroupElement(Element):
     PY-TS-14: ``tooltip`` stays ``str | None`` — absence is the documented
     contract for an optional tooltip.
     """
+
+    # A columns group is one table per row of at most this many columns: ImGui
+    # aborts a table of 512 or more, and each column is 1/N of the window. A
+    # submission with more children is refused by ``validate``; a Display that
+    # receives more paints them as successive rows.
+    COLUMN_LIMIT: ClassVar[int] = 32
 
     _id: str
     _layout: Layout
@@ -101,20 +108,34 @@ class GroupElement(Element):
         """Return the hover-tooltip text, or ``None`` for no tooltip."""
         return self._tooltip
 
+    def validate(self) -> tuple[ValidationError, ...]:
+        """Return an error when a columns group holds more children than one row."""
+        count = len(self._children_tuple)
+        if self._layout != "columns" or count <= self.COLUMN_LIMIT:
+            return ()
+        message = (
+            f"group {self._id!r}: a columns layout takes at most "
+            f"{self.COLUMN_LIMIT} children; got {count} children"
+        )
+        return (
+            ValidationError(
+                element_id=self._id, element_kind=self._kind, message=message
+            ),
+        )
+
     # remove_child (physical removal) and the validation-walk bridge come from
     # the Element ABC, which stores the tuple this group populates in ``__new__``.
 
     def _render_children(self, renderer: Renderer) -> None:
-        """Paint children; a columns group brackets each in its own column block.
+        """Paint children; a columns group hands each to its renderer's next cell.
 
         A rows group stacks with the default recursion. A columns group places
         children left-to-right, one per column, and a child whose expansion
         paints several items must grow DOWN within its column rather than spread
-        the row — so each child renders inside its own block and the renderer
-        advances to the next column as each block opens. The domain class drives
-        the loop; the ``ColumnsRenderer`` owns the ImGui (PY-IC-8), and a plain
-        ``Renderer`` is rejected here at the boundary, not deep in the loop with
-        an opaque ``AttributeError``.
+        the row — so the renderer paints each child in its own cell. The domain
+        class drives the loop; the ``ColumnsRenderer`` owns the ImGui (PY-IC-8),
+        and a plain ``Renderer`` is rejected here at the boundary, not deep in the
+        loop with an opaque ``AttributeError``.
         """
         if self._layout != "columns":
             super()._render_children(renderer)
@@ -122,15 +143,11 @@ class GroupElement(Element):
         if not isinstance(renderer, ColumnsRenderer):
             msg = (
                 f"group {self._id!r} columns layout requires a ColumnsRenderer "
-                f"(begin_child_block/end_child_block), got {type(renderer).__name__}"
+                f"(paint_child), got {type(renderer).__name__}"
             )
             raise TypeError(msg)
         for child in self._children():
-            renderer.begin_child_block()
-            try:
-                child.render()
-            finally:
-                renderer.end_child_block()
+            renderer.paint_child(child)
 
     # -- codec delegators ---------------------------------------------------
 

@@ -35,11 +35,6 @@ type DecodeElement = Callable[[dict[str, Any]], object]
 # The two layouts a group renders. The removed ``paged`` layout is rejected.
 _STACK_LAYOUTS = frozenset({"rows", "columns"})
 
-# A columns group is one equal-width table column per child, and ImGui aborts a
-# table of 512 or more columns. 32 sits far below that and far above any layout
-# that stays readable: each column gets 1/32 of the window width.
-_MAX_COLUMNS = 32
-
 
 class JsonGroupDecoder:
     """Decode a wire dict to a fully-constructed ABC ``GroupElement``.
@@ -77,7 +72,6 @@ class JsonGroupDecoder:
         children = ctx.decode_children(
             group_id, self._as_list(raw.get("children")), self._decode
         )
-        self._reject_too_many_columns(group_id, layout, len(children))
         split_ratio = ctx.optional_nullable_number(raw, "split_ratio")
         tooltip = ctx.optional_nullable_str(raw, "tooltip")
         if split_ratio is not None:
@@ -121,17 +115,6 @@ class JsonGroupDecoder:
             "element registry, whose group decoder rebuilds a split pane"
         )
         raise ValueError(msg)
-
-    @staticmethod
-    def _reject_too_many_columns(group_id: str, layout: str, count: int) -> None:
-        """Raise if a columns group has more children than the table can hold."""
-        if layout == "columns" and count > _MAX_COLUMNS:
-            msg = (
-                f"group {group_id!r}: a columns layout takes at most "
-                f"{_MAX_COLUMNS} children (one table column each); got {count} "
-                "children"
-            )
-            raise ValueError(msg)
 
     @staticmethod
     def _reject_removed_paged(

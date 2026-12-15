@@ -477,10 +477,9 @@ class _SpyColumnsRenderer:
 
     def end(self, *, opened: bool) -> None: ...
 
-    def begin_child_block(self) -> None:
+    def paint_child(self, child: Element) -> None:
         self._rec.events.append("begin_block")
-
-    def end_child_block(self) -> None:
+        child.render()
         self._rec.events.append("end_block")
 
 
@@ -553,10 +552,9 @@ class _LayoutColumnsRenderer:
 
     def end(self, *, opened: bool) -> None: ...
 
-    def begin_child_block(self) -> None:
+    def paint_child(self, child: Element) -> None:
         self._layout.next_column()
-
-    def end_child_block(self) -> None: ...
+        child.render()
 
 
 class _LayoutChildRenderer:
@@ -705,18 +703,21 @@ def _columns_wire(count: int, layout: str = "columns") -> dict[str, object]:
 
 
 class TestColumnCap:
-    """A columns group takes at most 32 children: ImGui refuses a 512-column table."""
+    """A submitted columns group takes at most 32 children; decoding never refuses."""
 
-    def test_columns_group_at_the_cap_decodes(self) -> None:
-        group = GroupElement.from_dict(_columns_wire(32))
-        assert len(group.children) == 32
+    def test_columns_group_at_the_cap_validates(self) -> None:
+        assert GroupElement.from_dict(_columns_wire(32)).validate() == ()
 
     def test_columns_group_over_the_cap_names_the_group_and_its_child_count(
         self,
     ) -> None:
-        with pytest.raises(ValueError, match=r"group 'wide'.*33 children"):
-            GroupElement.from_dict(_columns_wire(33))
+        [error] = GroupElement.from_dict(_columns_wire(33)).validate()
+        assert (error.element_id, error.element_kind) == ("wide", "group")
+        assert "at most 32 children; got 33 children" in error.message
+
+    def test_columns_group_over_the_cap_still_decodes(self) -> None:
+        assert len(GroupElement.from_dict(_columns_wire(33)).children) == 33
 
     def test_rows_group_has_no_cap(self) -> None:
         group = GroupElement.from_dict(_columns_wire(600, layout="rows"))
-        assert len(group.children) == 600
+        assert group.validate() == ()

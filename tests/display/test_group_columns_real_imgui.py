@@ -264,14 +264,38 @@ class TestColumnsGroupGeometry:
             display.render_bare(group)
 
     def test_begin_table_failure_leaves_no_group_open(
-        self, display: RealImguiPopups
+        self, display: RealImguiPopups, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # ImGui rejects a table of 512 or more columns by raising; the group the
-        # columns renderer opened first must not be left open.
+        def refuse(name: str, columns: int, flags: int = 0) -> bool:
+            msg = f"cannot open {name}"
+            raise RuntimeError(msg)
+
+        monkeypatch.setattr(imgui, "begin_table", refuse)
+        group = GroupElement(
+            id="g", layout="columns", children=[TextElement(id="t", content="x")]
+        )
+        with pytest.raises(RuntimeError, match="cannot open"):
+            display.render_bare(group)
+
+    def test_more_children_than_a_row_holds_paint_as_successive_rows(
+        self,
+        display: RealImguiPopups,
+        text_rects: dict[str, _Rect],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        columns: list[int] = []
+        begin_table = imgui.begin_table
+
+        def spy(name: str, count: int, flags: int = 0) -> bool:
+            columns.append(count)
+            return begin_table(name, count, flags)
+
+        monkeypatch.setattr(imgui, "begin_table", spy)
+        count = 2 * GroupElement.COLUMN_LIMIT + 5
         wide = GroupElement(
             id="wide",
             layout="columns",
-            children=[TextElement(id=f"t{n}", content="x") for n in range(512)],
+            children=[TextElement(id=f"t{n}", content="x") for n in range(count)],
         )
-        with pytest.raises(RuntimeError, match="columns_count"):
-            display.render_bare(wide)
+        display.render_bare(wide)
+        assert (columns, len(text_rects)) == ([32, 32, 5], count)
