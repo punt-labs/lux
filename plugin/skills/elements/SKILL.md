@@ -82,7 +82,7 @@ Plot series types are `"line"` (trends), `"bar"` (comparisons) and `"scatter"`
 ### Status elements
 
 ```text
-Progress:     {"kind": "progress", "id": "pg1", "fraction": 0.73}
+Progress:     {"kind": "progress", "id": "pg1", "fraction": 0.73, "label": "Step 3/4"}
 Spinner:      {"kind": "spinner", "id": "sp1", "label": "Loading..."}
 ```
 
