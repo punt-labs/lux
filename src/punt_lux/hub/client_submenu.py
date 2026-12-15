@@ -1,6 +1,8 @@
-"""ClientSubmenu — one project's place in the Projects menu.
+"""ClientSubmenu — one client group's place in the callback menu.
 
-A submenu is one group's name over its members' callbacks, plus one entry for
+A group is listed under one top-level menu (:class:`TopMenu`): ``Projects`` for a
+repository, ``Services`` for a machine-wide daemon, ``Terminals`` for the terminal
+daemon. A submenu is one group's name over its members' callbacks, plus one entry for
 each member that registered none, which the Hub answers itself. Two entries that
 would read the same are numbered, ``Beads`` and ``Beads (2)`` (DES-103).
 """

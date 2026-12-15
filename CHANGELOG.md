@@ -12,6 +12,10 @@
   link (`mailto:`, an anchor, a relative path, `file:`) reaches the agent as a
   `link_clicked` event on the topic the block's handler publishes. Markdown
   headings are drawn larger by rank.
+- The `lux:progress` skill shows a long task as a progress bar: show it once,
+  patch `fraction` and `label` per step, and leave the frame open on the done
+  line. The percentage shown when no label is set rounds half up, so 0.125
+  reads 13%.
 
 ### Changed
 
@@ -21,7 +25,13 @@
 - The Hub/Display Ready version is now `0.8`. A running Display from an older
   release refuses scenes until it is restarted with `lux display restart` (or
   `make restart` in a source checkout).
-
+- The **Projects** menu lists only repositories. A program with no repository,
+  such as vox's daemon, is listed under a new **Services** menu
+  (`["Services", "voxd"]` in `menu_ls`), and the terminal service's **New
+  terminal** is the one item of a new **Terminals** menu. The bar reads
+  Lux, Projects, Terminals, Services, Windows, Help; a menu with no entries is
+  not shown. Frame titles are unchanged (`voxd :: Music`). This amends DES-103
+  decision 2 (DES-117).
 - The Projects menu is composed once, when a Hub's menu arrives or a Hub leaves,
   and the menu bar and `list_menus` read that same tree. A project's title no
   longer changes while it is listed: a Hub or machine joining or leaving never
@@ -92,6 +102,10 @@
 
 ### Fixed
 
+- A progress bar's label is centred on the bar and readable over both the
+  filled and empty parts, where it used to straddle the fill edge. A label
+  wider than the bar is cut at the bar's edge. With no label, the percentage
+  is rounded, so 0.29 shows 29%, not 28%.
 - The terminal daemon `luxd-pty` exits when sent SIGTERM or SIGINT. A stop
   that arrived while it was handling a request could be lost, and the daemon
   ran on until killed.
