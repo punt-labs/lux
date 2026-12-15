@@ -7,6 +7,13 @@
 - `make demo-stack` runs an isolated Hub and Display on a virtual X screen so
   an agent can show scenes, click, press keys and take screenshots without
   touching the operator's Lux. See `docs/demo-stack.md`.
+- The `lux:table` skill shows a plain data grid. Tables gain `column_align`
+  (left, right or center per column), `column_colors`, `column_widths`
+  (relative stretch weights) and `cell_styles`: per-cell text and background
+  colours keyed by the row's `key_column` value, so a style follows its row
+  when the user sorts. A style naming a row the table does not have is
+  refused when it is set; a style whose row is later filtered out or patched
+  away waits until the row returns.
 - The `lux:progress` skill shows a long task as a progress bar: show it once,
   patch `fraction` and `label` per step, and leave the frame open on the done
   line. The percentage shown when no label is set rounds half up, so 0.125
@@ -84,6 +91,8 @@
 
 ### Fixed
 
+- A selectable table no longer reports its last row as clicked on every frame;
+  only the row the user clicked is reported, so a re-click copies that row.
 - A progress bar's label is centred on the bar and readable over both the
   filled and empty parts, where it used to straddle the fill edge. A label
   wider than the bar is cut at the bar's edge. With no label, the percentage
