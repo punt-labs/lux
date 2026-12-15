@@ -11,6 +11,12 @@
   patch `fraction` and `label` per step, and leave the frame open on the done
   line. The percentage shown when no label is set rounds half up, so 0.125
   reads 13%.
+- The `lux:chart` skill draws bar and line charts from a short recipe. A
+  `plot` axis object (`x_axis`, `y_axis`) takes `categories`, `integer_ticks`
+  and `padding`, and `interaction: "static"` makes a chart the user cannot pan
+  or zoom. Ticks fall on round numbers, bars start at zero, and
+  a single named series shows its legend. Fractional values on an axis marked
+  `integer_ticks` are refused when the scene is shown.
 
 ### Changed
 
