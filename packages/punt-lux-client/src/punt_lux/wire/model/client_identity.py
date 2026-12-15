@@ -42,6 +42,9 @@ __all__ = ["ClientIdentity", "ClientKind"]
 # ``app`` luxd itself declaring the built-in capabilities it owns.
 ClientKind = Literal["mcp-session", "cli", "applet", "app"]
 
+# What the terminal daemon calls itself on the wire.
+_TERMINAL_DAEMON_NAME = "luxd-pty"
+
 # A real, displayable label: whitespace is stripped and the result must be
 # non-empty, so a blank or whitespace-only name is rejected declaratively rather
 # than by a hand-written validator.
@@ -188,6 +191,16 @@ class ClientIdentity(BaseModel):
         """This identity's stable connection id (DES-086), derived deterministically."""
         return ConnectionSeed(self.model_dump()).connection_id
 
+    @classmethod
+    def terminal_daemon(cls, lease_ttl: float) -> Self:
+        """Return the identity ``luxd-pty`` declares to the Hub."""
+        return cls(kind="app", name=_TERMINAL_DAEMON_NAME, lease_ttl=lease_ttl)
+
+    @property
+    def is_terminal_daemon(self) -> bool:
+        """True for the terminal daemon, which the menu lists under Terminals."""
+        return self.kind == "app" and self.name == _TERMINAL_DAEMON_NAME
+
     @property
     def is_agent(self) -> bool:
         """True for the Claude Code MCP session that drives the display (DES-098)."""
@@ -208,6 +221,30 @@ class ClientIdentity(BaseModel):
         declared ``name`` -- an applet's name carries a distinctness pid.
         """
         return self._repo_name or self.name
+
+    @property
+    def checkout(self) -> str | None:
+        """The declared repository path, or ``None`` when it names no directory.
+
+        What the Projects menu groups by (DES-103): the full path, not its last
+        directory, so two checkouts that share a directory name stay apart. A root
+        path (``/``, ``//``, ``/.``) is the checkout ``/``, so sessions there group
+        like any other; its label still falls back to the name (``menu_label``).
+        """
+        # None = headless client: it declared no repository.
+        if self.repo is None:
+            return None
+        # A path with no final component at all (not merely a blank one) is the root.
+        return self.repo if PurePath(self.repo).name else "/"
+
+    @property
+    def project_name(self) -> str:
+        """What the Projects menu calls this client's project, before any number.
+
+        The checkout's directory; ``/`` for a root checkout, so it does not change
+        with whichever client declared it; the client's own name with no repository.
+        """
+        return self._repo_name or self.checkout or self.name
 
     @property
     def _repo_name(self) -> str:

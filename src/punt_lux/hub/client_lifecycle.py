@@ -4,7 +4,7 @@ A connection arrives, declares who it is, takes a listener slot, registers and
 withdraws callbacks, makes contact that renews its lease, and departs. Each is one
 critical section under the store's write lock: the registry write, then what it owes
 the rest of the Hub. A departure releases ownership and runs the cascade tail, the
-sinks included. A write that changes who the Clients menu lists marks the menus and
+sinks included. A write that changes who the Projects menu lists marks the menus and
 binds the one shared sink, so no caller is trusted to remember either. The registry
 never calls out of its own lock; the store lock is always taken first.
 """

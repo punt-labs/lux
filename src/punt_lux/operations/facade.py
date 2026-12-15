@@ -353,7 +353,7 @@ class Operations:
         """Drop the departed session's agent menu bar and re-push both families.
 
         One ``mark_menus`` re-reads the live set at send time, dropping both this
-        session's agent bar and its Clients submenu.
+        session's agent bar and its Projects submenu.
         """
         self._menus.drop_session(connection_id)
         self._callbacks.drop_session()

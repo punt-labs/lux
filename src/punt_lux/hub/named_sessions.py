@@ -9,13 +9,19 @@ details frame come to disagree about which client is ``lux (2)``.
 Only identified sessions are named: an anonymous session contributes nothing to
 the bar and takes no place in the numbering.
 
-Two sessions the roster gave the same name belong to one submenu (the DES-067
-grouping); :meth:`~NamedSessions.commanding_groups` yields them together.
+Sessions in one checkout (or applet siblings of one session) belong to one
+submenu (DES-067, DES-103); :meth:`~NamedSessions.commanding_groups` yields them
+together, each session still holding its own roster name.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
+
+from punt_lux.hub.project_key import ProjectKey
+from punt_lux.hub.roster_name import RosterName
+from punt_lux.kernel.local_host import LocalHost
+from punt_lux.wire.model.top_menu import TopMenu
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
@@ -33,12 +39,15 @@ class NamedSession:
     """One live session and the name the menu calls the client that holds it."""
 
     _connection_id: ConnectionId
-    _name: str
+    _name: RosterName
     _session: ClientSession
     __slots__ = ("_connection_id", "_name", "_session")
 
     def __new__(
-        cls, connection_id: ConnectionId, name: str, session: ClientSession
+        cls,
+        connection_id: ConnectionId,
+        name: RosterName,
+        session: ClientSession,
     ) -> Self:
         self = super().__new__(cls)
         self._connection_id = connection_id
@@ -54,7 +63,7 @@ class NamedSession:
     @property
     def name(self) -> str:
         """What the menu calls this client."""
-        return self._name
+        return self._name.label
 
     @property
     def scope_label(self) -> str | None:
@@ -64,13 +73,55 @@ class NamedSession:
         it has no scope to show: its windows keep their plain titles (DES-100).
         """
         # None = the session declared no identity, hence no scope to label.
-        return None if self._session.identity is None else self._name
+        return None if self._session.identity is None else self._name.label
+
+    @property
+    def host(self) -> str:
+        """The machine this client runs on, loopback resolved to this machine's name.
+
+        An anonymous session declared none, so it is read as this machine.
+        """
+        identity = self._session.identity
+        return (
+            LocalHost.name() if identity is None else LocalHost.canonical(identity.host)
+        )
+
+    @property
+    def project(self) -> str:
+        """What this client is called before any number tells it from another.
+
+        A checkout names its project. A client with none keeps the roster's base
+        name for its session, without the number the roster added across machines:
+        every applet of that session shares it, it does not change when one of them
+        leaves, and the per-machine numbering is left to number it.
+        """
+        identity = self._session.identity
+        if identity is None or identity.checkout is None:
+            return self._name.base
+        return identity.project_name
+
+    @property
+    def project_key(self) -> ProjectKey:
+        """The submenu this client's commands go under, apart from its name."""
+        identity = self._session.identity
+        if identity is None:
+            return ProjectKey(("anonymous", str(self._connection_id)))
+        return ProjectKey.of(self._connection_id, identity)
+
+    @property
+    def top_menu(self) -> TopMenu:
+        """The top-level menu this client is listed under.
+
+        An anonymous session declared no repository, so it is read as a service.
+        """
+        identity = self._session.identity
+        return TopMenu.SERVICES if identity is None else TopMenu.of(identity)
 
     @property
     def program(self) -> str:
         """What this one connection is called beneath its submenu, not its group."""
         identity = self._session.identity
-        return self._name if identity is None else identity.program
+        return self._name.label if identity is None else identity.program
 
     @property
     def callbacks(self) -> tuple[SessionCallback, ...]:
@@ -88,13 +139,13 @@ class NamedSessions:
     """The sessions live at one instant, and the name each identified one holds."""
 
     _sessions: Mapping[ConnectionId, ClientSession]
-    _names: Mapping[ConnectionId, str]
+    _names: Mapping[ConnectionId, RosterName]
     __slots__ = ("_names", "_sessions")
 
     def __new__(
         cls,
         sessions: Mapping[ConnectionId, ClientSession],
-        names: Mapping[ConnectionId, str],
+        names: Mapping[ConnectionId, RosterName],
     ) -> Self:
         self = super().__new__(cls)
         self._sessions = sessions
@@ -113,7 +164,10 @@ class NamedSessions:
         identities = {
             cid: s.identity for cid, s in sessions.items() if s.identity is not None
         }
-        return cls(dict(sessions), roster.names_for(identities))
+        names = RosterName.paired(
+            roster.names_for(identities), roster.bases_for(identities)
+        )
+        return cls(dict(sessions), names)
 
     @property
     def sessions(self) -> Mapping[ConnectionId, ClientSession]:
@@ -122,16 +176,15 @@ class NamedSessions:
 
     def name_of(self, connection_id: ConnectionId, fallback: str) -> str:
         """Return the connection's menu label, using the fallback if unnamed."""
-        return self._names.get(connection_id, fallback)
+        return self._names.get(connection_id, RosterName.unnumbered(fallback)).label
 
     def named(self, connection_id: ConnectionId, fallback: str) -> NamedSession | None:
         """Return the live session for *connection_id* with its name, or ``None``."""
         session = self._sessions.get(connection_id)
         if session is None:
             return None
-        return NamedSession(
-            connection_id, self.name_of(connection_id, fallback), session
-        )
+        name = self._names.get(connection_id, RosterName.unnumbered(fallback))
+        return NamedSession(connection_id, name, session)
 
     def commanding(self) -> Iterator[NamedSession]:
         """Yield each named client that earns a submenu, in connection order.
@@ -146,39 +199,55 @@ class NamedSessions:
                 yield NamedSession(connection_id, name, session)
 
     def commanding_groups(self) -> Iterator[NamedGroup]:
-        """Yield each submenu's members together, in the order they registered.
+        """Yield each project's members together, in the order they registered.
 
-        Sibling sessions the roster gave one name land in one group (DES-067):
-        two applets under one Claude Code session render as one submenu with
-        the callbacks of both. A non-applet is a one-member group.
+        Sessions sharing a :class:`ProjectKey` land in one group (DES-103): every
+        session in one checkout on one host, so two sessions in ``~/work/lux``
+        and the applets they spawn render as one submenu with the callbacks of
+        all. A client with no repository is a group of its own, or of the
+        applet siblings of its session (DES-067). Each member keeps its own
+        roster name for frame titles.
         """
-        groups: dict[str, list[NamedSession]] = {}
+        groups: dict[ProjectKey, list[NamedSession]] = {}
         for named in self.commanding():
-            groups.setdefault(named.name, []).append(named)
-        for name, members in groups.items():
-            yield NamedGroup(name, tuple(members))
+            groups.setdefault(named.project_key, []).append(named)
+        for members in groups.values():
+            yield NamedGroup(tuple(members))
 
 
 @final
 class NamedGroup:
-    """One submenu's members: everyone the roster called by the same name."""
+    """One submenu's members: everyone whose commands share one project key."""
 
-    _name: str
     _members: tuple[NamedSession, ...]
-    __slots__ = ("_members", "_name")
+    __slots__ = ("_members",)
 
-    def __new__(cls, name: str, members: tuple[NamedSession, ...]) -> Self:
+    def __new__(cls, members: tuple[NamedSession, ...]) -> Self:
         self = super().__new__(cls)
-        self._name = name
         self._members = members
         return self
-
-    @property
-    def name(self) -> str:
-        """What the menu calls this submenu."""
-        return self._name
 
     @property
     def members(self) -> tuple[NamedSession, ...]:
         """Every named session in this submenu, in the order they registered."""
         return self._members
+
+    @property
+    def key(self) -> ProjectKey:
+        """The project every member of this group shares."""
+        return self._members[0].project_key
+
+    @property
+    def top_menu(self) -> TopMenu:
+        """The top-level menu every member is listed under, as its first one is."""
+        return self._members[0].top_menu
+
+    @property
+    def host(self) -> str:
+        """The machine this submenu's first member runs on."""
+        return self._members[0].host
+
+    @property
+    def project(self) -> str:
+        """The submenu's name before any number, which its first member gives."""
+        return self._members[0].project

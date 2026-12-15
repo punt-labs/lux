@@ -1,11 +1,9 @@
-"""MenuGroupKey — the submenu one connection contributes to (DES-067).
+"""MenuGroupKey — the numbered name one connection holds (DES-064, DES-067).
 
-An applet connection groups by ``(repo, session_pid)``; every other kind is
-its own group keyed by connection id. Two applet connections in one session
-compare equal; two applet connections in different sessions do not; two
-identical labels across different kinds are not one submenu either. Headless
-applets (``repo=None``) group across siblings in one session and stay
-distinct across sessions.
+An applet connection groups by ``(host, repo, session_pid)``; every other kind is
+its own group keyed by connection id, so two sessions in one repository still
+get two names (``lux``, ``lux (2)``) for their frame titles (DES-100). Which
+submenu they share is ``ProjectKey``'s question (``test_project_key.py``).
 """
 
 from __future__ import annotations
@@ -39,7 +37,7 @@ def _applet(
 
 
 class TestApplet:
-    """Applet connections in one session share a submenu."""
+    """Applet connections in one session share a name."""
 
     def test_two_applets_in_one_session_share_a_key(self) -> None:
         beads = _applet(12345, "lux-beads")
@@ -52,6 +50,14 @@ class TestApplet:
     def test_two_applets_in_different_sessions_do_not_share(self) -> None:
         first = _applet(111, "lux-beads")
         second = _applet(222, "lux-beads")
+
+        assert MenuGroupKey.of(ConnectionId("a"), first) != MenuGroupKey.of(
+            ConnectionId("b"), second
+        )
+
+    def test_two_checkouts_with_one_directory_name_do_not_share(self) -> None:
+        first = _applet(111, "lux-beads", repo="/work/lux")
+        second = _applet(111, "lux-beads", repo="/forks/lux")
 
         assert MenuGroupKey.of(ConnectionId("a"), first) != MenuGroupKey.of(
             ConnectionId("b"), second
@@ -89,7 +95,7 @@ class TestApplet:
 
 
 class TestNonApplet:
-    """Every non-applet is its own submenu, whatever its label."""
+    """Every non-applet is its own name, whatever its label."""
 
     def test_two_mcp_sessions_are_two_keys_even_at_the_same_label(self) -> None:
         first = ClientIdentity(kind="mcp-session", name="claude", repo="/w/lux")
@@ -142,18 +148,16 @@ class TestHeadlessApplet:
         )
 
 
-class TestDes064StillFiresForDifferentSessions:
-    """Two DIFFERENT sessions in the same repo remain two distinct keys.
+class TestDes064StillFiresForDifferentCheckouts:
+    """Two different checkouts of one directory name remain two distinct keys.
 
-    DES-067 stops the collision-numbering for two applets in ONE session;
-    it does not touch the case DES-064 was designed for. Session A's beads
-    and session B's beads still ask the roster for two names — the numbering
-    is what tells them apart.
+    The roster numbers them (``lux``, ``lux (2)``), which is what tells them
+    apart.
     """
 
-    def test_same_program_different_sessions_are_two_keys(self) -> None:
-        session_a = _applet(0xAAAA, "lux-beads")
-        session_b = _applet(0xBBBB, "lux-beads")
+    def test_same_program_different_checkouts_are_two_keys(self) -> None:
+        session_a = _applet(0xAAAA, "lux-beads", repo="/a/lux")
+        session_b = _applet(0xBBBB, "lux-beads", repo="/b/lux")
 
         assert MenuGroupKey.of(ConnectionId("a"), session_a) != MenuGroupKey.of(
             ConnectionId("b"), session_b
@@ -175,7 +179,7 @@ class TestFallbackWarning:
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
         malformed = ClientIdentity.model_construct(
-            kind="applet", name="not-four-parts", repo="/w/lux"
+            kind="applet", name="not-four-parts", repo=None
         )
         logger_name = "punt_lux.hub.menu_group_key"
         with caplog.at_level(logging.WARNING, logger=logger_name):
@@ -189,7 +193,7 @@ class TestFallbackWarning:
 
     def test_a_malformed_applet_falls_back_to_per_connection_grouping(self) -> None:
         malformed = ClientIdentity.model_construct(
-            kind="applet", name="not-four-parts", repo="/w/lux"
+            kind="applet", name="not-four-parts", repo=None
         )
         assert MenuGroupKey.of(ConnectionId("a"), malformed) != MenuGroupKey.of(
             ConnectionId("b"), malformed

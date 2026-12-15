@@ -98,9 +98,10 @@ class OwnMenus:
     def chrome_sections(self) -> list[Submenu]:
         """Return Windows and Help — the display owns the two rightmost sections.
 
-        The bar composer places agent-supplied and callback (``Clients``)
-        sections between :meth:`lux_section` and these, so ``Clients`` reads
-        second-from-left and window-chrome menus stay pinned to the right.
+        The bar composer places agent-supplied and callback (``Projects``,
+        ``Terminals``, ``Services``) sections between :meth:`lux_section` and
+        these, so ``Projects`` reads second-from-left and window-chrome menus
+        stay pinned to the right.
         """
         return [self._windows.section(), self._help.section()]
 
