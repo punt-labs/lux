@@ -10,6 +10,8 @@ from punt_lux.display.fonts import FontLoader
 from punt_lux.display.idle_screen import render_idle
 from punt_lux.display.macos import set_regular_activation_policy
 from punt_lux.display.markdown_font import MarkdownFont
+from punt_lux.display.markdown_headers import MarkdownHeaders
+from punt_lux.display.markdown_links import MARKDOWN_LINKS
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +51,8 @@ class DisplaySetup:
             options = imgui_md.MarkdownOptions()
             options.font_options.regular_size = 13.0
             MarkdownFont().apply_to(options, hello_imgui.add_assets_search_path)
+            MarkdownHeaders().apply_to(options)
+            MARKDOWN_LINKS.install(options)
             addons.with_markdown_options = options
         except ImportError:
             logger.warning("imgui_md unavailable; markdown renders as plain text")

@@ -13,12 +13,13 @@ checkbox pattern with the ``selected`` wire key.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, cast
+from typing import TYPE_CHECKING, Self
 
 from punt_lux.kernel.tracing import trace
 from punt_lux.wire.model.elements._util import strip_none
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
 from punt_lux.wire.model.elements.value_change_handlers import ApplyPatchOnChange
+from punt_lux.wire.model.elements.wire_handler_list import WireHandlerList
 from punt_lux.wire.model.interaction import ValueChanged
 
 if TYPE_CHECKING:
@@ -49,7 +50,7 @@ class JsonSelectableDecoder:
     _rf: RendererFactory
     _emit: Emit
     _cls: type[SelectableElement]
-    _handler_decoder: HandlerDecoder[ValueChanged]
+    _handlers: WireHandlerList[ValueChanged]
 
     def __new__(
         cls,
@@ -63,7 +64,11 @@ class JsonSelectableDecoder:
         self._rf = renderer_factory
         self._emit = emit
         self._cls = element_cls
-        self._handler_decoder = handler_decoder
+        self._handlers = WireHandlerList(
+            kind="selectable",
+            event_types=_SELECTABLE_EVENT_TYPES,
+            decoder=handler_decoder,
+        )
         return self
 
     @trace
@@ -79,55 +84,8 @@ class JsonSelectableDecoder:
             tooltip=ctx.optional_nullable_str(raw, "tooltip"),
         )
         elem.add_handler(ValueChanged, ApplyPatchOnChange(elem, field="selected"))
-        self._install_handlers(elem, raw)
+        self._handlers.install(elem, raw)
         return elem
-
-    def _install_handlers(
-        self, elem: SelectableElement, raw: Mapping[str, object]
-    ) -> None:
-        """Install value-changed handlers declared by the wire ``handlers`` list."""
-        handlers_raw = raw.get("handlers")
-        if handlers_raw is None:
-            return
-        if not isinstance(handlers_raw, list):
-            msg = (
-                f"selectable 'handlers' must be a list, "
-                f"got {type(handlers_raw).__name__}"
-            )
-            raise TypeError(msg)
-        for i, spec in enumerate(cast("list[object]", handlers_raw)):
-            if not isinstance(spec, dict):
-                msg = (
-                    f"selectable 'handlers[{i}]' must be a mapping, "
-                    f"got {type(spec).__name__}"
-                )
-                raise TypeError(msg)
-            spec_map = cast("Mapping[str, object]", spec)
-            event_type = self._resolve_event_type(spec_map, i)
-            handler = self._handler_decoder.decode_spec(spec_map)
-            elem.add_handler(event_type, handler)
-
-    @staticmethod
-    def _resolve_event_type(
-        spec: Mapping[str, object], index: int
-    ) -> type[ValueChanged]:
-        """Map the wire ``event`` string to its typed event class."""
-        event_name = spec.get("event")
-        if not isinstance(event_name, str) or not event_name:
-            msg = (
-                f"selectable 'handlers[{index}]' requires an 'event' string, "
-                f"got {event_name!r}"
-            )
-            raise ValueError(msg)
-        event_type = _SELECTABLE_EVENT_TYPES.get(event_name)
-        if event_type is None:
-            known = sorted(_SELECTABLE_EVENT_TYPES)
-            msg = (
-                f"selectable 'handlers[{index}].event' = {event_name!r} is not "
-                f"recognised (expected one of {known})"
-            )
-            raise ValueError(msg)
-        return event_type
 
 
 class JsonSelectableEncoder:

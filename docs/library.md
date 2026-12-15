@@ -216,6 +216,7 @@ come the event's own fields:
 | `tab_changed` | `tab_id` — the newly-active tab |
 | `header_toggled` | `open` — the header's new state |
 | `row_selection_changed` | `row_ids` (the full selection) and `anchor` (the row the user just touched) |
+| `link_clicked` | `href` — the markdown link target, verbatim (web and mail links open in the browser and send nothing) |
 
 `anchor` is the one to read when acting on a single row: the selection is a set
 and cannot say which row the click landed on. The owning client's id is not in

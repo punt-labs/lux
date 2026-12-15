@@ -15,6 +15,7 @@ from typing import Self
 
 from imgui_bundle import imgui
 
+from punt_lux.display.markdown_links import MARKDOWN_LINKS
 from punt_lux.wire.model.elements.markdown import MarkdownElement
 
 __all__ = ["MarkdownRenderer"]
@@ -44,6 +45,7 @@ class MarkdownRenderer:
             return
         imgui.push_text_wrap_pos(0.0)
         try:
-            _imgui_md.render_unindented(elem.content)
+            with MARKDOWN_LINKS.painting(elem):
+                _imgui_md.render_unindented(elem.content)
         finally:
             imgui.pop_text_wrap_pos()
