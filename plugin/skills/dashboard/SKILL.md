@@ -14,7 +14,7 @@ allowed-tools:
 
 # /lux:dashboard — Metrics, Chart and Table in One Scene
 
-Build the dashboard with `scene_show`. There is no dashboard tool: a dashboard is a vertical stack of a metrics row, a chart and a table. Load `/lux:elements` if you need a field this skill does not list.
+Build the dashboard with `scene_show`. There is no dashboard tool: a dashboard is a vertical stack of a metrics row and, when the user wants them, a chart and a table. Load `/lux:elements` if you need a field this skill does not list.
 
 ## Phase 1: Gather the Numbers
 
@@ -47,12 +47,13 @@ Rules:
 - Use 2 to 4 cards. Each takes an equal share of the window width, and a value wider than its column is cut off, so keep values short ("42", "97.5%", "3.2s") and put units in the label.
 - The value is plain text in a colour. Larger type for the value needs a font-size choice that does not exist yet (PL-694).
 - To put two charts side by side, use a `columns` group with two `plot` children. A `columns` group works for any side-by-side layout of at most 32 children.
-- Size the frame for the content. A plot is 300 px tall by default, and the table takes only the height left under the metrics and the plot, so a frame that is too short shows the table as a thin strip. Set `frame_size` and a smaller plot `height` so the table has room for its rows, about 24 px per row plus its header. The example below fits five rows.
-- Put the table last.
+- Size the frame for the sections you show. A plot is 300 px tall by default, and the table takes only the height left under the metrics and the plot, so a frame that is too short shows the table as a thin strip. When you show a table, set `frame_size` and a smaller plot `height` so the table has room for its rows, about 24 px per row plus its header. The example below fits five rows.
+- `frame_size` is an initial hint only. A later `scene_show` into the same `scene_id` does not resize the frame, so the size you set on the first call is the size the user keeps unless they resize it.
+- Put the table last when you show one.
 
 ## Phase 3: Show It
 
-Call `scene_show` once, listing the metrics row, the chart and the table in that order. It returns `shown:<scene_id>` when the Hub accepts the scene.
+Call `scene_show` once, listing the metrics row first, then the chart and the table in that order, each only if you gathered it. It returns `shown:<scene_id>` when the Hub accepts the scene. The example shows all three sections; drop the `plot` or the `table` element, and the separator before the plot, for any section the user did not ask for.
 
 ```python
 scene_show(
@@ -162,8 +163,8 @@ If `scene_show` raises, read the error: it names the element and field that was 
 
 ## Phase 4: Tell the User
 
-Say what the dashboard shows in one line: the metrics, the chart and the table. Do not repeat the numbers.
+Say what the dashboard shows in one line: the metrics, and the chart and the table only if you showed them. Do not describe a section you left out, and do not repeat the numbers.
 
 ## Phase 5: Refresh (Optional)
 
-Nothing refreshes by itself. When the user asks, re-read the data and call `scene_show` again with the same `scene_id`, which replaces the scene.
+Nothing refreshes by itself. When the user asks, re-read the data and call `scene_show` again with the same `scene_id`, which replaces the scene. The frame keeps its current size, because `frame_size` only applies when the frame is first created. Fit the new content to that size, for example a smaller table `height` or fewer rows, or ask the user to resize the frame.

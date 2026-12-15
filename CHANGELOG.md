@@ -8,7 +8,8 @@
   an agent can show scenes, click, press keys and take screenshots without
   touching the operator's Lux. See `docs/demo-stack.md`.
 - The `lux:dashboard` skill builds a dashboard with `scene_show`: two to four
-  metric cards side by side, a chart and a table, in a frame sized for them.
+  metric cards side by side, with a chart and a table when asked for, in a frame
+  sized for them.
 
 ### Changed
 
@@ -82,10 +83,14 @@
 
 ### Fixed
 
-- A `group` with `layout: "columns"` shows every child side by side, each in
-  an equal-width column. Before, a full-width child such as a plot or input
-  pushed the next ones off-screen. A columns group takes at most 32 children;
-  more is refused at `scene_show` with the group id and the count.
+- A `group` with `layout: "columns"` shows every child side by side. Before, a
+  full-width child such as a plot or input pushed the next ones off-screen.
+  Buttons and checkboxes take a column only as wide as they are, a combo with
+  no label fills its column, and everything else shares the rest equally, so a
+  voice picker beside a preview button keeps its width. A columns group takes
+  at most 32 children; `scene_show` refuses more with the group id and the
+  count. A Display that receives a wider group from an older Hub paints it as
+  successive rows of at most 32 columns and keeps the Hub connection.
 - The terminal daemon `luxd-pty` exits when sent SIGTERM or SIGINT. A stop
   that arrived while it was handling a request could be lost, and the daemon
   ran on until killed.
