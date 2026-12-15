@@ -4,13 +4,13 @@ Companion to `docs/commit_on_idle_reconciliation.tex`. Partitions are derived
 from the Z operation schemas (TTF style) and mapped to the tests that cover them.
 A partition marked **rejected** is a state the schema's guard excludes; the test
 column then names the test that proves the code excludes it too, or says why none
-exists. Result: 55 partitions over 15 operations, 35 audited constraints, every
+exists. Result: 56 partitions over 15 operations, 35 audited constraints, every
 constraint covered, none uncovered. The audit found gaps, each now filled (marked
 **added**); a later review added `KeystrokeBlur` and `Cancel` and the settling
 rule, a second added `Retire` (a frame that reads an unmoved Hub retires
 nothing, invariant 8), a third added `Idle` and `Drain` (the window
 drains, invariant 9), and a fourth made an idle frame any frame with the Hub
-unmoved on the expected value, and a fifth let `AgentPush` run inside the window (to the expected value), each with its test.
+unmoved on the expected value, and a fifth let `AgentPush` run inside the window (to the expected or a queued value), each with its test.
 
 Test files: `R` = `tests/render/test_input_text_renderer.py`,
 `A` = `tests/render/test_continuous_edit_selection.py`,
@@ -85,7 +85,8 @@ Spec operation to code:
 | Drain | boundary: one frame short of the bound stays open | A `test_a_window_whose_last_echo_was_invisible_drains` (asserts the record at `DRAIN_FRAMES - 1`); Q `test_one_frame_short_of_the_bound_is_not_drained` |
 | Drain | boundary `commit(x, hub=x)`: an invisible echo drains | A `test_commit_value_equal_to_the_hub_drains_after_the_bound`; R `TestArbiterCommitEcho::test_commit_value_equal_to_current_hub_keeps_the_window_open` |
 | AgentPush | settled, honoured | R `TestArbiterResolve::test_idle_tracks_the_latest_hub_value` |
-| AgentPush | during the window, back to the expected value: the Hub is off the newest commit and the window still drains | A `test_a_window_whose_last_echo_was_invisible_drains`; A `test_a_push_taken_for_an_echo_does_not_hold_the_window_open` |
+| AgentPush | during the window, back to the expected value: the Hub is off the newest commit and the window still drains | A `test_a_push_back_to_the_expected_value_drains_the_window` (**added**; fails under the `hub = last q` guard); Q `test_a_frame_on_an_unmoved_value_counts_whatever_the_newest_commit` |
+| AgentPush | during the window, to a queued value: taken for that commit's echo, the window still drains | A `test_a_push_taken_for_an_echo_does_not_hold_the_window_open` |
 | AgentPush | during the window, to another value (outside the model) | A `test_agent_override_between_commits_is_honoured` |
 | IdleHonour / FocusedHonour | q empty renders hub; q non-empty renders last | R `TestRendererPostCommit::test_idle_after_commit_shows_the_committed_value_until_the_echo`; R `...::test_the_last_echo_returns_the_field_to_the_hub` |
 

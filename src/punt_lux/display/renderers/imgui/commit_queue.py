@@ -27,8 +27,9 @@ __all__ = ["CommitQueue"]
 class CommitQueue[T]:
     """An immutable queue of unechoed commits and the Hub value they expect."""
 
-    # About a second of frames at 60 fps: far above a local echo round trip, short
-    # enough that a push minutes later finds the window closed.
+    # 60 frames: 1 s at a 60 Hz display, 2 s at the 30 fps idle rate. Far above a
+    # local echo round trip, short enough that a push minutes later finds the
+    # window closed.
     DRAIN_FRAMES: ClassVar[int] = 60
 
     _values: tuple[T, ...]

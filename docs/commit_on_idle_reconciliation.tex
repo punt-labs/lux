@@ -819,14 +819,15 @@ not focused and not editing, and the Hub has applied every commit
 (\texttt{hq = $\langle\rangle$}).  It is the checkbox-style honour case: a value
 pushed from outside must appear on the next honour frame.  With an empty queue it
 may push any value and the expected value follows it.  With commits still queued
-it may push only the value the window already expects, which leaves \texttt{exp}
+it may push the value the window already expects, which leaves \texttt{exp}
 alone: the Hub moves off the last commit back onto the expected value, the state
 in which the window is quiescent but its newest commit is not the Hub's value.
-A push to any other value inside the window is not modelled.  A value equal to a
-queued commit is the equal-values limit of Section~\ref{sec:scope}, taken for an
-echo and retired by \texttt{Retire}, which would put commits of \texttt{hq}
-outside \texttt{q} and so leave invariant~8; the code treats any other value as an
-override that ends the window.
+It may also push a value equal to a queued commit, which \texttt{Retire} then
+takes for that commit's echo --- the equal-values limit of
+Section~\ref{sec:scope} and the case of defect~(ix).  Only a push to a value that
+is neither queued nor expected stays outside the model: the code treats it as an
+override that ends the window (\texttt{resolve} forgets the record and honours
+the Hub).
 
 \begin{schema}{AgentPush}
   \Delta Field \\
@@ -835,7 +836,7 @@ override that ends the window.
   focused = zfalse \\
   editing = zfalse \\
   hq = \langle \rangle \\
-  (q = \langle \rangle \lor w? = exp) \\
+  (q = \langle \rangle \lor w? = exp \lor w? \in \ran q) \\
   hub' = w? \\
   disp' = disp \\
   focused' = focused \\
@@ -1051,18 +1052,21 @@ five steps at size 2, and the formula holds on it.
 
 The masked-push predicate, \texttt{hq = $\langle\rangle$ $\land$ q $\neq$
 $\langle\rangle$ $\land$ hub = exp $\land$ disp = last q $\land$ disp $\neq$ hub
-$\land$ editing = zfalse}, is reachable as well, in the same five steps: the push
+$\land$ editing = zfalse}, is reachable as well, in a few steps: the push
 lands inside the bound and the display keeps showing the newest commit until the
 window drains.  That is the transient limit of Section~\ref{sec:scope}, not a
 defect.  What the model claims is that the masking ends: the drain formula says
 every such state counts toward \texttt{Drain}, and a second formula says that once
 the window is closed (\texttt{q = $\langle\rangle$}, not focused, not editing)
-\texttt{IdleHonour} is enabled whenever the display differs from the Hub:
+\texttt{IdleHonour} is enabled whenever the display differs from the Hub, and its
+effect is to show the Hub value:
 \[
   \mathrm{AG}\,\bigl( (q = \langle\rangle \land hub \neq disp \land
   focused = zfalse \land editing = zfalse)
-  \implies \mathrm{enabled}(IdleHonour) \bigr).
+  \implies \mathrm{EX}[IdleHonour]\{\,disp = hub\,\} \bigr).
 \]
+The formula is on the effect, not on enabledness alone: \texttt{IdleHonour}'s
+guard is the antecedent, so enabledness would hold whatever the operation did.
 So a push that arrives after the window is always shown; a push inside it is
 shown after at most \texttt{DRAIN} further frames.
 
@@ -1122,7 +1126,7 @@ mode, so each run covers both modes:
   # Invariant 9 -- a closed window honours the Hub (must report: CTL Formula TRUE)
   probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
     -ctlformula "AG(({q=[] & hub/=disp & focused=zfalse & editing=zfalse}) \
-=> e(IdleHonour))" -p DEFAULT_SETSIZE 2
+=> EX[IdleHonour]{disp=hub})" -p DEFAULT_SETSIZE 2
 
   # Invariant 9 -- the stuck state is reachable (must report: goal FOUND)
   probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
@@ -1143,8 +1147,8 @@ Invariant 5 is the deadlock check over the full reachable state space:
 
 All return the same verdict at \texttt{DEFAULT\_SETSIZE 3}: the extra value
 widens the interleaving of a second edit against an in-flight echo without
-adding a new reachable violation.  At size 2 the machine has 1098 reachable
-states; at size 3, 4458.  Running \texttt{probcli} writes a
+adding a new reachable violation.  At size 2 the machine has 1228 reachable
+states; at size 3, 5226.  Running \texttt{probcli} writes a
 \texttt{.fuzz} file beside the specification; it is a build artefact and is not
 committed.
 
@@ -1342,13 +1346,22 @@ $\land$ hub $\neq$ last q}) in the corrected model, in five steps:
 \texttt{AgentPush} --- the push is enabled inside the window because the Hub has
 applied every commit.  Under the defective guard the stuck state has no
 successor that counts toward the drain, and the field shows the older commit for
-good.  In the code this is the Hub on "", the user typing "a" and then clearing
-the box, the Hub applying both, and an agent push back to "" inside the bound.
+good.  In the code this is the Hub on "", the user committing "a", the Hub
+applying "a", and the agent pushing "" back before any frame has read "a": the
+queue is ("a"), the Hub is on the expected "", and "a" is not the Hub's value.
 The corrected guard counts any frame on which the Hub is unmoved on the expected
 value.  Before \texttt{AgentPush} was enabled inside the window the model could
 not reach this state, because every state with \texttt{hq = $\langle\rangle$} and
 \texttt{q $\neq$ $\langle\rangle$} already had \texttt{hub = last q}; the guard was
 then unconstrained by the check.
+
+\paragraph{Defect (xi) --- a closed window does not show the Hub.}
+Edit: \texttt{IdleHonour} renders \texttt{disp} instead of \texttt{hub} when the
+queue is empty.  Its guard is untouched, so the enabledness of
+\texttt{IdleHonour} is unchanged and a formula on enabledness alone would still
+be true.  The closed-window formula, which asserts the effect
+(\texttt{EX[IdleHonour]\{disp = hub\}}), is false.  In the code this is the
+field that keeps showing a stale value after its window has closed.
 
 \paragraph{Summary.}
 Each defect's weakening makes its invariant's negation reachable; with the
@@ -1392,8 +1405,8 @@ expected value, the frame is \emph{idle} (\texttt{Idle}), whether or not that
 value is the newest commit, so a commit the Hub dropped or an agent push that was
 taken for an echo cannot hold the window open for ever; the \texttt{DRAIN}th such frame in a row closes the
 window (\texttt{Drain}), and a retirement or a commit restarts the count.  The
-code's \texttt{DRAIN} is 60 frames, about 0.4 s while the display is active and
-2 s at idle: well above the few milliseconds of a local echo round trip, and short
+code's \texttt{DRAIN} is 60 frames, 1 s at a 60 Hz display and
+2 s at the 30 fps idle rate: well above the few milliseconds of a local echo round trip, and short
 enough that a push minutes later finds the window closed.  An echo later than
 \texttt{DRAIN} frames is given up on: the window closes, the field shows the
 Hub's older value until the echo lands, and then the new one.  While the queue is non-empty
@@ -1445,10 +1458,10 @@ still the user's.
 \paragraph{Relation to the verified model.}
 \texttt{AgentPush} is guarded to the quiet field --- not focused, not editing, the
 Hub having applied every commit.  On an empty queue it pushes any value; inside
-the window it pushes only the value the window expects.  A push to another value
-inside the window, including one equal to a queued commit, is not modelled, and
-the invariants make no claim about it beyond the drain: the window closes
-within \texttt{DRAIN} frames and the Hub is then honoured.
+the window it pushes the value the window expects or a queued value.  A push to
+any other value is the code's override path, which ends the window at once; it is
+not modelled, and the invariants make no claim about it beyond the drain: the
+window closes within \texttt{DRAIN} frames and the Hub is then honoured.
 The bound \texttt{MAXQ} limits the number of commits in flight \emph{in the
 model}; it is a state-space bound for ProB, and the arbiter's queue has no bound.
 The properties are also checked at \texttt{MAXQ = 3}, which adds no violation, and

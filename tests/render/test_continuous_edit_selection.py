@@ -279,6 +279,21 @@ class TestArbiterPipelinedCommits:
         assert arb.resolve("same") == "same"
         assert ws.get(key) is None
 
+    def test_a_push_back_to_the_expected_value_drains_the_window(self) -> None:
+        # The Hub is on "". The user commits "a", the Hub applies it, and the agent
+        # pushes "" back before any frame reads "a". Every frame reads the expected
+        # "" while the newest commit is "a": the Hub is off the newest commit, yet
+        # the window must still drain.
+        ws = WidgetState()
+        key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
+        arb = _arb(ws, "e")
+        arb.commit("a", hub_value="")
+        for _ in range(CommitQueue.DRAIN_FRAMES - 1):
+            assert arb.resolve("") == "a"
+        assert ws.get(key) == ("a",)
+        assert arb.resolve("") == ""  # the bound: the Hub's value is shown
+        assert ws.get(key) is None
+
     def test_a_push_taken_for_an_echo_does_not_hold_the_window_open(self) -> None:
         # The Hub is on "". The user types "a", then clears the box: ("a", "").
         # The Hub applies both, and an agent pushes "a" inside the bound; the

@@ -119,8 +119,9 @@ class ContinuousEditArbiter[T]:
         the carrier finite (the slider by a ``math.isfinite`` guard, the color by
         the hex encoding, the text trivially), so the window closes as intended.
 
-        One limit follows, needing timing inside the drain bound (about a second,
-        far above a local echo round-trip): equal values cannot be told apart, so
+        One limit follows, needing timing inside the drain bound (DRAIN_FRAMES
+        frames: 1 s at 60 Hz, 2 s at the 30 fps idle rate; far above a local echo
+        round-trip): equal values cannot be told apart, so
         an agent driving the Hub to a value still queued, within the bound, is
         taken for that commit's echo. Once the window has drained a push is always
         shown.
