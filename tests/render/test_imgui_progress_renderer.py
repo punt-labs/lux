@@ -130,6 +130,23 @@ def test_label_falls_back_to_rounded_percentage(
     assert draw.add_text.call_args_list[-1].args[2] == expected
 
 
+@pytest.mark.parametrize(
+    ("fraction", "expected"),
+    [
+        (0.125, "13%"),
+        (0.375, "38%"),
+        (0.625, "63%"),
+        (0.875, "88%"),
+        (0.005, "1%"),
+    ],
+)
+def test_percentage_rounds_half_up(
+    monkeypatch: pytest.MonkeyPatch, fraction: float, expected: str
+) -> None:
+    draw = _draw(_paint(monkeypatch, fraction, ""))
+    assert draw.add_text.call_args_list[-1].args[2] == expected
+
+
 def test_long_label_keeps_its_start_inside_the_bar(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

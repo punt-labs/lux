@@ -2711,3 +2711,5 @@
 {"ts":"2026-12-15T14:27:32Z","commit":"589a4030","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-15T15:01:53Z","commit":"f3b3269e","source":null,"files_scored":1120,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/display/renderers/imgui/progress.py":{"module_size":[30.0,33.0]}},"removed":[]}
 {"ts":"2026-12-15T15:01:54Z","commit":"f3b3269e","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-15T16:28:40Z","commit":"0bb90a43","source":null,"files_scored":1138,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"packages/punt-lux-client/src/punt_lux/wire/model/elements/progress.py":{"avg_params":[0.71,0.67],"avg_complexity":[1.21,1.2],"module_size":[86.0,88.0]}},"removed":[]}
+{"ts":"2026-12-15T16:28:42Z","commit":"0bb90a43","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}

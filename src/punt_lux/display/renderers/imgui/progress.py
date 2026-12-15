@@ -35,7 +35,7 @@ class ImGuiProgressRenderer(LeafRenderer[ProgressElement]):
         """Draw the bar, then the label centred on its rect."""
         elem = self._elem
         imgui.progress_bar(elem.fraction, ImVec2(-1, 0), "")
-        self._paint_label(elem.label or f"{round(elem.fraction * 100)}%")
+        self._paint_label(elem.label or elem.percent_text())
 
     def _paint_label(self, text: str) -> None:
         """Draw ``text`` centred on the bar just painted, clipped to the bar.

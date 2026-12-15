@@ -9,7 +9,8 @@
   touching the operator's Lux. See `docs/demo-stack.md`.
 - The `lux:progress` skill shows a long task as a progress bar: show it once,
   patch `fraction` and `label` per step, and leave the frame open on the done
-  line.
+  line. The percentage shown when no label is set rounds half up, so 0.125
+  reads 13%.
 
 ### Changed
 
