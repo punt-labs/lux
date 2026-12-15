@@ -20,7 +20,7 @@ from punt_lux.display.menus import MenuModel, Submenu
 from punt_lux.display.menus.inventory import MenuInventory
 from punt_lux.display.menus.wire import WireMenu
 from punt_lux.display.replica.frame_visibility import FrameVisibility
-from punt_lux.display.replica.hub_menu_decoder import HubMenuDecoder
+from punt_lux.display.replica.projects_bar import ProjectsBar
 from punt_lux.display.replica.replicated_menus import ReplicatedMenus
 from punt_lux.wire.model.identity import HubId
 from tests.menu_doubles import (
@@ -586,7 +586,7 @@ class TestOneProjectsMenuAcrossHubs:
             hub=hub,
         )
 
-    def test_two_machines_label_each_submenu_with_the_host_it_declared(self) -> None:
+    def test_a_second_machine_is_shown_on_the_submenu_it_brings(self) -> None:
         manager = _manager()
         self._send(manager, HubId("okinos", 1), "okinos")
         self._send(manager, HubId("pembroke", 2), "pembroke")
@@ -594,7 +594,7 @@ class TestOneProjectsMenuAcrossHubs:
 
         manager.render_bar(imgui)
 
-        assert imgui.labels_under("Projects") == ("okinos :: lux", "pembroke :: lux")
+        assert imgui.labels_under("Projects") == ("lux", "pembroke :: lux")
 
     def test_one_machine_under_two_hub_names_gets_no_host(self) -> None:
         manager = _manager()
@@ -614,7 +614,7 @@ class TestOneProjectsMenuAcrossHubs:
 
         manager.render_bar(imgui)
 
-        assert imgui.labels_under("Projects") == ("pembroke :: lux", "okinos :: lux")
+        assert imgui.labels_under("Projects") == ("lux", "okinos :: lux")
 
     def test_two_hubs_serving_one_checkout_on_one_machine_are_numbered(self) -> None:
         manager = _manager()
@@ -634,10 +634,7 @@ class TestOneProjectsMenuAcrossHubs:
 
         manager.render_bar(imgui)
 
-        assert imgui.labels_under("Projects") == (
-            "okinos :: build :: nightly",
-            "keble :: vox",
-        )
+        assert imgui.labels_under("Projects") == ("build :: nightly", "keble :: vox")
 
 
 _ZWSP = chr(0x200B)
@@ -722,13 +719,10 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
 
     def test_a_hash_in_the_host_is_still_shown(self) -> None:
         manager = _manager()
-        self._send(manager, HubId("h", 1), "lux", host="a##b")
-        self._send(manager, HubId("h", 2), "lux", host="c")
+        self._send(manager, HubId("h", 1), "lux", host="c")
+        self._send(manager, HubId("h", 2), "lux", host="a##b")
 
-        assert self._bar(manager) == (
-            f"a#{_ZWSP}#{_ZWSP}b :: lux",
-            "c :: lux",
-        )
+        assert self._bar(manager) == ("lux", f"a#{_ZWSP}#{_ZWSP}b :: lux")
 
     def test_a_hostless_submenu_is_warned_about_once_per_hub(
         self, caplog: LogCaptureFixture
@@ -760,14 +754,16 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
     ) -> None:
         payload = {"label": "lux", "items": [], "host": host}
 
-        accepted = WireMenu.accepted([payload], origin="callback_menus")
+        accepted = WireMenu.accepted(
+            [payload], origin="callback_menus", hub=HubId.stub()
+        )
 
         assert accepted == ()
 
     @staticmethod
     def test_an_absent_host_reads_as_no_machine() -> None:
         (menu,) = WireMenu.accepted(
-            [{"label": "lux", "items": []}], origin="callback_menus"
+            [{"label": "lux", "items": []}], origin="callback_menus", hub=HubId.stub()
         )
 
         assert menu.host == ""
@@ -775,7 +771,9 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
     @staticmethod
     def test_an_empty_host_reads_as_no_machine() -> None:
         (menu,) = WireMenu.accepted(
-            [{"label": "lux", "items": [], "host": ""}], origin="callback_menus"
+            [{"label": "lux", "items": [], "host": ""}],
+            origin="callback_menus",
+            hub=HubId.stub(),
         )
 
         assert menu.host == ""
@@ -790,7 +788,9 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
 
         with caplog.at_level("ERROR"):
             accepted = WireMenu.accepted(
-                [wire_menu("Projects", [good, bad])], origin="callback_menus"
+                [wire_menu("Projects", [good, bad])],
+                origin="callback_menus",
+                hub=HubId.stub(),
             )
 
         assert (accepted, [r.levelname for r in caplog.records]) == ((), ["ERROR"])
@@ -823,14 +823,12 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
         menus.replace_callback_menus(
             [wire_menu("Projects", [wire_menu("lux", [], host="mac")])], hub=hub
         )
-        before = menus.menus_by_hub()
+        before = menus.callback_menus
         menus.replace_callback_menus(
             [wire_menu("Projects", [wire_menu("vox", [], host="mac")])], hub=hub
         )
 
-        decoded = HubMenuDecoder(_ignore_event, _ignore_raise).projects(
-            before.projects, before.titles
-        )
+        decoded = ProjectsBar(_ignore_event, _ignore_raise).sections(before)
 
         nested = [e for s in decoded for e in s.entries if isinstance(e, Submenu)]
         assert [e.label for e in nested] == ["lux"]
@@ -847,7 +845,9 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
 
     def test_a_host_is_read_without_its_padding(self) -> None:
         (menu,) = WireMenu.accepted(
-            [{"label": "lux", "items": [], "host": " mac "}], origin="callback_menus"
+            [{"label": "lux", "items": [], "host": " mac "}],
+            origin="callback_menus",
+            hub=HubId.stub(),
         )
 
         assert menu.host == "mac"
@@ -859,7 +859,7 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
         manager.forget_hub(HubId("h", 2))
         self._send(manager, HubId("h", 4), "lux", host="pc")
 
-        assert self._bar(manager) == ("mac :: lux", "mac :: lux (3)", "pc :: lux")
+        assert self._bar(manager) == ("lux", "lux (3)", "pc :: lux")
 
     def test_the_machine_prefix_going_away_renumbers_no_surviving_title(self) -> None:
         manager = _manager()
@@ -1079,7 +1079,7 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
 
         self._send_one(manager, HubId("h", 3), "vox", "three", "pc")
 
-        assert self._bar(manager) == ("mac :: lux", "lux (2)", "pc :: vox")
+        assert self._bar(manager) == ("lux", "lux (2)", "pc :: vox")
 
     def test_two_hubs_relaying_one_checkout_number_a_repeated_item(self) -> None:
         manager = _manager()

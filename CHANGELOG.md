@@ -10,6 +10,14 @@
 
 ### Changed
 
+- The Projects menu is composed once, when a Hub's menu arrives or a Hub leaves,
+  and the menu bar and `list_menus` read that same tree. A project's title no
+  longer changes while it is listed: a Hub or machine joining or leaving never
+  renames it, and a newcomer that collides takes the next free number. A second
+  machine joining no longer adds a machine prefix to the first machine's titles.
+  Titles and item labels are compared by what shows on screen, so a label that
+  differs only by a zero-width character is numbered.
+
 - The **Clients** menu is now **Projects**, grouped by repository checkout. Every
   session in one checkout on one machine shares one submenu; entries that read
   the same are numbered (`Beads`, `Beads (2)`). Two checkouts with the same

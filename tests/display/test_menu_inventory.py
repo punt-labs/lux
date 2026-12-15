@@ -14,6 +14,7 @@ from typing import Any
 
 from punt_lux.display.menus.inventory import MenuInventory
 from punt_lux.display.menus.wire import WireMenu
+from punt_lux.wire.model.identity import HubId
 
 # One flat menu and the nested Clients menu, as the Hub replicates them.
 _VOXD: dict[str, Any] = {
@@ -39,8 +40,11 @@ def _inventory(
     """Return the inventory of what the display holds from both sources."""
     return MenuInventory.of(
         [
-            ("agent", WireMenu.accepted(agent, origin="agent_menus")),
-            ("session", WireMenu.accepted(session, origin="callback_menus")),
+            ("agent", WireMenu.accepted(agent, origin="agent_menus", hub=HubId.stub())),
+            (
+                "session",
+                WireMenu.accepted(session, origin="callback_menus", hub=HubId.stub()),
+            ),
         ]
     )
 

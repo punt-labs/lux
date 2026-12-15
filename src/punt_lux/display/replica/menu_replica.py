@@ -7,10 +7,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Self, final
 
-from punt_lux.display.menus import MenuModel, Submenu
+from punt_lux.display.menus import MenuModel
 from punt_lux.display.menus.own_menus import OwnMenus as OwnMenus  # reexport
 from punt_lux.display.replica.hub_menu_decoder import HubMenuDecoder
 from punt_lux.display.replica.menu_surfaces import MenuSurfaces
+from punt_lux.display.replica.projects_bar import ProjectsBar
 from punt_lux.display.replica.replicated_menus import ReplicatedMenus
 from punt_lux.wire.model.identity import HubId
 
@@ -36,8 +37,16 @@ class MenuReplica:
     _on_raise_frame: Callable[[str, HubId], None]
     _own: OwnMenus
     _menus: ReplicatedMenus
+    _projects_bar: ProjectsBar
     _surfaces: MenuSurfaces
-    __slots__ = ("_emit_event", "_menus", "_on_raise_frame", "_own", "_surfaces")
+    __slots__ = (
+        "_emit_event",
+        "_menus",
+        "_on_raise_frame",
+        "_own",
+        "_projects_bar",
+        "_surfaces",
+    )
 
     def __new__(
         cls,
@@ -53,6 +62,7 @@ class MenuReplica:
         self._on_raise_frame = on_raise_frame
         self._own = own
         self._menus = ReplicatedMenus()
+        self._projects_bar = ProjectsBar(emit_event, on_raise_frame)
         self._surfaces = MenuSurfaces(menu_model=self.menu_model, get_frames=get_frames)
         return self
 
@@ -91,13 +101,12 @@ class MenuReplica:
 
     def menu_model(self) -> MenuModel:
         """Compose the menu model for this frame with handlers scoped to their Hub."""
-        by_hub = self._menus.menus_by_hub()
         decoder = HubMenuDecoder(self._emit_event, self._on_raise_frame)
         return MenuModel(
             [
                 self._own.lux_section(),
-                *Submenu.joined(decoder.projects(by_hub.projects, by_hub.titles)),
-                *decoder.agent(by_hub.agent),
+                *self._projects_bar.sections(self._menus.callback_menus),
+                *decoder.agent(self._menus.agent_by_hub()),
                 *self._own.chrome_sections(),
             ]
         )

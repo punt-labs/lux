@@ -20,7 +20,8 @@ class ProjectBases:
     """Each project's machine and base; when Hubs disagree the oldest Hub's wins.
 
     A Hub that names a project's base differently from an older one is warned
-    about once, so a disagreement is never silent.
+    about once, so a disagreement is never silent. The warning is remembered only
+    while the Hub keeps sending that project.
     """
 
     _warned: set[tuple[HubId, ProjectGroup, str]]
@@ -36,11 +37,14 @@ class ProjectBases:
     ) -> dict[ProjectGroup, tuple[str, str]]:
         """Return each project's machine and base, in the order Hubs arrived."""
         declared: dict[ProjectGroup, tuple[str, str]] = {}
+        sent: set[tuple[HubId, ProjectGroup, str]] = set()
         for hub, sub in nested:
             key = sub.project(hub)
+            sent.add((hub, key, sub.base))
             kept = declared.setdefault(key, (sub.host, sub.base))
             if kept[1] != sub.base:
                 self._warn(hub, key, kept[1], sub.base)
+        self._warned &= sent
         return declared
 
     def _warn(self, hub: HubId, key: ProjectGroup, kept: str, ignored: str) -> None:
@@ -49,9 +53,11 @@ class ProjectBases:
             return
         self._warned.add((hub, key, ignored))
         logger.warning(
-            "Hub %r names a Projects submenu's base %r where an older Hub sent %r;"
-            " the older base is kept",
+            "Hub %r names the base of project %r on host %r as %r where an older"
+            " Hub sent %r; the older base is kept",
             hub,
+            key[2],
+            key[1],
             ignored,
             kept,
         )

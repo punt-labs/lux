@@ -1,9 +1,7 @@
 """HubMenuDecoder: turn each Hub's replicated menus into clickable menus.
 
 A click on a menu entry must route back to the Hub that sent it, so every menu is
-decoded with the handlers of its own Hub. The titles of the project submenus were
-settled when each Hub's menu arrived (:class:`SettledTitles`); decoding only
-applies them.
+decoded with the handlers of its own Hub.
 """
 
 from __future__ import annotations
@@ -11,14 +9,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.menus import Submenu
-from punt_lux.display.menus.hidden_id import MenuHiddenId
 from punt_lux.display.menus.menu_click import MenuHandlers
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.display.menus.wire import WireMenu
-    from punt_lux.display.replica.settled_titles import SettledTitles
     from punt_lux.wire.model.identity import HubId
 
 __all__ = ["HubMenuDecoder"]
@@ -45,17 +41,6 @@ class HubMenuDecoder:
     def agent(self, pairs: list[tuple[HubId, WireMenu]]) -> list[Submenu]:
         """Decode each Hub's agent-bar menus."""
         return [self._decoded(hub, menu) for hub, menu in pairs]
-
-    def projects(
-        self, pairs: list[tuple[HubId, WireMenu]], titles: SettledTitles
-    ) -> list[Submenu]:
-        """Decode every Hub's Projects menu, each submenu under its settled title."""
-        return [
-            self._decoded(hub, menu).retitled(
-                map(MenuHiddenId.guarded, titles.of(hub, menu))
-            )
-            for hub, menu in pairs
-        ]
 
     def _decoded(self, hub: HubId, menu: WireMenu) -> Submenu:
         return Submenu.from_wire(

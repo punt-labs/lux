@@ -28,9 +28,10 @@ class MenuHandlers:
 
 @dataclass(frozen=True, slots=True)
 class ClickTarget:
-    """What one clickable line reports: its labels, id, and frame."""
+    """What one clickable line reports: its labels, id, frame and Hub, if assigned."""
 
     menu_label: str
     item_label: str
     item_id: str
     frame_id: str | None
+    hub: HubId | None

@@ -47,16 +47,18 @@ class MachineName:
         try:
             name, note = MachineName._ascii(hostname), ""
         except UnicodeError as exc:
-            name, note = "", f"; its punycode failed ({exc})"
-        declared = name if MachineName._declarable(name) else _FALLBACK_NAME
+            name, note = "", f" (its punycode failed: {exc})"
+        if MachineName._declarable(name):
+            logger.warning("machine name: %s; using hostname %r%s", reason, name, note)
+            return name
         logger.warning(
-            "machine name: %s; using %r from hostname %r%s",
+            "machine name: %s; hostname %r cannot be declared either%s; using %r",
             reason,
-            declared,
             hostname,
             note,
+            _FALLBACK_NAME,
         )
-        return declared
+        return _FALLBACK_NAME
 
     @staticmethod
     def _lookup() -> tuple[str, str | None]:

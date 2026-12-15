@@ -10,22 +10,17 @@ an id-less entry that isn't that separator is malformed.
 from __future__ import annotations
 
 import logging
-from functools import partial
-from itertools import chain
-from operator import attrgetter
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.display.menus.distinct_text import DistinctText
 from punt_lux.display.menus.hidden_id import MenuHiddenId
 from punt_lux.display.menus.menu_click import ClickTarget
 from punt_lux.display.menus.project_ref import NO_PROJECT, ProjectRef
 from punt_lux.display.menus.wire_field import WireField
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator, Mapping, Sequence
+    from collections.abc import Callable, Iterator, Mapping, Sequence
 
     from punt_lux.display.menus.project_ref import ProjectGroup
-    from punt_lux.display.replica.settled_titles import SettledTitles
     from punt_lux.wire.model.identity import HubId
 
 logger = logging.getLogger(__name__)
@@ -76,6 +71,10 @@ class WireSeparator:
         """Return the id a click routes to — a separator routes nowhere."""
         return ""
 
+    def owned_by(self, _hub: HubId) -> Self:
+        """Return this rule; it has no Hub to route to."""
+        return self
+
     def lines(self, path: tuple[str, ...]) -> Iterator[WireLineAt]:
         """Yield this line and the menus it sits under."""
         yield path, self
@@ -90,7 +89,8 @@ class WireAction:
     _shortcut: str
     _enabled: bool
     _frame_id: str | None
-    __slots__ = ("_enabled", "_frame_id", "_item_id", "_label", "_shortcut")
+    _hub: HubId | None
+    __slots__ = ("_enabled", "_frame_id", "_hub", "_item_id", "_label", "_shortcut")
 
     def __new__(
         cls,
@@ -100,6 +100,7 @@ class WireAction:
         shortcut: str = "",
         enabled: bool = True,
         frame_id: str | None = None,
+        hub: HubId | None = None,
     ) -> Self:
         self = super().__new__(cls)
         self._label = label
@@ -107,6 +108,7 @@ class WireAction:
         self._shortcut = shortcut
         self._enabled = enabled
         self._frame_id = frame_id
+        self._hub = hub
         return self
 
     @classmethod
@@ -130,6 +132,18 @@ class WireAction:
             shortcut=self._shortcut,
             enabled=self._enabled,
             frame_id=self._frame_id,
+            hub=self._hub,
+        )
+
+    def owned_by(self, hub: HubId) -> Self:
+        """Return this line routing its clicks to *hub*."""
+        return type(self)(
+            self._label,
+            self._item_id,
+            shortcut=self._shortcut,
+            enabled=self._enabled,
+            frame_id=self._frame_id,
+            hub=hub,
         )
 
     @property
@@ -174,7 +188,9 @@ class WireAction:
         — the click identity is the line's own data, so composing it belongs on
         the line rather than on the decoder that reaches into three fields for it.
         """
-        return ClickTarget(menu_label, self._label, self._item_id, self._frame_id)
+        return ClickTarget(
+            menu_label, self._label, self._item_id, self._frame_id, self._hub
+        )
 
     def lines(self, path: tuple[str, ...]) -> Iterator[WireLineAt]:
         """Yield this line and the menus it sits under."""
@@ -196,7 +212,8 @@ class WireMenu:
     _host: str
     _project: ProjectRef
     _entries: tuple[WireEntry, ...]
-    __slots__ = ("_entries", "_host", "_label", "_owner", "_project")
+    _hub: HubId | None
+    __slots__ = ("_entries", "_host", "_hub", "_label", "_owner", "_project")
 
     def __new__(
         cls,
@@ -205,6 +222,7 @@ class WireMenu:
         owner: str = "",
         host: str = "",
         project: ProjectRef = NO_PROJECT,
+        hub: HubId | None = None,
     ) -> Self:
         self = super().__new__(cls)
         self._label = label
@@ -212,17 +230,20 @@ class WireMenu:
         self._host = host
         self._project = project
         self._entries = tuple(entries)
+        self._hub = hub
         return self
 
     @classmethod
-    def accepted(cls, payloads: Sequence[object], *, origin: str) -> tuple[Self, ...]:
+    def accepted(
+        cls, payloads: Sequence[object], *, origin: str, hub: HubId
+    ) -> tuple[Self, ...]:
         """Return the menus of *payloads* that are well-formed, logging the rest.
 
         Rejection is per top-level menu: one malformed payload costs its own
         menu, not the whole bar, and a fault in a nested field costs the whole
         top-level menu it sits in, its valid siblings included. *origin* names
-        where the menus arrived, so the logged rejection locates the menu as
-        well as the field.
+        where the menus arrived and *hub* who sent them, so the logged rejection
+        locates the menu as well as the field.
         """
         menus: list[Self] = []
         for index, payload in enumerate(payloads):
@@ -230,7 +251,13 @@ class WireMenu:
             try:
                 menus.append(cls.of_payload(payload, field=field))
             except ValueError as exc:
-                logger.error("Rejected a replicated menu: %s", exc)
+                logger.error(
+                    "Hub %r sent a malformed %s menu; the whole top-level menu,"
+                    " every submenu under it, was dropped: %s",
+                    hub,
+                    origin,
+                    exc,
+                )
         return tuple(menus)
 
     @classmethod
@@ -249,13 +276,13 @@ class WireMenu:
                 for index, item in enumerate(items)
             ],
             _text_or_empty(menu, "owner"),
-            cls._declared(menu, field, "host"),
+            cls._declared(menu, field, "host").strip(),
             cls._project_of(menu, field),
         )
 
     @staticmethod
     def _declared(menu: Mapping[str, object], field: WireField, key: str) -> str:
-        """Return the declared string *key*; absent, empty or blank reads as none.
+        """Return the declared string *key* exactly as sent; absent reads as none.
 
         One that is present must be a string: ``null``, a number or a list is
         malformed, not an absent value.
@@ -264,15 +291,22 @@ class WireMenu:
         if value is None:
             msg = f"{field.at(key).loc}: expected a string, got None"
             raise ValueError(msg)
-        return field.at(key).optional_text(value, "").strip()
+        return field.at(key).optional_text(value, "")
 
     @classmethod
     def _project_of(cls, menu: Mapping[str, object], field: WireField) -> ProjectRef:
-        """Return the declared project; one without its base name is malformed."""
+        """Return the declared project; a project and base come together or not at all.
+
+        The project is kept exactly as sent -- a trailing space or a
+        non-breaking space makes another project -- and the base is read
+        without its padding, as a name.
+        """
         project = cls._declared(menu, field, "project")
-        base = cls._declared(menu, field, "base")
-        if project and not base:
-            msg = f"{field.at('base').loc}: a project is declared without its base"
+        base = cls._declared(menu, field, "base").strip()
+        if bool(project) != bool(base):
+            missing, present = ("base", "project") if project else ("project", "base")
+            at = field.at(missing).loc
+            msg = f"{at}: a {present} is declared without its {missing}"
             raise ValueError(msg)
         return ProjectRef(project, base)
 
@@ -300,135 +334,70 @@ class WireMenu:
         """Return the entries under this menu, in the order the Hub sent them."""
         return self._entries
 
-    def imgui_label(self, hub_token: str) -> str:
+    def imgui_label(self, default_hub: HubId) -> str:
         """Return the display's hidden ImGui id for this menu heading.
 
         The visible label is salted with ``(hub, owner, label)`` so neither two
         Hubs' nor two sessions' same-named headings collide: the owner segment
         separates same-labelled menus from different agent sessions aggregated
-        onto one Hub bar. :class:`MenuHiddenId` guards every component — label,
+        onto one Hub bar. The Hub is the one this menu is assigned to, else
+        *default_hub*. :class:`MenuHiddenId` guards every component — label,
         hub token, AND owner — so a ``#`` in any of them cannot forge the id
         syntax. This derivation reads the menu's own label and owner, so it
         belongs on the menu, not its renderer.
         """
+        hub = default_hub if self._hub is None else self._hub
         return MenuHiddenId.compose(
             self._label,
-            hub_token,
+            hub.wire_token,
             self._owner,
             self._label,
             self._host,
         )
 
-    def retitled(self, titles: Iterator[str]) -> Self:
-        """Return this menu with nested menus labelled from *titles*, in order.
-
-        There must be exactly one title per nested menu; any other count is an
-        error, not a shorter menu.
-        """
-        entries = [self._retitling(entry, titles) for entry in self._entries]
-        if next(titles, None) is not None:
-            msg = f"more titles than submenus under {self._label!r}"
+    def owned_project(self) -> ProjectGroup:
+        """Return the project this submenu is, as the Hub it is assigned to sent it."""
+        if self._hub is None:
+            msg = f"menu {self._label!r} is not assigned to a Hub"
             raise ValueError(msg)
-        return type(self)(self._label, entries, self._owner, self._host, self._project)
+        return self.project(self._hub)
 
-    @staticmethod
-    def _retitling(entry: WireEntry, titles: Iterator[str]) -> WireEntry:
-        """Return *entry* under its next title if it is a nested menu."""
-        if not isinstance(entry, WireMenu):
-            return entry
-        title = next(titles, None)
-        if title is None:
-            msg = f"fewer titles than submenus, at {entry.label!r}"
-            raise ValueError(msg)
-        return WireMenu(title, entry.entries, entry._owner, entry._host, entry._project)
+    def owned_by(self, hub: HubId) -> Self:
+        """Return this menu and everything under it routing its clicks to *hub*."""
+        return type(self)(
+            self._label,
+            [entry.owned_by(hub) for entry in self._entries],
+            self._owner,
+            self._host,
+            self._project,
+            hub,
+        )
 
-    @classmethod
-    def composed(
-        cls, pairs: Iterable[tuple[HubId, WireMenu]], titles: SettledTitles
-    ) -> list[WireMenu]:
-        """Return every Hub's menus as one tree, the one the bar draws.
-
-        Menus of one label join. Within one, the submenus of one project, from
-        whichever Hub sent them, become one submenu under its settled title, and
-        its commands that read the same are numbered.
-        """
-        by_label: dict[str, list[tuple[HubId, WireMenu]]] = {}
-        for hub, top in pairs:
-            by_label.setdefault(top.label, []).append((hub, top))
-        return [cls._composed(tops, titles) for tops in by_label.values()]
-
-    @classmethod
-    def _composed(
-        cls, tops: list[tuple[HubId, WireMenu]], titles: SettledTitles
-    ) -> WireMenu:
-        """Return *tops*, which share a label, as one menu."""
-        slots: dict[object, list[WireEntry]] = {}
-        for hub, top in tops:
-            cls._slotted(slots, hub, top, titles)
-        first = tops[0][1]
-        entries = list(map(cls._joined, slots.values()))
-        return cls(first._label, entries, first._owner, first._host, first._project)
-
-    @classmethod
-    def _slotted(
-        cls,
-        slots: dict[object, list[WireEntry]],
-        hub: HubId,
-        top: WireMenu,
-        titles: SettledTitles,
-    ) -> None:
-        """File each entry of *top* under what it is merged by, its title settled."""
-        settled = iter(titles.of(hub, top))
-        for index, entry in enumerate(top.entries):
-            slot = cls._slot_of(hub, index, entry)
-            slots.setdefault(slot, []).append(cls._retitling(entry, settled))
-
-    @staticmethod
-    def _slot_of(hub: HubId, index: int, entry: WireEntry) -> object:
-        """Return what *entry* is merged by: its project if a submenu, else itself."""
-        if isinstance(entry, WireMenu):
-            return entry.project(hub)
-        return (hub, index)
-
-    @classmethod
-    def _joined(cls, slot: list[WireEntry]) -> WireEntry:
-        """Return the one entry a slot stands for: its submenus merged, or the leaf."""
-        first = slot[0]
-        if not isinstance(first, WireMenu) or len(slot) == 1:
-            return first
-        entries = chain.from_iterable(map(cls._entries_of, slot))
-        return cls(
-            first._label,
-            cls._counted(list(entries)),
-            first._owner,
-            first._host,
-            first._project,
+    def titled(self, title: Callable[[WireMenu], str]) -> Self:
+        """Return this menu with each direct submenu shown under the title given."""
+        return self.joined_with(
+            [self._retitled(entry, title) for entry in self._entries]
         )
 
     @staticmethod
-    def _entries_of(entry: WireEntry) -> tuple[WireEntry, ...]:
-        """Return what a submenu holds; a line holds nothing."""
-        return entry.entries if isinstance(entry, WireMenu) else ()
+    def _retitled(entry: WireEntry, title: Callable[[WireMenu], str]) -> WireEntry:
+        """Return *entry* under the title *title* gives it if it is a submenu."""
+        if not isinstance(entry, WireMenu):
+            return entry
+        return WireMenu(
+            title(entry),
+            entry.entries,
+            entry._owner,
+            entry._host,
+            entry._project,
+            entry._hub,
+        )
 
-    @classmethod
-    def _counted(cls, entries: list[WireEntry]) -> list[WireEntry]:
-        """Return *entries* with commands that read the same numbered, oldest first."""
-        actions = cls._actions(entries)
-        labels = DistinctText.ordinals(map(attrgetter("label"), actions))
-        ordinals = dict(zip(map(id, actions), labels, strict=True))
-        return list(map(partial(cls._numbered, ordinals), entries))
-
-    @staticmethod
-    def _actions(entries: list[WireEntry]) -> list[WireAction]:
-        """Return the commands among *entries*, in order."""
-        return [entry for entry in entries if isinstance(entry, WireAction)]
-
-    @staticmethod
-    def _numbered(ordinals: dict[int, int], entry: WireEntry) -> WireEntry:
-        """Return *entry* at its ordinal if it is a command; anything else stays."""
-        if isinstance(entry, WireAction):
-            return entry.counted(ordinals[id(entry)])
-        return entry
+    def joined_with(self, entries: Sequence[WireEntry]) -> Self:
+        """Return this menu, its attributes kept, holding *entries* instead."""
+        return type(self)(
+            self._label, entries, self._owner, self._host, self._project, self._hub
+        )
 
     def lines(self, path: tuple[str, ...] = ()) -> Iterator[WireLineAt]:
         """Yield every line under this menu, each with the menus it sits under."""

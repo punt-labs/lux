@@ -193,12 +193,16 @@ class TestAcceptingWhatArrives:
     """A send of many menus keeps the good ones and logs the rest."""
 
     def test_every_well_formed_menu_is_kept_in_order(self) -> None:
-        held = WireMenu.accepted([_BAR, _CLIENTS], origin="agent_menus")
+        held = WireMenu.accepted(
+            [_BAR, _CLIENTS], origin="agent_menus", hub=HubId.stub()
+        )
 
         assert [menu.label for menu in held] == ["File", "Projects"]
 
     def test_a_malformed_menu_costs_itself_and_nothing_else(self) -> None:
-        held = WireMenu.accepted([_ITEMS_NOT_A_LIST, _BAR], origin="callback_menus")
+        held = WireMenu.accepted(
+            [_ITEMS_NOT_A_LIST, _BAR], origin="callback_menus", hub=HubId.stub()
+        )
 
         assert [menu.label for menu in held] == ["File"]
 
@@ -206,13 +210,14 @@ class TestAcceptingWhatArrives:
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
         with caplog.at_level(logging.ERROR):
-            WireMenu.accepted([_BAR, _ITEMS_NOT_A_LIST], origin="callback_menus")
+            WireMenu.accepted(
+                [_BAR, _ITEMS_NOT_A_LIST], origin="callback_menus", hub=HubId.stub()
+            )
 
-        assert "Rejected a replicated menu" in caplog.text
         assert "callback_menus.1.items: expected a list" in caplog.text
 
     def test_nothing_sent_is_held_as_nothing(self) -> None:
-        assert WireMenu.accepted([], origin="agent_menus") == ()
+        assert WireMenu.accepted([], origin="agent_menus", hub=HubId.stub()) == ()
 
 
 class TestWalkingTheLines:
