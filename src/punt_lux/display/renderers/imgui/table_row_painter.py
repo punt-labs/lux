@@ -170,9 +170,10 @@ class TableRowPainter:
             with self._cells.styled(row_id, 0, label, shift_cursor=False):
                 origin = imgui.get_cursor_screen_pos()
                 shown = "" if offset else label
-                if imgui.selectable(
+                clicked, _ = imgui.selectable(
                     f"{shown}##row_{index}", storage.contains(index), _SPAN_ALL
-                ):
+                )
+                if clicked:
                     clicked_id = row_id
                 if offset:
                     self._cells.label_at(origin, offset, label)

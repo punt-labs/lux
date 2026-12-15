@@ -199,9 +199,9 @@ def test_a_right_aligned_key_column_keeps_its_label_inside_the_column(
     column_start: list[float] = []
     real_selectable = imgui.selectable
 
-    def spy(label: str, selected: bool, flags: int) -> bool:
+    def spy(label: str, selected: bool, flags: int) -> tuple[bool, bool]:
         column_start.append(imgui.get_cursor_screen_pos().x)
-        return bool(real_selectable(label, selected, flags))
+        return real_selectable(label, selected, flags)
 
     monkeypatch.setattr(imgui, "selectable", spy)
     elem = _table(selection_mode="single", column_align=["right", "left"])
@@ -209,3 +209,16 @@ def test_a_right_aligned_key_column_keeps_its_label_inside_the_column(
         _paint(frame, elem)
     assert seen["Alice"][0] > column_start[-1] + 5.0
     assert seen["Alice"][0] < seen["42"][0]
+
+
+def test_a_frame_with_no_click_reports_no_clicked_row(
+    frame: Frame, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reported: list[str] = []
+
+    def record(self: TableRowPainter, *args: object) -> None:
+        reported.append(cast("str", args[-1]))
+
+    monkeypatch.setattr(TableRowPainter, "_fire_if_changed", record)
+    _paint(frame, _table(selection_mode="single"))
+    assert reported == [""]

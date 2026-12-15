@@ -54,6 +54,8 @@ def _imgui_with_clipper(visible: int) -> MagicMock:
     clipper.step.side_effect = [True, False]
     clipper.display_start = 0
     clipper.display_end = visible
+    # The binding reports ``(clicked, selected)`` for a selectable row.
+    imgui.selectable.return_value = (False, False)
     return imgui
 
 
@@ -236,6 +238,21 @@ def test_selectable_grid_clips_and_pins_the_range_source(
     _painter()._paint_selectable_rows(pairs, 1, _storage(set()), 7)
     imgui.ListClipper.return_value.include_item_by_index.assert_called_once_with(7)
     assert imgui.table_next_row.call_count == 25
+
+
+def test_only_the_clicked_row_is_reported_as_clicked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    imgui = _imgui_with_clipper(visible=3)
+    imgui.selectable.side_effect = [(False, False), (True, True), (False, False)]
+    monkeypatch.setattr(_PAINTER_IMGUI, imgui)
+    pairs: list[tuple[str, tuple[object, ...]]] = [
+        ("a", ("a",)),
+        ("b", ("b",)),
+        ("c", ("c",)),
+    ]
+    clicked = _painter()._paint_selectable_rows(pairs, 1, _storage(set()), -1)
+    assert clicked == "b"
 
 
 def test_end_multi_select_runs_even_when_a_row_paint_raises(
