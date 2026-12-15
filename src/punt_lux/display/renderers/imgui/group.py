@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Self, final
 from imgui_bundle import imgui
 
 from punt_lux.display.renderers.imgui.column_plan import ColumnCursor, ColumnPlan
+from punt_lux.display.renderers.imgui.column_sizing import ColumnSizing
 from punt_lux.wire.model.renderer import Renderer
 
 if TYPE_CHECKING:
@@ -94,7 +95,8 @@ class ImGuiColumnsGroupRenderer(_ChildrenOnlyBody, ImGuiGroupRenderer):
 
     def __new__(cls, elem: GroupElement, factory: ImGuiRendererFactory) -> Self:
         self = super().__new__(cls, elem, factory)
-        plan = ColumnPlan.of(len(elem.children), elem.COLUMN_LIMIT)
+        sizings = [ColumnSizing.of(factory(child)) for child in elem.children]
+        plan = ColumnPlan.of(sizings, elem.COLUMN_LIMIT)
         self._cursor = ColumnCursor(plan, f"##columns_{elem.id}")
         return self
 

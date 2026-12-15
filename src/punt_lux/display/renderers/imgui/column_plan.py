@@ -3,42 +3,73 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from imgui_bundle import imgui
+
+from punt_lux.display.renderers.imgui.column_sizing import ColumnSizing
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 __all__ = ["ColumnCursor", "ColumnPlan"]
 
 
 @dataclass(frozen=True, slots=True)
 class ColumnPlan:
-    """The column count of each table row a columns group paints.
+    """The sizing of each column in each table row a columns group paints.
 
     ImGui aborts a table of 512 or more columns, so a group with more children
     than one row holds paints them as successive tables of at most ``limit``
-    columns each. ``row_sizes`` lists the columns of each row, in paint order.
+    columns each. ``rows`` lists each row's column sizings, in paint order; every
+    row but the last is full.
     """
 
-    row_sizes: tuple[int, ...]
+    rows: tuple[tuple[ColumnSizing, ...], ...]
 
     @classmethod
-    def of(cls, count: int, limit: int) -> Self:
-        """Split ``count`` children into rows of at most ``limit`` columns."""
-        full, rest = divmod(count, limit)
-        return cls((limit,) * full + ((rest,) if rest else ()))
+    def of(cls, sizings: Sequence[ColumnSizing], limit: int) -> Self:
+        """Split the children's column sizings into rows of at most ``limit``."""
+        return cls(
+            tuple(
+                tuple(sizings[start : start + limit])
+                for start in range(0, len(sizings), limit)
+            )
+        )
 
     @property
     def is_empty(self) -> bool:
         """Report whether there are no children, so no row to open."""
-        return not self.row_sizes
+        return not self.rows
 
     def row_of(self, index: int) -> int:
         """Return the row holding the child at ``index``."""
-        return index // self.row_sizes[0]
+        return index // len(self.rows[0])
 
     def starts_row(self, index: int) -> bool:
         """Report whether the child at ``index`` is the first of its row."""
-        return index % self.row_sizes[0] == 0
+        return index % len(self.rows[0]) == 0
+
+    def sizing_at(self, index: int) -> ColumnSizing:
+        """Return the column sizing of the child at ``index``."""
+        return self.rows[self.row_of(index)][index % len(self.rows[0])]
+
+    def enter_cell(self, index: int) -> None:
+        """Move to the cell of the child at ``index``, sized as its column says."""
+        imgui.table_next_column()
+        if self.sizing_at(index) is ColumnSizing.FILL:
+            # ImGui draws a widget at 65% of its column unless its width is set.
+            imgui.set_next_item_width(-imgui.FLT_MIN)
+
+    def setup_columns(self, row: int) -> None:
+        """Declare ``row``'s columns on the open table: fitted or equal-weight."""
+        fit = int(imgui.TableColumnFlags_.width_fixed.value)
+        stretch = int(imgui.TableColumnFlags_.width_stretch.value)
+        for sizing in self.rows[row]:
+            if sizing is ColumnSizing.FIT:
+                imgui.table_setup_column("", fit, 0.0)
+            else:
+                imgui.table_setup_column("", stretch, 1.0)
 
 
 class ColumnCursor:
@@ -76,7 +107,7 @@ class ColumnCursor:
             self.close()
             self._is_open = self._open_row(self._plan.row_of(index))
         if self._is_open:
-            imgui.table_next_column()
+            self._plan.enter_cell(index)
         return self._is_open
 
     def close(self) -> None:
@@ -86,8 +117,11 @@ class ColumnCursor:
             self._is_open = False
 
     def _open_row(self, row: int) -> bool:
-        return imgui.begin_table(
+        is_open = imgui.begin_table(
             f"{self._table_id}_{row}",
-            self._plan.row_sizes[row],
+            len(self._plan.rows[row]),
             int(imgui.TableFlags_.sizing_stretch_same.value),
         )
+        if is_open:
+            self._plan.setup_columns(row)
+        return is_open

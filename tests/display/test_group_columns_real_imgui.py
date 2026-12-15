@@ -19,6 +19,7 @@ from imgui_bundle import imgui, implot
 from punt_lux.display.renderers.imgui.table_row_painter import TableRowPainter
 from punt_lux.wire.model.agent_factory import agent_element_factory
 from punt_lux.wire.model.element_abc import Element
+from punt_lux.wire.model.elements.combo import ComboElement
 from punt_lux.wire.model.elements.group import GroupElement
 from punt_lux.wire.model.elements.input_text import InputTextElement
 from punt_lux.wire.model.elements.plot import PlotElement
@@ -75,6 +76,11 @@ def rects(monkeypatch: pytest.MonkeyPatch) -> dict[str, _Rect]:
 @pytest.fixture
 def text_rects(monkeypatch: pytest.MonkeyPatch) -> dict[str, _Rect]:
     return _record_rects(monkeypatch, TextElement)
+
+
+@pytest.fixture
+def combo_rects(monkeypatch: pytest.MonkeyPatch) -> dict[str, _Rect]:
+    return _record_rects(monkeypatch, ComboElement)
 
 
 @pytest.fixture
@@ -175,6 +181,22 @@ class TestColumnsGroupGeometry:
             for name, (lo, hi) in zip(_CARDS, cells, strict=True)
         ]
         assert inside == [True, True, True]
+
+    def test_a_voice_picker_beside_an_icon_button_keeps_the_combo_wide(
+        self, display: RealImguiPopups, combo_rects: dict[str, _Rect]
+    ) -> None:
+        voice = {
+            "kind": "combo",
+            "id": "voice",
+            "label": "",
+            "items": ["Aria (en-US, neural, conversational, warm)"],
+            "selected": 0,
+        }
+        preview = {"kind": "button", "id": "preview", "label": "\u25b6"}
+        display.show_wire(_FRAME, _columns(voice, preview), size=(340, 200))
+        display.frames(3)
+        picker = combo_rects["voice"]
+        assert picker.right - picker.left >= 250.0
 
     def test_skill_example_shows_every_row_of_its_table(
         self, display: RealImguiPopups, monkeypatch: pytest.MonkeyPatch
