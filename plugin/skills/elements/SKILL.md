@@ -113,6 +113,9 @@ Window:       {"kind": "window", "id": "w1", "title": "Panel", "x": 50,
                "y": 50, "width": 300, "height": 200, "children": [...]}
 ```
 
+A `columns` group gives each child an equal-width column of its own and takes at
+most 32 children; a `rows` group stacks its children and has no limit.
+
 ### Dialogs and modals
 
 A dialog asks the user a question. Its children must all be buttons. A button's
