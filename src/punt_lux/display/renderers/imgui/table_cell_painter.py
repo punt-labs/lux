@@ -20,7 +20,6 @@ from punt_lux.display.renderers.imgui.table_cell_colors import CellColors
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-    from punt_lux.display.renderers.imgui.table_cell_colors import Rgba
     from punt_lux.wire.model.elements.table_style import Align, TableStyle
 
 __all__ = ["CellPainter"]
@@ -54,29 +53,19 @@ class CellPainter:
         passes ``shift_cursor=False`` and aligns by ``label_offset`` and
         ``label_at`` instead.
         """
-        color, bg = self._colors.of(row_id, column)
+        look = self._colors.of(row_id, column)
         shift = self._room(self._style.align_of(column), text) if shift_cursor else 0.0
-        if color is None and bg is None and shift == 0.0:
+        if look.is_plain and shift == 0.0:
             yield
             return
-        self._place(bg, shift)
-        if color is not None:
-            imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(*color))
+        look.fill.apply()
+        if shift:
+            imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + shift)
+        look.text.push()
         try:
             yield
         finally:
-            if color is not None:
-                imgui.pop_style_color()
-
-    @staticmethod
-    def _place(bg: Rgba | None, shift: float) -> None:
-        """Set the cell background and move the cursor ``shift`` along the cell."""
-        if bg is not None:
-            imgui.table_set_bg_color(
-                imgui.TableBgTarget_.cell_bg, imgui.get_color_u32(imgui.ImVec4(*bg))
-            )
-        if shift:
-            imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + shift)
+            look.text.pop()
 
     def label_offset(self, column: int, text: str) -> float:
         """Return how far a selectable's label sits right of the cell start.

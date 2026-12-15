@@ -4403,11 +4403,18 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/display/renderers/imgui/table_cell_colors.py": {
-    "efferent_coupling": 1.0,
+    "efferent_coupling": 2.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
     "max_lcom": 0.667,
     "avg_lcom": 0.667
+  },
+  "src/punt_lux/display/renderers/imgui/table_cell_fill.py": {
+    "efferent_coupling": 2.0,
+    "public_names": 3.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_lux/display/renderers/imgui/table_cell_painter.py": {
     "efferent_coupling": 1.0,
@@ -4464,6 +4471,13 @@
     "circular_imports": 0.0,
     "max_lcom": 0.0,
     "avg_lcom": 0.0
+  },
+  "src/punt_lux/display/renderers/imgui/table_text_color.py": {
+    "efferent_coupling": 1.0,
+    "public_names": 4.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.333,
+    "avg_lcom": 0.333
   },
   "src/punt_lux/display/renderers/imgui/terminal.py": {
     "efferent_coupling": 3.0,

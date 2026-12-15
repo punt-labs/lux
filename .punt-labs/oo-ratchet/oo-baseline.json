@@ -7707,20 +7707,30 @@
   },
   "src/punt_lux/display/renderers/imgui/table_cell_colors.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.17,
+    "avg_params": 1.0,
     "max_complexity": 3.0,
     "avg_complexity": 2.0,
-    "module_size": 35.0,
+    "module_size": 52.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/display/renderers/imgui/table_cell_fill.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.36,
+    "max_complexity": 3.0,
+    "avg_complexity": 1.27,
+    "module_size": 41.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
   "src/punt_lux/display/renderers/imgui/table_cell_painter.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 2.33,
-    "max_complexity": 7.0,
-    "avg_complexity": 2.5,
-    "module_size": 58.0,
+    "avg_params": 2.4,
+    "max_complexity": 5.0,
+    "avg_complexity": 2.0,
+    "module_size": 49.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -7806,6 +7816,16 @@
     "method_ratio": 1.0,
     "module_size": 35.0,
     "public_attr_violations": 0.0
+  },
+  "src/punt_lux/display/renderers/imgui/table_text_color.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.29,
+    "max_complexity": 3.0,
+    "avg_complexity": 1.21,
+    "module_size": 42.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/display/renderers/imgui/terminal.py": {
     "avg_complexity": 1.0,

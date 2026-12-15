@@ -2,18 +2,41 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from functools import lru_cache
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.display.renderers._color import parse_hex_color
+from punt_lux.display.renderers.imgui.table_cell_fill import (
+    CellFill,
+    RgbaFill,
+    ThemeFill,
+)
+from punt_lux.display.renderers.imgui.table_text_color import (
+    RgbaText,
+    TextColor,
+    ThemeText,
+)
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.elements.table_style import CellStyle, TableStyle
 
-__all__ = ["CellColors", "Rgba"]
+__all__ = ["CellColors", "CellLook"]
 
-type Rgba = tuple[float, float, float, float]
-type Resolved = tuple[Rgba | None, Rgba | None]
+_THEME_TEXT = ThemeText()
+_THEME_FILL = ThemeFill()
+
+
+@dataclass(frozen=True, slots=True)
+class CellLook:
+    """What one cell paints with: its text colour and its background."""
+
+    text: TextColor
+    fill: CellFill
+
+    @property
+    def is_plain(self) -> bool:
+        """Report whether the cell is painted with the theme's own text and fill."""
+        return self.text == _THEME_TEXT and self.fill == _THEME_FILL
 
 
 @final
@@ -24,13 +47,13 @@ class CellColors:
     lookups is dictionary access, and an unstyled table parses nothing.
     """
 
-    _columns: tuple[Rgba | None, ...]
-    _cells: dict[tuple[str, int], Resolved]
+    _columns: tuple[TextColor, ...]
+    _cells: dict[tuple[str, int], CellLook]
     __slots__ = ("_cells", "_columns")
 
     def __new__(cls, style: TableStyle) -> Self:
         self = super().__new__(cls)
-        self._columns = tuple(self._parse(color) for color in style.column_colors)
+        self._columns = tuple(RgbaText.from_hex(color) for color in style.column_colors)
         self._cells = {
             key: self._resolve(cell) for key, cell in style.cell_lookup().items()
         }
@@ -42,23 +65,21 @@ class CellColors:
         """Return the resolution of ``style``, shared by every frame that paints it."""
         return CellColors(style)
 
-    def of(self, row_id: str, column: int) -> Resolved:
-        """Return ``(text colour, background)`` for the cell; ``None`` is the default.
+    def of(self, row_id: str, column: int) -> CellLook:
+        """Return how the cell at (``row_id``, ``column``) is painted.
 
         A cell's own text colour wins over its column's.
         """
-        return self._cells.get((row_id, column)) or (self._column(column), None)
+        return self._cells.get((row_id, column)) or CellLook(
+            self._column(column), _THEME_FILL
+        )
 
-    def _resolve(self, cell: CellStyle) -> Resolved:
+    def _resolve(self, cell: CellStyle) -> CellLook:
         """Return the cell's text colour (else its column's) and its background."""
-        text = self._parse(cell.color) or self._column(cell.column)
-        return (text, self._parse(cell.bg))
+        own = RgbaText.from_hex(cell.color)
+        text = self._column(cell.column) if own == _THEME_TEXT else own
+        return CellLook(text, RgbaFill.from_hex(cell.bg))
 
-    def _column(self, column: int) -> Rgba | None:
-        """Return ``column``'s text colour, or ``None`` for the theme default."""
-        return self._columns[column] if column < len(self._columns) else None
-
-    @staticmethod
-    def _parse(hex_color: str) -> Rgba | None:
-        """Return ``hex_color`` as RGBA floats, or ``None`` when it is empty."""
-        return parse_hex_color(hex_color) if hex_color else None
+    def _column(self, column: int) -> TextColor:
+        """Return ``column``'s text colour; the theme's past the styled columns."""
+        return self._columns[column] if column < len(self._columns) else _THEME_TEXT
