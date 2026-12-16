@@ -28,11 +28,6 @@ class ContentFit:
         self._has_room = False
         return self
 
-    @property
-    def is_user_sized(self) -> bool:
-        """Return whether the user has taken the frame's size over."""
-        return self._is_user_sized
-
     def must_refit(self, content: float, *, user_resizing: bool) -> bool:
         """Return whether the frame must be sized to ``content`` again.
 
@@ -45,11 +40,6 @@ class ContentFit:
         changed = content != self._seen
         self._seen = content
         return changed and not self._is_user_sized
-
-    @property
-    def has_scrollbar_room(self) -> bool:
-        """Return whether the frame was widened to keep a scrollbar off the text."""
-        return self._has_room
 
     def width_for_scrollbar(self, *, has_scrollbar: bool, bar: float) -> float:
         """Return the width to add (or, negative, give back) for the scrollbar.

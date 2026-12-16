@@ -28,11 +28,6 @@ def test_a_user_resize_stops_every_later_refit() -> None:
     fit.must_refit(100.0, user_resizing=True)
 
     assert fit.must_refit(300.0, user_resizing=False) is False
-    assert fit.is_user_sized is True
-
-
-def test_a_frame_the_user_has_not_resized_is_not_user_sized() -> None:
-    assert ContentFit().is_user_sized is False
 
 
 def test_a_scrollbar_widens_the_frame_once() -> None:
