@@ -92,14 +92,29 @@ class _FlatExtent:
     """An axis whose data is one value keeps a range to show it in."""
 
     def faults(self, view: PlotView, series: tuple[PlotSeries, ...]) -> tuple[str, ...]:
-        """Return a message per axis that padding 0 leaves with no extent."""
+        """Return a message per axis whose padding leaves a flat range no extent."""
         has_bars = any(s.series_type == "bar" for s in series)
         x, y = PlotBounds.of_x(series), PlotBounds.of_y(series)
         x_lo, x_hi = view.x_axis.limits(x.lo, x.hi)
         y_lo, y_hi = view.y_axis.limits(y.lo, y.hi, anchored_at_zero=has_bars)
         return tuple(
-            f"{name}_axis.padding 0 leaves the flat {name} range no extent; "
-            "give the axis a padding above 0"
-            for name, flat in (("x", x_lo == x_hi), ("y", y_lo == y_hi))
+            self._message(name, axis, value)
+            for name, axis, value, flat in (
+                ("x", view.x_axis, x_lo, x_lo == x_hi),
+                ("y", view.y_axis, y_lo, y_lo == y_hi),
+            )
             if flat
+        )
+
+    @staticmethod
+    def _message(name: str, axis: PlotAxis, value: float) -> str:
+        """Return the real cause: no padding, or one too small to move ``value``."""
+        if axis.padding == 0:
+            return (
+                f"{name}_axis.padding 0 leaves the flat {name} range no extent; "
+                "give the axis a padding above 0"
+            )
+        return (
+            f"{name}_axis.padding {axis.padding} is too small to give the flat "
+            f"{name} range at {value} an extent"
         )

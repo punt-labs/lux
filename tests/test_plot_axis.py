@@ -326,6 +326,13 @@ class TestTickValuesOverflow:
         assert PlotAxis(integer_ticks=True).tick_values(0.0, float("inf")) == ()
 
 
+def _too_small(name: str, padding: str, value: str) -> str:
+    return (
+        f"{name}_axis.padding {padding} is too small to give the flat {name} "
+        f"range at {value} an extent"
+    )
+
+
 def _flat_message(name: str) -> str:
     return (
         f"{name}_axis.padding 0 leaves the flat {name} range no extent; "
@@ -377,6 +384,14 @@ class TestFiniteExtent:
     def test_flat_y_data_with_no_padding_is_refused(self) -> None:
         plot = self._line(y=(2.0, 2.0), y_axis=PlotAxis(padding=0.0))
         assert _errors(plot) == [_flat_message("y")]
+
+    def test_a_padding_too_small_to_move_the_value_names_the_padding(self) -> None:
+        plot = self._line(y=(1.0, 1.0), y_axis=PlotAxis(padding=1e-17))
+        assert _errors(plot) == [_too_small("y", "1e-17", "1.0")]
+
+    def test_a_padding_too_small_for_a_large_value_names_the_value(self) -> None:
+        plot = self._line(y=(1e18, 1e18), y_axis=PlotAxis(padding=1e-20))
+        assert _errors(plot) == [_too_small("y", "1e-20", "1e+18")]
 
     def test_flat_x_data_with_no_padding_names_the_x_axis(self) -> None:
         plot = PlotElement(
