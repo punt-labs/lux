@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.replica.declared_columns import DeclaredColumns
+from punt_lux.display.replica.measured_fit_width import MeasuredFitWidth
 from punt_lux.display.replica.no_saved_sort import NoSavedSort
 from punt_lux.display.replica.saved_sort import SavedSort
 
@@ -29,14 +30,21 @@ class TableState:
     _declared: DeclaredColumns
     _is_reset_pending: bool
     _sort: SortMemory
-    __slots__ = ("_declared", "_is_reset_pending", "_sort")
+    _fit: MeasuredFitWidth
+    __slots__ = ("_declared", "_fit", "_is_reset_pending", "_sort")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._declared = DeclaredColumns()
         self._is_reset_pending = False
         self._sort = NoSavedSort()
+        self._fit = MeasuredFitWidth()
         return self
+
+    @property
+    def fit(self) -> MeasuredFitWidth:
+        """Return the width ImGui measured this table's columns to need."""
+        return self._fit
 
     @property
     def is_reset_pending(self) -> bool:
@@ -60,6 +68,7 @@ class TableState:
         self._declared = DeclaredColumns()
         self._is_reset_pending = False
         self._sort = NoSavedSort()
+        self._fit = MeasuredFitWidth()
 
     def arm_reset(self) -> None:
         """Note that a width reset has been requested of ImGui."""

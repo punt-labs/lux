@@ -82,6 +82,17 @@ class TableColumnSync:
             imgui.internal.get_current_table().is_reset_all_request = True
             self._table.arm_reset()
 
+    @property
+    def fit_width(self) -> float:
+        """Return the width ImGui last measured the columns to need, ``0`` if none."""
+        return self._table.fit.pixels
+
+    def measure_fit(self) -> None:
+        """Record the width ImGui says the current table's columns need."""
+        self._table.fit.record(
+            imgui.internal.get_current_table().columns_auto_fit_width
+        )
+
     def header_row(self, columns: Sequence[str]) -> None:
         """Draw the header row, carrying the sort across a reset that has run."""
         reset_has_run = (

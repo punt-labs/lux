@@ -21,9 +21,11 @@ from typing import TYPE_CHECKING, final
 
 from imgui_bundle import imgui
 
+from punt_lux.display.renderers.imgui.auto_fit_window import AutoFitWindow
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
 from punt_lux.display.renderers.imgui.table_column_sync import TableColumnSync
 from punt_lux.display.renderers.imgui.table_column_weights import ColumnWeights
+from punt_lux.display.renderers.imgui.table_fit_width import TableFitWidth
 from punt_lux.display.renderers.imgui.table_height import TableHeight
 from punt_lux.display.renderers.imgui.table_row_painter import Pair, TableRowPainter
 from punt_lux.display.renderers.imgui.table_sort import TableSort
@@ -35,6 +37,7 @@ if TYPE_CHECKING:
 __all__ = ["ImGuiTableRenderer"]
 
 _STRETCH = int(imgui.TableColumnFlags_.width_stretch.value)
+_FIXED = int(imgui.TableColumnFlags_.width_fixed.value)
 
 
 @final
@@ -49,9 +52,11 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
         num_cols = len(elem.columns)
         if num_cols == 0:
             return
-        outer_size = imgui.ImVec2(0.0, self._outer_height(elem))
         table_id = f"##table_{elem.id}"
         sync = TableColumnSync(self._factory.widget_state.table_states, table_id)
+        outer_size = imgui.ImVec2(
+            self._outer_width(elem, sync), self._outer_height(elem)
+        )
         is_new_table = not sync.is_known(table_id)
         if not imgui.begin_table(
             table_id, num_cols, self._table_flags(elem.flags), outer_size
@@ -67,10 +72,23 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
                 painter.paint_plain(pairs, num_cols)
             else:
                 painter.paint_selectable(elem, pairs, num_cols)
+            sync.measure_fit()
         finally:
             imgui.end_table()
 
     # -- table setup --------------------------------------------------------
+
+    @staticmethod
+    def _outer_width(elem: TableElement, sync: TableColumnSync) -> float:
+        """Return the outer width: ``0`` fills the window; a fitted one wraps it.
+
+        In a window that wraps its content, the width ImGui last measured the
+        columns to need is used; before the first measurement it is estimated
+        from the text.
+        """
+        if elem.column_widths or not AutoFitWindow.is_painting():
+            return 0.0
+        return sync.fit_width or TableFitWidth(elem.columns, elem.rows).pixels()
 
     def _outer_height(self, elem: TableElement) -> float:
         """Return the outer height: the requested one, cut to the rows when short."""
@@ -83,7 +101,7 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
             header_height=self._header_height(elem, cell_pad),
             row_height=text_line + 2.0 * cell_pad,
             line_height=text_line,
-            slack=2.0 * cell_pad + 2.0,
+            slack=2.0,
         ).outer(requested, elem.rows)
 
     @staticmethod
@@ -130,19 +148,30 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
         return -reserve_lines * line_height
 
     def _setup_columns(self, elem: TableElement) -> None:
-        """Declare each column with its stretch weight.
+        """Declare each column: stretched by weight, or fitted to its content.
 
         Explicit ``column_widths`` win; otherwise the weights are proportioned to
         the widest cell text per column so an id column is not stretched as wide
-        as a title, sparing the user a manual resize.
+        as a title, sparing the user a manual resize. In a window that wraps its
+        content and with no explicit widths, a stretch column would hold the window
+        at the width it already has, so each column fits its widest cell instead.
         """
+        if not elem.column_widths and AutoFitWindow.is_painting():
+            for name in elem.columns:
+                imgui.table_setup_column(name, _FIXED, 0.0)
+        else:
+            self._setup_stretch_columns(elem)
+        imgui.table_setup_scroll_freeze(0, 1)  # keep the header row visible
+
+    @staticmethod
+    def _setup_stretch_columns(elem: TableElement) -> None:
+        """Declare each column with its stretch weight."""
         widths = elem.column_widths or ColumnWeights().for_content(
             elem.columns, elem.rows
         )
         for index, name in enumerate(elem.columns):
             weight = widths[index] if index < len(widths) else 1.0
             imgui.table_setup_column(name, _STRETCH, weight)
-        imgui.table_setup_scroll_freeze(0, 1)  # keep the header row visible
 
     # -- sort ---------------------------------------------------------------
 

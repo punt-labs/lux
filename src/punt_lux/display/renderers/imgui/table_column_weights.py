@@ -40,22 +40,28 @@ class ColumnWeights:
         to ``_SAMPLE_ROWS`` cells — clamped to ``[_MIN_WEIGHT, _MAX_WEIGHT]``. A
         ragged row shorter than the column contributes nothing.
         """
+        return tuple(
+            self._clamp(len(text)) for text in self.widest_texts(columns, rows)
+        )
+
+    def widest_texts(
+        self,
+        columns: tuple[str, ...],
+        rows: tuple[tuple[object, ...], ...],
+    ) -> tuple[str, ...]:
+        """Return each column's longest rendered text, header and row sample."""
         sample = rows[:_SAMPLE_ROWS]
         return tuple(
-            self._clamp(self._widest(index, header, sample))
-            for index, header in enumerate(columns)
+            self._widest(index, header, sample) for index, header in enumerate(columns)
         )
 
     @staticmethod
     def _widest(
         column: int, header: str, sample: tuple[tuple[object, ...], ...]
-    ) -> int:
-        """Return the longest rendered text length in ``column`` (header + sample)."""
-        longest = len(header)
-        for row in sample:
-            if column < len(row):
-                longest = max(longest, len(str(row[column])))
-        return longest
+    ) -> str:
+        """Return the longest rendered text in ``column`` (header + sample)."""
+        cells = (str(row[column]) for row in sample if column < len(row))
+        return max((header, *cells), key=len)
 
     @staticmethod
     def _clamp(width: int) -> float:

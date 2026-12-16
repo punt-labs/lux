@@ -1086,7 +1086,7 @@ class TestTableSizing:
         *,
         is_auto_resize: bool,
         frames: int,
-    ) -> list[tuple[tuple[float, float], float]]:
+    ) -> list[tuple[tuple[float, float], float, float]]:
         """Paint ``elem`` under some text; return per frame (window size, body gap).
 
         The body gap is how far the table's outer rect extends below its last row.
@@ -1094,33 +1094,35 @@ class TestTableSizing:
         state = WidgetState(TableStates())
         renderer = _renderer(elem, state)
         gaps: list[float] = []
+        scrolls: list[float] = []
         real_end_table = imgui.end_table
 
         def end_table_spy() -> None:
             table = imgui.internal.get_current_table()
             gaps.append(table.outer_rect.max.y - table.row_pos_y2)
+            scrolls.append(table.inner_window.scroll_max.y)
             real_end_table()
 
-        results: list[tuple[tuple[float, float], float]] = []
+        results: list[tuple[tuple[float, float], float, float]] = []
         flags = (
             int(imgui.WindowFlags_.always_auto_resize.value) if is_auto_resize else 0
         )
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(imgui, "end_table", end_table_spy)
-            for number in range(frames):
+            for _ in range(frames):
                 imgui.new_frame()
                 imgui.set_next_window_pos(imgui.ImVec2(0.0, 0.0))
-                if number == 0:
-                    # A frame's size hint applies on creation only.
-                    imgui.set_next_window_size(imgui.ImVec2(900.0, 600.0))
-                imgui.begin("sizing", None, flags)
+                imgui.set_next_window_size(
+                    imgui.ImVec2(900.0, 600.0), imgui.Cond_.first_use_ever.value
+                )
+                imgui.begin("sizing", True, flags)
                 imgui.text("metrics")
                 imgui.dummy(imgui.ImVec2(10.0, 220.0))
                 renderer._paint_widget()
                 size = imgui.get_window_size()
                 imgui.end()
                 imgui.render()
-                results.append(((size.x, size.y), gaps[-1]))
+                results.append(((size.x, size.y), gaps[-1], scrolls[-1]))
         return results
 
     @staticmethod
@@ -1136,13 +1138,25 @@ class TestTableSizing:
     ) -> None:
         # ``frame`` supplies the ImGui context; the test drives its own frames.
         results = self._paint_window(self._seven_rows(), is_auto_resize=False, frames=4)
-        assert results[-1][1] < 2.0 * imgui.get_style().cell_padding.y + 4.0
+        assert results[-1][1] < 3.0  # the table's own border, no empty strip
+
+    def test_an_auto_resize_window_leaves_no_empty_strip_under_the_rows(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        results = self._paint_window(self._seven_rows(), is_auto_resize=True, frames=6)
+        assert results[-1][1] < 3.0
+
+    def test_a_table_that_just_fits_shows_no_scrollbar(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        results = self._paint_window(self._seven_rows(), is_auto_resize=False, frames=4)
+        assert results[-1][2] == 0.0
 
     def test_an_auto_resize_window_holding_a_table_settles(
         self, frame: Callable[[Callable[[], None]], None]
     ) -> None:
         results = self._paint_window(self._seven_rows(), is_auto_resize=True, frames=10)
-        sizes = [size for size, _ in results[3:]]
+        sizes = [size for size, _, _ in results[3:]]
         assert len(set(sizes)) == 1
 
     def test_an_auto_resize_window_is_not_forced_past_its_content(
@@ -1151,6 +1165,33 @@ class TestTableSizing:
         results = self._paint_window(self._seven_rows(), is_auto_resize=True, frames=10)
         width, height = results[-1][0]
         assert (width < 500.0, height < 500.0) == (True, True)
+
+    @staticmethod
+    def _suites() -> TableElement:
+        return TableElement(
+            id="suites",
+            columns=("Suite", "Tests", "Failed", "Time (s)"),
+            rows=(
+                ("unit", "14876", "0", "720.4"),
+                ("integration", "203", "0", "198.4"),
+                ("e2e", "41", "2", "63.0"),
+            ),
+            style=TableStyle(column_align=("left", "right", "right", "right")),
+        )
+
+    def test_a_right_aligned_table_in_an_auto_resize_window_fits_its_columns(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        results = self._paint_window(self._suites(), is_auto_resize=True, frames=10)
+        width, _ = results[-1][0]
+        assert 200.0 < width < 330.0
+
+    def test_a_right_aligned_table_in_a_fixed_window_still_fills_it(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        results = self._paint_window(self._suites(), is_auto_resize=False, frames=4)
+        width, _ = results[-1][0]
+        assert width == 900.0
 
 
 class TestRealMouseInput:
