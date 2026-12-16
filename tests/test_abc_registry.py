@@ -83,6 +83,7 @@ def _full_specs() -> list[AbcKindSpec]:
         _leaf("progress"),
         _leaf("markdown"),
         _leaf("spinner"),
+        _leaf("log"),
         _leaf("separator"),
         _leaf("image"),
         _leaf("tree"),

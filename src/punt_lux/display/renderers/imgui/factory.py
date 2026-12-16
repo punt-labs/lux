@@ -13,6 +13,9 @@ from punt_lux.display.renderers.imgui.bar_series_plotter import BarSeriesPlotter
 from punt_lux.display.renderers.imgui.bindings import ImGuiRendererBindings
 from punt_lux.display.renderers.imgui.plot_audit import PlotAudit
 from punt_lux.display.renderers.imgui.popup_arbiter import PopupArbiter
+from punt_lux.display.renderers.imgui.streaming_bindings import (
+    ImGuiStreamingBindings,
+)
 from punt_lux.display.renderers.tooltip_painter import TooltipPainter
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
@@ -48,7 +51,6 @@ class ImGuiRendererFactory:
     _geometry: GeometryCapture
     # Built with the factory, at Display startup, so a binding whose bar signature
     # cannot be read fails there rather than on the first bar plot painted.
-    _bar_plotter: BarSeriesPlotter
     _plot_audit: PlotAudit
 
     def __new__(
@@ -65,10 +67,12 @@ class ImGuiRendererFactory:
         self._popups = PopupArbiter(popups)
         self._texture_cache = texture_cache
         self._emit = emit
-        self._dispatch = ImGuiRendererBindings.table(markdown_links)
+        self._dispatch = (
+            *ImGuiRendererBindings.table(markdown_links),
+            *ImGuiStreamingBindings.table(),
+        )
         self._geometry = GeometryCapture()
-        self._bar_plotter = BarSeriesPlotter()
-        self._plot_audit = PlotAudit(self._bar_plotter)
+        self._plot_audit = PlotAudit(BarSeriesPlotter())
         return self
 
     @property
@@ -113,9 +117,9 @@ class ImGuiRendererFactory:
         return self._emit
 
     @property
-    def bar_plotter(self) -> BarSeriesPlotter:
-        """Return the plotter every bar series in a plot is drawn through."""
-        return self._bar_plotter
+    def plots(self) -> PlotAudit:
+        """Return what audits plots as scenes arrive and owns their bar plotter."""
+        return self._plot_audit
 
     def receive(
         self,

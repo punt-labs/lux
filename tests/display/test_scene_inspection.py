@@ -35,7 +35,7 @@ from punt_lux.wire.model.elements.tree import TreeElement
 
 if TYPE_CHECKING:
     from punt_lux.wire.model import QueryResponse
-    from punt_lux.wire.model.elements import Element
+    from punt_lux.wire.model.elements.element_union import Element
     from punt_lux.wire.model.inspectable import Inspectable
 
 

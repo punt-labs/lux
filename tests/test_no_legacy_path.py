@@ -9,6 +9,7 @@ import pytest
 
 import punt_lux.wire.model as protocol
 import punt_lux.wire.model.elements as elements
+import punt_lux.wire.model.elements.element_union as element_union
 from tools.source_tree import SourceTree
 
 # Guard the obsolete module paths, not the replica that owns placement.
@@ -72,7 +73,7 @@ def test_element_union_has_no_legacy_member() -> None:
 
     offenders = [
         cls.__name__
-        for cls in get_args(elements.Element)
+        for cls in get_args(element_union.Element)
         if "Legacy" in getattr(cls, "__name__", "")
     ]
     assert offenders == [], f"legacy members in the Element union: {offenders}"

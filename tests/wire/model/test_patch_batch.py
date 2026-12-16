@@ -144,3 +144,17 @@ def test_same_id_removed_twice_dedupes_without_a_false_conflict() -> None:
 
     assert batch.removals == (ElementId("x"),)
     assert batch.field_patches == ()
+
+
+def test_two_appends_to_one_element_in_a_batch_both_land_in_order() -> None:
+    """Appends accumulate; a plain same-id set still lets the later value win."""
+    batch = PatchBatch.from_wire(
+        [
+            {"id": "x", "set": {"append_lines": ["a"], "follow": True}},
+            {"id": "x", "set": {"append_lines": ["b", "c"], "follow": False}},
+        ]
+    )
+    assert dict(batch.field_patches[0].fields) == {
+        "append_lines": ["a", "b", "c"],
+        "follow": False,
+    }

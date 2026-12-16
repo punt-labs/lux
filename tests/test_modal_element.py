@@ -46,7 +46,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
     from punt_lux.wire.model import QueryResponse
-    from punt_lux.wire.model.elements import Element
+    from punt_lux.wire.model.elements.element_union import Element
 
 
 def _mock_client() -> MagicMock:

@@ -12,10 +12,13 @@ from dataclasses import dataclass
 from itertools import starmap
 from typing import Self, cast
 
+from punt_lux.wire.model.field_merge import FieldMerge
 from punt_lux.wire.model.ids import ElementId
 from punt_lux.wire.model.write_errors import MalformedPatchError
 
 __all__ = ["FieldPatch", "PatchBatch"]
+
+_MERGE = FieldMerge()
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,8 +54,9 @@ class PatchBatch:
             if cls._is_removal(entry, element_id):
                 removals[element_id] = None
             else:
-                merged.setdefault(element_id, {}).update(
-                    cls._require_set(entry, element_id)
+                _MERGE.merge(
+                    merged.setdefault(element_id, {}),
+                    cls._require_set(entry, element_id),
                 )
         # A set-then-remove of one id would collapse to a bare remove with the
         # entry order lost — the cross-entry form of the within-a-patch exclusivity.

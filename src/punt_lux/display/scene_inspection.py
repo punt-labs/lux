@@ -16,7 +16,7 @@ from punt_lux.wire.model.elements import element_to_dict
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from punt_lux.wire.model.elements import Element
+    from punt_lux.wire.model.elements.element_union import Element
 
 __all__ = ["ElementInspection", "SceneInspection"]
 

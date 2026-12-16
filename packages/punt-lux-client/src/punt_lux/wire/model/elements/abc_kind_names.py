@@ -57,6 +57,7 @@ class AbcKindNames:
             "plot",
             "draw",
             "table",
+            "log",
         }
     )
 

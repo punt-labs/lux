@@ -36,7 +36,7 @@ def test_model_module_imports_in_fresh_process(module: str) -> None:
 def test_facade_distinguishes_the_two_element_contracts() -> None:
     from punt_lux.wire.model import Element, ElementProtocol
     from punt_lux.wire.model.element import Element as StructuralElement
-    from punt_lux.wire.model.elements import Element as WireElement
+    from punt_lux.wire.model.elements.element_union import Element as WireElement
 
     assert Element is WireElement
     assert ElementProtocol is StructuralElement

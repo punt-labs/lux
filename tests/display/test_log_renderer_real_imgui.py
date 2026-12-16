@@ -1,0 +1,183 @@
+"""The log element under real ImGui: clipping, colour, filter-as-you-type, follow.
+
+Nothing stubs ImGui. A production ``RenderLoop`` receives the log the way the
+Hub's pushes deliver it; frames step between ``new_frame`` and ``render``.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from typing import final
+
+import pytest
+from imgui_bundle import imgui
+
+from punt_lux.display import RenderLoop
+from punt_lux.display.renderers.imgui.log_palette import LogPalette
+from punt_lux.wire.model import SceneMessage
+from punt_lux.wire.model.elements.log import LogElement
+from punt_lux.wire.model.identity import HubId
+
+_HUB = HubId("hub.example.com", 4242)
+_FRAME = "logs"
+_SCENE = "scene-logs"
+
+
+@final
+class _Screen:
+    """A headless display holding one log scene."""
+
+    _loop: RenderLoop
+
+    def __new__(cls) -> _Screen:
+        self = super().__new__(cls)
+        imgui.create_context()
+        io = imgui.get_io()
+        io.set_ini_filename(None)
+        io.display_size = imgui.ImVec2(900.0, 700.0)
+        io.config_flags |= imgui.ConfigFlags_.docking_enable.value
+        io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
+        self._loop = RenderLoop("/tmp/test-lux-log-real.sock")
+        return self
+
+    def push(self, log: LogElement) -> None:
+        msg = SceneMessage(
+            id=_SCENE,
+            elements=[log],
+            frame_id=_FRAME,
+            frame_owner_facts=(("Client", "lux"),),
+        )
+        self._loop._wrap_abc_elements(msg)
+        self._loop._scenes.handle_framed_scene(msg, owner_fd=1, hub=_HUB)
+
+    def frames(self, count: int = 1) -> None:
+        for _ in range(count):
+            imgui.get_io().delta_time = 1 / 60
+            imgui.new_frame()
+            self._loop._render_scene()
+            imgui.render()
+
+    def vertices(self) -> int:
+        return int(imgui.get_io().metrics_render_vertices)
+
+    def log_window(self) -> imgui.internal.Window:
+        windows = imgui.get_current_context().windows
+        return next(w for w in windows if "##log_log" in w.name and w.was_active)
+
+    def wheel_up_over(self, window: imgui.internal.Window) -> None:
+        """Spin the mouse wheel upward over ``window``, as a user scrolling up does."""
+        io = imgui.get_io()
+        io.add_mouse_pos_event(
+            window.pos.x + window.size.x / 2, window.pos.y + window.size.y / 2
+        )
+        self.frames(2)
+        for _ in range(3):
+            io.add_mouse_wheel_event(0.0, 100.0)
+            self.frames(2)
+
+    def type_filter(self, text: str) -> None:
+        """Store ``text`` as the filter, exactly as typing into the box does."""
+        state = self._loop._scenes.widget_state_for(_SCENE, _HUB)
+        assert state is not None
+        state.set("log:log_filter", text)
+        self.frames(2)
+
+    def destroy(self) -> None:
+        imgui.destroy_context()
+
+
+@pytest.fixture
+def screen() -> Iterator[_Screen]:
+    shown = _Screen()
+    yield shown
+    shown.destroy()
+
+
+def _log(count: int, **extra: object) -> LogElement:
+    lines = [
+        {"level": "error" if i % 100 == 0 else "info", "text": f"event {i}"}
+        for i in range(count)
+    ]
+    return LogElement.from_dict({"kind": "log", "id": "log", "lines": lines, **extra})
+
+
+def test_ten_thousand_lines_paint_like_ten(screen: _Screen) -> None:
+    screen.push(_log(10))
+    screen.frames(4)
+    small = screen.vertices()
+    screen.push(_log(10_000))
+    screen.frames(4)
+    big = screen.vertices()
+    # Clipped: 10,000 lines cost no more than a screenful of vertices.
+    assert big < small * 4
+
+
+def _vertices_in(color: imgui.ImVec4) -> int:
+    """Count the vertices of the last frame drawn in exactly ``color``."""
+    packed = imgui.get_color_u32(color)
+    lists = imgui.get_draw_data().cmd_lists
+    return sum(
+        1
+        for index in range(len(lists))
+        for vertex in lists[index].vtx_buffer
+        if vertex.col == packed
+    )
+
+
+def test_error_lines_are_drawn_in_the_error_colour(screen: _Screen) -> None:
+    screen.push(_log(5))  # line 0 is an error, lines 1-4 are info
+    screen.frames(4)
+    assert _vertices_in(LogPalette.color("error")) > 0
+
+
+def test_a_log_with_no_errors_draws_nothing_in_the_error_colour(
+    screen: _Screen,
+) -> None:
+    screen.push(
+        LogElement.from_dict(
+            {"kind": "log", "id": "log", "lines": ["a", "b", "c"]},
+        )
+    )
+    screen.frames(4)
+    assert _vertices_in(LogPalette.color("error")) == 0
+
+
+def test_error_and_warning_colours_differ() -> None:
+    assert LogPalette.color("warning") != LogPalette.color("error")
+
+
+def test_following_keeps_the_newest_line_in_view(screen: _Screen) -> None:
+    log = _log(500)
+    screen.push(log)
+    screen.frames(5)
+    window = screen.log_window()
+    assert window.scroll_max.y > 0
+    assert window.scroll.y == pytest.approx(window.scroll_max.y, abs=1.0)
+    log.apply_patch({"append_lines": [{"level": "info", "text": "newest"}] * 40})
+    screen.push(log)
+    screen.frames(5)
+    window = screen.log_window()
+    assert window.scroll.y == pytest.approx(window.scroll_max.y, abs=1.0)
+
+
+def test_scrolling_up_pauses_following(screen: _Screen) -> None:
+    log = _log(500)
+    screen.push(log)
+    screen.frames(5)
+    window = screen.log_window()
+    screen.wheel_up_over(window)
+    assert screen.log_window().scroll.y < window.scroll_max.y - 50.0
+    log.apply_patch({"append_lines": [{"level": "info", "text": "newest"}] * 40})
+    screen.push(log)
+    screen.frames(5)
+    window = screen.log_window()
+    assert window.scroll.y < window.scroll_max.y - 50.0
+
+
+def test_filter_narrows_the_painted_lines_as_you_type(screen: _Screen) -> None:
+    screen.push(_log(2000))
+    screen.frames(4)
+    before = screen.vertices()
+    screen.type_filter("event 1999")
+    after = screen.vertices()
+    assert after < before

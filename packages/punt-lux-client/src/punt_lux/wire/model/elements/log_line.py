@@ -1,0 +1,61 @@
+"""LogLine — one levelled line of a ``log`` element."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, ClassVar, Literal, Self, cast, get_args
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+__all__ = ["LogLevel", "LogLine"]
+
+type LogLevel = Literal["debug", "info", "warning", "error"]
+
+
+@dataclass(frozen=True, slots=True)
+class LogLine:
+    """A line of log text and its severity.
+
+    ``level`` orders ``debug < info < warning < error``; the Display colours a
+    line by it and its minimum-level filter compares ``rank``.
+    """
+
+    LEVELS: ClassVar[tuple[LogLevel, ...]] = get_args(LogLevel.__value__)
+
+    text: str
+    level: LogLevel = "info"
+
+    @property
+    def rank(self) -> int:
+        """Return the severity as an ordinal, ``debug`` lowest."""
+        return self.LEVELS.index(self.level)
+
+    @classmethod
+    def from_wire(cls, raw: object, where: str) -> Self:
+        """Decode a wire line: a bare string is an ``info`` line.
+
+        Raises:
+            ValueError: ``raw`` is neither a string nor a mapping with a string
+                ``text`` and a known ``level``; the message names ``where``.
+        """
+        if isinstance(raw, str):
+            return cls(text=raw)
+        if not isinstance(raw, dict):
+            msg = f"{where} must be a string or an object, got {raw!r}"
+            raise ValueError(msg)
+        entry = cast("Mapping[str, object]", raw)
+        text = entry.get("text")
+        if not isinstance(text, str):
+            msg = f"{where} needs a string 'text', got {text!r}"
+            raise ValueError(msg)
+        level = entry.get("level", "info")
+        for known in cls.LEVELS:
+            if level == known:
+                return cls(text=text, level=known)
+        msg = f"{where} 'level' must be one of {list(cls.LEVELS)}, got {level!r}"
+        raise ValueError(msg)
+
+    def to_dict(self) -> dict[str, str]:
+        """Return the JSON-compatible wire form."""
+        return {"level": self.level, "text": self.text}
