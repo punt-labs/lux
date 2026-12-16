@@ -27,9 +27,10 @@ def test_confirm_returns_the_held_value_against_a_stale_hub_value() -> None:
     assert pending.confirm("a", authoritative=False) is True
 
 
-def test_confirm_releases_the_hold_when_the_hub_agrees() -> None:
+def test_confirm_releases_the_hold_when_the_hub_agrees_once_it_is_sent() -> None:
     pending = _pending()
     pending.hold("a", is_open=True)
+    pending.toggle_left("a")
     assert pending.confirm("a", authoritative=True) is True
     assert pending.confirm("a", authoritative=False) is False
 
@@ -38,8 +39,24 @@ def test_confirm_leaves_other_branches_held() -> None:
     pending = _pending()
     pending.hold("a", is_open=True)
     pending.hold("b", is_open=True)
+    pending.toggle_left("a")
     pending.confirm("a", authoritative=True)
     assert pending.confirm("b", authoritative=False) is True
+
+
+def test_confirm_keeps_an_agreeing_hold_while_its_toggles_are_buffered() -> None:
+    pending = _pending()
+    pending.hold("a", is_open=True)
+    pending.hold(
+        "a", is_open=False
+    )  # two toggles buffered; the Hub already shows closed
+    pending.confirm("a", authoritative=False)
+    pending.hold("a", is_open=True)  # a third, still behind the first two
+    pending.toggle_left("a")  # the first leaves
+
+    pending._state.reset_session_slots()
+
+    assert pending.confirm("a", authoritative=False) is True  # the third is unsent
 
 
 class _Clock:

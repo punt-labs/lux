@@ -150,7 +150,8 @@ class NodeOpenCompensation:
     def revert(self, ws: WidgetState, event: RemoteEventHandlerInvocation, /) -> None:
         """Release the toggled branch's pending state; other branches keep theirs."""
         node_id = self.subject(event)
-        NodeOpenPending(ws, event.element_id).release(node_id)
+        if not NodeOpenPending(ws, event.element_id).release(node_id):
+            return
         logger.warning(
             "cleared a tree's pending toggle of '%s' in '%s' — never reached the Hub",
             node_id,

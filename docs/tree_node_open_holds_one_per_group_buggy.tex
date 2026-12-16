@@ -621,5 +621,15 @@ is \texttt{NodeOpenPending.confirm}.  \texttt{Evict} is
 \texttt{Evictions.of} groups lost \texttt{node\_toggled} interactions per node
 id, so every lost toggle is compensated and no in-flight toggle of another
 branch can speak for it.
+\texttt{unsent} is \texttt{\_Hold.unsent}: \texttt{hold} counts one more,
+\texttt{NodeOpenCompensation.left} and \texttt{revert} count one out, and
+\texttt{Confirm} releases only a hold whose count is zero.  \texttt{Expire} is
+the stale test in \texttt{NodeOpenPending}, whose bound
+\texttt{ConnectionTiming.hold\_backstop} exceeds the buffer's
+\texttt{interaction\_max\_age}.  \texttt{DrainRaw} is the stale-element drain: it
+goes through \texttt{PendingInteractions.drain\_elements}, which returns
+\texttt{Evictions}, so the compensation sees every removed toggle.  Two Hubs are
+two keys because \texttt{NodeToggled} carries the Hub token of the frame that
+painted it.
 
 \end{document}

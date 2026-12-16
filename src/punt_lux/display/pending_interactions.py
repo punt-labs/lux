@@ -130,6 +130,21 @@ class PendingInteractions:
         """
         return self._discard(lambda event: event.element_id in element_ids)
 
+    def drain_elements(
+        self, queued: Iterable[RemoteEventHandlerInvocation], element_ids: set[str]
+    ) -> tuple[list[RemoteEventHandlerInvocation], Evictions]:
+        """Remove a gone element's interactions from the frame queue and the buffer.
+
+        Returns the queued interactions that survive and the ``Evictions`` of every
+        one removed from either place, split against what is still outstanding, so
+        a queued toggle is compensated like a held one. The held ones are older
+        than the queued, so they come first.
+        """
+        kept = [ev for ev in queued if ev.element_id not in element_ids]
+        gone = [ev for ev in queued if ev.element_id in element_ids]
+        held = self.discard_elements(element_ids)
+        return kept, Evictions.of((*held.lost, *gone), (*self.pending_events(), *kept))
+
     def _discard(
         self, matches: Callable[[RemoteEventHandlerInvocation], bool]
     ) -> Evictions:

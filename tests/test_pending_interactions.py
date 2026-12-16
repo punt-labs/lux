@@ -145,3 +145,20 @@ class TestBulkEviction:
         assert _ids(removed.lost) == ["gone"]
         assert _ids(removed.compensable) == ["gone"]  # the element took all of them
         assert _ids(buf.pending_events()) == ["keep1", "keep2"]  # order preserved
+
+
+class TestDrainElements:
+    """A removed element's queued and held interactions leave together."""
+
+    def test_queued_and_held_interactions_of_the_element_both_come_back_lost(
+        self,
+    ) -> None:
+        buf = PendingInteractions(max_age=3.0, max_count=128)
+        buf.admit([_event("keep"), _event("gone")], now=100.0)
+        queue = [_event("gone"), _event("keep2")]
+
+        survivors, evicted = buf.drain_elements(queue, {"gone"})
+
+        assert _ids(survivors) == ["keep2"]
+        assert _ids(evicted.lost) == ["gone", "gone"]
+        assert _ids(buf.pending_events()) == ["keep"]

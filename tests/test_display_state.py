@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock
 
 from punt_lux.display import RenderLoop
+from punt_lux.display.replica.node_open_pending import NodeOpenPending
 from punt_lux.display.replica.popup_ledger import PopupSlot, PopupState
 from punt_lux.wire.model import (
     ButtonElement,
@@ -819,6 +820,29 @@ class TestPendingSurvivesRemoval:
 
         held = [ev.element_id for ev in server._pending.pending_events()]
         assert held == ["keep"]  # only the removed element's held click dropped
+
+    def test_stale_element_s_queued_toggle_gives_its_hold_up(self) -> None:
+        """A toggle still in the frame queue is compensated like a held one."""
+        server = _make_server()
+        sock = _hub_sock(server)
+        server._handle_message(sock, _make_scene(scene_id="s1"))
+        ws = server._scenes.widget_state_for("s1")
+        assert ws is not None
+        pending = NodeOpenPending(ws, "t")
+        pending.hold("a", is_open=True)
+        server._event_queue.append(
+            RemoteEventHandlerInvocation(
+                element_id="t",
+                action="toggled",
+                event_kind="node_toggled",
+                scene_id="s1",
+                value={"node_id": "a", "open": True},
+            )
+        )
+
+        server._drain_stale_events(["t"])
+
+        assert pending.confirm("a", authoritative=False) is False
 
 
 # -----------------------------------------------------------------------

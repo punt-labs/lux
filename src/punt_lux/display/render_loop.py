@@ -227,11 +227,9 @@ class RenderLoop:
 
     def _drain_stale_events(self, stale_ids: list[str]) -> None:
         """Drop queued and held interactions for removed elements -- both queues."""
-        stale = set(stale_ids)
-        evicted = self._pending.discard_elements(stale)
-        self._event_queue = [
-            ev for ev in self._event_queue if ev.element_id not in stale
-        ]
+        self._event_queue, evicted = self._pending.drain_elements(
+            self._event_queue, set(stale_ids)
+        )
         self._scenes.compensate(evicted)
 
     # -- public entry point ------------------------------------------------

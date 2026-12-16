@@ -764,6 +764,36 @@ class TestBranchHolds:
         assert pending.confirm("a", authoritative=False) is False  # not stranded
 
 
+class TestRevertLogging:
+    def test_an_eviction_after_the_backstop_does_not_log_a_clearing_twice(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        ws = WidgetState()
+        pending = NodeOpenPending(ws, "tree")
+        pending.hold("a", is_open=True)
+        pending.release("a")  # the backstop already ended it
+        buf = PendingInteractions(max_age=3.0, max_count=128)
+        buf.admit([_node_toggled("a")], now=100.0)
+
+        with caplog.at_level("WARNING"):
+            _compensator(widget_state=ws).compensate(buf.expire(now=104.0))
+
+        assert "cleared a tree's pending toggle" not in caplog.text
+
+    def test_an_eviction_of_a_held_toggle_logs_one_clearing(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        ws = WidgetState()
+        NodeOpenPending(ws, "tree").hold("a", is_open=True)
+        buf = PendingInteractions(max_age=3.0, max_count=128)
+        buf.admit([_node_toggled("a")], now=100.0)
+
+        with caplog.at_level("WARNING"):
+            _compensator(widget_state=ws).compensate(buf.expire(now=104.0))
+
+        assert caplog.text.count("cleared a tree's pending toggle") == 1
+
+
 class TestDeliveryNeverRaisesOnToggles:
     def test_a_toggle_with_a_malformed_value_is_still_reported_sent(self) -> None:
         owner_sock = object()

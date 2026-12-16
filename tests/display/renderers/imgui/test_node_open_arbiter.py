@@ -8,6 +8,7 @@ import pytest
 
 from punt_lux.display.evicted_compensation import CompensationTable
 from punt_lux.display.renderers.imgui.node_open_arbiter import NodeOpenArbiter
+from punt_lux.display.replica.node_open_pending import NodeOpenPending
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.elements.tree_node import TreeNode
 from punt_lux.wire.model.elements.tree_nodes import TreeNodes
@@ -70,9 +71,11 @@ def test_a_pending_toggle_does_not_leak_into_another_element() -> None:
     assert _arbiter(state, "two").effective_open("a", authoritative=False) is False
 
 
-def test_a_toggle_is_released_once_the_hub_shows_it() -> None:
-    arbiter = _arbiter()
+def test_a_toggle_is_released_once_the_hub_shows_it_and_it_is_sent() -> None:
+    state = WidgetState()
+    arbiter = _arbiter(state)
     arbiter.note_pending("a", is_open=True)
+    NodeOpenPending(state, "t").toggle_left("a")
     assert arbiter.effective_open("a", authoritative=True) is True
     # The Hub later closes the branch on its own: nothing holds it open now.
     assert arbiter.effective_open("a", authoritative=False) is False

@@ -97,9 +97,11 @@ class NodeOpenPending:
     def confirm(self, node_id: str, *, authoritative: bool) -> bool:
         """Return the open state to render; release the hold once it is answered."""
         hold = self._live(node_id)
-        if hold is None or hold.is_open == authoritative:
-            self.release(node_id)
+        if hold is None:
+            self.release(node_id)  # answered or stale: the slot is spent
             return authoritative
+        if hold.is_open == authoritative and hold.is_sent():
+            self.release(node_id)
         return hold.is_open
 
     def hold(self, node_id: str, *, is_open: bool) -> None:
@@ -123,11 +125,13 @@ class NodeOpenPending:
         if held is not None and not held.is_sent():
             self._write({**self._held(), node_id: held.left(self._state.generation)})
 
-    def release(self, node_id: str) -> None:
-        """Forget ``node_id``'s toggle; a branch with none pending is untouched."""
+    def release(self, node_id: str) -> bool:
+        """Forget ``node_id``'s toggle; return whether there was one to forget."""
         held = self._held()
-        if node_id in held:
-            self._write({k: v for k, v in held.items() if k != node_id})
+        if node_id not in held:
+            return False
+        self._write({k: v for k, v in held.items() if k != node_id})
+        return True
 
     def keep_branches_of(self, nodes: TreeNodes) -> None:
         """Forget the toggle of every branch ``nodes`` no longer has.
