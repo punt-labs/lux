@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING, Self, final
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from punt_lux.wire.model.element_abc import Element
+
 __all__ = ["SetterPriority"]
 
 
@@ -37,16 +39,14 @@ class SetterPriority:
         """The keys that run first, in the order they run."""
         return self._keys
 
-    def require_setters(self, kind: type) -> None:
-        """Refuse a kind that names a key it has no ``_set_<key>`` for.
+    def require_setters(self, kind: type[Element]) -> None:
+        """Refuse a kind that names a key it does not let a patch change.
 
         ``arrange`` skips a priority key the patch lacks, so a misspelt one would be
         ignored for ever and the ordering it was written to guarantee would silently
         be lost.
         """
-        unset = [
-            k for k in self._keys if not callable(getattr(kind, f"_set_{k}", None))
-        ]
+        unset = [k for k in self._keys if not kind.is_patchable(k)]
         if unset:
             msg = f"{kind.__name__}._SETTER_PRIORITY names {unset} with no _set_<key>"
             raise TypeError(msg)

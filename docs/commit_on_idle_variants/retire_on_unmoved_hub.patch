@@ -1,0 +1,10 @@
+--- a/commit_on_idle_reconciliation.tex
++++ b/commit_on_idle_reconciliation.tex
+@@ -726,7 +726,6 @@
+   \Delta Field \\
+   n? : \nat_1
+ \where
+-  hub \neq exp \\
+   n? \leq \# q \\
+   q~n? = hub \\
+   (\forall j : 1 \upto n? - 1 \spot q~j \neq hub) \\

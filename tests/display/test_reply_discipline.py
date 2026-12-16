@@ -10,6 +10,7 @@ and for one that does not (the connection is severed, not skipped).
 
 from __future__ import annotations
 
+import dataclasses
 import errno
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Self, cast, final
@@ -31,6 +32,7 @@ from punt_lux.wire.model import (
     SceneMessage,
     TextElement,
 )
+from punt_lux.wire.model.identity import HubId
 from punt_lux.wire.model.messages.wire_vocabulary import DISPLAY_VOCABULARY
 
 if TYPE_CHECKING:
@@ -293,7 +295,10 @@ class TestADeferredEventIsNotAReply:
             SimpleNamespace(select=_never_writable),
         )
         event = RemoteEventHandlerInvocation(
-            element_id="b", action="click", scene_id="owned"
+            element_id="b",
+            action="click",
+            scene_id="owned",
+            hub_token=HubId.stub().wire_token,
         )
 
         removed, dropped = loop._interaction_delivery.deliver([event])
@@ -309,7 +314,9 @@ class TestADeferredEventIsNotAReply:
         delivered = [
             r for r in peer.replies() if isinstance(r, RemoteEventHandlerInvocation)
         ]
-        assert delivered == [event]  # exactly once
+        # ``hub_token`` is a Display-local routing hint and never crosses the wire
+        on_wire = dataclasses.replace(event, hub_token=None)
+        assert delivered == [on_wire]  # exactly once
 
         removed, _ = loop._interaction_delivery.deliver([])
-        assert [r for r in peer.replies() if r == event] == [event]
+        assert [r for r in peer.replies() if r == on_wire] == [on_wire]

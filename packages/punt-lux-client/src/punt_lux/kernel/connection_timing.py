@@ -53,6 +53,16 @@ class ConnectionTiming:
         """How long the display holds a click so a reconnect can still deliver it."""
         return self.reconnect_worst_case + self.hold_margin
 
+    @property
+    def hold_backstop(self) -> float:
+        """How long the display waits on the buffer before it stops holding a toggle.
+
+        Strictly longer than ``interaction_max_age``: a toggle the buffer still
+        holds is neither sent nor evicted yet, and the buffer notices its own bound
+        only on the next flush, so the backstop leaves one keepalive interval.
+        """
+        return self.interaction_max_age + self.keepalive_interval
+
 
 # The one shared instance both tiers read: luxd's keepalive for its cadence, the
 # display's buffer for its hold bound.

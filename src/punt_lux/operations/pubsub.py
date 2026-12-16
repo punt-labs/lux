@@ -2,20 +2,27 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.hub.inbox_closed_error import InboxClosedError
 from punt_lux.operations.reserved_topics import RESERVED_TOPICS
 from punt_lux.wire.model.ids import Topic
 from punt_lux.wire.operations import OpError
 from punt_lux.wire.operations.pubsub import BusEvent, Received
 from punt_lux.wire.operations.pubsub_acks import Published, Subscribed, Unsubscribed
+from punt_lux.wire.operations.recv_wait import RecvWait
 
 if TYPE_CHECKING:
     from punt_lux.hub.client_lifecycle import ClientLifecycle
     from punt_lux.hub.hub import Hub
     from punt_lux.operations.ports import HubPorts
+    from punt_lux.wire.model.messages.observer import ObserverMessage
     from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.operations.pubsub import PublishRequest
+
+logger = logging.getLogger(__name__)
 
 __all__ = ["PubSubOperations"]
 
@@ -73,14 +80,55 @@ class PubSubOperations:
         sent = self._hub.publish(scope.connection_id, Topic(topic), request.payload)
         return Published(delivered=sent)
 
-    def receive(self, *, scope: Scope) -> Received:
-        """Take the next business event for the caller's session, or none."""
-        self._contact(scope)
-        message = self._ports.next_event(scope.connection_id, 0.0)
+    async def receive(self, *, scope: Scope, wait: RecvWait) -> Received | OpError:
+        """Take the next business event for the caller's session, or none.
+
+        Binds the session's inbox, renews the caller's lease, then parks up to
+        ``wait`` on that inbox without holding a thread or a lock. The inbox is
+        bound before the renewal, so a same-identity reconnect during it cannot
+        move the wait onto the new session's inbox: the old wait ends as the
+        session-ended error. Nothing awaits between taking an event
+        and returning it, so a cancelled call never holds one it cannot return; a
+        wait cancelled before that gives back what it was handed. A zero wait takes
+        what is queued now. The lease is renewed when the wait starts, so a lease
+        shorter than the wait can lapse under it.
+
+        A session with no inbox -- it ended, its lease lapsed between calls, or it
+        never subscribed -- gets no new inbox from this call: its inbox is not
+        recreated; its lease is renewed, which revives a lapsed registration. The
+        call returns ``not_found`` naming both recoveries (subscribe, call
+        ``menu_set``), and so does a wait whose inbox closes under it.
+        """
+        try:
+            # Bind the inbox before the first await: a same-identity reconnect
+            # during the lease renewal must not move this wait onto its inbox.
+            inbox = self._ports.bind_inbox(scope.connection_id)
+        except InboxClosedError:
+            await asyncio.to_thread(self._lifecycle.contact, scope)
+            return self._session_ended("the session has no inbox")
+        try:
+            await asyncio.to_thread(self._lifecycle.contact, scope)
+            message = await inbox.take(wait.seconds)
+        except InboxClosedError:
+            return self._session_ended("the session's inbox closed after recv bound it")
+        return Received(event=self._event(message))
+
+    @staticmethod
+    def _session_ended(cause: str) -> OpError:
+        logger.info("recv ends as not_found: %s", cause)
+        return OpError(
+            code="not_found",
+            reason=(
+                "the session ended, or never subscribed or called menu_set; "
+                "subscribe again and call menu_set again"
+            ),
+        )
+
+    @staticmethod
+    def _event(message: ObserverMessage | None) -> BusEvent | None:
         if message is None:
-            return Received(event=None)
-        event = BusEvent(topic=message.topic, payload=dict(message.payload))
-        return Received(event=event)
+            return None
+        return BusEvent(topic=message.topic, payload=dict(message.payload))
 
     def _contact(self, scope: Scope) -> None:
         """Renew the caller's lease and ensure its writer: authenticated contact."""

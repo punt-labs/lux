@@ -291,6 +291,36 @@ def test_inspect_scene_cannot_read_another_connections_scene() -> None:
     assert result.code == "not_found"
 
 
+def test_a_closed_form_is_not_found_while_another_session_keeps_the_same_name() -> None:
+    """``scene_ls`` lists a ``local_id`` another session still owns; inspect does not.
+
+    Two sessions show a form named ``settings-form``. A's closes. Listing the whole
+    store still reports a ``settings-form`` (B's), so a recovery that matched on
+    ``local_id`` would call A's form alive. A caller-scoped inspect answers
+    ``not_found`` for A and finds B's own.
+    """
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+    store = factory.display
+    _seed_scene(store, factory.lifecycle, scene="settings-form", connection="b")
+    ops = QueryOperations(
+        store,
+        _ForbiddenPort(),
+        ClientListing(store, factory.clients, Hub(), _zero_inbox_depth),
+    )
+
+    listed = [
+        QueryOperations.local_id_of(scene.scene_id)
+        for scene in ops.list_scenes().scenes
+    ]
+    closed = ops.inspect_scene("settings-form", Scope.in_process(ConnectionId("a")))
+    alive = ops.inspect_scene("settings-form", Scope.in_process(ConnectionId("b")))
+
+    assert listed == ["settings-form"]
+    assert isinstance(closed, OpError)
+    assert closed.code == "not_found"
+    assert isinstance(alive, SceneInspection)
+
+
 def test_inspect_scene_with_a_blank_scene_id_is_rejected_before_composition() -> None:
     factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
     store = factory.display

@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any, Self, cast
 from punt_lux.wire.model.elements.container_dispatch import dispatch
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
 from punt_lux.wire.model.elements.window_chrome import WindowFlags, WindowPlacement
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.element_abc import Element
@@ -75,7 +76,7 @@ class JsonWindowDecoder:
             return []
         if not isinstance(raw, list):
             msg = f"window children must be a list, got {type(raw).__name__}"
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         return cast("list[object]", raw)
 
 

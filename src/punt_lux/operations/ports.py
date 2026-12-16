@@ -8,22 +8,24 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from punt_lux.kernel.client_host import ClientHost
 from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.operations.session_inbox import SessionInbox
 from punt_lux.wire.model.element_factory import JsonElementFactory
-from punt_lux.wire.model.messages.observer import ObserverMessage
 
 if TYPE_CHECKING:
     from punt_lux.operations.display_port import DisplayPort
     from punt_lux.operations.hub_collaborators import InboxDepth
     from punt_lux.wire.model.ids import SceneId
 
-__all__ = ["DirtyMarker", "ElementFactoryFor", "EnsureWriter", "HubPorts", "NextEvent"]
+__all__ = ["BindInbox", "DirtyMarker", "ElementFactoryFor", "EnsureWriter", "HubPorts"]
 
 # A connection-scoped element decoder — one factory per calling session.
 type ElementFactoryFor = Callable[[ConnectionId], JsonElementFactory]
 # Bind the session's inbox writer; idempotent.
 type EnsureWriter = Callable[[ConnectionId, ClientHost], None]
-# Take the next queued business event, or ``None`` when the inbox is empty.
-type NextEvent = Callable[[ConnectionId, float], ObserverMessage | None]
+# Bind the session's inbox now, synchronously; raises ``InboxClosedError`` when the
+# session has none. The caller waits on the returned inbox, so no await between
+# binding and waiting can move the wait onto another session's inbox.
+type BindInbox = Callable[[ConnectionId], SessionInbox]
 
 
 @runtime_checkable
@@ -43,6 +45,6 @@ class HubPorts:
 
     element_factory: ElementFactoryFor
     ensure_writer: EnsureWriter
-    next_event: NextEvent
+    bind_inbox: BindInbox
     inbox_depth: InboxDepth
     display_port: DisplayPort

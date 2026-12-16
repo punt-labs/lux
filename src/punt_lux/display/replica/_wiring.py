@@ -11,8 +11,9 @@ from punt_lux.display.replica.frame import Frame
 from punt_lux.display.replica.frame_book import FrameBook
 from punt_lux.display.replica.scene_departure import SceneDeparture
 from punt_lux.display.replica.stale_ids import OnSceneReplacedFn, StaleIds
-from punt_lux.display.replica.widget_state import WidgetState, WireScalar
+from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.display.replica.widget_state_store import WidgetStateStore
+from punt_lux.display.replica.wire_scalar_shape import WireScalar
 
 __all__ = [
     "Frame",

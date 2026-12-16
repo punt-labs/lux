@@ -26,7 +26,7 @@ from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_store_factory import HubStoreFactory
-from punt_lux.hub.inbox import ensure_writer, inbox_depth_for, next_event
+from punt_lux.hub.inbox import bind_inbox, ensure_writer, inbox_depth_for
 from punt_lux.hub.menu_registry import HubMenuRegistry
 from punt_lux.hub.peripherals import DISPLAY, peripherals
 from punt_lux.kernel.client_host import UNOBSERVED
@@ -131,7 +131,7 @@ def _isolated_ops(*, listening: bool = True) -> Generator[tuple[Operations, _Rig
     ports = HubPorts(
         element_factory=hub_element_factory,
         ensure_writer=ensure_writer,
-        next_event=next_event,
+        bind_inbox=bind_inbox,
         inbox_depth=inbox_depth_for,
         display_port=HubDisplayConnection(
             is_running=lambda: False, clients=peripherals.require(DISPLAY)
@@ -199,7 +199,7 @@ def test_an_identified_session_registers_and_the_menu_shows_its_entry() -> None:
         # appended after any agent menus, with this session under it named for
         # the repository it works in.
         menus = ops.list_menus().menus
-    assert [menu.label for menu in menus] == ["Clients"]
+    assert [menu.label for menu in menus] == ["Projects"]
     client = menus[0].items[0]
     assert isinstance(client, Menu)
     assert client.label == "lux"

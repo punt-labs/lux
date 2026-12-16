@@ -7,11 +7,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from punt_lux.display.markdown_links import MarkdownLinks
 from punt_lux.display.renderers.imgui.dialog import ImGuiDialogRenderer
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.popup_arbiter import PopupArbiter
 from punt_lux.display.renderers.imgui.title_bar_width import TitleBarWidth
 from punt_lux.display.replica.popup_ledger import PopupLedger
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.display.texture_cache import TextureCache
 from punt_lux.wire.model.elements.dialog import DialogElement
@@ -33,10 +35,11 @@ def _factory() -> ImGuiRendererFactory:
     arbiter = MagicMock(spec=PopupArbiter)
     arbiter.admit.return_value = True
     factory = ImGuiRendererFactory(
-        widget_state=WidgetState(),
+        widget_state=WidgetState(TableStates()),
         popups=PopupLedger(),
         texture_cache=TextureCache(),
         emit=_no_emit,
+        markdown_links=MarkdownLinks.detached(),
     )
     factory._popups = arbiter
     return factory

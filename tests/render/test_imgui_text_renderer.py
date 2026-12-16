@@ -17,10 +17,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
+from punt_lux.display.markdown_links import MarkdownLinks
 from punt_lux.display.renderers.imgui import text as text_module
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.text import ImGuiTextRenderer
 from punt_lux.display.replica.popup_ledger import PopupLedger
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.display.texture_cache import TextureCache
 from punt_lux.wire.model.elements.text import TextElement
@@ -35,10 +37,11 @@ def _emit(_msg: object) -> None:
 
 def _factory() -> ImGuiRendererFactory:
     return ImGuiRendererFactory(
-        widget_state=WidgetState(),
+        widget_state=WidgetState(TableStates()),
         popups=PopupLedger(),
         texture_cache=TextureCache(),
         emit=_emit,
+        markdown_links=MarkdownLinks.detached(),
     )
 
 

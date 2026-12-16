@@ -3,8 +3,8 @@
 A menu item is a session's callback. This concern owns the Hub-side move of the
 callback model that is a write: a push-reachable, identified session *registers*
 a callback (a menu write the replicator pushes). The *menu build*, which reads the
-live sessions into the uniform ``Clients`` tree, is the read of
-:class:`~punt_lux.hub.callback_menu.CallbackMenuReplica`. Routing a click
+live sessions into the ``Projects``, ``Terminals`` and ``Services`` menus, is the
+read of :class:`~punt_lux.hub.callback_menu.CallbackMenuReplica`. Routing a click
 to the owning session's live listener is the ``CallbackRouter``'s own move,
 driven from the interaction dispatch, not from this facade; this concern only
 *peeks* at what a router has buffered, through :meth:`pending_callbacks`.

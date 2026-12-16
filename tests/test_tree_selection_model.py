@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import copy
 
-from punt_lux.wire.model.elements.tree_node import TreeNode
 from punt_lux.wire.model.elements.tree_selection_model import TreeSelectionModel
 
 
@@ -116,18 +115,6 @@ class TestSerialization:
         assert restored.mode == "multi"
         assert restored.selected_node_ids == frozenset({"a", "b"})
         assert restored.anchor == "b"
-
-
-class TestLiveIds:
-    def test_collects_ids_across_nodes_and_descendants(self) -> None:
-        nodes = (
-            TreeNode(label="a", id="n0", children=(TreeNode(label="c", id="n1"),)),
-            TreeNode(label="b"),
-        )
-        assert TreeSelectionModel.live_ids(nodes) == frozenset({"n0", "n1"})
-
-    def test_empty_for_no_nodes(self) -> None:
-        assert TreeSelectionModel.live_ids(()) == frozenset()
 
 
 class TestNotifyIfChanged:

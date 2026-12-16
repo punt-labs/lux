@@ -91,24 +91,27 @@ class TestLazyHubIdentity:
             dns.assert_not_called()
 
     @pytest.mark.parametrize("fqdn", ["münchen.example", "hub.例"])
-    def test_an_invalid_identity_closes_the_socket_and_wraps_the_error(
+    def test_a_machine_name_a_hub_cannot_declare_is_replaced_by_one_it_can(
         self, fqdn: str
     ) -> None:
-        with patch("socket.getfqdn", return_value=fqdn):
+        with (
+            patch("socket.getfqdn", return_value=fqdn),
+            patch("socket.gethostname", return_value="okinos"),
+        ):
             connector = HandshakeConnector(name="lux", kind="hub")
             client, display = socket.socketpair()
             with client, display:
                 send_message(display, ReadyMessage())
-                with pytest.raises(DisplayNotConnectedError) as caught:
-                    connector.complete_handshake(client, "test", 1)
-                assert isinstance(caught.value.__cause__, ValueError)
-                assert client.fileno() == -1
-                display.settimeout(1)
-                assert display.recv(1) == b""
+                connector.complete_handshake(client, "test", 1)
+                message = recv_message(display, CLIENT_VOCABULARY, timeout=1)
+                assert isinstance(message, ConnectMessage)
+                assert message.hub_id == HubId("okinos", os.getpid()).wire_token
 
 
 class TestDisplayCompatibility:
-    @pytest.mark.parametrize("version", ["0.1", "0.2", "0.3", "0.4", "", "9.0", None])
+    @pytest.mark.parametrize(
+        "version", ["0.1", "0.2", "0.3", "0.4", "0.7", "", "9.0", None]
+    )
     def test_an_incompatible_display_is_closed_before_identity_is_sent(
         self, version: str | None, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -125,9 +128,9 @@ class TestDisplayCompatibility:
             assert client.fileno() == -1
             display.settimeout(1)
             assert display.recv(1) == b""
-        assert "protocol 0.7" in caplog.text
+        assert "protocol 0.8" in caplog.text
         assert "make restart" in caplog.text
-        assert "lux service restart" in caplog.text
+        assert "lux display restart" in caplog.text
 
     def test_the_current_display_is_accepted(self) -> None:
         connector = HandshakeConnector(name="lux", kind="test")
@@ -135,7 +138,7 @@ class TestDisplayCompatibility:
         with client, display:
             send_message(display, ReadyMessage())
             result = connector.complete_handshake(client, "new-display", 1)
-            assert result.ready.version == "0.7"
+            assert result.ready.version == "0.8"
             assert result.sock is client
             assert isinstance(
                 recv_message(display, CLIENT_VOCABULARY, timeout=1), ConnectMessage

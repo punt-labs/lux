@@ -10,6 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Self
 
+from punt_lux.wire.model.patch_value_error import PatchValueError
+
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
@@ -53,7 +55,7 @@ class TableFlags:
         for flag in flags:
             if not isinstance(flag, str):
                 msg = f"table flags must be strings, got {type(flag).__name__}"
-                raise ValueError(msg)
+                raise PatchValueError(msg)
             chosen.add(flag)
         unknown = chosen - set(cls._ORDER)
         if unknown:
@@ -61,7 +63,7 @@ class TableFlags:
                 f"unknown table flag(s) {sorted(unknown)}; "
                 f"valid flags are {list(cls._ORDER)}"
             )
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return cls(
             borders="borders" in chosen,
             row_bg="row_bg" in chosen,

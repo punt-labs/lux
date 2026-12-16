@@ -45,7 +45,8 @@ class ReadyHandshake:
             return ready
         msg = (
             f"Expected ReadyMessage protocol {PROTOCOL_VERSION}, got {ready!r}. "
-            "Restart luxd-display with `make restart` or `lux service restart`."
+            "Restart luxd-display with `lux display restart` "
+            "or, in a source checkout, `make restart`."
         )
         logger.log(
             logging.ERROR if isinstance(ready, ReadyMessage) else logging.WARNING,

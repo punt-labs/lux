@@ -73,7 +73,7 @@ _HANDLERS: dict[str, frozenset[str]] = {
         {"selected_row_ids", "anchor_row_id"}
     ),
     "wire/model/elements/tree_handlers.py": frozenset(
-        {"selected_node_ids", "anchor_node_id"}
+        {"selected_node_ids", "anchor_node_id", "nodes"}
     ),
     "wire/model/elements/value_change_handlers.py": frozenset(),  # a Literal field
 }

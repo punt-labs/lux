@@ -10,9 +10,13 @@ from punt_lux.hub.hub_factory import HubPublishSink, hub_element_factory
 from punt_lux.hub.inbox import drain_inbox, ensure_writer
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.element_factory import JsonElementFactory
+from punt_lux.wire.model.elements.markdown import MarkdownElement
 from punt_lux.wire.model.handlers.publish_sink import PublishSink
-from punt_lux.wire.model.ids import Topic
+from punt_lux.wire.model.ids import ClientId, ElementId, SceneId, Topic
+from punt_lux.wire.model.link_interaction import LinkClicked
+from punt_lux.wire.model.selection_interaction import RowSelectionChanged
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -67,6 +71,107 @@ class TestHubPublishSink:
         assert received_b == ()
         assert len(received_a) == 1
         assert received_a[0].payload == {"from": "a"}
+
+
+class TestAgentFacingSceneId:
+    """A published event carries the scene id the agent chose, not the store key."""
+
+    @staticmethod
+    def _delivered(
+        connection_id: ConnectionId, payload: Mapping[str, object]
+    ) -> Mapping[str, object]:
+        ensure_writer(connection_id, UNOBSERVED)
+        hub.subscribe(connection_id, Topic("t"))
+        try:
+            HubPublishSink(connection_id)("t", payload)
+            (message,) = drain_inbox(connection_id)
+        finally:
+            hub.on_disconnect(connection_id)
+        return message.payload
+
+    @staticmethod
+    def _key(connection_id: ConnectionId, local: str) -> SceneId:
+        return SceneId(ConnectionScopedId.compose(connection_id, local))
+
+    def test_a_link_click_carries_the_agents_scene_id(self) -> None:
+        conn = ConnectionId("conn-link-scene")
+        event = LinkClicked(
+            scene_id=self._key(conn, "md-demo"),
+            element_id=ElementId("doc"),
+            owner_id=ClientId("o"),
+            href="docs/README.md",
+        )
+        assert self._delivered(conn, event.to_payload())["scene_id"] == "md-demo"
+
+    def test_a_row_selection_carries_the_agents_scene_id(self) -> None:
+        conn = ConnectionId("conn-row-scene")
+        event = RowSelectionChanged(
+            scene_id=self._key(conn, "albums"),
+            element_id=ElementId("t"),
+            owner_id=ClientId("o"),
+            row_ids=("a",),
+            anchor="a",
+        )
+        assert self._delivered(conn, event.to_payload())["scene_id"] == "albums"
+
+    def test_the_callers_mapping_is_not_mutated(self) -> None:
+        conn = ConnectionId("conn-no-mutation")
+        key = self._key(conn, "md-demo")
+        payload: dict[str, object] = {"scene_id": key, "href": "x"}
+        self._delivered(conn, payload)
+        assert payload["scene_id"] == key
+
+    def test_a_scene_id_that_is_not_a_store_key_passes_through(self) -> None:
+        conn = ConnectionId("conn-plain-scene")
+        assert self._delivered(conn, {"scene_id": "plain"})["scene_id"] == "plain"
+
+    def test_another_connections_key_passes_through_and_is_logged(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        conn = ConnectionId("conn-mine")
+        foreign = self._key(ConnectionId("conn-theirs"), "md-demo")
+        with caplog.at_level(logging.INFO, logger="punt_lux.hub.agent_scene_naming"):
+            delivered = self._delivered(conn, {"scene_id": foreign})
+        assert delivered["scene_id"] == foreign
+        assert "another connection" in caplog.text
+
+    def test_a_decoded_markdown_link_publishes_the_agents_scene_id(self) -> None:
+        conn = ConnectionId("conn-decoded-link")
+        ensure_writer(conn, UNOBSERVED)
+        hub.subscribe(conn, Topic("md.link"))
+        try:
+            elem = hub_element_factory(conn).decode(
+                {
+                    "kind": "markdown",
+                    "id": "doc",
+                    "content": "[r](docs/README.md)",
+                    "handlers": [
+                        {
+                            "event": "link_clicked",
+                            "factory": "noop",
+                            "wrap": [{"decorator": "publish", "topics": ["md.link"]}],
+                        }
+                    ],
+                }
+            )
+            assert isinstance(elem, MarkdownElement)
+            elem.fire(
+                LinkClicked(
+                    scene_id=self._key(conn, "md-demo"),
+                    element_id=ElementId("doc"),
+                    owner_id=ClientId("o"),
+                    href="docs/README.md",
+                )
+            )
+            (message,) = drain_inbox(conn)
+        finally:
+            hub.on_disconnect(conn)
+        assert dict(message.payload) == {
+            "kind": "link_clicked",
+            "scene_id": "md-demo",
+            "element_id": "doc",
+            "href": "docs/README.md",
+        }
 
 
 class TestHubElementFactory:

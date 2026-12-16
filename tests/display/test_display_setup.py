@@ -8,6 +8,7 @@ if TYPE_CHECKING:
     import pytest
 
 from punt_lux.display.fonts import FontLoader
+from punt_lux.display.markdown_links import MarkdownLinks
 from punt_lux.display.setup import DisplaySetup
 
 
@@ -22,7 +23,7 @@ def test_runner_defaults_and_font_callback() -> None:
 
 
 def test_addons_include_plots_and_markdown() -> None:
-    addons = DisplaySetup.addons()
+    addons = DisplaySetup.routing(MarkdownLinks.detached()).addons()
     assert addons.with_implot
     assert addons.with_markdown_options is not None or addons.with_markdown
 
@@ -38,8 +39,25 @@ def test_background_installs_dockspace_before_drawing_idle(
     class FakeDockFlags:
         passthru_central_node = FakeFlag()
 
+    class FakeColor:
+        w = 0.94
+
+    class FakeStyle:
+        @staticmethod
+        def color_(_index: object) -> FakeColor:
+            return FakeColor()
+
+    class FakeCol:
+        window_bg = title_bg = title_bg_active = title_bg_collapsed = 0
+        menu_bar_bg = popup_bg = 0
+
     class FakeImgui:
         DockNodeFlags_ = FakeDockFlags
+        Col_ = FakeCol
+
+        @staticmethod
+        def get_style() -> FakeStyle:
+            return FakeStyle()
 
         @staticmethod
         def dock_space_over_viewport(*, flags: int) -> None:

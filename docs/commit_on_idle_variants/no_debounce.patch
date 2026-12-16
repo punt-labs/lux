@@ -1,0 +1,10 @@
+--- a/commit_on_idle_reconciliation.tex
++++ b/commit_on_idle_reconciliation.tex
+@@ -578,7 +578,6 @@
+   focused = ztrue \\
+   editing = ztrue \\
+   dirty = ztrue \\
+-  quiet = DEBOUNCE \\
+   (\# q < MAXQ \lor hub = exp \lor hub \notin \ran q) \\
+   exp' = exp \\
+   idle' = 0 \\

@@ -20,6 +20,8 @@ from punt_lux.wire.model.elements.container_dispatch import dispatch
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
 from punt_lux.wire.model.elements.tab import Tab
 from punt_lux.wire.model.elements.tab_id_synthesizer import TabIdSynthesizer
+from punt_lux.wire.model.elements.wire_handler_list import WireHandlerList
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.element_abc import Element
@@ -71,7 +73,7 @@ class JsonTabBarDecoder:
 
     _decode_element: DecodeElement
     _cls: type[TabBarElement]
-    _handler_decoder: HandlerDecoder[TabChanged]
+    _handlers: WireHandlerList[TabChanged]
 
     def __new__(
         cls,
@@ -83,7 +85,9 @@ class JsonTabBarDecoder:
         self = super().__new__(cls)
         self._decode_element = decode_element
         self._cls = element_cls
-        self._handler_decoder = handler_decoder
+        self._handlers = WireHandlerList(
+            kind="tab_bar", event_types=_TAB_EVENT_TYPES, decoder=handler_decoder
+        )
         return self
 
     @trace
@@ -104,14 +108,14 @@ class JsonTabBarDecoder:
             tooltip=ctx.optional_nullable_str(raw, "tooltip"),
         )
         elem.add_handler(TabChanged, _UpdateActiveTabHandler(elem))
-        self._install_handlers(elem, raw)
+        self._handlers.install(elem, raw)
         return elem
 
     def _decode_tab(self, raw_tab: object, tab_ids: TabIdSynthesizer) -> Tab:
         """Decode one wire tab, assigning its stable id from the synthesizer."""
         if not isinstance(raw_tab, Mapping):
             msg = f"tab_bar tab must be a mapping, got {type(raw_tab).__name__}"
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         tab = cast("Mapping[str, object]", raw_tab)
         raw_label = tab.get("label")
         label = raw_label if isinstance(raw_label, str) else ""
@@ -125,48 +129,6 @@ class JsonTabBarDecoder:
         """Decode one wire child through the injected tier decoder."""
         return cast("Element", self._decode_element(cast("dict[str, Any]", raw_child)))
 
-    def _install_handlers(self, elem: TabBarElement, raw: Mapping[str, object]) -> None:
-        """Install tab-changed handlers declared by the wire ``handlers`` list."""
-        handlers_raw = raw.get("handlers")
-        if handlers_raw is None:
-            return
-        if not isinstance(handlers_raw, list):
-            msg = (
-                f"tab_bar 'handlers' must be a list, got {type(handlers_raw).__name__}"
-            )
-            raise TypeError(msg)
-        for i, spec in enumerate(cast("list[object]", handlers_raw)):
-            if not isinstance(spec, dict):
-                msg = (
-                    f"tab_bar 'handlers[{i}]' must be a mapping, "
-                    f"got {type(spec).__name__}"
-                )
-                raise TypeError(msg)
-            spec_map = cast("Mapping[str, object]", spec)
-            event_type = self._resolve_event_type(spec_map, i)
-            handler = self._handler_decoder.decode_spec(spec_map)
-            elem.add_handler(event_type, handler)
-
-    @staticmethod
-    def _resolve_event_type(spec: Mapping[str, object], index: int) -> type[TabChanged]:
-        """Map the wire ``event`` string to its typed event class."""
-        event_name = spec.get("event")
-        if not isinstance(event_name, str) or not event_name:
-            msg = (
-                f"tab_bar 'handlers[{index}]' requires an 'event' string, "
-                f"got {event_name!r}"
-            )
-            raise ValueError(msg)
-        event_type = _TAB_EVENT_TYPES.get(event_name)
-        if event_type is None:
-            known = sorted(_TAB_EVENT_TYPES)
-            msg = (
-                f"tab_bar 'handlers[{index}].event' = {event_name!r} is not "
-                f"recognised (expected one of {known})"
-            )
-            raise ValueError(msg)
-        return event_type
-
     @staticmethod
     def _require_list(raw: object) -> list[object]:
         """Return ``raw`` as a list, ``[]`` if absent; a present non-list raises."""
@@ -174,7 +136,7 @@ class JsonTabBarDecoder:
             return []
         if not isinstance(raw, list):
             msg = f"tab_bar tabs/children must be a list, got {type(raw).__name__}"
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         return cast("list[object]", raw)
 
 

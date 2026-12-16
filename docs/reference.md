@@ -1,7 +1,7 @@
 # Lux Reference
 
 Every command, slash command, MCP tool, and element kind, for when you know
-what you want. Most of the time you just ask your agent or use the Clients
+what you want. Most of the time you just ask your agent or use the Projects
 menu; the [user guide](user-guide.md) explains that and how Lux works.
 
 ## Set Up and Check Lux
@@ -34,7 +34,11 @@ and sends it to Lux.
 
 | Slash | What it does |
 |---|---|
+| `/lux:list <request>` | Shows a list you search as you type, with no Enter needed, for example `/lux:list the Python files under src`. |
 | `/lux:scene-data-explorer <request>` | Builds a table you can search and filter, with a detail panel, for example `/lux:scene-data-explorer the largest files in this repo`. |
+| `/lux:table <request>` | Shows a plain data grid with right-aligned numbers, coloured text or cells, and set column widths, for example `/lux:table scores with failures in red`. |
+| `/lux:chart <request>` | Draws a line, scatter or bar chart, static or interactive, for example `/lux:chart tests per suite as a bar chart`. |
+| `/lux:dashboard <request>` | Builds a row of metric cards, plus a chart and a table when you ask for them, in one scene, for example `/lux:dashboard open issues by week`. |
 
 `lux beads [--all]` shows the repository's issue board from a shell, with no
 agent: a table you can search and filter, with the selected issue's details
@@ -189,7 +193,7 @@ ones is refused.
 
 Clicks and topic events wait in a queue until the agent reads them, and only
 an applet can own a menu entry or a service; see
-[Sessions, Applets, and the Clients Menu](user-guide.md#sessions-applets-and-the-clients-menu).
+[Sessions, Applets, and the Projects Menu](user-guide.md#sessions-applets-and-the-projects-menu).
 
 | MCP tool | Shell | Slash | What it does |
 |---|---|---|---|

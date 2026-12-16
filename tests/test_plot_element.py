@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import MagicMock, patch
 
@@ -297,6 +298,9 @@ class TestLevel5Introspection:
             "y_label": "",
             "width": -1.0,
             "height": 300.0,
+            "x_axis": {"categories": [], "integer_ticks": False, "padding": 0.05},
+            "y_axis": {"categories": [], "integer_ticks": False, "padding": 0.05},
+            "interaction": "interactive",
             "series": [],
             "tooltip": None,
         }
@@ -341,10 +345,34 @@ class TestEncoderFactoryGuard:
 # -- painted geometry: the leaf records a rect through the measuring group ---
 
 
+class TestAPatchNamesAFieldItCannotSet:
+    @pytest.mark.parametrize("key", ["id", "no_such_field"])
+    def test_a_key_with_no_setter_is_a_value_error_naming_it(self, key: str) -> None:
+        plot = PlotElement(id="p")
+        with pytest.raises(
+            ValueError, match=rf"PlotElement has no patchable field '{key}'"
+        ):
+            plot.apply_patch({key: "x"})
+
+
+def test_an_empty_id_is_refused_at_construction() -> None:
+    with pytest.raises(ValueError, match=r"plot.*'id'.*non-empty"):
+        PlotElement(id="")
+
+
 def test_plot_adapter_records_a_painted_rect(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(geometry_capture, "imgui", FakeGeomImgui())
     monkeypatch.setattr("punt_lux.display.renderers.imgui.plot.imgui", MagicMock())
-    monkeypatch.setattr("punt_lux.display.renderers.imgui.plot.implot", MagicMock())
+    plot_implot = MagicMock()
+    plot_implot.get_plot_limits.return_value = SimpleNamespace(
+        x=SimpleNamespace(min=0.0, max=1.0), y=SimpleNamespace(min=0.0, max=1.0)
+    )
+    monkeypatch.setattr("punt_lux.display.renderers.imgui.plot.implot", plot_implot)
+    viewport_mod = "punt_lux.display.renderers.imgui.plot_viewport"
+    monkeypatch.setattr(f"{viewport_mod}.implot", plot_implot)
+    axis_mod = "punt_lux.display.renderers.imgui.plot_axis_setup"
+    monkeypatch.setattr(f"{axis_mod}.imgui", MagicMock())
+    monkeypatch.setattr(f"{axis_mod}.implot", MagicMock())
     factory = GeomFactory()
     factory.geometry.enter_scene("s1")
 

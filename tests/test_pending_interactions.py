@@ -5,22 +5,36 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from punt_lux.display.pending_interactions import PendingInteractions
+from punt_lux.display.replica.retired_elements import RetiredElements
 from punt_lux.wire.model import RemoteEventHandlerInvocation
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
+from punt_lux.wire.model.identity import HubId
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
+def _retired(*element_ids: str) -> RetiredElements:
+    """Return the ids a replaced scene lost, in a scene that names no event."""
+    ids = frozenset(element_ids)
+    return RetiredElements(HubScopedKey(HubId.stub(), "s1"), ids, "replaced")
+
+
 def _event(
-    element_id: str, *, kind: str = "clicked", scene_id: str | None = None
+    element_id: str,
+    *,
+    kind: str = "clicked",
+    scene_id: str = "s1",
+    hub_token: str = HubId.stub().wire_token,
 ) -> RemoteEventHandlerInvocation:
-    """Build a minimal interaction for the buffer tests."""
+    """Build a minimal interaction a stub Hub's scene painted."""
     return RemoteEventHandlerInvocation(
         element_id=element_id,
         action="click",
         event_kind=kind,
         ts=1.0,
         scene_id=scene_id,
+        hub_token=hub_token,
     )
 
 
@@ -141,7 +155,44 @@ class TestBulkEviction:
     def test_discard_elements_removes_matching_preserving_order(self) -> None:
         buf = PendingInteractions(max_age=3.0, max_count=128)
         buf.admit([_event("keep1"), _event("gone"), _event("keep2")], now=100.0)
-        removed = buf.discard_elements({"gone"})  # element was replaced away
+        removed = buf.discard_elements(_retired("gone"))  # element was replaced away
         assert _ids(removed.lost) == ["gone"]
         assert _ids(removed.compensable) == ["gone"]  # the element took all of them
         assert _ids(buf.pending_events()) == ["keep1", "keep2"]  # order preserved
+
+
+class TestDrainElements:
+    """A removed element's queued and held interactions leave together."""
+
+    def test_queued_and_held_interactions_of_the_element_both_come_back_lost(
+        self,
+    ) -> None:
+        buf = PendingInteractions(max_age=3.0, max_count=128)
+        buf.admit([_event("keep"), _event("gone")], now=100.0)
+        queue = [_event("gone"), _event("keep2")]
+
+        survivors, evicted = buf.drain_elements(queue, _retired("gone"))
+
+        assert _ids(survivors) == ["keep2"]
+        assert _ids(evicted.lost) == ["gone", "gone"]
+        assert _ids(buf.pending_events()) == ["keep"]
+
+
+class TestDrainIsScopedToItsScene:
+    """Two Hubs can hold the same scene id and element id; a drain names one."""
+
+    def test_hub_a_losing_an_element_does_not_drain_hub_b_s_toggle(self) -> None:
+        buf = PendingInteractions(max_age=3.0, max_count=128)
+        hub_a, hub_b = HubId("host-a", 1), HubId("host-b", 2)
+        on_b = _event(
+            "files", kind="node_toggled", scene_id="main", hub_token=hub_b.wire_token
+        )
+        buf.admit([on_b], now=100.0)
+        files = frozenset({"files"})
+        lost_on_a = RetiredElements(HubScopedKey(hub_a, "main"), files, "replaced")
+
+        survivors, evicted = buf.drain_elements([], lost_on_a)
+
+        assert evicted.lost == ()
+        assert buf.pending_events() == [on_b]
+        assert survivors == []

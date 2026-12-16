@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     from punt_lux.display.replica.frame import Frame
+    from punt_lux.display.replica.retired_elements import RetiredCause
     from punt_lux.wire.model.identity import HubId
 
 __all__ = ["FrameDisposer"]
@@ -14,7 +15,9 @@ __all__ = ["FrameDisposer"]
 class FrameDisposer(Protocol):
     """Dismiss one scene from a frame, or throw a whole frame out."""
 
-    def dismiss_framed_scene(self, frame: Frame, scene_id: str) -> bool:
+    def dismiss_framed_scene(
+        self, frame: Frame, scene_id: str, cause: RetiredCause = "dismissed"
+    ) -> bool:
         """Remove a scene from ``frame``; return True if the frame is now empty."""
         ...
 

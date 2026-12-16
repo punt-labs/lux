@@ -29,7 +29,7 @@ class _FakeImgui:
 
 
 def _tiling(*ids: str) -> FrameTiling:
-    return FrameTiling(cast("list[Frame]", [_Frame(i) for i in ids]))
+    return FrameTiling(cast("list[Frame]", [_Frame(i) for i in ids]), fitting=True)
 
 
 def test_no_frames_yields_no_cells() -> None:
@@ -58,3 +58,9 @@ def test_tiny_region_floors_cell_size() -> None:
     for _x, _y, w, h in cells.values():
         assert w >= 200.0
         assert h >= 150.0
+
+
+def test_a_pass_that_is_not_a_fit_all_tiles_nothing() -> None:
+    tiling = FrameTiling(cast("list[Frame]", [_Frame("a")]), fitting=False)
+
+    assert tiling.cells(_FakeImgui(), _Vec(1000.0, 800.0)) == {}

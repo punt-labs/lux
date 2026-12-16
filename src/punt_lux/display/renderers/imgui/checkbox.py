@@ -8,9 +8,10 @@ adds the shared tooltip pass and the geometry capture around it.
 
 from __future__ import annotations
 
-from typing import final
+from typing import ClassVar, final
 
 from punt_lux.display.renderers.checkbox_renderer import CheckboxRenderer
+from punt_lux.display.renderers.imgui.column_sizing import ColumnSizing
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
 from punt_lux.wire.model.elements.checkbox import CheckboxElement
 
@@ -21,6 +22,7 @@ __all__ = ["ImGuiCheckboxRenderer"]
 class ImGuiCheckboxRenderer(LeafRenderer[CheckboxElement]):
     """Paint a CheckboxElement via a per-paint CheckboxRenderer + tooltip."""
 
+    _COLUMN_SIZING: ClassVar[ColumnSizing] = ColumnSizing.FIT
     __slots__ = ()
 
     def _paint_widget(self) -> None:

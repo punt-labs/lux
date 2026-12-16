@@ -19,16 +19,18 @@ stays satisfied (PY-OO-2).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal, Self, cast
+from functools import partialmethod
+from typing import TYPE_CHECKING, ClassVar, Literal, Self, cast
 
 from punt_lux.wire.model.element_abc import Element
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
+from punt_lux.wire.model.elements.dataset_ids import DatasetIds
 from punt_lux.wire.model.elements.patch_field import PatchField
 from punt_lux.wire.model.elements.table_codec import (
     JsonTableEncoder,
     decode_table_from_dict,
 )
-from punt_lux.wire.model.elements.table_flags import TableFlags
+from punt_lux.wire.model.elements.table_look import TableLook
 from punt_lux.wire.model.elements.table_selection_model import (
     SelectionMode,
     TableSelectionModel,
@@ -37,16 +39,19 @@ from punt_lux.wire.model.elements.table_validation import TableValidator
 from punt_lux.wire.model.elements.table_wire import TableWire
 from punt_lux.wire.model.remote_dispatch_spec import RemoteDispatchSpec
 from punt_lux.wire.model.selection_interaction import RowSelectionChanged
-from punt_lux.wire.model.validation import ValidationError
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
+    from contextlib import AbstractContextManager
 
+    from punt_lux.wire.model.elements.table_flags import TableFlags
+    from punt_lux.wire.model.elements.table_style import TableStyle
     from punt_lux.wire.model.renderer import Emit, RendererFactory
+    from punt_lux.wire.model.validation import ValidationError
 
 __all__ = ["TableElement"]
 
-_DEFAULT_FLAGS = TableFlags()
+_DEFAULT_LOOK = TableLook()
 
 
 class TableElement(Element):
@@ -61,14 +66,17 @@ class TableElement(Element):
     _id: str
     _columns: tuple[str, ...]
     _rows: tuple[tuple[object, ...], ...]
-    _flags: TableFlags
-    _column_widths: tuple[float, ...]
+    _look: TableLook
+    _styles_pending: bool
     _key_column: int
     _selection: TableSelectionModel
     _tooltip: str | None
-    _scroll_reserve_lines: int
     _kind: Literal["table"]
     _live_ids_cache: frozenset[str]
+    _dataset: DatasetIds
+
+    # The dataset's ids mutate in place, so a rollback copies their fields too.
+    OWNED_PARTS: ClassVar[tuple[str, ...]] = ("_dataset",)
 
     def __new__(
         cls,
@@ -78,8 +86,9 @@ class TableElement(Element):
         id: str,
         columns: Iterable[str] = (),
         rows: Iterable[Iterable[object]] = (),
-        flags: TableFlags = _DEFAULT_FLAGS,
+        flags: TableFlags = _DEFAULT_LOOK.flags,
         column_widths: Iterable[float] = (),
+        style: TableStyle = _DEFAULT_LOOK.style,
         key_column: int = 0,
         selection_mode: SelectionMode = "none",
         selected_row_ids: frozenset[str] = frozenset(),
@@ -92,15 +101,20 @@ class TableElement(Element):
         self._id = id
         self._columns = tuple(columns)
         self._rows = tuple(tuple(row) for row in rows)
-        self._flags = flags
-        self._column_widths = tuple(column_widths)
+        self._styles_pending = bool(style.cell_styles)
+        self._look = TableLook(
+            flags=flags,
+            column_widths=tuple(column_widths),
+            style=style,
+            scroll_reserve_lines=scroll_reserve_lines,
+        )
         self._key_column = key_column
         self._selection = TableSelectionModel(
             mode=selection_mode, selected=selected_row_ids, anchor=anchor_row_id
         )
         self._tooltip = tooltip
-        self._scroll_reserve_lines = scroll_reserve_lines
         self._kind = "table"
+        self._dataset = DatasetIds()
         self._live_ids_cache = self._compute_live_ids()
         return self
 
@@ -129,12 +143,17 @@ class TableElement(Element):
     @property
     def flags(self) -> TableFlags:
         """Return the grid render flags (borders, sortable, …)."""
-        return self._flags
+        return self._look.flags
 
     @property
     def column_widths(self) -> tuple[float, ...]:
         """Return explicit column weights, or ``()`` to auto-size."""
-        return self._column_widths
+        return self._look.column_widths
+
+    @property
+    def style(self) -> TableStyle:
+        """Return the per-column and per-cell alignment and colour."""
+        return self._look.style
 
     @property
     def key_column(self) -> int:
@@ -168,7 +187,7 @@ class TableElement(Element):
         Nonzero for a composed table with a detail panel, so the grid's scroll
         region stops short and the panel stays visible; ``0`` uses full height.
         """
-        return self._scroll_reserve_lines
+        return self._look.scroll_reserve_lines
 
     # -- row identity -------------------------------------------------------
 
@@ -199,6 +218,7 @@ class TableElement(Element):
         other, so atomicity holds.
         """
         self._rows = TableWire.rows_from_wire(value)
+        self._dataset.refreshed()
         self._live_ids_cache = self._compute_live_ids()
         before = self._selection
         self._selection = self._selection.reconciled(self._live_ids_cache)
@@ -213,9 +233,41 @@ class TableElement(Element):
         """Replace the column headers."""
         self._columns = TableWire.columns_from_wire(value)
 
-    def _set_flags(self, value: object) -> None:
-        """Replace the render flags from a wire name list."""
-        self._flags = TableFlags.from_wire(TableWire.str_list(value, "flags"))
+    def declare_dataset_ids(self, row_ids: frozenset[str]) -> None:
+        """Record the ids of a wider dataset this table shows a filtered part of."""
+        self._dataset.record(row_ids)
+
+    def owning_dataset(self, row_ids: frozenset[str]) -> AbstractContextManager[None]:
+        """Declare the dataset's ids for a patch its owner makes of the shown rows.
+
+        The owner's rows are a projection of the dataset, so the ids hold while its
+        patch validates instead of being cleared as an outside refresh clears them.
+        """
+        return self._dataset.owning(row_ids)
+
+    def _set_cell_styles(self, value: object) -> None:
+        """Replace the cell styles; ``validate`` then checks their rows once."""
+        self._look = self._look.patched("cell_styles", value)
+        self._styles_pending = True
+
+    @property
+    def styles_pending(self) -> bool:
+        """Report whether the cell styles still have to be checked against the rows."""
+        return self._styles_pending
+
+    @property
+    def known_row_ids(self) -> frozenset[str]:
+        """Return the ids a cell style may name: the shown rows and the dataset."""
+        return self._live_ids_cache | self._dataset.ids
+
+    def _patch_look(self, name: str, value: object) -> None:
+        """Replace one look field; ``TableLook`` validates the value."""
+        self._look = self._look.patched(name, value)
+
+    # The patch dispatch calls ``_set_<field>``; every look field routes to one hook.
+    _set_flags = partialmethod(_patch_look, "flags")
+    _set_column_align = partialmethod(_patch_look, "column_align")
+    _set_column_colors = partialmethod(_patch_look, "column_colors")
 
     def _set_selected_row_ids(self, value: object) -> None:
         """Replace the selection from an agent drive or the built-in handler.
@@ -265,7 +317,14 @@ class TableElement(Element):
         Delegated to ``TableValidator``: rows-vs-columns shape and renderable
         cells always; the key column, its values, and the selection when selectable.
         """
-        return TableValidator(self).errors()
+        errors = TableValidator(self).errors()
+        if self._styles_pending and not self._look.style.unknown_rows(
+            self.known_row_ids
+        ):
+            # Checked once, when the styles are set; after that a row that goes
+            # absent leaves its style dormant.
+            self._styles_pending = False
+        return errors
 
     # -- codec delegators ---------------------------------------------------
 
@@ -290,11 +349,14 @@ class TableElement(Element):
         return {
             "columns": list(self._columns),
             "row_count": len(self._rows),
-            "flags": self._flags.to_wire(),
+            "flags": self._look.flags.to_wire(),
             "key_column": self._key_column,
+            "column_align": list(self._look.style.column_align),
+            "column_colors": list(self._look.style.column_colors),
+            "cell_styles": [cell.to_wire() for cell in self._look.style.cell_styles],
             "selection_mode": self._selection.mode,
             "selected_row_ids": sorted(self._selection.selected_row_ids),
             "anchor_row_id": self._selection.anchor,
             "tooltip": self._tooltip,
-            "scroll_reserve_lines": self._scroll_reserve_lines,
+            "scroll_reserve_lines": self._look.scroll_reserve_lines,
         }

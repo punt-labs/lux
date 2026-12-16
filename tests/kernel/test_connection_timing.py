@@ -25,3 +25,9 @@ class TestConnectionTiming:
         fast = ConnectionTiming(keepalive_interval=2.0)
         assert slow.interaction_max_age > fast.interaction_max_age
         assert slow.interaction_max_age >= slow.reconnect_worst_case
+
+    def test_a_hold_outlives_the_buffer_it_waits_on(self) -> None:
+        # The backstop must end a hold only after the buffer has had every chance
+        # to send or evict its toggle.
+        for timing in (CONNECTION_TIMING, ConnectionTiming(keepalive_interval=5.0)):
+            assert timing.hold_backstop > timing.interaction_max_age

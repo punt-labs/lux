@@ -1,0 +1,10 @@
+--- a/commit_on_idle_reconciliation.tex
++++ b/commit_on_idle_reconciliation.tex
+@@ -506,7 +506,6 @@
+   \Delta Field
+ \where
+   focused = ztrue \\
+-  dirty = zfalse \\
+   focused' = zfalse \\
+   edited' = zfalse \\
+   editing' = zfalse \\

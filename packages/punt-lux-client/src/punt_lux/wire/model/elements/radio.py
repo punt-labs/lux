@@ -25,6 +25,7 @@ from punt_lux.wire.model.elements.value_change_handlers import (
     build_standalone_value_handler_decoder,
 )
 from punt_lux.wire.model.interaction import ValueChanged
+from punt_lux.wire.model.patch_value_error import PatchValueError
 from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
 from punt_lux.wire.model.remote_dispatch_spec import RemoteDispatchSpec
 from punt_lux.wire.model.validation import ValidationError
@@ -123,12 +124,12 @@ class RadioElement(Element):
     def _set_items(self, value: object) -> None:
         if not isinstance(value, list):
             msg = f"items must be a list, got {type(value).__name__}"
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         seq = cast("list[object]", value)
         for i, item in enumerate(seq):
             if not isinstance(item, str):
                 msg = f"items[{i}] must be str, got {type(item).__name__}"
-                raise TypeError(msg)
+                raise PatchValueError(msg)
         self._items = cast("list[str]", list(seq))
 
     def _set_tooltip(self, value: object) -> None:

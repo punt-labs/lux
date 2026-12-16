@@ -11,11 +11,15 @@ the fallback, a missing submodule cascades through
 from __future__ import annotations
 
 from types import ModuleType
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from imgui_bundle import imgui
 
 from punt_lux.wire.model.elements.markdown import MarkdownElement
+
+if TYPE_CHECKING:
+    from punt_lux.display.markdown_links import MarkdownLinks
+    from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 __all__ = ["MarkdownRenderer"]
 
@@ -35,15 +39,20 @@ else:
 class MarkdownRenderer:
     """Render a MarkdownElement using imgui_md.render_unindented."""
 
-    def __new__(cls) -> Self:
-        return super().__new__(cls)
+    _links: MarkdownLinks
 
-    def render(self, elem: MarkdownElement) -> None:
+    def __new__(cls, links: MarkdownLinks) -> Self:
+        self = super().__new__(cls)
+        self._links = links
+        return self
+
+    def render(self, elem: MarkdownElement, scene: HubScopedKey) -> None:
         if _imgui_md is None:
             imgui.text_unformatted(elem.content)
             return
         imgui.push_text_wrap_pos(0.0)
         try:
-            _imgui_md.render_unindented(elem.content)
+            with self._links.painting(elem, scene):
+                _imgui_md.render_unindented(elem.content)
         finally:
             imgui.pop_text_wrap_pos()

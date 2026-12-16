@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 
+from fastmcp.exceptions import ToolError
+
 from punt_lux.commands import (
     CallbackPendingOps,
     CallbackRegisterOps,
@@ -16,7 +18,7 @@ from punt_lux.commands import (
     topic_subscribe as topic_subscribe_command,
     topic_unsubscribe as topic_unsubscribe_command,
 )
-from punt_lux.hub.inbox import drain_inbox, inbox_for, next_event
+from punt_lux.hub.inbox import drain_inbox, inbox_for
 from punt_lux.tools import tools as _core
 from punt_lux.tools._signal import signal
 from punt_lux.tools.server import mcp
@@ -24,11 +26,11 @@ from punt_lux.tools.tools import scope
 from punt_lux.wire.operations import PublishRequest
 from punt_lux.wire.operations.callback_fields import CallbackFields
 from punt_lux.wire.operations.callbacks import RegisterCallbackRequest
+from punt_lux.wire.operations.recv_wait import RecvWait
 
 __all__ = [
     "drain_inbox",
     "inbox_for",
-    "next_event",
     "pending_callbacks",
     "publish",
     "recv",
@@ -80,14 +82,20 @@ def publish(topic: str, payload: dict[str, object] | None = None) -> str:
 
 
 @mcp.tool(name="topic_recv")
-def recv() -> str:
-    """Take the next business event waiting for this session without blocking: returns
-    "event:<topic>:<json-payload>", or "none" when the inbox is empty, so poll on
-    your own schedule. Events are app events published to topics you subscribed to,
-    and menu clicks as {"menu": ..., "item": "<id>"} on the reserved lux.menu topic,
-    which need no subscribe. Scene-element clicks and drags are not delivered here.
+async def recv(timeout_seconds: float = 0.0) -> str:
+    """Take the next business event for this session: "event:<topic>:<json-payload>",
+    or "none". timeout_seconds, 0 to 60 (default 0 polls; outside is an error), waits
+    that long and returns the moment an event arrives. Events come from topics you
+    subscribed to, and menu clicks as {"menu": ..., "item": "<id>"} on lux.menu,
+    which need no subscribe. Errors if the session ended or never subscribed or
+    called menu_set: do both again. Element clicks and drags are not delivered.
     """
-    return signal(asyncio.run(topic_recv_command(_topic_ctx(), scope=scope())))
+    try:
+        wait = RecvWait(timeout_seconds)
+    except ValueError as exc:
+        raise ToolError(str(exc)) from None
+    result = await topic_recv_command(_topic_ctx(), scope=scope(), wait=wait)
+    return signal(result)
 
 
 @mcp.tool(name="callback_pending")

@@ -18,6 +18,7 @@ next frame.
 
 from __future__ import annotations
 
+import logging
 from collections import deque
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Self, final
@@ -28,7 +29,13 @@ from punt_lux.kernel.connection_timing import CONNECTION_TIMING
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
+    from punt_lux.display.replica.retired_elements import (
+        RetiredCause,
+        RetiredElements,
+    )
     from punt_lux.wire.model import RemoteEventHandlerInvocation
+
+logger = logging.getLogger(__name__)
 
 __all__ = ["DEFAULT_MAX_AGE", "DEFAULT_MAX_COUNT", "PendingInteractions"]
 
@@ -121,14 +128,36 @@ class PendingInteractions:
         """Split ``dropped`` against pending; call after ``discard_delivered``."""
         return Evictions.of(dropped, (held.event for held in self._events))
 
-    def discard_elements(self, element_ids: set[str]) -> Evictions:
+    def discard_elements(self, retired: RetiredElements) -> Evictions:
         """Remove held interactions targeting a now-removed element.
 
         A held click for an element a scene replacement dropped would deliver
         against UI that no longer exists; the caller compensates what comes back.
         Order among the survivors is preserved.
         """
-        return self._discard(lambda event: event.element_id in element_ids)
+        return self._discard(retired.covers)
+
+    def drain_elements(
+        self, queued: Iterable[RemoteEventHandlerInvocation], retired: RetiredElements
+    ) -> tuple[list[RemoteEventHandlerInvocation], Evictions]:
+        """Remove a gone element's interactions from the frame queue and the buffer.
+
+        Returns the queued interactions that survive and the ``Evictions`` of every
+        one removed from either place, split against what is still outstanding, so
+        a queued toggle is compensated like a held one. The held ones are older
+        than the queued, so they come first.
+        """
+        kept, gone = retired.partition(queued)
+        held = self.discard_elements(retired)
+        evicted = Evictions.of((*held.lost, *gone), (*self.pending_events(), *kept))
+        self._log_drained(len(evicted.lost), retired.cause)
+        return kept, evicted
+
+    @staticmethod
+    def _log_drained(count: int, cause: RetiredCause) -> None:
+        """Log how many interactions a retirement discarded and why, never which."""
+        if count:
+            logger.warning("discarded %d interaction(s): cause=%s", count, cause)
 
     def _discard(
         self, matches: Callable[[RemoteEventHandlerInvocation], bool]

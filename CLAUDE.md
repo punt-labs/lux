@@ -173,8 +173,8 @@ facade's `Element` is the wire union; `ElementProtocol` is
 the structural interface from `wire.model.element`. `ConnectionId` and
 `ProgrammerError` live in kernel; protocol-aware display socket/process
 lifecycle belongs to `service.display_paths`. No old-path alias modules exist.
-Ready version `0.6` requires scene elements as per-kind JSON with the `remote_handlers` table (no pickles, DES-111), the two-state frame visibility and the frame generation on every scene; older Displays must be
-restarted with `make restart` or `lux service restart` before accepting scenes.
+Ready version `0.8` requires scene elements as per-kind JSON with the `remote_handlers` table (no pickles, DES-111; a tree declares `node_toggled` and a markdown block `link_clicked` there), the two-state frame visibility and the frame generation on every scene; older Displays must be
+restarted before accepting scenes (on the operator's install the leader runs `make restart` from `main`; on a branch, restart the demo stack).
 
 The **JSON protocol** (the `wire/model/` package — `elements/`, `messages/`) is the API surface. Agents describe what they want as a tree of typed elements — tables, text, plots, groups, buttons, sliders, etc. The **rendering layer** (the `display/` package — `render_loop.py`, the per-kind adapters in `display/renderers/imgui/`, `replica/menu_replica.py`, `texture_cache.py`, `idle_screen.py`) consumes the protocol and paints ImGui widgets. Changes to the protocol are contract changes — every consumer (agents, tests, the display) depends on them. Changes to rendering are implementation — they affect only the display process.
 
@@ -335,14 +335,24 @@ Bootstrap (first time only): run `make update-oo` to create the initial baseline
 | Layer | Make target | Runs in CI | What it covers |
 |-------|-------------|------------|----------------|
 | Unit | `make test` | yes | Protocol types, serialization, scene management, element builders, client |
-| Visual | manual | no | ImGui rendering correctness (requires display server running) |
+| Visual | `tools.demo_stack` screenshot | no | What the user sees: run while coding, from the branch's own worktree, read back after every change |
+
+### Lux is visual first
+
+What a person sees on the Lux screen is the product. If the code is perfect and the UI looks bad, the code is bad. The full rules are in `docs/WORKFLOW.md` ("Lux is visual first"); in short:
+
+- **Look while you code.** Anyone changing what the Display paints runs `uv run --extra display python -m tools.demo_stack start` from the branch's own worktree, shows the scene an agent would really send (realistic data, no hand-set `frame_size`), takes `demo_stack screenshot`, and reads the PNG after every change — before any gate.
+- **Judge as a user.** Clipped text, empty space, see-through or overlapping frames, wrong sizes, misalignment: any of these blocks the work. Green gates never excuse a visible defect.
+- **Right code.** Only a screenshot of the branch's own build counts — never the operator's display running some other build.
+- **Gates after looks**, then screenshots embedded in the PR. Edge cases a user would never see do not block. At most three review rounds per PR, at most three units in flight — inside lux this cap overrides the workspace's wider concurrency allowance.
+- **The leader drives every demo and interaction.** The operator does no hands-on checks, and the operator's display is never a test bed; it is updated from `main` after merges.
 
 ### What good testing means in this project
 
-Lux's biggest testing gap is the rendering layer. `display/render_loop.py` is large and has no automated visual regression tests — correctness is verified manually by looking at the display. This means:
+Lux's biggest testing gap is automated checking of the rendering layer. `display/render_loop.py` is large and has no automated visual regression tests — correctness is verified by reading demo-stack screenshots, as above. This means:
 
 - **Protocol tests are the primary safety net.** Every element kind must have tests that verify serialization roundtrips (build → serialize → deserialize → compare). Protocol changes without tests are unshippable.
-- **Scene tests verify composition.** Multiple elements in a scene, tab switching, window management, detail panels — these must be tested at the scene level even though visual rendering is manual.
+- **Scene tests verify composition.** Multiple elements in a scene, tab switching, window management, detail panels — these must be tested at the scene level even though visual rendering is checked only by demo-stack screenshots, not automated tests.
 - **Further decomposing `display/render_loop.py` is prerequisite for meaningful render tests.** Until it is split into testable units, the rendering layer remains undertested. Every change that includes extraction improves the testability of the codebase.
 
 ### Key relationships
@@ -472,14 +482,20 @@ imported above, so always in context. It is the single source of truth for the
 three levels (backlog, PR, mission), the review-agent selection, the demo
 gate, and the merge gate. Do not restate loop rules here.
 
-PR review follows punt-kit/standards/pr-review.md: local review (qodo review + silent-failure-hunter + code-reviewer) before the PR, then Qodo once at open, at most two rounds. There is no other reviewer.
+PR review follows punt-kit/standards/pr-review.md: local review (qodo review + silent-failure-hunter + code-reviewer) before the PR, then Qodo once at open. Local and remote rounds together are at most three per PR. There is no other reviewer.
 
-Two lux-specific operational facts the loops rely on:
+Three lux-specific operational facts the loops rely on:
 
-- **`make restart` is the only correct way to pick up code changes** — it
-  rebuilds, installs, and restarts the Hub, Display, and running terminal
-  daemon. Restarting `luxd-pty` ends the terminal sessions it owns.
-  Use `make reload` for Hub-only changes.
+- **The demo stack is where branch code is seen** — `uv run --extra display
+  python -m tools.demo_stack start|status|show <scene.json>|inspect|events|click|click-element|key|screenshot <png>|stop`, run from
+  the branch's worktree, gives an isolated Hub and Display on their own Xvfb
+  display. Workers and the leader use it while coding and at the demo.
+- **The leader updates the operator's installed Lux from `main` after a
+  merge** — `make restart` (rebuilds, installs, and restarts the Hub,
+  Display, and terminal daemon, ending its terminal sessions) when the
+  terminal wire or snapshot version changed; otherwise `make reload && lux
+  display restart`, which keeps terminal sessions open. Neither is ever how a
+  branch is tested.
 - **Docs-only changes have no entry point to run**; markdownlint plus a
   read-through is their verification at the demo gate. Markdown under
   `plugin/` is behavior, not docs, and is demoed (`demo_exempt` in

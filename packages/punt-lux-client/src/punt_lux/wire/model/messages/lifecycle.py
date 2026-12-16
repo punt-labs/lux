@@ -28,7 +28,9 @@ __all__ = [
 
 # 0.6: scene elements cross as per-kind JSON, not pickles (DES-111).
 # 0.7: a modal carries its show generation and its close echoes it (DES-115).
-PROTOCOL_VERSION = "0.7"
+# 0.8: a tree declares node_toggled and a markdown block declares link_clicked in
+#      remote_handlers; a Display that predates either event refuses the scene.
+PROTOCOL_VERSION = "0.8"
 
 _Register = Callable[
     [str, type, Callable[..., dict[str, Any]], Callable[[dict[str, Any]], Any]],

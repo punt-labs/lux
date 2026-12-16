@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import json
 import os
@@ -85,7 +86,9 @@ def no_applet_outlives_the_test() -> Iterator[None]:
     """
     yield
     for pid in _session_applets():
-        os.kill(pid, signal.SIGTERM)
+        # An applet can exit between pgrep and kill; gone is the outcome wanted.
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, signal.SIGTERM)
     deadline = time.monotonic() + 10.0
     while _session_applets() and time.monotonic() < deadline:
         time.sleep(0.05)

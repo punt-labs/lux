@@ -66,20 +66,37 @@ Tree:         {"kind": "tree", "id": "tr1", "label": "Files",
                                "color": "#E5484D"}]}]}
 ```
 
-Tree node fields: `label` (required), `id` (a stable id; a node without one cannot
-be selected or reported), `children`, `open` (the branch starts expanded; applied
-once, so the user's own toggling survives a re-push; default `false`) and `color`
-(`"#RRGGBB"` text colour for that node; default is the theme's) and
-`children_state` (`"loaded"`, the default, or `"unloaded"`: a folder whose
-children you have not sent; it needs an `id` and no `children`, draws as a
-branch, and you answer its opening by patching `nodes` with its children; see
-`/lux:files`). Tree fields:
-`selection_mode` is `"none"` (default), `"single"` or `"multi"`; the Hub marks the
-clicked node selected and reports it in `selected_node_ids`. A click on a node's
-label is a node click; a click on its arrow only opens or closes it. To receive
-clicks, declare `"handlers": [{"event": "node_selected", "publish": ["<topic>"]}]`
-and call `topic_subscribe("<topic>")` then `topic_recv()`; the payload is
-`{"kind": "node_selected", "scene_id", "element_id", "node_id"}`. See `/lux:tree`.
+Tree node fields: `label` (required), `id` (a stable id, which may contain any
+characters), `children`, `open` (the branch is expanded; default `false`) and
+`color` (`"#RRGGBB"` or `"#RRGGBBAA"` label colour; default is the theme's; a
+malformed colour is rejected). The Hub owns each branch's open state: the Display
+shows what the Hub holds, a user's toggle is sent to the Hub, and a patch of
+`nodes` with `open: false` closes a branch.
+
+Tree fields: `selection_mode` is `"none"` (default), `"single"` or `"multi"`. In
+either selectable mode a click on a node's label replaces the selection with that
+node; the user cannot build a multi-node selection by clicking, because a click
+carries one node id and no modifier keys. Only the agent can set several ids, with
+`selected_node_ids`. The Hub reports the selection in `selected_node_ids`. A click
+on the arrow only opens or closes the branch.
+
+No two nodes may share an `id`, in any tree. A selectable tree, or one with a
+declared handler, also needs an `id` on every node. `validate` reports a
+duplicate, and a missing id where one is needed, by its path.
+
+To receive events, declare handlers and subscribe to the topics:
+
+```text
+"handlers": [{"event": "node_selected", "publish": ["tr1.pick"]},
+             {"event": "node_toggled",  "publish": ["tr1.folder"]}]
+```
+
+Only a `handlers` publish entry reaches the agent; `selection_mode` alone does
+not. Call `topic_subscribe("<topic>")`, then `topic_recv()`. It returns at once,
+with `event:<topic>:<json>` or `none`, so call it again after the user acts. The
+payloads are `{"kind": "node_selected", "scene_id", "element_id", "node_id"}` and
+`{"kind": "node_toggled", "scene_id", "element_id", "node_id", "open"}`. See
+`/lux:tree`.
 
 ### Data elements
 
@@ -92,15 +109,62 @@ Plot:         {"kind": "plot", "id": "p1", "title": "Trend",
                "x_label": "Time", "y_label": "Value",
                "series": [{"label": "y", "type": "line",
                  "x": [1,2,3], "y": [10,20,15]}]}
+Bar chart:    {"kind": "plot", "id": "p2", "interaction": "static",
+               "x_axis": {"categories": ["unit", "e2e"]},
+               "y_axis": {"integer_ticks": true},
+               "series": [{"label": "tests", "type": "bar", "y": [412, 9]}]}
 ```
 
+Table fields beyond `columns`, `rows` and `flags` (`/lux:table` shows them in use):
+
+- `column_widths`: one stretch weight per column. Showing the table again with
+  new weights applies them once and keeps the sort; the same weights keep any
+  widths the user dragged. Omitting them fits columns to content once.
+- `column_align`: one of `"left"`, `"right"`, `"center"` per column (default
+  `"left"`). Use `"right"` for numbers.
+- `column_colors`: one text colour per column, `"#RRGGBB"` or `"#RRGGBBAA"`;
+  `""` keeps the theme colour.
+- `cell_styles`: per-cell overrides, each `{"row_id": <key-column value>,
+  "column": <index>, "color": "#RRGGBB", "bg": "#RRGGBB"}` with `color`, `bg`,
+  or both. A cell's style wins over its column's. `key_column` must be a real
+  column with unique values when `cell_styles` is set. Each `row_id` must name a
+  row and each `column` a column when set; a style whose row is later hidden or
+  dropped stays dormant and paints again when the row returns.
+- A table is as tall as its header plus its rows, with no empty body below;
+  one too long for the space left in its frame scrolls. `scroll_reserve_lines` leaves that many text lines free below it.
+
 Plot series types are `"line"` (trends), `"bar"` (comparisons) and `"scatter"`
-(correlations). Several series on one plot compare values.
+(correlations). Several line or scatter series on one plot compare values;
+a plot takes at most one bar series, and a second is rejected by name. A bar
+series' `x` defaults to `0, 1, 2...` when omitted; a line or scatter series
+without `x` is rejected. Series values must be finite numbers.
+A plot shows a legend when any series has a label.
+
+Plot fields beyond the series:
+
+- `interaction`: `"interactive"` (default; drag pans, scroll zooms, double-click
+  fits, right-click opens axis options) or `"static"` (a fixed chart: drag, scroll,
+  box-select and menus do nothing and the axes are locked).
+- `x_axis`, `y_axis`: each an object with optional keys `categories` (list of
+  names for the slots `0..n-1`; fixes the axis limits to those slots; the
+  series must have at most n points, and the values on that axis (`x` for
+  `x_axis`, `y` for `y_axis`) must be whole slot indices;
+  not allowed on `y_axis` of a bar chart),
+  `integer_ticks` (bool, default `false`; whole-number ticks in round steps,
+  following a zoom; the data on the axis must be whole numbers) and
+  `padding` (finite number, default `0.05`; the fraction of the data range left
+  clear on each side so lines do not touch the frame; a bar chart's value axis
+  starts at exactly 0, or ends at 0 for all-negative bars; `0` on an axis whose
+  values are all equal is rejected). Any other key in an
+  axis object is rejected. A `scene_update` patch of `x_axis` or `y_axis` merges
+  the keys it names into the existing axis and keeps the rest.
+
+`/lux:chart` says when to choose static or interactive.
 
 ### Status elements
 
 ```text
-Progress:     {"kind": "progress", "id": "pg1", "fraction": 0.73}
+Progress:     {"kind": "progress", "id": "pg1", "fraction": 0.73, "label": "Step 3/4"}
 Spinner:      {"kind": "spinner", "id": "sp1", "label": "Loading..."}
 ```
 
@@ -108,6 +172,8 @@ Spinner:      {"kind": "spinner", "id": "sp1", "label": "Loading..."}
 
 ```text
 Markdown:     {"kind": "markdown", "id": "md1", "content": "# Title\n**bold**"}
+              links to http(s) open in the browser; other links reach you as
+              link_clicked events when a publish handler is declared (see /lux:markdown)
 ```
 
 ### Canvas element
@@ -130,6 +196,9 @@ Collapsing:   {"kind": "collapsing_header", "id": "ch1", "label": "Details",
 Window:       {"kind": "window", "id": "w1", "title": "Panel", "x": 50,
                "y": 50, "width": 300, "height": 200, "children": [...]}
 ```
+
+A `columns` group gives each child an equal-width column of its own and takes at
+most 32 children; a `rows` group stacks its children and has no limit.
 
 ### Dialogs and modals
 

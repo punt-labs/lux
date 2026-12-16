@@ -17,12 +17,16 @@ and re-push.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast, final
+from typing import TYPE_CHECKING, final
 
 from imgui_bundle import imgui
 
+from punt_lux.display.renderers.imgui.auto_fit_window import AutoFitWindow
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
+from punt_lux.display.renderers.imgui.table_column_sync import TableColumnSync
 from punt_lux.display.renderers.imgui.table_column_weights import ColumnWeights
+from punt_lux.display.renderers.imgui.table_fit_width import TableFitWidth
+from punt_lux.display.renderers.imgui.table_height import TableHeight
 from punt_lux.display.renderers.imgui.table_row_painter import Pair, TableRowPainter
 from punt_lux.display.renderers.imgui.table_sort import TableSort
 from punt_lux.wire.model.elements.table import TableElement
@@ -33,6 +37,7 @@ if TYPE_CHECKING:
 __all__ = ["ImGuiTableRenderer"]
 
 _STRETCH = int(imgui.TableColumnFlags_.width_stretch.value)
+_FIXED = int(imgui.TableColumnFlags_.width_fixed.value)
 
 
 @final
@@ -48,32 +53,89 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
         if num_cols == 0:
             return
         table_id = f"##table_{elem.id}"
-        height = self._reserve_height(
-            elem.scroll_reserve_lines, imgui.get_text_line_height_with_spacing()
+        sync = TableColumnSync(self._factory.widget_state.table_states, table_id)
+        outer_size = imgui.ImVec2(
+            self._outer_width(elem, sync), self._outer_height(elem)
         )
-        outer_size = imgui.ImVec2(0.0, height)
+        is_new_table = not sync.is_known(table_id)
         if not imgui.begin_table(
             table_id, num_cols, self._table_flags(elem.flags), outer_size
         ):
             return
         try:
+            sync.begin(elem.column_widths, elem.columns, is_new_table=is_new_table)
             self._setup_columns(elem)
-            imgui.table_headers_row()
-            pairs = self._ordered_pairs(elem)
-            painter = TableRowPainter(self._factory.widget_state)
+            sync.header_row(elem.columns)
+            pairs = self._ordered_pairs(elem, sync)
+            painter = TableRowPainter(self._factory.widget_state, elem.style)
             if elem.selection_mode == "none":
                 painter.paint_plain(pairs, num_cols)
             else:
                 painter.paint_selectable(elem, pairs, num_cols)
+            sync.measure_fit()
         finally:
             imgui.end_table()
 
     # -- table setup --------------------------------------------------------
 
     @staticmethod
+    def _outer_width(elem: TableElement, sync: TableColumnSync) -> float:
+        """Return the outer width: ``0`` fills the window; a fitted one wraps it.
+
+        In a window that wraps its content, the width ImGui last measured the
+        columns to need is used; before the first measurement it is estimated
+        from the text.
+        """
+        if elem.column_widths or not AutoFitWindow.is_painting():
+            return 0.0
+        return sync.fit_width or TableFitWidth(elem.columns, elem.rows).pixels()
+
+    def _outer_height(self, elem: TableElement) -> float:
+        """Return the outer height: the requested one, cut to the rows when short."""
+        line = imgui.get_text_line_height_with_spacing()
+        requested = self._reserve_height(elem.scroll_reserve_lines, line)
+        cell_pad = imgui.get_style().cell_padding.y
+        text_line = imgui.get_text_line_height()
+        return TableHeight(
+            available=self._available_height(),
+            header_height=self._header_height(elem, cell_pad),
+            row_height=text_line + 2.0 * cell_pad,
+            line_height=text_line,
+            slack=2.0,
+        ).outer(requested, elem.rows)
+
+    @staticmethod
+    def _available_height() -> float:
+        """Return the height the table may take; ``0`` where none is on offer.
+
+        A table cell is as tall as what it holds, so inside one the space left
+        is only what the cell held last frame, and a table sized to it would
+        never grow past that.
+        """
+        if imgui.table_get_column_count() > 0:
+            return 0.0
+        return imgui.get_content_region_avail().y
+
+    @staticmethod
+    def _header_height(elem: TableElement, cell_pad: float) -> float:
+        """Return the header row's height: its tallest label, as ImGui measures it."""
+        tallest = max(
+            imgui.calc_text_size(name, hide_text_after_double_hash=True).y
+            for name in elem.columns
+        )
+        return tallest + 2.0 * cell_pad
+
+    @staticmethod
     def _table_flags(flags: TableFlags) -> int:
-        """Return the ImGui table flags — the grid flags plus native scroll."""
-        value = int(imgui.TableFlags_.scroll_y.value)
+        """Return the ImGui table flags — the grid flags plus native scroll.
+
+        ImGui's own saved settings are off: they keep a sort by column index, and
+        Lux keeps the widths and sort itself, by label, so a rebuilt table must
+        not come back with ImGui's old index-based sort.
+        """
+        value = int(imgui.TableFlags_.scroll_y.value) | int(
+            imgui.TableFlags_.no_saved_settings.value
+        )
         if flags.borders:
             value |= int(imgui.TableFlags_.borders.value)
         if flags.row_bg:
@@ -98,40 +160,37 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
         return -reserve_lines * line_height
 
     def _setup_columns(self, elem: TableElement) -> None:
-        """Declare each column with its stretch weight.
+        """Declare each column: stretched by weight, or fitted to its content.
 
         Explicit ``column_widths`` win; otherwise the weights are proportioned to
         the widest cell text per column so an id column is not stretched as wide
-        as a title, sparing the user a manual resize.
+        as a title, sparing the user a manual resize. In a window that wraps its
+        content and with no explicit widths, a stretch column would hold the window
+        at the width it already has, so each column fits its widest cell instead.
         """
+        if not elem.column_widths and AutoFitWindow.is_painting():
+            for name in elem.columns:
+                imgui.table_setup_column(name, _FIXED, 0.0)
+        else:
+            self._setup_stretch_columns(elem)
+        imgui.table_setup_scroll_freeze(0, 1)  # keep the header row visible
+
+    @staticmethod
+    def _setup_stretch_columns(elem: TableElement) -> None:
+        """Declare each column with its stretch weight."""
         widths = elem.column_widths or ColumnWeights().for_content(
             elem.columns, elem.rows
         )
         for index, name in enumerate(elem.columns):
             weight = widths[index] if index < len(widths) else 1.0
             imgui.table_setup_column(name, _STRETCH, weight)
-        imgui.table_setup_scroll_freeze(0, 1)  # keep the header row visible
 
     # -- sort ---------------------------------------------------------------
 
-    def _ordered_pairs(self, elem: TableElement) -> list[Pair]:
+    def _ordered_pairs(self, elem: TableElement, sync: TableColumnSync) -> list[Pair]:
         """Return ``(row_id, row)`` pairs in the current Display-local sort order."""
         pairs: list[Pair] = [(elem.row_id(row), row) for row in elem.rows]
         if not elem.flags.sortable:
             return pairs
-        specs = self._sort_specs()
+        specs = sync.record_sort(elem.columns)
         return TableSort().order(pairs, specs) if specs else pairs
-
-    @staticmethod
-    def _sort_specs() -> tuple[tuple[int, bool], ...]:
-        """Return ``(column_index, ascending)`` from ImGui's live sort specs."""
-        # The binding returns None when nothing is sorted (the stub omits the
-        # Optional), so widen before the guard rather than crash on ``.specs``.
-        sort_specs = cast("imgui.TableSortSpecs | None", imgui.table_get_sort_specs())
-        if sort_specs is None or sort_specs.specs_count == 0:
-            return ()
-        ascending = int(imgui.SortDirection.ascending)
-        specs = (sort_specs.get_specs(i) for i in range(sort_specs.specs_count))
-        return tuple(
-            (spec.column_index, int(spec.sort_direction) == ascending) for spec in specs
-        )

@@ -25,6 +25,7 @@ from punt_lux.display.renderers.imgui.tab_selection import (
     TabSelectionArbiter,
 )
 from punt_lux.display.replica import SceneReplica, WidgetState
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.hub.peripherals import DISPLAY, peripherals
 from punt_lux.tools import show
 from punt_lux.wire.model import SceneMessage
@@ -519,7 +520,7 @@ class TestInteraction:
         # reported selection equal to the active tab, or a frame that just
         # honoured a fresh Hub value (active != honoured), is no user switch.
         def arbiter(honoured: str) -> TabSelectionArbiter:
-            ws = WidgetState()
+            ws = WidgetState(TableStates())
             ws.set(_honoured_key(), honoured)
             return TabSelectionArbiter(ws, "tb")
 
@@ -605,7 +606,7 @@ class TestInteraction:
         # silent, so the window fires exactly once. Under the old code (no
         # pending slot) each frame re-fired — the guard's ``active == honoured``
         # held every frame. Drives the real ``WidgetState``, not a stub.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         # A prior frame honoured the Hub active tab.
         ws.set(_honoured_key(), "tab-1")
         arbiter = TabSelectionArbiter(ws, "tb")
@@ -624,7 +625,7 @@ class TestInteraction:
         # pending is set" simplification would wrongly drop this second
         # TabChanged. After it fires, re-clicking tab-3 is now the pending tab and
         # stays silent, proving pending advanced rather than lingering on tab-2.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(_honoured_key(), "tab-1")
         arbiter = TabSelectionArbiter(ws, "tb")
         assert arbiter.should_fire(selected=True, tab_id="tab-2", active="tab-1")
@@ -637,7 +638,7 @@ class TestInteraction:
         # The pending slot must not gag a genuine switch once the window closes.
         # After a fire records tab-2 pending, the re-push reset clears the slot
         # (reset_session_slots / discard_for), so a later switch fires again.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(_honoured_key(), "tab-1")
         arbiter = TabSelectionArbiter(ws, "tb")
         assert arbiter.should_fire(selected=True, tab_id="tab-2", active="tab-1")
@@ -654,7 +655,7 @@ class TestInteraction:
         # the slot defaults to _UNHONOURED, so a non-first declared active_tab is
         # force-selected AND does not fire — ImGui's own tab-0 default can never
         # clobber the declared selection with a bogus event.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         assert ws.get(_honoured_key(), _UNHONOURED) is _UNHONOURED
         arbiter = TabSelectionArbiter(ws, "tb")
         # frame 1: the declared active tab (tab-2, not tab 0) is force-selected

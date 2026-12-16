@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from punt_lux.wire.model.elements.draw_wire import WireContext
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 __all__ = [
     "NO_ROUNDING",
@@ -36,7 +37,7 @@ class Radius:
         # bool is a subclass of int → coerces silently. Reject explicitly.
         if isinstance(self.value, bool) or self.value <= 0:
             msg = f"Radius must be a number > 0; got {self.value!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         # Normalise int inputs to float so to_wire() always yields a float.
         object.__setattr__(self, "value", float(self.value))
 
@@ -49,7 +50,7 @@ class Radius:
         field: str,
     ) -> Radius:
         """Build a ``Radius`` from a wire value."""
-        n = ctx.require_number(raw, field)
+        n = ctx.require_finite(raw, field)
         if n <= 0:
             raise ctx.field_error(field, "a number > 0", raw)
         return cls(n)
@@ -69,7 +70,7 @@ class Rounding:
         # bool is a subclass of int → coerces silently. Reject explicitly.
         if isinstance(self.value, bool) or self.value < 0:
             msg = f"Rounding must be a number >= 0; got {self.value!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         # Normalise int inputs to float so to_wire() always yields a float.
         object.__setattr__(self, "value", float(self.value))
 
@@ -82,7 +83,7 @@ class Rounding:
         field: str,
     ) -> Rounding:
         """Build a ``Rounding`` from a wire value."""
-        n = ctx.require_number(raw, field)
+        n = ctx.require_finite(raw, field)
         if n < 0:
             raise ctx.field_error(field, "a number >= 0", raw)
         return cls(n)

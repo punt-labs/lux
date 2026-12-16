@@ -7,9 +7,116 @@
 - `make demo-stack` runs an isolated Hub and Display on a virtual X screen so
   an agent can show scenes, click, press keys and take screenshots without
   touching the operator's Lux. See `docs/demo-stack.md`.
+- The `lux:form` skill asks the user for several answers at once: show a form
+  whose Submit button publishes a topic, wait for the click with `topic_recv`,
+  then read the answers with `scene_inspect`.
+- `topic_recv` takes `timeout_seconds` (0 to 60; 0, the default, polls) and
+  waits up to that long for the next event. A wait never takes an event it cannot return,
+  ends when the session ends, and says when the session has lapsed. Events a
+  cancelled wait hands back return to the inbox in publication order. When one
+  returns to a full inbox, the newest queued event is dropped, even one an
+  earlier cancelled wait handed back; the returned event is never the one dropped.
+- The `lux:table` skill shows a plain data grid. Tables gain `column_align`
+  (left, right or center per column), `column_colors`, `column_widths`
+  (relative stretch weights) and `cell_styles`: per-cell text and background
+  colours keyed by the row's `key_column` value, so a style follows its row
+  when the user sorts. A style naming a row the table does not have is
+  refused when it is set; a style whose row is later filtered out or patched
+  away waits until the row returns.
+- The `lux:dashboard` skill builds a dashboard with `scene_show`: two to four
+  metric cards side by side, with a chart and a table when asked for, in a frame
+  sized for them.
+- The `lux:markdown` skill shows a document in a frame and answers link clicks.
+  A click on an `http` or `https` link opens the browser; any other
+  link (`mailto:`, an anchor, a relative path, `file:`) reaches the agent as a
+  `link_clicked` event on the topic the block's handler publishes. Markdown
+  headings are drawn larger by rank.
+- The `lux:progress` skill shows a long task as a progress bar: show it once,
+  patch `fraction` and `label` per step, and leave the frame open on the done
+  line. The percentage shown when no label is set rounds half up, so 0.125
+  reads 13%.
+- The `lux:tree` skill shows a hierarchy the user can explore and click. A
+  tree node takes a `color` (`#RRGGBB` or `#RRGGBBAA`) and an `open` flag, and
+  a tree with a `node_selected` or `node_toggled` handler publishes the clicked
+  node's `id` to the agent. The Hub owns each branch's open state: when the
+  user opens or closes a branch the Display reports it, and `scene_inspect`
+  shows it.
+- The `lux:list` skill shows a list the user searches as they type. The
+  `scene_table` search box now refilters about a tenth of a second after the
+  last key, with no Enter. An `input_text` takes `commit: "live"` to fire
+  after each pause in typing; the default `"on_commit"` still fires once on
+  Enter or when focus leaves.
+  A colour edit waiting for its echo no longer breaks display-state queries, a
+  display-state fault names only the reply section, and the list skill asks for
+  a unique key per row. Switching an input from `live` to `on_commit` cancels its
+  pending debounce; the edit still commits on Enter or when focus leaves, and a Hub that never echoes keeps at most eight commits
+  queued for an input.
+- The `lux:chart` skill draws bar and line charts from a short recipe. A
+  `plot` axis object (`x_axis`, `y_axis`) takes `categories`, `integer_ticks`
+  and `padding`, and `interaction: "static"` makes a chart the user cannot pan
+  or zoom. Ticks fall on round numbers, bars start at zero, and
+  a single named series shows its legend. Fractional values on an axis marked
+  `integer_ticks` are refused when the scene is shown.
 
 ### Changed
 
+- No two nodes of a `tree` may share an `id`, including display-only trees,
+  because the Hub records each branch's open state by id. A tree that repeats
+  an id is refused when it is shown or patched. Every node still needs an `id`
+  only when the tree is selectable or has a handler.
+- Agents now receive their own scene ids in every published event, including
+  `row_selection_changed` and `link_clicked`, instead of the Hub's internal
+  store key.
+- The Hub/Display Ready version is now `0.8`: a tree registers a `node_toggled`
+  handler bucket and a markdown block a `link_clicked` handler, which an older
+  Display rejects, so a running Display from an older release refuses scenes until
+  it is restarted with `lux display restart` (or `make restart` in a source
+  checkout).
+- The **Projects** menu lists only repositories. A program with no repository,
+  such as vox's daemon, is listed under a new **Services** menu
+  (`["Services", "voxd"]` in `menu_ls`), and the terminal service's **New
+  terminal** is the one item of a new **Terminals** menu. The bar reads
+  Lux, Projects, Terminals, Services, Windows, Help; a menu with no entries is
+  not shown. Frame titles are unchanged (`voxd :: Music`). This amends DES-103
+  decision 2 (DES-117).
+- The Projects menu is composed once, when a Hub's menu arrives or a Hub leaves,
+  and the menu bar and `list_menus` read that same tree. A project's title no
+  longer changes while it is listed: a Hub or machine joining or leaving never
+  renames it. A newcomer takes the number its Hub put in its label when no
+  listed project reads as that, across every machine, and otherwise the next
+  free number; newcomers from one Hub are numbered in the order of that Hub's
+  numbers, so a Display that restarts or a Hub that reconnects shows the titles
+  `menu_ls` shows. Nothing is promoted to a freed plain name, on the Display or
+  on the Hub. The machine's name leads every title (`mac :: lux`) exactly while
+  two or more machines are listed, and no title otherwise. A command label a
+  listed project holds does not change either. Titles and item labels are
+  compared by what shows on screen: composed, without format characters,
+  Hangul fillers or trailing space, and with a no-break space read as a space,
+  so labels that differ only by those are numbered.
+
+- The **Clients** menu is now **Projects**, grouped by repository checkout. Every
+  session in one checkout on one machine shares one submenu; entries that read
+  the same are numbered (`Beads`, `Beads (2)`). Two checkouts with the same
+  directory name stay separate (`lux`, `lux (2)`). One path on two machines
+  is also separate: it shows as `host :: lux` for each machine once both are
+  visible, not as `lux (2)`. `menu_ls` returns the nested tree
+  `Projects` > `lux`; the Display's `list_menus` query reports each entry's path
+  as `["Projects", "lux"]`. There is no `Clients` alias (DES-103).
+- A Projects submenu declares its project (the checkout, or for a headless
+  client its session key) and its name before any number. The Display merges the
+  submenus of one checkout that several Hubs on a machine relay into one, and
+  numbers projects on the name before any number. A repository at `/` is the
+  checkout `/`, so sessions there share a submenu.
+- A Hub starts on a machine whose name is not ASCII, has a control character,
+  or has a label over 63 characters: it declares the name as punycode, or
+  `localhost` with a warning logged once. A name it could always declare is
+  unchanged.
+- One checkout relayed by several Hubs is one submenu, joined by its declared
+  project rather than by its text; commands of the same label in it are
+  numbered (`Beads`, `Beads (2)`). A title a project holds does not change
+  while it is listed. A repository at `/` is called `/`.
+- With more than one Hub connected, the Display draws one **Projects** menu
+  instead of one per Hub.
 - The six display-reading MCP tools are one tool, `display_info(part=...)`.
   `part` is `meta` (default), `window`, `theme`, `state`, `link` or `mode`.
   `display_window_get`, `display_theme_get`, `display_state_get`,
@@ -42,6 +149,28 @@
 
 ### Fixed
 
+- A click in a scene is lost only with its own element. The Display names the
+  Hub and scene that painted every click and sends it to that Hub, so a second
+  Hub showing the same scene or element id no longer keeps a gone element's
+  click alive or receives a click it did not paint. Moving a scene to another
+  frame no longer discards its queued clicks, and a Hub's empty push is logged
+  as `cleared`, not `dismissed`.
+- Frame backgrounds, title bars, menu bars and popups are opaque in every theme, so a frame no longer shows the
+  frames behind it. A frame with `no_background` stays transparent (PL-2219).
+- A selectable table no longer reports its last row as clicked on every frame;
+  only the row the user clicked is reported, so a re-click copies that row.
+- A `group` with `layout: "columns"` shows every child side by side. Before, a
+  full-width child such as a plot or input pushed the next ones off-screen.
+  Buttons and checkboxes take a column only as wide as they are, a combo with
+  no label fills its column, and everything else shares the rest equally, so a
+  voice picker beside a preview button keeps its width. A columns group takes
+  at most 32 children; `scene_show` refuses more with the group id and the
+  count. A Display that receives a wider group from an older Hub paints it as
+  successive rows of at most 32 columns and keeps the Hub connection.
+- A progress bar's label is centred on the bar and readable over both the
+  filled and empty parts, where it used to straddle the fill edge. A label
+  wider than the bar is cut at the bar's edge. With no label, the percentage
+  is rounded, so 0.29 shows 29%, not 28%.
 - The terminal daemon `luxd-pty` exits when sent SIGTERM or SIGINT. A stop
   that arrived while it was handling a request could be lost, and the daemon
   ran on until killed.

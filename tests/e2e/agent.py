@@ -3,7 +3,7 @@
 The agent performs the same Hub-side operations the production MCP tools
 perform (``show`` -> ``hub_element_factory`` + ``ElementTreeValidator`` +
 ``hub_display.replace_scene`` + the Display push; ``subscribe`` ->
-``ensure_writer`` + ``hub.subscribe``; ``recv`` -> ``next_event``;
+``ensure_writer`` + ``hub.subscribe``; ``recv`` -> ``bind_inbox``;
 ``update`` -> ``hub_display.apply`` + re-push), plus the addressable
 inject. It drives the full bidirectional circle for one scenario and
 returns a ``LoopObservation`` the invariants assert against.
@@ -16,12 +16,13 @@ agent reacted *because* the event arrived, not merely that an update landed.
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Self, cast
 
 from punt_lux.hub import hub, hub_display
 from punt_lux.hub.hub_factory import hub_element_factory
-from punt_lux.hub.inbox import drain_inbox, ensure_writer, next_event
+from punt_lux.hub.inbox import bind_inbox, drain_inbox, ensure_writer
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.container_interaction import (
@@ -39,6 +40,7 @@ from punt_lux.wire.model.elements.combo import ComboElement
 from punt_lux.wire.model.elements.dialog import DialogElement
 from punt_lux.wire.model.elements.input_number import InputNumberElement
 from punt_lux.wire.model.elements.input_text import InputTextElement
+from punt_lux.wire.model.elements.markdown import MarkdownElement
 from punt_lux.wire.model.elements.modal import ModalElement
 from punt_lux.wire.model.elements.radio import RadioElement
 from punt_lux.wire.model.elements.selectable import SelectableElement
@@ -48,7 +50,9 @@ from punt_lux.wire.model.elements.table import TableElement
 from punt_lux.wire.model.elements.tree import TreeElement
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId, Topic
 from punt_lux.wire.model.interaction import ButtonClicked, ValueChanged
+from punt_lux.wire.model.link_interaction import LinkClicked
 from punt_lux.wire.model.node_selection_interaction import NodeSelected
+from punt_lux.wire.model.node_toggle_interaction import NodeToggled
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.selection_interaction import RowSelectionChanged
 from punt_lux.wire.model.update import AddElement, SetProperty
@@ -58,6 +62,7 @@ from .scenario import (
     COLOR_COMMIT_VALUE,
     COMBO_COMMIT_INDEX,
     INPUT_COMMIT_TEXT,
+    MARKDOWN_LINK_HREF,
     NUMBER_COMMIT_VALUE,
     RADIO_COMMIT_INDEX,
     SLIDER_COMMIT_VALUE,
@@ -221,7 +226,7 @@ class SimulatedAgent:
 
     def recv(self, timeout: float = 1.0) -> ObserverMessage | None:
         """Return the next business event on this connection's inbox, or None."""
-        return next_event(self._connection_id, timeout)
+        return asyncio.run(bind_inbox(self._connection_id).take(timeout))
 
     def drain(self) -> tuple[ObserverMessage, ...]:
         """Snapshot every business event delivered to this connection's inbox."""
@@ -360,12 +365,28 @@ class SimulatedAgent:
                 row_ids=row_ids,
                 anchor=anchor,
             )
+        if isinstance(element, TreeElement) and element.selection_mode == "none":
+            first = element.nodes[0]
+            return NodeToggled(
+                scene_id=SceneId("__display__"),
+                element_id=ElementId(element.id),
+                owner_id=ClientId("__display__"),
+                node_id=first.id,
+                open_=not first.open,
+            )
         if isinstance(element, TreeElement):
             return NodeSelected(
                 scene_id=SceneId("__display__"),
                 element_id=ElementId(element.id),
                 owner_id=ClientId("__display__"),
                 node_id=self._last_node_id(element),
+            )
+        if isinstance(element, MarkdownElement):
+            return LinkClicked(
+                scene_id=SceneId("__display__"),
+                element_id=ElementId(element.id),
+                owner_id=ClientId("__display__"),
+                href=MARKDOWN_LINK_HREF,
             )
         if isinstance(element, ModalElement):
             return ModalClosed(
@@ -445,7 +466,9 @@ class SimulatedAgent:
         if isinstance(element, TableElement):
             return RowSelectionChanged
         if isinstance(element, TreeElement):
-            return NodeSelected
+            return NodeToggled if element.selection_mode == "none" else NodeSelected
+        if isinstance(element, MarkdownElement):
+            return LinkClicked
         if isinstance(element, ModalElement):
             return ModalClosed
         if isinstance(element, DialogElement):

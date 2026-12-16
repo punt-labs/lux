@@ -6,7 +6,9 @@ from collections import deque
 from typing import Self
 
 from punt_lux.display.replica.popup_ledger import PopupLedger
-from punt_lux.display.replica.widget_state import WidgetState, WireScalar
+from punt_lux.display.replica.table_states import TableStates
+from punt_lux.display.replica.widget_state import WidgetState
+from punt_lux.display.replica.wire_scalar_shape import WireScalar
 from punt_lux.wire.model.identity import HubScopedKey, HubScopedStore
 
 
@@ -19,11 +21,14 @@ class WidgetStateStore:
 
     _by_scene: HubScopedStore[WidgetState]
     _popups: PopupLedger
+    # Outlives every scene: ImGui keeps a table when its scene is replaced.
+    _tables: TableStates
 
     def __new__(cls, popups: PopupLedger) -> Self:
         self = super().__new__(cls)
         self._by_scene = HubScopedStore()
         self._popups = popups
+        self._tables = TableStates()
         return self
 
     def __len__(self) -> int:
@@ -34,9 +39,13 @@ class WidgetStateStore:
 
     def open(self, key: HubScopedKey) -> WidgetState:
         """Start and return fresh widget state for a scene new to its frame."""
-        state = WidgetState()
+        state = WidgetState(self._tables)
         self._by_scene.put(key, state)
         return state
+
+    def blank(self) -> WidgetState:
+        """Return a state sharing the table records, kept by no scene."""
+        return WidgetState(self._tables)
 
     def get(self, key: HubScopedKey) -> WidgetState | None:
         return self._by_scene.get(key)
@@ -51,6 +60,18 @@ class WidgetStateStore:
     def of_scene(self, scene_id: str) -> WidgetState | None:
         """Return the state of the scene named ``scene_id`` under any Hub."""
         return self._by_scene.flatten().get(scene_id)
+
+    def in_hub(self, scene_id: str, hub_token: str) -> WidgetState | None:
+        """Return the state of ``scene_id`` in the Hub that declared ``hub_token``.
+
+        A token names one Hub; two Hubs can hold the same scene id, so a scene in
+        the other Hub never answers for it.
+        """
+        by_hub = {
+            (key.local, key.hub.wire_token): state
+            for key, state in self._by_scene.entries()
+        }
+        return by_hub.get((scene_id, hub_token))
 
     def discard(self, key: HubScopedKey) -> None:
         """Forget a scene's widget state and its popups."""

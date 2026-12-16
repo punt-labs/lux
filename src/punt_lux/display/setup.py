@@ -4,18 +4,46 @@ from __future__ import annotations
 
 import logging
 from importlib import import_module
-from typing import Any
+from typing import TYPE_CHECKING, Any, Self
 
 from punt_lux.display.fonts import FontLoader
 from punt_lux.display.idle_screen import render_idle
 from punt_lux.display.macos import set_regular_activation_policy
 from punt_lux.display.markdown_font import MarkdownFont
+from punt_lux.display.markdown_headers import MarkdownHeaders
+from punt_lux.display.markdown_links import MarkdownLinks
+from punt_lux.display.opaque_surfaces import OpaqueSurfaces
+
+if TYPE_CHECKING:
+    from punt_lux.display.display_log import ErrorRecorder
 
 logger = logging.getLogger(__name__)
 
 
 class DisplaySetup:
-    """Build native startup options; the coordinator only supplies callbacks."""
+    """Build native startup options; the coordinator only supplies callbacks.
+
+    Owns the markdown options, so it also owns where a clicked link goes.
+    """
+
+    _links: MarkdownLinks
+
+    def __new__(cls, record_error: ErrorRecorder) -> Self:
+        self = super().__new__(cls)
+        self._links = MarkdownLinks.over_desktop(record_error)
+        return self
+
+    @classmethod
+    def routing(cls, links: MarkdownLinks) -> Self:
+        """Return a setup that sends clicked markdown links to ``links``."""
+        self = super().__new__(cls)
+        self._links = links
+        return self
+
+    @property
+    def markdown_links(self) -> MarkdownLinks:
+        """Return the router for links clicked in rendered markdown."""
+        return self._links
 
     @staticmethod
     def parameters() -> Any:
@@ -36,8 +64,7 @@ class DisplaySetup:
         params.fps_idling.fps_idle = 30.0
         return params
 
-    @staticmethod
-    def addons() -> Any:
+    def addons(self) -> Any:
         hello_imgui = import_module("imgui_bundle.hello_imgui")
         immapp = import_module("imgui_bundle.immapp")
 
@@ -49,6 +76,8 @@ class DisplaySetup:
             options = imgui_md.MarkdownOptions()
             options.font_options.regular_size = 13.0
             MarkdownFont().apply_to(options, hello_imgui.add_assets_search_path)
+            MarkdownHeaders().apply_to(options)
+            self._links.install(options)
             addons.with_markdown_options = options
         except ImportError:
             logger.warning("imgui_md unavailable; markdown renders as plain text")
@@ -64,7 +93,12 @@ class DisplaySetup:
 
     @staticmethod
     def background(imgui: Any) -> None:
-        """Native docking host and ambient background for the current frame."""
+        """Native docking host and ambient background for the current frame.
+
+        Frame surfaces are made opaque each frame, so it holds after any theme
+        change.
+        """
+        OpaqueSurfaces.apply(imgui)
         imgui.dock_space_over_viewport(
             flags=imgui.DockNodeFlags_.passthru_central_node.value,
         )

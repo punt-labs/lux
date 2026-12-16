@@ -16,7 +16,9 @@ from typing import TYPE_CHECKING, Self, cast, final
 
 from punt_lux.kernel.tracing import trace
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
+from punt_lux.wire.model.elements.input_behavior import COMMIT_MODES
 from punt_lux.wire.model.interaction import ValueChanged
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -106,6 +108,9 @@ class JsonInputTextDecoder:
             hint=ctx.optional_str(raw, "hint", default=""),
             tooltip=ctx.optional_nullable_str(raw, "tooltip"),
             autofocus=ctx.optional_bool(raw, "autofocus", default=False),
+            commit=ctx.optional_choice(
+                raw, "commit", choices=COMMIT_MODES, default="on_commit"
+            ),
         )
         elem.add_handler(ValueChanged, _UpdateTextHandler(elem))
         self._install_handlers(elem, raw)
@@ -123,14 +128,14 @@ class JsonInputTextDecoder:
                 "input_text 'handlers' must be a list, "
                 f"got {type(handlers_raw).__name__}"
             )
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         for i, spec in enumerate(cast("list[object]", handlers_raw)):
             if not isinstance(spec, dict):
                 msg = (
                     f"input_text 'handlers[{i}]' must be a mapping, "
                     f"got {type(spec).__name__}"
                 )
-                raise TypeError(msg)
+                raise PatchValueError(msg)
             spec_map = cast("Mapping[str, object]", spec)
             event_type = self._resolve_event_type(spec_map, i)
             handler = self._handler_decoder.decode_spec(spec_map)
@@ -147,7 +152,7 @@ class JsonInputTextDecoder:
                 f"input_text 'handlers[{index}]' requires an 'event' string, "
                 f"got {event_name!r}"
             )
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         event_type = _INPUT_TEXT_EVENT_TYPES.get(event_name)
         if event_type is None:
             known = sorted(_INPUT_TEXT_EVENT_TYPES)
@@ -155,7 +160,7 @@ class JsonInputTextDecoder:
                 f"input_text 'handlers[{index}].event' = {event_name!r} is not "
                 f"recognised (expected one of {known})"
             )
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return event_type
 
 
@@ -164,7 +169,8 @@ class JsonInputTextEncoder:
     """Encode an ``InputTextElement`` to its JSON-compatible wire dict.
 
     Stateless. ``hint`` and ``tooltip`` are omitted when absent; ``value``
-    is always emitted.
+    is always emitted; ``autofocus`` and a non-default ``commit`` are omitted
+    when default.
     """
 
     __slots__ = ()
@@ -184,6 +190,8 @@ class JsonInputTextEncoder:
             d["hint"] = elem.hint
         if elem.tooltip is not None:
             d["tooltip"] = elem.tooltip
-        if elem.autofocus:
+        if elem.behavior.autofocus:
             d["autofocus"] = True
+        if elem.behavior.commit != "on_commit":
+            d["commit"] = elem.behavior.commit
         return d

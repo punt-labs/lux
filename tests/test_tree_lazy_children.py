@@ -93,7 +93,12 @@ class TestAnsweringAFolder:
     def test_an_empty_answer_is_a_loaded_empty_folder(self) -> None:
         tree = TreeElement.from_dict(_FILES)
         tree.apply_patch(
-            {"nodes": [{"label": "src", "id": "src"}, {"label": "README.md"}]}
+            {
+                "nodes": [
+                    {"label": "src", "id": "src"},
+                    {"label": "README.md", "id": "README.md"},
+                ]
+            }
         )
         assert tree.nodes[0].children_state == "loaded"
         assert tree.nodes[0].children == ()

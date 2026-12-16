@@ -16,9 +16,13 @@ import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
+from punt_lux.display.renderers.imgui.node_open_arbiter import NodeOpenArbiter
 from punt_lux.display.renderers.imgui.tree import ImGuiTreeRenderer
+from punt_lux.display.replica.table_states import TableStates
+from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.elements import TreeElement
 from punt_lux.wire.model.elements.tree_node import TreeNode
+from punt_lux.wire.model.identity import HubId, HubScopedKey
 
 _WINDOW = imgui.ImVec2(500, 400)
 _FILES = 5000
@@ -30,15 +34,21 @@ class _Frames:
 
     def __init__(self, tree: TreeElement, monkeypatch: pytest.MonkeyPatch) -> None:
         self.tree = tree
+        self._widget_state = WidgetState(TableStates())
         self.painted: list[str] = []
         self.hints = 0
         paint = ImGuiTreeRenderer._paint_node
         hint = ImGuiTreeRenderer._loading_hint
         painted = self.painted
 
-        def spy(renderer: ImGuiTreeRenderer, node: TreeNode, node_id: str) -> None:
+        def spy(
+            renderer: ImGuiTreeRenderer,
+            node: TreeNode,
+            path: str,
+            arbiter: NodeOpenArbiter,
+        ) -> None:
             painted.append(node.id)
-            paint(renderer, node, node_id)
+            paint(renderer, node, path, arbiter)
 
         def count_hint() -> None:
             self.hints += 1
@@ -59,9 +69,10 @@ class _Frames:
         imgui.begin("files")
         if scroll_y is not None:
             imgui.set_scroll_y(scroll_y)
-        renderer = ImGuiTreeRenderer(
-            self.tree, cast("ImGuiRendererFactory", MagicMock())
-        )
+        factory = MagicMock()
+        factory.widget_state = self._widget_state
+        factory.popups.scene = HubScopedKey(HubId.stub(), "files")
+        renderer = ImGuiTreeRenderer(self.tree, cast("ImGuiRendererFactory", factory))
         started = time.perf_counter()
         renderer._paint_widget()
         elapsed = time.perf_counter() - started

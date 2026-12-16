@@ -18,6 +18,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Self, cast
 
+from punt_lux.display.renderers.imgui.column_sizing import LeafColumnSizing
 from punt_lux.wire.model.element_abc import Element as AbcElement
 
 if TYPE_CHECKING:
@@ -27,7 +28,7 @@ if TYPE_CHECKING:
 __all__ = ["LeafRenderer"]
 
 
-class LeafRenderer[E: AbcElement](ABC):
+class LeafRenderer[E: AbcElement](LeafColumnSizing, ABC):
     """Base leaf adapter: fixed begin/paint/end template over a widget hook."""
 
     _elem: E

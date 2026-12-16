@@ -8185,6 +8185,9 @@ Two further problems surfaced in the same discussion.
    second machine is connected, by DES-089's Hub-rung rule. Only one
    checkout's several sessions merge.
 
+   *Amended by DES-117:* a connection with no repository is listed under
+   Services, not in a Projects submenu of its own.
+
 3. **Terminals groups by the shell's machine.** Each machine with a
    `luxd-pty` contributes its terminals. While one machine is connected the
    list is flat, with no machine level; with two or more, each machine is a
@@ -9711,3 +9714,139 @@ real headless ImGui through the production render loop.
 
 - **DES-109** — RELIED ON. The frame generation still governs `frame_end`.
 - **DES-111** — EXTENDED. The modal and dialog JSON carry the show generation.
+
+## DES-116: A Project's Number Is Held While It Is Listed; the Machine Leads a Title While Two Machines Are Listed
+
+**Status:** Accepted. Amends DES-103 decision 2. Drops the promotion in DES-064.
+
+**Context.** DES-064 numbered clients that read alike (`lux`, `lux (2)`) and,
+when the holder of a plain name left, handed the plain name to a survivor. DES-103
+decision 2 showed the machine in a title once a second machine was listed.
+Together they renamed entries under the pointer: a departure renamed a survivor,
+and a machine joining changed which titles carried a prefix.
+
+**Decision.**
+
+1. A project's number is assigned when it first appears, across every machine,
+   and does not change while the project is listed. A newcomer takes the number its
+   Hub sent in its label when no listed project reads as that, and otherwise the
+   lowest free number; newcomers from one Hub are numbered in the order of the
+   Hub's numbers, so a Display that restarts or a Hub that reconnects agrees with
+   the Hub's `menu_ls`. Nothing is promoted to a freed plain name. A project that leaves
+   and returns is a newcomer.
+2. The machine's name is not part of the number. A title leads with its machine
+   (`mac :: lux`) on every project that names one while two or more machines are
+   listed, and on none otherwise. A project from a Hub that names no machine
+   keeps its own number and never leads with one.
+3. A project whose own Hubs stop sending the base it holds is renamed to the
+   base they send now, taking the next free number if that collides. A held title
+   is protected from other projects' churn, not from its own sender's rename.
+4. A command a listed project holds keeps its label. A newcomer's label that
+   reads like a listed one takes the next free number, whichever Hub sent it
+   first.
+5. The Hub follows decision 1: dropping a holder frees its name and moves
+   nobody, for client names, per-machine project names and item labels.
+6. Texts are compared by what shows on screen: in NFC, without format
+   characters and Hangul fillers, a no-break space read as a space, and without
+   trailing white space.
+
+**Consequences.** A restart that overlaps the old session leaves the new session
+numbered `lux (2)` until it leaves; the cost of a label that never moves under
+the pointer. The tests in `tests/display/replica/test_projects_tree.py` churn
+Hubs, machines and projects and assert decisions 1, 2 and 4 at every step.
+
+## DES-117: Projects Lists Repositories Only; Machine-Wide Daemons Are Services, the Terminal Daemon Is Terminals
+
+**Status:** Accepted (operator ruling 2026-12-15). Amends DES-103 decision 2.
+Builds on DES-058, DES-059, DES-064, DES-067, DES-089, DES-100 and DES-116.
+
+**Context.** DES-103 decision 2 left a connection with no repository, `voxd`,
+a submenu of its own inside Projects, and its decision 3 reserved a Terminals
+menu for terminal daemons. With both in place the bar read
+`Lux  Projects  Windows  Help` and Projects listed `lux`, a repository, beside
+`luxd-pty` and `voxd`, which are machine-wide programs with no repository. The
+menu named for repositories held things that are not one.
+
+**Decision.**
+
+1. Projects lists only connections that declare a repository. A connection with
+   no repository is not a project, and no longer keeps a submenu inside Projects.
+2. A connection with no repository is listed under a new top-level menu,
+   **Services**, in a submenu named for itself: `menu_ls` reports voxd's Music
+   command at `["Services", "voxd"]`. Every repository-less connection other than
+   the terminal daemon goes there.
+3. The terminal daemon, `luxd-pty`, is listed under **Terminals** (DES-103
+   decision 3). It registers one command, so **New terminal** sits directly under
+   Terminals, with no submenu named for the daemon. The machine grouping and
+   launchers of DES-103 decision 3 are not built by this entry.
+4. The bar reads **Lux, Projects, Terminals, Services, Windows, Help**. A
+   top-level menu with no entries is not sent and not shown. The order is one
+   fact, the declaration order of `TopMenu`, which the Hub reads to compose and the
+   Display reads to place the menus of several Hubs.
+5. `TopMenu.of(identity)` is the one place that decides which menu a client is
+   under: the terminal daemon first, then a declared repository, else Services.
+   The Hub groups sessions into submenus by `ProjectKey` as before (DES-067,
+   DES-103) and asks each group for its top-level menu.
+6. The menu bar and the World menu draw the one composed tree (DES-059), and the
+   Hub's `menu_ls` and the Display's inventory report the same paths, because
+   the Display composes every Hub's menus once (DES-116) and the bar reads that
+   tree.
+7. Frame titles are unchanged (DES-100): a voxd frame is still `voxd :: Music`.
+   Project numbering (DES-064, DES-116) still runs over every submenu, so a
+   service and a project that read alike on one machine are numbered apart.
+
+**Naming.** The menu is **Services**, not **Apps**. "App" already names a client
+kind (`kind="app"`, luxd's own built-ins, DES-057), and the sessionless clients
+are not all apps: voxd and `lux-cli` are listed here whatever kind they declare.
+"Services" says what they have in common: they run on the machine, not in a
+repository, and serve every project.
+
+**Consequences.** A repository-less `lux` command, such as `lux-cli` with a
+registered command, moves from Projects to Services. Tests that listed voxd
+under Projects assert Services. The Terminals menu holds one command until
+DES-103's machine grouping and launchers are built. While two or more machines
+offer a Terminals command, each reads `machine :: New terminal`, as DES-116
+leads a project title; one machine keeps the bare label.
+
+## DES-118: A Text Input Can Commit Live, Debounced; the Arbiter Honours Every In-Flight Commit
+
+**Decision.** `input_text` takes `commit: Literal["on_commit", "live"]`
+(default `"on_commit"`; the wire omits the default). A `live` input fires one
+`ValueChanged` after each pause in typing (150 ms, `LiveCommitDebounce`), keeps
+editing across its own commits, and flushes an unsent edit on blur without
+repeating one already sent. The table composition sets it on its search box, so
+the Hub refilters as the user types. An `on_commit` input is unchanged: one fire
+on Enter or blur.
+
+`ContinuousEditArbiter` now keeps the ordered queue of commits whose echoes have
+not landed, as the model's in-flight queue does, instead of one commit-time
+value. A Hub value equal to a queued commit is its echo and retires that commit
+and every older one; while any remain the field honours the last, and when the
+queue empties it settles. An echo of an earlier commit therefore no longer ends
+the window early, and a settled field honours the next agent push.
+
+Escape in a `live` input cancels the unsent edit: what the debounce already sent
+stands, so the box and the Hub filter agree. A keystroke that lands in the same
+frame as Enter, Tab or a click-away is still sent.
+
+**Why.** A search box is the one field where Enter-or-blur commit is wrong, and
+a live commit puts several echoes in flight while the user is still typing. The
+model `docs/commit_on_idle_reconciliation.tex` was extended with the live mode
+and an in-flight commit queue (replacing the single pending slot), and checked:
+`fuzz` clean; ProB finds no violation of invariants 1 to 7 or of deadlock freedom
+at set sizes 2 and 3. Five fidelity variants each reproduce their defect: no
+debounce, an echo written over live text, a blur that drops an unsent edit,
+honouring the raw Hub value, and deferring on focus.
+
+**Builds on.** DES-046, DES-048 (commit-on-idle reconciliation), DES-049 (one
+shared arbiter). **Impacts.** DES-046 REFINED: it lists the text a user is
+mid-typing into a filter as Display-local, never re-pushed. A `live` input's
+text is now committed to the Hub (debounced) so the Hub can filter; the edit
+buffer itself stays Display-local and is never overwritten by an echo. DES-048
+EXTENDED: the commit-echo window now covers several commits, and the single-slot
+flicker limitation its model documented is closed.
+
+**Rejected.** Firing per keystroke (event spam and a refilter per letter, the
+failure DES-048 rejected); a debounce with no flush on blur (drops the last
+keystrokes, invariant 6); an echo token per commit (value equality still
+suffices over an exactly round-tripping carrier).

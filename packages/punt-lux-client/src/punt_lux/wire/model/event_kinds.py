@@ -2,8 +2,9 @@
 
 The wire tag a ``RemoteEventHandlerInvocation`` carries and a
 ``RemoteDispatchSpec`` answers to. It spans every interactive kind — buttons,
-value inputs, tab bars, headers, modals, table and tree selections — so it lives in its
-own module rather than with any one event class (PY-IC-9).
+value inputs, tab bars, headers, modals, table and tree selections, tree toggles,
+markdown links — so it lives in its own module rather than with any one event class
+(PY-IC-9).
 """
 
 from __future__ import annotations
@@ -21,4 +22,6 @@ type EventKind = Literal[
     "dialog_closed",
     "row_selection_changed",
     "node_selected",
+    "node_toggled",
+    "link_clicked",
 ]

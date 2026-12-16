@@ -1,0 +1,11 @@
+--- a/commit_on_idle_reconciliation.tex
++++ b/commit_on_idle_reconciliation.tex
+@@ -892,7 +892,7 @@
+ \where
+   focused = zfalse \\
+   editing = zfalse \\
+-  disp' = \IF q \neq \langle \rangle \THEN last~q \ELSE hub \\
++  disp' = \IF q \neq \langle \rangle \THEN last~q \ELSE disp \\
+   focused' = focused \\
+   editing' = editing \\
+   edited' = edited \\

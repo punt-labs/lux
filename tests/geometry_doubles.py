@@ -14,9 +14,12 @@ adapter's own ``imgui`` (and ``implot``) with a ``MagicMock``, paint through a
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Self
 
 from punt_lux.display.geometry_capture import GeometryCapture
+from punt_lux.display.replica.table_states import TableStates
+from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.geometry import Rect
 
 __all__ = ["EXPECTED_RECT", "FakeGeomImgui", "GeomFactory"]
@@ -27,15 +30,22 @@ EXPECTED_RECT = Rect(x=5.0, y=6.0, width=100.0, height=40.0)
 
 
 class GeomFactory:
-    """A minimal factory exposing a real ``GeometryCapture`` and a no-op tooltip."""
+    """A minimal factory: a real ``GeometryCapture``, widget state, a no-op tooltip."""
 
     _geometry: GeometryCapture
-    __slots__ = ("_geometry",)
+    _widget_state: WidgetState
+    __slots__ = ("_geometry", "_widget_state")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._geometry = GeometryCapture()
+        self._widget_state = WidgetState(TableStates())
         return self
+
+    @property
+    def widget_state(self) -> WidgetState:
+        """Return the per-scene widget state an interactive adapter reads."""
+        return self._widget_state
 
     @property
     def geometry(self) -> GeometryCapture:
@@ -94,3 +104,16 @@ class FakeGeomImgui:
 
     def get_item_rect_max(self) -> _Vec:
         return _Vec(105.0, 46.0)
+
+
+def fake_imgui_internal() -> SimpleNamespace:
+    """Return ``imgui.internal`` for a scripted ImGui: a window nothing resizes."""
+    return SimpleNamespace(
+        get_current_window=lambda: SimpleNamespace(
+            content_size=SimpleNamespace(x=0.0, y=0.0),
+            resize_border_held=-1,
+            auto_fit_only_grows=True,
+            scrollbar_y=False,
+            auto_fit_frames_y=0,
+        )
+    )

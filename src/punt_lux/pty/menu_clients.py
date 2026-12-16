@@ -20,7 +20,7 @@ class TerminalClients:
     def __new__(cls, ends: EndServer) -> Self:
         """Serve window ends with ``ends`` on every client and listener built."""
         self = super().__new__(cls)
-        self._identity = ClientIdentity(kind="app", name="luxd-pty", lease_ttl=30)
+        self._identity = ClientIdentity.terminal_daemon(lease_ttl=30)
         self._ends = ends
         return self
 

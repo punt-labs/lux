@@ -26,10 +26,12 @@ from unittest.mock import MagicMock
 import pytest
 from imgui_bundle import imgui
 
+from punt_lux.display.markdown_links import MarkdownLinks
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.split_pane import ImGuiSplitPaneRenderer
 from punt_lux.display.renderers.imgui.split_ratio_store import SplitRatioStore
 from punt_lux.display.replica.popup_ledger import PopupLedger
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.element_factory import JsonElementFactory
 from punt_lux.wire.model.elements.split_pane import SplitPaneElement, SplitPaneRenderer
@@ -57,11 +59,11 @@ def _split(default_ratio: float = 0.6) -> SplitPaneElement:
 
 class TestSplitRatioStore:
     def test_absent_ratio_returns_the_default(self) -> None:
-        store = SplitRatioStore(WidgetState(), "sp")
+        store = SplitRatioStore(WidgetState(TableStates()), "sp")
         assert store.ratio(0.55) == 0.55
 
     def test_stored_ratio_survives_a_reread(self) -> None:
-        state = WidgetState()
+        state = WidgetState(TableStates())
         SplitRatioStore(state, "sp").set_ratio(0.42)
         # A fresh store over the SAME scene state reads the persisted value: a
         # re-push rebuilds the arbiter but keeps the WidgetState, so the drag holds.
@@ -72,7 +74,7 @@ class TestSplitRatioStore:
         # renderer's per-frame pixel floors are the real clamp. So the band is
         # degenerate: 1.0 -> 0.99, 0.0 -> 0.01, and everything strictly between is
         # left untouched.
-        store = SplitRatioStore(WidgetState(), "sp")
+        store = SplitRatioStore(WidgetState(TableStates()), "sp")
         store.set_ratio(1.0)
         assert store.ratio(0.6) == 0.99  # capped off the top edge
         store.set_ratio(0.0)
@@ -83,7 +85,7 @@ class TestSplitRatioStore:
         # a fraction well below the old [0.1, 0.9] band, so a drag to the extreme
         # snapped back on release when the store reclamped. The degenerate band
         # must pass such a fraction through untouched, so the drag holds.
-        state = WidgetState()
+        state = WidgetState(TableStates())
         floor_fraction = 0.03  # e.g. 64px of grid in a ~2000px pane
         SplitRatioStore(state, "sp").set_ratio(floor_fraction)
         assert SplitRatioStore(state, "sp").ratio(0.6) == pytest.approx(floor_fraction)
@@ -94,7 +96,7 @@ class TestSplitRatioStore:
         # NaN/inf never come from the renderer (top+bottom > 0 is guarded), but a
         # corrupt slot or a bad caller must not poison the split: set is ignored,
         # and a corrupted stored NaN reads back as the default.
-        store = SplitRatioStore(WidgetState(), "sp")
+        store = SplitRatioStore(WidgetState(TableStates()), "sp")
         store.set_ratio(0.4)
         store.set_ratio(math.nan)  # ignored — the good value stands
         assert store.ratio(0.6) == pytest.approx(0.4)
@@ -103,19 +105,19 @@ class TestSplitRatioStore:
 
     def test_an_out_of_band_default_is_confined(self) -> None:
         # A corrupt or extreme default can never collapse a pane on first render.
-        assert SplitRatioStore(WidgetState(), "sp").ratio(2.0) == 0.99
+        assert SplitRatioStore(WidgetState(TableStates()), "sp").ratio(2.0) == 0.99
 
     def test_panes_are_isolated_per_scene(self) -> None:
         # Two scenes each keep their own divider; a drag in one never moves the
         # other. Per-scene isolation is the WidgetState boundary itself.
-        scene_a, scene_b = WidgetState(), WidgetState()
+        scene_a, scene_b = WidgetState(TableStates()), WidgetState(TableStates())
         SplitRatioStore(scene_a, "sp").set_ratio(0.3)
         SplitRatioStore(scene_b, "sp").set_ratio(0.8)
         assert SplitRatioStore(scene_a, "sp").ratio(0.6) == pytest.approx(0.3)
         assert SplitRatioStore(scene_b, "sp").ratio(0.6) == pytest.approx(0.8)
 
     def test_two_panes_in_one_scene_do_not_collide(self) -> None:
-        state = WidgetState()
+        state = WidgetState(TableStates())
         SplitRatioStore(state, "left").set_ratio(0.3)
         SplitRatioStore(state, "right").set_ratio(0.7)
         assert SplitRatioStore(state, "left").ratio(0.6) == pytest.approx(0.3)
@@ -123,7 +125,7 @@ class TestSplitRatioStore:
 
     def test_discard_for_clears_the_ratio(self) -> None:
         # A departed scene's dragged divider must not haunt a re-added same-id pane.
-        state = WidgetState()
+        state = WidgetState(TableStates())
         SplitRatioStore(state, "sp").set_ratio(0.3)
         state.discard_for("sp")
         assert SplitRatioStore(state, "sp").ratio(0.6) == 0.6  # back to the default
@@ -492,7 +494,7 @@ class _StoreFactory:
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
-        self._state = WidgetState()
+        self._state = WidgetState(TableStates())
         return self
 
     @property
@@ -602,9 +604,10 @@ class TestFactoryDispatch:
         # GroupElement's; a reorder would silently downgrade it to an inert
         # stacked group. A real factory must yield the split renderer.
         factory = ImGuiRendererFactory(
-            widget_state=WidgetState(),
+            widget_state=WidgetState(TableStates()),
             popups=PopupLedger(),
             texture_cache=cast("TextureCache", MagicMock()),
             emit=lambda _payload: None,
+            markdown_links=MarkdownLinks.detached(),
         )
         assert isinstance(factory(_split()), ImGuiSplitPaneRenderer)

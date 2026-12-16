@@ -137,11 +137,16 @@ class WirePublish:
         return cls(topic, kind="node_selected", fields={"node_id": node_id})
 
     @classmethod
-    def node_toggled(cls, topic: str, *, node_id: str, open_: bool) -> Self:
-        """A ``node_toggled`` publish carrying the node and its new ``open`` state."""
+    def toggle(cls, topic: str, *, node_id: str, open_: bool) -> Self:
+        """A ``node_toggled`` publish carrying the branch's ``node_id`` and state."""
         return cls(
             topic, kind="node_toggled", fields={"node_id": node_id, "open": open_}
         )
+
+    @classmethod
+    def link(cls, topic: str, *, href: str) -> Self:
+        """A ``link_clicked`` publish carrying the clicked ``href``."""
+        return cls(topic, kind="link_clicked", fields={"href": href})
 
     @property
     def topic(self) -> str:

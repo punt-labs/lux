@@ -16,6 +16,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.display import RenderLoop
+from punt_lux.display.content_fits import ContentFits
 from punt_lux.display.frame_placement import FramePlacement
 from punt_lux.display.geometry_capture import GeometryCapture
 from punt_lux.display.menus.frame_info_button import FrameInfoButton
@@ -23,6 +24,7 @@ from punt_lux.display.replica.frame import Frame
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
+from tests.geometry_doubles import fake_imgui_internal
 
 if TYPE_CHECKING:
     import pytest
@@ -30,7 +32,9 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.frame_ending import EndAction
 
 _DEFAULT_SIZE = (800.0, 600.0)
-_PLACEMENT = FramePlacement(fitting=False, tile_layout={}, default_size=_DEFAULT_SIZE)
+_PLACEMENT = FramePlacement(
+    fitting=False, tile_layout={}, max_size=_DEFAULT_SIZE, fits=ContentFits(), frames=()
+)
 
 
 def _make_server() -> RenderLoop:
@@ -64,6 +68,7 @@ class _FakeImgui:
         always=SimpleNamespace(value=0), first_use_ever=SimpleNamespace(value=0)
     )
     HoveredFlags_ = SimpleNamespace(root_and_child_windows=SimpleNamespace(value=0))
+    internal = fake_imgui_internal()
 
     def __new__(
         cls,
@@ -84,6 +89,11 @@ class _FakeImgui:
     def set_next_window_pos(self, _pos: object, _cond: int) -> None: ...
 
     def set_next_window_size(self, _size: object, _cond: int) -> None: ...
+
+    def set_next_window_size_constraints(self, _min: object, _max: object) -> None: ...
+
+    def get_frame_height(self) -> float:
+        return 20.0
 
     def begin(
         self, _title: str, p_open: bool | None, _flags: int

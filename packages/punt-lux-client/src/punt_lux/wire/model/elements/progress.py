@@ -25,6 +25,7 @@ from punt_lux.wire.model.elements.progress_codec import (
     JsonProgressDecoder,
     JsonProgressEncoder,
 )
+from punt_lux.wire.model.patch_value_error import PatchValueError
 from punt_lux.wire.model.validation import ValidationError
 
 if TYPE_CHECKING:
@@ -93,6 +94,15 @@ class ProgressElement(Element):
         """Return the hover-tooltip text, or ``None`` for no tooltip."""
         return self._tooltip
 
+    def percent_text(self) -> str:
+        """Return the fraction as a whole percentage, rounding halves up.
+
+        ``round`` rounds halves to even, so 0.125 would read ``12%`` while
+        0.375 reads ``38%``; the fraction is validated to ``[0, 1]``, so
+        ``floor(x + 0.5)`` is half-up.
+        """
+        return f"{math.floor(self._fraction * 100 + 0.5)}%"
+
     def _set_fraction(self, value: object) -> None:
         """Coerce and range-check the fraction; a bad value raises.
 
@@ -101,7 +111,7 @@ class ProgressElement(Element):
         self._fraction = PatchField("fraction").as_number(value)
         if self._fraction_out_of_range():
             msg = f"fraction must be in [0, 1], got {value!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
 
     def _set_label(self, value: object) -> None:
         """Replace the overlay label (used by ``Element.apply_patch``)."""

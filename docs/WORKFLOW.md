@@ -43,14 +43,55 @@ predicates over declared terms, never as bare primed flags.
 
 ## Roles
 
-The operator owns requirements and design direction, rules on genuine design
-forks, and judges interaction feel at the demo of an `interactive(pr)`
-change. Claude runs everything else:
-the backlog, the missions, the review cycles, the demos, and the merges. Review of code is done by agents
-— the local review agents before the PR, then Qodo on the PR. There
-is no human review gate. The operator reads code in the IDE, but that inspection is
+The operator owns requirements and design direction and rules on genuine
+design forks. Claude runs everything else: the backlog, the missions, the
+review cycles, the demos — including driving every interaction — and the
+merges. The operator does no hands-on checks; nothing in these loops waits
+for the operator to click, look, or test. Review of code is done by agents —
+the local review agents before the PR, then Qodo on the PR. There is no human
+review gate. The operator reads code in the IDE, but that inspection is
 separate, feeds design discussion only, and nothing in these loops waits on
 it.
+
+## Lux is visual first
+
+What a person sees on the Lux screen is the product. If the code is perfect
+and the UI looks bad, the code is bad. Every rule below serves that.
+
+1. **Look while you code, not after.** Whoever writes code that changes what
+   the Display paints — worker or leader — runs the demo stack from that
+   branch's own worktree (`uv run --extra display python -m tools.demo_stack
+   start`; it paints on its own Xvfb display), shows the scene through the
+   stack's Hub, takes `demo_stack screenshot`, and reads the PNG back after
+   every change. The loop is change → screenshot → judge → change, and it
+   runs before any gate.
+2. **Show it the way an agent would.** Realistic data (real file names, real
+   numbers, realistic row counts), the frame options a skill tells agents to
+   use, and no hand-set `frame_size` unless the skill sets one. A demo scene
+   that hides a defect — a fixed size that masks auto-fit, toy data that
+   never clips — is itself a defect.
+3. **Judge as a user.** Empty space, clipped or elided text, see-through or
+   overlapping frames, a frame far larger or smaller than its content,
+   misaligned columns, unreadable colour — any of these blocks the work, and
+   it goes back to the author before gates run. Green gates never excuse a
+   visible defect.
+4. **Right code, verified.** The screenshot that counts comes from the
+   branch's own code: the demo stack started from that worktree after its
+   last commit. The operator's display, running some other build, is never
+   evidence for a branch.
+5. **Gates after looks.** `make check`, `make test-integration`, the ratchet
+   audit, and local review run once the pixels look right — not instead of
+   looking.
+6. **Edge cases do not block.** A finding a normal user would never see
+   (fuzzed input, NaN, duplicate labels, hypothetical races) is dismissed in
+   one line, whatever severity a reviewer gives it.
+7. **Screenshots in the PR.** Every PR that changes what the Display paints
+   embeds before and after screenshots.
+8. **The operator's display is not a test bed.** Its window is never sent
+   keystrokes or clicks, and no branch build is installed on it for testing.
+   It is updated from `main` after merges.
+9. **At most three units in flight.** No more than three PRs or workers at
+   once; finish before starting more.
 
 ## Level 1 — The backlog loop
 
@@ -93,7 +134,7 @@ function backlog_loop():
         proceed without asking
 
     # 4. SELECT AND EXECUTE
-    batch = claim a realistic set from the top of the order
+    batch = claim at most three units from the top of the order
     for unit in rollback_coherent_units(batch):
         pr_loop(unit)                      # Level 2
 
@@ -228,26 +269,30 @@ function pr_loop(unit):
     if local_review(full diff) is blocked: stop the unit until the
         operator rules                    # local_review: punt-kit pr-review.md
 
-    # C. DEMO — the leader verifies the running system; the operator judges feel
-    make restart                          # from outside a Lux terminal; ends its sessions
+    # C. DEMO — the leader re-verifies the running system; looks were
+    #    already judged while coding ("Lux is visual first")
+    demo_stack start                      # from the branch's own worktree;
+                                          # never the operator's display
     write down the expected outcome, then drive the real entry point
     capture machine evidence with the introspection tools, on both tiers:
         Hub store (scene_inspect, scene_ls, event_ls, error_ls) and
         Display state (display_info part="state")
-    if rendering(pr): capture the pixels with lux display screenshot (or
-        the display_screenshot MCP tool) and READ the PNG back: the leader
-        confirms the widgets are drawn as the expected outcome says
-    if interactive(pr): the operator drives the interaction and confirms
-        its feel — the one thing a still frame cannot attest
+    if rendering(pr): capture the pixels with demo_stack screenshot and READ
+        the PNG back: the leader judges it as a user would — any visible
+        defect sends the unit back to its author
+    if interactive(pr): the leader drives the interaction on the demo stack
+        (demo_stack click / click-element / key) and confirms the result
+        from demo_stack events / inspect and a screenshot after it
 
     # D. SHIP
     mark the issue Done in Linear
-    push; create the PR (description carries the verification playbook)
+    push; create the PR (description carries the verification playbook and,
+        when rendering(pr), embedded before/after screenshots)
     if the PR changes a file that is not demo_exempt:
-        comment "demo confirmed: <head sha> interaction: operator|none"
+        comment "demo confirmed: <head sha> interaction: leader|none"
             # once step C passed on that head; the body pastes the make
-            #   demo-class summary; "operator" only when interactive(pr) and
-            #   the operator confirmed it
+            #   demo-class summary; "leader" when interactive(pr) and the
+            #   leader drove the interaction
         # a later push that changes a non-exempt file repeats step C on the
         #   new head and posts a new "demo confirmed:" comment (demo_ok)
         # Qodo reviews once, on open (.pr_agent.toml)
@@ -264,10 +309,14 @@ function pr_loop(unit):
 #   - CI failure: gh run view --log-failed; fix in this PR
 #   - local_review (pr-review.md) runs before the PR and before every fix push
 #   - merge is explicit squash on a satisfied gate (ExitPR); never auto-merge
-#   - close_out: branch delete in git.md §4 order, then the merge recap
+#   - review rounds: lux caps local_review rounds and Qodo rounds together at
+#     three per PR (reviewRounds); this replaces local_review's
+#     four-fix-round limit and merge_gate's round(pr) <= 2
+#   - close_out: branch delete in git.md §4 order, update the operator's
+#     display from main, then the merge recap
 #   - the demo gate is lux's form of pr-review.md's verification step
-#     (verified_head / verified_ok); interaction feel is the human-judged part
-#     lux names. Its terms are defined here, under lux's names:
+#     (verified_head / verified_ok); the leader drives every interaction
+#     itself. Its terms are defined here, under lux's names:
 #       interactive(pr) = the PR changes a file that reads input or decides
 #                      what input does, as reported by make demo-class
 #                      (tools/demo_class.py); the demo comment quotes its
@@ -286,14 +335,14 @@ function pr_loop(unit):
 #                      (tools/demo_class.py); the demo comment quotes its
 #                      summary
 #       demoed_head  = the commit named in the leader's latest
-#                      "demo confirmed: <sha> interaction: operator|none" PR
+#                      "demo confirmed: <sha> interaction: leader|none" PR
 #                      comment, newer than any "demo failed:" comment; posted
 #                      once the demo passes on that commit: the leader drove
-#                      the entry point and the introspection tools, read the
-#                      screenshot back when rendering(pr), pasted the make
-#                      demo-class summary, and the comment says
-#                      "interaction: operator" only when the operator
-#                      confirmed interaction feel on that commit
+#                      the entry point and the introspection tools on the
+#                      demo stack built from that commit, read the screenshot
+#                      back when rendering(pr), pasted the make demo-class
+#                      summary, and the comment says "interaction: leader"
+#                      when the leader drove the interaction on that commit
 #       demo_exempt(f) = f is *.md, under docs/, tests/, or .github/ (except
 #                      .github/workflows/), or a root file named .oo-*,
 #                      .suppression-* or .layer-* ending in -baseline.json
@@ -303,7 +352,7 @@ function pr_loop(unit):
 #                      .github/workflows/ is behavior that runs in CI
 #       demo_confirmed(pr) = every file the PR changes is demo_exempt; or
 #                      demoed_head exists and, when interactive(pr), its
-#                      comment says "interaction: operator"
+#                      comment says "interaction: leader"
 #       demo_ok(pr)  = every file the PR changes is demo_exempt, or
 #                      demo_confirmed(pr) and demoed_head is the head or an
 #                      ancestor of it and every file changed since it is
@@ -323,18 +372,21 @@ EnterPR ≙ [ LoopState; unit : ℙ ISSUE |
   ∧ adrsConsulted(unit)                   -- the decision log was searched for
                                           --   the topic and the governing ADRs
                                           --   are cited
-  ∧ (architectural(unit) ⇒ designRatified(unit)) ]  -- operator has ruled
+  ∧ (architectural(unit) ⇒ designRatified(unit))  -- operator has ruled
+  ∧ #inFlightPRs < 3 ]                    -- at most three units in flight
 
 ExitPR ≙ [ Δ LoopState; pr : PR |
   merged(pr)
-  ∧ localReviewClean(pr)                  -- a local round that left nothing
-                                          --   to fix, BEFORE the PR opened and
-                                          --   before every fix push
+  ∧ (localReviewClean(pr)                 -- a local round that left nothing
+     ∨ reviewRounds(pr) = 3)              --   to fix, BEFORE the PR opened and
+                                          --   before every fix push; or the
+                                          --   cap reached (only CI and visible
+                                          --   defects block after it)
   ∧ demoConfirmed(pr)                     -- every changed file is
                                           --   demo_exempt; or demoed_head
                                           --   exists and, when interactive(pr),
                                           --   its comment says "interaction:
-                                          --   operator"; held BEFORE the PR
+                                          --   leader"; held BEFORE the PR
                                           --   opened
   ∧ ciGreen(head(pr))
   ∧ ¬ pending(pr)                         -- every requested review is in
@@ -342,7 +394,9 @@ ExitPR ≙ [ Δ LoopState; pr : PR |
   ∧ reviewedHead(pr) = head(pr)           -- merged code was reviewed, bot-
                                           --   authored PRs included
   ∧ (∀ f : findings(pr) • answered(f))    -- fixed on head, or reasoned
-  ∧ round(pr) ≤ 2                         -- round 2 only after a High fix
+  ∧ reviewRounds(pr) ≤ 3                  -- local_review + Qodo rounds, per
+                                          --   the lux delta above
+  ∧ (rendering(pr) ⇒ screenshotsEmbedded(pr))  -- before/after in the PR
   ∧ unresolvedThreads(pr) = ∅
   ∧ openEscalations(pr) = ∅               -- each closed by a recorded ruling
   ∧ issuesOf(pr) ⊆ closed′
@@ -359,10 +413,17 @@ first full diff and on every fix diff of 20 lines or more; a fix diff under 20
 lines gets `qodo review` alone. `djb` joins any diff that touches credentials,
 secrets, or caller text that reaches a file, a log line, or a header — in lux
 that is `src/punt_lux/trust/`, the identity headers, and the cross-host
-listener — whatever the diff's size. Local rounds repeat until a round leaves
-nothing to fix: at most four fix rounds plus one review that verifies the last
-fixes. Every fix diff goes through the same loop before it is pushed,
-including fixes made for PR findings.
+listener — whatever the diff's size. Every fix diff goes through the same
+loop before it is pushed, including fixes made for PR findings.
+
+**Three feedback rounds per PR, total.** A round is one run of the review
+agents (or one Qodo review) over a diff and its findings. Local rounds and
+Qodo rounds count together, and the cap is three; this replaces
+`local_review`'s four-fix-round limit and `merge_gate`'s `round(pr) <= 2`.
+After the third round no reviewer finding blocks the merge; only a red CI
+check or a defect visible in the screenshot does. A finding a normal user
+would never see is dismissed in one line under "Lux is visual first", not
+fixed.
 
 From the second round on, the review is scoped to what the diff changed:
 regressions it introduces and Highs inside it. Without that boundary a
@@ -372,12 +433,12 @@ vox pilot each found defects the other two missed. `qodo review` is the
 engine that later reviews the PR, so what it finds locally does not come back
 as a PR round.
 
-Every finding is fixed in this PR. A dismissal requires the exact finding, the
-specific reason it does not apply, and the code reference. Opening a PR with
-unresolved local findings is a procedural violation. Nothing is deferred to a
-issue.
+Every user-visible finding is fixed in this PR. Any other finding is dismissed
+in one line naming the finding and why a user would never see it. Opening a
+PR with a user-visible finding unfixed is a procedural violation. Nothing is
+deferred to an issue.
 
-### Remote review: Qodo, at most two rounds
+### Remote review: Qodo
 
 Remote review is automated-only and runs on already-clean code, so findings
 should be few. The full specification is
@@ -390,9 +451,11 @@ opens and never on push. High findings post inline as threads, and the
 merge. Medium findings appear in the summary. Lows are dropped by
 `comments_routing`.
 
-Round 1 is the review at open. Round 2 — one `/agentic_review` comment —
-happens only when round 1's fixes included a High, and it is the last. A new
-High in round 2 goes to the operator.
+Qodo's review at open is one round, and one `/agentic_review` is another;
+both count toward the three-round cap. A second Qodo round runs only after a
+High fix and only if the cap leaves room. A High found in the last round is
+fixed if a user would see it; otherwise it is dismissed under "Lux is visual
+first".
 
 There is no other remote reviewer. All review is `qodo review` and the local
 review agents before the PR, then Qodo on the PR.
@@ -403,33 +466,38 @@ Disabled in the Qodo portal.
 
 ### The demo gate
 
-Run `make restart` from outside a Lux terminal: restarting `luxd-pty` ends
-its sessions. For a demo that changes neither the terminal wire version nor
-the snapshot version (the snapshot version moves with the native terminal
-library), use `make reload && lux display restart` to keep those sessions open;
-otherwise the Display would reconnect to a daemon that refuses it.
+The demo runs on the demo stack started from the PR branch's own worktree
+(`uv run --extra display python -m tools.demo_stack start`), never on the
+operator's display. It is a re-check: the author already iterated on the
+screenshots while coding ("Lux is visual first"), so a demo that finds a
+visible defect means the author skipped that loop.
 
 `make check` passing means the code compiles and the tests pass. It does not
-mean the feature works. Before any PR opens, the feature is driven through
-its real entry point — an MCP tool call, a CLI command, a click in the
-running window — with the expected outcome written down first. Machine
-evidence comes from the introspection tools on both tiers, because the Hub's
-stored state and the Display's rendered state can diverge. When the change
-touches what the Display paints (`rendering(pr)` above), the pixels are
-evidence too: `lux display screenshot` (or the `display_screenshot` MCP tool)
-writes the next painted frame to a PNG and the leader reads it back, checking
-the widgets against the written expectation. A screenshot that disagrees with
-the introspection snapshot is a defect, not noise. When every changed file
-is `demo_exempt`, there is no demo and no demo comment.
+mean the feature works or looks right. Before any PR opens, the feature is
+driven through its real entry point — `demo_stack show`, or an MCP or REST
+call against the stack's Hub — with the expected outcome written down first, using the
+scene an agent would actually send. Machine evidence comes from the
+introspection tools on both tiers, because the Hub's stored state and the
+Display's rendered state can diverge. When the change touches what the
+Display paints (`rendering(pr)` above), the pixels are the primary evidence:
+`demo_stack screenshot` writes the frame to a PNG and the leader reads it
+back and judges it as a user would. A screenshot that disagrees with the
+introspection snapshot is a defect, not noise. When every changed file is
+`demo_exempt`, there is no demo and no demo comment.
 
-The operator's judgement is reserved for what a still frame cannot show: the
-feel of an interaction. When the change touches the code that decides what a
-click, drag, key, focus change, or dialog does (`interactive(pr)` above), the
-operator drives it and says whether it feels right, and the demo comment
-records "interaction: operator"; otherwise no operator step exists and the
-comment records "interaction: none". (The same principle in sibling repos:
-vox's audio flights are confirmed by ear, step by step.) The demo is a demo,
-not a diff, and the leader runs it end to end.
+When the change touches the code that decides what a click, drag, key, focus
+change, or dialog does (`interactive(pr)` above), the leader drives that
+interaction on the demo stack (`demo_stack click`, `click-element`, `key`)
+and confirms the outcome from `demo_stack events`, `demo_stack inspect`, and
+a screenshot after it; the demo comment records
+"interaction: leader". Otherwise it records "interaction: none". The operator
+is never asked to drive a demo. The demo is a demo, not a diff, and the
+leader runs it end to end.
+
+After a merge, the leader updates the operator's display from `main` so the
+operator sees every merged fix: `make restart` when the terminal wire version
+or the snapshot version changed; otherwise `make reload && lux display
+restart`, which keeps terminal sessions open.
 
 ## Level 3 — The mission loop (design, code, test)
 
@@ -449,6 +517,9 @@ function mission_loop(mission):
                                          # verify the worker is running
     do:
         worker designs / codes / tests   # tests lead; TDD for bug fixes
+        worker looks as it codes         # rendering work: demo stack,
+                                         # screenshot after every change,
+                                         # judged as a user, before gates
         worker commits locally           # each commit passes make check
         result   = worker submits
         findings = evaluator review      # distinct specialist
@@ -542,7 +613,17 @@ leader.
    > under DES-096/097. Restoring any file from git (`git show REV:path >
    > path`, `checkout --`, `restore`, `reset`, `stash`), `rm`, `clean`, or
    > switching branches. Pushing, or touching a PR. Calling MCP tools.
-   > Piping a gate through `head`, `tail`, or `grep`.
+   > Piping a gate through `head`, `tail`, or `grep`. `make restart`,
+   > `make reload`, and `lux display ...` — they touch the operator's live
+   > display.
+   >
+   > **Look as you code.** When the work changes what the Display paints, run
+   > the demo stack from your own worktree (`uv run --extra display python
+   > -m tools.demo_stack start|show <scene.json>|screenshot <abs.png>|stop`), show the scene an
+   > agent would send — realistic data, no hand-set `frame_size` — and read
+   > the screenshot after every change. Iterate until a user would find it
+   > clean: no clipped text, no large empty space, no overlap, aligned and
+   > readable. Only then run the gates. Report the final screenshot paths.
    >
    > **On any ratchet regression: stop.** Do not extract a class to move the
    > number, do not bless, do not commit. Report the design and the numbers
@@ -577,12 +658,15 @@ leader.
    reviews it; reflect-and-advance rounds continue until the evaluator
    accepts.
 6. **The leader verifies and closes.** Check the result against the
-   contract: `make test` against the source, then `make restart` to install it,
-   and exercise the installed change through its real entry point with expected output
-   written first — one invalid input, one missing dependency, one boundary.
+   contract: look first — start the demo stack from the worker's worktree,
+   show the realistic scene, read the screenshot, and return any visible
+   defect before anything else. Then `make test` against the source, and
+   exercise the change through its real entry point on that stack with
+   expected output written first — one invalid input, one missing dependency,
+   one boundary.
    Run the applicable local review agents on the mission diff and fix every
-   finding; a dismissal requires the exact finding, the specific reason it
-   does not apply, and the code reference. If the result raises a design
+   user-visible finding; dismiss the rest in one line (the finding, and why
+   no user sees it). If the result raises a design
    question, it goes to the operator as a concrete decision — with a
    recommendation — before any dependent mission dispatches. Then close the
    mission.
@@ -634,15 +718,15 @@ leader.
    reason, the moment it arrives. It is never deferred to an issue or a
    follow-up PR. A thread is resolved only once it is answered per
    `answered(f)`, one by one, never in bulk.
-4. **A push restarts CI, not review.** Local rounds run until clean (at most
-   four fix rounds plus a verifying review) before the PR opens and before
-   every fix push. PR rounds are at most two, and the second only after a
-   High fix.
+4. **A push restarts CI, not review.** Review rounds, local and remote
+   together, are at most three per PR. After that only a red CI check or a
+   visible defect blocks the merge.
 5. **Defects flow inward, scope flows outward.** A defect found while a PR is
    open is fixed in that PR. Only genuinely new lines of work become issues.
-6. **The operator gates interaction feel and direction, never diffs,
-   sequencing, or pixels.** The leader reads the screenshot back; the
-   operator is called in only for an `interactive(pr)` change, and the demo
-   comment records it.
-7. **Close-out is inside the loop.** The recap email, branch hygiene, and
-   starting the next unit are steps of the loop, not afterthoughts.
+6. **Visual first.** How it looks on screen is judged while coding, from the
+   branch's own code, before any gate; a visible defect blocks the merge and
+   green gates never excuse one. The operator gates direction only — never
+   diffs, sequencing, pixels, or interactions; the leader drives every demo.
+7. **Close-out is inside the loop.** The recap email, branch hygiene,
+   updating the operator's display from `main`, and starting the next unit
+   are steps of the loop, not afterthoughts.
