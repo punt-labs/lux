@@ -48,16 +48,16 @@ class PlotAxisSetup:
         has_bars = any(s.series_type == "bar" for s in elem.series)
         x_limits = x_spec.limits(x.lo, x.hi)
         y_limits = y_spec.limits(y.lo, y.hi, anchored_at_zero=has_bars)
-        is_static = elem.view.is_static
-        x_pinned = x_spec.is_pinned(is_static=is_static)
-        y_pinned = y_spec.is_pinned(is_static=is_static)
-        x_visible = x_limits if x_pinned else self._viewport.x_range(x_limits)
-        y_visible = y_limits if y_pinned else self._viewport.y_range(y_limits)
         self._legend()
         self._declare(implot.ImAxis_.x1, elem.x_label, x_spec)
-        self._limit_and_tick(implot.ImAxis_.x1, x_spec, x_limits, x_visible)
+        self._tick(
+            implot.ImAxis_.x1, x_spec, self._limit(implot.ImAxis_.x1, x_spec, x_limits)
+        )
         self._declare(implot.ImAxis_.y1, elem.y_label, y_spec)
-        self._limit_and_tick(implot.ImAxis_.y1, y_spec, y_limits, y_visible)
+        self._tick(
+            implot.ImAxis_.y1, y_spec, self._limit(implot.ImAxis_.y1, y_spec, y_limits)
+        )
+        self._viewport.configure(x=x_limits, y=y_limits)
 
     def _legend(self) -> None:
         """Stop a static plot's legend entries from toggling series.
@@ -76,18 +76,24 @@ class PlotAxisSetup:
         flags = implot.AxisFlags_.lock if pinned else implot.AxisFlags_.none
         implot.setup_axis(axis, label or None, flags)
 
-    def _limit_and_tick(
-        self,
-        axis: int,
-        spec: PlotAxis,
-        limits: tuple[float, float],
-        visible: tuple[float, float],
-    ) -> None:
-        """Limit one axis to ``limits`` and tick the ``visible`` range."""
-        lo, hi = limits
+    def _limit(
+        self, axis: int, spec: PlotAxis, limits: tuple[float, float]
+    ) -> tuple[float, float]:
+        """Limit one axis to ``limits`` and return the range it will show.
+
+        The limits are imposed when the axis is pinned, or when the producer
+        changed them and the viewer has not moved the view; otherwise ImPlot
+        keeps the viewer's pan and zoom.
+        """
         pinned = spec.is_pinned(is_static=self._elem.view.is_static)
-        cond = imgui.Cond_.always if pinned else imgui.Cond_.once
-        implot.setup_axis_limits(axis, lo, hi, cond)
+        imposed = pinned or self._viewport.restarts(axis, limits)
+        cond = imgui.Cond_.always if imposed else imgui.Cond_.once
+        implot.setup_axis_limits(axis, *limits, cond)
+        return limits if imposed else self._viewport.range(axis, limits)
+
+    @staticmethod
+    def _tick(axis: int, spec: PlotAxis, visible: tuple[float, float]) -> None:
+        """Format one axis and place its explicit ticks inside ``visible``."""
         if spec.integer_ticks:
             implot.setup_axis_format(axis, _WHOLE_NUMBER_FORMAT)
         if spec.has_explicit_ticks:

@@ -7,6 +7,8 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
+from imgui_bundle import implot
+
 from punt_lux.display.renderers.imgui.plot_viewport import PlotViewport
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.elements import PlotElement
@@ -61,6 +63,47 @@ class TestCapture:
         PlotViewport.for_plot(state, first).observe(first)
         viewport = PlotViewport.for_plot(state, second)
         assert viewport.y_range(_Y) == _Y
+
+
+_Y1 = implot.ImAxis_.y1
+
+
+class TestRestarts:
+    """A producer's new limits reach a view the viewer has not moved."""
+
+    @staticmethod
+    def _painted(state: WidgetState) -> PlotViewport:
+        viewport = _viewport(state)
+        viewport.configure(x=_X, y=_Y)
+        viewport.remember(x=_X, y=_Y)
+        return viewport
+
+    def test_new_limits_restart_a_view_still_at_the_old_limits(self) -> None:
+        viewport = self._painted(WidgetState())
+        assert viewport.restarts(_Y1, (-1.0, 9.0))
+
+    def test_new_limits_leave_a_view_the_viewer_has_zoomed(self) -> None:
+        viewport = self._painted(WidgetState())
+        viewport.remember(x=_X, y=(0.0, 1.0))
+        assert not viewport.restarts(_Y1, (-1.0, 9.0))
+
+    def test_unchanged_limits_never_restart(self) -> None:
+        viewport = self._painted(WidgetState())
+        assert not viewport.restarts(_Y1, _Y)
+
+    def test_the_first_limits_never_restart(self) -> None:
+        assert not _viewport(WidgetState()).restarts(_Y1, _Y)
+
+    def test_new_limits_restart_a_plot_that_never_painted(self) -> None:
+        viewport = _viewport(WidgetState())
+        viewport.configure(x=_X, y=_Y)
+        assert viewport.restarts(_Y1, (-1.0, 9.0))
+
+    def test_a_re_push_forgets_the_old_limits(self) -> None:
+        state = WidgetState()
+        viewport = self._painted(state)
+        state.reset_session_slots()
+        assert not viewport.restarts(_Y1, (-1.0, 9.0))
 
 
 class TestPlotViewport:

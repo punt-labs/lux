@@ -49,6 +49,8 @@ Set `interaction` on the plot.
 - `"interactive"` (the default) lets the user drag to pan, scroll to zoom,
   double-click to fit and right-click for axis options. Use it when the user
   will explore: dense time series, thousands of points, a scatter to inspect.
+  When you update the data, the view follows the new range unless the viewer
+  has panned or zoomed; a view they moved keeps their position.
 
 When unsure, use `"static"` for a few labelled bars and `"interactive"` for
 anything the user must zoom into to read.

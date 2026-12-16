@@ -197,6 +197,32 @@ class TestAxisSetup:
         assert _calls(fake, "setup_axis_limits")[0][3] == imgui.Cond_.always
         assert _calls(fake, "setup_axis")[0][2] == implot.AxisFlags_.lock
 
+    def test_new_producer_limits_reach_a_view_the_viewer_has_not_moved(
+        self, fake: MagicMock
+    ) -> None:
+        viewport = _viewport()
+        _apply(_bars(), viewport)
+        viewport.remember(x=(0.0, 2.0), y=(0.0, 5.25))
+        fake.reset_mock()
+        taller = PlotElement(
+            id="p", series=(PlotSeries("n", "bar", (0.0, 1.0), (2.0, 50.0)),)
+        )
+        _apply(taller, viewport)
+        assert _calls(fake, "setup_axis_limits")[1][3] == imgui.Cond_.always
+
+    def test_new_producer_limits_leave_a_view_the_viewer_has_zoomed(
+        self, fake: MagicMock
+    ) -> None:
+        viewport = _viewport()
+        _apply(_bars(), viewport)
+        viewport.remember(x=(0.0, 2.0), y=(1.0, 2.0))
+        fake.reset_mock()
+        taller = PlotElement(
+            id="p", series=(PlotSeries("n", "bar", (0.0, 1.0), (2.0, 50.0)),)
+        )
+        _apply(taller, viewport)
+        assert _calls(fake, "setup_axis_limits")[1][3] == imgui.Cond_.once
+
     def test_an_interactive_category_axis_is_locked_so_fit_cannot_hide_a_slot(
         self, fake: MagicMock
     ) -> None:
