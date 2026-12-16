@@ -34,11 +34,18 @@ Selecting a file tells you which file; you answer with its preview.
 ## Phase 1: Pick the Root
 
 The root is `$ARGUMENTS`, else the current working directory. List it with
-`ls -1Ap <root>` (folders end in `/`). Sort folders first, then files, each
+`ls -1Ap -- "<root>"` (folders end in `/`). Sort folders first, then files, each
 alphabetically.
 
 Give every node a stable `id`: its path relative to the root (`src/punt_lux`).
 Never a position.
+
+**Never paste a root or node id into shell text unquoted.** File and folder
+names come from the disk, and a folder named `a b; echo pwned` would run a
+command. Every path you pass to `ls` is one argument in double quotes, after
+`--`, exactly as shown in this skill. A root or node id that contains a quote
+(`"` or `'`), `$`, `` ` `` or `\` must not reach the shell at all: list that
+folder with the Glob tool and read its files with the Read tool instead.
 
 ## Phase 2: Subscribe, Then Show the Root
 
@@ -111,7 +118,7 @@ event:files.toggle:{"kind": "node_toggled", "scene_id": "files", "element_id": "
 
 Keep a set of the folders the user has open: add the folder when its event says
 `open: true`, remove it when it says `open: false`. When `open` is true and the
-folder is still unloaded, list it with `ls -1Ap <root>/<node_id>` and patch the
+folder is still unloaded, list it with `ls -1Ap -- "<root>/<node_id>"` and patch the
 tree with that folder's children. A subfolder is again `unloaded`; a file is a
 plain node. A patch replaces `nodes`, so send the whole tree. Keep every folder
 you have already listed loaded, and keep `"open": true` on exactly the folders in
@@ -167,7 +174,8 @@ example `{"label": "cannot list: permission denied", "id": "<node_id>/!", "color
 event:files.pick:{"kind": "node_selected", "scene_id": "files", "element_id": "tree", "node_id": "src/main.py"}
 ```
 
-If `node_id` is a file, read it and replace the preview:
+If `node_id` is a file, read `<root>/<node_id>` with the Read tool, never
+through the shell, and replace the preview:
 
 ```python
 scene_update(
