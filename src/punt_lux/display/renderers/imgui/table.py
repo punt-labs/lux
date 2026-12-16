@@ -58,7 +58,7 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
         ):
             return
         try:
-            sync.begin(elem.column_widths, is_new_table=is_new_table)
+            sync.begin(elem.column_widths, elem.columns, is_new_table=is_new_table)
             self._setup_columns(elem)
             sync.header_row(elem.columns)
             pairs = self._ordered_pairs(elem, sync)

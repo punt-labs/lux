@@ -17,6 +17,7 @@ from imgui_bundle import imgui
 
 from punt_lux.display.renderers.imgui.table import ImGuiTableRenderer
 from punt_lux.display.renderers.imgui.table_row_painter import TableRowPainter
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.elements.table import TableElement
 
@@ -41,7 +42,7 @@ def _table(**extra: object) -> TableElement:
 
 def _paint(frame: Frame, elem: TableElement, state: WidgetState | None = None) -> None:
     factory = MagicMock()
-    factory.widget_state = state if state is not None else WidgetState()
+    factory.widget_state = state if state is not None else WidgetState(TableStates())
     renderer = ImGuiTableRenderer(elem, cast("ImGuiRendererFactory", factory))
     frame(renderer._paint_widget)
 
@@ -115,7 +116,7 @@ def _second_column_ratio(
 def test_new_column_widths_apply_when_the_table_is_shown_again(
     frame: Frame, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    state = WidgetState()
+    state = WidgetState(TableStates())
     even = _second_column_ratio(frame, monkeypatch, [1.0, 1.0], state)
     skewed = _second_column_ratio(frame, monkeypatch, [1.0, 3.0], state)
     assert even == pytest.approx(1.0, rel=0.1)
@@ -130,7 +131,7 @@ def _height_used(frame: Frame, rows: int) -> float:
     def body() -> None:
         before = imgui.get_cursor_pos().y
         factory = MagicMock()
-        factory.widget_state = WidgetState()
+        factory.widget_state = WidgetState(TableStates())
         ImGuiTableRenderer(elem, cast("ImGuiRendererFactory", factory))._paint_widget()
         moved.append(imgui.get_cursor_pos().y - before)
 
@@ -191,7 +192,7 @@ def test_a_short_table_with_multi_line_cells_is_taller_than_one_line_per_row(
         for cell in ("a", "a\nb\nc\nd"):
             elem = _table(rows=[["x", "1"], [cell, "2"]])
             factory = MagicMock()
-            factory.widget_state = WidgetState()
+            factory.widget_state = WidgetState(TableStates())
             renderer = ImGuiTableRenderer(elem, cast("ImGuiRendererFactory", factory))
             heights.append(renderer._outer_height(elem))
 

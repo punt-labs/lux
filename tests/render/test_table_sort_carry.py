@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from imgui_bundle import imgui
 
 from punt_lux.display.renderers.imgui.table_sort_carry import TableSortCarry
-from punt_lux.display.replica.saved_sort import SavedSort, SortSpecs
+from punt_lux.display.replica.saved_sort import SortSpecs
 from punt_lux.display.replica.table_state import TableState
 
 if TYPE_CHECKING:
@@ -27,7 +27,7 @@ def _record(
     """Build a table record holding ``sort`` and, optionally, an armed reset."""
     table = TableState()
     if sort is not None:
-        table.save_sort(SavedSort.from_live(sort, _NINE))
+        table.save_sort(sort, _NINE)
     if is_reset_pending:
         table.arm_reset()
     return table
@@ -93,7 +93,7 @@ class TestHeaderRow:
             reset_has_run=True,
             click=(1, True),
         )
-        assert (live, table.saved_sort.within(_NINE)) == (((1, True),), ((1, True),))
+        assert (live, table.sort_within(_NINE)) == (((1, True),), ((1, True),))
 
     def test_a_click_on_the_frame_that_arms_a_reset_is_carried(
         self, frame: Frame, monkeypatch: pytest.MonkeyPatch
@@ -106,14 +106,14 @@ class TestHeaderRow:
             reset_has_run=False,
             click=(1, False),
         )
-        assert table.saved_sort.within(_NINE) == ((1, False),)
+        assert table.sort_within(_NINE) == ((1, False),)
 
     def test_no_click_and_no_reset_leaves_the_saved_sort(
         self, frame: Frame, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         table = _record(((0, True),))
         _draw(frame, monkeypatch, TableSortCarry(table), reset_has_run=False)
-        assert table.saved_sort.within(_NINE) == ((0, True),)
+        assert table.sort_within(_NINE) == ((0, True),)
 
     def test_a_saved_column_the_table_no_longer_has_is_dropped_on_restore(
         self, frame: Frame, monkeypatch: pytest.MonkeyPatch
@@ -140,7 +140,7 @@ class TestRecordLive:
                 imgui.end_table()
 
         frame(body)
-        assert table.saved_sort.within(_NINE) == saved[-1] == ((1, False),)
+        assert table.sort_within(_NINE) == saved[-1] == ((1, False),)
 
     def test_it_saves_on_the_frame_that_arms_a_reset(self, frame: Frame) -> None:
         table = _record(((0, True),), is_reset_pending=True)
@@ -156,7 +156,7 @@ class TestRecordLive:
                 imgui.end_table()
 
         frame(body)
-        assert table.saved_sort.within(_NINE) == ((1, False),)
+        assert table.sort_within(_NINE) == ((1, False),)
 
 
 class TestRestoreWithNothingToRestore:

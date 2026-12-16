@@ -1,13 +1,18 @@
-"""TableColumnSync — apply changed column widths to a live table, once.
+"""TableColumnSync — apply changed column widths and labels to a live table, once.
 
-ImGui keeps each column's width with the table and ignores a new initial weight
-once the table has been drawn. This tracks the widths last applied per element in
-the Display's ``WidgetState`` and, on the frame they change, asks ImGui to
-re-initialise the table's columns from the weights the renderer then declares.
+ImGui keeps each column's width and sort with the table, by column index, and
+ignores a new initial weight once the table has been drawn. This tracks the
+widths and labels last declared per ImGui table id in the shared ``TableStates``
+and, on the frame either changes, asks ImGui to re-initialise the table's
+columns from the weights the renderer then declares.
 
-That reset also drops the table's sort order, so the sort is saved every frame
-and put back on the frame the reset takes effect. The table keeps one id, so its
-scroll position and any later drag-resize are untouched.
+A change of column labels is such a change: ImGui keeps widths and sort by column
+index, and the widths cannot be read back per column, so dragged widths do not
+follow their label and are reset with the declared ones.
+
+That reset also drops the table's sort order, so the sort is saved every frame,
+by column label, and put back on the frame the reset takes effect. The table
+keeps one id, so its scroll position and any later drag-resize are untouched.
 
 Removing ``column_widths`` is a change like any other: the columns re-initialise
 from the content-fit weights once, then stay where the user leaves them.
@@ -20,7 +25,8 @@ from typing import TYPE_CHECKING, Self, cast, final
 from imgui_bundle import imgui
 
 from punt_lux.display.renderers.imgui.table_sort_carry import TableSortCarry
-from punt_lux.display.replica.table_state import TableState, TableStates
+from punt_lux.display.replica.table_state import TableState
+from punt_lux.display.replica.table_states import TableStates
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -41,6 +47,8 @@ class TableColumnSync:
     def __new__(cls, states: TableStates, table_id: str) -> Self:
         self = super().__new__(cls)
         self._table = states.state_for(imgui.get_id(table_id))
+        for key in states.take_evicted():
+            self._forget_imgui_table(key)
         self._sort = TableSortCarry(self._table)
         return self
 
@@ -54,17 +62,23 @@ class TableColumnSync:
         )
         return table is not None
 
-    def begin(self, widths: tuple[float, ...], *, is_new_table: bool) -> None:
+    def begin(
+        self,
+        widths: tuple[float, ...],
+        columns: Sequence[str],
+        *,
+        is_new_table: bool,
+    ) -> None:
         """Call right after ``begin_table``, before the columns are declared.
 
         A table ImGui has just created starts from a clean record. One with no
         record of applied widths adopts them without a reset. Otherwise, widths
-        that differ from the last applied ones arm a reset that ImGui applies at
-        the start of its next frame.
+        or column labels that differ from the last declared ones arm a reset that
+        ImGui applies at the start of its next frame.
         """
         if is_new_table:
             self._table.forget()
-        if self._table.record_widths(widths):
+        if self._table.note_declared(widths, columns):
             imgui.internal.get_current_table().is_reset_all_request = True
             self._table.arm_reset()
 
@@ -86,6 +100,16 @@ class TableColumnSync:
         if self._reset_is_armed_this_frame():
             return self._sort.live()
         return self._sort.record_live(columns)
+
+    @staticmethod
+    def _forget_imgui_table(table_key: int) -> None:
+        """Have ImGui drop a table whose record was evicted, so it starts fresh."""
+        # The binding returns None for an unknown id (the stub omits the Optional).
+        table = cast(
+            "imgui.internal.Table | None", imgui.internal.table_find_by_id(table_key)
+        )
+        if table is not None:
+            imgui.internal.table_remove(table)
 
     @staticmethod
     def _reset_is_armed_this_frame() -> bool:

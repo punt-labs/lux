@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Self, cast, final
 
 from imgui_bundle import imgui
 
-from punt_lux.display.replica.saved_sort import SavedSort, SortSpecs
+from punt_lux.display.replica.saved_sort import SortSpecs
 from punt_lux.display.replica.table_state import TableState
 
 if TYPE_CHECKING:
@@ -41,7 +41,7 @@ class TableSortCarry:
         viewer's.
         """
         live = self.live()
-        self._table.save_sort(SavedSort.from_live(live, columns))
+        self._table.save_sort(live, columns)
         return live
 
     def header_row(self, columns: Sequence[str], *, reset_has_run: bool) -> None:
@@ -50,7 +50,7 @@ class TableSortCarry:
         imgui.table_headers_row()
         after = self.live()
         if after != before:
-            self._table.save_sort(SavedSort.from_live(after, columns))
+            self._table.save_sort(after, columns)
         elif reset_has_run:
             self._restore(columns)
 
@@ -70,9 +70,7 @@ class TableSortCarry:
 
     def _restore(self, columns: Sequence[str]) -> None:
         """Put the saved sort back onto the columns that still carry its labels."""
-        for rank, (column, ascending) in enumerate(
-            self._table.saved_sort.within(columns)
-        ):
+        for rank, (column, ascending) in enumerate(self._table.sort_within(columns)):
             direction = (
                 imgui.SortDirection.ascending
                 if ascending

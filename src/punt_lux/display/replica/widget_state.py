@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, ClassVar, Self, cast
 
-from punt_lux.display.replica.table_state import TableStates
+from punt_lux.display.replica.table_states import TableStates
 
 # The wire-safe shape a curated value reduces to (declared here, not imported
 # from the Hub-side ``operations`` package the Display never depends on) --
@@ -75,11 +75,10 @@ class WidgetState:
     # replacement, and so does its record.
     _tables: TableStates
 
-    def __new__(cls, tables: TableStates | None = None) -> Self:
+    def __new__(cls, tables: TableStates) -> Self:
         self = super().__new__(cls)
         self._state = {}
-        # PY-TS-14: a state built outside ``WidgetStateStore`` keeps its own records.
-        self._tables = tables if tables is not None else TableStates()
+        self._tables = tables
         return self
 
     @property

@@ -96,6 +96,11 @@ Layout behaviour to expect:
   same widths changes nothing, so widths the user dragged stay.
 - Removing `column_widths` fits the columns to their content once. After that
   they stay where the user leaves them.
+- Showing the table again with different column names, a different order, or a
+  different number of columns resets the widths the user dragged, because the
+  window cannot tell which dragged width belongs to which column. The user's
+  sort stays on its column when that column is still there, and is dropped when
+  it is not.
 
 ## Phase 4: Change It Later
 

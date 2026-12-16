@@ -17,6 +17,7 @@ from imgui_bundle import imgui
 from punt_lux.display.renderers.imgui.table import ImGuiTableRenderer
 from punt_lux.display.renderers.imgui.table_row_arbiter import TableSelectionArbiter
 from punt_lux.display.renderers.imgui.table_row_painter import TableRowPainter
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.elements.table import TableElement
 from punt_lux.wire.model.elements.table_flags import TableFlags
@@ -34,11 +35,11 @@ def _mock_row_painting(monkeypatch: pytest.MonkeyPatch, imgui: MagicMock) -> Non
 
 
 def _painter() -> TableRowPainter:
-    return TableRowPainter(WidgetState())
+    return TableRowPainter(WidgetState(TableStates()))
 
 
 def _arbiter(elem: TableElement) -> TableSelectionArbiter:
-    return TableSelectionArbiter(WidgetState(), elem.id)
+    return TableSelectionArbiter(WidgetState(TableStates()), elem.id)
 
 
 def _storage(selected_indices: set[int]) -> MagicMock:

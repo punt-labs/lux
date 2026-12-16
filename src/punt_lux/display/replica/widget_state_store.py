@@ -6,7 +6,7 @@ from collections import deque
 from typing import Self
 
 from punt_lux.display.replica.popup_ledger import PopupLedger
-from punt_lux.display.replica.table_state import TableStates
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState, WireScalar
 from punt_lux.wire.model.identity import HubScopedKey, HubScopedStore
 
@@ -41,6 +41,10 @@ class WidgetStateStore:
         state = WidgetState(self._tables)
         self._by_scene.put(key, state)
         return state
+
+    def blank(self) -> WidgetState:
+        """Return a state sharing the table records, kept by no scene."""
+        return WidgetState(self._tables)
 
     def get(self, key: HubScopedKey) -> WidgetState | None:
         return self._by_scene.get(key)
