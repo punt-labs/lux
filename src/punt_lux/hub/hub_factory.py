@@ -19,6 +19,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any, Self, cast
 
+from punt_lux.hub.agent_scene_naming import AgentSceneNaming
 from punt_lux.hub.hub import hub
 from punt_lux.wire.model.element_factory import JsonElementFactory
 from punt_lux.wire.model.ids import Topic
@@ -45,13 +46,15 @@ class HubPublishSink:
     beside the Hub in ``hub``.
     """
 
-    __slots__ = ("_connection_id",)
+    __slots__ = ("_connection_id", "_naming")
 
     _connection_id: ConnectionId
+    _naming: AgentSceneNaming
 
     def __new__(cls, connection_id: ConnectionId) -> Self:
         self = super().__new__(cls)
         self._connection_id = connection_id
+        self._naming = AgentSceneNaming(connection_id)
         return self
 
     def __call__(self, topic: str, payload: Mapping[str, object]) -> None:
@@ -61,7 +64,9 @@ class HubPublishSink:
         whose owning session has departed (scenes outlive sessions) publishes into
         a scope with no writer, so the event would otherwise vanish without a trace.
         """
-        delivered = hub.publish(self._connection_id, Topic(topic), payload)
+        delivered = hub.publish(
+            self._connection_id, Topic(topic), self._naming.agent_facing(payload)
+        )
         if delivered == 0:
             logger.info(
                 "publish to topic %r reached no subscribers "

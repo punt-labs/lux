@@ -14,6 +14,14 @@
   when the user sorts. A style naming a row the table does not have is
   refused when it is set; a style whose row is later filtered out or patched
   away waits until the row returns.
+- The `lux:dashboard` skill builds a dashboard with `scene_show`: two to four
+  metric cards side by side, with a chart and a table when asked for, in a frame
+  sized for them.
+- The `lux:markdown` skill shows a document in a frame and answers link clicks.
+  A click on an `http` or `https` link opens the browser; any other
+  link (`mailto:`, an anchor, a relative path, `file:`) reaches the agent as a
+  `link_clicked` event on the topic the block's handler publishes. Markdown
+  headings are drawn larger by rank.
 - The `lux:progress` skill shows a long task as a progress bar: show it once,
   patch `fraction` and `label` per step, and leave the frame open on the done
   line. The percentage shown when no label is set rounds half up, so 0.125
@@ -21,6 +29,12 @@
 
 ### Changed
 
+- Agents now receive their own scene ids in every published event, including
+  `row_selection_changed` and `link_clicked`, instead of the Hub's internal
+  store key.
+- The Hub/Display Ready version is now `0.8`. A running Display from an older
+  release refuses scenes until it is restarted with `lux display restart` (or
+  `make restart` in a source checkout).
 - The **Projects** menu lists only repositories. A program with no repository,
   such as vox's daemon, is listed under a new **Services** menu
   (`["Services", "voxd"]` in `menu_ls`), and the terminal service's **New
@@ -100,6 +114,14 @@
 
 - A selectable table no longer reports its last row as clicked on every frame;
   only the row the user clicked is reported, so a re-click copies that row.
+- A `group` with `layout: "columns"` shows every child side by side. Before, a
+  full-width child such as a plot or input pushed the next ones off-screen.
+  Buttons and checkboxes take a column only as wide as they are, a combo with
+  no label fills its column, and everything else shares the rest equally, so a
+  voice picker beside a preview button keeps its width. A columns group takes
+  at most 32 children; `scene_show` refuses more with the group id and the
+  count. A Display that receives a wider group from an older Hub paints it as
+  successive rows of at most 32 columns and keeps the Hub connection.
 - A progress bar's label is centred on the bar and readable over both the
   filled and empty parts, where it used to straddle the fill edge. A label
   wider than the bar is cut at the bar's edge. With no label, the percentage
