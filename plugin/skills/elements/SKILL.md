@@ -125,6 +125,8 @@ Spinner:      {"kind": "spinner", "id": "sp1", "label": "Loading..."}
 
 ```text
 Markdown:     {"kind": "markdown", "id": "md1", "content": "# Title\n**bold**"}
+              links to http(s) open in the browser; other links reach you as
+              link_clicked events when a publish handler is declared (see /lux:markdown)
 ```
 
 ### Canvas element
@@ -147,6 +149,9 @@ Collapsing:   {"kind": "collapsing_header", "id": "ch1", "label": "Details",
 Window:       {"kind": "window", "id": "w1", "title": "Panel", "x": 50,
                "y": 50, "width": 300, "height": 200, "children": [...]}
 ```
+
+A `columns` group gives each child an equal-width column of its own and takes at
+most 32 children; a `rows` group stacks its children and has no limit.
 
 ### Dialogs and modals
 

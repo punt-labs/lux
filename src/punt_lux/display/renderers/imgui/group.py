@@ -1,18 +1,22 @@
 """ImGuiGroupRenderer — paint a GroupElement as a rows or columns layout.
 
-The container counterpart to the leaf adapters. Rows use imgui-bundle's vertical
-stack (``begin_vertical``); the render skeleton paints the children through the
-default recursion. Columns use classic flow instead: ``begin`` opens one bounding
-``begin_group`` and ``GroupElement._render_children`` brackets each child in its
-own ``begin_group`` with ``same_line`` between, so a child whose expansion paints
-several items grows DOWN inside its column rather than spreading the row — the
-failure the horizontal stack layout produced. ``paint`` is a no-op — a container's
-only body is its children, exactly as ``ImGuiDialogRenderer.paint`` is a no-op.
+The container counterpart to the leaf adapters. ``ImGuiGroupRenderer.for_element``
+builds the renderer for the group's layout: a rows group opens
+imgui-bundle's vertical stack (``begin_vertical``) and the render skeleton
+paints the children through the default recursion; a columns group opens one
+table row with one equal-width column per child
+(``TableFlags_.sizing_stretch_same``) and ``GroupElement._render_children``
+advances to the next cell before each child. A cell, unlike the window, is what
+a child measures itself against, so a full-width child fills its own column
+instead of pushing the next one off the right edge, and a child whose expansion
+paints several items grows DOWN inside its column.
 
-This adapter satisfies ``ColumnsRenderer`` (the per-child block surface) so the
-domain ``GroupElement`` stays ImGui-free, mirroring the tab bar's
-``TabContainerRenderer``. A ``GroupElement``'s ``layout`` is
-``Literal["rows", "columns"]``, so those two are the only cases it sees.
+``paint`` is a no-op — a container's only body is its children, exactly as
+``ImGuiDialogRenderer.paint`` is a no-op. The columns renderer satisfies
+``ColumnsRenderer`` (the per-child block surface) so the domain ``GroupElement``
+stays ImGui-free, mirroring the tab bar's ``TabContainerRenderer``. A
+``GroupElement``'s ``layout`` is ``Literal["rows", "columns"]``, so those two
+are the only cases it sees.
 """
 
 from __future__ import annotations
@@ -21,16 +25,20 @@ from typing import TYPE_CHECKING, Self, final
 
 from imgui_bundle import imgui
 
+from punt_lux.display.renderers.imgui.column_plan import ColumnCursor, ColumnPlan
+from punt_lux.display.renderers.imgui.column_sizing import ColumnSizing
+from punt_lux.wire.model.renderer import Renderer
+
 if TYPE_CHECKING:
     from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
+    from punt_lux.wire.model.element_abc import Element
     from punt_lux.wire.model.elements.group import GroupElement
 
 __all__ = ["ImGuiGroupRenderer"]
 
 
-@final
-class ImGuiGroupRenderer:
-    """Paint a ``GroupElement`` as a vertical/horizontal stack (begin/paint/end)."""
+class ImGuiGroupRenderer(Renderer):
+    """Paint a ``GroupElement``; ``for_element`` builds its layout's renderer."""
 
     _elem: GroupElement
     _factory: ImGuiRendererFactory
@@ -41,43 +49,79 @@ class ImGuiGroupRenderer:
         self._factory = factory
         return self
 
-    def begin(self) -> bool:
-        """Open the surface for this group's layout; always visible.
+    @classmethod
+    def for_element(
+        cls, elem: GroupElement, factory: ImGuiRendererFactory
+    ) -> ImGuiGroupRenderer:
+        """Return the renderer for ``elem``'s layout: the one place it is chosen."""
+        layout_cls = (
+            ImGuiColumnsGroupRenderer
+            if elem.layout == "columns"
+            else ImGuiRowsGroupRenderer
+        )
+        return layout_cls(elem, factory)
 
-        Rows open a vertical stack. Columns open one plain ``begin_group`` that
-        bounds the whole row so the hover tooltip covers every column; the
-        per-column blocks and their horizontal placement are driven by
-        ``GroupElement._render_children`` through this adapter's block surface.
-        """
-        if self._elem.layout == "rows":
-            imgui.begin_vertical(self._elem.id)
-        else:
-            imgui.begin_group()
-        return True
+
+class _ChildrenOnlyBody:
+    """A container whose only body is its children."""
+
+    __slots__ = ()
 
     def paint(self) -> None:
         """No-op — the group's only body is its children (default recursion)."""
 
+
+@final
+class ImGuiRowsGroupRenderer(_ChildrenOnlyBody, ImGuiGroupRenderer):
+    """A vertical stack; the default recursion paints each child below the last."""
+
+    def begin(self) -> bool:
+        """Open the vertical stack; always visible."""
+        imgui.begin_vertical(self._elem.id)
+        return True
+
     def end(self, *, opened: bool) -> None:
-        """Close the surface ``begin`` opened, then apply the hover tooltip."""
+        """Close the stack, then apply the hover tooltip."""
         if opened:
-            if self._elem.layout == "rows":
-                imgui.end_vertical()
-            else:
-                imgui.end_group()
+            imgui.end_vertical()
         self._factory.apply_tooltip(self._elem)
 
-    def begin_child_block(self, *, first: bool) -> None:
-        """Open a vertical block for one columns child, placed beside the previous.
 
-        Classic ImGui flow inside the block stacks the child's items DOWN; the
-        ``same_line`` before every block after the first lays the columns out
-        left-to-right.
+@final
+class ImGuiColumnsGroupRenderer(_ChildrenOnlyBody, ImGuiGroupRenderer):
+    """One table row per ``GroupElement.COLUMN_LIMIT`` children, one column each."""
+
+    _cursor: ColumnCursor
+
+    def __new__(cls, elem: GroupElement, factory: ImGuiRendererFactory) -> Self:
+        self = super().__new__(cls, elem, factory)
+        sizings = [ColumnSizing.of(factory(child)) for child in elem.children]
+        plan = ColumnPlan.of(sizings, elem.COLUMN_LIMIT)
+        self._cursor = ColumnCursor(plan, f"##columns_{elem.id}")
+        return self
+
+    def begin(self) -> bool:
+        """Open a bounding group and, inside it, the first row's table.
+
+        The group makes the hover tooltip cover every column. The children paint
+        only while the table is open; an empty group opens no table.
         """
-        if not first:
-            imgui.same_line()
         imgui.begin_group()
+        try:
+            return self._cursor.open()
+        except BaseException:
+            # The render skeleton calls ``end`` only for a ``begin`` that returned.
+            imgui.end_group()
+            raise
 
-    def end_child_block(self) -> None:
-        """Close the current columns child's block."""
+    def paint_child(self, child: Element) -> None:
+        """Paint ``child`` in the next cell, if that cell's row opened."""
+        if self._cursor.next_cell():
+            child.render()
+
+    def end(self, *, opened: bool) -> None:
+        """Close the open table (if any) and the group, then apply the tooltip."""
+        _ = opened
+        self._cursor.close()
         imgui.end_group()
+        self._factory.apply_tooltip(self._elem)

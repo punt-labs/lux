@@ -13,11 +13,6 @@ from punt_lux.wire.model.elements.draw import DrawElement
 from punt_lux.wire.model.elements.draw_codec import JsonDrawDecoder, JsonDrawEncoder
 from punt_lux.wire.model.elements.image import ImageElement
 from punt_lux.wire.model.elements.image_codec import JsonImageDecoder, JsonImageEncoder
-from punt_lux.wire.model.elements.markdown import MarkdownElement
-from punt_lux.wire.model.elements.markdown_codec import (
-    JsonMarkdownDecoder,
-    JsonMarkdownEncoder,
-)
 from punt_lux.wire.model.elements.plot import PlotElement
 from punt_lux.wire.model.elements.plot_codec import JsonPlotDecoder, JsonPlotEncoder
 from punt_lux.wire.model.elements.progress import ProgressElement
@@ -58,12 +53,6 @@ class StaticLeafKinds:
                 kind="progress",
                 codec=KindCodec(
                     ProgressElement, JsonProgressDecoder, JsonProgressEncoder().encode
-                ),
-            ),
-            LeafKindSpec(
-                kind="markdown",
-                codec=KindCodec(
-                    MarkdownElement, JsonMarkdownDecoder, JsonMarkdownEncoder().encode
                 ),
             ),
             LeafKindSpec(  # SPIKE: terminal element (spike/terminal-ghostty)

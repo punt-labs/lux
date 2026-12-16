@@ -10,6 +10,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from punt_lux.wire.model.element_abc import Element
     from punt_lux.wire.model.elements.tab import Tab
 
 __all__ = [
@@ -55,19 +56,18 @@ class TabContainerRenderer(Renderer, Protocol):
 
 @runtime_checkable
 class ColumnsRenderer(Renderer, Protocol):
-    """A ``Renderer`` that brackets each child of a ``columns`` group as a block.
+    """A ``Renderer`` that paints each child of a ``columns`` group in its own cell.
 
     A columns group places its children left-to-right, but a child whose
     expansion paints several items (an open tree, an expanded header) must grow
-    DOWN inside its own column rather than spread along the row. Each child
-    renders inside its own block; the renderer advances to the next column
-    between blocks. ``GroupElement._render_children`` drives the loop and this
-    sub-protocol owns the ImGui, so the domain class stays ImGui-free (PY-IC-8),
-    mirroring ``TabContainerRenderer`` for the tab bar.
+    DOWN inside its own column rather than spread along the row. The renderer
+    advances to the child's cell and paints it there; a cell it could not open (a
+    clipped row) paints nothing. ``GroupElement._render_children`` is a plain loop
+    over ``paint_child`` and this sub-protocol owns the ImGui, so the domain class
+    stays ImGui-free (PY-IC-8), mirroring ``TabContainerRenderer`` for the tab bar.
     """
 
-    def begin_child_block(self, *, first: bool) -> None: ...
-    def end_child_block(self) -> None: ...
+    def paint_child(self, child: Element) -> None: ...
 
 
 @runtime_checkable

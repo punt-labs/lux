@@ -16,7 +16,11 @@ import pytest
 
 from punt_lux.display.render_loop import RenderLoop
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
-from punt_lux.display.renderers.imgui.group import ImGuiGroupRenderer
+from punt_lux.display.renderers.imgui.group import (
+    ImGuiColumnsGroupRenderer,
+    ImGuiGroupRenderer,
+    ImGuiRowsGroupRenderer,
+)
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.agent_factory import agent_element_factory
 from punt_lux.wire.model.element_abc import Element as AbcElement
@@ -26,9 +30,11 @@ from punt_lux.wire.model.elements import (
     TextElement,
 )
 from punt_lux.wire.model.encoder_factory import JsonEncoderFactory
+from punt_lux.wire.model.ids import SceneId
 from punt_lux.wire.model.messages import message_from_dict, message_to_dict
 from punt_lux.wire.model.renderer import ColumnsRenderer, Renderer
 from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
+from punt_lux.wire.model.submission_gate import SubmissionGate
 from punt_lux.wire.model.validation_walk import ElementTreeValidator, HasChildElements
 
 if TYPE_CHECKING:
@@ -473,10 +479,9 @@ class _SpyColumnsRenderer:
 
     def end(self, *, opened: bool) -> None: ...
 
-    def begin_child_block(self, *, first: bool) -> None:
-        self._rec.events.append(f"begin_block(first={first})")
-
-    def end_child_block(self) -> None:
+    def paint_child(self, child: Element) -> None:
+        self._rec.events.append("begin_block")
+        child.render()
         self._rec.events.append("end_block")
 
 
@@ -504,6 +509,7 @@ class _Layout:
     _col_x: float
     _col_w: float
     _y: float
+    _has_column: bool
     rects: dict[str, list[tuple[float, float, float, float]]]
 
     def __new__(cls) -> Self:
@@ -511,13 +517,15 @@ class _Layout:
         self._col_x = 0.0
         self._col_w = 0.0
         self._y = 0.0
+        self._has_column = False
         self.rects = {}
         return self
 
-    def next_column(self, *, first: bool) -> None:
-        """Open a column: after the first, ``same_line`` past the previous one."""
-        if not first:
+    def next_column(self) -> None:
+        """Open a column: after the first, move right past the previous one."""
+        if self._has_column:
             self._col_x += self._col_w
+        self._has_column = True
         self._col_w = 0.0
         self._y = 0.0
 
@@ -546,10 +554,9 @@ class _LayoutColumnsRenderer:
 
     def end(self, *, opened: bool) -> None: ...
 
-    def begin_child_block(self, *, first: bool) -> None:
-        self._layout.next_column(first=first)
-
-    def end_child_block(self) -> None: ...
+    def paint_child(self, child: Element) -> None:
+        self._layout.next_column()
+        child.render()
 
 
 class _LayoutChildRenderer:
@@ -613,10 +620,10 @@ class TestColumnsBlockPainting:
         group.bind_renderer_factory(_RecordingFactory(rec))
         group._render_children(_SpyColumnsRenderer(rec))
         assert rec.events == [
-            "begin_block(first=True)",
+            "begin_block",
             "render:t1",
             "end_block",
-            "begin_block(first=False)",
+            "begin_block",
             "render:b1",
             "end_block",
         ]
@@ -667,5 +674,80 @@ class TestColumnsBlockPainting:
         # The renderer the display actually builds must satisfy the gate the
         # group enforces for columns.
         factory = _server()._imgui_renderer_factory
-        renderer = ImGuiGroupRenderer(_stack_group("columns"), factory)
+        renderer = ImGuiColumnsGroupRenderer(_stack_group("columns"), factory)
         assert isinstance(renderer, ColumnsRenderer)
+
+    @pytest.mark.parametrize(
+        ("layout", "expected"),
+        [("rows", ImGuiRowsGroupRenderer), ("columns", ImGuiColumnsGroupRenderer)],
+    )
+    def test_for_element_picks_the_renderer_by_layout(
+        self, layout: str, expected: type
+    ) -> None:
+        factory = _server()._imgui_renderer_factory
+        renderer = ImGuiGroupRenderer.for_element(_stack_group(layout), factory)
+        assert isinstance(renderer, expected)
+
+    def test_display_factory_builds_the_layouts_renderer(self) -> None:
+        factory = _server()._imgui_renderer_factory
+        assert isinstance(factory(_stack_group("columns")), ImGuiColumnsGroupRenderer)
+
+
+def _columns_wire(count: int, layout: str = "columns") -> dict[str, object]:
+    return {
+        "kind": "group",
+        "id": "wide",
+        "layout": layout,
+        "children": [
+            {"kind": "text", "id": f"t{n}", "content": "x"} for n in range(count)
+        ],
+    }
+
+
+class TestColumnCap:
+    """A submitted columns group takes at most 32 children; decoding never refuses."""
+
+    def test_columns_group_at_the_cap_validates(self) -> None:
+        assert GroupElement.from_dict(_columns_wire(32)).validate() == ()
+
+    def test_columns_group_over_the_cap_names_the_group_and_its_child_count(
+        self,
+    ) -> None:
+        [error] = GroupElement.from_dict(_columns_wire(33)).validate()
+        assert (error.element_id, error.element_kind) == ("wide", "group")
+        assert "at most 32 children; got 33 children" in error.message
+
+    def test_columns_group_over_the_cap_still_decodes(self) -> None:
+        assert len(GroupElement.from_dict(_columns_wire(33)).children) == 33
+
+    def test_rows_group_has_no_cap(self) -> None:
+        group = GroupElement.from_dict(_columns_wire(600, layout="rows"))
+        assert group.validate() == ()
+
+
+def _rows_around_columns(count: int) -> GroupElement:
+    return GroupElement(
+        id="outer",
+        layout="rows",
+        children=(GroupElement.from_dict(_columns_wire(count)),),
+    )
+
+
+class TestNestedColumnCap:
+    """The submission gate (the walk ``scene_show`` runs) reaches nested groups."""
+
+    def test_nested_columns_group_over_the_cap_is_refused_by_id_and_count(
+        self,
+    ) -> None:
+        reason = SubmissionGate().first_rejection(
+            SceneId("s"), [_rows_around_columns(33)]
+        )
+        assert reason is not None
+        assert "wide" in reason
+        assert "33" in reason
+
+    def test_nested_columns_group_at_the_cap_validates(self) -> None:
+        reason = SubmissionGate().first_rejection(
+            SceneId("s"), [_rows_around_columns(32)]
+        )
+        assert reason is None
