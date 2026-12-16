@@ -30,7 +30,7 @@ class ViewRules:
     """The ordered rules a view applies to all of its series at once."""
 
     rules: tuple[ViewRule, ...] = field(
-        default_factory=lambda: (_SingleBarSeries(), FiniteExtent())
+        default_factory=lambda: (_SingleBarSeries(), FiniteExtent(), _FlatExtent())
     )
 
     def faults(self, view: PlotView, series: tuple[PlotSeries, ...]) -> tuple[str, ...]:
@@ -84,3 +84,22 @@ class FiniteExtent:
         if math.isfinite(lo) and math.isfinite(hi) and math.isfinite(hi - lo):
             return ""
         return f"{name}_axis.padding is too large for the {name} range"
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class _FlatExtent:
+    """An axis whose data is one value keeps a range to show it in."""
+
+    def faults(self, view: PlotView, series: tuple[PlotSeries, ...]) -> tuple[str, ...]:
+        """Return a message per axis that padding 0 leaves with no extent."""
+        has_bars = any(s.series_type == "bar" for s in series)
+        x, y = PlotBounds.of_x(series), PlotBounds.of_y(series)
+        x_lo, x_hi = view.x_axis.limits(x.lo, x.hi)
+        y_lo, y_hi = view.y_axis.limits(y.lo, y.hi, anchored_at_zero=has_bars)
+        return tuple(
+            f"{name}_axis.padding 0 leaves the flat {name} range no extent; "
+            "give the axis a padding above 0"
+            for name, flat in (("x", x_lo == x_hi), ("y", y_lo == y_hi))
+            if flat
+        )

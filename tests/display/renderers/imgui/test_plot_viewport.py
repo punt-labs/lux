@@ -170,7 +170,17 @@ class TestPlotViewport:
     def test_a_non_finite_range_is_not_remembered(self) -> None:
         viewport = _viewport(WidgetState())
         viewport.remember(x=(0.0, math.nan), y=(0.5, 1.5))
-        assert viewport.y_range(_Y) == _Y
+        assert viewport.x_range(_X) == _X
+
+    def test_one_bad_axis_does_not_block_the_other_being_remembered(self) -> None:
+        viewport = _viewport(WidgetState())
+        viewport.remember(x=(0.0, math.nan), y=(0.5, 1.5))
+        assert viewport.y_range(_Y) == (0.5, 1.5)
+
+    def test_one_bad_axis_does_not_block_the_other_being_configured(self) -> None:
+        viewport = _viewport(WidgetState())
+        viewport.configure(x=(3.0, 3.0), y=_Y)
+        assert viewport.restarts(_Y1, (-1.0, 9.0))
 
     def test_a_range_whose_span_overflows_is_not_remembered(self) -> None:
         viewport = _viewport(WidgetState())

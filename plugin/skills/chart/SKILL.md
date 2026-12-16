@@ -70,7 +70,8 @@ anything the user must zoom into to read.
   bars); line and scatter charts pad both sides.
 - `padding` is the fraction of the data range left clear on each side
   (default `0.05`), so a line never touches the frame. Raise it for a looser
-  chart.
+  chart. `padding: 0` on an axis whose values are all equal is rejected: it
+  leaves the axis no range.
 - The legend is shown when any series has a `label`, including a plot with one
   named series. Leave every `label` empty to hide it. A static chart's legend
   entries do not toggle their series.

@@ -100,7 +100,8 @@ Plot fields beyond the series:
   following a zoom; the data on the axis must be whole numbers) and
   `padding` (finite number, default `0.05`; the fraction of the data range left
   clear on each side so lines do not touch the frame; a bar chart's value axis
-  starts at exactly 0, or ends at 0 for all-negative bars). Any other key in an
+  starts at exactly 0, or ends at 0 for all-negative bars; `0` on an axis whose
+  values are all equal is rejected). Any other key in an
   axis object is rejected. A `scene_update` patch of `x_axis` or `y_axis` merges
   the keys it names into the existing axis and keeps the rest.
 

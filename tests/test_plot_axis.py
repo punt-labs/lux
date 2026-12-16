@@ -313,6 +313,13 @@ class TestTickValuesOverflow:
         assert PlotAxis(integer_ticks=True).tick_values(0.0, float("inf")) == ()
 
 
+def _flat_message(name: str) -> str:
+    return (
+        f"{name}_axis.padding 0 leaves the flat {name} range no extent; "
+        "give the axis a padding above 0"
+    )
+
+
 class TestFiniteExtent:
     """A plot whose limits overflow is refused before it can reach the paint."""
 
@@ -353,6 +360,26 @@ class TestFiniteExtent:
         series = [{"label": "s", "type": "line", "x": [0, 1], "y": [-1e308, 1e308]}]
         with pytest.raises(ValueError, match="y values span a range too wide"):
             plot.apply_patch({"series": series})
+
+    def test_flat_y_data_with_no_padding_is_refused(self) -> None:
+        plot = self._line(y=(2.0, 2.0), y_axis=PlotAxis(padding=0.0))
+        assert _errors(plot) == [_flat_message("y")]
+
+    def test_flat_x_data_with_no_padding_names_the_x_axis(self) -> None:
+        plot = PlotElement(
+            id="p",
+            series=(PlotSeries("s", "line", (3.0, 3.0), (0.0, 1.0)),),
+            x_axis=PlotAxis(padding=0.0),
+        )
+        assert _errors(plot) == [_flat_message("x")]
+
+    def test_flat_data_with_padding_is_valid(self) -> None:
+        assert _errors(self._line(y=(2.0, 2.0))) == []
+
+    def test_a_patch_to_zero_padding_on_flat_data_is_refused(self) -> None:
+        plot = self._line(y=(2.0, 2.0))
+        with pytest.raises(ValueError, match=r"y_axis\.padding 0 leaves"):
+            plot.apply_patch({"y_axis": {"padding": 0}})
 
     def test_ordinary_large_values_are_valid(self) -> None:
         assert _errors(self._line(y=(0.0, 1e200))) == []
