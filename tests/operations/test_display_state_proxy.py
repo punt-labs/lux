@@ -500,6 +500,7 @@ def test_a_frame_id_or_tab_that_is_not_composed_is_logged_once_without_it(
     assert not isinstance(result, OpError)
     messages = [r.getMessage() for r in caplog.records]
     assert len(messages) == 1
+    assert "1 frame ids and 1 active tabs" in messages[0]
     assert "not composed" in messages[0]
     assert "secret" not in messages[0]
 
@@ -523,3 +524,20 @@ def test_a_malformed_frame_with_no_identifiable_owner_fails_the_read(
 
     assert isinstance(result, OpError)
     assert result.reason.endswith("frames")
+
+
+def test_a_missing_scope_is_a_programmer_error_even_when_the_reply_is_malformed() -> (
+    None
+):
+    with pytest.raises(ProgrammerError, match="validation context"):
+        _RawDisplayState.model_validate({"scenes": "bad", "frames": "bad"})
+
+
+def test_a_non_string_scene_key_is_a_malformed_reply_not_an_exception() -> None:
+    payload = {"scenes": {7: {"values": {}}}, "frames": []}
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    result = proxy.snapshot(_SCOPE_2)
+
+    assert isinstance(result, OpError)
+    assert result.reason.endswith("scenes")

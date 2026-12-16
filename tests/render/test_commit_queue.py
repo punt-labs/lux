@@ -224,3 +224,43 @@ class TestReplacedCommitsAreALossEvenWhenNothingDiffers:
         loss = CommitQueue(("h",), "h", 0, 2).override_notice("agent")
         assert loss is not None
         assert (loss.unechoed, loss.replaced) == (0, 2)
+
+
+class TestAFullyEchoedWindowCarriesNoLoss:
+    @staticmethod
+    def _overflowed_then_fully_echoed() -> CommitQueue[str]:
+        queue: CommitQueue[str] = CommitQueue((), "h")
+        for n in range(CommitQueue.MAX_PENDING + 2):
+            queue = queue.appended(f"v{n}")
+        return queue.after_frame(f"v{CommitQueue.MAX_PENDING + 1}")
+
+    def test_echoing_the_newest_commit_empties_the_queue(self) -> None:
+        assert not self._overflowed_then_fully_echoed()
+
+    def test_the_emptied_window_has_no_override_loss(self) -> None:
+        newest = f"v{CommitQueue.MAX_PENDING + 1}"
+        assert self._overflowed_then_fully_echoed().override_notice(newest) is None
+
+    def test_the_emptied_window_has_no_drain_loss(self) -> None:
+        queue = self._overflowed_then_fully_echoed()
+        assert queue.drain_notice() is None
+
+    def test_retiring_part_of_the_window_keeps_the_replaced_count(self) -> None:
+        queue: CommitQueue[str] = CommitQueue((), "h")
+        for n in range(CommitQueue.MAX_PENDING + 2):
+            queue = queue.appended(f"v{n}")
+        assert queue.retire("v0").memento()[3] == 2
+
+
+class TestTheFirstDropCountsOnlyUnechoedCommits:
+    def test_commits_equal_to_the_hub_value_are_not_counted(self) -> None:
+        full = CommitQueue(("h",) * (CommitQueue.MAX_PENDING - 1) + ("x",), "h")
+        assert full.drop_notice_for(full.appended("y")) == 1
+
+    def test_the_count_matches_what_the_closing_window_reports(self) -> None:
+        values = (("a", "h") * CommitQueue.MAX_PENDING)[: CommitQueue.MAX_PENDING]
+        full = CommitQueue(values, "h")
+        loss = full.appended("d").override_notice("agent")
+        assert loss is not None
+        notice = full.drop_notice_for(full.appended("d"))
+        assert notice == loss.unechoed - 1  # "d" replaced the newest, unechoed

@@ -96,7 +96,9 @@ class ColumnCursor:
     def open(self) -> bool:
         """Start at the first child, opening the first row; report if it opened."""
         self._index = 0
-        self._is_open = not self._plan.is_empty and self._open_row(0)
+        self._is_open = False
+        if not self._plan.is_empty:
+            self._open_row(0)
         return self._is_open
 
     def next_cell(self) -> bool:
@@ -105,7 +107,7 @@ class ColumnCursor:
         self._index += 1
         if index and self._plan.starts_row(index):
             self.close()
-            self._is_open = self._open_row(self._plan.row_of(index))
+            self._open_row(self._plan.row_of(index))
         if self._is_open:
             self._plan.enter_cell(index)
         return self._is_open
@@ -116,12 +118,13 @@ class ColumnCursor:
             imgui.end_table()
             self._is_open = False
 
-    def _open_row(self, row: int) -> bool:
-        is_open = imgui.begin_table(
+    def _open_row(self, row: int) -> None:
+        # The table counts as open the moment ImGui begins it, so a column setup
+        # that raises still leaves a table ``close`` can end.
+        self._is_open = imgui.begin_table(
             f"{self._table_id}_{row}",
             len(self._plan.rows[row]),
             int(imgui.TableFlags_.sizing_stretch_same.value),
         )
-        if is_open:
+        if self._is_open:
             self._plan.setup_columns(row)
-        return is_open

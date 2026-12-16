@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from punt_lux.display.renderers.imgui.column_plan import ColumnPlan
+from unittest.mock import MagicMock
+
+import pytest
+
+from punt_lux.display.renderers.imgui import column_plan
+from punt_lux.display.renderers.imgui.column_plan import ColumnCursor, ColumnPlan
 from punt_lux.display.renderers.imgui.column_sizing import ColumnSizing
 
 _FIT = ColumnSizing.FIT
@@ -32,3 +37,41 @@ def test_a_child_keeps_its_own_sizing_across_rows() -> None:
     sizings = [_STRETCH] * 32 + [_FIT, _STRETCH]
     plan = ColumnPlan.of(sizings, 32)
     assert [plan.sizing_at(i) for i in (0, 32, 33)] == [_STRETCH, _FIT, _STRETCH]
+
+
+@pytest.mark.parametrize("failing_row", [1, 2])
+def test_a_table_whose_column_setup_raises_is_still_closed(
+    monkeypatch: pytest.MonkeyPatch, failing_row: int
+) -> None:
+    fake = MagicMock()
+    open_tables = 0
+    begun = 0
+
+    def begin_table(*_: object) -> bool:
+        nonlocal open_tables, begun
+        begun += 1
+        open_tables += 1
+        return True
+
+    def end_table() -> None:
+        nonlocal open_tables
+        open_tables -= 1
+
+    def setup_column(*_: object) -> None:
+        if begun == failing_row:
+            msg = "column setup failed"
+            raise RuntimeError(msg)
+
+    fake.begin_table.side_effect = begin_table
+    fake.end_table.side_effect = end_table
+    fake.table_setup_column.side_effect = setup_column
+    monkeypatch.setattr(column_plan, "imgui", fake)
+    cursor = ColumnCursor(ColumnPlan.of([_STRETCH] * 40, 32), "t")
+
+    with pytest.raises(RuntimeError, match="column setup failed"):
+        cursor.open()
+        for _ in range(40):
+            cursor.next_cell()
+    cursor.close()
+
+    assert open_tables == 0

@@ -549,3 +549,36 @@ class TestHubValueOutsideTheQueueIsLogged:
         with caplog.at_level(logging.WARNING):
             arbiter.resolve("agent")
         assert "2 replaced at the bound" in caplog.records[-1].getMessage()
+
+
+class TestAFullyEchoedWindowDoesNotLeakItsReplacedCount:
+    def test_a_commit_after_a_fully_echoed_overflow_reports_no_stale_replacements(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        arbiter = ContinuousEditArbiter(WidgetState(), "elem", StrValueAccessor())
+        total = CommitQueue.MAX_PENDING + 2
+        for n in range(total):
+            arbiter.observe(edited=True, value=f"v{n}")
+            arbiter.commit(f"v{n}", "hub")
+        arbiter.release()
+        newest = f"v{total - 1}"
+        arbiter.observe(edited=True, value="next")
+        arbiter.commit("next", newest)  # the Hub echoed the newest commit
+        arbiter.release()
+        with caplog.at_level(logging.WARNING):
+            arbiter.resolve("agent")
+        assert "0 replaced at the bound" in caplog.records[-1].getMessage()
+
+    def test_resolving_the_echo_of_the_newest_commit_logs_nothing(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        arbiter = ContinuousEditArbiter(WidgetState(), "elem", StrValueAccessor())
+        total = CommitQueue.MAX_PENDING + 2
+        for n in range(total):
+            arbiter.observe(edited=True, value=f"v{n}")
+            arbiter.commit(f"v{n}", "hub")
+        arbiter.release()
+        caplog.clear()
+        with caplog.at_level(logging.WARNING):
+            arbiter.resolve(f"v{total - 1}")
+        assert caplog.records == []

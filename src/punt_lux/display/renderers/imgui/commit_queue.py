@@ -48,7 +48,7 @@ class WindowLoss:
         queued commit is such a one and none was replaced at the bound.
         """
         unechoed = len(values) - values.count(expected)
-        return cls(cause, unechoed, replaced) if unechoed or replaced else None
+        return cls(cause, unechoed, replaced) if unechoed + replaced else None
 
     def describe(self, element_id: str) -> str:
         """Return the log line for ``element_id``'s closing window."""
@@ -106,12 +106,13 @@ class CommitQueue[T]:
         """Return the unechoed commits when ``appended`` is the window's first drop.
 
         ``appended`` is this queue after :meth:`appended`. The answer is this
-        queue's pending count the first time a window replaces a commit at
-        ``MAX_PENDING``; ``None`` when nothing was dropped or the window already
-        announced its drop.
+        queue's unechoed count, the pending commits that differ from the expected
+        Hub value as :meth:`WindowLoss.of` counts them, the first time a window
+        replaces a commit at ``MAX_PENDING``; ``None`` when nothing was dropped or
+        the window already announced its drop.
         """
         if self._dropped == 0 < appended._dropped:
-            return len(self._values)
+            return len(self._values) - self._values.count(self._expected)
         return None
 
     # None is the contract: an open window, or nothing lost, announces nothing.
@@ -173,10 +174,10 @@ class CommitQueue[T]:
         """
         if hub_value == self._expected or hub_value not in self._values:
             return self
-        position = self._values.index(hub_value)
-        return type(self)(
-            self._values[position + 1 :], hub_value, dropped=self._dropped
-        )
+        remaining = self._values[self._values.index(hub_value) + 1 :]
+        # An emptied queue has echoed every commit it kept: nothing was lost, so
+        # the replaced count ends with the window.
+        return type(self)(remaining, hub_value, dropped=self._dropped * bool(remaining))
 
     def after_frame(self, hub_value: T) -> Self:
         """Return the queue after a frame that read ``hub_value``.

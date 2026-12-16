@@ -4266,8 +4266,8 @@
     "efferent_coupling": 1.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.1,
-    "avg_lcom": 0.1
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
   },
   "src/punt_lux/display/renderers/imgui/column_sizing.py": {
     "efferent_coupling": 0.0,
@@ -4294,8 +4294,8 @@
     "efferent_coupling": 0.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.051,
-    "avg_lcom": 0.051
+    "max_lcom": 0.038,
+    "avg_lcom": 0.038
   },
   "src/punt_lux/display/renderers/imgui/continuous_edit_accessors.py": {
     "efferent_coupling": 1.0,

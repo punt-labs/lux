@@ -126,6 +126,37 @@ def test_a_variant_without_a_witness_fails(tmp_path: Path) -> None:
     assert "model-stuck-2 expected defect witness" in result.stderr
 
 
+@pytest.mark.parametrize(
+    "report",
+    [
+        "! Total Errors: 2, Warnings: 0\n",
+        "! Total Errors: 0, Warnings: 0\n! Total Errors: 2, Warnings: 0\n",
+        "Finished model_check (errors=2, warnings=0, expected_errors=0)\n",
+        "",
+    ],
+    ids=["total", "total-after-zero", "finished", "no-count"],
+)
+def test_a_safe_model_whose_run_reports_errors_fails(
+    tmp_path: Path, report: str
+) -> None:
+    safe = "printf 'No counter-example found. ALL states visited.\\n'\n" + "".join(
+        f"printf '{line}\\n'\n" for line in report.splitlines()
+    )
+    result = _run(tmp_path, safe=safe)
+    assert result.returncode != 0
+    assert "incomplete or unsafe" in result.stderr
+
+
+def test_a_witness_run_reporting_extra_errors_fails(tmp_path: Path) -> None:
+    witness = (
+        "printf 'Found GOAL in state id 3\\n'\n"
+        "printf '! Total Errors: 2, Warnings: 0\\n! goal_found\\n'\n"
+    )
+    result = _run(tmp_path, witness=witness)
+    assert result.returncode != 0
+    assert "expected defect witness" in result.stderr
+
+
 def test_a_drain_variant_whose_formula_holds_fails(tmp_path: Path) -> None:
     result = _run(tmp_path, ctl_variant="echo 'CTL Formula TRUE.'")
     assert result.returncode != 0

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from itertools import chain
+from operator import itemgetter
 from typing import TYPE_CHECKING, Self, cast, final
 
 from pydantic import (
@@ -55,7 +55,8 @@ class _FrameReport:
 
     kept: list[object]
     skipped: int
-    stray: int
+    stray_ids: int
+    stray_tabs: int
 
     def warn(self) -> None:
         """Log the skipped malformed frames and the non-composed ids, once each."""
@@ -64,8 +65,13 @@ class _FrameReport:
                 "skipped %d malformed frames of other connections in display_state",
                 self.skipped,
             )
-        if self.stray:
-            logger.warning("display_state reply held a frame id that is not composed")
+        if self.stray_ids + self.stray_tabs:
+            logger.warning(
+                "display_state reply held %d frame ids and %d active tabs "
+                "that are not composed",
+                self.stray_ids,
+                self.stray_tabs,
+            )
 
 
 @final
@@ -129,8 +135,13 @@ class _CallerScope:
         read. A malformed frame whose owner cannot be told is the caller's to see.
         """
         kept = [frame for frame in raw if self._reportable(frame, self._owner)]
-        stray = sum(map(self._is_stray, chain.from_iterable(map(self._ids_of, raw))))
-        return _FrameReport(kept, len(raw) - len(kept), stray)
+        pairs = list(map(self._ids_of, raw))
+        return _FrameReport(
+            kept,
+            len(raw) - len(kept),
+            sum(map(self._is_stray, map(itemgetter(0), pairs))),
+            sum(map(self._is_stray, map(itemgetter(1), pairs))),
+        )
 
     def localized(self, frame: FramePresentation) -> FramePresentation:
         """Return ``frame`` with its own id and active tab localized to the caller."""
@@ -145,6 +156,13 @@ class _CallerScope:
                 if tab is not None
                 else None,
             }
+        )
+
+    @staticmethod
+    def is_string_keyed(raw: object) -> bool:
+        """Return whether ``raw`` is a mapping whose every key is a string."""
+        return isinstance(raw, dict) and all(
+            isinstance(key, str) for key in cast("dict[object, object]", raw)
         )
 
     @classmethod
@@ -167,10 +185,10 @@ class _CallerScope:
         return composed is not None and composed.connection_id != owner
 
     @staticmethod
-    def _ids_of(frame: object) -> tuple[object, ...]:
-        """Return a frame mapping's ``frame_id`` and ``active_tab``; empty otherwise."""
+    def _ids_of(frame: object) -> tuple[object, object]:
+        """Return a frame mapping's frame_id and active_tab, None if absent."""
         if not isinstance(frame, dict):
-            return ()
+            return (None, None)
         ids = cast("dict[str, object]", frame)
         return (ids.get("frame_id"), ids.get("active_tab"))
 
@@ -230,20 +248,22 @@ class _RawDisplayState(BaseModel):
     @classmethod
     def _owned_scenes(cls, raw: object, info: ValidationInfo) -> object:
         """Return only the caller's scenes, as widget mappings keyed by local id."""
-        if not isinstance(raw, dict):
+        caller = _CallerScope.of(info)  # before any guard: a missing scope is a bug
+        if not _CallerScope.is_string_keyed(raw):
             return raw  # the field's own type check reports it
         scenes = cast("dict[str, object]", raw)
         if _CallerScope.stray_keys(scenes):
             logger.warning("display_state reply held a store key that is not composed")
-        return _CallerScope.of(info).scenes(scenes)
+        return caller.scenes(scenes)
 
     @field_validator("frames", mode="before")
     @classmethod
     def _reportable_frames(cls, raw: object, info: ValidationInfo) -> object:
         """Return the frames, minus another connection's malformed ones."""
+        caller = _CallerScope.of(info)  # before any guard: a missing scope is a bug
         if not isinstance(raw, list):
             return raw  # the field's own type check reports it
-        report = _CallerScope.of(info).frames(cast("list[object]", raw))
+        report = caller.frames(cast("list[object]", raw))
         report.warn()
         return report.kept
 
