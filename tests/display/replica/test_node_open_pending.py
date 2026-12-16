@@ -56,15 +56,26 @@ def test_an_unsent_hold_older_than_the_buffer_bound_counts_as_ended(
     clock = _Clock()
     pending = NodeOpenPending(WidgetState(), "t", clock)
     pending.hold("a", is_open=True)
-    clock.now = CONNECTION_TIMING.interaction_max_age + 1.0
+    clock.now = CONNECTION_TIMING.hold_backstop + 1.0
 
     with caplog.at_level(logging.WARNING):
         assert pending.confirm("a", authoritative=False) is False
         assert pending.confirm("a", authoritative=False) is False
 
-    assert caplog.text.count("never sent or evicted") == 1
+    assert caplog.text.count("no send or eviction reported for the toggle of") == 1
     assert "'a'" in caplog.text
     assert "'t'" in caplog.text
+    assert f"after {clock.now:.1f}s" in caplog.text
+
+
+def test_a_toggle_just_past_the_buffer_bound_keeps_its_hold() -> None:
+    # The buffer may hold the toggle until its own bound passes and a flush runs;
+    # the hold must not end first, or a toggle sent after it snaps the branch shut.
+    clock = _Clock()
+    pending = NodeOpenPending(WidgetState(), "t", clock)
+    pending.hold("a", is_open=True)
+    clock.now = CONNECTION_TIMING.interaction_max_age + 0.01
+    assert pending.confirm("a", authoritative=False) is True
 
 
 def test_an_unsent_hold_inside_the_buffer_bound_stands() -> None:

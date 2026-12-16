@@ -56,10 +56,11 @@ class _Hold:
 
     def is_stale(self, now: float) -> bool:
         """Report whether an unsent hold outlived the buffer that should send it."""
-        return (
-            not self.is_sent()
-            and now - self.held_at > CONNECTION_TIMING.interaction_max_age
-        )
+        return not self.is_sent() and self.age(now) > CONNECTION_TIMING.hold_backstop
+
+    def age(self, now: float) -> float:
+        """Return the seconds since the hold began."""
+        return now - self.held_at
 
 
 @final
@@ -143,17 +144,19 @@ class NodeOpenPending:
         held = self._held().get(node_id)
         if held is None or held.is_answered(self._state.generation):
             return None
-        if held.is_stale(self._clock()):
-            self._warn_stale(node_id)
+        now = self._clock()
+        if held.is_stale(now):
+            self._warn_stale(node_id, held.age(now))
             return None
         return held
 
-    def _warn_stale(self, node_id: str) -> None:
+    def _warn_stale(self, node_id: str, age: float) -> None:
         """Log the hold the backstop ended; the caller releases it, so once."""
         logger.warning(
-            "ended a tree's toggle hold of '%s' in '%s': never sent or evicted",
+            "no send or eviction reported for the toggle of '%s' in '%s' after %.1fs",
             node_id,
             self._element_id,
+            age,
         )
 
     def _write(self, held: Mapping[str, _Hold]) -> None:
