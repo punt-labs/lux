@@ -28,4 +28,4 @@ class Padding:
             raise ValueError(msg) from exc
         if not 0 <= number < math.inf:  # false for NaN, negatives and infinity
             raise ValueError(msg)
-        return cls(number)
+        return cls(number + 0.0)  # -0.0 + 0.0 is 0.0: one zero on the wire

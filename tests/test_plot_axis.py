@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from punt_lux.wire.model.elements import PlotElement
@@ -323,9 +325,35 @@ class TestPaddingIsValidatedAtConstruction:
         with pytest.raises(ValueError, match=r"padding.*non-negative number"):
             PlotAxis(padding=padding)
 
-    def test_a_negative_padding_on_flat_data_is_refused_not_inverted(self) -> None:
-        with pytest.raises(ValueError, match=r"padding.*non-negative"):
-            PlotAxis(padding=-0.05)
+    def test_a_negative_padding_on_flat_data_is_refused_on_decode(self) -> None:
+        wire = {
+            "kind": "plot",
+            "id": "p",
+            "y_axis": {"padding": -0.05},
+            "series": [{"label": "s", "type": "line", "x": [0, 1], "y": [2.0, 2.0]}],
+        }
+        with pytest.raises(ValueError, match=r"y_axis\.padding must be a non-negative"):
+            PlotElement.from_dict(wire)
+
+    def test_a_negative_padding_on_flat_data_is_refused_on_patch(self) -> None:
+        plot = PlotElement(
+            id="p", series=(PlotSeries("s", "line", (0.0, 1.0), (2.0, 2.0)),)
+        )
+        with pytest.raises(ValueError, match=r"y_axis\.padding must be a non-negative"):
+            plot.apply_patch({"y_axis": {"padding": -0.05}})
+        assert _errors(plot) == []
+
+    def test_a_negative_padding_on_flat_data_is_refused_at_construction(self) -> None:
+        with pytest.raises(ValueError, match=r"padding.*non-negative number"):
+            PlotElement(
+                id="p",
+                y_axis=PlotAxis(padding=-0.05),
+                series=(PlotSeries("s", "line", (0.0, 1.0), (2.0, 2.0)),),
+            )
+
+    def test_a_negative_zero_padding_reads_back_as_zero(self) -> None:
+        axis = PlotAxis.from_wire({"padding": -0.0}, "x_axis")
+        assert math.copysign(1.0, axis.padding) == 1.0
 
     def test_zero_and_a_whole_number_padding_are_accepted(self) -> None:
         assert (PlotAxis(padding=0.0).padding, PlotAxis(padding=2).padding) == (0, 2)

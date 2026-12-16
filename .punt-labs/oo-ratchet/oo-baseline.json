@@ -3737,10 +3737,10 @@
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/setter_priority.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.0,
+    "avg_params": 1.17,
     "max_complexity": 5.0,
-    "avg_complexity": 3.4,
-    "module_size": 42.0,
+    "avg_complexity": 3.17,
+    "module_size": 47.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -9975,17 +9975,14 @@
     "public_attr_violations": 0.0
   },
   "src/punt_lux/hub/field_realization.py": {
-    "avg_complexity": 1.47,
-    "avg_params": 0.2,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 1.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 0.2,
     "max_complexity": 4.0,
-    "method_ratio": 1.0,
-    "module_size": 74.0,
-    "public_attr_violations": 0.0
+    "avg_complexity": 1.47,
+    "module_size": 75.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/hub/finally_guard.py": {
     "avg_complexity": 2.0,

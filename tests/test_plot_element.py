@@ -36,6 +36,7 @@ from punt_lux.wire.model.elements.plot_series import PlotSeries
 from punt_lux.wire.model.encoder_factory import JsonEncoderFactory
 from punt_lux.wire.model.messages import message_from_dict, message_to_dict
 from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
+from punt_lux.wire.model.setter_priority import SetterPriority
 from punt_lux.wire.model.validation_walk import ElementTreeValidator
 
 from .geometry_doubles import EXPECTED_RECT, FakeGeomImgui, GeomFactory
@@ -353,6 +354,17 @@ class TestAPatchNamesAFieldItCannotSet:
             ValueError, match=rf"PlotElement has no patchable field '{key}'"
         ):
             plot.apply_patch({key: "x"})
+
+
+class TestASetterThatIsNotCallable:
+    def test_a_non_callable_setter_is_a_patchable_field_error_not_a_type_error(
+        self,
+    ) -> None:
+        element = SimpleNamespace(_set_x=3)
+        with pytest.raises(
+            ValueError, match="SimpleNamespace has no patchable field 'x'"
+        ):
+            SetterPriority(()).bind(element, {"x": 1})
 
 
 def test_an_empty_id_is_refused_at_construction() -> None:

@@ -24,6 +24,7 @@ from punt_lux.hub.write_result import WriteRejected
 from punt_lux.wire.model.element_abc import Element as AbcElement
 from punt_lux.wire.model.handler_writes import HandlerWrites
 from punt_lux.wire.model.nesting_cap import NestingCap
+from punt_lux.wire.model.setter_priority import SetterPriority
 from punt_lux.wire.model.validation import ValidationReport
 
 if TYPE_CHECKING:
@@ -96,7 +97,7 @@ class AbcFieldRealization:
 
     def _unknown_field(self) -> WriteRejected | None:
         for key in self._fields:
-            if not callable(getattr(self._element, f"_set_{key}", None)):
+            if SetterPriority.find_setter(self._element, key) is None:
                 return WriteRejected(
                     f"cannot set unknown field {key!r} on element {self._element.id!r}"
                 )

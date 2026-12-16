@@ -8,7 +8,7 @@ neither the ordering nor its validation as behavior.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, Self, cast, final
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -60,21 +60,32 @@ class SetterPriority:
         first = {k: patch[k] for k in self._keys if k in patch}
         return first | {k: v for k, v in patch.items() if k not in first}
 
+    @staticmethod
+    def find_setter(element: object, key: str) -> Callable[[object], None] | None:
+        """Return ``element``'s callable ``_set_<key>``, or ``None`` if it has none.
+
+        ``None`` is the answer, not a failure: the one rule for whether a patch key
+        names a field the element lets a patch change (an unknown field, or one it
+        does not, such as ``id``, has no callable setter).
+        """
+        setter = getattr(element, f"_set_{key}", None)
+        if not callable(setter):
+            return None
+        return cast("Callable[[object], None]", setter)
+
     def bind(
         self, element: object, patch: Mapping[str, object]
     ) -> tuple[tuple[Callable[[object], None], object], ...]:
         """Return each ``(setter, value)`` of ``patch`` in running order.
 
-        A key with no ``_set_<key>`` on ``element`` (an unknown field, or one the kind
-        does not let a patch change, such as ``id``) is refused with a ``ValueError``
-        naming it, before any setter runs.
+        A key with no setter on ``element`` (see ``find_setter``) is refused with a
+        ``ValueError`` naming it, before any setter runs.
         """
         bound: list[tuple[Callable[[object], None], object]] = []
         for key, value in self.arrange(patch).items():
-            try:
-                setter: Callable[[object], None] = getattr(element, f"_set_{key}")
-            except AttributeError as exc:
+            setter = self.find_setter(element, key)
+            if setter is None:
                 msg = f"{type(element).__name__} has no patchable field {key!r}"
-                raise ValueError(msg) from exc
+                raise ValueError(msg)
             bound.append((setter, value))
         return tuple(bound)
