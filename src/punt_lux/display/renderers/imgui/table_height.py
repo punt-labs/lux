@@ -18,6 +18,7 @@ __all__ = ["TableHeight"]
 class TableHeight:
     """The measurements needed to decide a table's outer height.
 
+    ``header_height`` is the header row, as tall as its tallest column label.
     ``row_height`` is one single-line row: a text line plus the cell padding above
     and below. ``line_height`` is each further line of a multi-line cell.
     ``slack`` covers the outer border and keeps a scrollbar from appearing when
@@ -25,6 +26,7 @@ class TableHeight:
     """
 
     available: float
+    header_height: float
     row_height: float
     line_height: float
     slack: float
@@ -39,7 +41,7 @@ class TableHeight:
         alone, so a big grid costs no scan of its cells.
         """
         resolved = self._resolved(requested)
-        single_line = (len(rows) + 1) * self.row_height + self.slack
+        single_line = self.header_height + len(rows) * self.row_height + self.slack
         if single_line >= resolved:
             return requested
         natural = single_line + self._extra_lines(rows) * self.line_height

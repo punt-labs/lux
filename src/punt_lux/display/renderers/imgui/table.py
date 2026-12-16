@@ -80,10 +80,20 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
         text_line = imgui.get_text_line_height()
         return TableHeight(
             available=imgui.get_content_region_avail().y,
+            header_height=self._header_height(elem, cell_pad),
             row_height=text_line + 2.0 * cell_pad,
             line_height=text_line,
             slack=2.0 * cell_pad + 2.0,
         ).outer(requested, elem.rows)
+
+    @staticmethod
+    def _header_height(elem: TableElement, cell_pad: float) -> float:
+        """Return the header row's height: its tallest label, as ImGui measures it."""
+        tallest = max(
+            imgui.calc_text_size(name, hide_text_after_double_hash=True).y
+            for name in elem.columns
+        )
+        return tallest + 2.0 * cell_pad
 
     @staticmethod
     def _table_flags(flags: TableFlags) -> int:

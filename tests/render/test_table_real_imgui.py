@@ -549,3 +549,34 @@ class TestHeaderClickDuringAWidthChange:
     ) -> None:
         sort = self._sorts_after(frame, monkeypatch, {3: (1, False), 4: (0, True)})
         assert sort == (0, True)
+
+
+class TestTallHeader:
+    def test_a_short_table_with_a_multiline_header_has_nothing_to_scroll(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        elem = TableElement(
+            id="t",
+            columns=("Name\nand\nkind", "Score"),
+            rows=(("a", "1"), ("b", "2")),
+        )
+        out: list[float] = []
+
+        def body() -> None:
+            height = _renderer(elem)._outer_height(elem)
+            if imgui.begin_table(
+                "##x", 2, imgui.TableFlags_.scroll_y.value, imgui.ImVec2(0.0, height)
+            ):
+                for name in elem.columns:
+                    imgui.table_setup_column(name)
+                imgui.table_setup_scroll_freeze(0, 1)
+                imgui.table_headers_row()
+                TableRowPainter(WidgetState()).paint_plain(
+                    [(elem.row_id(row), row) for row in elem.rows], 2
+                )
+                out.append(imgui.get_scroll_max_y())
+                imgui.end_table()
+
+        frame(body)
+        frame(body)
+        assert out[-1] == 0.0

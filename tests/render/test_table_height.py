@@ -6,7 +6,9 @@ import pytest
 
 from punt_lux.display.renderers.imgui.table_height import TableHeight
 
-_HEIGHT = TableHeight(available=400.0, row_height=20.0, line_height=14.0, slack=4.0)
+_HEIGHT = TableHeight(
+    available=400.0, header_height=20.0, row_height=20.0, line_height=14.0, slack=4.0
+)
 
 
 def _rows(count: int, cell: str = "x") -> tuple[tuple[object, ...], ...]:
@@ -30,17 +32,31 @@ def test_a_short_table_ignores_a_reserve_it_does_not_need() -> None:
 
 
 def test_rows_that_exactly_fill_the_space_keep_the_request() -> None:
-    exact = TableHeight(available=404.0, row_height=20.0, line_height=14.0, slack=4.0)
+    exact = TableHeight(
+        available=404.0,
+        header_height=20.0,
+        row_height=20.0,
+        line_height=14.0,
+        slack=4.0,
+    )
     assert exact.outer(0.0, _rows(19)) == 0.0  # (19 + 1) * 20 + 4 == 404
 
 
 def test_rows_one_line_short_of_the_space_shrink_to_fit() -> None:
-    exact = TableHeight(available=404.0, row_height=20.0, line_height=14.0, slack=4.0)
+    exact = TableHeight(
+        available=404.0,
+        header_height=20.0,
+        row_height=20.0,
+        line_height=14.0,
+        slack=4.0,
+    )
     assert exact.outer(0.0, _rows(18)) == 19 * 20.0 + 4.0
 
 
 def test_no_room_leaves_the_request_unchanged() -> None:
-    cramped = TableHeight(available=0.0, row_height=20.0, line_height=14.0, slack=4.0)
+    cramped = TableHeight(
+        available=0.0, header_height=20.0, row_height=20.0, line_height=14.0, slack=4.0
+    )
     assert cramped.outer(-60.0, _rows(1)) == -60.0
 
 
@@ -62,3 +78,25 @@ def test_a_row_counts_only_its_tallest_cell() -> None:
 def test_multi_line_rows_that_overflow_keep_the_request() -> None:
     rows = tuple(("a\nb\nc\nd\ne\nf", index) for index in range(17))
     assert _HEIGHT.outer(0.0, rows) == 0.0
+
+
+def test_a_tall_header_is_budgeted_separately_from_the_rows() -> None:
+    tall = TableHeight(
+        available=400.0,
+        header_height=48.0,
+        row_height=20.0,
+        line_height=14.0,
+        slack=4.0,
+    )
+    assert tall.outer(0.0, _rows(3)) == 48.0 + 3 * 20.0 + 4.0
+
+
+def test_a_tall_header_can_make_a_table_that_would_fit_keep_the_request() -> None:
+    tall = TableHeight(
+        available=404.0,
+        header_height=48.0,
+        row_height=20.0,
+        line_height=14.0,
+        slack=4.0,
+    )
+    assert tall.outer(0.0, _rows(18)) == 0.0  # 48 + 18 * 20 + 4 == 412 > 404
