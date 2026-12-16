@@ -53,6 +53,11 @@ class TableColumnSync:
         differ from the last applied ones arm a reset that ImGui applies at the
         start of its next frame.
         """
+        if self._table.widths is None and not widths:
+            # No record and nothing supplied: a record lost, not a change. The
+            # native table keeps its columns.
+            self._table.widths = ()
+            return
         if self._table.widths == widths:
             return
         self._table.widths = widths

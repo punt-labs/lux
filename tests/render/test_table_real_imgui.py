@@ -435,3 +435,42 @@ class TestTableStateOwnership:
         for _ in range(3):
             frame(_renderer(elem, state)._paint_widget)
         assert ratios[-1] == pytest.approx(resized, rel=0.01)
+
+    def test_dropping_the_widget_state_without_widths_keeps_the_resized_columns(
+        self,
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        ratios: list[float] = []
+
+        def paint_plain(self: TableRowPainter, pairs: object, num_cols: int) -> None:
+            imgui.table_next_row()
+            imgui.table_next_column()
+            first = imgui.get_content_region_avail().x
+            imgui.table_next_column()
+            ratios.append(imgui.get_content_region_avail().x / first)
+
+        real_headers_row = imgui.table_headers_row
+
+        def headers_row_after_a_drag() -> None:
+            if len(ratios) == 2:
+                imgui.internal.table_set_column_width(0, 100.0)
+            real_headers_row()
+
+        monkeypatch.setattr(imgui, "table_headers_row", headers_row_after_a_drag)
+        monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
+        elem = TableElement(
+            id="report",
+            columns=("A", "B"),
+            rows=(("x", "y"),),
+            flags=TableFlags.from_wire(["resizable"]),
+        )
+        state = WidgetState()
+        for _ in range(4):
+            frame(_renderer(elem, state)._paint_widget)
+        resized = ratios[-1]
+        assert resized != pytest.approx(ratios[0], rel=0.1)
+        state = WidgetState()
+        for _ in range(3):
+            frame(_renderer(elem, state)._paint_widget)
+        assert ratios[-1] == pytest.approx(resized, rel=0.01)
