@@ -12,8 +12,8 @@ every leaf adapter the factory dispatches inherits the template, so no leaf kind
 can be added without its geometry captured.
 
 The leaf set the second guard covers is derived from the factory's own
-``_DISPATCH`` table minus an explicit container allowlist, not a hand-kept list:
-a new leaf kind added to ``_DISPATCH`` is auto-covered, and a new *container*
+bindings table minus an explicit container allowlist, not a hand-kept list:
+a new leaf kind added to the bindings table is auto-covered, and a new *container*
 must be consciously added to the allowlist to be exempted — otherwise it lands in
 the leaf set and fails the inheritance assertion.
 """
@@ -27,6 +27,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from punt_lux.display.markdown_links import MarkdownLinks
+from punt_lux.display.renderers.imgui.bindings import ImGuiRendererBindings
 from punt_lux.display.renderers.imgui.collapsing_header import (
     ImGuiCollapsingHeaderRenderer,
 )
@@ -72,11 +74,16 @@ def _adapter_class(adapter: Callable[..., Renderer]) -> type:
     """
     if isinstance(adapter, MethodType):
         return cast("type", adapter.__self__)
-    return cast("type", adapter)
+    if isinstance(adapter, type):
+        return adapter
+    # The markdown adapter is a callable bound to the link router: it is
+    # identified by the renderer class it builds.
+    return type(adapter(MagicMock(), MagicMock()))
 
 
 _DISPATCHED_ADAPTERS: frozenset[type] = frozenset(
-    _adapter_class(adapter) for _, adapter in ImGuiRendererFactory._DISPATCH
+    _adapter_class(adapter)
+    for _, adapter in ImGuiRendererBindings.table(MarkdownLinks.detached())
 )
 
 # Every dispatched adapter that is not an allowlisted container is a leaf and must

@@ -10,6 +10,11 @@
 - The `lux:dashboard` skill builds a dashboard with `scene_show`: two to four
   metric cards side by side, with a chart and a table when asked for, in a frame
   sized for them.
+- The `lux:markdown` skill shows a document in a frame and answers link clicks.
+  A click on an `http` or `https` link opens the browser; any other
+  link (`mailto:`, an anchor, a relative path, `file:`) reaches the agent as a
+  `link_clicked` event on the topic the block's handler publishes. Markdown
+  headings are drawn larger by rank.
 - The `lux:progress` skill shows a long task as a progress bar: show it once,
   patch `fraction` and `label` per step, and leave the frame open on the done
   line. The percentage shown when no label is set rounds half up, so 0.125
@@ -17,6 +22,12 @@
 
 ### Changed
 
+- Agents now receive their own scene ids in every published event, including
+  `row_selection_changed` and `link_clicked`, instead of the Hub's internal
+  store key.
+- The Hub/Display Ready version is now `0.8`. A running Display from an older
+  release refuses scenes until it is restarted with `lux display restart` (or
+  `make restart` in a source checkout).
 - The **Projects** menu lists only repositories. A program with no repository,
   such as vox's daemon, is listed under a new **Services** menu
   (`["Services", "voxd"]` in `menu_ls`), and the terminal service's **New

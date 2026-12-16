@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
 from punt_lux.display.geometry_capture import GeometryCapture
+from punt_lux.display.markdown_links import MarkdownLinks
 from punt_lux.display.renderers.imgui import (
     button as button_module,
     checkbox as checkbox_module,
@@ -69,6 +70,7 @@ def _factory(
         popups=PopupLedger(),
         texture_cache=TextureCache(),
         emit=_no_emit,
+        markdown_links=MarkdownLinks.detached(),
     )
     if popups is not None:
         factory._popups = popups
