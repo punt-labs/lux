@@ -10,7 +10,8 @@ through the untyped WidgetState slots and never calls the accessor.
 
 from __future__ import annotations
 
-from typing import Self, final
+import logging
+from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.renderers.imgui.commit_queue import CommitQueue
 from punt_lux.display.renderers.imgui.continuous_edit_accessors import StrValueAccessor
@@ -18,6 +19,9 @@ from punt_lux.display.renderers.imgui.continuous_edit_selection import (
     ContinuousEditArbiter,
 )
 from punt_lux.display.replica.widget_state import WidgetState
+
+if TYPE_CHECKING:
+    import pytest
 
 
 @final
@@ -402,3 +406,39 @@ class TestSustainedCommitsWithNoEcho:
             arbiter.commit(f"v{n}", "hub")
         arbiter.observe(edited=True, value="typing")
         assert arbiter.resolve("hub") == "typing"
+
+
+class TestOverflowIsLoggedOncePerWindow:
+    def _commit_through_overflow(
+        self, arbiter: ContinuousEditArbiter[str], count: int
+    ) -> None:
+        for n in range(count):
+            arbiter.observe(edited=True, value=f"v{n}")
+            arbiter.commit(f"v{n}", "hub")
+
+    def test_the_first_replacement_logs_the_element_and_the_unechoed_count(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        arbiter = ContinuousEditArbiter(WidgetState(), "elem", StrValueAccessor())
+        with caplog.at_level(logging.WARNING):
+            self._commit_through_overflow(arbiter, CommitQueue.MAX_PENDING + 1)
+        messages = [r.getMessage() for r in caplog.records]
+        assert len(messages) == 1
+        assert "elem" in messages[0]
+        assert str(CommitQueue.MAX_PENDING) in messages[0]
+
+    def test_a_window_logs_only_once_however_many_commits_overflow(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        arbiter = ContinuousEditArbiter(WidgetState(), "elem", StrValueAccessor())
+        with caplog.at_level(logging.WARNING):
+            self._commit_through_overflow(arbiter, CommitQueue.MAX_PENDING * 5)
+        assert len(caplog.records) == 1
+
+    def test_a_commit_under_the_bound_logs_nothing(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        arbiter = ContinuousEditArbiter(WidgetState(), "elem", StrValueAccessor())
+        with caplog.at_level(logging.WARNING):
+            self._commit_through_overflow(arbiter, CommitQueue.MAX_PENDING)
+        assert caplog.records == []

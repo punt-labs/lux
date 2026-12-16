@@ -31,12 +31,15 @@ data-independent model is ``docs/commit_on_idle_reconciliation.tex`` (ProB-verif
 
 from __future__ import annotations
 
+import logging
 from typing import Protocol, Self, cast, final, runtime_checkable
 
 from punt_lux.display.renderers.imgui.commit_queue import CommitQueue
 from punt_lux.display.replica.widget_state import WidgetState
 
 __all__ = ["ContinuousEditArbiter", "ValueAccessor"]
+
+logger = logging.getLogger(__name__)
 
 
 @runtime_checkable
@@ -69,9 +72,10 @@ class ContinuousEditArbiter[T]:
 
     _state: WidgetState
     _accessor: ValueAccessor[T]
+    _element_id: str
     _buffer_key: str
     _editing_key: str
-    _commit_keys: tuple[str, str, str]
+    _commit_keys: tuple[str, str, str, str]
     __slots__ = tuple(__annotations__)
 
     def __new__(
@@ -80,14 +84,17 @@ class ContinuousEditArbiter[T]:
         self = super().__new__(cls)
         self._state = state
         self._accessor = accessor
+        self._element_id = element_id
         ws = WidgetState
         self._buffer_key = f"{element_id}{ws.CONTINUOUS_EDIT_BUFFER_SUFFIX}"
         self._editing_key = f"{element_id}{ws.CONTINUOUS_EDIT_EDITING_SUFFIX}"
-        # The queue's memento, one slot per part: commits, expected Hub value, idle.
+        # The queue's memento, one slot per part: commits, expected Hub value, idle,
+        # dropped.
         self._commit_keys = (
             f"{element_id}{ws.CONTINUOUS_EDIT_COMMITTED_SUFFIX}",
             f"{element_id}{ws.CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX}",
             f"{element_id}{ws.CONTINUOUS_EDIT_IDLE_SUFFIX}",
+            f"{element_id}{ws.CONTINUOUS_EDIT_DROPPED_SUFFIX}",
         )
         return self
 
@@ -162,7 +169,14 @@ class ContinuousEditArbiter[T]:
             queue = queue.retire(hub_value)
         else:
             queue = CommitQueue((), hub_value)
-        self._store(queue.appended(value))
+        appended = queue.appended(value)
+        if (unechoed := queue.drop_notice_for(appended)) is not None:
+            logger.warning(
+                "commit queue full for %s: %d commits not echoed, replacing the newest",
+                self._element_id,
+                unechoed,
+            )
+        self._store(appended)
 
     def release(self) -> None:
         """Mark the widget idle and drop the buffer, keeping the commit-echo record.
@@ -180,12 +194,12 @@ class ContinuousEditArbiter[T]:
 
     def _queue(self, hub_value: T) -> CommitQueue[T]:
         """Restore the in-flight queue; an empty one expects the current Hub value."""
-        defaults = ((), hub_value, 0)
+        defaults = ((), hub_value, 0, 0)
         parts = (
             self._state.get(k, d)
             for k, d in zip(self._commit_keys, defaults, strict=True)
         )
-        memento = cast("tuple[tuple[T, ...], T, int]", tuple(parts))
+        memento = cast("tuple[tuple[T, ...], T, int, int]", tuple(parts))
         return CommitQueue[T].restored(memento)
 
     def _store(self, queue: CommitQueue[T]) -> None:

@@ -25,12 +25,14 @@ class WidgetState:
     # Buffer/editing = the live local edit and its flag; committed/commit-hub
     # = the queue of commits awaiting their echoes (the last is honoured
     # optimistically), the Hub value the window expects until the next echo, and
-    # the count of idle frames that drains a window whose echo was invisible.
+    # the count of idle frames that drains a window whose echo was invisible, and
+    # the count of commits the window replaced at the queue bound (logs once).
     CONTINUOUS_EDIT_BUFFER_SUFFIX: ClassVar[str] = ":continuous_edit_buffer"
     CONTINUOUS_EDIT_EDITING_SUFFIX: ClassVar[str] = ":continuous_edit_editing"
     CONTINUOUS_EDIT_COMMITTED_SUFFIX: ClassVar[str] = ":continuous_edit_committed"
     CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX: ClassVar[str] = ":continuous_edit_commit_hub"
     CONTINUOUS_EDIT_IDLE_SUFFIX: ClassVar[str] = ":continuous_edit_idle"
+    CONTINUOUS_EDIT_DROPPED_SUFFIX: ClassVar[str] = ":continuous_edit_dropped"
 
     # A live input's debounce: the monotonic time of its last uncommitted edit
     # (``LiveCommitDebounce``); present exactly while the buffer is dirty.
@@ -68,6 +70,7 @@ class WidgetState:
         CONTINUOUS_EDIT_COMMITTED_SUFFIX,
         CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX,
         CONTINUOUS_EDIT_IDLE_SUFFIX,
+        CONTINUOUS_EDIT_DROPPED_SUFFIX,
     )
     # Every per-element suffix -- what ``discard_for`` sweeps.
     _ALL_SUFFIXES: ClassVar[tuple[str, ...]] = (

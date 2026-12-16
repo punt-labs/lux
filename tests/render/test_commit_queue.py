@@ -42,7 +42,7 @@ class TestCommitQueue:
 
     def test_appended_keeps_order_and_expectation(self) -> None:
         queue = CommitQueue(("a",), "h").appended("b")
-        assert (queue.memento(), queue.last) == ((("a", "b"), "h", 0), "b")
+        assert (queue.memento(), queue.last) == ((("a", "b"), "h", 0, 0), "b")
 
 
 class TestCommitQueueDrain:
@@ -61,7 +61,7 @@ class TestCommitQueueDrain:
 
     def test_a_moved_hub_restarts_the_count(self) -> None:
         queue = CommitQueue(("a", "b"), "h", 5).after_frame("a")
-        assert queue.memento() == (("b",), "a", 0)
+        assert queue.memento() == (("b",), "a", 0, 0)
 
     def test_the_bound_closes_the_window(self) -> None:
         queue = CommitQueue(("a",), "a", CommitQueue.DRAIN_FRAMES - 1)
@@ -81,7 +81,7 @@ class TestCommitQueueMemento:
         assert CommitQueue.restored(queue.memento()).memento() == queue.memento()
 
     def test_a_restored_queue_keeps_its_idle_count(self) -> None:
-        queue = CommitQueue.restored((("a",), "a", CommitQueue.DRAIN_FRAMES - 1))
+        queue = CommitQueue.restored((("a",), "a", CommitQueue.DRAIN_FRAMES - 1, 0))
         assert not queue.after_frame("a").is_open
 
 
@@ -118,3 +118,40 @@ class TestBoundedQueue:
     def test_a_queue_under_the_bound_keeps_every_commit(self) -> None:
         queue: CommitQueue[str] = CommitQueue((), "h").appended("a").appended("b")
         assert queue.memento()[0] == ("a", "b")
+
+
+class TestDropNotice:
+    @staticmethod
+    def _full() -> CommitQueue[str]:
+        queue: CommitQueue[str] = CommitQueue((), "h")
+        for n in range(CommitQueue.MAX_PENDING):
+            queue = queue.appended(f"v{n}")
+        return queue
+
+    def test_no_drop_gives_none(self) -> None:
+        queue = CommitQueue((), "h")
+        assert queue.drop_notice_for(queue.appended("a")) is None
+
+    def test_the_first_drop_gives_the_unechoed_count(self) -> None:
+        full = self._full()
+        assert full.drop_notice_for(full.appended("x")) == CommitQueue.MAX_PENDING
+
+    def test_a_second_drop_in_the_same_window_gives_none(self) -> None:
+        first = self._full().appended("x")
+        assert first.drop_notice_for(first.appended("y")) is None
+
+    def test_a_new_window_announces_again(self) -> None:
+        full = self._full()
+        assert full.drop_notice_for(full.appended("x")) is not None
+        fresh = self._full()
+        assert fresh.drop_notice_for(fresh.appended("y")) is not None
+
+    def test_retiring_and_idle_frames_keep_the_window_announced(self) -> None:
+        dropped = self._full().appended("x")
+        for later in (dropped.after_frame("h"), dropped.retire("v0")):
+            assert later.drop_notice_for(later.appended("y")) is None
+
+    def test_a_restored_queue_keeps_its_window_announced(self) -> None:
+        dropped = self._full().appended("x")
+        restored = CommitQueue.restored(dropped.memento())
+        assert restored.drop_notice_for(restored.appended("y")) is None

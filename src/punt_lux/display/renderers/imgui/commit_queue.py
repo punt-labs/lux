@@ -43,19 +43,35 @@ class CommitQueue[T]:
     _values: tuple[T, ...]
     _expected: T
     _idle: int
-    __slots__ = ("_expected", "_idle", "_values")
+    _dropped: int
+    __slots__ = ("_dropped", "_expected", "_idle", "_values")
 
-    def __new__(cls, values: tuple[T, ...], expected: T, idle: int = 0) -> Self:
+    def __new__(
+        cls, values: tuple[T, ...], expected: T, idle: int = 0, dropped: int = 0
+    ) -> Self:
         self = super().__new__(cls)
         self._values = values
         self._expected = expected
         self._idle = idle
+        self._dropped = dropped
         return self
 
     @property
     def last(self) -> T:
         """Return the newest commit — the value the field optimistically shows."""
         return self._values[-1]
+
+    def drop_notice_for(self, appended: Self) -> int | None:
+        """Return the unechoed commits when ``appended`` is the window's first drop.
+
+        ``appended`` is this queue after :meth:`appended`. The answer is this
+        queue's pending count the first time a window replaces a commit at
+        ``MAX_PENDING``; ``None`` when nothing was dropped or the window already
+        announced its drop.
+        """
+        if self._dropped == 0 < appended._dropped:
+            return len(self._values)
+        return None
 
     @property
     def is_open(self) -> bool:
@@ -65,15 +81,15 @@ class CommitQueue[T]:
     def __bool__(self) -> bool:
         return bool(self._values)
 
-    def memento(self) -> tuple[tuple[T, ...], T, int]:
-        """Return the persisted state: commits, expected Hub value, idle count."""
-        return (self._values, self._expected, self._idle)
+    def memento(self) -> tuple[tuple[T, ...], T, int, int]:
+        """Return the persisted state: commits, expected Hub value, idle, dropped."""
+        return (self._values, self._expected, self._idle, self._dropped)
 
     @classmethod
-    def restored(cls, memento: tuple[tuple[T, ...], T, int]) -> Self:
+    def restored(cls, memento: tuple[tuple[T, ...], T, int, int]) -> Self:
         """Return the queue a ``memento`` was taken from."""
-        values, expected, idle = memento
-        return cls(values, expected, idle)
+        values, expected, idle, dropped = memento
+        return cls(values, expected, idle, dropped)
 
     def accepts(self, hub_value: T) -> bool:
         """Return whether ``hub_value`` belongs to this window.
@@ -96,7 +112,9 @@ class CommitQueue[T]:
         if hub_value == self._expected or hub_value not in self._values:
             return self
         position = self._values.index(hub_value)
-        return type(self)(self._values[position + 1 :], hub_value)
+        return type(self)(
+            self._values[position + 1 :], hub_value, dropped=self._dropped
+        )
 
     def after_frame(self, hub_value: T) -> Self:
         """Return the queue after a frame that read ``hub_value``.
@@ -109,7 +127,9 @@ class CommitQueue[T]:
         if retired is not self:
             return retired
         if self._is_idle(hub_value):
-            return type(self)(self._values, self._expected, self._idle + 1)
+            return type(self)(
+                self._values, self._expected, self._idle + 1, self._dropped
+            )
         return self
 
     def _is_idle(self, hub_value: T) -> bool:
@@ -125,7 +145,8 @@ class CommitQueue[T]:
         echoes it separately closes the window and the field shows it for one
         frame; the model covers only a Hub that merges it into the next commit.
         """
-        kept = self._values
+        kept, dropped = self._values, self._dropped
         if len(kept) >= self.MAX_PENDING:
-            kept = kept[: self.MAX_PENDING - 1]
-        return type(self)((*kept, value), self._expected)  # idle restarts
+            kept, dropped = kept[: self.MAX_PENDING - 1], dropped + 1
+        # The idle count restarts: the new commit opens the window's wait again.
+        return type(self)((*kept, value), self._expected, dropped=dropped)
