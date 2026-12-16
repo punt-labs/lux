@@ -105,3 +105,37 @@ class TestWithinOneBatch:
 
         assert evicted.lost == ()
         assert evicted.compensable == ()
+
+
+def _toggle(node_id: str, *, is_open: bool = True) -> RemoteEventHandlerInvocation:
+    """Build one tree branch toggle as the pending buffer held it."""
+    return _event(
+        "tree",
+        kind="node_toggled",
+        value={"node_id": node_id, "open": is_open},
+    )
+
+
+class TestBranchToggles:
+    """Each branch of a tree is its own gesture: a loss never speaks for another."""
+
+    def test_two_branches_lost_together_are_both_compensable(self) -> None:
+        a, b = _toggle("a"), _toggle("b")
+
+        evicted = Evictions.of([a, b], [])
+
+        assert evicted.compensable == (a, b)
+
+    def test_a_loss_is_compensable_while_another_branch_is_in_flight(self) -> None:
+        lost, in_flight = _toggle("a"), _toggle("b")
+
+        evicted = Evictions.of([lost], [in_flight])
+
+        assert evicted.compensable == (lost,)
+
+    def test_a_newer_toggle_of_the_same_branch_still_speaks_for_it(self) -> None:
+        older, newer = _toggle("a", is_open=True), _toggle("a", is_open=False)
+
+        evicted = Evictions.of([older], [newer])
+
+        assert evicted.compensable == ()

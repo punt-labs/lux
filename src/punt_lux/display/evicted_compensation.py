@@ -58,6 +58,18 @@ class Compensation(Protocol):
         """Give up the optimism the lost ``event`` was speaking for."""
         ...
 
+    def subject(self, event: RemoteEventHandlerInvocation, /) -> str:
+        """Name what ``event`` addresses within its element; ``""`` for all of it.
+
+        Two interactions continue one gesture only when they share a subject: a
+        loss on one branch of a tree is not spoken for by a toggle of another.
+        """
+        ...
+
+    def sent(self, ws: WidgetState, event: RemoteEventHandlerInvocation, /) -> None:
+        """Note that ``event`` left the display for its Hub."""
+        ...
+
 
 @final
 class NullCompensation:
@@ -70,6 +82,15 @@ class NullCompensation:
 
     def revert(self, _ws: WidgetState, _event: RemoteEventHandlerInvocation, /) -> None:
         """Do nothing — this kind left no display-side state to unwind."""
+
+    @staticmethod
+    def subject(_event: RemoteEventHandlerInvocation, /) -> str:
+        """Return ``""``: this kind addresses its whole element."""
+        return ""
+
+    @staticmethod
+    def sent(_ws: WidgetState, _event: RemoteEventHandlerInvocation, /) -> None:
+        """Do nothing — this kind holds nothing against a send."""
 
 
 @final
@@ -101,6 +122,15 @@ class SlotCompensation:
             event.element_id,
         )
 
+    @staticmethod
+    def subject(_event: RemoteEventHandlerInvocation, /) -> str:
+        """Return ``""``: these slots belong to the element as a whole."""
+        return ""
+
+    @staticmethod
+    def sent(_ws: WidgetState, _event: RemoteEventHandlerInvocation, /) -> None:
+        """Do nothing — these slots end on the Hub's answer, not a send."""
+
 
 @final
 class NodeOpenCompensation:
@@ -113,18 +143,42 @@ class NodeOpenCompensation:
 
     def revert(self, ws: WidgetState, event: RemoteEventHandlerInvocation, /) -> None:
         """Release the toggled branch's pending state; other branches keep theirs."""
-        # The Display wrote this invocation, so a malformed payload is a bug: raise.
-        toggled = NodeToggled.from_wire(
-            scene_id=SceneId(event.scene_id or ""),
-            element_id=ElementId(event.element_id),
-            owner_id=ClientId(""),  # not carried by an invocation; unused here
-            value=event.value,
-        )
+        toggled = self._toggled(event)
         NodeOpenPending(ws, event.element_id).release(toggled.node_id)
         logger.warning(
             "cleared a tree's pending toggle of '%s' in '%s' — never reached the Hub",
             toggled.node_id,
             event.element_id,
+        )
+
+    @classmethod
+    def subject(cls, event: RemoteEventHandlerInvocation, /) -> str:
+        """Return the id of the branch the toggle addressed."""
+        return cls._toggled(event).node_id
+
+    @classmethod
+    def sent(cls, ws: WidgetState, event: RemoteEventHandlerInvocation, /) -> None:
+        """Start the clock on the branch's hold: a later push answers it."""
+        toggled = cls._toggled(event)
+        NodeOpenPending(ws, event.element_id).mark_sent(
+            toggled.node_id, is_open=toggled.open
+        )
+
+    @staticmethod
+    def _toggled(event: RemoteEventHandlerInvocation) -> NodeToggled:
+        """Decode the toggle an invocation carries.
+
+        The Display wrote this invocation, so a payload without a scene or with a
+        malformed value is a bug: it raises.
+        """
+        if event.scene_id is None:
+            msg = f"a node_toggled invocation for '{event.element_id}' has no scene_id"
+            raise ValueError(msg)
+        return NodeToggled.from_wire(
+            scene_id=SceneId(event.scene_id),
+            element_id=ElementId(event.element_id),
+            owner_id=ClientId(""),  # not carried by an invocation; unused here
+            value=event.value,
         )
 
 

@@ -73,6 +73,7 @@ def test_a_lost_toggle_is_given_up_for_that_branch_only() -> None:
         element_id="t",
         action="node_toggled",
         event_kind="node_toggled",
+        scene_id="s1",
         value={"node_id": "a", "open": True},
     )
     CompensationTable.for_kind("node_toggled").revert(state, lost)
@@ -85,24 +86,122 @@ def test_a_lost_toggle_with_a_malformed_value_raises() -> None:
         element_id="t",
         action="node_toggled",
         event_kind="node_toggled",
+        scene_id="s1",
         value={"open": True},
     )
     with pytest.raises(WrongKindError, match="node_id"):
         CompensationTable.for_kind("node_toggled").revert(WidgetState(), lost)
 
 
-def test_a_push_that_answers_against_the_toggle_releases_it() -> None:
+def _toggle(node: str, *, is_open: bool = True) -> RemoteEventHandlerInvocation:
+    return RemoteEventHandlerInvocation(
+        element_id="t",
+        action="node_toggled",
+        event_kind="node_toggled",
+        scene_id="s1",
+        value={"node_id": node, "open": is_open},
+    )
+
+
+def _sent(state: WidgetState, node: str, *, is_open: bool = True) -> None:
+    CompensationTable.for_kind("node_toggled").sent(
+        state, _toggle(node, is_open=is_open)
+    )
+
+
+def test_a_push_before_the_toggle_is_sent_leaves_the_hold() -> None:
+    # An agent update landing between the click and the send says nothing about
+    # the toggle; ending the hold there would flick the branch back and forth.
     state = WidgetState()
     _arbiter(state).note_pending("a", is_open=True)
+    state.reset_session_slots()
+    assert _arbiter(state).effective_open("a", authoritative=False) is True
+
+
+def test_a_push_after_the_toggle_is_sent_ends_the_hold() -> None:
+    state = WidgetState()
+    _arbiter(state).note_pending("a", is_open=True)
+    _sent(state, "a")
     state.reset_session_slots()  # the Hub's answer: "a" stays closed
     assert _arbiter(state).effective_open("a", authoritative=False) is False
 
 
-def test_a_hidden_branchs_toggle_ends_with_the_next_push() -> None:
+def test_a_hold_is_not_ended_by_the_push_it_was_sent_into() -> None:
+    state = WidgetState()
+    _arbiter(state).note_pending("a", is_open=True)
+    _sent(state, "a")
+    assert _arbiter(state).effective_open("a", authoritative=False) is True
+
+
+def test_a_hidden_branchs_hold_ends_with_the_push_after_its_send() -> None:
     # The user opened child "c", then collapsed its parent, so "c" is not painted
     # and is never confirmed frame by frame. The Hub's push still ends the hold.
     state = WidgetState()
     _arbiter(state).note_pending("c", is_open=True)
+    _sent(state, "c")
     state.reset_session_slots()
     # The Hub later closes "c" on its own; nothing holds it open when parent reopens.
     assert _arbiter(state).effective_open("c", authoritative=False) is False
+
+
+def test_a_push_that_coalesces_the_toggle_away_still_ends_the_hold() -> None:
+    # The Hub opened then closed the branch before the display looked: the push
+    # carries the old value, which never equals the hold, yet it is the answer.
+    state = WidgetState()
+    _arbiter(state).note_pending("a", is_open=True)
+    _sent(state, "a")
+    state.reset_session_slots()
+    assert _arbiter(state).effective_open("a", authoritative=False) is False
+    assert _arbiter(state).effective_open("a", authoritative=False) is False
+
+
+def test_a_send_marks_only_the_toggle_that_matches_the_hold() -> None:
+    # The user toggled twice; the older toggle leaves while the newer is buffered.
+    state = WidgetState()
+    arbiter = _arbiter(state)
+    arbiter.note_pending("a", is_open=True)
+    arbiter.note_pending("a", is_open=False)
+    _sent(state, "a", is_open=True)
+    state.reset_session_slots()
+    assert arbiter.effective_open("a", authoritative=True) is False  # still held
+
+
+def test_a_send_for_one_branch_leaves_the_others_unsent() -> None:
+    state = WidgetState()
+    arbiter = _arbiter(state)
+    arbiter.note_pending("a", is_open=True)
+    arbiter.note_pending("b", is_open=True)
+    _sent(state, "a")
+    state.reset_session_slots()
+    assert arbiter.effective_open("a", authoritative=False) is False
+    assert arbiter.effective_open("b", authoritative=False) is True
+
+
+def test_a_lost_toggle_without_a_scene_raises() -> None:
+    lost = RemoteEventHandlerInvocation(
+        element_id="t",
+        action="node_toggled",
+        event_kind="node_toggled",
+        value={"node_id": "a", "open": True},
+    )
+    with pytest.raises(ValueError, match="no scene_id"):
+        CompensationTable.for_kind("node_toggled").revert(WidgetState(), lost)
+
+
+def test_two_lost_toggles_each_release_their_own_branch() -> None:
+    state = WidgetState()
+    arbiter = _arbiter(state)
+    for node in ("a", "b"):
+        arbiter.note_pending(node, is_open=True)
+        CompensationTable.for_kind("node_toggled").revert(
+            state,
+            RemoteEventHandlerInvocation(
+                element_id="t",
+                action="node_toggled",
+                event_kind="node_toggled",
+                scene_id="s1",
+                value={"node_id": node, "open": True},
+            ),
+        )
+    assert arbiter.effective_open("a", authoritative=False) is False
+    assert arbiter.effective_open("b", authoritative=False) is False

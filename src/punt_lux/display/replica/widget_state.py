@@ -16,17 +16,19 @@ class WidgetState:
 
     # Per-render-session slots, reset on a re-push. Honoured = the tab/header
     # state last force-selected (echo); pending = the change outstanding. A
-    # tree's branch toggles are among them: a push carries the Hub's decision on
-    # every toggle fired before it, so a hold, painted or not, ends with the push.
+    # tree's branch toggles are not among them: ``NodeOpenPending`` ends a hold
+    # on the first push after its toggle was sent, read against ``generation``.
     HONOURED_SUFFIX: ClassVar[str] = ":active_honoured"
     PENDING_SUFFIX: ClassVar[str] = ":active_pending"
     HEADER_OPEN_PENDING_SUFFIX: ClassVar[str] = ":header_open_pending"
     NODE_OPEN_PENDING_SUFFIX: ClassVar[str] = ":node_open_pending"
+    # How many pushes have reset the session slots; a hold records the count at
+    # its send and ends on the next. Not element state, so it is never observable.
+    PUSH_GENERATION_KEY: ClassVar[str] = ":push_generation"
     _SESSION_SUFFIXES: ClassVar[tuple[str, ...]] = (
         HONOURED_SUFFIX,
         PENDING_SUFFIX,
         HEADER_OPEN_PENDING_SUFFIX,
-        NODE_OPEN_PENDING_SUFFIX,
     )
 
     # A continuous-edit widget's commit-echo quad, kept across a re-push.
@@ -57,6 +59,7 @@ class WidgetState:
         PENDING_SUFFIX,
         HEADER_OPEN_PENDING_SUFFIX,
         NODE_OPEN_PENDING_SUFFIX,
+        PUSH_GENERATION_KEY,
         CONTINUOUS_EDIT_BUFFER_SUFFIX,
         CONTINUOUS_EDIT_EDITING_SUFFIX,
         ROW_SELECTION_PENDING_SUFFIX,
@@ -79,6 +82,11 @@ class WidgetState:
         self = super().__new__(cls)
         self._state = {}
         return self
+
+    @property
+    def generation(self) -> int:
+        """Return how many scene pushes have reset the session slots."""
+        return cast("int", self._state.get(self.PUSH_GENERATION_KEY, 0))
 
     def get(self, element_id: str, default: Any = None) -> Any:
         return self._state.get(element_id, default)
@@ -119,12 +127,17 @@ class WidgetState:
             self._state.pop(f"{element_id}{suffix}", None)
 
     def reset_session_slots(self) -> None:
-        """Discard every per-render-session slot; durable user state survives."""
+        """Discard every per-render-session slot and count the push.
+
+        Durable user state survives.
+        """
+        pushes = self.generation + 1
         self._state = {
             key: value
             for key, value in self._state.items()
             if not key.endswith(self._SESSION_SUFFIXES)
         }
+        self._state[self.PUSH_GENERATION_KEY] = pushes
 
     def clear(self) -> None:
         self._state.clear()

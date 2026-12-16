@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal, Self
 
+from punt_lux.display.evicted_compensation import CompensationTable
 from punt_lux.kernel.tracing import trace
 
 if TYPE_CHECKING:
@@ -85,8 +86,16 @@ class InteractionDelivery:
         target = self._socket_listener.fd_to_client.get(owner_fd)
         if target is None:
             return "blocked"
-        sent = self._sender.send_to_client(target, event)
-        return "sent" if sent else "blocked"
+        if not self._sender.send_to_client(target, event):
+            return "blocked"
+        self._note_sent(event)
+        return "sent"
+
+    def _note_sent(self, event: RemoteEventHandlerInvocation) -> None:
+        """Tell the event's kind it has left, so a hold on it can end with a push."""
+        ws = self._scenes.widget_state_for(event.scene_id) if event.scene_id else None
+        if ws is not None:
+            CompensationTable.for_kind(event.event_kind).sent(ws, event)
 
     @staticmethod
     def _unresolved(event: RemoteEventHandlerInvocation) -> _SendOutcome:
