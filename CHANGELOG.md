@@ -124,6 +124,8 @@
 
 ### Fixed
 
+- Frame backgrounds are opaque in every theme, so a frame no longer shows the
+  frames behind it. A frame with `no_background` stays transparent (PL-2219).
 - A `group` with `layout: "columns"` shows every child side by side. Before, a
   full-width child such as a plot or input pushed the next ones off-screen.
   Buttons and checkboxes take a column only as wide as they are, a combo with

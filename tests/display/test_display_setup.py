@@ -39,8 +39,21 @@ def test_background_installs_dockspace_before_drawing_idle(
     class FakeDockFlags:
         passthru_central_node = FakeFlag()
 
+    class FakeColor:
+        w = 0.94
+
+    class FakeStyle:
+        @staticmethod
+        def color_(_index: object) -> FakeColor:
+            return FakeColor()
+
     class FakeImgui:
         DockNodeFlags_ = FakeDockFlags
+        Col_ = type("Col_", (), {"window_bg": 2})
+
+        @staticmethod
+        def get_style() -> FakeStyle:
+            return FakeStyle()
 
         @staticmethod
         def dock_space_over_viewport(*, flags: int) -> None:

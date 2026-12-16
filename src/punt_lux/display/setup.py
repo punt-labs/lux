@@ -92,7 +92,15 @@ class DisplaySetup:
 
     @staticmethod
     def background(imgui: Any) -> None:
-        """Native docking host and ambient background for the current frame."""
+        """Native docking host and ambient background for the current frame.
+
+        Also makes frame windows opaque: ImGui's themes leave ``window_bg`` a
+        little translucent, so a frame stacked over another lets it show through.
+        A frame that sets ``no_background`` stays transparent by its window flag.
+        Set each frame so it holds after any theme change.
+        """
+        window_bg = imgui.get_style().color_(imgui.Col_.window_bg)
+        window_bg.w = 1.0
         imgui.dock_space_over_viewport(
             flags=imgui.DockNodeFlags_.passthru_central_node.value,
         )
