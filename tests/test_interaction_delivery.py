@@ -19,6 +19,7 @@ from punt_lux.display.pending_interactions import PendingInteractions
 from punt_lux.display.replica import WidgetState
 from punt_lux.display.replica.eviction_compensator import EvictionCompensator
 from punt_lux.display.replica.popup_ledger import PopupLedger, PopupSlot, PopupState
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.wire.model import RemoteEventHandlerInvocation
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
@@ -497,7 +498,7 @@ class TestCompensateEvicted:
         # An evicted row_selection_changed leaves the optimistic pending selection
         # rendering forever (the Hub, never told, holds the pre-gesture set and a
         # grow-from-empty pick never converges). The eviction must clear it.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"t{WidgetState.ROW_SELECTION_PENDING_SUFFIX}", frozenset({"A"}))
         ws.set(f"t{WidgetState.ROW_SELECTION_HONOURED_SUFFIX}", frozenset())
         delivery = _compensator(widget_state=ws)
@@ -512,7 +513,7 @@ class TestCompensateEvicted:
         # held, and only a Hub-driven operation clears it — which an evicted
         # toggle guarantees will never come. Without this the header renders the
         # user's optimistic open state against a Hub that never agreed.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}", True)
         delivery = _compensator(widget_state=ws)
 
@@ -526,7 +527,7 @@ class TestCompensateEvicted:
         # strands the display on a tab the Hub never selected. Clearing both lets
         # the next frame force-select the Hub's active tab — without firing, since
         # an unhonoured slot reads as no user switch.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"tb{WidgetState.PENDING_SUFFIX}", "two")
         ws.set(f"tb{WidgetState.HONOURED_SUFFIX}", "one")
         delivery = _compensator(widget_state=ws)
@@ -540,7 +541,7 @@ class TestCompensateEvicted:
         # The continuous-edit arbiter honours a committed value until the Hub
         # value moves off the one observed at commit time. An evicted commit means
         # it never will, so the committed value would render forever.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"i{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}", "typed")
         ws.set(f"i{WidgetState.CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX}", "old")
         delivery = _compensator(widget_state=ws)
@@ -553,7 +554,7 @@ class TestCompensateEvicted:
     def test_a_lost_commit_leaves_a_live_edit_alone(self) -> None:
         # The buffer is the user's keystrokes, not optimism about the Hub: a
         # commit lost in flight must not wipe what is being typed now.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"i{WidgetState.CONTINUOUS_EDIT_BUFFER_SUFFIX}", "still typing")
         ws.set(f"i{WidgetState.CONTINUOUS_EDIT_EDITING_SUFFIX}", True)
         delivery = _compensator(widget_state=ws)
@@ -595,7 +596,7 @@ class TestSupersededEvictionRevertsNothing:
     """
 
     def test_a_superseded_header_toggle_leaves_the_pending_open_state(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}", True)
         delivery = _compensator(widget_state=ws)
         evicted, _buf = _aged_out_while_newer_held("header_toggled", "h")
@@ -605,7 +606,7 @@ class TestSupersededEvictionRevertsNothing:
         assert ws.get(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}") is True
 
     def test_a_superseded_tab_change_leaves_both_selection_slots(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"tb{WidgetState.PENDING_SUFFIX}", "three")
         ws.set(f"tb{WidgetState.HONOURED_SUFFIX}", "two")
         delivery = _compensator(widget_state=ws)
@@ -617,7 +618,7 @@ class TestSupersededEvictionRevertsNothing:
         assert ws.get(f"tb{WidgetState.HONOURED_SUFFIX}") == "two"
 
     def test_a_superseded_value_commit_leaves_the_committed_echo(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"i{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}", "second")
         ws.set(f"i{WidgetState.CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX}", "old")
         delivery = _compensator(widget_state=ws)
@@ -631,7 +632,7 @@ class TestSupersededEvictionRevertsNothing:
     def test_the_newer_gesture_still_compensates_when_it_is_lost_in_turn(self) -> None:
         # The latch is not stranded: once the surviving toggle ages out too,
         # nothing is left speaking for the header and the slot is handed back.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}", True)
         delivery = _compensator(widget_state=ws)
         first, buf = _aged_out_while_newer_held("header_toggled", "h")
@@ -645,7 +646,7 @@ class TestSupersededEvictionRevertsNothing:
         # Delivery drains the buffer between the eviction and the compensation,
         # so the split must already be taken: the sent toggle is no longer held
         # while its answer is still outstanding, and the latch must survive.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}", True)
         owner_sock = object()
         delivery, _ = _build(fd_to_client={7: owner_sock}, scene_to_owner={"s1": 7})

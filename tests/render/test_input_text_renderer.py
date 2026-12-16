@@ -38,6 +38,7 @@ from punt_lux.display.renderers.imgui.continuous_edit_selection import (
     ContinuousEditArbiter,
 )
 from punt_lux.display.renderers.input_text_renderer import InputTextRenderer
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.elements.input_text import InputTextElement
 from punt_lux.wire.model.interaction import ValueChanged
@@ -128,20 +129,20 @@ def _input(*, value: str = "", hint: str = "") -> InputTextElement:
 class TestArbiterResolve:
     def test_idle_resolves_to_the_hub_value(self) -> None:
         # HONOUR-WHEN-IDLE: a fresh (idle) field renders the Hub value.
-        arb = _arb(WidgetState(), "it")
+        arb = _arb(WidgetState(TableStates()), "it")
         assert arb.resolve("abc") == "abc"
 
     def test_idle_tracks_the_latest_hub_value(self) -> None:
         # HONOUR-WHEN-IDLE: each idle frame honours the current Hub value, so an
         # agent-driven change is picked up without any per-field bookkeeping.
-        arb = _arb(WidgetState(), "it")
+        arb = _arb(WidgetState(TableStates()), "it")
         assert arb.resolve("abc") == "abc"
         assert arb.resolve("xyz") == "xyz"
 
     def test_editing_defers_to_the_local_buffer(self) -> None:
         # NO-CLOBBER: once a frame has observed a real edit, a Hub-driven value
         # is ignored — the in-progress buffer wins.
-        arb = _arb(WidgetState(), "it")
+        arb = _arb(WidgetState(TableStates()), "it")
         arb.observe(edited=True, value="hel")
         assert arb.resolve("ZZZ") == "hel"
         assert arb.resolve("ZZZ") == "hel"
@@ -149,25 +150,25 @@ class TestArbiterResolve:
     def test_editing_keeps_a_cleared_field_empty(self) -> None:
         # A user who clears the field is editing an empty buffer — distinct from
         # an idle field, which would fall back to the Hub value.
-        arb = _arb(WidgetState(), "it")
+        arb = _arb(WidgetState(TableStates()), "it")
         arb.observe(edited=True, value="")
         assert arb.resolve("hub") == ""
 
     def test_focus_without_edit_keeps_honouring(self) -> None:
         # HONOUR-DISCIPLINE: an active frame with no real edit does not begin
         # deferring — the field still honours the Hub, so an echo can reach it.
-        arb = _arb(WidgetState(), "it")
+        arb = _arb(WidgetState(TableStates()), "it")
         arb.observe(edited=False, value="abc")
         assert arb.resolve("xyz") == "xyz"
 
     def test_release_returns_to_honouring_the_hub(self) -> None:
-        arb = _arb(WidgetState(), "it")
+        arb = _arb(WidgetState(TableStates()), "it")
         arb.observe(edited=True, value="draft")
         arb.release()
         assert arb.resolve("hub") == "hub"
 
     def test_slots_are_id_scoped(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         _arb(ws, "a").observe(edited=True, value="aaa")
         assert _arb(ws, "a").resolve("x") == "aaa"
         assert _arb(ws, "b").resolve("y") == "y"
@@ -178,7 +179,7 @@ class TestArbiterCommitEcho:
         # REFOCUS-DURABILITY at the arbiter: after commit, an idle frame whose
         # Hub value is still the pre-echo value renders the committed value —
         # the optimistic echo — not the stale Hub value.
-        arb = _arb(WidgetState(), "it")
+        arb = _arb(WidgetState(TableStates()), "it")
         arb.commit("hello", hub_value="")  # committed "hello"; Hub still ""
         assert arb.resolve("") == "hello"  # pre-echo window: honour committed
         assert arb.resolve("") == "hello"  # still pending
@@ -186,7 +187,7 @@ class TestArbiterCommitEcho:
     def test_commit_record_clears_once_the_echo_arrives(self) -> None:
         # Once the Hub value moves off the commit-time value (the echo, or an
         # agent override), the record clears and the field honours the Hub.
-        arb = _arb(WidgetState(), "it")
+        arb = _arb(WidgetState(TableStates()), "it")
         arb.commit("hello", hub_value="")
         assert arb.resolve("hello") == "hello"  # echo landed: Hub == committed
         assert arb.resolve("other") == "other"  # record gone: honour the Hub
@@ -194,7 +195,7 @@ class TestArbiterCommitEcho:
     def test_editing_wins_over_a_pending_commit(self) -> None:
         # A live edit still beats the commit-echo record: the buffer is
         # authoritative while editing, whatever the pending committed value.
-        arb = _arb(WidgetState(), "it")
+        arb = _arb(WidgetState(TableStates()), "it")
         arb.commit("hello", hub_value="")
         arb.observe(edited=True, value="fresh")
         assert arb.resolve("") == "fresh"
@@ -209,7 +210,7 @@ class TestArbiterCommitEcho:
         # and honours the Hub. A wrong impl comparing hub against committed would
         # keep returning "v1" here (the override differs from committed too) and
         # still pass every test that commits with hub_value="".
-        arb = _arb(WidgetState(), "it")
+        arb = _arb(WidgetState(TableStates()), "it")
         arb.commit("v1", hub_value="old")
         assert arb.resolve("old") == "v1"  # window open, Hub still pre-echo "old"
         assert arb.resolve("v2") == "v2"  # override to a third value: honour Hub
@@ -218,7 +219,7 @@ class TestArbiterCommitEcho:
         # BOUNDARY commit(x, hub_value=x): the Hub already holds x, so an echo
         # cannot be told from the Hub standing still. The window stays open
         # (harmless: it shows x, the value the Hub holds) until the Hub moves.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         arb = _arb(ws, "it")
         committed_key = f"it{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
         arb.commit("same", hub_value="same")
@@ -351,18 +352,18 @@ class TestArbiterFidelity:
         naive.observe(edited=True, value="hel")
         assert naive.resolve("stale") == "stale"  # clobbered — the bug
 
-        real = _arb(WidgetState(), "it")
+        real = _arb(WidgetState(TableStates()), "it")
         real.observe(edited=True, value="hel")
         assert real.resolve("stale") == "hel"  # deferred — the fix
 
     def test_seed_once_ignores_a_later_idle_hub_drive(self) -> None:
         # HONOUR-WHEN-IDLE fidelity: the seed-once naive keeps the first value;
         # the real arbiter re-honours the current Hub value every idle frame.
-        naive = _SeedOnceArbiter(WidgetState(), "it")
+        naive = _SeedOnceArbiter(WidgetState(TableStates()), "it")
         assert naive.resolve("abc") == "abc"
         assert naive.resolve("xyz") == "abc"  # stale — the bug
 
-        real = _arb(WidgetState(), "it")
+        real = _arb(WidgetState(TableStates()), "it")
         assert real.resolve("abc") == "abc"
         assert real.resolve("xyz") == "xyz"  # honoured — the fix
 
@@ -381,7 +382,7 @@ class TestRendererHonour:
             _Frame(typed=None, active=False, committed=False),
         )
         _install(monkeypatch, fake)
-        renderer = InputTextRenderer(WidgetState())
+        renderer = InputTextRenderer(WidgetState(TableStates()))
 
         renderer.render(_input(value="abc"))
         renderer.render(_input(value="xyz"))
@@ -401,7 +402,7 @@ class TestRendererDefer:
             _Frame(typed=None, active=True, committed=False),
         )
         _install(monkeypatch, fake)
-        renderer = InputTextRenderer(WidgetState())
+        renderer = InputTextRenderer(WidgetState(TableStates()))
 
         renderer.render(_input(value=""))
         renderer.render(_input(value="ZZZ"))
@@ -419,7 +420,7 @@ class TestRendererDefer:
             _Frame(typed=None, active=True, committed=False),
         )
         _install(monkeypatch, fake)
-        renderer = InputTextRenderer(WidgetState())
+        renderer = InputTextRenderer(WidgetState(TableStates()))
 
         renderer.render(_input(value="abc"))
         renderer.render(_input(value="xyz"))
@@ -441,7 +442,7 @@ class TestRendererCommit:
         elem = _input(value="")
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputTextRenderer(WidgetState())
+        renderer = InputTextRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)
         assert fired == []  # typing frame does not fire
@@ -463,7 +464,7 @@ class TestRendererCommit:
         elem = _input(value="")
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputTextRenderer(WidgetState())
+        renderer = InputTextRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)
         renderer.render(elem)
@@ -495,7 +496,7 @@ class TestRendererPostCommit:
         elem = _input(value="")  # pre-echo Hub value; the echo has not arrived
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputTextRenderer(WidgetState())
+        renderer = InputTextRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)  # typing (active)
         renderer.render(elem)  # blur -> commit fires once
@@ -528,7 +529,7 @@ class TestRendererPostCommit:
         elem = _input(value="")  # pre-echo Hub value observed at commit time
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputTextRenderer(WidgetState())
+        renderer = InputTextRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)  # typing (active)
         renderer.render(elem)  # blur -> commit "v1" fires once; commit-hub is ""
@@ -559,7 +560,7 @@ class TestRendererPostCommit:
         elem = _input(value="")  # elem.value stays pre-echo; the record is live
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputTextRenderer(WidgetState())
+        renderer = InputTextRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)  # typing (active)
         renderer.render(elem)  # blur -> commit "v1"; record now live
@@ -597,7 +598,7 @@ class TestRendererRefocusDurability:
         elem = _input(value="")  # elem.value stays "" — the echo never arrives
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputTextRenderer(WidgetState())
+        renderer = InputTextRenderer(WidgetState(TableStates()))
 
         for _ in frames:
             renderer.render(elem)
@@ -656,7 +657,7 @@ def _drive_refocus(
     elem = _input(value="")
     fired: list[ValueChanged] = []
     elem.add_handler(ValueChanged, fired.append)
-    renderer = InputTextRenderer(WidgetState())
+    renderer = InputTextRenderer(WidgetState(TableStates()))
     for _ in frames:
         renderer.render(elem)
     return fake.recorded, fired
@@ -688,7 +689,7 @@ class TestRendererFidelity:
         elem = _input(value="")
         elem.add_handler(ValueChanged, real_fired.append)
         _install(monkeypatch, _FakeImgui(*frames))
-        renderer = InputTextRenderer(WidgetState())
+        renderer = InputTextRenderer(WidgetState(TableStates()))
         for _ in frames:
             renderer.render(elem)
         assert [e.value for e in real_fired] == ["he"]  # one fire on commit
@@ -704,7 +705,7 @@ class TestRemovalMidEdit:
         is intended — a removed field does not commit, and a re-added same-id
         field honours its fresh Hub value.
         """
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         arb = _arb(ws, "it")
         arb.observe(edited=True, value="draf")  # mid-edit: editing set, buffer held
         assert arb.resolve("hub") == "draf"  # the buffer wins while editing
@@ -726,7 +727,7 @@ class TestRemovalMidEdit:
         removing the element must clear it, so a re-added same-id field honours
         its fresh Hub value rather than a previous field's optimistic echo.
         """
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         arb = _arb(ws, "it")
         arb.commit("stale", hub_value="")
         assert arb.resolve("") == "stale"  # pending: honour the committed value
@@ -772,7 +773,7 @@ class TestRendererLiveCommit:
         elem = _live_input()
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputTextRenderer(WidgetState(), clock=clock)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
         renderer.render(elem)  # keystroke frame
         assert fired == []
         clock.advance(0.2)
@@ -792,7 +793,7 @@ class TestRendererLiveCommit:
         elem = _live_input()
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputTextRenderer(WidgetState(), clock=clock)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
         for _ in range(3):
             renderer.render(elem)
             clock.advance(0.05)
@@ -811,7 +812,7 @@ class TestRendererLiveCommit:
         elem = _live_input()
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputTextRenderer(WidgetState(), clock=clock)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
         renderer.render(elem)
         clock.advance(0.2)
         renderer.render(elem)
@@ -831,7 +832,7 @@ class TestRendererLiveCommit:
         _install(monkeypatch, fake)
         clock = _TickClock()
         elem = _live_input()
-        renderer = InputTextRenderer(WidgetState(), clock=clock)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
         renderer.render(elem)
         clock.advance(0.2)
         renderer.render(elem)
@@ -852,7 +853,7 @@ class TestRendererLiveCommit:
         elem = _live_input()
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputTextRenderer(WidgetState(), clock=clock)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
         renderer.render(elem)
         clock.advance(0.2)
         renderer.render(elem)
@@ -873,7 +874,7 @@ class TestRendererLiveCommit:
         elem = _live_input()
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputTextRenderer(WidgetState(), clock=clock)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
         renderer.render(elem)
         clock.advance(0.01)
         renderer.render(elem)
@@ -891,7 +892,7 @@ class TestRendererLiveCommit:
         elem = _input()
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputTextRenderer(WidgetState(), clock=clock)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
         renderer.render(elem)
         clock.advance(5)
         renderer.render(elem)
@@ -917,7 +918,7 @@ class TestRendererLiveCommitEchoWindow:
         elem = _live_input()
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputTextRenderer(WidgetState(), clock=clock)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
         for index in range(5):
             renderer.render(elem)
             clock.advance(0.2 if index in (0, 2) else 0.01)
@@ -988,7 +989,7 @@ class TestRendererLiveSameFrameEnd:
         elem = _live_input()
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputTextRenderer(WidgetState(), clock=clock)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
         renderer.render(elem)
         clock.advance(0.2)
         renderer.render(elem)
@@ -1003,7 +1004,7 @@ class TestRendererLiveSameFrameEnd:
         elem = _live_input()
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        InputTextRenderer(WidgetState(), clock=_TickClock()).render(elem)
+        InputTextRenderer(WidgetState(TableStates()), clock=_TickClock()).render(elem)
         assert [e.value for e in fired] == ["x"]
 
 
@@ -1024,7 +1025,7 @@ class TestRendererLiveEscape:
         elem = _live_input()
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputTextRenderer(WidgetState(), clock=clock)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
         renderer.render(elem)
         clock.advance(0.2)
         renderer.render(elem)
@@ -1045,7 +1046,7 @@ class TestRendererLiveEscape:
         elem = _live_input()
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputTextRenderer(WidgetState(), clock=clock)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
         renderer.render(elem)
         clock.advance(0.2)
         renderer.render(elem)
@@ -1067,7 +1068,7 @@ class TestRendererLiveEscape:
         _install(monkeypatch, fake)
         clock = _TickClock()
         elem = _live_input()
-        renderer = InputTextRenderer(WidgetState(), clock=clock)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
         renderer.render(elem)
         clock.advance(0.2)
         for _ in range(4):
@@ -1088,7 +1089,7 @@ class TestRendererBlurWithoutEdit:
             _install(monkeypatch, fake)
             fired: list[ValueChanged] = []
             elem.add_handler(ValueChanged, fired.append)
-            renderer = InputTextRenderer(WidgetState(), clock=_TickClock())
+            renderer = InputTextRenderer(WidgetState(TableStates()), clock=_TickClock())
             renderer.render(elem)
             renderer.render(elem)
             assert fired == []

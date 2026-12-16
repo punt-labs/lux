@@ -31,7 +31,7 @@ from punt_lux.display.menus.frame_info_button import FrameInfoButton
 from punt_lux.display.pending_interactions import PendingInteractions
 from punt_lux.display.query_dispatcher import QueryRouter
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
-from punt_lux.display.replica import Frame, PopupLedger, SceneReplica, WidgetState
+from punt_lux.display.replica import Frame, PopupLedger, SceneReplica
 from punt_lux.display.replica.menu_replica import MenuReplica, OwnMenus
 from punt_lux.display.setup import DisplaySetup
 from punt_lux.display.socket_server import SocketListener, SocketListenerCallbacks
@@ -184,7 +184,7 @@ class RenderLoop:
         self._current_scene_id = None
         self._setup = DisplaySetup(self._query_router.record_error)
         self._imgui_renderer_factory = ImGuiRendererFactory(
-            widget_state=WidgetState(),  # the active scene's, swapped per scene
+            widget_state=self._scenes.blank_widget_state(),  # swapped per scene
             popups=popups,
             texture_cache=self._textures,
             # Display-tier emit is a no-op; interactions route to the Hub.
@@ -335,7 +335,7 @@ class RenderLoop:
         self._scenes.compensate(self._pending.evict_all())
         self._scenes.clear_all()
         self._event_queue.clear()
-        self._imgui_renderer_factory.widget_state = WidgetState()
+        self._imgui_renderer_factory.widget_state = self._scenes.blank_widget_state()
 
     def _handle_connect(self, sock: socket.socket, msg: ConnectMessage) -> None:
         """Record the peer identity, preempt stale Hubs, and register title labels."""
@@ -490,7 +490,7 @@ class RenderLoop:
         if fitting:
             tile_layout = FrameTiling(on_screen).cells(imgui, region)
         placement = FramePlacement(
-            fitting=fitting, tile_layout=tile_layout, default_size=(frame_w, frame_h)
+            fitting=fitting, tile_layout=tile_layout, max_size=(frame_w, frame_h)
         )
 
         minimized_frames: list[str] = []

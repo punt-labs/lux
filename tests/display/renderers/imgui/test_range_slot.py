@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 
 from punt_lux.display.renderers.imgui.range_slot import RangeSlot
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 
 _KEY = "p:slot"
@@ -13,7 +14,7 @@ _X, _Y = 0, 2
 
 
 def _slot(state: WidgetState | None = None) -> tuple[RangeSlot, WidgetState]:
-    state = state or WidgetState()
+    state = state or WidgetState(TableStates())
     return RangeSlot(state, _KEY), state
 
 

@@ -29,6 +29,7 @@ from punt_lux.display.renderers.imgui.continuous_edit_selection import (
     ContinuousEditArbiter,
 )
 from punt_lux.display.renderers.input_number_renderer import InputNumberRenderer
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.elements.input_number import InputNumberElement
 from punt_lux.wire.model.interaction import ValueChanged
@@ -134,7 +135,7 @@ class TestRendererHonour:
             _Frame(edited=None, active=False, committed=False),
         )
         _install(monkeypatch, fake)
-        renderer = InputNumberRenderer(WidgetState())
+        renderer = InputNumberRenderer(WidgetState(TableStates()))
 
         renderer.render(_number(value=42.0))
         renderer.render(_number(value=63.5))
@@ -152,7 +153,7 @@ class TestRendererLiveEditFlag:
         # per-keystroke reporting for both the float and integer variant.
         fake = _FakeImgui(_Frame(edited=None, active=False, committed=False))
         _install(monkeypatch, fake)
-        renderer = InputNumberRenderer(WidgetState())
+        renderer = InputNumberRenderer(WidgetState(TableStates()))
 
         renderer.render(_number(value=42.0, integer=True))
 
@@ -164,7 +165,7 @@ class TestRendererLiveEditFlag:
     ) -> None:
         fake = _FakeImgui(_Frame(edited=None, active=False, committed=False))
         _install(monkeypatch, fake)
-        renderer = InputNumberRenderer(WidgetState())
+        renderer = InputNumberRenderer(WidgetState(TableStates()))
 
         renderer.render(_number(value=42.0, integer=False))
 
@@ -184,7 +185,7 @@ class TestRendererDefer:
             _Frame(edited=None, active=True, committed=False),
         )
         _install(monkeypatch, fake)
-        renderer = InputNumberRenderer(WidgetState())
+        renderer = InputNumberRenderer(WidgetState(TableStates()))
 
         renderer.render(_number(value=0.0))
         renderer.render(_number(value=99.0))
@@ -201,7 +202,7 @@ class TestRendererDefer:
             _Frame(edited=None, active=True, committed=False),
         )
         _install(monkeypatch, fake)
-        renderer = InputNumberRenderer(WidgetState())
+        renderer = InputNumberRenderer(WidgetState(TableStates()))
 
         renderer.render(_number(value=42.0))
         renderer.render(_number(value=63.5))
@@ -223,7 +224,7 @@ class TestRendererCommit:
         elem = _number(value=0.0)
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputNumberRenderer(WidgetState())
+        renderer = InputNumberRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)
         assert fired == []  # edit frame does not fire
@@ -245,7 +246,7 @@ class TestRendererCommit:
         elem = _number(value=0.0)
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputNumberRenderer(WidgetState())
+        renderer = InputNumberRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)
         renderer.render(elem)
@@ -271,7 +272,7 @@ class TestRendererPostCommit:
         elem = _number(value=0.0)
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputNumberRenderer(WidgetState())
+        renderer = InputNumberRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)  # editing
         renderer.render(elem)  # commit fires once
@@ -296,7 +297,7 @@ class TestRendererPostCommit:
         elem = _number(value=0.0)
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputNumberRenderer(WidgetState())
+        renderer = InputNumberRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)  # editing
         renderer.render(elem)  # commit 80; record live
@@ -315,7 +316,7 @@ class TestRendererRemoval:
         # reaches the commit path, so no ValueChanged fires.
         fake = _FakeImgui(_Frame(edited=30.0, active=True, committed=False))
         _install(monkeypatch, fake)
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         elem = _number(value=0.0)
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
@@ -343,7 +344,7 @@ class TestRendererIntVariant:
         elem = _number(value=0.0, integer=True)
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputNumberRenderer(WidgetState())
+        renderer = InputNumberRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)  # editing to 7
         renderer.render(elem)  # commit fires int 7
@@ -367,7 +368,7 @@ class TestRendererClamp:
             _Frame(edited=None, active=False, committed=True),
         )
         _install(monkeypatch, fake)
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         elem = _number(value=0.0)
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
@@ -396,7 +397,7 @@ class TestRendererClamp:
         elem = _number(value=10.0)
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputNumberRenderer(WidgetState())
+        renderer = InputNumberRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)
         renderer.render(elem)
@@ -415,7 +416,7 @@ class TestRendererClamp:
         elem = InputNumberElement(id="n", label="Qty", value=0.0)
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputNumberRenderer(WidgetState())
+        renderer = InputNumberRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)
         renderer.render(elem)
@@ -450,7 +451,7 @@ class TestRendererClamp:
             _Frame(edited=None, active=False, committed=True),
         )
         _install(monkeypatch, fake)
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         elem = InputNumberElement(
             id="n", label="Qty", value=good, min=min_bound, max=max_bound
         )
@@ -489,7 +490,7 @@ class TestRendererClamp:
             _Frame(edited=None, active=False, committed=True),
         )
         _install(monkeypatch, fake)
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         elem = _number(value=12.0)
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
@@ -517,7 +518,7 @@ class TestRendererClamp:
         elem = _number(value=0.0, integer=True)
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputNumberRenderer(WidgetState())
+        renderer = InputNumberRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)
         renderer.render(elem)
@@ -538,7 +539,7 @@ class TestRendererStepper:
         elem = _number(value=5.0, integer=True, step=1.0)
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputNumberRenderer(WidgetState())
+        renderer = InputNumberRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)
 
@@ -555,7 +556,7 @@ class TestRendererStepper:
         elem = _number(value=5.0, integer=True, step=1.0)
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputNumberRenderer(WidgetState())
+        renderer = InputNumberRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)
 
@@ -576,7 +577,7 @@ class TestRendererStepper:
         elem = _number(value=5.0, integer=True, step=1.0)
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = InputNumberRenderer(WidgetState())
+        renderer = InputNumberRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)
         renderer.render(elem)

@@ -12,6 +12,7 @@ from imgui_bundle import imgui, implot
 from punt_lux.display.renderers.imgui.plot import ImGuiPlotRenderer
 from punt_lux.display.renderers.imgui.plot_axis_setup import PlotAxisSetup
 from punt_lux.display.renderers.imgui.plot_viewport import PlotViewport
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.elements import PlotElement
 from punt_lux.wire.model.elements.plot_axis import PlotAxis
@@ -71,7 +72,7 @@ def _two_lines(
 
 
 def _viewport() -> PlotViewport:
-    return PlotViewport(WidgetState(), "p")
+    return PlotViewport(WidgetState(TableStates()), "p")
 
 
 def _apply(elem: PlotElement, viewport: PlotViewport | None = None) -> None:
@@ -258,12 +259,12 @@ class TestViewportRecording:
     def test_an_interactive_plot_remembers_the_range_it_painted(
         self, fake: MagicMock
     ) -> None:
-        state = WidgetState()
+        state = WidgetState(TableStates())
         self._paint(_bars(), state, fake)
         assert PlotViewport(state, "p").y_range((0.0, 9.0)) == (1.0, 2.0)
 
     def test_a_static_plot_remembers_nothing(self, fake: MagicMock) -> None:
-        state = WidgetState()
+        state = WidgetState(TableStates())
         self._paint(_bars(interaction="static"), state, fake)
         assert PlotViewport(state, "p").y_range((0.0, 9.0)) == (0.0, 9.0)
 
@@ -272,7 +273,7 @@ class TestPlotFlags:
     @staticmethod
     def _paint(elem: PlotElement) -> None:
         factory = MagicMock()
-        factory.widget_state = WidgetState()
+        factory.widget_state = WidgetState(TableStates())
         factory.bar_plotter.plot = MagicMock()
         ImGuiPlotRenderer(elem, factory)._paint_widget()
 

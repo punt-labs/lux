@@ -80,6 +80,24 @@ Bar chart:    {"kind": "plot", "id": "p2", "interaction": "static",
                "series": [{"label": "tests", "type": "bar", "y": [412, 9]}]}
 ```
 
+Table fields beyond `columns`, `rows` and `flags` (`/lux:table` shows them in use):
+
+- `column_widths`: one stretch weight per column. Showing the table again with
+  new weights applies them once and keeps the sort; the same weights keep any
+  widths the user dragged. Omitting them fits columns to content once.
+- `column_align`: one of `"left"`, `"right"`, `"center"` per column (default
+  `"left"`). Use `"right"` for numbers.
+- `column_colors`: one text colour per column, `"#RRGGBB"` or `"#RRGGBBAA"`;
+  `""` keeps the theme colour.
+- `cell_styles`: per-cell overrides, each `{"row_id": <key-column value>,
+  "column": <index>, "color": "#RRGGBB", "bg": "#RRGGBB"}` with `color`, `bg`,
+  or both. A cell's style wins over its column's. `key_column` must be a real
+  column with unique values when `cell_styles` is set. Each `row_id` must name a
+  row and each `column` a column when set; a style whose row is later hidden or
+  dropped stays dormant and paints again when the row returns.
+- A table is as tall as its header plus its rows, with no empty body below;
+  one too long for the space left in its frame scrolls. `scroll_reserve_lines` leaves that many text lines free below it.
+
 Plot series types are `"line"` (trends), `"bar"` (comparisons) and `"scatter"`
 (correlations). Several line or scatter series on one plot compare values;
 a plot takes at most one bar series, and a second is rejected by name. A bar

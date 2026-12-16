@@ -14,6 +14,7 @@ from punt_lux.display.renderers.imgui.progress import (
     ImGuiProgressRenderer,
 )
 from punt_lux.display.replica.popup_ledger import PopupLedger
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.display.texture_cache import TextureCache
 from punt_lux.wire.model.elements.progress import ProgressElement
@@ -51,7 +52,7 @@ def _paint(monkeypatch: pytest.MonkeyPatch, fraction: float, label: str) -> Magi
     imgui = _imgui_double()
     monkeypatch.setattr("punt_lux.display.renderers.imgui.progress.imgui", imgui)
     factory = ImGuiRendererFactory(
-        widget_state=WidgetState(),
+        widget_state=WidgetState(TableStates()),
         popups=PopupLedger(),
         texture_cache=TextureCache(),
         emit=_no_emit,

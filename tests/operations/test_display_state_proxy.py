@@ -12,6 +12,7 @@ from punt_lux.display.renderers.imgui.continuous_edit_selection import (
     ContinuousEditArbiter,
 )
 from punt_lux.display.renderers.rgba_buffer import RgbaBuffer
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.kernel.programmer_error import ProgrammerError
@@ -297,7 +298,7 @@ def test_snapshot_decodes_the_rgba_tuple_the_display_actually_emits() -> None:
     # must decode Hub-side without a ValidationError, or the two WireScalar
     # definitions (display/replica/wire_scalar_shape.py and this module's) have
     # drifted apart again.
-    state = WidgetState()
+    state = WidgetState(TableStates())
     state.set("swatch", (0.1, 0.2, 0.3, 1.0))
     composed = ConnectionScopedId.compose(_C1, "s1")
     payload = {"scenes": {composed: state.observable_snapshot()}, "frames": []}
@@ -311,7 +312,7 @@ def test_snapshot_decodes_the_rgba_tuple_the_display_actually_emits() -> None:
 
 def _state_with_pending_color_commit() -> WidgetState:
     """Return the state a real color-picker release leaves: a queued commit."""
-    state = WidgetState()
+    state = WidgetState(TableStates())
     arbiter = ContinuousEditArbiter(state, "swatch", RgbaBuffer())
     arbiter.commit((0.5, 0.5, 0.5, 1.0), (0.1, 0.2, 0.3, 1.0))
     return state

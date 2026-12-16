@@ -18,6 +18,7 @@ from punt_lux.display.renderers.imgui.continuous_edit_accessors import StrValueA
 from punt_lux.display.renderers.imgui.continuous_edit_selection import (
     ContinuousEditArbiter,
 )
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 
 if TYPE_CHECKING:
@@ -52,31 +53,31 @@ def _arb(state: WidgetState, element_id: str) -> ContinuousEditArbiter[str]:
 
 class TestHonourDefer:
     def test_idle_honours_the_hub_value(self) -> None:
-        assert _arb(WidgetState(), "e").resolve("abc") == "abc"
+        assert _arb(WidgetState(TableStates()), "e").resolve("abc") == "abc"
 
     def test_idle_tracks_the_latest_hub_value(self) -> None:
-        arb = _arb(WidgetState(), "e")
+        arb = _arb(WidgetState(TableStates()), "e")
         assert arb.resolve("abc") == "abc"
         assert arb.resolve("xyz") == "xyz"
 
     def test_editing_defers_to_the_buffer(self) -> None:
-        arb = _arb(WidgetState(), "e")
+        arb = _arb(WidgetState(TableStates()), "e")
         arb.observe(edited=True, value="hel")
         assert arb.resolve("ZZZ") == "hel"
 
     def test_focus_without_edit_keeps_honouring(self) -> None:
-        arb = _arb(WidgetState(), "e")
+        arb = _arb(WidgetState(TableStates()), "e")
         arb.observe(edited=False, value="abc")
         assert arb.resolve("xyz") == "xyz"
 
     def test_release_returns_to_honouring_the_hub(self) -> None:
-        arb = _arb(WidgetState(), "e")
+        arb = _arb(WidgetState(TableStates()), "e")
         arb.observe(edited=True, value="draft")
         arb.release()
         assert arb.resolve("hub") == "hub"
 
     def test_slots_are_id_scoped(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         _arb(ws, "a").observe(edited=True, value="aaa")
         assert _arb(ws, "a").resolve("x") == "aaa"
         assert _arb(ws, "b").resolve("y") == "y"
@@ -84,13 +85,13 @@ class TestHonourDefer:
 
 class TestCommitEcho:
     def test_commit_is_honoured_until_the_hub_value_moves(self) -> None:
-        arb = _arb(WidgetState(), "e")
+        arb = _arb(WidgetState(TableStates()), "e")
         arb.commit("hello", hub_value="")
         assert arb.resolve("") == "hello"
         assert arb.resolve("") == "hello"
 
     def test_commit_clears_once_the_hub_moves_off_the_commit_marker(self) -> None:
-        arb = _arb(WidgetState(), "e")
+        arb = _arb(WidgetState(TableStates()), "e")
         arb.commit("hello", hub_value="")
         assert arb.resolve("hello") == "hello"  # echo landed: Hub == committed
         assert arb.resolve("other") == "other"  # record gone: honour the Hub
@@ -98,13 +99,13 @@ class TestCommitEcho:
     def test_agent_override_off_the_marker_drops_the_committed_value(self) -> None:
         # The commit-hub marker is load-bearing: honour the commit only while the
         # Hub still reads the value observed at commit time, not "hub != committed".
-        arb = _arb(WidgetState(), "e")
+        arb = _arb(WidgetState(TableStates()), "e")
         arb.commit("v1", hub_value="old")
         assert arb.resolve("old") == "v1"
         assert arb.resolve("v2") == "v2"
 
     def test_editing_wins_over_a_pending_commit(self) -> None:
-        arb = _arb(WidgetState(), "e")
+        arb = _arb(WidgetState(TableStates()), "e")
         arb.commit("hello", hub_value="")
         arb.observe(edited=True, value="fresh")
         assert arb.resolve("") == "fresh"
@@ -112,7 +113,7 @@ class TestCommitEcho:
 
 class TestRemoval:
     def test_discard_for_clears_the_buffer_and_commit_echo(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         arb = _arb(ws, "e")
         arb.observe(edited=True, value="draft")
         arb.commit("draft", hub_value="")
@@ -122,7 +123,7 @@ class TestRemoval:
 
 class TestAccessorSeams:
     def test_only_the_editing_branch_calls_read(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         spy = _SpyAccessor()
         arb = ContinuousEditArbiter(ws, "e", spy)
 
@@ -134,7 +135,7 @@ class TestAccessorSeams:
         assert (spy.reads, spy.coerces) == (1, 0)
 
     def test_only_the_committed_return_calls_coerce(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         spy = _SpyAccessor()
         arb = ContinuousEditArbiter(ws, "e", spy)
         arb.commit("done", hub_value="pre")
@@ -152,14 +153,14 @@ class TestArbiterPipelinedCommits:
     """
 
     def test_intermediate_echo_keeps_the_last_committed_value(self) -> None:
-        arb = _arb(WidgetState(), "e")
+        arb = _arb(WidgetState(TableStates()), "e")
         arb.commit("a", hub_value="")
         arb.commit("ab", hub_value="")  # second commit before the first echo
         assert arb.resolve("") == "ab"
         assert arb.resolve("a") == "ab"  # echo of the first commit lands
 
     def test_final_echo_settles_on_the_hub_value(self) -> None:
-        arb = _arb(WidgetState(), "e")
+        arb = _arb(WidgetState(TableStates()), "e")
         arb.commit("a", hub_value="")
         arb.commit("ab", hub_value="")
         assert arb.resolve("ab") == "ab"
@@ -167,7 +168,7 @@ class TestArbiterPipelinedCommits:
 
     def test_coalesced_echo_retires_the_commits_it_skips(self) -> None:
         # HubEcho n? > 1: the Hub jumped to "ab", retiring "a" and "ab" together.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         arb = _arb(ws, "e")
         for value in ("a", "ab", "abc"):
             arb.commit(value, hub_value="")
@@ -181,7 +182,7 @@ class TestArbiterPipelinedCommits:
     def test_the_window_settles_when_the_last_queued_value_echoes(self) -> None:
         # Commit "a" then "" before the echoes: after both land the record is
         # gone, so a later agent push to "a" is honoured, not masked as an echo.
-        arb = _arb(WidgetState(), "e")
+        arb = _arb(WidgetState(TableStates()), "e")
         arb.commit("a", hub_value="")
         arb.commit("", hub_value="")
         assert arb.resolve("") == ""  # a frame before any echo: Hub unmoved
@@ -192,7 +193,7 @@ class TestArbiterPipelinedCommits:
 
     def test_an_unmoved_hub_value_also_queued_later_retires_nothing(self) -> None:
         # Type "a", "ab", then backspace to "a": queue ("a", "ab", "a").
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         arb = _arb(ws, "e")
         key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
         for value in ("a", "ab", "a"):
@@ -207,7 +208,7 @@ class TestArbiterPipelinedCommits:
 
     def test_a_commit_while_the_hub_stands_still_keeps_the_queue(self) -> None:
         # The same rule inside commit: the Hub value is also queued later.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         arb = _arb(ws, "e")
         key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
         arb.commit("a", hub_value="")
@@ -216,7 +217,7 @@ class TestArbiterPipelinedCommits:
         assert ws.get(key) == ("a", "", "c")
 
     def test_a_lagging_hub_does_not_grow_the_record_without_bound(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
         arb = _arb(ws, "e")
         for n in range(5):
@@ -228,7 +229,7 @@ class TestArbiterPipelinedCommits:
     def test_echoes_landing_during_editing_bound_the_record(self) -> None:
         # Commits keep arriving while the Hub echoes each one: commit retires
         # what the Hub has applied, so the record stays at one entry.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
         arb = _arb(ws, "e")
         hub = ""
@@ -242,7 +243,7 @@ class TestArbiterPipelinedCommits:
         # frame reads "" == the expected value, so nothing is ever retired. The
         # window must still close, or a push of "a" minutes later is taken for the
         # queued echo and the field shows "" while the Hub holds "a".
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
         arb = _arb(ws, "e")
         arb.commit("a", hub_value="")
@@ -261,7 +262,7 @@ class TestArbiterPipelinedCommits:
         # the edit), so the Hub value never moves. The field shows the optimistic
         # text only through the drain bound, then returns to the Hub's value
         # (D21: the Hub is authoritative).
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
         arb = _arb(ws, "e")
         arb.commit("typed", hub_value="orig")
@@ -275,7 +276,7 @@ class TestArbiterPipelinedCommits:
     def test_a_repeated_value_stays_flicker_free_within_the_bound(self) -> None:
         # Type "a", "ab", backspace to "a": queue ("a", "ab", "a"). The late "ab"
         # echo arrives after many idle frames but inside the bound.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
         arb = _arb(ws, "e")
         for value in ("a", "ab", "a"):
@@ -291,7 +292,7 @@ class TestArbiterPipelinedCommits:
     def test_commit_value_equal_to_the_hub_drains_after_the_bound(self) -> None:
         # BOUNDARY commit(x, hub=x): the echo is invisible, so the window drains
         # on idle frames and a later push is honoured.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
         arb = _arb(ws, "e")
         arb.commit("same", hub_value="same")
@@ -306,7 +307,7 @@ class TestArbiterPipelinedCommits:
         # pushes "" back before any frame reads "a". Every frame reads the expected
         # "" while the newest commit is "a": the Hub is off the newest commit, yet
         # the window must still drain.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
         arb = _arb(ws, "e")
         arb.commit("a", hub_value="")
@@ -321,7 +322,7 @@ class TestArbiterPipelinedCommits:
         # The Hub applies both, and an agent pushes "a" inside the bound; the
         # frame takes it for the echo of "a". The Hub then stays on "a" while the
         # newest commit is "", so the window must still drain.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
         arb = _arb(ws, "e")
         arb.commit("a", hub_value="")
@@ -337,7 +338,7 @@ class TestArbiterPipelinedCommits:
         # Commit a, b, c; the Hub echoes "a" and then idles on it for all but one
         # frame of the bound. The echo of "b" retires a commit and restarts the
         # count, so a further DRAIN_FRAMES - 2 idle frames leave the window open.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
         arb = _arb(ws, "e")
         for value in ("a", "b", "c"):
@@ -355,7 +356,7 @@ class TestArbiterPipelinedCommits:
         # Commit a, b; the Hub echoes "a" and idles on it for all but one frame
         # of the bound. A new commit restarts the count, so a further
         # DRAIN_FRAMES - 2 idle frames leave the window open.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
         arb = _arb(ws, "e")
         arb.commit("a", hub_value="")
@@ -369,7 +370,7 @@ class TestArbiterPipelinedCommits:
         assert ws.get(key) == ("b", "c")
 
     def test_agent_override_between_commits_is_honoured(self) -> None:
-        arb = _arb(WidgetState(), "e")
+        arb = _arb(WidgetState(TableStates()), "e")
         arb.commit("a", hub_value="")
         arb.commit("ab", hub_value="")
         assert arb.resolve("agent") == "agent"  # a value we never committed
@@ -377,7 +378,7 @@ class TestArbiterPipelinedCommits:
     def test_commit_after_the_echo_landed_while_editing_starts_a_fresh_window(
         self,
     ) -> None:
-        arb = _arb(WidgetState(), "e")
+        arb = _arb(WidgetState(TableStates()), "e")
         arb.commit("a", hub_value="")
         arb.observe(edited=True, value="ab")  # editing: resolve never ran
         arb.commit("ab", hub_value="a")  # Hub already echoed "a"
@@ -389,7 +390,7 @@ class TestArbiterPipelinedCommits:
 
 class TestSustainedCommitsWithNoEcho:
     def test_the_stored_queue_is_bounded_and_the_newest_is_honoured(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         arbiter = ContinuousEditArbiter(ws, "e", StrValueAccessor())
         total = CommitQueue.MAX_PENDING * 5
         for n in range(total):
@@ -401,7 +402,7 @@ class TestSustainedCommitsWithNoEcho:
         assert arbiter.resolve("hub") == f"v{total - 1}"
 
     def test_every_echo_after_overflow_shows_the_exact_sequence(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         arbiter = ContinuousEditArbiter(ws, "e", StrValueAccessor())
         total = CommitQueue.MAX_PENDING + 1
         for n in range(total):
@@ -418,7 +419,7 @@ class TestSustainedCommitsWithNoEcho:
         assert shown == expected
 
     def test_the_unsent_edit_buffer_survives_the_bound(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         arbiter = ContinuousEditArbiter(ws, "e", StrValueAccessor())
         for n in range(CommitQueue.MAX_PENDING * 2):
             arbiter.commit(f"v{n}", "hub")
@@ -437,7 +438,9 @@ class TestOverflowIsLoggedOncePerWindow:
     def test_the_first_replacement_logs_the_element_and_the_unechoed_count(
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
-        arbiter = ContinuousEditArbiter(WidgetState(), "elem", StrValueAccessor())
+        arbiter = ContinuousEditArbiter(
+            WidgetState(TableStates()), "elem", StrValueAccessor()
+        )
         with caplog.at_level(logging.WARNING):
             self._commit_through_overflow(arbiter, CommitQueue.MAX_PENDING + 1)
         messages = [r.getMessage() for r in caplog.records]
@@ -448,7 +451,9 @@ class TestOverflowIsLoggedOncePerWindow:
     def test_a_window_logs_only_once_however_many_commits_overflow(
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
-        arbiter = ContinuousEditArbiter(WidgetState(), "elem", StrValueAccessor())
+        arbiter = ContinuousEditArbiter(
+            WidgetState(TableStates()), "elem", StrValueAccessor()
+        )
         with caplog.at_level(logging.WARNING):
             self._commit_through_overflow(arbiter, CommitQueue.MAX_PENDING * 5)
         assert len(caplog.records) == 1
@@ -456,7 +461,9 @@ class TestOverflowIsLoggedOncePerWindow:
     def test_a_commit_under_the_bound_logs_nothing(
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
-        arbiter = ContinuousEditArbiter(WidgetState(), "elem", StrValueAccessor())
+        arbiter = ContinuousEditArbiter(
+            WidgetState(TableStates()), "elem", StrValueAccessor()
+        )
         with caplog.at_level(logging.WARNING):
             self._commit_through_overflow(arbiter, CommitQueue.MAX_PENDING)
         assert caplog.records == []
@@ -464,7 +471,9 @@ class TestOverflowIsLoggedOncePerWindow:
 
 class TestDrainIsLoggedOnce:
     def _arbiter_with_unechoed_commit(self) -> ContinuousEditArbiter[str]:
-        arbiter = ContinuousEditArbiter(WidgetState(), "elem", StrValueAccessor())
+        arbiter = ContinuousEditArbiter(
+            WidgetState(TableStates()), "elem", StrValueAccessor()
+        )
         arbiter.observe(edited=True, value="mine")
         arbiter.commit("mine", "hub")
         arbiter.release()
@@ -503,7 +512,7 @@ class TestDrainIsLoggedOnce:
 
 class TestHubValueOutsideTheQueueIsLogged:
     def _committed(self) -> tuple[WidgetState, ContinuousEditArbiter[str]]:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         arbiter = ContinuousEditArbiter(ws, "elem", StrValueAccessor())
         arbiter.observe(edited=True, value="mine")
         arbiter.commit("mine", "hub")
@@ -557,7 +566,7 @@ class TestHubValueOutsideTheQueueIsLogged:
     def test_the_log_reports_the_commits_replaced_at_the_bound(
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         arbiter = ContinuousEditArbiter(ws, "elem", StrValueAccessor())
         for n in range(CommitQueue.MAX_PENDING + 2):
             arbiter.observe(edited=True, value=f"v{n}")
@@ -573,7 +582,9 @@ class TestAFullyEchoedWindowDoesNotLeakItsReplacedCount:
     def test_a_commit_after_a_fully_echoed_overflow_reports_no_stale_replacements(
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
-        arbiter = ContinuousEditArbiter(WidgetState(), "elem", StrValueAccessor())
+        arbiter = ContinuousEditArbiter(
+            WidgetState(TableStates()), "elem", StrValueAccessor()
+        )
         total = CommitQueue.MAX_PENDING + 2
         for n in range(total):
             arbiter.observe(edited=True, value=f"v{n}")
@@ -590,7 +601,9 @@ class TestAFullyEchoedWindowDoesNotLeakItsReplacedCount:
     def test_resolving_the_echo_of_the_newest_commit_logs_nothing(
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
-        arbiter = ContinuousEditArbiter(WidgetState(), "elem", StrValueAccessor())
+        arbiter = ContinuousEditArbiter(
+            WidgetState(TableStates()), "elem", StrValueAccessor()
+        )
         total = CommitQueue.MAX_PENDING + 2
         for n in range(total):
             arbiter.observe(edited=True, value=f"v{n}")

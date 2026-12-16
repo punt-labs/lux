@@ -15,6 +15,7 @@ from punt_lux.display.render_loop import RenderLoop
 from punt_lux.display.renderers.imgui.bar_series_plotter import BarSeriesPlotter
 from punt_lux.display.renderers.imgui.plot import ImGuiPlotRenderer
 from punt_lux.display.renderers.imgui.plot_audit import PlotAudit, PlotSite
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.elements import GroupElement, PlotElement
@@ -157,7 +158,7 @@ def _painter(
     bar_implot.plot_bars.__doc__ = plot_bars_doc
     monkeypatch.setattr(f"{_BAR_MOD}.implot", bar_implot)
     factory = MagicMock()
-    factory.widget_state = WidgetState()
+    factory.widget_state = WidgetState(TableStates())
     factory.bar_plotter = BarSeriesPlotter()
     return ImGuiPlotRenderer(plot, factory)
 

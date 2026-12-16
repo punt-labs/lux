@@ -26,7 +26,6 @@ from typing import TYPE_CHECKING, Self, final
 from imgui_bundle import imgui
 
 from punt_lux.display.renderers.imgui.column_plan import ColumnCursor, ColumnPlan
-from punt_lux.display.renderers.imgui.column_sizing import ColumnSizing
 from punt_lux.wire.model.renderer import Renderer
 
 if TYPE_CHECKING:
@@ -95,10 +94,14 @@ class ImGuiColumnsGroupRenderer(_ChildrenOnlyBody, ImGuiGroupRenderer):
 
     def __new__(cls, elem: GroupElement, factory: ImGuiRendererFactory) -> Self:
         self = super().__new__(cls, elem, factory)
-        sizings = [ColumnSizing.of(factory(child)) for child in elem.children]
-        plan = ColumnPlan.of(sizings, elem.COLUMN_LIMIT)
+        renderers = [factory(child) for child in elem.children]
+        plan = ColumnPlan.for_renderers(renderers, elem.COLUMN_LIMIT)
         self._cursor = ColumnCursor(plan, f"##columns_{elem.id}")
         return self
+
+    def min_width_ems(self) -> float:
+        """Return the width, in text lines, a content-fit window gives this group."""
+        return self._cursor.min_width_ems()
 
     def begin(self) -> bool:
         """Open a bounding group and, inside it, the first row's table.

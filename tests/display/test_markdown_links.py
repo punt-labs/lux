@@ -13,6 +13,7 @@ from punt_lux.display.browser_opener import BrowserOpener
 from punt_lux.display.markdown_links import MarkdownLinks
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.replica.popup_ledger import PopupLedger
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.display.setup import DisplaySetup
 from punt_lux.display.texture_cache import TextureCache
@@ -294,7 +295,7 @@ def test_a_renderer_factory_requires_its_markdown_links() -> None:
     build = cast("Callable[..., object]", ImGuiRendererFactory)
     with pytest.raises(TypeError, match="markdown_links"):
         build(
-            widget_state=WidgetState(),
+            widget_state=WidgetState(TableStates()),
             popups=PopupLedger(),
             texture_cache=TextureCache(),
             emit=_no_emit,

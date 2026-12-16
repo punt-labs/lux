@@ -21,7 +21,7 @@ from punt_lux.kernel.tracing import trace
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
 from punt_lux.wire.model.elements.selection_wire import SelectionWire
-from punt_lux.wire.model.elements.table_flags import TableFlags
+from punt_lux.wire.model.elements.table_style import TableStyle
 from punt_lux.wire.model.elements.table_wire import TableWire
 from punt_lux.wire.model.patch_value_error import PatchValueError
 from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
@@ -133,9 +133,12 @@ class JsonTableDecoder:
             id=ctx.require_id(raw),
             columns=columns,
             rows=TableWire.rows_from_wire(raw.get("rows", [])),
-            flags=self._decode_flags(ctx, raw),
-            column_widths=self._decode_column_widths(raw),
-            key_column=self._resolve_key_column(raw.get("key_column", 0), columns),
+            flags=TableWire.flags_from_wire(ctx, raw),
+            column_widths=TableWire.column_widths_from_wire(raw),
+            style=TableStyle.from_wire(raw),
+            key_column=TableWire.key_column_from_wire(
+                raw.get("key_column", 0), columns
+            ),
             selection_mode=self._decode_mode(raw),
             selected_row_ids=frozenset(self._decode_selected_ids(ctx, raw)),
             anchor_row_id=ctx.optional_str(raw, "anchor_row_id", default=""),
@@ -149,54 +152,9 @@ class JsonTableDecoder:
         return elem
 
     @staticmethod
-    def _decode_flags(ctx: ElementWireContext, raw: Mapping[str, object]) -> TableFlags:
-        """Decode the render flags; an absent ``flags`` keeps the defaults."""
-        if "flags" not in raw:
-            return TableFlags()
-        return TableFlags.from_wire(ctx.optional_string_list(raw, "flags"))
-
-    @staticmethod
-    def _decode_column_widths(raw: Mapping[str, object]) -> tuple[float, ...]:
-        """Decode explicit column widths, ``()`` when absent."""
-        if "column_widths" not in raw:
-            return ()
-        value = raw["column_widths"]
-        if not isinstance(value, list):
-            msg = f"column_widths must be a list of numbers, got {type(value).__name__}"
-            raise PatchValueError(msg)
-        widths: list[float] = []
-        for index, item in enumerate(cast("list[object]", value)):
-            if isinstance(item, bool) or not isinstance(item, int | float):
-                got = type(item).__name__
-                msg = f"column_widths[{index}] must be a number, got {got}"
-                raise PatchValueError(msg)
-            widths.append(PatchValueError.finite_of(item, f"column_widths[{index}]"))
-        return tuple(widths)
-
-    @staticmethod
     def _decode_mode(raw: Mapping[str, object]) -> SelectionMode:
         """Decode the selection mode, defaulting to ``none``."""
         return SelectionWire.decode_mode(raw.get("selection_mode", "none"))
-
-    @staticmethod
-    def _resolve_key_column(raw: object, columns: tuple[str, ...]) -> int:
-        """Resolve a wire key-column (index or name) to a column index.
-
-        A name is resolved to its index; a name absent from ``columns`` is a wire
-        error naming the offending name (never a silent ``-1``). An int is kept
-        as-is so ``validate`` reports an out-of-range index against the agent's
-        own value. A non-int, non-str value is a wire type error.
-        """
-        if isinstance(raw, bool) or not isinstance(raw, int | str):
-            got = type(raw).__name__
-            msg = f"key_column must be an int or a column name, got {got}"
-            raise PatchValueError(msg)
-        if isinstance(raw, int):
-            return raw
-        if raw not in columns:
-            msg = f"key_column {raw!r} does not name a column ({list(columns)})"
-            raise PatchValueError(msg)
-        return columns.index(raw)
 
     @staticmethod
     def _decode_selected_ids(
@@ -272,6 +230,7 @@ class JsonTableEncoder:
         }
         if elem.column_widths:
             payload["column_widths"] = list(elem.column_widths)
+        elem.style.emit_fields(payload)
         SelectionWire.emit_fields(
             payload,
             mode=elem.selection_mode,

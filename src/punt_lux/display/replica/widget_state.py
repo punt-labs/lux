@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, ClassVar, Self
 
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.wire_scalar_shape import WireScalar, WireScalarShape
 
 
@@ -95,11 +96,20 @@ class WidgetState:
     )
 
     _state: dict[str, Any]
+    # Shared by every scene's state: ImGui keeps a table across a scene's
+    # replacement, and so does its record.
+    _tables: TableStates
 
-    def __new__(cls) -> Self:
+    def __new__(cls, tables: TableStates) -> Self:
         self = super().__new__(cls)
         self._state = {}
+        self._tables = tables
         return self
+
+    @property
+    def table_states(self) -> TableStates:
+        """Return the table records shared by every scene's state."""
+        return self._tables
 
     def get(self, element_id: str, default: Any = None) -> Any:
         return self._state.get(element_id, default)

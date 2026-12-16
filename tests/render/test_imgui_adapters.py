@@ -33,6 +33,7 @@ from punt_lux.display.renderers.imgui.tab_bar import ImGuiTabBarRenderer
 from punt_lux.display.renderers.imgui.text import ImGuiTextRenderer
 from punt_lux.display.renderers.imgui.window import ImGuiWindowRenderer
 from punt_lux.display.replica.popup_ledger import PopupLedger
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.display.texture_cache import TextureCache
 from punt_lux.wire.model.elements.abc_kind_table import DEFAULT_ABC_REGISTRY
@@ -66,7 +67,7 @@ def _factory(
     widget_state: WidgetState | None = None, popups: PopupArbiter | None = None
 ) -> ImGuiRendererFactory:
     factory = ImGuiRendererFactory(
-        widget_state=widget_state or WidgetState(),
+        widget_state=widget_state or WidgetState(TableStates()),
         popups=PopupLedger(),
         texture_cache=TextureCache(),
         emit=_no_emit,

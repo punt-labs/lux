@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import Self
 
 from punt_lux.display.geometry_capture import GeometryCapture
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.geometry import Rect
 
@@ -37,7 +38,7 @@ class GeomFactory:
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._geometry = GeometryCapture()
-        self._widget_state = WidgetState()
+        self._widget_state = WidgetState(TableStates())
         return self
 
     @property

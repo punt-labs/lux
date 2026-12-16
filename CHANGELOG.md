@@ -16,6 +16,13 @@
   cancelled wait hands back return to the inbox in publication order. When one
   returns to a full inbox, the newest queued event is dropped, even one an
   earlier cancelled wait handed back; the returned event is never the one dropped.
+- The `lux:table` skill shows a plain data grid. Tables gain `column_align`
+  (left, right or center per column), `column_colors`, `column_widths`
+  (relative stretch weights) and `cell_styles`: per-cell text and background
+  colours keyed by the row's `key_column` value, so a style follows its row
+  when the user sorts. A style naming a row the table does not have is
+  refused when it is set; a style whose row is later filtered out or patched
+  away waits until the row returns.
 - The `lux:dashboard` skill builds a dashboard with `scene_show`: two to four
   metric cards side by side, with a chart and a table when asked for, in a frame
   sized for them.
@@ -132,6 +139,8 @@
 
 - Frame backgrounds, title bars, menu bars and popups are opaque in every theme, so a frame no longer shows the
   frames behind it. A frame with `no_background` stays transparent (PL-2219).
+- A selectable table no longer reports its last row as clicked on every frame;
+  only the row the user clicked is reported, so a re-click copies that row.
 - A `group` with `layout: "columns"` shows every child side by side. Before, a
   full-width child such as a plot or input pushed the next ones off-screen.
   Buttons and checkboxes take a column only as wide as they are, a combo with

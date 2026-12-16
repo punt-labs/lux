@@ -231,6 +231,10 @@ class SceneReplica:
         self._settle_terminals()
         return stale
 
+    def blank_widget_state(self) -> WidgetState:
+        """Return a widget state for no scene yet, sharing the table records."""
+        return self._widget_state.blank()
+
     def clear_all(self) -> None:
         """Remove all scenes, frames, and associated state."""
         self._book.clear()
