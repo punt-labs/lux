@@ -47,9 +47,13 @@ def test_background_installs_dockspace_before_drawing_idle(
         def color_(_index: object) -> FakeColor:
             return FakeColor()
 
+    class FakeCol:
+        window_bg = title_bg = title_bg_active = title_bg_collapsed = 0
+        menu_bar_bg = popup_bg = 0
+
     class FakeImgui:
         DockNodeFlags_ = FakeDockFlags
-        Col_ = type("Col_", (), {"window_bg": 2})
+        Col_ = FakeCol
 
         @staticmethod
         def get_style() -> FakeStyle:

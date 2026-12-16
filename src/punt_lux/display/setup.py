@@ -12,6 +12,7 @@ from punt_lux.display.macos import set_regular_activation_policy
 from punt_lux.display.markdown_font import MarkdownFont
 from punt_lux.display.markdown_headers import MarkdownHeaders
 from punt_lux.display.markdown_links import MarkdownLinks
+from punt_lux.display.opaque_surfaces import OpaqueSurfaces
 
 if TYPE_CHECKING:
     from punt_lux.display.display_log import ErrorRecorder
@@ -94,13 +95,10 @@ class DisplaySetup:
     def background(imgui: Any) -> None:
         """Native docking host and ambient background for the current frame.
 
-        Also makes frame windows opaque: ImGui's themes leave ``window_bg`` a
-        little translucent, so a frame stacked over another lets it show through.
-        A frame that sets ``no_background`` stays transparent by its window flag.
-        Set each frame so it holds after any theme change.
+        Frame surfaces are made opaque each frame, so it holds after any theme
+        change.
         """
-        window_bg = imgui.get_style().color_(imgui.Col_.window_bg)
-        window_bg.w = 1.0
+        OpaqueSurfaces.apply(imgui)
         imgui.dock_space_over_viewport(
             flags=imgui.DockNodeFlags_.passthru_central_node.value,
         )

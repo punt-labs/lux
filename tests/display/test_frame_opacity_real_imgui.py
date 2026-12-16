@@ -33,12 +33,23 @@ def context() -> Iterator[None]:
     imgui.destroy_context()
 
 
+_SURFACES = (
+    "window_bg",
+    "title_bg",
+    "title_bg_active",
+    "title_bg_collapsed",
+    "menu_bar_bg",
+    "popup_bg",
+)
+
+
+@pytest.mark.parametrize("surface", _SURFACES)
 @pytest.mark.parametrize("theme", sorted(_THEMES))
-def test_frame_background_is_opaque(context: None, theme: str) -> None:
+def test_frame_surface_is_opaque(context: None, theme: str, surface: str) -> None:
     _THEMES[theme]()
     imgui.new_frame()
     DisplaySetup.background(imgui)
-    alpha = imgui.get_style().color_(imgui.Col_.window_bg).w
+    alpha = imgui.get_style().color_(getattr(imgui.Col_, surface)).w
     imgui.end_frame()
     assert alpha == 1.0
 
