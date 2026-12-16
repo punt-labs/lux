@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
-from dataclasses import dataclass
-from typing import Any, Literal, Self
+from dataclasses import dataclass, field
+from typing import Any, Final, Literal, Self
+
+from punt_lux.wire.model.link_interaction import LinkClicked
 
 __all__ = ["RemoteEventHandlerInvocation"]
+
+# Kinds whose value is author-written text the shared interaction log must not
+# hold: any session reads that log through ``event_ls``.
+_PRIVATE_VALUE_KINDS: Final = frozenset({LinkClicked.kind})
 
 _Register = Callable[
     [str, type, Callable[..., dict[str, Any]], Callable[[dict[str, Any]], Any]],
@@ -23,7 +30,9 @@ class RemoteEventHandlerInvocation:
     event_kind: str | None = None  # identifies the event type (e.g. "button_clicked")
     type: Literal["remote_invocation"] = "remote_invocation"
     ts: float | None = None
-    value: Any = None  # wire payload — shape varies by element kind
+    # wire payload — shape varies by element kind; never in a repr, so a log
+    # line that formats the message cannot carry a link's href.
+    value: Any = field(default=None, repr=False)
     scene_id: str | None = None
     # Display-local routing hint for a scene-less (menu) event: the HubId
     # wire_token its menu came from, so delivery names its target fd instead
@@ -46,6 +55,20 @@ class RemoteEventHandlerInvocation:
         if self.scene_id is not None:
             d["scene_id"] = self.scene_id
         return d
+
+    def to_log_entry(self) -> dict[str, Any]:
+        """Return the entry the Display-wide interaction log keeps for this event.
+
+        A private-valued kind (a link click's href) is logged without its value.
+        """
+        is_private = self.event_kind in _PRIVATE_VALUE_KINDS
+        return {
+            "element_id": self.element_id,
+            "action": self.action,
+            "event_kind": self.event_kind,
+            "value": None if is_private else self.value,
+            "timestamp": self.ts if self.ts is not None else time.time(),
+        }
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> Self:

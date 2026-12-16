@@ -8,6 +8,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
+from punt_lux.display.markdown_links import MarkdownLinks
 from punt_lux.display.renderers.imgui.bar_series_plotter import BarSeriesPlotter
 from punt_lux.display.replica.popup_ledger import PopupLedger
 
@@ -112,4 +113,5 @@ def test_the_renderer_factory_reads_the_binding_when_the_display_builds_it(
             popups=PopupLedger(),
             texture_cache=MagicMock(),
             emit=MagicMock(),
+            markdown_links=MarkdownLinks.detached(),
         )

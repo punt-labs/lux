@@ -89,6 +89,7 @@ class RenderLoop:
     _queries: ClientQueries
     _display_paths: DisplayPaths
     _imgui_renderer_factory: ImGuiRendererFactory
+    _setup: DisplaySetup
     _luxd_factory: Any  # JsonElementFactory, declared Any to avoid an import cycle
     _identity: IdentityGuard
     _hub_reconciliation: HubReconciliation
@@ -181,12 +182,14 @@ class RenderLoop:
         self._textures = TextureCache()
         self._test_auto_click = test_auto_click
         self._current_scene_id = None
+        self._setup = DisplaySetup(self._query_router.record_error)
         self._imgui_renderer_factory = ImGuiRendererFactory(
             widget_state=WidgetState(),  # the active scene's, swapped per scene
             popups=popups,
             texture_cache=self._textures,
             # Display-tier emit is a no-op; interactions route to the Hub.
             emit=lambda _msg: None,
+            markdown_links=self._setup.markdown_links,
         )
 
         # Register display-specific query handlers that need ImGui state.
@@ -246,26 +249,26 @@ class RenderLoop:
         """
         if not self._socket_listener.setup(self._socket_path):
             return
-        self._announce_listening()
+        # The socket claim succeeded: record the pid and say so.
+        self._display_paths.write_pid()
+        logger.info("Display server listening on %s", self._socket_path)
         from imgui_bundle import immapp
 
         runner_params = DisplaySetup.parameters()
         runner_params.callbacks.show_menus = self._menus.show_menus
         runner_params.callbacks.post_init = self._on_post_init
         runner_params.callbacks.show_gui = functools.partial(
-            self._turn.run, self._pump_terminals, self._render_scene, self._flush_events
+            self._turn.run,
+            TerminalActivity.pump,
+            self._render_scene,
+            self._flush_events,
         )
         runner_params.callbacks.before_swap = self._turn.before_swap
         runner_params.callbacks.after_swap = self._turn.after_swap
         runner_params.callbacks.before_exit = self._on_exit
 
-        addons = DisplaySetup.addons()
+        addons = self._setup.addons()
         immapp.run(runner_params, addons)
-
-    def _announce_listening(self) -> None:
-        """Record the pid and log once the socket claim has succeeded."""
-        self._display_paths.write_pid()
-        logger.info("Display server listening on %s", self._socket_path)
 
     # -- ImGui callbacks ---------------------------------------------------
 
@@ -286,8 +289,6 @@ class RenderLoop:
     def _request_fit_all(self) -> None:
         """Request a fit-all layout from the menu."""
         self._fit_all_frames = True
-
-    _pump_terminals = staticmethod(TerminalActivity.pump)
 
     def _on_exit(self) -> None:
         """Release graphics resources before the window closes."""
@@ -325,7 +326,7 @@ class RenderLoop:
         elif isinstance(msg, ConnectMessage):
             self._handle_connect(sock, msg)
         elif isinstance(msg, HubManifestMessage):
-            self._handle_hub_manifest(sock, msg)
+            self._hub_reconciliation.handle_manifest(sock, msg)
         else:
             self._queries.handle(sock, msg)
 
@@ -342,12 +343,6 @@ class RenderLoop:
         self._hub_reconciliation.handle_connect(sock, msg)
         hub = self._socket_listener.peer_hub_id_of(fd)
         self._addressing.note_connection(hub, str(fd)) if hub is not None else None
-
-    def _handle_hub_manifest(
-        self, sock: socket.socket, msg: HubManifestMessage
-    ) -> None:
-        """Purge every scene a Hub manifest disowns (DES-068)."""
-        self._hub_reconciliation.handle_manifest(sock, msg)
 
     @trace
     def _emit_event(self, event: RemoteEventHandlerInvocation) -> None:
@@ -588,15 +583,7 @@ class RenderLoop:
     def _record_queued_events(self) -> None:
         """Copy queued events into the introspection ring buffer."""
         for event in self._event_queue:
-            self._query_router.record_event(
-                {
-                    "element_id": event.element_id,
-                    "action": event.action,
-                    "event_kind": event.event_kind,
-                    "value": event.value,
-                    "timestamp": event.ts if event.ts is not None else time.time(),
-                }
-            )
+            self._query_router.record_event(event.to_log_entry())
 
     def _flush_events(self) -> None:
         """Deliver queued interactions within one frame budget; hold the rest."""

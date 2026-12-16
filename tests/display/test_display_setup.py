@@ -8,6 +8,7 @@ if TYPE_CHECKING:
     import pytest
 
 from punt_lux.display.fonts import FontLoader
+from punt_lux.display.markdown_links import MarkdownLinks
 from punt_lux.display.setup import DisplaySetup
 
 
@@ -22,7 +23,7 @@ def test_runner_defaults_and_font_callback() -> None:
 
 
 def test_addons_include_plots_and_markdown() -> None:
-    addons = DisplaySetup.addons()
+    addons = DisplaySetup.routing(MarkdownLinks.detached()).addons()
     assert addons.with_implot
     assert addons.with_markdown_options is not None or addons.with_markdown
 
