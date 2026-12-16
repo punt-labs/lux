@@ -3,7 +3,7 @@
 # read a broken or incomplete run as a verdict:
 #   goal-found  probcli reached the -goal state and reported exactly that finding
 #   no-goal     the search finished, visiting every state, with no goal, no
-#               counter-example and no error
+#               counter-example, no error and no warning
 #   invalid     anything else: a crash, a timeout, a partial search, other errors
 # An intact model must be no-goal for each invariant; a fidelity variant must be
 # goal-found for the invariant it breaks. Source this file; it defines functions.
@@ -17,8 +17,8 @@ prob_outcome() {
     [[ "$(grep -c '^! ' "$log")" -eq 3 ]]; then
     echo goal-found
   elif grep -Eq 'No counter ?-?example found\. ALL states visited\.' "$log" &&
-    ! grep -Eq '^! Total Errors: *[1-9]' "$log" &&
-    ! grep -q 'error occurred' "$log"; then
+    # A clean search prints no "!" line: any error or warning makes the run invalid.
+    ! grep -q '^! ' "$log"; then
     echo no-goal
   else
     echo invalid

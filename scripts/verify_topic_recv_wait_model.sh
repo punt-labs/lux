@@ -22,7 +22,10 @@ else
   exit 1
 fi
 FUZZ="${FUZZ:-fuzz}"
-command -v "$FUZZ" >/dev/null
+command -v "$FUZZ" >/dev/null || {
+  echo "ERROR: fuzz not found: $FUZZ; set FUZZ or add fuzz to PATH." >&2
+  exit 1
+}
 # shellcheck source=scripts/probcli_outcome.sh
 source "$ROOT/scripts/probcli_outcome.sh"
 mkdir -p "$ROOT/.tmp"
@@ -39,7 +42,12 @@ VARIANTS=(
 )
 
 for spec in "$MODEL" "${VARIANTS[@]}"; do
-  "$FUZZ" -t "$spec" >"$LOG_DIR/fuzz-$(basename "$spec").log" 2>&1
+  fuzz_log="$LOG_DIR/fuzz-$(basename "$spec").log"
+  "$FUZZ" -t "$spec" >"$fuzz_log" 2>&1 || {
+    echo "FAIL: fuzz rejected $spec" >&2
+    cat "$fuzz_log" >&2
+    exit 1
+  }
   echo "fuzz clean: $spec"
 done
 
