@@ -28,6 +28,16 @@
   patch `fraction` and `label` per step, and leave the frame open on the done
   line. The percentage shown when no label is set rounds half up, so 0.125
   reads 13%.
+- The `lux:list` skill shows a list the user searches as they type. The
+  `scene_table` search box now refilters about a tenth of a second after the
+  last key, with no Enter. An `input_text` takes `commit: "live"` to fire
+  after each pause in typing; the default `"on_commit"` still fires once on
+  Enter or when focus leaves.
+  A colour edit waiting for its echo no longer breaks display-state queries, a
+  display-state fault names only the reply section, and the list skill asks for
+  a unique key per row. Switching an input from `live` to `on_commit` cancels its
+  pending debounce; the edit still commits on Enter or when focus leaves, and a Hub that never echoes keeps at most eight commits
+  queued for an input.
 
 ### Changed
 

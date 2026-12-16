@@ -2,13 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any, ClassVar, Self, cast
+from typing import Any, ClassVar, Self
 
-# The wire-safe shape a curated value reduces to (declared here, not imported
-# from the Hub-side ``operations`` package the Display never depends on) --
-# ``tuple[float, ...]`` is a color picker's RGBA slot (RgbaColor.as_tuple).
-# Mirrors operations/models/display_state.py's WireScalar; widen both together.
-type WireScalar = str | float | bool | tuple[str, ...] | tuple[float, ...]
+from punt_lux.display.replica.wire_scalar_shape import WireScalar, WireScalarShape
 
 
 class WidgetState:
@@ -25,13 +21,24 @@ class WidgetState:
         HEADER_OPEN_PENDING_SUFFIX,
     )
 
-    # A continuous-edit widget's commit-echo quad, kept across a re-push.
+    # A continuous-edit widget's commit-echo slots, kept across a re-push.
     # Buffer/editing = the live local edit and its flag; committed/commit-hub
-    # = the value honoured optimistically until the Hub's echo arrives.
+    # = the queue of commits awaiting their echoes (the last is honoured
+    # optimistically), the Hub value the window expects until the next echo, and
+    # the count of idle frames that drains a window whose echo was invisible, and
+    # the count of commits the window replaced at the queue bound, and whether the
+    # window already logged an unechoed drop (it logs once).
     CONTINUOUS_EDIT_BUFFER_SUFFIX: ClassVar[str] = ":continuous_edit_buffer"
     CONTINUOUS_EDIT_EDITING_SUFFIX: ClassVar[str] = ":continuous_edit_editing"
     CONTINUOUS_EDIT_COMMITTED_SUFFIX: ClassVar[str] = ":continuous_edit_committed"
     CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX: ClassVar[str] = ":continuous_edit_commit_hub"
+    CONTINUOUS_EDIT_IDLE_SUFFIX: ClassVar[str] = ":continuous_edit_idle"
+    CONTINUOUS_EDIT_DROPPED_SUFFIX: ClassVar[str] = ":continuous_edit_dropped"
+    CONTINUOUS_EDIT_WARNED_SUFFIX: ClassVar[str] = ":continuous_edit_warned"
+
+    # A live input's debounce: the monotonic time of its last uncommitted edit
+    # (``LiveCommitDebounce``); present exactly while the buffer is dirty.
+    LIVE_COMMIT_EDIT_AT_SUFFIX: ClassVar[str] = ":live_commit_edit_at"
 
     # A table's row-selection bridge (``TableSelectionArbiter``). Pending =
     # fired, held through the gesture-to-re-push window; honoured = confirmed.
@@ -54,15 +61,26 @@ class WidgetState:
         HEADER_OPEN_PENDING_SUFFIX,
         CONTINUOUS_EDIT_BUFFER_SUFFIX,
         CONTINUOUS_EDIT_EDITING_SUFFIX,
+        LIVE_COMMIT_EDIT_AT_SUFFIX,
         ROW_SELECTION_PENDING_SUFFIX,
         FOCUS_REFOCUS_SUFFIX,  # one-frame transient, armed by the enter-commit
+    )
+    # The commit queue's bookkeeping (pending carriers, expected Hub value, idle
+    # count, replaced count, drop-announced flag): durable across a re-push but
+    # internal -- a pending colour edit is a tuple of tuples, which is no wire
+    # scalar, so it is never exported.
+    _COMMIT_QUEUE_SUFFIXES: ClassVar[tuple[str, ...]] = (
+        CONTINUOUS_EDIT_COMMITTED_SUFFIX,
+        CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX,
+        CONTINUOUS_EDIT_IDLE_SUFFIX,
+        CONTINUOUS_EDIT_DROPPED_SUFFIX,
+        CONTINUOUS_EDIT_WARNED_SUFFIX,
     )
     # Every per-element suffix -- what ``discard_for`` sweeps.
     _ALL_SUFFIXES: ClassVar[tuple[str, ...]] = (
         *_GESTURE_SUFFIXES,
+        *_COMMIT_QUEUE_SUFFIXES,
         HONOURED_SUFFIX,
-        CONTINUOUS_EDIT_COMMITTED_SUFFIX,
-        CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX,
         ROW_SELECTION_HONOURED_SUFFIX,
         FOCUS_SEEN_SUFFIX,
         SPLIT_RATIO_SUFFIX,
@@ -125,23 +143,22 @@ class WidgetState:
         self._state.clear()
 
     def observable_snapshot(self) -> dict[str, WireScalar]:
-        """Return steady-state values; every gesture-window slot is excluded."""
-        observable = filter(lambda kv: self._is_observable(kv[0]), self._state.items())
-        return {key: self._wire_value(value) for key, value in observable}
+        """Return steady-state wire values; gesture and commit-queue slots are excluded.
+
+        A slot that is not a wire scalar is dropped and its suffix logged, so one
+        malformed slot never fails a reader of the whole snapshot.
+        """
+        observable = (kv for kv in self._state.items() if self._is_observable(kv[0]))
+        return WireScalarShape.accepted(observable, self._slot_suffix)
 
     @classmethod
     def _is_observable(cls, key: str) -> bool:
-        return not key.endswith(cls._GESTURE_SUFFIXES)
+        return not key.endswith((*cls._GESTURE_SUFFIXES, *cls._COMMIT_QUEUE_SUFFIXES))
 
-    @staticmethod
-    def _wire_value(value: Any) -> WireScalar:
-        """Narrow a stored value to its wire-safe shape.
-
-        The row-selection slot is the one ``frozenset``, sorted to a tuple;
-        every other shape (a color picker's RGBA tuple included) passes through.
-        """
-        return (
-            tuple(sorted(cast("frozenset[str]", value)))
-            if isinstance(value, frozenset)
-            else cast("WireScalar", value)
+    @classmethod
+    def _slot_suffix(cls, key: str) -> str:
+        """Return the per-element suffix ``key`` ends with, never the element id."""
+        return next(
+            (suffix for suffix in cls._ALL_SUFFIXES if key.endswith(suffix)),
+            "<value slot>",
         )

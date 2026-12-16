@@ -34,6 +34,7 @@ and sends it to Lux.
 
 | Slash | What it does |
 |---|---|
+| `/lux:list <request>` | Shows a list you search as you type, with no Enter needed, for example `/lux:list the Python files under src`. |
 | `/lux:scene-data-explorer <request>` | Builds a table you can search and filter, with a detail panel, for example `/lux:scene-data-explorer the largest files in this repo`. |
 | `/lux:dashboard <request>` | Builds a row of metric cards, plus a chart and a table when you ask for them, in one scene, for example `/lux:dashboard open issues by week`. |
 

@@ -22,7 +22,8 @@ __all__ = ["DisplayStateSnapshot", "FramePresentation", "WidgetSnapshot"]
 # (PY-TS-14 wire boundary) — the curated set of names
 # ``WidgetState.observable_snapshot`` emits is the contract, not this value's
 # type. ``tuple[float, ...]`` is a color picker's RGBA slot (RgbaColor.as_tuple).
-# Mirrors display/replica/widget_state.py's WireScalar -- the display package
+# Mirrors WireScalar in display/replica/wire_scalar_shape.py (``WireScalarShape``
+# is the Display-side check that a value has this shape) -- the display package
 # can't import this one (dependency points display -> operations, never back),
 # so the two are separate definitions; widen both together.
 type WireScalar = str | float | bool | tuple[str, ...] | tuple[float, ...]

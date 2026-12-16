@@ -11,7 +11,13 @@ commit-echo state under the one shared ``CONTINUOUS_EDIT_*`` quad, which
 
 from __future__ import annotations
 
+import logging
+from typing import TYPE_CHECKING
+
 from punt_lux.display.replica.widget_state import WidgetState
+
+if TYPE_CHECKING:
+    import pytest
 
 
 class TestGetFloat:
@@ -103,8 +109,9 @@ class TestObservableSnapshot:
         assert ws.observable_snapshot() == {}
 
     def test_durable_facts_beside_gesture_slots_are_included(self) -> None:
-        # Honoured/commit-echo/focus/split-ratio slots are steady-state facts,
-        # not mid-click gesture state, so they survive the filter.
+        # Honoured/focus/split-ratio slots are steady-state facts, not mid-click
+        # gesture state, so they survive the filter. The commit queue is internal
+        # bookkeeping and never exported.
         ws = WidgetState()
         eid = "tabs"
         ws.set(f"{eid}{WidgetState.HONOURED_SUFFIX}", "tab1")
@@ -118,8 +125,6 @@ class TestObservableSnapshot:
 
         assert snapshot == {
             f"{eid}{WidgetState.HONOURED_SUFFIX}": "tab1",
-            f"{eid}{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}": 42.0,
-            f"{eid}{WidgetState.CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX}": 40.0,
             f"{eid}{WidgetState.ROW_SELECTION_HONOURED_SUFFIX}": "r2",
             f"{eid}{WidgetState.FOCUS_SEEN_SUFFIX}": True,
             f"{eid}{WidgetState.SPLIT_RATIO_SUFFIX}": 0.3,
@@ -139,3 +144,22 @@ class TestObservableSnapshot:
 
     def test_an_empty_store_yields_an_empty_snapshot(self) -> None:
         assert WidgetState().observable_snapshot() == {}
+
+
+class TestObservableSnapshotNonConformingSlots:
+    def test_a_slot_that_is_no_wire_scalar_is_dropped(self) -> None:
+        ws = WidgetState()
+        ws.set("ok", "fine")
+        ws.set("bad", {"nested": 1})
+        assert ws.observable_snapshot() == {"ok": "fine"}
+
+    def test_the_drop_is_logged_at_warning_with_the_slot_suffix(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        ws = WidgetState()
+        ws.set(f"elem{WidgetState.SPLIT_RATIO_SUFFIX}", {"nested": 1})
+        with caplog.at_level(logging.WARNING):
+            ws.observable_snapshot()
+        record = caplog.records[-1]
+        assert record.levelno == logging.WARNING
+        assert WidgetState.SPLIT_RATIO_SUFFIX in record.getMessage()

@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Literal, Self, final
 
 from punt_lux.wire.model.element_abc import Element
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
+from punt_lux.wire.model.elements.input_behavior import CommitMode, InputBehavior
 from punt_lux.wire.model.elements.input_text_codec import (
     JsonInputTextDecoder,
     JsonInputTextEncoder,
@@ -52,7 +53,7 @@ class InputTextElement(Element):
     _value: str
     _hint: str
     _tooltip: str | None
-    _autofocus: bool
+    _behavior: InputBehavior
     _kind: Literal["input_text"]
 
     def __new__(
@@ -66,6 +67,7 @@ class InputTextElement(Element):
         hint: str = "",
         tooltip: str | None = None,
         autofocus: bool = False,
+        commit: CommitMode = "on_commit",
     ) -> Self:
         self = super().__new__(cls, renderer_factory=renderer_factory, emit=emit)
         self._id = id
@@ -73,7 +75,7 @@ class InputTextElement(Element):
         self._value = value
         self._hint = hint
         self._tooltip = tooltip
-        self._autofocus = autofocus
+        self._behavior = InputBehavior(autofocus=autofocus, commit=commit)
         self._kind = "input_text"
         return self
 
@@ -110,15 +112,18 @@ class InputTextElement(Element):
         return "changed"
 
     @property
-    def autofocus(self) -> bool:
-        """Return whether this input claims keyboard focus on its scene's arrival.
+    def behavior(self) -> InputBehavior:
+        """Return how this input takes focus and when it fires its edits.
 
-        A declarative render hint (like HTML ``autofocus``): a composed table sets
-        it on its search box so focus starts there and returns after an
-        enter-commit. The actual focus tracking is ephemeral Display state
-        (``SearchFocusArbiter`` over ``WidgetState``), never re-pushed.
+        ``autofocus`` is a declarative render hint (like HTML ``autofocus``): a
+        composed table sets it on its search box so focus starts there and
+        returns after an enter-commit; the focus tracking itself is ephemeral
+        Display state, never re-pushed. ``commit`` is ``"on_commit"`` (the
+        default: fire once on Enter or blur, right for a form field) or
+        ``"live"`` (fire on each edit after a short pause, so a search box can
+        refilter as the user types).
         """
-        return self._autofocus
+        return self._behavior
 
     @property
     def tooltip(self) -> str | None:
@@ -180,5 +185,6 @@ class InputTextElement(Element):
             "value": self._value,
             "hint": self._hint,
             "tooltip": self._tooltip,
-            "autofocus": self._autofocus,
+            "autofocus": self._behavior.autofocus,
+            "commit": self._behavior.commit,
         }

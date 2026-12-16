@@ -71,7 +71,7 @@ design-shadow: ## Report advisory design changes; never part of check
 check: check-oo check-coupling check-suppressions check-layers lint type test ## Run all quality gates; model checks run separately (make check-models)
 
 .PHONY: check-models
-check-models: ## Type-check and model-check readiness, display lifecycle, registry lifecycle, frame visibility, terminal, client calls, retry tokens, late-Display grace and fidelity mutants
+check-models: ## Type-check and model-check readiness, display lifecycle, registry lifecycle, frame visibility, terminal, client calls, retry tokens, late-Display grace, commit-on-idle reconciliation and fidelity mutants
 	PROBCLI="$(PROBCLI)" bash scripts/verify_readiness_model.sh
 	PROBCLI="$(PROBCLI)" bash scripts/verify_display_lifecycle_model.sh
 	PROBCLI="$(PROBCLI)" bash scripts/verify_peripheral_registry_model.sh
@@ -80,6 +80,7 @@ check-models: ## Type-check and model-check readiness, display lifecycle, regist
 	PROBCLI="$(PROBCLI)" bash scripts/verify_client_calls_model.sh
 	PROBCLI="$(PROBCLI)" bash scripts/verify_new_tokens_model.sh
 	PROBCLI="$(PROBCLI)" bash scripts/verify_late_display_grace_model.sh
+	PROBCLI="$(PROBCLI)" bash scripts/verify_commit_on_idle_model.sh
 
 # CI compares PRs with their merge base and pushes to main with the pre-push
 # tip (github.event.before). Without BASE_REF, the package resolves the merge
