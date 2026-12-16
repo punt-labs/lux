@@ -181,3 +181,18 @@ def test_filter_narrows_the_painted_lines_as_you_type(screen: _Screen) -> None:
     screen.type_filter("event 1999")
     after = screen.vertices()
     assert after < before
+
+
+def test_a_line_with_newlines_paints_as_one_row_per_line(screen: _Screen) -> None:
+    folded = LogElement.from_dict(
+        {"kind": "log", "id": "log", "lines": ["a\nb\nc"] * 400}
+    )
+    screen.push(folded)
+    screen.frames(5)
+    folded_height = screen.log_window().scroll_max.y
+    flat = LogElement.from_dict({"kind": "log", "id": "log", "lines": ["a"] * 1200})
+    screen.push(flat)
+    screen.frames(5)
+    # Equal heights mean every row, folded or not, is one text line tall, so the
+    # clipper's even-row assumption holds.
+    assert folded_height == pytest.approx(screen.log_window().scroll_max.y, abs=1.0)

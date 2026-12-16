@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from punt_lux.display.renderers.imgui.log_filter import LogFilter
 from punt_lux.display.renderers.imgui.log_follow import LogFollow
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.elements.log_line import LogLine
 from punt_lux.wire.model.elements.log_lines import LogLines
+
+if TYPE_CHECKING:
+    import pytest
 
 _LINES = LogLines(
     (
@@ -92,3 +97,47 @@ def test_pinned_state_is_observable() -> None:
     state = WidgetState()
     LogFollow(state, "log").is_pinned(100.0, 500.0)
     assert state.observable_snapshot() == {"log:log_stick": False}
+
+
+def _growing(old: LogLines, more: list[LogLine], keep: int) -> LogLines:
+    """Return ``old`` grown by ``more`` and trimmed to ``keep`` newest lines."""
+    return old.appended(LogLines(tuple(more))).newest(keep)
+
+
+def test_an_append_filters_only_the_new_lines(monkeypatch: pytest.MonkeyPatch) -> None:
+    log_filter = LogFilter(WidgetState(), "log")
+    log_filter.set_min_rank(2)
+    base = LogLines(tuple(LogLine(text=f"l{i}", level="error") for i in range(100)))
+    assert list(log_filter.visible(base)) == list(range(100))
+    seen: list[str] = []
+    real = vars(LogLine)["rank"].fget
+
+    def counting(self: LogLine) -> int:
+        seen.append(self.text)
+        return int(real(self))
+
+    monkeypatch.setattr(LogLine, "rank", property(counting))
+    grown = _growing(base, [LogLine(text="new", level="error")] * 3, keep=1000)
+    assert list(log_filter.visible(grown)) == list(range(103))
+    assert seen == ["new", "new", "new"]
+
+
+def test_trimming_the_front_shifts_the_cached_indices() -> None:
+    log_filter = LogFilter(WidgetState(), "log")
+    log_filter.set_text("keep")
+    base = LogLines(
+        tuple(LogLine(text="keep" if i % 2 == 0 else "no") for i in range(10))
+    )
+    assert list(log_filter.visible(base)) == [0, 2, 4, 6, 8]
+    grown = _growing(base, [LogLine(text="keep"), LogLine(text="no")], keep=10)
+    # Two lines dropped from the front: old 2, 4, 6, 8 become 0, 2, 4, 6.
+    assert list(log_filter.visible(grown)) == [0, 2, 4, 6, 8]
+    assert [grown[i].text for i in log_filter.visible(grown)] == ["keep"] * 5
+
+
+def test_an_unrelated_replacement_is_filtered_from_scratch() -> None:
+    log_filter = LogFilter(WidgetState(), "log")
+    log_filter.set_text("x")
+    log_filter.visible(LogLines((LogLine(text="x1"), LogLine(text="y"))))
+    other = LogLines((LogLine(text="y"), LogLine(text="x2")))
+    assert list(log_filter.visible(other)) == [1]

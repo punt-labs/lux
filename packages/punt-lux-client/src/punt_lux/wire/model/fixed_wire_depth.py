@@ -17,15 +17,3 @@ class FixedWireDepth(Protocol):
     """
 
     FIXED_WIRE_DEPTH: ClassVar[int]
-
-
-class BoundedWireList(list[dict[str, str]]):
-    """A JSON list of flat objects whose nesting is known without walking it.
-
-    ``levels`` counts the brackets the list and its entries open together (the
-    list, then each flat object). A container's nesting check reads it instead of
-    visiting every entry, so a long log nested in any container costs the same to
-    check as a short one.
-    """
-
-    levels: ClassVar[int] = 2

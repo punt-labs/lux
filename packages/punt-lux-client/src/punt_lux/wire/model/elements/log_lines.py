@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from itertools import chain
 from typing import TYPE_CHECKING, Self, cast, final, overload
 
 from punt_lux.wire.model.elements.log_line import LogLine
 from punt_lux.wire.model.elements.log_wire import LogWire
-from punt_lux.wire.model.fixed_wire_depth import BoundedWireList
+from punt_lux.wire.model.read_only_wire import BoundedWireList
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -38,7 +39,9 @@ class LogLines:
 
     @classmethod
     def from_wire(cls, raw: object, field: str) -> Self:
-        """Decode a wire list of lines, naming ``field[i]`` in any error.
+        """Decode a wire list of lines, one stored line per text line.
+
+        An error names ``field[i]``.
 
         Raises:
             ValueError: ``raw`` is not a list, or an entry is not a valid line.
@@ -49,7 +52,10 @@ class LogLines:
         items = cast("list[object]", raw)
         return cls(
             tuple(
-                LogLine.from_wire(item, f"{field}[{i}]") for i, item in enumerate(items)
+                chain.from_iterable(
+                    LogLine.from_wire(item, f"{field}[{i}]").rows()
+                    for i, item in enumerate(items)
+                )
             )
         )
 

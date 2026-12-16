@@ -17,8 +17,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, cast, final
 
-from punt_lux.wire.model.fixed_wire_depth import BoundedWireList, FixedWireDepth
+from punt_lux.wire.model.fixed_wire_depth import FixedWireDepth
 from punt_lux.wire.model.json_payload import MAX_ELEMENT_NESTING
+from punt_lux.wire.model.read_only_wire import BoundedWireList
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping, Sequence

@@ -37,8 +37,9 @@ bare string.
 ## Phase 2: Show the Log
 
 Call `scene_show` once with the `log` as the scene's root element. Keep it at the
-top level of the scene: a log nested in a container makes every update re-measure
-the whole log.
+top level of the scene: an append to a log nested in a container also re-encodes
+the container around it (about 11 ms at 50,000 lines, against 1 ms at the scene
+root).
 
 ```python
 scene_show(

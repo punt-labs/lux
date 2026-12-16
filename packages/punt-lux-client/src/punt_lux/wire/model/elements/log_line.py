@@ -56,6 +56,17 @@ class LogLine:
         msg = f"{where} 'level' must be one of {list(cls.LEVELS)}, got {level!r}"
         raise ValueError(msg)
 
+    def rows(self) -> tuple[LogLine, ...]:
+        """Return one line per line of text, each keeping this level.
+
+        The Display paints a line as one row and clips by row count, so a text with
+        a line break must already be several lines when it is stored.
+        """
+        parts = self.text.splitlines() or [""]
+        if len(parts) == 1 and parts[0] == self.text:
+            return (self,)
+        return tuple(LogLine(text=part, level=self.level) for part in parts)
+
     def to_dict(self) -> dict[str, str]:
         """Return the JSON-compatible wire form."""
         return {"level": self.level, "text": self.text}

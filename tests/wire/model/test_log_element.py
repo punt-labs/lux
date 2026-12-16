@@ -6,6 +6,7 @@ and boundary validation.
 
 from __future__ import annotations
 
+import copy
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
@@ -174,3 +175,54 @@ class TestPatchKeyOrder:
         elem = LogElement.from_dict({"kind": "log", "id": "l", "lines": ["o"]})
         elem.apply_patch(patch)
         assert [line.text for line in elem.lines] == ["x", "a"]
+
+
+class TestNewlines:
+    def test_a_newline_splits_the_text_into_rows_keeping_the_level(self) -> None:
+        elem = LogElement.from_dict(
+            {
+                "kind": "log",
+                "id": "l",
+                "lines": [{"level": "error", "text": "boom\n  at x\r\n  at y"}],
+            }
+        )
+        assert [(line.text, line.level) for line in elem.lines] == [
+            ("boom", "error"),
+            ("  at x", "error"),
+            ("  at y", "error"),
+        ]
+
+    def test_an_appended_line_splits_too(self) -> None:
+        elem = LogElement.from_dict({"kind": "log", "id": "l"})
+        elem.apply_patch({"append_lines": ["a\nb"]})
+        assert [line.text for line in elem.lines] == ["a", "b"]
+
+    def test_an_empty_text_stays_one_empty_row(self) -> None:
+        elem = LogElement.from_dict({"kind": "log", "id": "l", "lines": [""]})
+        assert [line.text for line in elem.lines] == [""]
+
+
+def _wire_lines(elem: LogElement) -> list[dict[str, str]]:
+    return cast("list[dict[str, str]]", elem.to_dict()["lines"])
+
+
+class TestWireViewIsReadOnly:
+    def test_the_encoded_lines_cannot_be_appended_to(self) -> None:
+        wire = _wire_lines(
+            LogElement.from_dict({"kind": "log", "id": "l", "lines": ["a"]})
+        )
+        with pytest.raises(TypeError):
+            wire.append({"text": "x"})
+
+    def test_an_encoded_line_cannot_be_edited(self) -> None:
+        elem = LogElement.from_dict({"kind": "log", "id": "l", "lines": ["a"]})
+        with pytest.raises(TypeError):
+            _wire_lines(elem)[0]["text"] = "forged"
+        assert _wire_lines(elem)[0]["text"] == "a"
+
+    def test_the_view_still_equals_plain_json_and_survives_a_copy(self) -> None:
+        wire = _wire_lines(
+            LogElement.from_dict({"kind": "log", "id": "l", "lines": ["a"]})
+        )
+        assert wire == [{"level": "info", "text": "a"}]
+        assert copy.deepcopy(wire) == wire

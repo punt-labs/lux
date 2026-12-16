@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.wire.model.fixed_wire_depth import BoundedWireList
+from punt_lux.wire.model.read_only_wire import BoundedWireList, FrozenWireEntry
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.elements.log_line import LogLine
@@ -32,14 +32,16 @@ class LogWire:
     def entries(self, lines: tuple[LogLine, ...]) -> BoundedWireList:
         """Return the encoded ``lines``, encoding them on first use."""
         if self._entries is None:
-            self._entries = BoundedWireList(line.to_dict() for line in lines)
+            self._entries = BoundedWireList(
+                FrozenWireEntry(line.to_dict()) for line in lines
+            )
         return self._entries
 
     def extended(self, added: tuple[LogLine, ...]) -> LogWire:
         """Return the wire for these lines followed by ``added``."""
         if self._entries is None:
             return LogWire()
-        more = [line.to_dict() for line in added]
+        more = [FrozenWireEntry(line.to_dict()) for line in added]
         return LogWire(BoundedWireList([*self._entries, *more]))
 
     def trimmed(self, count: int) -> LogWire:
