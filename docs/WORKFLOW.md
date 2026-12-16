@@ -134,7 +134,7 @@ function backlog_loop():
         proceed without asking
 
     # 4. SELECT AND EXECUTE
-    batch = claim a realistic set from the top of the order
+    batch = claim at most three units from the top of the order
     for unit in rollback_coherent_units(batch):
         pr_loop(unit)                      # Level 2
 
@@ -281,8 +281,8 @@ function pr_loop(unit):
         the PNG back: the leader judges it as a user would — any visible
         defect sends the unit back to its author
     if interactive(pr): the leader drives the interaction on the demo stack
-        (clicks, keys, dialogs through the Hub and the stack's display) and
-        confirms the result from the introspection tools and screenshots
+        (demo_stack click / click-element / key) and confirms the result
+        from demo_stack events / inspect and a screenshot after it
 
     # D. SHIP
     mark the issue Done in Linear
@@ -309,7 +309,11 @@ function pr_loop(unit):
 #   - CI failure: gh run view --log-failed; fix in this PR
 #   - local_review (pr-review.md) runs before the PR and before every fix push
 #   - merge is explicit squash on a satisfied gate (ExitPR); never auto-merge
-#   - close_out: branch delete in git.md §4 order, then the merge recap
+#   - review rounds: lux caps local_review rounds and Qodo rounds together at
+#     three per PR (reviewRounds); this replaces local_review's
+#     four-fix-round limit and merge_gate's round(pr) <= 2
+#   - close_out: branch delete in git.md §4 order, update the operator's
+#     display from main, then the merge recap
 #   - the demo gate is lux's form of pr-review.md's verification step
 #     (verified_head / verified_ok); the leader drives every interaction
 #     itself. Its terms are defined here, under lux's names:
@@ -368,13 +372,16 @@ EnterPR ≙ [ LoopState; unit : ℙ ISSUE |
   ∧ adrsConsulted(unit)                   -- the decision log was searched for
                                           --   the topic and the governing ADRs
                                           --   are cited
-  ∧ (architectural(unit) ⇒ designRatified(unit)) ]  -- operator has ruled
+  ∧ (architectural(unit) ⇒ designRatified(unit))  -- operator has ruled
+  ∧ #inFlightPRs < 3 ]                    -- at most three units in flight
 
 ExitPR ≙ [ Δ LoopState; pr : PR |
   merged(pr)
-  ∧ localReviewClean(pr)                  -- a local round that left nothing
-                                          --   to fix, BEFORE the PR opened and
-                                          --   before every fix push
+  ∧ (localReviewClean(pr)                 -- a local round that left nothing
+     ∨ reviewRounds(pr) = 3)              --   to fix, BEFORE the PR opened and
+                                          --   before every fix push; or the
+                                          --   cap reached (only CI and visible
+                                          --   defects block after it)
   ∧ demoConfirmed(pr)                     -- every changed file is
                                           --   demo_exempt; or demoed_head
                                           --   exists and, when interactive(pr),
@@ -387,7 +394,9 @@ ExitPR ≙ [ Δ LoopState; pr : PR |
   ∧ reviewedHead(pr) = head(pr)           -- merged code was reviewed, bot-
                                           --   authored PRs included
   ∧ (∀ f : findings(pr) • answered(f))    -- fixed on head, or reasoned
-  ∧ round(pr) ≤ 3                         -- local and remote rounds together
+  ∧ reviewRounds(pr) ≤ 3                  -- local_review + Qodo rounds, per
+                                          --   the lux delta above
+  ∧ (rendering(pr) ⇒ screenshotsEmbedded(pr))  -- before/after in the PR
   ∧ unresolvedThreads(pr) = ∅
   ∧ openEscalations(pr) = ∅               -- each closed by a recorded ruling
   ∧ issuesOf(pr) ⊆ closed′
@@ -407,11 +416,14 @@ that is `src/punt_lux/trust/`, the identity headers, and the cross-host
 listener — whatever the diff's size. Every fix diff goes through the same
 loop before it is pushed, including fixes made for PR findings.
 
-**Three feedback rounds per PR, total.** Local rounds and Qodo rounds count
-together, and the cap is three. After the third round no reviewer finding
-blocks the merge; only a red CI check or a defect visible in the screenshot
-does. A finding a normal user would never see is dismissed in one line under
-"Lux is visual first", not fixed, and costs no round.
+**Three feedback rounds per PR, total.** A round is one run of the review
+agents (or one Qodo review) over a diff and its findings. Local rounds and
+Qodo rounds count together, and the cap is three; this replaces
+`local_review`'s four-fix-round limit and `merge_gate`'s `round(pr) <= 2`.
+After the third round no reviewer finding blocks the merge; only a red CI
+check or a defect visible in the screenshot does. A finding a normal user
+would never see is dismissed in one line under "Lux is visual first", not
+fixed.
 
 From the second round on, the review is scoped to what the diff changed:
 regressions it introduces and Highs inside it. Without that boundary a
@@ -421,12 +433,12 @@ vox pilot each found defects the other two missed. `qodo review` is the
 engine that later reviews the PR, so what it finds locally does not come back
 as a PR round.
 
-Every user-visible finding is fixed in this PR. A dismissal requires the exact finding, the
-specific reason it does not apply, and the code reference. Opening a PR with
-unresolved local findings is a procedural violation. Nothing is deferred to a
-issue.
+Every user-visible finding is fixed in this PR. Any other finding is dismissed
+in one line naming the finding and why a user would never see it. Opening a
+PR with a user-visible finding unfixed is a procedural violation. Nothing is
+deferred to an issue.
 
-### Remote review: Qodo, at most two rounds
+### Remote review: Qodo
 
 Remote review is automated-only and runs on already-clean code, so findings
 should be few. The full specification is
@@ -439,9 +451,11 @@ opens and never on push. High findings post inline as threads, and the
 merge. Medium findings appear in the summary. Lows are dropped by
 `comments_routing`.
 
-Round 1 is the review at open. Round 2 — one `/agentic_review` comment —
-happens only when round 1's fixes included a High, and it is the last. A new
-High in round 2 goes to the operator.
+Qodo's review at open is one round, and one `/agentic_review` is another;
+both count toward the three-round cap. A second Qodo round runs only after a
+High fix and only if the cap leaves room. A High found in the last round is
+fixed if a user would see it; otherwise it is dismissed under "Lux is visual
+first".
 
 There is no other remote reviewer. All review is `qodo review` and the local
 review agents before the PR, then Qodo on the PR.
@@ -460,8 +474,8 @@ visible defect means the author skipped that loop.
 
 `make check` passing means the code compiles and the tests pass. It does not
 mean the feature works or looks right. Before any PR opens, the feature is
-driven through its real entry point — an MCP tool call or REST call against
-the stack's Hub — with the expected outcome written down first, using the
+driven through its real entry point — `demo_stack show`, or an MCP or REST
+call against the stack's Hub — with the expected outcome written down first, using the
 scene an agent would actually send. Machine evidence comes from the
 introspection tools on both tiers, because the Hub's stored state and the
 Display's rendered state can diverge. When the change touches what the
@@ -473,15 +487,17 @@ introspection snapshot is a defect, not noise. When every changed file is
 
 When the change touches the code that decides what a click, drag, key, focus
 change, or dialog does (`interactive(pr)` above), the leader drives that
-interaction on the demo stack and confirms the outcome from the event log,
-the Hub state, and a screenshot after it; the demo comment records
+interaction on the demo stack (`demo_stack click`, `click-element`, `key`)
+and confirms the outcome from `demo_stack events`, `demo_stack inspect`, and
+a screenshot after it; the demo comment records
 "interaction: leader". Otherwise it records "interaction: none". The operator
 is never asked to drive a demo. The demo is a demo, not a diff, and the
 leader runs it end to end.
 
-After a merge, the leader updates the operator's display from `main`
-(`make reload`, then `lux display restart`; `make restart` when the terminal
-daemon changed) so the operator sees every merged fix.
+After a merge, the leader updates the operator's display from `main` so the
+operator sees every merged fix: `make restart` when the terminal wire version
+or the snapshot version changed; otherwise `make reload && lux display
+restart`, which keeps terminal sessions open.
 
 ## Level 3 — The mission loop (design, code, test)
 
@@ -603,7 +619,7 @@ leader.
    >
    > **Look as you code.** When the work changes what the Display paints, run
    > the demo stack from your own worktree (`uv run --extra display python
-   > -m tools.demo_stack start|screenshot <abs.png>|stop`), show the scene an
+   > -m tools.demo_stack start|show <scene.json>|screenshot <abs.png>|stop`), show the scene an
    > agent would send — realistic data, no hand-set `frame_size` — and read
    > the screenshot after every change. Iterate until a user would find it
    > clean: no clipped text, no large empty space, no overlap, aligned and
@@ -649,8 +665,8 @@ leader.
    expected output written first — one invalid input, one missing dependency,
    one boundary.
    Run the applicable local review agents on the mission diff and fix every
-   finding; a dismissal requires the exact finding, the specific reason it
-   does not apply, and the code reference. If the result raises a design
+   user-visible finding; dismiss the rest in one line (the finding, and why
+   no user sees it). If the result raises a design
    question, it goes to the operator as a concrete decision — with a
    recommendation — before any dependent mission dispatches. Then close the
    mission.
@@ -711,5 +727,6 @@ leader.
    branch's own code, before any gate; a visible defect blocks the merge and
    green gates never excuse one. The operator gates direction only — never
    diffs, sequencing, pixels, or interactions; the leader drives every demo.
-7. **Close-out is inside the loop.** The recap email, branch hygiene, and
-   starting the next unit are steps of the loop, not afterthoughts.
+7. **Close-out is inside the loop.** The recap email, branch hygiene,
+   updating the operator's display from `main`, and starting the next unit
+   are steps of the loop, not afterthoughts.
