@@ -33,10 +33,11 @@ class ToolFailureLog(Middleware):
 
     FastMCP logs a failing tool only on its own logger, which never reaches the
     durable sink. It raises a tool's own exception as ``ToolError`` from it, so a
-    FastMCP error with a cause is a failure. One raised to refuse a call has no
-    cause and is not logged; either reaches the caller unchanged. A call FastMCP
-    turns away before any tool runs (bad arguments, an unknown or disabled tool) is
-    the caller's mistake and is not logged. The exception message stays out of the
+    FastMCP error with a cause is a failure. A ``ToolError`` raised to refuse a call
+    has no cause and is not logged; any other FastMCP error is logged as itself.
+    Either reaches the caller unchanged. A call FastMCP turns away before any tool
+    runs (bad arguments, an unknown or disabled tool) is the caller's mistake and is
+    not logged. The exception message stays out of the
     line: it can carry a private id or content. The tool name is the client's text,
     so it is escaped to one line before it is logged. Any other exception another
     middleware raises is logged and raised again as a tool error, so the caller is
@@ -53,9 +54,9 @@ class ToolFailureLog(Middleware):
             return await call_next(context)
         except _CALLER_MISTAKES:
             raise
-        except FastMCPError as refusal:
+        except FastMCPError as error:
             # FastMCP's own errors reach the caller with their message intact.
-            self._record_cause_of(tool, refusal)
+            self._record_fastmcp_error(tool, error)
             raise
         except Exception as failure:
             self._record(tool, failure)
@@ -65,10 +66,13 @@ class ToolFailureLog(Middleware):
             raise ToolError(msg) from failure
 
     @classmethod
-    def _record_cause_of(cls, tool: str, refusal: FastMCPError) -> None:
-        cause = refusal.__cause__
+    def _record_fastmcp_error(cls, tool: str, error: FastMCPError) -> None:
+        """Log ``error`` as its cause, or as itself; a bare ``ToolError`` is silent."""
+        cause = error.__cause__
         if isinstance(cause, Exception):
             cls._record(tool, cls._unwrapped(cause))
+        elif not isinstance(error, ToolError):
+            cls._record(tool, error)
 
     @staticmethod
     def _unwrapped(cause: Exception) -> Exception:

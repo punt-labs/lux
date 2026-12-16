@@ -17,6 +17,7 @@ import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.exceptions import AuthorizationError, ResourceError, ToolError
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
+from fastmcp.tools import function_tool
 from pydantic import BaseModel
 
 from punt_lux.tools import repo_tools
@@ -215,7 +216,52 @@ def test_a_fastmcp_error_reaches_the_caller_with_its_message(
         text = _error_text(name)
 
     assert message in text
-    assert _logged(caplog) == []
+    [record] = _logged(caplog)
+    assert record.levelno == logging.ERROR
+    assert record.getMessage().startswith(f"tool {name} failed: ")
+    assert message not in record.getMessage()
+
+
+def test_a_bare_resource_error_is_logged_once_as_an_error(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.INFO, logger=_LOGGER):
+        assert _call("resource_err")
+
+    [record] = _logged(caplog)
+    assert record.levelno == logging.ERROR
+    assert record.getMessage().startswith("tool resource_err failed: ResourceError")
+
+
+def test_a_body_validation_error_reaches_the_middleware_as_fastmcps_wrapper() -> None:
+    seen: list[BaseException] = []
+
+    class Watch(Middleware):
+        async def on_call_tool(
+            self,
+            context: MiddlewareContext[mt.CallToolRequestParams],
+            call_next: CallNext[mt.CallToolRequestParams, ToolResult],
+        ) -> ToolResult:
+            try:
+                return await call_next(context)
+            except ToolError as error:
+                if error.__cause__ is not None:
+                    seen.append(error.__cause__)
+                raise
+
+    async def run() -> None:
+        server = _server()
+        server.add_middleware(Watch())
+        async with Client(server) as client:
+            await client.call_tool("bad_body", {}, raise_on_error=False)
+
+    asyncio.run(run())
+
+    # Looked up by name: the middleware depends on this private FastMCP class, and a
+    # release that renames or drops it must fail here, not silently in production.
+    body_error = vars(function_tool)["_ToolBodyError"]
+    [cause] = seen
+    assert isinstance(cause, body_error)
 
 
 def test_a_fastmcp_error_with_a_cause_is_logged_as_that_cause(
