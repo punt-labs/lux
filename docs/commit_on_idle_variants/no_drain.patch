@@ -1,0 +1,10 @@
+--- a/commit_on_idle_reconciliation.tex
++++ b/commit_on_idle_reconciliation.tex
+@@ -801,6 +801,7 @@
+   hq = \langle \rangle \\
+   hub = exp \\
+   idle + 1 = DRAIN \\
++  idle < 0 \\
+   idle' = 0 \\
+   q' = \langle \rangle \\
+   disp' = disp \\

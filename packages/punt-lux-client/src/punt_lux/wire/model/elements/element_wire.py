@@ -104,6 +104,26 @@ class ElementWireContext:
             return default
         return self._wire.require_string(d[field], field)
 
+    def optional_choice[C: str](
+        self,
+        d: Mapping[str, object],
+        field: str,
+        *,
+        choices: tuple[C, ...],
+        default: C,
+    ) -> C:
+        """Return ``d[field]`` as one of ``choices``, ``default`` if absent.
+
+        Raises on a wrong type or a string that is not one of ``choices``.
+        """
+        if field not in d:
+            return default
+        raw = self._wire.require_string(d[field], field)
+        for choice in choices:
+            if choice == raw:
+                return choice
+        raise self._wire.field_error(field, f"one of {list(choices)}", raw)
+
     def optional_number(
         self, d: Mapping[str, object], field: str, *, default: float
     ) -> float:

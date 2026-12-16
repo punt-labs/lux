@@ -123,6 +123,9 @@ class CompensationTable:
             "an edit's committed value",
             WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX,
             WidgetState.CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX,
+            WidgetState.CONTINUOUS_EDIT_IDLE_SUFFIX,
+            WidgetState.CONTINUOUS_EDIT_DROPPED_SUFFIX,
+            WidgetState.CONTINUOUS_EDIT_WARNED_SUFFIX,
         ),
     }
     _NOTHING_LATCHED: ClassVar[Compensation] = NullCompensation()
