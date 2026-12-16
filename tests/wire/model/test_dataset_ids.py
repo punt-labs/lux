@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from punt_lux.wire.model.elements import TableElement
 from punt_lux.wire.model.elements.dataset_ids import DatasetIds
 
 _IDS = frozenset({"a", "b"})
@@ -54,3 +55,23 @@ def test_an_error_inside_owning_still_ends_the_ownership() -> None:
         raise RuntimeError("patch refused")
     dataset.refreshed()
     assert dataset.ids == frozenset()
+
+
+def test_an_error_inside_owning_restores_the_ids_declared_before() -> None:
+    dataset = DatasetIds()
+    dataset.record(_IDS)
+    with pytest.raises(RuntimeError), dataset.owning(frozenset({"x", "y", "z"})):
+        raise RuntimeError("patch refused")
+    assert dataset.ids == _IDS
+
+
+def test_a_rows_patch_that_fails_validation_leaves_the_dataset_ids_as_they_were() -> (
+    None
+):
+    table = TableElement(id="t", columns=["id", "s"], rows=[["a", "x"]])
+    with (
+        pytest.raises(ValueError, match="1 cell"),
+        table.owning_dataset(frozenset({"a", "b", "c"})),
+    ):
+        table.apply_patch({"rows": [["a"]]})
+    assert table.known_row_ids == frozenset({"a"})

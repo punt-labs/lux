@@ -40,11 +40,19 @@ class DatasetIds:
 
     @contextmanager
     def owning(self, row_ids: frozenset[str]) -> Generator[None]:
-        """Declare ``row_ids`` and keep them through the owner's own rows patch."""
+        """Declare ``row_ids`` and keep them through the owner's own rows patch.
+
+        A patch that is refused leaves the ids declared before it, so a rolled-back
+        patch does not keep the new ids beside the old rows.
+        """
+        before = self._ids
         self.record(row_ids)
         self._is_owned = True
         try:
             yield
+        except BaseException:
+            self._ids = before
+            raise
         finally:
             self._is_owned = False
 
