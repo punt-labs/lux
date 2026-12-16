@@ -44,6 +44,15 @@ class PlotAxis:
     integer_ticks: bool = False
     padding: float = _DEFAULT_PADDING
 
+    def is_pinned(self, *, is_static: bool) -> bool:
+        """Return whether the viewer cannot move this axis.
+
+        A static plot pins both axes. A category axis is pinned on any plot: its
+        span is the declared slots, so a fit to the data would hide the unused
+        ones.
+        """
+        return is_static or bool(self.categories)
+
     @property
     def has_explicit_ticks(self) -> bool:
         """Whether this axis replaces ImPlot's automatic ticks.

@@ -77,6 +77,15 @@ class TestAxisTicks:
     def test_an_integer_axis_has_explicit_ticks(self) -> None:
         assert PlotAxis(integer_ticks=True).has_explicit_ticks
 
+    def test_a_static_plot_pins_every_axis(self) -> None:
+        assert PlotAxis().is_pinned(is_static=True)
+
+    def test_an_interactive_numeric_axis_is_not_pinned(self) -> None:
+        assert not PlotAxis().is_pinned(is_static=False)
+
+    def test_a_category_axis_is_pinned_even_when_interactive(self) -> None:
+        assert PlotAxis(categories=("a", "b")).is_pinned(is_static=False)
+
     def test_a_category_axis_has_explicit_ticks(self) -> None:
         assert PlotAxis(categories=("a",)).has_explicit_ticks
 

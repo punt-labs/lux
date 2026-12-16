@@ -197,6 +197,22 @@ class TestAxisSetup:
         assert _calls(fake, "setup_axis_limits")[0][3] == imgui.Cond_.always
         assert _calls(fake, "setup_axis")[0][2] == implot.AxisFlags_.lock
 
+    def test_an_interactive_category_axis_is_locked_so_fit_cannot_hide_a_slot(
+        self, fake: MagicMock
+    ) -> None:
+        _apply(_bars(x_axis=PlotAxis(categories=("a", "b", "c", "d"))))
+        x_axis, y_axis = _calls(fake, "setup_axis")
+        assert x_axis[2] == implot.AxisFlags_.lock
+        assert y_axis[2] == implot.AxisFlags_.none
+
+    def test_an_interactive_category_axis_pins_its_limits_every_frame(
+        self, fake: MagicMock
+    ) -> None:
+        _apply(_bars(x_axis=PlotAxis(categories=("a", "b", "c", "d"))))
+        x_limits, y_limits = _calls(fake, "setup_axis_limits")
+        assert x_limits[3] == imgui.Cond_.always
+        assert y_limits[3] == imgui.Cond_.once
+
     def test_axis_labels_are_forwarded(self, fake: MagicMock) -> None:
         _apply(_bars(x_label="kind", y_label="count"))
         assert [c[1] for c in _calls(fake, "setup_axis")] == ["kind", "count"]

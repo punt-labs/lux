@@ -49,12 +49,14 @@ class PlotAxisSetup:
         x_limits = x_spec.limits(x.lo, x.hi)
         y_limits = y_spec.limits(y.lo, y.hi, anchored_at_zero=has_bars)
         is_static = elem.view.is_static
-        x_visible = x_limits if is_static else self._viewport.x_range(x_limits)
-        y_visible = y_limits if is_static else self._viewport.y_range(y_limits)
+        x_pinned = x_spec.is_pinned(is_static=is_static)
+        y_pinned = y_spec.is_pinned(is_static=is_static)
+        x_visible = x_limits if x_pinned else self._viewport.x_range(x_limits)
+        y_visible = y_limits if y_pinned else self._viewport.y_range(y_limits)
         self._legend()
-        self._declare(implot.ImAxis_.x1, elem.x_label)
+        self._declare(implot.ImAxis_.x1, elem.x_label, x_spec)
         self._limit_and_tick(implot.ImAxis_.x1, x_spec, x_limits, x_visible)
-        self._declare(implot.ImAxis_.y1, elem.y_label)
+        self._declare(implot.ImAxis_.y1, elem.y_label, y_spec)
         self._limit_and_tick(implot.ImAxis_.y1, y_spec, y_limits, y_visible)
 
     def _legend(self) -> None:
@@ -68,10 +70,10 @@ class PlotAxisSetup:
                 implot.Location_.north_east, implot.LegendFlags_.no_buttons
             )
 
-    def _declare(self, axis: int, label: str) -> None:
-        """Label one axis and lock it when the plot is static."""
-        is_static = self._elem.view.is_static
-        flags = implot.AxisFlags_.lock if is_static else implot.AxisFlags_.none
+    def _declare(self, axis: int, label: str, spec: PlotAxis) -> None:
+        """Label one axis and lock it when it is pinned."""
+        pinned = spec.is_pinned(is_static=self._elem.view.is_static)
+        flags = implot.AxisFlags_.lock if pinned else implot.AxisFlags_.none
         implot.setup_axis(axis, label or None, flags)
 
     def _limit_and_tick(
@@ -83,7 +85,8 @@ class PlotAxisSetup:
     ) -> None:
         """Limit one axis to ``limits`` and tick the ``visible`` range."""
         lo, hi = limits
-        cond = imgui.Cond_.always if self._elem.view.is_static else imgui.Cond_.once
+        pinned = spec.is_pinned(is_static=self._elem.view.is_static)
+        cond = imgui.Cond_.always if pinned else imgui.Cond_.once
         implot.setup_axis_limits(axis, lo, hi, cond)
         if spec.integer_ticks:
             implot.setup_axis_format(axis, _WHOLE_NUMBER_FORMAT)

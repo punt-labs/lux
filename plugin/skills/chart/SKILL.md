@@ -61,7 +61,9 @@ anything the user must zoom into to read.
   whole numbers in round steps (1, 2 or 5 times a power of ten, such as 0, 100,
   200). An interactive chart re-ticks the range the viewer has zoomed to, one
   frame behind the zoom; a zoom that holds no whole number shows no ticks.
-- Named groups: set `x_axis.categories`, in the order of the bars.
+- Named groups: set `x_axis.categories`, in the order of the bars. A category
+  axis is fixed to its declared slots, so a viewer cannot pan, zoom or fit it
+  away from an unused name; the value axis stays movable.
 - Bar charts start the value axis at exactly 0 (or end it at 0 for all-negative
   bars); line and scatter charts pad both sides.
 - `padding` is the fraction of the data range left clear on each side
