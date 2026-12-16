@@ -18,6 +18,8 @@ can never leak into another's read.
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
+from itertools import chain
 from typing import TYPE_CHECKING, Self, cast, final
 
 from pydantic import (
@@ -28,6 +30,7 @@ from pydantic import (
     field_validator,
 )
 
+from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.display_state import (
@@ -44,6 +47,25 @@ if TYPE_CHECKING:
 __all__ = ["DisplayStateProxy"]
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class _FrameReport:
+    """The frames of a reply to report, and the oddities worth one log line each."""
+
+    kept: list[object]
+    skipped: int
+    stray: int
+
+    def warn(self) -> None:
+        """Log the skipped malformed frames and the non-composed ids, once each."""
+        if self.skipped:
+            logger.warning(
+                "skipped %d malformed frames of other connections in display_state",
+                self.skipped,
+            )
+        if self.stray:
+            logger.warning("display_state reply held a frame id that is not composed")
 
 
 @final
@@ -65,7 +87,13 @@ class _CallerScope:
 
     @classmethod
     def of(cls, info: ValidationInfo) -> Self:
-        """Return the caller named by the validation context's scope, or raise."""
+        """Return the caller named by the validation context's scope.
+
+        Raises:
+            ProgrammerError: The context carries no scope. pydantic would wrap a
+                ``ValueError`` into a malformed-reply fault; a missing context is
+                the caller's bug and must fail loudly.
+        """
         context = info.context
         scope = (
             cast("dict[str, object]", context).get("scope")
@@ -74,7 +102,7 @@ class _CallerScope:
         )
         if scope is None:
             msg = "display_state validation context must carry the caller's scope"
-            raise ValueError(msg)
+            raise ProgrammerError(msg)
         return cls(cast("Scope", scope).connection_id)
 
     def scenes(self, raw: dict[str, object]) -> dict[str, dict[str, object]]:
@@ -93,13 +121,16 @@ class _CallerScope:
             if (local_id := self._local_id(key, self._owner)) is not None
         }
 
-    def frames(self, raw: list[object]) -> list[object]:
-        """Return every frame but another connection's malformed ones.
+    def frames(self, raw: list[object]) -> _FrameReport:
+        """Return the frames to report, and what was skipped or stray, for the log.
 
-        Every connection's frames stay reported; a malformed frame the caller
-        does not own is skipped so it cannot fail the caller's read.
+        Every connection's frames stay reported; only a malformed frame positively
+        owned by another connection is skipped, so it cannot fail the caller's
+        read. A malformed frame whose owner cannot be told is the caller's to see.
         """
-        return [frame for frame in raw if self._reportable(frame, self._owner)]
+        kept = [frame for frame in raw if self._reportable(frame, self._owner)]
+        stray = sum(map(self._is_stray, chain.from_iterable(map(self._ids_of, raw))))
+        return _FrameReport(kept, len(raw) - len(kept), stray)
 
     def localized(self, frame: FramePresentation) -> FramePresentation:
         """Return ``frame`` with its own id and active tab localized to the caller."""
@@ -123,11 +154,30 @@ class _CallerScope:
 
     @classmethod
     def _reportable(cls, frame: object, owner: ConnectionId) -> bool:
-        """Return whether ``frame`` is the owner's, or well-formed."""
+        """Return whether ``frame`` is well-formed, or not positively another's."""
+        return cls._is_frame(frame) or not cls._is_foreign(frame, owner)
+
+    @classmethod
+    def _is_foreign(cls, frame: object, owner: ConnectionId) -> bool:
+        """Return whether ``frame``'s id parses and names a connection but ``owner``."""
         frame_id = cls._frame_id(frame)
-        if isinstance(frame_id, str) and cls._local_id(frame_id, owner) is not None:
-            return True
-        return cls._is_frame(frame)
+        if not isinstance(frame_id, str):
+            return False
+        composed = cls._composed(frame_id)
+        return composed is not None and composed.connection_id != owner
+
+    @staticmethod
+    def _ids_of(frame: object) -> tuple[object, ...]:
+        """Return a frame mapping's ``frame_id`` and ``active_tab``; empty otherwise."""
+        if not isinstance(frame, dict):
+            return ()
+        ids = cast("dict[str, object]", frame)
+        return (ids.get("frame_id"), ids.get("active_tab"))
+
+    @classmethod
+    def _is_stray(cls, ident: object) -> bool:
+        """Return whether ``ident`` is a string that is not a composed id."""
+        return isinstance(ident, str) and cls._composed(ident) is None
 
     @staticmethod
     def _frame_id(frame: object) -> object:
@@ -193,14 +243,9 @@ class _RawDisplayState(BaseModel):
         """Return the frames, minus another connection's malformed ones."""
         if not isinstance(raw, list):
             return raw  # the field's own type check reports it
-        frames = cast("list[object]", raw)
-        kept = _CallerScope.of(info).frames(frames)
-        if len(kept) < len(frames):
-            logger.warning(
-                "skipped %d malformed frames of other connections in display_state",
-                len(frames) - len(kept),
-            )
-        return kept
+        report = _CallerScope.of(info).frames(cast("list[object]", raw))
+        report.warn()
+        return report.kept
 
     def localized_frames(self, caller: _CallerScope) -> list[FramePresentation]:
         """Return every frame, with the caller's own frame and tab ids localized."""

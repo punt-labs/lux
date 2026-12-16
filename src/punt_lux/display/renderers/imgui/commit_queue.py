@@ -40,15 +40,15 @@ class WindowLoss:
         values: tuple[object, ...],
         expected: object,
         replaced: int,
-    ) -> Self | None:
+    ) -> Self | None:  # absence is the contract: no loss means nothing to announce
         """Return the loss of the ``values`` that differ from ``expected``, if any.
 
         A commit equal to the Hub value (typing back to the original, a slider
         dragged home) can never be echoed, so it is no loss; ``None`` when every
-        queued commit is such a one.
+        queued commit is such a one and none was replaced at the bound.
         """
         unechoed = len(values) - values.count(expected)
-        return cls(cause, unechoed, replaced) if unechoed else None
+        return cls(cause, unechoed, replaced) if unechoed or replaced else None
 
     def describe(self, element_id: str) -> str:
         """Return the log line for ``element_id``'s closing window."""
@@ -114,6 +114,7 @@ class CommitQueue[T]:
             return len(self._values)
         return None
 
+    # None is the contract: an open window, or nothing lost, announces nothing.
     def drain_notice(self) -> WindowLoss | None:
         """Return the loss when the idle bound closed a window with commits unechoed.
 
@@ -123,6 +124,7 @@ class CommitQueue[T]:
             return WindowLoss.of("drained", self._values, self._expected, self._dropped)
         return None
 
+    # None is the contract: an accepted Hub value, or nothing lost, announces nothing.
     def override_notice(self, hub_value: T) -> WindowLoss | None:
         """Return the loss when ``hub_value`` closes the window from outside it.
 

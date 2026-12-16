@@ -7,7 +7,6 @@ from collections.abc import Mapping
 from typing import Self, final
 
 import pytest
-from pydantic import ValidationError
 
 from punt_lux.display.renderers.imgui.continuous_edit_selection import (
     ContinuousEditArbiter,
@@ -15,6 +14,7 @@ from punt_lux.display.renderers.imgui.continuous_edit_selection import (
 from punt_lux.display.renderers.rgba_buffer import RgbaBuffer
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.operations.display_reply import DisplayFault, DisplayReplied, DisplayReply
 from punt_lux.operations.display_state_proxy import DisplayStateProxy, _RawDisplayState
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
@@ -475,6 +475,51 @@ def test_a_composed_connection_id_never_reaches_the_log(
     assert caplog.records == []
 
 
-def test_validating_without_the_scope_context_names_what_is_required() -> None:
-    with pytest.raises(ValidationError, match="validation context"):
+def test_validating_without_the_scope_context_is_a_programmer_error() -> None:
+    # pydantic wraps a ValueError into a ValidationError, which the proxy would
+    # report as a malformed Display reply; a missing context is the caller's bug.
+    with pytest.raises(ProgrammerError, match="validation context"):
         _RawDisplayState.model_validate({"scenes": {}, "frames": []})
+
+
+def test_a_frame_id_or_tab_that_is_not_composed_is_logged_once_without_it(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    mine = ConnectionScopedId.compose(_C2, "f2")
+    frames = [
+        _frame("secret-frame"),
+        {**_frame(mine), "active_tab": "secret-tab"},
+        _frame(mine),
+    ]
+    payload = {"scenes": {}, "frames": frames}
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    with caplog.at_level(logging.WARNING):
+        result = proxy.snapshot(_SCOPE_2)
+
+    assert not isinstance(result, OpError)
+    messages = [r.getMessage() for r in caplog.records]
+    assert len(messages) == 1
+    assert "not composed" in messages[0]
+    assert "secret" not in messages[0]
+
+
+@pytest.mark.parametrize(
+    "corrupt",
+    [
+        {"visibility": "on_screen", "active_tab": None, "cascade_index": 0},
+        {**_frame("x"), "frame_id": None},
+        {**_frame("x"), "frame_id": 7},
+        {**_frame("not-composed"), "visibility": "bogus"},
+    ],
+)
+def test_a_malformed_frame_with_no_identifiable_owner_fails_the_read(
+    corrupt: dict[str, object],
+) -> None:
+    payload = {"scenes": {}, "frames": [corrupt]}
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    result = proxy.snapshot(_SCOPE_2)
+
+    assert isinstance(result, OpError)
+    assert result.reason.endswith("frames")

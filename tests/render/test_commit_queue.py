@@ -211,3 +211,16 @@ class TestOverrideNotice:
 
     def test_a_commit_equal_to_the_hub_value_is_no_loss(self) -> None:
         assert CommitQueue(("h",), "h").override_notice("agent") is None
+
+
+class TestReplacedCommitsAreALossEvenWhenNothingDiffers:
+    def test_a_drained_window_still_reports_the_replaced_commits(self) -> None:
+        queue = CommitQueue(("h",), "h", CommitQueue.DRAIN_FRAMES, 3)
+        loss = queue.drain_notice()
+        assert loss is not None
+        assert (loss.unechoed, loss.replaced) == (0, 3)
+
+    def test_an_overridden_window_still_reports_the_replaced_commits(self) -> None:
+        loss = CommitQueue(("h",), "h", 0, 2).override_notice("agent")
+        assert loss is not None
+        assert (loss.unechoed, loss.replaced) == (0, 2)
