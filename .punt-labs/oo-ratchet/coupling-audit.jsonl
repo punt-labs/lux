@@ -1076,3 +1076,5 @@
 {"ts":"2026-12-15T23:16:46Z","commit":"2320972b","source":null,"files_scored":1,"files_improved":0,"files_regressed":0,"verdict":"rebaseline-files","reason":"PR 706 findings 5-7: TreeNode now owns branch_ids for its subtree, mirroring ids(); TreeNodes asks each root. The branch baseline held 0.0 because the class had a single method family; walk() and the root-delegating methods now form two families sharing _roots, LCOM 0.222, under the 0.5 cap","deltas":{},"improved":{}}
 {"ts":"2026-12-15T23:16:51Z","commit":"2320972b","source":null,"files_scored":1149,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-15T23:16:52Z","commit":"2320972b","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-15T23:52:37Z","commit":"6ea0c518","source":null,"files_scored":1149,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-15T23:52:38Z","commit":"6ea0c518","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

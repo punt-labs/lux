@@ -14,9 +14,8 @@ __all__ = ["NodeOpenPending"]
 class NodeOpenPending:
     """The open state each toggled branch of one tree asked for, until settled.
 
-    Keyed by the node's own id, which is unique within a tree. The slot is not a
-    per-render-session one: a push that confirms one branch must leave the others'
-    toggles standing.
+    Keyed by the node's own id, which is unique within a tree. The slot is a
+    per-render-session one: a scene push ends every hold in it.
     """
 
     _state: WidgetState

@@ -8,11 +8,13 @@ state each fired toggle asked for, per branch, and returns it while it is
 outstanding and the Hub's value otherwise.
 
 A branch's toggle is released when the Hub's value for that branch equals it, when
-the branch no longer exists, or when the evicted-interaction compensation gives up
-the toggle (``NodeOpenPending.release``). A push that confirms one branch never
-touches another's. The same value decides the fire, as for a collapsing header
-(``HeaderOpenArbiter``): the renderer fires when ImGui reports a state other than
-the one it was asked for, so a toggle fires exactly once.
+the branch no longer exists, when the evicted-interaction compensation gives up
+the toggle (``NodeOpenPending.release``), or when the next scene push arrives: the
+Hub owns expansion, and a push already carries its decision on every toggle fired
+before it, whether the branch is painted or not. The same value decides the fire,
+as for a collapsing header (``HeaderOpenArbiter``): the renderer fires when ImGui
+reports a state other than the one it was asked for, so a toggle fires exactly
+once.
 """
 
 from __future__ import annotations

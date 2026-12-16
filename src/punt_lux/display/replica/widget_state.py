@@ -16,8 +16,8 @@ class WidgetState:
 
     # Per-render-session slots, reset on a re-push. Honoured = the tab/header
     # state last force-selected (echo); pending = the change outstanding. A
-    # tree's branch toggles are not among them: ``NodeOpenPending`` settles each
-    # branch on its own, so one branch's confirmation never clears another's.
+    # tree's branch toggles are among them: a push carries the Hub's decision on
+    # every toggle fired before it, so a hold, painted or not, ends with the push.
     HONOURED_SUFFIX: ClassVar[str] = ":active_honoured"
     PENDING_SUFFIX: ClassVar[str] = ":active_pending"
     HEADER_OPEN_PENDING_SUFFIX: ClassVar[str] = ":header_open_pending"
@@ -26,6 +26,7 @@ class WidgetState:
         HONOURED_SUFFIX,
         PENDING_SUFFIX,
         HEADER_OPEN_PENDING_SUFFIX,
+        NODE_OPEN_PENDING_SUFFIX,
     )
 
     # A continuous-edit widget's commit-echo quad, kept across a re-push.

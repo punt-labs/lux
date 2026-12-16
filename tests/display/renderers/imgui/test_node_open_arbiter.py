@@ -91,8 +91,18 @@ def test_a_lost_toggle_with_a_malformed_value_raises() -> None:
         CompensationTable.for_kind("node_toggled").revert(WidgetState(), lost)
 
 
-def test_a_re_push_does_not_clear_pending_toggles() -> None:
+def test_a_push_that_answers_against_the_toggle_releases_it() -> None:
     state = WidgetState()
     _arbiter(state).note_pending("a", is_open=True)
+    state.reset_session_slots()  # the Hub's answer: "a" stays closed
+    assert _arbiter(state).effective_open("a", authoritative=False) is False
+
+
+def test_a_hidden_branchs_toggle_ends_with_the_next_push() -> None:
+    # The user opened child "c", then collapsed its parent, so "c" is not painted
+    # and is never confirmed frame by frame. The Hub's push still ends the hold.
+    state = WidgetState()
+    _arbiter(state).note_pending("c", is_open=True)
     state.reset_session_slots()
-    assert _arbiter(state).effective_open("a", authoritative=False) is True
+    # The Hub later closes "c" on its own; nothing holds it open when parent reopens.
+    assert _arbiter(state).effective_open("c", authoritative=False) is False
