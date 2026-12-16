@@ -158,3 +158,37 @@ def test_two_appends_to_one_element_in_a_batch_both_land_in_order() -> None:
         "append_lines": ["a", "b", "c"],
         "follow": False,
     }
+
+
+def _merged(*sets: dict[str, object]) -> dict[str, object]:
+    batch = PatchBatch.from_wire([{"id": "x", "set": s} for s in sets])
+    return dict(batch.field_patches[0].fields)
+
+
+def test_append_after_a_replace_lands_after_the_replacement() -> None:
+    merged = _merged({"append_lines": ["a"]}, {"lines": ["x"]}, {"append_lines": ["b"]})
+    assert merged == {"lines": ["x"], "append_lines": ["b"]}
+
+
+def test_a_replace_discards_every_append_before_it() -> None:
+    merged = _merged({"lines": ["X"]}, {"append_lines": ["A"]}, {"lines": ["Y"]})
+    assert merged == {"lines": ["Y"]}
+
+
+def test_replace_and_append_in_one_patch_keep_the_append() -> None:
+    merged = _merged({"append_lines": ["a"]}, {"append_lines": ["b"], "lines": ["x"]})
+    assert merged == {"lines": ["x"], "append_lines": ["b"]}
+
+
+@pytest.mark.parametrize(
+    "sets",
+    [
+        ({"append_lines": "oops"}, {"append_lines": ["ok"]}),
+        ({"append_lines": ["ok"]}, {"append_lines": "oops"}),
+    ],
+)
+def test_two_appends_with_a_non_list_are_refused_naming_element_and_field(
+    sets: tuple[dict[str, object], ...],
+) -> None:
+    with pytest.raises(MalformedPatchError, match=r"x.*append_lines|append_lines.*x"):
+        _merged(*sets)

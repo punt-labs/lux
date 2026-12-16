@@ -20,6 +20,7 @@ from punt_lux.wire.model.elements.log_codec import (
 )
 from punt_lux.wire.model.elements.log_lines import NO_LINES, LogLines
 from punt_lux.wire.model.elements.patch_field import PatchField
+from punt_lux.wire.model.setter_priority import SetterPriority
 from punt_lux.wire.model.validation import ValidationError
 
 if TYPE_CHECKING:
@@ -39,6 +40,11 @@ class LogElement(Element):
 
     # The element object, its list of lines, each line's object.
     FIXED_WIRE_DEPTH: ClassVar[int] = 3
+    # The cap first, then a replacement, then growth: every key reads the state the
+    # keys before it left, so a patch means the same in any key order.
+    _SETTER_PRIORITY: ClassVar[SetterPriority] = SetterPriority(
+        ("max_lines", "lines", "append_lines")
+    )
 
     _id: str
     _lines: LogLines

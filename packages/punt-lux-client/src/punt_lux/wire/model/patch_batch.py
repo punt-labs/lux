@@ -55,6 +55,7 @@ class PatchBatch:
                 removals[element_id] = None
             else:
                 _MERGE.merge(
+                    element_id,
                     merged.setdefault(element_id, {}),
                     cls._require_set(entry, element_id),
                 )

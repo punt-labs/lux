@@ -132,3 +132,45 @@ class TestSceneWire:
         log = restored.elements[0]
         assert isinstance(log, LogElement)
         assert log.lines == elem.lines
+
+
+class TestPatchKeyOrder:
+    """A patch means the same whatever order its keys arrive in."""
+
+    @pytest.mark.parametrize(
+        "patch",
+        [
+            {"lines": ["1", "2", "3", "4"], "max_lines": 10},
+            {"max_lines": 10, "lines": ["1", "2", "3", "4"]},
+        ],
+    )
+    def test_max_lines_applies_before_lines(self, patch: dict[str, object]) -> None:
+        elem = LogElement.from_dict({"kind": "log", "id": "l", "max_lines": 2})
+        elem.apply_patch(patch)
+        assert len(elem.lines) == 4
+
+    @pytest.mark.parametrize(
+        "patch",
+        [
+            {"append_lines": ["a", "b", "c"], "max_lines": 10},
+            {"max_lines": 10, "append_lines": ["a", "b", "c"]},
+        ],
+    )
+    def test_max_lines_applies_before_append_lines(
+        self, patch: dict[str, object]
+    ) -> None:
+        elem = LogElement.from_dict({"kind": "log", "id": "l", "max_lines": 2})
+        elem.apply_patch(patch)
+        assert len(elem.lines) == 3
+
+    @pytest.mark.parametrize(
+        "patch",
+        [
+            {"append_lines": ["a"], "lines": ["x"]},
+            {"lines": ["x"], "append_lines": ["a"]},
+        ],
+    )
+    def test_lines_apply_before_append_lines(self, patch: dict[str, object]) -> None:
+        elem = LogElement.from_dict({"kind": "log", "id": "l", "lines": ["o"]})
+        elem.apply_patch(patch)
+        assert [line.text for line in elem.lines] == ["x", "a"]

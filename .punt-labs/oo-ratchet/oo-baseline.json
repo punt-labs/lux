@@ -1946,7 +1946,7 @@
     "avg_params": 0.81,
     "max_complexity": 2.0,
     "avg_complexity": 1.12,
-    "module_size": 97.0,
+    "module_size": 101.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -2790,10 +2790,10 @@
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/field_merge.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 2.0,
+    "avg_params": 2.43,
     "max_complexity": 3.0,
     "avg_complexity": 2.0,
-    "module_size": 24.0,
+    "module_size": 56.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -3666,7 +3666,7 @@
     "avg_params": 1.4,
     "max_complexity": 4.0,
     "avg_complexity": 3.0,
-    "module_size": 80.0,
+    "module_size": 81.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
