@@ -12,9 +12,9 @@ _KEY = HubScopedKey(HubId("pembroke", 100), "scene")
 
 def test_a_scene_opened_after_a_discard_sees_the_same_table_records() -> None:
     store = WidgetStateStore(PopupLedger())
-    first = store.open(_KEY).table_states.state_for(7)
+    first = store.open(_KEY).table_states.state_for(7, 1)
     store.discard(_KEY)
-    assert store.open(_KEY).table_states.state_for(7) is first
+    assert store.open(_KEY).table_states.state_for(7, 1) is first
 
 
 def test_scenes_open_at_once_share_table_records() -> None:

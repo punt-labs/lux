@@ -97,8 +97,15 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
 
     @staticmethod
     def _table_flags(flags: TableFlags) -> int:
-        """Return the ImGui table flags — the grid flags plus native scroll."""
-        value = int(imgui.TableFlags_.scroll_y.value)
+        """Return the ImGui table flags — the grid flags plus native scroll.
+
+        ImGui's own saved settings are off: they keep a sort by column index, and
+        Lux keeps the widths and sort itself, by label, so a rebuilt table must
+        not come back with ImGui's old index-based sort.
+        """
+        value = int(imgui.TableFlags_.scroll_y.value) | int(
+            imgui.TableFlags_.no_saved_settings.value
+        )
         if flags.borders:
             value |= int(imgui.TableFlags_.borders.value)
         if flags.row_bg:

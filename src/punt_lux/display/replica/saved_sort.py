@@ -15,7 +15,8 @@ type SortSpecs = tuple[tuple[int, bool], ...]
 # A column named by its label and which occurrence of that label it is, so two
 # columns that share a label stay distinct.
 type _Column = tuple[str, int]
-type _LabelledSort = tuple[tuple[_Column, bool], ...]
+# Each sorted column: its key, the index it had, and whether it was ascending.
+type _LabelledSort = tuple[tuple[_Column, int, bool], ...]
 
 
 @final
@@ -28,32 +29,46 @@ class SavedSort:
     """
 
     _specs: _LabelledSort
-    __slots__ = ("_specs",)
+    _count: int
+    __slots__ = ("_count", "_specs")
 
-    def __new__(cls, specs: _LabelledSort) -> Self:
+    def __new__(cls, specs: _LabelledSort, count: int) -> Self:
         self = super().__new__(cls)
         self._specs = specs
+        self._count = count
         return self
 
     @classmethod
     def from_live(cls, live: SortSpecs, columns: Sequence[str]) -> Self:
         """Save ``live`` (ImGui's index-based sort) against ``columns``' labels."""
         keys = cls._keys(columns)
-        return cls(tuple((keys[index], ascending) for index, ascending in live))
+        return cls(
+            tuple((keys[index], index, ascending) for index, ascending in live),
+            len(columns),
+        )
 
     def within(self, columns: Sequence[str]) -> SortSpecs:
         """Return the saved sort as indices into ``columns``.
 
-        A column that is no longer there takes its sort with it. Empty means
-        nothing to restore: ImGui cannot clear a sort, so the reset's default
-        stays.
+        A column follows its label to wherever it now is. A column whose label is
+        gone was renamed if the column count is unchanged, and its sort stays on
+        the same index; if the count changed it was removed, and its sort is
+        dropped. Empty means nothing to restore: ImGui cannot clear a sort, so
+        the declared default stays.
         """
-        index_of = {key: index for index, key in enumerate(self._keys(columns))}
+        where = self._placements(columns)
         return tuple(
-            (index_of[key], ascending)
-            for key, ascending in self._specs
-            if key in index_of
+            (where[key], ascending)
+            for key, _saved_index, ascending in self._specs
+            if key in where
         )
+
+    def _placements(self, columns: Sequence[str]) -> dict[_Column, int]:
+        """Map each saved column to where it now is, by label, else by position."""
+        by_label = {key: index for index, key in enumerate(self._keys(columns))}
+        if len(columns) != self._count:
+            return by_label
+        return {key: saved_index for key, saved_index, _ in self._specs} | by_label
 
     @staticmethod
     def _keys(columns: Sequence[str]) -> tuple[_Column, ...]:

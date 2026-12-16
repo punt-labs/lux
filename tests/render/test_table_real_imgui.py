@@ -336,9 +336,9 @@ class TestSortSurvivesAColumnShrink:
         for _ in range(2):
             frame(_renderer(four, state)._paint_widget)
         frame(
-            lambda: tables.state_for(imgui.get_id("##table_t")).save_sort(
-                ((3, False),), ("a", "b", "c", "d")
-            )
+            lambda: tables.state_for(
+                imgui.get_id("##table_t"), imgui.get_frame_count()
+            ).save_sort(((3, False),), ("a", "b", "c", "d"))
         )
         three = TableElement(
             id="t",
@@ -825,6 +825,8 @@ class TestSortFollowsTheColumnLabel:
         after: tuple[str, ...],
         widths: tuple[float, ...] | None = None,
         columns: tuple[str, ...] = ("A", "B", "C", "Status"),
+        capacity: int = 256,
+        evict_between: bool = False,
     ) -> tuple[int, bool]:
         """Click "Status" (column 3) to sort it, then show ``after``.
 
@@ -859,7 +861,7 @@ class TestSortFollowsTheColumnLabel:
 
         monkeypatch.setattr(imgui, "table_headers_row", headers_row_spy)
         monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
-        tables = TableStates()
+        tables = TableStates(capacity=capacity)
         state = WidgetState(tables)
         flags = TableFlags.from_wire(["sortable", "resizable"])
         before = TableElement(
@@ -891,6 +893,13 @@ class TestSortFollowsTheColumnLabel:
         io.add_mouse_button_event(0, False)
         show_before()
         assert seen[-1] == (3, True)
+        if evict_between:
+            for other in ("u1", "u2"):
+                elem = TableElement(
+                    id=other, columns=("A", "B"), rows=(("a", "b"),), flags=flags
+                )
+                for _ in range(3):
+                    frame(_renderer(elem, state)._paint_widget)
         changed = TableElement(
             id="t",
             columns=after,
@@ -914,7 +923,7 @@ class TestSortFollowsTheColumnLabel:
         )
         assert sort == (1, True)
 
-    def test_a_column_that_is_gone_takes_its_sort_with_it(
+    def test_a_renamed_column_keeps_its_sort_when_widths_change_too(
         self,
         frame: Callable[[Callable[[], None]], None],
         monkeypatch: pytest.MonkeyPatch,
@@ -922,7 +931,7 @@ class TestSortFollowsTheColumnLabel:
         sort = self._sort_after_the_columns_change(
             frame, monkeypatch, ("A", "B", "C", "Owner")
         )
-        assert sort == (0, True)
+        assert sort == (3, True)
 
     @pytest.mark.parametrize("widths", [(1.0, 1.0, 1.0, 1.0), ()])
     def test_a_reorder_keeps_the_sort_on_its_column_with_unchanged_widths(
@@ -937,7 +946,7 @@ class TestSortFollowsTheColumnLabel:
         assert sort == (1, True)
 
     @pytest.mark.parametrize("widths", [(1.0, 1.0, 1.0, 1.0), ()])
-    def test_a_swapped_in_column_does_not_inherit_the_sort_with_unchanged_widths(
+    def test_a_renamed_column_keeps_its_sort_with_unchanged_widths(
         self,
         frame: Callable[[Callable[[], None]], None],
         monkeypatch: pytest.MonkeyPatch,
@@ -946,7 +955,7 @@ class TestSortFollowsTheColumnLabel:
         sort = self._sort_after_the_columns_change(
             frame, monkeypatch, ("A", "B", "C", "Owner"), widths=widths
         )
-        assert sort == (0, True)
+        assert sort == (3, True)
 
     def test_a_column_dropped_off_the_end_takes_its_sort_with_it(
         self,
@@ -969,17 +978,37 @@ class TestSortFollowsTheColumnLabel:
         )
         assert sort == (3, True)
 
-
-class TestEvictedTablesStartFresh:
-    """Past the cap a record and its ImGui table are forgotten together."""
-
-    def test_an_evicted_table_applies_its_widths_when_shown_again(
+    def test_an_evicted_table_comes_back_unsorted_not_sorted_by_imguis_old_index(
         self,
         frame: Callable[[Callable[[], None]], None],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        columns = ("P", "Q", "R", "S")
+        sort = self._sort_after_the_columns_change(
+            frame,
+            monkeypatch,
+            columns,
+            widths=(1.0, 1.0, 1.0, 1.0),
+            columns=columns,
+            capacity=1,
+            evict_between=True,
+        )
+        assert sort == (0, True)
+
+
+class TestEvictedTablesStartFresh:
+    """Past the cap a record and its ImGui table are forgotten together."""
+
+    @pytest.mark.parametrize("is_dragged", [False, True])
+    def test_an_evicted_table_applies_its_widths_when_shown_again(
+        self,
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+        is_dragged: bool,
+    ) -> None:
         ratios: dict[str, float] = {}
         current = [""]
+        dragging = [False]
 
         def paint_plain(self: TableRowPainter, pairs: object, num_cols: int) -> None:
             imgui.table_next_row()
@@ -988,11 +1017,20 @@ class TestEvictedTablesStartFresh:
             imgui.table_next_column()
             ratios[current[0]] = imgui.get_content_region_avail().x / first
 
+        real_freeze = imgui.table_setup_scroll_freeze
+
+        def freeze(cols: int, rows: int) -> None:
+            # A drag lands after column setup, before the layout locks.
+            if dragging[0]:
+                imgui.internal.table_set_column_width(0, 100.0)
+            real_freeze(cols, rows)
+
+        monkeypatch.setattr(imgui, "table_setup_scroll_freeze", freeze)
         monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
         tables = TableStates(capacity=2)
         state = WidgetState(tables)
 
-        def show(element_id: str, widths: tuple[float, ...]) -> None:
+        def show(element_id: str, widths: tuple[float, ...], frames: int = 3) -> None:
             elem = TableElement(
                 id=element_id,
                 columns=("A", "B"),
@@ -1000,16 +1038,43 @@ class TestEvictedTablesStartFresh:
                 column_widths=widths,
                 flags=TableFlags.from_wire(["resizable"]),
             )
-            for _ in range(3):
+            for _ in range(frames):
                 current[0] = element_id
                 frame(_renderer(elem, state)._paint_widget)
 
         show("t0", (1.0, 1.0))
+        if is_dragged:
+            dragging[0] = True
+            show("t0", (1.0, 1.0), frames=1)
+            dragging[0] = False
+            show("t0", (1.0, 1.0), frames=2)
+            assert ratios["t0"] != pytest.approx(1.0, rel=0.1)
         show("t1", (1.0, 1.0))
         show("t2", (1.0, 1.0))
         assert len(tables) == 2
         show("t0", (1.0, 3.0))
         assert ratios["t0"] == pytest.approx(3.0, rel=0.2)
+
+
+class TestMoreTablesThanTheCapacity:
+    def test_tables_drawn_every_frame_are_all_kept(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        tables = TableStates(capacity=2)
+        state = WidgetState(tables)
+        elems = [
+            TableElement(id=f"t{n}", columns=("A", "B"), rows=(("x", "y"),))
+            for n in range(3)
+        ]
+        renderers = [_renderer(elem, state) for elem in elems]
+
+        def all_three() -> None:
+            for renderer in renderers:
+                renderer._paint_widget()
+
+        for _ in range(4):
+            frame(all_three)
+        assert len(tables) == 3
 
 
 class TestRealMouseInput:

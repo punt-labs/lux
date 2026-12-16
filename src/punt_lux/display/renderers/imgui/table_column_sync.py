@@ -46,7 +46,7 @@ class TableColumnSync:
 
     def __new__(cls, states: TableStates, table_id: str) -> Self:
         self = super().__new__(cls)
-        self._table = states.state_for(imgui.get_id(table_id))
+        self._table = states.state_for(imgui.get_id(table_id), imgui.get_frame_count())
         for key in states.take_evicted():
             self._forget_imgui_table(key)
         self._sort = TableSortCarry(self._table)

@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from punt_lux.display.replica.saved_sort import SortSpecs
+    from punt_lux.display.replica.sort_memory import SortMemory
 
 __all__ = ["TableState"]
 
@@ -27,7 +28,7 @@ class TableState:
 
     _declared: DeclaredColumns
     _is_reset_pending: bool
-    _sort: SavedSort | NoSavedSort
+    _sort: SortMemory
     __slots__ = ("_declared", "_is_reset_pending", "_sort")
 
     def __new__(cls) -> Self:
