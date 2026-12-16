@@ -74,7 +74,8 @@ anything the user must zoom into to read.
   chart. `padding: 0` on an axis whose values are all equal is rejected: it
   leaves the axis no range.
 - The legend is shown when any series has a `label`, including a plot with one
-  named series. Leave every `label` empty to hide it. A static chart's legend
+  named series. It sits to the right of the plot, outside the data area, so it
+  never covers a series. Leave every `label` empty to hide it. A static chart's legend
   entries do not toggle their series.
 - An axis object accepts only `categories`, `integer_ticks` and `padding`; any
   other key, or a `NaN` or infinite value, is rejected.

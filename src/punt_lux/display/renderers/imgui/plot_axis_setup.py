@@ -60,15 +60,17 @@ class PlotAxisSetup:
         self._viewport.configure(x=x_limits, y=y_limits)
 
     def _legend(self) -> None:
-        """Stop a static plot's legend entries from toggling series.
+        """Place the legend to the right of the plot, outside the data area.
 
-        ``no_inputs`` does not reach legend entries, which would still hide a
-        series on a chart whose axes are locked.
+        Inside the plot it covers the series' first points; above it, it pushes
+        the title down and takes height from the plot. A static plot's
+        entries also stop toggling their series: ``no_inputs`` does not reach
+        legend entries, which would still hide a series on a locked chart.
         """
+        flags = implot.LegendFlags_.outside
         if self._elem.view.is_static:
-            implot.setup_legend(
-                implot.Location_.north_east, implot.LegendFlags_.no_buttons
-            )
+            flags |= implot.LegendFlags_.no_buttons
+        implot.setup_legend(implot.Location_.east, flags)
 
     def _declare(self, axis: int, label: str, spec: PlotAxis) -> None:
         """Label one axis and lock it when it is pinned."""

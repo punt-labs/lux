@@ -312,13 +312,33 @@ class TestPlotFlags:
 
     def test_a_static_plot_legend_has_no_toggle_buttons(self, fake: MagicMock) -> None:
         self._paint(_two_lines(interaction="static"))
-        assert _calls(fake, "setup_legend")[0][1] == implot.LegendFlags_.no_buttons
+        flags = cast("int", _calls(fake, "setup_legend")[0][1])
+        assert flags & implot.LegendFlags_.no_buttons
 
     def test_an_interactive_plot_legend_keeps_its_toggle_buttons(
         self, fake: MagicMock
     ) -> None:
         self._paint(_two_lines())
-        assert _calls(fake, "setup_legend") == []
+        flags = cast("int", _calls(fake, "setup_legend")[0][1])
+        assert not flags & implot.LegendFlags_.no_buttons
+
+    @pytest.mark.parametrize("interaction", ["interactive", "static"])
+    def test_the_legend_sits_to_the_right_of_the_plot(
+        self, fake: MagicMock, interaction: Literal["interactive", "static"]
+    ) -> None:
+        self._paint(_two_lines(interaction=interaction))
+        args = _calls(fake, "setup_legend")[0]
+        location, flags = args[0], cast("int", args[1])
+        assert location == implot.Location_.east
+        assert flags & implot.LegendFlags_.outside
+        assert not flags & implot.LegendFlags_.horizontal
+
+    def test_the_legend_is_placed_before_the_first_series(
+        self, fake: MagicMock
+    ) -> None:
+        self._paint(_two_lines())
+        names = [c[0] for c in fake.method_calls]
+        assert names.index("setup_legend") < names.index("plot_line")
 
     def test_a_multi_series_interactive_plot_keeps_every_default(
         self, fake: MagicMock
