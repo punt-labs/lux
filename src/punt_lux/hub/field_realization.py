@@ -24,6 +24,7 @@ from punt_lux.hub.write_result import WriteRejected
 from punt_lux.wire.model.element_abc import Element as AbcElement
 from punt_lux.wire.model.handler_writes import HandlerWrites
 from punt_lux.wire.model.nesting_cap import NestingCap
+from punt_lux.wire.model.patch_value_error import PatchValueError
 from punt_lux.wire.model.validation import ValidationReport
 
 if TYPE_CHECKING:
@@ -105,7 +106,7 @@ class AbcFieldRealization:
     def _invalid_once_patched(self) -> WriteRejected | None:
         try:
             errors = self._patched_copy().validate()
-        except (ValueError, TypeError) as exc:
+        except PatchValueError as exc:
             return WriteRejected(str(exc))
         except RecursionError:  # a form too deep to even build is past the cap
             return WriteRejected(NestingCap.reason())

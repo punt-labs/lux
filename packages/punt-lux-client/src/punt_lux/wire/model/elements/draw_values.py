@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import ClassVar, Final
 
 from punt_lux.wire.model.elements.draw_wire import WireContext
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 __all__ = [
     "DEFAULT_THICKNESS",
@@ -43,7 +44,7 @@ class Point2:
         # actually means what its annotation says.
         if isinstance(self.x, bool) or isinstance(self.y, bool):
             msg = f"Point2 coordinates must be numbers; got ({self.x!r}, {self.y!r})"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         # Normalise int inputs to float so to_list() always yields floats —
         # the annotation says float and the wire form must too.
         object.__setattr__(self, "x", float(self.x))
@@ -94,12 +95,12 @@ class Color:
         v = self.value
         if not v.startswith("#") or len(v) not in Color._VALID_LENGTHS:
             msg = f"Color must be hex string '#RRGGBB' or '#RRGGBBAA'; got {v!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         try:
             int(v[1:], 16)
         except ValueError as exc:
             msg = f"Color must be hex string '#RRGGBB' or '#RRGGBBAA'; got {v!r}"
-            raise ValueError(msg) from exc
+            raise PatchValueError(msg) from exc
 
     @classmethod
     def from_wire(
@@ -157,7 +158,7 @@ class Thickness:
         # annotation. Reject explicitly.
         if isinstance(self.value, bool) or self.value <= 0:
             msg = f"Thickness must be a number > 0; got {self.value!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         # Normalise int inputs to float so to_wire() always yields a float.
         object.__setattr__(self, "value", float(self.value))
 

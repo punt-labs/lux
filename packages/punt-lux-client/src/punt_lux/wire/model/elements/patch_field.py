@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Self, final
 
+from punt_lux.wire.model.patch_value_error import PatchValueError
+
 __all__ = ["PatchField"]
 
 
@@ -13,8 +15,9 @@ class PatchField:
 
     ``Element.apply_patch`` dispatches wire values to the ``_set_<field>`` setters
     as ``object``; a wrong-typed value is a construction bypass, so each coercer
-    validates at the boundary and raises ``TypeError`` naming the field. Binding the
-    name once reads as intent: ``self._label = PatchField("label").as_str(value)``.
+    validates at the boundary and raises ``PatchValueError`` naming the field.
+    Binding the name once reads as intent:
+    ``self._label = PatchField("label").as_str(value)``.
     """
 
     _name: str
@@ -26,35 +29,43 @@ class PatchField:
         return self
 
     def as_str(self, value: object) -> str:
-        """Return ``value`` as ``str`` or raise ``TypeError``."""
+        """Return ``value`` as ``str`` or raise ``PatchValueError``."""
         if not isinstance(value, str):
             msg = f"{self._name} must be str, got {type(value).__name__}"
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         return value
 
     def as_optional_str(self, value: object) -> str | None:
-        """Return ``value`` as ``str | None`` or raise ``TypeError``."""
+        """Return ``value`` as ``str | None`` or raise ``PatchValueError``."""
         if value is None or isinstance(value, str):
             return value
         msg = f"{self._name} must be str or None, got {type(value).__name__}"
-        raise TypeError(msg)
+        raise PatchValueError(msg)
 
     def as_bool(self, value: object) -> bool:
-        """Return ``value`` as ``bool`` or raise ``TypeError``."""
+        """Return ``value`` as ``bool`` or raise ``PatchValueError``."""
         if not isinstance(value, bool):
             msg = f"{self._name} must be bool, got {type(value).__name__}"
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         return value
 
     def as_number(self, value: object) -> float:
         """Return ``value`` as ``float`` — ``int`` coerced, ``bool`` rejected."""
         if isinstance(value, bool) or not isinstance(value, int | float):
             msg = f"{self._name} must be a number, got {type(value).__name__}"
-            raise TypeError(msg)
-        return float(value)
+            raise PatchValueError(msg)
+        return self._as_float(value)
+
+    def _as_float(self, value: int | float) -> float:
+        """Return ``value`` as a ``float``; an int beyond float range is refused."""
+        try:
+            return float(value)
+        except OverflowError as exc:
+            msg = f"{self._name} must be a number in float range, got a huge integer"
+            raise PatchValueError(msg) from exc
 
     def as_int(self, value: object) -> int:
-        """Return ``value`` as an ``int`` or raise ``TypeError``.
+        """Return ``value`` as an ``int`` or raise ``PatchValueError``.
 
         Rejects ``bool`` (a subclass of ``int``) and ``float``: a selection
         index must be an exact whole number, never a truncated float, so
@@ -62,7 +73,7 @@ class PatchField:
         """
         if isinstance(value, bool) or not isinstance(value, int):
             msg = f"{self._name} must be an int, got {type(value).__name__}"
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         return value
 
     def as_choice[T](self, value: object, choices: tuple[T, ...]) -> T:
@@ -71,7 +82,7 @@ class PatchField:
             if choice == value:
                 return choice
         msg = f"{self._name} must be one of {choices}; got {value!r}"
-        raise ValueError(msg)
+        raise PatchValueError(msg)
 
     def as_optional_number(self, value: object) -> float | None:
         """Return ``value`` as ``float | None`` or raise; ``None`` clears the field.

@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from typing import Literal, cast, final, get_args
 
 from punt_lux.wire.model.elements.plot_bounds import PlotBounds
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 __all__ = ["PlotSeries", "SeriesType"]
 
@@ -76,7 +77,7 @@ class PlotSeries:
         """
         if not isinstance(raw, list):
             msg = f"{where} must be a list of series; got {type(raw).__name__}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         seq = cast("list[object]", raw)
         return tuple(
             cls._decode_one(item, f"{where}[{i}]") for i, item in enumerate(seq)
@@ -87,7 +88,7 @@ class PlotSeries:
         """Decode one wire series mapping, validating every field's type."""
         if not isinstance(raw, Mapping):
             msg = f"{where} must be a mapping; got {type(raw).__name__}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         series = cast("Mapping[str, object]", raw)
         y = cls._require_numbers(series.get("y", []), f"{where}.y")
         kind = cls._require_type(series.get("type", "line"), f"{where}.type")
@@ -116,7 +117,7 @@ class PlotSeries:
         """Return ``value`` as a str or raise — the label crash-guard at decode."""
         if not isinstance(value, str):
             msg = f"{where} must be a string; got {type(value).__name__}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return value
 
     @staticmethod
@@ -124,7 +125,7 @@ class PlotSeries:
         """Return ``value`` as a known series type or raise."""
         if value not in _SERIES_TYPES:
             msg = f"{where} must be one of {_SERIES_TYPES}; got {value!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return value
 
     @staticmethod
@@ -132,7 +133,7 @@ class PlotSeries:
         """Return ``value`` as a tuple of floats or raise (``bool`` rejected)."""
         if not isinstance(value, list):
             msg = f"{where} must be a list of numbers; got {type(value).__name__}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         seq = cast("list[object]", value)
         return tuple(
             PlotSeries._require_number(item, f"{where}[{i}]")
@@ -144,8 +145,8 @@ class PlotSeries:
         """Return ``item`` as a finite float or raise (``bool`` rejected)."""
         if isinstance(item, bool) or not isinstance(item, int | float):
             msg = f"{where} must be a number; got {type(item).__name__}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         if not math.isfinite(item):
             msg = f"{where} must be finite; got {item!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return float(item)

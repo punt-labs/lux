@@ -30,6 +30,7 @@ from punt_lux.wire.model.element_checkpoint import ElementCheckpoint
 from punt_lux.wire.model.event_handler_host import EventHandlerHost
 from punt_lux.wire.model.handler_writes import HandlerWrites
 from punt_lux.wire.model.notification_buffer import NotificationBuffer
+from punt_lux.wire.model.patch_value_error import PatchValueError
 from punt_lux.wire.model.property_observers import PropertyObservers
 from punt_lux.wire.model.setter_priority import SetterPriority
 
@@ -266,7 +267,7 @@ class Element(EventHandlerHost, ABC):
                 getattr(self, f"_set_{key}")(value)
             errors = self._final_state_errors()
             if errors:
-                raise ValueError(errors[0])
+                raise PatchValueError(errors[0])
         except Exception:
             before.restore()
             self._notifications.discard()
@@ -292,7 +293,7 @@ class Element(EventHandlerHost, ABC):
         for key in patch:
             if not cls.is_patchable(key):
                 msg = f"{cls.__name__} has no patchable field {key!r}"
-                raise ValueError(msg)
+                raise PatchValueError(msg)
 
     def _final_state_errors(self) -> tuple[str, ...]:
         """Return why the element is invalid now, after every setter ran; else ``()``.

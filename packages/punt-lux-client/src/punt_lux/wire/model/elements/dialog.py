@@ -25,6 +25,7 @@ from punt_lux.wire.model.elements.dialog_codec import (
 from punt_lux.wire.model.elements.patch_field import PatchField
 from punt_lux.wire.model.handler_writes import HandlerWrites
 from punt_lux.wire.model.handlers.publish_sink import PublishSink
+from punt_lux.wire.model.patch_value_error import PatchValueError
 from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
 from punt_lux.wire.model.remote_dispatch_spec import RemoteDispatchSpec
 
@@ -116,7 +117,7 @@ class DialogModel:
                 f"unknown dialog action: {action!r} "
                 f"(expected one of {sorted(self._ACTIONS)})"
             )
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         action_fn(self)
 
     def confirm(self) -> None:

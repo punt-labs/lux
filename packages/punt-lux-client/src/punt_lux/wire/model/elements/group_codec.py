@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any, Self, cast
 
 from punt_lux.wire.model.elements.container_dispatch import dispatch
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.element_abc import Element
@@ -77,7 +78,7 @@ class JsonGroupDecoder:
         if split_ratio is not None:
             if tooltip is not None:
                 msg = f"group {group_id!r}: a split pane takes no tooltip"
-                raise ValueError(msg)
+                raise PatchValueError(msg)
             return self._split_pane(group_id, layout, children, split_ratio)
         return self._cls(
             id=group_id,
@@ -96,7 +97,7 @@ class JsonGroupDecoder:
                 f"children and a ratio between 0 and 1; got layout {layout!r}, "
                 f"{len(children)} children, ratio {ratio!r}"
             )
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         top, bottom = children
         return self._build_split(group_id, top, bottom, ratio)
 
@@ -126,7 +127,7 @@ class JsonGroupDecoder:
                 f"group {group_id!r}: unknown layout {layout!r}; expected "
                 f"'rows' or 'columns' (the 'paged' layout was removed)"
             )
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         for field in ("pages", "page_source"):
             if field in raw:
                 # Reject on PRESENCE, not truthiness: an empty ``{"pages": []}``
@@ -136,7 +137,7 @@ class JsonGroupDecoder:
                     f"group {group_id!r}: {field!r} is no longer supported "
                     f"(the 'paged' layout was removed)"
                 )
-                raise ValueError(msg)
+                raise PatchValueError(msg)
 
     def _decode(self, raw_child: object) -> Element:
         """Decode one wire child through the injected tier decoder."""
@@ -155,7 +156,7 @@ class JsonGroupDecoder:
             return []
         if not isinstance(raw, list):
             msg = f"group children must be a list, got {type(raw).__name__}"
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         return cast("list[object]", raw)
 
 

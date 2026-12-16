@@ -6,6 +6,8 @@ import math
 from dataclasses import dataclass
 from typing import Self, final
 
+from punt_lux.wire.model.patch_value_error import PatchValueError
+
 __all__ = ["Padding"]
 
 
@@ -21,13 +23,13 @@ class Padding:
         """Decode ``raw`` (named ``where`` in errors) or raise ``ValueError``."""
         msg = f"{where} must be a non-negative number; got {cls._shown(raw)}"
         if isinstance(raw, bool) or not isinstance(raw, int | float):
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         try:
             number = float(raw)
         except OverflowError as exc:  # an int too large for a float
-            raise ValueError(msg) from exc
+            raise PatchValueError(msg) from exc
         if not 0 <= number < math.inf:  # false for NaN, negatives and infinity
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return cls(number + 0.0)  # -0.0 + 0.0 is 0.0: one zero on the wire
 
     @staticmethod

@@ -57,3 +57,25 @@ def test_a_field_with_a_plain_setter_is_accepted() -> None:
     element = ButtonElement(id="b", label="x")
 
     assert AbcFieldRealization(element, {"label": "y"}).rejection() is None
+
+
+class _BuggyLabel(ButtonElement):
+    def _set_label(self, value: object) -> None:
+        msg = "planted setter defect"
+        raise TypeError(msg)
+
+
+def test_a_defect_in_a_setter_propagates_instead_of_becoming_a_refusal() -> None:
+    realization = AbcFieldRealization(_BuggyLabel(id="b", label="x"), {"label": "y"})
+
+    with pytest.raises(TypeError, match="planted setter defect"):
+        realization.rejection()
+
+
+def test_a_value_the_setter_refuses_is_still_reported_with_its_own_text() -> None:
+    rejection = AbcFieldRealization(
+        ButtonElement(id="b", label="x"), {"label": 5}
+    ).rejection()
+
+    assert rejection is not None
+    assert rejection.reason == "label must be str, got int"

@@ -16,9 +16,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import Self, cast
+from typing import TYPE_CHECKING, Self, cast
 
 from punt_lux.wire.model.elements.draw_wire import WireContext
+
+if TYPE_CHECKING:
+    from punt_lux.wire.model.patch_value_error import PatchValueError
 
 __all__ = ["ElementWireContext"]
 
@@ -34,6 +37,11 @@ class ElementWireContext:
     def for_kind(cls, kind: str) -> Self:
         """Build a context for decoding an element of the given wire kind."""
         return cls(_wire=WireContext(_prefix=f"{kind} element"), _kind=kind)
+
+    @staticmethod
+    def refusal(msg: str) -> PatchValueError:
+        """Return the ``PatchValueError`` carrying ``msg`` for a refused value."""
+        return WireContext.refusal(msg)
 
     def decode_children[T](
         self,

@@ -25,6 +25,7 @@ from punt_lux.wire.model.elements.progress_codec import (
     JsonProgressDecoder,
     JsonProgressEncoder,
 )
+from punt_lux.wire.model.patch_value_error import PatchValueError
 from punt_lux.wire.model.validation import ValidationError
 
 if TYPE_CHECKING:
@@ -110,7 +111,7 @@ class ProgressElement(Element):
         self._fraction = PatchField("fraction").as_number(value)
         if self._fraction_out_of_range():
             msg = f"fraction must be in [0, 1], got {value!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
 
     def _set_label(self, value: object) -> None:
         """Replace the overlay label (used by ``Element.apply_patch``)."""

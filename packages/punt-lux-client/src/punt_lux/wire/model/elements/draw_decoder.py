@@ -35,6 +35,7 @@ from punt_lux.wire.model.elements.draw_commands_shape import (
 )
 from punt_lux.wire.model.elements.draw_commands_text import TextGlyph
 from punt_lux.wire.model.elements.draw_wire import WireContext
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 __all__ = ["DrawCommandDecoder"]
 
@@ -90,7 +91,7 @@ class DrawCommandDecoder:
         """
         if not isinstance(raw, list | tuple):
             msg = f"{where} must be a list of draw commands; got {type(raw).__name__}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         seq = cast("list[object] | tuple[object, ...]", raw)
         return tuple(
             self.decode(self._as_mapping(item, i, where), i)
@@ -102,7 +103,7 @@ class DrawCommandDecoder:
         """Narrow one command-list entry to a mapping; raise at the boundary."""
         if not isinstance(raw, Mapping):
             msg = f"{where}[{index}] must be a mapping; got {type(raw).__name__}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return cast("Mapping[str, object]", raw)
 
     def decode(self, d: Mapping[str, object], index: int) -> DrawCommand:
@@ -116,7 +117,7 @@ class DrawCommandDecoder:
         raw_kind = d.get("cmd")
         if not isinstance(raw_kind, str) or not raw_kind:
             msg = f"{pre_ctx.prefix} missing or invalid 'cmd' field; got {dict(d)!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         try:
             kind = DrawCommandKind(raw_kind)
         except ValueError as exc:
@@ -132,12 +133,14 @@ class DrawCommandDecoder:
         """Return the set of registered wire kinds."""
         return frozenset(self._factories)
 
-    def _unknown_kind_error(self, pre_ctx: WireContext, raw_kind: str) -> ValueError:
+    def _unknown_kind_error(
+        self, pre_ctx: WireContext, raw_kind: str
+    ) -> PatchValueError:
         known = ", ".join(sorted(k.value for k in self._factories))
         msg = (
             f"{pre_ctx.prefix} has unknown 'cmd' {raw_kind!r}; expected one of: {known}"
         )
-        return ValueError(msg)
+        return PatchValueError(msg)
 
 
 # Populated module-level singleton — every concrete DrawCommand.from_wire is registered

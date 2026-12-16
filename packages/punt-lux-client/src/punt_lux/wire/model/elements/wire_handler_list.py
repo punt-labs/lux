@@ -12,6 +12,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Self, cast, final
 
+from punt_lux.wire.model.patch_value_error import PatchValueError
+
 if TYPE_CHECKING:
     from punt_lux.wire.model.event_handler_host import EventHandlerHost
     from punt_lux.wire.model.event_protocol import Event
@@ -60,7 +62,7 @@ class WireHandlerList[E: Event]:
             return []
         if not isinstance(raw, list):
             msg = f"{self._kind} 'handlers' must be a list, got {type(raw).__name__}"
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         entries: list[Mapping[str, object]] = []
         for index, spec in enumerate(cast("list[object]", raw)):
             if not isinstance(spec, dict):
@@ -68,7 +70,7 @@ class WireHandlerList[E: Event]:
                     f"{self._kind} 'handlers[{index}]' must be a mapping, "
                     f"got {type(spec).__name__}"
                 )
-                raise TypeError(msg)
+                raise PatchValueError(msg)
             entries.append(cast("Mapping[str, object]", spec))
         return entries
 
@@ -80,12 +82,12 @@ class WireHandlerList[E: Event]:
                 f"{self._kind} 'handlers[{index}]' requires an 'event' string, "
                 f"got {name!r}"
             )
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         event_type = self._event_types.get(name)
         if event_type is None:
             msg = (
                 f"{self._kind} 'handlers[{index}].event' = {name!r} is not "
                 f"recognised (expected one of {sorted(self._event_types)})"
             )
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return event_type

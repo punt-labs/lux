@@ -23,6 +23,7 @@ from punt_lux.wire.model.elements.draw_values import (
     Thickness,
 )
 from punt_lux.wire.model.elements.draw_wire import WireContext
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 __all__ = [
     "Line",
@@ -79,7 +80,7 @@ class Polyline:
                 "Polyline field 'points' requires at least 2 points; "
                 f"got {len(self.points)}"
             )
-            raise ValueError(msg)
+            raise PatchValueError(msg)
 
     def to_dict(self) -> WireDict:
         """Serialize this command to its wire dict form."""

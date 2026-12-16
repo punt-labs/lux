@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast, final
 
 from punt_lux.wire.model.elements.plot_padding import Padding
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.elements.plot_axis import PlotAxis
@@ -40,7 +41,7 @@ class AxisPatch:
         """Return ``raw`` as a mapping of known keys or raise ``ValueError``."""
         if not isinstance(raw, Mapping):
             msg = f"{self.where} must be a mapping; got {type(raw).__name__}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         keys = cast("Mapping[str, object]", raw)
         allowed = self._decoders()
         unknown = sorted(set(keys) - allowed.keys())
@@ -48,7 +49,7 @@ class AxisPatch:
             msg = (
                 f"{self.where} has unknown key(s) {unknown}; allowed: {sorted(allowed)}"
             )
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return keys
 
     def _decoders(self) -> dict[str, Callable[[object, str], object]]:
@@ -64,12 +65,12 @@ class AxisPatch:
         """Return ``value`` as a tuple of category names or raise."""
         if not isinstance(value, list):
             msg = f"{where} must be a list of strings; got {type(value).__name__}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         names = cast("list[object]", value)
         for i, name in enumerate(names):
             if not isinstance(name, str):
                 msg = f"{where}[{i}] must be a string; got {type(name).__name__}"
-                raise ValueError(msg)
+                raise PatchValueError(msg)
         return tuple(cast("list[str]", names))
 
     @staticmethod
@@ -77,7 +78,7 @@ class AxisPatch:
         """Return ``value`` as a bool or raise."""
         if not isinstance(value, bool):
             msg = f"{where} must be a bool; got {type(value).__name__}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return value
 
     @staticmethod

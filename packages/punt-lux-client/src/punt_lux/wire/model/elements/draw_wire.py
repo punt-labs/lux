@@ -29,6 +29,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Self, cast
 
+from punt_lux.wire.model.patch_value_error import PatchValueError
+
 __all__ = ["WireContext"]
 
 
@@ -66,21 +68,26 @@ class WireContext:
         """Return the leading prefix segment of an error message."""
         return self._prefix
 
+    @staticmethod
+    def refusal(msg: str) -> PatchValueError:
+        """Return the ``PatchValueError`` carrying ``msg`` for a refused value."""
+        return PatchValueError(msg)
+
     def field_error(
         self,
         field: str,
         expected: str,
         value: object,
-    ) -> ValueError:
-        """Build a project-style ``ValueError`` for a malformed field."""
+    ) -> PatchValueError:
+        """Build the ``PatchValueError`` for a malformed field."""
         msg = f"{self._prefix} field {field!r} must be {expected}; got {value!r}"
-        return ValueError(msg)
+        return PatchValueError(msg)
 
     def require_field(self, d: Mapping[str, object], field: str) -> object:
         """Return ``d[field]``; raise ``ValueError`` if missing."""
         if field not in d:
             msg = f"{self._prefix} missing required field {field!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return d[field]
 
     def require_bool(self, raw: object, field: str) -> bool:

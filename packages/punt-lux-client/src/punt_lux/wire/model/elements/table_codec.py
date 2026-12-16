@@ -24,6 +24,7 @@ from punt_lux.wire.model.elements.element_wire import ElementWireContext
 from punt_lux.wire.model.elements.selection_wire import SelectionWire
 from punt_lux.wire.model.elements.table_flags import TableFlags
 from punt_lux.wire.model.elements.table_wire import TableWire
+from punt_lux.wire.model.patch_value_error import PatchValueError
 from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
 from punt_lux.wire.model.selection_interaction import RowSelectionChanged
 from punt_lux.wire.model.standalone_row_selection_handler import (
@@ -163,19 +164,19 @@ class JsonTableDecoder:
         value = raw["column_widths"]
         if not isinstance(value, list):
             msg = f"column_widths must be a list of numbers, got {type(value).__name__}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         widths: list[float] = []
         for index, item in enumerate(cast("list[object]", value)):
             if isinstance(item, bool) or not isinstance(item, int | float):
                 got = type(item).__name__
                 msg = f"column_widths[{index}] must be a number, got {got}"
-                raise ValueError(msg)
+                raise PatchValueError(msg)
             if not math.isfinite(item):
                 # A non-finite stretch weight (nan/inf) into table_setup_column is
                 # undefined behavior; reject it at the wire boundary, like the
                 # repo's other numeric decode paths.
                 msg = f"column_widths[{index}] must be finite, got {item}"
-                raise ValueError(msg)
+                raise PatchValueError(msg)
             widths.append(float(item))
         return tuple(widths)
 
@@ -196,12 +197,12 @@ class JsonTableDecoder:
         if isinstance(raw, bool) or not isinstance(raw, int | str):
             got = type(raw).__name__
             msg = f"key_column must be an int or a column name, got {got}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         if isinstance(raw, int):
             return raw
         if raw not in columns:
             msg = f"key_column {raw!r} does not name a column ({list(columns)})"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return columns.index(raw)
 
     @staticmethod
@@ -220,12 +221,12 @@ class JsonTableDecoder:
             return
         if not isinstance(handlers_raw, list):
             msg = f"table 'handlers' must be a list, got {type(handlers_raw).__name__}"
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         for i, spec in enumerate(cast("list[object]", handlers_raw)):
             if not isinstance(spec, dict):
                 got = type(spec).__name__
                 msg = f"table 'handlers[{i}]' must be a mapping, got {got}"
-                raise TypeError(msg)
+                raise PatchValueError(msg)
             spec_map = cast("Mapping[str, object]", spec)
             event_type = self._resolve_event_type(spec_map, i)
             handler = self._handler_decoder.decode_spec(spec_map)
@@ -242,7 +243,7 @@ class JsonTableDecoder:
                 f"table 'handlers[{index}]' requires an 'event' string, "
                 f"got {event_name!r}"
             )
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         event_type = _ROW_EVENT_TYPES.get(event_name)
         if event_type is None:
             known = sorted(_ROW_EVENT_TYPES)
@@ -250,7 +251,7 @@ class JsonTableDecoder:
                 f"table 'handlers[{index}].event' = {event_name!r} is not "
                 f"recognised (expected one of {known})"
             )
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return event_type
 
 
