@@ -580,3 +580,54 @@ class TestTallHeader:
         frame(body)
         frame(body)
         assert out[-1] == 0.0
+
+
+class TestAlignedMultilineRowHitbox:
+    def test_a_click_on_the_last_line_of_a_right_aligned_label_selects_the_row(
+        self,
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        origins: list[imgui.ImVec2] = []
+        clicked: list[str] = []
+        real_label_at = CellPainter.label_at
+
+        def spy_label_at(origin: imgui.ImVec2, offset: float, text: str) -> None:
+            origins.append(imgui.ImVec2(origin.x + offset, origin.y))
+            real_label_at(origin, offset, text)
+
+        def spy_fire(
+            self: TableRowPainter,
+            elem: object,
+            display_ids: object,
+            seed: object,
+            storage: object,
+            io: object,
+            arbiter: object,
+            clicked_id: str,
+        ) -> None:
+            if clicked_id:
+                clicked.append(clicked_id)
+
+        monkeypatch.setattr(CellPainter, "label_at", staticmethod(spy_label_at))
+        monkeypatch.setattr(TableRowPainter, "_fire_if_changed", spy_fire)
+        elem = TableElement(
+            id="t",
+            columns=("Name", "B"),
+            rows=(("one\ntwo\nthree", "x"),),
+            selection_mode="single",
+            style=TableStyle(column_align=("right",)),
+        )
+        state = WidgetState()
+        frame(_renderer(elem, state)._paint_widget)
+        frame(_renderer(elem, state)._paint_widget)
+        line = imgui.get_text_line_height()
+        last_line = imgui.ImVec2(origins[-1].x + 1.0, origins[-1].y + 2.5 * line)
+        io = imgui.get_io()
+        io.add_mouse_pos_event(last_line.x, last_line.y)
+        frame(_renderer(elem, state)._paint_widget)
+        io.add_mouse_button_event(0, True)
+        frame(_renderer(elem, state)._paint_widget)
+        io.add_mouse_button_event(0, False)
+        frame(_renderer(elem, state)._paint_widget)
+        assert clicked

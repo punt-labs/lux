@@ -199,9 +199,11 @@ def test_a_right_aligned_key_column_keeps_its_label_inside_the_column(
     column_start: list[float] = []
     real_selectable = imgui.selectable
 
-    def spy(label: str, selected: bool, flags: int) -> tuple[bool, bool]:
+    def spy(
+        label: str, selected: bool, flags: int, size: imgui.ImVec2
+    ) -> tuple[bool, bool]:
         column_start.append(imgui.get_cursor_screen_pos().x)
-        return real_selectable(label, selected, flags)
+        return real_selectable(label, selected, flags, size)
 
     monkeypatch.setattr(imgui, "selectable", spy)
     elem = _table(selection_mode="single", column_align=["right", "left"])

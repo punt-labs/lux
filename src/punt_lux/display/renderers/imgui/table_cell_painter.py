@@ -78,6 +78,17 @@ class CellPainter:
         return self._room(self._style.align_of(column), text)
 
     @staticmethod
+    def selectable_size(offset: float, text: str) -> imgui.ImVec2:
+        """Return the selectable's size: as tall as ``text`` when its label is hidden.
+
+        A selectable drawn empty has no height of its own, so its hitbox would end
+        at the first line of the label placed beside it. Width ``0`` keeps the
+        span-all-columns width.
+        """
+        height = imgui.calc_text_size(text).y if offset else 0.0
+        return imgui.ImVec2(0.0, height)
+
+    @staticmethod
     def label_at(origin: imgui.ImVec2, offset: float, text: str) -> None:
         """Draw ``text`` on the cell that starts at ``origin``, ``offset`` along it."""
         imgui.set_cursor_screen_pos(imgui.ImVec2(origin.x + offset, origin.y))
