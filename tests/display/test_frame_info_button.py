@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     import pytest
 
 _DEFAULT_SIZE = (800.0, 600.0)
-_PLACEMENT = FramePlacement(fitting=False, tile_layout={}, default_size=_DEFAULT_SIZE)
+_PLACEMENT = FramePlacement(fitting=False, tile_layout={}, max_size=_DEFAULT_SIZE)
 
 # Matches _render_single_frame's window geometry below: pos (100, 100),
 # size (400, 300), a 20-tall title bar, FrameInfoButton's own 4.0 gap from
@@ -171,6 +171,8 @@ class _FakeImgui:
     def set_next_window_pos(self, _pos: object, _cond: int) -> None: ...
 
     def set_next_window_size(self, _size: object, _cond: int) -> None: ...
+
+    def set_next_window_size_constraints(self, _min: object, _max: object) -> None: ...
 
     def begin(self, _title: str, still_open: bool, _flags: int) -> tuple[bool, bool]:
         return self._expanded, still_open

@@ -230,9 +230,9 @@ class TestColumnsGroupGeometry:
         tables: list[str] = []
         begin_table = imgui.begin_table
 
-        def spy(name: str, columns: int, flags: int = 0) -> bool:
+        def spy(name: str, columns: int, flags: int, size: imgui.ImVec2) -> bool:
             tables.append(name)
-            return begin_table(name, columns, flags)
+            return begin_table(name, columns, flags, size)
 
         monkeypatch.setattr(imgui, "begin_table", spy)
         display.show_wire(_FRAME, _columns(), _input("after"))
@@ -288,7 +288,7 @@ class TestColumnsGroupGeometry:
     def test_begin_table_failure_leaves_no_group_open(
         self, display: RealImguiPopups, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        def refuse(name: str, columns: int, flags: int = 0) -> bool:
+        def refuse(name: str, columns: int, flags: int = 0, *_: object) -> bool:
             msg = f"cannot open {name}"
             raise RuntimeError(msg)
 
@@ -308,9 +308,9 @@ class TestColumnsGroupGeometry:
         columns: list[int] = []
         begin_table = imgui.begin_table
 
-        def spy(name: str, count: int, flags: int = 0) -> bool:
+        def spy(name: str, count: int, flags: int, size: imgui.ImVec2) -> bool:
             columns.append(count)
-            return begin_table(name, count, flags)
+            return begin_table(name, count, flags, size)
 
         monkeypatch.setattr(imgui, "begin_table", spy)
         count = 2 * GroupElement.COLUMN_LIMIT + 5
