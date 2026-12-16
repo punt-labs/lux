@@ -474,10 +474,15 @@ class _BlockingContact:
 
     def __init__(self) -> None:
         self._armed = threading.Event()
+        self._entered = threading.Event()
         self._release = threading.Event()
 
     def arm(self) -> None:
         self._armed.set()
+
+    def wait_until_held(self) -> bool:
+        """Block until a ``contact`` is held; ``False`` if none arrives."""
+        return self._entered.wait(timeout=10.0)
 
     def release(self) -> None:
         self._release.set()
@@ -485,7 +490,40 @@ class _BlockingContact:
     def contact(self, scope: Scope) -> None:
         del scope
         if self._armed.is_set():
+            self._entered.set()
             self._release.wait(timeout=10.0)
+
+
+def test_a_wait_held_in_its_lease_renewal_never_takes_a_reconnected_sessions_event(
+    scope: Scope,
+) -> None:
+    """The inbox a wait parks on is the one it found when the call began.
+
+    A same-identity reconnect while the call is held in its lease renewal must
+    not move the old wait onto the new session's inbox: it ends as the session
+    ended, and the new session gets its own event.
+    """
+
+    async def scenario() -> object:
+        blocker = _BlockingContact()
+        old = PubSubOperations(hub, cast("ClientLifecycle", blocker), _ports())
+        old.subscribe("form.submit", scope=scope)
+        blocker.arm()
+        wait = asyncio.create_task(_wait_task(old, scope, 5.0))
+        assert await asyncio.to_thread(blocker.wait_until_held)
+        await asyncio.to_thread(hub.on_disconnect, scope.connection_id)
+        await asyncio.to_thread(drop_session, scope.connection_id)
+        new = _ops()
+        new.subscribe("form.submit", scope=scope)
+        new.publish("form.submit", PublishRequest(payload={"n": 1}), scope=scope)
+        blocker.release()
+        return await wait
+
+    result = asyncio.run(scenario())
+
+    assert isinstance(result, OpError)
+    assert result.code == "not_found"
+    assert inbox_depth_for(scope.connection_id) == 1
 
 
 def test_a_wait_cancelled_after_it_was_handed_an_event_never_loses_it(

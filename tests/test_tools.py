@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import shutil
 import subprocess
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import cast
 from unittest.mock import MagicMock, patch
@@ -975,7 +975,9 @@ def _bind_store(monkeypatch: pytest.MonkeyPatch, factory: HubStoreFactory) -> Ma
 
 def _bind_pubsub(
     monkeypatch: pytest.MonkeyPatch,
-    next_fn: Callable[[ConnectionId, float], Awaitable[ObserverMessage | None]],
+    next_fn: Callable[
+        [ConnectionId, float], Coroutine[object, object, ObserverMessage | None]
+    ],
 ) -> None:
     """Route the pub-sub adapters at a facade whose inbox is ``next_fn``."""
 

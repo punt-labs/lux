@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
@@ -22,8 +22,12 @@ __all__ = ["DirtyMarker", "ElementFactoryFor", "EnsureWriter", "HubPorts", "Take
 type ElementFactoryFor = Callable[[ConnectionId], JsonElementFactory]
 # Bind the session's inbox writer; idempotent.
 type EnsureWriter = Callable[[ConnectionId, ClientHost], None]
-# Take the next business event, parking up to the timeout; ``None`` when none came.
-type TakeEvent = Callable[[ConnectionId, float], Awaitable[ObserverMessage | None]]
+# Bind the session's inbox when called and return the wait for its next business
+# event (parks up to the timeout; ``None`` when none came). Awaiting something else
+# before the returned wait keeps the wait on the inbox it started with.
+type TakeEvent = Callable[
+    [ConnectionId, float], Coroutine[object, object, ObserverMessage | None]
+]
 
 
 @runtime_checkable

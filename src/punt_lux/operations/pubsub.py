@@ -80,8 +80,11 @@ class PubSubOperations:
     async def receive(self, *, scope: Scope, wait: RecvWait) -> Received | OpError:
         """Take the next business event for the caller's session, or none.
 
-        Renews the caller's lease, then parks up to ``wait`` on the session inbox
-        without holding a thread or a lock. Nothing awaits between taking an event
+        Binds the session's inbox, renews the caller's lease, then parks up to
+        ``wait`` on that inbox without holding a thread or a lock. The inbox is
+        bound before the renewal, so a same-identity reconnect during it cannot
+        move the wait onto the new session's inbox: the old wait ends as the
+        session-ended error. Nothing awaits between taking an event
         and returning it, so a cancelled call never holds one it cannot return; a
         wait cancelled before that gives back what it was handed. A zero wait takes
         what is queued now. The lease is renewed when the wait starts, so a lease
@@ -92,18 +95,30 @@ class PubSubOperations:
         naming both recoveries (subscribe, call ``menu_set``), and so does a wait
         whose inbox closes under it.
         """
-        await asyncio.to_thread(self._lifecycle.contact, scope)
         try:
-            message = await self._ports.take_event(scope.connection_id, wait.seconds)
+            # Bind the inbox before the first await: a same-identity reconnect
+            # during the lease renewal must not move this wait onto its inbox.
+            pending = self._ports.take_event(scope.connection_id, wait.seconds)
         except InboxClosedError:
-            return OpError(
-                code="not_found",
-                reason=(
-                    "the session ended, or never subscribed or called menu_set; "
-                    "subscribe again and call menu_set again"
-                ),
-            )
+            return self._session_ended()
+        try:
+            await asyncio.to_thread(self._lifecycle.contact, scope)
+            message = await pending
+        except InboxClosedError:
+            return self._session_ended()
+        finally:
+            pending.close()
         return Received(event=self._event(message))
+
+    @staticmethod
+    def _session_ended() -> OpError:
+        return OpError(
+            code="not_found",
+            reason=(
+                "the session ended, or never subscribed or called menu_set; "
+                "subscribe again and call menu_set again"
+            ),
+        )
 
     @staticmethod
     def _event(message: ObserverMessage | None) -> BusEvent | None:
