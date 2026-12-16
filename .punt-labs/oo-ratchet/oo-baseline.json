@@ -9274,10 +9274,10 @@
   },
   "src/punt_lux/hub/client_lifecycle.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.8,
+    "avg_params": 1.77,
     "max_complexity": 3.0,
-    "avg_complexity": 1.36,
-    "module_size": 199.0,
+    "avg_complexity": 1.42,
+    "module_size": 209.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -11868,10 +11868,10 @@
   },
   "src/punt_lux/operations/pubsub.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.89,
+    "avg_params": 1.88,
     "max_complexity": 3.0,
-    "avg_complexity": 2.0,
-    "module_size": 91.0,
+    "avg_complexity": 1.88,
+    "module_size": 82.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

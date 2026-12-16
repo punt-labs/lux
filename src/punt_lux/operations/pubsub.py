@@ -7,7 +7,6 @@ import logging
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.inbox_closed_error import InboxClosedError
-from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.operations.reserved_topics import RESERVED_TOPICS
 from punt_lux.wire.model.ids import Topic
 from punt_lux.wire.operations import OpError
@@ -106,7 +105,7 @@ class PubSubOperations:
             inbox = self._ports.bind_inbox(scope.connection_id)
         except InboxClosedError:
             ended = self._session_ended("the session has no inbox")
-            await self._renew_quietly(self._lifecycle, scope)
+            await asyncio.to_thread(self._lifecycle.contact_logging_failure, scope)
             return ended
         try:
             await asyncio.to_thread(self._lifecycle.contact, scope)
@@ -114,20 +113,6 @@ class PubSubOperations:
         except InboxClosedError:
             return self._session_ended("the session's inbox closed after recv bound it")
         return Received(event=self._event(message))
-
-    @staticmethod
-    async def _renew_quietly(lifecycle: ClientLifecycle, scope: Scope) -> None:
-        """Renew the lease for a recv that is answered ``not_found`` anyway.
-
-        A failed renewal is logged, not raised: it must not turn the session-ended
-        answer into an internal error.
-        """
-        try:
-            await asyncio.to_thread(lifecycle.contact, scope)
-        except ProgrammerError:
-            raise
-        except Exception:
-            logger.exception("lease renewal failed for a recv with no inbox")
 
     @staticmethod
     def _session_ended(cause: str) -> OpError:

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, cast, final
 import pytest
 
 from punt_lux.hub import hub, hub_lifecycle
+from punt_lux.hub.client_lifecycle import ClientLifecycle
 from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
@@ -42,7 +43,6 @@ from punt_lux.wire.operations.recv_wait import RecvWait
 from tests.stub_session_inbox import StubSessionInbox
 
 if TYPE_CHECKING:
-    from punt_lux.hub.client_lifecycle import ClientLifecycle
     from punt_lux.operations.display_port import DisplayPort
     from punt_lux.operations.ports import BindInbox, EnsureWriter
 
@@ -445,6 +445,9 @@ class _ContactSpy:
         del scope
         self.contacts += 1
 
+    def contact_logging_failure(self, scope: Scope) -> None:
+        self.contact(scope)
+
 
 def test_a_wait_renews_the_lease_once_before_it_parks(scope: Scope) -> None:
     """The lease is renewed before the wait; nothing awaits while an event is held."""
@@ -497,29 +500,20 @@ def test_a_recv_from_a_session_with_no_inbox_still_renews_its_lease(
     assert spy.contacts == 1
 
 
-@final
-class _FailingContact:
-    """A lifecycle whose lease renewal always raises."""
-
-    def contact(self, scope: Scope) -> None:
-        del scope
+def test_a_recv_with_no_inbox_is_still_not_found_when_the_renewal_fails(
+    scope: Scope, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def _fail(_self: ClientLifecycle, _scope: Scope) -> None:
         msg = "lease store unavailable"
         raise RuntimeError(msg)
 
+    monkeypatch.setattr(ClientLifecycle, "contact", _fail)
+    ops = PubSubOperations(hub, hub_lifecycle, _ports())
 
-def test_a_recv_with_no_inbox_is_still_not_found_when_the_renewal_fails(
-    scope: Scope, caplog: pytest.LogCaptureFixture
-) -> None:
-    ops = PubSubOperations(hub, cast("ClientLifecycle", _FailingContact()), _ports())
-
-    with caplog.at_level(logging.INFO, logger="punt_lux.operations.pubsub"):
-        result = asyncio.run(ops.receive(scope=scope, wait=RecvWait(0.0)))
+    result = asyncio.run(ops.receive(scope=scope, wait=RecvWait(0.0)))
 
     assert isinstance(result, OpError)
     assert result.code == "not_found"
-    messages = [r.getMessage() for r in caplog.records]
-    assert any("no inbox" in m for m in messages)
-    assert any(r.exc_info is not None for r in caplog.records)
 
 
 def test_a_recv_with_no_inbox_logs_the_cause_without_the_connection_id(
