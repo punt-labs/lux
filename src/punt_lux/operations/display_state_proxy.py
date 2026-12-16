@@ -152,7 +152,15 @@ class DisplayStateProxy:
         safe to return. A scene fault is always the caller's own, because every
         other scene was dropped before validation.
         """
-        loc = exc.errors()[0]["loc"]
+        errors = exc.errors()
+        loc = errors[0]["loc"]
         section = str(loc[0]) if loc else "reply"
-        logger.warning("malformed display_state reply in %s", section)
+        logger.warning(
+            "malformed display_state reply in %s: first error %s, %d errors, "
+            "loc depth %d",
+            section,
+            errors[0]["type"],
+            len(errors),
+            len(loc),
+        )
         return OpError(code="fault", reason=f"malformed display_state reply: {section}")

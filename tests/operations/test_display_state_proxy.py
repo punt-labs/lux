@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
-from typing import Self, final
+from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.renderers.imgui.continuous_edit_selection import (
     ContinuousEditArbiter,
@@ -16,6 +17,9 @@ from punt_lux.operations.display_state_proxy import DisplayStateProxy
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.operations.common import OpError
+
+if TYPE_CHECKING:
+    import pytest
 
 _C1 = ConnectionId("c1")
 _C2 = ConnectionId("c2")
@@ -355,3 +359,21 @@ def test_my_own_malformed_scene_faults_without_naming_the_scene_or_slot() -> Non
     assert isinstance(result, OpError)
     assert "secret-scene" not in result.reason
     assert "slot" not in result.reason
+
+
+def test_malformed_reply_log_records_error_type_count_and_depth(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    mine = ConnectionScopedId.compose(_C2, "secret-scene")
+    payload = {"scenes": {mine: {"secret-slot": [["bad"]]}}, "frames": []}
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    with caplog.at_level(logging.WARNING):
+        proxy.snapshot(_SCOPE_2)
+
+    message = caplog.records[-1].getMessage()
+    assert "first error string_type" in message
+    assert "5 errors" in message
+    assert "loc depth 5" in message
+    assert "secret-scene" not in message
+    assert "secret-slot" not in message
