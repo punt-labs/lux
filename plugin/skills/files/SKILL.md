@@ -74,15 +74,26 @@ scene_show(
                     ],
                 },
                 {
-                    "kind": "text",
-                    "id": "preview",
-                    "content": "Select a file to preview it.",
+                    "kind": "group",
+                    "id": "preview_pane",
+                    "layout": "rows",
+                    "children": [
+                        {
+                            "kind": "text",
+                            "id": "preview",
+                            "content": "Select a file to preview it.",
+                        }
+                    ],
                 },
             ],
         }
     ],
 )
 ```
+
+The preview sits in its own `rows` group so the two columns share the width
+equally. A bare `text` beside the tree is sized to its content, and the divider
+would move with every file you preview.
 
 A folder with nothing in it still starts `unloaded`; you find that out when you
 list it.
