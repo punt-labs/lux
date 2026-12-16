@@ -77,6 +77,12 @@ class Evictions:
         compensable.reverse()
         return cls(events, tuple(compensable))
 
+    @property
+    def superseded(self) -> tuple[RemoteEventHandlerInvocation, ...]:
+        """Return the lost interactions a newer gesture speaks for, in held order."""
+        owed = {id(event) for event in self.compensable}
+        return tuple(event for event in self.lost if id(event) not in owed)
+
     def log_undeliverable(self, max_age: float) -> None:
         """Warn about what the buffer could not deliver within ``max_age``."""
         if not self.lost:

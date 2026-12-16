@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+import logging
+import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
-from typing import Self, cast, final
+from typing import TYPE_CHECKING, Self, cast, final
 
 from punt_lux.display.replica.widget_state import WidgetState
+from punt_lux.kernel.connection_timing import CONNECTION_TIMING
+
+if TYPE_CHECKING:
+    from punt_lux.wire.model.elements.tree_nodes import TreeNodes
+
+logger = logging.getLogger(__name__)
 
 __all__ = ["NodeOpenPending"]
 
@@ -14,12 +22,44 @@ __all__ = ["NodeOpenPending"]
 @final
 @dataclass(frozen=True, slots=True)
 class _Hold:
-    """The open state a toggle asked for, and the push count when it was sent."""
+    """The open state the latest toggle asked for, and how far the toggles got."""
 
     is_open: bool
-    # ``None`` is a real state: the toggle is still in the display's buffer, so no
-    # push can carry the Hub's answer to it yet.
+    # When the hold began, on the injected monotonic clock: the backstop for a
+    # hold whose toggle never reports leaving the buffer.
+    held_at: float
+    # Toggles fired for the branch still in the display's buffer. They leave in the
+    # order they were fired, so the hold is sent only when the last one has left.
+    unsent: int = 1
+    # ``None`` is a real state: a toggle is still buffered, so no push can carry
+    # the Hub's answer to the latest one yet.
     sent_at: int | None = None
+
+    def buffered(self, *, is_open: bool, now: float) -> Self:
+        """Return the hold after another toggle to ``is_open`` entered the buffer."""
+        return replace(
+            self, is_open=is_open, held_at=now, unsent=self.unsent + 1, sent_at=None
+        )
+
+    def left(self, generation: int) -> Self:
+        """Return the hold after one buffered toggle left; the last one starts it."""
+        unsent = self.unsent - 1
+        return replace(self, unsent=unsent, sent_at=generation if unsent <= 0 else None)
+
+    def is_sent(self) -> bool:
+        """Report whether every toggle has left the buffer."""
+        return self.sent_at is not None
+
+    def is_answered(self, generation: int) -> bool:
+        """Report whether a push since the last send carried the Hub's answer."""
+        return self.sent_at is not None and self.sent_at < generation
+
+    def is_stale(self, now: float) -> bool:
+        """Report whether an unsent hold outlived the buffer that should send it."""
+        return (
+            not self.is_sent()
+            and now - self.held_at > CONNECTION_TIMING.interaction_max_age
+        )
 
 
 @final
@@ -35,13 +75,22 @@ class NodeOpenPending:
     """
 
     _state: WidgetState
+    _element_id: str
     _key: str
-    __slots__ = ("_key", "_state")
+    _clock: Callable[[], float]
+    __slots__ = ("_clock", "_element_id", "_key", "_state")
 
-    def __new__(cls, state: WidgetState, element_id: str) -> Self:
+    def __new__(
+        cls,
+        state: WidgetState,
+        element_id: str,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> Self:
         self = super().__new__(cls)
         self._state = state
+        self._element_id = element_id
         self._key = f"{element_id}{WidgetState.NODE_OPEN_PENDING_SUFFIX}"
+        self._clock = clock
         return self
 
     def confirm(self, node_id: str, *, authoritative: bool) -> bool:
@@ -54,22 +103,24 @@ class NodeOpenPending:
 
     def hold(self, node_id: str, *, is_open: bool) -> None:
         """Record the open state just fired for ``node_id``; it is not yet sent."""
-        self._write({**self._held(), node_id: _Hold(is_open)})
+        held = self._held().get(node_id)
+        now = self._clock()
+        hold = (
+            _Hold(is_open, now)
+            if held is None
+            else held.buffered(is_open=is_open, now=now)
+        )
+        self._write({**self._held(), node_id: hold})
 
-    def mark_sent(self, node_id: str, *, is_open: bool) -> None:
-        """Note that the toggle to ``is_open`` left the display for the Hub.
+    def toggle_left(self, node_id: str) -> None:
+        """Note that one toggle of ``node_id`` left the buffer, sent or superseded.
 
-        A newer toggle of the branch that is still buffered holds the opposite
-        value and is left unsent: this one is not the toggle it speaks for.
+        Only when the last buffered toggle has left does a push carry the Hub's
+        answer to the one the hold speaks for.
         """
         held = self._held().get(node_id)
-        if held is not None and held.is_open == is_open and held.sent_at is None:
-            self._write(
-                {
-                    **self._held(),
-                    node_id: replace(held, sent_at=self._state.generation),
-                }
-            )
+        if held is not None and not held.is_sent():
+            self._write({**self._held(), node_id: held.left(self._state.generation)})
 
     def release(self, node_id: str) -> None:
         """Forget ``node_id``'s toggle; a branch with none pending is untouched."""
@@ -77,21 +128,33 @@ class NodeOpenPending:
         if node_id in held:
             self._write({k: v for k, v in held.items() if k != node_id})
 
-    def keep_only(self, node_ids: Collection[str]) -> None:
-        """Forget the toggle of every branch not in ``node_ids``."""
+    def keep_branches_of(self, nodes: TreeNodes) -> None:
+        """Forget the toggle of every branch ``nodes`` no longer has.
+
+        A tree with nothing held is not asked anything, so painting it costs nothing.
+        """
         held = self._held()
-        kept = {k: v for k, v in held.items() if k in node_ids}
+        kept = {k: v for k, v in held.items() if nodes.is_branch(k)}
         if len(kept) != len(held):
             self._write(kept)
 
     def _live(self, node_id: str) -> _Hold | None:
-        """Return ``node_id``'s hold unless a push has answered it since it was sent."""
+        """Return ``node_id``'s hold unless a push answered it or it went stale."""
         held = self._held().get(node_id)
-        if held is None:
+        if held is None or held.is_answered(self._state.generation):
             return None
-        if held.sent_at is not None and held.sent_at < self._state.generation:
+        if held.is_stale(self._clock()):
+            self._warn_stale(node_id)
             return None
         return held
+
+    def _warn_stale(self, node_id: str) -> None:
+        """Log the hold the backstop ended; the caller releases it, so once."""
+        logger.warning(
+            "ended a tree's toggle hold of '%s' in '%s': never sent or evicted",
+            node_id,
+            self._element_id,
+        )
 
     def _write(self, held: Mapping[str, _Hold]) -> None:
         if held:

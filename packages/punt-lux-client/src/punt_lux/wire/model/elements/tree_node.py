@@ -46,12 +46,9 @@ class TreeNode:
         """Report whether this node has an id and children, so a toggle can name it."""
         return bool(self.id and self.children)
 
-    def branch_ids(self) -> frozenset[str]:
-        """Return the id of this node and each descendant that is a branch."""
-        own: frozenset[str] = (
-            frozenset({self.id}) if self.is_toggleable_branch() else frozenset[str]()
-        )
-        return own.union(*(c.branch_ids() for c in self.children))
+    def branch_ids(self) -> Iterator[str]:
+        """Yield the id of this node and each descendant a toggle can name."""
+        return (node.id for _, node in self.walk("") if node.is_toggleable_branch())
 
     def ids(self) -> Iterator[str]:
         """Return this node's own id (if set) and each descendant's, depth-first."""

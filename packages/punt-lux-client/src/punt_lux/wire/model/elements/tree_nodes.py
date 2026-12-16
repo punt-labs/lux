@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import cached_property
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.wire.model.elements.tree_node import TreeNode
@@ -20,7 +21,8 @@ class TreeNodes:
     """The root ``TreeNode`` values of one tree, asked about by id."""
 
     _roots: tuple[TreeNode, ...]
-    __slots__ = ("_roots",)
+    # ``__dict__`` hosts the ``branch_ids`` cache.
+    __slots__ = ("__dict__", "_roots")
 
     def __new__(cls, roots: tuple[TreeNode, ...] = ()) -> Self:
         self = super().__new__(cls)
@@ -36,13 +38,17 @@ class TreeNodes:
         """Report whether a node with ``node_id`` is in the tree."""
         return any(node_id in root.ids() for root in self._roots)
 
+    @cached_property
     def branch_ids(self) -> frozenset[str]:
-        """Return the id of every node that has children."""
+        """Return the id of every node a toggle can name.
+
+        Computed once: the roots never change and the display asks every frame.
+        """
         return frozenset(id_ for root in self._roots for id_ in root.branch_ids())
 
     def is_branch(self, node_id: str) -> bool:
         """Report whether ``node_id`` names a node that has children."""
-        return any(node_id in root.branch_ids() for root in self._roots)
+        return bool(self._roots) and node_id in self.branch_ids
 
     def accepts(self, event: NodeEvent) -> bool:
         """Report whether ``event`` still names what it acted on.

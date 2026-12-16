@@ -18,6 +18,7 @@ from punt_lux.wire.model import (
 )
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
+from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInvocation
 
 _HUB_A = HubId("hub-a.invalid", 1)
 _HUB_B = HubId("hub-b.invalid", 2)
@@ -216,6 +217,36 @@ class TestHandleSceneReplace:
         assert mgr.widget_state_for("s1", HubId.stub()) is None
         assert mgr.widget_state_for("s1") is mgr.widget_state_for("s1", hub)
         assert mgr.widget_state_for("s1") is not None
+
+    def test_an_interaction_finds_the_scene_in_the_hub_it_names_not_a_twin(
+        self,
+    ) -> None:
+        mgr, _ = _make_manager()
+        mgr.handle_framed_scene(_make_scene(), owner_fd=10, hub=_HUB_A)
+        mgr.handle_framed_scene(_make_scene(), owner_fd=11, hub=_HUB_B)
+        event = RemoteEventHandlerInvocation(
+            element_id="t",
+            action="node_toggled",
+            event_kind="node_toggled",
+            scene_id="s1",
+            hub_token=_HUB_B.wire_token,
+        )
+
+        state = mgr.widget_state_for("s1", hub_token=event.hub_token)
+        assert state is mgr.widget_state_for("s1", _HUB_B)
+        assert state is not mgr.widget_state_for("s1", _HUB_A)
+
+    def test_an_interaction_naming_a_hub_with_no_such_scene_finds_nothing(self) -> None:
+        mgr, _ = _make_manager()
+        mgr.handle_framed_scene(_make_scene(), owner_fd=10, hub=_HUB_A)
+        event = RemoteEventHandlerInvocation(
+            element_id="t",
+            action="node_toggled",
+            scene_id="s1",
+            hub_token=_HUB_B.wire_token,
+        )
+
+        assert mgr.widget_state_for("s1", hub_token=event.hub_token) is None
 
     def test_replace_keeps_events_for_id_another_frame_still_holds(self) -> None:
         """Replacing a scene keeps events for an id a scene in another frame holds.

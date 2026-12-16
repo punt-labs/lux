@@ -92,7 +92,7 @@ value otherwise.
   hub : BR \fun ZBOOL \\
   hold : BR \fun PENDING \\
   painted : \power BR \\
-  flight : \power BR \\
+  flight : BR \fun 0 \upto 2 \\
   heard : \power BR \\
   answered : \power BR \\
   lost : \power BR \\
@@ -119,7 +119,7 @@ schema: the invariants are absent so a violating state stays reachable.
   hub' = \{ba \mapsto zfalse, bb \mapsto zfalse\} \\
   hold' = \{ba \mapsto nopending, bb \mapsto nopending\} \\
   painted' = BR \\
-  flight' = \emptyset \\
+  flight' = \{ba \mapsto 0, bb \mapsto 0\} \\
   heard' = \emptyset \\
   answered' = \emptyset \\
   lost' = \emptyset \\
@@ -142,7 +142,8 @@ for the branch no longer speaks for it.
   b? \in painted \\
   hold' = hold \oplus \{b? \mapsto
     held~(flip(effective(hub(b?), hold(b?))))\} \\
-  flight' = flight \cup \{b?\} \\
+  flight(b?) < 2 \\
+  flight' = flight \oplus \{b? \mapsto flight(b?) + 1\} \\
   heard' = heard \setminus \{b?\} \\
   answered' = answered \setminus \{b?\} \\
   lost' = lost \setminus \{b?\} \\
@@ -153,13 +154,49 @@ for the branch no longer speaks for it.
 
 \texttt{Deliver} is the Hub receiving a toggle.
 
-\begin{schema}{Deliver}
+\begin{schema}{DeliverMore}
   \Delta Tree \\
   b? : BR
 \where
-  b? \in flight \\
-  flight' = flight \setminus \{b?\} \\
+  flight(b?) > 1 \\
+  flight' = flight \oplus \{b? \mapsto flight(b?) - 1\} \\
+  heard' = heard \\
+  hub' = hub \\
+  hold' = hold \\
+  painted' = painted \\
+  answered' = answered \\
+  lost' = lost \\
+  flicker' = flicker
+\end{schema}
+
+\texttt{DeliverLast} sends the last buffered toggle of the branch.  Only now
+can a push carry the Hub's decision on the toggle the hold speaks for.
+
+\begin{schema}{DeliverLast}
+  \Delta Tree \\
+  b? : BR
+\where
+  flight(b?) = 1 \\
+  flight' = flight \oplus \{b? \mapsto 0\} \\
   heard' = heard \cup \{b?\} \\
+  hub' = hub \\
+  hold' = hold \\
+  painted' = painted \\
+  answered' = answered \\
+  lost' = lost \\
+  flicker' = flicker
+\end{schema}
+
+\texttt{EvictOlder} is a superseded toggle leaving the buffer while a newer
+toggle of the same branch stays: it owes no revert, and is counted out.
+
+\begin{schema}{EvictOlder}
+  \Delta Tree \\
+  b? : BR
+\where
+  flight(b?) > 1 \\
+  flight' = flight \oplus \{b? \mapsto flight(b?) - 1\} \\
+  heard' = heard \\
   hub' = hub \\
   hold' = hold \\
   painted' = painted \\
@@ -204,7 +241,7 @@ are answered, and the Display's session slots are reset: every hold ends.
   painted' = painted \\
   flight' = flight \\
   lost' = lost \\
-  flicker' = flicker \cup \{b : flight | hold(b) \neq nopending \land
+  flicker' = flicker \cup \{b : BR | flight(b) > 0 \land hold(b) \neq nopending \land
     hold'(b) = nopending\}
 \end{schema}
 
@@ -217,8 +254,8 @@ toggle's hold must go: eviction is a rejection that never got said.
   l? : \power BR
 \where
   l? \neq \emptyset \\
-  l? \subseteq flight \\
-  flight' = flight \setminus l? \\
+  \forall b : l? @ flight(b) > 0 \\
+  flight' = flight \oplus \{b : BR | b \in l? @ b \mapsto 0\} \\
   lost' = lost \cup l? \\
   \forall b : BR @ (b \in l? \implies hold'(b) = nopending) \\
   \forall b : BR @ (b \notin l? \implies hold'(b) = hold(b)) \\
@@ -345,7 +382,7 @@ flight, which is what the grouping by gesture did.  The goal
 \texttt{\#b.(b:lost \& hold(b)/=nopending)} is found in five steps:
 \texttt{Click(bb)}, \texttt{Click(ba)}, \texttt{Evict(\{ba, bb\})} with
 representative \texttt{bb}.  One branch is released, the other is lost and
-still held.  The goal \texttt{ba:lost \& hold(ba)/=nopending \& bb:flight}
+still held.  The goal \texttt{ba:lost \& hold(ba)/=nopending \& flight(bb)>0}
 reaches the other case: \texttt{Push}, \texttt{Click(ba)}, \texttt{Click(bb)},
 \texttt{Evict(\{ba\})}.  The lost \texttt{ba} keeps its hold because
 \texttt{bb}, still in flight, shares its group.

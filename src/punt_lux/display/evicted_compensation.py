@@ -21,12 +21,18 @@ interactive kind is one more entry rather than one more branch.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, ClassVar, Protocol, Self, final, runtime_checkable
+from typing import (
+    TYPE_CHECKING,
+    ClassVar,
+    Protocol,
+    Self,
+    cast,
+    final,
+    runtime_checkable,
+)
 
 from punt_lux.display.replica.node_open_pending import NodeOpenPending
 from punt_lux.display.replica.widget_state import WidgetState
-from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
-from punt_lux.wire.model.node_toggle_interaction import NodeToggled
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -66,8 +72,8 @@ class Compensation(Protocol):
         """
         ...
 
-    def sent(self, ws: WidgetState, event: RemoteEventHandlerInvocation, /) -> None:
-        """Note that ``event`` left the display for its Hub."""
+    def left(self, ws: WidgetState, event: RemoteEventHandlerInvocation, /) -> None:
+        """Note that ``event`` left the buffer: sent to its Hub, or superseded."""
         ...
 
 
@@ -89,8 +95,8 @@ class NullCompensation:
         return ""
 
     @staticmethod
-    def sent(_ws: WidgetState, _event: RemoteEventHandlerInvocation, /) -> None:
-        """Do nothing — this kind holds nothing against a send."""
+    def left(_ws: WidgetState, _event: RemoteEventHandlerInvocation, /) -> None:
+        """Do nothing — this kind holds nothing against a send or a supersession."""
 
 
 @final
@@ -128,8 +134,8 @@ class SlotCompensation:
         return ""
 
     @staticmethod
-    def sent(_ws: WidgetState, _event: RemoteEventHandlerInvocation, /) -> None:
-        """Do nothing — these slots end on the Hub's answer, not a send."""
+    def left(_ws: WidgetState, _event: RemoteEventHandlerInvocation, /) -> None:
+        """Do nothing — these slots end on the Hub's answer, not on a send."""
 
 
 @final
@@ -143,43 +149,37 @@ class NodeOpenCompensation:
 
     def revert(self, ws: WidgetState, event: RemoteEventHandlerInvocation, /) -> None:
         """Release the toggled branch's pending state; other branches keep theirs."""
-        toggled = self._toggled(event)
-        NodeOpenPending(ws, event.element_id).release(toggled.node_id)
+        node_id = self.subject(event)
+        NodeOpenPending(ws, event.element_id).release(node_id)
         logger.warning(
             "cleared a tree's pending toggle of '%s' in '%s' — never reached the Hub",
-            toggled.node_id,
+            node_id,
             event.element_id,
         )
 
-    @classmethod
-    def subject(cls, event: RemoteEventHandlerInvocation, /) -> str:
-        """Return the id of the branch the toggle addressed."""
-        return cls._toggled(event).node_id
+    @staticmethod
+    def subject(event: RemoteEventHandlerInvocation, /) -> str:
+        """Return the id of the branch the toggle addressed, ``""`` if it names none.
 
-    @classmethod
-    def sent(cls, ws: WidgetState, event: RemoteEventHandlerInvocation, /) -> None:
-        """Start the clock on the branch's hold: a later push answers it."""
-        toggled = cls._toggled(event)
-        NodeOpenPending(ws, event.element_id).mark_sent(
-            toggled.node_id, is_open=toggled.open
-        )
+        It runs inside the eviction split, after the buffer has already given the
+        batch up, so it must never raise: a payload it cannot read addresses no branch.
+        """
+        node_id = NodeOpenCompensation._node_of(event.value)
+        return node_id if isinstance(node_id, str) else ""
 
     @staticmethod
-    def _toggled(event: RemoteEventHandlerInvocation) -> NodeToggled:
-        """Decode the toggle an invocation carries.
-
-        The Display wrote this invocation, so a payload without a scene or with a
-        malformed value is a bug: it raises.
-        """
-        if event.scene_id is None:
-            msg = f"a node_toggled invocation for '{event.element_id}' has no scene_id"
-            raise ValueError(msg)
-        return NodeToggled.from_wire(
-            scene_id=SceneId(event.scene_id),
-            element_id=ElementId(event.element_id),
-            owner_id=ClientId(""),  # not carried by an invocation; unused here
-            value=event.value,
+    def _node_of(value: object) -> object:
+        """Return the ``node_id`` a toggle payload carries, or ``None``."""
+        return (
+            cast("dict[str, object]", value).get("node_id")
+            if isinstance(value, dict)
+            else None
         )
+
+    @classmethod
+    def left(cls, ws: WidgetState, event: RemoteEventHandlerInvocation, /) -> None:
+        """Count one toggle out of the buffer; the last starts the clock."""
+        NodeOpenPending(ws, event.element_id).toggle_left(cls.subject(event))
 
 
 @final

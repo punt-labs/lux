@@ -66,7 +66,7 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
         try:
             if elem.label:
                 imgui.text(elem.label)
-            arbiter.drop_gone(elem.tree_nodes.branch_ids())
+            arbiter.drop_gone(elem.tree_nodes)
             for i, node in enumerate(elem.nodes):
                 self._paint_node(node, self._node_key(node, i), arbiter)
         finally:

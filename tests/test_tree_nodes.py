@@ -71,11 +71,17 @@ class TestToggleableBranch:
         leaf = TreeNode(label="l", id="l")
         inner = TreeNode(label="i", id="i", children=(leaf,))
         outer = TreeNode(label="o", id="o", children=(inner,))
-        assert outer.branch_ids() == frozenset({"o", "i"})
+        assert TreeNodes((outer,)).branch_ids == frozenset({"o", "i"})
+
+    def test_branch_ids_reach_a_branch_under_a_collapsed_parent(self) -> None:
+        leaf = TreeNode(label="l", id="l")
+        inner = TreeNode(label="i", id="i", children=(leaf,))
+        outer = TreeNode(label="o", id="o", open=False, children=(inner,))
+        assert TreeNodes((outer,)).is_branch("i")
 
     def test_branch_ids_and_is_branch_apply_the_same_rule(self) -> None:
         nodes = _nodes()
-        assert nodes.branch_ids() == frozenset({"root"})
+        assert nodes.branch_ids == frozenset({"root"})
         assert nodes.is_branch("root")
         assert not nodes.is_branch("leaf")
 

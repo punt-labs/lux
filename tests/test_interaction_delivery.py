@@ -59,7 +59,7 @@ def _compensator(
     *, widget_state: WidgetState | None = None, popups: PopupLedger | None = None
 ) -> EvictionCompensator:
     return EvictionCompensator(
-        widget_state_for=lambda _scene_id: widget_state,
+        widget_state_for=lambda _scene_id, _token: widget_state,
         popups=popups or PopupLedger(),
     )
 
@@ -739,3 +739,42 @@ class TestBranchHolds:
 
         assert pending.confirm("a", authoritative=False) is False
         assert pending.confirm("b", authoritative=False) is True
+
+    def test_a_superseded_toggle_leaving_the_buffer_does_not_strand_the_hold(
+        self,
+    ) -> None:
+        ws = WidgetState()
+        pending = NodeOpenPending(ws, "tree")
+        pending.hold("a", is_open=False)
+        pending.hold("a", is_open=True)
+        buf = PendingInteractions(max_age=3.0, max_count=128)
+        buf.admit([_node_toggled("a")], now=100.0)
+        buf.admit([_node_toggled("a")], now=103.5)
+        comp = _compensator(widget_state=ws)
+
+        comp.compensate(buf.expire(now=104.0))  # the older one ages out, superseded
+        scenes = MagicMock()
+        scenes.widget_state_for.return_value = ws
+        delivery, _ = _build(
+            fd_to_client={7: object()}, scene_to_owner={"s1": 7}, scenes=scenes
+        )
+        delivery.deliver(buf.pending_events())
+        ws.reset_session_slots()
+
+        assert pending.confirm("a", authoritative=False) is False  # not stranded
+
+
+class TestDeliveryNeverRaisesOnToggles:
+    def test_a_toggle_with_a_malformed_value_is_still_reported_sent(self) -> None:
+        owner_sock = object()
+        scenes = MagicMock()
+        scenes.widget_state_for.return_value = WidgetState()
+        delivery, _ = _build(
+            fd_to_client={7: owner_sock}, scene_to_owner={"s1": 7}, scenes=scenes
+        )
+        event = _evicted("node_toggled", "tree", value={"open": True})
+
+        removed, dropped = delivery.deliver([event])
+
+        assert removed == (event,)
+        assert dropped == ()

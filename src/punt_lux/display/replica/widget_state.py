@@ -59,7 +59,6 @@ class WidgetState:
         PENDING_SUFFIX,
         HEADER_OPEN_PENDING_SUFFIX,
         NODE_OPEN_PENDING_SUFFIX,
-        PUSH_GENERATION_KEY,
         CONTINUOUS_EDIT_BUFFER_SUFFIX,
         CONTINUOUS_EDIT_EDITING_SUFFIX,
         ROW_SELECTION_PENDING_SUFFIX,
@@ -75,6 +74,8 @@ class WidgetState:
         FOCUS_SEEN_SUFFIX,
         SPLIT_RATIO_SUFFIX,
     )
+
+    _RESERVED_IDS: ClassVar[frozenset[str]] = frozenset({"", PUSH_GENERATION_KEY})
 
     _state: dict[str, Any]
 
@@ -121,10 +122,10 @@ class WidgetState:
 
     def discard_for(self, element_id: str) -> None:
         """Discard a removed element's key and every per-element slot beside it."""
-        if not element_id:
-            return
-        for suffix in ("", *self._ALL_SUFFIXES):
-            self._state.pop(f"{element_id}{suffix}", None)
+        # An empty id or the generation key names no element, so it sweeps nothing.
+        for element in {element_id} - self._RESERVED_IDS:
+            for suffix in ("", *self._ALL_SUFFIXES):
+                self._state.pop(f"{element}{suffix}", None)
 
     def reset_session_slots(self) -> None:
         """Discard every per-render-session slot and count the push.
@@ -145,7 +146,9 @@ class WidgetState:
     def observable_snapshot(self) -> dict[str, WireScalar]:
         """Return steady-state values; every gesture-window slot is excluded."""
         observable = filter(lambda kv: self._is_observable(kv[0]), self._state.items())
-        return {key: self._wire_value(value) for key, value in observable}
+        snapshot = {key: self._wire_value(value) for key, value in observable}
+        snapshot.pop(self.PUSH_GENERATION_KEY, None)  # a count, not widget state
+        return snapshot
 
     @classmethod
     def _is_observable(cls, key: str) -> bool:

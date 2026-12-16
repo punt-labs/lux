@@ -3605,7 +3605,7 @@
     "avg_lcom": 0.267
   },
   "src/punt_lux/display/evicted_compensation.py": {
-    "efferent_coupling": 4.0,
+    "efferent_coupling": 2.0,
     "public_names": 5.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -4651,8 +4651,8 @@
     "efferent_coupling": 1.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.667,
-    "avg_lcom": 0.667
+    "max_lcom": 0.6,
+    "avg_lcom": 0.6
   },
   "src/punt_lux/display/replica/focus_request.py": {
     "efferent_coupling": 0.0,
@@ -4774,11 +4774,11 @@
     "avg_lcom": 0.533
   },
   "src/punt_lux/display/replica/node_open_pending.py": {
-    "efferent_coupling": 1.0,
+    "efferent_coupling": 2.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.722,
-    "avg_lcom": 0.722
+    "max_lcom": 0.711,
+    "avg_lcom": 0.711
   },
   "src/punt_lux/display/replica/owner_facts_cache.py": {
     "efferent_coupling": 0.0,

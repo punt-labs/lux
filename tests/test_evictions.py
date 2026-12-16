@@ -139,3 +139,18 @@ class TestBranchToggles:
         evicted = Evictions.of([older], [newer])
 
         assert evicted.compensable == ()
+
+
+class TestSceneLessToggle:
+    def test_a_toggle_with_no_scene_does_not_lose_the_batch(self) -> None:
+        sceneless = RemoteEventHandlerInvocation(
+            element_id="t",
+            action="node_toggled",
+            event_kind="node_toggled",
+            value={"node_id": "a", "open": True},
+        )
+        other = _toggle("b")
+
+        evicted = Evictions.of([sceneless, other], ())
+
+        assert other in evicted.compensable

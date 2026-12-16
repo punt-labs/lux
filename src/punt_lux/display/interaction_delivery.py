@@ -6,6 +6,8 @@ display-side optimism.
 
 from __future__ import annotations
 
+import dataclasses
+import logging
 from typing import TYPE_CHECKING, Literal, Self
 
 from punt_lux.display.evicted_compensation import CompensationTable
@@ -18,6 +20,8 @@ if TYPE_CHECKING:
     from punt_lux.display.replica import SceneReplica
     from punt_lux.display.socket_server import SocketListener
     from punt_lux.wire.model import RemoteEventHandlerInvocation
+
+logger = logging.getLogger(__name__)
 
 __all__ = ["InteractionDelivery"]
 
@@ -54,6 +58,33 @@ class InteractionDelivery:
         self._scenes = scenes
         return self
 
+    @staticmethod
+    def stamped(
+        event: RemoteEventHandlerInvocation, scene_id: str | None
+    ) -> RemoteEventHandlerInvocation | None:
+        """Return ``event`` carrying its scene, or ``None`` when it must not be queued.
+
+        A menu-sourced event carries its own routing hint (``hub_token``) and no
+        scene; stamping one on would make it look scene-owned and defeat that
+        routing, so it is left as it is. A branch toggle names state in one scene's
+        widget state, so one that still has no scene is refused: nothing downstream
+        could hold, send or revert it. ``None`` is the refusal, not an absent value.
+        """
+        if event.scene_id is None and event.hub_token is None:
+            event = dataclasses.replace(event, scene_id=scene_id)
+        if event.event_kind == "node_toggled" and event.scene_id is None:
+            logger.error(
+                "dropped a node_toggled from '%s': it has no scene", event.element_id
+            )
+            return None
+        logger.debug(
+            "stamped element_id=%s action=%s scene_id=%s",
+            event.element_id,
+            event.action,
+            event.scene_id,
+        )
+        return event
+
     @trace
     def deliver(
         self, events: Sequence[RemoteEventHandlerInvocation]
@@ -69,6 +100,7 @@ class InteractionDelivery:
             match self._deliver_one(event):
                 case "sent":
                     removed.append(event)
+                    self._note_sent(event)
                 case "dropped":
                     removed.append(event)
                     dropped.append(event)
@@ -88,14 +120,17 @@ class InteractionDelivery:
             return "blocked"
         if not self._sender.send_to_client(target, event):
             return "blocked"
-        self._note_sent(event)
         return "sent"
 
     def _note_sent(self, event: RemoteEventHandlerInvocation) -> None:
         """Tell the event's kind it has left, so a hold on it can end with a push."""
-        ws = self._scenes.widget_state_for(event.scene_id) if event.scene_id else None
+        ws = (
+            self._scenes.widget_state_for(event.scene_id, hub_token=event.hub_token)
+            if event.scene_id
+            else None
+        )
         if ws is not None:
-            CompensationTable.for_kind(event.event_kind).sent(ws, event)
+            CompensationTable.for_kind(event.event_kind).left(ws, event)
 
     @staticmethod
     def _unresolved(event: RemoteEventHandlerInvocation) -> _SendOutcome:

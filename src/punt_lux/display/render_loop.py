@@ -7,7 +7,6 @@ method bodies, so unit tests can import this without a GPU (``run()`` needs one)
 
 from __future__ import annotations
 
-import dataclasses
 import functools
 import logging
 import socket
@@ -364,15 +363,9 @@ class RenderLoop:
         would make it look scene-owned and defeat that routing (W6), so the
         stamp is skipped whenever ``hub_token`` is set.
         """
-        if event.scene_id is None and event.hub_token is None:
-            event = dataclasses.replace(event, scene_id=self._current_scene_id)
-        logger.debug(
-            "_emit_event queued element_id=%s action=%s scene_id=%s",
-            event.element_id,
-            event.action,
-            event.scene_id,
-        )
-        self._event_queue.append(event)
+        stamped = self._interaction_delivery.stamped(event, self._current_scene_id)
+        if stamped is not None:
+            self._event_queue.append(stamped)
 
     def _handle_scene(self, sock: socket.socket, msg: SceneMessage) -> None:
         """Route a scene into its frame, creating the frame if needed."""

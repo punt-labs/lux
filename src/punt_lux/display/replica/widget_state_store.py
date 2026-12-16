@@ -52,6 +52,18 @@ class WidgetStateStore:
         """Return the state of the scene named ``scene_id`` under any Hub."""
         return self._by_scene.flatten().get(scene_id)
 
+    def in_hub(self, scene_id: str, hub_token: str) -> WidgetState | None:
+        """Return the state of ``scene_id`` in the Hub that declared ``hub_token``.
+
+        A token names one Hub; two Hubs can hold the same scene id, so a scene in
+        the other Hub never answers for it.
+        """
+        by_hub = {
+            (key.local, key.hub.wire_token): state
+            for key, state in self._by_scene.entries()
+        }
+        return by_hub.get((scene_id, hub_token))
+
     def discard(self, key: HubScopedKey) -> None:
         """Forget a scene's widget state and its popups."""
         self._by_scene.remove(key)

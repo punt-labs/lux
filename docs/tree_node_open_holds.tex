@@ -31,6 +31,7 @@
 %   tree_node_open_holds_push_keeps_buggy.tex   -- a push leaves holds standing
 %   tree_node_open_holds_push_clears_all_buggy.tex -- a push ends unsent holds
 %   tree_node_open_holds_one_per_group_buggy.tex -- evictions release one branch
+%   tree_node_open_holds_first_send_buggy.tex   -- the first of several sends marks the hold
 %
 % Formatting follows the fuzz house rules: \quad~ for continuation
 % indent (never \t1..\t9), schema lines under 80 columns.
@@ -119,7 +120,7 @@ value otherwise.
   hub : BR \fun ZBOOL \\
   hold : BR \fun PENDING \\
   painted : \power BR \\
-  flight : \power BR \\
+  flight : BR \fun 0 \upto 2 \\
   heard : \power BR \\
   answered : \power BR \\
   lost : \power BR \\
@@ -129,8 +130,8 @@ value otherwise.
 \texttt{hub} is the Hub's open value per branch and \texttt{hold} the
 Display's optimistic slot.  \texttt{painted} is the set of branches a frame
 draws.  The remaining four sets are bookkeeping for the invariants.
-\texttt{flight} holds the branches whose toggle was fired and has reached
-neither the Hub nor the bin.  \texttt{heard} holds the branches whose toggle
+\texttt{flight} counts, per branch, the toggles fired that have reached neither
+the Hub nor the bin.  \texttt{heard} holds the branches whose toggle
 the Hub has received but has not yet answered with a push.  \texttt{answered}
 holds the branches whose toggle the Hub has answered.  \texttt{lost} holds the
 branches whose toggle was evicted undelivered.  No predicate sits in the
@@ -146,7 +147,7 @@ schema: the invariants are absent so a violating state stays reachable.
   hub' = \{ba \mapsto zfalse, bb \mapsto zfalse\} \\
   hold' = \{ba \mapsto nopending, bb \mapsto nopending\} \\
   painted' = BR \\
-  flight' = \emptyset \\
+  flight' = \{ba \mapsto 0, bb \mapsto 0\} \\
   heard' = \emptyset \\
   answered' = \emptyset \\
   lost' = \emptyset \\
@@ -169,7 +170,8 @@ for the branch no longer speaks for it.
   b? \in painted \\
   hold' = hold \oplus \{b? \mapsto
     held~(flip(effective(hub(b?), hold(b?))))\} \\
-  flight' = flight \cup \{b?\} \\
+  flight(b?) < 2 \\
+  flight' = flight \oplus \{b? \mapsto flight(b?) + 1\} \\
   heard' = heard \setminus \{b?\} \\
   answered' = answered \setminus \{b?\} \\
   lost' = lost \setminus \{b?\} \\
@@ -178,16 +180,56 @@ for the branch no longer speaks for it.
   painted' = painted
 \end{schema}
 
-\texttt{Deliver} is the Display sending a toggle to the Hub: the pending buffer
-drains it.  The model does not separate the send from the Hub's handling.
+\texttt{DeliverMore} and \texttt{DeliverLast} are the Display sending a toggle to
+the Hub: the pending buffer drains it, oldest first.  \texttt{flight(b)} counts
+the branch's toggles still buffered (at most two here).  A send that leaves more
+toggles buffered does not mark the branch heard: the hold speaks for the latest
+toggle, and only its send makes a push the Hub's answer.  The model does not
+separate the send from the Hub's handling.
 
-\begin{schema}{Deliver}
+\begin{schema}{DeliverMore}
   \Delta Tree \\
   b? : BR
 \where
-  b? \in flight \\
-  flight' = flight \setminus \{b?\} \\
+  flight(b?) > 1 \\
+  flight' = flight \oplus \{b? \mapsto flight(b?) - 1\} \\
+  heard' = heard \\
+  hub' = hub \\
+  hold' = hold \\
+  painted' = painted \\
+  answered' = answered \\
+  lost' = lost \\
+  flicker' = flicker
+\end{schema}
+
+\texttt{DeliverLast} sends the last buffered toggle of the branch.  Only now
+can a push carry the Hub's decision on the toggle the hold speaks for.
+
+\begin{schema}{DeliverLast}
+  \Delta Tree \\
+  b? : BR
+\where
+  flight(b?) = 1 \\
+  flight' = flight \oplus \{b? \mapsto 0\} \\
   heard' = heard \cup \{b?\} \\
+  hub' = hub \\
+  hold' = hold \\
+  painted' = painted \\
+  answered' = answered \\
+  lost' = lost \\
+  flicker' = flicker
+\end{schema}
+
+\texttt{EvictOlder} is a superseded toggle leaving the buffer while a newer
+toggle of the same branch stays: it owes no revert, and is counted out.
+
+\begin{schema}{EvictOlder}
+  \Delta Tree \\
+  b? : BR
+\where
+  flight(b?) > 1 \\
+  flight' = flight \oplus \{b? \mapsto flight(b?) - 1\} \\
+  heard' = heard \\
   hub' = hub \\
   hold' = hold \\
   painted' = painted \\
@@ -235,7 +277,7 @@ and \texttt{flicker} records any branch whose hold a push ended too early.
   painted' = painted \\
   flight' = flight \\
   lost' = lost \\
-  flicker' = flicker \cup \{b : flight | hold(b) \neq nopending \land
+  flicker' = flicker \cup \{b : BR | flight(b) > 0 \land hold(b) \neq nopending \land
     hold'(b) = nopending\}
 \end{schema}
 
@@ -248,8 +290,8 @@ toggle's hold must go: eviction is a rejection that never got said.
   l? : \power BR
 \where
   l? \neq \emptyset \\
-  l? \subseteq flight \\
-  flight' = flight \setminus l? \\
+  \forall b : l? @ flight(b) > 0 \\
+  flight' = flight \oplus \{b : BR | b \in l? @ b \mapsto 0\} \\
   lost' = lost \cup l? \\
   \forall b : BR @ (b \in l? \implies hold'(b) = nopending) \\
   \forall b : BR @ (b \notin l? \implies hold'(b) = hold(b)) \\
@@ -357,7 +399,15 @@ Each defect is this specification with one rule changed; the invariant's
 negation then becomes reachable.  The companion files are
 \texttt{tree\_node\_open\_holds\_push\_keeps\_buggy.tex},
 \texttt{tree\_node\_open\_holds\_push\_clears\_all\_buggy.tex} and
-\texttt{tree\_node\_open\_holds\_one\_per\_group\_buggy.tex}.
+\texttt{tree\_node\_open\_holds\_one\_per\_group\_buggy.tex} and
+\texttt{tree\_node\_open\_holds\_first\_send\_buggy.tex}.
+
+\paragraph{Defect (e) --- the first send of several marks the hold sent.}
+In the last companion \texttt{DeliverMore} adds the branch to \texttt{heard}.
+Three quick toggles, the first sent and two still buffered, then a push: the
+hold ends while the latest toggle is buffered.  The goal
+\texttt{flicker/=\{\}} is reached; the fixed model reaches no such state over
+1153 states.
 
 \paragraph{Defect (a) --- a hidden branch's hold survives the answer.}
 In the first companion \texttt{Push} keeps every hold
@@ -396,7 +446,7 @@ flight, which is what the grouping by gesture did.  The goal
 \texttt{\#b.(b:lost \& hold(b)/=nopending)} is found in five steps:
 \texttt{Click(bb)}, \texttt{Click(ba)}, \texttt{Evict(\{ba, bb\})} with
 representative \texttt{bb}.  One branch is released, the other is lost and
-still held.  The goal \texttt{ba:lost \& hold(ba)/=nopending \& bb:flight}
+still held.  The goal \texttt{ba:lost \& hold(ba)/=nopending \& flight(bb)>0}
 reaches the other case: \texttt{Push}, \texttt{Click(ba)}, \texttt{Click(bb)},
 \texttt{Evict(\{ba\})}.  The lost \texttt{ba} keeps its hold because
 \texttt{bb}, still in flight, shares its group.

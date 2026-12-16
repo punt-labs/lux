@@ -139,3 +139,16 @@ class TestObservableSnapshot:
 
     def test_an_empty_store_yields_an_empty_snapshot(self) -> None:
         assert WidgetState().observable_snapshot() == {}
+
+
+class TestPushGeneration:
+    def test_discarding_an_element_whose_id_is_the_key_does_not_reset_it(self) -> None:
+        ws = WidgetState()
+        ws.reset_session_slots()
+        ws.discard_for(WidgetState.PUSH_GENERATION_KEY)
+        assert ws.generation == 1
+
+    def test_the_count_is_not_observable(self) -> None:
+        ws = WidgetState()
+        ws.reset_session_slots()
+        assert WidgetState.PUSH_GENERATION_KEY not in ws.observable_snapshot()

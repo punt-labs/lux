@@ -65,7 +65,10 @@ class SceneReplica:
         self._popups = popups
         self._widget_state = WidgetStateStore(popups)
         self._compensator = EvictionCompensator(
-            widget_state_for=self.widget_state_for, popups=popups
+            widget_state_for=lambda scene_id, token: self.widget_state_for(
+                scene_id, hub_token=token
+            ),
+            popups=popups,
         )
         self._stale = StaleIds(self._book, on_scene_replaced)
         self._owner_facts = OwnerFactsStore()
@@ -278,14 +281,21 @@ class SceneReplica:
         self,
         scene_id: str,
         hub: HubId | None = None,  # PY-TS-14: None = a queued interaction names no Hub
+        *,
+        hub_token: str | None = None,  # PY-TS-14: a queued interaction's Hub, if any
     ) -> WidgetState | None:
         """Return a scene's widget state in ``hub``, or in any Hub when none is named.
+
+        ``hub_token`` names the Hub by the token an interaction carries; it wins over
+        a guess, since two Hubs can hold the same scene id.
 
         A caller holding only a scene id (a queued interaction the user made at
         the Display) cannot name the Hub, and guessing the stub Hub misses every
         scene a real Hub owns. Two Hubs sharing a scene id resolve to one of them,
         as :meth:`resolve_scene` does.
         """
+        if hub_token is not None:
+            return self._widget_state.in_hub(scene_id, hub_token)
         if hub is None:
             return self._widget_state.of_scene(scene_id)
         return self._widget_state.get(HubScopedKey(hub, scene_id))
