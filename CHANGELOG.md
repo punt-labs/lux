@@ -7,6 +7,15 @@
 - `make demo-stack` runs an isolated Hub and Display on a virtual X screen so
   an agent can show scenes, click, press keys and take screenshots without
   touching the operator's Lux. See `docs/demo-stack.md`.
+- The `lux:form` skill asks the user for several answers at once: show a form
+  whose Submit button publishes a topic, wait for the click with `topic_recv`,
+  then read the answers with `scene_inspect`.
+- `topic_recv` takes `timeout_seconds` (0 to 60; 0, the default, polls) and
+  waits up to that long for the next event. A wait never takes an event it cannot return,
+  ends when the session ends, and says when the session has lapsed. Events a
+  cancelled wait hands back return to the inbox in publication order. When one
+  returns to a full inbox, the newest queued event is dropped, even one an
+  earlier cancelled wait handed back; the returned event is never the one dropped.
 - The `lux:dashboard` skill builds a dashboard with `scene_show`: two to four
   metric cards side by side, with a chart and a table when asked for, in a frame
   sized for them.

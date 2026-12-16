@@ -79,6 +79,7 @@ _LIFECYCLE = "src/punt_lux/hub/client_lifecycle.py"
 _WRITE_UNIT_TESTS = {
     "tests/wire/model/test_hub_clients.py",
     "tests/wire/model/test_client_lifecycle_lock_order.py",
+    "tests/hub/test_client_lifecycle_contact.py",
 }
 _THIS_FILE = "tests/wire/model/test_presence_writes_only_through_lifecycle.py"
 # The registry builds its own empty session map; nothing else outside the writes

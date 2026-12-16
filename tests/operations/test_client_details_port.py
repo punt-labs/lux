@@ -30,6 +30,7 @@ from punt_lux.operations.ports import HubPorts
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.ids import SceneId
+from tests.stub_session_inbox import StubSessionInbox
 
 if TYPE_CHECKING:
     from punt_lux.operations.display_port import DisplayPort
@@ -73,7 +74,7 @@ def _ports() -> HubPorts:
     return HubPorts(
         element_factory=hub_element_factory,
         ensure_writer=lambda _connection, _host: None,
-        next_event=lambda _connection, _timeout: None,
+        bind_inbox=StubSessionInbox().bind,
         inbox_depth=inbox_depth_for,
         display_port=cast("DisplayPort", _ForbiddenPort()),
     )
