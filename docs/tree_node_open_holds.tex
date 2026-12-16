@@ -112,6 +112,24 @@ parent hides; \texttt{ba} is always painted.
 What a branch renders: the held value while one is outstanding, the Hub's
 value otherwise.
 
+\begin{axdef}
+  bump : PENDING \cross (0 \upto 2) \fun (0 \upto 2) \\
+  dec : (0 \upto 2) \fun (0 \upto 2) \\
+  tick : (0 \upto 3) \fun (0 \upto 3)
+\where
+  \forall n : 0 \upto 2 @ bump(nopending, n) = 1 \\
+  \forall v : ZBOOL; n : 0 \upto 1 @ bump(held~v, n) = n + 1 \\
+  \forall v : ZBOOL @ bump(held~v, 2) = 2 \\
+  dec(0) = 0 \\
+  \forall n : 1 \upto 2 @ dec(n) = n - 1 \\
+  \forall n : 0 \upto 2 @ tick(n) = n + 1 \\
+  tick(3) = 3
+\end{axdef}
+
+\texttt{bump} is the count after one more toggle (a fresh hold counts one),
+\texttt{dec} the count after one toggle leaves the buffer, \texttt{tick}
+the age after one tick, held at its cap.
+
 % ============================================================
 \section{State}
 % ============================================================
@@ -121,21 +139,28 @@ value otherwise.
   hold : BR \fun PENDING \\
   painted : \power BR \\
   flight : BR \fun 0 \upto 2 \\
+  unsent : BR \fun 0 \upto 2 \\
+  age : BR \fun 0 \upto 3 \\
   heard : \power BR \\
   answered : \power BR \\
   lost : \power BR \\
+  expired : \power BR \\
   flicker : \power BR
 \end{schema}
 
-\texttt{hub} is the Hub's open value per branch and \texttt{hold} the
-Display's optimistic slot.  \texttt{painted} is the set of branches a frame
-draws.  The remaining four sets are bookkeeping for the invariants.
-\texttt{flight} counts, per branch, the toggles fired that have reached neither
-the Hub nor the bin.  \texttt{heard} holds the branches whose toggle
-the Hub has received but has not yet answered with a push.  \texttt{answered}
-holds the branches whose toggle the Hub has answered.  \texttt{lost} holds the
-branches whose toggle was evicted undelivered.  No predicate sits in the
-schema: the invariants are absent so a violating state stays reachable.
+A key of \texttt{BR} stands for one branch \emph{in one Hub's frame}: two Hubs
+that show the same scene id each paint their own tree, so one node is two keys
+and a toggle belongs to exactly one of them.  \texttt{hub} is the Hub's open
+value per key and \texttt{hold} the Display's optimistic slot.
+\texttt{painted} is the set of keys a frame draws.  \texttt{flight(b)} counts
+the toggles of \texttt{b} still in the Display's buffer, and \texttt{unsent(b)}
+is the count the hold keeps of the same toggles; the two must stay equal while
+a hold exists.  \texttt{age(b)} counts ticks since \texttt{b}'s toggle was
+fired.  \texttt{heard} holds the keys whose last toggle the Display has sent
+but the Hub has not answered with a push, \texttt{answered} those it has
+answered, \texttt{lost} those whose toggle was evicted, \texttt{expired} those
+whose hold the time backstop ended.  No predicate sits in the schema: the
+invariants are absent so a violating state stays reachable.
 
 % ============================================================
 \section{Initialization}
@@ -148,9 +173,12 @@ schema: the invariants are absent so a violating state stays reachable.
   hold' = \{ba \mapsto nopending, bb \mapsto nopending\} \\
   painted' = BR \\
   flight' = \{ba \mapsto 0, bb \mapsto 0\} \\
+  unsent' = \{ba \mapsto 0, bb \mapsto 0\} \\
+  age' = \{ba \mapsto 0, bb \mapsto 0\} \\
   heard' = \emptyset \\
   answered' = \emptyset \\
   lost' = \emptyset \\
+  expired' = \emptyset \\
   flicker' = \emptyset
 \end{schema}
 
@@ -159,65 +187,128 @@ schema: the invariants are absent so a violating state stays reachable.
 % ============================================================
 
 \texttt{Click} is the user toggling a painted branch.  The branch asks for the
-opposite of what it renders, the hold records that value, and the toggle is in
-flight.  A click starts a fresh toggle, so any earlier answer or loss recorded
-for the branch no longer speaks for it.
+opposite of what it renders, the hold records that value and counts the toggle,
+and the toggle is in flight.  A click starts a fresh toggle, so any earlier
+answer, loss or expiry recorded for the branch no longer speaks for it.
 
 \begin{schema}{Click}
   \Delta Tree \\
   b? : BR
 \where
   b? \in painted \\
-  hold' = hold \oplus \{b? \mapsto
-    held~(flip(effective(hub(b?), hold(b?))))\} \\
   flight(b?) < 2 \\
+  hold' = hold \oplus \{b? \mapsto held~(flip(effective(hub(b?), hold(b?))))\} \\
   flight' = flight \oplus \{b? \mapsto flight(b?) + 1\} \\
+  unsent' = unsent \oplus \{b? \mapsto bump(hold(b?), unsent(b?))\} \\
+  age' = age \oplus \{b? \mapsto 0\} \\
   heard' = heard \setminus \{b?\} \\
   answered' = answered \setminus \{b?\} \\
   lost' = lost \setminus \{b?\} \\
+  expired' = expired \setminus \{b?\} \\
   flicker' = flicker \setminus \{b?\} \\
   hub' = hub \\
   painted' = painted
 \end{schema}
 
-\texttt{DeliverMore} and \texttt{DeliverLast} are the Display sending a toggle to
-the Hub: the pending buffer drains it, oldest first.  \texttt{flight(b)} counts
-the branch's toggles still buffered (at most two here).  A send that leaves more
-toggles buffered does not mark the branch heard: the hold speaks for the latest
-toggle, and only its send makes a push the Hub's answer.  The model does not
-separate the send from the Hub's handling.
+\texttt{Deliver} is the Display sending the oldest buffered toggle of \texttt{b?}
+to its Hub.  The send is noted against the key \texttt{m?}: the widget state
+the Display looks up for it.  A send that leaves more toggles buffered does not
+mark the branch heard; only the last one does.
 
-\begin{schema}{DeliverMore}
+\begin{schema}{Deliver}
   \Delta Tree \\
-  b? : BR
+  b? : BR \\
+  m? : BR
 \where
-  flight(b?) > 1 \\
+  flight(b?) > 0 \\
+  m? = b? \\
   flight' = flight \oplus \{b? \mapsto flight(b?) - 1\} \\
-  heard' = heard \\
+  unsent' = unsent \oplus \{m? \mapsto dec(unsent(m?))\} \\
+  heard' = heard \cup \{x : \{m?\} | hold(x) \neq nopending \land unsent(x) > 0 \land dec(unsent(x)) = 0\} \\
   hub' = hub \\
   hold' = hold \\
   painted' = painted \\
   answered' = answered \\
   lost' = lost \\
-  flicker' = flicker
+  flicker' = flicker \\
+  age' = age \\
+  expired' = expired
 \end{schema}
 
-\texttt{DeliverLast} sends the last buffered toggle of the branch.  Only now
-can a push carry the Hub's decision on the toggle the hold speaks for.
+\texttt{Confirm} is a frame that paints a branch whose Hub value now equals
+its hold; the hold has done its work and is released, provided every toggle it
+counts has been sent.
 
-\begin{schema}{DeliverLast}
+\begin{schema}{Confirm}
   \Delta Tree \\
   b? : BR
 \where
-  flight(b?) = 1 \\
-  flight' = flight \oplus \{b? \mapsto 0\} \\
-  heard' = heard \cup \{b?\} \\
+  b? \in painted \\
+  hold(b?) = held~(hub(b?)) \\
+  hold' = hold \oplus \{b? \mapsto nopending\} \\
+  unsent(b?) = 0 \\
   hub' = hub \\
-  hold' = hold \\
   painted' = painted \\
+  flight' = flight \\
+  heard' = heard \\
   answered' = answered \\
   lost' = lost \\
-  flicker' = flicker
+  flicker' = flicker \\
+  unsent' = unsent \\
+  age' = age \\
+  expired' = expired
+\end{schema}
+
+\texttt{Push} is the Hub re-pushing the scene.  It carries the Hub's value
+for every branch, chosen freely: the Hub may agree with a toggle, disagree, or
+coalesce two changes so the Display never sees the intermediate value.  A push
+that follows the Display sending a branch's last toggle carries the Hub's
+decision on it, so that toggle is answered and its hold ends.  A push that
+arrives while a toggle is still in the Display's buffer cannot carry any
+decision on it: the hold stays, and \texttt{flicker} records any branch whose
+hold a push ended too early.
+
+\begin{schema}{Push}
+  \Delta Tree \\
+  h? : BR \fun ZBOOL
+\where
+  hub' = h? \\
+  \forall b : BR @ (b \in heard \implies hold'(b) = nopending) \\
+  \forall b : BR @ (b \notin heard \implies hold'(b) = hold(b)) \\
+  answered' = answered \cup heard \\
+  heard' = \emptyset \\
+  flicker' = flicker \cup \{b : BR | flight(b) > 0 \land hold(b) \neq nopending \land hold'(b) = nopending\} \\
+  painted' = painted \\
+  flight' = flight \\
+  lost' = lost \\
+  unsent' = unsent \\
+  age' = age \\
+  expired' = expired
+\end{schema}
+
+\texttt{Evict} is the Display's pending buffer giving up on a set of toggles
+that never reached the Hub, whether by age, overflow or the stale-event drain.
+No answer will come for them, so every lost toggle's hold must go: eviction is
+a rejection that never got said.
+
+\begin{schema}{Evict}
+  \Delta Tree \\
+  l? : \power BR
+\where
+  l? \neq \emptyset \\
+  \forall b : l? @ flight(b) > 0 \\
+  flight' = flight \oplus \{b : BR | b \in l? @ b \mapsto 0\} \\
+  unsent' = unsent \oplus \{b : BR | b \in l? @ b \mapsto 0\} \\
+  age' = age \oplus \{b : BR | b \in l? @ b \mapsto 0\} \\
+  lost' = lost \cup l? \\
+  \forall b : BR @ (b \in l? \implies hold'(b) = nopending) \\
+  \forall b : BR @ (b \notin l? \implies hold'(b) = hold(b)) \\
+  hub' = hub \\
+  painted' = painted \\
+  heard' = heard \\
+  answered' = answered \\
+  flicker' = flicker \\
+  expired' = expired
 \end{schema}
 
 \texttt{EvictOlder} is a superseded toggle leaving the buffer while a newer
@@ -229,77 +320,60 @@ toggle of the same branch stays: it owes no revert, and is counted out.
 \where
   flight(b?) > 1 \\
   flight' = flight \oplus \{b? \mapsto flight(b?) - 1\} \\
-  heard' = heard \\
+  unsent' = unsent \oplus \{b? \mapsto dec(unsent(b?))\} \\
   hub' = hub \\
   hold' = hold \\
   painted' = painted \\
+  heard' = heard \\
   answered' = answered \\
   lost' = lost \\
-  flicker' = flicker
+  flicker' = flicker \\
+  age' = age \\
+  expired' = expired
 \end{schema}
 
-\texttt{Confirm} is a frame that paints a branch whose Hub value now equals
-its hold; the hold has done its work and is released.
+\texttt{Tick} is time passing.  The buffer evicts a toggle at the age 2 at the
+latest, so time cannot pass while a toggle is buffered at that age.
 
-\begin{schema}{Confirm}
+\begin{schema}{Tick}
+  \Delta Tree
+\where
+  \forall b : BR @ flight(b) > 0 \implies age(b) < 2 \\
+  age' = \{b : BR @ b \mapsto tick(age(b))\} \\
+  hub' = hub \\
+  hold' = hold \\
+  painted' = painted \\
+  flight' = flight \\
+  heard' = heard \\
+  answered' = answered \\
+  lost' = lost \\
+  flicker' = flicker \\
+  unsent' = unsent \\
+  expired' = expired
+\end{schema}
+
+\texttt{Expire} is the backstop: a hold whose toggle still counts as buffered
+after the backstop bound is ended, on the premise that the buffer has by then
+sent or evicted the toggle.  The bound must exceed the buffer's, 2.
+
+\begin{schema}{Expire}
   \Delta Tree \\
   b? : BR
 \where
-  b? \in painted \\
-  hold(b?) = held~(hub(b?)) \\
+  hold(b?) \neq nopending \\
+  unsent(b?) > 0 \\
+  age(b?) \geq 3 \\
   hold' = hold \oplus \{b? \mapsto nopending\} \\
+  unsent' = unsent \oplus \{b? \mapsto 0\} \\
+  expired' = expired \cup \{b?\} \\
   hub' = hub \\
   painted' = painted \\
   flight' = flight \\
   heard' = heard \\
   answered' = answered \\
   lost' = lost \\
-  flicker' = flicker
-\end{schema}
-
-\texttt{Push} is the Hub re-pushing the scene.  It carries the Hub's value
-for every branch, chosen freely: the Hub may agree with a toggle, disagree, or
-coalesce two changes so the Display never sees the intermediate value.  A push
-that follows the Display sending a toggle carries the Hub's decision on it, so
-that toggle is answered and its hold ends.  A push that arrives while a toggle
-is still in the Display's buffer cannot carry any decision on it: the hold stays,
-and \texttt{flicker} records any branch whose hold a push ended too early.
-
-\begin{schema}{Push}
-  \Delta Tree \\
-  h? : BR \fun ZBOOL
-\where
-  hub' = h? \\
-  \forall b : BR @ (b \in heard \implies hold'(b) = nopending) \\
-  \forall b : BR @ (b \notin heard \implies hold'(b) = hold(b)) \\
-  answered' = answered \cup heard \\
-  heard' = \emptyset \\
-  painted' = painted \\
-  flight' = flight \\
-  lost' = lost \\
-  flicker' = flicker \cup \{b : BR | flight(b) > 0 \land hold(b) \neq nopending \land
-    hold'(b) = nopending\}
-\end{schema}
-
-\texttt{Evict} is the Display's pending buffer giving up on a set of toggles
-that never reached the Hub.  No answer will come for them, so every lost
-toggle's hold must go: eviction is a rejection that never got said.
-
-\begin{schema}{Evict}
-  \Delta Tree \\
-  l? : \power BR
-\where
-  l? \neq \emptyset \\
-  \forall b : l? @ flight(b) > 0 \\
-  flight' = flight \oplus \{b : BR | b \in l? @ b \mapsto 0\} \\
-  lost' = lost \cup l? \\
-  \forall b : BR @ (b \in l? \implies hold'(b) = nopending) \\
-  \forall b : BR @ (b \notin l? \implies hold'(b) = hold(b)) \\
-  hub' = hub \\
-  painted' = painted \\
-  heard' = heard \\
-  answered' = answered \\
-  flicker' = flicker
+  flicker' = flicker \\
+  age' = age
 \end{schema}
 
 \texttt{CollapseParent} hides \texttt{bb}; \texttt{ExpandParent} paints it
@@ -315,7 +389,10 @@ again.  A hidden branch runs no renderer, so nothing confirms its hold.
   heard' = heard \\
   answered' = answered \\
   lost' = lost \\
-  flicker' = flicker
+  flicker' = flicker \\
+  unsent' = unsent \\
+  age' = age \\
+  expired' = expired
 \end{schema}
 
 \begin{schema}{ExpandParent}
@@ -328,7 +405,10 @@ again.  A hidden branch runs no renderer, so nothing confirms its hold.
   heard' = heard \\
   answered' = answered \\
   lost' = lost \\
-  flicker' = flicker
+  flicker' = flicker \\
+  unsent' = unsent \\
+  age' = age \\
+  expired' = expired
 \end{schema}
 
 \texttt{Frame} is a frame that changes nothing; it is enabled in every state,
@@ -366,6 +446,24 @@ the send) says nothing about it.  Ending the hold there flips the branch back to
 the Hub's old value, and the toggle's own push flips it again: the flicker the
 hold exists to stop.
 
+\paragraph{Invariant 5 --- the hold's count stays in step with the buffer.}
+\[
+  \forall b : BR @ (hold(b) \neq nopending \implies unsent(b) = flight(b))
+    \land (hold(b) = nopending \implies unsent(b) = 0).
+\]
+A count too high keeps a hold that no send can end; one too low ends it early
+and lets a later toggle start a hold that older toggles leaving then corrupt.
+The count must follow every way a toggle can enter or leave the buffer: a
+click, a send noted in the right Hub's state, an eviction, the stale-event
+drain, and a confirmation that waits for the sends.
+
+\paragraph{Invariant 6 --- the backstop never races the buffer.}
+\[
+  \forall b : BR @ b \in expired \implies flight(b) = 0.
+\]
+The backstop ends a hold only when its toggle has left the buffer; its bound
+is strictly greater than the buffer's.
+
 \paragraph{Invariant 4 --- deadlock freedom.}
 \texttt{Frame} is enabled in every state.
 
@@ -386,6 +484,14 @@ hold exists to stop.
   probcli docs/tree_node_open_holds.tex -model_check -nodead \
     -goal "flicker/={}" -p DEFAULT_SETSIZE 2
 
+  # Invariants 5 and 6 (each must report: goal NOT found)
+  probcli docs/tree_node_open_holds.tex -model_check -nodead \\
+    -goal "#b.(hold(b)/=nopending & unsent(b)/=flight(b))" -p DEFAULT_SETSIZE 2
+  probcli docs/tree_node_open_holds.tex -model_check -nodead \\
+    -goal "#b.(hold(b)=nopending & unsent(b)/=0)" -p DEFAULT_SETSIZE 2
+  probcli docs/tree_node_open_holds.tex -model_check -nodead \\
+    -goal "#b.(b:expired & flight(b)>0)" -p DEFAULT_SETSIZE 2
+
   # Invariant 4 (must report: no deadlock)
   probcli docs/tree_node_open_holds.tex -model_check -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -399,15 +505,20 @@ Each defect is this specification with one rule changed; the invariant's
 negation then becomes reachable.  The companion files are
 \texttt{tree\_node\_open\_holds\_push\_keeps\_buggy.tex},
 \texttt{tree\_node\_open\_holds\_push\_clears\_all\_buggy.tex} and
-\texttt{tree\_node\_open\_holds\_one\_per\_group\_buggy.tex} and
-\texttt{tree\_node\_open\_holds\_first\_send\_buggy.tex}.
+\texttt{tree\_node\_open\_holds\_one\_per\_group\_buggy.tex},
+\texttt{tree\_node\_open\_holds\_first\_send\_buggy.tex},
+\texttt{tree\_node\_open\_holds\_wrong\_hub\_buggy.tex},
+\texttt{tree\_node\_open\_holds\_refused\_click\_buggy.tex},
+\texttt{tree\_node\_open\_holds\_drain\_raw\_buggy.tex},
+\texttt{tree\_node\_open\_holds\_confirm\_early\_buggy.tex} and
+\texttt{tree\_node\_open\_holds\_backstop\_eq\_buggy.tex}.
 
 \paragraph{Defect (e) --- the first send of several marks the hold sent.}
 In the last companion \texttt{DeliverMore} adds the branch to \texttt{heard}.
 Three quick toggles, the first sent and two still buffered, then a push: the
 hold ends while the latest toggle is buffered.  The goal
 \texttt{flicker/=\{\}} is reached; the fixed model reaches no such state over
-1153 states.
+9553 states.
 
 \paragraph{Defect (a) --- a hidden branch's hold survives the answer.}
 In the first companion \texttt{Push} keeps every hold
@@ -450,6 +561,37 @@ still held.  The goal \texttt{ba:lost \& hold(ba)/=nopending \& flight(bb)>0}
 reaches the other case: \texttt{Push}, \texttt{Click(ba)}, \texttt{Click(bb)},
 \texttt{Evict(\{ba\})}.  The lost \texttt{ba} keeps its hold because
 \texttt{bb}, still in flight, shares its group.
+
+\paragraph{Defect (f) --- a send is noted against another Hub's hold.}
+Two Hubs that show the same scene id are two keys, one per frame.  In
+\texttt{wrong\_hub} the send is noted against \texttt{ba} whatever branch the
+toggle belongs to.  \texttt{Click(bb)}, \texttt{Deliver(bb,ba)} reaches a state
+where \texttt{bb} holds a toggle that was sent and never counted as sent: the
+hold waits for a send that already happened and ends only by the backstop.
+
+\paragraph{Defect (g) --- a toggle refused after its hold was written.}
+In \texttt{refused\_click} \texttt{ClickRefused} writes the hold and counts a
+toggle that is never queued.  One step reaches \texttt{unsent(b) /= flight(b)}.
+
+\paragraph{Defect (h) --- the stale-event drain forgets the hold.}
+In \texttt{drain\_raw} \texttt{DrainRaw} removes queued toggles from the buffer
+without telling the hold.  The count stays above the buffer for good: ProB's
+trace ends \texttt{DrainRaw(\{bb\})} with \texttt{bb} still counting a toggle
+that no longer exists.
+
+\paragraph{Defect (i) --- a confirmation releases a hold whose toggles are
+still buffered.}
+In \texttt{confirm\_early} \texttt{Confirm} zeroes the count while toggles are
+still buffered.  The next click starts a fresh hold counting one toggle against
+a buffer that holds two; the older toggles leaving then end it early.  The trace
+is eleven steps ending in \texttt{Confirm(ba)}, \texttt{Click(ba)}.
+
+\paragraph{Defect (j) --- the backstop races the buffer.}
+In \texttt{backstop\_eq} \texttt{Expire} fires at the age the buffer evicts
+(2).  \texttt{Click(ba)}, two ticks and \texttt{Expire(ba)} end the hold of a
+toggle that is still buffered; if the toggle is then sent, the branch snaps shut
+and reopens.  With the bound at 3, strictly greater than the buffer's, no
+expired key has a buffered toggle in any of the 9553 states.
 
 With every rule intact, all checks pass: the three goals return \emph{not
 found} and the deadlock check reports none.
