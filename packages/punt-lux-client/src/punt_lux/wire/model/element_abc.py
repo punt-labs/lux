@@ -22,6 +22,7 @@ dataclasses; this ABC is the behavioral contract for the ABC kinds.
 
 from __future__ import annotations
 
+import inspect
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, ClassVar, Self
 
@@ -257,11 +258,12 @@ class Element(EventHandlerHost, ABC):
         it by raising: nothing has been touched when it does.
         """
         HandlerWrites.admit(self, patch)
+        self._require_patchable(patch)
         before = ElementCheckpoint(self)
         self._notifications.begin()
         try:
-            for setter, value in self._SETTER_PRIORITY.bind(self, patch):
-                setter(value)
+            for key, value in self._SETTER_PRIORITY.arrange(patch).items():
+                getattr(self, f"_set_{key}")(value)
             errors = self._final_state_errors()
             if errors:
                 raise ValueError(errors[0])
@@ -272,6 +274,25 @@ class Element(EventHandlerHost, ABC):
         # each property once, in first-seen order
         self._observers.announce(self._notifications.take(), self.id)
         return self
+
+    @classmethod
+    def is_patchable(cls, key: str) -> bool:
+        """Return whether a patch may change field ``key`` of this kind.
+
+        True only for a field the kind gives a plain ``_set_<key>`` method: not an
+        unknown field, not ``id``, and not a property, slot or class stored under
+        that name. ``apply_patch``, the Hub's write check and ``_SETTER_PRIORITY``
+        validation all ask this one question.
+        """
+        return inspect.isroutine(getattr(cls, f"_set_{key}", None))
+
+    @classmethod
+    def _require_patchable(cls, patch: Mapping[str, object]) -> None:
+        """Raise ``ValueError`` naming the first key of ``patch`` no setter handles."""
+        for key in patch:
+            if not cls.is_patchable(key):
+                msg = f"{cls.__name__} has no patchable field {key!r}"
+                raise ValueError(msg)
 
     def _final_state_errors(self) -> tuple[str, ...]:
         """Return why the element is invalid now, after every setter ran; else ``()``.

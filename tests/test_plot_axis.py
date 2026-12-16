@@ -229,6 +229,11 @@ class TestStrictWire:
         with pytest.raises(ValueError, match=r"x_axis\.padding must be"):
             PlotAxis.from_wire({"padding": 10**400}, "x_axis")
 
+    def test_an_oversized_integer_padding_error_does_not_echo_every_digit(self) -> None:
+        with pytest.raises(ValueError, match=r"x_axis\.padding must be") as caught:
+            PlotAxis.from_wire({"padding": 10**400}, "x_axis")
+        assert len(str(caught.value)) < 200
+
     def test_oversized_integer_padding_is_a_padding_error_on_patch(self) -> None:
         plot = PlotElement(id="p")
         with pytest.raises(ValueError, match=r"x_axis\.padding must be"):
@@ -354,6 +359,13 @@ class TestPaddingIsValidatedAtConstruction:
     def test_a_negative_zero_padding_reads_back_as_zero(self) -> None:
         axis = PlotAxis.from_wire({"padding": -0.0}, "x_axis")
         assert math.copysign(1.0, axis.padding) == 1.0
+
+    def test_a_negative_zero_padding_is_held_and_sent_as_zero(self) -> None:
+        axis = PlotAxis(padding=-0.0)
+        assert (math.copysign(1.0, axis.padding), axis.to_dict()["padding"]) == (
+            1.0,
+            0.0,
+        )
 
     def test_zero_and_a_whole_number_padding_are_accepted(self) -> None:
         assert (PlotAxis(padding=0.0).padding, PlotAxis(padding=2).padding) == (0, 2)

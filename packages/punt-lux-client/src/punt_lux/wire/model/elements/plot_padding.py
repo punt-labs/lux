@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import reprlib
 from dataclasses import dataclass
 from typing import Self, final
 
@@ -19,7 +20,7 @@ class Padding:
     @classmethod
     def from_wire(cls, raw: object, where: str) -> Self:
         """Decode ``raw`` (named ``where`` in errors) or raise ``ValueError``."""
-        msg = f"{where} must be a non-negative number; got {raw!r}"
+        msg = f"{where} must be a non-negative number; got {reprlib.repr(raw)}"
         if isinstance(raw, bool) or not isinstance(raw, int | float):
             raise ValueError(msg)
         try:

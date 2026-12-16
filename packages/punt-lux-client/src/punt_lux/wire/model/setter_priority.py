@@ -8,10 +8,12 @@ neither the ordering nor its validation as behavior.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, cast, final
+from typing import TYPE_CHECKING, Self, final
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Mapping
+
+    from punt_lux.wire.model.element_abc import Element
 
 __all__ = ["SetterPriority"]
 
@@ -37,16 +39,14 @@ class SetterPriority:
         """The keys that run first, in the order they run."""
         return self._keys
 
-    def require_setters(self, kind: type) -> None:
-        """Refuse a kind that names a key it has no ``_set_<key>`` for.
+    def require_setters(self, kind: type[Element]) -> None:
+        """Refuse a kind that names a key it does not let a patch change.
 
         ``arrange`` skips a priority key the patch lacks, so a misspelt one would be
         ignored for ever and the ordering it was written to guarantee would silently
         be lost.
         """
-        unset = [
-            k for k in self._keys if not callable(getattr(kind, f"_set_{k}", None))
-        ]
+        unset = [k for k in self._keys if not kind.is_patchable(k)]
         if unset:
             msg = f"{kind.__name__}._SETTER_PRIORITY names {unset} with no _set_<key>"
             raise TypeError(msg)
@@ -59,33 +59,3 @@ class SetterPriority:
         """
         first = {k: patch[k] for k in self._keys if k in patch}
         return first | {k: v for k, v in patch.items() if k not in first}
-
-    @staticmethod
-    def find_setter(element: object, key: str) -> Callable[[object], None] | None:
-        """Return ``element``'s callable ``_set_<key>``, or ``None`` if it has none.
-
-        ``None`` is the answer, not a failure: the one rule for whether a patch key
-        names a field the element lets a patch change (an unknown field, or one it
-        does not, such as ``id``, has no callable setter).
-        """
-        setter = getattr(element, f"_set_{key}", None)
-        if not callable(setter):
-            return None
-        return cast("Callable[[object], None]", setter)
-
-    def bind(
-        self, element: object, patch: Mapping[str, object]
-    ) -> tuple[tuple[Callable[[object], None], object], ...]:
-        """Return each ``(setter, value)`` of ``patch`` in running order.
-
-        A key with no setter on ``element`` (see ``find_setter``) is refused with a
-        ``ValueError`` naming it, before any setter runs.
-        """
-        bound: list[tuple[Callable[[object], None], object]] = []
-        for key, value in self.arrange(patch).items():
-            setter = self.find_setter(element, key)
-            if setter is None:
-                msg = f"{type(element).__name__} has no patchable field {key!r}"
-                raise ValueError(msg)
-            bound.append((setter, value))
-        return tuple(bound)

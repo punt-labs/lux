@@ -46,8 +46,11 @@ class PlotAxis:
     padding: float = _DEFAULT_PADDING
 
     def __post_init__(self) -> None:
-        """Refuse a padding the wire would refuse: negative, NaN or infinite."""
-        Padding.from_wire(self.padding, "padding")
+        """Refuse a padding the wire would refuse; hold it with one zero."""
+        # frozen: the one write of the decoded value, so -0.0 is held as 0.0
+        object.__setattr__(
+            self, "padding", Padding.from_wire(self.padding, "padding").value
+        )
 
     def is_pinned(self, *, is_static: bool) -> bool:
         """Return whether the viewer cannot move this axis.
