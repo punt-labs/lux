@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Protocol, final
+from typing import Protocol, Self, final
 
 from imgui_bundle import imgui
 
@@ -52,7 +52,7 @@ class RgbaText:
     _rgba: Rgba
     __slots__ = ("_rgba",)
 
-    def __new__(cls, rgba: Rgba) -> RgbaText:
+    def __new__(cls, rgba: Rgba) -> Self:
         self = super().__new__(cls)
         self._rgba = rgba
         return self
