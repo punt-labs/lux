@@ -7,9 +7,12 @@ import pytest
 from punt_lux.display.agent_link_delivery import AgentLinkDelivery
 from punt_lux.display.link_target import LinkTarget
 from punt_lux.wire.model.elements.markdown import MarkdownElement
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
+from punt_lux.wire.model.identity import HubId
 from punt_lux.wire.model.link_interaction import LinkClicked
 
 _SECRET = "token=hunter2"
+_SCENE = HubScopedKey(HubId("host-a", 1), "main")
 
 
 class _Errors:
@@ -58,7 +61,7 @@ def test_a_non_browser_href_fires_link_clicked_with_the_href_verbatim(
     elem, clicks = _doc()
     errors = _Errors()
 
-    _delivery(errors).deliver(elem, LinkTarget(href))
+    _delivery(errors).deliver(elem, LinkTarget(href), _SCENE)
 
     assert clicks.hrefs == [href]
     assert errors.entries == []
@@ -68,7 +71,7 @@ def test_an_href_of_exactly_2048_bytes_is_delivered() -> None:
     href = "a" * 2048
     elem, clicks = _doc()
 
-    _delivery(_Errors()).deliver(elem, LinkTarget(href))
+    _delivery(_Errors()).deliver(elem, LinkTarget(href), _SCENE)
 
     assert clicks.hrefs == [href]
 
@@ -77,7 +80,7 @@ def test_an_href_over_2048_bytes_is_refused_and_reported_by_element_not_href() -
     elem, clicks = _doc()
     errors = _Errors()
 
-    _delivery(errors).deliver(elem, LinkTarget(f"{_SECRET}{'a' * 2048}"))
+    _delivery(errors).deliver(elem, LinkTarget(f"{_SECRET}{'a' * 2048}"), _SCENE)
 
     assert clicks.hrefs == []
     [(severity, message, context)] = errors.entries
@@ -92,7 +95,7 @@ def test_a_multibyte_href_over_2048_bytes_is_refused() -> None:
     errors = _Errors()
 
     # 1100 two-byte characters: 1100 characters, 2200 bytes.
-    _delivery(errors).deliver(elem, LinkTarget("é" * 1100))
+    _delivery(errors).deliver(elem, LinkTarget("é" * 1100), _SCENE)
 
     assert clicks.hrefs == []
     assert len(errors.entries) == 1
@@ -102,7 +105,7 @@ def test_a_click_no_handler_hears_is_reported_without_the_href() -> None:
     elem, _clicks = _doc(handled=False)
     errors = _Errors()
 
-    _delivery(errors).deliver(elem, LinkTarget(f"docs/{_SECRET}.md"))
+    _delivery(errors).deliver(elem, LinkTarget(f"docs/{_SECRET}.md"), _SCENE)
 
     [(severity, message, context)] = errors.entries
     assert severity == "warning"
