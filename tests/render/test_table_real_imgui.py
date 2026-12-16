@@ -1077,6 +1077,82 @@ class TestMoreTablesThanTheCapacity:
         assert len(tables) == 3
 
 
+class TestTableSizing:
+    """A table with no height of its own is as tall as its rows, and no wider."""
+
+    @staticmethod
+    def _paint_window(
+        elem: TableElement,
+        *,
+        is_auto_resize: bool,
+        frames: int,
+    ) -> list[tuple[tuple[float, float], float]]:
+        """Paint ``elem`` under some text; return per frame (window size, body gap).
+
+        The body gap is how far the table's outer rect extends below its last row.
+        """
+        state = WidgetState(TableStates())
+        renderer = _renderer(elem, state)
+        gaps: list[float] = []
+        real_end_table = imgui.end_table
+
+        def end_table_spy() -> None:
+            table = imgui.internal.get_current_table()
+            gaps.append(table.outer_rect.max.y - table.row_pos_y2)
+            real_end_table()
+
+        results: list[tuple[tuple[float, float], float]] = []
+        flags = (
+            int(imgui.WindowFlags_.always_auto_resize.value) if is_auto_resize else 0
+        )
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(imgui, "end_table", end_table_spy)
+            for number in range(frames):
+                imgui.new_frame()
+                imgui.set_next_window_pos(imgui.ImVec2(0.0, 0.0))
+                if number == 0:
+                    # A frame's size hint applies on creation only.
+                    imgui.set_next_window_size(imgui.ImVec2(900.0, 600.0))
+                imgui.begin("sizing", None, flags)
+                imgui.text("metrics")
+                imgui.dummy(imgui.ImVec2(10.0, 220.0))
+                renderer._paint_widget()
+                size = imgui.get_window_size()
+                imgui.end()
+                imgui.render()
+                results.append(((size.x, size.y), gaps[-1]))
+        return results
+
+    @staticmethod
+    def _seven_rows() -> TableElement:
+        return TableElement(
+            id="t",
+            columns=("ID", "Title", "Status"),
+            rows=tuple((f"I{n}", "a title", "Open") for n in range(7)),
+        )
+
+    def test_there_is_no_empty_body_under_the_last_row(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        # ``frame`` supplies the ImGui context; the test drives its own frames.
+        results = self._paint_window(self._seven_rows(), is_auto_resize=False, frames=4)
+        assert results[-1][1] < 2.0 * imgui.get_style().cell_padding.y + 4.0
+
+    def test_an_auto_resize_window_holding_a_table_settles(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        results = self._paint_window(self._seven_rows(), is_auto_resize=True, frames=10)
+        sizes = [size for size, _ in results[3:]]
+        assert len(set(sizes)) == 1
+
+    def test_an_auto_resize_window_is_not_forced_past_its_content(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        results = self._paint_window(self._seven_rows(), is_auto_resize=True, frames=10)
+        width, height = results[-1][0]
+        assert (width < 500.0, height < 500.0) == (True, True)
+
+
 class TestRealMouseInput:
     """Header clicks and splitter drags arrive as mouse events, not setter calls."""
 

@@ -91,8 +91,8 @@ Table fields beyond `columns`, `rows` and `flags` (`/lux:table` shows them in us
   column with unique values when `cell_styles` is set. Each `row_id` must name a
   row and each `column` a column when set; a style whose row is later hidden or
   dropped stays dormant and paints again when the row returns.
-- A table with few rows is sized to its rows; a long one fills the frame and
-  scrolls. `scroll_reserve_lines` leaves that many text lines free below it.
+- A table is as tall as its header plus its rows, with no empty body below;
+  one too long for the space left in its frame scrolls. `scroll_reserve_lines` leaves that many text lines free below it.
 
 Plot series types are `"line"` (trends), `"bar"` (comparisons) and `"scatter"`
 (correlations). Several series on one plot compare values.

@@ -37,6 +37,18 @@ class TestWithin:
         saved = SavedSort.from_live(((0, False),), ("A", "B"))
         assert saved.within(("B", "A")) == ((1, False),)
 
+    def test_a_rename_swapped_with_an_existing_column_drops_the_sort(self) -> None:
+        saved = SavedSort.from_live(((2, True),), ("A", "B", "Status"))
+        assert saved.within(("A", "State", "B")) == ()
+
+    def test_a_renamed_duplicate_keeps_its_sort_on_the_same_index(self) -> None:
+        saved = SavedSort.from_live(((3, False),), ("X", "X", "Y", "X"))
+        assert saved.within(("X", "X", "Y", "Z")) == ((3, False),)
+
+    def test_renames_and_a_swap_still_follow_the_label(self) -> None:
+        saved = SavedSort.from_live(((0, True),), ("A", "B"))
+        assert saved.within(("C", "A")) == ((1, True),)
+
     def test_a_gone_label_with_a_changed_count_falls_back_to_the_default(self) -> None:
         saved = SavedSort.from_live(((3, False),), _COLUMNS)
         assert saved.within(("A", "B", "C", "Owner", "Extra")) == ()

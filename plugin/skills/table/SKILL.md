@@ -66,6 +66,8 @@ From `$ARGUMENTS` and the conversation, settle:
 | `key_column` | A column index or a column name. Defaults to column 0. |
 | `scroll_reserve_lines` | Text lines to leave free below the table, for a sibling element. Default 0. |
 
+A table is as tall as its header plus its rows, with no empty body under the last row. A table too long for the space left in its frame scrolls instead; `scroll_reserve_lines` shortens that space. There is no height field.
+
 Colours are hex strings. `row_id` is a row's `key_column` value as text, so a
 cell style follows its row when the user sorts. Whenever `cell_styles` is set,
 `key_column` must be a real column whose values are all different, because a style

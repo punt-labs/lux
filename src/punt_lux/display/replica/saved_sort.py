@@ -29,13 +29,14 @@ class SavedSort:
     """
 
     _specs: _LabelledSort
-    _count: int
-    __slots__ = ("_count", "_specs")
+    # Every column of the table when the sort was saved, sorted or not.
+    _columns: tuple[_Column, ...]
+    __slots__ = ("_columns", "_specs")
 
-    def __new__(cls, specs: _LabelledSort, count: int) -> Self:
+    def __new__(cls, specs: _LabelledSort, columns: tuple[_Column, ...]) -> Self:
         self = super().__new__(cls)
         self._specs = specs
-        self._count = count
+        self._columns = columns
         return self
 
     @classmethod
@@ -44,17 +45,18 @@ class SavedSort:
         keys = cls._keys(columns)
         return cls(
             tuple((keys[index], index, ascending) for index, ascending in live),
-            len(columns),
+            keys,
         )
 
     def within(self, columns: Sequence[str]) -> SortSpecs:
         """Return the saved sort as indices into ``columns``.
 
         A column follows its label to wherever it now is. A column whose label is
-        gone was renamed if the column count is unchanged, and its sort stays on
-        the same index; if the count changed it was removed, and its sort is
-        dropped. Empty means nothing to restore: ImGui cannot clear a sort, so
-        the declared default stays.
+        gone was renamed when the column count is unchanged and the column now at
+        its old index has a label that was not there before: its sort stays on
+        that index. Otherwise it was removed, or its place was taken by a column
+        that already existed, and its sort is dropped. Empty means nothing to
+        restore: ImGui cannot clear a sort, so the declared default stays.
         """
         where = self._placements(columns)
         return tuple(
@@ -65,10 +67,19 @@ class SavedSort:
 
     def _placements(self, columns: Sequence[str]) -> dict[_Column, int]:
         """Map each saved column to where it now is, by label, else by position."""
-        by_label = {key: index for index, key in enumerate(self._keys(columns))}
-        if len(columns) != self._count:
+        keys = self._keys(columns)
+        by_label = {key: index for index, key in enumerate(keys)}
+        if len(keys) != len(self._columns):
             return by_label
-        return {key: saved_index for key, saved_index, _ in self._specs} | by_label
+        return self._renamed(keys) | by_label
+
+    def _renamed(self, keys: tuple[_Column, ...]) -> dict[_Column, int]:
+        """Map the sorted columns to their old index where a new label took it."""
+        return {
+            key: index
+            for key, index, _ in self._specs
+            if keys[index] not in self._columns
+        }
 
     @staticmethod
     def _keys(columns: Sequence[str]) -> tuple[_Column, ...]:

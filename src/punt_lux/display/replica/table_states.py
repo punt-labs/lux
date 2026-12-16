@@ -32,7 +32,8 @@ class TableStates:
     A record used in the current frame is never evicted: with more tables on
     screen than the capacity, evicting one would rebuild a visible table every
     frame and lose the user's resize. The store grows past the capacity for that
-    frame, logs once, and shrinks back as later frames leave records unused.
+    frame, logs once, and shrinks back when a new table is next shown, once records
+    have gone unused.
     """
 
     _tables: OrderedDict[int, TableState]
