@@ -14,7 +14,6 @@ shared by reference, so these writes and the registry's reads are serialized tog
 
 from __future__ import annotations
 
-import logging
 import threading
 from typing import TYPE_CHECKING, Self, final
 
@@ -22,7 +21,6 @@ from punt_lux.hub.departure import Departure
 from punt_lux.hub.leg_writes import Detachment, Registration
 from punt_lux.hub.reaped import Reaped
 from punt_lux.hub.session_write import SessionWrite
-from punt_lux.kernel.programmer_error import ProgrammerError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -35,8 +33,6 @@ if TYPE_CHECKING:
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.model.session_callback import SessionCallback
-
-logger = logging.getLogger(__name__)
 
 __all__ = ["PresenceWrites"]
 
@@ -100,24 +96,6 @@ class PresenceWrites:
             write = SessionWrite.recorded(before, self._clock(), None, host)
             self._sessions[connection_id] = write.after
             return write
-
-    def renew_logging_failure(
-        self, connection_id: ConnectionId, host: ClientHost, during: str
-    ) -> SessionWrite | None:
-        """Renew as ``renew_if_registered`` does; a store failure is logged, not raised.
-
-        ``during`` names the request being answered, for the log line. A
-        ``ProgrammerError`` is still raised: it marks a broken invariant, not a
-        lease the store could not renew. ``None`` is a connection not held, or a
-        renewal that failed: nothing was written.
-        """
-        try:
-            return self.renew_if_registered(connection_id, host)
-        except ProgrammerError:
-            raise
-        except Exception:
-            logger.exception("lease renewal failed during %s", during)
-            return None
 
     def discard(self, connection_id: ConnectionId) -> Departure:
         """Drop the registration, its identity, and the menu name it held.

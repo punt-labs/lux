@@ -172,24 +172,6 @@ class ClientLifecycle:
         if scope.is_contact:
             self._renew(scope.connection_id, scope.client_host)
 
-    def contact_logging_failure(self, scope: Scope, during: str) -> None:
-        """Make contact as ``contact`` does; a failed lease renewal is logged.
-
-        For a caller that answers the request the same way whether or not the
-        lease could be renewed; ``during`` names that request in the log line.
-        Only the lease store's renewal is forgiven. A failure paying what a
-        revival owes the Hub (the menu announcement, the scene retitle) is raised:
-        a session revived but never announced must not pass silently.
-        """
-        if not scope.is_contact:
-            return
-        with self._lock.write():
-            write = self._writes.renew_logging_failure(
-                scope.connection_id, scope.client_host, during
-            )
-            if write is not None:
-                self._settle(scope.connection_id, write)
-
     def register_callback(
         self,
         connection_id: ConnectionId,

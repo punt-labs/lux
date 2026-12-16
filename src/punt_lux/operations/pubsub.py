@@ -104,11 +104,8 @@ class PubSubOperations:
             # during the lease renewal must not move this wait onto its inbox.
             inbox = self._ports.bind_inbox(scope.connection_id)
         except InboxClosedError:
-            ended = self._session_ended("the session has no inbox")
-            await asyncio.to_thread(
-                self._lifecycle.contact_logging_failure, scope, "recv with no inbox"
-            )
-            return ended
+            await asyncio.to_thread(self._lifecycle.contact, scope)
+            return self._session_ended("the session has no inbox")
         try:
             await asyncio.to_thread(self._lifecycle.contact, scope)
             message = await inbox.take(wait.seconds)

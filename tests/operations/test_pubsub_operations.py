@@ -27,10 +27,12 @@ from punt_lux.hub.inbox import (
     offer,
 )
 from punt_lux.hub.menu_event import MENU_TOPIC, MenuSelection
+from punt_lux.hub.menu_presence import MarkMenusSink
 from punt_lux.kernel.client_host import UNOBSERVED, ClientHost
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.operations.ports import HubPorts
 from punt_lux.operations.pubsub import PubSubOperations
+from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.elements.text import TextElement
 from punt_lux.wire.model.ids import ElementId, SceneId
 from punt_lux.wire.model.messages.observer import ObserverMessage
@@ -440,15 +442,10 @@ class _ContactSpy:
 
     def __init__(self) -> None:
         self.contacts = 0
-        self.during: list[str] = []
 
     def contact(self, scope: Scope) -> None:
         del scope
         self.contacts += 1
-
-    def contact_logging_failure(self, scope: Scope, during: str) -> None:
-        self.during.append(during)
-        self.contact(scope)
 
 
 def test_a_wait_renews_the_lease_once_before_it_parks(scope: Scope) -> None:
@@ -502,15 +499,94 @@ def test_a_recv_from_a_session_with_no_inbox_still_renews_its_lease(
     assert spy.contacts == 1
 
 
-def test_a_recv_with_no_inbox_names_its_request_to_the_renewal(scope: Scope) -> None:
-    spy = _ContactSpy()
-    ops = PubSubOperations(hub, cast("ClientLifecycle", spy), _ports())
+@final
+class _FailableClock:
+    """A Hub clock the test moves, and can make fail."""
 
-    result = asyncio.run(ops.receive(scope=scope, wait=RecvWait(0.0)))
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.is_failing = False
 
-    assert isinstance(result, OpError)
-    assert result.code == "not_found"
-    assert spy.during == ["recv with no inbox"]
+    def __call__(self) -> float:
+        if self.is_failing:
+            msg = "clock bug"
+            raise RuntimeError(msg)
+        return self.now
+
+
+@final
+class _Marker:
+    """A menu marker that fails once armed; scene marks are ignored."""
+
+    def __init__(self) -> None:
+        self.is_armed = False
+
+    def mark_dirty(self, scene_id: SceneId) -> None:
+        """Ignore scene marks."""
+
+    def mark_menus(self) -> None:
+        if self.is_armed:
+            msg = "announce bug"
+            raise AttributeError(msg)
+
+
+_PAST_ANY_LEASE = 10_000.0
+_NOT_FOUND_LOG = "recv ends as not_found"
+
+
+def _agent_session(
+    connection: ConnectionId,
+) -> tuple[ClientLifecycle, _FailableClock, _Marker]:
+    """A real lifecycle holding ``connection`` as a live agent session.
+
+    An agent earns a menu entry on its kind alone, so a lapsed one that is
+    renewed is a gain the menu must be told of.
+    """
+    clock, marker = _FailableClock(), _Marker()
+    lifecycle = HubStoreFactory(
+        GraceSetting(GracePeriod.default()), clock, Hub()
+    ).lifecycle
+    lifecycle.present_as(marker, MarkMenusSink(marker))
+    identity = ClientIdentity(kind="mcp-session", name="claude", repo="/w/lux")
+    lifecycle.identify(connection, identity, UNOBSERVED)
+    return lifecycle, clock, marker
+
+
+def _logged_not_found(caplog: pytest.LogCaptureFixture) -> bool:
+    return any(_NOT_FOUND_LOG in r.getMessage() for r in caplog.records)
+
+
+def test_a_lease_store_failure_in_a_recv_with_no_inbox_surfaces(
+    scope: Scope, caplog: pytest.LogCaptureFixture
+) -> None:
+    lifecycle, clock, _ = _agent_session(scope.connection_id)
+    clock.is_failing = True
+    ops = PubSubOperations(hub, lifecycle, _ports())
+
+    with (
+        caplog.at_level(logging.INFO, logger="punt_lux.operations.pubsub"),
+        pytest.raises(RuntimeError, match="clock bug"),
+    ):
+        asyncio.run(ops.receive(scope=scope, wait=RecvWait(0.0)))
+
+    assert not _logged_not_found(caplog)
+
+
+def test_a_failure_announcing_a_revived_session_in_a_recv_with_no_inbox_surfaces(
+    scope: Scope, caplog: pytest.LogCaptureFixture
+) -> None:
+    lifecycle, clock, marker = _agent_session(scope.connection_id)
+    clock.now = _PAST_ANY_LEASE
+    marker.is_armed = True
+    ops = PubSubOperations(hub, lifecycle, _ports())
+
+    with (
+        caplog.at_level(logging.INFO, logger="punt_lux.operations.pubsub"),
+        pytest.raises(AttributeError, match="announce bug"),
+    ):
+        asyncio.run(ops.receive(scope=scope, wait=RecvWait(0.0)))
+
+    assert not _logged_not_found(caplog)
 
 
 def test_a_recv_with_no_inbox_logs_the_cause_without_the_connection_id(

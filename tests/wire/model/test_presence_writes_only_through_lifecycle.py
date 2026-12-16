@@ -38,7 +38,6 @@ _WRITES_FILE = _SRC / "punt_lux" / "hub" / "presence_writes.py"
 _EXPECTED_WRITES = {
     "record",
     "renew_if_registered",
-    "renew_logging_failure",
     "discard",
     "reap_lapsed",
     "attach",
@@ -305,27 +304,7 @@ def _derived_writes() -> tuple[set[str], set[str]]:
             for node in ast.walk(method)
         )
         (writes if roster or _state_writes(source) else reads).add(method.name)
-    delegates = {name for name in reads if _calls_any_self_method(cls, name, writes)}
-    return writes | delegates, reads - delegates
-
-
-def _calls_any_self_method(cls: ast.ClassDef, name: str, writes: set[str]) -> bool:
-    """Whether method ``name`` of ``cls`` calls ``self.<w>(...)`` for a write ``w``.
-
-    A method that hands its work to a write is itself a write: it adds a policy
-    around the write and no read of the sessions.
-    """
-    method = next(
-        m for m in cls.body if isinstance(m, ast.FunctionDef) and m.name == name
-    )
-    return any(
-        isinstance(call, ast.Call)
-        and isinstance(call.func, ast.Attribute)
-        and isinstance(call.func.value, ast.Name)
-        and call.func.value.id == "self"
-        and call.func.attr in writes
-        for call in ast.walk(method)
-    )
+    return writes, reads
 
 
 def _files(root: Path, pattern: str = "*.py") -> list[tuple[str, str]]:
@@ -565,22 +544,6 @@ class TestTheRulesCanFail:
         }
 
         assert methods == {"peek": False, "evict": True}
-
-    def test_a_method_that_hands_its_work_to_a_write_is_a_write(self) -> None:
-        source = (
-            "class PresenceWrites:\n"
-            "    def evict(self, cid):\n"
-            "        self._sessions.pop(cid)\n"
-            "    def evict_quietly(self, cid):\n"
-            "        return self.evict(cid)\n"
-            "    def peek(self, cid):\n"
-            "        return self._sessions.get(cid)\n"
-        )
-        cls = ast.parse(source).body[0]
-        assert isinstance(cls, ast.ClassDef)
-
-        assert _calls_any_self_method(cls, "evict_quietly", {"evict"})
-        assert not _calls_any_self_method(cls, "peek", {"evict"})
 
     def test_taking_the_writes_through_another_module_is_found(self) -> None:
         assert _calls_attribute("registry.take_writes()", "take_writes")
