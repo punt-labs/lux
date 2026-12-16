@@ -19,6 +19,7 @@ from typing import Self, cast, final
 
 from imgui_bundle import imgui
 
+from punt_lux.display.renderers.imgui.table_sort_carry import TableSortCarry
 from punt_lux.display.replica.table_state import SortSpecs, TableState
 from punt_lux.display.replica.widget_state import WidgetState
 
@@ -30,14 +31,17 @@ class TableColumnSync:
     """Track one table's applied widths and carry its sort across a reset."""
 
     _table: TableState
-    __slots__ = ("_table",)
+    _sort: TableSortCarry
+    __slots__ = ("_sort", "_table")
 
     def __new__(cls, state: WidgetState, element_id: str) -> Self:
         self = super().__new__(cls)
         self._table = state.table_state(element_id)
+        self._sort = TableSortCarry(self._table)
         return self
 
-    def is_known(self, table_id: str) -> bool:
+    @staticmethod
+    def is_known(table_id: str) -> bool:
         """Report whether ImGui already holds a table under ``table_id``."""
         # The binding returns None for an unknown id; the stub omits the Optional.
         table = cast(
@@ -65,38 +69,20 @@ class TableColumnSync:
             imgui.internal.get_current_table().is_reset_all_request = True
             self._table.is_reset_pending = True
 
-    def restore_sort(self) -> None:
-        """Call after the header row: put the saved sort back once a reset ran."""
-        if not self._table.is_reset_pending:
-            return
-        if self._reset_is_armed_this_frame():
-            return
-        self._table.is_reset_pending = False
-        for rank, (column, ascending) in enumerate(self._saved_sort()):
-            direction = (
-                imgui.SortDirection.ascending
-                if ascending
-                else imgui.SortDirection.descending
-            )
-            # The first replaces the reset's default sort; the rest add to it.
-            imgui.internal.table_set_column_sort_direction(
-                column, direction, append_to_sort_specs=rank > 0
-            )
+    def header_row(self) -> None:
+        """Draw the header row, carrying the sort across a reset that has run."""
+        reset_has_run = (
+            self._table.is_reset_pending and not self._reset_is_armed_this_frame()
+        )
+        self._sort.header_row(reset_has_run=reset_has_run)
+        if reset_has_run:
+            self._table.is_reset_pending = False
 
-    def record_sort(self, specs: SortSpecs) -> None:
-        """Remember the live sort so a reset can restore it."""
-        if not self._table.is_reset_pending:
-            self._table.sort = specs
+    def record_sort(self) -> SortSpecs:
+        """Save the live sort so a reset can restore it; return it."""
+        return self._sort.record_live()
 
-    def _reset_is_armed_this_frame(self) -> bool:
+    @staticmethod
+    def _reset_is_armed_this_frame() -> bool:
         """Report whether ImGui has yet to process the reset armed this frame."""
         return imgui.internal.get_current_table().is_reset_all_request
-
-    def _saved_sort(self) -> SortSpecs:
-        """Return the sort saved before the reset, in priority order.
-
-        A column the table no longer has is dropped: it would index past ImGui's
-        column array.
-        """
-        columns = imgui.internal.get_current_table().columns_count
-        return tuple(spec for spec in self._table.sort if spec[0] < columns)

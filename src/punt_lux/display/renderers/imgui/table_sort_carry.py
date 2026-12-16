@@ -1,0 +1,79 @@
+"""TableSortCarry — carry a table's sort across a column reset; a click wins."""
+
+from __future__ import annotations
+
+from typing import Self, cast, final
+
+from imgui_bundle import imgui
+
+from punt_lux.display.replica.table_state import SortSpecs, TableState
+
+__all__ = ["TableSortCarry"]
+
+
+@final
+class TableSortCarry:
+    """Read, save and restore one table's sort around the header row.
+
+    A column reset drops ImGui's sort order. The sort is saved every frame and put
+    back once the reset has run, except that a header click in the same row is
+    fresh input and wins.
+    """
+
+    _table: TableState
+    __slots__ = ("_table",)
+
+    def __new__(cls, table: TableState) -> Self:
+        self = super().__new__(cls)
+        self._table = table
+        return self
+
+    def record_live(self) -> SortSpecs:
+        """Save the live sort for a later reset and return it.
+
+        While a reset is pending the live sort is not the user's, so the saved one
+        is kept.
+        """
+        live = self.live()
+        if not self._table.is_reset_pending:
+            self._table.sort = live
+        return live
+
+    def header_row(self, *, reset_has_run: bool) -> None:
+        """Draw the header row; carry a click in it, else restore after a reset."""
+        before = self.live()
+        imgui.table_headers_row()
+        after = self.live()
+        if after != before:
+            self._table.sort = after
+        elif reset_has_run:
+            self._restore()
+
+    @staticmethod
+    def live() -> SortSpecs:
+        """Return ``(column_index, ascending)`` from ImGui's live sort specs."""
+        # The binding returns None when nothing is sorted (the stub omits the
+        # Optional), so widen before the guard rather than crash on ``.specs``.
+        sort_specs = cast("imgui.TableSortSpecs | None", imgui.table_get_sort_specs())
+        if sort_specs is None or sort_specs.specs_count == 0:
+            return ()
+        ascending = int(imgui.SortDirection.ascending)
+        specs = (sort_specs.get_specs(i) for i in range(sort_specs.specs_count))
+        return tuple(
+            (spec.column_index, int(spec.sort_direction) == ascending) for spec in specs
+        )
+
+    def _restore(self) -> None:
+        """Put the saved sort back, dropping columns the table no longer has."""
+        columns = imgui.internal.get_current_table().columns_count
+        saved = (spec for spec in self._table.sort if spec[0] < columns)
+        for rank, (column, ascending) in enumerate(saved):
+            direction = (
+                imgui.SortDirection.ascending
+                if ascending
+                else imgui.SortDirection.descending
+            )
+            # The first replaces the reset's default sort; the rest add to it.
+            imgui.internal.table_set_column_sort_direction(
+                column, direction, append_to_sort_specs=rank > 0
+            )

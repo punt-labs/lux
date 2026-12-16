@@ -474,3 +474,78 @@ class TestTableStateOwnership:
         for _ in range(3):
             frame(_renderer(elem, state)._paint_widget)
         assert ratios[-1] == pytest.approx(resized, rel=0.01)
+
+
+class TestHeaderClickDuringAWidthChange:
+    """A header click is user input: a width reset never overwrites it."""
+
+    @staticmethod
+    def _sorts_after(
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+        clicks: dict[int, tuple[int, bool]],
+    ) -> tuple[int, bool]:
+        """Show widths (1,1) for 3 frames then (1,3) for 3; return the last sort.
+
+        ``clicks`` maps a frame number to a ``(column, ascending)`` header click
+        landing inside that frame's header row.
+        """
+        frame_no = [0]
+        seen: list[tuple[int, bool]] = []
+        real_headers_row = imgui.table_headers_row
+
+        def headers_row_with_clicks() -> None:
+            real_headers_row()
+            if frame_no[0] in clicks:
+                column, ascending = clicks[frame_no[0]]
+                direction = (
+                    imgui.SortDirection.ascending
+                    if ascending
+                    else imgui.SortDirection.descending
+                )
+                imgui.internal.table_set_column_sort_direction(column, direction, False)
+
+        def paint_plain(self: TableRowPainter, pairs: object, num_cols: int) -> None:
+            specs = cast("imgui.TableSortSpecs | None", imgui.table_get_sort_specs())
+            if specs is not None and specs.specs_count:
+                spec = specs.get_specs(0)
+                seen.append(
+                    (
+                        spec.column_index,
+                        int(spec.sort_direction) == int(imgui.SortDirection.ascending),
+                    )
+                )
+
+        monkeypatch.setattr(imgui, "table_headers_row", headers_row_with_clicks)
+        monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
+        state = WidgetState()
+        for widths in ((1.0, 1.0), (1.0, 3.0)):
+            elem = TableElement(
+                id="t",
+                columns=("A", "B"),
+                rows=(("x", "y"),),
+                column_widths=widths,
+                flags=TableFlags.from_wire(["sortable", "resizable"]),
+            )
+            for _ in range(3):
+                frame_no[0] += 1
+                frame(_renderer(elem, state)._paint_widget)
+        return seen[-1]
+
+    def test_a_click_on_the_frame_the_reset_takes_effect_wins(
+        self,
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # Frame 3 sorts column 1; frame 4 arms the reset; frame 5 is the frame the
+        # reset takes effect, and the click lands in it.
+        sort = self._sorts_after(frame, monkeypatch, {3: (0, False), 5: (1, True)})
+        assert sort == (1, True)
+
+    def test_a_click_on_the_frame_that_arms_the_reset_is_kept(
+        self,
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        sort = self._sorts_after(frame, monkeypatch, {3: (1, False), 4: (0, True)})
+        assert sort == (0, True)

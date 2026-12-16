@@ -17,7 +17,7 @@ and re-push.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast, final
+from typing import TYPE_CHECKING, final
 
 from imgui_bundle import imgui
 
@@ -60,8 +60,7 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
         try:
             sync.begin(elem.column_widths, is_new_table=is_new_table)
             self._setup_columns(elem)
-            imgui.table_headers_row()
-            sync.restore_sort()
+            sync.header_row()
             pairs = self._ordered_pairs(elem, sync)
             painter = TableRowPainter(self._factory.widget_state, elem.style)
             if elem.selection_mode == "none":
@@ -135,20 +134,5 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
         pairs: list[Pair] = [(elem.row_id(row), row) for row in elem.rows]
         if not elem.flags.sortable:
             return pairs
-        specs = self._sort_specs()
-        sync.record_sort(specs)
+        specs = sync.record_sort()
         return TableSort().order(pairs, specs) if specs else pairs
-
-    @staticmethod
-    def _sort_specs() -> tuple[tuple[int, bool], ...]:
-        """Return ``(column_index, ascending)`` from ImGui's live sort specs."""
-        # The binding returns None when nothing is sorted (the stub omits the
-        # Optional), so widen before the guard rather than crash on ``.specs``.
-        sort_specs = cast("imgui.TableSortSpecs | None", imgui.table_get_sort_specs())
-        if sort_specs is None or sort_specs.specs_count == 0:
-            return ()
-        ascending = int(imgui.SortDirection.ascending)
-        specs = (sort_specs.get_specs(i) for i in range(sort_specs.specs_count))
-        return tuple(
-            (spec.column_index, int(spec.sort_direction) == ascending) for spec in specs
-        )
