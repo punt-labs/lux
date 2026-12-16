@@ -172,3 +172,41 @@ def test_an_integer_too_big_for_a_float_is_refused_on_decode(
 ) -> None:
     with pytest.raises(PatchValueError, match=r"float range|number pair"):
         _build_test_factory().decode(wire)
+
+
+def _draw(command: dict[str, object]) -> dict[str, object]:
+    return {"kind": "draw", "id": "d", "commands": [command]}
+
+
+def test_a_refused_point_keeps_the_reason_and_never_echoes_a_huge_integer() -> None:
+    wire = _draw({"cmd": "circle", "center": [10**400, 0], "radius": 1})
+
+    with pytest.raises(PatchValueError) as raised:
+        _build_test_factory().decode(wire)
+
+    text = str(raised.value)
+    assert "float range" in text
+    assert "0" * 100 not in text
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_a_non_finite_draw_number_is_refused(bad: float) -> None:
+    wire = _draw({"cmd": "circle", "center": [0, 0], "radius": bad})
+
+    with pytest.raises(PatchValueError, match="finite"):
+        _build_test_factory().decode(wire)
+
+
+@pytest.mark.parametrize("field", ["width", "height"])
+@pytest.mark.parametrize("bad", [10**400, 2**31, -(2**31) - 1])
+def test_an_image_size_beyond_a_c_int_is_refused(field: str, bad: int) -> None:
+    wire = {"kind": "image", "id": "i", "path": "x.png", field: bad}
+
+    with pytest.raises(PatchValueError, match="2147483647"):
+        _build_test_factory().decode(wire)
+
+
+def test_an_image_size_within_a_c_int_is_accepted() -> None:
+    wire = {"kind": "image", "id": "i", "path": "x.png", "width": 2**31 - 1}
+
+    _build_test_factory().decode(wire)

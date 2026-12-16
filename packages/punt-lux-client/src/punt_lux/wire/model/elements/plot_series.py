@@ -13,7 +13,6 @@ every ragged series surfaces at once rather than faulting the renderer.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal, cast, final, get_args
@@ -146,8 +145,4 @@ class PlotSeries:
         if isinstance(item, bool) or not isinstance(item, int | float):
             msg = f"{where} must be a number; got {type(item).__name__}"
             raise PatchValueError(msg)
-        number = PatchValueError.float_of(item, where)
-        if not math.isfinite(number):
-            msg = f"{where} must be finite; got {item!r}"
-            raise PatchValueError(msg)
-        return number
+        return PatchValueError.finite_of(item, where)

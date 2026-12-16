@@ -75,10 +75,10 @@ class Point2:
         if len(seq) != 2:
             raise ctx.field_error(field, "[x, y] number pair", raw)
         try:
-            x = ctx.require_number(seq[0], f"{field}[0]")
-            y = ctx.require_number(seq[1], f"{field}[1]")
+            x = ctx.require_finite(seq[0], f"{field}[0]")
+            y = ctx.require_finite(seq[1], f"{field}[1]")
         except PatchValueError as exc:
-            raise ctx.field_error(field, "[x, y] number pair", raw) from exc
+            raise ctx.field_error(field, f"[x, y] number pair ({exc})", raw) from exc
         return cls(x=x, y=y)
 
 
@@ -171,7 +171,7 @@ class Thickness:
         field: str,
     ) -> Thickness:
         """Build a ``Thickness`` from a wire value."""
-        n = ctx.require_number(raw, field)
+        n = ctx.require_finite(raw, field)
         if n <= 0:
             raise ctx.field_error(field, "a number > 0", raw)
         return cls(n)

@@ -94,7 +94,8 @@ Plot fields beyond the series:
   box-select and menus do nothing and the axes are locked).
 - `x_axis`, `y_axis`: each an object with optional keys `categories` (list of
   names for the slots `0..n-1`; fixes the axis limits to those slots; the
-  series on that axis must have at most n points with `x` as whole slot indices;
+  series must have at most n points, and the values on that axis (`x` for
+  `x_axis`, `y` for `y_axis`) must be whole slot indices;
   not allowed on `y_axis` of a bar chart),
   `integer_ticks` (bool, default `false`; whole-number ticks in round steps,
   following a zoom; the data on the axis must be whole numbers) and

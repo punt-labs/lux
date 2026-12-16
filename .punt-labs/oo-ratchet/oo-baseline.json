@@ -1778,20 +1778,20 @@
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/elements/draw_wire.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.82,
+    "avg_params": 1.83,
     "max_complexity": 3.0,
-    "avg_complexity": 1.64,
-    "module_size": 57.0,
+    "avg_complexity": 1.75,
+    "module_size": 62.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/elements/element_wire.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 2.21,
+    "avg_params": 2.2,
     "max_complexity": 5.0,
-    "avg_complexity": 2.57,
-    "module_size": 106.0,
+    "avg_complexity": 2.4,
+    "module_size": 112.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -2054,10 +2054,10 @@
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/elements/plot_padding.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.5,
+    "avg_params": 2.0,
     "max_complexity": 5.0,
-    "avg_complexity": 4.5,
-    "module_size": 27.0,
+    "avg_complexity": 5.0,
+    "module_size": 22.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -2066,8 +2066,8 @@
     "encapsulation_ratio": 1.0,
     "avg_params": 1.33,
     "max_complexity": 4.0,
-    "avg_complexity": 2.33,
-    "module_size": 100.0,
+    "avg_complexity": 2.25,
+    "module_size": 95.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -2336,9 +2336,9 @@
   "packages/punt-lux-client/src/punt_lux/wire/model/elements/table_codec.py": {
     "encapsulation_ratio": 1.0,
     "avg_params": 1.35,
-    "max_complexity": 7.0,
-    "avg_complexity": 2.47,
-    "module_size": 215.0,
+    "max_complexity": 6.0,
+    "avg_complexity": 2.41,
+    "module_size": 210.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -3528,10 +3528,10 @@
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/patch_value_error.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 2.0,
+    "avg_params": 1.43,
     "max_complexity": 2.0,
-    "avg_complexity": 2.0,
-    "module_size": 10.0,
+    "avg_complexity": 1.86,
+    "module_size": 43.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

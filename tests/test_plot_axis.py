@@ -530,3 +530,23 @@ class TestAxisAgainstSeries:
             series=(PlotSeries("n", "line", (0.0, 1.0), (2.0, 3.0)),),
         )
         assert _errors(plot) == []
+
+
+class TestCategoricalYAxis:
+    """On a category ``y_axis`` the ``y`` values are the slot indices."""
+
+    @staticmethod
+    def _plot(y: tuple[float, ...]) -> PlotElement:
+        return PlotElement(
+            id="p",
+            series=(PlotSeries("s", "line", (0.0, 1.0), y),),
+            y_axis=PlotAxis(categories=("a", "b")),
+        )
+
+    def test_y_values_that_are_not_slot_indices_are_refused(self) -> None:
+        assert _errors(self._plot((0.5, 7.0))) == [
+            "series[0] 's': y values must be slot indices 0..1"
+        ]
+
+    def test_y_values_that_are_slot_indices_are_accepted(self) -> None:
+        assert _errors(self._plot((0.0, 1.0))) == []

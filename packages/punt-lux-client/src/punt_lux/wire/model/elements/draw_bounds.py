@@ -50,7 +50,7 @@ class Radius:
         field: str,
     ) -> Radius:
         """Build a ``Radius`` from a wire value."""
-        n = ctx.require_number(raw, field)
+        n = ctx.require_finite(raw, field)
         if n <= 0:
             raise ctx.field_error(field, "a number > 0", raw)
         return cls(n)
@@ -83,7 +83,7 @@ class Rounding:
         field: str,
     ) -> Rounding:
         """Build a ``Rounding`` from a wire value."""
-        n = ctx.require_number(raw, field)
+        n = ctx.require_finite(raw, field)
         if n < 0:
             raise ctx.field_error(field, "a number >= 0", raw)
         return cls(n)

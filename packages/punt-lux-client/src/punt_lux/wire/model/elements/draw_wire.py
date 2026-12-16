@@ -80,7 +80,8 @@ class WireContext:
         value: object,
     ) -> PatchValueError:
         """Build the ``PatchValueError`` for a malformed field."""
-        msg = f"{self._prefix} field {field!r} must be {expected}; got {value!r}"
+        got = PatchValueError.shown(value)
+        msg = f"{self._prefix} field {field!r} must be {expected}; got {got}"
         return PatchValueError(msg)
 
     def require_field(self, d: Mapping[str, object], field: str) -> object:
@@ -115,6 +116,12 @@ class WireContext:
         if isinstance(raw, bool) or not isinstance(raw, int | float):
             raise self.field_error(field, "a number", raw)
         return PatchValueError.float_of(raw, f"{self._prefix} field {field!r}")
+
+    def require_finite(self, raw: object, field: str) -> float:
+        """Return ``raw`` as a finite ``float``; NaN and infinity are refused."""
+        if isinstance(raw, bool) or not isinstance(raw, int | float):
+            raise self.field_error(field, "a number", raw)
+        return PatchValueError.finite_of(raw, f"{self._prefix} field {field!r}")
 
     def require_sequence(self, raw: object, field: str) -> tuple[object, ...]:
         """Return ``raw`` as a tuple of ``object`` if it's a list or tuple.
