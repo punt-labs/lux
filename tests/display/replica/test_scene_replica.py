@@ -7,8 +7,11 @@ as a pure state machine — no ImGui, no sockets, no RenderLoop.
 
 from __future__ import annotations
 
+from punt_lux.display.evictions import Evictions
+from punt_lux.display.pending_interactions import PendingInteractions
 from punt_lux.display.replica import SceneReplica, WidgetState
 from punt_lux.display.replica.popup_ledger import PopupLedger, PopupState
+from punt_lux.display.replica.retired_elements import RetiredElements
 from punt_lux.wire.model import (
     ButtonElement,
     SceneMessage,
@@ -73,8 +76,8 @@ def _make_manager(
     """
     stale_calls: list[list[str]] = []
 
-    def on_replaced(stale_ids: list[str]) -> None:
-        stale_calls.append(stale_ids)
+    def on_replaced(stale_ids: RetiredElements) -> None:
+        stale_calls.append(sorted(stale_ids.ids))
 
     mgr = SceneReplica(popups=popups or PopupLedger(), on_scene_replaced=on_replaced)
     return mgr, stale_calls
@@ -1666,3 +1669,52 @@ class TestOwnerFactsSurviveAYoungerSceneLeaving:
         )
 
         assert self._facts(mgr) == self._SENIOR
+
+
+class TestSceneReplacementDrainsOnlyItsOwnHub:
+    """Two Hubs share scene id ``main`` and element id ``files``.
+
+    The drain the render loop runs on a scene replacement goes through
+    ``StaleIds`` and ``PendingInteractions``, so the test drives that path whole.
+    """
+
+    @staticmethod
+    def _toggle(hub: HubId) -> RemoteEventHandlerInvocation:
+        return RemoteEventHandlerInvocation(
+            element_id="files",
+            action="toggled",
+            event_kind="node_toggled",
+            scene_id="main",
+            hub_token=hub.wire_token,
+        )
+
+    def _show_in_both_then_replace_in_a(
+        self,
+    ) -> tuple[PendingInteractions, Evictions]:
+        pending = PendingInteractions(max_age=3.0, max_count=128)
+        evicted: list[Evictions] = []
+
+        def on_replaced(retired: RetiredElements) -> None:
+            _, lost = pending.drain_elements([], retired)
+            evicted.append(lost)
+
+        mgr = SceneReplica(popups=PopupLedger(), on_scene_replaced=on_replaced)
+        tree: list[object] = [ButtonElement(id="files", label="files")]
+        for hub, fd in ((_HUB_A, 10), (_HUB_B, 20)):
+            mgr.handle_framed_scene(_make_scene("main", elements=tree), fd, hub)
+        pending.admit([self._toggle(_HUB_A), self._toggle(_HUB_B)], now=100.0)
+
+        replacement = _make_scene("main", elements=[TextElement(id="t", content="x")])
+        mgr.handle_framed_scene(replacement, 10, _HUB_A)
+        return pending, evicted[-1] if evicted else Evictions.of((), ())
+
+    def test_the_hub_that_lost_the_element_loses_its_toggle(self) -> None:
+        pending, evicted = self._show_in_both_then_replace_in_a()
+
+        assert [e.hub_token for e in evicted.lost] == [_HUB_A.wire_token]
+        assert [e.hub_token for e in pending.pending_events()] == [_HUB_B.wire_token]
+
+    def test_the_other_hub_keeps_its_toggle(self) -> None:
+        pending, _ = self._show_in_both_then_replace_in_a()
+
+        assert _HUB_B.wire_token in {e.hub_token for e in pending.pending_events()}

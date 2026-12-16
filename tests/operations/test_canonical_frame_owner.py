@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Self, cast, final
 
 from punt_lux.display.replica import SceneReplica
 from punt_lux.display.replica.popup_ledger import PopupLedger
+from punt_lux.display.replica.retired_elements import RetiredElements
 from punt_lux.hub.client_lifecycle import ClientLifecycle
 from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
@@ -333,7 +334,7 @@ class TestTheFramesCanonicalOwnerFollowsFrameEntryOrder:
         assert dict(rows)["Connection"] == "c2"
 
 
-def _ignore_stale(stale_ids: list[str]) -> None:
+def _ignore_stale(retired: RetiredElements) -> None:
     """Take no interest in the element ids a replacement drops."""
 
 

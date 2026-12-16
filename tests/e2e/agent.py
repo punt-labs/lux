@@ -39,6 +39,7 @@ from punt_lux.wire.model.elements.combo import ComboElement
 from punt_lux.wire.model.elements.dialog import DialogElement
 from punt_lux.wire.model.elements.input_number import InputNumberElement
 from punt_lux.wire.model.elements.input_text import InputTextElement
+from punt_lux.wire.model.elements.markdown import MarkdownElement
 from punt_lux.wire.model.elements.modal import ModalElement
 from punt_lux.wire.model.elements.radio import RadioElement
 from punt_lux.wire.model.elements.selectable import SelectableElement
@@ -48,6 +49,7 @@ from punt_lux.wire.model.elements.table import TableElement
 from punt_lux.wire.model.elements.tree import TreeElement
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId, Topic
 from punt_lux.wire.model.interaction import ButtonClicked, ValueChanged
+from punt_lux.wire.model.link_interaction import LinkClicked
 from punt_lux.wire.model.node_selection_interaction import NodeSelected
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.selection_interaction import RowSelectionChanged
@@ -58,6 +60,7 @@ from .scenario import (
     COLOR_COMMIT_VALUE,
     COMBO_COMMIT_INDEX,
     INPUT_COMMIT_TEXT,
+    MARKDOWN_LINK_HREF,
     NUMBER_COMMIT_VALUE,
     RADIO_COMMIT_INDEX,
     SLIDER_COMMIT_VALUE,
@@ -367,6 +370,13 @@ class SimulatedAgent:
                 owner_id=ClientId("__display__"),
                 node_id=self._last_node_id(element),
             )
+        if isinstance(element, MarkdownElement):
+            return LinkClicked(
+                scene_id=SceneId("__display__"),
+                element_id=ElementId(element.id),
+                owner_id=ClientId("__display__"),
+                href=MARKDOWN_LINK_HREF,
+            )
         if isinstance(element, ModalElement):
             return ModalClosed(
                 scene_id=SceneId("__display__"),
@@ -446,6 +456,8 @@ class SimulatedAgent:
             return RowSelectionChanged
         if isinstance(element, TreeElement):
             return NodeSelected
+        if isinstance(element, MarkdownElement):
+            return LinkClicked
         if isinstance(element, ModalElement):
             return ModalClosed
         if isinstance(element, DialogElement):

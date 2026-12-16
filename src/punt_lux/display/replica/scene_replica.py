@@ -211,7 +211,8 @@ class SceneReplica:
         """Remove a scene from this exact ``frame``; return True if now empty."""
         dismissed = frame.scenes.pop(scene_id, None)
         if dismissed is not None:
-            self._stale.notify(self._stale.in_tree(dismissed.elements))
+            key = HubScopedKey(frame.hub, scene_id)
+            self._stale.notify(key, self._stale.in_tree(dismissed.elements))
         frame.scene_order = [s for s in frame.scene_order if s != scene_id]
         self._widget_state.discard(HubScopedKey(frame.hub, scene_id))
         self._book.forget_scene_from(scene_id, frame.frame_id, frame.hub)
@@ -226,11 +227,10 @@ class SceneReplica:
         if frame is None:
             return []
         self._owner_facts.prune(HubScopedKey(frame.hub, frame_id))
-        removed_ids = self._stale.of_frame(frame)
         for scene_id in frame.scene_order:
             self._widget_state.discard(HubScopedKey(frame.hub, scene_id))
         self._book.forget_scenes_of_frame(frame_id, frame.hub)
-        stale = self._stale.notify(removed_ids)
+        stale = self._stale.notify_frame(frame)
         self._settle_terminals()
         return stale
 
@@ -329,5 +329,5 @@ class SceneReplica:
         if old_scene is None:
             return
         stale_ids = self._stale.dropped_by(msg, old_scene)
-        self._stale.notify(stale_ids)
+        self._stale.notify(key, stale_ids)
         self._widget_state.retire_elements(key, stale_ids)

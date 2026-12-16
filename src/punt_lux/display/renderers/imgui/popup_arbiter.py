@@ -11,11 +11,12 @@ popup that has left the stack, with no other popup in its place, as dismissed.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, ClassVar, Self, final
 
 from imgui_bundle import imgui
 
 from punt_lux.display.replica.popup_ledger import PopupLedger, PopupState
+from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
 
@@ -31,6 +32,8 @@ __all__ = ["PopupArbiter"]
 class PopupArbiter:
     """Open popups, wait the displaced ones, and report each dismissal once."""
 
+    _NO_SCENE: ClassVar[HubScopedKey] = HubScopedKey(HubId.stub(), "")
+
     _ledger: PopupLedger
     _scene: HubScopedKey
     _frame: int
@@ -40,19 +43,31 @@ class PopupArbiter:
     def __new__(cls, ledger: PopupLedger) -> Self:
         self = super().__new__(cls)
         self._ledger = ledger
-        self._scene = HubScopedKey(HubId.stub(), "")
+        self._scene = cls._NO_SCENE
         self._frame = 0
         self._escaped = 0
         return self
 
     @property
     def scene(self) -> HubScopedKey:
-        """Return the scene being painted, the one popups and events are scoped to."""
+        """Return the scene being painted, the one popups and events are scoped to.
+
+        Raises:
+            ProgrammerError: No scene is being painted. An event fired outside one
+                would be addressed to whichever scene was painted last.
+        """
+        if not self._scene.local:
+            msg = "no scene is being painted"
+            raise ProgrammerError(msg)
         return self._scene
 
     def enter_scene(self, scene: HubScopedKey) -> None:
         """Scope the popups admitted from now on to ``scene``."""
         self._scene = scene
+
+    def leave_scene(self) -> None:
+        """End the scene's paint: popups and events are scoped to no scene."""
+        self._scene = self._NO_SCENE
 
     def begin_frame(self) -> None:
         """Report what the user dismissed since the last frame, before any element."""

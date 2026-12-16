@@ -97,6 +97,10 @@ class ImGuiRendererFactory:
         self._popups.enter_scene(HubScopedKey(hub, scene_id))
         self._geometry.enter_scene(scene_id)
 
+    def leave_scene(self) -> None:
+        """End the painted scene's binding: nothing is being painted until the next."""
+        self._popups.leave_scene()
+
     @property
     def scene(self) -> HubScopedKey:
         """Return the Hub-scoped scene being painted, for an event it addresses."""

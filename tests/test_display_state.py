@@ -8,12 +8,15 @@ from __future__ import annotations
 
 import errno
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from unittest.mock import MagicMock
+
+import pytest
 
 from punt_lux.display import RenderLoop
 from punt_lux.display.replica.node_open_pending import NodeOpenPending
 from punt_lux.display.replica.popup_ledger import PopupSlot, PopupState
+from punt_lux.display.replica.retired_elements import RetiredElements
 from punt_lux.wire.model import (
     ButtonElement,
     CheckboxElement,
@@ -30,8 +33,10 @@ from punt_lux.wire.model.identity import HubId
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 from punt_lux.wire.model.interaction import ButtonClicked, ValueChanged
 
-if TYPE_CHECKING:
-    import pytest
+
+def _retired(*element_ids: str, scene: str = "s1") -> RetiredElements:
+    """Return the ids a replaced scene lost, in the stub Hub's scene ``scene``."""
+    return RetiredElements(HubScopedKey(HubId.stub(), scene), frozenset(element_ids))
 
 
 def _make_server() -> RenderLoop:
@@ -155,6 +160,32 @@ class TestEmitEvent:
         server._current_scene_id = "stale-tab"
         server._render_framed_scene(frame, "framed-1")
         assert server._current_scene_id == "framed-1"
+
+    def test_no_scene_is_being_painted_once_the_framed_scene_is_done(self) -> None:
+        """A toggle fired outside a scene's paint must not go to the last scene."""
+        from punt_lux.display.replica.frame import Frame
+        from punt_lux.kernel.programmer_error import ProgrammerError
+        from punt_lux.wire.model.frame_generation import FrameGeneration
+        from punt_lux.wire.model.identity import HubId, HubScopedKey
+
+        server = _make_server()
+        scene = SceneMessage(id="framed-1", elements=[], frame_id="framed-1")
+        frame = Frame(
+            hub=HubId.stub(),
+            frame_id="f1",
+            title="F1",
+            owner_fds={42},
+            scenes={"framed-1": scene},
+            scene_order=["framed-1"],
+            active_tab="framed-1",
+            generation=FrameGeneration.never_shown(),
+        )
+        server._scenes._widget_state.open(HubScopedKey(HubId.stub(), "framed-1"))
+
+        server._render_framed_scene(frame, "framed-1")
+
+        with pytest.raises(ProgrammerError, match="no scene"):
+            _ = server._imgui_renderer_factory.scene
 
     def test_display_factory_local_publish_failure_is_loud(
         self,
@@ -810,13 +841,17 @@ class TestPendingSurvivesRemoval:
         server = _make_server()
         server._pending.admit(
             [
-                RemoteEventHandlerInvocation(element_id="gone", action="click", ts=1.0),
-                RemoteEventHandlerInvocation(element_id="keep", action="click", ts=1.0),
+                RemoteEventHandlerInvocation(
+                    element_id="gone", action="click", ts=1.0, scene_id="s1"
+                ),
+                RemoteEventHandlerInvocation(
+                    element_id="keep", action="click", ts=1.0, scene_id="s1"
+                ),
             ],
             now=100.0,
         )
 
-        server._drain_stale_events(["gone"])
+        server._drain_stale_events(_retired("gone"))
 
         held = [ev.element_id for ev in server._pending.pending_events()]
         assert held == ["keep"]  # only the removed element's held click dropped
@@ -840,7 +875,7 @@ class TestPendingSurvivesRemoval:
             )
         )
 
-        server._drain_stale_events(["t"])
+        server._drain_stale_events(_retired("t"))
 
         assert pending.confirm("a", authoritative=False) is False
 

@@ -14,6 +14,7 @@ import pytest
 
 from punt_lux.display.replica import SceneReplica
 from punt_lux.display.replica.popup_ledger import PopupLedger
+from punt_lux.display.replica.retired_elements import RetiredElements
 from punt_lux.hub.scene_presentation import ScenePresentationRegistry
 from punt_lux.wire.model import Element, SceneMessage, TextElement
 from punt_lux.wire.model.ids import SceneId
@@ -54,7 +55,7 @@ _CASES: dict[str, list[_Step]] = {
 }
 
 
-def _ignore_stale(stale_ids: list[str]) -> None:
+def _ignore_stale(retired: RetiredElements) -> None:
     """Take no interest in the element ids a replacement drops."""
 
 

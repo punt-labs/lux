@@ -136,6 +136,11 @@ class WirePublish:
         """A ``node_selected`` publish carrying the clicked ``node_id``."""
         return cls(topic, kind="node_selected", fields={"node_id": node_id})
 
+    @classmethod
+    def link(cls, topic: str, *, href: str) -> Self:
+        """A ``link_clicked`` publish carrying the clicked ``href``."""
+        return cls(topic, kind="link_clicked", fields={"href": href})
+
     @property
     def topic(self) -> str:
         """Return the wire-declared topic."""

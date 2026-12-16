@@ -54,6 +54,7 @@ if TYPE_CHECKING:
     from punt_lux.display.client_sender import ClientSender
     from punt_lux.display.cross_host_pump import CrossHostPump
     from punt_lux.display.replica.address_rendering import AddressRendering
+    from punt_lux.display.replica.retired_elements import RetiredElements
     from punt_lux.wire.model import Message
     from punt_lux.wire.model.identity import HubId
 
@@ -228,10 +229,10 @@ class RenderLoop:
         """Return the socket server for external inspection."""
         return self._socket_listener
 
-    def _drain_stale_events(self, stale_ids: list[str]) -> None:
+    def _drain_stale_events(self, retired: RetiredElements) -> None:
         """Drop queued and held interactions for removed elements -- both queues."""
         self._event_queue, evicted = self._pending.drain_elements(
-            self._event_queue, set(stale_ids)
+            self._event_queue, retired
         )
         self._scenes.compensate(evicted)
 
@@ -566,8 +567,11 @@ class RenderLoop:
         self._turn.scene_painted(scene_id)
         scene = frame.scenes[scene_id]
         # Every kind is an Element-ABC subclass, so painting is one render() call.
-        for elem in scene.elements:
-            elem.render()
+        try:
+            for elem in scene.elements:
+                elem.render()
+        finally:
+            self._imgui_renderer_factory.leave_scene()
 
     # -- event flushing ----------------------------------------------------
 

@@ -3,16 +3,15 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
+
+import pytest
 
 from punt_lux.display.renderers.imgui.popup_arbiter import PopupArbiter
 from punt_lux.display.replica.popup_ledger import PopupLedger, PopupState
+from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
-
-if TYPE_CHECKING:
-    import pytest
 
 _SCENE = HubScopedKey(HubId("hub.example.com", 1), "s1")
 
@@ -44,3 +43,22 @@ def test_a_popup_dismissed_inside_admit_does_not_reopen_in_the_same_call(
     assert not admitted
     imgui.open_popup.assert_not_called()
     assert slot.state is PopupState.CLOSING
+
+
+def test_no_scene_is_being_painted_before_one_is_entered() -> None:
+    with pytest.raises(ProgrammerError, match="no scene"):
+        _ = PopupArbiter(PopupLedger()).scene
+
+
+def test_the_scene_is_the_one_entered() -> None:
+    arbiter = PopupArbiter(PopupLedger())
+    arbiter.enter_scene(_SCENE)
+    assert arbiter.scene == _SCENE
+
+
+def test_leaving_a_scene_leaves_no_scene_being_painted() -> None:
+    arbiter = PopupArbiter(PopupLedger())
+    arbiter.enter_scene(_SCENE)
+    arbiter.leave_scene()
+    with pytest.raises(ProgrammerError, match="no scene"):
+        _ = arbiter.scene

@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from punt_lux.display.display_log import ErrorRecorder
     from punt_lux.display.link_target import LinkTarget
     from punt_lux.wire.model.elements.markdown import MarkdownElement
+    from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 __all__ = ["AgentLinkDelivery"]
 
@@ -29,8 +30,13 @@ class AgentLinkDelivery:
         self._record_error = record_error
         return self
 
-    def deliver(self, elem: MarkdownElement, target: LinkTarget) -> None:
+    def deliver(
+        self, elem: MarkdownElement, target: LinkTarget, scene: HubScopedKey
+    ) -> None:
         """Send the target's href to ``elem``'s handlers, or record that none exist.
+
+        The click is addressed to the Hub and scene painting the block, since two
+        Hubs can show scenes with the same id.
 
         An href over 2048 bytes is not delivered; the report names the element,
         never the href.
@@ -45,10 +51,11 @@ class AgentLinkDelivery:
         if elem.handler_count(LinkClicked):
             elem.fire(
                 LinkClicked(
-                    scene_id=SceneId("__display__"),
+                    scene_id=SceneId(scene.local),
                     element_id=ElementId(elem.id),
                     owner_id=ClientId("__display__"),
                     href=target.href,
+                    hub_token=scene.hub.wire_token,
                 )
             )
             return

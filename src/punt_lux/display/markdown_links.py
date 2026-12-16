@@ -17,6 +17,8 @@ from typing import TYPE_CHECKING, Self
 from punt_lux.display.agent_link_delivery import AgentLinkDelivery
 from punt_lux.display.browser_opener import BrowserOpener
 from punt_lux.display.link_target import LinkTarget
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
+from punt_lux.wire.model.identity import HubId
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -38,13 +40,15 @@ class MarkdownLinks:
     _agent: AgentLinkDelivery
     # genuinely optional: no block is being painted between frames.
     _active: MarkdownElement | None
-    __slots__ = ("_active", "_agent", "_browser")
+    _scene: HubScopedKey
+    __slots__ = ("_active", "_agent", "_browser", "_scene")
 
     def __new__(cls, browser: BrowserOpener, agent: AgentLinkDelivery) -> Self:
         self = super().__new__(cls)
         self._browser = browser
         self._agent = agent
         self._active = None
+        self._scene = HubScopedKey(HubId.stub(), "")
         return self
 
     @classmethod
@@ -65,18 +69,20 @@ class MarkdownLinks:
         )
 
     @contextmanager
-    def painting(self, elem: MarkdownElement) -> Generator[None]:
+    def painting(self, elem: MarkdownElement, scene: HubScopedKey) -> Generator[None]:
         """Attribute any link click raised while ``elem`` paints to ``elem``.
+
+        The click is addressed to ``scene``, the one ``elem`` is painted in.
 
         The previous block is restored on exit, so a block painted inside another
         hands the click back to the outer one afterwards.
         """
-        outer = self._active
-        self._active = elem
+        outer, outer_scene = self._active, self._scene
+        self._active, self._scene = elem, scene
         try:
             yield
         finally:
-            self._active = outer
+            self._active, self._scene = outer, outer_scene
 
     def open_link(self, href: str) -> None:
         """Handle one click: open a web link, send any other to the agent.
@@ -91,7 +97,7 @@ class MarkdownLinks:
         try:
             url = target.browser_url()
         except ValueError:
-            self._agent.deliver(elem, target)
+            self._agent.deliver(elem, target, self._scene)
             return
         logger.info("markdown %s: opening a web link", elem.id)
         self._browser.open(url, f"markdown:{elem.id}")
