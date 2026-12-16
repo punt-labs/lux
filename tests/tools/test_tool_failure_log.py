@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from fastmcp import Client, FastMCP
-from fastmcp.exceptions import ToolError
+from fastmcp.exceptions import AuthorizationError, ResourceError, ToolError
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from pydantic import BaseModel
 
@@ -47,7 +47,26 @@ class _BrokenGate(Middleware):
         if context.message.name == "gate_boom":
             msg = "gate secret MARKER"
             raise RuntimeError(msg)
+        if context.message.name == "gate_auth":
+            msg = "not allowed here"
+            raise AuthorizationError(msg)
         return await call_next(context)
+
+
+def _add_fastmcp_error_tools(server: FastMCP) -> None:
+    @server.tool(name="resource_err")
+    async def resource_err() -> str:
+        msg = "resource says no"
+        raise ResourceError(msg)
+
+    @server.tool(name="chained_body")
+    async def chained_body() -> str:
+        try:
+            _Point.model_validate({"x": "nope"})
+        except ValueError as exc:
+            msg = "wrapped"
+            raise ResourceError(msg) from exc
+        return "unreachable"
 
 
 def _server(*failing_names: str) -> FastMCP:
@@ -55,6 +74,7 @@ def _server(*failing_names: str) -> FastMCP:
     server = FastMCP("failing")
     server.add_middleware(ToolFailureLog())
     server.add_middleware(_BrokenGate())
+    _add_fastmcp_error_tools(server)
 
     for failing in failing_names:
 
@@ -105,6 +125,17 @@ def _call(
         async with Client(_server(*failing_names)) as client:
             result = await client.call_tool(name, arguments or {}, raise_on_error=False)
             return bool(result.is_error)
+
+    return asyncio.run(run())
+
+
+def _error_text(name: str) -> str:
+    """The text a caller reads when calling ``name`` fails."""
+
+    async def run() -> str:
+        async with Client(_server()) as client:
+            result = await client.call_tool(name, {}, raise_on_error=False)
+            return "".join(getattr(part, "text", "") for part in result.content)
 
     return asyncio.run(run())
 
@@ -171,6 +202,30 @@ def test_a_middleware_failure_is_logged_once_and_the_caller_gets_a_tool_error(
     [record] = _logged(caplog)
     assert record.getMessage().startswith("tool gate_boom failed: RuntimeError")
     assert "gate secret MARKER" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("name", "message"),
+    [("resource_err", "resource says no"), ("gate_auth", "not allowed here")],
+)
+def test_a_fastmcp_error_reaches_the_caller_with_its_message(
+    caplog: pytest.LogCaptureFixture, name: str, message: str
+) -> None:
+    with caplog.at_level(logging.INFO, logger=_LOGGER):
+        text = _error_text(name)
+
+    assert message in text
+    assert _logged(caplog) == []
+
+
+def test_a_fastmcp_error_with_a_cause_is_logged_as_that_cause(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.INFO, logger=_LOGGER):
+        assert _call("chained_body")
+
+    [record] = _logged(caplog)
+    assert record.getMessage().startswith("tool chained_body failed: ValidationError")
 
 
 def test_the_caller_still_gets_the_tool_error() -> None:
@@ -252,3 +307,47 @@ def test_the_chained_error_check_can_fail() -> None:
     assert _chained_tool_errors(source) == [1]
     assert _chained_tool_errors("raise ToolError('x') from None\n") == []
     assert _chained_tool_errors("raise ToolError('x')\n") == []
+
+
+_CALLER_MISTAKE_TYPES = {"NotFoundError", "DisabledError", "ValidationError"}
+_SRC = Path(__file__).resolve().parents[2] / "src" / "punt_lux"
+
+
+def _raised_caller_mistakes(source: str) -> list[int]:
+    """Lines raising a FastMCP error the log treats as the caller's mistake."""
+    tree = ast.parse(source)
+    imported = {
+        alias.asname or alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and node.module == "fastmcp.exceptions"
+        for alias in node.names
+        if alias.name in _CALLER_MISTAKE_TYPES
+    }
+    raised = (
+        (node, node.exc.func if isinstance(node.exc, ast.Call) else node.exc)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Raise)
+    )
+    return [
+        node.lineno
+        for node, exc in raised
+        if isinstance(exc, ast.Name) and exc.id in imported
+    ]
+
+
+def test_no_lux_code_raises_what_the_failure_log_treats_as_a_caller_mistake() -> None:
+    raising = {
+        str(path.relative_to(_SRC)): lines
+        for path in sorted(_SRC.rglob("*.py"))
+        if (lines := _raised_caller_mistakes(path.read_text()))
+    }
+
+    assert raising == {}
+
+
+def test_the_caller_mistake_check_can_fail() -> None:
+    planted = "from fastmcp.exceptions import NotFoundError\nraise NotFoundError('x')\n"
+    other = "from lux.errors import NotFoundError\nraise NotFoundError('x')\n"
+
+    assert _raised_caller_mistakes(planted) == [2]
+    assert _raised_caller_mistakes(other) == []

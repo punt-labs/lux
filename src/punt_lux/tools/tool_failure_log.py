@@ -5,8 +5,15 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
-from fastmcp.exceptions import DisabledError, NotFoundError, ToolError, ValidationError
+from fastmcp.exceptions import (
+    DisabledError,
+    FastMCPError,
+    NotFoundError,
+    ToolError,
+    ValidationError,
+)
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
+from fastmcp.tools.function_tool import _ToolBodyError
 
 from punt_lux.kernel.logging_config import failure_details
 from punt_lux.kernel.peer_text import PeerText
@@ -26,13 +33,14 @@ class ToolFailureLog(Middleware):
 
     FastMCP logs a failing tool only on its own logger, which never reaches the
     durable sink. It raises a tool's own exception as ``ToolError`` from it, so a
-    ``ToolError`` with a cause is a failure; one a tool raised to refuse a call has
-    no cause and is not logged. A call FastMCP turns away before any tool runs (bad
-    arguments, an unknown or disabled tool) is the caller's mistake and is not
-    logged either. The exception message stays out of the line: it can carry a
-    private id or content. The tool name is the client's text, so it is escaped to
-    one line before it is logged. An exception another middleware raises is logged
-    and raised again as a tool error, so the caller is told the call failed.
+    FastMCP error with a cause is a failure. One raised to refuse a call has no
+    cause and is not logged; either reaches the caller unchanged. A call FastMCP
+    turns away before any tool runs (bad arguments, an unknown or disabled tool) is
+    the caller's mistake and is not logged. The exception message stays out of the
+    line: it can carry a private id or content. The tool name is the client's text,
+    so it is escaped to one line before it is logged. Any other exception another
+    middleware raises is logged and raised again as a tool error, so the caller is
+    told the call failed.
     """
 
     async def on_call_tool(
@@ -45,7 +53,8 @@ class ToolFailureLog(Middleware):
             return await call_next(context)
         except _CALLER_MISTAKES:
             raise
-        except ToolError as refusal:
+        except FastMCPError as refusal:
+            # FastMCP's own errors reach the caller with their message intact.
             self._record_cause_of(tool, refusal)
             raise
         except Exception as failure:
@@ -56,7 +65,7 @@ class ToolFailureLog(Middleware):
             raise ToolError(msg) from failure
 
     @classmethod
-    def _record_cause_of(cls, tool: str, refusal: ToolError) -> None:
+    def _record_cause_of(cls, tool: str, refusal: FastMCPError) -> None:
         cause = refusal.__cause__
         if isinstance(cause, Exception):
             cls._record(tool, cls._unwrapped(cause))
@@ -69,9 +78,7 @@ class ToolFailureLog(Middleware):
         own, which would hide the error's type and the frame of the tool that raised.
         """
         inner = cause.__cause__
-        if type(cause).__module__.startswith("fastmcp.") and isinstance(
-            inner, Exception
-        ):
+        if isinstance(cause, _ToolBodyError) and isinstance(inner, Exception):
             return inner
         return cause
 
