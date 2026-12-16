@@ -65,6 +65,7 @@ class _Frame:
     typed: str | None
     active: bool
     committed: bool
+    escape: bool = False
 
 
 class _FakeImgui:
@@ -102,6 +103,16 @@ class _FakeImgui:
 
     def is_item_deactivated_after_edit(self) -> bool:
         return self._current.committed
+
+    def is_key_pressed(self, key: str) -> bool:
+        return key == self.Key.escape and self._current.escape
+
+    class Key:
+        """The key names the renderer asks about."""
+
+        enter = "enter"
+        keypad_enter = "keypad_enter"
+        escape = "escape"
 
 
 def _install(monkeypatch: pytest.MonkeyPatch, fake: _FakeImgui) -> None:
@@ -204,23 +215,18 @@ class TestArbiterCommitEcho:
         assert arb.resolve("old") == "v1"  # window open, Hub still pre-echo "old"
         assert arb.resolve("v2") == "v2"  # override to a third value: honour Hub
 
-    def test_commit_value_equal_to_current_hub_persists_then_clears(self) -> None:
-        # BOUNDARY commit(x, hub_value=x): committed and commit-hub coincide. The
-        # record is still live and honoured while the Hub reads x, and clears on
-        # the first Hub move to a different value. The output "x" is identical
-        # whether the record is present or already forgotten, so the record slot
-        # is read directly to prove it persisted through the equal-value frames
-        # and that _forget_commit fired exactly on the move.
+    def test_commit_value_equal_to_current_hub_keeps_the_window_open(self) -> None:
+        # BOUNDARY commit(x, hub_value=x): the Hub already holds x, so an echo
+        # cannot be told from the Hub standing still. The window stays open
+        # (harmless: it shows x, the value the Hub holds) until the Hub moves.
         ws = WidgetState(TableStates())
         arb = _arb(ws, "it")
         committed_key = f"it{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
         arb.commit("same", hub_value="same")
-        assert arb.resolve("same") == "same"  # committed == Hub: honour, record live
-        assert ws.get(committed_key) == "same"  # record persists
-        assert arb.resolve("same") == "same"  # still live, still honoured
-        assert ws.get(committed_key) == "same"
-        assert arb.resolve("other") == "other"  # Hub moved off: honour the Hub
-        assert ws.get(committed_key) is None  # _forget_commit fired on the move
+        assert arb.resolve("same") == "same"
+        assert ws.get(committed_key) == ("same",)
+        assert arb.resolve("other") == "other"  # the Hub moved off: an override
+        assert ws.get(committed_key) is None
 
 
 # -- fidelity: the naive implementations each invariant must beat ----------
@@ -729,3 +735,361 @@ class TestRemovalMidEdit:
         ws.discard_for("it")  # the element is removed while the echo is pending
 
         assert _arb(ws, "it").resolve("fresh") == "fresh"
+
+
+class _TickClock:
+    """A settable monotonic clock for the live-commit debounce."""
+
+    _now: float
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self._now = 50.0
+        return self
+
+    def __call__(self) -> float:
+        return self._now
+
+    def advance(self, seconds: float) -> None:
+        self._now += seconds
+
+
+def _live_input(*, value: str = "") -> InputTextElement:
+    return InputTextElement(id="it", label="Name", value=value, commit="live")
+
+
+class TestRendererLiveCommit:
+    """commit="live": one ValueChanged per debounced burst, no Enter needed."""
+
+    def test_pause_after_typing_commits_without_enter(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        fake = _FakeImgui(
+            _Frame(typed="dis", active=True, committed=False),
+            _Frame(typed=None, active=True, committed=False),
+        )
+        _install(monkeypatch, fake)
+        clock = _TickClock()
+        elem = _live_input()
+        fired: list[ValueChanged] = []
+        elem.add_handler(ValueChanged, fired.append)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
+        renderer.render(elem)  # keystroke frame
+        assert fired == []
+        clock.advance(0.2)
+        renderer.render(elem)  # still focused, debounce elapsed
+        assert [e.value for e in fired] == ["dis"]
+
+    def test_typing_within_the_interval_does_not_commit(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        fake = _FakeImgui(
+            _Frame(typed="d", active=True, committed=False),
+            _Frame(typed="di", active=True, committed=False),
+            _Frame(typed="dis", active=True, committed=False),
+        )
+        _install(monkeypatch, fake)
+        clock = _TickClock()
+        elem = _live_input()
+        fired: list[ValueChanged] = []
+        elem.add_handler(ValueChanged, fired.append)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
+        for _ in range(3):
+            renderer.render(elem)
+            clock.advance(0.05)
+        assert fired == []
+
+    def test_one_commit_per_pause_not_one_per_frame(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        fake = _FakeImgui(
+            _Frame(typed="dis", active=True, committed=False),
+            _Frame(typed=None, active=True, committed=False),
+            _Frame(typed=None, active=True, committed=False),
+        )
+        _install(monkeypatch, fake)
+        clock = _TickClock()
+        elem = _live_input()
+        fired: list[ValueChanged] = []
+        elem.add_handler(ValueChanged, fired.append)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
+        renderer.render(elem)
+        clock.advance(0.2)
+        renderer.render(elem)
+        renderer.render(elem)
+        assert len(fired) == 1
+
+    def test_the_field_keeps_deferring_across_its_own_commit(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # NO-CLOBBER in the live mode: the echo of the first commit arrives while
+        # the user is still focused; the buffer must not be overwritten.
+        fake = _FakeImgui(
+            _Frame(typed="dis", active=True, committed=False),
+            _Frame(typed=None, active=True, committed=False),  # commit frame
+            _Frame(typed=None, active=True, committed=False),
+        )
+        _install(monkeypatch, fake)
+        clock = _TickClock()
+        elem = _live_input()
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
+        renderer.render(elem)
+        clock.advance(0.2)
+        renderer.render(elem)
+        elem.apply_patch({"value": "di"})  # a stale echo of an earlier commit
+        renderer.render(elem)
+        assert fake.recorded[-1] == "dis"
+
+    def test_blur_after_a_debounced_commit_fires_nothing_more(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        fake = _FakeImgui(
+            _Frame(typed="dis", active=True, committed=False),
+            _Frame(typed=None, active=True, committed=False),
+            _Frame(typed=None, active=False, committed=True),  # blur
+        )
+        _install(monkeypatch, fake)
+        clock = _TickClock()
+        elem = _live_input()
+        fired: list[ValueChanged] = []
+        elem.add_handler(ValueChanged, fired.append)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
+        renderer.render(elem)
+        clock.advance(0.2)
+        renderer.render(elem)
+        renderer.render(elem)
+        assert [e.value for e in fired] == ["dis"]
+
+    def test_blur_inside_the_interval_flushes_the_dirty_buffer(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # No edit is dropped (invariant 6): blur before the debounce elapsed
+        # still sends the last keystrokes.
+        fake = _FakeImgui(
+            _Frame(typed="dis", active=True, committed=False),
+            _Frame(typed=None, active=False, committed=True),
+        )
+        _install(monkeypatch, fake)
+        clock = _TickClock()
+        elem = _live_input()
+        fired: list[ValueChanged] = []
+        elem.add_handler(ValueChanged, fired.append)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
+        renderer.render(elem)
+        clock.advance(0.01)
+        renderer.render(elem)
+        assert [e.value for e in fired] == ["dis"]
+
+    def test_on_commit_input_ignores_the_debounce(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        fake = _FakeImgui(
+            _Frame(typed="dis", active=True, committed=False),
+            _Frame(typed=None, active=True, committed=False),
+        )
+        _install(monkeypatch, fake)
+        clock = _TickClock()
+        elem = _input()
+        fired: list[ValueChanged] = []
+        elem.add_handler(ValueChanged, fired.append)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
+        renderer.render(elem)
+        clock.advance(5)
+        renderer.render(elem)
+        assert fired == []
+
+
+class TestRendererLiveCommitEchoWindow:
+    """Partitions of HubEcho / IdleHonour / Keystroke with live commits in flight."""
+
+    def _commit_twice_then_blur(
+        self, monkeypatch: pytest.MonkeyPatch, *extra: _Frame
+    ) -> tuple[InputTextRenderer, InputTextElement, list[ValueChanged], _FakeImgui]:
+        fake = _FakeImgui(
+            _Frame(typed="a", active=True, committed=False),
+            _Frame(typed=None, active=True, committed=False),  # live commit "a"
+            _Frame(typed="ab", active=True, committed=False),
+            _Frame(typed=None, active=True, committed=False),  # live commit "ab"
+            _Frame(typed=None, active=False, committed=True),  # blur, nothing unsent
+            *extra,
+        )
+        _install(monkeypatch, fake)
+        clock = _TickClock()
+        elem = _live_input()
+        fired: list[ValueChanged] = []
+        elem.add_handler(ValueChanged, fired.append)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
+        for index in range(5):
+            renderer.render(elem)
+            clock.advance(0.2 if index in (0, 2) else 0.01)
+        return renderer, elem, fired, fake
+
+    def test_two_live_commits_each_fire_once(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _, _, fired, _ = self._commit_twice_then_blur(monkeypatch)
+        assert [e.value for e in fired] == ["a", "ab"]
+
+    def test_idle_after_blur_keeps_the_last_commit_through_intermediate_echoes(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # HubEcho retires the oldest commit only: the echo of "a" must not
+        # revert the display to "a" while "ab" is still in flight.
+        idle = _Frame(typed=None, active=False, committed=False)
+        renderer, elem, _, fake = self._commit_twice_then_blur(
+            monkeypatch, idle, idle, idle
+        )
+        renderer.render(elem)  # Hub still "": no echo yet
+        elem.apply_patch({"value": "a"})
+        renderer.render(elem)  # echo of the first commit
+        elem.apply_patch({"value": "ab"})
+        renderer.render(elem)  # echo of the last commit
+        assert fake.recorded[-3:] == ["ab", "ab", "ab"]
+
+    def test_the_last_echo_returns_the_field_to_the_hub(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        idle = _Frame(typed=None, active=False, committed=False)
+        renderer, elem, _, fake = self._commit_twice_then_blur(monkeypatch, idle, idle)
+        elem.apply_patch({"value": "ab"})
+        renderer.render(elem)  # last echo lands: record forgotten
+        elem.apply_patch({"value": "agent"})
+        renderer.render(elem)
+        assert fake.recorded[-1] == "agent"
+
+    def test_refocus_before_the_echo_edits_from_the_last_commit(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Keystroke with commits in flight builds on the last committed value:
+        # refocus, type "!", the next commit carries "ab!" not a stale base.
+        typing = _Frame(typed="ab!", active=True, committed=False)
+        blur = _Frame(typed=None, active=False, committed=True)
+        renderer, elem, fired, fake = self._commit_twice_then_blur(
+            monkeypatch, typing, blur
+        )
+        renderer.render(elem)  # refocus frame: Hub still "", handed over "ab"
+        assert fake.recorded[-1] == "ab"
+        renderer.render(elem)  # blur flushes the new edit
+        assert [e.value for e in fired] == ["a", "ab", "ab!"]
+
+
+class TestRendererLiveSameFrameEnd:
+    """A keystroke and the end of the edit in one frame is still sent."""
+
+    def test_edit_and_enter_in_one_frame_commits_the_new_text(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        fake = _FakeImgui(
+            _Frame(typed="ab", active=True, committed=False),
+            _Frame(typed=None, active=True, committed=False),  # debounced "ab"
+            _Frame(typed="abc", active=False, committed=True),  # "c" + Enter
+        )
+        _install(monkeypatch, fake)
+        clock = _TickClock()
+        elem = _live_input()
+        fired: list[ValueChanged] = []
+        elem.add_handler(ValueChanged, fired.append)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
+        renderer.render(elem)
+        clock.advance(0.2)
+        renderer.render(elem)
+        renderer.render(elem)
+        assert [e.value for e in fired] == ["ab", "abc"]
+
+    def test_edit_and_enter_in_one_frame_from_a_clean_field(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        fake = _FakeImgui(_Frame(typed="x", active=False, committed=True))
+        _install(monkeypatch, fake)
+        elem = _live_input()
+        fired: list[ValueChanged] = []
+        elem.add_handler(ValueChanged, fired.append)
+        InputTextRenderer(WidgetState(TableStates()), clock=_TickClock()).render(elem)
+        assert [e.value for e in fired] == ["x"]
+
+
+class TestRendererLiveEscape:
+    """Escape in a live input cancels the uncommitted edit; sent text stands."""
+
+    def test_escape_with_an_edit_pending_sends_nothing(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        fake = _FakeImgui(
+            _Frame(typed="ab", active=True, committed=False),
+            _Frame(typed=None, active=True, committed=False),  # debounced "ab"
+            _Frame(typed="abc", active=True, committed=False),  # pending "abc"
+            _Frame(typed="", active=False, committed=True, escape=True),  # Esc
+        )
+        _install(monkeypatch, fake)
+        clock = _TickClock()
+        elem = _live_input()
+        fired: list[ValueChanged] = []
+        elem.add_handler(ValueChanged, fired.append)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
+        renderer.render(elem)
+        clock.advance(0.2)
+        renderer.render(elem)
+        renderer.render(elem)
+        renderer.render(elem)
+        assert [e.value for e in fired] == ["ab"]
+
+    def test_escape_with_everything_sent_sends_nothing(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        fake = _FakeImgui(
+            _Frame(typed="ab", active=True, committed=False),
+            _Frame(typed=None, active=True, committed=False),  # debounced "ab"
+            _Frame(typed="", active=False, committed=True, escape=True),  # Esc
+        )
+        _install(monkeypatch, fake)
+        clock = _TickClock()
+        elem = _live_input()
+        fired: list[ValueChanged] = []
+        elem.add_handler(ValueChanged, fired.append)
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
+        renderer.render(elem)
+        clock.advance(0.2)
+        renderer.render(elem)
+        renderer.render(elem)
+        assert [e.value for e in fired] == ["ab"]
+
+    def test_the_box_returns_to_what_was_sent(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # After Escape the field honours the last sent value, matching the filter.
+        idle = _Frame(typed=None, active=False, committed=False)
+        fake = _FakeImgui(
+            _Frame(typed="ab", active=True, committed=False),
+            _Frame(typed=None, active=True, committed=False),
+            _Frame(typed="abc", active=True, committed=False),
+            _Frame(typed="", active=False, committed=True, escape=True),
+            idle,
+        )
+        _install(monkeypatch, fake)
+        clock = _TickClock()
+        elem = _live_input()
+        renderer = InputTextRenderer(WidgetState(TableStates()), clock=clock)
+        renderer.render(elem)
+        clock.advance(0.2)
+        for _ in range(4):
+            renderer.render(elem)
+        assert fake.recorded[-1] == "ab"
+
+
+class TestRendererBlurWithoutEdit:
+    def test_blur_without_an_edit_fires_nothing(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # BlurNoEdit: focus then leave, no edit, in either commit mode.
+        for elem in (_input(value="x"), _live_input(value="x")):
+            fake = _FakeImgui(
+                _Frame(typed=None, active=True, committed=False),
+                _Frame(typed=None, active=False, committed=False),
+            )
+            _install(monkeypatch, fake)
+            fired: list[ValueChanged] = []
+            elem.add_handler(ValueChanged, fired.append)
+            renderer = InputTextRenderer(WidgetState(TableStates()), clock=_TickClock())
+            renderer.render(elem)
+            renderer.render(elem)
+            assert fired == []

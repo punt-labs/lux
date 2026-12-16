@@ -47,13 +47,14 @@ if TYPE_CHECKING:
     from punt_lux.operations import Operations
 
 _S1 = ConnectionScopedId.compose(DEFAULT_CONNECTION, "s1")
+_F1 = ConnectionScopedId.compose(DEFAULT_CONNECTION, "f1")
 _SCOPE = Scope.in_process(DEFAULT_CONNECTION)
 
 _PAYLOAD = {
     "scenes": {_S1: {"checkbox1": True, "count": 3.0}},
     "frames": [
         {
-            "frame_id": "f1",
+            "frame_id": _F1,
             "visibility": "on_screen",
             "active_tab": _S1,
             "cascade_index": 0,

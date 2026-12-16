@@ -1,0 +1,15 @@
+--- a/commit_on_idle_reconciliation.tex
++++ b/commit_on_idle_reconciliation.tex
+@@ -621,10 +621,8 @@
+   \quad~ \IF editing = zfalse \land q \neq \langle \rangle
+     \land disp \neq last~q \\
+   \quad~ \THEN ztrue \ELSE lost \\
+-  q' = \IF \# q < MAXQ \THEN q \cat \langle e? \rangle \\
+-  \quad~ \ELSE ((1 \upto \# q - 1) \extract q) \cat \langle e? \rangle \\
+-  hq' = \IF \# q < MAXQ \THEN hq \cat \langle e? \rangle \\
+-  \quad~ \ELSE ((1 \upto \# hq - 1) \extract hq) \cat \langle e? \rangle \\
++  q' = q \\
++  hq' = hq \\
+   fires' = \IF fires < MAXFIRE \THEN fires + 1 \ELSE MAXFIRE \\
+   dropped' = \\
+   \quad~ \IF q' = \langle \rangle \lor last~q' \neq e? \\
