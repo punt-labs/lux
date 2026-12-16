@@ -274,7 +274,7 @@ class TestPlotFlags:
     def _paint(elem: PlotElement) -> None:
         factory = MagicMock()
         factory.widget_state = WidgetState(TableStates())
-        factory.plots.plotter.plot = MagicMock()
+        factory.arrival.plots.plotter.plot = MagicMock()
         ImGuiPlotRenderer(elem, factory)._paint_widget()
 
     def test_a_static_plot_ignores_inputs_menus_and_box_select(

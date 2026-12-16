@@ -15,6 +15,9 @@ from imgui_bundle import imgui
 from punt_lux.display import RenderLoop
 from punt_lux.display.renderers.imgui.log_palette import LogPalette
 from punt_lux.wire.model import SceneMessage
+from punt_lux.wire.model.elements.button import ButtonElement
+from punt_lux.wire.model.elements.element_union import Element
+from punt_lux.wire.model.elements.group import GroupElement
 from punt_lux.wire.model.elements.log import LogElement
 from punt_lux.wire.model.identity import HubId
 
@@ -41,9 +44,15 @@ class _Screen:
         return self
 
     def push(self, log: LogElement) -> None:
+        self.push_all(log)
+
+    def push_all(
+        self, *elements: Element, frame_size: tuple[int, int] | None = None
+    ) -> None:
         msg = SceneMessage(
+            frame_size=frame_size,
             id=_SCENE,
-            elements=[log],
+            elements=list(elements),
             frame_id=_FRAME,
             frame_owner_facts=(("Client", "lux"),),
         )
@@ -59,6 +68,12 @@ class _Screen:
 
     def vertices(self) -> int:
         return int(imgui.get_io().metrics_render_vertices)
+
+    def frame_window(self) -> imgui.internal.Window:
+        windows = imgui.get_current_context().windows
+        return next(
+            w for w in windows if w.name.startswith("logs##") and "/" not in w.name
+        )
 
     def log_window(self) -> imgui.internal.Window:
         windows = imgui.get_current_context().windows
@@ -140,6 +155,40 @@ def test_a_log_in_a_content_fit_frame_is_wide_enough_for_a_log_line(
     screen.frames(30)
     width = screen.log_window().size.x
     assert width >= imgui.calc_text_size("0" * 80).x
+
+
+def test_a_button_under_the_log_stays_inside_the_frame(screen: _Screen) -> None:
+    button = ButtonElement.from_dict({"kind": "button", "id": "b", "label": "Clear"})
+    screen.push_all(_log(500), button, frame_size=(800, 600))
+    screen.frames(30)
+    frame, view = screen.frame_window(), screen.log_window()
+    room = imgui.get_text_line_height_with_spacing()
+    assert view.pos.y + view.size.y + room <= frame.pos.y + frame.size.y
+
+
+def test_a_log_with_nothing_below_takes_the_room_left(screen: _Screen) -> None:
+    screen.push_all(_log(500), frame_size=(800, 600))
+    screen.frames(30)
+    frame, view = screen.frame_window(), screen.log_window()
+    assert view.pos.y + view.size.y >= frame.pos.y + frame.size.y - 40
+
+
+def test_a_log_beside_another_log_stays_inside_its_column(screen: _Screen) -> None:
+    group = GroupElement.from_dict(
+        {
+            "kind": "group",
+            "id": "g",
+            "layout": "columns",
+            "children": [
+                {"kind": "log", "id": "log", "lines": ["x"] * 50},
+                {"kind": "log", "id": "other", "lines": ["y"] * 50},
+            ],
+        }
+    )
+    screen.push_all(group, frame_size=(800, 600))
+    screen.frames(30)
+    frame, view = screen.frame_window(), screen.log_window()
+    assert view.pos.x + view.size.x <= frame.pos.x + frame.size.x / 2 + 1.0
 
 
 def test_error_lines_are_drawn_in_the_error_colour(screen: _Screen) -> None:

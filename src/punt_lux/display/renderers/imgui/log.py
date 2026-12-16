@@ -48,7 +48,7 @@ class ImGuiLogRenderer(LeafRenderer[LogElement]):
         self._paint_status(log_filter, len(visible), len(elem.lines))
         if not imgui.begin_child(
             f"##log_{elem.id}",
-            self._size(elem),
+            self._size(elem, room_below=self._factory.arrival.log_room.fills(elem)),
             imgui.ChildFlags_.borders.value,
             imgui.WindowFlags_.horizontal_scrollbar.value,
         ):
@@ -85,21 +85,41 @@ class ImGuiLogRenderer(LeafRenderer[LogElement]):
         return f"no lines match{quoted} at {_LEVEL_ITEMS[log_filter.min_rank]}"
 
     @staticmethod
-    def _size(elem: LogElement) -> imgui.ImVec2:
-        """Return the view's size: its natural rows and columns, or the room it has.
+    def _size(elem: LogElement, *, room_below: bool) -> imgui.ImVec2:
+        """Return the view's size: its natural rows, or all the room if it is last.
 
-        A window that fits its content has no room to give, so the view asks for
-        a readable number of rows and an 80-column width; a bigger window gives
-        the log all it has.
+        The height is the room left only when nothing is painted below the log.
+        The width is the room a table cell gives. Outside a table nothing gives a
+        width to a window that fits its content, so the view asks for 80 columns
+        and a wider window gives it more.
         """
         style = imgui.get_style()
         rows = min(max(len(elem.lines), 4), _NATURAL_ROWS)
         height = rows * imgui.get_text_line_height_with_spacing()
         height += 2.0 * style.window_padding.y
-        width = imgui.calc_text_size("0" * _NATURAL_COLUMNS).x
-        width += 2.0 * style.window_padding.x + style.scrollbar_size
         room = imgui.get_content_region_avail()
-        return imgui.ImVec2(max(width, room.x), max(height, room.y))
+        if room_below:
+            height = max(height, room.y)
+        width = room.x
+        if ImGuiLogRenderer._asks_for_width():
+            width = max(width, ImGuiLogRenderer._natural_width())
+        return imgui.ImVec2(width, height)
+
+    @staticmethod
+    def _asks_for_width() -> bool:
+        """Report whether no parent has given this view a width: it is in no table."""
+        return not imgui.get_current_context().current_table
+
+    @staticmethod
+    def _natural_width() -> float:
+        """Return the width of an 80-column line with its padding and scrollbar."""
+        style = imgui.get_style()
+        width = imgui.calc_text_size("0" * _NATURAL_COLUMNS).x
+        return width + 2.0 * style.window_padding.x + style.scrollbar_size
+
+    def min_width_ems(self) -> float:
+        """Return the width, in text lines, a column holding this log needs."""
+        return _NATURAL_COLUMNS / 2.0
 
     @staticmethod
     def _paint_filter_row(element_id: str, log_filter: LogFilter) -> None:
