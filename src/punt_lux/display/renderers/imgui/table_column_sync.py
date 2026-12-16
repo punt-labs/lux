@@ -19,29 +19,22 @@ from typing import Self, cast, final
 
 from imgui_bundle import imgui
 
+from punt_lux.display.replica.table_state import SortSpecs, TableState
 from punt_lux.display.replica.widget_state import WidgetState
 
 __all__ = ["TableColumnSync"]
-
-type SortSpecs = tuple[tuple[int, bool], ...]
 
 
 @final
 class TableColumnSync:
     """Track one table's applied widths and carry its sort across a reset."""
 
-    _state: WidgetState
-    _widths_key: str
-    _pending_key: str
-    _sort_key: str
-    __slots__ = ("_pending_key", "_sort_key", "_state", "_widths_key")
+    _table: TableState
+    __slots__ = ("_table",)
 
     def __new__(cls, state: WidgetState, element_id: str) -> Self:
         self = super().__new__(cls)
-        self._state = state
-        self._widths_key = f"{element_id}{WidgetState.TABLE_WIDTHS_SUFFIX}"
-        self._pending_key = f"{element_id}{WidgetState.TABLE_RESET_SUFFIX}"
-        self._sort_key = f"{element_id}{WidgetState.TABLE_SORT_SUFFIX}"
+        self._table = state.table_state(element_id)
         return self
 
     def is_known(self, table_id: str) -> bool:
@@ -60,21 +53,20 @@ class TableColumnSync:
         differ from the last applied ones arm a reset that ImGui applies at the
         start of its next frame.
         """
-        applied = self._state.get(self._widths_key)
-        if applied == widths:
+        if self._table.widths == widths:
             return
-        self._state.set(self._widths_key, widths)
+        self._table.widths = widths
         if not is_new_table:
             imgui.internal.get_current_table().is_reset_all_request = True
-            self._state.set(self._pending_key, value=True)
+            self._table.is_reset_pending = True
 
     def restore_sort(self) -> None:
         """Call after the header row: put the saved sort back once a reset ran."""
-        if not self._state.get_bool(self._pending_key, default=False):
+        if not self._table.is_reset_pending:
             return
         if self._reset_is_armed_this_frame():
             return
-        self._state.discard(self._pending_key)
+        self._table.is_reset_pending = False
         for rank, (column, ascending) in enumerate(self._saved_sort()):
             direction = (
                 imgui.SortDirection.ascending
@@ -88,11 +80,8 @@ class TableColumnSync:
 
     def record_sort(self, specs: SortSpecs) -> None:
         """Remember the live sort so a reset can restore it."""
-        if not self._state.get_bool(self._pending_key, default=False):
-            self._state.set(
-                self._sort_key,
-                ",".join(f"{c}{'a' if asc else 'd'}" for c, asc in specs),
-            )
+        if not self._table.is_reset_pending:
+            self._table.sort = specs
 
     def _reset_is_armed_this_frame(self) -> bool:
         """Report whether ImGui has yet to process the reset armed this frame."""
@@ -105,6 +94,4 @@ class TableColumnSync:
         column array.
         """
         columns = imgui.internal.get_current_table().columns_count
-        saved = self._state.get_str(self._sort_key)
-        specs = ((int(item[:-1]), item[-1] == "a") for item in saved.split(",") if item)
-        return tuple(spec for spec in specs if spec[0] < columns)
+        return tuple(spec for spec in self._table.sort if spec[0] < columns)

@@ -321,7 +321,7 @@ class TestSortSurvivesAColumnShrink:
         )
         for _ in range(2):
             frame(_renderer(four, state)._paint_widget)
-        state.set("t" + WidgetState.TABLE_SORT_SUFFIX, "3d")
+        state.table_state("t").sort = ((3, False),)
         three = TableElement(
             id="t",
             columns=("A", "B", "C"),
@@ -390,3 +390,48 @@ class TestShortTable:
         scroll, height = self._scroll_and_height(frame, 500)
         assert height == 0.0
         assert scroll > 0.0
+
+
+class TestTableStateOwnership:
+    """A table's saved state belongs to the table, not to a user element id."""
+
+    def test_retiring_a_sibling_named_like_a_slot_keeps_the_resized_widths(
+        self,
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        ratios: list[float] = []
+
+        def paint_plain(self: TableRowPainter, pairs: object, num_cols: int) -> None:
+            imgui.table_next_row()
+            imgui.table_next_column()
+            first = imgui.get_content_region_avail().x
+            imgui.table_next_column()
+            ratios.append(imgui.get_content_region_avail().x / first)
+
+        real_headers_row = imgui.table_headers_row
+
+        def headers_row_after_a_drag() -> None:
+            # A drag-resize lands between column setup and the first row.
+            if len(ratios) == 2:
+                imgui.internal.table_set_column_width(0, 100.0)
+            real_headers_row()
+
+        monkeypatch.setattr(imgui, "table_headers_row", headers_row_after_a_drag)
+        monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
+        state = WidgetState()
+        elem = TableElement(
+            id="scores",
+            columns=("A", "B"),
+            rows=(("x", "y"),),
+            column_widths=(1.0, 1.0),
+            flags=TableFlags.from_wire(["resizable"]),
+        )
+        for _ in range(4):
+            frame(_renderer(elem, state)._paint_widget)
+        resized = ratios[-1]
+        assert resized != pytest.approx(1.0, rel=0.1)
+        state.discard_for("scores:table_widths")
+        for _ in range(3):
+            frame(_renderer(elem, state)._paint_widget)
+        assert ratios[-1] == pytest.approx(resized, rel=0.01)

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any, ClassVar, Self, cast
 
+from punt_lux.display.replica.table_state import TableState, TableStates
+
 # The wire-safe shape a curated value reduces to (declared here, not imported
 # from the Hub-side ``operations`` package the Display never depends on) --
 # ``tuple[float, ...]`` is a color picker's RGBA slot (RgbaColor.as_tuple).
@@ -43,12 +45,6 @@ class WidgetState:
     FOCUS_SEEN_SUFFIX: ClassVar[str] = ":focus_seen"
     FOCUS_REFOCUS_SUFFIX: ClassVar[str] = ":focus_refocus"
 
-    # A table's last-applied column widths, the reset armed when they change, and
-    # the sort carried across that reset (``TableColumnSync``).
-    TABLE_WIDTHS_SUFFIX: ClassVar[str] = ":table_widths"
-    TABLE_RESET_SUFFIX: ClassVar[str] = ":table_reset"
-    TABLE_SORT_SUFFIX: ClassVar[str] = ":table_sort"
-
     # A split pane's grid/detail divider ratio (``SplitRatioStore``), applied
     # locally with no Hub round-trip on drag.
     SPLIT_RATIO_SUFFIX: ClassVar[str] = ":split_ratio"
@@ -72,17 +68,22 @@ class WidgetState:
         ROW_SELECTION_HONOURED_SUFFIX,
         FOCUS_SEEN_SUFFIX,
         SPLIT_RATIO_SUFFIX,
-        TABLE_WIDTHS_SUFFIX,
-        TABLE_RESET_SUFFIX,
-        TABLE_SORT_SUFFIX,
     )
 
     _state: dict[str, Any]
+    # Tables keep their own records, apart from ``_state``, so no user element id
+    # can name (or retire) another table's slots.
+    _tables: TableStates
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._state = {}
+        self._tables = TableStates()
         return self
+
+    def table_state(self, element_id: str) -> TableState:
+        """Return the record for table ``element_id``, creating it on first use."""
+        return self._tables.state_for(element_id)
 
     def get(self, element_id: str, default: Any = None) -> Any:
         return self._state.get(element_id, default)
@@ -121,6 +122,7 @@ class WidgetState:
             return
         for suffix in ("", *self._ALL_SUFFIXES):
             self._state.pop(f"{element_id}{suffix}", None)
+        self._tables.discard(element_id)
 
     def reset_session_slots(self) -> None:
         """Discard every per-render-session slot; durable user state survives."""
@@ -132,6 +134,7 @@ class WidgetState:
 
     def clear(self) -> None:
         self._state.clear()
+        self._tables.clear()
 
     def observable_snapshot(self) -> dict[str, WireScalar]:
         """Return steady-state values; every gesture-window slot is excluded."""
