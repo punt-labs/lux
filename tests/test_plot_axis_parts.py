@@ -27,8 +27,12 @@ def test_padded_limits_pad_by_the_range() -> None:
     assert PaddedLimits(0.1).span(0.0, 10.0) == (-1.0, 11.0)
 
 
-def test_padded_limits_pad_a_flat_extent_by_the_padding() -> None:
-    assert PaddedLimits(0.1).span(5.0, 5.0) == (4.9, 5.1)
+def test_padded_limits_pad_a_small_flat_extent_by_the_padding() -> None:
+    assert PaddedLimits(0.1).span(0.5, 0.5) == (0.4, 0.6)
+
+
+def test_padded_limits_pad_a_flat_extent_in_proportion_to_its_value() -> None:
+    assert PaddedLimits(0.1).span(5.0, 5.0) == (4.5, 5.5)
 
 
 def test_zero_anchored_keeps_a_zero_floor() -> None:

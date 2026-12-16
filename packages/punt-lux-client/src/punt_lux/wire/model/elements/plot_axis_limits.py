@@ -37,13 +37,18 @@ class PaddedLimits:
     padding: float
 
     def span(self, lo: float, hi: float) -> tuple[float, float]:
-        """Return the padded extent; a flat extent pads by ``padding`` itself."""
+        """Return the padded extent; a flat extent pads in proportion to its value."""
         pad = self.margin(lo, hi)
         return (lo - pad, hi + pad)
 
     def margin(self, lo: float, hi: float) -> float:
-        """Return the clear space left on one side of data spanning ``lo``..``hi``."""
-        return (hi - lo if hi > lo else 1.0) * self.padding
+        """Return the clear space left on one side of data spanning ``lo``..``hi``.
+
+        A flat extent has no range to take a fraction of, so it uses the value's
+        own magnitude, at least 1: a large value still gets a margin wider than
+        the spacing between floats, which a fixed margin would lose.
+        """
+        return (hi - lo if hi > lo else max(1.0, abs(lo))) * self.padding
 
 
 @final

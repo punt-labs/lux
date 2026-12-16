@@ -304,6 +304,19 @@ class TestSingleBarSeries:
             plot.apply_patch({"series": series})
 
 
+class TestFlatLimits:
+    def test_a_large_flat_value_is_padded_in_proportion_to_its_magnitude(self) -> None:
+        lo, hi = PlotAxis().limits(1.7e18, 1.7e18)
+        assert lo < 1.7e18 < hi
+
+    def test_a_small_flat_value_is_padded_by_the_padding_itself(self) -> None:
+        assert PlotAxis(padding=0.1).limits(0.5, 0.5) == (0.4, 0.6)
+
+    def test_zero_padding_leaves_a_flat_value_no_extent(self) -> None:
+        lo, hi = PlotAxis(padding=0.0).limits(1.7e18, 1.7e18)
+        assert lo == hi
+
+
 class TestTickValuesOverflow:
     def test_a_span_that_overflows_has_no_ticks(self) -> None:
         axis = PlotAxis(integer_ticks=True)
@@ -372,6 +385,19 @@ class TestFiniteExtent:
             x_axis=PlotAxis(padding=0.0),
         )
         assert _errors(plot) == [_flat_message("x")]
+
+    def test_flat_data_at_large_magnitude_is_valid_with_default_padding(self) -> None:
+        plot = PlotElement(
+            id="p",
+            series=(PlotSeries("n", "scatter", (1.7e18, 1.7e18), (3.0, 3.0)),),
+        )
+        assert _errors(plot) == []
+
+    def test_flat_y_data_at_1e17_is_valid_with_default_padding(self) -> None:
+        assert _errors(self._line(y=(1e17, 1e17))) == []
+
+    def test_flat_data_at_a_tiny_value_is_valid_with_default_padding(self) -> None:
+        assert _errors(self._line(y=(1e-300, 1e-300))) == []
 
     def test_flat_data_with_padding_is_valid(self) -> None:
         assert _errors(self._line(y=(2.0, 2.0))) == []
