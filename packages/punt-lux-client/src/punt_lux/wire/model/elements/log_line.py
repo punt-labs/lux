@@ -6,6 +6,8 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Literal, Self, cast, get_args
 
+from punt_lux.wire.model.patch_value_error import PatchValueError
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -39,25 +41,25 @@ class LogLine:
         """Decode a wire line: a bare string is an ``info`` line.
 
         Raises:
-            ValueError: ``raw`` is neither a string nor a mapping with a string
+            PatchValueError: ``raw`` is neither a string nor a mapping with a string
                 ``text`` and a known ``level``; the message names ``where``.
         """
         if isinstance(raw, str):
             return cls(text=raw)
         if not isinstance(raw, dict):
             msg = f"{where} must be a string or an object, got {raw!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         entry = cast("Mapping[str, object]", raw)
         text = entry.get("text")
         if not isinstance(text, str):
             msg = f"{where} needs a string 'text', got {text!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         level = entry.get("level", "info")
         for known in cls.LEVELS:
             if level == known:
                 return cls(text=text, level=known)
         msg = f"{where} 'level' must be one of {list(cls.LEVELS)}, got {level!r}"
-        raise ValueError(msg)
+        raise PatchValueError(msg)
 
     def rows(self) -> tuple[LogLine, ...]:
         """Return one line per line of text, each keeping this level.

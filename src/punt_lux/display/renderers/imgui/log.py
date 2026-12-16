@@ -26,6 +26,9 @@ __all__ = ["ImGuiLogRenderer"]
 
 _LEVEL_ITEMS = ("all levels", "info +", "warning +", "error")
 _COMBO_WIDTH = 110.0
+# A log in a window that fits its content asks for this many rows, so the view is
+# never a sliver; a window with more room gives the rest to the log.
+_NATURAL_ROWS = 16
 
 
 @final
@@ -43,7 +46,7 @@ class ImGuiLogRenderer(LeafRenderer[LogElement]):
         visible = log_filter.visible(elem.lines)
         if not imgui.begin_child(
             f"##log_{elem.id}",
-            imgui.ImVec2(0.0, 0.0),
+            imgui.ImVec2(0.0, self._height(elem)),
             imgui.ChildFlags_.borders.value,
             imgui.WindowFlags_.horizontal_scrollbar.value,
         ):
@@ -60,6 +63,15 @@ class ImGuiLogRenderer(LeafRenderer[LogElement]):
                 imgui.set_scroll_here_y(1.0)
         finally:
             imgui.end_child()
+
+    @staticmethod
+    def _height(elem: LogElement) -> float:
+        """Return the view's height: its natural rows, or the room the window has."""
+        rows = min(max(len(elem.lines), 4), _NATURAL_ROWS)
+        style = imgui.get_style()
+        natural = rows * imgui.get_text_line_height_with_spacing()
+        natural += 2.0 * style.window_padding.y
+        return max(natural, imgui.get_content_region_avail().y)
 
     @staticmethod
     def _paint_filter_row(element_id: str, log_filter: LogFilter) -> None:

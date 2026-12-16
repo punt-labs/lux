@@ -124,6 +124,15 @@ def _vertices_in(color: imgui.ImVec4) -> int:
     )
 
 
+def test_a_log_in_a_content_fit_frame_shows_a_readable_number_of_rows(
+    screen: _Screen,
+) -> None:
+    screen.push(_log(500))
+    screen.frames(30)
+    height = screen.log_window().size.y
+    assert height >= 16 * imgui.get_text_line_height_with_spacing()
+
+
 def test_error_lines_are_drawn_in_the_error_colour(screen: _Screen) -> None:
     screen.push(_log(5))  # line 0 is an error, lines 1-4 are info
     screen.frames(4)
@@ -192,3 +201,23 @@ def test_a_line_with_newlines_paints_as_one_row_per_line(screen: _Screen) -> Non
     # Equal heights mean every row, folded or not, is one text line tall, so the
     # clipper's even-row assumption holds.
     assert folded_height == pytest.approx(screen.log_window().scroll_max.y, abs=1.0)
+
+
+def test_a_valid_log_is_accepted_by_show_and_painted_by_render(
+    screen: _Screen,
+) -> None:
+    log = _log(5)
+    assert log.validate() == ()
+    screen.push(log)
+    screen.frames(4)
+    assert _vertices_in(LogPalette.color("error")) > 0
+
+
+def test_a_log_with_no_capacity_fails_show_validation_and_still_paints_safely(
+    screen: _Screen,
+) -> None:
+    log = _log(5, max_lines=0)
+    assert log.validate() != ()  # show refuses it before the Hub stores it
+    screen.push(log)  # a copy that arrives anyway must not break the frame
+    screen.frames(4)
+    assert _vertices_in(LogPalette.color("error")) > 0

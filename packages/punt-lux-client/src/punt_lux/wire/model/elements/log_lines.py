@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Self, cast, final, overload
 
 from punt_lux.wire.model.elements.log_line import LogLine
 from punt_lux.wire.model.elements.log_wire import LogWire
+from punt_lux.wire.model.patch_value_error import PatchValueError
 from punt_lux.wire.model.read_only_wire import BoundedWireList
 
 if TYPE_CHECKING:
@@ -44,11 +45,11 @@ class LogLines:
         An error names ``field[i]``.
 
         Raises:
-            ValueError: ``raw`` is not a list, or an entry is not a valid line.
+            PatchValueError: ``raw`` is not a list, or an entry is not a valid line.
         """
         if not isinstance(raw, list):
             msg = f"{field} must be a list, got {raw!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         items = cast("list[object]", raw)
         return cls(
             tuple(

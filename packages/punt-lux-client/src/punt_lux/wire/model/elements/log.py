@@ -20,6 +20,7 @@ from punt_lux.wire.model.elements.log_codec import (
 )
 from punt_lux.wire.model.elements.log_lines import NO_LINES, LogLines
 from punt_lux.wire.model.elements.patch_field import PatchField
+from punt_lux.wire.model.patch_value_error import PatchValueError
 from punt_lux.wire.model.setter_priority import SetterPriority
 from punt_lux.wire.model.validation import ValidationError
 
@@ -121,7 +122,7 @@ class LogElement(Element):
         cap = PatchField("max_lines").as_int(value)
         if cap <= 0:
             msg = f"max_lines must be positive, got {value!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         self._max_lines = cap
         self._lines = self._lines.newest(cap)
 

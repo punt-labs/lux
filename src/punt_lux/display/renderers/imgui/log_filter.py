@@ -3,7 +3,9 @@
 The filter is in-progress input the user is typing, so it is Display-local view
 state (DES-046): it lives in the scene's ``WidgetState`` keyed by the log's id and
 never round-trips to the Hub. ``visible`` returns the indices of the lines that
-pass, memoised against the very tuple of lines it was computed for.
+pass, memoised against the very tuple of lines it was computed for. A scene that
+arrives with different lines is filtered again in one pass over at most
+``max_lines`` lines; nothing guesses how the new lines relate to the old.
 """
 
 from __future__ import annotations
@@ -11,7 +13,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.display.renderers.imgui.log_growth import LogGrowth
 from punt_lux.display.replica.widget_state import WidgetState
 
 if TYPE_CHECKING:
@@ -38,10 +39,6 @@ class _Memo:
     def answers(self, lines: LogLines, text: str, min_rank: int) -> bool:
         """Return whether this memo was computed for exactly this triple."""
         return self.lines is lines and self.text == text and self.min_rank == min_rank
-
-    def same_filter(self, text: str, min_rank: int) -> bool:
-        """Return whether this memo was computed for this filter, on any lines."""
-        return self.text == text and self.min_rank == min_rank
 
 
 @final
@@ -93,31 +90,16 @@ class LogFilter:
         memo = self._state.get(self._memo_key)
         if isinstance(memo, _Memo) and memo.answers(lines, text, rank):
             return memo.indices
-        indices = self._computed(memo, lines, text, rank)
+        indices = self._scan(lines, text, rank)
         self._state.set(self._memo_key, _Memo(lines, text, rank, indices))
         return indices
 
     @staticmethod
-    def _computed(memo: object, lines: LogLines, text: str, rank: int) -> Sequence[int]:
-        """Return the matches, scanning only lines the memo has not already judged."""
-        growth = None
-        if isinstance(memo, _Memo) and memo.same_filter(text, rank):
-            growth = LogGrowth.between(memo.lines, lines)
-        if growth is None or not isinstance(memo, _Memo):
-            return LogFilter._scan(lines, range(len(lines)), text, rank)
-        kept = [
-            index - growth.trimmed for index in memo.indices if index >= growth.trimmed
-        ]
-        return kept + LogFilter._scan(
-            lines, range(growth.first_new, len(lines)), text, rank
-        )
-
-    @staticmethod
-    def _scan(lines: LogLines, positions: range, text: str, rank: int) -> list[int]:
+    def _scan(lines: LogLines, text: str, rank: int) -> list[int]:
         """Return the positions whose line matches the filter."""
         needle = text.lower()
         return [
             index
-            for index in positions
+            for index in range(len(lines))
             if lines[index].rank >= rank and needle in lines[index].text.lower()
         ]

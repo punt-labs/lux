@@ -20,12 +20,23 @@ def _refuse(self: object, *args: object, **kwargs: object) -> NoReturn:
     raise TypeError(msg)
 
 
+def _ignores_init[T: type](view: T) -> T:
+    """Make a repeated ``__init__`` call on a shared view a no-op.
+
+    ``object.__init__`` ignores its arguments, so ``view.__init__(items)`` cannot
+    refill the view the way ``dict.__init__`` or ``list.__init__`` would. A
+    decorator keeps the ``__new__`` signature visible to type checkers, which a
+    class-body ``__init__ = object.__init__`` does not.
+    """
+    type.__setattr__(view, "__init__", object.__init__)
+    return view
+
+
+@_ignores_init
 class FrozenWireEntry(dict[str, str]):
     """One flat JSON object of a wire list, shared and not to be changed."""
 
     __slots__ = ()
-    # ``object.__init__`` ignores its arguments, so a repeated ``__init__`` call
-    # cannot refill the entry the way ``dict.__init__`` would.
     __setitem__ = _refuse
     __delitem__ = _refuse
     __ior__ = _refuse
@@ -48,6 +59,7 @@ class FrozenWireEntry(dict[str, str]):
         return self
 
 
+@_ignores_init
 class BoundedWireList(list[FrozenWireEntry]):
     """A read-only JSON list of flat objects whose nesting is known without walking.
 
@@ -84,10 +96,3 @@ class BoundedWireList(list[FrozenWireEntry]):
     def __deepcopy__(self, memo: dict[int, object]) -> Self:
         _ = memo
         return self
-
-
-# ``object.__init__`` ignores its arguments, so a repeated ``__init__`` call on a
-# shared view cannot refill it the way ``list.__init__`` / ``dict.__init__`` would.
-# Set from outside the class bodies so type checkers keep the ``__new__`` signature.
-for _view in (FrozenWireEntry, BoundedWireList):
-    type.__setattr__(_view, "__init__", object.__init__)
