@@ -321,7 +321,7 @@ class TestSortSurvivesAColumnShrink:
         )
         for _ in range(2):
             frame(_renderer(four, state)._paint_widget)
-        state.table_state("t").sort = ((3, False),)
+        state.table_state("t").save_sort(((3, False),))
         three = TableElement(
             id="t",
             columns=("A", "B", "C"),

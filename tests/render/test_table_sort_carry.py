@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING
 from imgui_bundle import imgui
 
 from punt_lux.display.renderers.imgui.table_sort_carry import TableSortCarry
-from punt_lux.display.replica.table_state import SortSpecs, TableState
+from punt_lux.display.replica.saved_sort import SortSpecs
+from punt_lux.display.replica.table_state import TableState
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -17,6 +18,18 @@ if TYPE_CHECKING:
     Frame = Callable[[Callable[[], None]], None]
 
 _SORTABLE = int(imgui.TableFlags_.sortable.value)
+
+
+def _record(
+    sort: SortSpecs | None = None, *, is_reset_pending: bool = False
+) -> TableState:
+    """Build a table record holding ``sort`` and, optionally, an armed reset."""
+    table = TableState()
+    if sort is not None:
+        table.save_sort(sort)
+    if is_reset_pending:
+        table.arm_reset()
+    return table
 
 
 def _sort(column: int, *, ascending: bool) -> None:
@@ -61,14 +74,14 @@ class TestHeaderRow:
     def test_a_saved_sort_is_restored_once_a_reset_has_run(
         self, frame: Frame, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        table = TableState(sort=((1, False),))
+        table = _record(((1, False),))
         live = _draw(frame, monkeypatch, TableSortCarry(table), reset_has_run=True)
         assert live == ((1, False),)
 
     def test_a_click_beats_the_restore(
         self, frame: Frame, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        table = TableState(sort=((1, False),))
+        table = _record(((1, False),))
         live = _draw(
             frame,
             monkeypatch,
@@ -76,12 +89,12 @@ class TestHeaderRow:
             reset_has_run=True,
             click=(1, True),
         )
-        assert (live, table.sort) == (((1, True),), ((1, True),))
+        assert (live, table.saved_sort.within(9)) == (((1, True),), ((1, True),))
 
     def test_a_click_on_the_frame_that_arms_a_reset_is_carried(
         self, frame: Frame, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        table = TableState(sort=((0, True),), is_reset_pending=True)
+        table = _record(((0, True),), is_reset_pending=True)
         _draw(
             frame,
             monkeypatch,
@@ -89,19 +102,19 @@ class TestHeaderRow:
             reset_has_run=False,
             click=(1, False),
         )
-        assert table.sort == ((1, False),)
+        assert table.saved_sort.within(9) == ((1, False),)
 
     def test_no_click_and_no_reset_leaves_the_saved_sort(
         self, frame: Frame, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        table = TableState(sort=((0, True),))
+        table = _record(((0, True),))
         _draw(frame, monkeypatch, TableSortCarry(table), reset_has_run=False)
-        assert table.sort == ((0, True),)
+        assert table.saved_sort.within(9) == ((0, True),)
 
     def test_a_saved_column_the_table_no_longer_has_is_dropped_on_restore(
         self, frame: Frame, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        table = TableState(sort=((3, False), (1, True)))
+        table = _record(((3, False), (1, True)))
         live = _draw(frame, monkeypatch, TableSortCarry(table), reset_has_run=True)
         assert live == ((1, True),)
 
@@ -110,7 +123,7 @@ class TestRecordLive:
     def test_it_saves_and_returns_the_live_sort(
         self, frame: Frame, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        table = TableState()
+        table = _record()
         carry = TableSortCarry(table)
         _draw(frame, monkeypatch, carry, reset_has_run=False, click=(1, False))
         saved: list[SortSpecs] = []
@@ -123,10 +136,10 @@ class TestRecordLive:
                 imgui.end_table()
 
         frame(body)
-        assert table.sort == saved[-1] == ((1, False),)
+        assert table.saved_sort.within(9) == saved[-1] == ((1, False),)
 
     def test_it_saves_on_the_frame_that_arms_a_reset(self, frame: Frame) -> None:
-        table = TableState(sort=((0, True),), is_reset_pending=True)
+        table = _record(((0, True),), is_reset_pending=True)
         carry = TableSortCarry(table)
 
         def body() -> None:
@@ -139,4 +152,20 @@ class TestRecordLive:
                 imgui.end_table()
 
         frame(body)
-        assert table.sort == ((1, False),)
+        assert table.saved_sort.within(9) == ((1, False),)
+
+
+class TestRestoreWithNothingToRestore:
+    def test_a_sort_saved_as_empty_leaves_the_resets_default(
+        self, frame: Frame, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        live = _draw(
+            frame, monkeypatch, TableSortCarry(_record(())), reset_has_run=True
+        )
+        assert live == ((0, True),)
+
+    def test_a_sort_that_was_never_recorded_leaves_the_resets_default(
+        self, frame: Frame, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        live = _draw(frame, monkeypatch, TableSortCarry(_record()), reset_has_run=True)
+        assert live == ((0, True),)

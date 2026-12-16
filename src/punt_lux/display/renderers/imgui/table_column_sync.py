@@ -20,7 +20,8 @@ from typing import Self, cast, final
 from imgui_bundle import imgui
 
 from punt_lux.display.renderers.imgui.table_sort_carry import TableSortCarry
-from punt_lux.display.replica.table_state import SortSpecs, TableState
+from punt_lux.display.replica.saved_sort import SortSpecs
+from punt_lux.display.replica.table_state import TableState
 from punt_lux.display.replica.widget_state import WidgetState
 
 __all__ = ["TableColumnSync"]
@@ -58,18 +59,9 @@ class TableColumnSync:
         ImGui applies at the start of its next frame, unless ImGui has just
         created the table.
         """
-        if self._table.widths is None:
-            # No record: a table that is new, or one whose record was lost. Either
-            # way the native table keeps its columns, so adopt the widths asked
-            # for instead of treating them as a change.
-            self._table.widths = widths
-            return
-        if self._table.widths == widths:
-            return
-        self._table.widths = widths
-        if not is_new_table:
+        if self._table.record_widths(widths) and not is_new_table:
             imgui.internal.get_current_table().is_reset_all_request = True
-            self._table.is_reset_pending = True
+            self._table.arm_reset()
 
     def header_row(self) -> None:
         """Draw the header row, carrying the sort across a reset that has run."""
@@ -78,7 +70,7 @@ class TableColumnSync:
         )
         self._sort.header_row(reset_has_run=reset_has_run)
         if reset_has_run:
-            self._table.is_reset_pending = False
+            self._table.reset_ran()
 
     def record_sort(self) -> SortSpecs:
         """Save the live sort so a reset can restore it; return it."""
