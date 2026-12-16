@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
@@ -14,6 +15,8 @@ from punt_lux.display.render_loop import RenderLoop
 from punt_lux.display.renderers.imgui.bar_series_plotter import BarSeriesPlotter
 from punt_lux.display.renderers.imgui.plot import ImGuiPlotRenderer
 from punt_lux.display.renderers.imgui.plot_audit import PlotAudit, PlotSite
+from punt_lux.display.replica.table_states import TableStates
+from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.elements import GroupElement, PlotElement
 from punt_lux.wire.model.elements.plot_series import PlotSeries
@@ -23,6 +26,8 @@ if TYPE_CHECKING:
 
 _BAR_MOD = "punt_lux.display.renderers.imgui.bar_series_plotter"
 _PLOT_MOD = "punt_lux.display.renderers.imgui.plot"
+_AXIS_MOD = "punt_lux.display.renderers.imgui.plot_axis_setup"
+_VIEWPORT_MOD = "punt_lux.display.renderers.imgui.plot_viewport"
 _Y_ONLY_DOC = (
     "plot_bars(label_id: str, values: ndarray[writable=False], "
     "bar_size: float = 0.67, shift: float = 0, spec: Spec | None = None) -> None"
@@ -81,19 +86,21 @@ class TestWhenAScenePlotsAreChecked:
 
         assert len(_warnings(caplog)) == 2
 
-    def test_anonymous_plots_are_told_apart_by_their_place_in_the_tree(
+    def test_ragged_series_warnings_name_the_plot_by_its_place_in_the_tree(
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
     ) -> None:
         audit = _audit(monkeypatch, _EXPLICIT_X_DOC)
         nested = GroupElement(
-            id="g", children=[PlotElement(id="", series=(_ragged(),))]
+            id="g", children=[PlotElement(id="inner", series=(_ragged(),))]
         )
 
         with caplog.at_level(logging.WARNING):
-            audit.scene(_scene("s1", PlotElement(id="", series=(_ragged(),)), nested))
+            audit.scene(
+                _scene("s1", PlotElement(id="top", series=(_ragged(),)), nested)
+            )
 
         first, second = _warnings(caplog)
-        assert first != second
+        assert ("(at 0)" in first, "(at 1.0)" in second) == (True, True)
 
     def test_y_only_bars_with_real_x_warn_and_an_index_ramp_does_not(
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
@@ -139,11 +146,19 @@ def _painter(
 ) -> ImGuiPlotRenderer:
     """Return a plot renderer whose imgui and implot are mocks, bars per the doc."""
     monkeypatch.setattr(f"{_PLOT_MOD}.imgui", MagicMock())
-    monkeypatch.setattr(f"{_PLOT_MOD}.implot", MagicMock())
+    plot_implot = MagicMock()
+    plot_implot.get_plot_limits.return_value = SimpleNamespace(
+        x=SimpleNamespace(min=0.0, max=1.0), y=SimpleNamespace(min=0.0, max=1.0)
+    )
+    monkeypatch.setattr(f"{_PLOT_MOD}.implot", plot_implot)
+    monkeypatch.setattr(f"{_VIEWPORT_MOD}.implot", plot_implot)
+    monkeypatch.setattr(f"{_AXIS_MOD}.imgui", MagicMock())
+    monkeypatch.setattr(f"{_AXIS_MOD}.implot", MagicMock())
     bar_implot = MagicMock()
     bar_implot.plot_bars.__doc__ = plot_bars_doc
     monkeypatch.setattr(f"{_BAR_MOD}.implot", bar_implot)
     factory = MagicMock()
+    factory.widget_state = WidgetState(TableStates())
     factory.bar_plotter = BarSeriesPlotter()
     return ImGuiPlotRenderer(plot, factory)
 

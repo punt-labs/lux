@@ -17,6 +17,8 @@ from __future__ import annotations
 from typing import Self
 
 from punt_lux.display.geometry_capture import GeometryCapture
+from punt_lux.display.replica.table_states import TableStates
+from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.geometry import Rect
 
 __all__ = ["EXPECTED_RECT", "FakeGeomImgui", "GeomFactory"]
@@ -27,20 +29,27 @@ EXPECTED_RECT = Rect(x=5.0, y=6.0, width=100.0, height=40.0)
 
 
 class GeomFactory:
-    """A minimal factory exposing a real ``GeometryCapture`` and a no-op tooltip."""
+    """A minimal factory: a real ``GeometryCapture``, widget state, a no-op tooltip."""
 
     _geometry: GeometryCapture
-    __slots__ = ("_geometry",)
+    _widget_state: WidgetState
+    __slots__ = ("_geometry", "_widget_state")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._geometry = GeometryCapture()
+        self._widget_state = WidgetState(TableStates())
         return self
 
     @property
     def geometry(self) -> GeometryCapture:
         """Return the real capture the adapter records through."""
         return self._geometry
+
+    @property
+    def widget_state(self) -> WidgetState:
+        """Return the scene state an adapter keeps its per-frame memory in."""
+        return self._widget_state
 
     def apply_tooltip(self, _elem: object) -> None:
         """No tooltip pass — the geometry record is what the test measures."""

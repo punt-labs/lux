@@ -98,3 +98,12 @@ def test_the_four_exemplars_no_longer_define_local_coercers() -> None:
         ]
         leftover = [n for n in method_names if n.endswith("_or_raise")]
         assert not leftover, f"{kind}.py still defines local coercers: {leftover}"
+
+
+def test_as_choice_returns_the_matching_member() -> None:
+    assert PatchField("mode").as_choice("static", ("interactive", "static")) == "static"
+
+
+def test_as_choice_rejects_a_value_outside_the_choices() -> None:
+    with pytest.raises(ValueError, match=r"mode must be one of .*; got 'bogus'"):
+        PatchField("mode").as_choice("bogus", ("interactive", "static"))

@@ -16,6 +16,7 @@ from punt_lux.kernel.tracing import trace
 from punt_lux.wire.model.container_interaction import ModalClosed
 from punt_lux.wire.model.elements.container_dispatch import dispatch
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
+from punt_lux.wire.model.patch_value_error import PatchValueError
 from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
 from punt_lux.wire.model.standalone_modal_handler import (
     build_standalone_modal_handler_decoder,
@@ -133,14 +134,14 @@ class JsonModalDecoder:
             return
         if not isinstance(handlers_raw, list):
             msg = f"modal 'handlers' must be a list, got {type(handlers_raw).__name__}"
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         for i, spec in enumerate(cast("list[object]", handlers_raw)):
             if not isinstance(spec, dict):
                 msg = (
                     f"modal 'handlers[{i}]' must be a mapping, "
                     f"got {type(spec).__name__}"
                 )
-                raise TypeError(msg)
+                raise PatchValueError(msg)
             spec_map = cast("Mapping[str, object]", spec)
             self._require_close_event(spec_map, i)
             handler = self._handler_decoder.decode_spec(spec_map)
@@ -159,7 +160,7 @@ class JsonModalDecoder:
                 f"modal 'handlers[{index}].event' = {event_name!r} is not "
                 "recognised (expected 'closed')"
             )
-            raise ValueError(msg)
+            raise PatchValueError(msg)
 
     @staticmethod
     def _require_list(raw: object) -> list[object]:
@@ -168,7 +169,7 @@ class JsonModalDecoder:
             return []
         if not isinstance(raw, list):
             msg = f"modal children must be a list, got {type(raw).__name__}"
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         return cast("list[object]", raw)
 
 

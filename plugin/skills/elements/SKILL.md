@@ -74,6 +74,10 @@ Plot:         {"kind": "plot", "id": "p1", "title": "Trend",
                "x_label": "Time", "y_label": "Value",
                "series": [{"label": "y", "type": "line",
                  "x": [1,2,3], "y": [10,20,15]}]}
+Bar chart:    {"kind": "plot", "id": "p2", "interaction": "static",
+               "x_axis": {"categories": ["unit", "e2e"]},
+               "y_axis": {"integer_ticks": true},
+               "series": [{"label": "tests", "type": "bar", "y": [412, 9]}]}
 ```
 
 Table fields beyond `columns`, `rows` and `flags` (`/lux:table` shows them in use):
@@ -95,7 +99,32 @@ Table fields beyond `columns`, `rows` and `flags` (`/lux:table` shows them in us
   one too long for the space left in its frame scrolls. `scroll_reserve_lines` leaves that many text lines free below it.
 
 Plot series types are `"line"` (trends), `"bar"` (comparisons) and `"scatter"`
-(correlations). Several series on one plot compare values.
+(correlations). Several line or scatter series on one plot compare values;
+a plot takes at most one bar series, and a second is rejected by name. A bar
+series' `x` defaults to `0, 1, 2...` when omitted; a line or scatter series
+without `x` is rejected. Series values must be finite numbers.
+A plot shows a legend when any series has a label.
+
+Plot fields beyond the series:
+
+- `interaction`: `"interactive"` (default; drag pans, scroll zooms, double-click
+  fits, right-click opens axis options) or `"static"` (a fixed chart: drag, scroll,
+  box-select and menus do nothing and the axes are locked).
+- `x_axis`, `y_axis`: each an object with optional keys `categories` (list of
+  names for the slots `0..n-1`; fixes the axis limits to those slots; the
+  series must have at most n points, and the values on that axis (`x` for
+  `x_axis`, `y` for `y_axis`) must be whole slot indices;
+  not allowed on `y_axis` of a bar chart),
+  `integer_ticks` (bool, default `false`; whole-number ticks in round steps,
+  following a zoom; the data on the axis must be whole numbers) and
+  `padding` (finite number, default `0.05`; the fraction of the data range left
+  clear on each side so lines do not touch the frame; a bar chart's value axis
+  starts at exactly 0, or ends at 0 for all-negative bars; `0` on an axis whose
+  values are all equal is rejected). Any other key in an
+  axis object is rejected. A `scene_update` patch of `x_axis` or `y_axis` merges
+  the keys it names into the existing axis and keeps the rest.
+
+`/lux:chart` says when to choose static or interactive.
 
 ### Status elements
 

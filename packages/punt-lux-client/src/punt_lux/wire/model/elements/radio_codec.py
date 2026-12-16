@@ -16,6 +16,7 @@ from punt_lux.wire.model.elements._util import strip_none
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
 from punt_lux.wire.model.elements.value_change_handlers import ApplyPatchOnChange
 from punt_lux.wire.model.interaction import ValueChanged
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -83,14 +84,14 @@ class JsonRadioDecoder:
             return
         if not isinstance(handlers_raw, list):
             msg = f"radio 'handlers' must be a list, got {type(handlers_raw).__name__}"
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         for i, spec in enumerate(cast("list[object]", handlers_raw)):
             if not isinstance(spec, dict):
                 msg = (
                     f"radio 'handlers[{i}]' must be a mapping, "
                     f"got {type(spec).__name__}"
                 )
-                raise TypeError(msg)
+                raise PatchValueError(msg)
             spec_map = cast("Mapping[str, object]", spec)
             event_type = self._resolve_event_type(spec_map, i)
             handler = self._handler_decoder.decode_spec(spec_map)
@@ -107,7 +108,7 @@ class JsonRadioDecoder:
                 f"radio 'handlers[{index}]' requires an 'event' string, "
                 f"got {event_name!r}"
             )
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         event_type = _RADIO_EVENT_TYPES.get(event_name)
         if event_type is None:
             known = sorted(_RADIO_EVENT_TYPES)
@@ -115,7 +116,7 @@ class JsonRadioDecoder:
                 f"radio 'handlers[{index}].event' = {event_name!r} is not "
                 f"recognised (expected one of {known})"
             )
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return event_type
 
 

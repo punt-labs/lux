@@ -24,6 +24,8 @@ import re
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, ClassVar, Literal, Self, cast
 
+from punt_lux.wire.model.patch_value_error import PatchValueError
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -56,22 +58,22 @@ class CellStyle:
         column = cast("object", self.column)
         if not isinstance(row_id, str) or not row_id:
             msg = f"row_id must be a non-empty string, got {row_id!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         if isinstance(column, bool) or not isinstance(column, int) or column < 0:
             msg = f"column must be a non-negative integer, got {column!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         self.require_color(self.color, "color")
         self.require_color(self.bg, "bg")
         if not self.color and not self.bg:
             msg = "a cell style sets neither 'color' nor 'bg'"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
 
     @staticmethod
     def require_color(value: object, where: str) -> str:
         """Return ``value`` when it is ``""`` or a hex colour, else raise."""
         if not isinstance(value, str) or (value and not _HEX_COLOR.fullmatch(value)):
             msg = f"{where} must be '' or a #RRGGBB / #RRGGBBAA colour, got {value!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return value
 
     @classmethod
@@ -80,7 +82,7 @@ class CellStyle:
         where = f"cell_styles[{index}]"
         if not isinstance(raw, dict):
             msg = f"{where} must be an object, got {type(raw).__name__}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         entry = cast("Mapping[str, object]", raw)
         try:
             # The constructor checks each field's type and value.
@@ -92,7 +94,7 @@ class CellStyle:
             )
         except ValueError as exc:
             msg = f"{where}: {exc}"
-            raise ValueError(msg) from exc
+            raise PatchValueError(msg) from exc
 
     def to_wire(self) -> dict[str, object]:
         """Return the wire object, omitting an unset colour."""
@@ -122,7 +124,7 @@ class TableStyle:
                     f"column_align[{index}] must be one of {list(_ALIGNS)}, "
                     f"got {align!r}"
                 )
-                raise ValueError(msg)
+                raise PatchValueError(msg)
         for index, color in enumerate(self.column_colors):
             CellStyle.require_color(color, f"column_colors[{index}]")
 
@@ -142,7 +144,7 @@ class TableStyle:
         """Decode ``column_align``'s shape; the constructor checks each entry."""
         if not isinstance(value, list):
             msg = f"column_align must be a list, got {type(value).__name__}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return tuple(cast("list[Align]", value))
 
     @staticmethod
@@ -150,7 +152,7 @@ class TableStyle:
         """Decode ``column_colors``'s shape; the constructor checks each entry."""
         if not isinstance(value, list):
             msg = f"column_colors must be a list, got {type(value).__name__}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return tuple(cast("list[str]", value))
 
     @staticmethod
@@ -158,7 +160,7 @@ class TableStyle:
         """Decode ``cell_styles``: a list of per-cell colour overrides."""
         if not isinstance(value, list):
             msg = f"cell_styles must be a list, got {type(value).__name__}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return tuple(
             CellStyle.from_wire(item, index)
             for index, item in enumerate(cast("list[object]", value))
@@ -188,7 +190,7 @@ class TableStyle:
         if name == "cell_styles":
             return replace(self, cell_styles=self.cells_from_wire(value))
         msg = f"{name!r} is not a table style field {list(self.FIELDS)}"
-        raise ValueError(msg)
+        raise PatchValueError(msg)
 
     # -- validation ---------------------------------------------------------
 
