@@ -3,10 +3,11 @@
 ABC subclass with keyword-only ``__new__``. Sentinel defaults on
 ``renderer_factory`` and ``emit`` (shared through ``abc_di_defaults``) keep
 direct construction compiling; the Display binds the real factory in its
-post-receive rebind. Markdown is a leaf — no children, no handlers, no
-interaction — so it overrides none of the render-template hooks and inherits
-the empty ``validate()`` default (a markdown block has no invalid state; its
-one field is type-checked at the decode boundary).
+post-receive rebind. Markdown is a leaf — no children — whose only
+interaction is a clicked link (``LinkClicked``), so it overrides none of the
+render-template hooks and inherits the empty ``validate()`` default (a markdown
+block has no invalid state; its one field is type-checked at the decode
+boundary).
 
 The codec body lives in ``markdown_codec.py`` (``JsonMarkdownEncoder`` /
 ``JsonMarkdownDecoder``); ``to_dict`` and ``from_dict`` remain on the class
@@ -20,11 +21,16 @@ from typing import TYPE_CHECKING, Literal, Self, cast
 
 from punt_lux.wire.model.element_abc import Element
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
+from punt_lux.wire.model.elements.link_click_host import LinkClickHost
 from punt_lux.wire.model.elements.markdown_codec import (
     JsonMarkdownDecoder,
     JsonMarkdownEncoder,
 )
 from punt_lux.wire.model.elements.patch_field import PatchField
+from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
+from punt_lux.wire.model.standalone_link_handler import (
+    build_standalone_link_handler_decoder,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -34,7 +40,7 @@ if TYPE_CHECKING:
 __all__ = ["MarkdownElement"]
 
 
-class MarkdownElement(Element):
+class MarkdownElement(LinkClickHost, Element):
     """Render a block of Markdown text.
 
     PY-TS-14 OK: ``tooltip`` stays ``str | None`` — absence is the documented
@@ -98,7 +104,12 @@ class MarkdownElement(Element):
     def from_dict(cls, d: Mapping[str, object]) -> Self:
         """Construct a MarkdownElement from a JSON-decoded mapping."""
         decoder = JsonMarkdownDecoder(
-            renderer_factory=RAISING_FACTORY, emit=NO_EMIT, element_cls=cls
+            renderer_factory=RAISING_FACTORY,
+            emit=NO_EMIT,
+            element_cls=cls,
+            handler_decoder=build_standalone_link_handler_decoder(
+                RaisingPublishSink("MarkdownElement.from_dict")
+            ),
         )
         # ``element_cls=cls`` guarantees the concrete subtype; the decoder's
         # annotation is the supertype, so narrow to ``Self`` for the Protocol.
