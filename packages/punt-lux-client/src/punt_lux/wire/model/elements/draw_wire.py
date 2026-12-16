@@ -4,7 +4,7 @@ Every draw command wire dict is decoded inside one ``WireContext``.  The
 context carries a single computed prefix string (e.g.
 ``draw command [3] (circle)``) that every field error reuses.  Its methods
 validate primitive types — presence, ``bool``, ``str``, numeric, sequence
-— and raise the project-style ``ValueError`` on malformed input.  Every
+— and raise ``PatchValueError`` on malformed input.  Every
 boundary path is total: a method either returns a typed value or raises.
 No method returns ``None`` on bad input.
 
@@ -84,7 +84,7 @@ class WireContext:
         return PatchValueError(msg)
 
     def require_field(self, d: Mapping[str, object], field: str) -> object:
-        """Return ``d[field]``; raise ``ValueError`` if missing."""
+        """Return ``d[field]``; raise ``PatchValueError`` if missing."""
         if field not in d:
             msg = f"{self._prefix} missing required field {field!r}"
             raise PatchValueError(msg)
@@ -114,13 +114,12 @@ class WireContext:
         """Return ``raw`` as a ``float``, rejecting ``bool`` and non-numerics."""
         if isinstance(raw, bool) or not isinstance(raw, int | float):
             raise self.field_error(field, "a number", raw)
-        return float(raw)
+        return PatchValueError.float_of(raw, f"{self._prefix} field {field!r}")
 
     def require_sequence(self, raw: object, field: str) -> tuple[object, ...]:
         """Return ``raw`` as a tuple of ``object`` if it's a list or tuple.
 
-        Raises ``ValueError`` otherwise — callers used to handle ``None``
-        themselves; that branch is gone.
+        Raise ``PatchValueError`` otherwise.
         """
         if not isinstance(raw, list | tuple):
             raise self.field_error(field, "a list or tuple", raw)

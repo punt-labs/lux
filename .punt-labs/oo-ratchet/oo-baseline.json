@@ -1271,17 +1271,14 @@
     "public_attr_violations": 0.0
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/element_factory.py": {
-    "avg_complexity": 2.67,
-    "avg_params": 1.67,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 1.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 1.67,
     "max_complexity": 4.0,
-    "method_ratio": 1.0,
-    "module_size": 51.0,
-    "public_attr_violations": 0.0
+    "avg_complexity": 2.67,
+    "module_size": 52.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/element_identity.py": {
     "avg_complexity": 1.0,
@@ -1967,10 +1964,10 @@
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/elements/patch_field.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.1,
+    "avg_params": 1.11,
     "max_complexity": 3.0,
-    "avg_complexity": 2.3,
-    "module_size": 53.0,
+    "avg_complexity": 2.33,
+    "module_size": 47.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -2070,7 +2067,7 @@
     "avg_params": 1.33,
     "max_complexity": 4.0,
     "avg_complexity": 2.33,
-    "module_size": 99.0,
+    "module_size": 100.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -2341,7 +2338,7 @@
     "avg_params": 1.35,
     "max_complexity": 7.0,
     "avg_complexity": 2.47,
-    "module_size": 214.0,
+    "module_size": 215.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -2390,17 +2387,14 @@
     "future_annotations": 1.0
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/elements/terminal.py": {
-    "avg_complexity": 1.12,
-    "avg_params": 0.94,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 3.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 0.94,
     "max_complexity": 3.0,
-    "method_ratio": 1.0,
-    "module_size": 115.0,
-    "public_attr_violations": 0.0
+    "avg_complexity": 1.19,
+    "module_size": 119.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/elements/terminal_placement.py": {
     "avg_complexity": 1.25,
@@ -3534,10 +3528,10 @@
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/patch_value_error.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.0,
-    "max_complexity": 0.0,
-    "avg_complexity": 0.0,
-    "module_size": 3.0,
+    "avg_params": 2.0,
+    "max_complexity": 2.0,
+    "avg_complexity": 2.0,
+    "module_size": 10.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -11995,17 +11989,14 @@
     "public_attr_violations": 0.0
   },
   "src/punt_lux/operations/wire_tree.py": {
-    "avg_complexity": 2.5,
-    "avg_params": 1.5,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 1.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 1.5,
     "max_complexity": 4.0,
-    "method_ratio": 1.0,
-    "module_size": 29.0,
-    "public_attr_violations": 0.0
+    "avg_complexity": 2.5,
+    "module_size": 30.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/pty/__init__.py": {
     "avg_complexity": 0.0,

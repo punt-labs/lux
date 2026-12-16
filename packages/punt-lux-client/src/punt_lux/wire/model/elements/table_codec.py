@@ -171,13 +171,14 @@ class JsonTableDecoder:
                 got = type(item).__name__
                 msg = f"column_widths[{index}] must be a number, got {got}"
                 raise PatchValueError(msg)
-            if not math.isfinite(item):
+            number = PatchValueError.float_of(item, f"column_widths[{index}]")
+            if not math.isfinite(number):
                 # A non-finite stretch weight (nan/inf) into table_setup_column is
                 # undefined behavior; reject it at the wire boundary, like the
                 # repo's other numeric decode paths.
                 msg = f"column_widths[{index}] must be finite, got {item}"
                 raise PatchValueError(msg)
-            widths.append(float(item))
+            widths.append(number)
         return tuple(widths)
 
     @staticmethod

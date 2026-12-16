@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any, Self, cast
 from punt_lux.kernel.tracing import trace
 from punt_lux.wire.model.elements.abc_kind_spec import TierBinding
 from punt_lux.wire.model.elements.abc_kind_table import DEFAULT_ABC_REGISTRY
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.element_abc import Element as AbcElement
@@ -72,7 +73,7 @@ class JsonElementFactory:
         decoder = self._decoders.get(kind) if isinstance(kind, str) else None
         if decoder is None:
             msg = f"JsonElementFactory has no decoder for kind={kind!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return decoder(raw)
 
     def element_from_dict(self, d: object) -> Any:
@@ -81,16 +82,16 @@ class JsonElementFactory:
         Validates the wire shape at the boundary, then dispatches to the per-kind
         decoder (leaf or container); a container recurses its children through
         this same method. A non-mapping wire (a bare ``42`` or list where an
-        element belongs) raises ``TypeError``, and a missing, empty, non-string,
-        or unknown ``kind`` raises ``ValueError`` — the child decode never reaches
+        element belongs) raises ``PatchValueError``, and a missing, empty, non-string,
+        or unknown ``kind`` raises ``PatchValueError`` — the child decode never reaches
         ``d.get`` on a non-mapping and escapes as an ``AttributeError``.
         """
         if not isinstance(d, Mapping):
             msg = f"element wire must be a mapping, got {type(d).__name__}"
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         raw = cast("Mapping[str, object]", d)
         kind = raw.get("kind")
         if not isinstance(kind, str) or not kind:
             msg = "Element missing or invalid 'kind' field"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return self.decode(raw)

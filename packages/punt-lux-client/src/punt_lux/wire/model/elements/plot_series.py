@@ -146,7 +146,8 @@ class PlotSeries:
         if isinstance(item, bool) or not isinstance(item, int | float):
             msg = f"{where} must be a number; got {type(item).__name__}"
             raise PatchValueError(msg)
-        if not math.isfinite(item):
+        number = PatchValueError.float_of(item, where)
+        if not math.isfinite(number):
             msg = f"{where} must be finite; got {item!r}"
             raise PatchValueError(msg)
-        return float(item)
+        return number

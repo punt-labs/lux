@@ -252,7 +252,8 @@ class Element(EventHandlerHost, ABC):
         A kind whose invariants span fields (a slider's value against its bounds)
         names them in ``_final_state_errors``. They are checked on the final state,
         after every setter and before the observers are told, so a patch that leaves
-        the element invalid is refused with a ``ValueError`` and no observer hears it.
+        the element invalid is refused with a ``PatchValueError`` and no observer
+        hears it.
 
         A patch a Hub handler writes is first shown to the judge in scope
         (:class:`~punt_lux.wire.model.handler_writes.HandlerWrites`), which refuses

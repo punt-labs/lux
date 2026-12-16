@@ -68,6 +68,14 @@ _BAD: tuple[object, ...] = (
     [_BUTTON],
     [{**_BUTTON, "label": 1}],
     ["a", "b"],
+    [10**400],
+    [{"label": "a", "type": "line", "x": [10**400], "y": [1]}],
+    [{"label": "a", "type": "line", "x": [1], "y": [10**400]}],
+    [{"cmd": "line", "p1": [10**400, 1], "p2": [1, 1]}],
+    [{"cmd": "circle", "center": [1, 1], "radius": 10**400}],
+    [{"cmd": "line", "p1": [0, 0], "p2": [1, 1], "thickness": 10**400}],
+    [{"cmd": "rect", "min": [0, 0], "max": [1, 1], "rounding": 10**400}],
+    {"column_widths": [10**400]},
 )
 
 
@@ -128,4 +136,39 @@ def test_a_dialog_that_cannot_be_decoded_is_a_patch_value_error(
     wire: dict[str, object],
 ) -> None:
     with pytest.raises(PatchValueError):
+        _build_test_factory().decode(wire)
+
+
+@pytest.mark.parametrize(
+    "wire",
+    [
+        {
+            "kind": "plot",
+            "id": "p",
+            "series": [{"label": "a", "type": "line", "x": [10**400], "y": [1]}],
+        },
+        {
+            "kind": "draw",
+            "id": "d",
+            "commands": [{"cmd": "line", "p1": [10**400, 1], "p2": [1, 1]}],
+        },
+        {
+            "kind": "draw",
+            "id": "d",
+            "commands": [{"cmd": "circle", "center": [1, 1], "radius": 10**400}],
+        },
+        {
+            "kind": "table",
+            "id": "t",
+            "columns": ["a"],
+            "rows": [],
+            "column_widths": [10**400],
+        },
+    ],
+    ids=["plot-series", "draw-point", "draw-radius", "table-column-widths"],
+)
+def test_an_integer_too_big_for_a_float_is_refused_on_decode(
+    wire: dict[str, object],
+) -> None:
+    with pytest.raises(PatchValueError, match=r"float range|number pair"):
         _build_test_factory().decode(wire)

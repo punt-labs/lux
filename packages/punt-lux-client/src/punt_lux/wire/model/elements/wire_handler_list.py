@@ -48,8 +48,8 @@ class WireHandlerList[E: Event]:
         """Install every handler ``raw['handlers']`` declares; absent means none.
 
         Raises:
-            TypeError: ``handlers`` is not a list, or an entry is not a mapping.
-            ValueError: an entry names no event, or one this kind does not fire.
+            PatchValueError: ``handlers`` is not a list, an entry is not a mapping,
+                or an entry names no event or one this kind does not fire.
         """
         for index, spec in enumerate(self._entries(raw.get("handlers"))):
             elem.add_handler(

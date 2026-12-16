@@ -38,7 +38,7 @@ class AxisPatch:
         return replace(axis, **changes)
 
     def _checked_keys(self, raw: object) -> Mapping[str, object]:
-        """Return ``raw`` as a mapping of known keys or raise ``ValueError``."""
+        """Return ``raw`` as a mapping of known keys or raise ``PatchValueError``."""
         if not isinstance(raw, Mapping):
             msg = f"{self.where} must be a mapping; got {type(raw).__name__}"
             raise PatchValueError(msg)

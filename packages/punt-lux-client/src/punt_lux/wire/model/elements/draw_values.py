@@ -70,14 +70,14 @@ class Point2:
         """
         try:
             seq = ctx.require_sequence(raw, field)
-        except ValueError as exc:
+        except PatchValueError as exc:
             raise ctx.field_error(field, "[x, y] number pair", raw) from exc
         if len(seq) != 2:
             raise ctx.field_error(field, "[x, y] number pair", raw)
         try:
             x = ctx.require_number(seq[0], f"{field}[0]")
             y = ctx.require_number(seq[1], f"{field}[1]")
-        except ValueError as exc:
+        except PatchValueError as exc:
             raise ctx.field_error(field, "[x, y] number pair", raw) from exc
         return cls(x=x, y=y)
 
@@ -120,7 +120,7 @@ class Color:
             raise ctx.field_error(field, "hex color '#RRGGBB' or '#RRGGBBAA'", raw)
         try:
             return cls(raw)
-        except ValueError as exc:
+        except PatchValueError as exc:
             raise ctx.field_error(
                 field, "hex color '#RRGGBB' or '#RRGGBBAA'", raw
             ) from exc

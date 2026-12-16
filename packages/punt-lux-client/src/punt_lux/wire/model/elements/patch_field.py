@@ -54,15 +54,7 @@ class PatchField:
         if isinstance(value, bool) or not isinstance(value, int | float):
             msg = f"{self._name} must be a number, got {type(value).__name__}"
             raise PatchValueError(msg)
-        return self._as_float(value)
-
-    def _as_float(self, value: int | float) -> float:
-        """Return ``value`` as a ``float``; an int beyond float range is refused."""
-        try:
-            return float(value)
-        except OverflowError as exc:
-            msg = f"{self._name} must be a number in float range, got a huge integer"
-            raise PatchValueError(msg) from exc
+        return PatchValueError.float_of(value, self._name)
 
     def as_int(self, value: object) -> int:
         """Return ``value`` as an ``int`` or raise ``PatchValueError``.

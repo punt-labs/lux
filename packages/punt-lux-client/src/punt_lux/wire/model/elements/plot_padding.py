@@ -20,7 +20,7 @@ class Padding:
 
     @classmethod
     def from_wire(cls, raw: object, where: str) -> Self:
-        """Decode ``raw`` (named ``where`` in errors) or raise ``ValueError``."""
+        """Decode ``raw`` (named ``where`` in errors) or raise ``PatchValueError``."""
         msg = f"{where} must be a non-negative number; got {cls._shown(raw)}"
         if isinstance(raw, bool) or not isinstance(raw, int | float):
             raise PatchValueError(msg)
