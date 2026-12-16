@@ -22,9 +22,6 @@ class WidgetState:
     PENDING_SUFFIX: ClassVar[str] = ":active_pending"
     HEADER_OPEN_PENDING_SUFFIX: ClassVar[str] = ":header_open_pending"
     NODE_OPEN_PENDING_SUFFIX: ClassVar[str] = ":node_open_pending"
-    # How many pushes have reset the session slots; a hold records the count at
-    # its send and ends on the next. Not element state, so it is never observable.
-    PUSH_GENERATION_KEY: ClassVar[str] = ":push_generation"
     _SESSION_SUFFIXES: ClassVar[tuple[str, ...]] = (
         HONOURED_SUFFIX,
         PENDING_SUFFIX,
@@ -75,19 +72,26 @@ class WidgetState:
         SPLIT_RATIO_SUFFIX,
     )
 
-    _RESERVED_IDS: ClassVar[frozenset[str]] = frozenset({"", PUSH_GENERATION_KEY})
-
     _state: dict[str, Any]
+    # How many pushes have reset the session slots; a hold records the count at
+    # its send and ends on the next. Not element state, so it never appears in
+    # ``_state`` where an element id could collide with it.
+    _generation: int
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._state = {}
+        self._generation = 0
         return self
 
     @property
     def generation(self) -> int:
         """Return how many scene pushes have reset the session slots."""
-        return cast("int", self._state.get(self.PUSH_GENERATION_KEY, 0))
+        return self._generation
+
+    def bump_generation(self) -> None:
+        """Count one scene push."""
+        self._generation += 1
 
     def get(self, element_id: str, default: Any = None) -> Any:
         return self._state.get(element_id, default)
@@ -122,23 +126,22 @@ class WidgetState:
 
     def discard_for(self, element_id: str) -> None:
         """Discard a removed element's key and every per-element slot beside it."""
-        # An empty id or the generation key names no element, so it sweeps nothing.
-        for element in {element_id} - self._RESERVED_IDS:
-            for suffix in ("", *self._ALL_SUFFIXES):
-                self._state.pop(f"{element}{suffix}", None)
+        if not element_id:
+            return
+        for suffix in ("", *self._ALL_SUFFIXES):
+            self._state.pop(f"{element_id}{suffix}", None)
 
     def reset_session_slots(self) -> None:
         """Discard every per-render-session slot and count the push.
 
         Durable user state survives.
         """
-        pushes = self.generation + 1
+        self.bump_generation()
         self._state = {
             key: value
             for key, value in self._state.items()
             if not key.endswith(self._SESSION_SUFFIXES)
         }
-        self._state[self.PUSH_GENERATION_KEY] = pushes
 
     def clear(self) -> None:
         self._state.clear()
@@ -146,9 +149,7 @@ class WidgetState:
     def observable_snapshot(self) -> dict[str, WireScalar]:
         """Return steady-state values; every gesture-window slot is excluded."""
         observable = filter(lambda kv: self._is_observable(kv[0]), self._state.items())
-        snapshot = {key: self._wire_value(value) for key, value in observable}
-        snapshot.pop(self.PUSH_GENERATION_KEY, None)  # a count, not widget state
-        return snapshot
+        return {key: self._wire_value(value) for key, value in observable}
 
     @classmethod
     def _is_observable(cls, key: str) -> bool:

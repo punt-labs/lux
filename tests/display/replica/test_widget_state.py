@@ -145,10 +145,10 @@ class TestPushGeneration:
     def test_discarding_an_element_whose_id_is_the_key_does_not_reset_it(self) -> None:
         ws = WidgetState()
         ws.reset_session_slots()
-        ws.discard_for(WidgetState.PUSH_GENERATION_KEY)
+        ws.discard_for(":push_generation")
         assert ws.generation == 1
 
     def test_the_count_is_not_observable(self) -> None:
         ws = WidgetState()
         ws.reset_session_slots()
-        assert WidgetState.PUSH_GENERATION_KEY not in ws.observable_snapshot()
+        assert ":push_generation" not in ws.observable_snapshot()

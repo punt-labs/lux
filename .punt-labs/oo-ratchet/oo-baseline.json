@@ -8483,9 +8483,9 @@
   },
   "src/punt_lux/display/replica/widget_state.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 0.93,
+    "avg_params": 0.87,
     "max_complexity": 3.0,
-    "avg_complexity": 1.71,
+    "avg_complexity": 1.67,
     "module_size": 98.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
