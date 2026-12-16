@@ -75,6 +75,39 @@ def test_a_style_patch_naming_no_row_of_the_dataset_is_refused() -> None:
     assert table.style.cell_styles == (_RED,)
 
 
+_DROPPED_ROW_PATCHES: tuple[dict[str, object], ...] = (
+    {
+        "rows": [["pass", "ok"], ["new", "ok"]],
+        "cell_styles": [{"row_id": "fail", "column": 0, "bg": "#330000"}],
+    },
+    {
+        "cell_styles": [{"row_id": "fail", "column": 0, "bg": "#330000"}],
+        "rows": [["pass", "ok"], ["new", "ok"]],
+    },
+)
+
+
+@pytest.mark.parametrize("patch", _DROPPED_ROW_PATCHES)
+def test_a_style_naming_a_row_the_same_rows_refresh_drops_is_refused(
+    patch: dict[str, object],
+) -> None:
+    table, model = _bound()
+    model.on_search("ok")
+    with pytest.raises(ValueError, match="fail"):
+        table.apply_patch(patch)
+    assert table.style.cell_styles == (_RED,)
+
+
+def test_a_search_after_a_rows_refresh_keeps_a_style_on_a_hidden_new_row() -> None:
+    table, model = _bound()
+    assert _errors(table) == []  # the show-time walk settles the opening styles
+    table.apply_patch({"rows": [["pass", "ok"], ["new", "bad"]]})
+    patch = [{"row_id": "new", "column": 0, "bg": "#330000"}]
+    model.on_search("ok")
+    table.apply_patch({"cell_styles": patch})
+    assert table.style.cell_styles == (CellStyle("new", 0, bg="#330000"),)
+
+
 def _decoded(table: TableElement) -> TableElement:
     restored = agent_element_factory().element_from_dict(table.to_dict())
     assert isinstance(restored, TableElement)
@@ -89,6 +122,7 @@ def test_a_filtered_table_with_a_hidden_styled_row_decodes_on_the_display() -> N
 
 def test_a_table_whose_styled_row_was_dropped_by_a_rows_patch_decodes() -> None:
     table, _ = _bound()
+    assert _errors(table) == []  # the show-time walk settles the opening styles
     table.apply_patch({"rows": [["pass", "ok"]]})
     assert _decoded(table).style.cell_styles == (_RED,)
 

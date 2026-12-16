@@ -234,12 +234,13 @@ class FilteredTableModel:
         visible_ids = self.visible_ids()
         self._reprojecting = True
         try:
-            self._table.apply_patch(
-                {
-                    "rows": [list(row) for row in visible],
-                    "selected_row_ids": sorted(self._full_selection & visible_ids),
-                }
-            )
+            with self._table.owning_dataset(self._dataset_ids()):
+                self._table.apply_patch(
+                    {
+                        "rows": [list(row) for row in visible],
+                        "selected_row_ids": sorted(self._full_selection & visible_ids),
+                    }
+                )
         finally:
             self._reprojecting = False
 

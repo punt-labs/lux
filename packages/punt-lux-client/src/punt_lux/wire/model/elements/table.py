@@ -20,10 +20,11 @@ stays satisfied (PY-OO-2).
 from __future__ import annotations
 
 from functools import partialmethod
-from typing import TYPE_CHECKING, Literal, Self, cast
+from typing import TYPE_CHECKING, ClassVar, Literal, Self, cast
 
 from punt_lux.wire.model.element_abc import Element
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
+from punt_lux.wire.model.elements.dataset_ids import DatasetIds
 from punt_lux.wire.model.elements.patch_field import PatchField
 from punt_lux.wire.model.elements.table_codec import (
     JsonTableEncoder,
@@ -41,6 +42,7 @@ from punt_lux.wire.model.selection_interaction import RowSelectionChanged
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
+    from contextlib import AbstractContextManager
 
     from punt_lux.wire.model.elements.table_flags import TableFlags
     from punt_lux.wire.model.elements.table_style import TableStyle
@@ -71,6 +73,10 @@ class TableElement(Element):
     _tooltip: str | None
     _kind: Literal["table"]
     _live_ids_cache: frozenset[str]
+    _dataset: DatasetIds
+
+    # The dataset's ids mutate in place, so a rollback copies their fields too.
+    OWNED_PARTS: ClassVar[tuple[str, ...]] = ("_dataset",)
 
     def __new__(
         cls,
@@ -108,6 +114,7 @@ class TableElement(Element):
         )
         self._tooltip = tooltip
         self._kind = "table"
+        self._dataset = DatasetIds()
         self._live_ids_cache = self._compute_live_ids()
         return self
 
@@ -211,6 +218,7 @@ class TableElement(Element):
         other, so atomicity holds.
         """
         self._rows = TableWire.rows_from_wire(value)
+        self._dataset.refreshed()
         self._live_ids_cache = self._compute_live_ids()
         before = self._selection
         self._selection = self._selection.reconciled(self._live_ids_cache)
@@ -227,7 +235,15 @@ class TableElement(Element):
 
     def declare_dataset_ids(self, row_ids: frozenset[str]) -> None:
         """Record the ids of a wider dataset this table shows a filtered part of."""
-        self._look = self._look.with_dataset_ids(row_ids)
+        self._dataset.record(row_ids)
+
+    def owning_dataset(self, row_ids: frozenset[str]) -> AbstractContextManager[None]:
+        """Declare the dataset's ids for a patch its owner makes of the shown rows.
+
+        The owner's rows are a projection of the dataset, so the ids hold while its
+        patch validates instead of being cleared as an outside refresh clears them.
+        """
+        return self._dataset.owning(row_ids)
 
     def _set_cell_styles(self, value: object) -> None:
         """Replace the cell styles; ``validate`` then checks their rows once."""
@@ -242,7 +258,7 @@ class TableElement(Element):
     @property
     def known_row_ids(self) -> frozenset[str]:
         """Return the ids a cell style may name: the shown rows and the dataset."""
-        return self._live_ids_cache | self._look.dataset_ids
+        return self._live_ids_cache | self._dataset.ids
 
     def _patch_look(self, name: str, value: object) -> None:
         """Replace one look field; ``TableLook`` validates the value."""

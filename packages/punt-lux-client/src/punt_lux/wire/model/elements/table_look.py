@@ -27,9 +27,6 @@ class TableLook:
     column_widths: tuple[float, ...] = ()
     style: TableStyle = field(default_factory=TableStyle)
     scroll_reserve_lines: int = 0
-    # Ids of the rows of a wider dataset this table shows a filtered part of; a
-    # cell style may name any of them, so it can outlive the filter hiding its row.
-    dataset_ids: frozenset[str] = frozenset()
 
     def patched(self, name: str, value: object) -> Self:
         """Return a copy with the field ``name`` replaced from a wire value.
@@ -43,7 +40,3 @@ class TableLook:
                 self, flags=TableFlags.from_wire(TableWire.str_list(value, "flags"))
             )
         return replace(self, style=self.style.patched(name, value))
-
-    def with_dataset_ids(self, row_ids: frozenset[str]) -> Self:
-        """Return a copy that knows the rows of the wider dataset."""
-        return replace(self, dataset_ids=row_ids)
