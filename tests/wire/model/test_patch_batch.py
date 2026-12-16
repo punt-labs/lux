@@ -192,3 +192,35 @@ def test_two_appends_with_a_non_list_are_refused_naming_element_and_field(
 ) -> None:
     with pytest.raises(MalformedPatchError, match=r"x.*append_lines|append_lines.*x"):
         _merged(*sets)
+
+
+@pytest.mark.parametrize("field", ["lines", "append_lines"])
+def test_a_cap_set_after_the_lines_it_bounds_is_refused(field: str) -> None:
+    """Merging would apply the new cap first and bring back lines the old cap trims."""
+    with pytest.raises(MalformedPatchError, match=r"max_lines"):
+        _merged({field: ["a"]}, {"max_lines": 10})
+
+
+@pytest.mark.parametrize("field", ["lines", "append_lines"])
+def test_a_cap_set_before_the_lines_it_bounds_merges(field: str) -> None:
+    merged = _merged({"max_lines": 10}, {field: ["a"]})
+    assert merged == {"max_lines": 10, field: ["a"]}
+
+
+def test_a_bad_append_is_refused_whatever_follows_it() -> None:
+    with pytest.raises(MalformedPatchError, match=r"append_lines"):
+        _merged({"append_lines": "NOT A LIST"}, {"lines": ["x"]})
+
+
+def test_a_lone_bad_append_is_refused_at_the_merge() -> None:
+    with pytest.raises(MalformedPatchError, match=r"append_lines"):
+        _merged({"append_lines": "NOT A LIST"})
+
+
+def test_many_appends_merge_in_order_without_touching_the_callers_lists() -> None:
+    first = ["a"]
+    more: list[dict[str, object]] = [{"append_lines": [str(i)]} for i in range(500)]
+    sets: list[dict[str, object]] = [{"append_lines": first}, *more]
+    merged = _merged(*sets)
+    assert merged["append_lines"] == ["a", *map(str, range(500))]
+    assert first == ["a"]

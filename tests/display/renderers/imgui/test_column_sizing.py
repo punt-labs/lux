@@ -19,7 +19,7 @@ from punt_lux.wire.model.elements import (
 )
 
 if TYPE_CHECKING:
-    from punt_lux.wire.model.elements import Element
+    from punt_lux.wire.model.elements.element_union import Element
 
 
 def _server() -> RenderLoop:

@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
-from typing import ClassVar, NoReturn, Self
+from types import MappingProxyType
+from typing import TYPE_CHECKING, ClassVar, NoReturn, Self
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
 
 __all__ = ["BoundedWireList", "FrozenWireEntry"]
+
+_NO_FIELDS: Mapping[str, str] = MappingProxyType({})
 
 
 def _refuse(self: object, *args: object, **kwargs: object) -> NoReturn:
@@ -18,6 +24,8 @@ class FrozenWireEntry(dict[str, str]):
     """One flat JSON object of a wire list, shared and not to be changed."""
 
     __slots__ = ()
+    # ``object.__init__`` ignores its arguments, so a repeated ``__init__`` call
+    # cannot refill the entry the way ``dict.__init__`` would.
     __setitem__ = _refuse
     __delitem__ = _refuse
     __ior__ = _refuse
@@ -26,6 +34,11 @@ class FrozenWireEntry(dict[str, str]):
     popitem = _refuse
     setdefault = _refuse
     update = _refuse
+
+    def __new__(cls, items: Mapping[str, str] = _NO_FIELDS) -> Self:
+        self = super().__new__(cls)
+        super(FrozenWireEntry, self).__init__(items)
+        return self
 
     def __reduce__(self) -> tuple[type[Self], tuple[dict[str, str]]]:
         return (type(self), (dict(self),))
@@ -60,9 +73,21 @@ class BoundedWireList(list[FrozenWireEntry]):
     reverse = _refuse
     sort = _refuse
 
+    def __new__(cls, items: Iterable[FrozenWireEntry] = ()) -> Self:
+        self = super().__new__(cls)
+        super(BoundedWireList, self).__init__(items)
+        return self
+
     def __reduce__(self) -> tuple[type[Self], tuple[list[FrozenWireEntry]]]:
         return (type(self), (list(self),))
 
     def __deepcopy__(self, memo: dict[int, object]) -> Self:
         _ = memo
         return self
+
+
+# ``object.__init__`` ignores its arguments, so a repeated ``__init__`` call on a
+# shared view cannot refill it the way ``list.__init__`` / ``dict.__init__`` would.
+# Set from outside the class bodies so type checkers keep the ``__new__`` signature.
+for _view in (FrozenWireEntry, BoundedWireList):
+    type.__setattr__(_view, "__init__", object.__init__)

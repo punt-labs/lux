@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Literal, Self, cast, get_args
 
@@ -11,6 +12,8 @@ if TYPE_CHECKING:
 __all__ = ["LogLevel", "LogLine"]
 
 type LogLevel = Literal["debug", "info", "warning", "error"]
+
+_ROW_BREAK = re.compile(r"\r\n|\n|\r")
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,9 +63,15 @@ class LogLine:
         """Return one line per line of text, each keeping this level.
 
         The Display paints a line as one row and clips by row count, so a text with
-        a line break must already be several lines when it is stored.
+        a line break must already be several lines when it is stored. Only a line
+        feed, a carriage return and line feed pair, and a bare carriage return break
+        a row (a bare carriage return rewrites the line in a terminal; breaking
+        there keeps both halves); every other character stays. A final break adds
+        no empty row.
         """
-        parts = self.text.splitlines() or [""]
+        parts = _ROW_BREAK.split(self.text)
+        if len(parts) > 1 and not parts[-1]:
+            parts.pop()
         if len(parts) == 1 and parts[0] == self.text:
             return (self,)
         return tuple(LogLine(text=part, level=self.level) for part in parts)

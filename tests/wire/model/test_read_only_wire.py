@@ -49,3 +49,15 @@ def test_the_view_copies_as_itself() -> None:
     wire = _wire()
     assert copy.deepcopy(wire) is wire
     assert copy.copy(wire) == wire
+
+
+def test_calling_init_again_does_not_empty_the_list() -> None:
+    wire = _wire()
+    BoundedWireList.__init__(wire, [])
+    assert len(wire) == 1
+
+
+def test_calling_init_again_does_not_empty_an_entry() -> None:
+    entry = _wire()[0]
+    FrozenWireEntry.__init__(entry)
+    assert dict(entry) == {"text": "a", "level": "info"}

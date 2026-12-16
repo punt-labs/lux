@@ -1,11 +1,10 @@
-"""LogFilter and LogFollow — the log's Display-local view state."""
+"""LogFilter — one log's Display-local filter text and minimum level."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
 from punt_lux.display.renderers.imgui.log_filter import LogFilter
-from punt_lux.display.renderers.imgui.log_follow import LogFollow
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.elements.log_line import LogLine
 from punt_lux.wire.model.elements.log_lines import LogLines
@@ -76,27 +75,8 @@ def test_discarding_an_element_clears_its_log_state() -> None:
     log_filter.set_text("s")
     log_filter.set_min_rank(2)
     log_filter.visible(_LINES)
-    LogFollow(state, "log").is_pinned(0.0, 0.0)
     state.discard_for("log")
     assert state.observable_snapshot() == {}
-
-
-def test_a_view_at_the_bottom_is_pinned() -> None:
-    assert LogFollow(WidgetState(), "log").is_pinned(500.0, 500.0) is True
-
-
-def test_a_fresh_view_is_pinned() -> None:
-    assert LogFollow(WidgetState(), "log").is_pinned(0.0, 0.0) is True
-
-
-def test_a_view_scrolled_up_is_not_pinned() -> None:
-    assert LogFollow(WidgetState(), "log").is_pinned(100.0, 500.0) is False
-
-
-def test_pinned_state_is_observable() -> None:
-    state = WidgetState()
-    LogFollow(state, "log").is_pinned(100.0, 500.0)
-    assert state.observable_snapshot() == {"log:log_stick": False}
 
 
 def _growing(old: LogLines, more: list[LogLine], keep: int) -> LogLines:

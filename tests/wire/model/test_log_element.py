@@ -226,3 +226,23 @@ class TestWireViewIsReadOnly:
         )
         assert wire == [{"level": "info", "text": "a"}]
         assert copy.deepcopy(wire) == wire
+
+
+class TestRowSplitting:
+    @pytest.mark.parametrize("separator", ["\x1e", "\x85", "\u2028", "\u2029", "\x0b"])
+    def test_other_separators_stay_in_the_text(self, separator: str) -> None:
+        text = f"a{separator}b"
+        elem = LogElement.from_dict({"kind": "log", "id": "l", "lines": [text]})
+        assert [line.text for line in elem.lines] == [text]
+
+    def test_a_bare_carriage_return_breaks_the_row_without_losing_text(self) -> None:
+        elem = LogElement.from_dict({"kind": "log", "id": "l", "lines": ["50%\r60%"]})
+        assert [line.text for line in elem.lines] == ["50%", "60%"]
+
+    def test_a_trailing_newline_adds_no_empty_row(self) -> None:
+        elem = LogElement.from_dict({"kind": "log", "id": "l", "lines": ["a\n"]})
+        assert [line.text for line in elem.lines] == ["a"]
+
+    def test_an_interior_blank_line_is_kept(self) -> None:
+        elem = LogElement.from_dict({"kind": "log", "id": "l", "lines": ["a\n\nb"]})
+        assert [line.text for line in elem.lines] == ["a", "", "b"]

@@ -5,6 +5,9 @@ from __future__ import annotations
 from time import perf_counter
 from typing import TYPE_CHECKING
 
+import pytest
+
+from punt_lux.hub.element_index import UnknownSceneError
 from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub import Hub
@@ -143,3 +146,22 @@ def test_two_appends_in_one_update_both_land() -> None:
     )
     assert isinstance(ops.update("s1", request, scope=_LOCAL), SceneShown)
     assert [line.text for line in _log(store).lines][-2:] == ["a", "b"]
+
+
+def test_show_renders_a_valid_log_and_the_scene_is_stored() -> None:
+    store, _ = _shown_log(3)
+    assert len(_log(store).lines) == 3
+
+
+def test_show_refuses_a_log_with_no_capacity_and_stores_nothing() -> None:
+    store = HubStoreFactory(GraceSetting(GracePeriod.default())).display
+    request = RenderRequest.parse(
+        {
+            "scene_id": "s1",
+            "elements": [{"kind": "log", "id": "log", "lines": ["a"], "max_lines": 0}],
+        }
+    )
+    outcome = _ops(store).render(request, scope=_LOCAL)
+    assert isinstance(outcome, OpError)
+    with pytest.raises(UnknownSceneError):
+        store.resolve(_scoped("s1"), ElementId("log"))

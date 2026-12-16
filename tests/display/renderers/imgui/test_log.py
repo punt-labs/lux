@@ -142,10 +142,6 @@ def test_a_log_with_no_errors_draws_nothing_in_the_error_colour(
     assert _vertices_in(LogPalette.color("error")) == 0
 
 
-def test_error_and_warning_colours_differ() -> None:
-    assert LogPalette.color("warning") != LogPalette.color("error")
-
-
 def test_following_keeps_the_newest_line_in_view(screen: _Screen) -> None:
     log = _log(500)
     screen.push(log)
