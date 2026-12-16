@@ -146,6 +146,8 @@ new topic.
   the topic and the payload, and call it again for any other.
 - A wait longer than 60 seconds is refused; repeat the call instead.
 - A `topic_recv` you cancel and repeat loses nothing: the new call gets the event the cancelled one would have returned.
+  The inbox is bounded, so when cancelled waits hand back more events than it
+  holds, the newest queued event is dropped, never the one handed back.
 - A scene you replace with the same `scene_id` resets every field.
 - `scene_id` is yours alone: another session may show a form with the same name,
   and `scene_inspect` never reads it.

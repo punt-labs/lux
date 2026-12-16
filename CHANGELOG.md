@@ -12,7 +12,9 @@
   then read the answers with `scene_inspect`.
 - `topic_recv` takes `timeout_seconds` (0 to 60; 0, the default, polls) and
   waits up to that long for the next event. A wait never takes an event it cannot return,
-  ends when the session ends, and says when the session has lapsed.
+  ends when the session ends, and says when the session has lapsed. Events a
+  cancelled wait hands back return to the inbox in publication order; when they
+  are more than the inbox holds, the newest queued event is dropped.
 - The `lux:progress` skill shows a long task as a progress bar: show it once,
   patch `fraction` and `label` per step, and leave the frame open on the done
   line. The percentage shown when no label is set rounds half up, so 0.125
