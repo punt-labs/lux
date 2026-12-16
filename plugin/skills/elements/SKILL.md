@@ -105,6 +105,7 @@ Plot fields beyond the series:
   axis object is rejected. A `scene_update` patch of `x_axis` or `y_axis` merges
   the keys it names into the existing axis and keeps the rest.
 
+An interactive plot needs an `id` to keep the viewer's zoom across updates.
 `/lux:chart` says when to choose static or interactive.
 
 ### Status elements

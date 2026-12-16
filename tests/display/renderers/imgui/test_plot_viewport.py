@@ -59,15 +59,29 @@ class TestCapture:
         PlotViewport.for_plot(state, elem).observe(elem)
         fake.get_plot_limits.assert_not_called()
 
-    def test_an_anonymous_plot_gets_its_own_slot(
+    def test_an_anonymous_plot_remembers_nothing(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _live(monkeypatch)
         state = WidgetState()
-        first, second = PlotElement(id=""), PlotElement(id="")
-        PlotViewport.for_plot(state, first).observe(first)
-        viewport = PlotViewport.for_plot(state, second)
-        assert viewport.y_range(_Y) == _Y
+        elem = PlotElement(id="")
+        viewport = PlotViewport.for_plot(state, elem)
+        viewport.configure(x=_X, y=_Y)
+        viewport.observe(elem)
+        assert state.observable_snapshot() == {}
+
+    def test_an_anonymous_plot_starts_every_frame_with_no_memory(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _live(monkeypatch)
+        state = WidgetState()
+        elem = PlotElement(id="")
+        first = PlotViewport.for_plot(state, elem)
+        first.configure(x=_X, y=_Y)
+        first.observe(elem)
+        next_frame = PlotViewport.for_plot(state, elem)
+        assert not next_frame.restarts(_Y1, (-1.0, 9.0))
+        assert next_frame.y_range(_Y) == _Y
 
 
 _Y1 = implot.ImAxis_.y1

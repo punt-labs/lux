@@ -50,7 +50,9 @@ Set `interaction` on the plot.
   double-click to fit and right-click for axis options. Use it when the user
   will explore: dense time series, thousands of points, a scatter to inspect.
   When you update the data, the view follows the new range unless the viewer
-  has panned or zoomed; a view they moved keeps their position.
+  has panned or zoomed; a view they moved keeps their position. Give an
+  interactive plot an `id`: without one it starts from the fitted range on every
+  update and the viewer's zoom is lost.
 
 When unsure, use `"static"` for a few labelled bars and `"interactive"` for
 anything the user must zoom into to read.

@@ -262,6 +262,16 @@ class TestViewportRecording:
         self._paint(_bars(), state, fake)
         assert PlotViewport(state, "p").y_range((0.0, 9.0)) == (1.0, 2.0)
 
+    def test_an_anonymous_plot_writes_no_slot_into_the_scene_state(
+        self, fake: MagicMock
+    ) -> None:
+        state = WidgetState()
+        elem = PlotElement(
+            id="", series=(PlotSeries("n", "bar", (0.0, 1.0), (2.0, 5.0)),)
+        )
+        self._paint(elem, state, fake)
+        assert state.observable_snapshot() == {}
+
     def test_a_static_plot_remembers_nothing(self, fake: MagicMock) -> None:
         state = WidgetState()
         self._paint(_bars(interaction="static"), state, fake)

@@ -48,8 +48,13 @@ class PlotViewport:
 
     @classmethod
     def for_plot(cls, state: WidgetState, elem: PlotElement) -> Self:
-        """Return the viewport of ``elem``; an anonymous plot is keyed by identity."""
-        return cls(state, elem.id or f"anon-{id(elem)}")
+        """Return the viewport of ``elem``.
+
+        An anonymous plot gets a private scratch state: its push id changes with
+        every push, so ImPlot treats each push as a new plot and there is no view
+        to remember, and a key in the scene's state would only leak.
+        """
+        return cls(state, elem.id) if elem.id else cls(WidgetState(), "")
 
     def x_range(self, default: AxisRange) -> AxisRange:
         """Return the last painted x range, or ``default`` before the first paint."""
