@@ -3,7 +3,7 @@
 The agent performs the same Hub-side operations the production MCP tools
 perform (``show`` -> ``hub_element_factory`` + ``ElementTreeValidator`` +
 ``hub_display.replace_scene`` + the Display push; ``subscribe`` ->
-``ensure_writer`` + ``hub.subscribe``; ``recv`` -> ``next_event``;
+``ensure_writer`` + ``hub.subscribe``; ``recv`` -> ``bind_inbox``;
 ``update`` -> ``hub_display.apply`` + re-push), plus the addressable
 inject. It drives the full bidirectional circle for one scenario and
 returns a ``LoopObservation`` the invariants assert against.
@@ -16,12 +16,13 @@ agent reacted *because* the event arrived, not merely that an update landed.
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Self, cast
 
 from punt_lux.hub import hub, hub_display
 from punt_lux.hub.hub_factory import hub_element_factory
-from punt_lux.hub.inbox import drain_inbox, ensure_writer, next_event
+from punt_lux.hub.inbox import bind_inbox, drain_inbox, ensure_writer
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.container_interaction import (
@@ -225,7 +226,7 @@ class SimulatedAgent:
 
     def recv(self, timeout: float = 1.0) -> ObserverMessage | None:
         """Return the next business event on this connection's inbox, or None."""
-        return next_event(self._connection_id, timeout)
+        return asyncio.run(bind_inbox(self._connection_id).take(timeout))
 
     def drain(self) -> tuple[ObserverMessage, ...]:
         """Snapshot every business event delivered to this connection's inbox."""

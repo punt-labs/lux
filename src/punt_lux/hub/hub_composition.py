@@ -23,7 +23,7 @@ from punt_lux.hub import (
 from punt_lux.hub.details_instance import hub_client_details
 from punt_lux.hub.frame_owner_facts_instance import hub_frame_owner_facts
 from punt_lux.hub.hub_factory import hub_element_factory
-from punt_lux.hub.inbox import ensure_writer, inbox_depth_for, next_event
+from punt_lux.hub.inbox import bind_inbox, ensure_writer, inbox_depth_for
 from punt_lux.hub.peripherals import DISPLAY, peripherals
 from punt_lux.hub.replicator_instance import (
     hub_callback_menus,
@@ -104,7 +104,7 @@ class HubComposition:
         return HubPorts(
             element_factory=hub_element_factory,
             ensure_writer=ensure_writer,
-            next_event=next_event,
+            bind_inbox=bind_inbox,
             inbox_depth=inbox_depth_for,
             display_port=cls.display_port(),
         )

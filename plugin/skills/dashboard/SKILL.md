@@ -167,4 +167,4 @@ Say what the dashboard shows in one line: the metrics, and the chart and the tab
 
 ## Phase 5: Refresh (Optional)
 
-Nothing refreshes by itself. When the user asks, re-read the data and call `scene_show` again with the same `scene_id`, which replaces the scene. The frame keeps its current size, because `frame_size` only applies when the frame is first created. Fit the new content to that size, for example a smaller table `height` or fewer rows, or ask the user to resize the frame.
+Nothing refreshes by itself. When the user asks, re-read the data and call `scene_show` again with the same `scene_id`, which replaces the scene. The frame keeps its current size, because `frame_size` only applies when the frame is first created. Fit the new content to that size, for example a smaller plot `height` or fewer rows, or ask the user to resize the frame.
