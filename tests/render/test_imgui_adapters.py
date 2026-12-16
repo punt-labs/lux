@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
 from punt_lux.display.geometry_capture import GeometryCapture
+from punt_lux.display.markdown_links import MarkdownLinks
 from punt_lux.display.renderers.imgui import (
     button as button_module,
     checkbox as checkbox_module,
@@ -25,7 +26,7 @@ from punt_lux.display.renderers.imgui.collapsing_header import (
 )
 from punt_lux.display.renderers.imgui.dialog import ImGuiDialogRenderer
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
-from punt_lux.display.renderers.imgui.group import ImGuiGroupRenderer
+from punt_lux.display.renderers.imgui.group import ImGuiRowsGroupRenderer
 from punt_lux.display.renderers.imgui.modal import ImGuiModalRenderer
 from punt_lux.display.renderers.imgui.popup_arbiter import PopupArbiter
 from punt_lux.display.renderers.imgui.tab_bar import ImGuiTabBarRenderer
@@ -69,6 +70,7 @@ def _factory(
         popups=PopupLedger(),
         texture_cache=TextureCache(),
         emit=_no_emit,
+        markdown_links=MarkdownLinks.detached(),
     )
     if popups is not None:
         factory._popups = popups
@@ -183,7 +185,7 @@ def test_group_adapter_applies_tooltip_after_end_group(
     monkeypatch.setattr(group_module, "imgui", fake_imgui)
     factory = MagicMock()
     elem = GroupElement(id="g", tooltip="hint")  # layout defaults to "rows"
-    adapter = ImGuiGroupRenderer(elem, factory)
+    adapter = ImGuiRowsGroupRenderer(elem, factory)
 
     order = MagicMock()
     order.attach_mock(fake_imgui.end_vertical, "end_vertical")

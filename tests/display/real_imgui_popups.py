@@ -18,6 +18,7 @@ from imgui_bundle import imgui
 
 from punt_lux.display import RenderLoop
 from punt_lux.wire.model import Element, SceneMessage, TextElement
+from punt_lux.wire.model.agent_factory import agent_element_factory
 from punt_lux.wire.model.container_interaction import ModalClosed
 from punt_lux.wire.model.dialog_interaction import DialogClosed
 from punt_lux.wire.model.elements.dialog import DialogElement
@@ -30,6 +31,7 @@ if TYPE_CHECKING:
     import pytest
 
     from punt_lux.wire.model import RemoteEventHandlerInvocation
+    from punt_lux.wire.model.element_abc import Element as AbcElement
 
 __all__ = ["OTHER_HUB", "RealImguiPopups"]
 
@@ -155,6 +157,39 @@ class RealImguiPopups:
             dialog.model.close()
         self._push(frame, dialog, hub=hub)
 
+    def show_wire(
+        self,
+        frame: str,
+        *specs: Mapping[str, object],
+        size: tuple[int, int] | None = None,
+        flags: dict[str, bool] | None = None,
+    ) -> None:
+        """Push a scene decoded from wire dicts into ``frame``, as the Hub does.
+
+        ``size`` is the frame's initial window size; without it the Display's
+        default applies, which headless is its 400x300 floor. ``flags`` are the
+        frame's window flags (``{"auto_resize": True}``).
+        """
+        factory = agent_element_factory()
+        elements: list[Element] = [factory.element_from_dict(spec) for spec in specs]
+        self._push(frame, *elements, size=size, flags=flags)
+
+    def render_bare(self, element: AbcElement) -> None:
+        """Render ``element`` for one frame in a bare window, outside the scene path.
+
+        The window is closed in ``finally``, so ImGui itself reports any group or
+        table the element left open by raising there.
+        """
+        element.bind_renderer_factory(self._server._imgui_renderer_factory)
+        imgui.get_io().delta_time = 1 / 60
+        imgui.new_frame()
+        imgui.begin("bare")
+        try:
+            element.render()
+        finally:
+            imgui.end()
+            imgui.render()
+
     def show_text(self, frame: str) -> None:
         """Push a plain text scene into ``frame``: it fixes the frame's render order."""
         self._push(frame, TextElement(id=f"{frame}-text", content="x"))
@@ -165,11 +200,20 @@ class RealImguiPopups:
         self._titles[element_id] = element_id
         self._push(frame, TextElement(id=f"{frame}-text", content="x"), modal)
 
-    def _push(self, frame: str, *elements: Element, hub: HubId = _HUB) -> None:
+    def _push(
+        self,
+        frame: str,
+        *elements: Element,
+        hub: HubId = _HUB,
+        size: tuple[int, int] | None = None,
+        flags: dict[str, bool] | None = None,
+    ) -> None:
         msg = SceneMessage(
             id=f"scene-{frame}",
             elements=list(elements),
             frame_id=frame,
+            frame_size=size,
+            frame_flags=flags,
             frame_owner_facts=(("Client", "lux"),),
         )
         self._server._wrap_abc_elements(msg)

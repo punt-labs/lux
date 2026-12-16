@@ -6,7 +6,7 @@ dispatches by element type to the per-kind adapter and shares one tooltip pass.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar, Self
+from typing import TYPE_CHECKING, Self
 
 from punt_lux.display.geometry_capture import GeometryCapture
 from punt_lux.display.renderers.imgui.bindings import ImGuiRendererBindings
@@ -18,6 +18,7 @@ from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from punt_lux.display.markdown_links import MarkdownLinks
     from punt_lux.display.replica.popup_ledger import PopupLedger
     from punt_lux.display.replica.widget_state import WidgetState
     from punt_lux.display.texture_cache import TextureCache
@@ -38,15 +39,13 @@ class ImGuiRendererFactory:
     _popups: PopupArbiter
     _texture_cache: TextureCache
     _emit: Emit
+    # Element type -> adapter; per factory because the markdown adapter is bound
+    # to the Display's one link router.
+    _dispatch: tuple[tuple[type, Callable[..., Renderer]], ...]
     # The one geometry capture the render loop writes and a query reads; owned
     # here so a window-like adapter records through ``geometry`` directly.
     _geometry: GeometryCapture
     _plots: PlotSupport
-
-    # Element type -> adapter for ``__call__``; all share the ``(elem, factory)`` shape.
-    _DISPATCH: ClassVar[tuple[tuple[type, Callable[..., Renderer]], ...]] = (
-        ImGuiRendererBindings.table()
-    )
 
     def __new__(
         cls,
@@ -55,12 +54,14 @@ class ImGuiRendererFactory:
         popups: PopupLedger,
         texture_cache: TextureCache,
         emit: Emit,
+        markdown_links: MarkdownLinks,
     ) -> Self:
         self = super().__new__(cls)
         self._widget_state = widget_state
         self._popups = PopupArbiter(popups)
         self._texture_cache = texture_cache
         self._emit = emit
+        self._dispatch = ImGuiRendererBindings.table(markdown_links)
         self._geometry = GeometryCapture()
         self._plots = PlotSupport()
         return self
@@ -139,7 +140,7 @@ class ImGuiRendererFactory:
 
     def __call__(self, elem: object) -> Renderer:
         """Return the ImGui adapter for ``elem``, or raise if unsupported."""
-        for element_type, adapter in self._DISPATCH:
+        for element_type, adapter in self._dispatch:
             if isinstance(elem, element_type):
                 return adapter(elem, self)
         msg = f"no imgui renderer for {type(elem).__name__}"

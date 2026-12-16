@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import ClassVar
+from typing import TYPE_CHECKING
 
 from punt_lux.display.renderers.imgui.button import ImGuiButtonRenderer
 from punt_lux.display.renderers.imgui.checkbox import ImGuiCheckboxRenderer
@@ -63,41 +63,49 @@ from punt_lux.wire.model.elements.tree import TreeElement
 from punt_lux.wire.model.elements.window import WindowElement
 from punt_lux.wire.model.renderer import Renderer
 
+if TYPE_CHECKING:
+    from punt_lux.display.markdown_links import MarkdownLinks
+
 
 class ImGuiRendererBindings:
     """The adapter order, including subclass-before-parent dispatch."""
 
-    _DISPATCH: ClassVar[tuple[tuple[type, Callable[..., Renderer]], ...]] = (
-        (TextElement, ImGuiTextRenderer),
-        (ButtonElement, ImGuiButtonRenderer),
-        (CheckboxElement, ImGuiCheckboxRenderer),
-        (InputTextElement, ImGuiInputTextRenderer),
-        (InputNumberElement, ImGuiInputNumberRenderer),
-        (DialogElement, ImGuiDialogRenderer),
-        (ModalElement, ImGuiModalRenderer),
-        (WindowElement, ImGuiWindowRenderer),
-        # SplitPaneElement subclasses GroupElement, so it must match first.
-        (SplitPaneElement, ImGuiSplitPaneRenderer),
-        (GroupElement, ImGuiGroupRenderer),
-        (CollapsingHeaderElement, ImGuiCollapsingHeaderRenderer),
-        (TabBarElement, ImGuiTabBarRenderer),
-        (ProgressElement, ImGuiProgressRenderer),
-        (MarkdownElement, ImGuiMarkdownRenderer),
-        (SpinnerElement, ImGuiSpinnerRenderer),
-        (TerminalElement, ImGuiTerminalRenderer),  # SPIKE
-        (SeparatorElement, ImGuiSeparatorRenderer),
-        (ImageElement, ImGuiImageRenderer),
-        (SliderElement, ImGuiSliderRenderer),
-        (ColorPickerElement, ImGuiColorPickerRenderer),
-        (ComboElement, ImGuiComboRenderer),
-        (RadioElement, ImGuiRadioRenderer),
-        (SelectableElement, ImGuiSelectableRenderer),
-        (TableElement, ImGuiTableRenderer),
-        (TreeElement, ImGuiTreeRenderer),
-        (PlotElement, ImGuiPlotRenderer),
-        (DrawElement, ImGuiDrawRenderer),
-    )
-
     @classmethod
-    def table(cls) -> tuple[tuple[type, Callable[..., Renderer]], ...]:
-        return cls._DISPATCH
+    def table(
+        cls, links: MarkdownLinks
+    ) -> tuple[tuple[type, Callable[..., Renderer]], ...]:
+        """Return the adapters; every one is called as ``(elem, factory)``.
+
+        The markdown adapter is bound to ``links`` here, so the factory never
+        carries link routing.
+        """
+        return (
+            (TextElement, ImGuiTextRenderer),
+            (ButtonElement, ImGuiButtonRenderer),
+            (CheckboxElement, ImGuiCheckboxRenderer),
+            (InputTextElement, ImGuiInputTextRenderer),
+            (InputNumberElement, ImGuiInputNumberRenderer),
+            (DialogElement, ImGuiDialogRenderer),
+            (ModalElement, ImGuiModalRenderer),
+            (WindowElement, ImGuiWindowRenderer),
+            # SplitPaneElement subclasses GroupElement, so it must match first.
+            (SplitPaneElement, ImGuiSplitPaneRenderer),
+            (GroupElement, ImGuiGroupRenderer.for_element),
+            (CollapsingHeaderElement, ImGuiCollapsingHeaderRenderer),
+            (TabBarElement, ImGuiTabBarRenderer),
+            (ProgressElement, ImGuiProgressRenderer),
+            (MarkdownElement, ImGuiMarkdownRenderer.bound_to(links)),
+            (SpinnerElement, ImGuiSpinnerRenderer),
+            (TerminalElement, ImGuiTerminalRenderer),  # SPIKE
+            (SeparatorElement, ImGuiSeparatorRenderer),
+            (ImageElement, ImGuiImageRenderer),
+            (SliderElement, ImGuiSliderRenderer),
+            (ColorPickerElement, ImGuiColorPickerRenderer),
+            (ComboElement, ImGuiComboRenderer),
+            (RadioElement, ImGuiRadioRenderer),
+            (SelectableElement, ImGuiSelectableRenderer),
+            (TableElement, ImGuiTableRenderer),
+            (TreeElement, ImGuiTreeRenderer),
+            (PlotElement, ImGuiPlotRenderer),
+            (DrawElement, ImGuiDrawRenderer),
+        )

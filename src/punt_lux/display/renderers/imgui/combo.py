@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import final
 
 from punt_lux.display.renderers.combo_renderer import ComboRenderer
+from punt_lux.display.renderers.imgui.column_sizing import ColumnSizing
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
 from punt_lux.wire.model.elements.combo import ComboElement
 
@@ -22,6 +23,10 @@ class ImGuiComboRenderer(LeafRenderer[ComboElement]):
     """Paint a ComboElement via a per-paint ComboRenderer + tooltip."""
 
     __slots__ = ()
+
+    def column_sizing(self) -> ColumnSizing:
+        """Return ``FILL`` for a combo with no label beside it, else ``STRETCH``."""
+        return ColumnSizing.for_label(self._elem.label)
 
     def _paint_widget(self) -> None:
         """Paint the combo (fires ValueChanged on pick)."""

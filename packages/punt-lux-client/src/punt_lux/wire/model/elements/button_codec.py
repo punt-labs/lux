@@ -18,11 +18,12 @@ dispatch slot.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, cast
+from typing import TYPE_CHECKING, Self
 
 from punt_lux.wire.model.elements._util import strip_none
 from punt_lux.wire.model.elements.button_publish import ButtonPublish, PublishOnClick
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
+from punt_lux.wire.model.elements.wire_handler_list import WireHandlerList
 from punt_lux.wire.model.interaction import ButtonClicked
 
 if TYPE_CHECKING:
@@ -59,7 +60,7 @@ class JsonButtonDecoder:
     _rf: RendererFactory
     _emit: Emit
     _cls: type[ButtonElement]
-    _handler_decoder: HandlerDecoder[ButtonClicked]
+    _handlers: WireHandlerList[ButtonClicked]
     _publish_sink: PublishSink
 
     def __new__(
@@ -75,7 +76,9 @@ class JsonButtonDecoder:
         self._rf = renderer_factory
         self._emit = emit
         self._cls = element_cls
-        self._handler_decoder = handler_decoder
+        self._handlers = WireHandlerList(
+            kind="button", event_types=_BUTTON_EVENT_TYPES, decoder=handler_decoder
+        )
         self._publish_sink = publish_sink
         return self
 
@@ -95,7 +98,7 @@ class JsonButtonDecoder:
             tooltip=ctx.optional_nullable_str(raw, "tooltip"),
             publish=publish,
         )
-        self._install_handlers(elem, raw)
+        self._handlers.install(elem, raw)
         self._install_publish(elem, publish)
         return elem
 
@@ -117,53 +120,6 @@ class JsonButtonDecoder:
         """
         if publish is not None:
             elem.add_handler(ButtonClicked, PublishOnClick(self._publish_sink, elem))
-
-    def _install_handlers(self, elem: ButtonElement, raw: Mapping[str, object]) -> None:
-        """Install click handlers declared by the wire ``handlers`` list."""
-        handlers_raw = raw.get("handlers")
-        if handlers_raw is None:
-            return
-        if not isinstance(handlers_raw, list):
-            msg = f"button 'handlers' must be a list, got {type(handlers_raw).__name__}"
-            raise TypeError(msg)
-        for i, spec in enumerate(cast("list[object]", handlers_raw)):
-            if not isinstance(spec, dict):
-                msg = (
-                    f"button 'handlers[{i}]' must be a mapping, "
-                    f"got {type(spec).__name__}"
-                )
-                raise TypeError(msg)
-            spec_map = cast("Mapping[str, object]", spec)
-            event_type = self._resolve_event_type(spec_map, i)
-            handler = self._handler_decoder.decode_spec(spec_map)
-            elem.add_handler(event_type, handler)
-
-    @staticmethod
-    def _resolve_event_type(
-        spec: Mapping[str, object], index: int
-    ) -> type[ButtonClicked]:
-        """Map the wire ``event`` string to its typed event class.
-
-        Raises ``ValueError`` for an unknown event name so a typo
-        ("hover", "doubleclick") cannot silently install on the click
-        dispatch slot.
-        """
-        event_name = spec.get("event")
-        if not isinstance(event_name, str) or not event_name:
-            msg = (
-                f"button 'handlers[{index}]' requires an 'event' string, "
-                f"got {event_name!r}"
-            )
-            raise ValueError(msg)
-        event_type = _BUTTON_EVENT_TYPES.get(event_name)
-        if event_type is None:
-            known = sorted(_BUTTON_EVENT_TYPES)
-            msg = (
-                f"button 'handlers[{index}].event' = {event_name!r} is not "
-                f"recognised (expected one of {known})"
-            )
-            raise ValueError(msg)
-        return event_type
 
 
 class JsonButtonEncoder:

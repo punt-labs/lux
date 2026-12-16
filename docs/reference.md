@@ -36,6 +36,7 @@ and sends it to Lux.
 |---|---|
 | `/lux:scene-data-explorer <request>` | Builds a table you can search and filter, with a detail panel, for example `/lux:scene-data-explorer the largest files in this repo`. |
 | `/lux:chart <request>` | Draws a line, scatter or bar chart, static or interactive, for example `/lux:chart tests per suite as a bar chart`. |
+| `/lux:dashboard <request>` | Builds a row of metric cards, plus a chart and a table when you ask for them, in one scene, for example `/lux:dashboard open issues by week`. |
 
 `lux beads [--all]` shows the repository's issue board from a shell, with no
 agent: a table you can search and filter, with the selected issue's details

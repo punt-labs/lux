@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from collections import deque
 from typing import TYPE_CHECKING, Any, Literal, Self, final
@@ -30,29 +31,34 @@ class DisplayLog:
     """
 
     _rings: dict[LogChannel, deque[dict[str, Any]]]
-    __slots__ = ("_rings",)
+    _lock: threading.Lock
+    __slots__ = ("_lock", "_rings")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._rings = {name: deque(maxlen=kept) for name, kept in _KEPT.items()}
+        # The browser worker records errors from its own thread while the render
+        # loop reports; one lock makes an append and a snapshot atomic.
+        self._lock = threading.Lock()
         return self
 
     def record_event(self, event: dict[str, Any]) -> None:
         """Append an interaction event."""
-        self._rings["events"].append(event)
+        with self._lock:
+            self._rings["events"].append(event)
 
     def record_error(
         self, severity: ErrorSeverity, message: str, context: str = ""
     ) -> None:
         """Append a display-side error, stamped with the time it was recorded."""
-        self._rings["errors"].append(
-            {
-                "timestamp": time.time(),
-                "severity": severity,
-                "message": message,
-                "context": context,
-            }
-        )
+        entry = {
+            "timestamp": time.time(),
+            "severity": severity,
+            "message": message,
+            "context": context,
+        }
+        with self._lock:
+            self._rings["errors"].append(entry)
 
     def report(
         self, channel: LogChannel, count: int | None = None, **_kwargs: Any
@@ -64,12 +70,13 @@ class DisplayLog:
         if count is not None and count < 0:
             msg = f"count must not be negative: {count}"
             raise ValueError(msg)
-        ring = self._rings[channel]
-        wanted = min(
-            _DEFAULT_REPORT[channel] if count is None else count, ring.maxlen or 0
-        )
-        # Sliced from the front: ``[-0:]`` would be the whole ring.
+        with self._lock:
+            ring = self._rings[channel]
+            kept = ring.maxlen or 0
+            snapshot = list(ring)
+        wanted = min(_DEFAULT_REPORT[channel] if count is None else count, kept)
+        # Sliced from the front: ``[-0:]`` would be the whole snapshot.
         return {
-            channel: list(ring)[max(len(ring) - wanted, 0) :],
-            "total_buffered": len(ring),
+            channel: snapshot[max(len(snapshot) - wanted, 0) :],
+            "total_buffered": len(snapshot),
         }
