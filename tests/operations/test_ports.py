@@ -9,7 +9,7 @@ name an alias references must be importable at runtime, not only under
 
 from __future__ import annotations
 
-from punt_lux.operations.ports import ElementFactoryFor, EnsureWriter, NextEvent
+from punt_lux.operations.ports import BindInbox, ElementFactoryFor, EnsureWriter
 
 
 def test_element_factory_for_value_evaluates() -> None:
@@ -20,5 +20,5 @@ def test_ensure_writer_value_evaluates() -> None:
     assert EnsureWriter.__value__ is not None
 
 
-def test_next_event_value_evaluates() -> None:
-    assert NextEvent.__value__ is not None
+def test_bind_inbox_value_evaluates() -> None:
+    assert BindInbox.__value__ is not None

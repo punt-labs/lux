@@ -6,29 +6,35 @@ process-global module state shared across the test session.
 
 from __future__ import annotations
 
+import asyncio
 from collections import deque
 from typing import Self, final
 
+import pytest
+
 from punt_lux.hub import hub_lifecycle, inbox as inbox_mod
+from punt_lux.hub.admitted_message import AdmittedMessage
 from punt_lux.hub.hub import hub
 from punt_lux.hub.inbox import (
+    bind_inbox,
     drain_inbox,
     drop_session,
     ensure_writer,
     inbox_depth_for,
     inbox_for,
-    next_event,
     offer,
 )
+from punt_lux.hub.inbox_closed_error import InboxClosedError
 from punt_lux.hub.inbox_queue import BoundedInbox
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.ids import Topic
 from punt_lux.wire.model.messages.observer import ObserverMessage
+from tests.wire.model.inbox_phase_access import open_phase
 
 
 @final
-class _LockWatchingQueue(deque[ObserverMessage]):
+class _LockWatchingQueue(deque[AdmittedMessage]):
     """A deque that records whether ``_inboxes_lock`` is held during ``append``.
 
     ``BoundedInbox`` stores its messages in a deque and delivers via ``append``,
@@ -52,7 +58,7 @@ class _LockWatchingQueue(deque[ObserverMessage]):
         self._put_seen = False
         return self
 
-    def append(self, item: ObserverMessage) -> None:
+    def append(self, item: AdmittedMessage) -> None:
         self._held_at_put = inbox_mod._inboxes_lock.locked()
         self._put_seen = True
         super().append(item)
@@ -78,7 +84,7 @@ def test_offer_puts_under_the_inboxes_lock() -> None:
     connection = ConnectionId("c-offer-d1")
     spy = _LockWatchingQueue()
     inbox = BoundedInbox(connection)
-    inbox._queue = spy  # watch the inbox's underlying deque at delivery time
+    open_phase(inbox)._queue._items = spy  # watch the deque at delivery
     with inbox_mod._inboxes_lock:
         inbox_mod._inboxes[connection] = inbox
 
@@ -102,7 +108,7 @@ def test_writer_puts_under_the_inboxes_lock() -> None:
     topic = Topic("wg.topic")
     spy = _LockWatchingQueue()
     inbox = BoundedInbox(connection)
-    inbox._queue = spy  # watch the inbox's underlying deque at delivery time
+    open_phase(inbox)._queue._items = spy  # watch the deque at delivery
     with inbox_mod._inboxes_lock:
         inbox_mod._inboxes[connection] = inbox
 
@@ -244,7 +250,7 @@ def test_stale_writer_after_reconnect_does_not_deliver_into_the_new_session() ->
     ensure_writer(connection, UNOBSERVED)  # G2 reconnects on the same ConnectionId
 
     spy = _LockWatchingQueue()
-    inbox_for(connection)._queue = spy  # watch G2's live inbox for a delivery
+    open_phase(inbox_for(connection))._queue._items = spy  # watch G2 delivery
 
     stale_writer(ObserverMessage(topic=topic, payload={"k": "v"}))
 
@@ -324,7 +330,7 @@ def test_current_writer_delivers_after_a_drain_inbox_swap() -> None:
     delivered = hub.publish(connection, topic, {"k": "v"})
     assert delivered == 1
 
-    event = next_event(connection, timeout=1.0)
+    event = asyncio.run(bind_inbox(connection).take(1.0))
     assert event is not None
     assert event.payload == {"k": "v"}
 
@@ -369,8 +375,17 @@ def test_ensure_writer_installs_a_fresh_writer_after_a_same_identity_reap() -> N
     hub.subscribe(connection, topic)
     delivered = hub.publish(connection, topic, {"k": "v"})
     assert delivered == 1
-    event = next_event(connection, timeout=1.0)
+    event = asyncio.run(bind_inbox(connection).take(1.0))
     assert event is not None
     assert event.payload == {"k": "v"}
 
     hub_lifecycle.depart(connection)  # cleanup: production singletons
+
+
+def test_bind_inbox_for_a_session_with_no_inbox_raises_and_creates_none() -> None:
+    connection = ConnectionId("bind-inbox-no-inbox")
+
+    with pytest.raises(InboxClosedError):
+        bind_inbox(connection)
+
+    assert offer(connection, ObserverMessage(topic="t", payload={})) is False

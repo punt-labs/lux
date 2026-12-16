@@ -15,3 +15,5 @@ Take the next event waiting for this session: an app event on a subscribed topic
 ## Implementation
 
 Call the `topic_recv` MCP tool with no arguments and report the result verbatim.
+
+An error that the session ended means the Hub dropped this session, so its subscriptions and menus are gone. The same error comes from a session that never subscribed and never called `menu_set`. Subscribe and call `menu_set` again as needed, then call `topic_recv` again.

@@ -32,6 +32,7 @@ from punt_lux.operations.scenes import SceneOperations
 from punt_lux.operations.services import ServiceOperations
 from punt_lux.operations.timing import Timed
 from punt_lux.wire.operations.inspect_scope import HUB_ONLY, InspectScope
+from punt_lux.wire.operations.recv_wait import RecvWait
 
 if TYPE_CHECKING:
     from punt_lux.hub.callback_hold import CallbackRouter
@@ -228,9 +229,9 @@ class Operations:
         """Publish a payload to a topic's subscribers (reserved topics refused)."""
         return self._pubsub.publish(topic, request, scope=scope)
 
-    def receive(self, *, scope: Scope) -> Received:
-        """Take the next business event for the caller's session."""
-        return self._pubsub.receive(scope=scope)
+    async def receive(self, *, scope: Scope, wait: RecvWait) -> Received | OpError:
+        """Take the next business event, waiting up to ``wait`` for one."""
+        return await self._pubsub.receive(scope=scope, wait=wait)
 
     def read_display_mode(self, repo: str) -> DisplayModeState | OpError:
         """Read a project's display mode."""
