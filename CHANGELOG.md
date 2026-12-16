@@ -7,6 +7,9 @@
 - `make demo-stack` runs an isolated Hub and Display on a virtual X screen so
   an agent can show scenes, click, press keys and take screenshots without
   touching the operator's Lux. See `docs/demo-stack.md`.
+- The `lux:dashboard` skill builds a dashboard with `scene_show`: two to four
+  metric cards side by side, with a chart and a table when asked for, in a frame
+  sized for them.
 - The `lux:markdown` skill shows a document in a frame and answers link clicks.
   A click on an `http` or `https` link opens the browser; any other
   link (`mailto:`, an anchor, a relative path, `file:`) reaches the agent as a
@@ -102,6 +105,14 @@
 
 ### Fixed
 
+- A `group` with `layout: "columns"` shows every child side by side. Before, a
+  full-width child such as a plot or input pushed the next ones off-screen.
+  Buttons and checkboxes take a column only as wide as they are, a combo with
+  no label fills its column, and everything else shares the rest equally, so a
+  voice picker beside a preview button keeps its width. A columns group takes
+  at most 32 children; `scene_show` refuses more with the group id and the
+  count. A Display that receives a wider group from an older Hub paints it as
+  successive rows of at most 32 columns and keeps the Hub connection.
 - A progress bar's label is centred on the bar and readable over both the
   filled and empty parts, where it used to straddle the fill edge. A label
   wider than the bar is cut at the bar's edge. With no label, the percentage
