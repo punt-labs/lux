@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+from collections import deque
+from typing import TYPE_CHECKING, Any
+
 import pytest
 
 from punt_lux.display.display_log import DisplayLog, LogChannel
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 class TestTheEventsChannel:
@@ -116,3 +122,24 @@ class TestHowManyEntriesAReportReturns:
             log.record_error("error", f"msg-{i}")
 
         assert len(log.report(channel, 50)[channel]) == 3
+
+
+class _RacingRing(deque[dict[str, Any]]):
+    """A ring another thread appends to just after a snapshot is taken."""
+
+    def __iter__(self) -> Iterator[dict[str, Any]]:
+        snapshot = list(super().__iter__())
+        self.append({"late": True})
+        return iter(snapshot)
+
+
+class TestAReportWhileAnotherThreadRecords:
+    def test_the_count_matches_the_entries_returned(self) -> None:
+        log = DisplayLog()
+        ring = _RacingRing(maxlen=100)
+        ring.extend({"index": i} for i in range(3))
+        log._rings["errors"] = ring
+
+        report = log.report("errors", 10)
+
+        assert report["total_buffered"] == len(report["errors"])
