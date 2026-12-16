@@ -61,6 +61,18 @@ class TestChildrenState:
         with pytest.raises(ValueError, match="children"):
             TreeNode.decode_all([raw], "nodes")
 
+    def test_a_failed_listing_is_answered_loaded_with_one_red_row(self) -> None:
+        raw = {
+            "label": "src",
+            "id": "src",
+            "open": True,
+            "children": [
+                {"label": "cannot list: denied", "id": "src/!", "color": "#FF5555"}
+            ],
+        }
+        (node,) = TreeNode.decode_all([raw], "nodes")
+        assert (node.children_state, node.children[0].color) == ("loaded", "#FF5555")
+
     def test_the_constructor_enforces_the_same_rules(self) -> None:
         with pytest.raises(ValueError, match="id"):
             TreeNode(label="n", children_state="unloaded")

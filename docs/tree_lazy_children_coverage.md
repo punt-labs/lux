@@ -34,4 +34,7 @@ reproduce the defects the invariants guard:
 the open reaches the agent as the tree's `node_toggled` event (PL-2185), which is
 not on this branch yet. `tests/e2e/test_folder_open.py` holds the scenario for
 `OpenAsk` and `Close`'s Hub-recorded `open`; it is skipped until that event lands.
-The re-ask has no test or code yet: the model fixes what it must do.
+There is no re-ask: the Display asks only when a folder's open state changes, so a
+folder sent open and `unloaded` is never asked for again. The Hub itself holds an
+opened `unloaded` folder until the agent answers, so the model cannot reject the
+combination; the skill tells the agent to answer an open as `loaded`.

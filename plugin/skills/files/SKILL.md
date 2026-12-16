@@ -140,9 +140,15 @@ scene_update(
 
 An event with `open: false` only removes the folder from your open set; send no
 patch, because the Hub has already recorded the close. If two opens arrive for one folder, answer
-both: the second answer replaces the first with the same children. A folder you
-send `unloaded` again while the user has it open is asked for again, so keep a
-folder loaded once you have listed it.
+both: the second answer replaces the first with the same children. Answer an
+opened folder `loaded`, even when it is empty. The Display asks only when a
+folder's open state changes, so a folder sent `unloaded` while open is never
+asked for again and stays on "loading...". Keep a folder loaded once you have
+listed it.
+
+If the listing fails, answer the folder `loaded` with one red child row, for
+example `{"label": "cannot list: permission denied", "id": "<node_id>/!", "color":
+"#FF5555"}`. If a file cannot be read, put the error text in `preview`.
 
 **A file selected** (`files.pick`):
 
