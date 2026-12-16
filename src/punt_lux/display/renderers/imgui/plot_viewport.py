@@ -113,4 +113,4 @@ class PlotViewport:
     @staticmethod
     def _is_range(value: AxisRange) -> bool:
         lo, hi = value
-        return math.isfinite(lo) and math.isfinite(hi) and lo < hi
+        return math.isfinite(hi - lo) and lo < hi

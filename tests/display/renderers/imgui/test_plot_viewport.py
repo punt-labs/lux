@@ -172,6 +172,11 @@ class TestPlotViewport:
         viewport.remember(x=(0.0, math.nan), y=(0.5, 1.5))
         assert viewport.y_range(_Y) == _Y
 
+    def test_a_range_whose_span_overflows_is_not_remembered(self) -> None:
+        viewport = _viewport(WidgetState())
+        viewport.remember(x=_X, y=(-1e308, 1e308))
+        assert viewport.y_range(_Y) == _Y
+
     def test_an_inverted_range_is_not_remembered(self) -> None:
         viewport = _viewport(WidgetState())
         viewport.remember(x=(4.0, 2.0), y=(0.5, 1.5))

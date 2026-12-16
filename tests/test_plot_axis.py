@@ -304,6 +304,15 @@ class TestSingleBarSeries:
             plot.apply_patch({"series": series})
 
 
+class TestTickValuesOverflow:
+    def test_a_span_that_overflows_has_no_ticks(self) -> None:
+        axis = PlotAxis(integer_ticks=True)
+        assert axis.tick_values(-1.7e308, 1.7e308) == ()
+
+    def test_a_non_finite_bound_has_no_ticks(self) -> None:
+        assert PlotAxis(integer_ticks=True).tick_values(0.0, float("inf")) == ()
+
+
 class TestFiniteExtent:
     """A plot whose limits overflow is refused before it can reach the paint."""
 

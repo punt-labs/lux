@@ -9,7 +9,6 @@ optional, an absent key takes its default, and an unknown key is an error.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from typing import final
 
@@ -20,12 +19,13 @@ from punt_lux.wire.model.elements.plot_axis_limits import (
 )
 from punt_lux.wire.model.elements.plot_axis_patch import AxisPatch
 from punt_lux.wire.model.elements.plot_axis_rules import AxisRules
+from punt_lux.wire.model.elements.plot_ticks import WholeNumberTicks
 
 __all__ = ["PlotAxis"]
 
 _DATA_RULES = AxisRules()
 
-_MAX_INTEGER_TICKS = 8
+_WHOLE_NUMBERS = WholeNumberTicks(limit=8)
 _DEFAULT_PADDING = 0.05
 
 
@@ -83,17 +83,12 @@ class PlotAxis:
     def tick_values(self, lo: float, hi: float) -> tuple[float, ...]:
         """Return explicit tick positions inside ``lo``..``hi``.
 
-        Category ticks sit on the slot indices. Integer ticks are whole multiples
-        of a round step (1, 2 or 5 times a power of ten) so a range reads
-        0, 100, 200 rather than -20, 37, 94. A range that holds no whole number
-        has no ticks.
+        Category ticks sit on the slot indices; integer ticks are the whole
+        numbers ``WholeNumberTicks`` picks for the range.
         """
         if self.categories:
             return tuple(float(i) for i in range(len(self.categories)))
-        step = max(1, self._round_step((hi - lo) / _MAX_INTEGER_TICKS))
-        first = math.ceil(lo / step)
-        last = math.floor(hi / step)
-        return tuple(float(k * step) for k in range(first, last + 1))
+        return _WHOLE_NUMBERS.values(lo, hi)
 
     def to_dict(self) -> dict[str, object]:
         """Return the JSON-compatible wire mapping."""
@@ -111,11 +106,3 @@ class PlotAxis:
     def patched(self, raw: object, where: str) -> PlotAxis:
         """Return this axis with the keys of ``raw`` replaced and the rest kept."""
         return AxisPatch(where).apply(self, raw)
-
-    @staticmethod
-    def _round_step(raw: float) -> int:
-        """Return the smallest 1, 2 or 5 times a power of ten that is >= ``raw``."""
-        if raw <= 1:
-            return 1
-        magnitude = int(10 ** math.floor(math.log10(raw)))
-        return next(m * magnitude for m in (1, 2, 5, 10) if m * magnitude >= raw)
