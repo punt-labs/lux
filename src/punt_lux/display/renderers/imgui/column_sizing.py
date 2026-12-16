@@ -5,7 +5,13 @@ from __future__ import annotations
 from enum import Enum
 from typing import ClassVar, Protocol, runtime_checkable
 
-__all__ = ["ColumnSizedRenderer", "ColumnSizing", "LeafColumnSizing"]
+__all__ = [
+    "ColumnSizedRenderer",
+    "ColumnSizing",
+    "LeafColumnSizing",
+]
+
+_STRETCH_EMS = 16.0
 
 
 class ColumnSizing(Enum):
@@ -34,6 +40,24 @@ class ColumnSizing(Enum):
             return cls(renderer.column_sizing())
         return cls.STRETCH
 
+    @property
+    def min_ems(self) -> float:
+        """Return the width, in text lines, a column of this sizing needs."""
+        return _MIN_EMS[self]
+
+    @classmethod
+    def min_ems_of(cls, renderer: object) -> float:
+        """Return the width, in text lines, a content-fit frame gives ``renderer``.
+
+        A fitted widget carries its own width, so it asks for none. A widget
+        that fills its column has no natural width, so it asks for a readable
+        default. A container that knows its own need (a nested columns group)
+        declares it.
+        """
+        if isinstance(renderer, _MinWidthRenderer):
+            return renderer.min_width_ems()
+        return cls.of(renderer).min_ems
+
     @classmethod
     def for_label(cls, label: str) -> ColumnSizing:
         """Return ``STRETCH`` for a widget with a label beside it, else ``FILL``."""
@@ -45,6 +69,20 @@ class ColumnSizedRenderer(Protocol):
     """A renderer that declares how its widget is sized in a columns group."""
 
     def column_sizing(self) -> ColumnSizing: ...
+
+
+_MIN_EMS = {
+    ColumnSizing.FIT: 0.0,
+    ColumnSizing.STRETCH: _STRETCH_EMS,
+    ColumnSizing.FILL: _STRETCH_EMS,
+}
+
+
+@runtime_checkable
+class _MinWidthRenderer(Protocol):
+    """A renderer that declares the width, in text lines, its column needs."""
+
+    def min_width_ems(self) -> float: ...
 
 
 class LeafColumnSizing:

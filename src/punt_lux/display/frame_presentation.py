@@ -39,13 +39,21 @@ class FramePresentation:
         return result
 
     @staticmethod
-    def initial_size(
-        frame: Frame, default_size: tuple[float, float]
-    ) -> tuple[float, float]:
-        """Return the frame's own initial size, or ``default_size`` if unset."""
+    def initial_size(frame: Frame) -> tuple[float, float]:
+        """Return the frame's declared size; ``(0, 0)`` lets ImGui fit its content."""
         if not frame.initial_size:
-            return default_size
+            return 0.0, 0.0
         return float(frame.initial_size[0]), float(frame.initial_size[1])
+
+    @staticmethod
+    def is_content_fit(frame: Frame) -> bool:
+        """Report whether ``frame`` opens at its content size and the user may resize.
+
+        A declared size is used as given, and ``auto_resize`` fits the content on
+        every frame with no user resize, so neither is bounded by the cap.
+        """
+        flags = frame.hints.flags or {}
+        return frame.initial_size is None and not flags.get("auto_resize")
 
     @staticmethod
     def gesture(imgui: Any, *, expanded: bool, open_: bool | None) -> Gesture:

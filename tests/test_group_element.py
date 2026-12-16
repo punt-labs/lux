@@ -692,7 +692,7 @@ class TestColumnsBlockPainting:
     def test_a_failed_first_row_setup_still_ends_the_table_and_the_group(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        fake = MagicMock()
+        fake = _imgui_with_fixed_window()
         fake.begin_table.return_value = True
         fake.table_setup_column.side_effect = RuntimeError("setup failed")
         monkeypatch.setattr(column_plan, "imgui", fake)
@@ -714,7 +714,7 @@ class TestColumnsBlockPainting:
     def test_a_raising_end_table_still_ends_the_group_and_is_not_retried(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        fake = MagicMock()
+        fake = _imgui_with_fixed_window()
         fake.begin_table.return_value = True
         fake.end_table.side_effect = RuntimeError("end_table failed")
         monkeypatch.setattr(column_plan, "imgui", fake)
@@ -733,7 +733,7 @@ class TestColumnsBlockPainting:
     def test_a_failed_first_row_setup_with_a_raising_end_table_still_ends_the_group(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        fake = MagicMock()
+        fake = _imgui_with_fixed_window()
         fake.begin_table.return_value = True
         fake.table_setup_column.side_effect = RuntimeError("setup failed")
         fake.end_table.side_effect = RuntimeError("end_table failed")
@@ -751,6 +751,15 @@ class TestColumnsBlockPainting:
     def test_display_factory_builds_the_layouts_renderer(self) -> None:
         factory = _server()._imgui_renderer_factory
         assert isinstance(factory(_stack_group("columns")), ImGuiColumnsGroupRenderer)
+
+
+def _imgui_with_fixed_window() -> MagicMock:
+    """Return a fake imgui whose current window is not sizing to its content."""
+    fake = MagicMock()
+    window = fake.get_current_context.return_value.current_window
+    window.auto_fit_frames_x = 0
+    window.flags = 0
+    return fake
 
 
 def _columns_wire(count: int, layout: str = "columns") -> dict[str, object]:

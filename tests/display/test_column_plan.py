@@ -62,6 +62,9 @@ def test_a_table_whose_column_setup_raises_is_still_closed(
             msg = "column setup failed"
             raise RuntimeError(msg)
 
+    window = fake.get_current_context.return_value.current_window
+    window.auto_fit_frames_x = 0
+    window.flags = 0
     fake.begin_table.side_effect = begin_table
     fake.end_table.side_effect = end_table
     fake.table_setup_column.side_effect = setup_column

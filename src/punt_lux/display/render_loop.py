@@ -490,7 +490,7 @@ class RenderLoop:
         if fitting:
             tile_layout = FrameTiling(on_screen).cells(imgui, region)
         placement = FramePlacement(
-            fitting=fitting, tile_layout=tile_layout, default_size=(frame_w, frame_h)
+            fitting=fitting, tile_layout=tile_layout, max_size=(frame_w, frame_h)
         )
 
         minimized_frames: list[str] = []

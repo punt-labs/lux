@@ -26,16 +26,66 @@ class ColumnPlan:
     """
 
     rows: tuple[tuple[ColumnSizing, ...], ...]
+    needs: tuple[tuple[float, ...], ...] = ()
 
     @classmethod
-    def of(cls, sizings: Sequence[ColumnSizing], limit: int) -> Self:
-        """Split the children's column sizings into rows of at most ``limit``."""
-        return cls(
-            tuple(
-                tuple(sizings[start : start + limit])
-                for start in range(0, len(sizings), limit)
-            )
+    def of(
+        cls,
+        sizings: Sequence[ColumnSizing],
+        limit: int,
+        min_ems: Sequence[float] = (),
+    ) -> Self:
+        """Split the children's column sizings into rows of at most ``limit``.
+
+        ``min_ems`` is each child's width need in text lines. A row's columns
+        share its width in proportion to their needs. Without it each column
+        needs its sizing's default.
+        """
+        needs = min_ems or [sizing.min_ems for sizing in sizings]
+        return cls(cls._chunks(sizings, limit), cls._chunks(needs, limit))
+
+    @staticmethod
+    def _chunks[T](items: Sequence[T], limit: int) -> tuple[tuple[T, ...], ...]:
+        """Split ``items`` into consecutive runs of at most ``limit``."""
+        return tuple(
+            tuple(items[start : start + limit]) for start in range(0, len(items), limit)
         )
+
+    @classmethod
+    def for_renderers(cls, renderers: Sequence[object], limit: int) -> Self:
+        """Plan the rows for the children's ``renderers``, sized as each declares."""
+        return cls.of(
+            [ColumnSizing.of(renderer) for renderer in renderers],
+            limit,
+            [ColumnSizing.min_ems_of(renderer) for renderer in renderers],
+        )
+
+    def outer_width(self, row: int) -> float:
+        """Return the width to open ``row``'s table at: the room it has, or its need.
+
+        A window sizing itself to its content offers no width to share out, so
+        its columns would take a share of whatever it had last frame and never
+        settle. While the window fits, the table asks for what its columns need;
+        afterwards, and in any window of fixed size, it takes the room given
+        (a zero width), so the columns share it in proportion to their needs.
+        """
+        if not self._window_fits_content():
+            return 0.0
+        line = imgui.get_text_line_height()
+        padding = 2.0 * imgui.get_style().cell_padding.x * len(self.rows[row])
+        return sum(self.needs[row]) * line + padding
+
+    @staticmethod
+    def _window_fits_content() -> bool:
+        """Report whether the current window is sizing itself to its content."""
+        window = imgui.get_current_context().current_window
+        always = int(imgui.WindowFlags_.always_auto_resize.value)
+        return window.auto_fit_frames_x > 0 or bool(window.flags & always)
+
+    @property
+    def total_ems(self) -> float:
+        """Return the widest row's width need, in text lines."""
+        return max(map(sum, self.needs), default=0.0)
 
     @property
     def is_empty(self) -> bool:
@@ -62,14 +112,14 @@ class ColumnPlan:
             imgui.set_next_item_width(-imgui.FLT_MIN)
 
     def setup_columns(self, row: int) -> None:
-        """Declare ``row``'s columns on the open table: fitted or equal-weight."""
+        """Declare ``row``'s columns on the open table: fitted, or weighted by need."""
         fit = int(imgui.TableColumnFlags_.width_fixed.value)
         stretch = int(imgui.TableColumnFlags_.width_stretch.value)
-        for sizing in self.rows[row]:
+        for sizing, need in zip(self.rows[row], self.needs[row], strict=True):
             if sizing is ColumnSizing.FIT:
                 imgui.table_setup_column("", fit, 0.0)
             else:
-                imgui.table_setup_column("", stretch, 1.0)
+                imgui.table_setup_column("", stretch, need)
 
 
 class ColumnCursor:
@@ -126,6 +176,11 @@ class ColumnCursor:
             f"{self._table_id}_{row}",
             len(self._plan.rows[row]),
             int(imgui.TableFlags_.sizing_stretch_same.value),
+            imgui.ImVec2(self._plan.outer_width(row), 0.0),
         )
         if self._is_open:
             self._plan.setup_columns(row)
+
+    def min_width_ems(self) -> float:
+        """Return the width, in text lines, a content-fit window gives the group."""
+        return self._plan.total_ems

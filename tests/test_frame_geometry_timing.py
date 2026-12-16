@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.frame_ending import EndAction
 
 _DEFAULT_SIZE = (800.0, 600.0)
-_PLACEMENT = FramePlacement(fitting=False, tile_layout={}, default_size=_DEFAULT_SIZE)
+_PLACEMENT = FramePlacement(fitting=False, tile_layout={}, max_size=_DEFAULT_SIZE)
 
 
 def _make_server() -> RenderLoop:
@@ -84,6 +84,11 @@ class _FakeImgui:
     def set_next_window_pos(self, _pos: object, _cond: int) -> None: ...
 
     def set_next_window_size(self, _size: object, _cond: int) -> None: ...
+
+    def set_next_window_size_constraints(self, _min: object, _max: object) -> None: ...
+
+    def get_frame_height(self) -> float:
+        return 20.0
 
     def begin(
         self, _title: str, p_open: bool | None, _flags: int
