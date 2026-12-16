@@ -21,14 +21,14 @@ class BoundedQueue:
     """The messages one session has been sent and not yet taken.
 
     Not thread-safe by itself: the owning inbox calls every method under its lock,
-    which is what keeps the bound exact. When full, a new message drops and logs the
-    oldest undelivered one, so the newest is always admitted and an undrained inbox
-    never grows without end. It is a backstop, not a delivery quota.
+    which is what keeps the bound exact. When full, a newly published message drops
+    and logs the oldest undelivered one, so a new message is always admitted and an
+    undrained inbox never grows without end. It is a backstop, not a delivery quota.
 
     A message taken and then given back keeps its place: the queue is ordered by
-    admission sequence. When the returned messages do not fit, the newest queued
-    ones are evicted and logged, so a returned message is lost only when more were
-    returned than the queue holds.
+    admission sequence. When the queue is full, the newest queued message is
+    evicted and logged to make room, even one an earlier call gave back; the
+    message being given back is never the one evicted.
     """
 
     _connection_id: ConnectionId
@@ -58,13 +58,16 @@ class BoundedQueue:
     def restore(self, admitted: AdmittedMessage) -> None:
         """Put back a message that was taken but not delivered, in admission order.
 
-        When that leaves the queue over capacity the newest queued messages are
-        evicted and logged, so the returned message, one of the oldest, stays.
+        The restored message is never the one the bound costs: to make room, the
+        newest queued messages are evicted and logged, whichever of them is newer
+        than the restored one.
         """
-        ordered = sorted((*self._items, admitted), key=lambda item: item.sequence)
-        self._items = deque(ordered)
-        while len(self._items) > self._capacity:
-            self._log_drop(self._items.pop())
+        queued = sorted(self._items, key=lambda item: item.sequence)
+        while len(queued) >= self._capacity:
+            self._log_drop(queued.pop())
+        queued.append(admitted)
+        queued.sort(key=lambda item: item.sequence)
+        self._items = deque(queued)
 
     def popleft(self) -> AdmittedMessage:
         """Remove and return the oldest message."""
@@ -76,16 +79,22 @@ class BoundedQueue:
         self._items.clear()
         return drained
 
+    def discard_all(self) -> None:
+        """Empty the queue, logging every undelivered message as a drop."""
+        while self._items:
+            self._log_drop(self._items.popleft(), "closed")
+
     def _drop_oldest(self) -> None:
         """Discard the front message so a full queue admits the newest; log the loss."""
         if not self._items:
             return
         self._log_drop(self._items.popleft())
 
-    def _log_drop(self, dropped: AdmittedMessage) -> None:
+    def _log_drop(self, dropped: AdmittedMessage, reason: str = "full") -> None:
         logger.warning(
-            "%s inbox full at %d; dropping undelivered observer message on %r",
+            "%s inbox %s at %d; dropping undelivered observer message on %r",
             self._connection_id,
+            reason,
             self._capacity,
             dropped.message.topic,
         )

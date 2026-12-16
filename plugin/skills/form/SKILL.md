@@ -90,13 +90,15 @@ outside that is an error). Decide what to do with each result:
   returns the form, call `topic_recv` again, or tell the user you are still
   waiting.
 - **An error that the session ended.** The Hub dropped your session, between
-  calls or while you waited, and with it your subscription. Call
-  `scene_inspect(scene_id="settings-form")`. If it returns the form, subscribing
-  again to the same topic is enough: its Submit reaches the new subscription, so
-  wait again. If you mean to clear the form or show it again, read its fields with
-  `scene_inspect` first, because showing a form again resets every field. If it
-  is `not_found`, the form and its answers are lost: pick a new topic, subscribe
-  and show the form again.
+  calls or while you waited, and with it your subscription and its queued events.
+  Call `scene_inspect(scene_id="settings-form")`. If it returns the form, the user
+  may already have clicked Submit and that click is gone: the close discarded it.
+  Read the fields from the result and either use them or ask the user to press
+  Submit again. If you ask, subscribe again to the same topic first, so the new
+  click reaches the new subscription, then wait. Read the fields before you clear
+  or show the form again, because showing a form again resets every field. If
+  `scene_inspect` is `not_found`, the form and its answers are lost: pick a new
+  topic, subscribe and show the form again.
 
 Closing the form removes it from the Hub and publishes no topic, so
 `scene_inspect` is the only way to notice it. Without `timeout_seconds` the call
@@ -146,8 +148,9 @@ new topic.
   the topic and the payload, and call it again for any other.
 - A wait longer than 60 seconds is refused; repeat the call instead.
 - A `topic_recv` you cancel and repeat loses nothing: the new call gets the event the cancelled one would have returned.
-  The inbox is bounded, so when cancelled waits hand back more events than it
-  holds, the newest queued event is dropped, never the one handed back.
+  The inbox is bounded: when a cancelled wait hands an event back to a full
+  inbox, the newest queued event is dropped to make room, even one an earlier
+  cancelled wait handed back. The event handed back is never the one dropped.
 - A scene you replace with the same `scene_id` resets every field.
 - `scene_id` is yours alone: another session may show a form with the same name,
   and `scene_inspect` never reads it.

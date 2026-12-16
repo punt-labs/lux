@@ -43,12 +43,13 @@ class WaitCall:
     async def run(self, timeout: float) -> ObserverMessage | None:
         """Park until a hand-off, a close or ``timeout``, then conclude the waiter.
 
-        A cancelled call abandons its waiter, so the message it may have been handed
-        goes back to the inbox, and re-raises the cancellation.
+        A call that leaves the wait any way but a normal return, cancelled or
+        failed, abandons its waiter, so the message it may have been handed goes
+        back to the inbox, and re-raises.
         """
         try:
             await asyncio.wait({self._waiter.woken}, timeout=timeout)
-        except asyncio.CancelledError:
+        except BaseException:
             self._abandon(self._waiter)
             raise
         return self._conclude(self._waiter)

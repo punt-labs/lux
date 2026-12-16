@@ -70,7 +70,7 @@ def test_restore_returns_a_message_to_its_publication_place() -> None:
     assert _topics(queue) == ["t1", "t2", "t3", "t4"]
 
 
-def test_restore_over_capacity_evicts_the_newest_and_keeps_the_returned(
+def test_restore_over_capacity_evicts_the_newest_queued_message(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     queue = BoundedQueue(_CONN, 2)
@@ -82,6 +82,56 @@ def test_restore_over_capacity_evicts_the_newest_and_keeps_the_returned(
 
     assert _topics(queue) == ["t1", "t2"]
     assert "dropping undelivered observer message on 't3'" in caplog.text
+
+
+def test_restore_never_evicts_the_message_it_restores() -> None:
+    queue = BoundedQueue(_CONN, 1)
+    queue.append(_admit(0))
+
+    queue.restore(_admit(1))
+
+    assert _topics(queue) == ["t1"]
+
+
+def test_restore_evicts_the_newest_queued_message_even_when_the_restored_is_newer(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    queue = BoundedQueue(_CONN, 2)
+    queue.append(_admit(0))
+    queue.append(_admit(1))
+
+    with caplog.at_level(logging.WARNING):
+        queue.restore(_admit(2))
+
+    assert _topics(queue) == ["t0", "t2"]
+    assert "dropping undelivered observer message on 't1'" in caplog.text
+
+
+def test_discard_all_logs_every_message_and_empties_the_queue(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    queue = BoundedQueue(_CONN, 3)
+    for sequence in range(3):
+        queue.append(_admit(sequence))
+
+    with caplog.at_level(logging.WARNING):
+        queue.discard_all()
+
+    assert len(queue) == 0
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 3
+    for sequence, text in enumerate(warnings):
+        assert f"dropping undelivered observer message on 't{sequence}'" in text
+        assert "closed" in text
+
+
+def test_discard_all_on_an_empty_queue_logs_nothing(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.WARNING):
+        BoundedQueue(_CONN, 3).discard_all()
+
+    assert caplog.records == []
 
 
 def test_drain_empties_the_queue() -> None:

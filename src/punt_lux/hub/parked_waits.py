@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from punt_lux.hub.admitted_message import AdmittedMessage
+    from punt_lux.kernel.connection_id import ConnectionId
 
 __all__ = ["ParkedWaits"]
 
@@ -25,11 +26,13 @@ class ParkedWaits:
     another (``docs/topic_recv_wait.tex``).
     """
 
+    _connection_id: ConnectionId
     _waiters: deque[RecvWaiter]
-    __slots__ = ("_waiters",)
+    __slots__ = ("_connection_id", "_waiters")
 
-    def __new__(cls) -> Self:
+    def __new__(cls, connection_id: ConnectionId) -> Self:
         self = super().__new__(cls)
+        self._connection_id = connection_id
         self._waiters = deque()
         return self
 
@@ -38,15 +41,15 @@ class ParkedWaits:
 
     def park(self, loop: asyncio.AbstractEventLoop) -> RecvWaiter:
         """Register and return a new wait that wakes on ``loop``."""
-        waiter = RecvWaiter(loop)
+        waiter = RecvWaiter(loop, self._connection_id)
         self._waiters.append(waiter)
         return waiter
 
     def hand(self, admitted: AdmittedMessage) -> bool:
         """Give ``admitted`` to the first wait that can take it; ``False`` if none can.
 
-        A wait whose loop has closed is skipped and dropped, so the message goes to
-        the next one or stays with the caller.
+        A wait whose loop has closed is skipped and dropped (it logs itself), so the
+        message goes to the next one or stays with the caller.
         """
         return any(waiter.hand(admitted) for waiter in self._popping())
 

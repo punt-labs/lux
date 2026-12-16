@@ -84,9 +84,9 @@ class BoundedInbox:
         holding no lock and no thread. Cancelling the wait deregisters its waiter,
         and a message already handed to it goes back into the queue at its place in
         publication order (or to the next waiter), so a cancelled wait never takes an
-        event it cannot return. If that overfills the queue the newest queued
-        messages are evicted and logged: a returned message is lost only when more
-        were returned than the queue holds.
+        event it cannot return. If the queue is full, the newest queued message is
+        evicted and logged, even one an earlier cancelled wait handed back; the
+        message being returned is never the one evicted.
 
         Raises:
             InboxClosedError: the inbox was closed before or while waiting.

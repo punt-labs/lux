@@ -111,7 +111,7 @@ class OpenInbox:
         self = super().__new__(cls)
         self._connection_id = connection_id
         self._queue = BoundedQueue(connection_id, capacity)
-        self._waits = ParkedWaits()
+        self._waits = ParkedWaits(connection_id)
         self._sequence = itertools.count()
         return self
 
@@ -147,8 +147,9 @@ class OpenInbox:
         """Deregister a cancelled wait and give back any message handed to it.
 
         The message goes to the next parked wait, else back into the queue at its
-        place in publication order; if that overfills the queue the newest queued
-        messages are evicted.
+        place in publication order. If the queue is full, the newest queued message
+        is evicted and logged, even one an earlier cancelled wait handed back; the
+        message being handed back is never the one evicted.
         """
         self._waits.discard(waiter)
         admitted = waiter.take_message()
@@ -157,7 +158,7 @@ class OpenInbox:
 
     def closed(self) -> ClosedInbox:
         """Discard the queue, end every parked wait and return the closed phase."""
-        self._discard_queue()
+        self._queue.discard_all()
         self._waits.end_all()
         return ClosedInbox(self._connection_id)
 
@@ -182,12 +183,3 @@ class OpenInbox:
         if self._waits.hand(admitted):
             return
         self._queue.restore(admitted)
-
-    def _discard_queue(self) -> None:
-        dropped = self._queue.drain()
-        if dropped:
-            logger.info(
-                "%s inbox closed with %d undelivered message(s); discarding",
-                self._connection_id,
-                len(dropped),
-            )

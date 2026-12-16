@@ -364,8 +364,13 @@ overflowed' = overflowed \land selfLost' = selfLost
 
 When the queue is full the returned event still goes to the front and the
 \emph{newest} queued event is evicted to \texttt{overflowed}
-(\texttt{CancelHoldingRequeueFull}). The returned event is the oldest event in
-the inbox, so it is the last one a bound should cost.
+(\texttt{CancelHoldingRequeueFull}). The returned event is never the one
+evicted: it was already promised to a reader, so the bound costs a queued event
+instead, and I7 holds. The evicted event is the newest one queued, whether or not
+an earlier cancelled wait had handed it back: when every queued event was itself
+handed back, the newest of them is evicted. The model puts the returned event at
+the front; the code places it by publication order, which the model abstracts
+away.
 
 \begin{schema}{CancelHoldingRequeueFull}
 \Delta Inbox \\

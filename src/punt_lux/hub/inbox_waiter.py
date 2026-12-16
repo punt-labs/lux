@@ -9,11 +9,15 @@ only thing done from a producer's thread is waking the wait's own event loop.
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import TYPE_CHECKING, Self, final
 
 if TYPE_CHECKING:
     from punt_lux.hub.admitted_message import AdmittedMessage
+    from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model.messages.observer import ObserverMessage
+
+logger = logging.getLogger(__name__)
 
 __all__ = ["RecvWaiter"]
 
@@ -22,16 +26,20 @@ __all__ = ["RecvWaiter"]
 class RecvWaiter:
     """A parked wait: its wake-up future, the message handed to it, whether it ended."""
 
+    _connection_id: ConnectionId
     _loop: asyncio.AbstractEventLoop
     _woken: asyncio.Future[None]
     # None until a producer hands this waiter a message; the documented
     # "nothing delivered yet" state, not an absence of design.
     _message: AdmittedMessage | None
     _is_ended: bool
-    __slots__ = ("_is_ended", "_loop", "_message", "_woken")
+    __slots__ = ("_connection_id", "_is_ended", "_loop", "_message", "_woken")
 
-    def __new__(cls, loop: asyncio.AbstractEventLoop) -> Self:
+    def __new__(
+        cls, loop: asyncio.AbstractEventLoop, connection_id: ConnectionId
+    ) -> Self:
         self = super().__new__(cls)
+        self._connection_id = connection_id
         self._loop = loop
         self._woken = loop.create_future()
         self._message = None
@@ -49,11 +57,18 @@ class RecvWaiter:
         return self._is_ended
 
     def hand(self, admitted: AdmittedMessage) -> bool:
-        """Give this waiter ``admitted`` and wake it; ``False`` if its loop is gone."""
+        """Give this waiter ``admitted`` and wake it; ``False`` if its loop is gone.
+
+        A closed loop is logged at WARNING: the wait it served can never resume.
+        """
         self._message = admitted
         if self._wake():
             return True
         self._message = None
+        logger.warning(
+            "%s dropping a parked wait whose event loop has closed",
+            self._connection_id,
+        )
         return False
 
     def end(self) -> None:

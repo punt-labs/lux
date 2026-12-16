@@ -84,6 +84,39 @@ def test_an_abandoned_wait_gives_its_message_back_in_publication_order(
     assert [m.topic for m in phase.drain()] == ["a", "b"]
 
 
+def test_the_message_a_cancelled_wait_returns_survives_a_full_queue(
+    loop: asyncio.AbstractEventLoop,
+) -> None:
+    phase = OpenInbox(_CONN, 1)
+    first = _park(phase, loop)
+    second = _park(phase, loop)
+    phase.admit(_msg("older"))
+    phase.admit(_msg("returned-newer"))
+
+    phase.abandon(first)
+    phase.abandon(second)
+
+    assert [m.topic for m in phase.drain()] == ["returned-newer"]
+
+
+def test_when_every_queued_message_was_handed_back_the_newest_of_them_is_evicted(
+    loop: asyncio.AbstractEventLoop,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    phase = OpenInbox(_CONN, 2)
+    waits = [_park(phase, loop) for _ in range(3)]
+    for topic in ("a", "b", "c"):
+        phase.admit(_msg(topic))
+    phase.abandon(waits[0])
+    phase.abandon(waits[1])
+
+    with caplog.at_level(logging.WARNING):
+        phase.abandon(waits[2])
+
+    assert [m.topic for m in phase.drain()] == ["a", "c"]
+    assert "dropping undelivered observer message on 'b'" in caplog.text
+
+
 def test_an_abandoned_wait_hands_its_message_to_the_next_parked_wait(
     loop: asyncio.AbstractEventLoop,
 ) -> None:
@@ -104,17 +137,22 @@ def test_closing_discards_the_queue_ends_parked_waits_and_yields_closed(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     queued_phase = OpenInbox(_CONN, 4)
-    queued_phase.admit(_msg("queued"))
+    queued_phase.admit(_msg("first-queued"))
+    queued_phase.admit(_msg("second-queued"))
     parked_phase = OpenInbox(_CONN, 4)
     parked = _park(parked_phase, loop)
 
-    with caplog.at_level(logging.INFO):
+    with caplog.at_level(logging.WARNING):
         closed = queued_phase.closed()
     parked_phase.closed()
 
     assert isinstance(closed, ClosedInbox)
-    assert "1 undelivered message(s)" in caplog.text
+    assert closed.depth() == 0
     assert parked.is_ended
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 2
+    assert "first-queued" in warnings[0]
+    assert "second-queued" in warnings[1]
 
 
 def test_a_wait_ended_by_the_close_concludes_as_closed(
