@@ -54,11 +54,12 @@ class _StubPort:
 
 def test_snapshot_reads_the_callers_own_scene_and_frame() -> None:
     composed = ConnectionScopedId.compose(_C1, "s1")
+    frame = ConnectionScopedId.compose(_C1, "f1")
     payload = {
         "scenes": {composed: {"count": 3.0, "label": "hi"}},
         "frames": [
             {
-                "frame_id": "f1",
+                "frame_id": frame,
                 "visibility": "on_screen",
                 "active_tab": composed,
                 "cascade_index": 0,
@@ -77,11 +78,12 @@ def test_snapshot_reads_the_callers_own_scene_and_frame() -> None:
 
 def test_snapshot_normalizes_a_composed_scene_id_to_the_callers_local_id() -> None:
     composed = ConnectionScopedId.compose(_C1, "my-scene")
+    frame = ConnectionScopedId.compose(_C1, "f1")
     payload = {
         "scenes": {composed: {}},
         "frames": [
             {
-                "frame_id": "f1",
+                "frame_id": frame,
                 "visibility": "docked",
                 "active_tab": composed,
                 "cascade_index": 0,
@@ -169,10 +171,10 @@ def test_snapshot_normalizes_the_callers_own_frame_id_to_its_local_name() -> Non
     assert result.frames[0].frame_id == "vox.music"
 
 
-def test_snapshot_leaves_another_connections_frame_id_composed() -> None:
-    # The frame itself still stays reported (list_frames' "every frame"
-    # contract) -- only the caller's OWN frame gets its local name back; a
-    # foreign frame's id is not something this caller has a local name for.
+def test_snapshot_omits_a_frame_owned_by_another_connection() -> None:
+    # A client inspects only what it put into the Hub (DES-086), and its ids
+    # come back local (DES-092): a foreign frame, and so its composed id, is
+    # absent from the read.
     theirs = ConnectionScopedId.compose(_C2, "vox.music")
     payload = {
         "scenes": {},
@@ -190,16 +192,18 @@ def test_snapshot_leaves_another_connections_frame_id_composed() -> None:
     result = proxy.snapshot(_SCOPE_1)
 
     assert not isinstance(result, OpError)
-    assert result.frames[0].frame_id == theirs
+    assert result.frames == []
+    assert theirs not in repr(result)
 
 
 def test_snapshot_hides_an_active_tab_owned_by_another_connection() -> None:
     theirs = ConnectionScopedId.compose(_C2, "theirs")
+    mine = ConnectionScopedId.compose(_C1, "f1")
     payload = {
         "scenes": {},
         "frames": [
             {
-                "frame_id": "f1",
+                "frame_id": mine,
                 "visibility": "on_screen",
                 "active_tab": theirs,
                 "cascade_index": 0,
@@ -211,8 +215,8 @@ def test_snapshot_hides_an_active_tab_owned_by_another_connection() -> None:
     result = proxy.snapshot(_SCOPE_1)
 
     assert not isinstance(result, OpError)
-    # The frame itself is still reported (positioning is not scene content);
-    # only the foreign scene id it names is hidden.
+    # The caller's own frame is still reported; only the foreign scene id it
+    # names is hidden.
     assert result.frames[0].frame_id == "f1"
     assert result.frames[0].active_tab is None
 
@@ -235,7 +239,7 @@ def test_snapshot_preserves_none_active_tab_as_no_scenes_shown() -> None:
         "scenes": {},
         "frames": [
             {
-                "frame_id": "f1",
+                "frame_id": ConnectionScopedId.compose(_C1, "f1"),
                 "visibility": "docked",
                 "active_tab": None,
                 "cascade_index": 0,
@@ -403,7 +407,7 @@ def test_another_connections_malformed_frame_does_not_fail_my_query() -> None:
     assert [frame.frame_id for frame in result.frames] == ["f2"]
 
 
-def test_another_connections_valid_frame_is_still_reported() -> None:
+def test_another_connections_valid_frame_is_not_reported() -> None:
     theirs = ConnectionScopedId.compose(_C1, "f1")
     payload = {"scenes": {}, "frames": [_frame(theirs)]}
     proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
@@ -411,7 +415,7 @@ def test_another_connections_valid_frame_is_still_reported() -> None:
     result = proxy.snapshot(_SCOPE_2)
 
     assert not isinstance(result, OpError)
-    assert [frame.frame_id for frame in result.frames] == [theirs]
+    assert result.frames == []
 
 
 def test_my_own_malformed_frame_faults_naming_only_the_frames_section() -> None:
@@ -423,10 +427,11 @@ def test_my_own_malformed_frame_faults_naming_only_the_frames_section() -> None:
 
     assert isinstance(result, OpError)
     assert result.reason.endswith("frames")
+    assert "no identifiable owner" not in result.reason
     assert "secret-frame" not in result.reason
 
 
-def test_skipping_another_connections_malformed_frame_is_logged_without_ids(
+def test_another_connections_malformed_frame_is_dropped_silently(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     theirs = ConnectionScopedId.compose(_C1, "secret-frame")
@@ -434,13 +439,10 @@ def test_skipping_another_connections_malformed_frame_is_logged_without_ids(
     proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
 
     with caplog.at_level(logging.WARNING):
-        proxy.snapshot(_SCOPE_2)
+        result = proxy.snapshot(_SCOPE_2)
 
-    messages = [r.getMessage() for r in caplog.records]
-    assert len(messages) == 1
-    assert "skipped" in messages[0]
-    assert "secret-frame" not in messages[0]
-    assert _C1 not in messages[0]
+    assert not isinstance(result, OpError)
+    assert caplog.records == []
 
 
 def test_a_non_composed_store_key_is_logged_once_per_query_without_the_key(
@@ -482,48 +484,125 @@ def test_validating_without_the_scope_context_is_a_programmer_error() -> None:
         _RawDisplayState.model_validate({"scenes": {}, "frames": []})
 
 
-def test_a_frame_id_or_tab_that_is_not_composed_is_logged_once_without_it(
+def test_frames_with_no_identifiable_owner_are_dropped_and_logged_as_a_count(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     mine = ConnectionScopedId.compose(_C2, "f2")
-    frames = [
-        _frame("secret-frame"),
-        {**_frame(mine), "active_tab": "secret-tab"},
-        _frame(mine),
-    ]
-    payload = {"scenes": {}, "frames": frames}
+    payload = {
+        "scenes": {},
+        "frames": [_frame("secret-frame"), {"frame_id": 7}, 5, _frame(mine)],
+    }
     proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
 
     with caplog.at_level(logging.WARNING):
         result = proxy.snapshot(_SCOPE_2)
 
     assert not isinstance(result, OpError)
+    assert [frame.frame_id for frame in result.frames] == ["f2"]
     messages = [r.getMessage() for r in caplog.records]
-    assert len(messages) == 1
-    assert "1 frame ids and 1 active tabs" in messages[0]
-    assert "not composed" in messages[0]
-    assert "secret" not in messages[0]
+    assert messages == ["display_state reply held 3 frames with no identifiable owner"]
 
 
 @pytest.mark.parametrize(
-    "corrupt",
+    "ownerless",
     [
         {"visibility": "on_screen", "active_tab": None, "cascade_index": 0},
         {**_frame("x"), "frame_id": None},
         {**_frame("x"), "frame_id": 7},
         {**_frame("not-composed"), "visibility": "bogus"},
+        5,
     ],
 )
-def test_a_malformed_frame_with_no_identifiable_owner_fails_the_read(
-    corrupt: dict[str, object],
+def test_a_frame_with_no_identifiable_owner_cannot_fail_the_read(
+    ownerless: object,
 ) -> None:
-    payload = {"scenes": {}, "frames": [corrupt]}
+    mine = ConnectionScopedId.compose(_C2, "f2")
+    payload = {"scenes": {}, "frames": [ownerless, _frame(mine)]}
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    result = proxy.snapshot(_SCOPE_2)
+
+    assert not isinstance(result, OpError)
+    assert [frame.frame_id for frame in result.frames] == ["f2"]
+
+
+def test_a_valid_frame_with_a_non_composed_id_is_not_shown_to_any_caller() -> None:
+    payload = {"scenes": {}, "frames": [_frame("stray-secret")]}
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    result = proxy.snapshot(_SCOPE_2)
+
+    assert not isinstance(result, OpError)
+    assert result.frames == []
+
+
+def test_a_tuple_of_frames_is_filtered_like_a_list() -> None:
+    mine = ConnectionScopedId.compose(_C2, "f2")
+    theirs = ConnectionScopedId.compose(_C1, "f1")
+    payload = {"scenes": {}, "frames": (_frame(mine), _frame(theirs, "bogus"))}
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    result = proxy.snapshot(_SCOPE_2)
+
+    assert not isinstance(result, OpError)
+    assert [frame.frame_id for frame in result.frames] == ["f2"]
+
+
+def test_an_ownerless_frame_does_not_hide_the_callers_own_malformed_frame() -> None:
+    mine = ConnectionScopedId.compose(_C2, "secret-mine")
+    payload = {"scenes": {}, "frames": [_frame(mine, "bogus"), 5]}
     proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
 
     result = proxy.snapshot(_SCOPE_2)
 
     assert isinstance(result, OpError)
-    assert result.reason.endswith("frames")
+    assert result.reason == "malformed display_state reply: frames"
+
+
+def test_an_ownerless_frame_does_not_hide_the_callers_own_malformed_scene() -> None:
+    mine = ConnectionScopedId.compose(_C2, "s")
+    payload = {"scenes": {mine: 5}, "frames": [5]}
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    result = proxy.snapshot(_SCOPE_2)
+
+    assert isinstance(result, OpError)
+    assert result.reason == "malformed display_state reply: scenes"
+
+
+def test_faults_in_both_of_the_callers_sections_name_both() -> None:
+    mine = ConnectionScopedId.compose(_C2, "s")
+    payload = {"scenes": {mine: 5}, "frames": [_frame(mine, "bogus")]}
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    result = proxy.snapshot(_SCOPE_2)
+
+    assert isinstance(result, OpError)
+    assert result.reason == "malformed display_state reply: scenes and frames"
+
+
+@pytest.mark.parametrize(
+    ("payload", "section"),
+    [
+        ({"scenes": {}, "frames": None}, "frames"),
+        ({"scenes": {}}, "frames"),
+        ({"scenes": {}, "frames": "bad"}, "frames"),
+        ({"scenes": None, "frames": []}, "scenes"),
+        ({"frames": []}, "scenes"),
+        ({"scenes": [], "frames": []}, "scenes"),
+    ],
+)
+def test_a_malformed_section_is_the_displays_fault_not_the_callers(
+    payload: dict[str, object], section: str
+) -> None:
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    result = proxy.snapshot(_SCOPE_2)
+
+    assert isinstance(result, OpError)
+    assert result.reason == (
+        f"malformed display_state reply: the Display sent a malformed {section}"
+    )
 
 
 def test_a_missing_scope_is_a_programmer_error_even_when_the_reply_is_malformed() -> (
@@ -533,11 +612,65 @@ def test_a_missing_scope_is_a_programmer_error_even_when_the_reply_is_malformed(
         _RawDisplayState.model_validate({"scenes": "bad", "frames": "bad"})
 
 
-def test_a_non_string_scene_key_is_a_malformed_reply_not_an_exception() -> None:
-    payload = {"scenes": {7: {"values": {}}}, "frames": []}
+def test_a_non_string_scene_key_is_dropped_not_an_exception(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    mine = ConnectionScopedId.compose(_C2, "s")
+    theirs = ConnectionScopedId.compose(_C1, "t")
+    payload = {"scenes": {1: {}, theirs: 5, mine: {"a": 1.0}}, "frames": []}
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    with caplog.at_level(logging.WARNING):
+        result = proxy.snapshot(_SCOPE_2)
+
+    assert not isinstance(result, OpError)
+    assert list(result.scenes) == ["s"]
+    assert [r.getMessage() for r in caplog.records] == [
+        "display_state reply held 1 scenes with no identifiable owner"
+    ]
+
+
+@pytest.mark.parametrize("tab", ["foreign", "stray-secret"])
+def test_an_own_frames_unowned_active_tab_is_hidden_and_logged_as_a_count(
+    caplog: pytest.LogCaptureFixture, tab: str
+) -> None:
+    mine = ConnectionScopedId.compose(_C2, "f2")
+    named = ConnectionScopedId.compose(_C1, "theirs") if tab == "foreign" else tab
+    payload = {"scenes": {}, "frames": [{**_frame(mine), "active_tab": named}]}
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    with caplog.at_level(logging.WARNING):
+        result = proxy.snapshot(_SCOPE_2)
+
+    assert not isinstance(result, OpError)
+    assert result.frames[0].active_tab is None
+    assert [r.getMessage() for r in caplog.records] == [
+        "display_state reply held 1 active tabs the caller does not own"
+    ]
+
+
+def test_a_display_section_fault_and_a_callers_own_fault_are_both_named() -> None:
+    mine = ConnectionScopedId.compose(_C2, "s")
+    payload = {"scenes": {mine: 5}, "frames": None}
     proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
 
     result = proxy.snapshot(_SCOPE_2)
 
     assert isinstance(result, OpError)
-    assert result.reason.endswith("scenes")
+    assert result.reason == (
+        "malformed display_state reply: the Display sent a malformed frames; scenes"
+    )
+
+
+@pytest.mark.parametrize("frames", [bytearray(b"ab"), bytearray(), b"ab", "ab"])
+def test_frames_that_are_neither_a_list_nor_a_tuple_are_the_displays_fault(
+    frames: object,
+) -> None:
+    proxy = DisplayStateProxy(
+        _StubPort(DisplayReplied(payload={"scenes": {}, "frames": frames}))
+    )
+
+    result = proxy.snapshot(_SCOPE_2)
+
+    assert isinstance(result, OpError)
+    assert result.reason.endswith("the Display sent a malformed frames")

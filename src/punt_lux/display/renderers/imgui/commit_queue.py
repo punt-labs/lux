@@ -21,7 +21,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import ClassVar, Literal, Self, final
 
-__all__ = ["CommitQueue", "WindowLoss"]
+__all__ = ["CommitMemento", "CommitQueue", "WindowLoss"]
+
+# Commits, expected Hub value, idle frames, commits replaced at the bound, and
+# whether the window announced a drop: one slot per persisted part.
+type CommitMemento[T] = tuple[tuple[T, ...], T, int, int, bool]
 
 
 @final
@@ -85,16 +89,24 @@ class CommitQueue[T]:
     _expected: T
     _idle: int
     _dropped: int
-    __slots__ = ("_dropped", "_expected", "_idle", "_values")
+    _warned: bool
+    __slots__ = ("_dropped", "_expected", "_idle", "_values", "_warned")
 
     def __new__(
-        cls, values: tuple[T, ...], expected: T, idle: int = 0, dropped: int = 0
+        cls,
+        values: tuple[T, ...],
+        expected: T,
+        idle: int = 0,
+        dropped: int = 0,
+        *,
+        warned: bool = False,
     ) -> Self:
         self = super().__new__(cls)
         self._values = values
         self._expected = expected
         self._idle = idle
         self._dropped = dropped
+        self._warned = warned
         return self
 
     @property
@@ -102,17 +114,20 @@ class CommitQueue[T]:
         """Return the newest commit — the value the field optimistically shows."""
         return self._values[-1]
 
+    # None is the contract: no first drop, or nothing unechoed, announces nothing.
     def drop_notice_for(self, appended: Self) -> int | None:
         """Return the unechoed commits when ``appended`` is the window's first drop.
 
         ``appended`` is this queue after :meth:`appended`. The answer is this
         queue's unechoed count, the pending commits that differ from the expected
         Hub value as :meth:`WindowLoss.of` counts them, the first time a window
-        replaces a commit at ``MAX_PENDING``; ``None`` when nothing was dropped or
-        the window already announced its drop.
+        replaces a commit while some pending commit is unechoed; ``None`` when
+        nothing was dropped, the window already announced a drop, or every pending
+        commit equals the expected Hub value, which leaves the notice for a later
+        drop.
         """
-        if self._dropped == 0 < appended._dropped:
-            return len(self._values) - self._values.count(self._expected)
+        if appended._warned and not self._warned:
+            return self._unechoed()
         return None
 
     # None is the contract: an open window, or nothing lost, announces nothing.
@@ -144,15 +159,25 @@ class CommitQueue[T]:
     def __bool__(self) -> bool:
         return bool(self._values)
 
-    def memento(self) -> tuple[tuple[T, ...], T, int, int]:
-        """Return the persisted state: commits, expected Hub value, idle, dropped."""
-        return (self._values, self._expected, self._idle, self._dropped)
+    def memento(self) -> CommitMemento[T]:
+        """Return the persisted state.
+
+        The slots are the commits, the expected Hub value, the idle frames, the
+        commits replaced at the bound, and whether the window announced a drop.
+        """
+        return (
+            self._values,
+            self._expected,
+            self._idle,
+            self._dropped,
+            self._warned,
+        )
 
     @classmethod
-    def restored(cls, memento: tuple[tuple[T, ...], T, int, int]) -> Self:
+    def restored(cls, memento: CommitMemento[T]) -> Self:
         """Return the queue a ``memento`` was taken from."""
-        values, expected, idle, dropped = memento
-        return cls(values, expected, idle, dropped)
+        values, expected, idle, dropped, warned = memento
+        return cls(values, expected, idle, dropped, warned=warned)
 
     def accepts(self, hub_value: T) -> bool:
         """Return whether ``hub_value`` belongs to this window.
@@ -177,7 +202,12 @@ class CommitQueue[T]:
         remaining = self._values[self._values.index(hub_value) + 1 :]
         # An emptied queue has echoed every commit it kept: nothing was lost, so
         # the replaced count ends with the window.
-        return type(self)(remaining, hub_value, dropped=self._dropped * bool(remaining))
+        return type(self)(
+            remaining,
+            hub_value,
+            dropped=self._dropped * bool(remaining),
+            warned=self._warned and bool(remaining),
+        )
 
     def after_frame(self, hub_value: T) -> Self:
         """Return the queue after a frame that read ``hub_value``.
@@ -191,7 +221,11 @@ class CommitQueue[T]:
             return retired
         if self._is_idle(hub_value):
             return type(self)(
-                self._values, self._expected, self._idle + 1, self._dropped
+                self._values,
+                self._expected,
+                self._idle + 1,
+                self._dropped,
+                warned=self._warned,
             )
         return self
 
@@ -209,8 +243,15 @@ class CommitQueue[T]:
         value until the Hub echoes the next commit; the model covers only a Hub
         that merges it into the next commit.
         """
-        kept, dropped = self._values, self._dropped
+        kept, dropped, warned = self._values, self._dropped, self._warned
         if len(kept) >= self.MAX_PENDING:
             kept, dropped = kept[: self.MAX_PENDING - 1], dropped + 1
+            warned = warned or self._unechoed() > 0
         # The idle count restarts: the new commit opens the window's wait again.
-        return type(self)((*kept, value), self._expected, dropped=dropped)
+        return type(self)(
+            (*kept, value), self._expected, dropped=dropped, warned=warned
+        )
+
+    def _unechoed(self) -> int:
+        """Return the pending commits that differ from the expected Hub value."""
+        return len(self._values) - self._values.count(self._expected)

@@ -34,6 +34,11 @@ check_ctl() {
   local model="$1" label="$2" expected="$3" formula="$4" size="$5"
   local log="$LOG_DIR/$label.log"
   # ProB writes the Fuzz AST beside its input, so run on a staged copy.
+  if [[ $model != "$LOG_DIR/"* ]]; then
+    local staged="$LOG_DIR/${model##*/}"
+    cp -- "$model" "$staged"
+    model=$staged
+  fi
   (cd "${model%/*}" && "$PROBCLI" "./${model##*/}" -model_check -nodead \
     -ctlformula "$formula" -p DEFAULT_SETSIZE "$size") > "$log" 2>&1 || fail "$label ProB" "$log"
   if [[ "$expected" == true ]]; then

@@ -115,8 +115,9 @@ class ColumnCursor:
     def close(self) -> None:
         """End the open row's table, if one is open."""
         if self._is_open:
-            imgui.end_table()
+            # Marked closed first: an ``end_table`` that raises is not retried.
             self._is_open = False
+            imgui.end_table()
 
     def _open_row(self, row: int) -> None:
         # The table counts as open the moment ImGui begins it, so a column setup

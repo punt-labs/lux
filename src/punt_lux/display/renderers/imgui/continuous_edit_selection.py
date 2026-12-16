@@ -34,7 +34,7 @@ from __future__ import annotations
 import logging
 from typing import Protocol, Self, cast, final, runtime_checkable
 
-from punt_lux.display.renderers.imgui.commit_queue import CommitQueue
+from punt_lux.display.renderers.imgui.commit_queue import CommitMemento, CommitQueue
 from punt_lux.display.replica.widget_state import WidgetState
 
 __all__ = ["ContinuousEditArbiter", "ValueAccessor"]
@@ -75,7 +75,7 @@ class ContinuousEditArbiter[T]:
     _element_id: str
     _buffer_key: str
     _editing_key: str
-    _commit_keys: tuple[str, str, str, str]
+    _commit_keys: tuple[str, str, str, str, str]
     __slots__ = tuple(__annotations__)
 
     def __new__(
@@ -89,12 +89,13 @@ class ContinuousEditArbiter[T]:
         self._buffer_key = f"{element_id}{ws.CONTINUOUS_EDIT_BUFFER_SUFFIX}"
         self._editing_key = f"{element_id}{ws.CONTINUOUS_EDIT_EDITING_SUFFIX}"
         # The queue's memento, one slot per part: commits, expected Hub value, idle,
-        # dropped.
+        # dropped, warned.
         self._commit_keys = (
             f"{element_id}{ws.CONTINUOUS_EDIT_COMMITTED_SUFFIX}",
             f"{element_id}{ws.CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX}",
             f"{element_id}{ws.CONTINUOUS_EDIT_IDLE_SUFFIX}",
             f"{element_id}{ws.CONTINUOUS_EDIT_DROPPED_SUFFIX}",
+            f"{element_id}{ws.CONTINUOUS_EDIT_WARNED_SUFFIX}",
         )
         return self
 
@@ -195,12 +196,12 @@ class ContinuousEditArbiter[T]:
 
     def _queue(self, hub_value: T) -> CommitQueue[T]:
         """Restore the in-flight queue; an empty one expects the current Hub value."""
-        defaults = ((), hub_value, 0, 0)
+        defaults = ((), hub_value, 0, 0, False)
         parts = (
             self._state.get(k, d)
             for k, d in zip(self._commit_keys, defaults, strict=True)
         )
-        memento = cast("tuple[tuple[T, ...], T, int, int]", tuple(parts))
+        memento = cast("CommitMemento[T]", tuple(parts))
         return CommitQueue[T].restored(memento)
 
     def _store(self, queue: CommitQueue[T]) -> None:

@@ -26,13 +26,15 @@ class WidgetState:
     # = the queue of commits awaiting their echoes (the last is honoured
     # optimistically), the Hub value the window expects until the next echo, and
     # the count of idle frames that drains a window whose echo was invisible, and
-    # the count of commits the window replaced at the queue bound (logs once).
+    # the count of commits the window replaced at the queue bound, and whether the
+    # window already logged an unechoed drop (it logs once).
     CONTINUOUS_EDIT_BUFFER_SUFFIX: ClassVar[str] = ":continuous_edit_buffer"
     CONTINUOUS_EDIT_EDITING_SUFFIX: ClassVar[str] = ":continuous_edit_editing"
     CONTINUOUS_EDIT_COMMITTED_SUFFIX: ClassVar[str] = ":continuous_edit_committed"
     CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX: ClassVar[str] = ":continuous_edit_commit_hub"
     CONTINUOUS_EDIT_IDLE_SUFFIX: ClassVar[str] = ":continuous_edit_idle"
     CONTINUOUS_EDIT_DROPPED_SUFFIX: ClassVar[str] = ":continuous_edit_dropped"
+    CONTINUOUS_EDIT_WARNED_SUFFIX: ClassVar[str] = ":continuous_edit_warned"
 
     # A live input's debounce: the monotonic time of its last uncommitted edit
     # (``LiveCommitDebounce``); present exactly while the buffer is dirty.
@@ -64,13 +66,15 @@ class WidgetState:
         FOCUS_REFOCUS_SUFFIX,  # one-frame transient, armed by the enter-commit
     )
     # The commit queue's bookkeeping (pending carriers, expected Hub value, idle
-    # count): durable across a re-push but internal -- a pending colour edit is
-    # a tuple of tuples, which is no wire scalar, so it is never exported.
+    # count, replaced count, drop-announced flag): durable across a re-push but
+    # internal -- a pending colour edit is a tuple of tuples, which is no wire
+    # scalar, so it is never exported.
     _COMMIT_QUEUE_SUFFIXES: ClassVar[tuple[str, ...]] = (
         CONTINUOUS_EDIT_COMMITTED_SUFFIX,
         CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX,
         CONTINUOUS_EDIT_IDLE_SUFFIX,
         CONTINUOUS_EDIT_DROPPED_SUFFIX,
+        CONTINUOUS_EDIT_WARNED_SUFFIX,
     )
     # Every per-element suffix -- what ``discard_for`` sweeps.
     _ALL_SUFFIXES: ClassVar[tuple[str, ...]] = (

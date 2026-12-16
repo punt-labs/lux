@@ -42,7 +42,7 @@ class TestCommitQueue:
 
     def test_appended_keeps_order_and_expectation(self) -> None:
         queue = CommitQueue(("a",), "h").appended("b")
-        assert (queue.memento(), queue.last) == ((("a", "b"), "h", 0, 0), "b")
+        assert (queue.memento(), queue.last) == ((("a", "b"), "h", 0, 0, False), "b")
 
 
 class TestCommitQueueDrain:
@@ -61,7 +61,7 @@ class TestCommitQueueDrain:
 
     def test_a_moved_hub_restarts_the_count(self) -> None:
         queue = CommitQueue(("a", "b"), "h", 5).after_frame("a")
-        assert queue.memento() == (("b",), "a", 0, 0)
+        assert queue.memento() == (("b",), "a", 0, 0, False)
 
     def test_the_bound_closes_the_window(self) -> None:
         queue = CommitQueue(("a",), "a", CommitQueue.DRAIN_FRAMES - 1)
@@ -81,7 +81,9 @@ class TestCommitQueueMemento:
         assert CommitQueue.restored(queue.memento()).memento() == queue.memento()
 
     def test_a_restored_queue_keeps_its_idle_count(self) -> None:
-        queue = CommitQueue.restored((("a",), "a", CommitQueue.DRAIN_FRAMES - 1, 0))
+        queue = CommitQueue.restored(
+            (("a",), "a", CommitQueue.DRAIN_FRAMES - 1, 0, False)
+        )
         assert not queue.after_frame("a").is_open
 
 
@@ -264,3 +266,36 @@ class TestTheFirstDropCountsOnlyUnechoedCommits:
         assert loss is not None
         notice = full.drop_notice_for(full.appended("d"))
         assert notice == loss.unechoed - 1  # "d" replaced the newest, unechoed
+
+    def test_no_notice_when_every_pending_commit_equals_the_hub_value(self) -> None:
+        queue: CommitQueue[str] = CommitQueue((), "orig")
+        for _ in range(CommitQueue.MAX_PENDING):
+            queue = queue.appended("orig")
+        assert queue.drop_notice_for(queue.appended("x")) is None
+
+
+class TestAHarmlessFirstDropKeepsTheNotice:
+    @staticmethod
+    def _full_of_hub_values() -> CommitQueue[str]:
+        queue: CommitQueue[str] = CommitQueue((), "orig")
+        for _ in range(CommitQueue.MAX_PENDING):
+            queue = queue.appended("orig")
+        return queue
+
+    def test_the_first_drop_over_echoed_values_announces_nothing(self) -> None:
+        full = self._full_of_hub_values()
+        assert full.drop_notice_for(full.appended("a")) is None
+
+    def test_a_later_drop_of_an_unechoed_commit_still_announces(self) -> None:
+        after_harmless = self._full_of_hub_values().appended("a")
+        notice = after_harmless.drop_notice_for(after_harmless.appended("b"))
+        assert notice == 1
+
+    def test_the_notice_comes_once_per_window(self) -> None:
+        first = self._full_of_hub_values().appended("a").appended("b")
+        assert first.drop_notice_for(first.appended("c")) is None
+
+    def test_the_warned_flag_survives_a_memento_round_trip(self) -> None:
+        warned = self._full_of_hub_values().appended("a").appended("b")
+        restored = CommitQueue.restored(warned.memento())
+        assert restored.drop_notice_for(restored.appended("c")) is None
