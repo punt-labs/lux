@@ -363,9 +363,9 @@ class RenderLoop:
         would make it look scene-owned and defeat that routing (W6), so the
         stamp is skipped whenever ``hub_token`` is set.
         """
-        stamped = self._interaction_delivery.stamped(event, self._current_scene_id)
-        if stamped is not None:
-            self._event_queue.append(stamped)
+        self._event_queue.append(
+            self._interaction_delivery.stamped(event, self._current_scene_id)
+        )
 
     def _handle_scene(self, sock: socket.socket, msg: SceneMessage) -> None:
         """Route a scene into its frame, creating the frame if needed."""

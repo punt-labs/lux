@@ -11,6 +11,7 @@ import logging
 from typing import TYPE_CHECKING, Literal, Self
 
 from punt_lux.display.evicted_compensation import CompensationTable
+from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.kernel.tracing import trace
 
 if TYPE_CHECKING:
@@ -61,22 +62,23 @@ class InteractionDelivery:
     @staticmethod
     def stamped(
         event: RemoteEventHandlerInvocation, scene_id: str | None
-    ) -> RemoteEventHandlerInvocation | None:
-        """Return ``event`` carrying its scene, or ``None`` when it must not be queued.
+    ) -> RemoteEventHandlerInvocation:
+        """Return ``event`` carrying its scene.
 
         A menu-sourced event carries its own routing hint (``hub_token``) and no
         scene; stamping one on would make it look scene-owned and defeat that
         routing, so it is left as it is. A branch toggle names state in one scene's
-        widget state, so one that still has no scene is refused: nothing downstream
-        could hold, send or revert it. ``None`` is the refusal, not an absent value.
+        widget state, and a correct render always paints inside a scene, so one
+        with none is a defect: nothing downstream could hold, send or revert it.
+
+        Raises:
+            ProgrammerError: A ``node_toggled`` has no scene.
         """
         if event.scene_id is None and event.hub_token is None:
             event = dataclasses.replace(event, scene_id=scene_id)
         if event.event_kind == "node_toggled" and event.scene_id is None:
-            logger.error(
-                "dropped a node_toggled from '%s': it has no scene", event.element_id
-            )
-            return None
+            msg = f"a node_toggled from '{event.element_id}' has no scene"
+            raise ProgrammerError(msg)
         logger.debug(
             "stamped element_id=%s action=%s scene_id=%s",
             event.element_id,

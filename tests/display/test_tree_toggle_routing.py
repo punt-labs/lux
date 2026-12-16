@@ -106,7 +106,6 @@ class _Rig:
             tree.nodes[0]
         )
         event = InteractionDelivery.stamped(queued[0], "main")
-        assert event is not None
         self.delivery.deliver((event,))
 
     @staticmethod
@@ -146,7 +145,6 @@ class _Rig:
         renderer._toggled(tree.nodes[0], is_open=True)
         # the render loop stamps whatever scene is painting beside the event
         event = InteractionDelivery.stamped(queued[0], "main")
-        assert event is not None
         self.delivery.deliver((event,))
 
 
