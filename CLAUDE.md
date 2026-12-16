@@ -335,11 +335,21 @@ Bootstrap (first time only): run `make update-oo` to create the initial baseline
 | Layer | Make target | Runs in CI | What it covers |
 |-------|-------------|------------|----------------|
 | Unit | `make test` | yes | Protocol types, serialization, scene management, element builders, client |
-| Visual | manual | no | ImGui rendering correctness (requires display server running) |
+| Visual | `tools.demo_stack` screenshot | no | What the user sees: run while coding, from the branch's own worktree, read back after every change |
+
+### Lux is visual first
+
+What a person sees on the Lux screen is the product. If the code is perfect and the UI looks bad, the code is bad. The full rules are in `docs/WORKFLOW.md` ("Lux is visual first"); in short:
+
+- **Look while you code.** Anyone changing what the Display paints runs `uv run --extra display python -m tools.demo_stack start` from the branch's own worktree, shows the scene an agent would really send (realistic data, no hand-set `frame_size`), takes `demo_stack screenshot`, and reads the PNG after every change — before any gate.
+- **Judge as a user.** Clipped text, empty space, see-through or overlapping frames, wrong sizes, misalignment: any of these blocks the work. Green gates never excuse a visible defect.
+- **Right code.** Only a screenshot of the branch's own build counts — never the operator's display running some other build.
+- **Gates after looks**, then screenshots embedded in the PR. Edge cases a user would never see do not block. At most three review rounds per PR, at most three units in flight.
+- **The leader drives every demo and interaction.** The operator does no hands-on checks, and the operator's display is never a test bed; it is updated from `main` after merges.
 
 ### What good testing means in this project
 
-Lux's biggest testing gap is the rendering layer. `display/render_loop.py` is large and has no automated visual regression tests — correctness is verified manually by looking at the display. This means:
+Lux's biggest testing gap is automated checking of the rendering layer. `display/render_loop.py` is large and has no automated visual regression tests — correctness is verified by reading demo-stack screenshots, as above. This means:
 
 - **Protocol tests are the primary safety net.** Every element kind must have tests that verify serialization roundtrips (build → serialize → deserialize → compare). Protocol changes without tests are unshippable.
 - **Scene tests verify composition.** Multiple elements in a scene, tab switching, window management, detail panels — these must be tested at the scene level even though visual rendering is manual.
@@ -472,14 +482,19 @@ imported above, so always in context. It is the single source of truth for the
 three levels (backlog, PR, mission), the review-agent selection, the demo
 gate, and the merge gate. Do not restate loop rules here.
 
-PR review follows punt-kit/standards/pr-review.md: local review (qodo review + silent-failure-hunter + code-reviewer) before the PR, then Qodo once at open, at most two rounds. There is no other reviewer.
+PR review follows punt-kit/standards/pr-review.md: local review (qodo review + silent-failure-hunter + code-reviewer) before the PR, then Qodo once at open. Local and remote rounds together are at most three per PR. There is no other reviewer.
 
-Two lux-specific operational facts the loops rely on:
+Three lux-specific operational facts the loops rely on:
 
-- **`make restart` is the only correct way to pick up code changes** — it
-  rebuilds, installs, and restarts the Hub, Display, and running terminal
-  daemon. Restarting `luxd-pty` ends the terminal sessions it owns.
-  Use `make reload` for Hub-only changes.
+- **The demo stack is where branch code is seen** — `uv run --extra display
+  python -m tools.demo_stack start|status|screenshot <png>|stop`, run from
+  the branch's worktree, gives an isolated Hub and Display on their own Xvfb
+  display. Workers and the leader use it while coding and at the demo.
+- **`make restart` updates the operator's installed Lux** — it rebuilds,
+  installs, and restarts the Hub, Display, and running terminal daemon.
+  Restarting `luxd-pty` ends the terminal sessions it owns. Use `make reload`
+  for Hub-only changes. Only the leader runs it, from `main` after a merge;
+  it is never how a branch is tested.
 - **Docs-only changes have no entry point to run**; markdownlint plus a
   read-through is their verification at the demo gate. Markdown under
   `plugin/` is behavior, not docs, and is demoed (`demo_exempt` in
