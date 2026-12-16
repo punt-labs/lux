@@ -77,7 +77,14 @@ class TestResolvedProps:
         )
         assert state.resolved_props() == {
             "nodes": [
-                {"label": "a", "id": "n0", "open": False, "color": "", "children": []}
+                {
+                    "label": "a",
+                    "id": "n0",
+                    "open": False,
+                    "color": "",
+                    "children_state": "loaded",
+                    "children": [],
+                }
             ],
             "selection_mode": "single",
             "selected_node_ids": ["n0"],
