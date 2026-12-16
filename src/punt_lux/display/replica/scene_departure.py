@@ -45,10 +45,13 @@ class SceneDeparture:
         self._eviction.from_holder(key, msg.frame_owner_facts, msg.frame_scope_label)
 
     def from_other_frame(self, frame: Frame, key: HubScopedKey) -> None:
-        """Take ``key`` out of any frame but ``frame`` that owns it."""
+        """Take ``key`` out of any frame but ``frame`` that owns it.
+
+        ``frame`` already holds the scene, so the move loses nothing.
+        """
         old_frame = self._book.frame_of_hub_scene(key)
         if old_frame is not None and old_frame is not frame:
-            self._eviction.from_frame(old_frame, key.local, None)
+            self._eviction.from_frame(old_frame, key.local, None, "moved")
 
     def of_dismissal(self, frame: Frame, scene_id: str) -> None:
         """Drop a scene with no word from the Hub: a closed tab, or a purged orphan."""

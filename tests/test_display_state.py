@@ -37,7 +37,7 @@ from punt_lux.wire.model.interaction import ButtonClicked, ValueChanged
 def _retired(*element_ids: str, scene: str = "s1") -> RetiredElements:
     """Return the ids a replaced scene lost, in the stub Hub's scene ``scene``."""
     ids = frozenset(element_ids)
-    return RetiredElements(HubScopedKey(HubId.stub(), scene), ids, ids, "replaced")
+    return RetiredElements(HubScopedKey(HubId.stub(), scene), ids, "replaced")
 
 
 def _make_server() -> RenderLoop:
@@ -102,7 +102,7 @@ class TestEmitEvent:
     def test_stamps_scene_id_and_appends(self) -> None:
         """_emit_event must stamp None scene_id and append to _event_queue."""
         server = _make_server()
-        server._current_scene_id = "s1"
+        server._current_scene = HubScopedKey(HubId.stub(), "s1")
 
         event = RemoteEventHandlerInvocation(element_id="b1", action="click", ts=1.0)
         assert event.scene_id is None
@@ -111,14 +111,14 @@ class TestEmitEvent:
 
         assert len(server._event_queue) == 1
         queued = server._event_queue[0]
-        assert queued.scene_id == "s1"
+        assert (queued.scene_id, queued.hub_token) == ("s1", HubId.stub().wire_token)
         assert queued.element_id == event.element_id
         assert queued.action == event.action
 
     def test_preserves_existing_scene_id(self) -> None:
         """_emit_event must not overwrite a pre-set scene_id."""
         server = _make_server()
-        server._current_scene_id = "s1"
+        server._current_scene = HubScopedKey(HubId.stub(), "s1")
 
         event = RemoteEventHandlerInvocation(
             element_id="b1", action="click", ts=1.0, scene_id="s2"
@@ -128,11 +128,11 @@ class TestEmitEvent:
         assert len(server._event_queue) == 1
         assert server._event_queue[0].scene_id == "s2"
 
-    def test_framed_scene_render_updates_current_scene_id(self) -> None:
+    def test_framed_scene_render_updates_current_scene(self) -> None:
         """Button clicks inside framed scenes were being stamped with
         stale or None scene_id because
         ``_render_framed_scene`` updated only the element renderer's view,
-        not ``RenderLoop._current_scene_id``.  The stamp source must
+        not ``RenderLoop._current_scene``.  The stamp source must
         track the scene actually being rendered, regardless of whether it
         lives in a frame or a top-level tab.
         """
@@ -157,10 +157,10 @@ class TestEmitEvent:
         )
         server._scenes._widget_state.open(HubScopedKey(HubId.stub(), "framed-1"))
 
-        # Pretend an earlier tab render set _current_scene_id to a stale value.
-        server._current_scene_id = "stale-tab"
+        # Pretend an earlier tab render set _current_scene to a stale value.
+        server._current_scene = HubScopedKey(HubId.stub(), "stale-tab")
         server._render_framed_scene(frame, "framed-1")
-        assert server._current_scene_id == "framed-1"
+        assert server._current_scene == HubScopedKey(HubId.stub(), "framed-1")
 
     def test_no_scene_is_being_painted_once_the_framed_scene_is_done(self) -> None:
         """A toggle fired outside a scene's paint must not go to the last scene."""
@@ -274,7 +274,12 @@ class TestEventQueueOnSceneChange:
         server._handle_message(sock, _make_scene())
         server._event_queue.append(
             RemoteEventHandlerInvocation(
-                element_id="b1", action="b1", ts=1.0, value=True
+                element_id="b1",
+                action="b1",
+                ts=1.0,
+                value=True,
+                scene_id="s1",
+                hub_token=HubId.stub().wire_token,
             )
         )
         assert len(server._event_queue) == 1
@@ -302,7 +307,12 @@ class TestEventQueueOnSceneChange:
         # Event for b2 (will be removed in replacement)
         server._event_queue.append(
             RemoteEventHandlerInvocation(
-                element_id="b2", action="b2", ts=1.0, value=True
+                element_id="b2",
+                action="b2",
+                ts=1.0,
+                value=True,
+                scene_id="s1",
+                hub_token=HubId.stub().wire_token,
             )
         )
         # Event for b1 (will survive in replacement)
@@ -621,6 +631,7 @@ class TestModalDismissRevertOnUndeliverable:
                 action="changed",
                 event_kind="modal_closed",
                 scene_id=scene_id,
+                hub_token=HubId.stub().wire_token,
                 ts=1.0,
                 value=0,
             )
@@ -667,6 +678,9 @@ class TestModalDismissRevertOnUndeliverable:
         server._socket_listener.clients.append(sock)
         server._socket_listener._registry._fd_to_client[10] = sock
         _install_scene_owner(server, "s1", 10)
+        server._socket_listener.register_client_identity(
+            10, kind="hub", name="hub", connect_time=0.0
+        )
         server._flush_events()  # client back: the held close is delivered
 
         sock.send.assert_called_once()
@@ -687,6 +701,9 @@ class TestModalDismissRevertOnUndeliverable:
         server._socket_listener._registry._readers[10] = FrameReader()
         server._socket_listener._registry._fd_to_client[10] = sock
         _install_scene_owner(server, "s1", 10)
+        server._socket_listener.register_client_identity(
+            10, kind="hub", name="hub", connect_time=0.0
+        )
         slot = self._latch_modal(server, "s1", "m1")
         self._queue_modal_closed(server, "s1", "m1")
 
@@ -702,6 +719,9 @@ class TestModalDismissRevertOnUndeliverable:
         server._socket_listener.clients.append(sock)
         server._socket_listener._registry._fd_to_client[10] = sock
         _install_scene_owner(server, "s1", 10)
+        server._socket_listener.register_client_identity(
+            10, kind="hub", name="hub", connect_time=0.0
+        )
         slot = self._latch_modal(server, "s1", "m1")
         self._queue_modal_closed(server, "s1", "m1")
 
@@ -843,10 +863,18 @@ class TestPendingSurvivesRemoval:
         server._pending.admit(
             [
                 RemoteEventHandlerInvocation(
-                    element_id="gone", action="click", ts=1.0, scene_id="s1"
+                    element_id="gone",
+                    action="click",
+                    ts=1.0,
+                    scene_id="s1",
+                    hub_token=HubId.stub().wire_token,
                 ),
                 RemoteEventHandlerInvocation(
-                    element_id="keep", action="click", ts=1.0, scene_id="s1"
+                    element_id="keep",
+                    action="click",
+                    ts=1.0,
+                    scene_id="s1",
+                    hub_token=HubId.stub().wire_token,
                 ),
             ],
             now=100.0,
@@ -872,6 +900,7 @@ class TestPendingSurvivesRemoval:
                 action="toggled",
                 event_kind="node_toggled",
                 scene_id="s1",
+                hub_token=HubId.stub().wire_token,
                 value={"node_id": "a", "open": True},
             )
         )
@@ -1014,12 +1043,22 @@ class TestMultiScene:
         # Queue events for s1's elements
         server._event_queue.append(
             RemoteEventHandlerInvocation(
-                element_id="s1_btn", action="s1_btn", ts=1.0, value=True
+                element_id="s1_btn",
+                action="s1_btn",
+                ts=1.0,
+                value=True,
+                scene_id="s1",
+                hub_token=HubId.stub().wire_token,
             )
         )
         server._event_queue.append(
             RemoteEventHandlerInvocation(
-                element_id="s1_txt", action="s1_txt", ts=1.0, value=True
+                element_id="s1_txt",
+                action="s1_txt",
+                ts=1.0,
+                value=True,
+                scene_id="s1",
+                hub_token=HubId.stub().wire_token,
             )
         )
         assert len(server._event_queue) == 2
@@ -1053,12 +1092,22 @@ class TestMultiScene:
         # Events from both scenes
         server._event_queue.append(
             RemoteEventHandlerInvocation(
-                element_id="btn_s1", action="btn_s1", ts=1.0, value=True
+                element_id="btn_s1",
+                action="btn_s1",
+                ts=1.0,
+                value=True,
+                scene_id="s1",
+                hub_token=HubId.stub().wire_token,
             )
         )
         server._event_queue.append(
             RemoteEventHandlerInvocation(
-                element_id="btn_s2", action="btn_s2", ts=1.0, value=True
+                element_id="btn_s2",
+                action="btn_s2",
+                ts=1.0,
+                value=True,
+                scene_id="s2",
+                hub_token=HubId.stub().wire_token,
             )
         )
 
@@ -1070,7 +1119,7 @@ class TestMultiScene:
         assert server._event_queue[0].element_id == "btn_s2"
 
     def test_dismiss_preserves_events_for_shared_element_ids(self) -> None:
-        """Dismissing a scene with shared IDs keeps events alive for survivors."""
+        """Dismissing a scene keeps the clicks of another scene sharing its ids."""
         server = _make_server()
         sock = _hub_sock(server)
 
@@ -1093,21 +1142,28 @@ class TestMultiScene:
             ),
         )
 
-        # Events for shared and unique IDs
-        server._event_queue.append(
-            RemoteEventHandlerInvocation(
-                element_id="shared_btn", action="click", ts=1.0, value=True
+        # A click names the scene that painted it: s1's two clicks, s2's one
+        stub = HubId.stub().wire_token
+        for element_id, scene_id in (
+            ("shared_btn", "s1"),
+            ("s1_only", "s1"),
+            ("shared_btn", "s2"),
+        ):
+            server._event_queue.append(
+                RemoteEventHandlerInvocation(
+                    element_id=element_id,
+                    action="click",
+                    ts=1.0,
+                    value=True,
+                    scene_id=scene_id,
+                    hub_token=stub,
+                )
             )
-        )
-        server._event_queue.append(
-            RemoteEventHandlerInvocation(
-                element_id="s1_only", action="click", ts=1.0, value=True
-            )
-        )
 
-        # Dismiss s1 — shared_btn survives in s2, s1_only does not
+        # Dismiss s1 — s1's clicks go, s2's click on its own shared_btn stays
         _sm = server._scenes
         _sm.dismiss_framed_scene(_sm.frames["s1"], "s1")
 
-        assert len(server._event_queue) == 1
-        assert server._event_queue[0].element_id == "shared_btn"
+        assert [(e.element_id, e.scene_id) for e in server._event_queue] == [
+            ("shared_btn", "s2")
+        ]

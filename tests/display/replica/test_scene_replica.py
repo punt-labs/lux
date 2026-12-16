@@ -259,13 +259,13 @@ class TestHandleSceneReplace:
 
         assert mgr.widget_state_for("s1", hub_token=event.hub_token) is None
 
-    def test_replace_keeps_events_for_id_another_frame_still_holds(self) -> None:
-        """Replacing a scene keeps events for an id a scene in another frame holds.
+    def test_replace_drains_the_scenes_own_id_though_another_frame_shows_it(
+        self,
+    ) -> None:
+        """A click names its scene, so another frame's same-id element keeps nothing.
 
-        A whole-root re-push drains the ids the replaced scene dropped — but only
-        those no other framed scene holds. When a scene in a second frame shares an
-        element id, replacing the first scene with content that drops that id must
-        not report it stale: its queued events remain valid inside the other frame.
+        Scene ``s1`` drops ``shared``; scene ``s2`` in another frame still shows an
+        element of that id, but a click from ``s1`` was aimed at ``s1``'s element.
         """
         mgr, stale_calls = _make_manager()
         shared: list[object] = [ButtonElement(id="shared", label="Click")]
@@ -281,8 +281,7 @@ class TestHandleSceneReplace:
         )
         mgr.handle_framed_scene(replacement, owner_fd=10)
 
-        drained = [sid for call in stale_calls for sid in call]
-        assert "shared" not in drained
+        assert stale_calls == [["shared"]]
 
     def test_replace_drains_id_no_other_scene_holds(self) -> None:
         """A dropped id held by no other scene is drained on replacement.
@@ -411,13 +410,8 @@ class TestDismissScene:
         assert frame.active_tab is None
         assert len(frame.scenes) == 0
 
-    def test_shared_id_across_frames_survives_one_dismissal(self) -> None:
-        """Dismissing a scene keeps events for an id a scene in another frame holds.
-
-        Stale-event draining keys on element id alone. When two scenes in separate
-        frames share an element id, dismissing one must not report that id stale —
-        the other frame's queued events remain valid.
-        """
+    def test_dismissal_drains_only_the_dismissed_scenes_ids(self) -> None:
+        """Dismissing ``s1`` retires its element; ``s2``'s same-id one is its own."""
         mgr, stale_calls = _make_manager()
         shared: list[object] = [ButtonElement(id="shared", label="Click")]
         mgr.handle_framed_scene(
@@ -429,8 +423,7 @@ class TestDismissScene:
 
         mgr.dismiss_framed_scene(mgr.frames["f0"], "s1")
 
-        drained = [sid for call in stale_calls for sid in call]
-        assert "shared" not in drained
+        assert stale_calls == [["shared"]]
 
 
 # -------------------------------------------------------------------
@@ -1736,40 +1729,18 @@ class TestSceneReplacementDrainsOnlyItsOwnHub:
 
         assert _HUB_B.wire_token in {e.hub_token for e in pending.pending_events()}
 
-    def test_a_click_with_no_hub_survives_while_another_hub_holds_its_element(
-        self,
-    ) -> None:
-        """A plain click names no Hub; Hub B still shows ``files``, so it stays."""
+    def test_a_click_is_lost_with_its_element(self) -> None:
         pending = PendingInteractions(max_age=3.0, max_count=128)
-
-        def on_replaced(retired: RetiredElements) -> None:
-            pending.drain_elements([], retired)
-
-        mgr = SceneReplica(popups=PopupLedger(), on_scene_replaced=on_replaced)
-        tree: list[object] = [ButtonElement(id="files", label="files")]
-        for hub, fd in ((_HUB_A, 10), (_HUB_B, 20)):
-            mgr.handle_framed_scene(_make_scene("main", elements=tree), fd, hub)
-        click = RemoteEventHandlerInvocation(
-            element_id="files", action="click", scene_id="main"
+        mgr = SceneReplica(
+            popups=PopupLedger(), on_scene_replaced=_drains_into(pending)
         )
-        pending.admit([click], now=100.0)
-
-        replacement = _make_scene("main", elements=[TextElement(id="t", content="x")])
-        mgr.handle_framed_scene(replacement, 10, _HUB_A)
-
-        assert pending.pending_events() == [click]
-
-    def test_a_click_with_no_hub_is_lost_when_no_hub_holds_its_element(self) -> None:
-        pending = PendingInteractions(max_age=3.0, max_count=128)
-
-        def on_replaced(retired: RetiredElements) -> None:
-            pending.drain_elements([], retired)
-
-        mgr = SceneReplica(popups=PopupLedger(), on_scene_replaced=on_replaced)
         tree: list[object] = [ButtonElement(id="files", label="files")]
         mgr.handle_framed_scene(_make_scene("main", elements=tree), 10, _HUB_A)
         click = RemoteEventHandlerInvocation(
-            element_id="files", action="click", scene_id="main"
+            element_id="files",
+            action="click",
+            scene_id="main",
+            hub_token=_HUB_A.wire_token,
         )
         pending.admit([click], now=100.0)
 
@@ -1792,7 +1763,14 @@ class TestDrainLogsItsCause:
         tree: list[object] = [ButtonElement(id="b", label="b")]
         mgr.handle_framed_scene(_make_scene("main", elements=tree), 10, _HUB_A)
         pending.admit(
-            [RemoteEventHandlerInvocation(element_id="b", action="c", scene_id="main")],
+            [
+                RemoteEventHandlerInvocation(
+                    element_id="b",
+                    action="c",
+                    scene_id="main",
+                    hub_token=_HUB_A.wire_token,
+                )
+            ],
             now=100.0,
         )
         return mgr, pending

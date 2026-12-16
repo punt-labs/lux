@@ -26,6 +26,7 @@ from punt_lux.wire.model import (
     TextElement,
     encode_message,
 )
+from punt_lux.wire.model.identity import HubId
 from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
 
 from .display_abstraction import (
@@ -153,7 +154,12 @@ class TestRefinementReceiveScene:
         _set_scene(server, "s1")
         server._event_queue.append(
             RemoteEventHandlerInvocation(
-                element_id="b1", action="b1", ts=1.0, value=True
+                element_id="b1",
+                action="b1",
+                ts=1.0,
+                value=True,
+                scene_id="s1",
+                hub_token=HubId.stub().wire_token,
             )
         )
 

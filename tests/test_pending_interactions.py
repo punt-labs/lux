@@ -17,17 +17,17 @@ if TYPE_CHECKING:
 def _retired(*element_ids: str) -> RetiredElements:
     """Return the ids a replaced scene lost, in a scene that names no event."""
     ids = frozenset(element_ids)
-    return RetiredElements(HubScopedKey(HubId.stub(), "s1"), ids, ids, "replaced")
+    return RetiredElements(HubScopedKey(HubId.stub(), "s1"), ids, "replaced")
 
 
 def _event(
     element_id: str,
     *,
     kind: str = "clicked",
-    scene_id: str | None = None,
-    hub_token: str | None = None,
+    scene_id: str = "s1",
+    hub_token: str = HubId.stub().wire_token,
 ) -> RemoteEventHandlerInvocation:
-    """Build a minimal interaction for the buffer tests."""
+    """Build a minimal interaction a stub Hub's scene painted."""
     return RemoteEventHandlerInvocation(
         element_id=element_id,
         action="click",
@@ -189,9 +189,7 @@ class TestDrainIsScopedToItsScene:
         )
         buf.admit([on_b], now=100.0)
         files = frozenset({"files"})
-        lost_on_a = RetiredElements(
-            HubScopedKey(hub_a, "main"), files, files, "replaced"
-        )
+        lost_on_a = RetiredElements(HubScopedKey(hub_a, "main"), files, "replaced")
 
         survivors, evicted = buf.drain_elements([], lost_on_a)
 

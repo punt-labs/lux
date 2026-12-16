@@ -105,7 +105,7 @@ class _Rig:
         ImGuiTreeRenderer(tree, cast("ImGuiRendererFactory", factory))._select(
             tree.nodes[0]
         )
-        event = InteractionDelivery.stamped(queued[0], "main")
+        event = InteractionDelivery.stamped(queued[0], factory.scene)
         self.delivery.deliver((event,))
 
     @staticmethod
@@ -144,7 +144,7 @@ class _Rig:
         NodeOpenPending(state, "t").hold("n", is_open=True)
         renderer._toggled(tree.nodes[0], is_open=True)
         # the render loop stamps whatever scene is painting beside the event
-        event = InteractionDelivery.stamped(queued[0], "main")
+        event = InteractionDelivery.stamped(queued[0], factory.scene)
         self.delivery.deliver((event,))
 
 

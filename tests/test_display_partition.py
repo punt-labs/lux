@@ -30,6 +30,7 @@ from punt_lux.wire.model import (
     TextElement,
     encode_message,
 )
+from punt_lux.wire.model.identity import HubId
 from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
 
 # ---------------------------------------------------------------------------
@@ -729,7 +730,13 @@ class TestInvariantPartitions:
         server._handle_message(sock, scene)
         assert _scene_count(server) > 0
         server._event_queue.append(
-            RemoteEventHandlerInvocation(element_id="b1", action="b1", ts=1.0)
+            RemoteEventHandlerInvocation(
+                element_id="b1",
+                action="b1",
+                ts=1.0,
+                scene_id="s1",
+                hub_token=HubId.stub().wire_token,
+            )
         )
         s1_elems = _scene(server, "s1").elements
         scene_elem_ids = {e.id for e in s1_elems if e.id}
@@ -744,7 +751,13 @@ class TestInvariantPartitions:
             sock, _scene_with("s1", ButtonElement(id="b1", label="Old"))
         )
         server._event_queue.append(
-            RemoteEventHandlerInvocation(element_id="b1", action="b1", ts=1.0)
+            RemoteEventHandlerInvocation(
+                element_id="b1",
+                action="b1",
+                ts=1.0,
+                scene_id="s1",
+                hub_token=HubId.stub().wire_token,
+            )
         )
         # Replace s1 with new content that lacks b1
         server._handle_message(
@@ -850,7 +863,13 @@ class TestCreateFramePartitions:
             _framed_scene("s1", "f1", ButtonElement(id="b1", label="Old")),
         )
         server._event_queue.append(
-            RemoteEventHandlerInvocation(element_id="b1", action="clicked", ts=1.0)
+            RemoteEventHandlerInvocation(
+                element_id="b1",
+                action="clicked",
+                ts=1.0,
+                scene_id="s1",
+                hub_token=HubId.stub().wire_token,
+            )
         )
         server._handle_message(
             sock,

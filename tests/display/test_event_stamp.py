@@ -6,7 +6,11 @@ import pytest
 
 from punt_lux.display.interaction_delivery import InteractionDelivery
 from punt_lux.kernel.programmer_error import ProgrammerError
+from punt_lux.wire.model.identity import HubId, HubScopedKey
 from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInvocation
+
+_HUB = HubId("hub-a.invalid", 1)
+_SCENE = HubScopedKey(_HUB, "s1")
 
 
 def _event(
@@ -22,12 +26,19 @@ def _event(
 
 
 def test_an_event_without_a_scene_takes_the_current_one() -> None:
-    stamped = InteractionDelivery.stamped(_event("button_clicked"), "s1")
+    stamped = InteractionDelivery.stamped(_event("button_clicked"), _SCENE)
     assert stamped.scene_id == "s1"
 
 
+def test_an_event_takes_the_painting_hubs_token() -> None:
+    stamped = InteractionDelivery.stamped(_event("button_clicked"), _SCENE)
+    assert stamped.hub_token == _HUB.wire_token
+
+
 def test_a_menu_event_keeps_its_hub_routing_and_gets_no_scene() -> None:
-    stamped = InteractionDelivery.stamped(_event("menu_clicked", hub_token="h1"), "s1")
+    stamped = InteractionDelivery.stamped(
+        _event("menu_clicked", hub_token="h1"), _SCENE
+    )
     assert stamped.scene_id is None
 
 

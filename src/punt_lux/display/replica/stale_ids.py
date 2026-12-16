@@ -7,14 +7,17 @@ scene still holds, and calling the Hub back about the difference is one job with
 one reason to change; owning the scene graph is another.
 
 Staleness is a claim about *survival*, not about visibility. An id is stale when
-no framed scene holds it any more, so a frame the user merely put away keeps
-every one of its ids alive — which is why closing a frame drains this Display's
-own queued interactions directly rather than through :meth:`StaleIds.notify`,
-and why :meth:`StaleIds.notify_frame` exists beside it (DES-065 R8).
+its own Hub's scene of that id does not hold it any more, so a frame the user
+merely put away keeps every one of its ids alive — which is why closing a frame
+drains this Display's own queued interactions directly rather than through
+:meth:`StaleIds.notify`, and why :meth:`StaleIds.notify_frame` exists beside it
+(DES-065 R8).
 """
 
 from __future__ import annotations
 
+from itertools import chain
+from operator import attrgetter
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.replica.element_walk import SceneTreeWalk
@@ -22,12 +25,11 @@ from punt_lux.display.replica.retired_elements import RetiredCause, RetiredEleme
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Sequence
+    from collections.abc import Callable, Sequence
 
     from punt_lux.display.replica.frame import Frame
     from punt_lux.display.replica.frame_book import FrameBook
     from punt_lux.wire.model import SceneMessage
-    from punt_lux.wire.model.identity import HubId
 
 __all__ = ["OnSceneReplacedFn", "StaleIds"]
 
@@ -83,34 +85,21 @@ class StaleIds:
     def notify(
         self, scene: HubScopedKey, candidate_ids: set[str], cause: RetiredCause
     ) -> list[str]:
-        """Report and return the candidates of ``scene`` no surviving scene holds.
+        """Report and return the candidates ``scene`` no longer holds.
 
-        Survivor-aware, so replacing one scene never reports an id another scene
-        of the same Hub still shows: the ids are the Hub's, not one tree's.
+        Survival is the scene's own: an interaction names its Hub and scene, so an
+        element another scene shows keeps nothing of this one alive.
         """
-        stale = candidate_ids - self._surviving(scene.hub)
+        stale = candidate_ids - self._surviving(scene)
         if stale:
-            orphaned = stale - self._surviving_anywhere()
-            self._on_scene_replaced(
-                RetiredElements(scene, frozenset(stale), frozenset(orphaned), cause)
-            )
+            self._on_scene_replaced(RetiredElements(scene, frozenset(stale), cause))
         return list(stale)
 
-    def _surviving_anywhere(self) -> set[str]:
-        """Return every element id held by a framed scene of any Hub."""
-        return self._ids_of(self._book.framed_scenes())
-
-    def _surviving(self, hub: HubId) -> set[str]:
-        """Return every element id held by a framed scene of ``hub`` still stored.
-
-        Another Hub's scene holding the same id is no survivor: its elements are
-        not the ones the retired interactions were aimed at.
-        """
-        return self._ids_of(self._book.framed_scenes_of(hub))
-
-    def _ids_of(self, scenes: Iterable[SceneMessage]) -> set[str]:
-        """Return every element id in ``scenes``."""
-        ids: set[str] = set()
-        for scene in scenes:
-            ids |= self.in_tree(scene.elements)
-        return ids
+    def _surviving(self, scene: HubScopedKey) -> set[str]:
+        """Return the element ids ``scene``'s Hub still shows in a scene of that id."""
+        named = filter(
+            lambda m: m.id == scene.local, self._book.framed_scenes_of(scene.hub)
+        )
+        return self.in_tree(
+            list(chain.from_iterable(map(attrgetter("elements"), named)))
+        )

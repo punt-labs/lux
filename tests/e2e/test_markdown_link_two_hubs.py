@@ -62,9 +62,10 @@ def _click_in(hub: HubId) -> tuple[list[object], list[RemoteEventHandlerInvocati
         ),
     )
     links = MarkdownLinks.detached()
-    with links.painting(doc, HubScopedKey(hub, "main")):
+    scene = HubScopedKey(hub, "main")
+    with links.painting(doc, scene):
         links.open_link(_HREF)
-    delivery.deliver(tuple(InteractionDelivery.stamped(ev, "main") for ev in queued))
+    delivery.deliver(tuple(InteractionDelivery.stamped(ev, scene) for ev in queued))
     return sent_to, queued
 
 

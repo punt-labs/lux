@@ -24,6 +24,7 @@ from punt_lux.wire.model.identity import HubId, HubScopedKey
 if TYPE_CHECKING:
     from punt_lux.display.evictions import Evictions
     from punt_lux.display.replica.popup_ledger import PopupLedger
+    from punt_lux.display.replica.retired_elements import RetiredCause
 
 __all__ = ["OnSceneReplacedFn", "SceneReplica"]
 
@@ -166,6 +167,11 @@ class SceneReplica:
         """
         return self._owner_facts.rows_for(HubScopedKey(hub, frame_id))
 
+    @staticmethod
+    def scene_key(hub: HubId, scene_id: str) -> HubScopedKey:
+        """Return the key naming ``hub``'s scene ``scene_id`` in every store."""
+        return HubScopedKey(hub, scene_id)
+
     def handle_framed_scene(
         self, msg: SceneMessage, owner_fd: int, hub: HubId = _NO_HUB
     ) -> None:
@@ -178,14 +184,14 @@ class SceneReplica:
         self._owner_facts.adopt(
             HubScopedKey(frame.hub, frame.frame_id), msg.frame_owner_facts
         )
+        is_new = msg.id not in frame.scenes
+        old_scene = frame.scenes.get(msg.id)
+        frame.scenes[msg.id] = msg
         self._settling += 1
         try:
             self._departure.from_other_frame(frame, key)
         finally:
             self._settling -= 1
-        is_new = msg.id not in frame.scenes
-        old_scene = frame.scenes.get(msg.id)
-        frame.scenes[msg.id] = msg
         if is_new:
             self._admit_new_scene(frame, key)
         else:
@@ -207,14 +213,14 @@ class SceneReplica:
         frame = self._book.frame_of_scene(scene_id)
         return frame.scenes.get(scene_id) if frame is not None else None
 
-    def dismiss_framed_scene(self, frame: Frame, scene_id: str) -> bool:
+    def dismiss_framed_scene(
+        self, frame: Frame, scene_id: str, cause: RetiredCause = "dismissed"
+    ) -> bool:
         """Remove a scene from this exact ``frame``; return True if now empty."""
         dismissed = frame.scenes.pop(scene_id, None)
         if dismissed is not None:
             key = HubScopedKey(frame.hub, scene_id)
-            self._stale.notify(
-                key, self._stale.in_tree(dismissed.elements), "dismissed"
-            )
+            self._stale.notify(key, self._stale.in_tree(dismissed.elements), cause)
         frame.scene_order = [s for s in frame.scene_order if s != scene_id]
         self._widget_state.discard(HubScopedKey(frame.hub, scene_id))
         self._book.forget_scene_from(scene_id, frame.frame_id, frame.hub)

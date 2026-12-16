@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from punt_lux.display.replica.frame_book import FrameBook
     from punt_lux.display.replica.frame_disposer import FrameDisposer
     from punt_lux.display.replica.owner_facts_cache import OwnerFactsStore
+    from punt_lux.display.replica.retired_elements import RetiredCause
 
 __all__ = ["SceneEviction"]
 
@@ -59,7 +60,7 @@ class SceneEviction:
         if holder is None:
             return
         was_oldest = holder.scene_order[:1] == [key.local]
-        self.from_frame(holder, key.local, facts_after)
+        self.from_frame(holder, key.local, facts_after, "cleared")
         if was_oldest and self._book.frame(holder.frame_id, holder.hub) is holder:
             holder.heading.relabel(label_after)
 
@@ -68,10 +69,11 @@ class SceneEviction:
         frame: Frame,
         scene_id: str,
         facts_after: tuple[tuple[str, str], ...] | None,
+        cause: RetiredCause = "dismissed",
     ) -> None:
         """Remove ``scene_id`` from ``frame``; dispose it if emptied, else re-own it."""
         was_oldest = frame.scene_order[:1] == [scene_id]
-        if self._disposer.dismiss_framed_scene(frame, scene_id):
+        if self._disposer.dismiss_framed_scene(frame, scene_id, cause):
             self._disposer.dispose_frame(frame.frame_id, frame.hub)
             return
         frame_key = HubScopedKey(frame.hub, frame.frame_id)

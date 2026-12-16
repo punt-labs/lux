@@ -117,6 +117,12 @@
 
 ### Fixed
 
+- A click in a scene is lost only with its own element. The Display names the
+  Hub and scene that painted every click and sends it to that Hub, so a second
+  Hub showing the same scene or element id no longer keeps a gone element's
+  click alive or receives a click it did not paint. Moving a scene to another
+  frame no longer discards its queued clicks, and a Hub's empty push is logged
+  as `cleared`, not `dismissed`.
 - A `group` with `layout: "columns"` shows every child side by side. Before, a
   full-width child such as a plot or input pushed the next ones off-screen.
   Buttons and checkboxes take a column only as wide as they are, a combo with

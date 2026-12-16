@@ -56,7 +56,7 @@ if TYPE_CHECKING:
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.replica.retired_elements import RetiredElements
     from punt_lux.wire.model import Message
-    from punt_lux.wire.model.identity import HubId
+    from punt_lux.wire.model.identity import HubId, HubScopedKey
 
 logger = logging.getLogger(__name__)
 
@@ -84,7 +84,7 @@ class RenderLoop:
     _fit_all_frames: bool
     _settings: WindowSettings
     _test_auto_click: bool
-    _current_scene_id: str | None
+    _current_scene: HubScopedKey | None  # None outside any scene's paint
     _query_router: QueryRouter
     _queries: ClientQueries
     _display_paths: DisplayPaths
@@ -181,7 +181,7 @@ class RenderLoop:
         self._pending = PendingInteractions()
         self._textures = TextureCache()
         self._test_auto_click = test_auto_click
-        self._current_scene_id = None
+        self._current_scene = None
         self._setup = DisplaySetup(self._query_router.record_error)
         self._imgui_renderer_factory = ImGuiRendererFactory(
             widget_state=WidgetState(),  # the active scene's, swapped per scene
@@ -344,7 +344,7 @@ class RenderLoop:
 
     @trace
     def _emit_event(self, event: RemoteEventHandlerInvocation) -> None:
-        """Stamp scene_id and queue for delivery to the Hub.
+        """Stamp the painting scene and its Hub, and queue for delivery to the Hub.
 
         D21: the display dispatches no interactions locally. The
         ``remote_dispatch`` handler on each element sends the
@@ -353,12 +353,12 @@ class RenderLoop:
         closure captures.
 
         A menu-sourced event already carries its own routing hint
-        (``hub_token``) and no scene -- stamping ``_current_scene_id`` onto it
+        (``hub_token``) and no scene -- stamping the painting scene onto it
         would make it look scene-owned and defeat that routing (W6), so the
         stamp is skipped whenever ``hub_token`` is set.
         """
         self._event_queue.append(
-            self._interaction_delivery.stamped(event, self._current_scene_id)
+            self._interaction_delivery.stamped(event, self._current_scene)
         )
 
     def _handle_scene(self, sock: socket.socket, msg: SceneMessage) -> None:
@@ -371,7 +371,7 @@ class RenderLoop:
         self._scenes.handle_framed_scene(msg, sock.fileno(), hub)
         self._sender.hold_ack(sock, msg.id)  # acked once a swap has completed
         if self._test_auto_click:
-            self._auto_click_buttons(msg)
+            self._auto_click_buttons(msg, hub)
 
     def _wrap_abc_elements(self, msg: SceneMessage) -> None:
         """Install a received scene's elements: factory, remote handlers, plot audit.
@@ -380,22 +380,22 @@ class RenderLoop:
         """
         self._imgui_renderer_factory.receive(msg, self._emit_event)
 
-    def _auto_click_buttons(self, msg: SceneMessage) -> None:
+    def _auto_click_buttons(self, msg: SceneMessage, hub: HubId) -> None:
         """Enqueue synthetic interactions for testable elements (test mode).
 
         Synthetic events run BEFORE the first render loop assigns
-        ``self._current_scene_id`` from ``_render_framed_scene``.
-        Without stamping the scene id here, ``_emit_event`` would queue the
-        event with ``scene_id=None`` and the Hub could never resolve which
+        ``self._current_scene`` from ``_render_framed_scene``.
+        Without stamping the scene here, ``_emit_event`` would queue the
+        event with no scene or Hub and the Hub could never resolve which
         scene the synthetic click belongs to. Save / restore the prior value
         so the render loop's later assignment is undisturbed.
         """
-        prior_scene_id = self._current_scene_id
-        self._current_scene_id = msg.id
+        prior_scene = self._current_scene
+        self._current_scene = self._scenes.scene_key(hub, msg.id)
         try:
             AutoClicker(self._emit_event).click_all(msg)
         finally:
-            self._current_scene_id = prior_scene_id
+            self._current_scene = prior_scene
 
     # -- rendering ---------------------------------------------------------
 
@@ -558,12 +558,12 @@ class RenderLoop:
         """Render a scene's elements inside a frame."""
         ws = self._scenes.widget_state_for(scene_id, frame.hub)
         self._imgui_renderer_factory.enter_scene(frame.hub, scene_id, ws)
-        # ``_emit_event`` stamps scene_id from ``self._current_scene_id``
-        # for any RemoteEventHandlerInvocation whose scene_id is None —
-        # without this assignment, clicks inside framed scenes would carry
-        # whatever a prior frame's render last set (stale or None), and the
-        # Hub could never resolve which scene the click belongs to.
-        self._current_scene_id = scene_id
+        # ``_emit_event`` stamps the Hub and scene from ``self._current_scene``
+        # for any RemoteEventHandlerInvocation naming neither — without this
+        # assignment, clicks inside framed scenes would carry whatever a prior
+        # frame's render last set (stale or None), and the Hub could never
+        # resolve which scene the click belongs to.
+        self._current_scene = self._scenes.scene_key(frame.hub, scene_id)
         self._turn.scene_painted(scene_id)
         scene = frame.scenes[scene_id]
         # Every kind is an Element-ABC subclass, so painting is one render() call.

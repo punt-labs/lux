@@ -29,7 +29,10 @@ from punt_lux.kernel.connection_timing import CONNECTION_TIMING
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
-    from punt_lux.display.replica.retired_elements import RetiredElements
+    from punt_lux.display.replica.retired_elements import (
+        RetiredCause,
+        RetiredElements,
+    )
     from punt_lux.wire.model import RemoteEventHandlerInvocation
 
 logger = logging.getLogger(__name__)
@@ -151,7 +154,7 @@ class PendingInteractions:
         return kept, evicted
 
     @staticmethod
-    def _log_drained(count: int, cause: str) -> None:
+    def _log_drained(count: int, cause: RetiredCause) -> None:
         """Log how many interactions a retirement discarded and why, never which."""
         if count:
             logger.warning("discarded %d interaction(s): cause=%s", count, cause)
