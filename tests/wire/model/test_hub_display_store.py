@@ -256,7 +256,7 @@ def test_set_property_on_an_undeclared_field_raises() -> None:
     display = factory.display
     _install(display, alice, ButtonElement(id="b1", label="hi"))
 
-    with pytest.raises(AttributeError):
+    with pytest.raises(ValueError, match="no patchable field 'not_a_field'"):
         display.apply(
             Scope.in_process(alice),
             SetProperty(

@@ -260,8 +260,8 @@ class Element(EventHandlerHost, ABC):
         before = ElementCheckpoint(self)
         self._notifications.begin()
         try:
-            for key, value in self._SETTER_PRIORITY.arrange(patch).items():
-                getattr(self, f"_set_{key}")(value)
+            for setter, value in self._SETTER_PRIORITY.bind(self, patch):
+                setter(value)
             errors = self._final_state_errors()
             if errors:
                 raise ValueError(errors[0])

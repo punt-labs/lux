@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
 __all__ = ["SetterPriority"]
 
@@ -59,3 +59,22 @@ class SetterPriority:
         """
         first = {k: patch[k] for k in self._keys if k in patch}
         return first | {k: v for k, v in patch.items() if k not in first}
+
+    def bind(
+        self, element: object, patch: Mapping[str, object]
+    ) -> tuple[tuple[Callable[[object], None], object], ...]:
+        """Return each ``(setter, value)`` of ``patch`` in running order.
+
+        A key with no ``_set_<key>`` on ``element`` (an unknown field, or one the kind
+        does not let a patch change, such as ``id``) is refused with a ``ValueError``
+        naming it, before any setter runs.
+        """
+        bound: list[tuple[Callable[[object], None], object]] = []
+        for key, value in self.arrange(patch).items():
+            try:
+                setter: Callable[[object], None] = getattr(element, f"_set_{key}")
+            except AttributeError as exc:
+                msg = f"{type(element).__name__} has no patchable field {key!r}"
+                raise ValueError(msg) from exc
+            bound.append((setter, value))
+        return tuple(bound)

@@ -19,6 +19,7 @@ from punt_lux.wire.model.elements.plot_axis_limits import (
 )
 from punt_lux.wire.model.elements.plot_axis_patch import AxisPatch
 from punt_lux.wire.model.elements.plot_axis_rules import AxisRules
+from punt_lux.wire.model.elements.plot_padding import Padding
 from punt_lux.wire.model.elements.plot_ticks import WholeNumberTicks
 
 __all__ = ["PlotAxis"]
@@ -43,6 +44,10 @@ class PlotAxis:
     categories: tuple[str, ...] = ()
     integer_ticks: bool = False
     padding: float = _DEFAULT_PADDING
+
+    def __post_init__(self) -> None:
+        """Refuse a padding the wire would refuse: negative, NaN or infinite."""
+        Padding.from_wire(self.padding, "padding")
 
     def is_pinned(self, *, is_static: bool) -> bool:
         """Return whether the viewer cannot move this axis.

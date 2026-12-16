@@ -78,6 +78,9 @@ class PlotElement(Element):
         series: tuple[PlotSeries, ...] = (),
         tooltip: str | None = None,
     ) -> Self:
+        if not id:
+            msg = f"plot element 'id' must be a non-empty string, not {id!r}"
+            raise ValueError(msg)
         self = super().__new__(cls, renderer_factory=renderer_factory, emit=emit)
         self._id = id
         self._title = title

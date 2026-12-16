@@ -317,6 +317,20 @@ class TestFlatLimits:
         assert lo == hi
 
 
+class TestPaddingIsValidatedAtConstruction:
+    @pytest.mark.parametrize("padding", [-0.5, -0.05, float("nan"), float("inf")])
+    def test_a_padding_outside_zero_to_finite_is_refused(self, padding: float) -> None:
+        with pytest.raises(ValueError, match=r"padding.*non-negative number"):
+            PlotAxis(padding=padding)
+
+    def test_a_negative_padding_on_flat_data_is_refused_not_inverted(self) -> None:
+        with pytest.raises(ValueError, match=r"padding.*non-negative"):
+            PlotAxis(padding=-0.05)
+
+    def test_zero_and_a_whole_number_padding_are_accepted(self) -> None:
+        assert (PlotAxis(padding=0.0).padding, PlotAxis(padding=2).padding) == (0, 2)
+
+
 class TestTickValuesOverflow:
     def test_a_span_that_overflows_has_no_ticks(self) -> None:
         axis = PlotAxis(integer_ticks=True)

@@ -85,19 +85,21 @@ class TestWhenAScenePlotsAreChecked:
 
         assert len(_warnings(caplog)) == 2
 
-    def test_anonymous_plots_are_told_apart_by_their_place_in_the_tree(
+    def test_ragged_series_warnings_name_the_plot_by_its_place_in_the_tree(
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
     ) -> None:
         audit = _audit(monkeypatch, _EXPLICIT_X_DOC)
         nested = GroupElement(
-            id="g", children=[PlotElement(id="", series=(_ragged(),))]
+            id="g", children=[PlotElement(id="inner", series=(_ragged(),))]
         )
 
         with caplog.at_level(logging.WARNING):
-            audit.scene(_scene("s1", PlotElement(id="", series=(_ragged(),)), nested))
+            audit.scene(
+                _scene("s1", PlotElement(id="top", series=(_ragged(),)), nested)
+            )
 
         first, second = _warnings(caplog)
-        assert first != second
+        assert ("(at 0)" in first, "(at 1.0)" in second) == (True, True)
 
     def test_y_only_bars_with_real_x_warn_and_an_index_ramp_does_not(
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
