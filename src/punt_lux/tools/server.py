@@ -50,7 +50,8 @@ mcp = FastMCP(
     ),
 )
 
-# First registered, so outermost: it sees what every other middleware raises.
+# Registered before RepoGate, so it wraps it and sees what it raises; FastMCP's own
+# reference-dereferencing middleware stays outside it.
 mcp.add_middleware(ToolFailureLog())
 
 # Per-session identity for hub mode; the stdio path leaves it at "local".

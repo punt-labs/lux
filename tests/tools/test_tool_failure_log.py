@@ -13,8 +13,11 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
+from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
+from pydantic import BaseModel
 
 from punt_lux.tools import repo_tools
 from punt_lux.tools.repo_gate import RepoGate
@@ -22,15 +25,44 @@ from punt_lux.tools.server import mcp
 from punt_lux.tools.tool_failure_log import ToolFailureLog
 
 if TYPE_CHECKING:
-    import pytest
+    import mcp_types as mt
+    from fastmcp.tools.base import ToolResult
 
 _LOGGER = "punt_lux.tools.tool_failure_log"
 _TOOLS = Path(__file__).resolve().parents[2] / "src" / "punt_lux" / "tools"
 
 
-def _server() -> FastMCP:
+class _Point(BaseModel):
+    x: int
+
+
+class _BrokenGate(Middleware):
+    """Middleware inside the log that fails before any tool runs."""
+
+    async def on_call_tool(
+        self,
+        context: MiddlewareContext[mt.CallToolRequestParams],
+        call_next: CallNext[mt.CallToolRequestParams, ToolResult],
+    ) -> ToolResult:
+        if context.message.name == "gate_boom":
+            msg = "gate secret MARKER"
+            raise RuntimeError(msg)
+        return await call_next(context)
+
+
+def _server(*failing_names: str) -> FastMCP:
+    """A server with the middleware, the fixed tools, and a failing tool per name."""
     server = FastMCP("failing")
     server.add_middleware(ToolFailureLog())
+    server.add_middleware(_BrokenGate())
+
+    for failing in failing_names:
+
+        async def fails() -> str:
+            msg = "secret MARKER"
+            raise RuntimeError(msg)
+
+        server.tool(fails, name=failing)
 
     @server.tool(name="boom")
     async def boom() -> str:
@@ -46,15 +78,32 @@ def _server() -> FastMCP:
     async def fine() -> str:
         return "ok"
 
+    @server.tool(name="bad_body")
+    async def bad_body() -> str:
+        _Point.model_validate({"x": "nope"})
+        return "unreachable"
+
+    @server.tool(name="typed")
+    async def typed(n: int) -> str:
+        return str(n)
+
     return server
 
 
-def _call(name: str) -> bool:
-    """Call tool ``name`` on a fresh server; whether the caller got an error."""
+def _call(
+    name: str,
+    arguments: dict[str, object] | None = None,
+    *,
+    failing_names: tuple[str, ...] = (),
+) -> bool:
+    """Call ``name`` on a fresh server, even if no tool has it.
+
+    Returns whether the caller got an error.
+    """
 
     async def run() -> bool:
-        async with Client(_server()) as client:
-            result = await client.call_tool(name, {}, raise_on_error=False)
+        async with Client(_server(*failing_names)) as client:
+            result = await client.call_tool(name, arguments or {}, raise_on_error=False)
             return bool(result.is_error)
 
     return asyncio.run(run())
@@ -81,8 +130,47 @@ def test_the_log_line_leaves_the_exception_message_out(
     with caplog.at_level(logging.INFO, logger=_LOGGER):
         _call("boom")
 
-    assert all("secret MARKER" not in r.getMessage() for r in _logged(caplog))
-    assert all(r.exc_info is None for r in _logged(caplog))
+    [record] = _logged(caplog)
+    assert "secret MARKER" not in record.getMessage()
+    assert record.exc_info is None
+
+
+def test_a_client_chosen_name_cannot_forge_a_log_line(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    forged = "boom\nERROR forged line\x1b[31m\u202e"
+
+    with caplog.at_level(logging.INFO, logger=_LOGGER):
+        assert _call(forged, failing_names=(forged,))
+
+    [record] = _logged(caplog)
+    message = record.getMessage()
+    assert "forged line" in message
+    assert len(message.splitlines()) == 1
+    assert all(char.isprintable() for char in message)
+
+
+def test_a_tool_body_validation_error_is_logged_as_the_error_it_is(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.INFO, logger=_LOGGER):
+        assert _call("bad_body")
+
+    [record] = _logged(caplog)
+    message = record.getMessage()
+    assert message.startswith("tool bad_body failed: ValidationError")
+    assert "bad_body:" in message
+
+
+def test_a_middleware_failure_is_logged_once_and_the_caller_gets_a_tool_error(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.INFO):
+        assert _call("gate_boom")
+
+    [record] = _logged(caplog)
+    assert record.getMessage().startswith("tool gate_boom failed: RuntimeError")
+    assert "gate secret MARKER" not in caplog.text
 
 
 def test_the_caller_still_gets_the_tool_error() -> None:
@@ -94,6 +182,25 @@ def test_an_expected_tool_error_is_not_logged_as_a_failure(
 ) -> None:
     with caplog.at_level(logging.INFO, logger=_LOGGER):
         got_error = _call("refuse")
+
+    assert got_error
+    assert _logged(caplog) == []
+
+
+@pytest.mark.parametrize(
+    ("name", "arguments"),
+    [
+        ("typed", {"n": "not-an-int"}),
+        ("typed", {}),
+        ("no_such_tool", {}),
+    ],
+    ids=["bad argument", "missing argument", "unknown tool"],
+)
+def test_a_caller_mistake_is_not_logged_as_a_tool_failure(
+    caplog: pytest.LogCaptureFixture, name: str, arguments: dict[str, object]
+) -> None:
+    with caplog.at_level(logging.INFO, logger=_LOGGER):
+        got_error = _call(name, arguments)
 
     assert got_error
     assert _logged(caplog) == []
@@ -131,6 +238,8 @@ def test_no_tool_raises_an_expected_error_with_a_cause() -> None:
     chained = {
         path.name: lines
         for path in sorted(_TOOLS.glob("*.py"))
+        # The middleware itself re-raises as a tool error, after logging.
+        if path.name != "tool_failure_log.py"
         if (lines := _chained_tool_errors(path.read_text()))
     }
 
