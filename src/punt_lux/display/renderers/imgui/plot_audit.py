@@ -70,7 +70,8 @@ class PlotSite:
         return found
 
     def report(self, plotter: BarSeriesPlotter) -> None:
-        """Log each series of this plot that cannot be drawn as sent."""
+        """Log what is wrong with this plot: unusable series, a lost zoom."""
+        self._note_anonymous()
         for index, series in enumerate(self._plot.series):
             if series.is_ragged:
                 self._warn_ragged(index, series)
@@ -79,6 +80,17 @@ class PlotSite:
                 np.array(series.y, dtype=np.float64),
             ):
                 self._warn_misplaced(index, series)
+
+    def _note_anonymous(self) -> None:
+        """Say once, per arrival, that an interactive plot has no id to keep a zoom."""
+        if self._plot.id or self._plot.view.is_static:
+            return
+        logger.info(
+            "scene %r plot %r has no id, so the viewer's zoom is lost whenever "
+            "the plot is updated; give an interactive plot an id",
+            self._scene_id,
+            self._plot.title,
+        )
 
     def _warn_ragged(self, index: int, series: PlotSeries) -> None:
         logger.warning(
