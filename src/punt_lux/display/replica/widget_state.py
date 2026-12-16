@@ -2,13 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any, ClassVar, Self, cast
+from typing import Any, ClassVar, Self
 
-# The wire-safe shape a curated value reduces to (declared here, not imported
-# from the Hub-side ``operations`` package the Display never depends on) --
-# ``tuple[float, ...]`` is a color picker's RGBA slot (RgbaColor.as_tuple).
-# Mirrors operations/models/display_state.py's WireScalar; widen both together.
-type WireScalar = str | float | bool | tuple[str, ...] | tuple[float, ...]
+from punt_lux.display.replica.wire_scalar_shape import WireScalar, WireScalarShape
 
 
 class WidgetState:
@@ -140,23 +136,22 @@ class WidgetState:
         self._state.clear()
 
     def observable_snapshot(self) -> dict[str, WireScalar]:
-        """Return steady-state values; gesture and commit-queue slots are excluded."""
-        observable = filter(lambda kv: self._is_observable(kv[0]), self._state.items())
-        return {key: self._wire_value(value) for key, value in observable}
+        """Return steady-state wire values; gesture and commit-queue slots are excluded.
+
+        A slot that is not a wire scalar is dropped and its suffix logged, so one
+        malformed slot never fails a reader of the whole snapshot.
+        """
+        observable = (kv for kv in self._state.items() if self._is_observable(kv[0]))
+        return WireScalarShape.accepted(observable, self._slot_suffix)
 
     @classmethod
     def _is_observable(cls, key: str) -> bool:
         return not key.endswith((*cls._GESTURE_SUFFIXES, *cls._COMMIT_QUEUE_SUFFIXES))
 
-    @staticmethod
-    def _wire_value(value: Any) -> WireScalar:
-        """Narrow a stored value to its wire-safe shape.
-
-        The row-selection slot is the one ``frozenset``, sorted to a tuple;
-        every other shape (a color picker's RGBA tuple included) passes through.
-        """
-        return (
-            tuple(sorted(cast("frozenset[str]", value)))
-            if isinstance(value, frozenset)
-            else cast("WireScalar", value)
+    @classmethod
+    def _slot_suffix(cls, key: str) -> str:
+        """Return the per-element suffix ``key`` ends with, never the element id."""
+        return next(
+            (suffix for suffix in cls._ALL_SUFFIXES if key.endswith(suffix)),
+            "<value slot>",
         )

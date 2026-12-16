@@ -287,7 +287,7 @@ def test_snapshot_decodes_the_rgba_tuple_the_display_actually_emits() -> None:
     # End to end: the real Display-side producer (WidgetState.observable_snapshot,
     # not a hand-typed payload) emits a color's RGBA tuple[float, ...] -- this
     # must decode Hub-side without a ValidationError, or the two WireScalar
-    # definitions (display/replica/widget_state.py and this module's) have
+    # definitions (display/replica/wire_scalar_shape.py and this module's) have
     # drifted apart again.
     state = WidgetState()
     state.set("swatch", (0.1, 0.2, 0.3, 1.0))
@@ -330,9 +330,24 @@ def test_snapshot_survives_a_pending_color_commit_in_another_connections_scene()
     assert result.scenes["s2"].values == {"label": "mine"}
 
 
-def test_snapshot_fault_does_not_name_another_connections_scene() -> None:
+def test_another_connections_malformed_scene_does_not_fail_my_query() -> None:
     other = ConnectionScopedId.compose(_C1, "secret-scene")
-    payload = {"scenes": {other: {"slot": [["bad"]]}}, "frames": []}
+    mine = ConnectionScopedId.compose(_C2, "s2")
+    payload = {
+        "scenes": {other: {"slot": [["bad"]]}, mine: {"label": "mine"}},
+        "frames": [],
+    }
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    result = proxy.snapshot(_SCOPE_2)
+
+    assert not isinstance(result, OpError)
+    assert result.scenes["s2"].values == {"label": "mine"}
+
+
+def test_my_own_malformed_scene_faults_without_naming_the_scene_or_slot() -> None:
+    mine = ConnectionScopedId.compose(_C2, "secret-scene")
+    payload = {"scenes": {mine: {"slot": [["bad"]]}}, "frames": []}
     proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
 
     result = proxy.snapshot(_SCOPE_2)

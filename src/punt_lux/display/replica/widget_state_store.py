@@ -6,7 +6,8 @@ from collections import deque
 from typing import Self
 
 from punt_lux.display.replica.popup_ledger import PopupLedger
-from punt_lux.display.replica.widget_state import WidgetState, WireScalar
+from punt_lux.display.replica.widget_state import WidgetState
+from punt_lux.display.replica.wire_scalar_shape import WireScalar
 from punt_lux.wire.model.identity import HubScopedKey, HubScopedStore
 
 

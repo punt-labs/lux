@@ -11,7 +11,13 @@ commit-echo state under the one shared ``CONTINUOUS_EDIT_*`` quad, which
 
 from __future__ import annotations
 
+import logging
+from typing import TYPE_CHECKING
+
 from punt_lux.display.replica.widget_state import WidgetState
+
+if TYPE_CHECKING:
+    import pytest
 
 
 class TestGetFloat:
@@ -138,3 +144,23 @@ class TestObservableSnapshot:
 
     def test_an_empty_store_yields_an_empty_snapshot(self) -> None:
         assert WidgetState().observable_snapshot() == {}
+
+
+class TestObservableSnapshotNonConformingSlots:
+    def test_a_slot_that_is_no_wire_scalar_is_dropped(self) -> None:
+        ws = WidgetState()
+        ws.set("ok", "fine")
+        ws.set("bad", {"nested": 1})
+        assert ws.observable_snapshot() == {"ok": "fine"}
+
+    def test_the_drop_is_logged_at_warning_with_the_suffix_not_the_id(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        ws = WidgetState()
+        ws.set(f"secret-id{WidgetState.SPLIT_RATIO_SUFFIX}", {"nested": 1})
+        with caplog.at_level(logging.WARNING):
+            ws.observable_snapshot()
+        record = caplog.records[-1]
+        assert record.levelno == logging.WARNING
+        assert WidgetState.SPLIT_RATIO_SUFFIX in record.getMessage()
+        assert "secret-id" not in record.getMessage()
