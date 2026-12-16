@@ -29,6 +29,7 @@ _COMBO_WIDTH = 110.0
 # A log in a window that fits its content asks for this many rows, so the view is
 # never a sliver; a window with more room gives the rest to the log.
 _NATURAL_ROWS = 16
+_NATURAL_COLUMNS = 80
 
 
 @final
@@ -46,7 +47,7 @@ class ImGuiLogRenderer(LeafRenderer[LogElement]):
         visible = log_filter.visible(elem.lines)
         if not imgui.begin_child(
             f"##log_{elem.id}",
-            imgui.ImVec2(0.0, self._height(elem)),
+            self._size(elem),
             imgui.ChildFlags_.borders.value,
             imgui.WindowFlags_.horizontal_scrollbar.value,
         ):
@@ -65,13 +66,21 @@ class ImGuiLogRenderer(LeafRenderer[LogElement]):
             imgui.end_child()
 
     @staticmethod
-    def _height(elem: LogElement) -> float:
-        """Return the view's height: its natural rows, or the room the window has."""
-        rows = min(max(len(elem.lines), 4), _NATURAL_ROWS)
+    def _size(elem: LogElement) -> imgui.ImVec2:
+        """Return the view's size: its natural rows and columns, or the room it has.
+
+        A window that fits its content has no room to give, so the view asks for
+        a readable number of rows and an 80-column width; a bigger window gives
+        the log all it has.
+        """
         style = imgui.get_style()
-        natural = rows * imgui.get_text_line_height_with_spacing()
-        natural += 2.0 * style.window_padding.y
-        return max(natural, imgui.get_content_region_avail().y)
+        rows = min(max(len(elem.lines), 4), _NATURAL_ROWS)
+        height = rows * imgui.get_text_line_height_with_spacing()
+        height += 2.0 * style.window_padding.y
+        width = imgui.calc_text_size("0" * _NATURAL_COLUMNS).x
+        width += 2.0 * style.window_padding.x + style.scrollbar_size
+        room = imgui.get_content_region_avail()
+        return imgui.ImVec2(max(width, room.x), max(height, room.y))
 
     @staticmethod
     def _paint_filter_row(element_id: str, log_filter: LogFilter) -> None:

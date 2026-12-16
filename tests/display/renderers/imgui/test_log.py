@@ -133,6 +133,15 @@ def test_a_log_in_a_content_fit_frame_shows_a_readable_number_of_rows(
     assert height >= 16 * imgui.get_text_line_height_with_spacing()
 
 
+def test_a_log_in_a_content_fit_frame_is_wide_enough_for_a_log_line(
+    screen: _Screen,
+) -> None:
+    screen.push(_log(500))
+    screen.frames(30)
+    width = screen.log_window().size.x
+    assert width >= imgui.calc_text_size("0" * 80).x
+
+
 def test_error_lines_are_drawn_in_the_error_colour(screen: _Screen) -> None:
     screen.push(_log(5))  # line 0 is an error, lines 1-4 are info
     screen.frames(4)
