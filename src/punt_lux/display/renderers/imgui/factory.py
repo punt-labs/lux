@@ -97,6 +97,11 @@ class ImGuiRendererFactory:
         self._geometry.enter_scene(scene_id)
 
     @property
+    def scene(self) -> HubScopedKey:
+        """Return the Hub-scoped scene being painted, for an event it addresses."""
+        return self._popups.scene
+
+    @property
     def popups(self) -> PopupArbiter:
         """Return the arbiter every popup renderer opens through."""
         return self._popups

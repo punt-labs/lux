@@ -4266,8 +4266,8 @@
     "efferent_coupling": 7.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.745,
-    "avg_lcom": 0.745
+    "max_lcom": 0.742,
+    "avg_lcom": 0.742
   },
   "src/punt_lux/display/renderers/imgui/full_color_picker.py": {
     "efferent_coupling": 1.0,
@@ -4357,8 +4357,8 @@
     "efferent_coupling": 3.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.238,
-    "avg_lcom": 0.238
+    "max_lcom": 0.286,
+    "avg_lcom": 0.286
   },
   "src/punt_lux/display/renderers/imgui/progress.py": {
     "efferent_coupling": 2.0,

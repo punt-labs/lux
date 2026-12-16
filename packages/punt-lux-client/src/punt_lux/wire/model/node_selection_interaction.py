@@ -38,6 +38,7 @@ class NodeSelected:
     element_id: ElementId
     owner_id: ClientId
     node_id: str
+    hub_token: str  # the Hub the Display addresses it to; "" off the Display
     kind: ClassVar[Literal["node_selected"]] = "node_selected"
 
     def __new__(
@@ -47,12 +48,14 @@ class NodeSelected:
         element_id: ElementId,
         owner_id: ClientId,
         node_id: str,
+        hub_token: str = "",
     ) -> Self:
         self = object.__new__(cls)
         object.__setattr__(self, "scene_id", scene_id)
         object.__setattr__(self, "element_id", element_id)
         object.__setattr__(self, "owner_id", owner_id)
         object.__setattr__(self, "node_id", node_id)
+        object.__setattr__(self, "hub_token", hub_token)
         return self
 
     @classmethod

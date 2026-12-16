@@ -37,6 +37,7 @@ class NodeToggled:
     owner_id: ClientId
     node_id: str
     open: bool
+    hub_token: str  # the Hub the Display addresses it to; "" off the Display
     kind: ClassVar[Literal["node_toggled"]] = "node_toggled"
 
     def __new__(
@@ -47,6 +48,7 @@ class NodeToggled:
         owner_id: ClientId,
         node_id: str,
         open_: bool,
+        hub_token: str = "",
     ) -> Self:
         # ``open_`` avoids shadowing the builtin at the parameter; the attribute
         # stays ``open`` to match the wire key.
@@ -56,6 +58,7 @@ class NodeToggled:
         object.__setattr__(self, "owner_id", owner_id)
         object.__setattr__(self, "node_id", node_id)
         object.__setattr__(self, "open", open_)
+        object.__setattr__(self, "hub_token", hub_token)
         return self
 
     @classmethod

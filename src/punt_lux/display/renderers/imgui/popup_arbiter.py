@@ -45,6 +45,11 @@ class PopupArbiter:
         self._escaped = 0
         return self
 
+    @property
+    def scene(self) -> HubScopedKey:
+        """Return the scene being painted, the one popups and events are scoped to."""
+        return self._scene
+
     def enter_scene(self, scene: HubScopedKey) -> None:
         """Scope the popups admitted from now on to ``scene``."""
         self._scene = scene

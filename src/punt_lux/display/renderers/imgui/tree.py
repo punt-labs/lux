@@ -169,24 +169,28 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
         """Announce a click on ``node`` to the Hub; a node without an id is silent."""
         if not node.id:
             return
+        scene = self._factory.scene
         self._elem.fire(
             NodeSelected(
-                scene_id=SceneId("__display__"),
+                scene_id=SceneId(scene.local),
                 element_id=ElementId(self._elem.id),
                 owner_id=ClientId("__display__"),
                 node_id=node.id,
+                hub_token=scene.hub.wire_token,
             )
         )
 
     def _toggled(self, node: TreeNode, *, is_open: bool) -> None:
-        """Announce a toggle of ``node`` to the owning Hub."""
+        """Announce a toggle of ``node`` to the Hub whose frame is painting it."""
+        scene = self._factory.scene
         self._elem.fire(
             NodeToggled(
-                scene_id=SceneId("__display__"),
+                scene_id=SceneId(scene.local),
                 element_id=ElementId(self._elem.id),
                 owner_id=ClientId("__display__"),
                 node_id=node.id,
                 open_=is_open,
+                hub_token=scene.hub.wire_token,
             )
         )
 
