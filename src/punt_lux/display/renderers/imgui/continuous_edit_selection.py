@@ -141,7 +141,7 @@ class ContinuousEditArbiter[T]:
             if queue.is_open:
                 self._store(queue)
                 return self._accessor.coerce(queue.last)
-        self._forget_commit()
+        self._close_window(queue)
         return hub_value
 
     def observe(self, *, edited: bool, value: T) -> None:
@@ -207,7 +207,15 @@ class ContinuousEditArbiter[T]:
         for key, part in zip(self._commit_keys, queue.memento(), strict=True):
             self._state.set(key, part)
 
-    def _forget_commit(self) -> None:
-        """Drop the in-flight queue once the window has closed."""
+    def _close_window(self, queue: CommitQueue[T]) -> None:
+        """Close the commit window: announce a drain, then drop the in-flight queue."""
+        if (unechoed := queue.drain_notice()) is not None:
+            logger.warning(
+                "commit window for %s drained after %d idle frames: "
+                "%d commits not echoed",
+                self._element_id,
+                CommitQueue.DRAIN_FRAMES,
+                unechoed,
+            )
         for key in self._commit_keys:
             self._state.discard(key)

@@ -155,3 +155,18 @@ class TestDropNotice:
         dropped = self._full().appended("x")
         restored = CommitQueue.restored(dropped.memento())
         assert restored.drop_notice_for(restored.appended("y")) is None
+
+
+class TestDrainNotice:
+    def test_an_open_window_gives_none(self) -> None:
+        assert (
+            CommitQueue(("a",), "h", CommitQueue.DRAIN_FRAMES - 1).drain_notice()
+            is None
+        )
+
+    def test_an_empty_queue_gives_none(self) -> None:
+        assert CommitQueue((), "h", CommitQueue.DRAIN_FRAMES).drain_notice() is None
+
+    def test_a_drained_window_gives_the_unechoed_count(self) -> None:
+        queue = CommitQueue(("a", "b"), "h", CommitQueue.DRAIN_FRAMES)
+        assert queue.drain_notice() == 2

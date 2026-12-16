@@ -442,3 +442,42 @@ class TestOverflowIsLoggedOncePerWindow:
         with caplog.at_level(logging.WARNING):
             self._commit_through_overflow(arbiter, CommitQueue.MAX_PENDING)
         assert caplog.records == []
+
+
+class TestDrainIsLoggedOnce:
+    def _arbiter_with_unechoed_commit(self) -> ContinuousEditArbiter[str]:
+        arbiter = ContinuousEditArbiter(WidgetState(), "elem", StrValueAccessor())
+        arbiter.observe(edited=True, value="mine")
+        arbiter.commit("mine", "hub")
+        arbiter.release()
+        return arbiter
+
+    def test_the_drain_logs_the_element_and_the_dropped_value_once(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        arbiter = self._arbiter_with_unechoed_commit()
+        with caplog.at_level(logging.WARNING):
+            for _ in range(CommitQueue.DRAIN_FRAMES + 5):
+                arbiter.resolve("hub")
+        messages = [r.getMessage() for r in caplog.records]
+        assert len(messages) == 1
+        assert "elem" in messages[0]
+        assert "mine" not in messages[0]
+
+    def test_no_log_before_the_window_drains(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        arbiter = self._arbiter_with_unechoed_commit()
+        with caplog.at_level(logging.WARNING):
+            for _ in range(CommitQueue.DRAIN_FRAMES - 1):
+                arbiter.resolve("hub")
+        assert caplog.records == []
+
+    def test_an_echo_that_retires_the_commit_logs_nothing(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        arbiter = self._arbiter_with_unechoed_commit()
+        with caplog.at_level(logging.WARNING):
+            arbiter.resolve("mine")
+            arbiter.resolve("mine")
+        assert caplog.records == []

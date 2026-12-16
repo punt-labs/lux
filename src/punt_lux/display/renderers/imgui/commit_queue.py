@@ -73,6 +73,15 @@ class CommitQueue[T]:
             return len(self._values)
         return None
 
+    def drain_notice(self) -> int | None:
+        """Return the commits dropped unechoed when the idle bound closed the window.
+
+        ``None`` while the window is open or when nothing was queued.
+        """
+        if self._values and self._idle >= self.DRAIN_FRAMES:
+            return len(self._values)
+        return None
+
     @property
     def is_open(self) -> bool:
         """Return whether commits are in flight and the window has not drained."""
