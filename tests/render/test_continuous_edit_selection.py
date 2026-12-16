@@ -254,6 +254,24 @@ class TestArbiterPipelinedCommits:
         assert ws.get(key) is None
         assert arb.resolve("a") == "a"  # the agent push is shown
 
+    def test_a_commit_the_hub_refuses_returns_to_the_hub_value_at_the_bound(
+        self,
+    ) -> None:
+        # The Hub holds "orig" and never echoes "typed" (no handler, or it refuses
+        # the edit), so the Hub value never moves. The field shows the optimistic
+        # text only through the drain bound, then returns to the Hub's value
+        # (D21: the Hub is authoritative).
+        ws = WidgetState()
+        key = f"e{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}"
+        arb = _arb(ws, "e")
+        arb.commit("typed", hub_value="orig")
+        arb.release()
+        for _ in range(CommitQueue.DRAIN_FRAMES - 1):
+            assert arb.resolve("orig") == "typed"  # inside the bound
+        assert arb.resolve("orig") == "orig"  # the bound: the Hub's value returns
+        assert ws.get(key) is None
+        assert arb.resolve("orig") == "orig"  # and stays
+
     def test_a_repeated_value_stays_flicker_free_within_the_bound(self) -> None:
         # Type "a", "ab", backspace to "a": queue ("a", "ab", "a"). The late "ab"
         # echo arrives after many idle frames but inside the bound.
