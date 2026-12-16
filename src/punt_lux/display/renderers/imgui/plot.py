@@ -46,22 +46,26 @@ class ImGuiPlotRenderer(LeafRenderer[PlotElement]):
     def _paint_widget(self) -> None:
         """Paint the plot under a per-element id scope so titles never collide."""
         elem = self._elem
-        # An anonymous element (id == "") would push an empty scope, colliding
-        # two same-title plots; fall back to object identity, stable within a
-        # scene generation, so anonymous plots render collision-free.
-        imgui.push_id(elem.id or f"anon-{id(elem)}")
+        # An anonymous element (id == "") has no scope of its own: it takes a key
+        # no earlier plot had, so ImPlot never takes a later push for it, and a
+        # private memory that lasts as long as the scene arrival does.
+        if elem.id:
+            key, state = elem.id, self._factory.widget_state
+        else:
+            entry = self._factory.plots.anonymous.of(elem)
+            key, state = entry.key, entry.state
+        imgui.push_id(key)
         try:
-            self._paint_plot(elem)
+            self._paint_plot(elem, PlotViewport(state, key))
         finally:
             imgui.pop_id()
 
-    def _paint_plot(self, elem: PlotElement) -> None:
+    def _paint_plot(self, elem: PlotElement, viewport: PlotViewport) -> None:
         """Open the ImPlot frame, set the axes, and paint every series."""
         size = ImVec2(elem.view.width, elem.view.height)
         if not implot.begin_plot(elem.title, size, self._plot_flags(elem)):
             return
         try:
-            viewport = PlotViewport.for_plot(self._factory.widget_state, elem)
             PlotAxisSetup(elem, viewport).apply()
             for index, series in enumerate(elem.series):
                 self._plot_series(series, index)
@@ -119,4 +123,4 @@ class ImGuiPlotRenderer(LeafRenderer[PlotElement]):
         elif series.series_type == "scatter":
             implot.plot_scatter(label, x_data, y_data)
         elif series.series_type == "bar":
-            self._factory.bar_plotter.plot(label, x_data, y_data)
+            self._factory.plots.bars.plot(label, x_data, y_data)

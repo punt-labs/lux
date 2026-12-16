@@ -7325,6 +7325,26 @@
     "module_size": 2.0,
     "public_attr_violations": 0.0
   },
+  "src/punt_lux/display/renderers/imgui/anonymous_plot.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.5,
+    "max_complexity": 1.0,
+    "avg_complexity": 1.0,
+    "module_size": 27.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/display/renderers/imgui/anonymous_plots.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.67,
+    "max_complexity": 5.0,
+    "avg_complexity": 3.0,
+    "module_size": 36.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
   "src/punt_lux/display/renderers/imgui/bar_series_plotter.py": {
     "encapsulation_ratio": 1.0,
     "avg_params": 1.0,
@@ -7336,17 +7356,14 @@
     "future_annotations": 1.0
   },
   "src/punt_lux/display/renderers/imgui/bindings.py": {
-    "avg_complexity": 1.0,
-    "avg_params": 0.0,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 1.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 0.0,
     "max_complexity": 1.0,
-    "method_ratio": 1.0,
+    "avg_complexity": 1.0,
     "module_size": 93.0,
-    "public_attr_violations": 0.0
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/display/renderers/imgui/button.py": {
     "avg_complexity": 1.0,
@@ -7480,7 +7497,7 @@
     "avg_params": 1.0,
     "max_complexity": 3.0,
     "avg_complexity": 1.33,
-    "module_size": 96.0,
+    "module_size": 93.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -7601,20 +7618,20 @@
   },
   "src/punt_lux/display/renderers/imgui/plot.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.4,
+    "avg_params": 1.6,
     "max_complexity": 4.0,
     "avg_complexity": 3.4,
-    "module_size": 71.0,
+    "module_size": 75.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
   "src/punt_lux/display/renderers/imgui/plot_audit.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.75,
+    "avg_params": 1.67,
     "max_complexity": 5.0,
     "avg_complexity": 2.0,
-    "module_size": 86.0,
+    "module_size": 91.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -7629,12 +7646,22 @@
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
+  "src/punt_lux/display/renderers/imgui/plot_support.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.25,
+    "max_complexity": 1.0,
+    "avg_complexity": 1.0,
+    "module_size": 29.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
   "src/punt_lux/display/renderers/imgui/plot_viewport.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.64,
+    "avg_params": 1.6,
     "max_complexity": 2.0,
-    "avg_complexity": 1.45,
-    "module_size": 57.0,
+    "avg_complexity": 1.4,
+    "module_size": 54.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

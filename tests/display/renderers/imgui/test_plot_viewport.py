@@ -47,7 +47,7 @@ class TestCapture:
         _live(monkeypatch)
         state = WidgetState()
         elem = PlotElement(id="p")
-        PlotViewport.for_plot(state, elem).observe(elem)
+        _viewport(state).observe(elem)
         assert _viewport(state).y_range(_Y) == (1.0, 2.0)
 
     def test_a_static_plot_never_reads_the_live_limits(
@@ -56,32 +56,8 @@ class TestCapture:
         fake = _live(monkeypatch)
         state = WidgetState()
         elem = PlotElement(id="p", interaction="static")
-        PlotViewport.for_plot(state, elem).observe(elem)
+        _viewport(state).observe(elem)
         fake.get_plot_limits.assert_not_called()
-
-    def test_an_anonymous_plot_remembers_nothing(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        _live(monkeypatch)
-        state = WidgetState()
-        elem = PlotElement(id="")
-        viewport = PlotViewport.for_plot(state, elem)
-        viewport.configure(x=_X, y=_Y)
-        viewport.observe(elem)
-        assert state.observable_snapshot() == {}
-
-    def test_an_anonymous_plot_starts_every_frame_with_no_memory(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        _live(monkeypatch)
-        state = WidgetState()
-        elem = PlotElement(id="")
-        first = PlotViewport.for_plot(state, elem)
-        first.configure(x=_X, y=_Y)
-        first.observe(elem)
-        next_frame = PlotViewport.for_plot(state, elem)
-        assert not next_frame.restarts(_Y1, (-1.0, 9.0))
-        assert next_frame.y_range(_Y) == _Y
 
 
 _Y1 = implot.ImAxis_.y1

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Self, final
 
 import numpy as np
 
+from punt_lux.display.renderers.imgui.anonymous_plot import AnonymousPlot
 from punt_lux.wire.model.elements.plot import PlotElement
 from punt_lux.wire.model.validation_walk import HasChildElements
 
@@ -41,6 +42,12 @@ class PlotSite:
         self._plot = plot
         self._path = path
         return self
+
+    def anonymous_entry(self, generation: int) -> AnonymousPlot | None:
+        """Return this plot's entry for ``generation``, or ``None`` if it has an id."""
+        if self._plot.id:
+            return None
+        return AnonymousPlot(self._plot, f"anon-{generation}-{self._path}")
 
     @classmethod
     def in_scene(cls, msg: SceneMessage) -> list[Self]:

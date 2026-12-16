@@ -156,7 +156,7 @@ def _painter(
     monkeypatch.setattr(f"{_BAR_MOD}.implot", bar_implot)
     factory = MagicMock()
     factory.widget_state = WidgetState()
-    factory.bar_plotter = BarSeriesPlotter()
+    factory.plots.bars = BarSeriesPlotter()
     return ImGuiPlotRenderer(plot, factory)
 
 
