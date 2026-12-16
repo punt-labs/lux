@@ -1,0 +1,20 @@
+--- a/commit_on_idle_reconciliation.tex
++++ b/commit_on_idle_reconciliation.tex
+@@ -695,7 +695,7 @@
+   q' = q \\
+   exp' = exp \\
+   idle' = idle \\
+-  disp' = disp \\
++  disp' = last~q \\
+   focused' = focused \\
+   editing' = editing \\
+   edited' = edited \\
+@@ -704,7 +704,7 @@
+   dirty' = dirty \\
+   quiet' = quiet \\
+   lost' = lost \\
+-  clobbered' = clobbered \\
++  clobbered' = \IF editing = ztrue \THEN ztrue \ELSE clobbered \\
+   early' = early \\
+   dropped' = dropped
+ \end{schema}

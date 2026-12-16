@@ -26,7 +26,6 @@ from typing import TYPE_CHECKING, Self, final
 from imgui_bundle import imgui
 
 from punt_lux.display.renderers.imgui.column_plan import ColumnCursor, ColumnPlan
-from punt_lux.display.renderers.imgui.column_sizing import ColumnSizing
 from punt_lux.wire.model.renderer import Renderer
 
 if TYPE_CHECKING:
@@ -95,10 +94,14 @@ class ImGuiColumnsGroupRenderer(_ChildrenOnlyBody, ImGuiGroupRenderer):
 
     def __new__(cls, elem: GroupElement, factory: ImGuiRendererFactory) -> Self:
         self = super().__new__(cls, elem, factory)
-        sizings = [ColumnSizing.of(factory(child)) for child in elem.children]
-        plan = ColumnPlan.of(sizings, elem.COLUMN_LIMIT)
+        renderers = [factory(child) for child in elem.children]
+        plan = ColumnPlan.for_renderers(renderers, elem.COLUMN_LIMIT)
         self._cursor = ColumnCursor(plan, f"##columns_{elem.id}")
         return self
+
+    def min_width_ems(self) -> float:
+        """Return the width, in text lines, a content-fit window gives this group."""
+        return self._cursor.min_width_ems()
 
     def begin(self) -> bool:
         """Open a bounding group and, inside it, the first row's table.
@@ -111,7 +114,7 @@ class ImGuiColumnsGroupRenderer(_ChildrenOnlyBody, ImGuiGroupRenderer):
             return self._cursor.open()
         except BaseException:
             # The render skeleton calls ``end`` only for a ``begin`` that returned.
-            imgui.end_group()
+            self._close()
             raise
 
     def paint_child(self, child: Element) -> None:
@@ -122,6 +125,16 @@ class ImGuiColumnsGroupRenderer(_ChildrenOnlyBody, ImGuiGroupRenderer):
     def end(self, *, opened: bool) -> None:
         """Close the open table (if any) and the group, then apply the tooltip."""
         _ = opened
-        self._cursor.close()
-        imgui.end_group()
+        self._close()
         self._factory.apply_tooltip(self._elem)
+
+    def _close(self) -> None:
+        """End the open table, if any, and always the group.
+
+        The cursor marks its table closed before ending it, so an ``end_table``
+        that raises cannot make a later close end it twice.
+        """
+        try:
+            self._cursor.close()
+        finally:
+            imgui.end_group()

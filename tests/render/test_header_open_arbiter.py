@@ -22,6 +22,7 @@ from punt_lux.display.renderers.imgui.collapsing_header import (
 from punt_lux.display.renderers.imgui.header_open_arbiter import HeaderOpenArbiter
 from punt_lux.display.replica.eviction_compensator import EvictionCompensator
 from punt_lux.display.replica.popup_ledger import PopupLedger
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.agent_factory import agent_element_factory
 from punt_lux.wire.model.elements.collapsing_header import CollapsingHeaderElement
@@ -38,7 +39,7 @@ if TYPE_CHECKING:
 
 
 def _arbiter() -> tuple[HeaderOpenArbiter, WidgetState]:
-    ws = WidgetState()
+    ws = WidgetState(TableStates())
     return HeaderOpenArbiter(ws, "disclosure"), ws
 
 
@@ -86,7 +87,7 @@ def test_a_removed_header_leaves_no_pending_behind() -> None:
 
 
 def test_one_header_s_pending_does_not_leak_into_another() -> None:
-    ws = WidgetState()
+    ws = WidgetState(TableStates())
     HeaderOpenArbiter(ws, "left").note_pending(fired=True)
     assert HeaderOpenArbiter(ws, "right").effective_open(authoritative=False) is False
 
@@ -206,7 +207,7 @@ class _HeaderRig:
         self = super().__new__(cls)
         self._store = _ImGuiStore()
         monkeypatch.setattr(header_module, "imgui", self._store)
-        self._state = WidgetState()
+        self._state = WidgetState(TableStates())
         self._elem = _display_replica(open=open)
         self._sent = []
         self._elem.wrap_handlers_for_remote(self._sent.append)

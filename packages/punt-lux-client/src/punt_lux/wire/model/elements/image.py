@@ -31,6 +31,7 @@ from punt_lux.wire.model.elements.image_codec import JsonImageDecoder, JsonImage
 from punt_lux.wire.model.elements.image_source import DataImage, ImageSource, PathImage
 from punt_lux.wire.model.elements.image_source_spec import ImageSourceSpec
 from punt_lux.wire.model.elements.patch_field import PatchField
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -101,7 +102,7 @@ class ImageElement(Element):
         if value in ("png", "jpeg", "svg"):
             return value
         msg = f"image element field 'format' must be one of png/jpeg/svg, got {value!r}"
-        raise ValueError(msg)
+        raise PatchValueError(msg)
 
     @property
     def id(self) -> str:
@@ -192,7 +193,7 @@ class ImageElement(Element):
         """
         if {"path", "data"} <= patch.keys():
             msg = "image patch accepts 'path' or 'data', not both"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return super().apply_patch(patch)
 
     def to_dict(self) -> dict[str, object]:

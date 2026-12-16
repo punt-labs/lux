@@ -14,6 +14,7 @@ from __future__ import annotations
 from typing import cast, final
 
 from punt_lux.wire.model.elements.table_selection_model import SelectionMode
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 __all__ = ["SelectionWire"]
 
@@ -38,7 +39,7 @@ class SelectionWire:
         if not isinstance(raw, str) or raw not in _MODES:
             modes = sorted(_MODES)
             msg = f"selection_mode must be one of {modes}, got {raw!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return cast("SelectionMode", raw)
 
     @staticmethod
@@ -53,7 +54,7 @@ class SelectionWire:
             isinstance(item, str) for item in cast("list[object]", value)
         ):
             msg = f"{field} must be a list of strings, got {got}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return list(cast("list[str]", value))
 
     @staticmethod

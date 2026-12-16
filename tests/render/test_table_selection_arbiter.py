@@ -10,11 +10,12 @@ Hub value wins once it moves.
 from __future__ import annotations
 
 from punt_lux.display.renderers.imgui.table_row_arbiter import TableSelectionArbiter
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 
 
 def _arbiter() -> tuple[TableSelectionArbiter, WidgetState]:
-    ws = WidgetState()
+    ws = WidgetState(TableStates())
     return TableSelectionArbiter(ws, "grid"), ws
 
 

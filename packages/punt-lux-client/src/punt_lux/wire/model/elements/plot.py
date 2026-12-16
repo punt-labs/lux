@@ -27,14 +27,18 @@ from typing import TYPE_CHECKING, Literal, Self, cast
 from punt_lux.wire.model.element_abc import Element
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
 from punt_lux.wire.model.elements.patch_field import PatchField
+from punt_lux.wire.model.elements.plot_axis import PlotAxis
 from punt_lux.wire.model.elements.plot_codec import JsonPlotDecoder, JsonPlotEncoder
 from punt_lux.wire.model.elements.plot_series import PlotSeries
+from punt_lux.wire.model.elements.plot_view import InteractionMode, PlotView
 from punt_lux.wire.model.validation import ValidationError
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from punt_lux.wire.model.renderer import Emit, RendererFactory
+
+_DEFAULT_VIEW = PlotView()
 
 __all__ = ["PlotElement"]
 
@@ -44,16 +48,15 @@ class PlotElement(Element):
 
     PY-TS-14 OK: ``tooltip`` stays ``str | None`` — absence is the documented
     contract for no tooltip. ``title``/``x_label``/``y_label`` are total ``str``
-    (default ``""``), ``width``/``height`` total ``float`` (``-1`` fills the
-    available width), and ``series`` a total tuple, so none needs an Optional.
+    (default ``""``), ``view`` a total value (size, axes, interaction), and
+    ``series`` a total tuple, so none needs an Optional.
     """
 
     _id: str
     _title: str
     _x_label: str
     _y_label: str
-    _width: float
-    _height: float
+    _view: PlotView
     _series: tuple[PlotSeries, ...]
     _tooltip: str | None
     _kind: Literal["plot"]
@@ -67,18 +70,29 @@ class PlotElement(Element):
         title: str = "",
         x_label: str = "",
         y_label: str = "",
-        width: float = -1.0,
-        height: float = 300.0,
+        width: float = _DEFAULT_VIEW.width,
+        height: float = _DEFAULT_VIEW.height,
+        x_axis: PlotAxis = _DEFAULT_VIEW.x_axis,
+        y_axis: PlotAxis = _DEFAULT_VIEW.y_axis,
+        interaction: InteractionMode = _DEFAULT_VIEW.interaction,
         series: tuple[PlotSeries, ...] = (),
         tooltip: str | None = None,
     ) -> Self:
+        if not id:
+            msg = f"plot element 'id' must be a non-empty string, not {id!r}"
+            raise ValueError(msg)
         self = super().__new__(cls, renderer_factory=renderer_factory, emit=emit)
         self._id = id
         self._title = title
         self._x_label = x_label
         self._y_label = y_label
-        self._width = width
-        self._height = height
+        self._view = PlotView(
+            x_axis=x_axis,
+            y_axis=y_axis,
+            interaction=interaction,
+            width=width,
+            height=height,
+        )
         self._series = series
         self._tooltip = tooltip
         self._kind = "plot"
@@ -110,14 +124,9 @@ class PlotElement(Element):
         return self._y_label
 
     @property
-    def width(self) -> float:
-        """Return the plot width in pixels (``-1`` fills the available width)."""
-        return self._width
-
-    @property
-    def height(self) -> float:
-        """Return the plot height in pixels."""
-        return self._height
+    def view(self) -> PlotView:
+        """Return the framing: axes and static-versus-interactive mode."""
+        return self._view
 
     @property
     def series(self) -> tuple[PlotSeries, ...]:
@@ -130,20 +139,16 @@ class PlotElement(Element):
         return self._tooltip
 
     def validate(self) -> tuple[ValidationError, ...]:
-        """Return one error per series whose ``x`` and ``y`` lengths differ.
+        """Return one error per series that is ragged or contradicts the axes.
 
-        A ragged series is the one malformation a typed ``PlotSeries`` can still
-        carry; every offending series is reported so the agent fixes them all at
-        once, and none reaches the renderer to fault mid-draw.
+        A ragged series (``x`` and ``y`` of unequal length) is the malformation a
+        typed ``PlotSeries`` can still carry; the view adds category-count,
+        slot-index and whole-number faults. Every offending series is reported so
+        the agent fixes them all at once, and none reaches the renderer.
         """
         return tuple(
-            ValidationError(
-                self._id,
-                self._kind,
-                f"series[{i}] {s.label!r}: x has {len(s.x)} points, y has {len(s.y)}",
-            )
-            for i, s in enumerate(self._series)
-            if s.is_ragged
+            ValidationError(self._id, self._kind, message)
+            for message in self._view.problems(self._series)
         )
 
     def _set_title(self, value: object) -> None:
@@ -160,11 +165,23 @@ class PlotElement(Element):
 
     def _set_width(self, value: object) -> None:
         """Replace the width (used by ``Element.apply_patch``)."""
-        self._width = PatchField("width").as_number(value)
+        self._view = self._view.with_width(value)
 
     def _set_height(self, value: object) -> None:
         """Replace the height (used by ``Element.apply_patch``)."""
-        self._height = PatchField("height").as_number(value)
+        self._view = self._view.with_height(value)
+
+    def _set_x_axis(self, value: object) -> None:
+        """Replace the x axis (used by ``Element.apply_patch``)."""
+        self._view = self._view.with_x_axis(value)
+
+    def _set_y_axis(self, value: object) -> None:
+        """Replace the y axis (used by ``Element.apply_patch``)."""
+        self._view = self._view.with_y_axis(value)
+
+    def _set_interaction(self, value: object) -> None:
+        """Replace the interaction mode (used by ``Element.apply_patch``)."""
+        self._view = self._view.with_interaction(value)
 
     def _set_series(self, value: object) -> None:
         """Replace the series, rejecting a malformed one (``Element.apply_patch``)."""
@@ -194,8 +211,7 @@ class PlotElement(Element):
             "title": self._title,
             "x_label": self._x_label,
             "y_label": self._y_label,
-            "width": self._width,
-            "height": self._height,
+            **self._view.to_dict(),
             "series": [series.to_dict() for series in self._series],
             "tooltip": self._tooltip,
         }

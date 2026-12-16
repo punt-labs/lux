@@ -15,6 +15,7 @@ from imgui_bundle import imgui
 
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.tree import ImGuiTreeRenderer
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.elements import TreeElement
 from punt_lux.wire.model.elements.tree_node import TreeNode
@@ -42,7 +43,7 @@ def _fake_imgui(*, clicked: bool = False, toggled: bool = False) -> MagicMock:
 
 def _factory() -> MagicMock:
     factory = MagicMock()
-    factory.widget_state = WidgetState()
+    factory.widget_state = WidgetState(TableStates())
     return factory
 
 

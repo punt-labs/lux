@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 
 from punt_lux.display.replica import WidgetState
 from punt_lux.display.replica.node_open_pending import NodeOpenPending
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.sent_interaction_notice import SentInteractionNotice
 from punt_lux.wire.model import RemoteEventHandlerInvocation
 
@@ -22,7 +23,7 @@ def _toggle(scene_id: str | None) -> RemoteEventHandlerInvocation:
 
 
 def test_a_sent_toggle_gives_its_hold_up_to_the_next_push() -> None:
-    ws = WidgetState()
+    ws = WidgetState(TableStates())
     scenes = MagicMock()
     scenes.widget_state_for.return_value = ws
     pending = NodeOpenPending(ws, "tree")

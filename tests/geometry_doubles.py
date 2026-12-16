@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import Self
 
 from punt_lux.display.geometry_capture import GeometryCapture
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.geometry import Rect
 
@@ -28,7 +29,7 @@ EXPECTED_RECT = Rect(x=5.0, y=6.0, width=100.0, height=40.0)
 
 
 class GeomFactory:
-    """A minimal factory exposing a real ``GeometryCapture`` and a no-op tooltip."""
+    """A minimal factory: a real ``GeometryCapture``, widget state, a no-op tooltip."""
 
     _geometry: GeometryCapture
     _widget_state: WidgetState
@@ -37,7 +38,7 @@ class GeomFactory:
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._geometry = GeometryCapture()
-        self._widget_state = WidgetState()
+        self._widget_state = WidgetState(TableStates())
         return self
 
     @property

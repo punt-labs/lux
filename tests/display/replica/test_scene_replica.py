@@ -17,6 +17,7 @@ from punt_lux.display.pending_interactions import PendingInteractions
 from punt_lux.display.replica import SceneReplica, WidgetState
 from punt_lux.display.replica.popup_ledger import PopupLedger, PopupState
 from punt_lux.display.replica.retired_elements import RetiredElements
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.wire.model import (
     ButtonElement,
     SceneMessage,
@@ -857,7 +858,7 @@ class TestClearAll:
 class TestWidgetStateDiscardFor:
     def test_discards_only_the_exact_id_key(self) -> None:
         """``discard_for`` drops the removed element's own bare-id key only."""
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set("btn", "bare")
 
         ws.discard_for("btn")
@@ -866,7 +867,7 @@ class TestWidgetStateDiscardFor:
 
     def test_leaves_underscore_survivor_state_intact(self) -> None:
         """Removing ``btn`` never wipes survivor ``btn_ok`` — bare AND decorated."""
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set("btn", "gone")
         ws.set("btn_ok", "keep")
         ws.set("btn_ok__open", True)
@@ -881,7 +882,7 @@ class TestWidgetStateDiscardFor:
 
     def test_leaves_other_elements_untouched(self) -> None:
         """Discarding one id keeps a token-adjacent id's state — ``t1`` vs ``t10``."""
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set("t1", "gone")
         ws.set("__tbl_sel_t10", 9)
         ws.set("t10__open", True)
@@ -894,7 +895,7 @@ class TestWidgetStateDiscardFor:
 
     def test_empty_id_is_a_noop(self) -> None:
         """An empty id (a separator has none) discards nothing."""
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set("__tbl_sel_t1", 1)
 
         ws.discard_for("")
@@ -908,7 +909,7 @@ class TestWidgetStateDiscardFor:
         active tab, or its first frame would read a stale value instead of
         re-honouring the Hub selection.
         """
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"tb{WidgetState.HONOURED_SUFFIX}", "tab-2")
 
         ws.discard_for("tb")
@@ -922,7 +923,7 @@ class TestWidgetStateDiscardFor:
         window. A re-added same-id tab bar must start with no outstanding fire,
         or a genuine first click could be swallowed as already-pending.
         """
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"tb{WidgetState.PENDING_SUFFIX}", "tab-2")
 
         ws.discard_for("tb")
@@ -936,7 +937,7 @@ class TestWidgetStateDiscardFor:
         re-added same-id collapsing header must show the state the Hub declared
         for it, not a departed header's in-flight toggle.
         """
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}", True)
 
         ws.discard_for("h")
@@ -947,7 +948,7 @@ class TestWidgetStateDiscardFor:
 class TestWidgetStateResetSessionSlots:
     def test_discards_every_honoured_key(self) -> None:
         """``reset_session_slots`` forgets every tab bar's last force-selected tab."""
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"tb1{WidgetState.HONOURED_SUFFIX}", "a")
         ws.set(f"tb2{WidgetState.HONOURED_SUFFIX}", "b")
 
@@ -963,7 +964,7 @@ class TestWidgetStateResetSessionSlots:
         that suppressed the click-to-re-push window must clear — otherwise it
         would keep gagging a genuine switch after the window has closed.
         """
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"tb1{WidgetState.PENDING_SUFFIX}", "a")
         ws.set(f"tb2{WidgetState.PENDING_SUFFIX}", "b")
 
@@ -979,7 +980,7 @@ class TestWidgetStateResetSessionSlots:
         was fired for must stop winning — that is what lets a toggle the Hub
         rejects pull the display back instead of stranding it.
         """
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"h1{WidgetState.HEADER_OPEN_PENDING_SUFFIX}", True)
         ws.set(f"h2{WidgetState.HEADER_OPEN_PENDING_SUFFIX}", False)
 
@@ -990,7 +991,7 @@ class TestWidgetStateResetSessionSlots:
 
     def test_preserves_user_transient_state(self) -> None:
         """Only session slots reset — selection, scroll, and text survive."""
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"tb{WidgetState.HONOURED_SUFFIX}", "tab-1")
         ws.set(f"tb{WidgetState.PENDING_SUFFIX}", "tab-2")
         ws.set(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}", True)

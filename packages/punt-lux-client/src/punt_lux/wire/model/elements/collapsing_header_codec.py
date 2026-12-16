@@ -15,6 +15,7 @@ from punt_lux.kernel.tracing import trace
 from punt_lux.wire.model.container_interaction import HeaderToggled
 from punt_lux.wire.model.elements.container_dispatch import dispatch
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.element_abc import Element
@@ -117,14 +118,14 @@ class JsonCollapsingHeaderDecoder:
                 "collapsing_header 'handlers' must be a list, got "
                 f"{type(handlers_raw).__name__}"
             )
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         for i, spec in enumerate(cast("list[object]", handlers_raw)):
             if not isinstance(spec, dict):
                 msg = (
                     f"collapsing_header 'handlers[{i}]' must be a mapping, "
                     f"got {type(spec).__name__}"
                 )
-                raise TypeError(msg)
+                raise PatchValueError(msg)
             spec_map = cast("Mapping[str, object]", spec)
             event_type = self._resolve_event_type(spec_map, i)
             handler = self._handler_decoder.decode_spec(spec_map)
@@ -144,7 +145,7 @@ class JsonCollapsingHeaderDecoder:
                 f"collapsing_header 'handlers[{index}].event' = {event_name!r} is "
                 "not recognised (expected 'header_toggled')"
             )
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return HeaderToggled
 
     @staticmethod
@@ -154,7 +155,7 @@ class JsonCollapsingHeaderDecoder:
             return []
         if not isinstance(raw, list):
             msg = f"collapsing_header children must be a list, got {type(raw).__name__}"
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         return cast("list[object]", raw)
 
 

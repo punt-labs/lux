@@ -1,5 +1,13 @@
 #!/usr/bin/env bash
 
+# prob_error_count <log>: the error count ProB printed, one value per distinct report.
+prob_error_count() {
+  sed -nE \
+    -e 's/.*[Tt]otal[[:space:]]+[Ee]rrors[[:space:]]*:[[:space:]]*([0-9]+)([[:space:]]*,.*|[[:space:]]*)$/\1/p' \
+    -e 's/.*Finished[[:space:]]+model_check[[:space:]]*\(errors=([0-9]+),[[:space:]]*warnings=[0-9]+,[[:space:]]*expected_errors=[0-9]+\)[[:space:]]*$/\1/p' \
+    "$1" | sort -u
+}
+
 check_model() {
   local maxint="$1" model="$2" label="$3" expected="$4" goal="${5:-}"
   # ProB writes the Fuzz AST beside its input.
@@ -18,10 +26,7 @@ check_model() {
   fi
   (cd "${model%/*}" && "$PROBCLI" "${args[@]}") > "$log" 2>&1 || fail "$label ProB" "$log"
   local errors
-  errors="$(sed -nE \
-    -e 's/.*[Tt]otal[[:space:]]+[Ee]rrors[[:space:]]*:[[:space:]]*([0-9]+)([[:space:]]*,.*|[[:space:]]*)$/\1/p' \
-    -e 's/.*Finished[[:space:]]+model_check[[:space:]]*\(errors=([0-9]+),[[:space:]]*warnings=[0-9]+,[[:space:]]*expected_errors=[0-9]+\)[[:space:]]*$/\1/p' \
-    "$log" | sort -u)"
+  errors="$(prob_error_count "$log")"
   if [[ "$expected" == found ]]; then
     if ! { grep -Eq 'Found[[:space:]]+GOAL[[:space:]]+in[[:space:]]+state' "$log" &&
       [[ "$errors" == 1 ]] &&

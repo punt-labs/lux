@@ -19,6 +19,8 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Self, cast, final
 
+from punt_lux.wire.model.patch_value_error import PatchValueError
+
 if TYPE_CHECKING:
     from punt_lux.wire.model.elements.button import ButtonElement
     from punt_lux.wire.model.event_protocol import Event
@@ -64,9 +66,9 @@ class ButtonPublish:
         return dict(payload)
 
     @staticmethod
-    def _malformed(detail: str) -> TypeError:
+    def _malformed(detail: str) -> PatchValueError:
         """Return the error for a ``publish`` field that breaks its wire shape."""
-        return TypeError(f"button {detail}")
+        return PatchValueError(f"button {detail}")
 
     @property
     def topic(self) -> str:

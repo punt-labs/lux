@@ -13,6 +13,7 @@ from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTOR
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
 from punt_lux.wire.model.elements.patch_field import PatchField
 from punt_lux.wire.model.elements.terminal_placement import TerminalPlacement
+from punt_lux.wire.stream.control_fields import ControlError
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -132,15 +133,18 @@ class JsonTerminalDecoder:
     def decode(self, raw: Mapping[str, object]) -> TerminalElement:
         """Construct a TerminalElement from a JSON-decoded mapping."""
         ctx = ElementWireContext.for_kind("terminal")
-        return self._cls(
-            renderer_factory=self._rf,
-            emit=self._emit,
-            id=ctx.require_id(raw),
-            session=ctx.require_str(raw, "session"),
-            command=ctx.optional_str(raw, "command", default=""),
-            height=ctx.optional_number(raw, "height", default=0.0),
-            tooltip=ctx.optional_nullable_str(raw, "tooltip"),
-        )
+        try:
+            return self._cls(
+                renderer_factory=self._rf,
+                emit=self._emit,
+                id=ctx.require_id(raw),
+                session=ctx.require_str(raw, "session"),
+                command=ctx.optional_str(raw, "command", default=""),
+                height=ctx.optional_number(raw, "height", default=0.0),
+                tooltip=ctx.optional_nullable_str(raw, "tooltip"),
+            )
+        except ControlError as exc:
+            raise ElementWireContext.refusal(str(exc)) from exc
 
 
 class JsonTerminalEncoder:

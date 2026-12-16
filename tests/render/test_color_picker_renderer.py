@@ -35,6 +35,7 @@ from punt_lux.display.renderers.imgui.continuous_edit_selection import (
     ContinuousEditArbiter,
 )
 from punt_lux.display.renderers.rgba_buffer import RgbaBuffer
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.elements.color_picker import ColorPickerElement
 from punt_lux.wire.model.elements.rgba_color import Rgba, RgbaColor
@@ -57,20 +58,20 @@ def _arb(state: WidgetState, element_id: str) -> ContinuousEditArbiter[Rgba]:
 class TestArbiterResolve:
     def test_idle_resolves_to_the_hub_value(self) -> None:
         # HONOUR-WHEN-IDLE: a fresh (idle) picker renders the Hub color.
-        arb = _arb(WidgetState(), "c")
+        arb = _arb(WidgetState(TableStates()), "c")
         assert arb.resolve(_RED) == _RED
 
     def test_idle_tracks_the_latest_hub_value(self) -> None:
         # HONOUR-WHEN-IDLE: each idle frame honours the current Hub color, so an
         # agent-driven change is picked up without any per-channel bookkeeping.
-        arb = _arb(WidgetState(), "c")
+        arb = _arb(WidgetState(TableStates()), "c")
         assert arb.resolve(_RED) == _RED
         assert arb.resolve(_BLUE) == _BLUE
 
     def test_dragging_defers_to_the_local_buffer(self) -> None:
         # NO-CLOBBER: once a frame has observed a real drag, a Hub-driven color
         # is ignored — the in-progress color wins.
-        arb = _arb(WidgetState(), "c")
+        arb = _arb(WidgetState(TableStates()), "c")
         arb.observe(edited=True, value=_GREEN)
         assert arb.resolve(_BLUE) == _GREEN
         assert arb.resolve(_BLUE) == _GREEN
@@ -78,18 +79,18 @@ class TestArbiterResolve:
     def test_grab_without_drag_keeps_honouring(self) -> None:
         # HONOUR-DISCIPLINE: an active frame with no real drag does not begin
         # deferring — the picker still honours the Hub, so an echo can reach it.
-        arb = _arb(WidgetState(), "c")
+        arb = _arb(WidgetState(TableStates()), "c")
         arb.observe(edited=False, value=_RED)
         assert arb.resolve(_BLUE) == _BLUE
 
     def test_release_returns_to_honouring_the_hub(self) -> None:
-        arb = _arb(WidgetState(), "c")
+        arb = _arb(WidgetState(TableStates()), "c")
         arb.observe(edited=True, value=_GREEN)
         arb.release()
         assert arb.resolve(_BLUE) == _BLUE
 
     def test_slots_are_id_scoped(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         _arb(ws, "a").observe(edited=True, value=_GREEN)
         assert _arb(ws, "a").resolve(_RED) == _GREEN
         assert _arb(ws, "b").resolve(_BLUE) == _BLUE
@@ -97,7 +98,7 @@ class TestArbiterResolve:
     def test_editing_branch_returns_arity_four_from_a_three_tuple_store(self) -> None:
         # resolve's editing branch returns the buffer uncoerced via RgbaBuffer,
         # which normalizes a length-3 store to arity 4 — so tuple == stays sound.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         arb = _arb(ws, "c")
         arb.observe(edited=True, value=_GREEN)
         ws.set(f"c{WidgetState.CONTINUOUS_EDIT_BUFFER_SUFFIX}", (0.2, 0.4, 0.6))
@@ -108,19 +109,19 @@ class TestArbiterCommitEcho:
     def test_commit_is_honoured_until_the_hub_value_moves(self) -> None:
         # REFOCUS-DURABILITY: after commit, an idle frame whose Hub color is still
         # the pre-echo color renders the committed color — the optimistic echo.
-        arb = _arb(WidgetState(), "c")
+        arb = _arb(WidgetState(TableStates()), "c")
         arb.commit(_GREEN, hub_value=_GREY)
         assert arb.resolve(_GREY) == _GREEN
         assert arb.resolve(_GREY) == _GREEN
 
     def test_commit_record_clears_once_the_echo_arrives(self) -> None:
-        arb = _arb(WidgetState(), "c")
+        arb = _arb(WidgetState(TableStates()), "c")
         arb.commit(_GREEN, hub_value=_GREY)
         assert arb.resolve(_GREEN) == _GREEN  # echo landed: Hub == committed
         assert arb.resolve(_RED) == _RED  # record gone: honour the Hub
 
     def test_dragging_wins_over_a_pending_commit(self) -> None:
-        arb = _arb(WidgetState(), "c")
+        arb = _arb(WidgetState(TableStates()), "c")
         arb.commit(_GREEN, hub_value=_GREY)
         arb.observe(edited=True, value=_BLUE)
         assert arb.resolve(_GREY) == _BLUE
@@ -131,7 +132,7 @@ class TestArbiterCommitEcho:
         # window honours GREEN while the Hub reads BLUE, but an override that
         # drives the Hub to a THIRD color drops the committed value and honours
         # the Hub. A wrong impl comparing hub against committed would keep GREEN.
-        arb = _arb(WidgetState(), "c")
+        arb = _arb(WidgetState(TableStates()), "c")
         arb.commit(_GREEN, hub_value=_BLUE)
         assert arb.resolve(_BLUE) == _GREEN  # window open, Hub still pre-echo BLUE
         assert arb.resolve(_GREY) == _GREY  # override to a third color: honour Hub
@@ -145,7 +146,7 @@ class TestArbiterTupleEquality:
         # returns the raw Hub value, bit-for-bit the quantized tuple, no epsilon.
         hex_val = RgbaColor((0.1 + 0.2, 0.7, 0.333333, 1.0)).to_hex(alpha=False)
         quantized = RgbaColor.from_hex(hex_val).as_tuple()
-        arb = _arb(WidgetState(), "c")
+        arb = _arb(WidgetState(TableStates()), "c")
         arb.commit(quantized, hub_value=_GREY)
         assert arb.resolve(_GREY) == quantized  # window open: honour committed
         assert arb.resolve(quantized) == quantized  # echo: Hub moved off commit-hub
@@ -154,7 +155,7 @@ class TestArbiterTupleEquality:
     def test_bit_distinct_neighbour_is_honoured_immediately(self) -> None:
         # A neighbour one ULP away in a single channel is a genuine agent
         # override, honoured at once — tuple == would not mask it.
-        arb = _arb(WidgetState(), "c")
+        arb = _arb(WidgetState(TableStates()), "c")
         arb.commit(_GREEN, hub_value=(0.3, 0.3, 0.3, 1.0))
         neighbour = (0.30000000000000004, 0.3, 0.3, 1.0)
         assert arb.resolve(neighbour) == neighbour
@@ -162,7 +163,7 @@ class TestArbiterTupleEquality:
     def test_signed_zero_channel_echo_closes_the_window(self) -> None:
         # -0.0 == 0.0 in IEEE-754, so a commit with a -0.0 channel whose echo
         # returns 0.0 still recognises the echo and closes the window.
-        arb = _arb(WidgetState(), "c")
+        arb = _arb(WidgetState(TableStates()), "c")
         commit_hub = (-0.0, 0.0, 0.0, 1.0)
         arb.commit(_GREEN, hub_value=commit_hub)
         assert arb.resolve((0.0, 0.0, 0.0, 1.0)) == _GREEN  # echo == commit-hub
@@ -209,23 +210,23 @@ class TestArbiterFidelity:
         naive.observe(edited=True, value=_GREEN)
         assert naive.resolve(_BLUE) == _BLUE  # clobbered — the bug
 
-        real = _arb(WidgetState(), "c")
+        real = _arb(WidgetState(TableStates()), "c")
         real.observe(edited=True, value=_GREEN)
         assert real.resolve(_BLUE) == _GREEN  # deferred — the fix
 
     def test_seed_once_ignores_a_later_idle_hub_drive(self) -> None:
-        naive = _SeedOnceArbiter(WidgetState(), "c")
+        naive = _SeedOnceArbiter(WidgetState(TableStates()), "c")
         assert naive.resolve(_RED) == _RED
         assert naive.resolve(_BLUE) == _RED  # stale — the bug
 
-        real = _arb(WidgetState(), "c")
+        real = _arb(WidgetState(TableStates()), "c")
         assert real.resolve(_RED) == _RED
         assert real.resolve(_BLUE) == _BLUE  # honoured — the fix
 
 
 class TestRemovalMidDrag:
     def test_removal_mid_drag_drops_the_buffer(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         arb = _arb(ws, "c")
         arb.observe(edited=True, value=_GREEN)
         assert arb.resolve(_BLUE) == _GREEN  # buffer wins while dragging
@@ -235,7 +236,7 @@ class TestRemovalMidDrag:
         assert _arb(ws, "c").resolve(_RED) == _RED
 
     def test_removal_clears_a_pending_commit_echo(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         arb = _arb(ws, "c")
         arb.commit(_GREEN, hub_value=_GREY)
         assert arb.resolve(_GREY) == _GREEN  # pending: honour the committed color
@@ -526,7 +527,7 @@ class TestRendererHonour:
             _Frame(dragged=None, active=False, committed=False),
         )
         _install(monkeypatch, fake)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         renderer.render(_picker(value="#FF0000"))
         renderer.render(_picker(value="#0000FF"))
@@ -546,7 +547,7 @@ class TestRendererDefer:
             _Frame(dragged=None, active=True, committed=False),
         )
         _install(monkeypatch, fake)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         renderer.render(_picker(value="#000000"))
         renderer.render(_picker(value="#0000FF"))
@@ -563,7 +564,7 @@ class TestRendererDefer:
             _Frame(dragged=None, active=True, committed=False),
         )
         _install(monkeypatch, fake)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         renderer.render(_picker(value="#FF0000"))
         renderer.render(_picker(value="#0000FF"))
@@ -585,7 +586,7 @@ class TestRendererCommit:
         elem = _picker(value="#000000")
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)
         assert fired == []  # drag frame does not fire
@@ -609,7 +610,7 @@ class TestRendererCommit:
         elem = _picker(value="#000000")
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)
         renderer.render(elem)
@@ -636,7 +637,7 @@ class TestRendererMultiSubControl:
         elem = _picker(value="#000000")
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         for _ in range(4):
             renderer.render(elem)
@@ -661,7 +662,7 @@ class TestRendererPostCommit:
         elem = _picker(value="#000000")  # pre-echo Hub color
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)  # dragging
         renderer.render(elem)  # release -> commit fires once
@@ -688,7 +689,7 @@ class TestRendererPostCommit:
         elem = _picker(value="#000000")
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)  # dragging
         renderer.render(elem)  # release -> commit GREEN; commit-hub is black
@@ -708,7 +709,7 @@ class TestRendererRemoval:
         # reaches the release path, so no ValueChanged fires.
         fake = _FakeImgui(_Frame(dragged=_GREEN, active=True, committed=False))
         _install(monkeypatch, fake)
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         elem = _picker(value="#000000")
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
@@ -735,7 +736,7 @@ class TestRendererAlphaVariant:
         elem = _picker(value="#00000000", alpha=True)
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)
         renderer.render(elem)
@@ -758,7 +759,7 @@ class TestChannelFillScalesWithValue:
         # x-span of 60 * value/255 over its 60px field.
         fake = _FakeImgui(_Frame(dragged=None, active=False, committed=False))
         _install(monkeypatch, fake)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         renderer.render(_picker(value="#FF3399"))  # R=255, G=51, B=153
 
@@ -778,7 +779,7 @@ class TestChannelFillScalesWithValue:
             _Frame(dragged=None, active=False, committed=False),
         )
         _install(monkeypatch, fake)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         renderer.render(_picker(value="#D80000"))  # R=216
         renderer.render(_picker(value="#250000"))  # R=37
@@ -805,7 +806,7 @@ class TestChannelLiveEditFlag:
     ) -> None:
         fake = _FakeImgui(_Frame(dragged=None, active=False, committed=False))
         _install(monkeypatch, fake)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         renderer.render(_picker(value="#FF3399"))
 
@@ -817,7 +818,7 @@ class TestChannelLiveEditFlag:
     ) -> None:
         fake = _FakeImgui(_Frame(dragged=None, active=False, committed=False))
         _install(monkeypatch, fake)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         renderer.render(_full_picker(value="#FF3399"))
 
@@ -839,7 +840,7 @@ class TestChannelInputIsClamped:
         always_clamp = imgui.SliderFlags_.always_clamp.value
         fake = _FakeImgui(_Frame(dragged=None, active=False, committed=False))
         _install(monkeypatch, fake)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         renderer.render(_picker(value="#FF3399"))  # three RGB channels
 
@@ -862,7 +863,7 @@ class TestRendererPickerVariant:
         elem = ColorPickerElement(id="c", label="Bg", value="#000000", picker=True)
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)
         renderer.render(elem)
@@ -896,7 +897,7 @@ class TestPickerChannelFill:
         # x-span of 60 * value/255 — not three identical slivers.
         fake = _FakeImgui(_Frame(dragged=None, active=False, committed=False))
         _install(monkeypatch, fake)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         renderer.render(_full_picker(value="#FF3399"))  # R=255, G=51, B=153
 
@@ -922,7 +923,7 @@ class TestPickerFlagsDisableRightClickMenu:
         no_options = imgui.ColorEditFlags_.no_options.value
         fake = _FakeImgui(_Frame(dragged=None, active=False, committed=False))
         _install(monkeypatch, fake)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         renderer.render(_full_picker(value="#FF3399"))
 
@@ -936,7 +937,7 @@ class TestPickerFlagsDisableRightClickMenu:
         no_options = imgui.ColorEditFlags_.no_options.value
         fake = _FakeImgui(_Frame(dragged=None, active=False, committed=False))
         _install(monkeypatch, fake)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         renderer.render(_full_picker(value="#FF3399", alpha=True))
 
@@ -964,7 +965,7 @@ class TestPickerCommitPerSubControl:
         elem = _full_picker(value="#000000")
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)
         assert fired == []  # dragging fires nothing
@@ -985,7 +986,7 @@ class TestPickerCommitPerSubControl:
         elem = _full_picker(value="#000000")
         fired: list[ValueChanged] = []
         elem.add_handler(ValueChanged, fired.append)
-        renderer = ColorPickerRenderer(WidgetState())
+        renderer = ColorPickerRenderer(WidgetState(TableStates()))
 
         renderer.render(elem)
         assert fired == []  # dragging fires nothing

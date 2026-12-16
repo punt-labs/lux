@@ -31,32 +31,28 @@ class _Hold:
     # Toggles fired for the branch still in the display's buffer. They leave in the
     # order they were fired, so the hold is sent only when the last one has left.
     unsent: int = 1
-    # ``None`` is a real state: a toggle is still buffered, so no push can carry
-    # the Hub's answer to the latest one yet.
-    sent_at: int | None = None
+    # False while a toggle is still buffered, so no push can carry the Hub's
+    # answer to the latest one yet.
+    is_sent: bool = False
 
     def buffered(self, *, is_open: bool, now: float) -> Self:
         """Return the hold after another toggle to ``is_open`` entered the buffer."""
         return replace(
-            self, is_open=is_open, held_at=now, unsent=self.unsent + 1, sent_at=None
+            self, is_open=is_open, held_at=now, unsent=self.unsent + 1, is_sent=False
         )
 
-    def left(self, generation: int) -> Self:
+    def left(self) -> Self:
         """Return the hold after one buffered toggle left; the last one starts it."""
         unsent = self.unsent - 1
-        return replace(self, unsent=unsent, sent_at=generation if unsent <= 0 else None)
+        return replace(self, unsent=unsent, is_sent=unsent <= 0)
 
-    def is_sent(self) -> bool:
-        """Report whether every toggle has left the buffer."""
-        return self.sent_at is not None
-
-    def is_answered(self, generation: int) -> bool:
-        """Report whether a push since the last send carried the Hub's answer."""
-        return self.sent_at is not None and self.sent_at < generation
+    def is_answered(self, *, in_sent: bool) -> bool:
+        """Report whether a push since the send has emptied the sent record."""
+        return self.is_sent and not in_sent
 
     def is_stale(self, now: float) -> bool:
         """Report whether an unsent hold outlived the buffer that should send it."""
-        return not self.is_sent() and self.age(now) > CONNECTION_TIMING.hold_backstop
+        return not self.is_sent and self.age(now) > CONNECTION_TIMING.hold_backstop
 
     def age(self, now: float) -> float:
         """Return the seconds since the hold began."""
@@ -100,7 +96,7 @@ class NodeOpenPending:
         if hold is None:
             self.release(node_id)  # answered or stale: the slot is spent
             return authoritative
-        if hold.is_open == authoritative and hold.is_sent():
+        if hold.is_open == authoritative and hold.is_sent:
             self.release(node_id)
         return hold.is_open
 
@@ -122,8 +118,12 @@ class NodeOpenPending:
         answer to the one the hold speaks for.
         """
         held = self._held().get(node_id)
-        if held is not None and not held.is_sent():
-            self._write({**self._held(), node_id: held.left(self._state.generation)})
+        if held is not None and not held.is_sent:
+            left = held.left()
+            self._write({**self._held(), node_id: left})
+            if left.is_sent:
+                slot = f"{self._key}_sent"  # a push discards it: the Hub answered
+                self._state.set(slot, (*self._state.get(slot, ()), node_id))
 
     def release(self, node_id: str) -> bool:
         """Forget ``node_id``'s toggle; return whether there was one to forget."""
@@ -146,7 +146,8 @@ class NodeOpenPending:
     def _live(self, node_id: str) -> _Hold | None:
         """Return ``node_id``'s hold unless a push answered it or it went stale."""
         held = self._held().get(node_id)
-        if held is None or held.is_answered(self._state.generation):
+        sent = self._state.get(f"{self._key}_sent", ())
+        if held is None or held.is_answered(in_sent=node_id in sent):
             return None
         now = self._clock()
         if held.is_stale(now):

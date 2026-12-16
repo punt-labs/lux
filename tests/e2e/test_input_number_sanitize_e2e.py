@@ -27,6 +27,7 @@ import pytest
 
 from punt_lux.display.renderers import input_number_renderer
 from punt_lux.display.renderers.input_number_renderer import InputNumberRenderer
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.hub import hub_display
 from punt_lux.hub.hub_factory import hub_element_factory
@@ -128,7 +129,7 @@ def _drive(
     monkeypatch.setattr(input_number_renderer, "imgui", fake)
     replica = harness.rig.resolve_replica(element_id)
     assert isinstance(replica, InputNumberElement)
-    renderer = InputNumberRenderer(WidgetState())
+    renderer = InputNumberRenderer(WidgetState(TableStates()))
     renderer.render(replica)  # editing: buffer set to the sanitized entry
     renderer.render(replica)  # deactivate: fires the sanitized ValueChanged
     return harness.rig.cross()

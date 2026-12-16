@@ -23,12 +23,14 @@ dataclasses; this ABC is the behavioral contract for the ABC kinds.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from types import FunctionType
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_lux.wire.model.element_checkpoint import ElementCheckpoint
 from punt_lux.wire.model.event_handler_host import EventHandlerHost
 from punt_lux.wire.model.handler_writes import HandlerWrites
 from punt_lux.wire.model.notification_buffer import NotificationBuffer
+from punt_lux.wire.model.patch_value_error import PatchValueError
 from punt_lux.wire.model.property_observers import PropertyObservers
 from punt_lux.wire.model.setter_priority import SetterPriority
 
@@ -250,13 +252,15 @@ class Element(EventHandlerHost, ABC):
         A kind whose invariants span fields (a slider's value against its bounds)
         names them in ``_final_state_errors``. They are checked on the final state,
         after every setter and before the observers are told, so a patch that leaves
-        the element invalid is refused with a ``ValueError`` and no observer hears it.
+        the element invalid is refused with a ``PatchValueError`` and no observer
+        hears it.
 
         A patch a Hub handler writes is first shown to the judge in scope
         (:class:`~punt_lux.wire.model.handler_writes.HandlerWrites`), which refuses
         it by raising: nothing has been touched when it does.
         """
         HandlerWrites.admit(self, patch)
+        self._require_patchable(patch)
         before = ElementCheckpoint(self)
         self._notifications.begin()
         try:
@@ -264,7 +268,7 @@ class Element(EventHandlerHost, ABC):
                 getattr(self, f"_set_{key}")(value)
             errors = self._final_state_errors()
             if errors:
-                raise ValueError(errors[0])
+                raise PatchValueError(errors[0])
         except Exception:
             before.restore()
             self._notifications.discard()
@@ -272,6 +276,25 @@ class Element(EventHandlerHost, ABC):
         # each property once, in first-seen order
         self._observers.announce(self._notifications.take(), self.id)
         return self
+
+    @classmethod
+    def is_patchable(cls, key: str) -> bool:
+        """Return whether a patch may change field ``key`` of this kind.
+
+        True only for a field the kind gives a plain ``def _set_<key>``: not an
+        unknown field, not ``id``, and not a property, slot or class stored under
+        that name. ``apply_patch``, the Hub's write check and ``_SETTER_PRIORITY``
+        validation all ask this one question.
+        """
+        return isinstance(getattr(cls, f"_set_{key}", None), FunctionType)
+
+    @classmethod
+    def _require_patchable(cls, patch: Mapping[str, object]) -> None:
+        """Raise ``ValueError`` naming the first key of ``patch`` no setter handles."""
+        for key in patch:
+            if not cls.is_patchable(key):
+                msg = f"{cls.__name__} has no patchable field {key!r}"
+                raise PatchValueError(msg)
 
     def _final_state_errors(self) -> tuple[str, ...]:
         """Return why the element is invalid now, after every setter ran; else ``()``.

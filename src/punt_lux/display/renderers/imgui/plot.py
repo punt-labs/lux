@@ -25,6 +25,8 @@ import numpy as np
 from imgui_bundle import ImVec2, imgui, implot
 
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
+from punt_lux.display.renderers.imgui.plot_axis_setup import PlotAxisSetup
+from punt_lux.display.renderers.imgui.plot_viewport import PlotViewport
 from punt_lux.wire.model.elements.plot import PlotElement
 
 if TYPE_CHECKING:
@@ -44,10 +46,7 @@ class ImGuiPlotRenderer(LeafRenderer[PlotElement]):
     def _paint_widget(self) -> None:
         """Paint the plot under a per-element id scope so titles never collide."""
         elem = self._elem
-        # An anonymous element (id == "") would push an empty scope, colliding
-        # two same-title plots; fall back to object identity, stable within a
-        # scene generation, so anonymous plots render collision-free.
-        imgui.push_id(elem.id or f"anon-{id(elem)}")
+        imgui.push_id(elem.id)
         try:
             self._paint_plot(elem)
         finally:
@@ -55,20 +54,36 @@ class ImGuiPlotRenderer(LeafRenderer[PlotElement]):
 
     def _paint_plot(self, elem: PlotElement) -> None:
         """Open the ImPlot frame, set the axes, and paint every series."""
-        if not implot.begin_plot(elem.title, ImVec2(elem.width, elem.height)):
+        size = ImVec2(elem.view.width, elem.view.height)
+        if not implot.begin_plot(elem.title, size, self._plot_flags(elem)):
             return
         try:
-            self._setup_axes(elem)
+            viewport = PlotViewport(self._factory.widget_state, elem.id)
+            PlotAxisSetup(elem, viewport).apply()
             for index, series in enumerate(elem.series):
                 self._plot_series(series, index)
+            viewport.observe(elem)
         finally:
             implot.end_plot()
 
     @staticmethod
-    def _setup_axes(elem: PlotElement) -> None:
-        """Label the axes when the element names either of them."""
-        if elem.x_label or elem.y_label:
-            implot.setup_axes(elem.x_label or "", elem.y_label or "")
+    def _plot_flags(elem: PlotElement) -> int:
+        """Return the plot flags for the element's mode and series labels.
+
+        A static chart takes no input and offers no menus. A legend appears only
+        when some series has a label to show; unlabelled entries would be blank
+        boxes sitting over the data.
+        """
+        flags = implot.Flags_.none
+        if elem.view.is_static:
+            flags |= (
+                implot.Flags_.no_inputs
+                | implot.Flags_.no_menus
+                | implot.Flags_.no_box_select
+            )
+        if not any(s.label for s in elem.series):
+            flags |= implot.Flags_.no_legend
+        return flags
 
     def _plot_series(self, series: PlotSeries, index: int) -> None:
         """Plot one series (line / scatter / bar) from its typed coordinates.

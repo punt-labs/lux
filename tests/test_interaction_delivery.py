@@ -20,6 +20,7 @@ from punt_lux.display.replica import WidgetState
 from punt_lux.display.replica.eviction_compensator import EvictionCompensator
 from punt_lux.display.replica.node_open_pending import NodeOpenPending
 from punt_lux.display.replica.popup_ledger import PopupLedger, PopupSlot, PopupState
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.wire.model import RemoteEventHandlerInvocation
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
@@ -129,7 +130,7 @@ class TestDeliver:
 
     def test_a_sent_toggle_gives_its_hold_up_to_the_next_push(self) -> None:
         owner_sock = object()
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         scenes = MagicMock()
         scenes.widget_state_for.return_value = ws
         delivery, _ = _build(
@@ -145,7 +146,7 @@ class TestDeliver:
 
     def test_a_blocked_toggle_keeps_its_hold_through_a_push(self) -> None:
         owner_sock = object()
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         scenes = MagicMock()
         scenes.widget_state_for.return_value = ws
         delivery, _ = _build(
@@ -555,7 +556,7 @@ class TestCompensateEvicted:
         # An evicted row_selection_changed leaves the optimistic pending selection
         # rendering forever (the Hub, never told, holds the pre-gesture set and a
         # grow-from-empty pick never converges). The eviction must clear it.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"t{WidgetState.ROW_SELECTION_PENDING_SUFFIX}", frozenset({"A"}))
         ws.set(f"t{WidgetState.ROW_SELECTION_HONOURED_SUFFIX}", frozenset())
         delivery = _compensator(widget_state=ws)
@@ -570,7 +571,7 @@ class TestCompensateEvicted:
         # held, and only a Hub-driven operation clears it — which an evicted
         # toggle guarantees will never come. Without this the header renders the
         # user's optimistic open state against a Hub that never agreed.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}", True)
         delivery = _compensator(widget_state=ws)
 
@@ -584,7 +585,7 @@ class TestCompensateEvicted:
         # strands the display on a tab the Hub never selected. Clearing both lets
         # the next frame force-select the Hub's active tab — without firing, since
         # an unhonoured slot reads as no user switch.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"tb{WidgetState.PENDING_SUFFIX}", "two")
         ws.set(f"tb{WidgetState.HONOURED_SUFFIX}", "one")
         delivery = _compensator(widget_state=ws)
@@ -598,7 +599,7 @@ class TestCompensateEvicted:
         # The continuous-edit arbiter honours a committed value until the Hub
         # value moves off the one observed at commit time. An evicted commit means
         # it never will, so the committed value would render forever.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"i{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}", "typed")
         ws.set(f"i{WidgetState.CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX}", "old")
         delivery = _compensator(widget_state=ws)
@@ -611,7 +612,7 @@ class TestCompensateEvicted:
     def test_a_lost_commit_leaves_a_live_edit_alone(self) -> None:
         # The buffer is the user's keystrokes, not optimism about the Hub: a
         # commit lost in flight must not wipe what is being typed now.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"i{WidgetState.CONTINUOUS_EDIT_BUFFER_SUFFIX}", "still typing")
         ws.set(f"i{WidgetState.CONTINUOUS_EDIT_EDITING_SUFFIX}", True)
         delivery = _compensator(widget_state=ws)
@@ -653,7 +654,7 @@ class TestSupersededEvictionRevertsNothing:
     """
 
     def test_a_superseded_header_toggle_leaves_the_pending_open_state(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}", True)
         delivery = _compensator(widget_state=ws)
         evicted, _buf = _aged_out_while_newer_held("header_toggled", "h")
@@ -663,7 +664,7 @@ class TestSupersededEvictionRevertsNothing:
         assert ws.get(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}") is True
 
     def test_a_superseded_tab_change_leaves_both_selection_slots(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"tb{WidgetState.PENDING_SUFFIX}", "three")
         ws.set(f"tb{WidgetState.HONOURED_SUFFIX}", "two")
         delivery = _compensator(widget_state=ws)
@@ -675,7 +676,7 @@ class TestSupersededEvictionRevertsNothing:
         assert ws.get(f"tb{WidgetState.HONOURED_SUFFIX}") == "two"
 
     def test_a_superseded_value_commit_leaves_the_committed_echo(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"i{WidgetState.CONTINUOUS_EDIT_COMMITTED_SUFFIX}", "second")
         ws.set(f"i{WidgetState.CONTINUOUS_EDIT_COMMIT_HUB_SUFFIX}", "old")
         delivery = _compensator(widget_state=ws)
@@ -689,7 +690,7 @@ class TestSupersededEvictionRevertsNothing:
     def test_the_newer_gesture_still_compensates_when_it_is_lost_in_turn(self) -> None:
         # The latch is not stranded: once the surviving toggle ages out too,
         # nothing is left speaking for the header and the slot is handed back.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}", True)
         delivery = _compensator(widget_state=ws)
         first, buf = _aged_out_while_newer_held("header_toggled", "h")
@@ -703,7 +704,7 @@ class TestSupersededEvictionRevertsNothing:
         # Delivery drains the buffer between the eviction and the compensation,
         # so the split must already be taken: the sent toggle is no longer held
         # while its answer is still outstanding, and the latch must survive.
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         ws.set(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}", True)
         owner_sock = object()
         delivery, _ = _build(fd_to_client={7: owner_sock}, hub_fds={"hub-a": 7})
@@ -726,7 +727,7 @@ class TestBranchHolds:
     """A tree branch's hold ends on the push after its send, or on its loss."""
 
     def test_a_toggle_still_buffered_keeps_its_hold_through_a_push(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         pending = NodeOpenPending(ws, "tree")
         pending.hold("a", is_open=True)
 
@@ -735,7 +736,7 @@ class TestBranchHolds:
         assert pending.confirm("a", authoritative=False) is True
 
     def test_two_branches_evicted_together_both_give_their_holds_up(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         pending = NodeOpenPending(ws, "tree")
         for node in ("a", "b"):
             pending.hold(node, is_open=True)
@@ -748,7 +749,7 @@ class TestBranchHolds:
         assert pending.confirm("b", authoritative=False) is False
 
     def test_a_branch_lost_while_another_is_in_flight_gives_its_hold_up(self) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         pending = NodeOpenPending(ws, "tree")
         for node in ("a", "b"):
             pending.hold(node, is_open=True)
@@ -764,7 +765,7 @@ class TestBranchHolds:
     def test_a_superseded_toggle_leaving_the_buffer_does_not_strand_the_hold(
         self,
     ) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         pending = NodeOpenPending(ws, "tree")
         pending.hold("a", is_open=False)
         pending.hold("a", is_open=True)
@@ -789,7 +790,7 @@ class TestRevertLogging:
     def test_an_eviction_after_the_backstop_does_not_log_a_clearing_twice(
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         pending = NodeOpenPending(ws, "tree")
         pending.hold("a", is_open=True)
         pending.release("a")  # the backstop already ended it
@@ -804,7 +805,7 @@ class TestRevertLogging:
     def test_an_eviction_of_a_held_toggle_logs_one_clearing(
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
-        ws = WidgetState()
+        ws = WidgetState(TableStates())
         NodeOpenPending(ws, "tree").hold("a", is_open=True)
         buf = PendingInteractions(max_age=3.0, max_count=128)
         buf.admit([_node_toggled("a")], now=100.0)
@@ -819,7 +820,7 @@ class TestDeliveryNeverRaisesOnToggles:
     def test_a_toggle_with_a_malformed_value_is_still_reported_sent(self) -> None:
         owner_sock = object()
         scenes = MagicMock()
-        scenes.widget_state_for.return_value = WidgetState()
+        scenes.widget_state_for.return_value = WidgetState(TableStates())
         delivery, _ = _build(
             fd_to_client={7: owner_sock}, hub_fds={"hub-a": 7}, scenes=scenes
         )

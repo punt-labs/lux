@@ -16,6 +16,13 @@
   cancelled wait hands back return to the inbox in publication order. When one
   returns to a full inbox, the newest queued event is dropped, even one an
   earlier cancelled wait handed back; the returned event is never the one dropped.
+- The `lux:table` skill shows a plain data grid. Tables gain `column_align`
+  (left, right or center per column), `column_colors`, `column_widths`
+  (relative stretch weights) and `cell_styles`: per-cell text and background
+  colours keyed by the row's `key_column` value, so a style follows its row
+  when the user sorts. A style naming a row the table does not have is
+  refused when it is set; a style whose row is later filtered out or patched
+  away waits until the row returns.
 - The `lux:dashboard` skill builds a dashboard with `scene_show`: two to four
   metric cards side by side, with a chart and a table when asked for, in a frame
   sized for them.
@@ -34,6 +41,22 @@
   node's `id` to the agent. The Hub owns each branch's open state: when the
   user opens or closes a branch the Display reports it, and `scene_inspect`
   shows it.
+- The `lux:list` skill shows a list the user searches as they type. The
+  `scene_table` search box now refilters about a tenth of a second after the
+  last key, with no Enter. An `input_text` takes `commit: "live"` to fire
+  after each pause in typing; the default `"on_commit"` still fires once on
+  Enter or when focus leaves.
+  A colour edit waiting for its echo no longer breaks display-state queries, a
+  display-state fault names only the reply section, and the list skill asks for
+  a unique key per row. Switching an input from `live` to `on_commit` cancels its
+  pending debounce; the edit still commits on Enter or when focus leaves, and a Hub that never echoes keeps at most eight commits
+  queued for an input.
+- The `lux:chart` skill draws bar and line charts from a short recipe. A
+  `plot` axis object (`x_axis`, `y_axis`) takes `categories`, `integer_ticks`
+  and `padding`, and `interaction: "static"` makes a chart the user cannot pan
+  or zoom. Ticks fall on round numbers, bars start at zero, and
+  a single named series shows its legend. Fractional values on an axis marked
+  `integer_ticks` are refused when the scene is shown.
 
 ### Changed
 
@@ -132,6 +155,10 @@
   click alive or receives a click it did not paint. Moving a scene to another
   frame no longer discards its queued clicks, and a Hub's empty push is logged
   as `cleared`, not `dismissed`.
+- Frame backgrounds, title bars, menu bars and popups are opaque in every theme, so a frame no longer shows the
+  frames behind it. A frame with `no_background` stays transparent (PL-2219).
+- A selectable table no longer reports its last row as clicked on every frame;
+  only the row the user clicked is reported, so a re-click copies that row.
 - A `group` with `layout: "columns"` shows every child side by side. Before, a
   full-width child such as a plot or input pushed the next ones off-screen.
   Buttons and checkboxes take a column only as wide as they are, a combo with

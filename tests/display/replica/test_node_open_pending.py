@@ -6,6 +6,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from punt_lux.display.replica.node_open_pending import NodeOpenPending
+from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.kernel.connection_timing import CONNECTION_TIMING
 
@@ -14,7 +15,9 @@ if TYPE_CHECKING:
 
 
 def _pending(state: WidgetState | None = None) -> NodeOpenPending:
-    return NodeOpenPending(state if state is not None else WidgetState(), "t")
+    return NodeOpenPending(
+        state if state is not None else WidgetState(TableStates()), "t"
+    )
 
 
 def test_confirm_returns_the_hubs_value_when_nothing_is_held() -> None:
@@ -71,7 +74,7 @@ def test_an_unsent_hold_older_than_the_buffer_bound_counts_as_ended(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     clock = _Clock()
-    pending = NodeOpenPending(WidgetState(), "t", clock)
+    pending = NodeOpenPending(WidgetState(TableStates()), "t", clock)
     pending.hold("a", is_open=True)
     clock.now = CONNECTION_TIMING.hold_backstop + 1.0
 
@@ -89,7 +92,7 @@ def test_a_toggle_just_past_the_buffer_bound_keeps_its_hold() -> None:
     # The buffer may hold the toggle until its own bound passes and a flush runs;
     # the hold must not end first, or a toggle sent after it snaps the branch shut.
     clock = _Clock()
-    pending = NodeOpenPending(WidgetState(), "t", clock)
+    pending = NodeOpenPending(WidgetState(TableStates()), "t", clock)
     pending.hold("a", is_open=True)
     clock.now = CONNECTION_TIMING.interaction_max_age + 0.01
     assert pending.confirm("a", authoritative=False) is True
@@ -97,7 +100,7 @@ def test_a_toggle_just_past_the_buffer_bound_keeps_its_hold() -> None:
 
 def test_an_unsent_hold_inside_the_buffer_bound_stands() -> None:
     clock = _Clock()
-    pending = NodeOpenPending(WidgetState(), "t", clock)
+    pending = NodeOpenPending(WidgetState(TableStates()), "t", clock)
     pending.hold("a", is_open=True)
     clock.now = CONNECTION_TIMING.interaction_max_age - 1.0
     assert pending.confirm("a", authoritative=False) is True

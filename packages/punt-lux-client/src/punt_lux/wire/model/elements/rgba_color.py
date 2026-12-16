@@ -14,6 +14,8 @@ from __future__ import annotations
 import math
 from typing import Self, cast, final
 
+from punt_lux.wire.model.patch_value_error import PatchValueError
+
 __all__ = ["Rgba", "RgbaColor"]
 
 # The Display-local RGBA float carrier: four channels in [0, 1], always arity 4.
@@ -44,11 +46,11 @@ class RgbaColor:
         """
         if not hex_str.startswith("#"):
             msg = f"hex color must start with '#', got {hex_str!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         s = hex_str[1:]
         if len(s) not in (6, 8):
             msg = f"hex color must be 6 or 8 digits, got {hex_str!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         try:
             r = int(s[0:2], 16) / 255.0
             g = int(s[2:4], 16) / 255.0
@@ -56,7 +58,7 @@ class RgbaColor:
             a = int(s[6:8], 16) / 255.0 if len(s) == 8 else 1.0
         except ValueError as exc:
             msg = f"not a well-formed hex color: {hex_str!r}"
-            raise ValueError(msg) from exc
+            raise PatchValueError(msg) from exc
         return cls((r, g, b, a))
 
     def to_hex(self, *, alpha: bool) -> str:
@@ -88,13 +90,13 @@ class RgbaColor:
         """
         if len(rgba) not in (3, 4):
             msg = f"color tuple must have 3 or 4 components, got {len(rgba)}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         r, g, b = float(rgba[0]), float(rgba[1]), float(rgba[2])
         a = float(rgba[3]) if len(rgba) == 4 else 1.0
         # A NaN/±inf channel makes the sum non-finite (inf + -inf is NaN too).
         if not math.isfinite(r + g + b + a):
             msg = f"color channels must all be finite, got {rgba!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return (
             max(0.0, min(1.0, r)),
             max(0.0, min(1.0, g)),

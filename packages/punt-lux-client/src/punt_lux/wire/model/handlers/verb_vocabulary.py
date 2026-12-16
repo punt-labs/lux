@@ -18,6 +18,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol, Self, runtime_checkable
 
+from punt_lux.wire.model.patch_value_error import PatchValueError
+
 __all__ = ["BoundVerb", "VerbVocabulary"]
 
 
@@ -60,7 +62,7 @@ class BoundVerb:
         known = model.known_verbs()
         if verb not in known:
             msg = f"unknown verb: {verb!r} (expected one of {sorted(known)})"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return cls(_verb=verb, _model=model)
 
     @property

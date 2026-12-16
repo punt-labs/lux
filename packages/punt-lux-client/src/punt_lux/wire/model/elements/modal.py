@@ -28,6 +28,7 @@ from punt_lux.wire.model.elements.modal_codec import JsonModalDecoder, JsonModal
 from punt_lux.wire.model.elements.patch_field import PatchField
 from punt_lux.wire.model.elements.window import WindowElement
 from punt_lux.wire.model.handler_writes import HandlerWrites
+from punt_lux.wire.model.patch_value_error import PatchValueError
 from punt_lux.wire.model.remote_dispatch_spec import RemoteDispatchSpec
 from punt_lux.wire.model.validation import ValidationError
 
@@ -293,7 +294,7 @@ class ModalElement(Element):
         # The invariant rides with the decode boundary too (PY-EH-1): a modal
         # whose subtree nests a window is rejected here, not only at validate().
         if modal._first_window_descendant() is not None:
-            raise ValueError(f"modal {modal.id!r}: {cls._NO_WINDOW_IN_MODAL}")
+            raise PatchValueError(f"modal {modal.id!r}: {cls._NO_WINDOW_IN_MODAL}")
         return modal
 
     # -- introspection (Inspectable) ---------------------------------------
