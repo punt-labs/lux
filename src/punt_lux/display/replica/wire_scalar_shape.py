@@ -48,8 +48,8 @@ class WireScalarShape:
     ) -> dict[str, WireScalar]:
         """Return the slots whose value is a wire scalar, narrowed.
 
-        Each dropped slot is logged at WARNING by ``suffix_of(key)`` alone, so
-        the element id never reaches the log.
+        Each dropped slot is logged at WARNING under ``suffix_of(key)``, the kind
+        of slot, which is what names the writer of the malformed value.
         """
         kept: dict[str, WireScalar] = {}
         for key, value in slots:

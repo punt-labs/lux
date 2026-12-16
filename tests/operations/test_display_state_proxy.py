@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Self, final
+from typing import Self, final
+
+import pytest
+from pydantic import ValidationError
 
 from punt_lux.display.renderers.imgui.continuous_edit_selection import (
     ContinuousEditArbiter,
@@ -13,13 +16,10 @@ from punt_lux.display.renderers.rgba_buffer import RgbaBuffer
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.operations.display_reply import DisplayFault, DisplayReplied, DisplayReply
-from punt_lux.operations.display_state_proxy import DisplayStateProxy
+from punt_lux.operations.display_state_proxy import DisplayStateProxy, _RawDisplayState
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.operations.common import OpError
-
-if TYPE_CHECKING:
-    import pytest
 
 _C1 = ConnectionId("c1")
 _C2 = ConnectionId("c2")
@@ -377,3 +377,104 @@ def test_malformed_reply_log_records_error_type_count_and_depth(
     assert "loc depth 5" in message
     assert "secret-scene" not in message
     assert "secret-slot" not in message
+
+
+def _frame(frame_id: str, visibility: str = "on_screen") -> dict[str, object]:
+    return {
+        "frame_id": frame_id,
+        "visibility": visibility,
+        "active_tab": None,
+        "cascade_index": 0,
+    }
+
+
+def test_another_connections_malformed_frame_does_not_fail_my_query() -> None:
+    theirs = ConnectionScopedId.compose(_C1, "f1")
+    mine = ConnectionScopedId.compose(_C2, "f2")
+    payload = {
+        "scenes": {},
+        "frames": [_frame(theirs, "not-a-visibility"), _frame(mine)],
+    }
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    result = proxy.snapshot(_SCOPE_2)
+
+    assert not isinstance(result, OpError)
+    assert [frame.frame_id for frame in result.frames] == ["f2"]
+
+
+def test_another_connections_valid_frame_is_still_reported() -> None:
+    theirs = ConnectionScopedId.compose(_C1, "f1")
+    payload = {"scenes": {}, "frames": [_frame(theirs)]}
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    result = proxy.snapshot(_SCOPE_2)
+
+    assert not isinstance(result, OpError)
+    assert [frame.frame_id for frame in result.frames] == [theirs]
+
+
+def test_my_own_malformed_frame_faults_naming_only_the_frames_section() -> None:
+    mine = ConnectionScopedId.compose(_C2, "secret-frame")
+    payload = {"scenes": {}, "frames": [_frame(mine, "not-a-visibility")]}
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    result = proxy.snapshot(_SCOPE_2)
+
+    assert isinstance(result, OpError)
+    assert result.reason.endswith("frames")
+    assert "secret-frame" not in result.reason
+
+
+def test_skipping_another_connections_malformed_frame_is_logged_without_ids(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    theirs = ConnectionScopedId.compose(_C1, "secret-frame")
+    payload = {"scenes": {}, "frames": [_frame(theirs, "not-a-visibility")]}
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    with caplog.at_level(logging.WARNING):
+        proxy.snapshot(_SCOPE_2)
+
+    messages = [r.getMessage() for r in caplog.records]
+    assert len(messages) == 1
+    assert "skipped" in messages[0]
+    assert "secret-frame" not in messages[0]
+    assert _C1 not in messages[0]
+
+
+def test_a_non_composed_store_key_is_logged_once_per_query_without_the_key(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    mine = ConnectionScopedId.compose(_C2, "s2")
+    payload = {
+        "scenes": {"secret-a": {}, "secret-b": {}, mine: {"label": "mine"}},
+        "frames": [],
+    }
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    with caplog.at_level(logging.WARNING):
+        proxy.snapshot(_SCOPE_2)
+        proxy.snapshot(_SCOPE_2)
+
+    messages = [r.getMessage() for r in caplog.records]
+    assert len(messages) == 2
+    assert all("secret" not in message for message in messages)
+
+
+def test_a_composed_connection_id_never_reaches_the_log(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    other = ConnectionScopedId.compose(_C1, "s1")
+    payload = {"scenes": {other: {"label": "x"}}, "frames": []}
+    proxy = DisplayStateProxy(_StubPort(DisplayReplied(payload=payload)))
+
+    with caplog.at_level(logging.WARNING):
+        proxy.snapshot(_SCOPE_2)
+
+    assert caplog.records == []
+
+
+def test_validating_without_the_scope_context_names_what_is_required() -> None:
+    with pytest.raises(ValidationError, match="validation context"):
+        _RawDisplayState.model_validate({"scenes": {}, "frames": []})

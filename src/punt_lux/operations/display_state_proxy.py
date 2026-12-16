@@ -37,6 +37,7 @@ from punt_lux.wire.operations.display_state import (
 )
 
 if TYPE_CHECKING:
+    from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.operations.display_port import DisplayPort
     from punt_lux.wire.model.scope import Scope
 
@@ -45,14 +46,129 @@ __all__ = ["DisplayStateProxy"]
 logger = logging.getLogger(__name__)
 
 
+@final
+class _CallerScope:
+    """What of a ``display_state`` reply belongs to one caller, and how to name it.
+
+    The reply spans every connection, each scene and frame keyed by its composed
+    id. This class is the only place that decides ownership, so a connection's
+    ids and faults never leak into, or fail, another caller's read.
+    """
+
+    _owner: ConnectionId
+    __slots__ = ("_owner",)
+
+    def __new__(cls, owner: ConnectionId) -> Self:
+        self = super().__new__(cls)
+        self._owner = owner
+        return self
+
+    @classmethod
+    def of(cls, info: ValidationInfo) -> Self:
+        """Return the caller named by the validation context's scope, or raise."""
+        context = info.context
+        scope = (
+            cast("dict[str, object]", context).get("scope")
+            if isinstance(context, dict)
+            else None
+        )
+        if scope is None:
+            msg = "display_state validation context must carry the caller's scope"
+            raise ValueError(msg)
+        return cls(cast("Scope", scope).connection_id)
+
+    def scenes(self, raw: dict[str, object]) -> dict[str, dict[str, object]]:
+        """Return the caller's scenes keyed by local id, each as a ``values`` mapping.
+
+        Filtering to one connection before stripping the composed prefix is what
+        keeps two connections that chose the same local scene name (``"chart"``)
+        from overwriting each other; within one connection a duplicate local id
+        is impossible, because ``ConnectionScopedId`` composes
+        ``connection_id + SEPARATOR + local_id`` and partitions on the first
+        separator.
+        """
+        return {
+            local_id: {"values": values}
+            for key, values in raw.items()
+            if (local_id := self._local_id(key, self._owner)) is not None
+        }
+
+    def frames(self, raw: list[object]) -> list[object]:
+        """Return every frame but another connection's malformed ones.
+
+        Every connection's frames stay reported; a malformed frame the caller
+        does not own is skipped so it cannot fail the caller's read.
+        """
+        return [frame for frame in raw if self._reportable(frame, self._owner)]
+
+    def localized(self, frame: FramePresentation) -> FramePresentation:
+        """Return ``frame`` with its own id and active tab localized to the caller."""
+        # A composed local id is never blank (DES-086), so `or` safely falls
+        # back to the original composed value when the caller owns neither.
+        tab = frame.active_tab
+        return frame.model_copy(
+            update={
+                "frame_id": self._local_id(frame.frame_id, self._owner)
+                or frame.frame_id,
+                "active_tab": self._local_id(tab, self._owner)
+                if tab is not None
+                else None,
+            }
+        )
+
+    @classmethod
+    def stray_keys(cls, raw: dict[str, object]) -> int:
+        """Return how many store keys are not composed ids at all."""
+        return sum(1 for key in raw if cls._composed(key) is None)
+
+    @classmethod
+    def _reportable(cls, frame: object, owner: ConnectionId) -> bool:
+        """Return whether ``frame`` is the owner's, or well-formed."""
+        frame_id = cls._frame_id(frame)
+        if isinstance(frame_id, str) and cls._local_id(frame_id, owner) is not None:
+            return True
+        return cls._is_frame(frame)
+
+    @staticmethod
+    def _frame_id(frame: object) -> object:
+        """Return a frame mapping's raw ``frame_id``; ``None`` for any other value."""
+        if not isinstance(frame, dict):
+            return None
+        return cast("dict[str, object]", frame).get("frame_id")
+
+    @staticmethod
+    def _is_frame(raw: object) -> bool:
+        """Return whether ``raw`` validates as a :class:`FramePresentation`."""
+        try:
+            FramePresentation.model_validate(raw)
+        except ValidationError:
+            return False
+        return True
+
+    @classmethod
+    def _local_id(cls, store_key: str, owner: ConnectionId) -> str | None:
+        """Return ``store_key``'s local id when ``owner`` owns it, else ``None``."""
+        composed = cls._composed(store_key)
+        if composed is None or composed.connection_id != owner:
+            return None
+        return composed.local_id
+
+    @staticmethod
+    def _composed(store_key: str) -> ConnectionScopedId | None:
+        """Return ``store_key`` parsed as a composed id; ``None`` when it is not one."""
+        try:
+            return ConnectionScopedId.from_composed(store_key)
+        except ValueError:
+            return None
+
+
 class _RawDisplayState(BaseModel):
     """The wire envelope of a ``display_state`` reply, narrowed to one caller.
 
-    The reply spans every connection the Hub has ever pushed to the display, each
-    scene keyed by its composed id. Validating with ``context={"scope": scope}``
-    drops every scene the caller does not own *before* any value is checked, so
-    another connection's malformed scene can never fail this caller's read, and
-    a fault in the caller's own scene reports only the ``scenes`` section.
+    Validating with ``context={"scope": scope}`` hands each field to
+    :class:`_CallerScope` *before* its values are checked, so no other
+    connection's fault can fail this caller's read. A fault in the caller's own
+    scene or frame reports only its section.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -63,59 +179,32 @@ class _RawDisplayState(BaseModel):
     @field_validator("scenes", mode="before")
     @classmethod
     def _owned_scenes(cls, raw: object, info: ValidationInfo) -> object:
-        """Return only the caller's scenes, keyed by local id, as widget mappings.
-
-        Filtering to one connection before stripping the composed prefix is what
-        keeps two connections that chose the same local scene name (``"chart"``)
-        from overwriting each other; within one connection a duplicate local id
-        is impossible, because ``ConnectionScopedId`` composes
-        ``connection_id + SEPARATOR + local_id`` and partitions on the first
-        separator.
-        """
+        """Return only the caller's scenes, as widget mappings keyed by local id."""
         if not isinstance(raw, dict):
             return raw  # the field's own type check reports it
-        scope = cast("Scope", cast("dict[str, object]", info.context)["scope"])
-        return cls._widget_mappings(cast("dict[str, object]", raw), scope)
+        scenes = cast("dict[str, object]", raw)
+        if _CallerScope.stray_keys(scenes):
+            logger.warning("display_state reply held a store key that is not composed")
+        return _CallerScope.of(info).scenes(scenes)
 
+    @field_validator("frames", mode="before")
     @classmethod
-    def _widget_mappings(
-        cls, scenes: dict[str, object], scope: Scope
-    ) -> dict[str, dict[str, object]]:
-        """Return ``scope``'s scenes keyed by local id, each as a ``values`` mapping."""
-        return {
-            local_id: {"values": values}
-            for scene_id, values in scenes.items()
-            if (local_id := cls._local_id_if_owned(scene_id, scope)) is not None
-        }
+    def _reportable_frames(cls, raw: object, info: ValidationInfo) -> object:
+        """Return the frames, minus another connection's malformed ones."""
+        if not isinstance(raw, list):
+            return raw  # the field's own type check reports it
+        frames = cast("list[object]", raw)
+        kept = _CallerScope.of(info).frames(frames)
+        if len(kept) < len(frames):
+            logger.warning(
+                "skipped %d malformed frames of other connections in display_state",
+                len(frames) - len(kept),
+            )
+        return kept
 
-    def localized_frames(self, scope: Scope) -> list[FramePresentation]:
+    def localized_frames(self, caller: _CallerScope) -> list[FramePresentation]:
         """Return every frame, with the caller's own frame and tab ids localized."""
-        return [self._localized(frame, scope) for frame in self.frames]
-
-    @classmethod
-    def _localized(cls, frame: FramePresentation, scope: Scope) -> FramePresentation:
-        """Return ``frame`` with its own id and active tab localized to ``scope``."""
-        # A composed local id is never blank (DES-086), so `or` safely falls
-        # back to the original composed value when this caller owns neither.
-        by, tab = cls._local_id_if_owned, frame.active_tab
-        return frame.model_copy(
-            update={
-                "frame_id": by(frame.frame_id, scope) or frame.frame_id,
-                "active_tab": by(tab, scope) if tab is not None else None,
-            }
-        )
-
-    @staticmethod
-    def _local_id_if_owned(scene_id: str, scope: Scope) -> str | None:
-        """Return ``scene_id``'s local id when ``scope`` owns it, else ``None``."""
-        try:
-            composed = ConnectionScopedId.from_composed(scene_id)
-        except ValueError:
-            logger.warning("non-composed store key at display_state: %r", scene_id)
-            return None
-        if composed.connection_id != scope.connection_id:
-            return None
-        return composed.local_id
+        return [caller.localized(frame) for frame in self.frames]
 
 
 @final
@@ -140,7 +229,8 @@ class DisplayStateProxy:
         except ValidationError as exc:
             return self._malformed(exc)
         return DisplayStateSnapshot(
-            scenes=raw.scenes, frames=raw.localized_frames(scope)
+            scenes=raw.scenes,
+            frames=raw.localized_frames(_CallerScope(scope.connection_id)),
         )
 
     @staticmethod

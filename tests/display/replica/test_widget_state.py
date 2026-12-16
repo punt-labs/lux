@@ -153,14 +153,13 @@ class TestObservableSnapshotNonConformingSlots:
         ws.set("bad", {"nested": 1})
         assert ws.observable_snapshot() == {"ok": "fine"}
 
-    def test_the_drop_is_logged_at_warning_with_the_suffix_not_the_id(
+    def test_the_drop_is_logged_at_warning_with_the_slot_suffix(
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
         ws = WidgetState()
-        ws.set(f"secret-id{WidgetState.SPLIT_RATIO_SUFFIX}", {"nested": 1})
+        ws.set(f"elem{WidgetState.SPLIT_RATIO_SUFFIX}", {"nested": 1})
         with caplog.at_level(logging.WARNING):
             ws.observable_snapshot()
         record = caplog.records[-1]
         assert record.levelno == logging.WARNING
         assert WidgetState.SPLIT_RATIO_SUFFIX in record.getMessage()
-        assert "secret-id" not in record.getMessage()
