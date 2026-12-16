@@ -69,6 +69,12 @@ class LogFilter:
         """Return the lowest level rank shown; ``0`` shows every level."""
         return int(self._state.get_float(self._rank_key, 0.0))
 
+    @property
+    def is_active(self) -> bool:
+        """Return whether the filter hides any line: it has text or a minimum level."""
+        text = self._state.get_str(self._text_key)
+        return bool(text) or self._state.get_float(self._rank_key, 0.0) > 0
+
     def set_text(self, text: str) -> None:
         """Store the filter text."""
         self._state.set(self._text_key, text)

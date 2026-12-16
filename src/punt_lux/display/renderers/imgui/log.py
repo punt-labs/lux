@@ -45,6 +45,7 @@ class ImGuiLogRenderer(LeafRenderer[LogElement]):
         log_filter = LogFilter(state, elem.id)
         self._paint_filter_row(elem.id, log_filter)
         visible = log_filter.visible(elem.lines)
+        self._paint_status(log_filter, len(visible), len(elem.lines))
         if not imgui.begin_child(
             f"##log_{elem.id}",
             self._size(elem),
@@ -54,16 +55,34 @@ class ImGuiLogRenderer(LeafRenderer[LogElement]):
             imgui.end_child()
             return
         try:
-            # Read before painting: this frame's new lines must not look like
-            # the user scrolling away from the bottom.
-            pinned = LogFollow(state, elem.id).is_pinned(
-                imgui.get_scroll_y(), imgui.get_scroll_max_y()
-            )
-            self._paint_lines(elem, visible)
-            if elem.follow and pinned:
-                imgui.set_scroll_here_y(1.0)
+            self._paint_view(elem, visible, LogFollow(state, elem.id))
         finally:
             imgui.end_child()
+
+    def _paint_view(
+        self, elem: LogElement, visible: Sequence[int], follow: LogFollow
+    ) -> None:
+        """Paint the lines inside the open scroll region and keep it on the newest."""
+        # Read before painting: this frame's new lines must not look like
+        # the user scrolling away from the bottom.
+        pinned = follow.is_pinned(imgui.get_scroll_y(), imgui.get_scroll_max_y())
+        self._paint_lines(elem, visible)
+        if elem.follow and pinned:
+            imgui.set_scroll_here_y(1.0)
+
+    @classmethod
+    def _paint_status(cls, log_filter: LogFilter, shown: int, total: int) -> None:
+        """Say how many lines an active filter leaves, or why none are shown."""
+        if log_filter.is_active:
+            imgui.text_disabled(cls._status(log_filter, shown, total))
+
+    @staticmethod
+    def _status(log_filter: LogFilter, shown: int, total: int) -> str:
+        """Return the status line for a filter that leaves ``shown`` of ``total``."""
+        if shown:
+            return f"showing {shown:,} of {total:,} lines"
+        quoted = f' "{log_filter.text}"' if log_filter.text else ""
+        return f"no lines match{quoted} at {_LEVEL_ITEMS[log_filter.min_rank]}"
 
     @staticmethod
     def _size(elem: LogElement) -> imgui.ImVec2:

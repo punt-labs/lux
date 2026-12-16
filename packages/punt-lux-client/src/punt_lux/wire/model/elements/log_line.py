@@ -42,7 +42,8 @@ class LogLine:
 
         Raises:
             PatchValueError: ``raw`` is neither a string nor a mapping with a string
-                ``text`` and a known ``level``; the message names ``where``.
+                ``text`` and a known ``level``, or it has another key; the message
+                names ``where``.
         """
         if isinstance(raw, str):
             return cls(text=raw)
@@ -50,14 +51,36 @@ class LogLine:
             msg = f"{where} must be a string or an object, got {raw!r}"
             raise PatchValueError(msg)
         entry = cast("Mapping[str, object]", raw)
+        cls._refuse_other_keys(entry, where)
+        return cls(text=cls._text_of(entry, where), level=cls._level_of(entry, where))
+
+    @staticmethod
+    def _refuse_other_keys(entry: Mapping[str, object], where: str) -> None:
+        """Raise for a key a line does not take, so a typo is not dropped silently."""
+        for key in entry:
+            if key not in ("text", "level"):
+                msg = (
+                    f"{where} has unknown key {key!r}; "
+                    "a line takes only 'text' and 'level'"
+                )
+                raise PatchValueError(msg)
+
+    @staticmethod
+    def _text_of(entry: Mapping[str, object], where: str) -> str:
+        """Return the entry's ``text``, which must be a string."""
         text = entry.get("text")
         if not isinstance(text, str):
             msg = f"{where} needs a string 'text', got {text!r}"
             raise PatchValueError(msg)
+        return text
+
+    @classmethod
+    def _level_of(cls, entry: Mapping[str, object], where: str) -> LogLevel:
+        """Return the entry's ``level`` (``info`` when absent), which must be known."""
         level = entry.get("level", "info")
         for known in cls.LEVELS:
             if level == known:
-                return cls(text=text, level=known)
+                return known
         msg = f"{where} 'level' must be one of {list(cls.LEVELS)}, got {level!r}"
         raise PatchValueError(msg)
 

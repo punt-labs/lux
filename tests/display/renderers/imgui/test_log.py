@@ -197,6 +197,14 @@ def test_filter_narrows_the_painted_lines_as_you_type(screen: _Screen) -> None:
     assert after < before
 
 
+def test_a_filter_that_matches_nothing_says_so(screen: _Screen) -> None:
+    screen.push(_log(50))
+    screen.frames(4)
+    dim = imgui.get_style().color_(imgui.Col_.text_disabled)
+    screen.type_filter("zzzz")  # the hint is gone; only the status line is dim
+    assert _vertices_in(dim) > 0
+
+
 def test_a_line_with_newlines_paints_as_one_row_per_line(screen: _Screen) -> None:
     folded = LogElement.from_dict(
         {"kind": "log", "id": "log", "lines": ["a\nb\nc"] * 400}

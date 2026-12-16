@@ -91,6 +91,16 @@ def test_a_bad_appended_level_is_rejected_and_the_log_is_untouched() -> None:
     assert len(_log(store).lines) == 3
 
 
+def test_an_appended_line_with_an_unknown_key_is_rejected() -> None:
+    store, ops = _shown_log(3)
+    line = {"text": "disk full", "severity": "error"}
+    request = UpdateRequest.parse([{"id": "log", "set": {"append_lines": [line]}}])
+    result = ops.update("s1", request, scope=_LOCAL)
+    assert isinstance(result, OpError)
+    assert "severity" in result.reason
+    assert len(_log(store).lines) == 3
+
+
 def test_an_append_to_a_big_log_does_not_copy_the_lines_it_already_holds() -> None:
     store, ops = _shown_log(50_000)
     request = UpdateRequest.parse(

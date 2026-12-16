@@ -17,6 +17,7 @@ from punt_lux.wire.model.elements.log import LogElement
 from punt_lux.wire.model.elements.log_line import LogLine
 from punt_lux.wire.model.elements.log_lines import LogLines
 from punt_lux.wire.model.messages import message_from_dict, message_to_dict
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -65,6 +66,11 @@ class TestRoundtrip:
             LogElement.from_dict(
                 {"kind": "log", "id": "l", "lines": [{"level": "loud", "text": "x"}]}
             )
+
+    def test_an_unknown_line_key_is_refused_by_a_show(self) -> None:
+        raw = {"kind": "log", "id": "l", "lines": [{"text": "x", "severity": "error"}]}
+        with pytest.raises(PatchValueError, match=r"lines\[0\].*'severity'.*'level'"):
+            LogElement.from_dict(raw)
 
     def test_a_line_without_text_is_rejected(self) -> None:
         with pytest.raises(ValueError, match=r"text"):
