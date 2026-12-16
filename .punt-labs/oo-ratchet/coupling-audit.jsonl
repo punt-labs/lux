@@ -1159,3 +1159,7 @@
 {"ts":"2026-12-16T03:01:28Z","commit":"6c7aacf7","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-16T03:49:12Z","commit":"ad854553","source":null,"files_scored":1170,"files_improved":1,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/display/renderers/imgui/factory.py":{"max_lcom":[0.727,0.709],"avg_lcom":[0.727,0.709]}}}
 {"ts":"2026-12-16T03:49:13Z","commit":"ad854553","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-16T03:52:47Z","commit":"1b0d5cfd","source":null,"files_scored":1167,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{},"removed":["src/punt_lux/display/renderers/imgui/anonymous_plot.py","src/punt_lux/display/renderers/imgui/anonymous_plots.py","src/punt_lux/display/renderers/imgui/plot_support.py"]}
+{"ts":"2026-12-16T03:52:48Z","commit":"1b0d5cfd","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-16T03:54:02Z","commit":"1b0d5cfd","source":null,"files_scored":1167,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-16T03:54:03Z","commit":"1b0d5cfd","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

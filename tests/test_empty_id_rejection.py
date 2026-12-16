@@ -27,6 +27,7 @@ _EMPTY_ID_WIRES: list[dict[str, Any]] = [
     {"kind": "progress", "id": "", "fraction": 0.5},
     {"kind": "button", "id": ""},
     {"kind": "group", "id": "", "children": []},
+    {"kind": "plot", "id": "", "series": []},
 ]
 
 
@@ -39,6 +40,11 @@ def test_empty_id_rejected_at_decode(wire: dict[str, Any]) -> None:
 def test_missing_id_still_rejected() -> None:
     with pytest.raises(ValueError, match=r"spinner element.*'id'"):
         agent_element_factory().element_from_dict({"kind": "spinner"})
+
+
+def test_a_plot_without_an_id_is_rejected() -> None:
+    with pytest.raises(ValueError, match=r"plot element.*'id'"):
+        agent_element_factory().element_from_dict({"kind": "plot", "series": []})
 
 
 class TestSeparatorRemainsAnonymous:

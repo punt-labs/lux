@@ -60,56 +60,6 @@ def _warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
 
 
-def _notes(caplog: pytest.LogCaptureFixture) -> list[str]:
-    return [r.getMessage() for r in caplog.records if r.levelno == logging.INFO]
-
-
-class TestAnInteractivePlotWithoutAnId:
-    def test_one_info_line_names_the_plots_title(
-        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        audit = _audit(monkeypatch, _EXPLICIT_X_DOC)
-
-        with caplog.at_level(logging.INFO):
-            audit.scene(_scene("s1", PlotElement(id="", title="Latency")))
-
-        [line] = _notes(caplog)
-        assert all(part in line for part in ("'s1'", "'Latency'", "zoom"))
-
-    def test_each_arrival_says_it_once(
-        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        audit = _audit(monkeypatch, _EXPLICIT_X_DOC)
-        scene = _scene("s1", PlotElement(id="", title="Latency"))
-
-        with caplog.at_level(logging.INFO):
-            audit.scene(scene)
-            audit.scene(scene)
-
-        assert len(_notes(caplog)) == 2
-
-    def test_a_plot_with_an_id_says_nothing(
-        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        audit = _audit(monkeypatch, _EXPLICIT_X_DOC)
-
-        with caplog.at_level(logging.INFO):
-            audit.scene(_scene("s1", PlotElement(id="p", title="Latency")))
-
-        assert not _notes(caplog)
-
-    def test_a_static_plot_says_nothing(
-        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        audit = _audit(monkeypatch, _EXPLICIT_X_DOC)
-        plot = PlotElement(id="", title="Latency", interaction="static")
-
-        with caplog.at_level(logging.INFO):
-            audit.scene(_scene("s1", plot))
-
-        assert not _notes(caplog)
-
-
 class TestWhenAScenePlotsAreChecked:
     def test_a_ragged_series_warns_with_scene_plot_lengths(
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
@@ -206,7 +156,7 @@ def _painter(
     monkeypatch.setattr(f"{_BAR_MOD}.implot", bar_implot)
     factory = MagicMock()
     factory.widget_state = WidgetState()
-    factory.plots.bars = BarSeriesPlotter()
+    factory.bar_plotter = BarSeriesPlotter()
     return ImGuiPlotRenderer(plot, factory)
 
 

@@ -9,8 +9,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.display.geometry_capture import GeometryCapture
+from punt_lux.display.renderers.imgui.bar_series_plotter import BarSeriesPlotter
 from punt_lux.display.renderers.imgui.bindings import ImGuiRendererBindings
-from punt_lux.display.renderers.imgui.plot_support import PlotSupport
+from punt_lux.display.renderers.imgui.plot_audit import PlotAudit
 from punt_lux.display.renderers.imgui.popup_arbiter import PopupArbiter
 from punt_lux.display.renderers.tooltip_painter import TooltipPainter
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
@@ -45,7 +46,10 @@ class ImGuiRendererFactory:
     # The one geometry capture the render loop writes and a query reads; owned
     # here so a window-like adapter records through ``geometry`` directly.
     _geometry: GeometryCapture
-    _plots: PlotSupport
+    # Built with the factory, at Display startup, so a binding whose bar signature
+    # cannot be read fails there rather than on the first bar plot painted.
+    _bar_plotter: BarSeriesPlotter
+    _plot_audit: PlotAudit
 
     def __new__(
         cls,
@@ -63,7 +67,8 @@ class ImGuiRendererFactory:
         self._emit = emit
         self._dispatch = ImGuiRendererBindings.table(markdown_links)
         self._geometry = GeometryCapture()
-        self._plots = PlotSupport()
+        self._bar_plotter = BarSeriesPlotter()
+        self._plot_audit = PlotAudit(self._bar_plotter)
         return self
 
     @property
@@ -108,9 +113,9 @@ class ImGuiRendererFactory:
         return self._emit
 
     @property
-    def plots(self) -> PlotSupport:
-        """Return what the Display keeps about plots: bar plotter, registry."""
-        return self._plots
+    def bar_plotter(self) -> BarSeriesPlotter:
+        """Return the plotter every bar series in a plot is drawn through."""
+        return self._bar_plotter
 
     def receive(
         self,
@@ -126,7 +131,7 @@ class ImGuiRendererFactory:
         for elem in msg.elements:
             elem.bind_renderer_factory(self)
             elem.wrap_handlers_for_remote(send)
-        self._plots.arrive(msg)
+        self._plot_audit.scene(msg)
 
     @property
     def geometry(self) -> GeometryCapture:

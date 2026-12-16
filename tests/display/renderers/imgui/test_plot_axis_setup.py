@@ -9,12 +9,10 @@ from unittest.mock import MagicMock
 import pytest
 from imgui_bundle import imgui, implot
 
-from punt_lux.display.renderers.imgui.anonymous_plots import AnonymousPlots
 from punt_lux.display.renderers.imgui.plot import ImGuiPlotRenderer
 from punt_lux.display.renderers.imgui.plot_axis_setup import PlotAxisSetup
 from punt_lux.display.renderers.imgui.plot_viewport import PlotViewport
 from punt_lux.display.replica.widget_state import WidgetState
-from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.elements import PlotElement
 from punt_lux.wire.model.elements.plot_axis import PlotAxis
 from punt_lux.wire.model.elements.plot_series import PlotSeries
@@ -246,31 +244,7 @@ class TestAxisSetup:
         assert [c[1] for c in _calls(fake, "setup_axis")] == ["kind", "count"]
 
 
-def _anonymous_ticks() -> PlotElement:
-    """An id-less interactive plot with whole-number y ticks over 0..1000."""
-    return PlotElement(
-        id="",
-        y_axis=PlotAxis(integer_ticks=True, padding=0.0),
-        series=(PlotSeries("n", "line", (0.0, 1.0), (0.0, 1000.0)),),
-    )
-
-
 class TestViewportRecording:
-    @staticmethod
-    def _paint_anonymous(
-        elem: PlotElement,
-        state: WidgetState,
-        fake: MagicMock,
-        anonymous: AnonymousPlots | None = None,
-    ) -> None:
-        fake.get_plot_limits.return_value = SimpleNamespace(
-            x=SimpleNamespace(min=0.0, max=1.0), y=SimpleNamespace(min=0.0, max=10.0)
-        )
-        factory = MagicMock()
-        factory.widget_state = state
-        factory.plots.anonymous = anonymous or AnonymousPlots()
-        ImGuiPlotRenderer(elem, factory)._paint_widget()
-
     @staticmethod
     def _paint(elem: PlotElement, state: WidgetState, fake: MagicMock) -> None:
         live = SimpleNamespace(
@@ -288,56 +262,6 @@ class TestViewportRecording:
         self._paint(_bars(), state, fake)
         assert PlotViewport(state, "p").y_range((0.0, 9.0)) == (1.0, 2.0)
 
-    def test_an_anonymous_plot_writes_no_slot_into_the_scene_state(
-        self, fake: MagicMock
-    ) -> None:
-        state = WidgetState()
-        self._paint_anonymous(_anonymous_ticks(), state, fake)
-        assert state.observable_snapshot() == {}
-
-    def test_an_anonymous_plot_ticks_the_range_the_viewer_zoomed_to(
-        self, fake: MagicMock
-    ) -> None:
-        anon, elem = AnonymousPlots(), _anonymous_ticks()
-        anon.arrive(SceneMessage(id="s1", elements=[elem], frame_id="s1"))
-        self._paint_anonymous(elem, WidgetState(), fake, anon)  # 0..10 painted
-        fake.reset_mock()
-        self._paint_anonymous(elem, WidgetState(), fake, anon)
-        ticks = _calls(fake, "setup_axis_ticks")[-1]
-        assert ticks[1] == [0.0, 2.0, 4.0, 6.0, 8.0, 10.0]
-
-    def test_a_new_arrival_forgets_the_zoom(self, fake: MagicMock) -> None:
-        anon, elem = AnonymousPlots(), _anonymous_ticks()
-        msg = SceneMessage(id="s1", elements=[elem], frame_id="s1")
-        anon.arrive(msg)
-        self._paint_anonymous(elem, WidgetState(), fake, anon)
-        anon.arrive(msg)
-        fake.reset_mock()
-        self._paint_anonymous(elem, WidgetState(), fake, anon)
-        assert _calls(fake, "setup_axis_ticks")[-1][1] == [
-            0.0,
-            200.0,
-            400.0,
-            600.0,
-            800.0,
-            1000.0,
-        ]
-
-    def test_an_anonymous_plot_scopes_its_push_id_by_arrival(
-        self, fake: MagicMock, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        imgui_mock = MagicMock()
-        monkeypatch.setattr(f"{_PLOT_MOD}.imgui", imgui_mock)
-        anon, elem = AnonymousPlots(), _anonymous_ticks()
-        msg = SceneMessage(id="s1", elements=[elem], frame_id="s1")
-        scopes = []
-        for _ in range(2):
-            anon.arrive(msg)
-            self._paint_anonymous(elem, WidgetState(), fake, anon)
-            scopes.append(imgui_mock.push_id.call_args_list[0].args[0])
-            imgui_mock.reset_mock()
-        assert scopes[0] != scopes[1]
-
     def test_a_static_plot_remembers_nothing(self, fake: MagicMock) -> None:
         state = WidgetState()
         self._paint(_bars(interaction="static"), state, fake)
@@ -349,7 +273,7 @@ class TestPlotFlags:
     def _paint(elem: PlotElement) -> None:
         factory = MagicMock()
         factory.widget_state = WidgetState()
-        factory.plots.bars.plot = MagicMock()
+        factory.bar_plotter.plot = MagicMock()
         ImGuiPlotRenderer(elem, factory)._paint_widget()
 
     def test_a_static_plot_ignores_inputs_menus_and_box_select(

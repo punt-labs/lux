@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Self, final
 
 import numpy as np
 
-from punt_lux.display.renderers.imgui.anonymous_plot import AnonymousPlot
 from punt_lux.wire.model.elements.plot import PlotElement
 from punt_lux.wire.model.validation_walk import HasChildElements
 
@@ -43,12 +42,6 @@ class PlotSite:
         self._path = path
         return self
 
-    def anonymous_entry(self, generation: int) -> AnonymousPlot | None:
-        """Return this plot's entry for ``generation``, or ``None`` if it has an id."""
-        if self._plot.id:
-            return None
-        return AnonymousPlot(self._plot, f"anon-{generation}-{self._path}")
-
     @classmethod
     def in_scene(cls, msg: SceneMessage) -> list[Self]:
         """Return every plot in ``msg``'s element trees, in tree order."""
@@ -70,8 +63,7 @@ class PlotSite:
         return found
 
     def report(self, plotter: BarSeriesPlotter) -> None:
-        """Log what is wrong with this plot: unusable series, a lost zoom."""
-        self._note_anonymous()
+        """Log each series of this plot that cannot be drawn as sent."""
         for index, series in enumerate(self._plot.series):
             if series.is_ragged:
                 self._warn_ragged(index, series)
@@ -80,17 +72,6 @@ class PlotSite:
                 np.array(series.y, dtype=np.float64),
             ):
                 self._warn_misplaced(index, series)
-
-    def _note_anonymous(self) -> None:
-        """Say once, per arrival, that an interactive plot has no id to keep a zoom."""
-        if self._plot.id or self._plot.view.is_static:
-            return
-        logger.info(
-            "scene %r plot %r has no id, so the viewer's zoom is lost whenever "
-            "the plot is updated; give an interactive plot an id",
-            self._scene_id,
-            self._plot.title,
-        )
 
     def _warn_ragged(self, index: int, series: PlotSeries) -> None:
         logger.warning(
