@@ -12,6 +12,7 @@ from punt_lux.display.macos import set_regular_activation_policy
 from punt_lux.display.markdown_font import MarkdownFont
 from punt_lux.display.markdown_headers import MarkdownHeaders
 from punt_lux.display.markdown_links import MarkdownLinks
+from punt_lux.display.opaque_surfaces import OpaqueSurfaces
 
 if TYPE_CHECKING:
     from punt_lux.display.display_log import ErrorRecorder
@@ -92,7 +93,12 @@ class DisplaySetup:
 
     @staticmethod
     def background(imgui: Any) -> None:
-        """Native docking host and ambient background for the current frame."""
+        """Native docking host and ambient background for the current frame.
+
+        Frame surfaces are made opaque each frame, so it holds after any theme
+        change.
+        """
+        OpaqueSurfaces.apply(imgui)
         imgui.dock_space_over_viewport(
             flags=imgui.DockNodeFlags_.passthru_central_node.value,
         )

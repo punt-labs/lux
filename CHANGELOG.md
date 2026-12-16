@@ -137,6 +137,8 @@
 
 ### Fixed
 
+- Frame backgrounds, title bars, menu bars and popups are opaque in every theme, so a frame no longer shows the
+  frames behind it. A frame with `no_background` stays transparent (PL-2219).
 - A selectable table no longer reports its last row as clicked on every frame;
   only the row the user clicked is reported, so a re-click copies that row.
 - A `group` with `layout: "columns"` shows every child side by side. Before, a
