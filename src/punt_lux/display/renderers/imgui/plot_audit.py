@@ -120,6 +120,11 @@ class PlotAudit:
         self._plotter = plotter
         return self
 
+    @property
+    def plotter(self) -> BarSeriesPlotter:
+        """Return the plotter every bar series in a plot is drawn through."""
+        return self._plotter
+
     def scene(self, msg: SceneMessage) -> None:
         """Log every plot defect in ``msg``'s element trees."""
         for site in PlotSite.in_scene(msg):

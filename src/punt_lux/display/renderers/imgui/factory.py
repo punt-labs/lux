@@ -48,7 +48,6 @@ class ImGuiRendererFactory:
     _geometry: GeometryCapture
     # Built with the factory, at Display startup, so a binding whose bar signature
     # cannot be read fails there rather than on the first bar plot painted.
-    _bar_plotter: BarSeriesPlotter
     _plot_audit: PlotAudit
 
     def __new__(
@@ -67,8 +66,7 @@ class ImGuiRendererFactory:
         self._emit = emit
         self._dispatch = ImGuiRendererBindings.table(markdown_links)
         self._geometry = GeometryCapture()
-        self._bar_plotter = BarSeriesPlotter()
-        self._plot_audit = PlotAudit(self._bar_plotter)
+        self._plot_audit = PlotAudit(BarSeriesPlotter())
         return self
 
     @property
@@ -113,9 +111,9 @@ class ImGuiRendererFactory:
         return self._emit
 
     @property
-    def bar_plotter(self) -> BarSeriesPlotter:
-        """Return the plotter every bar series in a plot is drawn through."""
-        return self._bar_plotter
+    def plots(self) -> PlotAudit:
+        """Return what audits plots as scenes arrive and owns their bar plotter."""
+        return self._plot_audit
 
     def receive(
         self,

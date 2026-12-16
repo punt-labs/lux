@@ -18,11 +18,16 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from itertools import chain
-from typing import final
+from typing import Literal, final
 
 from punt_lux.wire.model.elements.wire_require import WireRequire
 
 __all__ = ["TreeNode"]
+
+type ChildrenState = Literal["loaded", "unloaded"]
+_CHILDREN_STATES: tuple[ChildrenState, ...] = ("loaded", "unloaded")
+# ``loaded`` is the default, so it is the empty string the wire omits.
+_STATE_ON_WIRE: dict[ChildrenState, str] = {"loaded": "", "unloaded": "unloaded"}
 
 
 @final
@@ -34,6 +39,11 @@ class TreeNode:
     applies the Hub's value on every push, a user toggle reaches the Hub as
     ``NodeToggled``, and an agent opens or closes a branch by patching ``nodes``.
     ``color`` is a ``#RRGGBB`` or ``#RRGGBBAA`` label colour, ``""`` for the theme's.
+
+    ``children_state`` says whether the agent has sent this node's children.
+    ``unloaded`` is a folder whose contents the agent has not listed: it draws as a
+    branch, has no ``children`` and needs an ``id`` so an open can name it. The agent
+    answers the open by patching ``nodes`` with the folder ``loaded``.
     """
 
     label: str
@@ -41,10 +51,26 @@ class TreeNode:
     id: str = ""
     open: bool = False
     color: str = ""
+    children_state: ChildrenState = "loaded"
+
+    def __post_init__(self) -> None:
+        """Reject an ``unloaded`` node that has children or no id to be named by."""
+        if self.children_state != "unloaded":
+            return
+        if self.children:
+            msg = f"node {self.label!r} is unloaded but carries children"
+            raise ValueError(msg)
+        if not self.id:
+            msg = f"node {self.label!r} is unloaded and needs an id to be opened by"
+            raise ValueError(msg)
+
+    def has_arrow(self) -> bool:
+        """Report whether this node opens: it has children or is an unloaded folder."""
+        return bool(self.children) or self.children_state == "unloaded"
 
     def is_toggleable_branch(self) -> bool:
-        """Report whether this node has an id and children, so a toggle can name it."""
-        return bool(self.id and self.children)
+        """Report whether this node has an id and opens, so a toggle can name it."""
+        return bool(self.id) and self.has_arrow()
 
     def branch_ids(self) -> Iterator[str]:
         """Yield the id of this node and each descendant a toggle can name."""
@@ -83,6 +109,7 @@ class TreeNode:
             "id": node.id,
             "open": node.open,
             "color": node.color,
+            "children_state": node.children_state,
             "children": [TreeNode.resolved_dict(c) for c in node.children],
         }
 
@@ -94,6 +121,7 @@ class TreeNode:
             ("children", [TreeNode.to_dict(c) for c in node.children]),
             ("open", node.open),
             ("color", node.color),
+            ("children_state", _STATE_ON_WIRE[node.children_state]),
         )
         return {"label": node.label, **{k: v for k, v in optional if v}}
 
@@ -116,4 +144,15 @@ class TreeNode:
                 node.get("open", False), f"{where}.open must be a bool"
             ),
             color=WireRequire.color(node.get("color", ""), f"{where}.color"),
+            children_state=cls._decode_state(
+                node.get("children_state", "loaded"), where
+            ),
         )
+
+    @staticmethod
+    def _decode_state(raw: object, where: str) -> ChildrenState:
+        for state in _CHILDREN_STATES:
+            if raw == state:
+                return state
+        msg = f"{where}.children_state must be one of {_CHILDREN_STATES}; got {raw!r}"
+        raise ValueError(msg)

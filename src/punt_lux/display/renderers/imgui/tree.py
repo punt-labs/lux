@@ -12,6 +12,15 @@ A selected node is highlighted from the Hub's selection; a node with its own
 ``NodeSelected``. Each node is keyed under its own ImGui id scope, so an id with
 ``#`` in it cannot reach the label. ``flat`` toggles branches inline
 (``NoTreePushOnOpen``) and renders leaves as selectable items.
+
+A folder the agent has not listed yet (``children_state == "unloaded"``) draws as
+a branch with no rows under it; opened, it shows a dim "loading" hint until the
+agent's answer replaces it with a loaded folder. The Display never reads a file.
+
+A long run of siblings is clipped: only the rows in view are submitted
+(``ListClipper``), so a 5,000-entry folder costs the visible rows a frame. A
+open folder is taller than its siblings, so it ends a run and is painted whole;
+a closed or unloaded folder is one row and stays inside the run.
 """
 
 from __future__ import annotations
@@ -30,7 +39,7 @@ from punt_lux.wire.model.node_selection_interaction import NodeSelected
 from punt_lux.wire.model.node_toggle_interaction import NodeToggled
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Generator, Sequence
 
     from punt_lux.wire.model.elements.tree_node import TreeNode
 
@@ -52,6 +61,8 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
         | imgui.TreeNodeFlags_.draw_lines_to_nodes.value
     )
 
+    _CLIP_FROM: ClassVar[int] = 64
+
     __slots__ = ()
 
     def _paint_widget(self) -> None:
@@ -67,10 +78,66 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
             if elem.label:
                 imgui.text(elem.label)
             arbiter.drop_gone(elem.tree_nodes)
-            for i, node in enumerate(elem.nodes):
-                self._paint_node(node, self._node_key(node, i), arbiter)
+            self._paint_siblings(elem.nodes, "", arbiter)
         finally:
             imgui.pop_id()
+
+    def _paint_siblings(
+        self, nodes: Sequence[TreeNode], parent: str, arbiter: NodeOpenArbiter
+    ) -> None:
+        """Paint ``nodes`` in order, clipping every run of single-row siblings."""
+        if len(nodes) < self._CLIP_FROM:
+            self._paint_range(nodes, (0, len(nodes)), parent, arbiter)
+            return
+        start = 0
+        tall = (i for i, n in enumerate(nodes) if self._is_tall(n, arbiter))
+        for stop in (*tall, len(nodes)):
+            self._paint_clipped(nodes, (start, stop), parent, arbiter)
+            if stop < len(nodes):
+                self._paint_range(nodes, (stop, stop + 1), parent, arbiter)
+            start = stop + 1
+
+    @staticmethod
+    def _is_tall(node: TreeNode, arbiter: NodeOpenArbiter) -> bool:
+        """Report whether ``node`` paints more than one row: it is open with children.
+
+        A closed or unloaded folder is one row, like a file. A branch without an id
+        is left to the user, so it may open at any moment and counts as tall.
+        """
+        if not node.children:
+            return False
+        if not node.id:
+            return True
+        return arbiter.effective_open(node.id, authoritative=node.open)
+
+    def _paint_clipped(
+        self,
+        nodes: Sequence[TreeNode],
+        span: tuple[int, int],
+        parent: str,
+        arbiter: NodeOpenArbiter,
+    ) -> None:
+        """Paint ``nodes[start:stop]``, all one row tall, through the list clipper."""
+        start, stop = span
+        if start >= stop:
+            return
+        clipper = imgui.ListClipper()
+        clipper.begin(stop - start)
+        while clipper.step():
+            span = (start + clipper.display_start, start + clipper.display_end)
+            self._paint_range(nodes, span, parent, arbiter)
+
+    def _paint_range(
+        self,
+        nodes: Sequence[TreeNode],
+        span: tuple[int, int],
+        parent: str,
+        arbiter: NodeOpenArbiter,
+    ) -> None:
+        """Paint ``nodes[start:stop]``; a node's key is its index among ``nodes``."""
+        for i in range(*span):
+            key = self._node_key(nodes[i], i)
+            self._paint_node(nodes[i], f"{parent}/{key}" if parent else key, arbiter)
 
     def _paint_node(self, node: TreeNode, path: str, arbiter: NodeOpenArbiter) -> None:
         """Paint one node under its own id scope, then recurse into its children."""
@@ -85,15 +152,14 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
     ) -> None:
         """Paint ``node`` and its open children; the caller holds the id scope."""
         label = f"{node.label}##node"
-        if self._elem.flat and not node.children:
+        if self._elem.flat and not node.has_arrow():
             opened, clicked = False, self._flat_leaf(node, label)
         else:
             opened, clicked = self._tree_node(node, label, arbiter)
         if clicked:
             self._select(node)
         if opened:
-            for i, child in enumerate(node.children):
-                self._paint_node(child, f"{path}/{self._node_key(child, i)}", arbiter)
+            self._paint_siblings(node.children, path, arbiter)
             if not self._elem.flat:
                 imgui.tree_pop()
 
@@ -110,9 +176,11 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
         if asked is not None and opened != asked:
             arbiter.note_pending(node.id, is_open=opened)
             self._toggled(node, is_open=opened)
+        if opened and node.children_state == "unloaded":
+            self._loading_hint()
         clicked = imgui.is_item_clicked() and not imgui.is_item_toggled_open()
-        # A leaf pushes no ImGui tree scope, so there is nothing to descend into
-        # or pop even though ImGui reports it "open".
+        # A leaf or an unloaded folder pushes no ImGui tree scope, so there is
+        # nothing to descend into or pop even though ImGui reports it "open".
         return opened and bool(node.children), clicked
 
     def _ask_open(self, node: TreeNode, arbiter: NodeOpenArbiter) -> bool | None:
@@ -122,7 +190,7 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
         toggle is reported. An unaddressed one is written once and left to the
         user; ``None`` tells the caller there is nothing to report.
         """
-        if not node.children:
+        if not node.has_arrow():
             return None
         if not node.id:
             if node.open:
@@ -131,6 +199,12 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
         asked = arbiter.effective_open(node.id, authoritative=node.open)
         imgui.set_next_item_open(is_open=asked, cond=self._ALWAYS)
         return asked
+
+    @staticmethod
+    def _loading_hint() -> None:
+        """Mark an open folder whose children have not arrived, on its own row."""
+        imgui.same_line()
+        imgui.text_disabled("loading...")
 
     @staticmethod
     @contextmanager
@@ -155,9 +229,9 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
     def _node_flags(self, node: TreeNode) -> int:
         """Return the ImGui flags for ``node``: its shape plus its selection."""
         flags = self._SELECTED if self._is_selected(node) else 0
-        if not node.children:
+        if not node.has_arrow():
             return flags | self._LEAF | self._NO_PUSH
-        if self._elem.flat:
+        if self._elem.flat or node.children_state == "unloaded":
             return flags | self._NO_PUSH | self._BRANCH
         return flags | self._BRANCH
 

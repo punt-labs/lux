@@ -291,8 +291,9 @@ class ClientLifecycle:
 
     def _settle(self, connection_id: ConnectionId, write: SessionWrite) -> None:
         """Pay what a registry write owes: the menu, and a resend if it restated."""
-        self._announce(connection_id, write.presence)
-        self._resend_scenes(connection_id, owed=write.restated)
+        self._presence.announce(write.presence, connection_id, self._cascade)
+        if write.restated:
+            self._presence.retitle_scenes(self._owners.scenes_of((connection_id,)))
 
     def _resend_scenes(self, connection_id: ConnectionId, *, owed: bool) -> None:
         """Mark the connection's own scenes dirty if the write restated its session."""
