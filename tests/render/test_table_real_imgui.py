@@ -14,19 +14,22 @@ from unittest.mock import MagicMock
 import pytest
 from imgui_bundle import imgui
 
+from punt_lux.display.markdown_links import MarkdownLinks
+from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.table import ImGuiTableRenderer
 from punt_lux.display.renderers.imgui.table_cell_painter import CellPainter
 from punt_lux.display.renderers.imgui.table_row_painter import TableRowPainter
+from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.replica.table_states import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
+from punt_lux.display.texture_cache import TextureCache
+from punt_lux.wire.model.agent_factory import agent_element_factory
 from punt_lux.wire.model.elements.table import TableElement
 from punt_lux.wire.model.elements.table_flags import TableFlags
 from punt_lux.wire.model.elements.table_style import Align, CellStyle, TableStyle
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-
-    from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 
 _RED = (1.0, 0.0, 0.0, 1.0)
 
@@ -1309,3 +1312,58 @@ class TestRealMouseInput:
 
         _, ratios = self._run(frame, monkeypatch, (1.0, 1.0), plan=plan)
         assert ratios[-1] < 0.6
+
+
+class TestTableInAContentFitFrame:
+    """A frame that opens at its content size holds a table's every row."""
+
+    def test_a_small_table_in_a_columns_group_does_not_scroll(
+        self, frame: Callable[[Callable[[], None]], None]
+    ) -> None:
+        scene = {
+            "kind": "group",
+            "id": "cols",
+            "layout": "columns",
+            "children": [
+                {"kind": "text", "id": "s", "content": "Build status: green\nLast run"},
+                {
+                    "kind": "table",
+                    "id": "t",
+                    "columns": ["Name", "Qty"],
+                    "rows": [["alpha", "3"], ["beta", "10"]],
+                },
+            ],
+        }
+        factory = ImGuiRendererFactory(
+            widget_state=WidgetState(TableStates()),
+            popups=PopupLedger(),
+            texture_cache=TextureCache(),
+            emit=lambda _message: None,
+            markdown_links=MarkdownLinks.detached(),
+        )
+        element = agent_element_factory().element_from_dict(scene)
+        element.bind_renderer_factory(factory)
+        scrolls: list[float] = []
+        real_end_table = imgui.end_table
+
+        def end_table_spy() -> None:
+            table = imgui.internal.get_current_table()
+            scrolls.append(table.inner_window.scroll_max.y)
+            real_end_table()
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(imgui, "end_table", end_table_spy)
+            for _ in range(6):
+                imgui.new_frame()
+                imgui.set_next_window_pos(imgui.ImVec2(30.0, 40.0))
+                imgui.set_next_window_size(
+                    imgui.ImVec2(0.0, 0.0), imgui.Cond_.first_use_ever.value
+                )
+                imgui.set_next_window_size_constraints(
+                    imgui.ImVec2(160.0, 80.0), imgui.ImVec2(1200.0, 800.0)
+                )
+                imgui.begin("content fit", True, 0)
+                element.render()
+                imgui.end()
+                imgui.render()
+        assert max(scrolls) == 0.0

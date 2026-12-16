@@ -97,12 +97,24 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
         cell_pad = imgui.get_style().cell_padding.y
         text_line = imgui.get_text_line_height()
         return TableHeight(
-            available=imgui.get_content_region_avail().y,
+            available=self._available_height(),
             header_height=self._header_height(elem, cell_pad),
             row_height=text_line + 2.0 * cell_pad,
             line_height=text_line,
             slack=2.0,
         ).outer(requested, elem.rows)
+
+    @staticmethod
+    def _available_height() -> float:
+        """Return the height the table may take; ``0`` where none is on offer.
+
+        A table cell is as tall as what it holds, so inside one the space left
+        is only what the cell held last frame, and a table sized to it would
+        never grow past that.
+        """
+        if imgui.table_get_column_count() > 0:
+            return 0.0
+        return imgui.get_content_region_avail().y
 
     @staticmethod
     def _header_height(elem: TableElement, cell_pad: float) -> float:

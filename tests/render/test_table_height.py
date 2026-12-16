@@ -53,11 +53,17 @@ def test_rows_one_line_short_of_the_space_shrink_to_fit() -> None:
     assert exact.outer(0.0, _rows(18)) == 19 * 20.0 + 4.0
 
 
-def test_no_room_leaves_the_request_unchanged() -> None:
+@pytest.mark.parametrize("available", [0.0, -4.0])
+def test_no_room_sizes_the_table_to_its_rows(available: float) -> None:
+    """A window still fitting its content offers no height; the rows set it."""
     cramped = TableHeight(
-        available=0.0, header_height=20.0, row_height=20.0, line_height=14.0, slack=4.0
+        available=available,
+        header_height=20.0,
+        row_height=20.0,
+        line_height=14.0,
+        slack=4.0,
     )
-    assert cramped.outer(-60.0, _rows(1)) == -60.0
+    assert cramped.outer(0.0, _rows(2)) == 3 * 20.0 + 4.0
 
 
 @pytest.mark.parametrize("count", [0, 1])

@@ -9,6 +9,7 @@ holding several lines makes its row that many lines tall.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 __all__ = ["TableHeight"]
@@ -37,7 +38,8 @@ class TableHeight:
         ``requested`` is ``0`` (take the available height) or negative
         (available minus a reserve). The rows' natural height is the header plus
         every row; when it is smaller than what the request resolves to, the
-        natural height wins. A table too long to fit is decided from its row count
+        natural height wins. With no available height the natural height always
+        wins. A table too long to fit is decided from its row count
         alone, so a big grid costs no scan of its cells.
         """
         resolved = self._resolved(requested)
@@ -48,13 +50,13 @@ class TableHeight:
         return natural if natural < resolved else requested
 
     def _resolved(self, requested: float) -> float:
-        """Return the height ``requested`` resolves to, or ``0`` with no room.
+        """Return the height ``requested`` resolves to; unbounded with no room.
 
-        With no available height ImGui is left to decide, so no row count can be
-        said to fit.
+        A window still fitting its content offers no height. Then the rows set
+        the table's height, and the window grows to hold them.
         """
         if self.available <= 0.0:
-            return 0.0
+            return math.inf
         return self.available + requested if requested < 0.0 else self.available
 
     @staticmethod
