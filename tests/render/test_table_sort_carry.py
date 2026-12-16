@@ -125,16 +125,16 @@ class TestRecordLive:
         frame(body)
         assert table.sort == saved[-1] == ((1, False),)
 
-    def test_it_keeps_the_saved_sort_while_a_reset_is_pending(
-        self, frame: Frame
-    ) -> None:
-        table = TableState(sort=((1, False),), is_reset_pending=True)
+    def test_it_saves_on_the_frame_that_arms_a_reset(self, frame: Frame) -> None:
+        table = TableState(sort=((0, True),), is_reset_pending=True)
         carry = TableSortCarry(table)
 
         def body() -> None:
             if imgui.begin_table("t", 2, _SORTABLE):
                 imgui.table_setup_column("c0")
                 imgui.table_setup_column("c1")
+                imgui.table_headers_row()
+                _sort(1, ascending=False)
                 carry.record_live()
                 imgui.end_table()
 

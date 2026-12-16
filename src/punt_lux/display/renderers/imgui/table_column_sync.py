@@ -53,14 +53,16 @@ class TableColumnSync:
     def begin(self, widths: tuple[float, ...], *, is_new_table: bool) -> None:
         """Call right after ``begin_table``, before the columns are declared.
 
-        A table ImGui has just created needs no reset. Otherwise, widths that
-        differ from the last applied ones arm a reset that ImGui applies at the
-        start of its next frame.
+        A table with no record of applied widths adopts them without a reset.
+        Otherwise, widths that differ from the last applied ones arm a reset that
+        ImGui applies at the start of its next frame, unless ImGui has just
+        created the table.
         """
-        if self._table.widths is None and not widths:
-            # No record and nothing supplied: a record lost, not a change. The
-            # native table keeps its columns.
-            self._table.widths = ()
+        if self._table.widths is None:
+            # No record: a table that is new, or one whose record was lost. Either
+            # way the native table keeps its columns, so adopt the widths asked
+            # for instead of treating them as a change.
+            self._table.widths = widths
             return
         if self._table.widths == widths:
             return

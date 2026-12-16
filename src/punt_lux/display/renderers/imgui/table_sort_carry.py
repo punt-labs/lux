@@ -31,12 +31,13 @@ class TableSortCarry:
     def record_live(self) -> SortSpecs:
         """Save the live sort for a later reset and return it.
 
-        While a reset is pending the live sort is not the user's, so the saved one
-        is kept.
+        The frame that arms a reset still holds the viewer's sort (ImGui applies
+        the reset at the start of the next frame), and the frame after it has
+        already had the saved sort restored, so every frame's live sort is the
+        viewer's.
         """
         live = self.live()
-        if not self._table.is_reset_pending:
-            self._table.sort = live
+        self._table.sort = live
         return live
 
     def header_row(self, *, reset_has_run: bool) -> None:

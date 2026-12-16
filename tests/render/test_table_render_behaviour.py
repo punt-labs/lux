@@ -39,9 +39,9 @@ def _table(**extra: object) -> TableElement:
     return TableElement.from_dict(wire)
 
 
-def _paint(frame: Frame, elem: TableElement) -> None:
+def _paint(frame: Frame, elem: TableElement, state: WidgetState | None = None) -> None:
     factory = MagicMock()
-    factory.widget_state = WidgetState()
+    factory.widget_state = state if state is not None else WidgetState()
     renderer = ImGuiTableRenderer(elem, cast("ImGuiRendererFactory", factory))
     frame(renderer._paint_widget)
 
@@ -86,7 +86,10 @@ def test_a_coloured_cell_paints_its_text_in_that_colour(
 
 
 def _second_column_ratio(
-    frame: Frame, monkeypatch: pytest.MonkeyPatch, widths: list[float]
+    frame: Frame,
+    monkeypatch: pytest.MonkeyPatch,
+    widths: list[float],
+    state: WidgetState,
 ) -> float:
     """Show the table twice with ``widths``; return column 1's width over column 0's."""
     seen: list[tuple[float, float]] = []
@@ -100,7 +103,11 @@ def _second_column_ratio(
 
     monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
     for _ in range(2):
-        _paint(frame, _table(column_widths=widths, flags=["borders", "resizable"]))
+        _paint(
+            frame,
+            _table(column_widths=widths, flags=["borders", "resizable"]),
+            state,
+        )
     first, second = seen[-1]
     return second / first
 
@@ -108,8 +115,9 @@ def _second_column_ratio(
 def test_new_column_widths_apply_when_the_table_is_shown_again(
     frame: Frame, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    even = _second_column_ratio(frame, monkeypatch, [1.0, 1.0])
-    skewed = _second_column_ratio(frame, monkeypatch, [1.0, 3.0])
+    state = WidgetState()
+    even = _second_column_ratio(frame, monkeypatch, [1.0, 1.0], state)
+    skewed = _second_column_ratio(frame, monkeypatch, [1.0, 3.0], state)
     assert even == pytest.approx(1.0, rel=0.1)
     assert skewed == pytest.approx(3.0, rel=0.2)
 
