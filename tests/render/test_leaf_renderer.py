@@ -21,6 +21,7 @@ the leaf set and fails the inheritance assertion.
 from __future__ import annotations
 
 from contextlib import contextmanager
+from types import MethodType
 from typing import TYPE_CHECKING, Self, cast, final
 from unittest.mock import MagicMock
 
@@ -45,7 +46,9 @@ from punt_lux.wire.model.elements.tree import TreeElement
 from punt_lux.wire.model.elements.tree_node import TreeNode
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Callable, Generator
+
+    from punt_lux.wire.model.renderer import Renderer
 
 # The container adapters — the ones that open a surface and render children, not
 # a single widget. They are exempt from the leaf-inheritance guard, and adding a
@@ -62,10 +65,24 @@ _CONTAINER_ADAPTERS: frozenset[type] = frozenset(
     }
 )
 
-_DISPATCHED_ADAPTERS: frozenset[type] = frozenset(
+
+def _adapter_class(adapter: Callable[..., Renderer]) -> type:
+    """Return the adapter class a ``_DISPATCH`` entry builds: itself, or its owner.
+
+    A layout-dependent container registers a class's constructor method (a bound
+    classmethod), whose owner is the adapter class the guard classifies.
+    """
+    if isinstance(adapter, MethodType):
+        return cast("type", adapter.__self__)
+    if isinstance(adapter, type):
+        return adapter
     # The markdown adapter is a callable bound to the link router: it is
     # identified by the renderer class it builds.
-    adapter if isinstance(adapter, type) else type(adapter(MagicMock(), MagicMock()))
+    return type(adapter(MagicMock(), MagicMock()))
+
+
+_DISPATCHED_ADAPTERS: frozenset[type] = frozenset(
+    _adapter_class(adapter)
     for _, adapter in ImGuiRendererBindings.table(MarkdownLinks.detached())
 )
 
