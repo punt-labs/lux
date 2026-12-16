@@ -1,0 +1,111 @@
+"""PlotViewport keeps a plot's last painted axis ranges in the scene's widget state."""
+
+from __future__ import annotations
+
+import math
+from types import SimpleNamespace
+from typing import TYPE_CHECKING
+from unittest.mock import MagicMock
+
+from punt_lux.display.renderers.imgui.plot_viewport import PlotViewport
+from punt_lux.display.replica.widget_state import WidgetState
+from punt_lux.wire.model.elements import PlotElement
+
+if TYPE_CHECKING:
+    import pytest
+
+_X = (0.0, 10.0)
+_Y = (-1.0, 5.0)
+_VIEWPORT_MOD = "punt_lux.display.renderers.imgui.plot_viewport"
+
+
+def _viewport(state: WidgetState, element_id: str = "p") -> PlotViewport:
+    return PlotViewport(state, element_id)
+
+
+def _live(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    """Patch ImPlot so the live plot reports x 0..3 and y 1..2."""
+    fake = MagicMock()
+    fake.get_plot_limits.return_value = SimpleNamespace(
+        x=SimpleNamespace(min=0.0, max=3.0), y=SimpleNamespace(min=1.0, max=2.0)
+    )
+    monkeypatch.setattr(f"{_VIEWPORT_MOD}.implot", fake)
+    return fake
+
+
+class TestCapture:
+    def test_an_interactive_plot_remembers_the_live_limits(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _live(monkeypatch)
+        state = WidgetState()
+        elem = PlotElement(id="p")
+        PlotViewport.for_plot(state, elem).observe(elem)
+        assert _viewport(state).y_range(_Y) == (1.0, 2.0)
+
+    def test_a_static_plot_never_reads_the_live_limits(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        fake = _live(monkeypatch)
+        state = WidgetState()
+        elem = PlotElement(id="p", interaction="static")
+        PlotViewport.for_plot(state, elem).observe(elem)
+        fake.get_plot_limits.assert_not_called()
+
+    def test_an_anonymous_plot_gets_its_own_slot(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _live(monkeypatch)
+        state = WidgetState()
+        first, second = PlotElement(id=""), PlotElement(id="")
+        PlotViewport.for_plot(state, first).observe(first)
+        viewport = PlotViewport.for_plot(state, second)
+        assert viewport.y_range(_Y) == _Y
+
+
+class TestPlotViewport:
+    def test_an_unpainted_plot_reports_the_defaults(self) -> None:
+        viewport = _viewport(WidgetState())
+        assert (viewport.x_range(_X), viewport.y_range(_Y)) == (_X, _Y)
+
+    def test_the_remembered_ranges_replace_the_defaults(self) -> None:
+        viewport = _viewport(WidgetState())
+        viewport.remember(x=(2.0, 4.0), y=(0.5, 1.5))
+        assert (viewport.x_range(_X), viewport.y_range(_Y)) == (
+            (2.0, 4.0),
+            (0.5, 1.5),
+        )
+
+    def test_a_second_plot_does_not_see_the_first_plots_ranges(self) -> None:
+        state = WidgetState()
+        _viewport(state, "a").remember(x=(2.0, 4.0), y=(0.5, 1.5))
+        assert _viewport(state, "b").x_range(_X) == _X
+
+    def test_a_non_finite_range_is_not_remembered(self) -> None:
+        viewport = _viewport(WidgetState())
+        viewport.remember(x=(0.0, math.nan), y=(0.5, 1.5))
+        assert viewport.y_range(_Y) == _Y
+
+    def test_an_inverted_range_is_not_remembered(self) -> None:
+        viewport = _viewport(WidgetState())
+        viewport.remember(x=(4.0, 2.0), y=(0.5, 1.5))
+        assert viewport.x_range(_X) == _X
+
+    def test_a_corrupted_slot_reports_the_defaults(self) -> None:
+        state = WidgetState()
+        state.set(f"p{WidgetState.PLOT_VIEWPORT_SUFFIX}", "garbage")
+        assert _viewport(state).x_range(_X) == _X
+
+    def test_a_re_push_forgets_the_ranges(self) -> None:
+        state = WidgetState()
+        viewport = _viewport(state)
+        viewport.remember(x=(2.0, 4.0), y=(0.5, 1.5))
+        state.reset_session_slots()
+        assert viewport.x_range(_X) == _X
+
+    def test_a_removed_plot_forgets_the_ranges(self) -> None:
+        state = WidgetState()
+        viewport = _viewport(state)
+        viewport.remember(x=(2.0, 4.0), y=(0.5, 1.5))
+        state.discard_for("p")
+        assert viewport.x_range(_X) == _X

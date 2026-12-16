@@ -96,8 +96,8 @@ Plot fields beyond the series:
   names for the slots `0..n-1`; fixes the axis limits to those slots; the
   series on that axis must have at most n points with `x` as whole slot indices;
   not allowed on `y_axis` of a bar chart),
-  `integer_ticks` (bool, default `false`; whole-number ticks, round steps in a
-  static plot; the data on the axis must be whole numbers) and
+  `integer_ticks` (bool, default `false`; whole-number ticks in round steps,
+  following a zoom; the data on the axis must be whole numbers) and
   `padding` (finite number, default `0.05`; the fraction of the data range left
   clear on each side so lines do not touch the frame; a bar chart's value axis
   starts at exactly 0, or ends at 0 for all-negative bars). Any other key in an

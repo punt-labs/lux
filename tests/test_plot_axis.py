@@ -72,17 +72,19 @@ class TestAxisTicks:
         assert axis.tick_values(0.0, 1.0) == (0.0, 1.0)
 
     def test_default_axis_sets_no_explicit_ticks(self) -> None:
-        assert PlotAxis().has_explicit_ticks(is_static=True) is False
+        assert PlotAxis().has_explicit_ticks is False
 
-    def test_a_static_integer_axis_has_explicit_ticks(self) -> None:
-        assert PlotAxis(integer_ticks=True).has_explicit_ticks(is_static=True)
+    def test_an_integer_axis_has_explicit_ticks(self) -> None:
+        assert PlotAxis(integer_ticks=True).has_explicit_ticks
 
-    def test_an_interactive_integer_axis_keeps_automatic_ticks(self) -> None:
-        # explicit ticks come from the data and would go stale after a zoom
-        assert not PlotAxis(integer_ticks=True).has_explicit_ticks(is_static=False)
+    def test_a_category_axis_has_explicit_ticks(self) -> None:
+        assert PlotAxis(categories=("a",)).has_explicit_ticks
 
-    def test_category_ticks_are_explicit_even_when_interactive(self) -> None:
-        assert PlotAxis(categories=("a",)).has_explicit_ticks(is_static=False)
+    def test_a_range_holding_no_whole_number_has_no_ticks(self) -> None:
+        assert PlotAxis(integer_ticks=True).tick_values(1.2, 1.8) == ()
+
+    def test_a_narrow_range_ticks_each_whole_number_inside_it(self) -> None:
+        assert PlotAxis(integer_ticks=True).tick_values(1.2, 3.8) == (2.0, 3.0)
 
 
 class TestAxisWire:

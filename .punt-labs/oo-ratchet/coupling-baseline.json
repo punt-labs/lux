@@ -4347,7 +4347,7 @@
     "avg_lcom": 0.4
   },
   "src/punt_lux/display/renderers/imgui/plot.py": {
-    "efferent_coupling": 3.0,
+    "efferent_coupling": 4.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -4366,6 +4366,13 @@
     "circular_imports": 0.0,
     "max_lcom": 0.0,
     "avg_lcom": 0.0
+  },
+  "src/punt_lux/display/renderers/imgui/plot_viewport.py": {
+    "efferent_coupling": 1.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.8,
+    "avg_lcom": 0.8
   },
   "src/punt_lux/display/renderers/imgui/popup_arbiter.py": {
     "efferent_coupling": 3.0,

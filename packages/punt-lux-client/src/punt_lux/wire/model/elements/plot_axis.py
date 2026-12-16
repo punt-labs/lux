@@ -44,14 +44,14 @@ class PlotAxis:
     integer_ticks: bool = False
     padding: float = _DEFAULT_PADDING
 
-    def has_explicit_ticks(self, *, is_static: bool) -> bool:
-        """Return whether this axis replaces ImPlot's automatic ticks.
+    @property
+    def has_explicit_ticks(self) -> bool:
+        """Whether this axis replaces ImPlot's automatic ticks.
 
-        Category ticks sit on fixed slots, so they are always explicit. Integer
-        ticks are computed from the data, which only matches the view while the
-        axis cannot move, so an interactive axis keeps automatic ticks.
+        Category ticks sit on the slot indices and integer ticks on whole numbers
+        of the visible range; ImPlot's own locator would place fractional ones.
         """
-        return bool(self.categories) or (self.integer_ticks and is_static)
+        return bool(self.categories) or self.integer_ticks
 
     def data_faults(self, values: tuple[float, ...]) -> tuple[str, ...]:
         """Return why ``values`` plotted on this axis contradict its settings."""
@@ -76,7 +76,8 @@ class PlotAxis:
 
         Category ticks sit on the slot indices. Integer ticks are whole multiples
         of a round step (1, 2 or 5 times a power of ten) so a range reads
-        0, 100, 200 rather than -20, 37, 94.
+        0, 100, 200 rather than -20, 37, 94. A range that holds no whole number
+        has no ticks.
         """
         if self.categories:
             return tuple(float(i) for i in range(len(self.categories)))

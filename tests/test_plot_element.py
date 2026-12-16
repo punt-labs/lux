@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import MagicMock, patch
 
@@ -347,7 +348,13 @@ class TestEncoderFactoryGuard:
 def test_plot_adapter_records_a_painted_rect(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(geometry_capture, "imgui", FakeGeomImgui())
     monkeypatch.setattr("punt_lux.display.renderers.imgui.plot.imgui", MagicMock())
-    monkeypatch.setattr("punt_lux.display.renderers.imgui.plot.implot", MagicMock())
+    plot_implot = MagicMock()
+    plot_implot.get_plot_limits.return_value = SimpleNamespace(
+        x=SimpleNamespace(min=0.0, max=1.0), y=SimpleNamespace(min=0.0, max=1.0)
+    )
+    monkeypatch.setattr("punt_lux.display.renderers.imgui.plot.implot", plot_implot)
+    viewport_mod = "punt_lux.display.renderers.imgui.plot_viewport"
+    monkeypatch.setattr(f"{viewport_mod}.implot", plot_implot)
     axis_mod = "punt_lux.display.renderers.imgui.plot_axis_setup"
     monkeypatch.setattr(f"{axis_mod}.imgui", MagicMock())
     monkeypatch.setattr(f"{axis_mod}.implot", MagicMock())

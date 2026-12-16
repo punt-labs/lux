@@ -2011,10 +2011,10 @@
   },
   "packages/punt-lux-client/src/punt_lux/wire/model/elements/plot_axis.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.5,
+    "avg_params": 1.38,
     "max_complexity": 4.0,
-    "avg_complexity": 2.25,
-    "module_size": 56.0,
+    "avg_complexity": 2.12,
+    "module_size": 57.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -7593,8 +7593,8 @@
     "encapsulation_ratio": 1.0,
     "avg_params": 1.4,
     "max_complexity": 4.0,
-    "avg_complexity": 3.6,
-    "module_size": 72.0,
+    "avg_complexity": 3.4,
+    "module_size": 71.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -7611,10 +7611,20 @@
   },
   "src/punt_lux/display/renderers/imgui/plot_axis_setup.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.67,
-    "max_complexity": 7.0,
-    "avg_complexity": 3.33,
-    "module_size": 39.0,
+    "avg_params": 1.6,
+    "max_complexity": 5.0,
+    "avg_complexity": 3.0,
+    "module_size": 59.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/display/renderers/imgui/plot_viewport.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 1.5,
+    "max_complexity": 3.0,
+    "avg_complexity": 2.0,
+    "module_size": 47.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -8520,7 +8530,7 @@
     "avg_params": 1.0,
     "max_complexity": 3.0,
     "avg_complexity": 1.77,
-    "module_size": 88.0,
+    "module_size": 91.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
