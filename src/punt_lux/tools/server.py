@@ -17,6 +17,7 @@ from fastmcp import FastMCP
 
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.tools.session_binding import SessionBinding
+from punt_lux.tools.tool_failure_log import ToolFailureLog
 
 if TYPE_CHECKING:
     from punt_lux.kernel.client_host import ClientHost
@@ -48,6 +49,9 @@ mcp = FastMCP(
         "- Custom layout: use scene_show to compose any element tree"
     ),
 )
+
+# First registered, so outermost: it sees what every other middleware raises.
+mcp.add_middleware(ToolFailureLog())
 
 # Per-session identity for hub mode; the stdio path leaves it at "local".
 _session_key: ContextVar[str] = ContextVar("session_key", default="local")

@@ -93,7 +93,7 @@ async def recv(timeout_seconds: float = 0.0) -> str:
     try:
         wait = RecvWait(timeout_seconds)
     except ValueError as exc:
-        raise ToolError(str(exc)) from exc
+        raise ToolError(str(exc)) from None
     result = await topic_recv_command(_topic_ctx(), scope=scope(), wait=wait)
     return signal(result)
 
