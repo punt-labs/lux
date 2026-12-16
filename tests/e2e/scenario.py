@@ -1346,6 +1346,91 @@ class Scenario:
         )
 
     @classmethod
+    def tree_node_toggle_progress(cls) -> Self:
+        """A branch opened in a tree — the folder-opens-for-the-agent loop.
+
+        The published payload names the branch in ``node_id`` and the ``open``
+        state the toggle produced. The Hub records the branch's new state, which
+        the re-push carries back.
+        """
+        return cls(
+            name="tree-node-toggle-progress",
+            scene_id="e2e-tree-toggle-scene",
+            elements=(
+                {
+                    "kind": "group",
+                    "id": "toggle-surface",
+                    "layout": "rows",
+                    "children": (
+                        {
+                            "kind": "tree",
+                            "id": "files",
+                            "nodes": (
+                                {
+                                    "label": "src",
+                                    "id": "src",
+                                    "open": False,
+                                    "children": ({"label": "main", "id": "src/main"},),
+                                },
+                            ),
+                            "handlers": [
+                                {
+                                    "event": "node_toggled",
+                                    "factory": "noop",
+                                    "wrap": [
+                                        {
+                                            "decorator": "publish",
+                                            "topics": ["folder_toggled"],
+                                        }
+                                    ],
+                                }
+                            ],
+                        },
+                        {
+                            "kind": "progress",
+                            "id": "toggle-progress",
+                            "fraction": 0.0,
+                            "label": "idle",
+                        },
+                    ),
+                },
+            ),
+            target_element_id="files",
+            interaction=InteractionExpectation(
+                event_kind="node_toggled",
+                value={"node_id": "src", "open": True},
+            ),
+            publish=WirePublish.toggle("folder_toggled", node_id="src", open_=True),
+            react=(
+                ReactPatch(element_id="toggle-progress", field="fraction", value=1.0),
+                ReactPatch(element_id="toggle-progress", field="label", value="opened"),
+            ),
+            display_only_id="toggle-progress",
+            repush=PropAfterDispatch(
+                element_id="files",
+                field="nodes",
+                value=[
+                    {
+                        "label": "src",
+                        "id": "src",
+                        "open": True,
+                        "color": "",
+                        "children": [
+                            {
+                                "label": "main",
+                                "id": "src/main",
+                                "open": False,
+                                "color": "",
+                                "children": [],
+                            }
+                        ],
+                    }
+                ],
+                flipped=True,
+            ),
+        )
+
+    @classmethod
     def markdown_link_progress(cls) -> Self:
         """A relative link clicked in a markdown block — the link-goes-to-agent loop.
 
@@ -1441,6 +1526,7 @@ SCENARIOS: tuple[Scenario, ...] = (
     Scenario.table_multi_select_progress(),
     Scenario.table_single_select_progress(),
     Scenario.tree_node_select_progress(),
+    Scenario.tree_node_toggle_progress(),
     Scenario.markdown_link_progress(),
     Scenario.dialog_confirm_progress(),
     Scenario.modal_dismiss_progress(),

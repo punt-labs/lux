@@ -16,7 +16,8 @@ if TYPE_CHECKING:
 
 def _retired(*element_ids: str) -> RetiredElements:
     """Return the ids a replaced scene lost, in a scene that names no event."""
-    return RetiredElements(HubScopedKey(HubId.stub(), "s1"), frozenset(element_ids))
+    ids = frozenset(element_ids)
+    return RetiredElements(HubScopedKey(HubId.stub(), "s1"), ids, ids, "replaced")
 
 
 def _event(
@@ -187,7 +188,10 @@ class TestDrainIsScopedToItsScene:
             "files", kind="node_toggled", scene_id="main", hub_token=hub_b.wire_token
         )
         buf.admit([on_b], now=100.0)
-        lost_on_a = RetiredElements(HubScopedKey(hub_a, "main"), frozenset({"files"}))
+        files = frozenset({"files"})
+        lost_on_a = RetiredElements(
+            HubScopedKey(hub_a, "main"), files, files, "replaced"
+        )
 
         survivors, evicted = buf.drain_elements([], lost_on_a)
 

@@ -36,7 +36,8 @@ from punt_lux.wire.model.interaction import ButtonClicked, ValueChanged
 
 def _retired(*element_ids: str, scene: str = "s1") -> RetiredElements:
     """Return the ids a replaced scene lost, in the stub Hub's scene ``scene``."""
-    return RetiredElements(HubScopedKey(HubId.stub(), scene), frozenset(element_ids))
+    ids = frozenset(element_ids)
+    return RetiredElements(HubScopedKey(HubId.stub(), scene), ids, ids, "replaced")
 
 
 def _make_server() -> RenderLoop:

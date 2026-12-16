@@ -51,6 +51,7 @@ from punt_lux.wire.model.ids import ClientId, ElementId, SceneId, Topic
 from punt_lux.wire.model.interaction import ButtonClicked, ValueChanged
 from punt_lux.wire.model.link_interaction import LinkClicked
 from punt_lux.wire.model.node_selection_interaction import NodeSelected
+from punt_lux.wire.model.node_toggle_interaction import NodeToggled
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.selection_interaction import RowSelectionChanged
 from punt_lux.wire.model.update import AddElement, SetProperty
@@ -363,6 +364,15 @@ class SimulatedAgent:
                 row_ids=row_ids,
                 anchor=anchor,
             )
+        if isinstance(element, TreeElement) and element.selection_mode == "none":
+            first = element.nodes[0]
+            return NodeToggled(
+                scene_id=SceneId("__display__"),
+                element_id=ElementId(element.id),
+                owner_id=ClientId("__display__"),
+                node_id=first.id,
+                open_=not first.open,
+            )
         if isinstance(element, TreeElement):
             return NodeSelected(
                 scene_id=SceneId("__display__"),
@@ -455,7 +465,7 @@ class SimulatedAgent:
         if isinstance(element, TableElement):
             return RowSelectionChanged
         if isinstance(element, TreeElement):
-            return NodeSelected
+            return NodeToggled if element.selection_mode == "none" else NodeSelected
         if isinstance(element, MarkdownElement):
             return LinkClicked
         if isinstance(element, ModalElement):

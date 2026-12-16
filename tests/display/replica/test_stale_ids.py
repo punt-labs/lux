@@ -121,7 +121,7 @@ class TestNotify:
     def test_an_id_no_scene_holds_is_reported(self) -> None:
         stale, _book, reported = _stale_ids()
 
-        assert stale.notify(_KEY, {"gone"}) == ["gone"]
+        assert stale.notify(_KEY, {"gone"}, "replaced") == ["gone"]
         assert reported == [["gone"]]
 
     def test_an_id_a_surviving_scene_still_holds_is_not_reported(self) -> None:
@@ -135,7 +135,7 @@ class TestNotify:
         _install(book, _scene("s1", shared), "f1")
         _install(book, _scene("s2", shared), "f2")
 
-        assert stale.notify(_KEY, {"shared"}) == []
+        assert stale.notify(_KEY, {"shared"}, "replaced") == []
         assert reported == []
 
     def test_a_docked_frame_still_shields_its_ids(self) -> None:
@@ -149,11 +149,11 @@ class TestNotify:
 
         book.minimize("f1")
 
-        assert stale.notify(_KEY, {"b1"}) == []
+        assert stale.notify(_KEY, {"b1"}, "replaced") == []
         assert reported == []
 
     def test_nothing_stale_means_nobody_is_told(self) -> None:
         stale, _book, reported = _stale_ids()
 
-        assert stale.notify(_KEY, set()) == []
+        assert stale.notify(_KEY, set(), "replaced") == []
         assert reported == []

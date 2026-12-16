@@ -147,17 +147,14 @@ class PendingInteractions:
         kept, gone = retired.partition(queued)
         held = self.discard_elements(retired)
         evicted = Evictions.of((*held.lost, *gone), (*self.pending_events(), *kept))
-        self._log_drained(len(evicted.lost))
+        self._log_drained(len(evicted.lost), retired.cause)
         return kept, evicted
 
     @staticmethod
-    def _log_drained(count: int) -> None:
-        """Log how many interactions a scene replacement discarded, never which."""
+    def _log_drained(count: int, cause: str) -> None:
+        """Log how many interactions a retirement discarded and why, never which."""
         if count:
-            logger.warning(
-                "discarded %d interaction(s): element removed by scene replacement",
-                count,
-            )
+            logger.warning("discarded %d interaction(s): cause=%s", count, cause)
 
     def _discard(
         self, matches: Callable[[RemoteEventHandlerInvocation], bool]

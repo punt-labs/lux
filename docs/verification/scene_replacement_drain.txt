@@ -1,0 +1,285 @@
+scene_replacement_drain: fuzz and ProB (setsize 2)
+==================================================
+
+$ fuzz -t docs/scene_replacement_drain.tex
+Given HUB
+
+Given ELEM
+
+Schema Drain
+    holds: HUB <-> ELEM
+    tagged: HUB <-> ELEM
+    plain: ELEM <-> HUB
+    wrong: P ELEM
+End
+
+Schema Init
+    holds': HUB <-> ELEM
+    tagged': HUB <-> ELEM
+    plain': ELEM <-> HUB
+    wrong': P ELEM
+End
+
+Schema \Delta Drain
+    holds: HUB <-> ELEM
+    tagged: HUB <-> ELEM
+    plain: ELEM <-> HUB
+    wrong: P ELEM
+    holds': HUB <-> ELEM
+    tagged': HUB <-> ELEM
+    plain': ELEM <-> HUB
+    wrong': P ELEM
+End
+
+Schema Show
+    holds: HUB <-> ELEM
+    tagged: HUB <-> ELEM
+    plain: ELEM <-> HUB
+    wrong: P ELEM
+    holds': HUB <-> ELEM
+    tagged': HUB <-> ELEM
+    plain': ELEM <-> HUB
+    wrong': P ELEM
+    h?: HUB
+    e?: ELEM
+End
+
+Schema ClickTagged
+    holds: HUB <-> ELEM
+    tagged: HUB <-> ELEM
+    plain: ELEM <-> HUB
+    wrong: P ELEM
+    holds': HUB <-> ELEM
+    tagged': HUB <-> ELEM
+    plain': ELEM <-> HUB
+    wrong': P ELEM
+    h?: HUB
+    e?: ELEM
+End
+
+Schema ClickPlain
+    holds: HUB <-> ELEM
+    tagged: HUB <-> ELEM
+    plain: ELEM <-> HUB
+    wrong: P ELEM
+    holds': HUB <-> ELEM
+    tagged': HUB <-> ELEM
+    plain': ELEM <-> HUB
+    wrong': P ELEM
+    e?: ELEM
+End
+
+Schema Replace
+    holds: HUB <-> ELEM
+    tagged: HUB <-> ELEM
+    plain: ELEM <-> HUB
+    wrong: P ELEM
+    holds': HUB <-> ELEM
+    tagged': HUB <-> ELEM
+    plain': ELEM <-> HUB
+    wrong': P ELEM
+    h?: HUB
+    e?: ELEM
+End
+
+Schema \Xi Drain
+    holds: HUB <-> ELEM
+    tagged: HUB <-> ELEM
+    plain: ELEM <-> HUB
+    wrong: P ELEM
+    holds': HUB <-> ELEM
+    tagged': HUB <-> ELEM
+    plain': ELEM <-> HUB
+    wrong': P ELEM
+End
+
+Schema Frame
+    holds: HUB <-> ELEM
+    tagged: HUB <-> ELEM
+    plain: ELEM <-> HUB
+    wrong: P ELEM
+    holds': HUB <-> ELEM
+    tagged': HUB <-> ELEM
+    plain': ELEM <-> HUB
+    wrong': P ELEM
+End
+
+(exit 0)
+
+$ /home/jfreeman/Applications/ProB/probcli docs/scene_replacement_drain.tex -model_check -p DEFAULT_SETSIZE 2
+Writing fuzz AST to /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/agent-a6386c73978324b64/docs/scene_replacement_drain.fuzz
+Z operation: Show(e?,h?)
+Z operation: ClickTagged(e?,h?)
+Z operation: ClickPlain(e?)
+Z operation: Replace(e?,h?)
+Z operation: Frame
+% given_set(HUB)
+% given_set(ELEM)
+
+ALL OPERATIONS COVERED
+% Model checking finished, all open states visited
+Model checking time: 854 ms (861 ms walltime)
+States analysed: 1089
+Transitions fired: 13894
+[32mNo counter example found. ALL states visited.[0m
+
+
+(exit 0)
+
+$ /home/jfreeman/Applications/ProB/probcli docs/scene_replacement_drain.tex -model_check -nodead -goal wrong/={} -p DEFAULT_SETSIZE 2
+Writing fuzz AST to /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/agent-a6386c73978324b64/docs/scene_replacement_drain.fuzz
+Z operation: Show(e?,h?)
+Z operation: ClickTagged(e?,h?)
+Z operation: ClickPlain(e?)
+Z operation: Replace(e?,h?)
+Z operation: Frame
+% given_set(HUB)
+% given_set(ELEM)
+
+ALL OPERATIONS COVERED
+% Model checking finished, all open states visited
+Model checking time: 875 ms (868 ms walltime)
+States analysed: 1089
+Transitions fired: 13894
+[32mNo counter example found. ALL states visited.[0m
+
+
+(exit 0)
+
+$ fuzz -t docs/scene_replacement_drain_per_hub_buggy.tex
+Given HUB
+
+Given ELEM
+
+Schema Drain
+    holds: HUB <-> ELEM
+    tagged: HUB <-> ELEM
+    plain: ELEM <-> HUB
+    wrong: P ELEM
+End
+
+Schema Init
+    holds': HUB <-> ELEM
+    tagged': HUB <-> ELEM
+    plain': ELEM <-> HUB
+    wrong': P ELEM
+End
+
+Schema \Delta Drain
+    holds: HUB <-> ELEM
+    tagged: HUB <-> ELEM
+    plain: ELEM <-> HUB
+    wrong: P ELEM
+    holds': HUB <-> ELEM
+    tagged': HUB <-> ELEM
+    plain': ELEM <-> HUB
+    wrong': P ELEM
+End
+
+Schema Show
+    holds: HUB <-> ELEM
+    tagged: HUB <-> ELEM
+    plain: ELEM <-> HUB
+    wrong: P ELEM
+    holds': HUB <-> ELEM
+    tagged': HUB <-> ELEM
+    plain': ELEM <-> HUB
+    wrong': P ELEM
+    h?: HUB
+    e?: ELEM
+End
+
+Schema ClickTagged
+    holds: HUB <-> ELEM
+    tagged: HUB <-> ELEM
+    plain: ELEM <-> HUB
+    wrong: P ELEM
+    holds': HUB <-> ELEM
+    tagged': HUB <-> ELEM
+    plain': ELEM <-> HUB
+    wrong': P ELEM
+    h?: HUB
+    e?: ELEM
+End
+
+Schema ClickPlain
+    holds: HUB <-> ELEM
+    tagged: HUB <-> ELEM
+    plain: ELEM <-> HUB
+    wrong: P ELEM
+    holds': HUB <-> ELEM
+    tagged': HUB <-> ELEM
+    plain': ELEM <-> HUB
+    wrong': P ELEM
+    e?: ELEM
+End
+
+Schema Replace
+    holds: HUB <-> ELEM
+    tagged: HUB <-> ELEM
+    plain: ELEM <-> HUB
+    wrong: P ELEM
+    holds': HUB <-> ELEM
+    tagged': HUB <-> ELEM
+    plain': ELEM <-> HUB
+    wrong': P ELEM
+    h?: HUB
+    e?: ELEM
+End
+
+Schema \Xi Drain
+    holds: HUB <-> ELEM
+    tagged: HUB <-> ELEM
+    plain: ELEM <-> HUB
+    wrong: P ELEM
+    holds': HUB <-> ELEM
+    tagged': HUB <-> ELEM
+    plain': ELEM <-> HUB
+    wrong': P ELEM
+End
+
+Schema Frame
+    holds: HUB <-> ELEM
+    tagged: HUB <-> ELEM
+    plain: ELEM <-> HUB
+    wrong: P ELEM
+    holds': HUB <-> ELEM
+    tagged': HUB <-> ELEM
+    plain': ELEM <-> HUB
+    wrong': P ELEM
+End
+
+(exit 0)
+
+$ /home/jfreeman/Applications/ProB/probcli docs/scene_replacement_drain_per_hub_buggy.tex -model_check -nodead -goal wrong/={} -p DEFAULT_SETSIZE 2
+Writing fuzz AST to /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/agent-a6386c73978324b64/docs/scene_replacement_drain_per_hub_buggy.fuzz
+Z operation: Show(e?,h?)
+Z operation: ClickTagged(e?,h?)
+Z operation: ClickPlain(e?)
+Z operation: Replace(e?,h?)
+Z operation: Frame
+% given_set(HUB)
+% given_set(ELEM)
+
+ALL OPERATIONS COVERED
+Found GOAL in state id 93
+
+Model checking time: 105 ms (107 ms walltime)
+States analysed: 26
+Transitions fired: 253
+[31m*** COUNTER EXAMPLE FOUND ***[0m
+
+goal_found
+*** TRACE (length=6):
+ 1: INITIALISATION(holds={},plain={},tagged={},wrong={})
+ 2: Show(ELEM2,HUB1)
+ 3: Show(ELEM2,HUB2)
+ 4: ClickTagged(ELEM2,HUB1)
+ 5: ClickPlain(ELEM2)
+ 6: Replace(ELEM2,HUB2)
+
+
+! *** error occurred ***
+! goal_found
+! Total Errors: 1, Warnings:0
+(exit 0)

@@ -1,0 +1,4505 @@
+tree_node_open_holds: fuzz and ProB (setsize 2)
+===============================================
+
+$ fuzz -t docs/tree_node_open_holds.tex
+Given ZBOOL
+
+Var ztrue: ZBOOL
+
+Var zfalse: ZBOOL
+
+Given BR
+
+Var ba: BR
+
+Var bb: BR
+
+Given PENDING
+
+Var nopending: PENDING
+
+Var held: ZBOOL -+> PENDING
+
+Var flip: ZBOOL -+> ZBOOL
+
+Var effective: ZBOOL x PENDING -+> ZBOOL
+
+Var bump: PENDING x ZZ -+> ZZ
+
+Var dec: ZZ -+> ZZ
+
+Var tick: ZZ -+> ZZ
+
+Schema Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+End
+
+Schema Init
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Delta Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Click
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Deliver
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+    m?: BR
+End
+
+Schema Confirm
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Push
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    h?: BR -+> ZBOOL
+End
+
+Schema Evict
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    l?: P BR
+End
+
+Schema EvictOlder
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Tick
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Expire
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema CollapseParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema ExpandParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Xi Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Frame
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+(exit 0)
+
+$ /home/jfreeman/Applications/ProB/probcli docs/tree_node_open_holds.tex -model_check -p DEFAULT_SETSIZE 2
+Writing fuzz AST to /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/agent-a6386c73978324b64/docs/tree_node_open_holds.fuzz
+Z operation: Click(b?)
+Z operation: Deliver(b?,m?)
+Z operation: Confirm(b?)
+Z operation: Push(h?)
+Z operation: Evict(l?)
+Z operation: EvictOlder(b?)
+Z operation: Tick
+Z operation: Expire(b?)
+Z operation: CollapseParent
+Z operation: ExpandParent
+Z operation: Frame
+% freetype(PENDING)
+% Runtime for SOLUTION for SETUP_CONSTANTS: 71 ms (walltime: 71 ms)
+% Runtime to FINALISE SETUP_CONSTANTS: 0 ms (walltime: 0 ms)
+% Model checking finished, all open states visited
+Model checking time: 5471 ms (5434 ms walltime)
+States analysed: 9553
+Transitions fired: 105774
+[32mNo counter example found. ALL states visited.[0m
+
+
+(exit 0)
+
+$ /home/jfreeman/Applications/ProB/probcli docs/tree_node_open_holds.tex -model_check -nodead -goal #b.(b:answered & hold(b)/=nopending) -p DEFAULT_SETSIZE 2
+Writing fuzz AST to /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/agent-a6386c73978324b64/docs/tree_node_open_holds.fuzz
+Z operation: Click(b?)
+Z operation: Deliver(b?,m?)
+Z operation: Confirm(b?)
+Z operation: Push(h?)
+Z operation: Evict(l?)
+Z operation: EvictOlder(b?)
+Z operation: Tick
+Z operation: Expire(b?)
+Z operation: CollapseParent
+Z operation: ExpandParent
+Z operation: Frame
+% freetype(PENDING)
+% Runtime for SOLUTION for SETUP_CONSTANTS: 70 ms (walltime: 72 ms)
+% Runtime to FINALISE SETUP_CONSTANTS: 0 ms (walltime: 0 ms)
+% Model checking finished, all open states visited
+Model checking time: 5781 ms (5751 ms walltime)
+States analysed: 9553
+Transitions fired: 105774
+[32mNo counter example found. ALL states visited.[0m
+
+
+(exit 0)
+
+$ /home/jfreeman/Applications/ProB/probcli docs/tree_node_open_holds.tex -model_check -nodead -goal #b.(b:lost & hold(b)/=nopending) -p DEFAULT_SETSIZE 2
+Writing fuzz AST to /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/agent-a6386c73978324b64/docs/tree_node_open_holds.fuzz
+Z operation: Click(b?)
+Z operation: Deliver(b?,m?)
+Z operation: Confirm(b?)
+Z operation: Push(h?)
+Z operation: Evict(l?)
+Z operation: EvictOlder(b?)
+Z operation: Tick
+Z operation: Expire(b?)
+Z operation: CollapseParent
+Z operation: ExpandParent
+Z operation: Frame
+% freetype(PENDING)
+% Runtime for SOLUTION for SETUP_CONSTANTS: 73 ms (walltime: 72 ms)
+% Runtime to FINALISE SETUP_CONSTANTS: 0 ms (walltime: 0 ms)
+% Model checking finished, all open states visited
+Model checking time: 5795 ms (5777 ms walltime)
+States analysed: 9553
+Transitions fired: 105774
+[32mNo counter example found. ALL states visited.[0m
+
+
+(exit 0)
+
+$ /home/jfreeman/Applications/ProB/probcli docs/tree_node_open_holds.tex -model_check -nodead -goal flicker/={} -p DEFAULT_SETSIZE 2
+Writing fuzz AST to /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/agent-a6386c73978324b64/docs/tree_node_open_holds.fuzz
+Z operation: Click(b?)
+Z operation: Deliver(b?,m?)
+Z operation: Confirm(b?)
+Z operation: Push(h?)
+Z operation: Evict(l?)
+Z operation: EvictOlder(b?)
+Z operation: Tick
+Z operation: Expire(b?)
+Z operation: CollapseParent
+Z operation: ExpandParent
+Z operation: Frame
+% freetype(PENDING)
+% Runtime for SOLUTION for SETUP_CONSTANTS: 72 ms (walltime: 74 ms)
+% Runtime to FINALISE SETUP_CONSTANTS: 0 ms (walltime: 0 ms)
+% Model checking finished, all open states visited
+Model checking time: 5680 ms (5682 ms walltime)
+States analysed: 9553
+Transitions fired: 105774
+[32mNo counter example found. ALL states visited.[0m
+
+
+(exit 0)
+
+$ /home/jfreeman/Applications/ProB/probcli docs/tree_node_open_holds.tex -model_check -nodead -goal #b.(hold(b)/=nopending & unsent(b)/=flight(b)) -p DEFAULT_SETSIZE 2
+Writing fuzz AST to /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/agent-a6386c73978324b64/docs/tree_node_open_holds.fuzz
+Z operation: Click(b?)
+Z operation: Deliver(b?,m?)
+Z operation: Confirm(b?)
+Z operation: Push(h?)
+Z operation: Evict(l?)
+Z operation: EvictOlder(b?)
+Z operation: Tick
+Z operation: Expire(b?)
+Z operation: CollapseParent
+Z operation: ExpandParent
+Z operation: Frame
+% freetype(PENDING)
+% Runtime for SOLUTION for SETUP_CONSTANTS: 74 ms (walltime: 74 ms)
+% Runtime to FINALISE SETUP_CONSTANTS: 0 ms (walltime: 0 ms)
+% Model checking finished, all open states visited
+Model checking time: 6567 ms (6540 ms walltime)
+States analysed: 9553
+Transitions fired: 105774
+[32mNo counter example found. ALL states visited.[0m
+
+
+(exit 0)
+
+$ /home/jfreeman/Applications/ProB/probcli docs/tree_node_open_holds.tex -model_check -nodead -goal #b.(hold(b)=nopending & unsent(b)/=0) -p DEFAULT_SETSIZE 2
+Writing fuzz AST to /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/agent-a6386c73978324b64/docs/tree_node_open_holds.fuzz
+Z operation: Click(b?)
+Z operation: Deliver(b?,m?)
+Z operation: Confirm(b?)
+Z operation: Push(h?)
+Z operation: Evict(l?)
+Z operation: EvictOlder(b?)
+Z operation: Tick
+Z operation: Expire(b?)
+Z operation: CollapseParent
+Z operation: ExpandParent
+Z operation: Frame
+% freetype(PENDING)
+% Runtime for SOLUTION for SETUP_CONSTANTS: 74 ms (walltime: 75 ms)
+% Runtime to FINALISE SETUP_CONSTANTS: 0 ms (walltime: 0 ms)
+% Model checking finished, all open states visited
+Model checking time: 6212 ms (6192 ms walltime)
+States analysed: 9553
+Transitions fired: 105774
+[32mNo counter example found. ALL states visited.[0m
+
+
+(exit 0)
+
+$ /home/jfreeman/Applications/ProB/probcli docs/tree_node_open_holds.tex -model_check -nodead -goal #b.(b:expired & flight(b)>0) -p DEFAULT_SETSIZE 2
+Writing fuzz AST to /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/agent-a6386c73978324b64/docs/tree_node_open_holds.fuzz
+Z operation: Click(b?)
+Z operation: Deliver(b?,m?)
+Z operation: Confirm(b?)
+Z operation: Push(h?)
+Z operation: Evict(l?)
+Z operation: EvictOlder(b?)
+Z operation: Tick
+Z operation: Expire(b?)
+Z operation: CollapseParent
+Z operation: ExpandParent
+Z operation: Frame
+% freetype(PENDING)
+% Runtime for SOLUTION for SETUP_CONSTANTS: 75 ms (walltime: 75 ms)
+% Runtime to FINALISE SETUP_CONSTANTS: 0 ms (walltime: 0 ms)
+% Model checking finished, all open states visited
+Model checking time: 5926 ms (5923 ms walltime)
+States analysed: 9553
+Transitions fired: 105774
+[32mNo counter example found. ALL states visited.[0m
+
+
+(exit 0)
+
+$ fuzz -t docs/tree_node_open_holds_backstop_eq_buggy.tex
+Given ZBOOL
+
+Var ztrue: ZBOOL
+
+Var zfalse: ZBOOL
+
+Given BR
+
+Var ba: BR
+
+Var bb: BR
+
+Given PENDING
+
+Var nopending: PENDING
+
+Var held: ZBOOL -+> PENDING
+
+Var flip: ZBOOL -+> ZBOOL
+
+Var effective: ZBOOL x PENDING -+> ZBOOL
+
+Var bump: PENDING x ZZ -+> ZZ
+
+Var dec: ZZ -+> ZZ
+
+Var tick: ZZ -+> ZZ
+
+Schema Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+End
+
+Schema Init
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Delta Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Click
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Deliver
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+    m?: BR
+End
+
+Schema Confirm
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Push
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    h?: BR -+> ZBOOL
+End
+
+Schema Evict
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    l?: P BR
+End
+
+Schema EvictOlder
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Tick
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Expire
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema CollapseParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema ExpandParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Xi Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Frame
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+(exit 0)
+
+$ /home/jfreeman/Applications/ProB/probcli docs/tree_node_open_holds_backstop_eq_buggy.tex -model_check -nodead -goal #b.(b:expired & flight(b)>0) -p DEFAULT_SETSIZE 2
+Writing fuzz AST to /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/agent-a6386c73978324b64/docs/tree_node_open_holds_backstop_eq_buggy.fuzz
+Z operation: Click(b?)
+Z operation: Deliver(b?,m?)
+Z operation: Confirm(b?)
+Z operation: Push(h?)
+Z operation: Evict(l?)
+Z operation: EvictOlder(b?)
+Z operation: Tick
+Z operation: Expire(b?)
+Z operation: CollapseParent
+Z operation: ExpandParent
+Z operation: Frame
+% freetype(PENDING)
+% Runtime for SOLUTION for SETUP_CONSTANTS: 75 ms (walltime: 75 ms)
+% Runtime to FINALISE SETUP_CONSTANTS: 0 ms (walltime: 0 ms)
+Found GOAL in state id 60
+
+Model checking time: 85 ms (87 ms walltime)
+States analysed: 10
+Transitions fired: 114
+[31m*** COUNTER EXAMPLE FOUND ***[0m
+
+goal_found
+*** TRACE (length=9):
+ 1: SETUP_CONSTANTS(flip={(ztrue|->zfalse),(zfalse|->ztrue)},effective={(ztrue|->held(ztrue)|->ztrue),(ztrue|->held(zfalse)|->zfalse),(ztrue|->nopending|->ztrue),(zfalse|->held(ztrue)|->ztrue),(zfalse|->held(zfalse)|->zfalse),(zfalse|->nopending|->zfalse)},bump={(held(ztrue)|->0|->1),(held(ztrue)|->1|->2),(held(ztrue)|->2|->2),(held(zfalse)|->0|->1),(held(zfalse)|->1|->2),(held(zfalse)|->2|->2),(nopending|->0|->1),(nopending|->1|->1),(nopending|->2|->1)},dec={(0|->0),(1|->0),(2|->1)},tick={(0|->1),(...
+ 2: INITIALISATION(age={(ba|->0),(bb|->0)},answered={},expired={},flicker={},flight={(ba|->0),(bb|->0)},heard={},hold={(ba|->nopending),(bb|->nopending)},hub={(ba|->zfalse),(bb|->zfalse)},lost={},painted={ba,bb},unsent={(ba|->0),(bb|->0)})
+ 3: Click(bb)
+ 4: Push({(ba|->ztrue),(bb|->zfalse)})
+ 5: CollapseParent
+ 6: Tick(age={(ba|->1),(bb|->1)})
+ 7: Tick(age={(ba|->2),(bb|->2)})
+ 8: ExpandParent
+ 9: Expire(bb)
+
+
+! *** error occurred ***
+! goal_found
+! Total Errors: 1, Warnings:0
+(exit 0)
+
+$ fuzz -t docs/tree_node_open_holds_confirm_early_buggy.tex
+Given ZBOOL
+
+Var ztrue: ZBOOL
+
+Var zfalse: ZBOOL
+
+Given BR
+
+Var ba: BR
+
+Var bb: BR
+
+Given PENDING
+
+Var nopending: PENDING
+
+Var held: ZBOOL -+> PENDING
+
+Var flip: ZBOOL -+> ZBOOL
+
+Var effective: ZBOOL x PENDING -+> ZBOOL
+
+Var bump: PENDING x ZZ -+> ZZ
+
+Var dec: ZZ -+> ZZ
+
+Var tick: ZZ -+> ZZ
+
+Schema Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+End
+
+Schema Init
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Delta Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Click
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Deliver
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+    m?: BR
+End
+
+Schema Confirm
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Push
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    h?: BR -+> ZBOOL
+End
+
+Schema Evict
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    l?: P BR
+End
+
+Schema EvictOlder
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Tick
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Expire
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema CollapseParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema ExpandParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Xi Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Frame
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+(exit 0)
+
+$ /home/jfreeman/Applications/ProB/probcli docs/tree_node_open_holds_confirm_early_buggy.tex -model_check -nodead -goal #b.(hold(b)/=nopending & unsent(b)/=flight(b)) -p DEFAULT_SETSIZE 2
+Writing fuzz AST to /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/agent-a6386c73978324b64/docs/tree_node_open_holds_confirm_early_buggy.fuzz
+Z operation: Click(b?)
+Z operation: Deliver(b?,m?)
+Z operation: Confirm(b?)
+Z operation: Push(h?)
+Z operation: Evict(l?)
+Z operation: EvictOlder(b?)
+Z operation: Tick
+Z operation: Expire(b?)
+Z operation: CollapseParent
+Z operation: ExpandParent
+Z operation: Frame
+% freetype(PENDING)
+% Runtime for SOLUTION for SETUP_CONSTANTS: 75 ms (walltime: 76 ms)
+% Runtime to FINALISE SETUP_CONSTANTS: 0 ms (walltime: 0 ms)
+Found GOAL in state id 1545
+..
+Model checking time: 480 ms (495 ms walltime)
+States analysed: 416
+Transitions fired: 4699
+[31m*** COUNTER EXAMPLE FOUND ***[0m
+
+goal_found
+*** TRACE (length=9):
+ 1: SETUP_CONSTANTS(flip={(ztrue|->zfalse),(zfalse|->ztrue)},effective={(ztrue|->held(ztrue)|->ztrue),(ztrue|->held(zfalse)|->zfalse),(ztrue|->nopending|->ztrue),(zfalse|->held(ztrue)|->ztrue),(zfalse|->held(zfalse)|->zfalse),(zfalse|->nopending|->zfalse)},bump={(held(ztrue)|->0|->1),(held(ztrue)|->1|->2),(held(ztrue)|->2|->2),(held(zfalse)|->0|->1),(held(zfalse)|->1|->2),(held(zfalse)|->2|->2),(nopending|->0|->1),(nopending|->1|->1),(nopending|->2|->1)},dec={(0|->0),(1|->0),(2|->1)},tick={(0|->1),(...
+ 2: INITIALISATION(age={(ba|->0),(bb|->0)},answered={},expired={},flicker={},flight={(ba|->0),(bb|->0)},heard={},hold={(ba|->nopending),(bb|->nopending)},hub={(ba|->zfalse),(bb|->zfalse)},lost={},painted={ba,bb},unsent={(ba|->0),(bb|->0)})
+ 3: Tick(age={(ba|->1),(bb|->1)})
+ 4: Click(ba)
+ 5: Tick(age={(ba|->1),(bb|->2)})
+ 6: Push({(ba|->ztrue),(bb|->zfalse)})
+ 7: Confirm(ba)
+ 8: Tick(age={(ba|->2),(bb|->3)})
+ 9: Click(ba)
+
+
+! *** error occurred ***
+! goal_found
+! Total Errors: 1, Warnings:0
+(exit 0)
+
+$ fuzz -t docs/tree_node_open_holds_drain_raw_buggy.tex
+Given ZBOOL
+
+Var ztrue: ZBOOL
+
+Var zfalse: ZBOOL
+
+Given BR
+
+Var ba: BR
+
+Var bb: BR
+
+Given PENDING
+
+Var nopending: PENDING
+
+Var held: ZBOOL -+> PENDING
+
+Var flip: ZBOOL -+> ZBOOL
+
+Var effective: ZBOOL x PENDING -+> ZBOOL
+
+Var bump: PENDING x ZZ -+> ZZ
+
+Var dec: ZZ -+> ZZ
+
+Var tick: ZZ -+> ZZ
+
+Schema Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+End
+
+Schema Init
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Delta Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Click
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Deliver
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+    m?: BR
+End
+
+Schema Confirm
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Push
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    h?: BR -+> ZBOOL
+End
+
+Schema Evict
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    l?: P BR
+End
+
+Schema EvictOlder
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema DrainRaw
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    l?: P BR
+End
+
+Schema Tick
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Expire
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema CollapseParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema ExpandParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Xi Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Frame
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+(exit 0)
+
+$ /home/jfreeman/Applications/ProB/probcli docs/tree_node_open_holds_drain_raw_buggy.tex -model_check -nodead -goal #b.(hold(b)/=nopending & unsent(b)/=flight(b)) -p DEFAULT_SETSIZE 2
+Writing fuzz AST to /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/agent-a6386c73978324b64/docs/tree_node_open_holds_drain_raw_buggy.fuzz
+Z operation: Click(b?)
+Z operation: Deliver(b?,m?)
+Z operation: Confirm(b?)
+Z operation: Push(h?)
+Z operation: Evict(l?)
+Z operation: EvictOlder(b?)
+Z operation: DrainRaw(l?)
+Z operation: Tick
+Z operation: Expire(b?)
+Z operation: CollapseParent
+Z operation: ExpandParent
+Z operation: Frame
+% freetype(PENDING)
+% Runtime for SOLUTION for SETUP_CONSTANTS: 73 ms (walltime: 75 ms)
+% Runtime to FINALISE SETUP_CONSTANTS: 0 ms (walltime: 0 ms)
+Found GOAL in state id 192
+
+Model checking time: 111 ms (116 ms walltime)
+States analysed: 37
+Transitions fired: 397
+[31m*** COUNTER EXAMPLE FOUND ***[0m
+
+goal_found
+*** TRACE (length=8):
+ 1: SETUP_CONSTANTS(flip={(ztrue|->zfalse),(zfalse|->ztrue)},effective={(ztrue|->held(ztrue)|->ztrue),(ztrue|->held(zfalse)|->zfalse),(ztrue|->nopending|->ztrue),(zfalse|->held(ztrue)|->ztrue),(zfalse|->held(zfalse)|->zfalse),(zfalse|->nopending|->zfalse)},bump={(held(ztrue)|->0|->1),(held(ztrue)|->1|->2),(held(ztrue)|->2|->2),(held(zfalse)|->0|->1),(held(zfalse)|->1|->2),(held(zfalse)|->2|->2),(nopending|->0|->1),(nopending|->1|->1),(nopending|->2|->1)},dec={(0|->0),(1|->0),(2|->1)},tick={(0|->1),(...
+ 2: INITIALISATION(age={(ba|->0),(bb|->0)},answered={},expired={},flicker={},flight={(ba|->0),(bb|->0)},heard={},hold={(ba|->nopending),(bb|->nopending)},hub={(ba|->zfalse),(bb|->zfalse)},lost={},painted={ba,bb},unsent={(ba|->0),(bb|->0)})
+ 3: Tick(age={(ba|->1),(bb|->1)})
+ 4: CollapseParent
+ 5: Tick(age={(ba|->2),(bb|->2)})
+ 6: Click(ba)
+ 7: ExpandParent
+ 8: DrainRaw({ba})
+
+
+! *** error occurred ***
+! goal_found
+! Total Errors: 1, Warnings:0
+(exit 0)
+
+$ fuzz -t docs/tree_node_open_holds_first_send_buggy.tex
+Given ZBOOL
+
+Var ztrue: ZBOOL
+
+Var zfalse: ZBOOL
+
+Given BR
+
+Var ba: BR
+
+Var bb: BR
+
+Given PENDING
+
+Var nopending: PENDING
+
+Var held: ZBOOL -+> PENDING
+
+Var flip: ZBOOL -+> ZBOOL
+
+Var effective: ZBOOL x PENDING -+> ZBOOL
+
+Var bump: PENDING x ZZ -+> ZZ
+
+Var dec: ZZ -+> ZZ
+
+Var tick: ZZ -+> ZZ
+
+Schema Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+End
+
+Schema Init
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Delta Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Click
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Deliver
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+    m?: BR
+End
+
+Schema Confirm
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Push
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    h?: BR -+> ZBOOL
+End
+
+Schema Evict
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    l?: P BR
+End
+
+Schema EvictOlder
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Tick
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Expire
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema CollapseParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema ExpandParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Xi Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Frame
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+(exit 0)
+
+$ /home/jfreeman/Applications/ProB/probcli docs/tree_node_open_holds_first_send_buggy.tex -model_check -nodead -goal flicker/={} -p DEFAULT_SETSIZE 2
+Writing fuzz AST to /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/agent-a6386c73978324b64/docs/tree_node_open_holds_first_send_buggy.fuzz
+Z operation: Click(b?)
+Z operation: Deliver(b?,m?)
+Z operation: Confirm(b?)
+Z operation: Push(h?)
+Z operation: Evict(l?)
+Z operation: EvictOlder(b?)
+Z operation: Tick
+Z operation: Expire(b?)
+Z operation: CollapseParent
+Z operation: ExpandParent
+Z operation: Frame
+% freetype(PENDING)
+% Runtime for SOLUTION for SETUP_CONSTANTS: 75 ms (walltime: 75 ms)
+% Runtime to FINALISE SETUP_CONSTANTS: 0 ms (walltime: 0 ms)
+Found GOAL in state id 510
+.
+Model checking time: 195 ms (194 ms walltime)
+States analysed: 103
+Transitions fired: 1156
+[31m*** COUNTER EXAMPLE FOUND ***[0m
+
+goal_found
+*** TRACE (length=12):
+ 1: SETUP_CONSTANTS(flip={(ztrue|->zfalse),(zfalse|->ztrue)},effective={(ztrue|->held(ztrue)|->ztrue),(ztrue|->held(zfalse)|->zfalse),(ztrue|->nopending|->ztrue),(zfalse|->held(ztrue)|->ztrue),(zfalse|->held(zfalse)|->zfalse),(zfalse|->nopending|->zfalse)},bump={(held(ztrue)|->0|->1),(held(ztrue)|->1|->2),(held(ztrue)|->2|->2),(held(zfalse)|->0|->1),(held(zfalse)|->1|->2),(held(zfalse)|->2|->2),(nopending|->0|->1),(nopending|->1|->1),(nopending|->2|->1)},dec={(0|->0),(1|->0),(2|->1)},tick={(0|->1),(...
+ 2: INITIALISATION(age={(ba|->0),(bb|->0)},answered={},expired={},flicker={},flight={(ba|->0),(bb|->0)},heard={},hold={(ba|->nopending),(bb|->nopending)},hub={(ba|->zfalse),(bb|->zfalse)},lost={},painted={ba,bb},unsent={(ba|->0),(bb|->0)})
+ 3 - 4: Click(ba)   (2 repetitions)
+ 5: Click(bb)
+ 6: Deliver(ba,ba)
+ 7: CollapseParent
+ 8: Tick(age={(ba|->1),(bb|->1)})
+ 9: Tick(age={(ba|->2),(bb|->2)})
+ 10: ExpandParent
+ 11: Evict({bb})
+ 12: Push({(ba|->zfalse),(bb|->zfalse)})
+
+
+! *** error occurred ***
+! goal_found
+! Total Errors: 1, Warnings:0
+(exit 0)
+
+$ fuzz -t docs/tree_node_open_holds_one_per_group_buggy.tex
+Given ZBOOL
+
+Var ztrue: ZBOOL
+
+Var zfalse: ZBOOL
+
+Given BR
+
+Var ba: BR
+
+Var bb: BR
+
+Given PENDING
+
+Var nopending: PENDING
+
+Var held: ZBOOL -+> PENDING
+
+Var flip: ZBOOL -+> ZBOOL
+
+Var effective: ZBOOL x PENDING -+> ZBOOL
+
+Var bump: PENDING x ZZ -+> ZZ
+
+Var dec: ZZ -+> ZZ
+
+Var tick: ZZ -+> ZZ
+
+Schema Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+End
+
+Schema Init
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Delta Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Click
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Deliver
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+    m?: BR
+End
+
+Schema Confirm
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Push
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    h?: BR -+> ZBOOL
+End
+
+Schema Evict
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    l?: P BR
+    rep?: BR
+End
+
+Schema EvictOlder
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Tick
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Expire
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema CollapseParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema ExpandParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Xi Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Frame
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+(exit 0)
+
+$ /home/jfreeman/Applications/ProB/probcli docs/tree_node_open_holds_one_per_group_buggy.tex -model_check -nodead -goal #b.(b:lost & hold(b)/=nopending) -p DEFAULT_SETSIZE 2
+Writing fuzz AST to /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/agent-a6386c73978324b64/docs/tree_node_open_holds_one_per_group_buggy.fuzz
+Z operation: Click(b?)
+Z operation: Deliver(b?,m?)
+Z operation: Confirm(b?)
+Z operation: Push(h?)
+Z operation: Evict(l?,rep?)
+Z operation: EvictOlder(b?)
+Z operation: Tick
+Z operation: Expire(b?)
+Z operation: CollapseParent
+Z operation: ExpandParent
+Z operation: Frame
+% freetype(PENDING)
+% Runtime for SOLUTION for SETUP_CONSTANTS: 74 ms (walltime: 75 ms)
+% Runtime to FINALISE SETUP_CONSTANTS: 0 ms (walltime: 0 ms)
+Found GOAL in state id 267
+
+Model checking time: 155 ms (160 ms walltime)
+States analysed: 53
+Transitions fired: 586
+[31m*** COUNTER EXAMPLE FOUND ***[0m
+
+goal_found
+*** TRACE (length=11):
+ 1: SETUP_CONSTANTS(flip={(ztrue|->zfalse),(zfalse|->ztrue)},effective={(ztrue|->held(ztrue)|->ztrue),(ztrue|->held(zfalse)|->zfalse),(ztrue|->nopending|->ztrue),(zfalse|->held(ztrue)|->ztrue),(zfalse|->held(zfalse)|->zfalse),(zfalse|->nopending|->zfalse)},bump={(held(ztrue)|->0|->1),(held(ztrue)|->1|->2),(held(ztrue)|->2|->2),(held(zfalse)|->0|->1),(held(zfalse)|->1|->2),(held(zfalse)|->2|->2),(nopending|->0|->1),(nopending|->1|->1),(nopending|->2|->1)},dec={(0|->0),(1|->0),(2|->1)},tick={(0|->1),(...
+ 2: INITIALISATION(age={(ba|->0),(bb|->0)},answered={},expired={},flicker={},flight={(ba|->0),(bb|->0)},heard={},hold={(ba|->nopending),(bb|->nopending)},hub={(ba|->zfalse),(bb|->zfalse)},lost={},painted={ba,bb},unsent={(ba|->0),(bb|->0)})
+ 3: Click(bb)
+ 4: Push({(ba|->ztrue),(bb|->ztrue)})
+ 5: Click(ba)
+ 6: Tick(age={(ba|->1),(bb|->1)})
+ 7: CollapseParent
+ 8: Tick(age={(ba|->2),(bb|->2)})
+ 9: Push({(ba|->zfalse),(bb|->zfalse)})
+ 10: ExpandParent
+ 11: Evict({ba,bb},bb)
+
+
+! *** error occurred ***
+! goal_found
+! Total Errors: 1, Warnings:0
+(exit 0)
+
+$ fuzz -t docs/tree_node_open_holds_push_clears_all_buggy.tex
+Given ZBOOL
+
+Var ztrue: ZBOOL
+
+Var zfalse: ZBOOL
+
+Given BR
+
+Var ba: BR
+
+Var bb: BR
+
+Given PENDING
+
+Var nopending: PENDING
+
+Var held: ZBOOL -+> PENDING
+
+Var flip: ZBOOL -+> ZBOOL
+
+Var effective: ZBOOL x PENDING -+> ZBOOL
+
+Var bump: PENDING x ZZ -+> ZZ
+
+Var dec: ZZ -+> ZZ
+
+Var tick: ZZ -+> ZZ
+
+Schema Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+End
+
+Schema Init
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Delta Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Click
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Deliver
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+    m?: BR
+End
+
+Schema Confirm
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Push
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    h?: BR -+> ZBOOL
+End
+
+Schema Evict
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    l?: P BR
+End
+
+Schema EvictOlder
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Tick
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Expire
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema CollapseParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema ExpandParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Xi Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Frame
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+(exit 0)
+
+$ /home/jfreeman/Applications/ProB/probcli docs/tree_node_open_holds_push_clears_all_buggy.tex -model_check -nodead -goal flicker/={} -p DEFAULT_SETSIZE 2
+Writing fuzz AST to /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/agent-a6386c73978324b64/docs/tree_node_open_holds_push_clears_all_buggy.fuzz
+Z operation: Click(b?)
+Z operation: Deliver(b?,m?)
+Z operation: Confirm(b?)
+Z operation: Push(h?)
+Z operation: Evict(l?)
+Z operation: EvictOlder(b?)
+Z operation: Tick
+Z operation: Expire(b?)
+Z operation: CollapseParent
+Z operation: ExpandParent
+Z operation: Frame
+% freetype(PENDING)
+% Runtime for SOLUTION for SETUP_CONSTANTS: 74 ms (walltime: 75 ms)
+% Runtime to FINALISE SETUP_CONSTANTS: 0 ms (walltime: 0 ms)
+Found GOAL in state id 23
+
+Model checking time: 80 ms (80 ms walltime)
+States analysed: 6
+Transitions fired: 68
+[31m*** COUNTER EXAMPLE FOUND ***[0m
+
+goal_found
+*** TRACE (length=4):
+ 1: SETUP_CONSTANTS(flip={(ztrue|->zfalse),(zfalse|->ztrue)},effective={(ztrue|->held(ztrue)|->ztrue),(ztrue|->held(zfalse)|->zfalse),(ztrue|->nopending|->ztrue),(zfalse|->held(ztrue)|->ztrue),(zfalse|->held(zfalse)|->zfalse),(zfalse|->nopending|->zfalse)},bump={(held(ztrue)|->0|->1),(held(ztrue)|->1|->2),(held(ztrue)|->2|->2),(held(zfalse)|->0|->1),(held(zfalse)|->1|->2),(held(zfalse)|->2|->2),(nopending|->0|->1),(nopending|->1|->1),(nopending|->2|->1)},dec={(0|->0),(1|->0),(2|->1)},tick={(0|->1),(...
+ 2: INITIALISATION(age={(ba|->0),(bb|->0)},answered={},expired={},flicker={},flight={(ba|->0),(bb|->0)},heard={},hold={(ba|->nopending),(bb|->nopending)},hub={(ba|->zfalse),(bb|->zfalse)},lost={},painted={ba,bb},unsent={(ba|->0),(bb|->0)})
+ 3: Click(bb)
+ 4: Push({(ba|->ztrue),(bb|->zfalse)})
+
+
+! *** error occurred ***
+! goal_found
+! Total Errors: 1, Warnings:0
+(exit 0)
+
+$ fuzz -t docs/tree_node_open_holds_push_keeps_buggy.tex
+Given ZBOOL
+
+Var ztrue: ZBOOL
+
+Var zfalse: ZBOOL
+
+Given BR
+
+Var ba: BR
+
+Var bb: BR
+
+Given PENDING
+
+Var nopending: PENDING
+
+Var held: ZBOOL -+> PENDING
+
+Var flip: ZBOOL -+> ZBOOL
+
+Var effective: ZBOOL x PENDING -+> ZBOOL
+
+Var bump: PENDING x ZZ -+> ZZ
+
+Var dec: ZZ -+> ZZ
+
+Var tick: ZZ -+> ZZ
+
+Schema Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+End
+
+Schema Init
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Delta Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Click
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Deliver
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+    m?: BR
+End
+
+Schema Confirm
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Push
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    h?: BR -+> ZBOOL
+End
+
+Schema Evict
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    l?: P BR
+End
+
+Schema EvictOlder
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Tick
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Expire
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema CollapseParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema ExpandParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Xi Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Frame
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+(exit 0)
+
+$ /home/jfreeman/Applications/ProB/probcli docs/tree_node_open_holds_push_keeps_buggy.tex -model_check -nodead -goal bb:answered & hold(bb)/=nopending & bb/:painted -p DEFAULT_SETSIZE 2
+Writing fuzz AST to /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/agent-a6386c73978324b64/docs/tree_node_open_holds_push_keeps_buggy.fuzz
+Z operation: Click(b?)
+Z operation: Deliver(b?,m?)
+Z operation: Confirm(b?)
+Z operation: Push(h?)
+Z operation: Evict(l?)
+Z operation: EvictOlder(b?)
+Z operation: Tick
+Z operation: Expire(b?)
+Z operation: CollapseParent
+Z operation: ExpandParent
+Z operation: Frame
+% freetype(PENDING)
+% Runtime for SOLUTION for SETUP_CONSTANTS: 74 ms (walltime: 75 ms)
+% Runtime to FINALISE SETUP_CONSTANTS: 0 ms (walltime: 0 ms)
+Found GOAL in state id 333
+
+Model checking time: 588 ms (596 ms walltime)
+States analysed: 603
+Transitions fired: 6649
+[31m*** COUNTER EXAMPLE FOUND ***[0m
+
+goal_found
+*** TRACE (length=6):
+ 1: SETUP_CONSTANTS(flip={(ztrue|->zfalse),(zfalse|->ztrue)},effective={(ztrue|->held(ztrue)|->ztrue),(ztrue|->held(zfalse)|->zfalse),(ztrue|->nopending|->ztrue),(zfalse|->held(ztrue)|->ztrue),(zfalse|->held(zfalse)|->zfalse),(zfalse|->nopending|->zfalse)},bump={(held(ztrue)|->0|->1),(held(ztrue)|->1|->2),(held(ztrue)|->2|->2),(held(zfalse)|->0|->1),(held(zfalse)|->1|->2),(held(zfalse)|->2|->2),(nopending|->0|->1),(nopending|->1|->1),(nopending|->2|->1)},dec={(0|->0),(1|->0),(2|->1)},tick={(0|->1),(...
+ 2: INITIALISATION(age={(ba|->0),(bb|->0)},answered={},expired={},flicker={},flight={(ba|->0),(bb|->0)},heard={},hold={(ba|->nopending),(bb|->nopending)},hub={(ba|->zfalse),(bb|->zfalse)},lost={},painted={ba,bb},unsent={(ba|->0),(bb|->0)})
+ 3: Click(bb)
+ 4: Deliver(bb,bb)
+ 5: CollapseParent
+ 6: Push({(ba|->ztrue),(bb|->ztrue)})
+
+
+! *** error occurred ***
+! goal_found
+! Total Errors: 1, Warnings:0
+(exit 0)
+
+$ fuzz -t docs/tree_node_open_holds_refused_click_buggy.tex
+Given ZBOOL
+
+Var ztrue: ZBOOL
+
+Var zfalse: ZBOOL
+
+Given BR
+
+Var ba: BR
+
+Var bb: BR
+
+Given PENDING
+
+Var nopending: PENDING
+
+Var held: ZBOOL -+> PENDING
+
+Var flip: ZBOOL -+> ZBOOL
+
+Var effective: ZBOOL x PENDING -+> ZBOOL
+
+Var bump: PENDING x ZZ -+> ZZ
+
+Var dec: ZZ -+> ZZ
+
+Var tick: ZZ -+> ZZ
+
+Schema Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+End
+
+Schema Init
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Delta Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Click
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema ClickRefused
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Deliver
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+    m?: BR
+End
+
+Schema Confirm
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Push
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    h?: BR -+> ZBOOL
+End
+
+Schema Evict
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    l?: P BR
+End
+
+Schema EvictOlder
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Tick
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Expire
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema CollapseParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema ExpandParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Xi Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Frame
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+(exit 0)
+
+$ /home/jfreeman/Applications/ProB/probcli docs/tree_node_open_holds_refused_click_buggy.tex -model_check -nodead -goal #b.(hold(b)/=nopending & unsent(b)/=flight(b)) -p DEFAULT_SETSIZE 2
+Writing fuzz AST to /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/agent-a6386c73978324b64/docs/tree_node_open_holds_refused_click_buggy.fuzz
+Z operation: Click(b?)
+Z operation: ClickRefused(b?)
+Z operation: Deliver(b?,m?)
+Z operation: Confirm(b?)
+Z operation: Push(h?)
+Z operation: Evict(l?)
+Z operation: EvictOlder(b?)
+Z operation: Tick
+Z operation: Expire(b?)
+Z operation: CollapseParent
+Z operation: ExpandParent
+Z operation: Frame
+% freetype(PENDING)
+% Runtime for SOLUTION for SETUP_CONSTANTS: 75 ms (walltime: 76 ms)
+% Runtime to FINALISE SETUP_CONSTANTS: 0 ms (walltime: 0 ms)
+Found GOAL in state id 4
+
+Model checking time: 84 ms (87 ms walltime)
+States analysed: 6
+Transitions fired: 76
+[31m*** COUNTER EXAMPLE FOUND ***[0m
+
+goal_found
+*** TRACE (length=3):
+ 1: SETUP_CONSTANTS(flip={(ztrue|->zfalse),(zfalse|->ztrue)},effective={(ztrue|->held(ztrue)|->ztrue),(ztrue|->held(zfalse)|->zfalse),(ztrue|->nopending|->ztrue),(zfalse|->held(ztrue)|->ztrue),(zfalse|->held(zfalse)|->zfalse),(zfalse|->nopending|->zfalse)},bump={(held(ztrue)|->0|->1),(held(ztrue)|->1|->2),(held(ztrue)|->2|->2),(held(zfalse)|->0|->1),(held(zfalse)|->1|->2),(held(zfalse)|->2|->2),(nopending|->0|->1),(nopending|->1|->1),(nopending|->2|->1)},dec={(0|->0),(1|->0),(2|->1)},tick={(0|->1),(...
+ 2: INITIALISATION(age={(ba|->0),(bb|->0)},answered={},expired={},flicker={},flight={(ba|->0),(bb|->0)},heard={},hold={(ba|->nopending),(bb|->nopending)},hub={(ba|->zfalse),(bb|->zfalse)},lost={},painted={ba,bb},unsent={(ba|->0),(bb|->0)})
+ 3: ClickRefused(ba)
+
+
+! *** error occurred ***
+! goal_found
+! Total Errors: 1, Warnings:0
+(exit 0)
+
+$ fuzz -t docs/tree_node_open_holds_wrong_hub_buggy.tex
+Given ZBOOL
+
+Var ztrue: ZBOOL
+
+Var zfalse: ZBOOL
+
+Given BR
+
+Var ba: BR
+
+Var bb: BR
+
+Given PENDING
+
+Var nopending: PENDING
+
+Var held: ZBOOL -+> PENDING
+
+Var flip: ZBOOL -+> ZBOOL
+
+Var effective: ZBOOL x PENDING -+> ZBOOL
+
+Var bump: PENDING x ZZ -+> ZZ
+
+Var dec: ZZ -+> ZZ
+
+Var tick: ZZ -+> ZZ
+
+Schema Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+End
+
+Schema Init
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Delta Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Click
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Deliver
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+    m?: BR
+End
+
+Schema Confirm
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Push
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    h?: BR -+> ZBOOL
+End
+
+Schema Evict
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    l?: P BR
+End
+
+Schema EvictOlder
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema Tick
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Expire
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+    b?: BR
+End
+
+Schema CollapseParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema ExpandParent
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema \Xi Tree
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+Schema Frame
+    hub: BR -+> ZBOOL
+    hold: BR -+> PENDING
+    painted: P BR
+    flight: BR -+> ZZ
+    unsent: BR -+> ZZ
+    age: BR -+> ZZ
+    heard: P BR
+    answered: P BR
+    lost: P BR
+    expired: P BR
+    flicker: P BR
+    hub': BR -+> ZBOOL
+    hold': BR -+> PENDING
+    painted': P BR
+    flight': BR -+> ZZ
+    unsent': BR -+> ZZ
+    age': BR -+> ZZ
+    heard': P BR
+    answered': P BR
+    lost': P BR
+    expired': P BR
+    flicker': P BR
+End
+
+(exit 0)
+
+$ /home/jfreeman/Applications/ProB/probcli docs/tree_node_open_holds_wrong_hub_buggy.tex -model_check -nodead -goal #b.(hold(b)/=nopending & unsent(b)/=flight(b)) -p DEFAULT_SETSIZE 2
+Writing fuzz AST to /home/jfreeman/Coding/punt-labs/lux/.claude/worktrees/agent-a6386c73978324b64/docs/tree_node_open_holds_wrong_hub_buggy.fuzz
+Z operation: Click(b?)
+Z operation: Deliver(b?,m?)
+Z operation: Confirm(b?)
+Z operation: Push(h?)
+Z operation: Evict(l?)
+Z operation: EvictOlder(b?)
+Z operation: Tick
+Z operation: Expire(b?)
+Z operation: CollapseParent
+Z operation: ExpandParent
+Z operation: Frame
+% freetype(PENDING)
+% Runtime for SOLUTION for SETUP_CONSTANTS: 75 ms (walltime: 75 ms)
+% Runtime to FINALISE SETUP_CONSTANTS: 0 ms (walltime: 0 ms)
+Found GOAL in state id 46
+
+Model checking time: 177 ms (178 ms walltime)
+States analysed: 86
+Transitions fired: 909
+[31m*** COUNTER EXAMPLE FOUND ***[0m
+
+goal_found
+*** TRACE (length=4):
+ 1: SETUP_CONSTANTS(flip={(ztrue|->zfalse),(zfalse|->ztrue)},effective={(ztrue|->held(ztrue)|->ztrue),(ztrue|->held(zfalse)|->zfalse),(ztrue|->nopending|->ztrue),(zfalse|->held(ztrue)|->ztrue),(zfalse|->held(zfalse)|->zfalse),(zfalse|->nopending|->zfalse)},bump={(held(ztrue)|->0|->1),(held(ztrue)|->1|->2),(held(ztrue)|->2|->2),(held(zfalse)|->0|->1),(held(zfalse)|->1|->2),(held(zfalse)|->2|->2),(nopending|->0|->1),(nopending|->1|->1),(nopending|->2|->1)},dec={(0|->0),(1|->0),(2|->1)},tick={(0|->1),(...
+ 2: INITIALISATION(age={(ba|->0),(bb|->0)},answered={},expired={},flicker={},flight={(ba|->0),(bb|->0)},heard={},hold={(ba|->nopending),(bb|->nopending)},hub={(ba|->zfalse),(bb|->zfalse)},lost={},painted={ba,bb},unsent={(ba|->0),(bb|->0)})
+ 3: Click(bb)
+ 4: Deliver(bb,ba)
+
+
+! *** error occurred ***
+! goal_found
+! Total Errors: 1, Warnings:0
+(exit 0)

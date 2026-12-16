@@ -1,0 +1,213 @@
+%
+% scene_replacement_drain_per_hub_buggy.tex
+%
+% A Z specification of the drain a scene replacement runs on the Display's
+% pending interactions, over two Hubs that share a scene id.
+%
+% Source of record:
+%   src/punt_lux/display/replica/stale_ids.py
+%       -- StaleIds.notify: which retired ids no scene still holds
+%   src/punt_lux/display/replica/retired_elements.py
+%       -- RetiredElements.covers: which interactions a retirement drains
+%   src/punt_lux/display/pending_interactions.py
+%       -- PendingInteractions.drain_elements
+%
+% Type-check:  fuzz -t docs/scene_replacement_drain_per_hub_buggy.tex
+% Model-check (2 Hubs, 2 elements; see Section "Verification"):
+%   probcli docs/scene_replacement_drain_per_hub_buggy.tex -model_check -nodead \
+%       -goal "wrong/={}" -p DEFAULT_SETSIZE 2
+%
+% The companion file reproduces the known defect, one rule changed:
+%   scene_replacement_drain_per_hub_buggy.tex -- a token-less click is drained
+%       when the replaced scene's own Hub no longer holds its element
+%
+% Formatting follows the fuzz house rules: \quad~ for continuation
+% indent (never \t1..\t9), schema lines under 80 columns.
+%
+
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\begin{document}
+
+\title{The lux Scene-Replacement Drain: a Z Specification}
+\author{Formal model of which pending interactions a replacement discards}
+\date{December 2026}
+\maketitle
+
+% ============================================================
+\section{Introduction}
+% ============================================================
+
+When a Hub replaces a scene, the elements the new scene no longer has are
+retired, and the Display discards the interactions still queued for them: a
+click for a button that is gone would reach the Hub against UI that does not
+exist.
+
+Two Hubs can show a scene with the same id and elements with the same ids.
+An interaction names the Hub it is for only when the Display addressed it (a
+tree toggle, a markdown link).  An ordinary click is stamped with its scene id
+alone, so it could belong to any Hub that shows the element.  Two reviews found
+this drain discarding an interaction another Hub could still own, once in each
+direction.  The model states the rule over two Hubs and both kinds of
+interaction so ProB can enumerate every interleaving.
+
+% ============================================================
+\section{Free Types}
+% ============================================================
+
+\begin{zed}
+  [HUB, ELEM]
+\end{zed}
+
+Two Hubs and two element ids, all in the one scene id the Hubs share.
+
+% ============================================================
+\section{State}
+% ============================================================
+
+\begin{schema}{Drain}
+  holds : HUB \rel ELEM \\
+  tagged : HUB \rel ELEM \\
+  plain : ELEM \rel HUB \\
+  wrong : \power ELEM
+\end{schema}
+
+\texttt{holds} pairs a Hub with each element its scene shows.  \texttt{tagged}
+pairs the Hub and element of each queued interaction that names its Hub.
+\texttt{plain} pairs each queued ordinary click's element with every Hub that
+showed it when the click was made: the Hubs that could own it.  \texttt{wrong}
+records an element whose click was drained while a Hub that could own it still
+showed it.  No predicate sits in the schema: the invariant is absent so a
+violating state stays reachable.
+
+% ============================================================
+\section{Initialization}
+% ============================================================
+
+\begin{schema}{Init}
+  Drain'
+\where
+  holds' = \emptyset \\
+  tagged' = \emptyset \\
+  plain' = \emptyset \\
+  wrong' = \emptyset
+\end{schema}
+
+% ============================================================
+\section{Operations}
+% ============================================================
+
+\texttt{Show} is a Hub's scene gaining an element.
+
+\begin{schema}{Show}
+  \Delta Drain \\
+  h? : HUB \\
+  e? : ELEM
+\where
+  holds' = holds \cup \{(h?, e?)\} \\
+  tagged' = tagged \\
+  plain' = plain \\
+  wrong' = wrong
+\end{schema}
+
+\texttt{ClickTagged} is a click the Display addressed to the Hub that painted
+it.
+
+\begin{schema}{ClickTagged}
+  \Delta Drain \\
+  h? : HUB \\
+  e? : ELEM
+\where
+  (h?, e?) \in holds \\
+  tagged' = tagged \cup \{(h?, e?)\} \\
+  holds' = holds \\
+  plain' = plain \\
+  wrong' = wrong
+\end{schema}
+
+\texttt{ClickPlain} is an ordinary click.  Every Hub that shows the element
+could own it.
+
+\begin{schema}{ClickPlain}
+  \Delta Drain \\
+  e? : ELEM
+\where
+  e? \in \ran holds \\
+  plain' = plain \cup (\{e?\} \cross \{g : HUB | (g, e?) \in holds\}) \\
+  holds' = holds \\
+  tagged' = tagged \\
+  wrong' = wrong
+\end{schema}
+
+\texttt{Replace} (survivors counted per Hub only) is Hub \texttt{h?} replacing its scene without \texttt{e?}.  The
+Hub's own tagged interactions for the element are drained.  An ordinary click is
+drained only when no Hub still shows the element.
+
+\begin{schema}{Replace}
+  \Delta Drain \\
+  h? : HUB \\
+  e? : ELEM
+\where
+  (h?, e?) \in holds \\
+  holds' = holds \setminus \{(h?, e?)\} \\
+  tagged' = tagged \setminus \{(h?, e?)\} \\
+  plain' = \{e?\} \ndres plain \\
+  wrong' = wrong \cup \{x : \{e?\} | x \in \dom plain \land
+    x \notin \dom plain' \land
+    (\exists g : HUB @ (x, g) \in plain \land (g, x) \in holds')\}
+\end{schema}
+
+\texttt{Frame} changes nothing; it is enabled in every state, which is why the
+machine cannot deadlock.
+
+\begin{schema}{Frame}
+  \Xi Drain
+\end{schema}
+
+% ============================================================
+\section{Invariants}
+% ============================================================
+
+\paragraph{Invariant 1 --- no interaction is drained while a Hub that could own
+it shows its element.}
+\[
+  wrong = \emptyset.
+\]
+A click drained from a Hub that still shows its element is lost to a user who
+made it: the button is on the screen and nothing answers it.
+
+\paragraph{Invariant 2 --- deadlock freedom.}
+\texttt{Frame} is enabled in every state.
+
+% ============================================================
+\section{Verification}
+% ============================================================
+
+\texttt{fuzz -t} type-checks the specification.  ProB checks every reachable
+state over two Hubs and two elements.  The goal \texttt{wrong/=\{\}} returns
+\emph{not found} and the deadlock check reports none.
+
+\paragraph{Defect --- survivors counted per Hub only.}
+In \texttt{scene\_replacement\_drain\_per\_hub\_buggy.tex} \texttt{Replace}
+drains an ordinary click when the replaced scene's own Hub no longer shows its
+element, whatever another Hub shows.  ProB reaches \texttt{wrong} in this
+trace: \texttt{Show(a, e)}, \texttt{Show(b, e)}, \texttt{ClickPlain(e)},
+\texttt{Replace(a, e)}.  Hub \texttt{b} still shows \texttt{e}, and its click is
+gone.
+
+% ============================================================
+\section{From the Model to the Code}
+% ============================================================
+
+\texttt{holds} is the elements of the framed scenes of each Hub in
+\texttt{FrameBook}.  \texttt{Replace} is \texttt{StaleIds.notify}, which names
+the ids no scene of the replaced scene's Hub holds (\texttt{RetiredElements.ids})
+and, among them, the ids no scene of any Hub holds
+(\texttt{RetiredElements.orphaned}).  \texttt{RetiredElements.covers} drains an
+interaction that names its Hub (\texttt{tagged}) with \texttt{ids}, and one that
+names none (\texttt{plain}) with \texttt{orphaned}.
+
+\end{document}

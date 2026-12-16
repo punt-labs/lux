@@ -18,11 +18,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.replica.element_walk import SceneTreeWalk
-from punt_lux.display.replica.retired_elements import RetiredElements
+from punt_lux.display.replica.retired_elements import RetiredCause, RetiredElements
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Iterable, Sequence
 
     from punt_lux.display.replica.frame import Frame
     from punt_lux.display.replica.frame_book import FrameBook
@@ -73,14 +73,16 @@ class StaleIds:
         stale: list[str] = []
         for scene_id, scene in frame.scenes.items():
             key = HubScopedKey(frame.hub, scene_id)
-            stale.extend(self.notify(key, self.in_tree(scene.elements)))
+            stale.extend(self.notify(key, self.in_tree(scene.elements), "frame_closed"))
         return stale
 
     def dropped_by(self, msg: SceneMessage, old_scene: SceneMessage) -> set[str]:
         """Return the ids ``msg`` no longer carries that ``old_scene`` did."""
         return self.in_tree(old_scene.elements) - self.in_tree(msg.elements)
 
-    def notify(self, scene: HubScopedKey, candidate_ids: set[str]) -> list[str]:
+    def notify(
+        self, scene: HubScopedKey, candidate_ids: set[str], cause: RetiredCause
+    ) -> list[str]:
         """Report and return the candidates of ``scene`` no surviving scene holds.
 
         Survivor-aware, so replacing one scene never reports an id another scene
@@ -88,8 +90,15 @@ class StaleIds:
         """
         stale = candidate_ids - self._surviving(scene.hub)
         if stale:
-            self._on_scene_replaced(RetiredElements(scene, frozenset(stale)))
+            orphaned = stale - self._surviving_anywhere()
+            self._on_scene_replaced(
+                RetiredElements(scene, frozenset(stale), frozenset(orphaned), cause)
+            )
         return list(stale)
+
+    def _surviving_anywhere(self) -> set[str]:
+        """Return every element id held by a framed scene of any Hub."""
+        return self._ids_of(self._book.framed_scenes())
 
     def _surviving(self, hub: HubId) -> set[str]:
         """Return every element id held by a framed scene of ``hub`` still stored.
@@ -97,7 +106,11 @@ class StaleIds:
         Another Hub's scene holding the same id is no survivor: its elements are
         not the ones the retired interactions were aimed at.
         """
+        return self._ids_of(self._book.framed_scenes_of(hub))
+
+    def _ids_of(self, scenes: Iterable[SceneMessage]) -> set[str]:
+        """Return every element id in ``scenes``."""
         ids: set[str] = set()
-        for scene in self._book.framed_scenes_of(hub):
+        for scene in scenes:
             ids |= self.in_tree(scene.elements)
         return ids
