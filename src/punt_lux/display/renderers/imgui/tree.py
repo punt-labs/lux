@@ -19,7 +19,8 @@ agent's answer replaces it with a loaded folder. The Display never reads a file.
 
 A long run of siblings is clipped: only the rows in view are submitted
 (``ListClipper``), so a 5,000-entry folder costs the visible rows a frame. A
-loaded folder is taller than its siblings, so it ends a run and is painted whole.
+open folder is taller than its siblings, so it ends a run and is painted whole;
+a closed or unloaded folder is one row and stays inside the run.
 """
 
 from __future__ import annotations
@@ -89,11 +90,25 @@ class ImGuiTreeRenderer(LeafRenderer[TreeElement]):
             self._paint_range(nodes, (0, len(nodes)), parent, arbiter)
             return
         start = 0
-        for stop in (*(i for i, n in enumerate(nodes) if n.has_arrow()), len(nodes)):
+        tall = (i for i, n in enumerate(nodes) if self._is_tall(n, arbiter))
+        for stop in (*tall, len(nodes)):
             self._paint_clipped(nodes, (start, stop), parent, arbiter)
             if stop < len(nodes):
                 self._paint_range(nodes, (stop, stop + 1), parent, arbiter)
             start = stop + 1
+
+    @staticmethod
+    def _is_tall(node: TreeNode, arbiter: NodeOpenArbiter) -> bool:
+        """Report whether ``node`` paints more than one row: it is open with children.
+
+        A closed or unloaded folder is one row, like a file. A branch without an id
+        is left to the user, so it may open at any moment and counts as tall.
+        """
+        if not node.children:
+            return False
+        if not node.id:
+            return True
+        return arbiter.effective_open(node.id, authoritative=node.open)
 
     def _paint_clipped(
         self,

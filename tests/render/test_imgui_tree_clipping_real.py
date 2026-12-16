@@ -145,6 +145,33 @@ def test_a_loaded_subfolders_children_are_painted_when_it_is_open(
     assert "pkg/a.py" in frames.painted
 
 
+def _folders(count: int, *, unloaded: bool) -> tuple[TreeNode, ...]:
+    """``count`` sibling folders, none open: one row each, like files."""
+    if unloaded:
+        return tuple(
+            TreeNode(label=f"d{i}", id=f"d{i}", children_state="unloaded")
+            for i in range(count)
+        )
+    return tuple(
+        TreeNode(
+            label=f"d{i}",
+            id=f"d{i}",
+            children=(TreeNode(label="x", id=f"d{i}/x"),),
+        )
+        for i in range(count)
+    )
+
+
+@pytest.mark.parametrize("unloaded", [True, False], ids=["unloaded", "loaded"])
+def test_a_directory_of_closed_folders_is_clipped_too(
+    imgui_context: None, monkeypatch: pytest.MonkeyPatch, *, unloaded: bool
+) -> None:
+    tree = TreeElement(id="t", nodes=_folders(_FILES, unloaded=unloaded))
+    frames = _Frames(tree, monkeypatch)
+    frames.settle()
+    assert 0 < len(frames.painted) < _VISIBLE_CEILING
+
+
 def test_a_short_folder_is_painted_whole(
     imgui_context: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:

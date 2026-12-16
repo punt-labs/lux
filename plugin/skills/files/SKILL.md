@@ -98,13 +98,15 @@ Call `topic_recv()` to receive events. It returns `event:<topic>:<json>`, or
 event:files.toggle:{"kind": "node_toggled", "scene_id": "files", "element_id": "tree", "node_id": "src", "open": true}
 ```
 
-The Hub records the folder's `open` state itself. When `open` is true and the
+Keep a set of the folders the user has open: add the folder when its event says
+`open: true`, remove it when it says `open: false`. When `open` is true and the
 folder is still unloaded, list it with `ls -1Ap <root>/<node_id>` and patch the
 tree with that folder's children. A subfolder is again `unloaded`; a file is a
 plain node. A patch replaces `nodes`, so send the whole tree. Keep every folder
-you have already listed loaded, and keep `"open": true` on each folder the user
-has open (the folder you are answering, and any other you saw opened), or the
-patch closes it:
+you have already listed loaded, and keep `"open": true` on exactly the folders in
+your open set (the folder you are answering and any other whose last event was
+`open: true`), or the patch closes it. A folder whose last event was `open: false`
+is sent without `open`, or the patch reopens it:
 
 ```python
 scene_update(
@@ -136,7 +138,8 @@ scene_update(
 )
 ```
 
-Ignore an event with `open: false`; the Hub has already recorded the close. If two opens arrive for one folder, answer
+An event with `open: false` only removes the folder from your open set; send no
+patch, because the Hub has already recorded the close. If two opens arrive for one folder, answer
 both: the second answer replaces the first with the same children. A folder you
 send `unloaded` again while the user has it open is asked for again, so keep a
 folder loaded once you have listed it.
@@ -162,8 +165,8 @@ selection that is a folder needs no answer.
 
 ## Phase 4: Large Folders
 
-A folder of thousands of entries is fine: the Display draws only the rows in
-view. List it once, send all of its entries as children, and do not page them.
+A folder of thousands of entries is fine: the Display submits only the rows in
+view, and a closed folder counts as one row like a file. List it once, send all of its entries as children, and do not page them.
 
 ## Phase 5: Keep Listening
 
