@@ -22,8 +22,8 @@ dataclasses; this ABC is the behavioral contract for the ABC kinds.
 
 from __future__ import annotations
 
-import inspect
 from abc import ABC, abstractmethod
+from types import FunctionType
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_lux.wire.model.element_checkpoint import ElementCheckpoint
@@ -279,12 +279,12 @@ class Element(EventHandlerHost, ABC):
     def is_patchable(cls, key: str) -> bool:
         """Return whether a patch may change field ``key`` of this kind.
 
-        True only for a field the kind gives a plain ``_set_<key>`` method: not an
+        True only for a field the kind gives a plain ``def _set_<key>``: not an
         unknown field, not ``id``, and not a property, slot or class stored under
         that name. ``apply_patch``, the Hub's write check and ``_SETTER_PRIORITY``
         validation all ask this one question.
         """
-        return inspect.isroutine(getattr(cls, f"_set_{key}", None))
+        return isinstance(getattr(cls, f"_set_{key}", None), FunctionType)
 
     @classmethod
     def _require_patchable(cls, patch: Mapping[str, object]) -> None:
