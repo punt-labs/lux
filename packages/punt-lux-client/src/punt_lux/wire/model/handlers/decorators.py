@@ -22,6 +22,7 @@ from typing import Self
 
 from punt_lux.wire.model.event_protocol import Event, Handler
 from punt_lux.wire.model.handlers.publish_sink import PublishSink
+from punt_lux.wire.model.patch_value_error import PatchValueError
 from punt_lux.wire.model.wire_event import WireEvent
 
 __all__ = [
@@ -51,7 +52,7 @@ class PublishDecorator:
     def __new__(cls, *, sink: PublishSink, topics: tuple[str, ...]) -> Self:
         if not topics:
             msg = "publish decorator requires at least one topic"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         self = super().__new__(cls)
         self._sink = sink
         self._topics = topics

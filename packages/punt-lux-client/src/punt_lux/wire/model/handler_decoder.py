@@ -35,6 +35,7 @@ from typing import Self, cast
 
 from punt_lux.wire.model.event_protocol import Event, Handler
 from punt_lux.wire.model.handlers.decorator_registry import DecoratorRegistry
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 __all__ = [
     "FactoryBuilder",
@@ -83,7 +84,7 @@ class FactoryRegistry[E: Event]:
         if builder is None:
             known = sorted(self._builders)
             msg = f"unknown factory: {name!r} (expected one of {known})"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return builder(params)
 
     @property
@@ -133,7 +134,7 @@ class HandlerSpec:
         event = raw.get("event")
         if not isinstance(event, str) or not event:
             msg = f"handler spec requires 'event' string: {raw!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         # Sugar table — each recognised key produces one decorator entry
         # and forces the inner factory to ``noop``.
         sugar_entries: list[Mapping[str, object]] = []
@@ -144,7 +145,7 @@ class HandlerSpec:
                     f"'publish' sugar requires a list of topics, got "
                     f"{type(topics_raw).__name__}"
                 )
-                raise TypeError(msg)
+                raise PatchValueError(msg)
             topics_list = cast("list[object]", topics_raw)
             sugar_entries.append({"decorator": "publish", "topics": topics_list})
         if sugar_entries:
@@ -155,7 +156,7 @@ class HandlerSpec:
                     f"handler spec mixes sugar and long form: {raw!r}; "
                     f"use one or the other"
                 )
-                raise ValueError(msg)
+                raise PatchValueError(msg)
             return cls(
                 event=event,
                 factory="noop",
@@ -167,18 +168,18 @@ class HandlerSpec:
         factory = raw.get("factory")
         if not isinstance(factory, str) or not factory:
             msg = f"handler spec requires 'factory' string: {raw!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         wrap_raw = raw.get("wrap", [])
         if not isinstance(wrap_raw, list):
             msg = f"handler 'wrap' must be a list, got {type(wrap_raw).__name__}"
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         wrap_entries: list[Mapping[str, object]] = []
         for i, entry in enumerate(cast("list[object]", wrap_raw)):
             if not isinstance(entry, Mapping):
                 msg = (
                     f"handler 'wrap[{i}]' must be a mapping, got {type(entry).__name__}"
                 )
-                raise TypeError(msg)
+                raise PatchValueError(msg)
             wrap_entries.append(cast("Mapping[str, object]", entry))
         # Factory params are every key except the reserved ones; the
         # builder decides which subset it needs.

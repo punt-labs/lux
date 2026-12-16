@@ -16,11 +16,18 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import Self, cast
+from typing import TYPE_CHECKING, Self, cast
 
 from punt_lux.wire.model.elements.draw_wire import WireContext
 
+if TYPE_CHECKING:
+    from punt_lux.wire.model.patch_value_error import PatchValueError
+
 __all__ = ["ElementWireContext"]
+
+
+_C_INT_MIN = -(2**31)
+_C_INT_MAX = 2**31 - 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +41,11 @@ class ElementWireContext:
     def for_kind(cls, kind: str) -> Self:
         """Build a context for decoding an element of the given wire kind."""
         return cls(_wire=WireContext(_prefix=f"{kind} element"), _kind=kind)
+
+    @staticmethod
+    def refusal(msg: str) -> PatchValueError:
+        """Return the ``PatchValueError`` carrying ``msg`` for a refused value."""
+        return WireContext.refusal(msg)
 
     def decode_children[T](
         self,
@@ -143,8 +155,16 @@ class ElementWireContext:
         raw = d[field]
         if raw is None:
             return None
+        return self._c_int(field, raw)
+
+    def _c_int(self, field: str, raw: object) -> int:
+        """Return ``raw`` as an int the Display can pass to ImGui (a 32-bit C int)."""
         if isinstance(raw, bool) or not isinstance(raw, int):
             raise self._wire.field_error(field, "an int", raw)
+        if not _C_INT_MIN <= raw <= _C_INT_MAX:
+            raise self._wire.field_error(
+                field, f"an int from {_C_INT_MIN} to {_C_INT_MAX}", raw
+            )
         return raw
 
     def optional_string_list(self, d: Mapping[str, object], field: str) -> list[str]:
@@ -177,9 +197,7 @@ class ElementWireContext:
         if field not in d:
             return default
         raw = d[field]
-        if isinstance(raw, bool) or not isinstance(raw, int):
-            raise self._wire.field_error(field, "an int", raw)
-        return raw
+        return self._c_int(field, raw)
 
     def optional_nullable_number(
         self, d: Mapping[str, object], field: str

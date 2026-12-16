@@ -4,7 +4,7 @@ Every draw command wire dict is decoded inside one ``WireContext``.  The
 context carries a single computed prefix string (e.g.
 ``draw command [3] (circle)``) that every field error reuses.  Its methods
 validate primitive types — presence, ``bool``, ``str``, numeric, sequence
-— and raise the project-style ``ValueError`` on malformed input.  Every
+— and raise ``PatchValueError`` on malformed input.  Every
 boundary path is total: a method either returns a typed value or raises.
 No method returns ``None`` on bad input.
 
@@ -28,6 +28,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Self, cast
+
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 __all__ = ["WireContext"]
 
@@ -66,21 +68,27 @@ class WireContext:
         """Return the leading prefix segment of an error message."""
         return self._prefix
 
+    @staticmethod
+    def refusal(msg: str) -> PatchValueError:
+        """Return the ``PatchValueError`` carrying ``msg`` for a refused value."""
+        return PatchValueError(msg)
+
     def field_error(
         self,
         field: str,
         expected: str,
         value: object,
-    ) -> ValueError:
-        """Build a project-style ``ValueError`` for a malformed field."""
-        msg = f"{self._prefix} field {field!r} must be {expected}; got {value!r}"
-        return ValueError(msg)
+    ) -> PatchValueError:
+        """Build the ``PatchValueError`` for a malformed field."""
+        got = PatchValueError.shown(value)
+        msg = f"{self._prefix} field {field!r} must be {expected}; got {got}"
+        return PatchValueError(msg)
 
     def require_field(self, d: Mapping[str, object], field: str) -> object:
-        """Return ``d[field]``; raise ``ValueError`` if missing."""
+        """Return ``d[field]``; raise ``PatchValueError`` if missing."""
         if field not in d:
             msg = f"{self._prefix} missing required field {field!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return d[field]
 
     def require_bool(self, raw: object, field: str) -> bool:
@@ -107,13 +115,18 @@ class WireContext:
         """Return ``raw`` as a ``float``, rejecting ``bool`` and non-numerics."""
         if isinstance(raw, bool) or not isinstance(raw, int | float):
             raise self.field_error(field, "a number", raw)
-        return float(raw)
+        return PatchValueError.float_of(raw, f"{self._prefix} field {field!r}")
+
+    def require_finite(self, raw: object, field: str) -> float:
+        """Return ``raw`` as a finite ``float``; NaN and infinity are refused."""
+        if isinstance(raw, bool) or not isinstance(raw, int | float):
+            raise self.field_error(field, "a number", raw)
+        return PatchValueError.finite_of(raw, f"{self._prefix} field {field!r}")
 
     def require_sequence(self, raw: object, field: str) -> tuple[object, ...]:
         """Return ``raw`` as a tuple of ``object`` if it's a list or tuple.
 
-        Raises ``ValueError`` otherwise — callers used to handle ``None``
-        themselves; that branch is gone.
+        Raise ``PatchValueError`` otherwise.
         """
         if not isinstance(raw, list | tuple):
             raise self.field_error(field, "a list or tuple", raw)

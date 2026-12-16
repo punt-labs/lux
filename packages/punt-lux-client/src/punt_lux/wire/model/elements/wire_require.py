@@ -13,6 +13,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import cast, final
 
+from punt_lux.wire.model.patch_value_error import PatchValueError
+
 __all__ = ["WireRequire"]
 
 
@@ -26,19 +28,23 @@ class WireRequire:
     def list_(raw: object, loc: str) -> list[object]:
         """Return ``raw`` as a ``list``, or raise naming ``loc``."""
         if not isinstance(raw, list):
-            raise ValueError(f"{loc} must be a list of nodes; got {type(raw).__name__}")
+            raise PatchValueError(
+                f"{loc} must be a list of nodes; got {type(raw).__name__}"
+            )
         return cast("list[object]", raw)
 
     @staticmethod
     def mapping(raw: object, where: str) -> Mapping[str, object]:
         """Return ``raw`` as a ``Mapping``, or raise naming ``where``."""
         if not isinstance(raw, Mapping):
-            raise ValueError(f"{where} must be a mapping; got {type(raw).__name__}")
+            raise PatchValueError(
+                f"{where} must be a mapping; got {type(raw).__name__}"
+            )
         return cast("Mapping[str, object]", raw)
 
     @staticmethod
     def string(raw: object, message: str) -> str:
         """Return ``raw`` as a ``str``, or raise ``message`` naming its actual value."""
         if not isinstance(raw, str):
-            raise ValueError(f"{message}; got {raw!r}")
+            raise PatchValueError(f"{message}; got {raw!r}")
         return raw

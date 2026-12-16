@@ -98,7 +98,7 @@ class JsonDialogDecoder:
             return ()
         if not isinstance(children_raw, list):
             msg = f"dialog 'children' must be a list, got {type(children_raw).__name__}"
-            raise TypeError(msg)
+            raise ElementWireContext.refusal(msg)
         button_decoder = self._build_button_decoder(model)
         decoded: list[ButtonElement] = []
         for i, child_raw in enumerate(cast("list[object]", children_raw)):
@@ -107,12 +107,12 @@ class JsonDialogDecoder:
                     f"dialog 'children[{i}]' must be a mapping, "
                     f"got {type(child_raw).__name__}"
                 )
-                raise TypeError(msg)
+                raise ElementWireContext.refusal(msg)
             child_map = cast("Mapping[str, object]", child_raw)
             kind = child_map.get("kind")
             if kind != "button":
                 msg = f"dialog 'children[{i}]' must have kind='button', got {kind!r}"
-                raise ValueError(msg)
+                raise ElementWireContext.refusal(msg)
             child_map = self._canonicalize_button_sugar(child_map)
             decoded.append(button_decoder.decode(child_map))
         return tuple(decoded)
@@ -140,7 +140,7 @@ class JsonDialogDecoder:
                     f"dialog child handler 'call_model' requires 'verb' string, "
                     f"got {verb_raw!r}"
                 )
-                raise ValueError(msg)
+                raise ElementWireContext.refusal(msg)
             bound = BoundVerb.resolve_against(model, verb_raw)
             return ButtonHandlers.call_model(bound)
 

@@ -26,6 +26,7 @@ from punt_lux.wire.model.elements.spinner_codec import (
     JsonSpinnerDecoder,
     JsonSpinnerEncoder,
 )
+from punt_lux.wire.model.patch_value_error import PatchValueError
 from punt_lux.wire.model.validation import ValidationError
 
 if TYPE_CHECKING:
@@ -114,7 +115,7 @@ class SpinnerElement(Element):
         self._radius = PatchField("radius").as_number(value)
         if self._radius_out_of_range():
             msg = f"radius must be positive, got {value!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
 
     def _set_color(self, value: object) -> None:
         """Replace the stroke color (used by ``Element.apply_patch``)."""

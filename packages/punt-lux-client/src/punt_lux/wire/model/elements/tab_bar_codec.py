@@ -21,6 +21,7 @@ from punt_lux.wire.model.elements.element_wire import ElementWireContext
 from punt_lux.wire.model.elements.tab import Tab
 from punt_lux.wire.model.elements.tab_id_synthesizer import TabIdSynthesizer
 from punt_lux.wire.model.elements.wire_handler_list import WireHandlerList
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.element_abc import Element
@@ -114,7 +115,7 @@ class JsonTabBarDecoder:
         """Decode one wire tab, assigning its stable id from the synthesizer."""
         if not isinstance(raw_tab, Mapping):
             msg = f"tab_bar tab must be a mapping, got {type(raw_tab).__name__}"
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         tab = cast("Mapping[str, object]", raw_tab)
         raw_label = tab.get("label")
         label = raw_label if isinstance(raw_label, str) else ""
@@ -135,7 +136,7 @@ class JsonTabBarDecoder:
             return []
         if not isinstance(raw, list):
             msg = f"tab_bar tabs/children must be a list, got {type(raw).__name__}"
-            raise TypeError(msg)
+            raise PatchValueError(msg)
         return cast("list[object]", raw)
 
 
