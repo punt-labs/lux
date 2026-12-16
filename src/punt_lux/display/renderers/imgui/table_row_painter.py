@@ -174,7 +174,9 @@ class TableRowPainter:
                     f"{shown}##row_{index}",
                     storage.contains(index),
                     _SPAN_ALL,
-                    self._cells.selectable_size(offset, label),
+                    self._cells.selectable_size(
+                        self._cell_text(row, col) for col in range(num_cols)
+                    ),
                 )
                 if clicked:
                     clicked_id = row_id

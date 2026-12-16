@@ -649,18 +649,34 @@ class TestTallHeader:
 
 
 class TestAlignedMultilineRowHitbox:
-    def test_a_click_on_the_last_line_of_a_right_aligned_label_selects_the_row(
+    @pytest.mark.parametrize(
+        ("align", "col0", "col1", "line"),
+        [
+            ("right", "one\ntwo\nthree", "x", 2.5),
+            ("right", "a", "one\ntwo\nthree", 2.5),
+            ("right", "one\ntwo", "1\n2\n3\n4", 3.5),
+            ("left", "a", "one\ntwo\nthree", 2.5),
+            ("left", "one\ntwo", "1\n2\n3\n4", 3.5),
+        ],
+    )
+    def test_a_click_on_a_lower_line_of_the_row_selects_it(
         self,
         frame: Callable[[Callable[[], None]], None],
         monkeypatch: pytest.MonkeyPatch,
+        align: Align,
+        col0: str,
+        col1: str,
+        line: float,
     ) -> None:
         origins: list[imgui.ImVec2] = []
         clicked: list[str] = []
-        real_label_at = CellPainter.label_at
+        real_selectable = imgui.selectable
 
-        def spy_label_at(origin: imgui.ImVec2, offset: float, text: str) -> None:
-            origins.append(imgui.ImVec2(origin.x + offset, origin.y))
-            real_label_at(origin, offset, text)
+        def spy_selectable(
+            label: str, selected: bool, flags: int, size: imgui.ImVec2
+        ) -> tuple[bool, bool]:
+            origins.append(imgui.get_cursor_screen_pos())
+            return real_selectable(label, selected, flags, size)
 
         def spy_fire(
             self: TableRowPainter,
@@ -675,20 +691,20 @@ class TestAlignedMultilineRowHitbox:
             if clicked_id:
                 clicked.append(clicked_id)
 
-        monkeypatch.setattr(CellPainter, "label_at", staticmethod(spy_label_at))
+        monkeypatch.setattr(imgui, "selectable", spy_selectable)
         monkeypatch.setattr(TableRowPainter, "_fire_if_changed", spy_fire)
         elem = TableElement(
             id="t",
             columns=("Name", "B"),
-            rows=(("one\ntwo\nthree", "x"),),
+            rows=((col0, col1),),
             selection_mode="single",
-            style=TableStyle(column_align=("right",)),
+            style=TableStyle(column_align=(align,)),
         )
         state = WidgetState()
         frame(_renderer(elem, state)._paint_widget)
         frame(_renderer(elem, state)._paint_widget)
-        line = imgui.get_text_line_height()
-        last_line = imgui.ImVec2(origins[-1].x + 1.0, origins[-1].y + 2.5 * line)
+        height = imgui.get_text_line_height()
+        last_line = imgui.ImVec2(origins[-1].x + 1.0, origins[-1].y + line * height)
         io = imgui.get_io()
         io.add_mouse_pos_event(last_line.x, last_line.y)
         frame(_renderer(elem, state)._paint_widget)

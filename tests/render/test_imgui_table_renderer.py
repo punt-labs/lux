@@ -23,6 +23,14 @@ from punt_lux.wire.model.elements.table_flags import TableFlags
 from punt_lux.wire.model.selection_interaction import RowSelectionChanged
 
 _PAINTER_IMGUI = "punt_lux.display.renderers.imgui.table_row_painter.imgui"
+_CELLS_IMGUI = "punt_lux.display.renderers.imgui.table_cell_painter.imgui"
+
+
+def _mock_row_painting(monkeypatch: pytest.MonkeyPatch, imgui: MagicMock) -> None:
+    """Route the row painter and its cell painter to the mock ``imgui``."""
+    imgui.calc_text_size.return_value.y = 14.0
+    monkeypatch.setattr(_PAINTER_IMGUI, imgui)
+    monkeypatch.setattr(_CELLS_IMGUI, imgui)
 
 
 def _painter() -> TableRowPainter:
@@ -231,7 +239,7 @@ def test_selectable_grid_clips_and_pins_the_range_source(
     # The selectable loop clips too, and force-includes the range source so a
     # shift-range drag whose anchor scrolled off screen still resolves.
     imgui = _imgui_with_clipper(visible=25)
-    monkeypatch.setattr(_PAINTER_IMGUI, imgui)
+    _mock_row_painting(monkeypatch, imgui)
     pairs: list[tuple[str, tuple[object, ...]]] = [
         (str(i), (str(i),)) for i in range(1000)
     ]
@@ -245,7 +253,7 @@ def test_only_the_clicked_row_is_reported_as_clicked(
 ) -> None:
     imgui = _imgui_with_clipper(visible=3)
     imgui.selectable.side_effect = [(False, False), (True, True), (False, False)]
-    monkeypatch.setattr(_PAINTER_IMGUI, imgui)
+    _mock_row_painting(monkeypatch, imgui)
     pairs: list[tuple[str, tuple[object, ...]]] = [
         ("a", ("a",)),
         ("b", ("b",)),
@@ -260,7 +268,7 @@ def test_end_multi_select_runs_even_when_a_row_paint_raises(
 ) -> None:
     imgui = _imgui_with_clipper(visible=1)
     imgui.table_next_row.side_effect = RuntimeError("paint blew up")
-    monkeypatch.setattr(_PAINTER_IMGUI, imgui)
+    _mock_row_painting(monkeypatch, imgui)
     elem = TableElement(id="t", columns=("ID",), rows=(("a",),), selection_mode="multi")
     with pytest.raises(RuntimeError, match="paint blew up"):
         _painter().paint_selectable(elem, [("a", ("a",))], 1)

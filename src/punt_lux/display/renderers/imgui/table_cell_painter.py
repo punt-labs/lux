@@ -18,7 +18,7 @@ from imgui_bundle import imgui
 from punt_lux.display.renderers.imgui.table_cell_colors import CellColors
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Generator, Iterable
 
     from punt_lux.wire.model.elements.table_style import Align, TableStyle
 
@@ -78,15 +78,14 @@ class CellPainter:
         return self._room(self._style.align_of(column), text)
 
     @staticmethod
-    def selectable_size(offset: float, text: str) -> imgui.ImVec2:
-        """Return the selectable's size: as tall as ``text`` when its label is hidden.
+    def selectable_size(row_texts: Iterable[str]) -> imgui.ImVec2:
+        """Return a row selectable's size: as tall as the row's tallest cell.
 
-        A selectable drawn empty has no height of its own, so its hitbox would end
-        at the first line of the label placed beside it. Width ``0`` keeps the
-        span-all-columns width.
+        A selectable's own height is its label's, and nothing at all when the
+        label is drawn beside it, so its hitbox would end above the lower lines
+        of a taller cell. Width ``0`` keeps the span-all-columns width.
         """
-        height = imgui.calc_text_size(text).y if offset else 0.0
-        return imgui.ImVec2(0.0, height)
+        return imgui.ImVec2(0.0, max(imgui.calc_text_size(t).y for t in row_texts))
 
     @staticmethod
     def label_at(origin: imgui.ImVec2, offset: float, text: str) -> None:
