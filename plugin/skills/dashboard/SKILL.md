@@ -47,7 +47,7 @@ Rules:
 - Use 2 to 4 cards. Each takes an equal share of the window width, and a value wider than its column is cut off, so keep values short ("42", "97.5%", "3.2s") and put units in the label.
 - The value is plain text in a colour. Larger type for the value needs a font-size choice that does not exist yet (PL-694).
 - To put two charts side by side, use a `columns` group with two `plot` children. A `columns` group works for any side-by-side layout of at most 32 children.
-- Size the frame for the sections you show. A table is as tall as its header plus its rows, so a short table leaves no empty space. Set `frame_flags={"auto_resize": true}` to have the frame fit its content, or set `frame_size` for a fixed frame; a table too long for the frame scrolls. The example below uses a fixed frame.
+- Size the frame for the sections you show. A table is as tall as its header plus its rows, so a short table leaves no empty space. Set `frame_size` for a fixed frame, in which a table with more rows than the frame has room for scrolls. `frame_flags={"auto_resize": true}` fits the frame to its content. The example below uses a fixed frame.
 - `frame_size` is an initial hint only. A later `scene_show` into the same `scene_id` does not resize the frame, so the size you set on the first call is the size the user keeps unless they resize it.
 - Put the table last when you show one.
 
