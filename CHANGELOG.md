@@ -18,8 +18,8 @@
   Enter or when focus leaves.
   A colour edit waiting for its echo no longer breaks display-state queries, a
   display-state fault names only the reply section, and the list skill asks for
-  a unique key per row. Switching an input from `live` to `on_commit` drops its
-  pending live edit, and a Hub that never echoes keeps at most eight commits
+  a unique key per row. Switching an input from `live` to `on_commit` cancels its
+  pending debounce; the edit still commits on Enter or when focus leaves, and a Hub that never echoes keeps at most eight commits
   queued for an input.
 
 ### Changed
