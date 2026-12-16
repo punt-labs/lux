@@ -1105,3 +1105,6 @@
 {"ts":"2026-12-16T03:02:47Z","commit":"24fe59ff","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-16T03:18:49Z","commit":"917cb370","source":null,"files_scored":1160,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-16T03:18:50Z","commit":"917cb370","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-16T03:49:04Z","commit":"8116467b","source":null,"files_scored":1161,"files_improved":0,"files_regressed":1,"verdict":"fail","reason":null,"deltas":{},"backfilled":["src/punt_lux/operations/session_inbox.py"]}
+{"ts":"2026-12-16T03:49:26Z","commit":"8116467b","source":null,"files_scored":1161,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-16T03:49:27Z","commit":"8116467b","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

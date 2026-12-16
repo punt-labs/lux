@@ -59,7 +59,7 @@ from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_store_factory import HubStoreFactory
-from punt_lux.hub.inbox import ensure_writer, inbox_depth_for, take_event
+from punt_lux.hub.inbox import bind_inbox, ensure_writer, inbox_depth_for
 from punt_lux.hub.menu_registry import HubMenuRegistry
 from punt_lux.hub.peripherals import DISPLAY, peripherals
 from punt_lux.kernel.client_host import UNOBSERVED, ClientHost
@@ -78,6 +78,7 @@ from punt_lux.wire.model import (
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.messages.observer import ObserverMessage
 from tests.dial_double import fake_dial
+from tests.stub_session_inbox import StubSessionInbox
 
 if TYPE_CHECKING:
     from punt_lux.hub.dial_ref import DialRef
@@ -292,7 +293,7 @@ class ToolExerciser:
             return HubPorts(
                 element_factory=hub_element_factory,
                 ensure_writer=ensure_writer,
-                take_event=take_event,
+                bind_inbox=bind_inbox,
                 inbox_depth=inbox_depth_for,
                 display_port=display_port,
             )
@@ -301,15 +302,10 @@ class ToolExerciser:
         def _no_writer(_connection_id: ConnectionId, _host: ClientHost) -> None:
             return None
 
-        async def _stub_take(
-            _connection_id: ConnectionId, _timeout: float
-        ) -> ObserverMessage | None:
-            return message
-
         return HubPorts(
             element_factory=hub_element_factory,
             ensure_writer=_no_writer,
-            take_event=_stub_take,
+            bind_inbox=StubSessionInbox(message).bind,
             inbox_depth=inbox_depth_for,
             display_port=display_port,
         )

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.inbox_closed_error import InboxClosedError
@@ -20,6 +21,8 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.messages.observer import ObserverMessage
     from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.operations.pubsub import PublishRequest
+
+logger = logging.getLogger(__name__)
 
 __all__ = ["PubSubOperations"]
 
@@ -91,27 +94,28 @@ class PubSubOperations:
         shorter than the wait can lapse under it.
 
         A session with no inbox -- it ended, its lease lapsed between calls, or it
-        never subscribed -- is not revived by this call: it returns ``not_found``
+        never subscribed -- is not revived by this call, though its lease is still
+        renewed: it returns ``not_found``
         naming both recoveries (subscribe, call ``menu_set``), and so does a wait
         whose inbox closes under it.
         """
         try:
             # Bind the inbox before the first await: a same-identity reconnect
             # during the lease renewal must not move this wait onto its inbox.
-            pending = self._ports.take_event(scope.connection_id, wait.seconds)
+            inbox = self._ports.bind_inbox(scope.connection_id)
         except InboxClosedError:
-            return self._session_ended()
+            await asyncio.to_thread(self._lifecycle.contact, scope)
+            return self._session_ended("the session has no inbox")
         try:
             await asyncio.to_thread(self._lifecycle.contact, scope)
-            message = await pending
+            message = await inbox.take(wait.seconds)
         except InboxClosedError:
-            return self._session_ended()
-        finally:
-            pending.close()
+            return self._session_ended("the session's inbox closed while waiting")
         return Received(event=self._event(message))
 
     @staticmethod
-    def _session_ended() -> OpError:
+    def _session_ended(cause: str) -> OpError:
+        logger.info("recv ends as not_found: %s", cause)
         return OpError(
             code="not_found",
             reason=(

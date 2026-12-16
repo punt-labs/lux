@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import threading
 import time
 from collections.abc import Iterator
@@ -17,12 +18,12 @@ from punt_lux.hub.hub import Hub
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_store_factory import HubStoreFactory, hub_clients
 from punt_lux.hub.inbox import (
+    bind_inbox,
     drop_session,
     ensure_writer,
     inbox_depth_for,
     inbox_for,
     offer,
-    take_event,
 )
 from punt_lux.hub.menu_event import MENU_TOPIC, MenuSelection
 from punt_lux.kernel.client_host import UNOBSERVED, ClientHost
@@ -38,11 +39,12 @@ from punt_lux.wire.operations import OpError, PublishRequest
 from punt_lux.wire.operations.pubsub import Received
 from punt_lux.wire.operations.pubsub_acks import Published, Subscribed, Unsubscribed
 from punt_lux.wire.operations.recv_wait import RecvWait
+from tests.stub_session_inbox import StubSessionInbox
 
 if TYPE_CHECKING:
     from punt_lux.hub.client_lifecycle import ClientLifecycle
     from punt_lux.operations.display_port import DisplayPort
-    from punt_lux.operations.ports import EnsureWriter, TakeEvent
+    from punt_lux.operations.ports import BindInbox, EnsureWriter
 
 
 class _ForbiddenDisplayPort:
@@ -59,13 +61,13 @@ class _ForbiddenDisplayPort:
 
 def _ports(
     ensure_writer_fn: EnsureWriter = ensure_writer,
-    take_event_fn: TakeEvent = take_event,
+    bind_inbox_fn: BindInbox = bind_inbox,
 ) -> HubPorts:
     """The one Hub-ports collaborator pubsub needs, with the rest stubbed off."""
     return HubPorts(
         element_factory=hub_element_factory,
         ensure_writer=ensure_writer_fn,
-        take_event=take_event_fn,
+        bind_inbox=bind_inbox_fn,
         inbox_depth=inbox_depth_for,
         display_port=cast("DisplayPort", _ForbiddenDisplayPort()),
     )
@@ -124,15 +126,11 @@ def test_unsubscribe_without_a_writer_is_a_noop(scope: Scope) -> None:
 
 def test_receive_drains_without_blocking(scope: Scope) -> None:
     """recv passes timeout 0.0 so it takes what is queued now, never blocks."""
-    seen: list[float] = []
-
-    async def _record(_connection_id: ConnectionId, timeout: float) -> None:
-        seen.append(timeout)
-
-    ops = PubSubOperations(hub, hub_lifecycle, _ports(take_event_fn=_record))
+    inbox = StubSessionInbox()
+    ops = PubSubOperations(hub, hub_lifecycle, _ports(bind_inbox_fn=inbox.bind))
     result = _receive(ops, scope)
     assert result.event is None
-    assert seen == [0.0]
+    assert inbox.timeouts == [0.0]
 
 
 @final
@@ -147,12 +145,6 @@ class _Clock:
 
     def advance(self, seconds: float) -> None:
         self._now += seconds
-
-
-async def _no_event(
-    _connection_id: ConnectionId, _timeout: float
-) -> ObserverMessage | None:
-    return None
 
 
 def test_a_pubsub_only_client_keeps_its_scene_ownership_past_its_ttl() -> None:
@@ -178,7 +170,9 @@ def test_a_pubsub_only_client_keeps_its_scene_ownership_past_its_ttl() -> None:
             scene_id=scene_id, element=TextElement(id="t", content="x"), parent_id=None
         ),
     )
-    ops = PubSubOperations(Hub(), lifecycle, _ports(lambda _c, _h: None, _no_event))
+    ops = PubSubOperations(
+        Hub(), lifecycle, _ports(lambda _c, _h: None, StubSessionInbox().bind)
+    )
 
     for _ in range(3):
         clock.advance(1801.0)  # past the 1800s unidentified-session lease
@@ -419,14 +413,10 @@ def test_receive_times_out_cleanly_when_nothing_arrives(scope: Scope) -> None:
 
 
 def test_receive_passes_the_wait_budget_to_the_inbox(scope: Scope) -> None:
-    seen: list[float] = []
-
-    async def _record(_connection_id: ConnectionId, timeout: float) -> None:
-        seen.append(timeout)
-
-    ops = PubSubOperations(hub, hub_lifecycle, _ports(take_event_fn=_record))
+    inbox = StubSessionInbox()
+    ops = PubSubOperations(hub, hub_lifecycle, _ports(bind_inbox_fn=inbox.bind))
     _receive(ops, scope, 2.5)
-    assert seen == [2.5]
+    assert inbox.timeouts == [2.5]
 
 
 def test_a_wait_whose_session_ends_is_told_so_not_none(scope: Scope) -> None:
@@ -492,6 +482,52 @@ class _BlockingContact:
         if self._armed.is_set():
             self._entered.set()
             self._release.wait(timeout=10.0)
+
+
+def test_a_recv_from_a_session_with_no_inbox_still_renews_its_lease(
+    scope: Scope,
+) -> None:
+    spy = _ContactSpy()
+    ops = PubSubOperations(hub, cast("ClientLifecycle", spy), _ports())
+
+    result = asyncio.run(ops.receive(scope=scope, wait=RecvWait(0.0)))
+
+    assert isinstance(result, OpError)
+    assert result.code == "not_found"
+    assert spy.contacts == 1
+
+
+def test_a_recv_with_no_inbox_logs_the_cause_without_the_connection_id(
+    scope: Scope, caplog: pytest.LogCaptureFixture
+) -> None:
+    ops = _ops()
+
+    with caplog.at_level(logging.INFO, logger="punt_lux.operations.pubsub"):
+        asyncio.run(ops.receive(scope=scope, wait=RecvWait(0.0)))
+
+    [record] = [r for r in caplog.records if r.name == "punt_lux.operations.pubsub"]
+    assert record.levelno == logging.INFO
+    assert "no inbox" in record.getMessage()
+    assert str(scope.connection_id) not in record.getMessage()
+
+
+def test_a_wait_whose_inbox_closes_logs_the_cause_without_the_connection_id(
+    scope: Scope, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def scenario() -> None:
+        ops = _ops()
+        ops.subscribe("form.submit", scope=scope)
+        wait = asyncio.create_task(_wait_task(ops, scope, 30.0))
+        await _parked(scope.connection_id)
+        await asyncio.to_thread(drop_session, scope.connection_id)
+        await wait
+
+    with caplog.at_level(logging.INFO, logger="punt_lux.operations.pubsub"):
+        asyncio.run(scenario())
+
+    [record] = [r for r in caplog.records if r.name == "punt_lux.operations.pubsub"]
+    assert "closed" in record.getMessage()
+    assert str(scope.connection_id) not in record.getMessage()
 
 
 def test_a_wait_held_in_its_lease_renewal_never_takes_a_reconnected_sessions_event(

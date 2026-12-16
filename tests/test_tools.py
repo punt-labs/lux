@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import shutil
 import subprocess
-from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import cast
 from unittest.mock import MagicMock, patch
@@ -21,7 +20,7 @@ from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_display import HubDisplay
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_store_factory import HubStoreFactory
-from punt_lux.hub.inbox import ensure_writer, inbox_depth_for, take_event
+from punt_lux.hub.inbox import bind_inbox, ensure_writer, inbox_depth_for
 from punt_lux.hub.menu_registry import HubMenuRegistry
 from punt_lux.hub.peripherals import DISPLAY, peripherals
 from punt_lux.kernel.client_host import UNOBSERVED, ClientHost
@@ -82,6 +81,7 @@ from punt_lux.wire.operations import (
     SceneInspection,
     SceneList,
 )
+from tests.stub_session_inbox import StubSessionInbox
 
 
 class TestElementFromDict:
@@ -958,7 +958,7 @@ def _bind_store(monkeypatch: pytest.MonkeyPatch, factory: HubStoreFactory) -> Ma
         ports=HubPorts(
             element_factory=hub_element_factory,
             ensure_writer=ensure_writer,
-            take_event=take_event,
+            bind_inbox=bind_inbox,
             inbox_depth=inbox_depth_for,
             display_port=HubDisplayConnection(
                 is_running=lambda: DisplayPaths().is_running(),
@@ -975,11 +975,9 @@ def _bind_store(monkeypatch: pytest.MonkeyPatch, factory: HubStoreFactory) -> Ma
 
 def _bind_pubsub(
     monkeypatch: pytest.MonkeyPatch,
-    next_fn: Callable[
-        [ConnectionId, float], Coroutine[object, object, ObserverMessage | None]
-    ],
+    inbox: StubSessionInbox,
 ) -> None:
-    """Route the pub-sub adapters at a facade whose inbox is ``next_fn``."""
+    """Route the pub-sub adapters at a facade whose inbox is ``inbox``."""
 
     def _no_writer(_connection_id: ConnectionId, _host: ClientHost) -> None:
         return None
@@ -1000,7 +998,7 @@ def _bind_pubsub(
         ports=HubPorts(
             element_factory=hub_element_factory,
             ensure_writer=_no_writer,
-            take_event=next_fn,
+            bind_inbox=inbox.bind,
             inbox_depth=inbox_depth_for,
             display_port=HubDisplayConnection(
                 is_running=lambda: DisplayPaths().is_running(),
@@ -1669,19 +1667,11 @@ class TestRecvTool:
     def test_recv_business_event(self, monkeypatch: pytest.MonkeyPatch) -> None:
         message = ObserverMessage(topic="work.saved", payload={"id": "save_btn"})
 
-        async def _queued(
-            _connection_id: ConnectionId, _timeout: float
-        ) -> ObserverMessage:
-            return message
-
-        _bind_pubsub(monkeypatch, _queued)
+        _bind_pubsub(monkeypatch, StubSessionInbox(message))
         assert asyncio.run(recv()) == 'event:work.saved:{"id": "save_btn"}'
 
     def test_recv_none(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        async def _empty(_connection_id: ConnectionId, _timeout: float) -> None:
-            return None
-
-        _bind_pubsub(monkeypatch, _empty)
+        _bind_pubsub(monkeypatch, StubSessionInbox())
         assert asyncio.run(recv()) == "none"
 
     def test_recv_refuses_a_wait_over_the_bound(self) -> None:

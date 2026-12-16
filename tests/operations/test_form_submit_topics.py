@@ -18,10 +18,10 @@ import pytest
 from punt_lux.hub import hub, hub_lifecycle
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.inbox import (
+    bind_inbox,
     drop_session,
     ensure_writer,
     inbox_depth_for,
-    take_event,
 )
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.operations.display_port import DisplayPort
@@ -112,7 +112,7 @@ def _ops(scope: Scope) -> PubSubOperations:
     ports = HubPorts(
         element_factory=hub_element_factory,
         ensure_writer=ensure_writer,
-        take_event=take_event,
+        bind_inbox=bind_inbox,
         inbox_depth=inbox_depth_for,
         display_port=cast("DisplayPort", object()),
     )

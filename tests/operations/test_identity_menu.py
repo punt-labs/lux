@@ -22,7 +22,7 @@ from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_store_factory import HubStoreFactory
-from punt_lux.hub.inbox import ensure_writer, inbox_depth_for, take_event
+from punt_lux.hub.inbox import bind_inbox, ensure_writer, inbox_depth_for
 from punt_lux.hub.lease_reap_sweep import LeaseReapSweep
 from punt_lux.hub.menu_registry import HubMenuRegistry
 from punt_lux.hub.peripherals import DISPLAY, peripherals
@@ -90,7 +90,7 @@ def _rig(
         ports=HubPorts(
             element_factory=hub_element_factory,
             ensure_writer=ensure_writer,
-            take_event=take_event,
+            bind_inbox=bind_inbox,
             inbox_depth=inbox_depth_for,
             display_port=HubDisplayConnection(
                 is_running=lambda: False, clients=peripherals.require(DISPLAY)

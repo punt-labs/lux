@@ -27,10 +27,10 @@ from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.kernel.connection_identity import ConnectionSeed
 from punt_lux.operations import HubPorts, Operations
 from punt_lux.operations.display_reply import DisplayReply
+from punt_lux.operations.session_inbox import SessionInbox
 from punt_lux.rest import RestSurface
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.ids import SceneId
-from punt_lux.wire.model.messages.observer import ObserverMessage
 
 # The default identity every fake client declares, so its writes own scenes under
 # a named ``cli`` caller; a test passes ``identity={}`` to send none and exercise
@@ -98,7 +98,7 @@ class ForbiddenPort:
 class ForbiddenInbox:
     """Inbox port helpers that fail the test if pub-sub *delivery* is reached.
 
-    REST exposes no recv route, so ``take_event`` must never fire through these
+    REST exposes no recv route, so ``bind_inbox`` must never fire through these
     fakes — wiring the process-singleton inbox here would smuggle global state
     into an otherwise-isolated fixture; failing loud surfaces an unexpected call
     instead (the ForbiddenPort philosophy). ``ensure_writer`` is a permitted
@@ -110,10 +110,8 @@ class ForbiddenInbox:
         """A permitted no-op: menu_set arms the writer; no queue is stood up here."""
         del connection_id, host
 
-    async def take_event(
-        self, connection_id: ConnectionId, timeout: float
-    ) -> ObserverMessage | None:
-        raise AssertionError(f"unexpected pub-sub: take_event({connection_id!r})")
+    def bind_inbox(self, connection_id: ConnectionId) -> SessionInbox:
+        raise AssertionError(f"unexpected pub-sub: bind_inbox({connection_id!r})")
 
     def inbox_depth(self, connection_id: ConnectionId) -> int:
         """Report no queued messages -- ``list_clients`` reads this, not pub-sub."""
@@ -172,7 +170,7 @@ def make_facade(
         ports=HubPorts(
             element_factory=hub_element_factory,
             ensure_writer=inbox.ensure_writer,
-            take_event=inbox.take_event,
+            bind_inbox=inbox.bind_inbox,
             inbox_depth=inbox.inbox_depth,
             display_port=display_port,  # type: ignore[arg-type]  # DisplayPort protocol; fakes satisfy it structurally
         ),

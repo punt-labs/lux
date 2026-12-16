@@ -20,20 +20,18 @@ from punt_lux.hub.inbox_closed_error import InboxClosedError
 from punt_lux.hub.inbox_queue import BoundedInbox
 
 if TYPE_CHECKING:
-    from collections.abc import Coroutine
-
     from punt_lux.kernel.client_host import ClientHost
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model.messages.observer import ObserverMessage
 
 __all__ = [
+    "bind_inbox",
     "drain_inbox",
     "drop_session",
     "ensure_writer",
     "inbox_depth_for",
     "inbox_for",
     "offer",
-    "take_event",
 ]
 
 logger = logging.getLogger(__name__)
@@ -75,31 +73,26 @@ def drain_inbox(connection_id: ConnectionId) -> tuple[ObserverMessage, ...]:
     return drained
 
 
-def take_event(
-    connection_id: ConnectionId, timeout: float
-) -> Coroutine[object, object, ObserverMessage | None]:
-    """Bind the connection's inbox now; return the wait for its next message.
+def bind_inbox(connection_id: ConnectionId) -> BoundedInbox:
+    """Return the connection's inbox as it is now, so a wait stays on it.
 
-    The inbox is resolved when this is called, not when the result is awaited, so
-    a caller that awaits something else first still waits on the inbox of the
-    session it started with: a same-identity reconnect in between cannot move the
-    wait onto the new session's inbox. The returned coroutine parks up to
-    ``timeout`` and yields ``None`` if no message came.
+    A caller that awaits something else before waiting still waits on the inbox
+    of the session it started with: a same-identity reconnect in between cannot
+    move the wait onto the new session's inbox.
 
     Reads the inbox without creating one, as ``offer`` does: a session whose
     ``drop_session`` already ran has no inbox, and a wait must not park on a fresh
     empty one that nothing will ever fill.
 
     Raises:
-        InboxClosedError: the session has no inbox now, or (from the awaited wait)
-            its inbox closed while waiting.
+        InboxClosedError: the session has no inbox: it ended, or never subscribed.
     """
     with _inboxes_lock:
         inbox = _inboxes.get(connection_id)
     if inbox is None:
-        msg = f"{connection_id} has no inbox: its session ended"
+        msg = "the session has no inbox: it ended, or never subscribed"
         raise InboxClosedError(msg)
-    return inbox.take(timeout)
+    return inbox
 
 
 def ensure_writer(connection_id: ConnectionId, host: ClientHost) -> None:

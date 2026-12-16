@@ -16,13 +16,13 @@ from punt_lux.hub import hub_lifecycle, inbox as inbox_mod
 from punt_lux.hub.admitted_message import AdmittedMessage
 from punt_lux.hub.hub import hub
 from punt_lux.hub.inbox import (
+    bind_inbox,
     drain_inbox,
     drop_session,
     ensure_writer,
     inbox_depth_for,
     inbox_for,
     offer,
-    take_event,
 )
 from punt_lux.hub.inbox_closed_error import InboxClosedError
 from punt_lux.hub.inbox_queue import BoundedInbox
@@ -330,7 +330,7 @@ def test_current_writer_delivers_after_a_drain_inbox_swap() -> None:
     delivered = hub.publish(connection, topic, {"k": "v"})
     assert delivered == 1
 
-    event = asyncio.run(take_event(connection, 1.0))
+    event = asyncio.run(bind_inbox(connection).take(1.0))
     assert event is not None
     assert event.payload == {"k": "v"}
 
@@ -375,17 +375,17 @@ def test_ensure_writer_installs_a_fresh_writer_after_a_same_identity_reap() -> N
     hub.subscribe(connection, topic)
     delivered = hub.publish(connection, topic, {"k": "v"})
     assert delivered == 1
-    event = asyncio.run(take_event(connection, 1.0))
+    event = asyncio.run(bind_inbox(connection).take(1.0))
     assert event is not None
     assert event.payload == {"k": "v"}
 
     hub_lifecycle.depart(connection)  # cleanup: production singletons
 
 
-def test_take_event_for_a_session_with_no_inbox_raises_and_creates_none() -> None:
-    connection = ConnectionId("take-event-no-inbox")
+def test_bind_inbox_for_a_session_with_no_inbox_raises_and_creates_none() -> None:
+    connection = ConnectionId("bind-inbox-no-inbox")
 
     with pytest.raises(InboxClosedError):
-        asyncio.run(take_event(connection, 5.0))
+        bind_inbox(connection)
 
     assert offer(connection, ObserverMessage(topic="t", payload={})) is False

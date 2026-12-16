@@ -15,7 +15,7 @@ names the test that drives it against the real `BoundedInbox`.
 | `WaitParks` (queue empty, positive bound) | `test_a_parked_wait_returns_the_event_a_producer_thread_publishes` |
 | `WaitParks` boundary: zero bound polls | `test_receive_drains_without_blocking` |
 | `WaitFindsClosed` | `tests/wire/model/test_inbox_queue.py::test_a_wait_on_a_closed_inbox_raises` |
-| `WaitFindsClosed`, session already dropped (no inbox) | `tests/wire/model/test_inbox.py::test_take_event_for_a_session_with_no_inbox_raises_and_creates_none`, `test_a_wait_right_after_its_session_was_dropped_is_told_so` |
+| `WaitFindsClosed`, session already dropped (no inbox) | `tests/wire/model/test_inbox.py::test_bind_inbox_for_a_session_with_no_inbox_raises_and_creates_none`, `test_a_wait_right_after_its_session_was_dropped_is_told_so` |
 | Lapse between calls: no revival | `test_a_receive_never_revives_a_session_that_lapsed_between_calls`, `test_subscribing_again_after_the_session_ended_works` |
 | `Close`/cancel drops are logged | `tests/wire/model/test_inbox_queue.py::test_a_message_dropped_by_a_closed_inbox_is_logged_without_its_payload`, `test_an_event_a_cancelled_wait_drops_after_close_is_logged` |
 | `Settle` | `test_a_parked_wait_returns_the_event_a_producer_thread_publishes` |
