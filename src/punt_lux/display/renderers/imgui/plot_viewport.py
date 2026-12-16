@@ -5,7 +5,8 @@ only ImPlot knows the result. The renderer needs that range one frame later to
 place whole-number ticks inside it, and needs the limits the producer last asked
 for to tell a view the viewer never moved from one they did. Both live in the
 scene's ``WidgetState`` keyed by the plot's element id. A re-push of the scene
-resets them and a removed plot discards them, like every other per-element slot.
+keeps them, because the producer's update is exactly when they are compared with
+the new limits; a removed plot discards them, like every other per-element slot.
 """
 
 from __future__ import annotations

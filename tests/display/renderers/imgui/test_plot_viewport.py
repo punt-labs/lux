@@ -10,11 +10,16 @@ from unittest.mock import MagicMock
 from imgui_bundle import implot
 
 from punt_lux.display.renderers.imgui.plot_viewport import PlotViewport
+from punt_lux.display.replica import SceneReplica
+from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.replica.widget_state import WidgetState
-from punt_lux.wire.model.elements import PlotElement
+from punt_lux.wire.model import SceneMessage
+from punt_lux.wire.model.elements import PlotElement, TextElement
 
 if TYPE_CHECKING:
     import pytest
+
+    from punt_lux.wire.model.elements import Element
 
 _X = (0.0, 10.0)
 _Y = (-1.0, 5.0)
@@ -68,6 +73,14 @@ class TestCapture:
 _Y1 = implot.ImAxis_.y1
 
 
+def _scene(*, plot: bool = True) -> SceneMessage:
+    """Return scene ``s1`` holding the plot ``p`` and a text element."""
+    elements: list[Element] = [TextElement(id="t", content="x")]
+    if plot:
+        elements.append(PlotElement(id="p"))
+    return SceneMessage(id="s1", elements=elements, frame_id="s1")
+
+
 class TestRestarts:
     """A producer's new limits reach a view the viewer has not moved."""
 
@@ -99,11 +112,41 @@ class TestRestarts:
         viewport.configure(x=_X, y=_Y)
         assert viewport.restarts(_Y1, (-1.0, 9.0))
 
-    def test_a_re_push_forgets_the_old_limits(self) -> None:
-        state = WidgetState()
-        viewport = self._painted(state)
-        state.reset_session_slots()
+
+class TestThroughARePush:
+    """The slots cross the real re-push path a producer's update takes."""
+
+    @staticmethod
+    def _replica() -> tuple[SceneReplica, PlotViewport]:
+        replica = SceneReplica(
+            popups=PopupLedger(), on_scene_replaced=lambda _ids: None
+        )
+        replica.handle_framed_scene(_scene(), owner_fd=10)
+        state = replica.widget_state_for("s1")
+        assert state is not None
+        return replica, _viewport(state)
+
+    def test_new_limits_restart_an_unmoved_view_after_a_re_push(self) -> None:
+        replica, viewport = self._replica()
+        viewport.configure(x=_X, y=_Y)
+        viewport.remember(x=_X, y=_Y)
+        replica.handle_framed_scene(_scene(), owner_fd=10)
+        assert viewport.restarts(_Y1, (-1.0, 9.0))
+
+    def test_a_viewers_zoom_survives_a_re_push(self) -> None:
+        replica, viewport = self._replica()
+        viewport.configure(x=_X, y=_Y)
+        viewport.remember(x=_X, y=(0.0, 1.0))
+        replica.handle_framed_scene(_scene(), owner_fd=10)
+        assert viewport.y_range(_Y) == (0.0, 1.0)
+
+    def test_a_plot_the_re_push_drops_loses_both_slots(self) -> None:
+        replica, viewport = self._replica()
+        viewport.configure(x=_X, y=_Y)
+        viewport.remember(x=_X, y=_Y)
+        replica.handle_framed_scene(_scene(plot=False), owner_fd=10)
         assert not viewport.restarts(_Y1, (-1.0, 9.0))
+        assert viewport.y_range(_Y) == _Y
 
 
 class TestPlotViewport:
@@ -138,13 +181,6 @@ class TestPlotViewport:
         state = WidgetState()
         state.set(f"p{WidgetState.PLOT_VIEWPORT_SUFFIX}", "garbage")
         assert _viewport(state).x_range(_X) == _X
-
-    def test_a_re_push_forgets_the_ranges(self) -> None:
-        state = WidgetState()
-        viewport = _viewport(state)
-        viewport.remember(x=(2.0, 4.0), y=(0.5, 1.5))
-        state.reset_session_slots()
-        assert viewport.x_range(_X) == _X
 
     def test_a_removed_plot_forgets_the_ranges(self) -> None:
         state = WidgetState()

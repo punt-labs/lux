@@ -19,16 +19,16 @@ class WidgetState:
     HONOURED_SUFFIX: ClassVar[str] = ":active_honoured"
     PENDING_SUFFIX: ClassVar[str] = ":active_pending"
     HEADER_OPEN_PENDING_SUFFIX: ClassVar[str] = ":header_open_pending"
-    # A plot's last painted x and y ranges (``PlotViewport``).
+    # A plot's last painted x and y ranges (``PlotViewport``), kept across a
+    # re-push: the viewer's pan and zoom outlive the producer's update.
     PLOT_VIEWPORT_SUFFIX: ClassVar[str] = ":plot_viewport"
-    # The axis limits the producer last configured on a plot (``PlotViewport``).
+    # The axis limits the producer last configured on a plot (``PlotViewport``),
+    # kept across a re-push so a changed limit is seen as a change.
     PLOT_CONFIGURED_SUFFIX: ClassVar[str] = ":plot_configured"
     _SESSION_SUFFIXES: ClassVar[tuple[str, ...]] = (
         HONOURED_SUFFIX,
         PENDING_SUFFIX,
         HEADER_OPEN_PENDING_SUFFIX,
-        PLOT_VIEWPORT_SUFFIX,
-        PLOT_CONFIGURED_SUFFIX,
     )
 
     # A continuous-edit widget's commit-echo quad, kept across a re-push.
