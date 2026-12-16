@@ -19,6 +19,7 @@ from typing import Self, cast, final
 
 from punt_lux.wire.model.handlers.decorators import DecoratorFactory, PublishDecorator
 from punt_lux.wire.model.handlers.publish_sink import PublishSink
+from punt_lux.wire.model.patch_value_error import PatchValueError
 from punt_lux.wire.model.wire_event import WireEvent
 
 __all__ = ["DecoratorRegistry", "PublishSpec"]
@@ -45,7 +46,7 @@ class PublishSpec:
         topics_raw = spec.get("topics")
         if not isinstance(topics_raw, list):
             msg = f"publish decorator requires 'topics' list, got {topics_raw!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return cls(tuple(cls._each_topic(cast("list[object]", topics_raw))))
 
     @staticmethod
@@ -55,7 +56,7 @@ class PublishSpec:
         for i, item in enumerate(topics_raw):
             if not isinstance(item, str):
                 msg = f"publish.topics[{i}] must be a string, got {type(item).__name__}"
-                raise TypeError(msg)
+                raise PatchValueError(msg)
             topics.append(item)
         return topics
 
@@ -95,12 +96,12 @@ class DecoratorRegistry:
         name = spec.get("decorator")
         if not isinstance(name, str) or not name:
             msg = f"decorator spec missing 'decorator' name: {spec!r}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         builder = self._builders.get(name)
         if builder is None:
             known = sorted(self._builders)
             msg = f"unknown decorator: {name!r} (expected one of {known})"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return builder(spec)
 
     @property

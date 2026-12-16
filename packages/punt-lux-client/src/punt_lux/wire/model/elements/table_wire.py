@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from typing import cast, final
 
+from punt_lux.wire.model.patch_value_error import PatchValueError
+
 __all__ = ["TableWire"]
 
 
@@ -29,12 +31,12 @@ class TableWire:
         """
         if not isinstance(value, list):
             msg = f"rows must be a list of rows, got {type(value).__name__}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         rows: list[tuple[object, ...]] = []
         for index, row in enumerate(cast("list[object]", value)):
             if not isinstance(row, list):
                 msg = f"row {index} must be a list of cells, got {type(row).__name__}"
-                raise ValueError(msg)
+                raise PatchValueError(msg)
             rows.append(tuple(cast("list[object]", row)))
         return tuple(rows)
 
@@ -51,5 +53,5 @@ class TableWire:
             isinstance(item, str) for item in cast("list[object]", value)
         ):
             msg = f"{field} must be a list of strings, got {got}"
-            raise ValueError(msg)
+            raise PatchValueError(msg)
         return list(cast("list[str]", value))

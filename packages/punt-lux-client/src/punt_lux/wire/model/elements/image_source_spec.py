@@ -14,6 +14,7 @@ from __future__ import annotations
 from typing import Self, final
 
 from punt_lux.wire.model.elements.image_source import DataImage, ImageSource, PathImage
+from punt_lux.wire.model.patch_value_error import PatchValueError
 
 __all__ = ["ImageSourceSpec"]
 
@@ -37,9 +38,9 @@ class ImageSourceSpec:
         if self._path is not None:
             if self._data is not None:
                 msg = "ImageElement accepts 'path' or 'data', not both"
-                raise ValueError(msg)
+                raise PatchValueError(msg)
             return PathImage(self._path)
         if self._data is not None:
             return DataImage(self._data)
         msg = "ImageElement requires either 'path' or 'data'"
-        raise ValueError(msg)
+        raise PatchValueError(msg)

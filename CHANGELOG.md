@@ -38,6 +38,12 @@
   a unique key per row. Switching an input from `live` to `on_commit` cancels its
   pending debounce; the edit still commits on Enter or when focus leaves, and a Hub that never echoes keeps at most eight commits
   queued for an input.
+- The `lux:chart` skill draws bar and line charts from a short recipe. A
+  `plot` axis object (`x_axis`, `y_axis`) takes `categories`, `integer_ticks`
+  and `padding`, and `interaction: "static"` makes a chart the user cannot pan
+  or zoom. Ticks fall on round numbers, bars start at zero, and
+  a single named series shows its legend. Fractional values on an axis marked
+  `integer_ticks` are refused when the scene is shown.
 
 ### Changed
 
