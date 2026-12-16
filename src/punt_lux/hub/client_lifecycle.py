@@ -11,14 +11,12 @@ never calls out of its own lock; the store lock is always taken first.
 
 from __future__ import annotations
 
-import logging
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.callback_ports import CallProvider
 from punt_lux.hub.menu_presence import MenuPresence
 from punt_lux.hub.owner_presence_port import NoOwnedFrames
 from punt_lux.hub.service_directory import ServiceDirectory
-from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.messages.end_notices import OwedEnd
 
 if TYPE_CHECKING:
@@ -48,8 +46,6 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.messages.end_notices import AckEndFrame
     from punt_lux.wire.model.scope import Scope
     from punt_lux.wire.model.session_callback import SessionCallback
-
-logger = logging.getLogger(__name__)
 
 __all__ = ["ClientLifecycle"]
 
@@ -176,19 +172,23 @@ class ClientLifecycle:
         if scope.is_contact:
             self._renew(scope.connection_id, scope.client_host)
 
-    def contact_logging_failure(self, scope: Scope) -> None:
-        """Make contact as ``contact`` does; a failed renewal is logged, not raised.
+    def contact_logging_failure(self, scope: Scope, during: str) -> None:
+        """Make contact as ``contact`` does; a failed lease renewal is logged.
 
         For a caller that answers the request the same way whether or not the
-        lease could be renewed. A ``ProgrammerError`` is still raised: it marks a
-        broken invariant, not a lease the store could not renew.
+        lease could be renewed; ``during`` names that request in the log line.
+        Only the lease store's renewal is forgiven. A failure paying what a
+        revival owes the Hub (the menu announcement, the scene retitle) is raised:
+        a session revived but never announced must not pass silently.
         """
-        try:
-            self.contact(scope)
-        except ProgrammerError:
-            raise
-        except Exception:
-            logger.exception("lease renewal failed")
+        if not scope.is_contact:
+            return
+        with self._lock.write():
+            write = self._writes.renew_logging_failure(
+                scope.connection_id, scope.client_host, during
+            )
+            if write is not None:
+                self._settle(scope.connection_id, write)
 
     def register_callback(
         self,

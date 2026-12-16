@@ -105,7 +105,9 @@ class PubSubOperations:
             inbox = self._ports.bind_inbox(scope.connection_id)
         except InboxClosedError:
             ended = self._session_ended("the session has no inbox")
-            await asyncio.to_thread(self._lifecycle.contact_logging_failure, scope)
+            await asyncio.to_thread(
+                self._lifecycle.contact_logging_failure, scope, "recv with no inbox"
+            )
             return ended
         try:
             await asyncio.to_thread(self._lifecycle.contact, scope)

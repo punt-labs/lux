@@ -440,12 +440,14 @@ class _ContactSpy:
 
     def __init__(self) -> None:
         self.contacts = 0
+        self.during: list[str] = []
 
     def contact(self, scope: Scope) -> None:
         del scope
         self.contacts += 1
 
-    def contact_logging_failure(self, scope: Scope) -> None:
+    def contact_logging_failure(self, scope: Scope, during: str) -> None:
+        self.during.append(during)
         self.contact(scope)
 
 
@@ -500,20 +502,15 @@ def test_a_recv_from_a_session_with_no_inbox_still_renews_its_lease(
     assert spy.contacts == 1
 
 
-def test_a_recv_with_no_inbox_is_still_not_found_when_the_renewal_fails(
-    scope: Scope, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def _fail(_self: ClientLifecycle, _scope: Scope) -> None:
-        msg = "lease store unavailable"
-        raise RuntimeError(msg)
-
-    monkeypatch.setattr(ClientLifecycle, "contact", _fail)
-    ops = PubSubOperations(hub, hub_lifecycle, _ports())
+def test_a_recv_with_no_inbox_names_its_request_to_the_renewal(scope: Scope) -> None:
+    spy = _ContactSpy()
+    ops = PubSubOperations(hub, cast("ClientLifecycle", spy), _ports())
 
     result = asyncio.run(ops.receive(scope=scope, wait=RecvWait(0.0)))
 
     assert isinstance(result, OpError)
     assert result.code == "not_found"
+    assert spy.during == ["recv with no inbox"]
 
 
 def test_a_recv_with_no_inbox_logs_the_cause_without_the_connection_id(
