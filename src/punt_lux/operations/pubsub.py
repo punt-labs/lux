@@ -7,6 +7,7 @@ import logging
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.inbox_closed_error import InboxClosedError
+from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.operations.reserved_topics import RESERVED_TOPICS
 from punt_lux.wire.model.ids import Topic
 from punt_lux.wire.operations import OpError
@@ -94,24 +95,39 @@ class PubSubOperations:
         shorter than the wait can lapse under it.
 
         A session with no inbox -- it ended, its lease lapsed between calls, or it
-        never subscribed -- is not revived by this call, though its lease is still
-        renewed: it returns ``not_found``
-        naming both recoveries (subscribe, call ``menu_set``), and so does a wait
-        whose inbox closes under it.
+        never subscribed -- gets no new inbox from this call: its inbox is not
+        recreated; its lease is renewed, which revives a lapsed registration. The
+        call returns ``not_found`` naming both recoveries (subscribe, call
+        ``menu_set``), and so does a wait whose inbox closes under it.
         """
         try:
             # Bind the inbox before the first await: a same-identity reconnect
             # during the lease renewal must not move this wait onto its inbox.
             inbox = self._ports.bind_inbox(scope.connection_id)
         except InboxClosedError:
-            await asyncio.to_thread(self._lifecycle.contact, scope)
-            return self._session_ended("the session has no inbox")
+            ended = self._session_ended("the session has no inbox")
+            await self._renew_quietly(self._lifecycle, scope)
+            return ended
         try:
             await asyncio.to_thread(self._lifecycle.contact, scope)
             message = await inbox.take(wait.seconds)
         except InboxClosedError:
-            return self._session_ended("the session's inbox closed while waiting")
+            return self._session_ended("the session's inbox closed after recv bound it")
         return Received(event=self._event(message))
+
+    @staticmethod
+    async def _renew_quietly(lifecycle: ClientLifecycle, scope: Scope) -> None:
+        """Renew the lease for a recv that is answered ``not_found`` anyway.
+
+        A failed renewal is logged, not raised: it must not turn the session-ended
+        answer into an internal error.
+        """
+        try:
+            await asyncio.to_thread(lifecycle.contact, scope)
+        except ProgrammerError:
+            raise
+        except Exception:
+            logger.exception("lease renewal failed for a recv with no inbox")
 
     @staticmethod
     def _session_ended(cause: str) -> OpError:

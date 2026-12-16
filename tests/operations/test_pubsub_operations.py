@@ -497,6 +497,31 @@ def test_a_recv_from_a_session_with_no_inbox_still_renews_its_lease(
     assert spy.contacts == 1
 
 
+@final
+class _FailingContact:
+    """A lifecycle whose lease renewal always raises."""
+
+    def contact(self, scope: Scope) -> None:
+        del scope
+        msg = "lease store unavailable"
+        raise RuntimeError(msg)
+
+
+def test_a_recv_with_no_inbox_is_still_not_found_when_the_renewal_fails(
+    scope: Scope, caplog: pytest.LogCaptureFixture
+) -> None:
+    ops = PubSubOperations(hub, cast("ClientLifecycle", _FailingContact()), _ports())
+
+    with caplog.at_level(logging.INFO, logger="punt_lux.operations.pubsub"):
+        result = asyncio.run(ops.receive(scope=scope, wait=RecvWait(0.0)))
+
+    assert isinstance(result, OpError)
+    assert result.code == "not_found"
+    messages = [r.getMessage() for r in caplog.records]
+    assert any("no inbox" in m for m in messages)
+    assert any(r.exc_info is not None for r in caplog.records)
+
+
 def test_a_recv_with_no_inbox_logs_the_cause_without_the_connection_id(
     scope: Scope, caplog: pytest.LogCaptureFixture
 ) -> None:
