@@ -1,0 +1,91 @@
+"""Whether a frame that declares no size still follows its content."""
+
+from __future__ import annotations
+
+from typing import Any, Self, final  # Any: ImGui has no type stubs
+
+__all__ = ["ContentFit"]
+
+
+@final
+class ContentFit:
+    """Decide when a frame sized to its content must be sized again.
+
+    A frame with no declared size opens at its content's size. It keeps following
+    the content as it grows or shrinks, until the user resizes the frame by hand;
+    from then on the size is theirs. Display-local: never sent to the Hub.
+    """
+
+    _seen: float
+    _is_user_sized: bool
+    _has_room: bool
+    __slots__ = ("_has_room", "_is_user_sized", "_seen")
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self._seen = 0.0
+        self._is_user_sized = False
+        self._has_room = False
+        return self
+
+    @property
+    def is_user_sized(self) -> bool:
+        """Return whether the user has taken the frame's size over."""
+        return self._is_user_sized
+
+    def must_refit(self, content: float, *, user_resizing: bool) -> bool:
+        """Return whether the frame must be sized to ``content`` again.
+
+        Args:
+            content: The content height ImGui last measured for the frame.
+            user_resizing: The user holds a border or the corner grip now.
+        """
+        if user_resizing:
+            self._is_user_sized = True
+        changed = content != self._seen
+        self._seen = content
+        return changed and not self._is_user_sized
+
+    @property
+    def has_scrollbar_room(self) -> bool:
+        """Return whether the frame was widened to keep a scrollbar off the text."""
+        return self._has_room
+
+    def width_for_scrollbar(self, *, has_scrollbar: bool, bar: float) -> float:
+        """Return the width to add (or, negative, give back) for the scrollbar.
+
+        A frame capped in height scrolls, and the scrollbar must not sit over the
+        text: the frame is widened by the bar once, and narrowed when it leaves.
+
+        Args:
+            has_scrollbar: The frame shows a vertical scrollbar now.
+            bar: The scrollbar's width.
+        """
+        if self._is_user_sized or has_scrollbar == self._has_room:
+            return 0.0
+        self._has_room = has_scrollbar
+        return bar if has_scrollbar else -bar
+
+    def follow(self, window: Any, imgui: Any) -> None:
+        """Size the window to its content again, and keep a scrollbar off the text.
+
+        Call right after ``begin``. The height drives a refit; a widget that
+        stretches to the width would shrink the frame on every refit and never
+        settle, so the width is left alone except for the scrollbar.
+
+        Args:
+            window: ImGui's current window (``imgui.internal`` has no stubs).
+            imgui: The ImGui module, or its scripted stand-in.
+        """
+        if self.must_refit(
+            window.content_size.y, user_resizing=window.resize_border_held >= 0
+        ):
+            window.auto_fit_only_grows = False
+            window.auto_fit_frames_y = 2
+        elif window.auto_fit_frames_y == 0 and window.scrollbar_y != self._has_room:
+            # A hand resize while a refit runs would cancel it, hence the wait.
+            grow = self.width_for_scrollbar(
+                has_scrollbar=window.scrollbar_y, bar=imgui.get_style().scrollbar_size
+            )
+            size = imgui.get_window_size()
+            imgui.set_window_size((size.x + grow, size.y))

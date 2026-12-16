@@ -16,12 +16,12 @@ from typing import TYPE_CHECKING, Any, Self
 
 from punt_lux.display.auto_click import AutoClicker
 from punt_lux.display.client_queries import ClientQueries
+from punt_lux.display.content_fits import ContentFits
 from punt_lux.display.content_message_gate import ContentMessageGate
 from punt_lux.display.dock_bar import DockBar
 from punt_lux.display.frame_placement import FramePlacement
 from punt_lux.display.frame_presentation import FramePresentation, Gesture
 from punt_lux.display.frame_smoothness import FrameSmoothness
-from punt_lux.display.frame_tiling import FrameTiling
 from punt_lux.display.frame_turn import FrameTurn
 from punt_lux.display.hub_reconciliation import HubReconciliation
 from punt_lux.display.identity_guard import IdentityGuard
@@ -81,6 +81,7 @@ class RenderLoop:
     _textures: TextureCache
     _menus: MenuReplica
     _frame_info_button: FrameInfoButton
+    _content_fits: ContentFits
     _fit_all_frames: bool
     _settings: WindowSettings
     _test_auto_click: bool
@@ -136,6 +137,7 @@ class RenderLoop:
                 chrome=WindowChrome(),
             ),
         )
+        self._content_fits = ContentFits()
         self._frame_info_button = FrameInfoButton(
             frame_for=self._scenes.frame, facts_for=self._scenes.owner_facts_for
         )
@@ -424,8 +426,6 @@ class RenderLoop:
         # reads (that query runs in poll_clients before the next render).
         self._imgui_renderer_factory.geometry.complete()
 
-    _FRAME_FILL = 0.75
-
     _resolve_frame_flags = staticmethod(FramePresentation.flags)
 
     def _apply_fit_all(self) -> bool:
@@ -451,6 +451,7 @@ class RenderLoop:
         # it; the collapse triangle always docks.
         p_open = True if frame.end_button.offered else None
         expanded, still_open = imgui.begin(label, p_open, win_flags)
+        placement.keep_fitted(frame, imgui)
         hovered = imgui.is_window_hovered(
             imgui.HoveredFlags_.root_and_child_windows.value
         )
@@ -470,24 +471,19 @@ class RenderLoop:
 
     def _render_frames(self, imgui: Any) -> None:
         """Render each frame as an ImGui inner window."""
-        # Default frame size: 75% of content region (first use only).
-        region = imgui.get_content_region_avail()
-        frame_w = max(400.0, region.x * self._FRAME_FILL)
-        frame_h = max(300.0, region.y * self._FRAME_FILL)
-
         sm = self._scenes
-        fitting = self._apply_fit_all()
-        on_screen = sm.on_screen_frames()
-        tile_layout: dict[str, tuple[float, float, float, float]] = {}
-        if fitting:
-            tile_layout = FrameTiling(on_screen).cells(imgui, region)
-        placement = FramePlacement(
-            fitting=fitting, tile_layout=tile_layout, max_size=(frame_w, frame_h)
+        region = imgui.get_content_region_avail()
+        placement = FramePlacement.for_pass(
+            region,
+            fitting=self._apply_fit_all(),
+            frames=sm.on_screen_frames(),
+            fits=self._content_fits,
+            imgui=imgui,
         )
 
         minimized_frames: list[str] = []
         any_frame_hovered = False
-        for frame in on_screen:
+        for frame in placement.frames:
             result, hovered = self._render_single_frame(frame, imgui, placement)
             any_frame_hovered = any_frame_hovered or hovered
             if result == "minimized":
