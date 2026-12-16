@@ -186,7 +186,7 @@ class TestEmitEvent:
         server._render_framed_scene(frame, "framed-1")
 
         with pytest.raises(ProgrammerError, match="no scene"):
-            _ = server._imgui_renderer_factory.scene
+            _ = server._imgui_renderer_factory.popups.scene
 
     def test_display_factory_local_publish_failure_is_loud(
         self,

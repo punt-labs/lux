@@ -571,7 +571,7 @@ class RenderLoop:
             for elem in scene.elements:
                 elem.render()
         finally:
-            self._imgui_renderer_factory.leave_scene()
+            self._imgui_renderer_factory.popups.leave_scene()
 
     # -- event flushing ----------------------------------------------------
 

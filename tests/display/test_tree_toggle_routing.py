@@ -101,11 +101,11 @@ class _Rig:
             ),
         )
         factory = MagicMock()
-        factory.scene = HubScopedKey(hub, "main")
+        factory.popups.scene = HubScopedKey(hub, "main")
         ImGuiTreeRenderer(tree, cast("ImGuiRendererFactory", factory))._select(
             tree.nodes[0]
         )
-        event = InteractionDelivery.stamped(queued[0], factory.scene)
+        event = InteractionDelivery.stamped(queued[0], factory.popups.scene)
         self.delivery.deliver((event,))
 
     @staticmethod
@@ -139,12 +139,12 @@ class _Rig:
         )
         factory = MagicMock()
         factory.widget_state = state
-        factory.scene = HubScopedKey(hub, "main")
+        factory.popups.scene = HubScopedKey(hub, "main")
         renderer = ImGuiTreeRenderer(tree, cast("ImGuiRendererFactory", factory))
         NodeOpenPending(state, "t").hold("n", is_open=True)
         renderer._toggled(tree.nodes[0], is_open=True)
         # the render loop stamps whatever scene is painting beside the event
-        event = InteractionDelivery.stamped(queued[0], factory.scene)
+        event = InteractionDelivery.stamped(queued[0], factory.popups.scene)
         self.delivery.deliver((event,))
 
 
