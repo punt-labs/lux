@@ -11,8 +11,9 @@ def test_empty_is_the_theme_text() -> None:
     assert RgbaText.from_hex("") == ThemeText()
 
 
-def test_unreadable_is_the_theme_text() -> None:
-    assert RgbaText.from_hex("#nothex") == ThemeText()
+def test_unreadable_hex_is_rejected() -> None:
+    with pytest.raises(ValueError, match="nothex"):
+        RgbaText.from_hex("#nothex")
 
 
 @pytest.mark.parametrize(

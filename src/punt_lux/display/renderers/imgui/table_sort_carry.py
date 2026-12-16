@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Self, cast, final
+from typing import TYPE_CHECKING, Self, cast, final
 
 from imgui_bundle import imgui
 
-from punt_lux.display.replica.saved_sort import SortSpecs
+from punt_lux.display.replica.saved_sort import SavedSort, SortSpecs
 from punt_lux.display.replica.table_state import TableState
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 __all__ = ["TableSortCarry"]
 
@@ -29,7 +32,7 @@ class TableSortCarry:
         self._table = table
         return self
 
-    def record_live(self) -> SortSpecs:
+    def record_live(self, columns: Sequence[str]) -> SortSpecs:
         """Save the live sort for a later reset and return it.
 
         The frame that arms a reset still holds the viewer's sort (ImGui applies
@@ -38,18 +41,18 @@ class TableSortCarry:
         viewer's.
         """
         live = self.live()
-        self._table.save_sort(live)
+        self._table.save_sort(SavedSort.from_live(live, columns))
         return live
 
-    def header_row(self, *, reset_has_run: bool) -> None:
+    def header_row(self, columns: Sequence[str], *, reset_has_run: bool) -> None:
         """Draw the header row; carry a click in it, else restore after a reset."""
         before = self.live()
         imgui.table_headers_row()
         after = self.live()
         if after != before:
-            self._table.save_sort(after)
+            self._table.save_sort(SavedSort.from_live(after, columns))
         elif reset_has_run:
-            self._restore()
+            self._restore(columns)
 
     @staticmethod
     def live() -> SortSpecs:
@@ -65,9 +68,8 @@ class TableSortCarry:
             (spec.column_index, int(spec.sort_direction) == ascending) for spec in specs
         )
 
-    def _restore(self) -> None:
-        """Put the saved sort back, dropping columns the table no longer has."""
-        columns = imgui.internal.get_current_table().columns_count
+    def _restore(self, columns: Sequence[str]) -> None:
+        """Put the saved sort back onto the columns that still carry its labels."""
         for rank, (column, ascending) in enumerate(
             self._table.saved_sort.within(columns)
         ):

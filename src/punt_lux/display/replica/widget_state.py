@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, ClassVar, Self, cast
 
-from punt_lux.display.replica.table_state import TableState, TableStates
+from punt_lux.display.replica.table_state import TableStates
 
 # The wire-safe shape a curated value reduces to (declared here, not imported
 # from the Hub-side ``operations`` package the Display never depends on) --
@@ -71,19 +71,21 @@ class WidgetState:
     )
 
     _state: dict[str, Any]
-    # Tables keep their own records, apart from ``_state``, so no user element id
-    # can name (or retire) another table's slots.
+    # Shared by every scene's state: ImGui keeps a table across a scene's
+    # replacement, and so does its record.
     _tables: TableStates
 
-    def __new__(cls) -> Self:
+    def __new__(cls, tables: TableStates | None = None) -> Self:
         self = super().__new__(cls)
         self._state = {}
-        self._tables = TableStates()
+        # PY-TS-14: a state built outside ``WidgetStateStore`` keeps its own records.
+        self._tables = tables if tables is not None else TableStates()
         return self
 
-    def table_state(self, element_id: str) -> TableState:
-        """Return the record for table ``element_id``, creating it on first use."""
-        return self._tables.state_for(element_id)
+    @property
+    def table_states(self) -> TableStates:
+        """Return the table records shared by every scene's state."""
+        return self._tables
 
     def get(self, element_id: str, default: Any = None) -> Any:
         return self._state.get(element_id, default)
@@ -122,7 +124,6 @@ class WidgetState:
             return
         for suffix in ("", *self._ALL_SUFFIXES):
             self._state.pop(f"{element_id}{suffix}", None)
-        self._tables.discard(element_id)
 
     def reset_session_slots(self) -> None:
         """Discard every per-render-session slot; durable user state survives."""
@@ -134,7 +135,6 @@ class WidgetState:
 
     def clear(self) -> None:
         self._state.clear()
-        self._tables.clear()
 
     def observable_snapshot(self) -> dict[str, WireScalar]:
         """Return steady-state values; every gesture-window slot is excluded."""

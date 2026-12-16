@@ -17,6 +17,8 @@ from imgui_bundle import imgui
 from punt_lux.display.renderers.imgui.table import ImGuiTableRenderer
 from punt_lux.display.renderers.imgui.table_cell_painter import CellPainter
 from punt_lux.display.renderers.imgui.table_row_painter import TableRowPainter
+from punt_lux.display.replica.saved_sort import SavedSort
+from punt_lux.display.replica.table_state import TableStates
 from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model.elements.table import TableElement
 from punt_lux.wire.model.elements.table_flags import TableFlags
@@ -55,6 +57,17 @@ def _text_left_edge(
 
     frame(lambda: _in_table(body))
     return edge[0]
+
+
+def _table_for(widths: tuple[float, ...]) -> TableElement:
+    """Return the two-column resizable table the re-show tests draw."""
+    return TableElement(
+        id="t",
+        columns=("A", "B"),
+        rows=(("x", "y"),),
+        column_widths=widths,
+        flags=TableFlags.from_wire(["resizable"]),
+    )
 
 
 def _renderer(
@@ -257,7 +270,8 @@ class TestWidthChangesKeepTheTable:
             )
 
         monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
-        state = WidgetState()
+        tables = TableStates()
+        state = WidgetState(tables)
         for widths in steps:
             elem = TableElement(
                 id="t",
@@ -310,7 +324,8 @@ class TestSortSurvivesAColumnShrink:
             return
 
         monkeypatch.setattr(TableRowPainter, "paint_plain", paint_nothing)
-        state = WidgetState()
+        tables = TableStates()
+        state = WidgetState(tables)
         flags = TableFlags.from_wire(["sortable", "resizable"])
         four = TableElement(
             id="t",
@@ -321,7 +336,11 @@ class TestSortSurvivesAColumnShrink:
         )
         for _ in range(2):
             frame(_renderer(four, state)._paint_widget)
-        state.table_state("t").save_sort(((3, False),))
+        frame(
+            lambda: tables.state_for(imgui.get_id("##table_t")).save_sort(
+                SavedSort.from_live(((3, False),), ("a", "b", "c", "d"))
+            )
+        )
         three = TableElement(
             id="t",
             columns=("A", "B", "C"),
@@ -419,7 +438,8 @@ class TestTableStateOwnership:
 
         monkeypatch.setattr(imgui, "table_headers_row", headers_row_after_a_drag)
         monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
-        state = WidgetState()
+        tables = TableStates()
+        state = WidgetState(tables)
         elem = TableElement(
             id="scores",
             columns=("A", "B"),
@@ -465,12 +485,14 @@ class TestTableStateOwnership:
             rows=(("x", "y"),),
             flags=TableFlags.from_wire(["resizable"]),
         )
-        state = WidgetState()
+        tables = TableStates()
+        state = WidgetState(tables)
         for _ in range(4):
             frame(_renderer(elem, state)._paint_widget)
         resized = ratios[-1]
         assert resized != pytest.approx(ratios[0], rel=0.1)
-        state = WidgetState()
+        tables = TableStates()
+        state = WidgetState(tables)
         for _ in range(3):
             frame(_renderer(elem, state)._paint_widget)
         assert ratios[-1] == pytest.approx(resized, rel=0.01)
@@ -527,19 +549,96 @@ class TestTableStateOwnership:
             column_widths=(1.0, 1.0),
             flags=TableFlags.from_wire(["sortable", "resizable"]),
         )
-        state = WidgetState()
+        tables = TableStates()
+        state = WidgetState(tables)
         for _ in range(5):
             frame_no[0] += 1
             frame(_renderer(elem, state)._paint_widget)
         resized = ratios[-1]
         assert resized != pytest.approx(ratios[0], rel=0.1)
         assert sorts[-1] == (1, False)
-        state.clear()
+        state = WidgetState(TableStates())  # the record is lost; ImGui keeps the table
         for _ in range(3):
             frame_no[0] += 1
             frame(_renderer(elem, state)._paint_widget)
         assert ratios[-1] == pytest.approx(resized, rel=0.01)
         assert sorts[-1] == (1, False)
+
+
+class TestReshowingAResizableTable:
+    """The Display's factory outlives a scene's widget state; ImGui keeps the table."""
+
+    @staticmethod
+    def _show_twice(
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+        first: tuple[float, ...],
+        second: tuple[float, ...],
+        *,
+        drag_between: bool,
+    ) -> tuple[float, float]:
+        """Show ``first``, drop the scene's widget state, show ``second``."""
+        ratios: list[float] = []
+        phase = ["first"]
+
+        def paint_plain(self: TableRowPainter, pairs: object, num_cols: int) -> None:
+            imgui.table_next_row()
+            imgui.table_next_column()
+            width = imgui.get_content_region_avail().x
+            imgui.table_next_column()
+            ratios.append(imgui.get_content_region_avail().x / width)
+
+        real_freeze = imgui.table_setup_scroll_freeze
+
+        def freeze_after_a_drag(cols: int, rows: int) -> None:
+            # A drag lands after column setup, before the layout locks.
+            if drag_between and phase[0] == "drag":
+                imgui.internal.table_set_column_width(0, 100.0)
+            real_freeze(cols, rows)
+
+        monkeypatch.setattr(imgui, "table_setup_scroll_freeze", freeze_after_a_drag)
+        monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
+        tables = TableStates()
+
+        def show(widths: tuple[float, ...]) -> None:
+            elem = TableElement(
+                id="t",
+                columns=("A", "B"),
+                rows=(("x", "y"),),
+                column_widths=widths,
+                flags=TableFlags.from_wire(["resizable"]),
+            )
+            for _ in range(3):
+                frame(_renderer(elem, WidgetState(tables))._paint_widget)
+
+        show(first)
+        phase[0] = "drag"
+        frame(_renderer(_table_for(first), WidgetState(tables))._paint_widget)
+        phase[0] = "after"
+        before = ratios[-1]
+        show(second)
+        return before, ratios[-1]
+
+    def test_new_widths_apply_after_the_scene_state_is_dropped(
+        self,
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        _, after = self._show_twice(
+            frame, monkeypatch, (1.0, 1.0), (1.0, 3.0), drag_between=False
+        )
+        assert after == pytest.approx(3.0, rel=0.2)
+
+    def test_unchanged_widths_keep_the_viewers_resize_after_the_state_is_dropped(
+        self,
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        before, after = self._show_twice(
+            frame, monkeypatch, (1.0, 1.0), (1.0, 1.0), drag_between=True
+        )
+        assert before != pytest.approx(1.0, rel=0.1)
+        assert after == pytest.approx(before, rel=0.01)
 
 
 class TestHeaderClickDuringAWidthChange:
@@ -584,7 +683,8 @@ class TestHeaderClickDuringAWidthChange:
 
         monkeypatch.setattr(imgui, "table_headers_row", headers_row_with_clicks)
         monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
-        state = WidgetState()
+        tables = TableStates()
+        state = WidgetState(tables)
         for widths in ((1.0, 1.0), (1.0, 3.0)):
             elem = TableElement(
                 id="t",
@@ -700,7 +800,8 @@ class TestAlignedMultilineRowHitbox:
             selection_mode="single",
             style=TableStyle(column_align=(align,)),
         )
-        state = WidgetState()
+        tables = TableStates()
+        state = WidgetState(tables)
         frame(_renderer(elem, state)._paint_widget)
         frame(_renderer(elem, state)._paint_widget)
         height = imgui.get_text_line_height()
@@ -713,3 +814,203 @@ class TestAlignedMultilineRowHitbox:
         io.add_mouse_button_event(0, False)
         frame(_renderer(elem, state)._paint_widget)
         assert clicked
+
+
+class TestSortFollowsTheColumnLabel:
+    """A saved sort belongs to a column, not to the index that column once had."""
+
+    @staticmethod
+    def _sort_after_the_columns_change(
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+        after: tuple[str, ...],
+    ) -> tuple[int, bool]:
+        """Sort "Status" (column 3), then show ``after`` with new widths."""
+        seen: list[tuple[int, bool]] = []
+        frame_no = [0]
+
+        def paint_plain(self: TableRowPainter, pairs: object, num_cols: int) -> None:
+            specs = cast("imgui.TableSortSpecs | None", imgui.table_get_sort_specs())
+            seen.append(
+                (
+                    specs.get_specs(0).column_index,
+                    int(specs.get_specs(0).sort_direction)
+                    == int(imgui.SortDirection.ascending),
+                )
+                if specs is not None and specs.specs_count
+                else (-1, True)
+            )
+
+        real_headers_row = imgui.table_headers_row
+
+        def headers_row_with_a_click() -> None:
+            real_headers_row()
+            if frame_no[0] == 3:
+                imgui.internal.table_set_column_sort_direction(
+                    3, imgui.SortDirection.descending, False
+                )
+
+        monkeypatch.setattr(imgui, "table_headers_row", headers_row_with_a_click)
+        monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
+        tables = TableStates()
+        state = WidgetState(tables)
+        flags = TableFlags.from_wire(["sortable", "resizable"])
+        before = TableElement(
+            id="t",
+            columns=("A", "B", "C", "Status"),
+            rows=(("a", "b", "c", "s"),),
+            column_widths=(1.0, 1.0, 1.0, 1.0),
+            flags=flags,
+        )
+        for _ in range(4):
+            frame_no[0] += 1
+            frame(_renderer(before, state)._paint_widget)
+        assert seen[-1] == (3, False)
+        changed = TableElement(
+            id="t",
+            columns=after,
+            rows=(tuple("abcd"[: len(after)]),),
+            column_widths=(1.0, 2.0, 1.0, 1.0)[: len(after)],
+            flags=flags,
+        )
+        for _ in range(4):
+            frame_no[0] += 1
+            frame(_renderer(changed, state)._paint_widget)
+        return seen[-1]
+
+    def test_the_sort_moves_with_its_column(
+        self,
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        sort = self._sort_after_the_columns_change(
+            frame, monkeypatch, ("A", "Status", "B", "C")
+        )
+        assert sort == (1, False)
+
+    def test_a_column_that_is_gone_takes_its_sort_with_it(
+        self,
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        sort = self._sort_after_the_columns_change(
+            frame, monkeypatch, ("A", "B", "C", "Owner")
+        )
+        assert sort == (0, True)
+
+
+class TestRealMouseInput:
+    """Header clicks and splitter drags arrive as mouse events, not setter calls."""
+
+    @staticmethod
+    def _run(
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+        widths: tuple[float, ...],
+        *,
+        plan: Callable[
+            [Callable[[tuple[float, ...]], None], imgui.internal.ImRect], None
+        ],
+    ) -> tuple[list[tuple[int, bool]], list[float]]:
+        """Show a table under ``plan``'s control; return its sorts and width ratios."""
+        sorts: list[tuple[int, bool]] = []
+        ratios: list[float] = []
+        rect: list[imgui.internal.ImRect] = []
+        real_headers_row = imgui.table_headers_row
+
+        def headers_row_spy() -> None:
+            real_headers_row()
+            rect[:] = [imgui.internal.get_current_table().inner_rect]
+
+        def paint_plain(self: TableRowPainter, pairs: object, num_cols: int) -> None:
+            imgui.table_next_row()
+            imgui.table_next_column()
+            first = imgui.get_content_region_avail().x
+            imgui.table_next_column()
+            ratios.append(imgui.get_content_region_avail().x / first)
+            specs = cast("imgui.TableSortSpecs | None", imgui.table_get_sort_specs())
+            sorts.append(
+                (
+                    specs.get_specs(0).column_index,
+                    int(specs.get_specs(0).sort_direction)
+                    == int(imgui.SortDirection.ascending),
+                )
+                if specs is not None and specs.specs_count
+                else (-1, True)
+            )
+
+        monkeypatch.setattr(imgui, "table_headers_row", headers_row_spy)
+        monkeypatch.setattr(TableRowPainter, "paint_plain", paint_plain)
+        tables = TableStates()
+        state = WidgetState(tables)
+
+        def show(shown: tuple[float, ...]) -> None:
+            elem = TableElement(
+                id="t",
+                columns=("A", "B"),
+                rows=(("x", "y"),),
+                column_widths=shown,
+                flags=TableFlags.from_wire(["sortable", "resizable"]),
+            )
+            frame(_renderer(elem, state)._paint_widget)
+
+        show(widths)
+        show(widths)
+        plan(show, rect[0])
+        return sorts, ratios
+
+    @staticmethod
+    def _press_at(
+        show: Callable[[tuple[float, ...]], None],
+        widths: tuple[float, ...],
+        x: float,
+        y: float,
+    ) -> None:
+        """Move to ``(x, y)``, press and release the left button over frames."""
+        io = imgui.get_io()
+        io.add_mouse_pos_event(x, y)
+        show(widths)
+        io.add_mouse_button_event(0, True)
+        show(widths)
+        io.add_mouse_button_event(0, False)
+        show(widths)
+
+    def test_a_real_header_click_sorts_and_survives_a_width_change(
+        self,
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        def plan(
+            show: Callable[[tuple[float, ...]], None], rect: imgui.internal.ImRect
+        ) -> None:
+            half = (rect.max.x - rect.min.x) / 2.0
+            self._press_at(show, (1.0, 1.0), rect.min.x + half * 1.5, rect.min.y + 6.0)
+            for _ in range(3):
+                show((1.0, 3.0))
+
+        sorts, _ = self._run(frame, monkeypatch, (1.0, 1.0), plan=plan)
+        assert (sorts[5], sorts[-1]) == ((1, True), (1, True))
+
+    def test_a_real_splitter_drag_resizes_and_survives_an_unchanged_re_show(
+        self,
+        frame: Callable[[Callable[[], None]], None],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        def plan(
+            show: Callable[[tuple[float, ...]], None], rect: imgui.internal.ImRect
+        ) -> None:
+            border = rect.min.x + (rect.max.x - rect.min.x) / 2.0
+            io = imgui.get_io()
+            io.add_mouse_pos_event(border, rect.min.y + 6.0)
+            show((1.0, 1.0))
+            io.add_mouse_button_event(0, True)
+            show((1.0, 1.0))
+            io.add_mouse_pos_event(border + 120.0, rect.min.y + 6.0)
+            show((1.0, 1.0))
+            io.add_mouse_button_event(0, False)
+            show((1.0, 1.0))
+            for _ in range(3):
+                show((1.0, 1.0))
+
+        _, ratios = self._run(frame, monkeypatch, (1.0, 1.0), plan=plan)
+        assert ratios[-1] < 0.6

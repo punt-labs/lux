@@ -52,10 +52,18 @@ class RgbaFill:
 
     @classmethod
     def from_hex(cls, hex_color: str) -> CellFill:
-        """Return the wire colour ``hex_color``; empty or unreadable is the table's."""
-        rgba = parse_hex_color(hex_color) if hex_color else None
-        # parse_hex_color returns None for text it cannot read.
-        return cls(rgba) if rgba else ThemeFill()
+        """Return the wire colour ``hex_color``; empty is the theme's.
+
+        Raises:
+            ValueError: ``hex_color`` is neither empty nor a readable colour.
+        """
+        if not hex_color:
+            return ThemeFill()
+        rgba = parse_hex_color(hex_color)
+        if rgba is None:
+            msg = f"unreadable colour: {hex_color!r}"
+            raise ValueError(msg)
+        return cls(rgba)
 
     def apply(self) -> None:
         """Set the current cell's background to the colour."""

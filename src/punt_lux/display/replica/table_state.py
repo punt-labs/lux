@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Self, final
 
 from punt_lux.display.replica.applied_widths import AppliedWidths
-from punt_lux.display.replica.saved_sort import SavedSort, SortSpecs
+from punt_lux.display.replica.saved_sort import SavedSort
 
 __all__ = ["TableState", "TableStates"]
 
@@ -44,6 +44,12 @@ class TableState:
         """Record the applied widths; return whether they changed."""
         return self._widths.record(widths)
 
+    def forget(self) -> None:
+        """Drop everything recorded: ImGui holds a new table under this id."""
+        self._widths = AppliedWidths()
+        self._is_reset_pending = False
+        self._sort = SavedSort()
+
     def arm_reset(self) -> None:
         """Note that a width reset has been requested of ImGui."""
         self._is_reset_pending = True
@@ -52,16 +58,22 @@ class TableState:
         """Note that the armed reset has taken effect."""
         self._is_reset_pending = False
 
-    def save_sort(self, specs: SortSpecs) -> None:
+    def save_sort(self, sort: SavedSort) -> None:
         """Save the viewer's sort so a reset can restore it."""
-        self._sort = SavedSort(specs)
+        self._sort = sort
 
 
 @final
 class TableStates:
-    """The Display's table records, keyed by element id apart from widget values."""
+    """The Display's table records, keyed by the id ImGui holds each table under.
 
-    _tables: dict[str, TableState]
+    A record lives as long as ImGui keeps its table, which outlasts a scene's
+    widget state, so a table shown again finds the widths and sort it was left
+    with. Two tables that share an element id in different windows are told apart
+    by ImGui's id, which includes the window.
+    """
+
+    _tables: dict[int, TableState]
     __slots__ = ("_tables",)
 
     def __new__(cls) -> Self:
@@ -69,14 +81,6 @@ class TableStates:
         self._tables = {}
         return self
 
-    def state_for(self, element_id: str) -> TableState:
-        """Return the record for table ``element_id``, creating it on first use."""
-        return self._tables.setdefault(element_id, TableState())
-
-    def discard(self, element_id: str) -> None:
-        """Drop the record for ``element_id``; no-op if absent."""
-        self._tables.pop(element_id, None)
-
-    def clear(self) -> None:
-        """Drop every record."""
-        self._tables.clear()
+    def state_for(self, table_key: int) -> TableState:
+        """Return the record for the table ImGui knows as ``table_key``."""
+        return self._tables.setdefault(table_key, TableState())

@@ -1,8 +1,10 @@
-"""SavedSort — a sort that was never saved differs from one saved as unsorted."""
+"""SavedSort — a sort kept by column label; never saved differs from unsorted."""
 
 from __future__ import annotations
 
 from punt_lux.display.replica.saved_sort import SavedSort
+
+_COLUMNS = ("A", "B", "C", "Status")
 
 
 class TestIsSaved:
@@ -13,15 +15,27 @@ class TestIsSaved:
         assert SavedSort(()).is_saved is True
 
 
+class TestFromLive:
+    def test_it_names_each_sorted_column_by_its_label(self) -> None:
+        saved = SavedSort.from_live(((3, False), (0, True)), _COLUMNS)
+        assert saved.within(_COLUMNS) == ((3, False), (0, True))
+
+
 class TestWithin:
-    def test_it_drops_columns_past_the_count(self) -> None:
-        assert SavedSort(((3, False), (1, True))).within(2) == ((1, True),)
+    def test_a_sort_follows_its_column_to_a_new_index(self) -> None:
+        saved = SavedSort.from_live(((3, False),), _COLUMNS)
+        assert saved.within(("A", "Status", "B", "C")) == ((1, False),)
+
+    def test_a_column_that_is_gone_takes_its_sort_with_it(self) -> None:
+        saved = SavedSort.from_live(((3, False), (1, True)), _COLUMNS)
+        assert saved.within(("A", "B", "C")) == ((1, True),)
 
     def test_it_keeps_priority_order(self) -> None:
-        assert SavedSort(((1, True), (0, False))).within(2) == ((1, True), (0, False))
+        saved = SavedSort.from_live(((1, True), (0, False)), _COLUMNS)
+        assert saved.within(_COLUMNS) == ((1, True), (0, False))
 
     def test_nothing_saved_leaves_nothing_to_restore(self) -> None:
-        assert SavedSort().within(2) == ()
+        assert SavedSort().within(_COLUMNS) == ()
 
     def test_a_sort_saved_as_unsorted_leaves_nothing_to_restore(self) -> None:
-        assert SavedSort(()).within(2) == ()
+        assert SavedSort(()).within(_COLUMNS) == ()

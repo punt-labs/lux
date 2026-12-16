@@ -11,8 +11,9 @@ def test_empty_is_the_theme_fill() -> None:
     assert RgbaFill.from_hex("") == ThemeFill()
 
 
-def test_unreadable_is_the_theme_fill() -> None:
-    assert RgbaFill.from_hex("#nothex") == ThemeFill()
+def test_unreadable_hex_is_rejected() -> None:
+    with pytest.raises(ValueError, match="nothex"):
+        RgbaFill.from_hex("#nothex")
 
 
 @pytest.mark.parametrize(

@@ -6,6 +6,7 @@ from collections import deque
 from typing import Self
 
 from punt_lux.display.replica.popup_ledger import PopupLedger
+from punt_lux.display.replica.table_state import TableStates
 from punt_lux.display.replica.widget_state import WidgetState, WireScalar
 from punt_lux.wire.model.identity import HubScopedKey, HubScopedStore
 
@@ -19,11 +20,14 @@ class WidgetStateStore:
 
     _by_scene: HubScopedStore[WidgetState]
     _popups: PopupLedger
+    # Outlives every scene: ImGui keeps a table when its scene is replaced.
+    _tables: TableStates
 
     def __new__(cls, popups: PopupLedger) -> Self:
         self = super().__new__(cls)
         self._by_scene = HubScopedStore()
         self._popups = popups
+        self._tables = TableStates()
         return self
 
     def __len__(self) -> int:
@@ -34,7 +38,7 @@ class WidgetStateStore:
 
     def open(self, key: HubScopedKey) -> WidgetState:
         """Start and return fresh widget state for a scene new to its frame."""
-        state = WidgetState()
+        state = WidgetState(self._tables)
         self._by_scene.put(key, state)
         return state
 

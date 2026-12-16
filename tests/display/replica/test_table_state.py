@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from punt_lux.display.replica.saved_sort import SavedSort
 from punt_lux.display.replica.table_state import TableState, TableStates
+
+_COLUMNS = ("A", "B")
 
 
 class TestRecordWidths:
@@ -46,28 +49,29 @@ class TestSavedSort:
 
     def test_a_saved_sort_is_carried(self) -> None:
         table = TableState()
-        table.save_sort(((1, False),))
-        assert table.saved_sort.within(2) == ((1, False),)
+        table.save_sort(SavedSort.from_live(((1, False),), _COLUMNS))
+        assert table.saved_sort.within(_COLUMNS) == ((1, False),)
+
+
+class TestForget:
+    def test_it_drops_widths_reset_and_sort(self) -> None:
+        table = TableState()
+        table.record_widths((1.0, 3.0))
+        table.arm_reset()
+        table.save_sort(SavedSort.from_live(((1, False),), _COLUMNS))
+        table.forget()
+        assert (
+            table.record_widths((2.0, 2.0)),
+            table.is_reset_pending,
+            table.saved_sort.is_saved,
+        ) == (False, False, False)
 
 
 class TestTableStates:
-    def test_state_for_returns_the_same_record_per_id(self) -> None:
+    def test_state_for_returns_the_same_record_per_key(self) -> None:
         states = TableStates()
-        assert states.state_for("t") is states.state_for("t")
+        assert states.state_for(7) is states.state_for(7)
 
-    def test_discard_drops_only_that_table(self) -> None:
+    def test_different_keys_get_different_records(self) -> None:
         states = TableStates()
-        kept = states.state_for("kept")
-        gone = states.state_for("gone")
-        states.discard("gone")
-        assert (states.state_for("kept"), states.state_for("gone")) == (
-            kept,
-            states.state_for("gone"),
-        )
-        assert states.state_for("gone") is not gone
-
-    def test_clear_drops_every_record(self) -> None:
-        states = TableStates()
-        first = states.state_for("t")
-        states.clear()
-        assert states.state_for("t") is not first
+        assert states.state_for(7) is not states.state_for(8)

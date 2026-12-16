@@ -59,10 +59,18 @@ class RgbaText:
 
     @classmethod
     def from_hex(cls, hex_color: str) -> TextColor:
-        """Return the wire colour ``hex_color``; empty or unreadable is the theme's."""
-        rgba = parse_hex_color(hex_color) if hex_color else None
-        # parse_hex_color returns None for text it cannot read.
-        return cls(rgba) if rgba else ThemeText()
+        """Return the wire colour ``hex_color``; empty is the theme's.
+
+        Raises:
+            ValueError: ``hex_color`` is neither empty nor a readable colour.
+        """
+        if not hex_color:
+            return ThemeText()
+        rgba = parse_hex_color(hex_color)
+        if rgba is None:
+            msg = f"unreadable colour: {hex_color!r}"
+            raise ValueError(msg)
+        return cls(rgba)
 
     def push(self) -> None:
         """Push the colour as the text colour."""

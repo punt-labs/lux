@@ -51,7 +51,7 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
             return
         outer_size = imgui.ImVec2(0.0, self._outer_height(elem))
         table_id = f"##table_{elem.id}"
-        sync = TableColumnSync(self._factory.widget_state, elem.id)
+        sync = TableColumnSync(self._factory.widget_state.table_states, table_id)
         is_new_table = not sync.is_known(table_id)
         if not imgui.begin_table(
             table_id, num_cols, self._table_flags(elem.flags), outer_size
@@ -60,7 +60,7 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
         try:
             sync.begin(elem.column_widths, is_new_table=is_new_table)
             self._setup_columns(elem)
-            sync.header_row()
+            sync.header_row(elem.columns)
             pairs = self._ordered_pairs(elem, sync)
             painter = TableRowPainter(self._factory.widget_state, elem.style)
             if elem.selection_mode == "none":
@@ -144,5 +144,5 @@ class ImGuiTableRenderer(LeafRenderer[TableElement]):
         pairs: list[Pair] = [(elem.row_id(row), row) for row in elem.rows]
         if not elem.flags.sortable:
             return pairs
-        specs = sync.record_sort()
+        specs = sync.record_sort(elem.columns)
         return TableSort().order(pairs, specs) if specs else pairs
