@@ -31,6 +31,7 @@ from punt_lux.display.render_loop import RenderLoop
 from punt_lux.hub.hub_interaction_dispatch import HubInteractionDispatch
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.element_abc import Element as AbcElement
+from punt_lux.wire.model.identity import HubId, HubScopedKey
 from punt_lux.wire.model.in_memory_connection import InMemoryConnection
 from punt_lux.wire.model.messages import message_from_dict, message_to_dict
 from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInvocation
@@ -136,7 +137,7 @@ class InProcessLoop:
         self._server._scenes.handle_framed_scene(replica, _RIG_OWNER_FD)
         # Render would set this before any click; the rig sets it so a
         # subsequently-fired interaction stamps the right scene_id.
-        self._server._current_scene_id = scene_id
+        self._server._current_scene = HubScopedKey(HubId.stub(), scene_id)
 
     def holds_frame(self, frame_id: str) -> bool:
         """Return whether the Display replica holds a window for ``frame_id``."""

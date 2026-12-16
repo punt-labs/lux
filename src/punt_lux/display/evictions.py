@@ -21,6 +21,8 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.display.evicted_compensation import CompensationTable
+
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
@@ -31,9 +33,10 @@ logger = logging.getLogger(__name__)
 __all__ = ["Evictions"]
 
 # What makes two interactions the same gesture continued: the same kind of event
-# on the same element of the same scene. The scene is part of it because the
+# on the same element of the same scene, addressing the same subject within it
+# (one branch of a tree, not the tree). The scene is part of it because the
 # latched state a compensation clears is per-scene widget state.
-type _Gesture = tuple[str | None, str | None, str, str | None]
+type _Gesture = tuple[str | None, str | None, str, str | None, str]
 
 
 @final
@@ -74,6 +77,12 @@ class Evictions:
         compensable.reverse()
         return cls(events, tuple(compensable))
 
+    @property
+    def superseded(self) -> tuple[RemoteEventHandlerInvocation, ...]:
+        """Return the lost interactions a newer gesture speaks for, in held order."""
+        owed = {id(event) for event in self.compensable}
+        return tuple(event for event in self.lost if id(event) not in owed)
+
     def log_undeliverable(self, max_age: float) -> None:
         """Warn about what the buffer could not deliver within ``max_age``."""
         if not self.lost:
@@ -89,4 +98,10 @@ class Evictions:
     @staticmethod
     def _gesture(event: RemoteEventHandlerInvocation) -> _Gesture:
         """Return what identifies one continuing gesture across interactions."""
-        return (event.hub_token, event.scene_id, event.element_id, event.event_kind)
+        return (
+            event.hub_token,
+            event.scene_id,
+            event.element_id,
+            event.event_kind,
+            CompensationTable.for_kind(event.event_kind).subject(event),
+        )

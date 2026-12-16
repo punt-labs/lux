@@ -40,14 +40,19 @@ from punt_lux.wire.model.elements.combo import ComboElement
 from punt_lux.wire.model.elements.dialog import DialogElement
 from punt_lux.wire.model.elements.input_number import InputNumberElement
 from punt_lux.wire.model.elements.input_text import InputTextElement
+from punt_lux.wire.model.elements.markdown import MarkdownElement
 from punt_lux.wire.model.elements.modal import ModalElement
 from punt_lux.wire.model.elements.radio import RadioElement
 from punt_lux.wire.model.elements.selectable import SelectableElement
 from punt_lux.wire.model.elements.slider import SliderElement
 from punt_lux.wire.model.elements.tab_bar import TabBarElement
 from punt_lux.wire.model.elements.table import TableElement
+from punt_lux.wire.model.elements.tree import TreeElement
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId, Topic
 from punt_lux.wire.model.interaction import ButtonClicked, ValueChanged
+from punt_lux.wire.model.link_interaction import LinkClicked
+from punt_lux.wire.model.node_selection_interaction import NodeSelected
+from punt_lux.wire.model.node_toggle_interaction import NodeToggled
 from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.model.selection_interaction import RowSelectionChanged
 from punt_lux.wire.model.update import AddElement, SetProperty
@@ -57,6 +62,7 @@ from .scenario import (
     COLOR_COMMIT_VALUE,
     COMBO_COMMIT_INDEX,
     INPUT_COMMIT_TEXT,
+    MARKDOWN_LINK_HREF,
     NUMBER_COMMIT_VALUE,
     RADIO_COMMIT_INDEX,
     SLIDER_COMMIT_VALUE,
@@ -359,6 +365,29 @@ class SimulatedAgent:
                 row_ids=row_ids,
                 anchor=anchor,
             )
+        if isinstance(element, TreeElement) and element.selection_mode == "none":
+            first = element.nodes[0]
+            return NodeToggled(
+                scene_id=SceneId("__display__"),
+                element_id=ElementId(element.id),
+                owner_id=ClientId("__display__"),
+                node_id=first.id,
+                open_=not first.open,
+            )
+        if isinstance(element, TreeElement):
+            return NodeSelected(
+                scene_id=SceneId("__display__"),
+                element_id=ElementId(element.id),
+                owner_id=ClientId("__display__"),
+                node_id=self._last_node_id(element),
+            )
+        if isinstance(element, MarkdownElement):
+            return LinkClicked(
+                scene_id=SceneId("__display__"),
+                element_id=ElementId(element.id),
+                owner_id=ClientId("__display__"),
+                href=MARKDOWN_LINK_HREF,
+            )
         if isinstance(element, ModalElement):
             return ModalClosed(
                 scene_id=SceneId("__display__"),
@@ -375,6 +404,15 @@ class SimulatedAgent:
             )
         msg = f"no synthetic event for element kind of {element.id!r}"
         raise TypeError(msg)
+
+    @staticmethod
+    def _last_node_id(element: TreeElement) -> str:
+        """Return the last addressable node's id — the node the user clicks."""
+        ids = [node_id for node in element.nodes for node_id in node.ids()]
+        if not ids:
+            msg = f"tree {element.id!r} has no addressable node to click"
+            raise ValueError(msg)
+        return ids[-1]
 
     @staticmethod
     def _other_tab(element: TabBarElement) -> str:
@@ -427,6 +465,10 @@ class SimulatedAgent:
             return TabChanged
         if isinstance(element, TableElement):
             return RowSelectionChanged
+        if isinstance(element, TreeElement):
+            return NodeToggled if element.selection_mode == "none" else NodeSelected
+        if isinstance(element, MarkdownElement):
+            return LinkClicked
         if isinstance(element, ModalElement):
             return ModalClosed
         if isinstance(element, DialogElement):

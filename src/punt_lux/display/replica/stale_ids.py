@@ -7,17 +7,22 @@ scene still holds, and calling the Hub back about the difference is one job with
 one reason to change; owning the scene graph is another.
 
 Staleness is a claim about *survival*, not about visibility. An id is stale when
-no framed scene holds it any more, so a frame the user merely put away keeps
-every one of its ids alive — which is why closing a frame drains this Display's
-own queued interactions directly rather than through :meth:`StaleIds.notify`,
-and why :meth:`StaleIds.of_frame` exists beside it (DES-065 R8).
+its own Hub's scene of that id does not hold it any more, so a frame the user
+merely put away keeps every one of its ids alive — which is why closing a frame
+drains this Display's own queued interactions directly rather than through
+:meth:`StaleIds.notify`, and why :meth:`StaleIds.notify_frame` exists beside it
+(DES-065 R8).
 """
 
 from __future__ import annotations
 
+from itertools import chain
+from operator import attrgetter
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.replica.element_walk import SceneTreeWalk
+from punt_lux.display.replica.retired_elements import RetiredCause, RetiredElements
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -28,7 +33,7 @@ if TYPE_CHECKING:
 
 __all__ = ["OnSceneReplacedFn", "StaleIds"]
 
-type OnSceneReplacedFn = Callable[[list[str]], None]
+type OnSceneReplacedFn = Callable[[RetiredElements], None]
 
 
 @final
@@ -61,31 +66,40 @@ class StaleIds:
         ids.discard("")
         return ids
 
-    def of_frame(self, frame: Frame) -> set[str]:
-        """Return every element id held by every scene in ``frame``."""
-        ids: set[str] = set()
-        for scene in frame.scenes.values():
-            ids |= self.in_tree(scene.elements)
-        return ids
+    def notify_frame(self, frame: Frame) -> list[str]:
+        """Report and return the ids no surviving scene holds after ``frame`` went.
+
+        Each of the frame's scenes reports its own, so a retired element is named
+        in the Hub and scene it was in.
+        """
+        stale: list[str] = []
+        for scene_id, scene in frame.scenes.items():
+            key = HubScopedKey(frame.hub, scene_id)
+            stale.extend(self.notify(key, self.in_tree(scene.elements), "frame_closed"))
+        return stale
 
     def dropped_by(self, msg: SceneMessage, old_scene: SceneMessage) -> set[str]:
         """Return the ids ``msg`` no longer carries that ``old_scene`` did."""
         return self.in_tree(old_scene.elements) - self.in_tree(msg.elements)
 
-    def notify(self, candidate_ids: set[str]) -> list[str]:
-        """Report and return the candidates no surviving framed scene holds.
+    def notify(
+        self, scene: HubScopedKey, candidate_ids: set[str], cause: RetiredCause
+    ) -> list[str]:
+        """Report and return the candidates ``scene`` no longer holds.
 
-        Survivor-aware, so replacing one scene never reports an id another scene
-        still shows: the ids are the whole workspace's, not one tree's.
+        Survival is the scene's own: an interaction names its Hub and scene, so an
+        element another scene shows keeps nothing of this one alive.
         """
-        stale = candidate_ids - self._surviving()
+        stale = candidate_ids - self._surviving(scene)
         if stale:
-            self._on_scene_replaced(list(stale))
+            self._on_scene_replaced(RetiredElements(scene, frozenset(stale), cause))
         return list(stale)
 
-    def _surviving(self) -> set[str]:
-        """Return every element id held by any framed scene still stored."""
-        ids: set[str] = set()
-        for scene in self._book.framed_scenes():
-            ids |= self.in_tree(scene.elements)
-        return ids
+    def _surviving(self, scene: HubScopedKey) -> set[str]:
+        """Return the element ids ``scene``'s Hub still shows in a scene of that id."""
+        named = filter(
+            lambda m: m.id == scene.local, self._book.framed_scenes_of(scene.hub)
+        )
+        return self.in_tree(
+            list(chain.from_iterable(map(attrgetter("elements"), named)))
+        )

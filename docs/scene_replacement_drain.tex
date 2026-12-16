@@ -1,0 +1,270 @@
+%
+% scene_replacement_drain.tex
+%
+% A Z specification of the drain the Display runs on its pending interactions
+% when a scene loses elements, over two Hubs that can share scene ids, element
+% ids and frames.
+%
+% Source of record:
+%   src/punt_lux/display/render_loop.py
+%       -- RenderLoop._emit_event: stamps the painting scene and Hub on a click
+%   src/punt_lux/display/interaction_delivery.py
+%       -- InteractionDelivery.stamped / _resolve_target: route by that token
+%   src/punt_lux/display/replica/retired_elements.py
+%       -- RetiredElements.covers: which interactions a retirement drains
+%   src/punt_lux/display/replica/stale_ids.py
+%       -- StaleIds.retire: reports what a scene lost, in its own Hub
+%   src/punt_lux/display/replica/scene_replica.py
+%       -- replacement, empty push, dismissal, frame close, frame move
+%
+% Type-check:  fuzz -t docs/scene_replacement_drain.tex
+% Model-check (2 of each given set; see Section "Verification"):
+%   probcli docs/scene_replacement_drain.tex -model_check -p DEFAULT_SETSIZE 2
+%   probcli docs/scene_replacement_drain.tex -model_check -nodead \
+%       -goal "wrong/={}" -p DEFAULT_SETSIZE 2
+%   probcli docs/scene_replacement_drain.tex -model_check -nodead \
+%       -goal "queue-holds/={}" -p DEFAULT_SETSIZE 2
+%
+% Companion files reproduce the known defects, each one rule changed:
+%   scene_replacement_drain_plain_click_buggy.tex -- a click names no Hub
+%   scene_replacement_drain_move_drains_buggy.tex -- a move drains first
+%
+% Formatting follows the fuzz house rules: \quad~ for continuation
+% indent (never \t1..\t9), schema lines under 80 columns.
+%
+
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\begin{document}
+
+\title{The lux Scene-Retirement Drain: a Z Specification}
+\author{Formal model of which pending interactions a retirement discards}
+\date{December 2026}
+\maketitle
+
+% ============================================================
+\section{Introduction}
+% ============================================================
+
+When a scene loses elements, the Display discards the interactions still queued
+for them: a click for a button that is gone would reach the Hub against UI that
+does not exist.  A scene loses elements in five ways: a Hub replaces it without
+some of them, a Hub clears it with an empty push, the user dismisses it, its
+frame closes, or it \emph{moves} to another frame, which loses nothing.
+
+Two Hubs can show a scene with the same id and elements with the same ids, and
+two scenes of one Hub can show elements with the same ids.  The drain went
+wrong in three successive reviews, each time because an interaction named too
+little about who it was for.  The rule the model states removes the cause: the
+Display knows the Hub and scene it is painting, so it stamps both on every
+interaction that comes from a scene element.  An interaction is then lost
+exactly with the element of that Hub's scene, and nothing else.
+
+% ============================================================
+\section{Free Types}
+% ============================================================
+
+\begin{zed}
+  [HUB, SCENE, ELEM, FRAME]
+\end{zed}
+
+A \texttt{SCENE} id is local to a Hub: the pair of a Hub and a scene id names a
+scene.  An element id is local to its scene.
+
+% ============================================================
+\section{State}
+% ============================================================
+
+\begin{schema}{Drain}
+  holds : \power (HUB \cross SCENE \cross ELEM) \\
+  frame : (HUB \cross SCENE) \pfun FRAME \\
+  queue : \power (HUB \cross SCENE \cross ELEM) \\
+  wrong : \power (HUB \cross SCENE \cross ELEM)
+\end{schema}
+
+\texttt{holds} is each element each Hub's scene shows.  \texttt{frame} places
+each scene in a frame.  \texttt{queue} is every queued interaction, named by
+the Hub and scene that painted it and its element.  \texttt{wrong} records an
+interaction an operation discarded although its element is still shown.  No predicate sits in the schema: the invariants
+are absent so a violating state stays reachable.
+
+% ============================================================
+\section{Initialization}
+% ============================================================
+
+\begin{schema}{Init}
+  Drain'
+\where
+  holds' = \emptyset \\
+  frame' = \emptyset \\
+  queue' = \emptyset \\
+  wrong' = \emptyset
+\end{schema}
+
+% ============================================================
+\section{Operations}
+% ============================================================
+
+\texttt{Show} is a Hub's scene gaining an element, in a frame.  A scene already
+shown stays in the frame it is in.
+\begin{schema}{Show}
+  \Delta Drain \\
+  h? : HUB \\
+  s? : SCENE \\
+  e? : ELEM \\
+  f? : FRAME
+\where
+  (h?, s?) \in \dom frame \implies frame(h?, s?) = f? \\
+  holds' = holds \cup \{(h?, s?, e?)\} \\
+  frame' = frame \oplus \{(h?, s?) \mapsto f?\} \\
+  queue' = queue \\
+  wrong' = wrong \cup ((queue \setminus queue') \cap holds')
+\end{schema}
+
+\texttt{Click} is the user clicking an element a scene shows.  The Display
+stamps the Hub and scene painting the element on it.
+\begin{schema}{Click}
+  \Delta Drain \\
+  h? : HUB \\
+  s? : SCENE \\
+  e? : ELEM
+\where
+  (h?, s?, e?) \in holds \\
+  queue' = queue \cup \{(h?, s?, e?)\} \\
+  holds' = holds \\
+  frame' = frame \\
+  wrong' = wrong \cup ((queue \setminus queue') \cap holds')
+\end{schema}
+
+\texttt{Replace} is Hub \texttt{h?} replacing its scene \texttt{s?} with one that
+no longer has \texttt{e?} but keeps another element.  The interactions queued
+for that element of that scene are discarded.
+\begin{schema}{Replace}
+  \Delta Drain \\
+  h? : HUB \\
+  s? : SCENE \\
+  e? : ELEM
+\where
+  (h?, s?, e?) \in holds \\
+  \exists e2 : ELEM @ e2 \neq e? \land (h?, s?, e2) \in holds \\
+  holds' = holds \setminus \{(h?, s?, e?)\} \\
+  queue' = queue \setminus \{(h?, s?, e?)\} \\
+  frame' = frame \\
+  wrong' = wrong \cup ((queue \setminus queue') \cap holds')
+\end{schema}
+
+\texttt{Clear} is a Hub's empty push, which takes the scene away with everything
+it shows.
+\begin{schema}{Clear}
+  \Delta Drain \\
+  h? : HUB \\
+  s? : SCENE
+\where
+  (h?, s?) \in \dom frame \\
+  holds' = \{ h : HUB; s : SCENE; e : ELEM | (h, s, e) \in holds \land
+    \lnot (h = h? \land s = s?) @ (h, s, e) \} \\
+  frame' = \{(h?, s?)\} \ndres frame \\
+  queue' = \{ h : HUB; s : SCENE; e : ELEM | (h, s, e) \in queue \land
+    \lnot (h = h? \land s = s?) @ (h, s, e) \} \\
+  wrong' = wrong \cup ((queue \setminus queue') \cap holds')
+\end{schema}
+
+\texttt{Move} is a re-push of a scene under another frame: the scene leaves one
+frame and joins the other, and shows exactly what it showed.
+Nothing is discarded.
+\begin{schema}{Move}
+  \Delta Drain \\
+  h? : HUB \\
+  s? : SCENE \\
+  f? : FRAME
+\where
+  (h?, s?) \in \dom frame \\
+  frame(h?, s?) \neq f? \\
+  frame' = frame \oplus \{(h?, s?) \mapsto f?\} \\
+  holds' = holds \\
+  queue' = queue \\
+  wrong' = wrong \cup ((queue \setminus queue') \cap holds')
+\end{schema}
+
+\texttt{FrameClose} is a frame closing, or a Hub's death orphaning it: every
+scene in it goes, with everything it shows.
+\begin{schema}{FrameClose}
+  \Delta Drain \\
+  f? : FRAME
+\where
+  f? \in \ran frame \\
+  holds' = \{ h : HUB; s : SCENE; e : ELEM | (h, s, e) \in holds \land
+    \lnot ((h, s) \in \dom frame \land frame(h, s) = f?) @
+    (h, s, e) \} \\
+  frame' = frame \nrres \{f?\} \\
+  queue' = \{ h : HUB; s : SCENE; e : ELEM | (h, s, e) \in queue \land
+    \lnot ((h, s) \in \dom frame \land frame(h, s) = f?) @
+    (h, s, e) \} \\
+  wrong' = wrong \cup ((queue \setminus queue') \cap holds')
+\end{schema}
+
+\texttt{Frame} changes nothing; it is enabled in every state, which is why the
+machine cannot deadlock.
+
+\begin{schema}{Frame}
+  \Xi Drain
+\end{schema}
+
+% ============================================================
+\section{Invariants}
+% ============================================================
+
+\paragraph{Invariant 1 --- no interaction is discarded while its element is
+shown.}
+\[
+  wrong = \emptyset.
+\]
+A click discarded from a scene that still shows its element is lost to the user
+who made it: the button is on the screen and nothing answers it.
+
+\paragraph{Invariant 2 --- no interaction is queued for an element its own Hub
+no longer shows.}
+\[
+  queue \subseteq holds.
+\]
+A click that outlives its element reaches the Hub against UI that is gone.
+
+\paragraph{Invariant 3 --- deadlock freedom.}
+\texttt{Frame} is enabled in every state.
+
+% ============================================================
+\section{Verification}
+% ============================================================
+
+\texttt{fuzz -t} type-checks the specification.  ProB checks every reachable
+state with two Hubs, two scene ids, two element ids and two frames.  The goals
+\texttt{wrong/=\{\}} and \texttt{queue-holds/=\{\}} return \emph{not found} and
+the deadlock check reports none.  The recorded output is in
+\texttt{docs/verification/scene\_replacement\_drain.txt}.
+
+Two companions reproduce the defects, each with one rule changed:
+\texttt{scene\_replacement\_drain\_plain\_click\_buggy.tex} (a click names no
+Hub) and \texttt{scene\_replacement\_drain\_move\_drains\_buggy.tex} (a move
+discards before it installs).
+
+% ============================================================
+\section{From the Model to the Code}
+% ============================================================
+
+\texttt{Click} is \texttt{RenderLoop.\_emit\_event} followed by
+\texttt{InteractionDelivery.stamped}: every interaction from a scene element is
+stamped with the scene and the Hub that painted it, and
+\texttt{InteractionDelivery.\_resolve\_target} routes by that token alone.
+\texttt{Replace}, \texttt{Clear}, \texttt{FrameClose} and the dismissal of a tab
+are \texttt{StaleIds.retire}, which hands \texttt{RetiredElements} to
+\texttt{PendingInteractions.drain\_elements}; \texttt{RetiredElements.covers}
+matches an interaction on the Hub token, the scene id and the element id.
+\texttt{Move} retires nothing, because the scene is installed in its new frame
+before anything leaves the old one.  The only interactions with no scene are
+those of a menu or a popup: a menu click names its Hub and no scene, and a
+dialog or modal close carries its own Hub token.
+
+\end{document}

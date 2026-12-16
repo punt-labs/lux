@@ -36,11 +36,14 @@ def _scene(scene_id: str, elements: list[object] | None = None) -> SceneMessage:
     )
 
 
+_KEY = HubScopedKey(HubId.stub(), "s1")
+
+
 def _stale_ids() -> tuple[StaleIds, FrameBook, list[list[str]]]:
     """Return the collaborator over an empty book, with reports captured."""
     reported: list[list[str]] = []
     book = FrameBook()
-    return StaleIds(book, reported.append), book, reported
+    return StaleIds(book, lambda r: reported.append(sorted(r.ids))), book, reported
 
 
 def _install(book: FrameBook, msg: SceneMessage, frame_id: str) -> None:
@@ -76,13 +79,16 @@ class TestInTree:
         assert stale.in_tree([]) == set()
 
 
-class TestOfFrame:
+class TestNotifyFrame:
     def test_it_gathers_every_scene_in_the_frame(self) -> None:
         stale, book, _ = _stale_ids()
         _install(book, _scene("s1", [TextElement(id="a", content="A")]), "f1")
         _install(book, _scene("s2", [ButtonElement(id="b", label="B")]), "f1")
 
-        assert stale.of_frame(book.frames["f1"]) == {"a", "b"}
+        frame = book.pop_frame("f1")
+        assert frame is not None
+
+        assert sorted(stale.notify_frame(frame)) == ["a", "b"]
 
     def test_an_empty_frame_holds_no_ids(self) -> None:
         stale, book, _ = _stale_ids()
@@ -90,7 +96,7 @@ class TestOfFrame:
         frame = book.frames["f1"]
         frame.scenes.clear()
 
-        assert stale.of_frame(frame) == set()
+        assert stale.notify_frame(frame) == []
 
 
 class TestDroppedBy:
@@ -115,7 +121,7 @@ class TestNotify:
     def test_an_id_no_scene_holds_is_reported(self) -> None:
         stale, _book, reported = _stale_ids()
 
-        assert stale.notify({"gone"}) == ["gone"]
+        assert stale.notify(_KEY, {"gone"}, "replaced") == ["gone"]
         assert reported == [["gone"]]
 
     def test_an_id_a_surviving_scene_still_holds_is_not_reported(self) -> None:
@@ -129,7 +135,7 @@ class TestNotify:
         _install(book, _scene("s1", shared), "f1")
         _install(book, _scene("s2", shared), "f2")
 
-        assert stale.notify({"shared"}) == []
+        assert stale.notify(_KEY, {"shared"}, "replaced") == []
         assert reported == []
 
     def test_a_docked_frame_still_shields_its_ids(self) -> None:
@@ -143,11 +149,11 @@ class TestNotify:
 
         book.minimize("f1")
 
-        assert stale.notify({"b1"}) == []
+        assert stale.notify(_KEY, {"b1"}, "replaced") == []
         assert reported == []
 
     def test_nothing_stale_means_nobody_is_told(self) -> None:
         stale, _book, reported = _stale_ids()
 
-        assert stale.notify(set()) == []
+        assert stale.notify(_KEY, set(), "replaced") == []
         assert reported == []

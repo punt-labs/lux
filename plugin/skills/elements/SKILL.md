@@ -59,9 +59,44 @@ Color picker: {"kind": "color_picker", "id": "cp1", "label": "Bg"}
 ```text
 Selectable:   {"kind": "selectable", "id": "s1", "label": "Item"}
 Tree:         {"kind": "tree", "id": "tr1", "label": "Files",
-               "nodes": [{"label": "src", "children": [
-                 {"label": "main.py"}]}]}
+               "selection_mode": "single",
+               "handlers": [{"event": "node_selected", "publish": ["tr1.pick"]}],
+               "nodes": [{"label": "src", "id": "src", "open": true,
+                 "children": [{"label": "main.py", "id": "src/main.py",
+                               "color": "#E5484D"}]}]}
 ```
+
+Tree node fields: `label` (required), `id` (a stable id, which may contain any
+characters), `children`, `open` (the branch is expanded; default `false`) and
+`color` (`"#RRGGBB"` or `"#RRGGBBAA"` label colour; default is the theme's; a
+malformed colour is rejected). The Hub owns each branch's open state: the Display
+shows what the Hub holds, a user's toggle is sent to the Hub, and a patch of
+`nodes` with `open: false` closes a branch.
+
+Tree fields: `selection_mode` is `"none"` (default), `"single"` or `"multi"`. In
+either selectable mode a click on a node's label replaces the selection with that
+node; the user cannot build a multi-node selection by clicking, because a click
+carries one node id and no modifier keys. Only the agent can set several ids, with
+`selected_node_ids`. The Hub reports the selection in `selected_node_ids`. A click
+on the arrow only opens or closes the branch.
+
+No two nodes may share an `id`, in any tree. A selectable tree, or one with a
+declared handler, also needs an `id` on every node. `validate` reports a
+duplicate, and a missing id where one is needed, by its path.
+
+To receive events, declare handlers and subscribe to the topics:
+
+```text
+"handlers": [{"event": "node_selected", "publish": ["tr1.pick"]},
+             {"event": "node_toggled",  "publish": ["tr1.folder"]}]
+```
+
+Only a `handlers` publish entry reaches the agent; `selection_mode` alone does
+not. Call `topic_subscribe("<topic>")`, then `topic_recv()`. It returns at once,
+with `event:<topic>:<json>` or `none`, so call it again after the user acts. The
+payloads are `{"kind": "node_selected", "scene_id", "element_id", "node_id"}` and
+`{"kind": "node_toggled", "scene_id", "element_id", "node_id", "open"}`. See
+`/lux:tree`.
 
 ### Data elements
 

@@ -27,6 +27,7 @@ class LinkClicked:
     element_id: ElementId
     owner_id: ClientId
     href: str
+    hub_token: str  # the Hub the Display addresses it to; "" off the Display
     kind: ClassVar[Literal["link_clicked"]] = "link_clicked"
 
     def __new__(
@@ -36,12 +37,14 @@ class LinkClicked:
         element_id: ElementId,
         owner_id: ClientId,
         href: str,
+        hub_token: str = "",
     ) -> Self:
         self = object.__new__(cls)
         object.__setattr__(self, "scene_id", scene_id)
         object.__setattr__(self, "element_id", element_id)
         object.__setattr__(self, "owner_id", owner_id)
         object.__setattr__(self, "href", href)
+        object.__setattr__(self, "hub_token", hub_token)
         return self
 
     @classmethod

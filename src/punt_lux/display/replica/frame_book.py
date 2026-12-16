@@ -87,6 +87,12 @@ class FrameBook:
         """Yield every scene held by any frame."""
         return chain.from_iterable(f.scenes.values() for f in self._frames.values())
 
+    def framed_scenes_of(self, hub: HubId) -> Iterator[SceneMessage]:
+        """Yield every scene held by a frame of ``hub``."""
+        return chain.from_iterable(
+            f.scenes.values() for f in self._frames.values() if f.hub == hub
+        )
+
     def on_screen(self) -> list[Frame]:
         """Return the frames that are painted, in insertion order."""
         return [f for f in self._frames.values() if f.is_on_screen]

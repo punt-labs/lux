@@ -12,10 +12,16 @@ class WidgetState:
     """Key-value store for interactive widget state across ImGui frames."""
 
     # Per-render-session slots, reset on a re-push. Honoured = the tab/header
-    # state last force-selected (echo); pending = the change outstanding.
+    # state last force-selected (echo); pending = the change outstanding. A
+    # tree's branch toggles are not among them: ``NodeOpenPending`` ends a hold
+    # on the first push after its toggle was sent, read from a marker the push discards.
     HONOURED_SUFFIX: ClassVar[str] = ":active_honoured"
     PENDING_SUFFIX: ClassVar[str] = ":active_pending"
     HEADER_OPEN_PENDING_SUFFIX: ClassVar[str] = ":header_open_pending"
+    NODE_OPEN_PENDING_SUFFIX: ClassVar[str] = ":node_open_pending"
+    # The branches of a tree whose toggle has left for the Hub since the last
+    # push. A push discards it, which is how a hold learns the Hub has answered.
+    NODE_OPEN_SENT_SUFFIX: ClassVar[str] = ":node_open_pending_sent"
     # A plot's last painted x and y ranges (``PlotViewport``), kept across a
     # re-push: the viewer's pan and zoom outlive the producer's update.
     PLOT_VIEWPORT_SUFFIX: ClassVar[str] = ":plot_viewport"
@@ -26,6 +32,7 @@ class WidgetState:
         HONOURED_SUFFIX,
         PENDING_SUFFIX,
         HEADER_OPEN_PENDING_SUFFIX,
+        NODE_OPEN_SENT_SUFFIX,
     )
 
     # A continuous-edit widget's commit-echo slots, kept across a re-push.
@@ -66,6 +73,8 @@ class WidgetState:
     _GESTURE_SUFFIXES: ClassVar[tuple[str, ...]] = (
         PENDING_SUFFIX,
         HEADER_OPEN_PENDING_SUFFIX,
+        NODE_OPEN_PENDING_SUFFIX,
+        NODE_OPEN_SENT_SUFFIX,
         CONTINUOUS_EDIT_BUFFER_SUFFIX,
         CONTINUOUS_EDIT_EDITING_SUFFIX,
         LIVE_COMMIT_EDIT_AT_SUFFIX,
@@ -150,7 +159,10 @@ class WidgetState:
             self._state.pop(f"{element_id}{suffix}", None)
 
     def reset_session_slots(self) -> None:
-        """Discard every per-render-session slot; durable user state survives."""
+        """Discard every per-render-session slot.
+
+        Durable user state survives.
+        """
         self._state = {
             key: value
             for key, value in self._state.items()

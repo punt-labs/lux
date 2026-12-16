@@ -8,6 +8,7 @@ is a small, named unit apart from the ImGui frame loop that consumes it.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Self
 
 if TYPE_CHECKING:
@@ -28,17 +29,22 @@ _GAP = 4.0
 class FrameTiling:
     """Place frames in a roughly-equal grid filling the content region."""
 
-    _frames: list[Frame]
-    __slots__ = ("_frames",)
+    _frames: Sequence[Frame]
+    _fitting: bool
+    __slots__ = ("_fitting", "_frames")
 
-    def __new__(cls, frames: list[Frame]) -> Self:
+    def __new__(cls, frames: Sequence[Frame], *, fitting: bool) -> Self:
         self = super().__new__(cls)
         self._frames = frames
+        self._fitting = fitting
         return self
 
     def cells(self, imgui: Any, region: Any) -> Cells:
-        """Return ``frame_id -> (x, y, w, h)`` for each frame in the grid."""
-        n = len(self._frames)
+        """Return ``frame_id -> (x, y, w, h)`` for each frame in the grid.
+
+        A pass that is not a fit-all tiles nothing.
+        """
+        n = len(self._frames) * self._fitting
         if n == 0:
             return {}
         origin = imgui.get_cursor_screen_pos()

@@ -7,7 +7,6 @@ method bodies, so unit tests can import this without a GPU (``run()`` needs one)
 
 from __future__ import annotations
 
-import dataclasses
 import functools
 import logging
 import socket
@@ -17,12 +16,12 @@ from typing import TYPE_CHECKING, Any, Self
 
 from punt_lux.display.auto_click import AutoClicker
 from punt_lux.display.client_queries import ClientQueries
+from punt_lux.display.content_fits import ContentFits
 from punt_lux.display.content_message_gate import ContentMessageGate
 from punt_lux.display.dock_bar import DockBar
 from punt_lux.display.frame_placement import FramePlacement
 from punt_lux.display.frame_presentation import FramePresentation, Gesture
 from punt_lux.display.frame_smoothness import FrameSmoothness
-from punt_lux.display.frame_tiling import FrameTiling
 from punt_lux.display.frame_turn import FrameTurn
 from punt_lux.display.hub_reconciliation import HubReconciliation
 from punt_lux.display.identity_guard import IdentityGuard
@@ -55,8 +54,9 @@ if TYPE_CHECKING:
     from punt_lux.display.client_sender import ClientSender
     from punt_lux.display.cross_host_pump import CrossHostPump
     from punt_lux.display.replica.address_rendering import AddressRendering
+    from punt_lux.display.replica.retired_elements import RetiredElements
     from punt_lux.wire.model import Message
-    from punt_lux.wire.model.identity import HubId
+    from punt_lux.wire.model.identity import HubId, HubScopedKey
 
 logger = logging.getLogger(__name__)
 
@@ -81,10 +81,11 @@ class RenderLoop:
     _textures: TextureCache
     _menus: MenuReplica
     _frame_info_button: FrameInfoButton
+    _content_fits: ContentFits
     _fit_all_frames: bool
     _settings: WindowSettings
     _test_auto_click: bool
-    _current_scene_id: str | None
+    _current_scene: HubScopedKey | None  # None outside any scene's paint
     _query_router: QueryRouter
     _queries: ClientQueries
     _display_paths: DisplayPaths
@@ -136,6 +137,7 @@ class RenderLoop:
                 chrome=WindowChrome(),
             ),
         )
+        self._content_fits = ContentFits()
         self._frame_info_button = FrameInfoButton(
             frame_for=self._scenes.frame, facts_for=self._scenes.owner_facts_for
         )
@@ -181,7 +183,7 @@ class RenderLoop:
         self._pending = PendingInteractions()
         self._textures = TextureCache()
         self._test_auto_click = test_auto_click
-        self._current_scene_id = None
+        self._current_scene = None
         self._setup = DisplaySetup(self._query_router.record_error)
         self._imgui_renderer_factory = ImGuiRendererFactory(
             widget_state=self._scenes.blank_widget_state(),  # swapped per scene
@@ -229,13 +231,11 @@ class RenderLoop:
         """Return the socket server for external inspection."""
         return self._socket_listener
 
-    def _drain_stale_events(self, stale_ids: list[str]) -> None:
+    def _drain_stale_events(self, retired: RetiredElements) -> None:
         """Drop queued and held interactions for removed elements -- both queues."""
-        stale = set(stale_ids)
-        evicted = self._pending.discard_elements(stale)
-        self._event_queue = [
-            ev for ev in self._event_queue if ev.element_id not in stale
-        ]
+        self._event_queue, evicted = self._pending.drain_elements(
+            self._event_queue, retired
+        )
         self._scenes.compensate(evicted)
 
     # -- public entry point ------------------------------------------------
@@ -346,7 +346,7 @@ class RenderLoop:
 
     @trace
     def _emit_event(self, event: RemoteEventHandlerInvocation) -> None:
-        """Stamp scene_id and queue for delivery to the Hub.
+        """Stamp the painting scene and its Hub, and queue for delivery to the Hub.
 
         D21: the display dispatches no interactions locally. The
         ``remote_dispatch`` handler on each element sends the
@@ -355,19 +355,13 @@ class RenderLoop:
         closure captures.
 
         A menu-sourced event already carries its own routing hint
-        (``hub_token``) and no scene -- stamping ``_current_scene_id`` onto it
+        (``hub_token``) and no scene -- stamping the painting scene onto it
         would make it look scene-owned and defeat that routing (W6), so the
         stamp is skipped whenever ``hub_token`` is set.
         """
-        if event.scene_id is None and event.hub_token is None:
-            event = dataclasses.replace(event, scene_id=self._current_scene_id)
-        logger.debug(
-            "_emit_event queued element_id=%s action=%s scene_id=%s",
-            event.element_id,
-            event.action,
-            event.scene_id,
+        self._event_queue.append(
+            self._interaction_delivery.stamped(event, self._current_scene)
         )
-        self._event_queue.append(event)
 
     def _handle_scene(self, sock: socket.socket, msg: SceneMessage) -> None:
         """Route a scene into its frame, creating the frame if needed."""
@@ -379,7 +373,7 @@ class RenderLoop:
         self._scenes.handle_framed_scene(msg, sock.fileno(), hub)
         self._sender.hold_ack(sock, msg.id)  # acked once a swap has completed
         if self._test_auto_click:
-            self._auto_click_buttons(msg)
+            self._auto_click_buttons(msg, hub)
 
     def _wrap_abc_elements(self, msg: SceneMessage) -> None:
         """Install a received scene's elements: factory, remote handlers, plot audit.
@@ -388,22 +382,22 @@ class RenderLoop:
         """
         self._imgui_renderer_factory.receive(msg, self._emit_event)
 
-    def _auto_click_buttons(self, msg: SceneMessage) -> None:
+    def _auto_click_buttons(self, msg: SceneMessage, hub: HubId) -> None:
         """Enqueue synthetic interactions for testable elements (test mode).
 
         Synthetic events run BEFORE the first render loop assigns
-        ``self._current_scene_id`` from ``_render_framed_scene``.
-        Without stamping the scene id here, ``_emit_event`` would queue the
-        event with ``scene_id=None`` and the Hub could never resolve which
+        ``self._current_scene`` from ``_render_framed_scene``.
+        Without stamping the scene here, ``_emit_event`` would queue the
+        event with no scene or Hub and the Hub could never resolve which
         scene the synthetic click belongs to. Save / restore the prior value
         so the render loop's later assignment is undisturbed.
         """
-        prior_scene_id = self._current_scene_id
-        self._current_scene_id = msg.id
+        prior_scene = self._current_scene
+        self._current_scene = self._scenes.scene_key(hub, msg.id)
         try:
             AutoClicker(self._emit_event).click_all(msg)
         finally:
-            self._current_scene_id = prior_scene_id
+            self._current_scene = prior_scene
 
     # -- rendering ---------------------------------------------------------
 
@@ -432,8 +426,6 @@ class RenderLoop:
         # reads (that query runs in poll_clients before the next render).
         self._imgui_renderer_factory.geometry.complete()
 
-    _FRAME_FILL = 0.75
-
     _resolve_frame_flags = staticmethod(FramePresentation.flags)
 
     def _apply_fit_all(self) -> bool:
@@ -459,6 +451,7 @@ class RenderLoop:
         # it; the collapse triangle always docks.
         p_open = True if frame.end_button.offered else None
         expanded, still_open = imgui.begin(label, p_open, win_flags)
+        placement.keep_fitted(frame, imgui)
         hovered = imgui.is_window_hovered(
             imgui.HoveredFlags_.root_and_child_windows.value
         )
@@ -478,24 +471,19 @@ class RenderLoop:
 
     def _render_frames(self, imgui: Any) -> None:
         """Render each frame as an ImGui inner window."""
-        # Default frame size: 75% of content region (first use only).
-        region = imgui.get_content_region_avail()
-        frame_w = max(400.0, region.x * self._FRAME_FILL)
-        frame_h = max(300.0, region.y * self._FRAME_FILL)
-
         sm = self._scenes
-        fitting = self._apply_fit_all()
-        on_screen = sm.on_screen_frames()
-        tile_layout: dict[str, tuple[float, float, float, float]] = {}
-        if fitting:
-            tile_layout = FrameTiling(on_screen).cells(imgui, region)
-        placement = FramePlacement(
-            fitting=fitting, tile_layout=tile_layout, max_size=(frame_w, frame_h)
+        region = imgui.get_content_region_avail()
+        placement = FramePlacement.for_pass(
+            region,
+            fitting=self._apply_fit_all(),
+            frames=sm.on_screen_frames(),
+            fits=self._content_fits,
+            imgui=imgui,
         )
 
         minimized_frames: list[str] = []
         any_frame_hovered = False
-        for frame in on_screen:
+        for frame in placement.frames:
             result, hovered = self._render_single_frame(frame, imgui, placement)
             any_frame_hovered = any_frame_hovered or hovered
             if result == "minimized":
@@ -566,17 +554,20 @@ class RenderLoop:
         """Render a scene's elements inside a frame."""
         ws = self._scenes.widget_state_for(scene_id, frame.hub)
         self._imgui_renderer_factory.enter_scene(frame.hub, scene_id, ws)
-        # ``_emit_event`` stamps scene_id from ``self._current_scene_id``
-        # for any RemoteEventHandlerInvocation whose scene_id is None —
-        # without this assignment, clicks inside framed scenes would carry
-        # whatever a prior frame's render last set (stale or None), and the
-        # Hub could never resolve which scene the click belongs to.
-        self._current_scene_id = scene_id
+        # ``_emit_event`` stamps the Hub and scene from ``self._current_scene``
+        # for any RemoteEventHandlerInvocation naming neither — without this
+        # assignment, clicks inside framed scenes would carry whatever a prior
+        # frame's render last set (stale or None), and the Hub could never
+        # resolve which scene the click belongs to.
+        self._current_scene = self._scenes.scene_key(frame.hub, scene_id)
         self._turn.scene_painted(scene_id)
         scene = frame.scenes[scene_id]
         # Every kind is an Element-ABC subclass, so painting is one render() call.
-        for elem in scene.elements:
-            elem.render()
+        try:
+            for elem in scene.elements:
+                elem.render()
+        finally:
+            self._imgui_renderer_factory.popups.leave_scene()
 
     # -- event flushing ----------------------------------------------------
 

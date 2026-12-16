@@ -23,15 +23,12 @@ they run after the decode gate on already-valid state.
 
 from __future__ import annotations
 
-from itertools import chain
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.wire.model.elements.table_selection_model import SelectionMode
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
-
-    from punt_lux.wire.model.elements.tree_node import TreeNode
+    from collections.abc import Callable
 
 __all__ = ["SelectionMode", "TreeSelectionModel"]
 
@@ -105,11 +102,6 @@ class TreeSelectionModel:
         """
         if self.changed_from(before):
             notify("selected_node_ids")
-
-    @staticmethod
-    def live_ids(nodes: Iterable[TreeNode]) -> frozenset[str]:
-        """Collect node and descendant IDs for selection reconciliation."""
-        return frozenset(chain.from_iterable(n.ids() for n in nodes))
 
     def resolved_props(self) -> dict[str, object]:
         """Return the selection's three wire keys for ``TreeElement.resolved_props``."""

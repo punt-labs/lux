@@ -179,9 +179,9 @@ class _SceneReplicaDouble:
         self._widget_state = widget_state
         return self
 
-    def widget_state_for(self, scene_id: str) -> WidgetState:
+    def widget_state_for(self, scene_id: str, hub_token: str | None) -> WidgetState:
         """Return the per-scene widget state the compensation clears."""
-        _ = scene_id
+        _ = (scene_id, hub_token)
         return self._widget_state
 
 

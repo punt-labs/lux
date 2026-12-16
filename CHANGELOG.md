@@ -35,6 +35,12 @@
   patch `fraction` and `label` per step, and leave the frame open on the done
   line. The percentage shown when no label is set rounds half up, so 0.125
   reads 13%.
+- The `lux:tree` skill shows a hierarchy the user can explore and click. A
+  tree node takes a `color` (`#RRGGBB` or `#RRGGBBAA`) and an `open` flag, and
+  a tree with a `node_selected` or `node_toggled` handler publishes the clicked
+  node's `id` to the agent. The Hub owns each branch's open state: when the
+  user opens or closes a branch the Display reports it, and `scene_inspect`
+  shows it.
 - The `lux:list` skill shows a list the user searches as they type. The
   `scene_table` search box now refilters about a tenth of a second after the
   last key, with no Enter. An `input_text` takes `commit: "live"` to fire
@@ -54,12 +60,18 @@
 
 ### Changed
 
+- No two nodes of a `tree` may share an `id`, including display-only trees,
+  because the Hub records each branch's open state by id. A tree that repeats
+  an id is refused when it is shown or patched. Every node still needs an `id`
+  only when the tree is selectable or has a handler.
 - Agents now receive their own scene ids in every published event, including
   `row_selection_changed` and `link_clicked`, instead of the Hub's internal
   store key.
-- The Hub/Display Ready version is now `0.8`. A running Display from an older
-  release refuses scenes until it is restarted with `lux display restart` (or
-  `make restart` in a source checkout).
+- The Hub/Display Ready version is now `0.8`: a tree registers a `node_toggled`
+  handler bucket and a markdown block a `link_clicked` handler, which an older
+  Display rejects, so a running Display from an older release refuses scenes until
+  it is restarted with `lux display restart` (or `make restart` in a source
+  checkout).
 - The **Projects** menu lists only repositories. A program with no repository,
   such as vox's daemon, is listed under a new **Services** menu
   (`["Services", "voxd"]` in `menu_ls`), and the terminal service's **New
@@ -137,6 +149,12 @@
 
 ### Fixed
 
+- A click in a scene is lost only with its own element. The Display names the
+  Hub and scene that painted every click and sends it to that Hub, so a second
+  Hub showing the same scene or element id no longer keeps a gone element's
+  click alive or receives a click it did not paint. Moving a scene to another
+  frame no longer discards its queued clicks, and a Hub's empty push is logged
+  as `cleared`, not `dismissed`.
 - Frame backgrounds, title bars, menu bars and popups are opaque in every theme, so a frame no longer shows the
   frames behind it. A frame with `no_background` stays transparent (PL-2219).
 - A selectable table no longer reports its last row as clicked on every frame;

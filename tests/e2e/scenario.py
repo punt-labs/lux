@@ -27,6 +27,7 @@ __all__ = [
     "COLOR_COMMIT_VALUE",
     "COMBO_COMMIT_INDEX",
     "INPUT_COMMIT_TEXT",
+    "MARKDOWN_LINK_HREF",
     "NUMBER_COMMIT_VALUE",
     "RADIO_COMMIT_INDEX",
     "SCENARIOS",
@@ -65,6 +66,10 @@ COMBO_COMMIT_INDEX = 1
 # three-item radio group. Shared with the agent's synthetic-event builder for the
 # same reason as the combo: the agent injects a fixed target index.
 RADIO_COMMIT_INDEX = 1
+
+# The relative link a markdown click hands the agent — a target the Display
+# cannot open itself. Shared with the agent's synthetic-event builder.
+MARKDOWN_LINK_HREF = "docs/README.md"
 
 
 @dataclass(frozen=True, slots=True)
@@ -1264,6 +1269,224 @@ class Scenario:
             ),
         )
 
+    @classmethod
+    def tree_node_select_progress(cls) -> Self:
+        """A node clicked in a selectable tree — the node-picks-an-action loop.
+
+        The published payload names the clicked node in ``node_id``, the stable id
+        the agent acts on (the test file, the directory). The Hub marks it
+        selected, which the re-push carries back.
+        """
+        return cls(
+            name="tree-node-select-progress",
+            scene_id="e2e-tree-scene",
+            elements=(
+                {
+                    "kind": "group",
+                    "id": "tree-surface",
+                    "layout": "rows",
+                    "children": (
+                        {
+                            "kind": "tree",
+                            "id": "suite",
+                            "selection_mode": "single",
+                            "nodes": (
+                                {
+                                    "label": "tests",
+                                    "id": "tests",
+                                    "open": True,
+                                    "children": (
+                                        {"label": "test_a", "id": "tests/a"},
+                                        {
+                                            "label": "test_b",
+                                            "id": "tests/b",
+                                            "color": "#E5484D",
+                                        },
+                                    ),
+                                },
+                            ),
+                            "handlers": [
+                                {
+                                    "event": "node_selected",
+                                    "factory": "noop",
+                                    "wrap": [
+                                        {
+                                            "decorator": "publish",
+                                            "topics": ["node_chosen"],
+                                        }
+                                    ],
+                                }
+                            ],
+                        },
+                        {
+                            "kind": "progress",
+                            "id": "tree-progress",
+                            "fraction": 0.0,
+                            "label": "idle",
+                        },
+                    ),
+                },
+            ),
+            target_element_id="suite",
+            interaction=InteractionExpectation(
+                event_kind="node_selected", value="tests/b"
+            ),
+            publish=WirePublish.node("node_chosen", node_id="tests/b"),
+            react=(
+                ReactPatch(element_id="tree-progress", field="fraction", value=1.0),
+                ReactPatch(element_id="tree-progress", field="label", value="opening"),
+            ),
+            display_only_id="tree-progress",
+            repush=PropAfterDispatch(
+                element_id="suite",
+                field="selected_node_ids",
+                value=["tests/b"],
+                flipped=True,
+            ),
+        )
+
+    @classmethod
+    def tree_node_toggle_progress(cls) -> Self:
+        """A branch opened in a tree — the folder-opens-for-the-agent loop.
+
+        The published payload names the branch in ``node_id`` and the ``open``
+        state the toggle produced. The Hub records the branch's new state, which
+        the re-push carries back.
+        """
+        return cls(
+            name="tree-node-toggle-progress",
+            scene_id="e2e-tree-toggle-scene",
+            elements=(
+                {
+                    "kind": "group",
+                    "id": "toggle-surface",
+                    "layout": "rows",
+                    "children": (
+                        {
+                            "kind": "tree",
+                            "id": "files",
+                            "nodes": (
+                                {
+                                    "label": "src",
+                                    "id": "src",
+                                    "open": False,
+                                    "children": ({"label": "main", "id": "src/main"},),
+                                },
+                            ),
+                            "handlers": [
+                                {
+                                    "event": "node_toggled",
+                                    "factory": "noop",
+                                    "wrap": [
+                                        {
+                                            "decorator": "publish",
+                                            "topics": ["folder_toggled"],
+                                        }
+                                    ],
+                                }
+                            ],
+                        },
+                        {
+                            "kind": "progress",
+                            "id": "toggle-progress",
+                            "fraction": 0.0,
+                            "label": "idle",
+                        },
+                    ),
+                },
+            ),
+            target_element_id="files",
+            interaction=InteractionExpectation(
+                event_kind="node_toggled",
+                value={"node_id": "src", "open": True},
+            ),
+            publish=WirePublish.toggle("folder_toggled", node_id="src", open_=True),
+            react=(
+                ReactPatch(element_id="toggle-progress", field="fraction", value=1.0),
+                ReactPatch(element_id="toggle-progress", field="label", value="opened"),
+            ),
+            display_only_id="toggle-progress",
+            repush=PropAfterDispatch(
+                element_id="files",
+                field="nodes",
+                value=[
+                    {
+                        "label": "src",
+                        "id": "src",
+                        "open": True,
+                        "color": "",
+                        "children": [
+                            {
+                                "label": "main",
+                                "id": "src/main",
+                                "open": False,
+                                "color": "",
+                                "children": [],
+                            }
+                        ],
+                    }
+                ],
+                flipped=True,
+            ),
+        )
+
+    @classmethod
+    def markdown_link_progress(cls) -> Self:
+        """A relative link clicked in a markdown block — the link-goes-to-agent loop.
+
+        The published payload names the clicked ``href`` verbatim, the target the
+        Display could not open itself. The block is unchanged by the dispatch.
+        """
+        return cls(
+            name="markdown-link-progress",
+            scene_id="e2e-markdown-scene",
+            elements=(
+                {
+                    "kind": "group",
+                    "id": "doc-surface",
+                    "layout": "rows",
+                    "children": (
+                        {
+                            "kind": "markdown",
+                            "id": "doc",
+                            "content": "[the readme](docs/README.md)",
+                            "handlers": [
+                                {
+                                    "event": "link_clicked",
+                                    "factory": "noop",
+                                    "wrap": [
+                                        {
+                                            "decorator": "publish",
+                                            "topics": ["link_followed"],
+                                        }
+                                    ],
+                                }
+                            ],
+                        },
+                        {
+                            "kind": "progress",
+                            "id": "doc-progress",
+                            "fraction": 0.0,
+                            "label": "idle",
+                        },
+                    ),
+                },
+            ),
+            target_element_id="doc",
+            interaction=InteractionExpectation(
+                event_kind="link_clicked", value=MARKDOWN_LINK_HREF
+            ),
+            publish=WirePublish.link("link_followed", href=MARKDOWN_LINK_HREF),
+            react=(
+                ReactPatch(element_id="doc-progress", field="fraction", value=1.0),
+                ReactPatch(element_id="doc-progress", field="label", value="opened"),
+            ),
+            display_only_id="doc-progress",
+            repush=PropAfterDispatch(
+                element_id="doc", field="content", value="[the readme](docs/README.md)"
+            ),
+        )
+
     def wire_elements(self) -> list[dict[str, object]]:
         """Return a fresh mutable copy of the wire tree for ``show``.
 
@@ -1302,6 +1525,9 @@ SCENARIOS: tuple[Scenario, ...] = (
     Scenario.tab_bar_button_progress(),
     Scenario.table_multi_select_progress(),
     Scenario.table_single_select_progress(),
+    Scenario.tree_node_select_progress(),
+    Scenario.tree_node_toggle_progress(),
+    Scenario.markdown_link_progress(),
     Scenario.dialog_confirm_progress(),
     Scenario.modal_dismiss_progress(),
     Scenario.dialog_dismiss_progress(),

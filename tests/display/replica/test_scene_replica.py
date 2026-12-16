@@ -7,8 +7,16 @@ as a pure state machine — no ImGui, no sockets, no RenderLoop.
 
 from __future__ import annotations
 
+import logging
+from typing import TYPE_CHECKING
+
+import pytest
+
+from punt_lux.display.evictions import Evictions
+from punt_lux.display.pending_interactions import PendingInteractions
 from punt_lux.display.replica import SceneReplica, WidgetState
 from punt_lux.display.replica.popup_ledger import PopupLedger, PopupState
+from punt_lux.display.replica.retired_elements import RetiredElements
 from punt_lux.display.replica.table_states import TableStates
 from punt_lux.wire.model import (
     ButtonElement,
@@ -19,6 +27,10 @@ from punt_lux.wire.model import (
 )
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
+from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInvocation
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _HUB_A = HubId("hub-a.invalid", 1)
 _HUB_B = HubId("hub-b.invalid", 2)
@@ -73,8 +85,8 @@ def _make_manager(
     """
     stale_calls: list[list[str]] = []
 
-    def on_replaced(stale_ids: list[str]) -> None:
-        stale_calls.append(stale_ids)
+    def on_replaced(stale_ids: RetiredElements) -> None:
+        stale_calls.append(sorted(stale_ids.ids))
 
     mgr = SceneReplica(popups=popups or PopupLedger(), on_scene_replaced=on_replaced)
     return mgr, stale_calls
@@ -218,13 +230,43 @@ class TestHandleSceneReplace:
         assert mgr.widget_state_for("s1") is mgr.widget_state_for("s1", hub)
         assert mgr.widget_state_for("s1") is not None
 
-    def test_replace_keeps_events_for_id_another_frame_still_holds(self) -> None:
-        """Replacing a scene keeps events for an id a scene in another frame holds.
+    def test_an_interaction_finds_the_scene_in_the_hub_it_names_not_a_twin(
+        self,
+    ) -> None:
+        mgr, _ = _make_manager()
+        mgr.handle_framed_scene(_make_scene(), owner_fd=10, hub=_HUB_A)
+        mgr.handle_framed_scene(_make_scene(), owner_fd=11, hub=_HUB_B)
+        event = RemoteEventHandlerInvocation(
+            element_id="t",
+            action="node_toggled",
+            event_kind="node_toggled",
+            scene_id="s1",
+            hub_token=_HUB_B.wire_token,
+        )
 
-        A whole-root re-push drains the ids the replaced scene dropped — but only
-        those no other framed scene holds. When a scene in a second frame shares an
-        element id, replacing the first scene with content that drops that id must
-        not report it stale: its queued events remain valid inside the other frame.
+        state = mgr.widget_state_for("s1", hub_token=event.hub_token)
+        assert state is mgr.widget_state_for("s1", _HUB_B)
+        assert state is not mgr.widget_state_for("s1", _HUB_A)
+
+    def test_an_interaction_naming_a_hub_with_no_such_scene_finds_nothing(self) -> None:
+        mgr, _ = _make_manager()
+        mgr.handle_framed_scene(_make_scene(), owner_fd=10, hub=_HUB_A)
+        event = RemoteEventHandlerInvocation(
+            element_id="t",
+            action="node_toggled",
+            scene_id="s1",
+            hub_token=_HUB_B.wire_token,
+        )
+
+        assert mgr.widget_state_for("s1", hub_token=event.hub_token) is None
+
+    def test_replace_drains_the_scenes_own_id_though_another_frame_shows_it(
+        self,
+    ) -> None:
+        """A click names its scene, so another frame's same-id element keeps nothing.
+
+        Scene ``s1`` drops ``shared``; scene ``s2`` in another frame still shows an
+        element of that id, but a click from ``s1`` was aimed at ``s1``'s element.
         """
         mgr, stale_calls = _make_manager()
         shared: list[object] = [ButtonElement(id="shared", label="Click")]
@@ -240,8 +282,7 @@ class TestHandleSceneReplace:
         )
         mgr.handle_framed_scene(replacement, owner_fd=10)
 
-        drained = [sid for call in stale_calls for sid in call]
-        assert "shared" not in drained
+        assert stale_calls == [["shared"]]
 
     def test_replace_drains_id_no_other_scene_holds(self) -> None:
         """A dropped id held by no other scene is drained on replacement.
@@ -370,13 +411,8 @@ class TestDismissScene:
         assert frame.active_tab is None
         assert len(frame.scenes) == 0
 
-    def test_shared_id_across_frames_survives_one_dismissal(self) -> None:
-        """Dismissing a scene keeps events for an id a scene in another frame holds.
-
-        Stale-event draining keys on element id alone. When two scenes in separate
-        frames share an element id, dismissing one must not report that id stale —
-        the other frame's queued events remain valid.
-        """
+    def test_dismissal_drains_only_the_dismissed_scenes_ids(self) -> None:
+        """Dismissing ``s1`` retires its element; ``s2``'s same-id one is its own."""
         mgr, stale_calls = _make_manager()
         shared: list[object] = [ButtonElement(id="shared", label="Click")]
         mgr.handle_framed_scene(
@@ -388,8 +424,7 @@ class TestDismissScene:
 
         mgr.dismiss_framed_scene(mgr.frames["f0"], "s1")
 
-        drained = [sid for call in stale_calls for sid in call]
-        assert "shared" not in drained
+        assert stale_calls == [["shared"]]
 
 
 # -------------------------------------------------------------------
@@ -1636,3 +1671,167 @@ class TestOwnerFactsSurviveAYoungerSceneLeaving:
         )
 
         assert self._facts(mgr) == self._SENIOR
+
+
+def _drains_into(pending: PendingInteractions) -> Callable[[RetiredElements], None]:
+    """Return the render loop's callback: drain ``pending`` on a retirement."""
+
+    def drain(retired: RetiredElements) -> None:
+        pending.drain_elements([], retired)
+
+    return drain
+
+
+class TestSceneReplacementDrainsOnlyItsOwnHub:
+    """Two Hubs share scene id ``main`` and element id ``files``.
+
+    The drain the render loop runs on a scene replacement goes through
+    ``StaleIds`` and ``PendingInteractions``, so the test drives that path whole.
+    """
+
+    @staticmethod
+    def _toggle(hub: HubId) -> RemoteEventHandlerInvocation:
+        return RemoteEventHandlerInvocation(
+            element_id="files",
+            action="toggled",
+            event_kind="node_toggled",
+            scene_id="main",
+            hub_token=hub.wire_token,
+        )
+
+    def _show_in_both_then_replace_in_a(
+        self,
+    ) -> tuple[PendingInteractions, Evictions]:
+        pending = PendingInteractions(max_age=3.0, max_count=128)
+        evicted: list[Evictions] = []
+
+        def on_replaced(retired: RetiredElements) -> None:
+            _, lost = pending.drain_elements([], retired)
+            evicted.append(lost)
+
+        mgr = SceneReplica(popups=PopupLedger(), on_scene_replaced=on_replaced)
+        tree: list[object] = [ButtonElement(id="files", label="files")]
+        for hub, fd in ((_HUB_A, 10), (_HUB_B, 20)):
+            mgr.handle_framed_scene(_make_scene("main", elements=tree), fd, hub)
+        pending.admit([self._toggle(_HUB_A), self._toggle(_HUB_B)], now=100.0)
+
+        replacement = _make_scene("main", elements=[TextElement(id="t", content="x")])
+        mgr.handle_framed_scene(replacement, 10, _HUB_A)
+        return pending, evicted[-1] if evicted else Evictions.of((), ())
+
+    def test_the_hub_that_lost_the_element_loses_its_toggle(self) -> None:
+        pending, evicted = self._show_in_both_then_replace_in_a()
+
+        assert [e.hub_token for e in evicted.lost] == [_HUB_A.wire_token]
+        assert [e.hub_token for e in pending.pending_events()] == [_HUB_B.wire_token]
+
+    def test_the_other_hub_keeps_its_toggle(self) -> None:
+        pending, _ = self._show_in_both_then_replace_in_a()
+
+        assert _HUB_B.wire_token in {e.hub_token for e in pending.pending_events()}
+
+    def test_a_click_is_lost_with_its_element(self) -> None:
+        pending = PendingInteractions(max_age=3.0, max_count=128)
+        mgr = SceneReplica(
+            popups=PopupLedger(), on_scene_replaced=_drains_into(pending)
+        )
+        tree: list[object] = [ButtonElement(id="files", label="files")]
+        mgr.handle_framed_scene(_make_scene("main", elements=tree), 10, _HUB_A)
+        click = RemoteEventHandlerInvocation(
+            element_id="files",
+            action="click",
+            scene_id="main",
+            hub_token=_HUB_A.wire_token,
+        )
+        pending.admit([click], now=100.0)
+
+        replacement = _make_scene("main", elements=[TextElement(id="t", content="x")])
+        mgr.handle_framed_scene(replacement, 10, _HUB_A)
+
+        assert pending.pending_events() == []
+
+
+class TestDrainLogsItsCause:
+    """The drain's log names why elements were retired, not always a replacement."""
+
+    @staticmethod
+    def _show_with_a_queued_click() -> tuple[SceneReplica, PendingInteractions]:
+        pending = PendingInteractions(max_age=3.0, max_count=128)
+        mgr = SceneReplica(
+            popups=PopupLedger(),
+            on_scene_replaced=_drains_into(pending),
+        )
+        tree: list[object] = [ButtonElement(id="b", label="b")]
+        mgr.handle_framed_scene(_make_scene("main", elements=tree), 10, _HUB_A)
+        pending.admit(
+            [
+                RemoteEventHandlerInvocation(
+                    element_id="b",
+                    action="c",
+                    scene_id="main",
+                    hub_token=_HUB_A.wire_token,
+                )
+            ],
+            now=100.0,
+        )
+        return mgr, pending
+
+    def test_a_replacement_is_logged_as_replaced(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        mgr, _ = self._show_with_a_queued_click()
+        gone = _make_scene("main", elements=[TextElement(id="t", content="x")])
+        with caplog.at_level(logging.WARNING):
+            mgr.handle_framed_scene(gone, 10, _HUB_A)
+        assert "cause=replaced" in caplog.text
+
+    def test_a_dismissal_is_logged_as_dismissed(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        mgr, _ = self._show_with_a_queued_click()
+        frame = next(iter(mgr.frames.values()))
+        with caplog.at_level(logging.WARNING):
+            mgr.dismiss_framed_scene(frame, "main")
+        assert "cause=dismissed" in caplog.text
+
+    def test_a_closed_frame_is_logged_as_frame_closed(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        mgr, _ = self._show_with_a_queued_click()
+        frame = next(iter(mgr.frames.values()))
+        with caplog.at_level(logging.WARNING):
+            mgr.dispose_frame(frame.frame_id, _HUB_A)
+        assert "cause=frame_closed" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "button_clicked",
+        "value_changed",
+        "header_toggled",
+        "tab_changed",
+        "row_selection_changed",
+    ],
+)
+def test_a_plain_event_of_every_kind_survives_while_another_hub_holds_its_element(
+    kind: str,
+) -> None:
+    pending = PendingInteractions(max_age=3.0, max_count=128)
+    mgr = SceneReplica(
+        popups=PopupLedger(),
+        on_scene_replaced=_drains_into(pending),
+    )
+    tree: list[object] = [ButtonElement(id="files", label="files")]
+    for hub, fd in ((_HUB_A, 10), (_HUB_B, 20)):
+        mgr.handle_framed_scene(_make_scene("main", elements=tree), fd, hub)
+    event = RemoteEventHandlerInvocation(
+        element_id="files", action="a", event_kind=kind, scene_id="main"
+    )
+    pending.admit([event], now=100.0)
+
+    mgr.handle_framed_scene(
+        _make_scene("main", elements=[TextElement(id="t", content="x")]), 10, _HUB_A
+    )
+
+    assert pending.pending_events() == [event]

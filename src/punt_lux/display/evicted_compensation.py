@@ -21,18 +21,32 @@ interactive kind is one more entry rather than one more branch.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, ClassVar, Protocol, Self, final, runtime_checkable
+from typing import (
+    TYPE_CHECKING,
+    ClassVar,
+    Protocol,
+    Self,
+    cast,
+    final,
+    runtime_checkable,
+)
 
+from punt_lux.display.replica.node_open_pending import NodeOpenPending
 from punt_lux.display.replica.widget_state import WidgetState
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+    from punt_lux.wire.model.messages.remote_invocation import (
+        RemoteEventHandlerInvocation,
+    )
 
 logger = logging.getLogger(__name__)
 
 __all__ = [
     "Compensation",
     "CompensationTable",
+    "NodeOpenCompensation",
     "NullCompensation",
     "SlotCompensation",
 ]
@@ -46,8 +60,20 @@ class Compensation(Protocol):
     is free to name them as the unused arguments they are.
     """
 
-    def revert(self, ws: WidgetState, element_id: str, /) -> None:
-        """Give up the optimism the lost interaction was speaking for."""
+    def revert(self, ws: WidgetState, event: RemoteEventHandlerInvocation, /) -> None:
+        """Give up the optimism the lost ``event`` was speaking for."""
+        ...
+
+    def subject(self, event: RemoteEventHandlerInvocation, /) -> str:
+        """Name what ``event`` addresses within its element; ``""`` for all of it.
+
+        Two interactions continue one gesture only when they share a subject: a
+        loss on one branch of a tree is not spoken for by a toggle of another.
+        """
+        ...
+
+    def left(self, ws: WidgetState, event: RemoteEventHandlerInvocation, /) -> None:
+        """Note that ``event`` left the buffer: sent to its Hub, or superseded."""
         ...
 
 
@@ -60,8 +86,17 @@ class NullCompensation:
     def __new__(cls) -> Self:
         return super().__new__(cls)
 
-    def revert(self, _ws: WidgetState, _element_id: str, /) -> None:
+    def revert(self, _ws: WidgetState, _event: RemoteEventHandlerInvocation, /) -> None:
         """Do nothing — this kind left no display-side state to unwind."""
+
+    @staticmethod
+    def subject(_event: RemoteEventHandlerInvocation, /) -> str:
+        """Return ``""``: this kind addresses its whole element."""
+        return ""
+
+    @staticmethod
+    def left(_ws: WidgetState, _event: RemoteEventHandlerInvocation, /) -> None:
+        """Do nothing — this kind holds nothing against a send or a supersession."""
 
 
 @final
@@ -78,7 +113,7 @@ class SlotCompensation:
         self._suffixes = suffixes
         return self
 
-    def revert(self, ws: WidgetState, element_id: str, /) -> None:
+    def revert(self, ws: WidgetState, event: RemoteEventHandlerInvocation, /) -> None:
         """Discard every slot this kind latches, handing the element back to the Hub.
 
         Discarding is unconditional: a slot the widget never wrote is already in
@@ -86,12 +121,66 @@ class SlotCompensation:
         pending — the Hub's value.
         """
         for suffix in self._suffixes:
-            ws.discard(f"{element_id}{suffix}")
+            ws.discard(f"{event.element_id}{suffix}")
         logger.warning(
             "cleared %s for '%s' — the interaction never reached the Hub",
             self._what,
-            element_id,
+            event.element_id,
         )
+
+    @staticmethod
+    def subject(_event: RemoteEventHandlerInvocation, /) -> str:
+        """Return ``""``: these slots belong to the element as a whole."""
+        return ""
+
+    @staticmethod
+    def left(_ws: WidgetState, _event: RemoteEventHandlerInvocation, /) -> None:
+        """Do nothing — these slots end on the Hub's answer, not on a send."""
+
+
+@final
+class NodeOpenCompensation:
+    """Give up the one branch toggle a lost ``node_toggled`` was holding open."""
+
+    __slots__ = ()
+
+    def __new__(cls) -> Self:
+        return super().__new__(cls)
+
+    def revert(self, ws: WidgetState, event: RemoteEventHandlerInvocation, /) -> None:
+        """Release the toggled branch's pending state; other branches keep theirs."""
+        node_id = self.subject(event)
+        if not NodeOpenPending(ws, event.element_id).release(node_id):
+            return
+        logger.warning(
+            "cleared a tree's pending toggle of '%s' in '%s' — never reached the Hub",
+            node_id,
+            event.element_id,
+        )
+
+    @staticmethod
+    def subject(event: RemoteEventHandlerInvocation, /) -> str:
+        """Return the id of the branch the toggle addressed, ``""`` if it names none.
+
+        It runs inside the eviction split, after the buffer has already given the
+        batch up, so it must never raise: a payload it cannot read addresses no branch.
+        """
+        node_id = NodeOpenCompensation._node_of(event.value)
+        return node_id if isinstance(node_id, str) else ""
+
+    @staticmethod
+    def _node_of(value: object) -> object:
+        """Return the ``node_id`` a toggle payload carries, or ``None``."""
+        return (
+            cast("dict[str, object]", value).get("node_id")
+            if isinstance(value, dict)
+            else None
+        )
+
+    @classmethod
+    def left(cls, ws: WidgetState, event: RemoteEventHandlerInvocation, /) -> None:
+        """Count one toggle out of the buffer; the last starts the clock."""
+        NodeOpenPending(ws, event.element_id).toggle_left(cls.subject(event))
 
 
 @final
@@ -107,6 +196,7 @@ class CompensationTable:
             WidgetState.ROW_SELECTION_PENDING_SUFFIX,
             WidgetState.ROW_SELECTION_HONOURED_SUFFIX,
         ),
+        "node_toggled": NodeOpenCompensation(),
         "header_toggled": SlotCompensation(
             "a header's pending toggle",
             WidgetState.HEADER_OPEN_PENDING_SUFFIX,

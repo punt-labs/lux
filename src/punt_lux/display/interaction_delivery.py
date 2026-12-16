@@ -6,8 +6,12 @@ display-side optimism.
 
 from __future__ import annotations
 
+import dataclasses
+import logging
 from typing import TYPE_CHECKING, Literal, Self
 
+from punt_lux.display.sent_interaction_notice import SentInteractionNotice
+from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.kernel.tracing import trace
 
 if TYPE_CHECKING:
@@ -17,6 +21,9 @@ if TYPE_CHECKING:
     from punt_lux.display.replica import SceneReplica
     from punt_lux.display.socket_server import SocketListener
     from punt_lux.wire.model import RemoteEventHandlerInvocation
+    from punt_lux.wire.model.identity import HubScopedKey
+
+logger = logging.getLogger(__name__)
 
 __all__ = ["InteractionDelivery"]
 
@@ -38,7 +45,7 @@ class InteractionDelivery:
 
     _socket_listener: SocketListener
     _sender: ClientSender
-    _scenes: SceneReplica
+    _notice: SentInteractionNotice
 
     def __new__(
         cls,
@@ -50,8 +57,43 @@ class InteractionDelivery:
         self = super().__new__(cls)
         self._socket_listener = socket_listener
         self._sender = sender
-        self._scenes = scenes
+        self._notice = SentInteractionNotice(scenes)
         return self
+
+    @staticmethod
+    def stamped(
+        event: RemoteEventHandlerInvocation,
+        scene: HubScopedKey | None,  # None: nothing is being painted
+    ) -> RemoteEventHandlerInvocation:
+        """Return ``event`` naming the scene and Hub that painted it.
+
+        Two Hubs can show the same scene and element ids, so an interaction from a
+        scene element carries both: delivery routes by the Hub token and a retired
+        element drains only the interactions of its own Hub's scene. An event with
+        a Hub token already -- a menu click, a popup close -- names its own Hub and
+        no scene, and is left as it is. A branch toggle names state in one scene's
+        widget state, and a correct render always paints inside a scene, so one
+        with none is a defect: nothing downstream could hold, send or revert it.
+
+        Raises:
+            ProgrammerError: A ``node_toggled`` has no scene.
+        """
+        if event.hub_token is None and scene is not None:
+            event = dataclasses.replace(
+                event,
+                scene_id=scene.local if event.scene_id is None else event.scene_id,
+                hub_token=scene.hub.wire_token,
+            )
+        if event.event_kind == "node_toggled" and event.scene_id is None:
+            msg = f"a node_toggled from '{event.element_id}' has no scene"
+            raise ProgrammerError(msg)
+        logger.debug(
+            "stamped element_id=%s action=%s scene_id=%s",
+            event.element_id,
+            event.action,
+            event.scene_id,
+        )
+        return event
 
     @trace
     def deliver(
@@ -68,6 +110,7 @@ class InteractionDelivery:
             match self._deliver_one(event):
                 case "sent":
                     removed.append(event)
+                    self._notice.left(event)
                 case "dropped":
                     removed.append(event)
                     dropped.append(event)
@@ -78,37 +121,19 @@ class InteractionDelivery:
         return tuple(removed), tuple(dropped)
 
     def _deliver_one(self, event: RemoteEventHandlerInvocation) -> _SendOutcome:
-        """Resolve one event's target and send it -- never a broadcast."""
-        owner_fd = self._resolve_target(event)
+        """Send one event to the Hub its token names -- never a broadcast.
+
+        A token names one Hub unambiguously; a scene id does not, since two Hubs
+        can hold the same local id. An event with no token came from no scene and
+        no menu: ``dropped``. One whose Hub is not connected this instant may be
+        mid-reconnect: ``deferred``, so the bounded buffer holds it for the window.
+        """
+        if event.hub_token is None:
+            return "dropped"
+        owner_fd = self._socket_listener.fd_for_hub_token(event.hub_token)
         if owner_fd is None:
-            return self._unresolved(event)
-        target = self._socket_listener.fd_to_client.get(owner_fd)
-        if target is None:
-            return "blocked"
-        sent = self._sender.send_to_client(target, event)
-        return "sent" if sent else "blocked"
-
-    @staticmethod
-    def _unresolved(event: RemoteEventHandlerInvocation) -> _SendOutcome:
-        """Classify an interaction with no live target.
-
-        An event whose Hub token did not resolve -- a menu click or a popup close --
-        may be mid-reconnect: ``deferred``, so the bounded buffer holds it for the
-        reconnect window. Everything else -- a scene gone from the replica, an event
-        naming no target -- is ``dropped``.
-        """
-        if event.hub_token is not None:
             return "deferred"
-        return "dropped"
-
-    def _resolve_target(self, event: RemoteEventHandlerInvocation) -> int | None:
-        """Resolve the Hub named by the interaction token, else the scene owner.
-
-        A token names one Hub unambiguously. A scene id does not: two Hubs can hold
-        the same local id, and the flattened scene map keeps one of them.
-        """
-        if event.hub_token is not None:
-            return self._socket_listener.fd_for_hub_token(event.hub_token)
-        if event.scene_id:
-            return self._scenes.scene_to_owner.get(event.scene_id)
-        return None
+        target = self._socket_listener.fd_to_client.get(owner_fd)
+        if target is None or not self._sender.send_to_client(target, event):
+            return "blocked"
+        return "sent"

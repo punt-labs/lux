@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Self, final
+from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.replica.frame_book import FrameBook
@@ -10,6 +10,9 @@ from punt_lux.display.replica.owner_facts_cache import OwnerFactsStore
 from punt_lux.display.replica.scene_departure import SceneDeparture
 from punt_lux.wire.model import SceneMessage, TextElement
 from punt_lux.wire.model.identity import HubId, HubScopedKey
+
+if TYPE_CHECKING:
+    from punt_lux.display.replica.retired_elements import RetiredCause
 
 _HUB = HubId.stub()
 _ROWS = (("Client", "lux"),)
@@ -31,16 +34,21 @@ class _Disposer:
     _emptied: bool
     dismissed: list[tuple[str, str]]
     disposed: list[str]
-    __slots__ = ("_emptied", "dismissed", "disposed")
+    causes: list[RetiredCause]
+    __slots__ = ("_emptied", "causes", "dismissed", "disposed")
 
     def __new__(cls, *, emptied: bool) -> Self:
         self = super().__new__(cls)
         self._emptied = emptied
         self.dismissed = []
         self.disposed = []
+        self.causes = []
         return self
 
-    def dismiss_framed_scene(self, frame: Frame, scene_id: str) -> bool:
+    def dismiss_framed_scene(
+        self, frame: Frame, scene_id: str, cause: RetiredCause = "dismissed"
+    ) -> bool:
+        self.causes.append(cause)
         self.dismissed.append((frame.frame_id, scene_id))
         return self._emptied
 

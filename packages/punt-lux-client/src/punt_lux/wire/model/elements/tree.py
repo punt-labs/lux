@@ -1,4 +1,4 @@
-"""Define a collapsible tree with Hub-authoritative selection."""
+"""Define a collapsible tree whose node clicks and toggles reach the Hub."""
 
 from __future__ import annotations
 
@@ -7,18 +7,25 @@ from typing import TYPE_CHECKING, ClassVar, Literal, Self, final
 from punt_lux.wire.model.element_abc import Element
 from punt_lux.wire.model.elements.abc_di_defaults import NO_EMIT, RAISING_FACTORY
 from punt_lux.wire.model.elements.tree_codec import JsonTreeDecoder, JsonTreeEncoder
+from punt_lux.wire.model.elements.tree_handlers import TreeHandlers
 from punt_lux.wire.model.elements.tree_model import TreeModel
 from punt_lux.wire.model.elements.tree_selection_facade import (
     TreeNodesState,
     TreeSelectionModel,
     TreeValidator,
 )
+from punt_lux.wire.model.raising_publish_sink import RaisingPublishSink
+from punt_lux.wire.model.remote_dispatch_spec import RemoteDispatchSpec
 from punt_lux.wire.model.setter_priority import SetterPriority
+from punt_lux.wire.model.standalone_node_selection_handler import (
+    build_standalone_node_selection_handler_decoder,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from punt_lux.wire.model.elements.tree_node import TreeNode
+    from punt_lux.wire.model.elements.tree_nodes import TreeNodes
     from punt_lux.wire.model.elements.tree_selection_facade import SelectionMode
     from punt_lux.wire.model.renderer import Emit, RendererFactory
     from punt_lux.wire.model.validation import ValidationError
@@ -84,7 +91,12 @@ class TreeElement(Element):
     @property
     def nodes(self) -> tuple[TreeNode, ...]:
         """Return the root nodes in display order."""
-        return self._model.content.nodes
+        return self._model.content.tree_nodes.roots
+
+    @property
+    def tree_nodes(self) -> TreeNodes:
+        """Return the node collection that answers id and open-flag questions."""
+        return self._model.content.tree_nodes
 
     @property
     def flat(self) -> bool:
@@ -136,6 +148,10 @@ class TreeElement(Element):
         self._model = self._model.anchored(value)
         self._notify_observers("selected_node_ids")
 
+    def _remote_dispatch_specs(self) -> tuple[RemoteDispatchSpec, ...]:
+        """Return the click and toggle specs the Display forwards to the Hub."""
+        return TreeHandlers.remote_specs(self._model.id)
+
     def validate(self) -> tuple[ValidationError, ...]:  # DES-039
         """Report invalid node and selection state without changing it."""
         return TreeValidator(self).errors()
@@ -148,7 +164,12 @@ class TreeElement(Element):
     def from_dict(cls, d: Mapping[str, object]) -> TreeElement:
         """Decode wire fields into a tree without display-side bindings."""
         decoder = JsonTreeDecoder(
-            renderer_factory=RAISING_FACTORY, emit=NO_EMIT, element_cls=cls
+            renderer_factory=RAISING_FACTORY,
+            emit=NO_EMIT,
+            element_cls=cls,
+            handler_decoder=build_standalone_node_selection_handler_decoder(
+                RaisingPublishSink("TreeElement.from_dict")
+            ),
         )
         return decoder.decode(d)
 

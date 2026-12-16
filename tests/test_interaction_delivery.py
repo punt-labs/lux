@@ -18,6 +18,7 @@ from punt_lux.display.interaction_delivery import InteractionDelivery
 from punt_lux.display.pending_interactions import PendingInteractions
 from punt_lux.display.replica import WidgetState
 from punt_lux.display.replica.eviction_compensator import EvictionCompensator
+from punt_lux.display.replica.node_open_pending import NodeOpenPending
 from punt_lux.display.replica.popup_ledger import PopupLedger, PopupSlot, PopupState
 from punt_lux.display.replica.table_states import TableStates
 from punt_lux.wire.model import RemoteEventHandlerInvocation
@@ -28,12 +29,16 @@ if TYPE_CHECKING:
     import pytest
 
 
+_HUB_A_TOKEN = "hub-a"
+
+
 def _build(
     *,
     fd_to_client: dict[int, object] | None = None,
     scene_to_owner: dict[str, int] | None = None,
     hub_fds: dict[str, int] | None = None,
     send_results: dict[object, bool] | None = None,
+    scenes: MagicMock | None = None,
 ) -> tuple[InteractionDelivery, MagicMock]:
     socket_listener = MagicMock()
     socket_listener.fd_to_client = fd_to_client or {}
@@ -44,7 +49,7 @@ def _build(
         return results.get(sock, True)
 
     socket_listener.sender.send_to_client.side_effect = _send
-    scenes = MagicMock()
+    scenes = scenes if scenes is not None else MagicMock()
     scenes.scene_to_owner = scene_to_owner or {}
     delivery = InteractionDelivery(
         socket_listener=socket_listener,
@@ -58,7 +63,7 @@ def _compensator(
     *, widget_state: WidgetState | None = None, popups: PopupLedger | None = None
 ) -> EvictionCompensator:
     return EvictionCompensator(
-        widget_state_for=lambda _scene_id: widget_state,
+        widget_state_for=lambda _scene_id, _token: widget_state,
         popups=popups or PopupLedger(),
     )
 
@@ -68,6 +73,7 @@ def _evicted(
     element_id: str,
     scene_id: str | None = "s1",
     value: object = None,
+    hub_token: str | None = _HUB_A_TOKEN,
 ) -> RemoteEventHandlerInvocation:
     """Return an invocation of ``event_kind`` as the pending buffer held it."""
     return RemoteEventHandlerInvocation(
@@ -77,6 +83,7 @@ def _evicted(
         scene_id=scene_id,
         ts=1.0,
         value=value,
+        hub_token=hub_token,
     )
 
 
@@ -109,17 +116,52 @@ def _aged_out_while_newer_held(
 
 
 class TestDeliver:
-    def test_routes_to_scene_owner(self) -> None:
+    def test_routes_to_the_hub_the_scene_event_names(self) -> None:
         owner_sock = object()
         delivery, socket_listener = _build(
-            fd_to_client={7: owner_sock}, scene_to_owner={"s1": 7}
+            fd_to_client={7: owner_sock}, hub_fds={"hub-a": 7}
         )
         event = RemoteEventHandlerInvocation(
-            element_id="b", action="click", scene_id="s1", ts=1.0
+            element_id="b", action="click", scene_id="s1", ts=1.0, hub_token="hub-a"
         )
 
         assert delivery.deliver([event]) == ((event,), ())  # delivered, none dropped
         socket_listener.sender.send_to_client.assert_called_once_with(owner_sock, event)
+
+    def test_a_sent_toggle_gives_its_hold_up_to_the_next_push(self) -> None:
+        owner_sock = object()
+        ws = WidgetState(TableStates())
+        scenes = MagicMock()
+        scenes.widget_state_for.return_value = ws
+        delivery, _ = _build(
+            fd_to_client={7: owner_sock}, hub_fds={"hub-a": 7}, scenes=scenes
+        )
+        pending = NodeOpenPending(ws, "tree")
+        pending.hold("a", is_open=True)
+
+        delivery.deliver([_node_toggled("a")])
+        ws.reset_session_slots()
+
+        assert pending.confirm("a", authoritative=False) is False
+
+    def test_a_blocked_toggle_keeps_its_hold_through_a_push(self) -> None:
+        owner_sock = object()
+        ws = WidgetState(TableStates())
+        scenes = MagicMock()
+        scenes.widget_state_for.return_value = ws
+        delivery, _ = _build(
+            fd_to_client={7: owner_sock},
+            hub_fds={"hub-a": 7},
+            send_results={owner_sock: False},
+            scenes=scenes,
+        )
+        pending = NodeOpenPending(ws, "tree")
+        pending.hold("a", is_open=True)
+
+        delivery.deliver([_node_toggled("a")])
+        ws.reset_session_slots()
+
+        assert pending.confirm("a", authoritative=False) is True
 
     def test_routes_a_scene_less_event_to_its_declared_hub(self) -> None:
         # A menu-sourced event carries no scene -- it carries the HubId its
@@ -285,8 +327,7 @@ class TestDeliver:
         good, bad = object(), object()
         delivery, _ = _build(
             fd_to_client={8: good, 9: bad},
-            hub_fds={"hub-a": 8},
-            scene_to_owner={"s9": 9},
+            hub_fds={"hub-a": 8, "hub-b": 9},
             send_results={bad: False},
         )
         # first routes to `good` via its declared Hub (delivered); second
@@ -295,15 +336,32 @@ class TestDeliver:
             element_id="a", action="click", ts=1.0, hub_token="hub-a"
         )
         second = RemoteEventHandlerInvocation(
-            element_id="b", action="click", scene_id="s9", ts=1.0
+            element_id="b", action="click", scene_id="s9", ts=1.0, hub_token="hub-b"
         )
 
         assert delivery.deliver([first, second]) == ((first,), ())  # only the prefix
 
-    def test_missing_owner_socket_stops_delivery(self) -> None:
-        delivery, socket_listener = _build(scene_to_owner={"s1": 7})  # fd 7 not mapped
+    def test_a_scene_event_that_names_no_hub_is_dropped(self) -> None:
+        owner_sock = object()
+        delivery, socket_listener = _build(
+            fd_to_client={7: owner_sock},
+            scene_to_owner={"s1": 7},
+            hub_fds={"hub-a": 7},
+        )
         event = RemoteEventHandlerInvocation(
             element_id="b", action="click", scene_id="s1", ts=1.0
+        )
+
+        assert delivery.deliver([event]) == (
+            (event,),
+            (event,),
+        )  # the scene map is no route
+        socket_listener.sender.send_to_client.assert_not_called()
+
+    def test_missing_owner_socket_stops_delivery(self) -> None:
+        delivery, socket_listener = _build(hub_fds={"hub-a": 7})  # fd 7 not mapped
+        event = RemoteEventHandlerInvocation(
+            element_id="b", action="click", scene_id="s1", ts=1.0, hub_token="hub-a"
         )
 
         assert delivery.deliver([event]) == ((), ())
@@ -649,7 +707,7 @@ class TestSupersededEvictionRevertsNothing:
         ws = WidgetState(TableStates())
         ws.set(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}", True)
         owner_sock = object()
-        delivery, _ = _build(fd_to_client={7: owner_sock}, scene_to_owner={"s1": 7})
+        delivery, _ = _build(fd_to_client={7: owner_sock}, hub_fds={"hub-a": 7})
         compensator = _compensator(widget_state=ws)
         evicted, buf = _aged_out_while_newer_held("header_toggled", "h")
         removed, _dropped = delivery.deliver(buf.pending_events())
@@ -659,3 +717,116 @@ class TestSupersededEvictionRevertsNothing:
         compensator.compensate(evicted)
 
         assert ws.get(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}") is True
+
+
+def _node_toggled(node_id: str) -> RemoteEventHandlerInvocation:
+    return _evicted("node_toggled", "tree", value={"node_id": node_id, "open": True})
+
+
+class TestBranchHolds:
+    """A tree branch's hold ends on the push after its send, or on its loss."""
+
+    def test_a_toggle_still_buffered_keeps_its_hold_through_a_push(self) -> None:
+        ws = WidgetState(TableStates())
+        pending = NodeOpenPending(ws, "tree")
+        pending.hold("a", is_open=True)
+
+        ws.reset_session_slots()
+
+        assert pending.confirm("a", authoritative=False) is True
+
+    def test_two_branches_evicted_together_both_give_their_holds_up(self) -> None:
+        ws = WidgetState(TableStates())
+        pending = NodeOpenPending(ws, "tree")
+        for node in ("a", "b"):
+            pending.hold(node, is_open=True)
+        buf = PendingInteractions(max_age=3.0, max_count=128)
+        buf.admit([_node_toggled("a"), _node_toggled("b")], now=100.0)
+
+        _compensator(widget_state=ws).compensate(buf.expire(now=104.0))
+
+        assert pending.confirm("a", authoritative=False) is False
+        assert pending.confirm("b", authoritative=False) is False
+
+    def test_a_branch_lost_while_another_is_in_flight_gives_its_hold_up(self) -> None:
+        ws = WidgetState(TableStates())
+        pending = NodeOpenPending(ws, "tree")
+        for node in ("a", "b"):
+            pending.hold(node, is_open=True)
+        buf = PendingInteractions(max_age=3.0, max_count=128)
+        buf.admit([_node_toggled("a")], now=100.0)
+        buf.admit([_node_toggled("b")], now=103.5)
+
+        _compensator(widget_state=ws).compensate(buf.expire(now=104.0))
+
+        assert pending.confirm("a", authoritative=False) is False
+        assert pending.confirm("b", authoritative=False) is True
+
+    def test_a_superseded_toggle_leaving_the_buffer_does_not_strand_the_hold(
+        self,
+    ) -> None:
+        ws = WidgetState(TableStates())
+        pending = NodeOpenPending(ws, "tree")
+        pending.hold("a", is_open=False)
+        pending.hold("a", is_open=True)
+        buf = PendingInteractions(max_age=3.0, max_count=128)
+        buf.admit([_node_toggled("a")], now=100.0)
+        buf.admit([_node_toggled("a")], now=103.5)
+        comp = _compensator(widget_state=ws)
+
+        comp.compensate(buf.expire(now=104.0))  # the older one ages out, superseded
+        scenes = MagicMock()
+        scenes.widget_state_for.return_value = ws
+        delivery, _ = _build(
+            fd_to_client={7: object()}, hub_fds={"hub-a": 7}, scenes=scenes
+        )
+        delivery.deliver(buf.pending_events())
+        ws.reset_session_slots()
+
+        assert pending.confirm("a", authoritative=False) is False  # not stranded
+
+
+class TestRevertLogging:
+    def test_an_eviction_after_the_backstop_does_not_log_a_clearing_twice(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        ws = WidgetState(TableStates())
+        pending = NodeOpenPending(ws, "tree")
+        pending.hold("a", is_open=True)
+        pending.release("a")  # the backstop already ended it
+        buf = PendingInteractions(max_age=3.0, max_count=128)
+        buf.admit([_node_toggled("a")], now=100.0)
+
+        with caplog.at_level("WARNING"):
+            _compensator(widget_state=ws).compensate(buf.expire(now=104.0))
+
+        assert "cleared a tree's pending toggle" not in caplog.text
+
+    def test_an_eviction_of_a_held_toggle_logs_one_clearing(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        ws = WidgetState(TableStates())
+        NodeOpenPending(ws, "tree").hold("a", is_open=True)
+        buf = PendingInteractions(max_age=3.0, max_count=128)
+        buf.admit([_node_toggled("a")], now=100.0)
+
+        with caplog.at_level("WARNING"):
+            _compensator(widget_state=ws).compensate(buf.expire(now=104.0))
+
+        assert caplog.text.count("cleared a tree's pending toggle") == 1
+
+
+class TestDeliveryNeverRaisesOnToggles:
+    def test_a_toggle_with_a_malformed_value_is_still_reported_sent(self) -> None:
+        owner_sock = object()
+        scenes = MagicMock()
+        scenes.widget_state_for.return_value = WidgetState(TableStates())
+        delivery, _ = _build(
+            fd_to_client={7: owner_sock}, hub_fds={"hub-a": 7}, scenes=scenes
+        )
+        event = _evicted("node_toggled", "tree", value={"open": True})
+
+        removed, dropped = delivery.deliver([event])
+
+        assert removed == (event,)
+        assert dropped == ()

@@ -147,6 +147,22 @@ class TestObservableSnapshot:
         assert WidgetState(TableStates()).observable_snapshot() == {}
 
 
+class TestNodeOpenSentMarker:
+    def test_a_push_discards_the_marker(self) -> None:
+        ws = WidgetState(TableStates())
+        ws.set(f"tree{WidgetState.NODE_OPEN_SENT_SUFFIX}", ("a",))
+
+        ws.reset_session_slots()
+
+        assert ws.get(f"tree{WidgetState.NODE_OPEN_SENT_SUFFIX}") is None
+
+    def test_the_marker_is_not_observable(self) -> None:
+        ws = WidgetState(TableStates())
+        ws.set(f"tree{WidgetState.NODE_OPEN_SENT_SUFFIX}", ("a",))
+
+        assert ws.observable_snapshot() == {}
+
+
 class TestObservableSnapshotNonConformingSlots:
     def test_a_slot_that_is_no_wire_scalar_is_dropped(self) -> None:
         ws = WidgetState(TableStates())

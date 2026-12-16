@@ -14,6 +14,7 @@ adapter's own ``imgui`` (and ``implot``) with a ``MagicMock``, paint through a
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Self
 
 from punt_lux.display.geometry_capture import GeometryCapture
@@ -42,14 +43,14 @@ class GeomFactory:
         return self
 
     @property
+    def widget_state(self) -> WidgetState:
+        """Return the per-scene widget state an interactive adapter reads."""
+        return self._widget_state
+
+    @property
     def geometry(self) -> GeometryCapture:
         """Return the real capture the adapter records through."""
         return self._geometry
-
-    @property
-    def widget_state(self) -> WidgetState:
-        """Return the scene state an adapter keeps its per-frame memory in."""
-        return self._widget_state
 
     def apply_tooltip(self, _elem: object) -> None:
         """No tooltip pass — the geometry record is what the test measures."""
@@ -103,3 +104,16 @@ class FakeGeomImgui:
 
     def get_item_rect_max(self) -> _Vec:
         return _Vec(105.0, 46.0)
+
+
+def fake_imgui_internal() -> SimpleNamespace:
+    """Return ``imgui.internal`` for a scripted ImGui: a window nothing resizes."""
+    return SimpleNamespace(
+        get_current_window=lambda: SimpleNamespace(
+            content_size=SimpleNamespace(x=0.0, y=0.0),
+            resize_border_held=-1,
+            auto_fit_only_grows=True,
+            scrollbar_y=False,
+            auto_fit_frames_y=0,
+        )
+    )

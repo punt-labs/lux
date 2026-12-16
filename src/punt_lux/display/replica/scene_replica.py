@@ -24,6 +24,7 @@ from punt_lux.wire.model.identity import HubId, HubScopedKey
 if TYPE_CHECKING:
     from punt_lux.display.evictions import Evictions
     from punt_lux.display.replica.popup_ledger import PopupLedger
+    from punt_lux.display.replica.retired_elements import RetiredCause
 
 __all__ = ["OnSceneReplacedFn", "SceneReplica"]
 
@@ -65,7 +66,10 @@ class SceneReplica:
         self._popups = popups
         self._widget_state = WidgetStateStore(popups)
         self._compensator = EvictionCompensator(
-            widget_state_for=self.widget_state_for, popups=popups
+            widget_state_for=lambda scene_id, token: self.widget_state_for(
+                scene_id, hub_token=token
+            ),
+            popups=popups,
         )
         self._stale = StaleIds(self._book, on_scene_replaced)
         self._owner_facts = OwnerFactsStore()
@@ -163,6 +167,11 @@ class SceneReplica:
         """
         return self._owner_facts.rows_for(HubScopedKey(hub, frame_id))
 
+    @staticmethod
+    def scene_key(hub: HubId, scene_id: str) -> HubScopedKey:
+        """Return the key naming ``hub``'s scene ``scene_id`` in every store."""
+        return HubScopedKey(hub, scene_id)
+
     def handle_framed_scene(
         self, msg: SceneMessage, owner_fd: int, hub: HubId = _NO_HUB
     ) -> None:
@@ -175,14 +184,14 @@ class SceneReplica:
         self._owner_facts.adopt(
             HubScopedKey(frame.hub, frame.frame_id), msg.frame_owner_facts
         )
+        is_new = msg.id not in frame.scenes
+        old_scene = frame.scenes.get(msg.id)
+        frame.scenes[msg.id] = msg
         self._settling += 1
         try:
             self._departure.from_other_frame(frame, key)
         finally:
             self._settling -= 1
-        is_new = msg.id not in frame.scenes
-        old_scene = frame.scenes.get(msg.id)
-        frame.scenes[msg.id] = msg
         if is_new:
             self._admit_new_scene(frame, key)
         else:
@@ -204,11 +213,14 @@ class SceneReplica:
         frame = self._book.frame_of_scene(scene_id)
         return frame.scenes.get(scene_id) if frame is not None else None
 
-    def dismiss_framed_scene(self, frame: Frame, scene_id: str) -> bool:
+    def dismiss_framed_scene(
+        self, frame: Frame, scene_id: str, cause: RetiredCause = "dismissed"
+    ) -> bool:
         """Remove a scene from this exact ``frame``; return True if now empty."""
         dismissed = frame.scenes.pop(scene_id, None)
         if dismissed is not None:
-            self._stale.notify(self._stale.in_tree(dismissed.elements))
+            key = HubScopedKey(frame.hub, scene_id)
+            self._stale.notify(key, self._stale.in_tree(dismissed.elements), cause)
         frame.scene_order = [s for s in frame.scene_order if s != scene_id]
         self._widget_state.discard(HubScopedKey(frame.hub, scene_id))
         self._book.forget_scene_from(scene_id, frame.frame_id, frame.hub)
@@ -223,11 +235,10 @@ class SceneReplica:
         if frame is None:
             return []
         self._owner_facts.prune(HubScopedKey(frame.hub, frame_id))
-        removed_ids = self._stale.of_frame(frame)
         for scene_id in frame.scene_order:
             self._widget_state.discard(HubScopedKey(frame.hub, scene_id))
         self._book.forget_scenes_of_frame(frame_id, frame.hub)
-        stale = self._stale.notify(removed_ids)
+        stale = self._stale.notify_frame(frame)
         self._settle_terminals()
         return stale
 
@@ -282,14 +293,21 @@ class SceneReplica:
         self,
         scene_id: str,
         hub: HubId | None = None,  # PY-TS-14: None = a queued interaction names no Hub
+        *,
+        hub_token: str | None = None,  # PY-TS-14: a queued interaction's Hub, if any
     ) -> WidgetState | None:
         """Return a scene's widget state in ``hub``, or in any Hub when none is named.
+
+        ``hub_token`` names the Hub by the token an interaction carries; it wins over
+        a guess, since two Hubs can hold the same scene id.
 
         A caller holding only a scene id (a queued interaction the user made at
         the Display) cannot name the Hub, and guessing the stub Hub misses every
         scene a real Hub owns. Two Hubs sharing a scene id resolve to one of them,
         as :meth:`resolve_scene` does.
         """
+        if hub_token is not None:
+            return self._widget_state.in_hub(scene_id, hub_token)
         if hub is None:
             return self._widget_state.of_scene(scene_id)
         return self._widget_state.get(HubScopedKey(hub, scene_id))
@@ -323,5 +341,5 @@ class SceneReplica:
         if old_scene is None:
             return
         stale_ids = self._stale.dropped_by(msg, old_scene)
-        self._stale.notify(stale_ids)
+        self._stale.notify(key, stale_ids, "replaced")
         self._widget_state.retire_elements(key, stale_ids)

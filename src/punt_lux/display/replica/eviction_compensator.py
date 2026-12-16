@@ -29,13 +29,13 @@ class EvictionCompensator:
     up its widget-state slots through ``CompensationTable``.
     """
 
-    _widget_state_for: Callable[[str], WidgetState | None]
+    _widget_state_for: Callable[[str, str | None], WidgetState | None]
     _popups: PopupLedger
 
     def __new__(
         cls,
         *,
-        widget_state_for: Callable[[str], WidgetState | None],
+        widget_state_for: Callable[[str, str | None], WidgetState | None],
         popups: PopupLedger,
     ) -> Self:
         self = super().__new__(cls)
@@ -47,6 +47,18 @@ class EvictionCompensator:
         """Revert lost interactions unless a newer gesture superseded them."""
         for event in evicted.compensable:
             self._compensate_one(event)
+        for event in evicted.superseded:
+            self._note_left(event)
+
+    def _note_left(self, event: RemoteEventHandlerInvocation) -> None:
+        """Tell a superseded interaction's kind it left, owing no revert."""
+        ws = (
+            self._widget_state_for(event.scene_id, event.hub_token)
+            if event.scene_id
+            else None
+        )
+        if ws is not None:
+            CompensationTable.for_kind(event.event_kind).left(ws, event)
 
     def _compensate_one(self, event: RemoteEventHandlerInvocation) -> None:
         """Revert the optimistic state for one lost interaction.
@@ -58,10 +70,10 @@ class EvictionCompensator:
             return
         if event.event_kind in _POPUP_CLOSES:
             self._reopen_popup(event.scene_id, event)
-        ws = self._widget_state_for(event.scene_id)
+        ws = self._widget_state_for(event.scene_id, event.hub_token)
         if ws is None:
             return
-        CompensationTable.for_kind(event.event_kind).revert(ws, event.element_id)
+        CompensationTable.for_kind(event.event_kind).revert(ws, event)
 
     def _reopen_popup(self, scene_id: str, event: RemoteEventHandlerInvocation) -> None:
         """Give back the popup of a lost close, in the Hub it named; warn if none."""

@@ -16,18 +16,22 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.display import RenderLoop
+from punt_lux.display.content_fits import ContentFits
 from punt_lux.display.frame_placement import FramePlacement
 from punt_lux.display.geometry_capture import GeometryCapture
 from punt_lux.display.replica.frame import Frame
 from punt_lux.wire.model import SceneMessage, TextElement
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
+from tests.geometry_doubles import fake_imgui_internal
 
 if TYPE_CHECKING:
     import pytest
 
 _DEFAULT_SIZE = (800.0, 600.0)
-_PLACEMENT = FramePlacement(fitting=False, tile_layout={}, max_size=_DEFAULT_SIZE)
+_PLACEMENT = FramePlacement(
+    fitting=False, tile_layout={}, max_size=_DEFAULT_SIZE, fits=ContentFits(), frames=()
+)
 
 # Matches _render_single_frame's window geometry below: pos (100, 100),
 # size (400, 300), a 20-tall title bar, FrameInfoButton's own 4.0 gap from
@@ -141,6 +145,7 @@ class _FakeImgui:
     WindowFlags_ = SimpleNamespace(no_title_bar=SimpleNamespace(value=1))
     Col_ = _Colors
     MouseButton_ = _Buttons
+    internal = fake_imgui_internal()
 
     _expanded: bool
     _clicked: bool
