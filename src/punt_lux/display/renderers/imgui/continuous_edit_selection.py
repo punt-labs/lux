@@ -141,7 +141,7 @@ class ContinuousEditArbiter[T]:
             if queue.is_open:
                 self._store(queue)
                 return self._accessor.coerce(queue.last)
-        self._close_window(queue)
+        self._close_window(queue, hub_value)
         return hub_value
 
     def observe(self, *, edited: bool, value: T) -> None:
@@ -168,6 +168,7 @@ class ContinuousEditArbiter[T]:
         if queue.accepts(hub_value):
             queue = queue.retire(hub_value)
         else:
+            self._close_window(queue, hub_value)
             queue = CommitQueue((), hub_value)
         appended = queue.appended(value)
         if (unechoed := queue.drop_notice_for(appended)) is not None:
@@ -207,15 +208,10 @@ class ContinuousEditArbiter[T]:
         for key, part in zip(self._commit_keys, queue.memento(), strict=True):
             self._state.set(key, part)
 
-    def _close_window(self, queue: CommitQueue[T]) -> None:
-        """Close the commit window: announce a drain, then drop the in-flight queue."""
-        if (unechoed := queue.drain_notice()) is not None:
-            logger.warning(
-                "commit window for %s drained after %d idle frames: "
-                "%d commits not echoed",
-                self._element_id,
-                CommitQueue.DRAIN_FRAMES,
-                unechoed,
-            )
+    def _close_window(self, queue: CommitQueue[T], hub_value: T) -> None:
+        """Close the commit window: log what it loses, then drop the queue."""
+        loss = queue.drain_notice() or queue.override_notice(hub_value)
+        if loss is not None:
+            logger.warning("%s", loss.describe(self._element_id))
         for key in self._commit_keys:
             self._state.discard(key)

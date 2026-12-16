@@ -18,9 +18,50 @@ bound exceeds an echo round trip by a wide margin.
 
 from __future__ import annotations
 
-from typing import ClassVar, Self, final
+from dataclasses import dataclass
+from typing import ClassVar, Literal, Self, final
 
-__all__ = ["CommitQueue"]
+__all__ = ["CommitQueue", "WindowLoss"]
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class WindowLoss:
+    """What a closing window discards: commits the user made that never echoed."""
+
+    cause: Literal["drained", "overridden"]
+    unechoed: int
+    replaced: int
+
+    @classmethod
+    def of(
+        cls,
+        cause: Literal["drained", "overridden"],
+        values: tuple[object, ...],
+        expected: object,
+        replaced: int,
+    ) -> Self | None:
+        """Return the loss of the ``values`` that differ from ``expected``, if any.
+
+        A commit equal to the Hub value (typing back to the original, a slider
+        dragged home) can never be echoed, so it is no loss; ``None`` when every
+        queued commit is such a one.
+        """
+        unechoed = len(values) - values.count(expected)
+        return cls(cause, unechoed, replaced) if unechoed else None
+
+    def describe(self, element_id: str) -> str:
+        """Return the log line for ``element_id``'s closing window."""
+        how = (
+            f"drained after {CommitQueue.DRAIN_FRAMES} idle frames"
+            if self.cause == "drained"
+            else "closed by a Hub value outside the queue"
+        )
+        return (
+            f"commit window for {element_id} {how}: "
+            f"{self.unechoed} commits not echoed, "
+            f"{self.replaced} replaced at the bound"
+        )
 
 
 @final
@@ -73,14 +114,24 @@ class CommitQueue[T]:
             return len(self._values)
         return None
 
-    def drain_notice(self) -> int | None:
-        """Return the commits dropped unechoed when the idle bound closed the window.
+    def drain_notice(self) -> WindowLoss | None:
+        """Return the loss when the idle bound closed a window with commits unechoed.
 
-        ``None`` while the window is open or when nothing was queued.
+        ``None`` while the window is open.
         """
-        if self._values and self._idle >= self.DRAIN_FRAMES:
-            return len(self._values)
+        if self._idle >= self.DRAIN_FRAMES:
+            return WindowLoss.of("drained", self._values, self._expected, self._dropped)
         return None
+
+    def override_notice(self, hub_value: T) -> WindowLoss | None:
+        """Return the loss when ``hub_value`` closes the window from outside it.
+
+        A Hub value that is neither a queued commit nor the expected value ends
+        the window; ``None`` when it is accepted.
+        """
+        if self.accepts(hub_value):
+            return None
+        return WindowLoss.of("overridden", self._values, self._expected, self._dropped)
 
     @property
     def is_open(self) -> bool:

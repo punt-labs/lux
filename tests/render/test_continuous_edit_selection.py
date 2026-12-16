@@ -481,3 +481,71 @@ class TestDrainIsLoggedOnce:
             arbiter.resolve("mine")
             arbiter.resolve("mine")
         assert caplog.records == []
+
+
+class TestHubValueOutsideTheQueueIsLogged:
+    def _committed(self) -> tuple[WidgetState, ContinuousEditArbiter[str]]:
+        ws = WidgetState()
+        arbiter = ContinuousEditArbiter(ws, "elem", StrValueAccessor())
+        arbiter.observe(edited=True, value="mine")
+        arbiter.commit("mine", "hub")
+        arbiter.release()
+        return ws, arbiter
+
+    def test_resolve_logs_the_unechoed_commits_an_agent_value_drops(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        _, arbiter = self._committed()
+        with caplog.at_level(logging.WARNING):
+            assert arbiter.resolve("agent") == "agent"
+        messages = [r.getMessage() for r in caplog.records]
+        assert len(messages) == 1
+        assert "elem" in messages[0]
+        assert "outside the queue" in messages[0]
+        assert "1 commits not echoed" in messages[0]
+        assert "mine" not in messages[0]
+
+    def test_a_commit_after_an_agent_value_logs_the_commits_it_replaces(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        _, arbiter = self._committed()
+        arbiter.observe(edited=True, value="next")
+        with caplog.at_level(logging.WARNING):
+            arbiter.commit("next", "agent")
+        messages = [r.getMessage() for r in caplog.records]
+        assert len(messages) == 1
+        assert "outside the queue" in messages[0]
+
+    def test_an_echo_of_a_queued_commit_logs_nothing(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        _, arbiter = self._committed()
+        with caplog.at_level(logging.WARNING):
+            arbiter.resolve("mine")
+        assert caplog.records == []
+
+    def test_a_second_window_logs_its_own_warning(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        _, arbiter = self._committed()
+        with caplog.at_level(logging.WARNING):
+            arbiter.resolve("agent")
+            arbiter.observe(edited=True, value="again")
+            arbiter.commit("again", "agent")
+            arbiter.release()
+            arbiter.resolve("agent2")
+        assert len(caplog.records) == 2
+
+    def test_the_log_reports_the_commits_replaced_at_the_bound(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        ws = WidgetState()
+        arbiter = ContinuousEditArbiter(ws, "elem", StrValueAccessor())
+        for n in range(CommitQueue.MAX_PENDING + 2):
+            arbiter.observe(edited=True, value=f"v{n}")
+            arbiter.commit(f"v{n}", "hub")
+        arbiter.release()
+        caplog.clear()
+        with caplog.at_level(logging.WARNING):
+            arbiter.resolve("agent")
+        assert "2 replaced at the bound" in caplog.records[-1].getMessage()

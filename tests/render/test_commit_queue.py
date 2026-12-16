@@ -159,14 +159,55 @@ class TestDropNotice:
 
 class TestDrainNotice:
     def test_an_open_window_gives_none(self) -> None:
-        assert (
-            CommitQueue(("a",), "h", CommitQueue.DRAIN_FRAMES - 1).drain_notice()
-            is None
-        )
+        queue = CommitQueue(("a",), "h", CommitQueue.DRAIN_FRAMES - 1)
+        assert queue.drain_notice() is None
 
     def test_an_empty_queue_gives_none(self) -> None:
         assert CommitQueue((), "h", CommitQueue.DRAIN_FRAMES).drain_notice() is None
 
     def test_a_drained_window_gives_the_unechoed_count(self) -> None:
         queue = CommitQueue(("a", "b"), "h", CommitQueue.DRAIN_FRAMES)
-        assert queue.drain_notice() == 2
+        loss = queue.drain_notice()
+        assert loss is not None
+        assert loss.unechoed == 2
+
+    def test_a_drained_window_reports_the_commits_replaced_at_the_bound(self) -> None:
+        queue = CommitQueue(("a",), "h", CommitQueue.DRAIN_FRAMES, 3)
+        loss = queue.drain_notice()
+        assert loss is not None
+        assert loss.replaced == 3
+
+    def test_a_commit_equal_to_the_hub_value_is_no_loss(self) -> None:
+        # Typing then deleting back to the original, or dragging a slider home:
+        # the commit equals the Hub value, so no echo can come and nothing is lost.
+        queue = CommitQueue((), 5.0).appended(5.0)
+        for _ in range(CommitQueue.DRAIN_FRAMES):
+            queue = queue.after_frame(5.0)
+        assert queue.drain_notice() is None
+
+    def test_only_commits_that_differ_from_the_hub_value_count(self) -> None:
+        queue = CommitQueue(("h", "a"), "h", CommitQueue.DRAIN_FRAMES)
+        loss = queue.drain_notice()
+        assert loss is not None
+        assert loss.unechoed == 1
+
+
+class TestOverrideNotice:
+    def test_a_hub_value_outside_the_queue_gives_the_unechoed_count(self) -> None:
+        loss = CommitQueue(("a", "b"), "h").override_notice("agent")
+        assert loss is not None
+        assert loss.unechoed == 2
+
+    def test_an_accepted_hub_value_gives_none(self) -> None:
+        assert CommitQueue(("a",), "h").override_notice("a") is None
+
+    def test_an_empty_queue_gives_none(self) -> None:
+        assert CommitQueue((), "h").override_notice("agent") is None
+
+    def test_it_reports_the_commits_replaced_at_the_bound(self) -> None:
+        loss = CommitQueue(("a",), "h", 0, 2).override_notice("agent")
+        assert loss is not None
+        assert loss.replaced == 2
+
+    def test_a_commit_equal_to_the_hub_value_is_no_loss(self) -> None:
+        assert CommitQueue(("h",), "h").override_notice("agent") is None
