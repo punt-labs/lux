@@ -108,7 +108,11 @@ class TestAnsweringAFolder:
         tree.apply_patch(
             {
                 "nodes": [
-                    {"label": "src", "id": "src", "children": [{"label": "a"}]},
+                    {
+                        "label": "src",
+                        "id": "src",
+                        "children": [{"label": "a", "id": "src/a"}],
+                    },
                     {"label": "README.md", "id": "README.md"},
                 ]
             }
