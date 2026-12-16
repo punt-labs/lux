@@ -58,9 +58,8 @@ class BoundedQueue:
     def restore(self, admitted: AdmittedMessage) -> None:
         """Put back a message that was taken but not delivered, in admission order.
 
-        The restored message is never the one the bound costs: to make room, the
-        newest queued messages are evicted and logged, whichever of them is newer
-        than the restored one.
+        To make room, the newest queued messages are evicted and logged, whether
+        older or newer than the restored one; the restored message is never evicted.
         """
         queued = sorted(self._items, key=lambda item: item.sequence)
         while len(queued) >= self._capacity:
@@ -82,7 +81,11 @@ class BoundedQueue:
     def discard_all(self) -> None:
         """Empty the queue, logging every undelivered message as a drop."""
         while self._items:
-            self._log_drop(self._items.popleft(), "closed")
+            logger.warning(
+                "%s inbox closed; discarding undelivered observer message on %r",
+                self._connection_id,
+                self._items.popleft().message.topic,
+            )
 
     def _drop_oldest(self) -> None:
         """Discard the front message so a full queue admits the newest; log the loss."""
@@ -90,11 +93,10 @@ class BoundedQueue:
             return
         self._log_drop(self._items.popleft())
 
-    def _log_drop(self, dropped: AdmittedMessage, reason: str = "full") -> None:
+    def _log_drop(self, dropped: AdmittedMessage) -> None:
         logger.warning(
-            "%s inbox %s at %d; dropping undelivered observer message on %r",
+            "%s inbox full at %d; dropping undelivered observer message on %r",
             self._connection_id,
-            reason,
             self._capacity,
             dropped.message.topic,
         )

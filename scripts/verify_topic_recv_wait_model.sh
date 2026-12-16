@@ -28,8 +28,10 @@ command -v "$FUZZ" >/dev/null || {
 }
 # shellcheck source=scripts/probcli_outcome.sh
 source "$ROOT/scripts/probcli_outcome.sh"
-mkdir -p "$ROOT/.tmp"
-LOG_DIR="$(mktemp -d "$ROOT/.tmp/topic-recv-wait-model.XXXXXX")"
+# MODEL_LOG_ROOT moves the scratch directory, so a test can have it cleaned up.
+LOG_ROOT="${MODEL_LOG_ROOT:-$ROOT/.tmp}"
+mkdir -p "$LOG_ROOT"
+LOG_DIR="$(mktemp -d "$LOG_ROOT/topic-recv-wait-model.XXXXXX")"
 echo "Verification logs: $LOG_DIR"
 
 MODEL=docs/topic_recv_wait.tex
@@ -84,7 +86,8 @@ for size in 2 3; do
   log="$LOG_DIR/deadlock-$size.log"
   "$PROBCLI" "$MODEL" -model_check -p DEFAULT_SETSIZE "$size" >"$log" 2>&1 || true
   prob_expect "$log" no-goal "deadlock freedom at setsize $size" || exit 1
-  echo "no deadlock at setsize $size: $(grep 'States analysed' "$log")"
+  states="$(grep 'States analysed' "$log" || echo "(no state count in $log)")"
+  echo "no deadlock at setsize $size: $states"
 done
 
 # Each invariant holds at both set sizes.

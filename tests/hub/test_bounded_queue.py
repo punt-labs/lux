@@ -121,8 +121,9 @@ def test_discard_all_logs_every_message_and_empties_the_queue(
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
     assert len(warnings) == 3
     for sequence, text in enumerate(warnings):
-        assert f"dropping undelivered observer message on 't{sequence}'" in text
-        assert "closed" in text
+        assert text.endswith(
+            f"inbox closed; discarding undelivered observer message on 't{sequence}'"
+        )
 
 
 def test_discard_all_on_an_empty_queue_logs_nothing(

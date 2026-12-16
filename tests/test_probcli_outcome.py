@@ -90,29 +90,42 @@ def test_a_probcli_log_is_classified(log: str, expected: str, tmp_path: Path) ->
 _VERIFIER = _SCRIPT.parent / "verify_topic_recv_wait_model.sh"
 
 
-def _run_verifier(fuzz: str) -> subprocess.CompletedProcess[str]:
+def _run_verifier(fuzz: str, scratch: Path) -> subprocess.CompletedProcess[str]:
     # PROBCLI is any executable: the run stops at the fuzz step, before ProB runs.
     return subprocess.run(
         [_BASH, str(_VERIFIER)],
         capture_output=True,
         text=True,
         check=False,
-        env={"PATH": "/usr/bin:/bin", "PROBCLI": "/bin/true", "FUZZ": fuzz},
+        env={
+            "PATH": "/usr/bin:/bin",
+            "PROBCLI": "/bin/true",
+            "FUZZ": fuzz,
+            "MODEL_LOG_ROOT": str(scratch),
+        },
     )
 
 
-def test_the_verifier_says_so_when_fuzz_is_missing() -> None:
-    result = _run_verifier("/nonexistent/fuzz")
+def test_the_verifier_says_so_when_fuzz_is_missing(tmp_path: Path) -> None:
+    result = _run_verifier("/nonexistent/fuzz", tmp_path)
 
     assert result.returncode == 1
     assert "fuzz not found" in result.stderr
 
 
-def test_the_verifier_prints_the_fuzz_log_when_a_model_does_not_type_check() -> None:
-    result = _run_verifier("/bin/false")
+def test_the_verifier_prints_the_fuzz_log_when_a_model_does_not_type_check(
+    tmp_path: Path,
+) -> None:
+    result = _run_verifier("/bin/false", tmp_path)
 
     assert result.returncode == 1
     assert "FAIL: fuzz rejected docs/topic_recv_wait.tex" in result.stderr
+
+
+def test_the_verifier_keeps_its_logs_under_the_scratch_root(tmp_path: Path) -> None:
+    _run_verifier("/bin/false", tmp_path)
+
+    assert list(tmp_path.glob("topic-recv-wait-model.*/fuzz-*.log"))
 
 
 def test_prob_expect_fails_with_the_log_on_a_mismatch(tmp_path: Path) -> None:
