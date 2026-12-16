@@ -261,8 +261,9 @@ is \texttt{CommitQueue.MAX\_PENDING} in the code.  A commit at a full queue
 replaces the newest queued commit rather than appending, in \texttt{q} and in
 \texttt{hq} alike: every older commit stays recognisable, and the model assumes
 the Hub coalesced the replaced commit into the next one.  The code's replaced
-commit was already sent, so a Hub that echoes it separately shows it for one
-frame; the model does not cover that case.  Without a bound, a Hub that never echoes would grow
+commit was already sent, so a Hub that echoes it separately closes the window
+and the field shows the replaced value until the Hub echoes the next commit;
+the model does not cover that case.  Without a bound, a Hub that never echoes would grow
 the queue for the whole session.  A queue of two already exhibits every
 interleaving of a later edit against an earlier echo, so the model checks at
 two; the code keeps eight.  A commit at capacity waits for \texttt{Retire} when
@@ -1497,7 +1498,7 @@ The model covers only a Hub that merges the replaced commit into the next one
 (\texttt{Commit} removes it from \texttt{hq}).  The code's replaced commit was
 already sent, so a Hub that echoes it on its own, after more than
 \texttt{MAX\_PENDING} commits with no echo, closes the window and the field shows
-that commit for one frame until the next echo.
+the replaced value until the Hub echoes the next commit.
 The properties at \texttt{MAXQ = 3} add no violation, and
 a deeper queue repeats the same interleaving of a later edit with an earlier echo.
 The earlier single-slot limitation --- two commits within one round-trip

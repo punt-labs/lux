@@ -1098,3 +1098,5 @@
 {"ts":"2026-12-16T02:01:16Z","commit":"d004929d","source":null,"files_scored":1,"files_improved":0,"files_regressed":0,"verdict":"rebaseline-files","reason":"drain_notice is the queue's own answer to whether the window drained with unechoed commits, matching drop_notice_for; it reads the queue's fields. LCOM 0.073 to 0.076 comes from the single-field _is_idle helper; far under the 0.8 cap.","deltas":{},"improved":{}}
 {"ts":"2026-12-16T02:02:31Z","commit":"d004929d","source":null,"files_scored":1145,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-16T02:02:33Z","commit":"d004929d","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-16T02:14:14Z","commit":"0e985e01","source":null,"files_scored":1145,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-16T02:14:15Z","commit":"0e985e01","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
