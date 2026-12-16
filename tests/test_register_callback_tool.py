@@ -26,7 +26,7 @@ from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.hub.hub_store_factory import HubStoreFactory
-from punt_lux.hub.inbox import ensure_writer, inbox_depth_for, next_event
+from punt_lux.hub.inbox import bind_inbox, ensure_writer, inbox_depth_for
 from punt_lux.hub.menu_registry import HubMenuRegistry
 from punt_lux.hub.peripherals import DISPLAY, peripherals
 from punt_lux.kernel.client_host import UNOBSERVED
@@ -131,7 +131,7 @@ def _isolated_ops(*, listening: bool = True) -> Generator[tuple[Operations, _Rig
     ports = HubPorts(
         element_factory=hub_element_factory,
         ensure_writer=ensure_writer,
-        next_event=next_event,
+        bind_inbox=bind_inbox,
         inbox_depth=inbox_depth_for,
         display_port=HubDisplayConnection(
             is_running=lambda: False, clients=peripherals.require(DISPLAY)

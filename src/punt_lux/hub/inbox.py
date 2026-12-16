@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from punt_lux.hub.hub import hub
 from punt_lux.hub.hub_store_factory import hub_lifecycle
+from punt_lux.hub.inbox_closed_error import InboxClosedError
 from punt_lux.hub.inbox_queue import BoundedInbox
 
 if TYPE_CHECKING:
@@ -24,12 +25,12 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.messages.observer import ObserverMessage
 
 __all__ = [
+    "bind_inbox",
     "drain_inbox",
     "drop_session",
     "ensure_writer",
     "inbox_depth_for",
     "inbox_for",
-    "next_event",
     "offer",
 ]
 
@@ -56,23 +57,42 @@ def inbox_for(connection_id: ConnectionId) -> BoundedInbox:
 
 
 def drain_inbox(connection_id: ConnectionId) -> tuple[ObserverMessage, ...]:
-    """Snapshot then clear the connection's inbox; used by tests.
+    """Snapshot then close the connection's inbox; used by tests.
 
     Swaps the live inbox for a fresh one under the lock so a concurrent
     producer's ``put`` lands in the new inbox, never racing with the drain on
-    the snapshot.
+    the snapshot. The old inbox is closed, so a wait parked on it ends.
     """
     with _inboxes_lock:
         old = _inboxes.get(connection_id)
         if old is None:
             return ()
         _inboxes[connection_id] = BoundedInbox(connection_id)
-    return old.drain()
+    drained = old.drain()
+    old.close()
+    return drained
 
 
-def next_event(connection_id: ConnectionId, timeout: float) -> ObserverMessage | None:
-    """Block for the next inbox message; return ``None`` on timeout."""
-    return inbox_for(connection_id).get(timeout)
+def bind_inbox(connection_id: ConnectionId) -> BoundedInbox:
+    """Return the connection's inbox as it is now, so a wait stays on it.
+
+    A caller that awaits something else before waiting still waits on the inbox
+    of the session it started with: a same-identity reconnect in between cannot
+    move the wait onto the new session's inbox.
+
+    Reads the inbox without creating one, as ``offer`` does: a session whose
+    ``drop_session`` already ran has no inbox, and a wait must not park on a fresh
+    empty one that nothing will ever fill.
+
+    Raises:
+        InboxClosedError: the session has no inbox: it ended, or never subscribed.
+    """
+    with _inboxes_lock:
+        inbox = _inboxes.get(connection_id)
+    if inbox is None:
+        msg = "the session has no inbox: it ended, or never subscribed"
+        raise InboxClosedError(msg)
+    return inbox
 
 
 def ensure_writer(connection_id: ConnectionId, host: ClientHost) -> None:
@@ -135,9 +155,15 @@ def inbox_depth_for(connection_id: ConnectionId) -> int:
 
 
 def drop_session(connection_id: ConnectionId) -> None:
-    """Release the session's inbox on disconnect. Idempotent."""
+    """Close and release the session's inbox on disconnect. Idempotent.
+
+    Closing ends every wait parked on it, so a ``topic_recv`` wait learns its
+    session ended instead of timing out.
+    """
     with _inboxes_lock:
-        _inboxes.pop(connection_id, None)
+        inbox = _inboxes.pop(connection_id, None)
+    if inbox is not None:
+        inbox.close()
 
 
 def offer(connection_id: ConnectionId, message: ObserverMessage) -> bool:

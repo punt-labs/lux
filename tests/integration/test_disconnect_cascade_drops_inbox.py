@@ -10,6 +10,8 @@ exit.
 
 from __future__ import annotations
 
+import asyncio
+
 from punt_lux.hub import inbox
 from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.grace_setting import GraceSetting
@@ -31,7 +33,7 @@ def test_drop_session_releases_inbox_queue() -> None:
 
     fresh = inbox.inbox_for(connection_id)
     assert fresh is not q
-    assert fresh.get(timeout=0.0) is None  # the fresh inbox holds nothing
+    assert asyncio.run(fresh.take(0.0)) is None  # the fresh inbox holds nothing
 
 
 def test_disconnect_cascade_fires_a_registered_sink() -> None:
