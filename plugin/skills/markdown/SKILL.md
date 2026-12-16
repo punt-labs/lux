@@ -49,7 +49,10 @@ A link in the text does one of two things when the user clicks it.
 | Link target | What happens |
 |---|---|
 | `http://`, `https://` | The user's desktop opens it in its browser. You are not sent the click. A browser that cannot be started appears in `error_ls`. |
-| Anything else: `mailto:`, a relative path (`docs/README.md`), an anchor (`#usage`), `file:`, or an href over 2048 bytes (never delivered) | The click is sent to you as a `link_clicked` event. Nothing opens. |
+| Anything else: `mailto:`, a relative path (`docs/README.md`), an anchor (`#usage`), `file:` | The click is sent to you as a `link_clicked` event. Nothing opens. |
+
+An href over 2048 bytes is never delivered: the click is recorded as a warning in
+`error_ls` and you get no event.
 
 A relative link has no meaning to the Display: it does not know which directory
 the text came from. You decide what it means, for example by reading the file
