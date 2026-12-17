@@ -3387,3 +3387,10 @@
 {"ts":"2026-12-17T16:45:39Z","commit":"360655a7","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-17T16:49:45Z","commit":"360655a7","source":null,"files_scored":1237,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-17T16:49:46Z","commit":"360655a7","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-17T17:00:27Z","commit":"5404dda2","source":null,"files_scored":1237,"files_improved":0,"files_regressed":1,"verdict":"fail","deltas":{"src/punt_lux/display/frame_presentation.py":{"avg_complexity":[3.8,4.0],"module_size":[57.0,58.0]},"src/punt_lux/display/monitor_work_area.py":{"avg_params":[1.11,1.4],"avg_complexity":[1.89,1.8],"module_size":[62.0,67.0]}},"removed":[]}
+{"ts":"2026-12-17T17:00:36Z","commit":"5404dda2","source":null,"files_scored":1237,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/display/terminal/frame_size.py":{"avg_params":[1.0,1.67],"avg_complexity":[3.0,2.0],"module_size":[26.0,36.0]}},"removed":[]}
+{"ts":"2026-12-17T17:00:37Z","commit":"5404dda2","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-17T17:04:36Z","commit":"5404dda2","source":null,"files_scored":1237,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-17T17:04:37Z","commit":"5404dda2","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-17T17:06:20Z","commit":"5404dda2","source":null,"files_scored":1237,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-17T17:06:21Z","commit":"5404dda2","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}

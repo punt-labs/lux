@@ -95,7 +95,7 @@ class WindowGeometryKeeper:
         if holder is None:
             logger.info("saved window position %d,%d is off every screen", x, y)
             return
-        geometry.position = (x, y)
+        geometry.position = holder.inside(x, y, *geometry.size)
         geometry.position_mode = hello_imgui.WindowPositionMode.from_coords
 
     def _holder(self, x: int, y: int) -> MonitorWorkArea | None:

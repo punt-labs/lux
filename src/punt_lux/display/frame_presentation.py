@@ -50,7 +50,8 @@ class FramePresentation:
         if frame.initial_size:
             return float(frame.initial_size[0]), float(frame.initial_size[1])
         if FramePresentation.holds_terminal(frame):
-            return TerminalFrameSize.measure(imgui)
+            has_tabs = len(frame.scenes) > 1 and frame.hints.layout == "tab"
+            return TerminalFrameSize.measure(imgui, has_tabs=has_tabs)
         return 0.0, 0.0
 
     @staticmethod

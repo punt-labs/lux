@@ -249,3 +249,39 @@ def test_a_corrupt_saved_geometry_names_the_reason_in_its_warning(
     with caplog.at_level("WARNING"):
         WindowGeometryKeeper(tmp_path / "window.json", LAPTOP)
     assert "left" in caplog.records[0].getMessage()
+
+
+def test_a_saved_window_overhanging_its_monitor_is_pulled_back_inside(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        MonitorWorkArea, "primary", classmethod(lambda _c: MonitorWorkArea(1366, 740))
+    )
+    _save(tmp_path / "window.json", 1200, 60, 900, 700)
+    geometry = _geometry(
+        WindowGeometryKeeper(tmp_path / "window.json", (MonitorWorkArea(1366, 740),))
+    )
+    assert tuple(geometry.position) == (466, 40)
+
+
+def test_the_position_is_pulled_back_inside_a_monitor_that_is_not_at_the_origin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        MonitorWorkArea, "primary", classmethod(lambda _c: MonitorWorkArea(1366, 740))
+    )
+    _save(tmp_path / "window.json", 1930, 20, 900, 700)
+    right = MonitorWorkArea(1366, 740, 1920, 0)
+    geometry = _geometry(WindowGeometryKeeper(tmp_path / "window.json", (right,)))
+    assert tuple(geometry.position) == (1930, 20)
+
+
+def test_a_window_already_inside_its_monitor_keeps_its_position(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        MonitorWorkArea, "primary", classmethod(lambda _c: MonitorWorkArea(2560, 1400))
+    )
+    _save(tmp_path / "window.json", 100, 60, 900, 700)
+    geometry = _geometry(WindowGeometryKeeper(tmp_path / "window.json", LAPTOP))
+    assert tuple(geometry.position) == (100, 60)

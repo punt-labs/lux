@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import Literal
 
 import pytest
 from imgui_bundle import imgui
@@ -138,3 +139,39 @@ def test_a_terminal_frame_does_not_chase_its_grid(context: None) -> None:
 
     # The terminal re-fits its grid to the window, so its content height moves.
     assert _settled_size(frame, (300.0, 500.0), 6) == opened
+
+
+def _tabbed_frame(layout: Literal["tab", "stack"]) -> Frame:
+    scenes = {
+        "s1": SceneMessage(
+            id="s1", elements=[TerminalElement(id="t", session="s")], frame_id="f1"
+        ),
+        "s2": SceneMessage(
+            id="s2", elements=[TextElement(id="x", content="hi")], frame_id="f1"
+        ),
+    }
+    return Frame(
+        hub=HubId.stub(),
+        frame_id="f1",
+        title="F",
+        owner_fds=set(),
+        scenes=scenes,
+        scene_order=["s1", "s2"],
+        layout=layout,
+        generation=FrameGeneration.never_shown(),
+    )
+
+
+def test_a_frame_with_tabs_adds_the_tab_bar_height(context: None) -> None:
+    plain = FramePresentation.initial_size(_terminal_frame(), imgui)
+    tabbed = FramePresentation.initial_size(_tabbed_frame("tab"), imgui)
+
+    assert tabbed[1] - plain[1] == pytest.approx(
+        imgui.get_frame_height() + imgui.get_style().item_spacing.y
+    )
+
+
+def test_a_stacked_frame_adds_no_tab_bar_height(context: None) -> None:
+    assert FramePresentation.initial_size(
+        _tabbed_frame("stack"), imgui
+    ) == FramePresentation.initial_size(_terminal_frame(), imgui)

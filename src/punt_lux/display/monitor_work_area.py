@@ -75,6 +75,13 @@ class MonitorWorkArea:
             min(height, self._height) if self._height > 0 else height,
         )
 
+    def inside(self, x: int, y: int, width: int, height: int) -> tuple[int, int]:
+        """Return the origin nearest ``(x, y)`` that keeps the window in this area."""
+        return (
+            max(self._x, min(x, self._x + self._width - width)),
+            max(self._y, min(y, self._y + self._height - height)),
+        )
+
     def contains(self, x: int, y: int) -> bool:
         """Return whether the screen point ``(x, y)`` lies inside this area."""
         return (

@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- A restored window is pulled fully inside its monitor's work area, not just
+  sized to fit it. A terminal frame that shows tabs opens with room for the tab
+  bar, so its terminal still has 40 rows.
 - A saved window size larger than the current screen is capped to it, so the
   title bar can no longer open off-screen. A window geometry that cannot be read
   is logged once instead of raising on every frame.
