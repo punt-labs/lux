@@ -5,17 +5,26 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     import pytest
 
 from punt_lux.display.fonts import FontLoader
 from punt_lux.display.markdown_links import MarkdownLinks
+from punt_lux.display.monitor_work_area import MonitorWorkArea
 from punt_lux.display.setup import DisplaySetup
 
 
-def test_runner_defaults_and_font_callback() -> None:
+def test_runner_defaults_and_font_callback(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(
+        MonitorWorkArea, "primary", classmethod(lambda _c: MonitorWorkArea(1440, 840))
+    )
+    monkeypatch.setattr(MonitorWorkArea, "all_monitors", classmethod(lambda _c: ()))
     params = DisplaySetup.parameters()
     assert params.app_window_params.window_title == "Lux"
-    assert tuple(params.app_window_params.window_geometry.size) == (1200, 800)
     assert params.imgui_window_params.show_menu_bar
     assert not params.imgui_window_params.show_status_bar
     assert params.fps_idling.fps_idle == 30.0

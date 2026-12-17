@@ -4,6 +4,33 @@
 
 ### Fixed
 
+- A restored window is pulled fully inside its monitor's work area, not just
+  sized to fit it. A terminal frame that shows tabs opens with room for the tab
+  bar, so its terminal still has 40 rows.
+- A saved window size larger than the current screen is capped to it, so the
+  title bar can no longer open off-screen. A window geometry that cannot be read
+  is logged once instead of raising on every frame.
+- The default window never exceeds the screen it opens on: the 1200x800 floor
+  gives way to a smaller work area. View > reset size uses the monitor the
+  window is on.
+- Lux UI text is crisp instead of fuzzy: the primary and symbol fonts load with
+  FreeType's auto-hinter forced on. Text is about 4% wider.
+- Resizing a terminal frame no longer fights you. A terminal frame has no
+  content-sized height (the terminal fits its grid to the frame), so it keeps
+  the size you drag it to from any border or the corner grip. Dragging the
+  corner grip of any content-fit frame now counts as your own resize, as an
+  edge drag already did.
+- A new terminal frame opens sized for 132 columns by 40 rows of the terminal
+  font, frame chrome included, unless the scene declares a `frame_size`.
+- The Display window no longer opens too small. With no saved geometry it
+  opens centred at 70% of the usable width and 80% of the usable height of the
+  monitor (screen minus taskbars and docks), never below 1200x800. The View
+  menu's reset size returns to that same default.
+- The Display remembers where you left its window. Size and position are
+  saved to `~/.punt-labs/lux/window.json` while the window is open, so they
+  survive a restart or a supervisor-driven stop, and a saved size always wins
+  over the default. A saved position that is no longer on an attached monitor
+  is ignored and the window opens centred.
 - `make reload`, `lux hub restart`, `lux display restart` and the install port
   check no longer pick a stray same-named process (a demo-stack Hub or Display
   with a lower pid) as the service. Each now identifies the process by the

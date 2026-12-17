@@ -136,3 +136,59 @@ def test_a_frame_with_a_declared_size_never_refits(context: None) -> None:
     frame = _frame(initial_size=(500, 400))
 
     assert _size_after(frame, (200.0, 800.0)) == (500.0, 400.0)
+
+
+def _frames(
+    frame: Frame,
+    fits: ContentFits,
+    content: tuple[float, float],
+    count: int,
+) -> tuple[float, float, float, float]:
+    """Run ``count`` frames; return the window's ``(x, y, width, height)``."""
+    placement = FramePlacement(
+        fitting=False, tile_layout={}, max_size=_MAX_SIZE, fits=fits, frames=()
+    )
+    rect = (0.0, 0.0, 0.0, 0.0)
+    for _ in range(count):
+        imgui.new_frame()
+        placement.place(frame, imgui)
+        imgui.begin("f1")
+        placement.keep_fitted(frame, imgui)
+        imgui.dummy(imgui.ImVec2(*content))
+        pos, size = imgui.get_window_pos(), imgui.get_window_size()
+        rect = (pos.x, pos.y, size.x, size.y)
+        imgui.end()
+        imgui.end_frame()
+    return rect
+
+
+def _drag_corner_grip(
+    frame: Frame, fits: ContentFits, content: tuple[float, float], by: tuple[int, int]
+) -> None:
+    """Grab the bottom-right grip with the mouse and drag it ``by`` pixels."""
+    io = imgui.get_io()
+    x, y, width, height = _frames(frame, fits, content, 1)
+    grip = (x + width - 3.0, y + height - 3.0)
+    io.add_mouse_pos_event(*grip)
+    _frames(frame, fits, content, 2)
+    io.add_mouse_button_event(0, True)
+    _frames(frame, fits, content, 2)
+    for step in range(1, 5):
+        io.add_mouse_pos_event(
+            grip[0] + by[0] * step / 4.0, grip[1] + by[1] * step / 4.0
+        )
+        _frames(frame, fits, content, 1)
+    io.add_mouse_button_event(0, False)
+    _frames(frame, fits, content, 2)
+
+
+def test_dragging_the_corner_grip_keeps_the_users_size(context: None) -> None:
+    frame, fits = _frame(), ContentFits()
+    _frames(frame, fits, (200.0, 100.0), 6)
+    _drag_corner_grip(frame, fits, (200.0, 100.0), (150, 120))
+    _, _, _, dragged = _frames(frame, fits, (200.0, 100.0), 2)
+
+    # The content grows after the drag; a hand-sized frame must not snap to it.
+    _, _, _, after = _frames(frame, fits, (200.0, 400.0), 6)
+
+    assert after == dragged

@@ -69,6 +69,14 @@ To configure a session by hand and check the connection, see
   does: by default it removes the content, an owner can be told instead, and
   some frames have no × at all. A frame can also be set to disappear after a
   number of seconds.
+- The Lux window first opens centred on your main monitor at 70% of its
+  width and 80% of its height, never smaller than 1200×800 unless the screen
+  is. After that it reopens where you left it and at the size you gave it,
+  kept in `~/.punt-labs/lux/window.json`, and always fits inside the monitor
+  it opens on. **Windows ▸ Reset Size** goes back to the opening size on the
+  monitor the window is on.
+- A terminal frame opens at 132 columns by 40 rows. Drag its edge or corner to
+  resize it; the size you choose stays.
 - Clicks and value changes run their handlers in the background service, not
   in the window. When an agent asks you something in Lux, your answer reaches
   it this way.

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import MagicMock
 
 from punt_lux.display.glfw_loader import GlfwLibrary
@@ -79,3 +79,25 @@ def test_set_window_opacity_calls_glfw(monkeypatch: pytest.MonkeyPatch) -> None:
 
     lib.glfwSetWindowOpacity.assert_called_once()
     assert lib.glfwSetWindowOpacity.call_args.args[1] == 0.5
+
+
+def test_window_placement_reads_position_and_size(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The position and size come back from glfwGetWindowPos / glfwGetWindowSize."""
+    lib, _ = _mock_ctypes(monkeypatch, found="libglfw.so.3")
+
+    def fill(values: tuple[int, int]) -> object:
+        def call(_window: object, first: object, second: object) -> None:
+            # byref() results expose their target only through a private attribute.
+            outs = (cast("Any", first)._obj, cast("Any", second)._obj)
+            outs[0].value, outs[1].value = values
+
+        return call
+
+    lib.glfwGetWindowPos.side_effect = fill((40, 30))
+    lib.glfwGetWindowSize.side_effect = fill((1300, 850))
+    glfw = GlfwLibrary()
+
+    assert glfw.window_position(0x1234) == (40, 30)
+    assert glfw.window_size(0x1234) == (1300, 850)
