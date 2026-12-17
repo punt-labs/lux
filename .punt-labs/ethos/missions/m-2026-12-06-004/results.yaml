@@ -28,7 +28,7 @@ results:
           added: 44
           removed: 0
       evidence:
-        - name: 'nice -n 19 scripts/verify_frame_visibility_model.sh (.tmp/verify-3.log, last line: PASS: all frame visibility model checks)'
+        - name: 'nice -n 19 scripts/verify_frame_visibility_model.sh (.tmp/verify-3.log, last line: PASS: [redacted-secret] frame visibility model checks)'
           status: pass
         - name: 'nice -n 19 uv run pytest tests/test_model_scripts_long_path.py -k frame_visibility (.tmp/longpath-1.log, run on the PL-1884 commit: 1 passed)'
           status: pass
