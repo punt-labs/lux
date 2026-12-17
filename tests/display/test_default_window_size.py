@@ -26,6 +26,15 @@ def laptop_monitor(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(MonitorWorkArea, "all_monitors", classmethod(lambda _c: ()))
 
 
+def _origin_at(x: int, y: int) -> staticmethod[[], tuple[int, int]]:
+    """Return a stand-in for the window's origin: the window sits at ``(x, y)``."""
+
+    def origin() -> tuple[int, int]:
+        return x, y
+
+    return staticmethod(origin)
+
+
 @pytest.mark.parametrize(
     ("work_area", "expected"),
     [
@@ -82,6 +91,7 @@ def test_reset_size_uses_the_same_rule_as_startup(
     monkeypatch.setattr(
         MonitorWorkArea, "primary", classmethod(lambda _c: MonitorWorkArea(2560, 1400))
     )
+    monkeypatch.setattr(WindowChrome, "_window_origin", _origin_at(10, 10))
     resized: list[Sequence[int]] = []
     monkeypatch.setattr(
         "punt_lux.display.window_chrome.hello_imgui.change_window_size",
@@ -90,3 +100,53 @@ def test_reset_size_uses_the_same_rule_as_startup(
     WindowChrome().reset_size()
     startup = DisplaySetup.parameters().app_window_params.window_geometry.size
     assert [tuple(resized[0])] == [tuple(startup)]
+
+
+@pytest.mark.parametrize(
+    ("work_area", "expected"),
+    [
+        # A work area under the floor caps the window: it never exceeds the screen.
+        ((1000, 600), (1000, 600)),
+        ((1100, 1400), (1100, 1120)),
+        ((2560, 700), (1792, 700)),
+    ],
+)
+def test_the_floor_never_exceeds_the_work_area(
+    work_area: tuple[int, int], expected: tuple[int, int]
+) -> None:
+    rule = DefaultWindowSize.for_work_area(MonitorWorkArea(*work_area))
+    assert rule.size() == expected
+
+
+def test_the_monitor_containing_a_point_is_the_one_measured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    left, right = (
+        MonitorWorkArea(1920, 1080, 0, 0),
+        MonitorWorkArea(3840, 2100, 1920, 0),
+    )
+    monkeypatch.setattr(
+        MonitorWorkArea, "all_monitors", classmethod(lambda _c: (left, right))
+    )
+    assert MonitorWorkArea.containing(2500, 300) is right
+
+
+def test_a_point_on_no_monitor_falls_back_to_the_primary() -> None:
+    assert MonitorWorkArea.containing(-9000, -9000).width == 1440
+
+
+def test_reset_size_follows_the_monitor_the_window_is_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    right = MonitorWorkArea(3840, 2100, 1920, 0)
+    monkeypatch.setattr(
+        MonitorWorkArea, "all_monitors", classmethod(lambda _c: (right,))
+    )
+    monkeypatch.setattr(WindowChrome, "_window_origin", _origin_at(2500, 300))
+    resized: list[Sequence[int]] = []
+    monkeypatch.setattr(
+        "punt_lux.display.window_chrome.hello_imgui.change_window_size",
+        resized.append,
+    )
+    WindowChrome().reset_size()
+    assert [tuple(resized[0])] == [(2688, 1680)]

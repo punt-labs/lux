@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- The default window never exceeds the screen it opens on: the 1200x800 floor
+  gives way to a smaller work area. View > reset size uses the monitor the
+  window is on.
 - Lux UI text is crisp instead of fuzzy: the primary and symbol fonts load with
   FreeType's auto-hinter forced on. Text is about 4% wider.
 - Resizing a terminal frame no longer fights you. A terminal frame has no

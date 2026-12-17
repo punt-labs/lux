@@ -38,9 +38,18 @@ class DefaultWindowSize:
         """Return the rule applied to the primary monitor, measured now."""
         return cls(MonitorWorkArea.primary())
 
+    @classmethod
+    def on_monitor_at(cls, x: int, y: int) -> Self:
+        """Return the rule applied to the monitor holding the screen point."""
+        return cls(MonitorWorkArea.containing(x, y))
+
     def size(self) -> tuple[int, int]:
-        """Return the default window size as ``(width, height)`` in screen units."""
-        min_width, min_height = self._FLOOR
+        """Return the default window size as ``(width, height)`` in screen units.
+
+        The floor gives way to a work area smaller than it, so the window never
+        exceeds the screen it opens on.
+        """
+        min_width, min_height = self._work_area.capped(*self._FLOOR)
         return (
             max(min_width, int(self._work_area.width * self._WIDTH_SHARE)),
             max(min_height, int(self._work_area.height * self._HEIGHT_SHARE)),

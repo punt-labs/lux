@@ -12,11 +12,13 @@ import logging
 import os
 import threading
 import time
-from typing import Any, Protocol, Self, final
+from importlib import import_module
+from typing import Any, Protocol, Self, cast, final
 
 from imgui_bundle import hello_imgui
 
 from punt_lux.display.default_window_size import DefaultWindowSize
+from punt_lux.display.glfw_window import GlfwWindow
 
 logger = logging.getLogger(__name__)
 
@@ -65,8 +67,19 @@ class WindowChrome:
         self._window_params().top_most = on
 
     def reset_size(self) -> None:
-        """Return the window to the size Lux starts at."""
-        hello_imgui.change_window_size(DefaultWindowSize.on_primary_monitor().size())
+        """Return the window to the default size for the monitor it is on."""
+        x, y = self._window_origin()
+        hello_imgui.change_window_size(DefaultWindowSize.on_monitor_at(x, y).size())
+
+    @staticmethod
+    def _window_origin() -> tuple[int, int]:
+        """Return the window's top-left corner in screen coordinates."""
+        address = cast(
+            "int", import_module("imgui_bundle.hello_imgui").get_glfw_window_address()
+        )
+        window = GlfwWindow(address)
+        x, y, _width, _height = window.placement()
+        return x, y
 
     def quit(self) -> None:
         """Ask the application to exit, and force the exit if nothing does.
