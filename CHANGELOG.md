@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-16
+
 ### Added
 
 - `make demo-stack` runs an isolated Hub and Display on a virtual X screen so
