@@ -250,6 +250,16 @@ def test_start_records_every_child_so_stop_can_find_them(
 
 
 @pytest.mark.integration
+def test_start_also_records_the_state_inside_the_stack_root(
+    stack: tuple[StackState, Path, tuple[int | None, bool, int | None]],
+) -> None:
+    state, _, _ = stack
+    own = StackState.load(state.own_state_path)
+    assert own.root == state.root
+    assert set(own.processes) == {"xvfb", "hub", "display"}
+
+
+@pytest.mark.integration
 def test_cancel_click_reaches_the_isolated_hub(
     stack: tuple[StackState, Path, tuple[int | None, bool, int | None]],
     tmp_path: Path,

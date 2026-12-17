@@ -11,6 +11,7 @@ from tools.demo_stack.arguments import StackArguments
 from tools.demo_stack.driver import StackDriver
 from tools.demo_stack.errors import StackError
 from tools.demo_stack.launcher import StackLauncher
+from tools.demo_stack.registry import StackRegistry
 from tools.demo_stack.state import StackState
 from tools.demo_stack.stopper import StackStopper
 
@@ -42,6 +43,7 @@ class StackCli:
         commands: dict[str, Callable[[], None]] = {
             "start": self._start,
             "stop": self._stop,
+            "list": self._list,
             "status": self._status,
             "show": self._show,
             "inspect": self._inspect,
@@ -61,9 +63,27 @@ class StackCli:
         print(StackLauncher(self._args.state).start().describe())
 
     def _stop(self) -> None:
-        for line in StackStopper(self._args.state).stop():
+        args = self._args
+        if args.all:
+            lines = StackRegistry().stop_all()
+        elif args.root is not None:
+            lines = StackRegistry().stop(args.root)
+        else:
+            lines = StackStopper(args.state).stop()
+        for line in lines:
             print(line)
+        self._forget_vanished_stack()
         print("demo stack stopped")
+
+    def _forget_vanished_stack(self) -> None:
+        """Drop this checkout's state file once the stack it names is gone."""
+        path = self._args.state
+        if path.is_file() and not StackState.load(path).root.exists():
+            StackState.forget(path)
+
+    def _list(self) -> None:
+        for line in StackRegistry().listing():
+            print(line)
 
     def _status(self) -> None:
         print(StackState.load(self._args.state).describe())

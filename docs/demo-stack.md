@@ -41,7 +41,17 @@ make demo-stack ARGS="scenes"                       # live scenes (JSON)
 make demo-stack ARGS="screenshot .tmp/shot.png"     # whole Xvfb screen, always PNG
 make demo-stack ARGS="status"                       # addresses again
 make demo-stack ARGS="stop"                         # kill everything, remove the directory
+make demo-stack ARGS="list"                         # every demo stack on the machine, from any checkout
+make demo-stack ARGS="stop --root /tmp/lux-demo-x"  # stop one listed stack
+make demo-stack ARGS="stop --all"                   # stop and remove every listed stack
 ```
+
+`list`, `stop --root` and `stop --all` find stacks through
+`/tmp/lux-demo-*/state.json`, the copy each stack keeps of its own state. They
+work from any checkout, including one that never started the stack, so a stack
+left behind by a deleted worktree can be found and stopped. `list` marks a stack
+whose processes have all exited as `no live process` and leaves its directory
+alone; `stop` removes it.
 
 Every click and key prints the window it hit. They fail if the Display has more
 or fewer than one visible window. `--expect-event` (on `click`, `click-element`

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- `demo-stack list` prints every demo stack on the machine (root, age, Hub URL,
+  and whether each recorded process is alive), whichever checkout started it.
+  `demo-stack stop --root <dir>` and `stop --all` stop stacks found that way,
+  signalling only recorded pids that still run the recorded program. Each stack
+  now keeps its own copy of its state in `/tmp/lux-demo-*/state.json`, so a
+  forgotten stack from a deleted worktree can no longer run unseen.
+
 ### Fixed
 
 - A restored window is pulled fully inside its monitor's work area, not just

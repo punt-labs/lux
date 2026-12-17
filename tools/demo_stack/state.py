@@ -17,6 +17,8 @@ ProcessName = Literal["xvfb", "hub", "display"]
 PROCESS_ORDER: tuple[ProcessName, ...] = ("xvfb", "hub", "display")
 ROOT_PARENT = Path("/tmp")  # noqa: S108 - short AF_UNIX paths, safe ancestors
 ROOT_PREFIX = "lux-demo-"
+# The stack's own copy of its state, so any checkout can find and stop it.
+ROOT_STATE_NAME = "state.json"
 CLIENT_NAME = "demo-stack"
 
 
@@ -88,12 +90,28 @@ class StackState:
         """Return the recorded children by name."""
         return dict(self._processes)
 
-    def is_demo_root(self) -> bool:
-        """Return whether the root is a direct ``/tmp/lux-demo-*`` directory."""
+    @property
+    def own_state_path(self) -> Path:
+        """Return the copy of the state kept inside the stack's own root."""
+        return self._root / ROOT_STATE_NAME
+
+    def is_demo_root(self, parent: Path = ROOT_PARENT) -> bool:
+        """Return whether the root is a direct ``<parent>/lux-demo-*`` directory."""
         resolved = self._root.resolve()
-        return resolved.parent == ROOT_PARENT.resolve() and resolved.name.startswith(
+        return resolved.parent == parent.resolve() and resolved.name.startswith(
             ROOT_PREFIX
         )
+
+    def is_live(self) -> bool:
+        """Return whether any recorded child still runs as the process we started."""
+        return any(p.is_running() for p in self._processes.values())
+
+    def liveness_lines(self) -> list[str]:
+        """Return one line per recorded child saying whether it still runs."""
+        return [
+            f"{n} (pid {p.pid}): {'alive' if p.is_running() else p.identity()}"
+            for n, p in self._processes.items()
+        ]
 
     def with_display(self, display: str) -> Self:
         """Return this state with the X display set."""

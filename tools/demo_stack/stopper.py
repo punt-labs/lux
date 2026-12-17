@@ -9,7 +9,12 @@ from typing import Self, final
 from tools.demo_stack.errors import StackError
 from tools.demo_stack.lock import StackLock
 from tools.demo_stack.process import StackProcess
-from tools.demo_stack.state import PROCESS_ORDER, ProcessName, StackState
+from tools.demo_stack.state import (
+    PROCESS_ORDER,
+    ROOT_PARENT,
+    ProcessName,
+    StackState,
+)
 
 
 @final
@@ -22,11 +27,13 @@ class StackStopper:
     """
 
     _state_path: Path
-    __slots__ = ("_state_path",)
+    _parent: Path
+    __slots__ = ("_parent", "_state_path")
 
-    def __new__(cls, state_path: Path) -> Self:
+    def __new__(cls, state_path: Path, parent: Path = ROOT_PARENT) -> Self:
         self = super().__new__(cls)
         self._state_path = state_path
+        self._parent = parent
         return self
 
     def stop(self) -> list[str]:
@@ -43,7 +50,7 @@ class StackStopper:
 
     def _stop_locked(self) -> list[str]:
         state = StackState.load(self._state_path)
-        if not state.is_demo_root():
+        if not state.is_demo_root(self._parent):
             msg = (
                 f"refusing to act on {state.root}: not a /tmp/lux-demo-* directory; "
                 f"check {self._state_path} and remove it by hand if it is stale"

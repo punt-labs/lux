@@ -30,7 +30,19 @@ class StackArguments:
         parser.add_argument("--state", type=Path, default=DEFAULT_STATE)
         sub = parser.add_subparsers(dest="command")
         sub.add_parser("start", help="start Xvfb, Hub and Display (the default)")
-        sub.add_parser("stop", help="stop everything and remove the private dir")
+        stop = sub.add_parser("stop", help="stop everything and remove the private dir")
+        which = stop.add_mutually_exclusive_group()
+        which.add_argument(
+            "--root",
+            type=Path,
+            help="stop the stack in this /tmp/lux-demo-* directory, from any checkout",
+        )
+        which.add_argument(
+            "--all",
+            action="store_true",
+            help="stop every demo stack on this machine",
+        )
+        sub.add_parser("list", help="list every demo stack on this machine")
         sub.add_parser("status", help="print the stack's addresses")
         show = sub.add_parser("show", help="show a scene from a JSON file")
         show.add_argument("scene_id")

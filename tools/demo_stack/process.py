@@ -88,6 +88,10 @@ class StackProcess:
             return "exe-changed"
         return "same"
 
+    def is_running(self) -> bool:
+        """Return whether the pid still names the process this stack started."""
+        return self.identity() == "same" and not self.is_gone()
+
     def group_alive(self) -> bool:
         """Return whether any non-zombie process is still in this pid's group."""
         for entry in Path("/proc").iterdir():

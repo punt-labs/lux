@@ -156,6 +156,7 @@ class StackLauncher:
         self._await_linked()
 
     def _save(self) -> None:
+        self.state.save(self.state.own_state_path)  # found from any checkout
         self.state.save(self._state_path)
 
     def _spawn(
