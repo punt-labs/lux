@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
+
+import pytest
+
 from punt_lux.display.monitor_work_area import MonitorWorkArea
 
 
@@ -25,3 +30,22 @@ def test_primary_monitor_measures_without_raising() -> None:
     area = MonitorWorkArea.primary()
     assert area.width >= 0
     assert area.height >= 0
+
+
+@pytest.mark.skipif(
+    sys.platform != "linux",
+    reason="mapped libraries are read from /proc, which only Linux has (PL-2236)",
+)
+def test_measuring_maps_no_second_copy_of_libglfw() -> None:
+    probe = (
+        "from imgui_bundle import hello_imgui\n"
+        "from punt_lux.display.monitor_work_area import MonitorWorkArea\n"
+        "MonitorWorkArea.primary()\n"
+        "MonitorWorkArea.all_monitors()\n"
+        "mapped = {l.split()[-1] for l in open('/proc/self/maps') if 'libglfw' in l}\n"
+        "print(len(mapped))\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", probe], capture_output=True, text=True, check=True
+    )
+    assert result.stdout.strip() == "1"

@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import ctypes
-import ctypes.util
-import importlib.util
 import logging
-from pathlib import Path
 from typing import Self, final
+
+from punt_lux.display.glfw_loader import GlfwLibrary
 
 logger = logging.getLogger(__name__)
 
@@ -42,12 +40,10 @@ class MonitorWorkArea:
 
     @classmethod
     def primary(cls) -> Self:
-        """Measure the primary monitor through the libglfw the renderer bundles."""
+        """Measure the primary monitor through the libglfw the renderer loaded."""
         try:
-            glfw = cls._glfw()
-            glfw.glfwGetPrimaryMonitor.restype = ctypes.c_void_p
-            monitor = glfw.glfwGetPrimaryMonitor()
-            return cls._read(glfw, monitor) if monitor else cls.unknown()
+            x, y, width, height = GlfwLibrary().primary_work_area()
+            return cls(width, height, x, y)
         except (OSError, AttributeError):
             logger.warning("monitor work area unavailable", exc_info=True)
             return cls.unknown()
@@ -56,11 +52,10 @@ class MonitorWorkArea:
     def all_monitors(cls) -> tuple[Self, ...]:
         """Measure every attached monitor; empty when none can be measured."""
         try:
-            glfw = cls._glfw()
-            count = ctypes.c_int()
-            glfw.glfwGetMonitors.restype = ctypes.POINTER(ctypes.c_void_p)
-            monitors = glfw.glfwGetMonitors(ctypes.byref(count))
-            return tuple(cls._read(glfw, monitors[i]) for i in range(count.value))
+            return tuple(
+                cls(width, height, x, y)
+                for x, y, width, height in GlfwLibrary().work_areas()
+            )
         except (OSError, AttributeError):
             logger.warning("monitor work areas unavailable", exc_info=True)
             return ()
@@ -96,40 +91,3 @@ class MonitorWorkArea:
     def height(self) -> int:
         """Return the usable height in screen units."""
         return self._height
-
-    @classmethod
-    def _glfw(cls) -> ctypes.CDLL:
-        """Return libglfw, initialised.
-
-        Window creation reads the size, so this runs before the window exists
-        and cannot use the renderer's own handles. ``glfwInit`` is idempotent
-        and its pair, ``glfwTerminate``, is never called: while the window is
-        open it would destroy it.
-        """
-        glfw = ctypes.CDLL(cls._library_path())
-        if not glfw.glfwInit():
-            raise OSError("glfwInit failed")
-        return glfw
-
-    @classmethod
-    def _read(cls, glfw: ctypes.CDLL, monitor: int) -> Self:
-        x, y, width, height = (ctypes.c_int() for _ in range(4))
-        glfw.glfwGetMonitorWorkarea.argtypes = [ctypes.c_void_p] + [
-            ctypes.POINTER(ctypes.c_int)
-        ] * 4
-        glfw.glfwGetMonitorWorkarea(
-            ctypes.c_void_p(monitor),
-            ctypes.byref(x),
-            ctypes.byref(y),
-            ctypes.byref(width),
-            ctypes.byref(height),
-        )
-        return cls(width.value, height.value, x.value, y.value)
-
-    @staticmethod
-    def _library_path() -> str:
-        """Return the bundled libglfw the renderer loads, else the system's."""
-        spec = importlib.util.find_spec("imgui_bundle")
-        roots = spec.submodule_search_locations if spec else None
-        bundled = sorted(p for root in roots or () for p in Path(root).glob("libglfw*"))
-        return str(bundled[0]) if bundled else ctypes.util.find_library("glfw") or ""
