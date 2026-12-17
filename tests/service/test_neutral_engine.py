@@ -11,6 +11,7 @@ import pytest
 from punt_service import ServiceActionFailedError, ServiceManager, ServiceSpec
 from punt_service._binary_sweep import BinarySweepReport
 from punt_service._empty_binary_sweep import EmptyBinarySweep
+from tests.service._pid_records import FixedPid
 
 
 class ExampleService(ServiceManager):
@@ -43,7 +44,7 @@ def test_backend_failure_has_no_lux_logging_policy() -> None:
         backend = classes.return_value.backend.return_value
         backend.config_path.return_value = Path(__file__)
         backend.start.return_value = False
-        manager = ExampleService()
+        manager = ExampleService(record=FixedPid(None))
         with pytest.raises(
             ServiceActionFailedError, match=r"^exampled start failed\.$"
         ):
@@ -54,7 +55,7 @@ def test_product_disk_policy_failure_prevents_installation() -> None:
     policy = MagicMock()
     policy.sweep.side_effect = RuntimeError("product migration refused")
     with patch("punt_service.platform_classes") as classes:
-        manager = ExampleService(binary_sweep=policy)
+        manager = ExampleService(record=FixedPid(None), binary_sweep=policy)
         with pytest.raises(RuntimeError, match="product migration refused"):
             manager.install()
         classes.return_value.backend.return_value.install.assert_not_called()

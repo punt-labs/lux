@@ -11,11 +11,14 @@ from __future__ import annotations
 import logging
 import subprocess
 from dataclasses import dataclass
-from typing import Literal, Self, final
+from typing import TYPE_CHECKING, Literal, Self, final
 
-from punt_service._backends import pgrep_pid
 from punt_service._service_errors import PortConflictError
+from punt_service._service_process import ServiceProcess
 from punt_service.service_spec import ServiceSpec
+
+if TYPE_CHECKING:
+    from punt_service._pid_record import PidRecord
 
 logger = logging.getLogger(__name__)
 
@@ -36,12 +39,14 @@ class PortGuardResult:
 class PortGuard:
     """Verify the service's port is free or already ours; never both nor foreign."""
 
-    __slots__ = ("_spec",)
+    __slots__ = ("_record", "_spec")
     _spec: ServiceSpec
+    _record: PidRecord
 
-    def __new__(cls, spec: ServiceSpec) -> Self:
+    def __new__(cls, spec: ServiceSpec, record: PidRecord) -> Self:
         self = super().__new__(cls)
         self._spec = spec
+        self._record = record
         return self
 
     def check(self) -> PortGuardResult:
@@ -91,7 +96,7 @@ class PortGuard:
 
     def _ownership(self, pids: list[int]) -> PortGuardResult:
         try:
-            ours = pgrep_pid(self._spec.process_name)
+            ours = ServiceProcess(self._spec.process_name, self._record).pid()
         except subprocess.TimeoutExpired as error:
             return PortGuardResult(status="unknown", pid=None, reason=str(error))
         # lsof -t can list multiple pids (SO_REUSEPORT, multiple listeners);

@@ -22,6 +22,7 @@ from punt_lux.service._display_restart_attempt import (
 from punt_lux.service._display_restart_scope import DisplayRestartScope
 from punt_lux.service._hub_display_probe import HubDisplayProbe
 from punt_lux.service.display_restart import DisplayRestart, DisplayRestartError
+from tests.service._pid_records import SERVICE_PID
 from tests.service._probe_double import ProbeDouble
 
 
@@ -66,7 +67,7 @@ def test_a_known_candidate_can_complete_stability_in_the_last_second(
 ) -> None:
     with (
         patch("punt_lux.service._display_readiness.time.monotonic") as clock,
-        patch("punt_service._backends.pgrep_pid", return_value=502) as lookup,
+        patch(SERVICE_PID, return_value=502) as lookup,
         patch(
             "punt_lux.service._hub_display_probe.HubDisplayProbe.connected",
             return_value="dial",
@@ -82,7 +83,7 @@ def test_a_known_candidate_can_complete_stability_in_the_last_second(
         assert not ready.observe(ready.pid())
         clock.return_value = 29.5
         assert ready.observe(ready.pid())
-        lookup.assert_called_once_with(DISPLAY_SPEC.process_name)
+        lookup.assert_called_once_with()
 
 
 @pytest.mark.parametrize("observed", [False, True])
@@ -91,7 +92,7 @@ def test_lookup_timeout_is_pending_and_restarts_the_stability_window(
 ) -> None:
     with (
         patch("punt_lux.service._display_readiness.time.monotonic") as clock,
-        patch("punt_service._backends.pgrep_pid") as lookup,
+        patch(SERVICE_PID) as lookup,
         patch(
             "punt_lux.service._hub_display_probe.HubDisplayProbe.connected",
             return_value="dial",
@@ -120,7 +121,7 @@ def test_lookup_timeouts_wait_for_the_deadline_and_name_the_last_error(
 ) -> None:
     with (
         patch("punt_lux.service._display_readiness.time.monotonic") as clock,
-        patch("punt_service._backends.pgrep_pid") as lookup,
+        patch(SERVICE_PID) as lookup,
     ):
         clock.return_value = 0
         lookup.side_effect = chain([501], repeat(subprocess.TimeoutExpired("pgrep", 2)))
@@ -240,7 +241,7 @@ def test_hub_unreachable_is_logged_and_becomes_existing_cli_error(
     paths: MagicMock, caplog: pytest.LogCaptureFixture
 ) -> None:
     with (
-        patch("punt_service._backends.pgrep_pid", side_effect=[501, 502]),
+        patch(SERVICE_PID, side_effect=[501, 502]),
         patch.object(DisplayRestart, "_polls", return_value=iter([None])),
         patch(
             "punt_lux.service._hub_display_probe.HubDisplayProbe.connected",
@@ -368,7 +369,7 @@ def test_restart_command_uses_the_full_stability_witness(
             return_value=log.stat().st_mtime,
         ),
         patch("punt_lux.service._display_readiness.time.monotonic") as clock,
-        patch("punt_service._backends.pgrep_pid", side_effect=[501, *pids]),
+        patch(SERVICE_PID, side_effect=[501, *pids]),
         patch(
             "punt_lux.service._hub_display_probe.HubDisplayProbe.connected",
             side_effect=connections,
@@ -665,7 +666,7 @@ def test_pgrep_runs_only_when_its_fixed_timeout_fits(
 ) -> None:
     with (
         patch("punt_lux.service._display_readiness.time.monotonic") as clock,
-        patch("punt_service._backends.pgrep_pid") as pgrep,
+        patch(SERVICE_PID) as pgrep,
     ):
         clock.return_value = 0
         pgrep.side_effect = [501, None]

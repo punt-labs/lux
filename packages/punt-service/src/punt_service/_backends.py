@@ -15,25 +15,24 @@ import subprocess
 from abc import ABC, abstractmethod
 from pathlib import Path
 
-__all__ = ["ServiceBackend", "has_linger", "pgrep_pid"]
+__all__ = ["ServiceBackend", "has_linger", "pgrep_pids"]
 
 PGREP_TIMEOUT = 2.0
 
 
-def pgrep_pid(process_name: str) -> int | None:
-    """Return the process PID, or ``None`` on absence; propagate lookup failures.
+def pgrep_pids(process_name: str) -> frozenset[int]:
+    """Return every pid running under ``process_name``; propagate lookup failures.
 
-    ``pgrep -x`` matches the ``setproctitle`` name — the same string that
-    shows in ``ps`` and Activity Monitor. Answers on both macOS and Linux
-    without depending on a socket peer credential (the Hub speaks TCP and
-    cannot expose one) or a pid file (the daemon may not yet have written
-    it). Absence is the documented contract when nothing is up.
+    ``pgrep -x`` matches the ``setproctitle`` name -- the same string that
+    shows in ``ps`` and Activity Monitor. Several processes may share it, so
+    callers pick theirs by the service's own pid record
+    (:class:`~punt_service._service_process.ServiceProcess`), never by order.
+    An empty set is the documented answer when nothing is up.
     """
     result = subprocess.run(
         ["pgrep", "-x", process_name], capture_output=True, timeout=PGREP_TIMEOUT
     )
-    pid = result.stdout.strip().partition(b"\n")[0].strip()
-    return int(pid) if pid.isdigit() else None
+    return frozenset(int(pid) for pid in result.stdout.split() if pid.isdigit())
 
 
 class ServiceBackend(ABC):

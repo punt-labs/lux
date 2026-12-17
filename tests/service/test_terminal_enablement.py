@@ -13,20 +13,26 @@ from punt_lux.cli.__main__ import app
 from punt_lux.service.terminal_service import TerminalService
 from punt_service._backend_launchd import LaunchdBackend
 from punt_service._backend_systemd import SystemdBackend
-from punt_service._backends import pgrep_pid
+from punt_service._backends import pgrep_pids
 from punt_service._service_errors import ServiceActionFailedError
 
 
 @pytest.mark.parametrize(
     ("output", "expected"),
-    [("", None), (" \n", None), ("invalid", None), ("123\n456", 123), ("\n123\n", 123)],
+    [
+        ("", set()),
+        (" \n", set()),
+        ("invalid", set()),
+        ("123\n456", {123, 456}),
+        ("\n123\n", {123}),
+    ],
 )
 def test_process_lookup_handles_empty_invalid_and_multiple_results(
-    output: str, expected: int | None
+    output: str, expected: set[int]
 ) -> None:
     with patch("punt_service._backends.subprocess.run") as run:
         run.return_value.stdout = output.encode()
-        assert pgrep_pid("luxd-pty") == expected
+        assert pgrep_pids("luxd-pty") == expected
 
 
 def test_enable_installs_and_starts_a_stopped_registration() -> None:

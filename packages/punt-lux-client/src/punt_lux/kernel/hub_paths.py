@@ -65,13 +65,19 @@ class HubPaths:
             logger.warning("Could not read Hub port file")
         return None
 
+    # None return = no usable pid file -- genuine absence contract (PY-TS-14).
+    def recorded_pid(self) -> int | None:
+        """Return the pid luxd recorded in its PID file, or ``None``."""
+        try:
+            pid = int(self.pid_path.read_text().strip())
+        except (ValueError, OSError):
+            return None
+        return pid if pid > 0 else None
+
     def is_running(self) -> bool:
         """Return whether luxd is running, per its PID file."""
-        try:
-            pid = int((self._dir / _PID_FILE).read_text().strip())
-        except (ValueError, OSError):
-            return False
-        if pid <= 0:
+        pid = self.recorded_pid()
+        if pid is None:
             return False
         try:
             with suppress(PermissionError):

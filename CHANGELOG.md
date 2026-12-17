@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `make reload`, `lux hub restart`, `lux display restart` and the install port
+  check no longer pick a stray same-named process (a demo-stack Hub or Display
+  with a lower pid) as the service. Each now identifies the process by the
+  service's own record: the Hub's pid file, the Display's socket owner. A
+  restart that took a second no longer reports "luxd did not come back within
+  30s", and the Hub's own port 8430 is no longer called foreign.
+
 ## [0.37.0] - 2026-12-16
 
 ### Added

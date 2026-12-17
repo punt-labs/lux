@@ -5,10 +5,16 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.service import DISPLAY_SPEC, DisplayServiceManager
+from punt_lux.service._display_pid_record import DisplayPidRecord
 from punt_lux.service._display_readiness import DisplayReadiness
 from punt_lux.service._display_restart_attempt import ReadinessError, RestartAttempt
 from punt_lux.service.display_paths import DisplayPaths
-from punt_service import ServiceActionFailedError, ServiceNotInstalledError, ServiceSpec
+from punt_service import (
+    ServiceActionFailedError,
+    ServiceNotInstalledError,
+    ServiceSpec,
+)
+from punt_service._service_process import ServiceProcess
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -52,7 +58,10 @@ class DisplayRestart:
     def run(self) -> str:
         """Restart the display and return the line describing what came back."""
         try:
-            attempt = RestartAttempt.start(self._spec, _WAIT_SECONDS)
+            process = ServiceProcess(
+                self._spec.process_name, DisplayPidRecord(self._paths)
+            )
+            attempt = RestartAttempt.start(self._spec, process, _WAIT_SECONDS)
             self._manager.restart()
         except (ServiceActionFailedError, ServiceNotInstalledError) as exc:
             raise DisplayRestartError(str(exc)) from exc

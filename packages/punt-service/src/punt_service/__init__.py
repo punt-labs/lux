@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from typing import ClassVar, Self
+from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_service._backends import ServiceBackend
 from punt_service._binary_sweep import BinarySweep
@@ -19,6 +19,9 @@ from punt_service._service_errors import (
     ServiceNotInstalledError,
 )
 from punt_service.service_spec import ServiceSpec
+
+if TYPE_CHECKING:
+    from punt_service._pid_record import PidRecord
 
 __all__ = [
     "DoctorResult",
@@ -53,8 +56,14 @@ class ServiceManager:
             )
             raise TypeError(msg)
 
-    def __new__(cls, *, binary_sweep: BinarySweep | None = None) -> Self:
-        """Discover the platform's service backend."""
+    def __new__(
+        cls, *, record: PidRecord, binary_sweep: BinarySweep | None = None
+    ) -> Self:
+        """Discover the platform's service backend.
+
+        ``record`` is the service's own pid record; it, not the process name,
+        says which process is the service when the port is checked.
+        """
         if "_SPEC" not in cls.__dict__:
             msg = f"{cls.__name__} is abstract — instantiate a subclass with _SPEC"
             raise TypeError(msg)
@@ -65,7 +74,7 @@ class ServiceManager:
         self._binary_sweep = (
             binary_sweep if binary_sweep is not None else EmptyBinarySweep()
         )
-        self._port_guard = PortGuard(cls._SPEC)
+        self._port_guard = PortGuard(cls._SPEC, record)
         return self
 
     def install(self) -> str:

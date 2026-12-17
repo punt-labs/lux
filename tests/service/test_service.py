@@ -26,6 +26,7 @@ from punt_service import (
 from punt_service._backend_launchd import LaunchdBackend
 from punt_service._backend_systemd import SystemdBackend
 from punt_service._service_errors import ServiceMigrationError
+from tests.service._pid_records import FixedPid
 
 
 class TestDetectPlatform:
@@ -315,7 +316,7 @@ class TestServiceManager:
 
     def test_bare_instantiation_raises_type_error(self):
         with pytest.raises(TypeError, match="abstract"):
-            ServiceManager()
+            ServiceManager(record=FixedPid(None))
 
     def test_subclass_without_spec_raises_at_definition_time(self):
         with pytest.raises(TypeError, match="_SPEC"):

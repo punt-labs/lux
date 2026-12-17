@@ -8,10 +8,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Self
 
 from punt_lux.service._restart_readiness import RestartReadiness
-from punt_service import ServiceActionFailedError, _backends
+from punt_service import ServiceActionFailedError
 
 if TYPE_CHECKING:
     from punt_service import ServiceSpec
+    from punt_service._service_process import ServiceProcess
 
 
 class ReadinessError(RuntimeError):
@@ -28,11 +29,11 @@ class RestartAttempt:
     wait: float
 
     @classmethod
-    def start(cls, spec: ServiceSpec, wait: float) -> Self:
+    def start(cls, spec: ServiceSpec, process: ServiceProcess, wait: float) -> Self:
         """Capture the timestamp before the initial, bounded process lookup."""
         started_at = time.time()
         try:
-            before = _backends.pgrep_pid(spec.process_name)
+            before = process.pid()
         except subprocess.TimeoutExpired as error:
             message = f"cannot inspect Display before restart: {error}"
             RestartReadiness.failure(spec, message)
