@@ -41,8 +41,7 @@ class StackStopper:
 
         Raises:
             StackError: the state names a directory that is not a demo root; a
-                child survived SIGKILL, was skipped because its pid is no longer
-                the process we started, or changed executable; or the directory
+                child survived SIGKILL or changed executable; or the directory
                 could not be fully removed. The state file is kept each time.
         """
         with StackLock(self._state_path):
@@ -69,7 +68,7 @@ class StackStopper:
                 "are sure the stack is gone) and retry `stop`."
             )
             raise StackError(msg)
-        self._remove(state.root)
+        self.remove(state.root)
         StackState.forget(self._state_path)
         return report
 
@@ -85,7 +84,7 @@ class StackStopper:
         if identity == "gone" and not process.group_alive():
             report.append(f"{label}: already exited")
         elif identity == "reused":
-            problems.append(f"{label} skipped: the pid now belongs to another process")
+            report.append(f"{label}: already exited (pid reused)")
         elif identity == "exe-changed":
             problems.append(f"{label} skipped: its executable changed unexpectedly")
         elif process.terminate():
@@ -94,7 +93,8 @@ class StackStopper:
             problems.append(f"{label} still running after SIGKILL")
 
     @staticmethod
-    def _remove(root: Path) -> None:
+    def remove(root: Path) -> None:
+        """Delete a stack's private directory; raise if anything is left."""
         left: list[str] = []
 
         def note(_func: object, path: str, exc: BaseException) -> None:

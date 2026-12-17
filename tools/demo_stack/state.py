@@ -102,6 +102,10 @@ class StackState:
             ROOT_PREFIX
         )
 
+    def is_vanished(self) -> bool:
+        """Return whether the root directory no longer exists."""
+        return not self._root.exists()
+
     def is_live(self) -> bool:
         """Return whether any recorded child still runs as the process we started."""
         return any(p.is_running() for p in self._processes.values())

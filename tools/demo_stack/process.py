@@ -122,6 +122,33 @@ class StackProcess:
                 return True
         return False
 
+    def terminate_alone(self) -> bool:
+        """SIGTERM then SIGKILL this one pid; return whether it is gone.
+
+        A pid that no longer names the recorded process is treated as gone and
+        never signalled.
+        """
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            if self.identity() != "same":
+                return True
+            try:
+                os.kill(self._pid, sig)
+            except ProcessLookupError:
+                return True
+            except PermissionError:
+                return False
+            if self._await_gone():
+                return True
+        return self.identity() != "same" or self.is_gone()
+
+    def _await_gone(self) -> bool:
+        deadline = time.monotonic() + GRACE_SECONDS
+        while time.monotonic() < deadline:
+            if self.identity() != "same" or self.is_gone():
+                return True
+            time.sleep(0.05)
+        return self.identity() != "same" or self.is_gone()
+
     def _await_group_gone(self) -> bool:
         deadline = time.monotonic() + GRACE_SECONDS
         while time.monotonic() < deadline:

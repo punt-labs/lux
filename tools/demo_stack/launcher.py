@@ -46,14 +46,27 @@ class StackLauncher:
 
     _state_path: Path
     _bin_dir: Path
+    _root_parent: Path
     # None until start() creates the private directory (the documented contract).
     _state: StackState | None
     _children: dict[ProcessName, subprocess.Popen[bytes]]
-    __slots__ = ("_bin_dir", "_children", "_state", "_state_path")
+    __slots__ = (
+        "_bin_dir",
+        "_children",
+        "_root_parent",
+        "_state",
+        "_state_path",
+    )
 
-    def __new__(cls, state_path: Path, bin_dir: Path | None = None) -> Self:
+    def __new__(
+        cls,
+        state_path: Path,
+        bin_dir: Path | None = None,
+        root_parent: Path = ROOT_PARENT,
+    ) -> Self:
         self = super().__new__(cls)
         self._state_path = state_path
+        self._root_parent = root_parent
         self._bin_dir = bin_dir or Path(sys.executable).parent
         self._state = None
         self._children = {}
@@ -86,6 +99,11 @@ class StackLauncher:
             return self._start_locked()
 
     def _start_locked(self) -> StackState:
+        if (
+            self._state_path.exists()
+            and StackState.load(self._state_path).is_vanished()
+        ):
+            StackState.forget(self._state_path)  # the stack was stopped from elsewhere
         if self._state_path.exists():
             msg = (
                 f"a demo stack is already recorded at {self._state_path}; "
@@ -95,9 +113,9 @@ class StackLauncher:
         # /tmp, not $TMPDIR: short for the AF_UNIX path cap, and its ancestors are
         # not group-writable, which Lux's home-path guard demands.
         try:
-            root = Path(tempfile.mkdtemp(prefix=ROOT_PREFIX, dir=ROOT_PARENT))
+            root = Path(tempfile.mkdtemp(prefix=ROOT_PREFIX, dir=self._root_parent))
         except OSError as exc:
-            msg = f"cannot create a private directory under {ROOT_PARENT}: {exc}"
+            msg = f"cannot create a private directory under {self._root_parent}: {exc}"
             raise StackError(msg) from exc
         self._state = StackState(root)
         try:

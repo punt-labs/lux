@@ -8,10 +8,12 @@ from pathlib import Path
 from typing import Self, final
 
 from tools.demo_stack.errors import StackError
+from tools.demo_stack.root_processes import RootProcesses
 from tools.demo_stack.state import ROOT_PARENT, ROOT_PREFIX, ROOT_STATE_NAME, StackState
 from tools.demo_stack.stopper import StackStopper
 
 _MINUTE, _HOUR, _DAY = 60, 3600, 86400
+UNRECORDED = "started by an older demo-stack, or start crashed before its first save"
 
 
 @final
@@ -69,8 +71,7 @@ class StackRegistry:
             raise StackError(msg)
         path = root / ROOT_STATE_NAME
         if not path.is_file():
-            msg = f"{root} has no state.json; remove it by hand if it is stale"
-            raise StackError(msg)
+            return self._stop_unrecorded(root)
         if StackState.load(path).root.resolve() != root.resolve():
             msg = f"{path} names a different root; refusing to act on {root}"
             raise StackError(msg)
@@ -89,7 +90,7 @@ class StackRegistry:
             try:
                 report += [f"{root}: {line}" for line in self.stop(root)]
                 report.append(f"{root}: removed")
-            except StackError as exc:
+            except (StackError, OSError) as exc:
                 failures.append(f"{root}: {exc}")
         if failures:
             error = StackError("; ".join(failures))
@@ -107,18 +108,48 @@ class StackRegistry:
             and root.name.startswith(ROOT_PREFIX)
         )
 
+    def _stop_unrecorded(self, root: Path) -> list[str]:
+        """Stop a root that has no state file, found by what its processes carry."""
+        report: list[str] = []
+        survivors: list[str] = []
+        for process in RootProcesses(root).find():
+            if process.terminate_alone():
+                report.append(f"pid {process.pid}: stopped")
+            else:
+                survivors.append(f"pid {process.pid}")
+        if survivors:
+            msg = (
+                f"{', '.join(survivors)} still running after SIGKILL; {root} kept: "
+                "kill them by hand and retry `stop`"
+            )
+            raise StackError(msg)
+        StackStopper.remove(root)
+        return report
+
     def _describe(self, root: Path) -> list[str]:
+        """Describe one root; a failure to read it is that root's line, no more."""
+        try:
+            return self._describe_root(root)
+        except (StackError, OSError) as exc:
+            return [f"{root}  cannot be read: {exc}"]
+
+    def _describe_root(self, root: Path) -> list[str]:
+        age = self._age(self._clock() - root.stat().st_mtime)
         path = root / ROOT_STATE_NAME
         if not path.is_file():
-            return [f"{root}  no state.json (start crashed before its first save?)"]
-        try:
-            state = StackState.load(path)
-        except StackError as exc:
-            return [f"{root}  {exc}"]
+            return self._describe_unrecorded(root, age)
+        state = StackState.load(path)
         status = "running" if state.is_live() else "no live process"
-        age = self._age(self._clock() - root.stat().st_mtime)
         head = f"{root}  age {age}  {state.hub_url}  {status}"
         return [head, *(f"  {line}" for line in state.liveness_lines())]
+
+    @staticmethod
+    def _describe_unrecorded(root: Path, age: str) -> list[str]:
+        head = f"{root}  age {age}  {UNRECORDED}"
+        found = RootProcesses(root).find()
+        if not found:
+            return [f"{head}; no live process"]
+        return [head, *(f"  pid {p.pid}: alive" for p in found)]
 
     @staticmethod
     def _age(seconds: float) -> str:

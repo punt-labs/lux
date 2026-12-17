@@ -51,7 +51,11 @@ make demo-stack ARGS="stop --all"                   # stop and remove every list
 work from any checkout, including one that never started the stack, so a stack
 left behind by a deleted worktree can be found and stopped. `list` marks a stack
 whose processes have all exited as `no live process` and leaves its directory
-alone; `stop` removes it.
+alone; `stop` removes it. A stack started before
+`state.json` existed is listed as "started by an older demo-stack, or start
+crashed before its first save"; its processes are found by the `HOME` or
+`XDG_RUNTIME_DIR` they carry, and `stop` signals only those, then removes the
+directory.
 
 Every click and key prints the window it hit. They fail if the Display has more
 or fewer than one visible window. `--expect-event` (on `click`, `click-element`
