@@ -1,0 +1,26 @@
+results:
+    - mission: m-2026-12-17-003
+      round: 1
+      created_at: "2026-12-17T15:27:24Z"
+      author: kpz
+      verdict: pass
+      confidence: 0.75
+      files_changed: []
+      evidence:
+        - name: shipped baseline on demo stack (v1_shipped_full.png)
+          status: pass
+        - name: 13+ font variants rendered under Xvfb, 1:1 and 4x crops, sharpness score (montage_ui_vs_term_4x.png)
+          status: pass
+        - name: Lux DisplaySetup params reproduce standalone harness bit-for-bit (same md5)
+          status: pass
+        - name: ForceAutoHint via hello_imgui.load_font at shipped 16px x 1.1 (before_after_3x.png)
+          status: pass
+      open_questions:
+        - Operator's real screen was not measured; Xvfb is 1.0 DPI scale like a normal-density screen. Confirm on the operator's box after a branch build.
+        - ForceAutoHint widens text ~4%; frame auto-fit widths change. Needs a demo-stack look at real scenes.
+      prose: |
+        Cause: not DPI, not font_scale 1.1, not the rasterizer. DejaVu Sans at 18 px (16 x 1.1 rounds to 18; the render is
+        pixel-identical to a plain 18 px font) is rasterized by FreeType with the font's own bytecode hinting, which hints
+        vertically only. Vertical stems land between pixel columns and come out as two grey columns. The terminal's
+        Inconsolata is thin and 1 px stems. Forcing FreeType's autohinter (ImGuiFreeTypeLoaderFlags_ForceAutoHint = 1<<2)
+        snaps stems horizontally too. Sharpness 0.50 -> 0.62 (terminal 0.61). Files: .tmp/pl-2237/.

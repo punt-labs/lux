@@ -1,0 +1,43 @@
+mission_id: m-2026-12-17-002
+status: closed
+type: implement
+created_at: "2026-12-17T15:10:45Z"
+updated_at: "2026-12-17T17:28:57Z"
+closed_at: "2026-12-17T17:28:57Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-17T15:10:45Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-2236
+write_set:
+    - src/punt_lux/display/
+    - tests/
+    - CHANGELOG.md
+    - .punt-labs/oo-ratchet/
+success_criteria:
+    - 'First run with no saved geometry: the Display window opens at about 70% width and 80% height of the monitor work area it opens on, centred, never smaller than 1200x800'
+    - The window's size and position are saved and restored across Display restarts; a user-set size always wins over the first-run rule (DES-006, PL-710)
+    - The View menu reset-size command returns to the same screen-based default, computed by the one class startup uses
+    - A test that fails on current main proves the first-run size is screen-based; demo-stack screenshots at a laptop-sized and a large virtual screen show a realistic dashboard and table opening without resizing
+    - make check and make test-integration pass; OO and coupling ratchets improve on touched files with no blesses
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 3
+round_decisions:
+    version: 1
+    entries:
+        - id: 493a31ea83d9eb562a9cef715f1f32f9
+          round: 1
+          created_at: "2026-12-17T15:39:26Z"
+          author: claude
+          recommendation: continue
+        - id: 818c5353408c77a3d2fdd0354380b1bf
+          round: 2
+          created_at: "2026-12-17T16:43:55Z"
+          author: claude
+          recommendation: continue
+context: 'Today display/setup.py hard-codes window_geometry.size=(1200,800) and window_chrome.py reset_size uses the same constant; nothing persists geometry, contradicting DES-006 (window remembers its last position across sessions). Read DES-006, DES-013, DES-088 in DESIGN.md first. Check hello_imgui geometry options (restore_previous_geometry, monitor work area, HiDPI measure mode) in its docs before writing code. Worktree: .claude/worktrees/pl-2236 on branch fix/pl-2236-window-size.'

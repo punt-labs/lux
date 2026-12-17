@@ -64,3 +64,16 @@ results:
         - 'djb: SceneObjectCap returns no refusal when the encoder refuses a scene or a root is not an ABC element (fail-open on size only); confirm or require fail-closed.'
       prose: |
         Full report in .tmp/missions/results/m-2026-11-05-002.md; commits ae8344cf and 5b37ad31 after a36615ca.
+    - mission: m-2026-11-05-002
+      round: 3
+      created_at: "2026-12-17T15:10:23Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.9
+      files_changed: []
+      evidence:
+        - name: pickle removed from the wire; merged to main in November (PL-566 Done)
+          status: pass
+      prose: |
+        Leader retirement record: the round-2 result already covered the shipped
+        work; no round-3 work was done. Submitted only so the stale contract can close.
