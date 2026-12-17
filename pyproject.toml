@@ -164,6 +164,9 @@ stateless-values = "any"
 # decomposition of render_loop.py is the standing remedy for both.
 "src/punt_lux/display/render_loop.py" = { max_lcom = 0.75, avg_lcom = 0.75 }
 "src/punt_lux/display/replica/frame.py" = { max_lcom = 0.7, avg_lcom = 0.7 }
+# punt-service is a published package whose root re-exports its public types,
+# one import per type, so its fan-out tracks the size of its API.
+"packages/punt-service/src/punt_service/__init__.py" = { efferent_coupling = 14 }
 
 [tool.ruff]
 line-length = 88

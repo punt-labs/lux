@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, Self
 
 from punt_lux.service.terminal_enablement import TerminalEnablement
-from punt_service import ServiceManager, ServiceSpec
+from punt_service import NoPidRecord, ServiceManager, ServiceSpec
 
 
 class TerminalService(ServiceManager):
@@ -22,6 +22,10 @@ class TerminalService(ServiceManager):
         cli_name="lux",
         log_path="~/.punt-labs/lux/logs/lux.log",
     )
+
+    def __new__(cls) -> Self:
+        """Supervise luxd-pty, which has no fixed port and so no pid record."""
+        return super().__new__(cls, record=NoPidRecord())
 
     def enable(self) -> str:
         """Install and start only on the machine whose operator enables it."""

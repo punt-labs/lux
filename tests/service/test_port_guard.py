@@ -9,8 +9,14 @@ from unittest.mock import patch
 import pytest
 
 from punt_lux.service import DISPLAY_SPEC, HUB_SPEC
+from punt_service import ServiceSpec
 from punt_service._port_guard import PortGuard, PortGuardResult
 from punt_service._service_errors import PortConflictError
+from tests.service._pid_records import SERVICE_PID, FixedPid
+
+
+def _guard(spec: ServiceSpec, recorded: int | None = 4242) -> PortGuard:
+    return PortGuard(spec, FixedPid(recorded))
 
 
 class TestPortGuardCheck:
@@ -27,15 +33,15 @@ class TestPortGuardCheck:
                 PortConflictError, match=r"cannot verify port.*pgrep.*timed out"
             ),
         ):
-            PortGuard(HUB_SPEC).guard()
+            _guard(HUB_SPEC).guard()
 
     def test_no_fixed_port_reports_free(self) -> None:
-        guard = PortGuard(DISPLAY_SPEC)
+        guard = _guard(DISPLAY_SPEC)
         assert guard.check() == PortGuardResult(status="free", pid=None)
 
     @pytest.mark.parametrize("stdout", ["", " \n\t "])
     def test_no_holder_reports_free(self, stdout: str) -> None:
-        guard = PortGuard(HUB_SPEC)
+        guard = _guard(HUB_SPEC)
         with patch("punt_service._port_guard.subprocess.run") as run:
             run.return_value.returncode = 1
             run.return_value.stdout = stdout
@@ -44,10 +50,10 @@ class TestPortGuardCheck:
         assert result.pid is None
 
     def test_our_pid_reports_ours(self) -> None:
-        guard = PortGuard(HUB_SPEC)
+        guard = _guard(HUB_SPEC)
         with (
             patch("punt_service._port_guard.subprocess.run") as run,
-            patch("punt_service._port_guard.pgrep_pid", return_value=4242),
+            patch(SERVICE_PID, return_value=4242),
         ):
             run.return_value.returncode = 0
             run.return_value.stdout = "4242\n"
@@ -56,10 +62,10 @@ class TestPortGuardCheck:
         assert result.pid == 4242
 
     def test_foreign_pid_reports_foreign(self) -> None:
-        guard = PortGuard(HUB_SPEC)
+        guard = _guard(HUB_SPEC)
         with (
             patch("punt_service._port_guard.subprocess.run") as run,
-            patch("punt_service._port_guard.pgrep_pid", return_value=None),
+            patch(SERVICE_PID, return_value=None),
         ):
             run.return_value.returncode = 0
             run.return_value.stdout = "14100\n"
@@ -69,10 +75,10 @@ class TestPortGuardCheck:
 
     def test_any_foreign_pid_among_many_reports_foreign(self) -> None:
         """lsof -t can list multiple pids; one foreign pid fails closed."""
-        guard = PortGuard(HUB_SPEC)
+        guard = _guard(HUB_SPEC)
         with (
             patch("punt_service._port_guard.subprocess.run") as run,
-            patch("punt_service._port_guard.pgrep_pid", return_value=4242),
+            patch(SERVICE_PID, return_value=4242),
         ):
             run.return_value.returncode = 0
             run.return_value.stdout = "4242\n14100\n"
@@ -81,10 +87,10 @@ class TestPortGuardCheck:
         assert result.pid == 14100
 
     def test_all_pids_ours_reports_ours(self) -> None:
-        guard = PortGuard(HUB_SPEC)
+        guard = _guard(HUB_SPEC)
         with (
             patch("punt_service._port_guard.subprocess.run") as run,
-            patch("punt_service._port_guard.pgrep_pid", return_value=4242),
+            patch(SERVICE_PID, return_value=4242),
         ):
             run.return_value.returncode = 0
             run.return_value.stdout = "4242\n4242\n"
@@ -94,7 +100,7 @@ class TestPortGuardCheck:
 
     def test_lsof_real_error_reports_unknown_not_free(self) -> None:
         """rc > 1 is a real lsof failure, not a fail-open 'no matches'."""
-        guard = PortGuard(HUB_SPEC)
+        guard = _guard(HUB_SPEC)
         with patch("punt_service._port_guard.subprocess.run") as run:
             run.return_value.returncode = 2
             run.return_value.stdout = ""
@@ -104,7 +110,7 @@ class TestPortGuardCheck:
 
     def test_missing_lsof_reports_unknown_not_free(self) -> None:
         """A query that cannot determine the answer reports that as data."""
-        guard = PortGuard(HUB_SPEC)
+        guard = _guard(HUB_SPEC)
         with patch(
             "punt_service._port_guard.subprocess.run", side_effect=FileNotFoundError
         ):
@@ -115,27 +121,27 @@ class TestPortGuardCheck:
 
 class TestPortGuardGuard:
     def test_free_passes(self) -> None:
-        guard = PortGuard(HUB_SPEC)
+        guard = _guard(HUB_SPEC)
         with patch("punt_service._port_guard.subprocess.run") as run:
             run.return_value.returncode = 1
             run.return_value.stdout = ""
             guard.guard()  # must not raise
 
     def test_ours_passes(self) -> None:
-        guard = PortGuard(HUB_SPEC)
+        guard = _guard(HUB_SPEC)
         with (
             patch("punt_service._port_guard.subprocess.run") as run,
-            patch("punt_service._port_guard.pgrep_pid", return_value=4242),
+            patch(SERVICE_PID, return_value=4242),
         ):
             run.return_value.returncode = 0
             run.return_value.stdout = "4242\n"
             guard.guard()  # must not raise
 
     def test_foreign_raises(self) -> None:
-        guard = PortGuard(HUB_SPEC)
+        guard = _guard(HUB_SPEC)
         with (
             patch("punt_service._port_guard.subprocess.run") as run,
-            patch("punt_service._port_guard.pgrep_pid", return_value=None),
+            patch(SERVICE_PID, return_value=None),
             pytest.raises(PortConflictError, match="14100"),
         ):
             run.return_value.returncode = 0
@@ -144,7 +150,7 @@ class TestPortGuardGuard:
 
     def test_lsof_real_error_raises(self) -> None:
         """rc > 1 is fail-closed through guard() too, not treated as free."""
-        guard = PortGuard(HUB_SPEC)
+        guard = _guard(HUB_SPEC)
         with (
             patch("punt_service._port_guard.subprocess.run") as run,
             pytest.raises(PortConflictError, match="lsof"),
@@ -155,7 +161,7 @@ class TestPortGuardGuard:
 
     def test_missing_lsof_raises_never_assumes_safe(self) -> None:
         """guard() is fail-closed: 'cannot verify' must raise, not pass."""
-        guard = PortGuard(HUB_SPEC)
+        guard = _guard(HUB_SPEC)
         with (
             patch(
                 "punt_service._port_guard.subprocess.run",
@@ -166,5 +172,5 @@ class TestPortGuardGuard:
             guard.guard()
 
     def test_no_fixed_port_never_raises(self) -> None:
-        guard = PortGuard(DISPLAY_SPEC)
+        guard = _guard(DISPLAY_SPEC)
         guard.guard()  # DISPLAY_SPEC has no health_port -- always a no-op

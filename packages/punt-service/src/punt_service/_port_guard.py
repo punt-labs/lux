@@ -11,11 +11,15 @@ from __future__ import annotations
 import logging
 import subprocess
 from dataclasses import dataclass
-from typing import Literal, Self, final
+from typing import TYPE_CHECKING, Literal, Self, final
 
-from punt_service._backends import pgrep_pid
+from punt_service._process_observation import ProcessObservation
 from punt_service._service_errors import PortConflictError
+from punt_service._service_process import ServiceProcess
 from punt_service.service_spec import ServiceSpec
+
+if TYPE_CHECKING:
+    from punt_service._pid_record import PidRecord
 
 logger = logging.getLogger(__name__)
 
@@ -31,17 +35,32 @@ class PortGuardResult:
     pid: int | None  # the holding pid, when status is "ours" or "foreign"; else None
     reason: str | None = None  # human-readable why, set only when status is "unknown"
 
+    def describe(self, port: int, process_name: str) -> list[str]:
+        """Return the doctor report lines for this result on ``port``."""
+        if self.status == "free":
+            return [f"  port {port}: free"]
+        if self.status == "ours":
+            return [f"  port {port}: owned by {process_name} (pid {self.pid})"]
+        if self.status == "foreign":
+            return [
+                f"  port {port}: held by pid {self.pid} (not {process_name})",
+                f"    inspect: lsof -nP -iTCP:{port} -sTCP:LISTEN",
+            ]
+        return [f"  port {port}: could not verify ({self.reason or 'unknown reason'})"]
+
 
 @final
 class PortGuard:
     """Verify the service's port is free or already ours; never both nor foreign."""
 
-    __slots__ = ("_spec",)
+    __slots__ = ("_record", "_spec")
     _spec: ServiceSpec
+    _record: PidRecord
 
-    def __new__(cls, spec: ServiceSpec) -> Self:
+    def __new__(cls, spec: ServiceSpec, record: PidRecord) -> Self:
         self = super().__new__(cls)
         self._spec = spec
+        self._record = record
         return self
 
     def check(self) -> PortGuardResult:
@@ -90,16 +109,29 @@ class PortGuard:
         return self._ownership(pids)
 
     def _ownership(self, pids: list[int]) -> PortGuardResult:
+        process = ServiceProcess(self._spec.process_name, self._record)
         try:
-            ours = pgrep_pid(self._spec.process_name)
+            ours = process.pid()
         except subprocess.TimeoutExpired as error:
             return PortGuardResult(status="unknown", pid=None, reason=str(error))
+        return self._verdict(pids, ours, process.last_observation)
+
+    @staticmethod
+    def _verdict(
+        pids: list[int], ours: int | None, seen: ProcessObservation
+    ) -> PortGuardResult:
         # lsof -t can list multiple pids (SO_REUSEPORT, multiple listeners);
         # any pid that isn't ours means the port isn't exclusively ours.
         foreign = next((pid for pid in pids if pid != ours), None)
-        if foreign is not None:
-            return PortGuardResult(status="foreign", pid=foreign)
-        return PortGuardResult(status="ours", pid=ours)
+        if foreign is None:
+            return PortGuardResult(status="ours", pid=ours)
+        if ours is None and foreign in seen.holders:
+            # A process of our own name, but the record does not name it: a
+            # missing, corrupt or stale record, not a foreign program.
+            return PortGuardResult(
+                status="unknown", pid=None, reason=seen.mismatch(foreign)
+            )
+        return PortGuardResult(status="foreign", pid=foreign)
 
     def guard(self) -> None:
         """Raise :class:`PortConflictError` unless ``check()`` confirms free-or-ours.

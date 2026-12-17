@@ -1,0 +1,40 @@
+mission_id: m-2026-12-17-005
+status: closed
+type: implement
+created_at: "2026-12-17T17:30:42Z"
+updated_at: "2026-12-17T18:45:18Z"
+closed_at: "2026-12-17T18:45:18Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-17T17:30:42Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2217
+write_set:
+    - src/punt_lux/service/
+    - packages/punt-service/
+    - tests/
+    - CHANGELOG.md
+    - .punt-labs/oo-ratchet/
+success_criteria:
+    - Restart checks (Hub restart, Display restart, port guard) identify the real process by its pid file, not by pgrep name order; a stray lower-pid demo-stack luxd-hub/luxd-display no longer causes a false timeout or a foreign-port verdict; failing test first (fake pgrep listing a stray pid below the real one); make check and make test-integration exit 0; OO ratchet improves, no blesses
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 3
+round_decisions:
+    version: 1
+    entries:
+        - id: 03f74838bb5fc9ac4b7f528450eca192
+          round: 1
+          created_at: "2026-12-17T18:21:03Z"
+          author: claude
+          recommendation: continue
+        - id: 4f45cf92285273400d03fd18f2124f6e
+          round: 2
+          created_at: "2026-12-17T18:22:08Z"
+          author: claude
+          recommendation: continue
+context: 'Linear PL-2217. Bug: pgrep_pid keeps the first (lowest) pid; a demo-stack Hub started earlier is watched instead of the real Hub. Sites: src/punt_lux/service/hub_restart.py, _display_restart_attempt.py, _display_restart_scope.py, packages/punt-service/src/punt_service/_port_guard.py, _backends.py pgrep_pid.'

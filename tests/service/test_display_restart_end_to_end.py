@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -37,6 +37,15 @@ with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
         # check: the kernel can no longer name the peer of a connection already gone.
         held.append(server.accept()[0])
 """
+
+
+def _process_table(pids: dict[str, int]) -> Callable[[str], frozenset[int]]:
+    """Answer a process-name lookup from the children started so far."""
+
+    def lookup(name: str) -> frozenset[int]:
+        return frozenset([pids[name]] if name in pids else [])
+
+    return lookup
 
 
 @pytest.fixture
@@ -133,8 +142,8 @@ def test_restart_reads_real_http_facts_and_kernel_socket_ownership(
                 # pgrep has its own 2 s limit, and a loaded machine can exceed it.
                 # The socket owner and the Hub reply below stay real.
                 patch(
-                    "punt_service._backends.pgrep_pid",
-                    side_effect=pids.get,
+                    "punt_service._service_process.pgrep_pids",
+                    side_effect=_process_table(pids),
                 ),
                 patch("punt_lux.service._display_readiness.time", fake_time),
                 patch("punt_lux.service._readiness_http.time", fake_time),

@@ -19,6 +19,7 @@ from punt_lux.service.display_restart import DisplayRestart
 from punt_lux.service.hub_restart import HubRestart
 from punt_service import ServiceNotInstalledError, ServiceSpec
 from punt_service._backend_launchd import LaunchdBackend
+from tests.service._pid_records import SERVICE_PID
 from tests.service._probe_double import ProbeDouble
 
 
@@ -136,9 +137,7 @@ def test_recovered_restart_waits_for_readiness(
         patch("punt_service.detect_platform", return_value="macos"),
         patch("punt_service._launchctl.subprocess.run") as run,
         patch(
-            "punt_service._backends.pgrep_pid"
-            if module == "display_restart"
-            else f"punt_lux.service.{module}.pgrep_pid",
+            SERVICE_PID,
             side_effect=[101, 102],
         ),
         patch.object(restart, "_polls", return_value=iter([None])),

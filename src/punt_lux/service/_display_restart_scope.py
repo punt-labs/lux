@@ -77,10 +77,25 @@ class DisplayRestartScope:
         if self.remaining(stabilizing=stabilizing) < _backends.PGREP_TIMEOUT:
             return candidate
         try:
-            return _backends.pgrep_pid(self._attempt.spec.process_name)
+            pid = self._attempt.process.pid()
         except TimeoutExpired as error:
             self._last_error = f"; last PID lookup error: {error}"
             raise
+        if pid is None:
+            self._explain_unowned()
+        return pid
+
+    def _explain_unowned(self) -> None:
+        """Say so when the Display runs but no process owns its socket."""
+        holders = self._attempt.process.last_observation.holders
+        if not holders:
+            self._pending = "never connected to Hub with the new PID"
+            return
+        running = ", ".join(map(str, sorted(holders)))
+        self._pending = (
+            f"{self._attempt.spec.process_name} running (pids {running}) "
+            f"but no process owns {self._paths.socket_path}"
+        )
 
     def local(self, pid: int, *, stabilizing: bool) -> bool:
         connected = self._probe.local(pid, self.remaining(stabilizing=stabilizing))

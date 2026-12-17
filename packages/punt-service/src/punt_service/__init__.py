@@ -10,6 +10,8 @@ from punt_service._binary_sweep import BinarySweep
 from punt_service._doctor_result import DoctorCheckers, DoctorResult
 from punt_service._empty_binary_sweep import EmptyBinarySweep
 from punt_service._legacy_sweep import LegacySweep
+from punt_service._no_pid_record import NoPidRecord
+from punt_service._pid_record import PidRecord
 from punt_service._platform_dispatch import detect_platform, platform_classes
 from punt_service._port_guard import PortGuard
 from punt_service._service_errors import (
@@ -18,15 +20,19 @@ from punt_service._service_errors import (
     ServiceMigrationError,
     ServiceNotInstalledError,
 )
+from punt_service._service_process import ServiceProcess
 from punt_service.service_spec import ServiceSpec
 
 __all__ = [
     "DoctorResult",
+    "NoPidRecord",
+    "PidRecord",
     "PortConflictError",
     "ServiceActionFailedError",
     "ServiceManager",
     "ServiceMigrationError",
     "ServiceNotInstalledError",
+    "ServiceProcess",
     "ServiceSpec",
     "detect_platform",
 ]
@@ -53,8 +59,14 @@ class ServiceManager:
             )
             raise TypeError(msg)
 
-    def __new__(cls, *, binary_sweep: BinarySweep | None = None) -> Self:
-        """Discover the platform's service backend."""
+    def __new__(
+        cls, *, record: PidRecord, binary_sweep: BinarySweep | None = None
+    ) -> Self:
+        """Discover the platform's service backend.
+
+        ``record`` is the service's own pid record; it, not the process name,
+        says which process is the service when the port is checked.
+        """
         if "_SPEC" not in cls.__dict__:
             msg = f"{cls.__name__} is abstract — instantiate a subclass with _SPEC"
             raise TypeError(msg)
@@ -65,7 +77,7 @@ class ServiceManager:
         self._binary_sweep = (
             binary_sweep if binary_sweep is not None else EmptyBinarySweep()
         )
-        self._port_guard = PortGuard(cls._SPEC)
+        self._port_guard = PortGuard(cls._SPEC, record)
         return self
 
     def install(self) -> str:

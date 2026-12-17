@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Self, final
 
 from punt_lux.kernel.home_paths import LuxHome
+from punt_lux.kernel.pid_file import PidFile
 
 logger = logging.getLogger(__name__)
 _PORT_FILE = "hub.port"
@@ -65,13 +66,15 @@ class HubPaths:
             logger.warning("Could not read Hub port file")
         return None
 
+    @property
+    def pid_file(self) -> PidFile:
+        """Return luxd's PID file, the record of which process is the Hub."""
+        return PidFile(self.pid_path)
+
     def is_running(self) -> bool:
         """Return whether luxd is running, per its PID file."""
-        try:
-            pid = int((self._dir / _PID_FILE).read_text().strip())
-        except (ValueError, OSError):
-            return False
-        if pid <= 0:
+        pid = self.pid_file.recorded_pid()
+        if pid is None:
             return False
         try:
             with suppress(PermissionError):

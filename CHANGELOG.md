@@ -44,6 +44,22 @@
   survive a restart or a supervisor-driven stop, and a saved size always wins
   over the default. A saved position that is no longer on an attached monitor
   is ignored and the window opens centred.
+- `make reload`, `lux hub restart`, `lux display restart` and the install port
+  check no longer pick a stray same-named process (a demo-stack Hub or Display
+  with a lower pid) as the service. Each now identifies the process by the
+  service's own record: the Hub's pid file, the Display's socket owner. A
+  restart that took a second no longer reports "luxd did not come back within
+  30s", and the Hub's own port 8430 is no longer called foreign.
+  A failed Hub restart now reports the pid file's record and the running pids.
+  When a process of the Hub's name holds port 8430 but the pid file does not
+  name it, the port check says so and names the pid file.
+
+### Changed
+
+- punt-service: `ServiceManager` subclasses must pass `record=` (a `PidRecord`,
+  the service's own pid record) to `ServiceManager.__new__`. `PidRecord`,
+  `NoPidRecord` and `ServiceProcess` are now exported, and `pgrep_pid` is
+  replaced by `pgrep_pids`.
 
 ## [0.37.0] - 2026-12-16
 
