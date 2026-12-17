@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- A saved window size larger than the current screen is capped to it, so the
+  title bar can no longer open off-screen. A window geometry that cannot be read
+  is logged once instead of raising on every frame.
 - The default window never exceeds the screen it opens on: the 1200x800 floor
   gives way to a smaller work area. View > reset size uses the monitor the
   window is on.

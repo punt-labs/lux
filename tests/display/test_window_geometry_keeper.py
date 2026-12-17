@@ -152,3 +152,100 @@ def test_the_saved_placement_comes_back_on_the_next_start(
         (1300, 850),
         (40, 30),
     )
+
+
+def test_a_saved_size_larger_than_the_screen_is_capped_to_its_work_area(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        MonitorWorkArea, "primary", classmethod(lambda _c: MonitorWorkArea(1366, 740))
+    )
+    _save(tmp_path / "window.json", 100, 60, 3000, 1900)
+    small = (MonitorWorkArea(1366, 740),)
+    geometry = _geometry(WindowGeometryKeeper(tmp_path / "window.json", small))
+    assert tuple(geometry.size) == (1366, 740)
+
+
+def test_the_cap_uses_the_monitor_holding_the_saved_position(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        MonitorWorkArea, "primary", classmethod(lambda _c: MonitorWorkArea(1366, 740))
+    )
+    _save(tmp_path / "window.json", 2000, 60, 3000, 1900)
+    monitors = (MonitorWorkArea(1366, 740, 0, 0), MonitorWorkArea(2560, 1400, 1920, 0))
+    geometry = _geometry(WindowGeometryKeeper(tmp_path / "window.json", monitors))
+    assert tuple(geometry.size) == (2560, 1400)
+
+
+def test_a_saved_size_that_fits_is_not_changed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        MonitorWorkArea, "primary", classmethod(lambda _c: MonitorWorkArea(2560, 1400))
+    )
+    _save(tmp_path / "window.json", 100, 60, 900, 700)
+    geometry = _geometry(WindowGeometryKeeper(tmp_path / "window.json", LAPTOP))
+    assert tuple(geometry.size) == (900, 700)
+
+
+def test_capping_a_saved_size_is_logged(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(
+        MonitorWorkArea, "primary", classmethod(lambda _c: MonitorWorkArea(1366, 740))
+    )
+    _save(tmp_path / "window.json", 100, 60, 3000, 1900)
+    with caplog.at_level("INFO"):
+        _geometry(
+            WindowGeometryKeeper(
+                tmp_path / "window.json", (MonitorWorkArea(1366, 740),)
+            )
+        )
+    assert [r.levelname for r in caplog.records if "window" in r.message] == ["INFO"]
+
+
+class _BrokenWindow:
+    """A native window whose geometry cannot be read."""
+
+    reads = 0
+
+    def __new__(cls, _address: int) -> _BrokenWindow:
+        return super().__new__(cls)
+
+    def placement(self) -> tuple[int, int, int, int]:
+        type(self).reads += 1
+        raise OSError("libglfw is gone")
+
+
+def test_an_unreadable_window_stops_tracking_with_one_warning(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(_BrokenWindow, "reads", 0)
+    monkeypatch.setattr(
+        "punt_lux.display.window_geometry_keeper.GlfwWindow", _BrokenWindow
+    )
+    monkeypatch.setattr(
+        hello_imgui, "get_glfw_window_address", lambda: 1, raising=False
+    )
+    keeper = WindowGeometryKeeper(tmp_path / "window.json", LAPTOP)
+    with caplog.at_level("WARNING"):
+        for _ in range(5):
+            keeper.remember_frame()
+    assert (_BrokenWindow.reads, [r.levelname for r in caplog.records]) == (
+        1,
+        ["WARNING"],
+    )
+
+
+def test_a_corrupt_saved_geometry_names_the_reason_in_its_warning(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    (tmp_path / "window.json").write_text('{"x": "left"}')
+    with caplog.at_level("WARNING"):
+        WindowGeometryKeeper(tmp_path / "window.json", LAPTOP)
+    assert "left" in caplog.records[0].getMessage()
