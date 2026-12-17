@@ -26,3 +26,7 @@ class DisplayPidRecord:
     def recorded_pid(self) -> int | None:
         """Return the socket owner's pid, or ``None`` when no owner answers."""
         return self._paths.peer_pid()
+
+    def source(self) -> str:
+        """Name the socket whose owner is the Display."""
+        return f"owner of socket {self._paths.socket_path}"

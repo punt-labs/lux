@@ -9,8 +9,7 @@ import pytest
 
 from punt_lux.service import DISPLAY_SPEC
 from punt_lux.service._display_restart_attempt import RestartAttempt
-from punt_service import ServiceActionFailedError
-from punt_service._service_process import ServiceProcess
+from punt_service import ServiceActionFailedError, ServiceProcess
 from tests.service._pid_records import SERVICE_PID, FixedPid
 
 

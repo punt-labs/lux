@@ -5,8 +5,7 @@ from __future__ import annotations
 from typing import ClassVar, Self
 
 from punt_lux.service.terminal_enablement import TerminalEnablement
-from punt_service import ServiceManager, ServiceSpec
-from punt_service._no_pid_record import NoPidRecord
+from punt_service import NoPidRecord, ServiceManager, ServiceSpec
 
 
 class TerminalService(ServiceManager):

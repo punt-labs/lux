@@ -10,14 +10,12 @@ from subprocess import TimeoutExpired
 from typing import TYPE_CHECKING, NoReturn, Self
 
 from punt_lux.kernel.home_paths import LuxHome
-from punt_lux.service._display_pid_record import DisplayPidRecord
 from punt_lux.service._display_restart_attempt import ReadinessError
 from punt_lux.service._hub_display_probe import HubDisplayProbe
 from punt_lux.service._readiness_http import ProbeDeadline
 from punt_lux.service._readiness_probe import ReadinessProbe
 from punt_lux.service._restart_readiness import RestartReadiness
 from punt_service import _backends
-from punt_service._service_process import ServiceProcess
 
 if TYPE_CHECKING:
     from punt_lux.service._display_restart_attempt import RestartAttempt
@@ -50,7 +48,6 @@ class DisplayRestartScope:
     _paths: DisplayPaths
     _budget: ProbeDeadline
     _probe: ReadinessProbe
-    _process: ServiceProcess
     _pending: str
     _last_error: str
 
@@ -60,9 +57,6 @@ class DisplayRestartScope:
         self._paths = paths
         self._budget = ProbeDeadline(attempt.wait)
         self._probe = ReadinessProbe(paths)
-        self._process = ServiceProcess(
-            attempt.spec.process_name, DisplayPidRecord(paths)
-        )
         self._pending = "never connected to Hub with the new PID"
         self._last_error = ""
         return self
@@ -83,10 +77,23 @@ class DisplayRestartScope:
         if self.remaining(stabilizing=stabilizing) < _backends.PGREP_TIMEOUT:
             return candidate
         try:
-            return self._process.pid()
+            pid = self._attempt.process.pid()
         except TimeoutExpired as error:
             self._last_error = f"; last PID lookup error: {error}"
             raise
+        if pid is None:
+            self._explain_unowned()
+        return pid
+
+    def _explain_unowned(self) -> None:
+        """Say so when the Display runs but no process owns its socket."""
+        holders = self._attempt.process.last_observation.holders
+        if holders:
+            running = ", ".join(map(str, sorted(holders)))
+            self._pending = (
+                f"{self._attempt.spec.process_name} running (pids {running}) "
+                f"but no process owns {self._paths.socket_path}"
+            )
 
     def local(self, pid: int, *, stabilizing: bool) -> bool:
         connected = self._probe.local(pid, self.remaining(stabilizing=stabilizing))

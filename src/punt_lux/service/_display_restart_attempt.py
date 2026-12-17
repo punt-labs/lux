@@ -11,8 +11,7 @@ from punt_lux.service._restart_readiness import RestartReadiness
 from punt_service import ServiceActionFailedError
 
 if TYPE_CHECKING:
-    from punt_service import ServiceSpec
-    from punt_service._service_process import ServiceProcess
+    from punt_service import ServiceProcess, ServiceSpec
 
 
 class ReadinessError(RuntimeError):
@@ -27,6 +26,7 @@ class RestartAttempt:
     before: int | None
     started_at: float
     wait: float
+    process: ServiceProcess
 
     @classmethod
     def start(cls, spec: ServiceSpec, process: ServiceProcess, wait: float) -> Self:
@@ -38,4 +38,6 @@ class RestartAttempt:
             message = f"cannot inspect Display before restart: {error}"
             RestartReadiness.failure(spec, message)
             raise ServiceActionFailedError(message) from error
-        return cls(spec=spec, started_at=started_at, before=before, wait=wait)
+        return cls(
+            spec=spec, started_at=started_at, before=before, wait=wait, process=process
+        )

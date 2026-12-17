@@ -413,7 +413,7 @@
     "avg_lcom": 0.0
   },
   "packages/punt-lux-client/src/punt_lux/kernel/hub_paths.py": {
-    "efferent_coupling": 1.0,
+    "efferent_coupling": 2.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
     "max_lcom": 0.464,
@@ -450,6 +450,13 @@
   "packages/punt-lux-client/src/punt_lux/kernel/peer_text.py": {
     "efferent_coupling": 1.0,
     "public_names": 2.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "packages/punt-lux-client/src/punt_lux/kernel/pid_file.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
     "avg_lcom": 0.0
@@ -2954,8 +2961,8 @@
     "avg_lcom": 0.0
   },
   "packages/punt-service/src/punt_service/__init__.py": {
-    "efferent_coupling": 9.0,
-    "public_names": 8.0,
+    "efferent_coupling": 12.0,
+    "public_names": 11.0,
     "circular_imports": 0.0,
     "max_lcom": 0.462,
     "avg_lcom": 0.462
@@ -3080,8 +3087,15 @@
     "avg_lcom": 0.0
   },
   "packages/punt-service/src/punt_service/_port_guard.py": {
-    "efferent_coupling": 3.0,
+    "efferent_coupling": 4.0,
     "public_names": 2.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "packages/punt-service/src/punt_service/_process_observation.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
     "avg_lcom": 0.0
@@ -3094,7 +3108,7 @@
     "avg_lcom": 0.0
   },
   "packages/punt-service/src/punt_service/_service_process.py": {
-    "efferent_coupling": 1.0,
+    "efferent_coupling": 2.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -5559,6 +5573,13 @@
   },
   "src/punt_lux/display/terminal/font.py": {
     "efferent_coupling": 0.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
+  "src/punt_lux/display/terminal/frame_size.py": {
+    "efferent_coupling": 2.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -8197,11 +8218,11 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/service/_display_restart_scope.py": {
-    "efferent_coupling": 7.0,
+    "efferent_coupling": 6.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.472,
-    "avg_lcom": 0.472
+    "max_lcom": 0.333,
+    "avg_lcom": 0.333
   },
   "src/punt_lux/service/_display_stability.py": {
     "efferent_coupling": 0.0,
@@ -8375,8 +8396,8 @@
     "efferent_coupling": 3.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.5,
-    "avg_lcom": 0.5
+    "max_lcom": 0.333,
+    "avg_lcom": 0.333
   },
   "src/punt_lux/service/permission_rules.py": {
     "efferent_coupling": 0.0,

@@ -13,6 +13,7 @@ import subprocess
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Self, final
 
+from punt_service._process_observation import ProcessObservation
 from punt_service._service_errors import PortConflictError
 from punt_service._service_process import ServiceProcess
 from punt_service.service_spec import ServiceSpec
@@ -95,16 +96,29 @@ class PortGuard:
         return self._ownership(pids)
 
     def _ownership(self, pids: list[int]) -> PortGuardResult:
+        process = ServiceProcess(self._spec.process_name, self._record)
         try:
-            ours = ServiceProcess(self._spec.process_name, self._record).pid()
+            ours = process.pid()
         except subprocess.TimeoutExpired as error:
             return PortGuardResult(status="unknown", pid=None, reason=str(error))
+        return self._verdict(pids, ours, process.last_observation)
+
+    @staticmethod
+    def _verdict(
+        pids: list[int], ours: int | None, seen: ProcessObservation
+    ) -> PortGuardResult:
         # lsof -t can list multiple pids (SO_REUSEPORT, multiple listeners);
         # any pid that isn't ours means the port isn't exclusively ours.
         foreign = next((pid for pid in pids if pid != ours), None)
-        if foreign is not None:
-            return PortGuardResult(status="foreign", pid=foreign)
-        return PortGuardResult(status="ours", pid=ours)
+        if foreign is None:
+            return PortGuardResult(status="ours", pid=ours)
+        if ours is None and foreign in seen.holders:
+            # A process of our own name, but the record does not name it: a
+            # missing, corrupt or stale record, not a foreign program.
+            return PortGuardResult(
+                status="unknown", pid=None, reason=seen.mismatch(foreign)
+            )
+        return PortGuardResult(status="foreign", pid=foreign)
 
     def guard(self) -> None:
         """Raise :class:`PortConflictError` unless ``check()`` confirms free-or-ours.

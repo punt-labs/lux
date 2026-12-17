@@ -12,3 +12,7 @@ class PidRecord(Protocol):
 
     def recorded_pid(self) -> int | None:
         """Return the recorded pid, or ``None`` when the service recorded none."""
+
+    def source(self) -> str:
+        """Name where the pid is recorded, for an error message."""
+        ...

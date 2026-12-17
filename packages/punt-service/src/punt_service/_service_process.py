@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_service._backends import pgrep_pids
+from punt_service._process_observation import ProcessObservation
 
 if TYPE_CHECKING:
     from punt_service._pid_record import PidRecord
@@ -22,15 +23,19 @@ class ServiceProcess:
     reused by an unrelated process.
     """
 
-    __slots__ = ("_process_name", "_record")
+    __slots__ = ("_last", "_process_name", "_record")
     _process_name: str
     _record: PidRecord
+    _last: ProcessObservation
 
     def __new__(cls, process_name: str, record: PidRecord) -> Self:
         """Bind a process title to the record that says which holder is ours."""
         self = super().__new__(cls)
         self._process_name = process_name
         self._record = record
+        self._last = ProcessObservation(
+            process_name, record.source(), None, frozenset()
+        )
         return self
 
     def pid(self) -> int | None:
@@ -39,7 +44,15 @@ class ServiceProcess:
         ``None`` is the documented absence: nothing recorded, or the recorded
         process is gone. A lookup failure propagates -- it is not absence.
         """
-        recorded = self._record.recorded_pid()
-        if recorded is None:
-            return None
-        return recorded if recorded in pgrep_pids(self._process_name) else None
+        self._last = ProcessObservation(
+            self._process_name,
+            self._record.source(),
+            self._record.recorded_pid(),
+            pgrep_pids(self._process_name),
+        )
+        return self._last.pid
+
+    @property
+    def last_observation(self) -> ProcessObservation:
+        """Return what the latest :meth:`pid` lookup saw."""
+        return self._last

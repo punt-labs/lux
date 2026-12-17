@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Self, final
 
-__all__ = ["SERVICE_PID", "FixedPid"]
+from punt_service import ServiceProcess
+
+__all__ = ["SERVICE_PID", "FixedPid", "display_process"]
 
 
 @final
@@ -22,6 +24,14 @@ class FixedPid:
     def recorded_pid(self) -> int | None:
         return self._pid
 
+    def source(self) -> str:
+        return "fixed pid record"
+
 
 # The patch target for a restart check's process lookup.
 SERVICE_PID = "punt_service._service_process.ServiceProcess.pid"
+
+
+def display_process(pid: int | None = 501) -> ServiceProcess:
+    """Return a Display process whose record names ``pid``."""
+    return ServiceProcess("luxd-display", FixedPid(pid))

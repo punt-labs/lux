@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import os
-from typing import TYPE_CHECKING, ClassVar, Self
+from typing import ClassVar, Self
 
 from punt_service._backends import ServiceBackend
 from punt_service._binary_sweep import BinarySweep
 from punt_service._doctor_result import DoctorCheckers, DoctorResult
 from punt_service._empty_binary_sweep import EmptyBinarySweep
 from punt_service._legacy_sweep import LegacySweep
+from punt_service._no_pid_record import NoPidRecord
+from punt_service._pid_record import PidRecord
 from punt_service._platform_dispatch import detect_platform, platform_classes
 from punt_service._port_guard import PortGuard
 from punt_service._service_errors import (
@@ -18,18 +20,19 @@ from punt_service._service_errors import (
     ServiceMigrationError,
     ServiceNotInstalledError,
 )
+from punt_service._service_process import ServiceProcess
 from punt_service.service_spec import ServiceSpec
-
-if TYPE_CHECKING:
-    from punt_service._pid_record import PidRecord
 
 __all__ = [
     "DoctorResult",
+    "NoPidRecord",
+    "PidRecord",
     "PortConflictError",
     "ServiceActionFailedError",
     "ServiceManager",
     "ServiceMigrationError",
     "ServiceNotInstalledError",
+    "ServiceProcess",
     "ServiceSpec",
     "detect_platform",
 ]

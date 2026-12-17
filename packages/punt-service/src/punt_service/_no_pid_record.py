@@ -16,3 +16,7 @@ class NoPidRecord:
     def recorded_pid(self) -> int | None:
         """Return ``None``: nothing was recorded."""
         return None
+
+    def source(self) -> str:
+        """Name the absence of any record."""
+        return "no pid record"

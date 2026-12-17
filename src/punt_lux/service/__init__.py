@@ -26,7 +26,9 @@ class HubServiceManager(punt_service.ServiceManager):
 
     def __new__(cls) -> Self:
         return super().__new__(
-            cls, record=HubPaths(), binary_sweep=DiskBinaryLegacySweep(cls._SPEC)
+            cls,
+            record=HubPaths().pid_file,
+            binary_sweep=DiskBinaryLegacySweep(cls._SPEC),
         )
 
 

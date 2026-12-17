@@ -22,7 +22,7 @@ from punt_lux.service._display_restart_attempt import (
 from punt_lux.service._display_restart_scope import DisplayRestartScope
 from punt_lux.service._hub_display_probe import HubDisplayProbe
 from punt_lux.service.display_restart import DisplayRestart, DisplayRestartError
-from tests.service._pid_records import SERVICE_PID
+from tests.service._pid_records import SERVICE_PID, display_process
 from tests.service._probe_double import ProbeDouble
 
 
@@ -47,7 +47,7 @@ def test_success_requires_three_seconds_of_matching_hub_facts(paths: MagicMock) 
     ):
         clock.return_value = 0
         ready = DisplayReadiness(
-            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30), paths
+            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30, display_process()), paths
         )
         hub.return_value = False
         assert not ready.observe(502)
@@ -75,7 +75,7 @@ def test_a_known_candidate_can_complete_stability_in_the_last_second(
     ):
         clock.return_value = 0
         ready = DisplayReadiness(
-            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30), paths
+            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30, display_process()), paths
         )
         clock.return_value = 26.5
         assert not ready.observe(ready.pid())
@@ -153,7 +153,7 @@ def test_crash_before_hub_connect_fails_without_accepting_respawn(
         return_value=False,
     ):
         ready = DisplayReadiness(
-            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30), paths
+            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30, display_process()), paths
         )
         assert not ready.observe(502)
         with pytest.raises(ReadinessError, match="exited before connecting to Hub"):
@@ -176,7 +176,7 @@ def test_crash_or_disconnect_during_stability_fails(
         clock.return_value = 0
         hub.return_value = True
         ready = DisplayReadiness(
-            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30), paths
+            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30, display_process()), paths
         )
         assert not ready.observe(502)
         clock.return_value = 1.5
@@ -198,7 +198,7 @@ def test_same_pid_on_a_replacement_hub_dial_restarts_the_window(
     ):
         clock.return_value = 0
         ready = DisplayReadiness(
-            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30), paths
+            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30, display_process()), paths
         )
         hub.return_value = "first-dial"
         assert not ready.observe(502)
@@ -223,7 +223,7 @@ def test_a_pending_hub_probe_restarts_stability_without_claiming_a_disconnect(
     ):
         clock.return_value = 0
         ready = DisplayReadiness(
-            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30), paths
+            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30, display_process()), paths
         )
         hub.return_value = "dial"
         assert not ready.observe(502)
@@ -266,7 +266,7 @@ def test_refused_hub_can_come_up_and_must_start_a_fresh_window(
     ):
         clock.return_value = 0
         ready = DisplayReadiness(
-            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30), paths
+            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30, display_process()), paths
         )
         hub.side_effect = ConnectionRefusedError("connection refused")
         assert not ready.observe(502)
@@ -290,7 +290,7 @@ def test_connecting_at_28_seconds_cannot_finish_before_timeout(
     ):
         clock.return_value = 0
         ready = DisplayReadiness(
-            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30), paths
+            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30, display_process()), paths
         )
         clock.return_value = 28
         assert not ready.observe(502)
@@ -328,10 +328,11 @@ def test_stale_stderr_is_omitted_and_current_tail_names_mtime(tmp_path: Path) ->
         LuxHome, "resolve", return_value=LuxHome(tmp_path / ".punt-labs/lux")
     ):
         stale = DisplayRestartScope(
-            RestartAttempt(DISPLAY_SPEC, 501, mtime + 1, 30), MagicMock()
+            RestartAttempt(DISPLAY_SPEC, 501, mtime + 1, 30, display_process()),
+            MagicMock(),
         ).stderr_tail()
         fresh = DisplayRestartScope(
-            RestartAttempt(DISPLAY_SPEC, 501, mtime, 30), MagicMock()
+            RestartAttempt(DISPLAY_SPEC, 501, mtime, 30, display_process()), MagicMock()
         ).stderr_tail()
     assert "omitted" in stale and "old monitor error" not in stale
     assert "old monitor error" in fresh
@@ -405,7 +406,7 @@ def test_probe_cannot_turn_a_deadline_overrun_into_success(paths: MagicMock) -> 
     ):
         clock.return_value = 0
         ready = DisplayReadiness(
-            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30), paths
+            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30, display_process()), paths
         )
         clock.return_value = 29.9
 
@@ -430,7 +431,7 @@ def test_timeout_without_hub_match_names_missing_witness(paths: MagicMock) -> No
         ),
     ):
         ready = DisplayReadiness(
-            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30), paths
+            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30, display_process()), paths
         )
         assert not ready.observe(502)
         with pytest.raises(ReadinessError, match="never connected to Hub"):
@@ -450,7 +451,7 @@ def test_local_and_hub_probes_share_the_remaining_deadline(paths: MagicMock) -> 
     ):
         clock.return_value = 0
         ready = DisplayReadiness(
-            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30), paths
+            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30, display_process()), paths
         )
         clock.return_value = 29.8
 
@@ -489,7 +490,7 @@ def test_local_probe_time_cannot_age_the_preceding_hub_sample(paths: MagicMock) 
     ):
         clock.return_value = 0
         ready = DisplayReadiness(
-            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30), paths
+            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30, display_process()), paths
         )
         assert not ready.observe(502)
 
@@ -516,7 +517,7 @@ def test_reply_delivery_time_cannot_finish_the_window(paths: MagicMock) -> None:
         clock.return_value = 0
         hub.return_value = "dial"
         ready = DisplayReadiness(
-            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30), paths
+            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30, display_process()), paths
         )
         assert not ready.observe(502)
 
@@ -542,7 +543,7 @@ def test_stderr_tail_surfaces_monitor_error_and_is_bounded(tmp_path: Path) -> No
         LuxHome, "resolve", return_value=LuxHome(tmp_path / ".punt-labs/lux")
     ):
         tail = DisplayRestartScope(
-            RestartAttempt(DISPLAY_SPEC, 501, 0, 30), MagicMock()
+            RestartAttempt(DISPLAY_SPEC, 501, 0, 30, display_process()), MagicMock()
         ).stderr_tail()
     assert "non existent monitor #0" in tail
     assert len(tail) <= 4200
@@ -562,7 +563,7 @@ def test_unavailable_or_empty_stderr_does_not_mask_failure(
             path.write_text(content)
         assert (
             DisplayRestartScope(
-                RestartAttempt(DISPLAY_SPEC, 501, 0, 30), MagicMock()
+                RestartAttempt(DISPLAY_SPEC, 501, 0, 30, display_process()), MagicMock()
             ).stderr_tail()
             == ""
         )
@@ -572,7 +573,9 @@ def test_unavailable_home_does_not_mask_restart_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("HOME", "relative-home")
-    scope = DisplayRestartScope(RestartAttempt(DISPLAY_SPEC, 501, 0, 30), MagicMock())
+    scope = DisplayRestartScope(
+        RestartAttempt(DISPLAY_SPEC, 501, 0, 30, display_process()), MagicMock()
+    )
 
     with pytest.raises(ReadinessError, match="original restart failure"):
         scope.fail("original restart failure")
@@ -600,7 +603,7 @@ def test_transport_failure_resets_an_observed_window(
     ):
         clock.return_value = 0
         ready = DisplayReadiness(
-            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30), paths
+            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30, display_process()), paths
         )
         hub.return_value = "dial"
         assert not ready.observe(502)
@@ -631,7 +634,7 @@ def test_timeout_names_the_last_transport_error(
     ):
         clock.return_value = 0
         ready = DisplayReadiness(
-            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30), paths
+            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30, display_process()), paths
         )
         hub.side_effect = ConnectionError("first refused")
         assert not ready.observe(502)
@@ -650,7 +653,7 @@ def test_live_pid_without_local_socket_names_the_missing_witness(
     with patch("punt_lux.service._display_readiness.time.monotonic") as clock:
         clock.return_value = 0
         ready = DisplayReadiness(
-            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30), paths
+            RestartAttempt(DISPLAY_SPEC, 501, time.time(), 30, display_process()), paths
         )
         assert not ready.observe(502)
         clock.return_value = 30

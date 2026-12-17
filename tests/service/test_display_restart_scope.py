@@ -14,7 +14,7 @@ from punt_lux.service._display_restart_scope import (
     _ProbeConnected,
     _ProbePending,
 )
-from tests.service._pid_records import SERVICE_PID
+from tests.service._pid_records import SERVICE_PID, display_process
 
 
 @pytest.mark.parametrize("remaining,queries", [(1, 0), (2, 1)])
@@ -28,7 +28,7 @@ def test_query_starts_only_if_the_fixed_timeout_fits(
     ):
         clock.return_value = 0
         scope = DisplayRestartScope(
-            RestartAttempt(DISPLAY_SPEC, 501, 0, 30), MagicMock()
+            RestartAttempt(DISPLAY_SPEC, 501, 0, 30, display_process()), MagicMock()
         )
         assert scope.before == 501
         clock.return_value = 30 - remaining
@@ -47,7 +47,7 @@ def test_known_candidate_skips_lookup_but_never_the_deadline(elapsed: float) -> 
     ):
         clock.return_value = 0
         scope = DisplayRestartScope(
-            RestartAttempt(DISPLAY_SPEC, 501, 0, 30), MagicMock()
+            RestartAttempt(DISPLAY_SPEC, 501, 0, 30, display_process()), MagicMock()
         )
         clock.return_value = elapsed
         if elapsed < 30:
@@ -69,7 +69,7 @@ def test_http_status_errors_remain_pending_until_the_deadline(status: int) -> No
     ):
         clock.return_value = 0
         scope = DisplayRestartScope(
-            RestartAttempt(DISPLAY_SPEC, 501, 0, 30), MagicMock()
+            RestartAttempt(DISPLAY_SPEC, 501, 0, 30, display_process()), MagicMock()
         )
         assert scope.connected(502, stabilizing=False) == _ProbePending(
             f"last Hub transport error: Hub Display probe returned HTTP {status}"
@@ -93,7 +93,7 @@ def test_connected_result_distinguishes_waiting_from_a_pinned_dial(
         return_value=identity,
     ):
         scope = DisplayRestartScope(
-            RestartAttempt(DISPLAY_SPEC, 501, 0, 30), MagicMock()
+            RestartAttempt(DISPLAY_SPEC, 501, 0, 30, display_process()), MagicMock()
         )
         result = scope.connected(502, stabilizing=False)
     assert result == (
