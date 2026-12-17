@@ -32,6 +32,12 @@ class GlfwWindow:
         self._library = GlfwLibrary()
         return self
 
+    def placement(self) -> tuple[int, int, int, int]:
+        """Return the window's ``(x, y, width, height)`` in screen units."""
+        x, y = self._library.window_position(self._address)
+        width, height = self._library.window_size(self._address)
+        return (x, y, width, height)
+
     def set_decorated(self, *, decorated: bool) -> None:
         """Toggle the window's title-bar decoration."""
         self._library.set_window_attrib(

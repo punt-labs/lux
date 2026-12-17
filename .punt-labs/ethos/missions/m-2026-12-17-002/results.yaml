@@ -1,0 +1,138 @@
+results:
+    - mission: m-2026-12-17-002
+      round: 1
+      created_at: "2026-12-17T15:38:56Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/default_window_size.py
+          added: 45
+          removed: 0
+        - path: src/punt_lux/display/monitor_work_area.py
+          added: 118
+          removed: 0
+        - path: src/punt_lux/display/window_geometry_keeper.py
+          added: 135
+          removed: 0
+        - path: src/punt_lux/display/glfw_loader.py
+          added: 22
+          removed: 0
+        - path: src/punt_lux/display/glfw_window.py
+          added: 6
+          removed: 0
+        - path: src/punt_lux/display/setup.py
+          added: 2
+          removed: 1
+        - path: src/punt_lux/display/window_chrome.py
+          added: 3
+          removed: 4
+        - path: CHANGELOG.md
+          added: 12
+          removed: 0
+      evidence:
+        - name: make check (.tmp/check3.txt, exit=0, 16940 passed 2 skipped)
+          status: pass
+        - name: make test-integration (.tmp/integration1.txt, exit=0, 214 passed)
+          status: pass
+        - name: demo-stack screenshots 1440x900 and 2560x1440 read back; restore after SIGTERM of Display verified
+          status: pass
+      open_questions:
+        - 'Geometry persistence is a small keeper writing ~/.punt-labs/lux/window.json, not hello_imgui restore_previous_geometry: hello_imgui saves only on clean exit and supervisor restarts SIGTERM the Display (default action), so nothing was saved. Acceptable?'
+        - Spec says never smaller than 1200x800, so on a work area below that the window is larger than the screen. Cap at the work area instead?
+        - Reset size and first run use the primary monitor, not the monitor the window currently sits on.
+        - tools/demo_stack hard-codes SCREEN=1280x800; I overrode it at runtime for the two sizes. A SCREEN option would be a follow-up outside my write set.
+      prose: |
+        First-run size is 70% x 80% of the primary monitor work area (glfw, read before the
+        window exists), floored at 1200x800, centred. DefaultWindowSize owns the rule; setup and
+        View > reset size both call it. WindowGeometryKeeper saves size and position once they
+        hold still for 1s and restores them at start (size always wins over the default; a saved
+        position off every monitor is dropped and the window centres).
+    - mission: m-2026-12-17-002
+      round: 2
+      created_at: "2026-12-17T16:23:27Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/terminal/frame_size.py
+          added: 44
+          removed: 0
+        - path: src/punt_lux/display/frame_presentation.py
+          added: 18
+          removed: 6
+        - path: src/punt_lux/display/frame_placement.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/replica/content_fit.py
+          added: 16
+          removed: 1
+        - path: src/punt_lux/display/fonts.py
+          added: 22
+          removed: 17
+        - path: CHANGELOG.md
+          added: 10
+          removed: 0
+      evidence:
+        - name: PL-2238 commit c1be9e9c; make check .tmp/check7.txt exit=0 16950 passed; integration .tmp/integration2.txt exit=0 214 passed
+          status: pass
+        - name: PL-2238 corner test failed before the fix (assert 435.0 == 255.0), passes after; tests/display/test_terminal_frame_size.py covers 132x40
+          status: pass
+        - name: PL-2237 commit ae4dace1; make check .tmp/check9.txt exit=0 16951 passed; integration .tmp/integration3.txt exit=0 214 passed
+          status: pass
+        - name: PL-2237 test failed before the fix ([0, 0] == [4, 4]), passes after
+          status: pass
+        - name: screenshots .tmp/screens/terminal2-opens.png, terminal-after-corner-drag.png, terminal-after-edge-drag.png, font-before-after-crop.png (top before, bottom after), font-after.png
+          status: pass
+      open_questions:
+        - Work-area cap and reset-on-current-monitor from PL-2236 are NOT done; round 2 reflection lists them. Say so if wanted.
+        - No drag helper in tools/demo_stack; I used raw xdotool on the stack's X display and added nothing under tools/.
+        - Terminal proof used a real luxd-pty started inside the stack, but the scene session id was not a live session, so the grid showed an error line; frame size and drags are what was proven, not grid contents.
+        - fonts.py avg_params 0.00 to 0.33 (new static helper) accepted by the ratchet because avg_complexity improved 2.60 to 2.33.
+      prose: |
+        PL-2238: a corner-grip drag counts as a hand resize for every content-fit frame. A
+        terminal frame is no longer content-fit (its grid follows the frame) and opens at 132x40
+        cells of the terminal font plus chrome (TerminalFrameSize); a declared size still wins.
+        Demo stack: frame opened ~940x640, corner drag grew it to ~1215x810, edge drag shrank the
+        height, and the size held after a scene re-send. PL-2237: the primary and symbol fonts load
+        with ForceAutoHint (1 << 2). Text is crisper and ~4% wider; the dashboard and table show
+        no clipping.
+    - mission: m-2026-12-17-002
+      round: 3
+      created_at: "2026-12-17T16:59:42Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/window_geometry_keeper.py
+          added: 60
+          removed: 21
+        - path: src/punt_lux/display/glfw_loader.py
+          added: 50
+          removed: 0
+        - path: src/punt_lux/display/monitor_work_area.py
+          added: 6
+          removed: 51
+        - path: tests/display/test_window_geometry_keeper.py
+          added: 90
+          removed: 0
+        - path: tests/display/test_monitor_work_area.py
+          added: 20
+          removed: 0
+      evidence:
+        - name: make check .tmp/check15.txt exit=0, 16964 passed 2 skipped
+          status: pass
+        - name: make test-integration .tmp/integration5.txt exit=0, 214 passed (ran before a docstring-only edit in glfw_loader.py)
+          status: pass
+        - name: 'tests failed first: 3 cap tests, 1 libglfw-copy probe (2 vs 1), 2 for items 3/4; all pass now'
+          status: pass
+      open_questions:
+        - Items 1, 3, 4 share window_geometry_keeper.py, and the commit hook refuses a file with unstaged changes, so they are one commit (3e4912c2); item 2 is its own (5404dda2). The ratchet files ride in 3e4912c2 because the hook checks them against the working tree.
+        - Audit log has two verdict=fail lines (refused update-oo on my own touched files, max_complexity) before the passing lines; fixed in code, no blesses.
+      prose: |
+        1. Saved size is capped to the work area of the monitor holding the saved position, else
+        the primary, with one INFO line when the size or position fallback changes. 2. MonitorWorkArea
+        now reads monitors through GlfwLibrary (the already-loaded libglfw.so.3); _library_path is gone.
+        A subprocess test counts mapped libglfw files after measuring: 2 before, 1 after. 3. remember_frame
+        catches OSError and ctypes.ArgumentError once, logs one WARNING with exc_info, and stops tracking.
+        4. The corrupt-file warning includes the exception.

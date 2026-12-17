@@ -70,6 +70,10 @@ class _FakeImgui:
     HoveredFlags_ = SimpleNamespace(root_and_child_windows=SimpleNamespace(value=0))
     internal = fake_imgui_internal()
 
+    @staticmethod
+    def get_current_context() -> SimpleNamespace:
+        return SimpleNamespace(active_id=0)
+
     def __new__(
         cls,
         *,

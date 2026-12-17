@@ -13,6 +13,7 @@ from punt_lux.display.markdown_font import MarkdownFont
 from punt_lux.display.markdown_headers import MarkdownHeaders
 from punt_lux.display.markdown_links import MarkdownLinks
 from punt_lux.display.opaque_surfaces import OpaqueSurfaces
+from punt_lux.display.window_geometry_keeper import WindowGeometryKeeper
 
 if TYPE_CHECKING:
     from punt_lux.display.display_log import ErrorRecorder
@@ -51,7 +52,7 @@ class DisplaySetup:
 
         params = hello_imgui.RunnerParams()
         params.app_window_params.window_title = "Lux"
-        params.app_window_params.window_geometry.size = (1200, 800)
+        WindowGeometryKeeper.at_home().configure(params)
         options = params.imgui_window_params
         options.show_menu_bar = True
         options.show_menu_app = False

@@ -10,6 +10,9 @@ from typing import ClassVar, Self, final
 logger = logging.getLogger(__name__)
 __all__ = ["FontLoader"]
 _FONT_SIZE = 16.0
+# ImGuiFreeTypeLoaderFlags_ForceAutoHint: FreeType's own hinter keeps stems crisp
+# where the font's native hinting blurs them at this size.
+_FORCE_AUTO_HINT = 1 << 2
 
 
 @final
@@ -54,21 +57,26 @@ class FontLoader:
 
     def load(self) -> None:
         """Load primary text, symbol fallbacks, then the terminal font."""
-        from imgui_bundle import hello_imgui
-
         primary, merge_fonts = self._find()
         if primary is None:
             logger.error("No Unicode font found -- using ImGui default (Latin-only)")
         else:
-            for index, path in enumerate([primary, *merge_fonts]):
-                params = hello_imgui.FontLoadingParams()
-                params.inside_assets = False
-                params.merge_to_last_font = index > 0
-                hello_imgui.load_font(path, _FONT_SIZE, params)
-                logger.info(
-                    "Loaded %s font: %s", "primary" if index == 0 else "symbol", path
-                )
+            self._load_font(primary, is_merge=False)
+            for path in merge_fonts:
+                self._load_font(path, is_merge=True)
         self._load_terminal_font()
+
+    @staticmethod
+    def _load_font(path: str, *, is_merge: bool) -> None:
+        """Load ``path`` into the atlas, merged into the previous font when asked."""
+        from imgui_bundle import hello_imgui
+
+        params = hello_imgui.FontLoadingParams()
+        params.inside_assets = False
+        params.merge_to_last_font = is_merge
+        params.font_config.font_loader_flags = _FORCE_AUTO_HINT
+        hello_imgui.load_font(path, _FONT_SIZE, params)
+        logger.info("Loaded %s font: %s", "symbol" if is_merge else "primary", path)
 
     @staticmethod
     def _load_terminal_font() -> None:

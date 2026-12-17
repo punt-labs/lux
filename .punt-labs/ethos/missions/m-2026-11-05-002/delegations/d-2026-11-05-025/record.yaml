@@ -4,5 +4,6 @@ mission: m-2026-11-05-002
 parent_session: e924e06e-6841-4afb-b48a-b3ec793585be
 agent_type: gvr
 created_at: "2026-11-05T02:11:32Z"
-verdict: open
+closed_at: "2026-12-17T15:10:33Z"
+verdict: pass
 bound_via: active_mission_sidecar_dispatch

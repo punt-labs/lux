@@ -48,6 +48,76 @@ class GlfwLibrary:
         self._lib.glfwSetWindowOpacity.argtypes = [ctypes.c_void_p, ctypes.c_float]
         self._lib.glfwSetWindowOpacity(ctypes.c_void_p(address), opacity)
 
+    def window_position(self, address: int) -> tuple[int, int]:
+        """Return the screen position of the window at ``address``."""
+        x, y = ctypes.c_int(), ctypes.c_int()
+        self._lib.glfwGetWindowPos.argtypes = [ctypes.c_void_p] + [
+            ctypes.POINTER(ctypes.c_int)
+        ] * 2
+        self._lib.glfwGetWindowPos(
+            ctypes.c_void_p(address), ctypes.byref(x), ctypes.byref(y)
+        )
+        return (x.value, y.value)
+
+    def window_size(self, address: int) -> tuple[int, int]:
+        """Return the size in screen units of the window at ``address``."""
+        width, height = ctypes.c_int(), ctypes.c_int()
+        self._lib.glfwGetWindowSize.argtypes = [ctypes.c_void_p] + [
+            ctypes.POINTER(ctypes.c_int)
+        ] * 2
+        self._lib.glfwGetWindowSize(
+            ctypes.c_void_p(address), ctypes.byref(width), ctypes.byref(height)
+        )
+        return (width.value, height.value)
+
+    def primary_work_area(self) -> tuple[int, int, int, int]:
+        """Return the primary monitor's usable ``(x, y, width, height)``.
+
+        Raises:
+            OSError: GLFW cannot start or reports no monitor.
+        """
+        self._start()
+        self._lib.glfwGetPrimaryMonitor.restype = ctypes.c_void_p
+        monitor = self._lib.glfwGetPrimaryMonitor()
+        if not monitor:
+            raise OSError("glfw reports no primary monitor")
+        return self._work_area(monitor)
+
+    def work_areas(self) -> tuple[tuple[int, int, int, int], ...]:
+        """Return every monitor's usable ``(x, y, width, height)``.
+
+        Raises:
+            OSError: GLFW cannot start.
+        """
+        self._start()
+        count = ctypes.c_int()
+        self._lib.glfwGetMonitors.restype = ctypes.POINTER(ctypes.c_void_p)
+        monitors = self._lib.glfwGetMonitors(ctypes.byref(count))
+        return tuple(self._work_area(monitors[i]) for i in range(count.value))
+
+    def _start(self) -> None:
+        """Initialise GLFW.
+
+        ``glfwInit`` is idempotent and ``glfwTerminate`` is never called: while
+        the window is open it would destroy it.
+        """
+        if not self._lib.glfwInit():
+            raise OSError("glfwInit failed")
+
+    def _work_area(self, monitor: int) -> tuple[int, int, int, int]:
+        x, y, width, height = (ctypes.c_int() for _ in range(4))
+        self._lib.glfwGetMonitorWorkarea.argtypes = [ctypes.c_void_p] + [
+            ctypes.POINTER(ctypes.c_int)
+        ] * 4
+        self._lib.glfwGetMonitorWorkarea(
+            ctypes.c_void_p(monitor),
+            ctypes.byref(x),
+            ctypes.byref(y),
+            ctypes.byref(width),
+            ctypes.byref(height),
+        )
+        return (x.value, y.value, width.value, height.value)
+
     @classmethod
     def _soname(cls) -> str:
         """Return libglfw's name, preferring the dynamic loader's own lookup."""

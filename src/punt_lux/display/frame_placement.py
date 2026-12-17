@@ -76,7 +76,7 @@ class FramePlacement:
             cond = imgui.Cond_.first_use_ever.value
             x = self._CASCADE_BASE[0] + frame.cascade_index * self._CASCADE_STEP[0]
             y = self._CASCADE_BASE[1] + frame.cascade_index * self._CASCADE_STEP[1]
-            width, height = FramePresentation.initial_size(frame)
+            width, height = FramePresentation.initial_size(frame, imgui)
             self._cap_fitted_size(frame, imgui)
         imgui.set_next_window_pos((x, y), cond)
         imgui.set_next_window_size((width, height), cond)
