@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Lux UI text is crisp instead of fuzzy: the primary and symbol fonts load with
+  FreeType's auto-hinter forced on. Text is about 4% wider.
 - Resizing a terminal frame no longer fights you. A terminal frame has no
   content-sized height (the terminal fits its grid to the frame), so it keeps
   the size you drag it to from any border or the corner grip. Dragging the

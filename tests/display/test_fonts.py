@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 import pytest
 
 from punt_lux.display.fonts import FontLoader
+
+if TYPE_CHECKING:
+    from imgui_bundle.hello_imgui import FontLoadingParams
+
+# ImGuiFreeTypeLoaderFlags_ForceAutoHint: FreeType's own hinter, not the font's.
+FORCE_AUTO_HINT = 1 << 2
 
 
 @pytest.mark.parametrize("primary", [None, "/fonts/ui.ttf"])
@@ -41,3 +48,18 @@ def test_ui_fallbacks_load_before_the_independent_terminal_font() -> None:
     ):
         FontLoader().load()
     assert events == ["ui.ttf", "symbols.ttf", "mono"]
+
+
+def test_every_ui_font_is_loaded_with_forced_auto_hinting() -> None:
+    flags: list[int] = []
+
+    def record_flags(_path: str, _size: float, params: FontLoadingParams) -> None:
+        flags.append(params.font_config.font_loader_flags)
+
+    with (
+        patch.object(FontLoader, "_find", return_value=("ui.ttf", ["symbols.ttf"])),
+        patch("imgui_bundle.hello_imgui.load_font", side_effect=record_flags),
+        patch.object(FontLoader, "_load_terminal_font"),
+    ):
+        FontLoader().load()
+    assert flags == [FORCE_AUTO_HINT] * 2
