@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import Any, ClassVar, Literal
 
 from punt_lux.display.replica import Frame
+from punt_lux.display.replica.element_walk import SceneTreeWalk
+from punt_lux.display.terminal.frame_size import TerminalFrameSize
 
 type Gesture = Literal["none", "minimized", "ended"]
 
@@ -39,21 +41,38 @@ class FramePresentation:
         return result
 
     @staticmethod
-    def initial_size(frame: Frame) -> tuple[float, float]:
-        """Return the frame's declared size; ``(0, 0)`` lets ImGui fit its content."""
-        if not frame.initial_size:
-            return 0.0, 0.0
-        return float(frame.initial_size[0]), float(frame.initial_size[1])
+    def initial_size(frame: Frame, imgui: Any) -> tuple[float, float]:
+        """Return the size ``frame`` opens at.
+
+        A declared size is used as given. A terminal frame opens at 132 by 40
+        cells; any other frame gets ``(0, 0)``, which lets ImGui fit its content.
+        """
+        if frame.initial_size:
+            return float(frame.initial_size[0]), float(frame.initial_size[1])
+        if FramePresentation.holds_terminal(frame):
+            return TerminalFrameSize.measure(imgui)
+        return 0.0, 0.0
+
+    @staticmethod
+    def holds_terminal(frame: Frame) -> bool:
+        """Report whether any scene in ``frame`` shows a terminal."""
+        walk = SceneTreeWalk()
+        return any(walk.terminal_sessions(s.elements) for s in frame.scenes.values())
 
     @staticmethod
     def is_content_fit(frame: Frame) -> bool:
         """Report whether ``frame`` opens at its content size and the user may resize.
 
         A declared size is used as given, and ``auto_resize`` fits the content on
-        every frame with no user resize, so neither is bounded by the cap.
+        every frame with no user resize, so neither is bounded by the cap. A
+        terminal sizes its grid to the frame, so its content cannot size the frame.
         """
         flags = frame.hints.flags or {}
-        return frame.initial_size is None and not flags.get("auto_resize")
+        return (
+            frame.initial_size is None
+            and not flags.get("auto_resize")
+            and not FramePresentation.holds_terminal(frame)
+        )
 
     @staticmethod
     def gesture(imgui: Any, *, expanded: bool, open_: bool | None) -> Gesture:

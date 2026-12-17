@@ -56,6 +56,21 @@ class ContentFit:
         self._has_room = has_scrollbar
         return bar if has_scrollbar else -bar
 
+    @staticmethod
+    def _is_hand_resizing(window: Any, imgui: Any) -> bool:
+        """Return whether the user holds a border or a corner grip of ``window``.
+
+        ImGui reports a held border on the window, but a held corner grip only as
+        the active item, under an id derived from the window's.
+        """
+        if window.resize_border_held >= 0:
+            return True
+        active = imgui.get_current_context().active_id
+        return active != 0 and any(
+            active == imgui.internal.get_window_resize_corner_id(window, corner)
+            for corner in range(4)
+        )
+
     def follow(self, window: Any, imgui: Any) -> None:
         """Size the window to its content again, and keep a scrollbar off the text.
 
@@ -68,7 +83,7 @@ class ContentFit:
             imgui: The ImGui module, or its scripted stand-in.
         """
         if self.must_refit(
-            window.content_size.y, user_resizing=window.resize_border_held >= 0
+            window.content_size.y, user_resizing=self._is_hand_resizing(window, imgui)
         ):
             window.auto_fit_only_grows = False
             window.auto_fit_frames_y = 2

@@ -1,0 +1,140 @@
+"""A new terminal frame opens at 132 columns by 40 rows."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+
+import pytest
+from imgui_bundle import imgui
+
+from punt_lux.display.content_fits import ContentFits
+from punt_lux.display.frame_placement import FramePlacement
+from punt_lux.display.frame_presentation import FramePresentation
+from punt_lux.display.replica.frame import Frame
+from punt_lux.display.terminal.frame_size import TerminalFrameSize
+from punt_lux.display.terminal.painter import CellGrid
+from punt_lux.wire.model import GroupElement, SceneMessage, TextElement
+from punt_lux.wire.model.elements.terminal import TerminalElement
+from punt_lux.wire.model.frame_generation import FrameGeneration
+from punt_lux.wire.model.identity import HubId
+
+_MAX_SIZE = (800.0, 600.0)
+
+
+@pytest.fixture
+def context() -> Iterator[None]:
+    imgui.create_context()
+    io = imgui.get_io()
+    io.set_ini_filename(None)
+    io.display_size = imgui.ImVec2(2000.0, 1400.0)
+    io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
+    imgui.new_frame()
+    yield
+    imgui.end_frame()
+    imgui.destroy_context()
+
+
+def _scene(*elements: TextElement | TerminalElement) -> SceneMessage:
+    return SceneMessage(id="s1", elements=list(elements), frame_id="f1")
+
+
+def _frame(scene: SceneMessage, initial_size: tuple[int, int] | None = None) -> Frame:
+    return Frame(
+        hub=HubId.stub(),
+        frame_id="f1",
+        title="F",
+        owner_fds=set(),
+        scenes={"s1": scene},
+        scene_order=["s1"],
+        initial_size=initial_size,
+        generation=FrameGeneration.never_shown(),
+    )
+
+
+def _terminal_frame(initial_size: tuple[int, int] | None = None) -> Frame:
+    return _frame(_scene(TerminalElement(id="t", session="s")), initial_size)
+
+
+def test_size_is_132_columns_by_40_rows_plus_the_frame_chrome(context: None) -> None:
+    grid = CellGrid.for_current_font(imgui.ImVec2(0.0, 0.0))
+    style = imgui.get_style()
+
+    width, height = TerminalFrameSize.measure(imgui)
+
+    assert width == pytest.approx(132 * grid.cell_w + 2 * style.window_padding.x)
+    assert height == pytest.approx(
+        40 * grid.cell_h + imgui.get_frame_height() + 2 * style.window_padding.y
+    )
+
+
+def test_a_terminal_frame_without_a_declared_size_opens_at_that_size(
+    context: None,
+) -> None:
+    assert FramePresentation.initial_size(
+        _terminal_frame(), imgui
+    ) == TerminalFrameSize.measure(imgui)
+
+
+def test_a_terminal_frame_with_a_declared_size_keeps_it(context: None) -> None:
+    frame = _terminal_frame(initial_size=(700, 500))
+
+    assert FramePresentation.initial_size(frame, imgui) == (700.0, 500.0)
+
+
+def test_a_frame_without_a_terminal_still_fits_its_content(context: None) -> None:
+    frame = _frame(_scene(TextElement(id="t", content="hi")))
+
+    assert FramePresentation.initial_size(frame, imgui) == (0.0, 0.0)
+    assert FramePresentation.is_content_fit(frame)
+
+
+def test_a_terminal_frame_is_not_content_fit(context: None) -> None:
+    assert not FramePresentation.is_content_fit(_terminal_frame())
+
+
+def test_a_terminal_nested_in_a_group_still_counts(context: None) -> None:
+    group = GroupElement(id="g", children=[TerminalElement(id="t", session="s")])
+    frame = _frame(SceneMessage(id="s1", elements=[group], frame_id="f1"))
+
+    assert not FramePresentation.is_content_fit(frame)
+
+
+def _settled_size(
+    frame: Frame, grid: tuple[float, float], frames: int
+) -> tuple[float, float]:
+    """Run real frames in which the terminal's grid fills ``grid`` (cols x rows)."""
+    placement = FramePlacement(
+        fitting=False,
+        tile_layout={},
+        max_size=_MAX_SIZE,
+        fits=ContentFits(),
+        frames=(),
+    )
+    size = (0.0, 0.0)
+    for _ in range(frames):
+        imgui.end_frame()
+        imgui.new_frame()
+        placement.place(frame, imgui)
+        imgui.begin("f1")
+        placement.keep_fitted(frame, imgui)
+        imgui.dummy(imgui.ImVec2(*grid))
+        win = imgui.get_window_size()
+        size = (win.x, win.y)
+        imgui.end()
+    return size
+
+
+def test_a_terminal_frame_opens_at_132_by_40_through_real_imgui(
+    context: None,
+) -> None:
+    expected = TerminalFrameSize.measure(imgui)
+
+    assert _settled_size(_terminal_frame(), (300.0, 200.0), 6) == expected
+
+
+def test_a_terminal_frame_does_not_chase_its_grid(context: None) -> None:
+    frame = _terminal_frame()
+    opened = _settled_size(frame, (300.0, 200.0), 6)
+
+    # The terminal re-fits its grid to the window, so its content height moves.
+    assert _settled_size(frame, (300.0, 500.0), 6) == opened

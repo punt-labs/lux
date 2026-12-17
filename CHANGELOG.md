@@ -4,6 +4,13 @@
 
 ### Fixed
 
+- Resizing a terminal frame no longer fights you. A terminal frame has no
+  content-sized height (the terminal fits its grid to the frame), so it keeps
+  the size you drag it to from any border or the corner grip. Dragging the
+  corner grip of any content-fit frame now counts as your own resize, as an
+  edge drag already did.
+- A new terminal frame opens sized for 132 columns by 40 rows of the terminal
+  font, frame chrome included, unless the scene declares a `frame_size`.
 - The Display window no longer opens too small. With no saved geometry it
   opens centred at 70% of the usable width and 80% of the usable height of the
   monitor (screen minus taskbars and docks), never below 1200x800. The View
