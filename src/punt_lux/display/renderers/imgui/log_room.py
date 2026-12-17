@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.wire.model.elements.group import GroupElement
 from punt_lux.wire.model.elements.log import LogElement
+from punt_lux.wire.model.elements.tab_bar import TabBarElement
 from punt_lux.wire.model.validation_walk import HasChildElements
 
 if TYPE_CHECKING:
@@ -27,12 +28,25 @@ class _Flow:
         return self.is_last and (self.is_side_by_side or index == count - 1)
 
     @staticmethod
-    def inside(elem: HasChildElements, *, is_last: bool) -> _Flow:
-        """Return the flow of ``elem``'s children; ``is_last`` is whether it is last."""
-        return _Flow(
-            is_last=is_last,
-            is_side_by_side=isinstance(elem, GroupElement) and elem.layout == "columns",
-        )
+    def below(
+        elem: object, *, is_last: bool
+    ) -> tuple[tuple[Sequence[object], _Flow], ...]:
+        """Return the runs of children under ``elem``, each with its own flow.
+
+        A tab bar paints one tab at a time, so each tab is a flow of its own; a
+        columns group paints its children side by side; any other container
+        stacks them. ``is_last`` is whether ``elem`` itself is last.
+        """
+        if isinstance(elem, TabBarElement):
+            return tuple(
+                (tab.children, _Flow(is_last=is_last, is_side_by_side=False))
+                for tab in elem.tabs
+            )
+        if isinstance(elem, HasChildElements):
+            side_by_side = isinstance(elem, GroupElement) and elem.layout == "columns"
+            flow = _Flow(is_last=is_last, is_side_by_side=side_by_side)
+            return ((elem.child_elements(), flow),)
+        return ()
 
 
 @final
@@ -43,7 +57,8 @@ class LogRoom:
     frame shows more lines. A log with something after it in the same flow keeps
     its natural height, so a button or status line below stays in view. The
     children of a columns group sit side by side, so each is last in its own
-    column; every other container stacks its children.
+    column, and a tab bar paints one tab at a time, so each tab is its own flow;
+    every other container stacks its children.
     """
 
     __slots__ = ("_last_ids",)
@@ -78,6 +93,6 @@ class LogRoom:
             is_last = flow.places_last(index, len(elements))
             if isinstance(elem, LogElement):
                 (last if is_last else not_last).add(elem.id)
-            elif isinstance(elem, HasChildElements):
-                inner = _Flow.inside(elem, is_last=is_last)
-                LogRoom._walk(elem.child_elements(), inner, last, not_last)
+            else:
+                for children, inner in _Flow.below(elem, is_last=is_last):
+                    LogRoom._walk(children, inner, last, not_last)

@@ -1613,3 +1613,9 @@
 {"ts":"2026-12-16T23:26:59Z","commit":"723585b4","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-16T23:43:04Z","commit":"790906f5","source":null,"files_scored":1233,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-16T23:43:05Z","commit":"790906f5","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-17T00:16:10Z","commit":"12e478aa","source":null,"files_scored":1233,"files_improved":1,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/display/renderers/imgui/log_room.py":{"efferent_coupling":[3.0,4.0]}}}
+{"ts":"2026-12-17T00:16:11Z","commit":"12e478aa","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-17T00:17:26Z","commit":"12e478aa","source":null,"files_scored":1233,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-17T00:17:27Z","commit":"12e478aa","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-17T00:21:12Z","commit":"12e478aa","source":null,"files_scored":1233,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-17T00:21:13Z","commit":"12e478aa","source":null,"files_scored":19,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
