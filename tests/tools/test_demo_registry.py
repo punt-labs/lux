@@ -420,3 +420,51 @@ def test_a_root_deleted_mid_scan_is_reported_and_the_rest_listed(
     listing = "\n".join(registry.listing())
     assert f"{vanishing}  cannot be read" in listing
     assert str(kept) in listing
+
+
+@needs_proc
+def test_stop_finds_a_stack_without_state_by_its_working_directory(
+    registry: StackRegistry,
+    parent: Path,
+    sleepers: list[subprocess.Popen[bytes]],
+) -> None:
+    """A real Hub rewrites its process title, which erases HOME from environ."""
+    root = _stack_root(parent)
+    clean = {k: v for k, v in os.environ.items() if str(root) not in v}
+    proc = subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(60)"],
+        cwd=root,
+        env=clean,
+        start_new_session=True,
+    )
+    sleepers.append(proc)
+    assert f"pid {proc.pid}" in _wait_until_listed(registry, proc.pid)
+    registry.stop(root)
+    proc.wait(timeout=10)
+    assert not root.exists()
+
+
+@needs_proc
+def test_stop_run_from_inside_the_root_spares_its_own_ancestors(
+    parent: Path, sleepers: list[subprocess.Popen[bytes]]
+) -> None:
+    root = _stack_root(parent)
+    repo = Path(__file__).resolve().parents[2]
+    stop = (
+        "from pathlib import Path\n"
+        "from tools.demo_stack.registry import StackRegistry\n"
+        f"StackRegistry(Path({str(parent)!r})).stop(Path({str(root)!r}))\n"
+    )
+    wrapper = (
+        "import subprocess, sys\n"
+        f"sys.exit(subprocess.run([sys.executable, '-c', {stop!r}]).returncode)\n"
+    )
+    shell = subprocess.Popen(
+        [sys.executable, "-c", wrapper],
+        cwd=root,
+        env={**os.environ, "PYTHONPATH": str(repo)},
+        start_new_session=True,
+    )
+    sleepers.append(shell)
+    assert shell.wait(timeout=30) == 0
+    assert not root.exists()

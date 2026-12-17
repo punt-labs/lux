@@ -10,9 +10,8 @@
   signalling only recorded pids that still run the recorded program. Each stack
   now keeps its own copy of its state in `/tmp/lux-demo-*/state.json`, so a
   forgotten stack from a deleted worktree can no longer run unseen. A stack
-  started before that change, with no `state.json`, is found by the `HOME` or
-  `XDG_RUNTIME_DIR` its processes carry (and Xvfb by its working directory) and
-  stopped the same way. A recorded pid that another process has reused counts as
+  started before that change, with no `state.json`, is found by its
+  processes' working directory (the stack root) and stopped the same way. A recorded pid that another process has reused counts as
   already exited and is never signalled. `start` clears a record whose stack was
   stopped from another checkout, and `status` says the stack is gone.
 

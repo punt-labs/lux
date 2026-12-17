@@ -10,7 +10,6 @@ from tools.demo_stack.errors import StackError
 from tools.demo_stack.process import StackProcess
 
 PROC = Path("/proc")
-XVFB = "Xvfb"
 
 
 @final
@@ -18,10 +17,13 @@ class RootProcesses:
     """Find a stack's processes by what the stack gave them, not by a record.
 
     A stack started before states were kept in the root has only its private
-    directory to go by. The Hub and Display carry ``HOME=<root>/home`` or
-    ``XDG_RUNTIME_DIR=<root>/run`` in their environment, and Xvfb runs with the
-    root as its working directory. Matching on those, for this user's processes
-    only, never catches a shell or editor that merely mentions the path.
+    directory to go by. Every child of a stack runs with the root as its working
+    directory; the Hub and Display also rewrite their process title, which wipes
+    ``HOME`` from ``environ``, so a ``HOME=<root>/home`` or
+    ``XDG_RUNTIME_DIR=<root>/run`` match is only a second signal. Only this
+    user's processes count, a process that merely names the root in its command
+    line is left alone, and so are this process and its ancestors, so running
+    ``stop`` from inside the root cannot kill the shell that ran it.
     """
 
     _root: Path
@@ -37,8 +39,9 @@ class RootProcesses:
     def find(self) -> list[StackProcess]:
         """Return the running processes that belong to the root, never this one."""
         found: list[StackProcess] = []
+        spared = self._self_and_ancestors()
         for entry in sorted(PROC.iterdir(), key=lambda e: e.name):
-            if not entry.name.isdigit() or int(entry.name) == os.getpid():
+            if not entry.name.isdigit() or int(entry.name) in spared:
                 continue
             try:
                 if self._belongs(entry):
@@ -49,17 +52,25 @@ class RootProcesses:
                 continue  # exited, or not ours to read, while we looked
         return found
 
+    @staticmethod
+    def _self_and_ancestors() -> set[int]:
+        """Return this process's pid and every ancestor's, up to init."""
+        chain: set[int] = set()
+        pid = os.getpid()
+        while pid > 1 and pid not in chain:
+            chain.add(pid)
+            try:
+                stat = (PROC / str(pid) / "stat").read_text()
+            except OSError:
+                break
+            pid = int(stat.rsplit(")", 1)[1].split()[1])  # field 4: the parent pid
+        return chain
+
     def _belongs(self, entry: Path) -> bool:
         if entry.stat().st_uid != self._uid:
             return False
+        if (entry / "cwd").readlink() == self._root:
+            return True
         markers = {f"HOME={self._root}/home", f"XDG_RUNTIME_DIR={self._root}/run"}
         environ = (entry / "environ").read_bytes().split(b"\0")
-        if markers & {item.decode(errors="replace") for item in environ}:
-            return True
-        return self._is_xvfb_here(entry)
-
-    def _is_xvfb_here(self, entry: Path) -> bool:
-        argv0 = (
-            (entry / "cmdline").read_bytes().split(b"\0")[0].decode(errors="replace")
-        )
-        return Path(argv0).name == XVFB and (entry / "cwd").readlink() == self._root
+        return bool(markers & {item.decode(errors="replace") for item in environ})
