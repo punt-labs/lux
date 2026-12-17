@@ -1,0 +1,121 @@
+results:
+    - mission: m-2026-12-17-006
+      round: 1
+      created_at: "2026-12-17T19:15:38Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: CHANGELOG.md
+          added: 9
+          removed: 0
+        - path: tests/tools/test_demo_registry.py
+          added: 191
+          removed: 0
+        - path: tests/tools/test_demo_stack.py
+          added: 10
+          removed: 0
+        - path: tools/demo_stack/arguments.py
+          added: 13
+          removed: 1
+        - path: tools/demo_stack/cli.py
+          added: 21
+          removed: 1
+        - path: tools/demo_stack/launcher.py
+          added: 1
+          removed: 0
+        - path: tools/demo_stack/process.py
+          added: 4
+          removed: 0
+        - path: tools/demo_stack/registry.py
+          added: 130
+          removed: 0
+        - path: tools/demo_stack/state.py
+          added: 21
+          removed: 3
+        - path: tools/demo_stack/stopper.py
+          added: 11
+          removed: 4
+      evidence:
+        - name: 'failing test first: test_demo_registry.py failed at collection with ModuleNotFoundError: No module named tools.demo_stack.registry'
+          status: pass
+        - name: 'pytest tests/tools/test_demo_registry.py tests/tools/test_demo_stack.py: 52 passed'
+          status: pass
+        - name: 'TMPDIR=/tmp make --no-print-directory check: exit 0, output .tmp/check-pass.txt (first run failed pyright on an untyped list in my test; fixed and rerun)'
+          status: pass
+        - name: 'TMPDIR=/tmp make --no-print-directory test-integration: exit 0, 215 passed, 17019 deselected in 162.17s, output .tmp/integration-pass.txt'
+          status: pass
+        - name: 'OO and coupling ratchets: no scored Python files touched (tools/ and tests/ are outside the ratchet roots); no baseline or audit lines appended; suppressions 170 to 170 and 92 to 92'
+          status: pass
+      open_questions:
+        - Commit aa32dba6 also adds 10 lines to docs/demo-stack.md (usage for list and stop --root/--all), which is outside this mission's write_set, so it is omitted from files_changed. Keep it, or revert that file?
+      prose: |
+        Commit aa32dba6 on fix/pl-2212-demo-stack-isolation. Measured against HEAD~1..HEAD; main has moved past the branch base, so use --base HEAD~1 with --verify.
+        StackRegistry (tools/demo_stack/registry.py) owns the parent directory (injectable, default /tmp) and a clock. Methods: roots(), listing(), stop(root), stop_all().
+        Each stack now writes its state to <root>/state.json as well as the checkout state file, so discovery scans <parent>/lux-demo-* from any checkout.
+        Stop goes through StackStopper, which now takes an injectable parent and signals only recorded pids whose start time and executable still match.
+        stop(root) refuses a path that is not a direct lux-demo-* child of the parent, and a state.json naming a different root.
+        A root with no live process is listed as such and left alone; stop removes it.
+        CLI: list, stop --root PATH, stop --all (mutually exclusive); plain start, stop and status are unchanged.
+        The new integration test test_start_also_records_the_state_inside_the_stack_root ran inside the green test-integration run.
+        Full design notes and the failing then passing output are in .tmp/missions/results/m-2026-12-17-006.md.
+    - mission: m-2026-12-17-006
+      round: 2
+      created_at: "2026-12-17T19:32:58Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: CHANGELOG.md
+          added: 6
+          removed: 1
+        - path: tests/tools/test_demo_registry.py
+          added: 240
+          removed: 9
+        - path: tests/tools/test_demo_stack.py
+          added: 6
+          removed: 4
+        - path: tools/demo_stack/cli.py
+          added: 30
+          removed: 14
+        - path: tools/demo_stack/launcher.py
+          added: 23
+          removed: 5
+        - path: tools/demo_stack/process.py
+          added: 27
+          removed: 0
+        - path: tools/demo_stack/registry.py
+          added: 40
+          removed: 9
+        - path: tools/demo_stack/root_processes.py
+          added: 65
+          removed: 0
+        - path: tools/demo_stack/state.py
+          added: 4
+          removed: 0
+        - path: tools/demo_stack/stopper.py
+          added: 5
+          removed: 5
+      evidence:
+        - name: 'failing test first: with the tests written and the code unchanged, test_stop_never_signals_a_reused_pid_and_counts_it_as_exited failed with StackError: hub (pid N) skipped: the pid now belongs to another process (the run used -x, so only the first failure was captured)'
+          status: pass
+        - name: 'pytest tests/tools/test_demo_registry.py tests/tools/test_demo_stack.py: 67 passed'
+          status: pass
+        - name: 'TMPDIR=/tmp make --no-print-directory check: exit 0, output .tmp/check-pass-r2.txt'
+          status: pass
+        - name: 'TMPDIR=/tmp make --no-print-directory test-integration: exit 0, 215 passed, 17033 deselected in 162.10s, output .tmp/integration-pass-r2.txt'
+          status: pass
+        - name: 'OO and coupling ratchets: tools/ and tests/ are outside their source roots, no baseline or audit lines appended'
+          status: pass
+      open_questions:
+        - docs/demo-stack.md (5 added, 1 removed in this round) is outside the write_set, so it is omitted from files_changed; the leader ruled to keep that file.
+      prose: |
+        Commit d8dc6c47 on fix/pl-2212-demo-stack-isolation, measured as HEAD~1..HEAD (use --base HEAD~1 with --verify).
+        1. A root with no state.json is found by RootProcesses (tools/demo_stack/root_processes.py): this user's processes whose environment holds HOME=<root>/home or XDG_RUNTIME_DIR=<root>/run, plus an Xvfb whose working directory is the root. The command line is deliberately not matched: the stop command's own parent processes carry the root path, and a test asserts a bystander that merely names the root is left alone. list shows these stacks with the message "started by an older demo-stack, or start crashed before its first save"; stop --root and stop --all signal only those pids (StackProcess.terminate_alone, which re-checks identity before each signal), then remove the root. A root with no state and no process is simply removed.
+        2. A recorded pid that was reused reports "already exited (pid reused)", receives no signal and does not fail the stop. The test_demo_stack and registry tests changed from expecting an error to expecting that report.
+        3. StackLauncher.start forgets a checkout record whose root no longer exists and continues; a record whose root exists still refuses. status says "stack gone; run stop to clear the record" (exit 1). The launcher takes an injectable root_parent so the tests do not create directories under real /tmp.
+        4. After a successful --root or --all stop, an error from clearing the checkout record is printed as a warning on stderr and the exit code stays 0.
+        5. list and stop --all catch OSError as well as StackError per root; the root's line says "cannot be read: ...", the rest are processed, and stop --all still raises at the end if any root failed. Tests cover an unreadable state.json (skipped when running as root) and a root deleted mid-scan.
+        6. stop --all with no stacks prints "no demo stacks" and exits 0.
+        StackCli now takes its StackRegistry in its constructor; main(argv, parent) builds it so tests can point at a tmp parent.
+        The ratchets are not exercised because tools/ and tests/ are outside their roots; the suppression totals are unchanged.
