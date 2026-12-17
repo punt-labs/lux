@@ -30,6 +30,11 @@ class ProcessObservation:
             f"but {self.summary()}"
         )
 
+    def since(self, before: int | None) -> str:
+        """Describe this observation against the pid the service started from."""
+        was = "was not running" if before is None else f"was pid {before}"
+        return f"{was}; last seen: {self.summary()}"
+
     def summary(self) -> str:
         """Describe the record and the running processes for an error message."""
         recorded = "no usable pid" if self.recorded is None else f"pid {self.recorded}"

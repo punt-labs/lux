@@ -88,12 +88,14 @@ class DisplayRestartScope:
     def _explain_unowned(self) -> None:
         """Say so when the Display runs but no process owns its socket."""
         holders = self._attempt.process.last_observation.holders
-        if holders:
-            running = ", ".join(map(str, sorted(holders)))
-            self._pending = (
-                f"{self._attempt.spec.process_name} running (pids {running}) "
-                f"but no process owns {self._paths.socket_path}"
-            )
+        if not holders:
+            self._pending = "never connected to Hub with the new PID"
+            return
+        running = ", ".join(map(str, sorted(holders)))
+        self._pending = (
+            f"{self._attempt.spec.process_name} running (pids {running}) "
+            f"but no process owns {self._paths.socket_path}"
+        )
 
     def local(self, pid: int, *, stabilizing: bool) -> bool:
         connected = self._probe.local(pid, self.remaining(stabilizing=stabilizing))

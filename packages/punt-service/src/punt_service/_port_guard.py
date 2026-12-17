@@ -35,6 +35,19 @@ class PortGuardResult:
     pid: int | None  # the holding pid, when status is "ours" or "foreign"; else None
     reason: str | None = None  # human-readable why, set only when status is "unknown"
 
+    def describe(self, port: int, process_name: str) -> list[str]:
+        """Return the doctor report lines for this result on ``port``."""
+        if self.status == "free":
+            return [f"  port {port}: free"]
+        if self.status == "ours":
+            return [f"  port {port}: owned by {process_name} (pid {self.pid})"]
+        if self.status == "foreign":
+            return [
+                f"  port {port}: held by pid {self.pid} (not {process_name})",
+                f"    inspect: lsof -nP -iTCP:{port} -sTCP:LISTEN",
+            ]
+        return [f"  port {port}: could not verify ({self.reason or 'unknown reason'})"]
+
 
 @final
 class PortGuard:

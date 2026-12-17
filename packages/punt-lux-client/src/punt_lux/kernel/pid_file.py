@@ -27,14 +27,29 @@ class PidFile:
     # None return = no usable pid file -- genuine absence contract (PY-TS-14).
     def recorded_pid(self) -> int | None:
         """Return the recorded pid, or ``None`` when the file names no process."""
+        text = self._text()
+        if not text:
+            return None
         try:
-            pid = int(self._path.read_text().strip())
-        except FileNotFoundError:
-            return None  # the daemon is not running: no record is the normal answer
-        except (ValueError, OSError) as error:
-            logger.warning("Could not read pid file %s: %s", self._path, error)
+            pid = int(text)
+        except ValueError:
+            logger.warning("Pid file %s holds no pid: %r", self._path, text)
             return None
         return pid if pid > 0 else None
+
+    def _text(self) -> str:
+        """Return the file's text; empty when it is missing, empty or unreadable.
+
+        A missing file means the daemon is not running, and an empty one means
+        it is between truncating the file and writing its pid -- both are quiet.
+        """
+        try:
+            return self._path.read_text().strip()
+        except FileNotFoundError:
+            return ""
+        except OSError as error:
+            logger.warning("Could not read pid file %s: %s", self._path, error)
+            return ""
 
     def source(self) -> str:
         """Name this file, for an error message."""

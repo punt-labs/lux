@@ -101,11 +101,8 @@ class HubRestart:
             port = self._paths.read_port()
             where = f"port {port}" if port is not None else "port file not yet written"
             return f"luxd restarted (pid {pid}, {where})"
-        seen = self._process.last_observation.summary()
-        msg = (
-            f"luxd did not come back within {_WAIT_SECONDS:.0f}s "
-            f"(was pid {before}; last seen: {seen})"
-        )
+        seen = self._process.last_observation.since(before)
+        msg = f"luxd did not come back within {_WAIT_SECONDS:.0f}s ({seen})"
         RestartReadiness.failure(self._spec, msg)
         raise HubRestartError(msg)
 
