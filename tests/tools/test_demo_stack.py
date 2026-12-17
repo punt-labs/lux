@@ -190,7 +190,9 @@ def test_stop_refuses_a_root_outside_tmp_lux_demo(tmp_path: Path) -> None:
 
 
 @needs_proc
-def test_stop_skips_a_pid_that_is_not_the_recorded_process(tmp_path: Path) -> None:
+def test_stop_treats_a_reused_pid_as_exited_and_never_signals_it(
+    tmp_path: Path,
+) -> None:
     root = Path(tempfile.mkdtemp(prefix=ROOT_PREFIX, dir=ROOT_PARENT))
     stranger = subprocess.Popen(
         [sys.executable, "-c", "import time; time.sleep(60)"],
@@ -203,10 +205,10 @@ def test_stop_skips_a_pid_that_is_not_the_recorded_process(tmp_path: Path) -> No
         forged = StackProcess.from_json(recorded)
         state_path = tmp_path / "state.json"
         StackState(root, ":9", 1).with_process("hub", forged).save(state_path)
-        with pytest.raises(StackError, match="skipped"):
-            StackStopper(state_path).stop()
+        report = StackStopper(state_path).stop()
+        assert report == [f"hub (pid {stranger.pid}): already exited (pid reused)"]
         assert stranger.poll() is None
-        assert state_path.exists()
+        assert not state_path.exists()
     finally:
         stranger.kill()
         stranger.wait()
@@ -247,6 +249,16 @@ def test_start_records_every_child_so_stop_can_find_them(
     state, state_path, _ = stack
     assert set(StackState.load(state_path).processes) == {"xvfb", "hub", "display"}
     assert set(state.processes) == {"xvfb", "hub", "display"}
+
+
+@pytest.mark.integration
+def test_start_also_records_the_state_inside_the_stack_root(
+    stack: tuple[StackState, Path, tuple[int | None, bool, int | None]],
+) -> None:
+    state, _, _ = stack
+    own = StackState.load(state.own_state_path)
+    assert own.root == state.root
+    assert set(own.processes) == {"xvfb", "hub", "display"}
 
 
 @pytest.mark.integration

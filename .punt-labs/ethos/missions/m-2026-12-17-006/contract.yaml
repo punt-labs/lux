@@ -1,0 +1,38 @@
+mission_id: m-2026-12-17-006
+status: closed
+type: implement
+created_at: "2026-12-17T18:47:00Z"
+updated_at: "2026-12-17T19:34:08Z"
+closed_at: "2026-12-17T19:34:08Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-17T18:47:00Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2212
+write_set:
+    - tools/demo_stack/
+    - tests/
+    - CHANGELOG.md
+    - .punt-labs/oo-ratchet/
+success_criteria:
+    - 'A demo stack left running from any worktree is detectable and stoppable: the demo_stack CLI can list every live stack under /tmp/lux-demo-* (from any checkout, not only the one whose .tmp/demo-stack.json started it) and stop one or all of them, killing only that stack''s recorded processes after confirming each pid is still the recorded program; failing test first; make check and make test-integration exit 0; OO ratchet improves, no blesses'
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: b6a5fd827e1c56a98a59eaff605968ae
+          round: 1
+          created_at: "2026-12-17T19:17:10Z"
+          author: claude
+          recommendation: continue
+        - id: 8339e466c1e450411431913f4440f323
+          round: 2
+          created_at: "2026-12-17T19:34:03Z"
+          author: claude
+          recommendation: continue
