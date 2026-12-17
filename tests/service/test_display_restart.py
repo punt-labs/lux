@@ -11,6 +11,7 @@ import pytest
 from punt_lux.service import DisplayServiceManager
 from punt_lux.service.display_restart import DisplayRestart, DisplayRestartError
 from punt_service import ServiceActionFailedError, ServiceNotInstalledError
+from tests.service._pid_records import SERVICE_PID
 from tests.service._probe_double import ProbeDouble
 
 
@@ -37,15 +38,14 @@ def _pid_series(*values: int | None) -> Iterator[int | None]:
 
 
 def _fake_pgrep(series: Iterator[int | None]) -> object:
-    def _next(name: str, **kwargs: object) -> int | None:
-        del name, kwargs
+    def _next() -> int | None:
         return next(series)
 
     return _next
 
 
 def _pid_after(before: int, after: int) -> object:
-    """Return a ``pgrep_pid`` side_effect: ``before`` once, then ``after`` forever.
+    """Return a pid side_effect: ``before`` once, then ``after`` forever.
 
     Models "the process genuinely restarted" without asserting how many
     times the wait polls — the first call captures ``before``, and every
@@ -53,8 +53,7 @@ def _pid_after(before: int, after: int) -> object:
     """
     calls = iter([before])
 
-    def _next(name: str, **kwargs: object) -> int:
-        del name, kwargs
+    def _next() -> int:
         return next(calls, after)
 
     return _next
@@ -77,7 +76,7 @@ class TestDisplayRestartSuccess:
         with (
             patch("punt_lux.service.display_restart._POLL_SECONDS", 0.001),
             patch(
-                "punt_service._backends.pgrep_pid",
+                SERVICE_PID,
                 side_effect=_fake_pgrep(series),
             ),
         ):
@@ -100,7 +99,7 @@ class TestDisplayRestartSuccess:
         with (
             patch("punt_lux.service.display_restart._POLL_SECONDS", 0.001),
             patch(
-                "punt_service._backends.pgrep_pid",
+                SERVICE_PID,
                 side_effect=_fake_pgrep(series),
             ),
         ):
@@ -127,7 +126,7 @@ class TestDisplayRestartSuccess:
         with (
             patch("punt_lux.service.display_restart._POLL_SECONDS", 0.001),
             patch(
-                "punt_service._backends.pgrep_pid",
+                SERVICE_PID,
                 side_effect=_fake_pgrep(pgrep_series),
             ),
         ):
@@ -157,7 +156,7 @@ class TestDisplayRestartSuccess:
         with (
             patch("punt_lux.service.display_restart._POLL_SECONDS", 0.001),
             patch(
-                "punt_service._backends.pgrep_pid",
+                SERVICE_PID,
                 side_effect=_fake_pgrep(pgrep_series),
             ),
         ):
@@ -173,7 +172,7 @@ class TestDisplayRestartSuccess:
         with (
             patch("punt_lux.service.display_restart._POLL_SECONDS", 0.001),
             patch(
-                "punt_service._backends.pgrep_pid",
+                SERVICE_PID,
                 side_effect=_fake_pgrep(series),
             ),
         ):
@@ -207,7 +206,7 @@ class TestDisplayRestartFailure:
         with (
             patch("punt_lux.service.display_restart._POLL_SECONDS", 0.001),
             patch("punt_lux.service.display_restart._WAIT_SECONDS", 0.01),
-            patch("punt_service._backends.pgrep_pid", return_value=500),
+            patch(SERVICE_PID, return_value=500),
             pytest.raises(DisplayRestartError, match="did not come back"),
         ):
             DisplayRestart(manager=manager, paths=_paths_stub()).run()
@@ -215,7 +214,7 @@ class TestDisplayRestartFailure:
     def test_raises_when_socket_never_comes_up(self) -> None:
         """The pid changes (genuine restart) but the socket never accepts —
         must fail on liveness, not on "pid never changed". A constant
-        pgrep_pid (the earlier version of this test) makes ``pid == before``
+        ServiceProcess.pid (the earlier version of this test) makes ``pid == before``
         true forever, so the timeout fires for the wrong reason."""
         manager = MagicMock()
         manager.restart.return_value = "display restarted."
@@ -224,7 +223,7 @@ class TestDisplayRestartFailure:
             patch("punt_lux.service.display_restart._POLL_SECONDS", 0.001),
             patch("punt_lux.service.display_restart._WAIT_SECONDS", 0.01),
             patch(
-                "punt_service._backends.pgrep_pid",
+                SERVICE_PID,
                 side_effect=_pid_after(500, 501),
             ),
             pytest.raises(DisplayRestartError, match="did not come back"),
@@ -242,7 +241,7 @@ class TestDisplayRestartFailure:
             patch("punt_lux.service.display_restart._POLL_SECONDS", 0.001),
             patch("punt_lux.service.display_restart._WAIT_SECONDS", 0.01),
             patch(
-                "punt_service._backends.pgrep_pid",
+                SERVICE_PID,
                 side_effect=_pid_after(500, 501),
             ),
             pytest.raises(DisplayRestartError, match="did not come back"),
@@ -266,7 +265,7 @@ class TestRestartIsRecorded:
             patch.object(manager._backend, "restart", return_value=True),
             patch("punt_lux.service.display_restart._POLL_SECONDS", 0.001),
             patch(
-                "punt_service._backends.pgrep_pid",
+                SERVICE_PID,
                 side_effect=_fake_pgrep(_pid_series(500, 501)),
             ),
         ):

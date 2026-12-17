@@ -158,15 +158,4 @@ class DoctorResult:
     def _port_lines(self) -> list[str]:
         if self.health_port is None:
             return []
-        if self.port.status == "free":
-            return [f"  port {self.health_port}: free"]
-        if self.port.status == "ours":
-            owner = f"{self.process_name} (pid {self.port.pid})"
-            return [f"  port {self.health_port}: owned by {owner}"]
-        if self.port.status == "foreign":
-            held_by = f"pid {self.port.pid} (not {self.process_name})"
-            return [
-                f"  port {self.health_port}: held by {held_by}",
-                f"    inspect: lsof -nP -iTCP:{self.health_port} -sTCP:LISTEN",
-            ]
-        return [f"  port {self.health_port}: could not verify (lsof not found on PATH)"]
+        return self.port.describe(self.health_port, self.process_name)

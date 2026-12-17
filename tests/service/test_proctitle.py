@@ -32,7 +32,8 @@ def test_import_fails_when_setproctitle_is_missing(module: str):
     # setproctitle is a required base dependency, so its absence is a broken
     # install. Blocking the import in a fresh interpreter must make every module
     # that names the process raise at import, not leave a silent no-op behind
-    # (`lux hub restart` and `lux display restart` poll pgrep for those names).
+    # (`lux hub restart` and `lux display restart` confirm a recorded pid is still
+    # held by a process of those names).
     code = f"import sys; sys.modules['setproctitle'] = None; import {module}"
     result = subprocess.run(
         [sys.executable, "-c", code],

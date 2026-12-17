@@ -1,0 +1,62 @@
+results:
+    - mission: m-2026-12-17-005
+      round: 1
+      created_at: "2026-12-17T17:55:41Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed: []
+      evidence:
+        - name: 'failing-first: stray-pid Hub and Display tests on unfixed HEAD export (scratch)'
+          status: pass
+        - name: make check -> .tmp/check7.txt (exit=0, 16920 passed, 2 skipped)
+          status: pass
+        - name: make test-integration -> .tmp/integration1.txt (exit=0, 214 passed)
+          status: pass
+        - name: tests/service -> .tmp/svc5.txt (exit=0)
+          status: pass
+      open_questions:
+        - packages/punt-lux-client/.../kernel/hub_paths.py (recorded_pid) is outside the write set; leader accepted the edit.
+      prose: |
+        Commit c75a1f2e. ServiceProcess(process_name, PidRecord).pid() returns the recorded pid
+        only if pgrep -x also lists it. Records: HubPaths (pid file), DisplayPidRecord (socket
+        owner), NoPidRecord (luxd-pty, which has no health_port so the record is never read;
+        restart_terminal.py already used SocketOwner). pgrep_pid replaced by pgrep_pids.
+        Ratchet: three coupling LCOM regressions blessed by the leader; display_paths.py fixed by
+        moving the delegate into DisplayPidRecord. Audit logs contain 3 fail lines from refused
+        update-coupling runs and 3 rebaseline-files lines from the leader's bless.
+    - mission: m-2026-12-17-005
+      round: 2
+      created_at: "2026-12-17T18:21:09Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed: []
+      evidence:
+        - name: make check -> .tmp/check10.txt (exit=0, 16986 passed, 2 skipped)
+          status: pass
+        - name: make test-integration -> .tmp/integration3.txt (exit=0, 214 passed)
+          status: pass
+        - name: round-2 tests fail on round-1 code (port guard foreign vs unknown; scope and Hub messages)
+          status: pass
+      prose: |
+        Items 1-7 done. Ratchet: the leader blessed punt_service/__init__.py; hub_paths.py and
+        _port_guard.py were fixed in code (PidFile class, ProcessObservation.mismatch).
+    - mission: m-2026-12-17-005
+      round: 3
+      created_at: "2026-12-17T18:39:42Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed: []
+      evidence:
+        - name: make check -> .tmp/check13.txt (exit=0, 16991 passed, 2 skipped)
+          status: pass
+        - name: make test-integration -> .tmp/integration4.txt (exit=0, 214 passed; the later change was test-only)
+          status: pass
+        - name: new round-3 tests failed before each fix (.tmp/ run in this round)
+          status: pass
+      prose: |
+        Four message fixes: doctor port reason (PortGuardResult.describe), Display pending reason
+        forgets a dead pid, Hub timeout says "was not running" (ProcessObservation.since), empty
+        pid file is quiet (PidFile read/parse split). Ratchet: all regressions fixed in code, no bless.
