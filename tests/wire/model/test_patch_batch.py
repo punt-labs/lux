@@ -144,3 +144,83 @@ def test_same_id_removed_twice_dedupes_without_a_false_conflict() -> None:
 
     assert batch.removals == (ElementId("x"),)
     assert batch.field_patches == ()
+
+
+def test_two_appends_to_one_element_in_a_batch_both_land_in_order() -> None:
+    """Appends accumulate; a plain same-id set still lets the later value win."""
+    batch = PatchBatch.from_wire(
+        [
+            {"id": "x", "set": {"append_lines": ["a"], "follow": True}},
+            {"id": "x", "set": {"append_lines": ["b", "c"], "follow": False}},
+        ]
+    )
+    assert dict(batch.field_patches[0].fields) == {
+        "append_lines": ["a", "b", "c"],
+        "follow": False,
+    }
+
+
+def _merged(*sets: dict[str, object]) -> dict[str, object]:
+    batch = PatchBatch.from_wire([{"id": "x", "set": s} for s in sets])
+    return dict(batch.field_patches[0].fields)
+
+
+def test_append_after_a_replace_lands_after_the_replacement() -> None:
+    merged = _merged({"append_lines": ["a"]}, {"lines": ["x"]}, {"append_lines": ["b"]})
+    assert merged == {"lines": ["x"], "append_lines": ["b"]}
+
+
+def test_a_replace_discards_every_append_before_it() -> None:
+    merged = _merged({"lines": ["X"]}, {"append_lines": ["A"]}, {"lines": ["Y"]})
+    assert merged == {"lines": ["Y"]}
+
+
+def test_replace_and_append_in_one_patch_keep_the_append() -> None:
+    merged = _merged({"append_lines": ["a"]}, {"append_lines": ["b"], "lines": ["x"]})
+    assert merged == {"lines": ["x"], "append_lines": ["b"]}
+
+
+@pytest.mark.parametrize(
+    "sets",
+    [
+        ({"append_lines": "oops"}, {"append_lines": ["ok"]}),
+        ({"append_lines": ["ok"]}, {"append_lines": "oops"}),
+    ],
+)
+def test_two_appends_with_a_non_list_are_refused_naming_element_and_field(
+    sets: tuple[dict[str, object], ...],
+) -> None:
+    with pytest.raises(MalformedPatchError, match=r"x.*append_lines|append_lines.*x"):
+        _merged(*sets)
+
+
+@pytest.mark.parametrize("field", ["lines", "append_lines"])
+def test_a_cap_set_after_the_lines_it_bounds_is_refused(field: str) -> None:
+    """Merging would apply the new cap first and bring back lines the old cap trims."""
+    with pytest.raises(MalformedPatchError, match=r"max_lines"):
+        _merged({field: ["a"]}, {"max_lines": 10})
+
+
+@pytest.mark.parametrize("field", ["lines", "append_lines"])
+def test_a_cap_set_before_the_lines_it_bounds_merges(field: str) -> None:
+    merged = _merged({"max_lines": 10}, {field: ["a"]})
+    assert merged == {"max_lines": 10, field: ["a"]}
+
+
+def test_a_bad_append_is_refused_whatever_follows_it() -> None:
+    with pytest.raises(MalformedPatchError, match=r"append_lines"):
+        _merged({"append_lines": "NOT A LIST"}, {"lines": ["x"]})
+
+
+def test_a_lone_bad_append_is_refused_at_the_merge() -> None:
+    with pytest.raises(MalformedPatchError, match=r"append_lines"):
+        _merged({"append_lines": "NOT A LIST"})
+
+
+def test_many_appends_merge_in_order_without_touching_the_callers_lists() -> None:
+    first = ["a"]
+    more: list[dict[str, object]] = [{"append_lines": [str(i)]} for i in range(500)]
+    sets: list[dict[str, object]] = [{"append_lines": first}, *more]
+    merged = _merged(*sets)
+    assert merged["append_lines"] == ["a", *map(str, range(500))]
+    assert first == ["a"]

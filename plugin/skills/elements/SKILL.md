@@ -161,6 +161,24 @@ Plot fields beyond the series:
 
 `/lux:chart` says when to choose static or interactive.
 
+### Log element
+
+```text
+Log:          {"kind": "log", "id": "lg1", "follow": true,
+               "lines": [{"level": "error", "text": "connection refused"},
+                         "a bare string is an info line"]}
+```
+
+`log` is a clipped, filterable, appendable log view; see `/lux:log`. `level` is
+`"debug"`, `"info"`, `"warning"` or `"error"` (default `"info"`); `follow`
+(default `true`) keeps the view at the newest line until the user scrolls up;
+`max_lines` (default 50000) drops the oldest lines past it. Append with
+`scene_update`, sending only the new lines in one `append_lines` per update:
+
+```text
+{"id": "lg1", "set": {"append_lines": [{"level": "info", "text": "ready"}]}}
+```
+
 ### Status elements
 
 ```text

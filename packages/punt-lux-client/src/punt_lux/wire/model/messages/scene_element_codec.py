@@ -31,7 +31,7 @@ from punt_lux.wire.model.validation_walk import HasChildElements
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from punt_lux.wire.model.elements import Element as WireElement
+    from punt_lux.wire.model.elements.element_union import Element as WireElement
 
 __all__ = ["SceneElementCodec"]
 

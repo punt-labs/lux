@@ -10,7 +10,7 @@ helpers:
 - ``table``: tabular data with filters and detail panels
 
 This ``__init__`` is the package surface: it re-exports every public
-name, assembles the ``Element`` union from per-family contributions, and
+name (the ``Element`` union lives in ``element_union``) and
 provides the ``element_to_dict`` encode dispatcher. Every kind is on the
 Element-ABC path; decoding lives on :class:`JsonElementFactory`, which each
 tier constructs at startup with its own ``RendererFactory`` / ``Emit`` /
@@ -59,7 +59,6 @@ __all__ = [
     "ComboElement",
     "DialogElement",
     "DrawElement",
-    "Element",
     "GroupElement",
     "ImageElement",
     "InputNumberElement",
@@ -84,42 +83,12 @@ __all__ = [
 ]
 
 
-Element = (
-    ImageElement
-    | TextElement
-    | ButtonElement
-    | DialogElement
-    | SeparatorElement
-    | SliderElement
-    | CheckboxElement
-    | ComboElement
-    | InputTextElement
-    | InputNumberElement
-    | RadioElement
-    | ColorPickerElement
-    | DrawElement
-    | GroupElement
-    | TabBarElement
-    | CollapsingHeaderElement
-    | WindowElement
-    | SelectableElement
-    | TreeElement
-    | TableElement
-    | PlotElement
-    | ProgressElement
-    | SpinnerElement
-    | TerminalElement
-    | MarkdownElement
-    | ModalElement
-)
-
-
 # Encode has no DI; each per-kind encoder owns its own tooltip emission.
 _ENCODER_FACTORY = JsonEncoderFactory()
 
 
-def element_to_dict(elem: Element) -> dict[str, Any]:
-    """Serialize an Element to its JSON-compatible wire dict."""
+def element_to_dict(elem: object) -> dict[str, Any]:
+    """Serialize a wire element to its JSON-compatible wire dict."""
     return _ENCODER_FACTORY.encode(elem)
 
 

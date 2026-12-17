@@ -116,4 +116,4 @@ class ImGuiPlotRenderer(LeafRenderer[PlotElement]):
         elif series.series_type == "scatter":
             implot.plot_scatter(label, x_data, y_data)
         elif series.series_type == "bar":
-            self._factory.plots.plotter.plot(label, x_data, y_data)
+            self._factory.arrival.plots.plotter.plot(label, x_data, y_data)

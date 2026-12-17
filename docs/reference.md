@@ -222,7 +222,7 @@ These tools return what the matching commands in
 | Display | `text`, `button` (arrow, small variants), `image`, `separator` |
 | Interactive | `slider`, `checkbox`, `combo`, `input_text`, `input_number`, `radio`, `color_picker` (alpha, picker modes) |
 | Lists | `selectable`, `tree` |
-| Data | `table`, `plot`, `progress`, `spinner`, `markdown` |
+| Data | `table`, `plot`, `progress`, `spinner`, `markdown`, `log` (levelled lines, clipped, filterable, appendable, follows the newest) |
 | Canvas | `draw` (line, rect, circle, triangle, polyline, text, bezier) |
 | Layout | `group`, `tab_bar`, `collapsing_header`, `window`, `modal`, `dialog` (confirmation dialog whose buttons run handlers in the background service) |
 

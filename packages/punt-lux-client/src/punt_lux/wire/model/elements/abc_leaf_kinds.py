@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Self
 
 from .abc_action_leaf_kinds import ActionLeafKinds
 from .abc_static_leaf_kinds import StaticLeafKinds
+from .abc_streaming_leaf_kinds import StreamingLeafKinds
 from .abc_value_leaf_kinds import ValueLeafKinds
 
 if TYPE_CHECKING:
@@ -15,7 +16,7 @@ __all__ = ["DefaultLeafKinds"]
 
 
 class DefaultLeafKinds:
-    """Composes the leaf-path specs: static, value-input, then action leaves."""
+    """Composes the leaf-path specs: static, streaming, value-input, then action."""
 
     __slots__ = ()
 
@@ -27,6 +28,7 @@ class DefaultLeafKinds:
         """Return every leaf spec, family by family."""
         return [
             *StaticLeafKinds.specs(),
+            *StreamingLeafKinds.specs(),
             *ValueLeafKinds.specs(),
             *ActionLeafKinds.specs(),
         ]

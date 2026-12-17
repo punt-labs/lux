@@ -68,6 +68,14 @@ class WidgetState:
     # locally with no Hub round-trip on drag.
     SPLIT_RATIO_SUFFIX: ClassVar[str] = ":split_ratio"
 
+    # A log's Display-local view: the filter text, the minimum level shown, and
+    # whether the view is pinned to the newest line (``LogFilter``/``LogFollow``).
+    # The view cache holds Python objects, so it is never observable.
+    LOG_FILTER_SUFFIX: ClassVar[str] = ":log_filter"
+    LOG_MIN_LEVEL_SUFFIX: ClassVar[str] = ":log_min_level"
+    LOG_STICK_SUFFIX: ClassVar[str] = ":log_stick"
+    LOG_VIEW_CACHE_SUFFIX: ClassVar[str] = ":log_view_cache"
+
     # True only for the width of one in-flight click -- excluded from
     # ``observable_snapshot``.
     _GESTURE_SUFFIXES: ClassVar[tuple[str, ...]] = (
@@ -80,6 +88,7 @@ class WidgetState:
         LIVE_COMMIT_EDIT_AT_SUFFIX,
         ROW_SELECTION_PENDING_SUFFIX,
         FOCUS_REFOCUS_SUFFIX,  # one-frame transient, armed by the enter-commit
+        LOG_VIEW_CACHE_SUFFIX,  # derived Python objects, not a wire scalar
     )
     # The commit queue's bookkeeping (pending carriers, expected Hub value, idle
     # count, replaced count, drop-announced flag): durable across a re-push but
@@ -102,6 +111,9 @@ class WidgetState:
         SPLIT_RATIO_SUFFIX,
         PLOT_VIEWPORT_SUFFIX,
         PLOT_CONFIGURED_SUFFIX,
+        LOG_FILTER_SUFFIX,
+        LOG_MIN_LEVEL_SUFFIX,
+        LOG_STICK_SUFFIX,
     )
 
     _state: dict[str, Any]

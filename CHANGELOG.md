@@ -57,6 +57,12 @@
   or zoom. Ticks fall on round numbers, bars start at zero, and
   a single named series shows its legend. Fractional values on an axis marked
   `integer_ticks` are refused when the scene is shown.
+- The `log` element shows a long, levelled log: errors in red, warnings in
+  amber, a filter box and a minimum-level menu, painting only the lines in view,
+  and following the newest line until you scroll up. Agents grow it with
+  `scene_update` `append_lines`, which sends only the new lines to the Hub. The
+  `lux:log` skill covers when and how to show one. A line with a line break is
+  stored as one line per text line.
 
 ### Changed
 

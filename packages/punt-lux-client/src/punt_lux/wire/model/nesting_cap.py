@@ -17,7 +17,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, cast, final
 
+from punt_lux.wire.model.fixed_wire_depth import FixedWireDepth
 from punt_lux.wire.model.json_payload import MAX_ELEMENT_NESTING
+from punt_lux.wire.model.read_only_wire import BoundedWireList
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping, Sequence
@@ -48,8 +50,11 @@ class NestingCap:
         """Return how many brackets deep ``element``'s wire form nests.
 
         A form too deep for the encoder to walk is deeper than any cap, so it
-        reads as one bracket past it.
+        reads as one bracket past it. An element that declares a fixed depth
+        is not serialized: its content cannot change how deep it nests.
         """
+        if isinstance(element, FixedWireDepth):
+            return element.FIXED_WIRE_DEPTH
         try:
             wire: object = element.to_dict()
         except RecursionError:
@@ -131,7 +136,9 @@ class NestingCap:
         pending: list[tuple[object, int]] = [(wire, 1)]
         while pending:
             value, depth = pending.pop()
-            if isinstance(value, dict):
+            if isinstance(value, BoundedWireList):
+                yield value, depth + value.levels - 1
+            elif isinstance(value, dict):
                 yield value, depth
                 pending.extend(
                     (v, depth + 1) for v in cast("dict[str, object]", value).values()

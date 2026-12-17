@@ -26,9 +26,9 @@ from punt_lux.wire.model.elements import (
     ButtonElement,
     CheckboxElement,
     DialogElement,
-    Element,
     TextElement,
 )
+from punt_lux.wire.model.elements.element_union import Element
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 from punt_lux.wire.model.interaction import ValueChanged
 from punt_lux.wire.model.messages import message_from_dict, message_to_dict

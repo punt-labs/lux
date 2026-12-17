@@ -14,7 +14,7 @@ from punt_lux.beads.beads_result import BeadsFailure, BeadsRows
 from punt_lux.hub.hub_factory import hub_element_factory
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.compositions.table_composition import TableComposition
-from punt_lux.wire.model.elements import Element
+from punt_lux.wire.model.elements.element_union import Element
 from punt_lux.wire.model.messages.scene import SceneMessage
 from punt_lux.wire.operations import RenderTableRequest
 from tests.beads.board_doubles import ISSUE

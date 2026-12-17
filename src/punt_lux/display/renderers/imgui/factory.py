@@ -13,6 +13,10 @@ from punt_lux.display.renderers.imgui.bar_series_plotter import BarSeriesPlotter
 from punt_lux.display.renderers.imgui.bindings import ImGuiRendererBindings
 from punt_lux.display.renderers.imgui.plot_audit import PlotAudit
 from punt_lux.display.renderers.imgui.popup_arbiter import PopupArbiter
+from punt_lux.display.renderers.imgui.scene_arrival import SceneArrival
+from punt_lux.display.renderers.imgui.streaming_bindings import (
+    ImGuiStreamingBindings,
+)
 from punt_lux.display.renderers.tooltip_painter import TooltipPainter
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
@@ -48,7 +52,7 @@ class ImGuiRendererFactory:
     _geometry: GeometryCapture
     # Built with the factory, at Display startup, so a binding whose bar signature
     # cannot be read fails there rather than on the first bar plot painted.
-    _plot_audit: PlotAudit
+    _arrival: SceneArrival
 
     def __new__(
         cls,
@@ -64,9 +68,12 @@ class ImGuiRendererFactory:
         self._popups = PopupArbiter(popups)
         self._texture_cache = texture_cache
         self._emit = emit
-        self._dispatch = ImGuiRendererBindings.table(markdown_links)
+        self._dispatch = (
+            *ImGuiRendererBindings.table(markdown_links),
+            *ImGuiStreamingBindings.table(),
+        )
         self._geometry = GeometryCapture()
-        self._plot_audit = PlotAudit(BarSeriesPlotter())
+        self._arrival = SceneArrival(PlotAudit(BarSeriesPlotter()))
         return self
 
     @property
@@ -111,25 +118,25 @@ class ImGuiRendererFactory:
         return self._emit
 
     @property
-    def plots(self) -> PlotAudit:
-        """Return what audits plots as scenes arrive and owns their bar plotter."""
-        return self._plot_audit
+    def arrival(self) -> SceneArrival:
+        """Return what reads each scene as it arrives: plot audit, log placement."""
+        return self._arrival
 
     def receive(
         self,
         msg: SceneMessage,
         send: Callable[[RemoteEventHandlerInvocation], None],
     ) -> None:
-        """Install a scene that arrived: bind this factory, wrap handlers, audit plots.
+        """Install a scene that arrived: bind this factory and wrap handlers.
 
         Each top-level element and its subtree get this factory and
-        ``remote_dispatch`` wrapping; plot defects are logged here, once per
-        arrival, so that painting never logs.
+        ``remote_dispatch`` wrapping; the arrival then audits plots and places
+        logs, once per scene, so that painting never logs.
         """
         for elem in msg.elements:
             elem.bind_renderer_factory(self)
             elem.wrap_handlers_for_remote(send)
-        self._plot_audit.scene(msg)
+        self._arrival.scene(msg)
 
     @property
     def geometry(self) -> GeometryCapture:

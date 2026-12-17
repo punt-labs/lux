@@ -9850,3 +9850,71 @@ flicker limitation its model documented is closed.
 failure DES-048 rejected); a debounce with no flush on blur (drops the last
 keystrokes, invariant 6); an echo token per commit (value equality still
 suffices over an exactly round-tripping carrier).
+
+## DES-119: A Log Is Its Own Element Kind — Clipped, Levelled, Appended by Patch, Following Display-Locally
+
+**Decision.** A new element kind `log` carries an immutable run of lines
+(`LogLines`, each a `LogLine` with `text` and `level: Literal["debug", "info",
+"warning", "error"] = "info"`), `follow: bool = True` and `max_lines: int =
+50000`. The Display draws it with `imgui.ListClipper` (only the lines in view
+are submitted), colours each line by level (`LogPalette`), and keeps a filter box
+and a minimum-level dropdown above the lines. The filter text, the minimum level
+and "is the view pinned to the newest line" are Display-local (`LogFilter`,
+`LogFollow` over the scene's `WidgetState`). Following pauses when the user
+scrolls up and resumes when they scroll back to the bottom.
+
+Growth is a patch: `{"id": "log", "set": {"append_lines": [...]}}` carries only
+the new lines. It reuses the existing `set` path (`_set_append_lines`), so no new
+patch operation, MCP tool or REST route exists. `LogLines` deep-copies as itself
+and `LogElement` declares `FIXED_WIRE_DEPTH` (new Protocol `FixedWireDepth`,
+honoured by `NestingCap`), so an append to a 50,000-line log costs about 1 ms on
+the Hub instead of copying and re-walking every line (measured: 300 ms before).
+
+**Why a new kind and not `table`.** The table composition filters Hub-side per
+keystroke and rebuilds a `(row_id, row)` pair per row every frame; it has no line
+level, no append, and no notion of "stay at the bottom". A log's rows have one
+text cell and a severity. Extending the table would add a level column, an append
+patch, a follow flag and a clipping rewrite to a kind whose selection, sort and
+detail machinery a log never uses. A kind that is one column and a severity is
+smaller than those additions, and its level colours do not wait on the table's
+per-cell colour work.
+
+**Batches and nesting.** `PatchBatch` accumulates `append_*` fields: two
+`append_lines` for one element in one `scene_update` both land, in order (any
+other same-id field still lets the later value win). `NestingCap` takes a
+container's depth from its children's `FIXED_WIRE_DEPTH` instead of serializing
+them, so a log nested in any container costs the same as one at the scene root.
+
+**Registration.** The log is registered through its own `StreamingLeafKinds`
+group and bound to its renderer through `ImGuiStreamingBindings`, so the shared
+static-leaf and renderer-binding modules gain no imports; `LogElement` is not
+re-exported from `punt_lux.wire.model.elements`.
+
+**Why Display-local.** DES-046: the text a user is mid-typing into a filter and
+the scroll offset are continuous in-progress input and are Display-local; a
+whole-scene re-push (every append is one) must not reset them. Following is
+derived from the scroll position the previous frame left, read before this
+frame's lines are painted, so a burst of new lines never reads as the user
+leaving the bottom. DES-048 reconciliation does not apply: the Hub never holds
+the filter, so there is nothing to reconcile.
+
+**Known limits.** The Hub still re-pushes the whole scene to the Display on each
+coalesced change (DES-111's whole-scene replication), so the Hub-to-Display leg
+carries the log's retained lines on every append tick; only the client-to-Hub
+leg is O(new lines). Hub-to-Display replication is unchanged.
+
+**Builds on.** DES-046 (view-state locality), DES-048 (the arbiter this does not
+need), DES-111 (per-kind JSON crossing to the Display), DES-069/070 (the
+10k-row clipping and scale-guard stance), DES-039 (self-validating elements),
+DES-042 (the render template and per-kind adapters), DES-051 (one ABC-kind
+registry), DES-116 (the live search box a table composes, and that the log's
+filter does not need to round-trip).
+
+**Rejected.** Extending `table` with `level`, `append_rows` and follow (above);
+`imgui_color_text_edit.TextEditor` read-only (a text-editor widget with its own
+scroll, selection and line-marker model, one more binding to keep, and no
+per-line level colour without a custom palette API; ListClipper over plain text
+gives the same scale with the existing leaf-renderer shape); a Hub-authoritative
+filter (round-trips every keystroke, DES-046); a new patch operation `append`
+(a second patch grammar to validate everywhere, for what a typed `set` field
+already carries).

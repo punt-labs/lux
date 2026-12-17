@@ -19,7 +19,6 @@ from punt_lux.wire.model.elements import (
     ColorPickerElement,
     ComboElement,
     DrawElement,
-    Element,
     GroupElement,
     ImageElement,
     InputNumberElement,
@@ -40,6 +39,7 @@ from punt_lux.wire.model.elements import (
     WindowElement,
     element_to_dict,
 )
+from punt_lux.wire.model.elements.element_union import Element
 from punt_lux.wire.model.frame_header import (
     HEADER_FORMAT,
     HEADER_SIZE,

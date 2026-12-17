@@ -15,7 +15,7 @@ from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.messages.scene_codec import SceneCodec
 
 if TYPE_CHECKING:
-    from punt_lux.wire.model.elements import Element
+    from punt_lux.wire.model.elements.element_union import Element
     from punt_lux.wire.model.frame_ending import EndAction
 
 __all__ = [

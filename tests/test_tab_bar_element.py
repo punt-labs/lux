@@ -51,7 +51,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from punt_lux.wire.model import QueryResponse
-    from punt_lux.wire.model.elements import Element
+    from punt_lux.wire.model.elements.element_union import Element
 
 
 # -- builders ---------------------------------------------------------------

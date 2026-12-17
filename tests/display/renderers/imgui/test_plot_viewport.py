@@ -20,7 +20,7 @@ from punt_lux.wire.model.elements import PlotElement, TextElement
 if TYPE_CHECKING:
     import pytest
 
-    from punt_lux.wire.model.elements import Element
+    from punt_lux.wire.model.elements.element_union import Element
 
 _X = (0.0, 10.0)
 _Y = (-1.0, 5.0)
