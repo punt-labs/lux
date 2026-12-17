@@ -92,6 +92,9 @@ class StackCli:
                 StackState.forget(path)
         except StackError as exc:
             print(f"demo-stack: warning: {exc.report()}", file=sys.stderr)
+        except OSError as exc:
+            msg = f"cannot clear the record {path}: {exc}"
+            print(f"demo-stack: warning: {msg}", file=sys.stderr)
 
     def _list(self) -> None:
         for line in self._registry.listing():

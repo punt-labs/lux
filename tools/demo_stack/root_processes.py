@@ -10,6 +10,8 @@ from tools.demo_stack.errors import StackError
 from tools.demo_stack.process import StackProcess
 
 PROC = Path("/proc")
+# The programs a stack launches; anything else in the root is somebody's shell.
+LAUNCHED = frozenset({"Xvfb", "luxd-hub", "luxd-display"})
 
 
 @final
@@ -19,11 +21,11 @@ class RootProcesses:
     A stack started before states were kept in the root has only its private
     directory to go by. Every child of a stack runs with the root as its working
     directory; the Hub and Display also rewrite their process title, which wipes
-    ``HOME`` from ``environ``, so a ``HOME=<root>/home`` or
-    ``XDG_RUNTIME_DIR=<root>/run`` match is only a second signal. Only this
-    user's processes count, a process that merely names the root in its command
-    line is left alone, and so are this process and its ancestors, so running
-    ``stop`` from inside the root cannot kill the shell that ran it.
+    ``HOME`` from ``environ``. A process counts when it is this user's and either
+    carries ``HOME=<root>/home`` or ``XDG_RUNTIME_DIR=<root>/run``, or runs from
+    the root as one of the programs a stack launches (Xvfb, luxd-hub,
+    luxd-display). A shell or editor that merely sits in the root, or names it in
+    its command line, is left alone, and so are this process and its ancestors.
     """
 
     _root: Path
@@ -69,8 +71,31 @@ class RootProcesses:
     def _belongs(self, entry: Path) -> bool:
         if entry.stat().st_uid != self._uid:
             return False
-        if (entry / "cwd").readlink() == self._root:
+        if self._carries_root_in_environ(entry):
             return True
+        return (entry / "cwd").readlink() == self._root and self._is_launched(entry)
+
+    def _carries_root_in_environ(self, entry: Path) -> bool:
         markers = {f"HOME={self._root}/home", f"XDG_RUNTIME_DIR={self._root}/run"}
         environ = (entry / "environ").read_bytes().split(b"\0")
         return bool(markers & {item.decode(errors="replace") for item in environ})
+
+    @staticmethod
+    def _is_launched(entry: Path) -> bool:
+        """Say whether the process is one of the programs a stack launches.
+
+        The Hub and Display may run under Python and rewrite their title, so the
+        executable, the kernel's name for the process, and the program named by
+        the command line all count; the command line's other arguments do not.
+        """
+        argv = (entry / "cmdline").read_bytes().split(b"\0")
+        names = {
+            (entry / "exe").readlink().name,
+            (entry / "comm").read_text().strip(),
+            Path(argv[0].decode(errors="replace")).name,
+        }
+        if len(argv) > 1 and Path(argv[0].decode(errors="replace")).name.startswith(
+            "python"
+        ):
+            names.add(Path(argv[1].decode(errors="replace")).name)
+        return bool(names & LAUNCHED)

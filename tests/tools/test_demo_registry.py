@@ -422,17 +422,29 @@ def test_a_root_deleted_mid_scan_is_reported_and_the_rest_listed(
     assert str(kept) in listing
 
 
+def _launched_program(tmp_path: Path, name: str) -> Path:
+    """Return a path named ``name`` that runs Python, as a launched binary would."""
+    link = tmp_path / name
+    link.symlink_to(sys.executable)
+    return link
+
+
 @needs_proc
 def test_stop_finds_a_stack_without_state_by_its_working_directory(
     registry: StackRegistry,
     parent: Path,
+    tmp_path: Path,
     sleepers: list[subprocess.Popen[bytes]],
 ) -> None:
     """A real Hub rewrites its process title, which erases HOME from environ."""
     root = _stack_root(parent)
     clean = {k: v for k, v in os.environ.items() if str(root) not in v}
     proc = subprocess.Popen(
-        [sys.executable, "-c", "import time; time.sleep(60)"],
+        [
+            str(_launched_program(tmp_path, "luxd-hub")),
+            "-c",
+            "import time; time.sleep(60)",
+        ],
         cwd=root,
         env=clean,
         start_new_session=True,
@@ -445,8 +457,30 @@ def test_stop_finds_a_stack_without_state_by_its_working_directory(
 
 
 @needs_proc
+def test_a_process_sitting_in_the_root_that_the_stack_did_not_launch_survives(
+    registry: StackRegistry,
+    parent: Path,
+    sleepers: list[subprocess.Popen[bytes]],
+) -> None:
+    root = _stack_root(parent)
+    clean = {k: v for k, v in os.environ.items() if str(root) not in v}
+    reader = subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(60)"],
+        cwd=root,
+        env=clean,
+        start_new_session=True,
+    )
+    sleepers.append(reader)
+    time.sleep(0.3)
+    assert "no live process" in "\n".join(registry.listing())
+    registry.stop_all()
+    assert reader.poll() is None
+    assert not root.exists()
+
+
+@needs_proc
 def test_stop_run_from_inside_the_root_spares_its_own_ancestors(
-    parent: Path, sleepers: list[subprocess.Popen[bytes]]
+    parent: Path, tmp_path: Path, sleepers: list[subprocess.Popen[bytes]]
 ) -> None:
     root = _stack_root(parent)
     repo = Path(__file__).resolve().parents[2]
@@ -460,11 +494,27 @@ def test_stop_run_from_inside_the_root_spares_its_own_ancestors(
         f"sys.exit(subprocess.run([sys.executable, '-c', {stop!r}]).returncode)\n"
     )
     shell = subprocess.Popen(
-        [sys.executable, "-c", wrapper],
+        [str(_launched_program(tmp_path, "luxd-display")), "-c", wrapper],
         cwd=root,
         env={**os.environ, "PYTHONPATH": str(repo)},
         start_new_session=True,
     )
     sleepers.append(shell)
     assert shell.wait(timeout=30) == 0
+    assert not root.exists()
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads any file")
+def test_cli_stop_all_succeeds_with_a_warning_when_the_record_cannot_be_read(
+    parent: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _stack_root(parent)
+    StackState(root).save(root / ROOT_STATE_NAME)
+    record = tmp_path / "s.json"
+    StackState(root).save(record)
+    record.chmod(0)
+    code = StackCli.main(["--state", str(record), "stop", "--all"], parent)
+    captured = capsys.readouterr()
+    assert code == 0
+    assert "warning" in captured.err
     assert not root.exists()
