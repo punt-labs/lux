@@ -16,11 +16,11 @@ from typing import Any, Protocol, Self, final
 
 from imgui_bundle import hello_imgui
 
+from punt_lux.display.default_window_size import DefaultWindowSize
+
 logger = logging.getLogger(__name__)
 
 __all__ = ["WindowChrome", "WindowChromeCommands"]
-
-_DEFAULT_WINDOW_SIZE = (1200, 800)
 
 # The watchdog window after Quit is asked for and before the loop is
 # forcibly torn down. A healthy frame lands in tens of milliseconds; five
@@ -66,7 +66,7 @@ class WindowChrome:
 
     def reset_size(self) -> None:
         """Return the window to the size Lux starts at."""
-        hello_imgui.change_window_size(_DEFAULT_WINDOW_SIZE)
+        hello_imgui.change_window_size(DefaultWindowSize.on_primary_monitor().size())
 
     def quit(self) -> None:
         """Ask the application to exit, and force the exit if nothing does.

@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The Display window no longer opens too small. With no saved geometry it
+  opens centred at 70% of the usable width and 80% of the usable height of the
+  monitor (screen minus taskbars and docks), never below 1200x800. The View
+  menu's reset size returns to that same default.
+- The Display remembers where you left its window. Size and position are
+  saved to `~/.punt-labs/lux/window.json` while the window is open, so they
+  survive a restart or a supervisor-driven stop, and a saved size always wins
+  over the default. A saved position that is no longer on an attached monitor
+  is ignored and the window opens centred.
+
 ## [0.37.0] - 2026-12-16
 
 ### Added

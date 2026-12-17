@@ -48,6 +48,28 @@ class GlfwLibrary:
         self._lib.glfwSetWindowOpacity.argtypes = [ctypes.c_void_p, ctypes.c_float]
         self._lib.glfwSetWindowOpacity(ctypes.c_void_p(address), opacity)
 
+    def window_position(self, address: int) -> tuple[int, int]:
+        """Return the screen position of the window at ``address``."""
+        x, y = ctypes.c_int(), ctypes.c_int()
+        self._lib.glfwGetWindowPos.argtypes = [ctypes.c_void_p] + [
+            ctypes.POINTER(ctypes.c_int)
+        ] * 2
+        self._lib.glfwGetWindowPos(
+            ctypes.c_void_p(address), ctypes.byref(x), ctypes.byref(y)
+        )
+        return (x.value, y.value)
+
+    def window_size(self, address: int) -> tuple[int, int]:
+        """Return the size in screen units of the window at ``address``."""
+        width, height = ctypes.c_int(), ctypes.c_int()
+        self._lib.glfwGetWindowSize.argtypes = [ctypes.c_void_p] + [
+            ctypes.POINTER(ctypes.c_int)
+        ] * 2
+        self._lib.glfwGetWindowSize(
+            ctypes.c_void_p(address), ctypes.byref(width), ctypes.byref(height)
+        )
+        return (width.value, height.value)
+
     @classmethod
     def _soname(cls) -> str:
         """Return libglfw's name, preferring the dynamic loader's own lookup."""
