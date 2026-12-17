@@ -218,7 +218,7 @@ results:
         - identity_guard.py (new): scored fresh (NEW), all metrics PASS
         - content_message_gate.py (new): scored fresh (NEW), all metrics PASS
 
-        make check-oo output: "PASS: at least one metric improved, no
+        make check-oo output: "PASS: [redacted-secret] least one metric improved, no
         regressions". make update-oo run afterward; .oo-baseline.json and
         .oo-audit.jsonl staged in the same commit.
 
@@ -400,11 +400,11 @@ results:
       evidence:
         - name: 'make check end-to-end (single invocation, all six targets reached and passed in order: check-oo, check-coupling, check-suppressions, lint, type, test)'
           status: pass
-        - name: 'check-oo: PASS: at least one metric improved, no regressions (hub_reconciliation.py avg_params/avg_complexity/module_size all IMPROVED; render_loop.py avg_complexity/module_size IMPROVED; identity_guard.py + content_message_gate.py scored NEW, all PASS)'
+        - name: 'check-oo: PASS: [redacted-secret] least one metric improved, no regressions (hub_reconciliation.py avg_params/avg_complexity/module_size all IMPROVED; render_loop.py avg_complexity/module_size IMPROVED; identity_guard.py + content_message_gate.py scored NEW, all PASS)'
           status: pass
-        - name: 'check-coupling: PASS: no regressions (all metrics unchanged after scoped baseline update)'
+        - name: 'check-coupling: PASS: [redacted-secret] regressions (all metrics unchanged after scoped baseline update)'
           status: pass
-        - name: 'check-suppressions: PASS: suppression count unchanged (118 -> 118)'
+        - name: 'check-suppressions: PASS: [redacted-secret] count unchanged (118 -> 118)'
           status: pass
         - name: 'ruff check . / ruff format --check .: All checks passed / 1233 files already formatted'
           status: pass
@@ -518,8 +518,8 @@ results:
         check-suppressions, lint, type, test), exit code 0. Full tail is in
         this round's message to the coordinator; summary:
 
-        - check-oo: "PASS: at least one metric improved, no regressions"
-        - check-coupling: "(all metrics unchanged) / PASS: no regressions"
+        - check-oo: "PASS: [redacted-secret] least one metric improved, no regressions"
+        - check-coupling: "(all metrics unchanged) / PASS: [redacted-secret] regressions"
         - check-suppressions: "Baseline total: 118 / Current total: 118 / PASS:
           suppression count unchanged"
         - lint: ruff check "All checks passed!"; ruff format "1233 files
@@ -660,11 +660,11 @@ results:
       evidence:
         - name: 'make check end-to-end on the final committed state (de0bbf1c): all six targets pass in order -- check-oo, check-coupling, check-suppressions, lint, type, test'
           status: pass
-        - name: 'check-oo: PASS: at least one metric improved, no regressions (hub_reconciliation.py avg_complexity/module_size IMPROVED; render_loop.py avg_params/avg_complexity/module_size all IMPROVED; identity_guard.py + content_message_gate.py scored NEW, all PASS)'
+        - name: 'check-oo: PASS: [redacted-secret] least one metric improved, no regressions (hub_reconciliation.py avg_complexity/module_size IMPROVED; render_loop.py avg_params/avg_complexity/module_size all IMPROVED; identity_guard.py + content_message_gate.py scored NEW, all PASS)'
           status: pass
         - name: 'check-coupling: No Python files touched -- trivial pass (R2 commit touched tests/ only; the C1-C4 commit''s coupling delta was spliced and verified PASS before committing)'
           status: pass
-        - name: 'check-suppressions: PASS: suppression count unchanged (118 -> 118)'
+        - name: 'check-suppressions: PASS: [redacted-secret] count unchanged (118 -> 118)'
           status: pass
         - name: 'ruff check . / ruff format --check .: All checks passed / 1235 files already formatted'
           status: pass

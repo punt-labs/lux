@@ -17,4 +17,4 @@ results:
         - 'Not yet checked: swap-stall bound on A2; in-flight-ack hazard (addendum b) and drain fix; isolation probe clear step (a); death-queue bound (c); coverage doc rewrite (e).'
       prose: |
         Stopped under the contract's stop rule before writing any write-set file.
-        Scratch model only: /home/jfreeman/Coding/punt-labs/lux/.tmp/ca-ack/t11.tex
+        Scratch model only: <repo>/.tmp/ca-ack/t11.tex

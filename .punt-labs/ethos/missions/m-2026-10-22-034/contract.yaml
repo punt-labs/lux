@@ -45,7 +45,7 @@ budget:
 current_round: 3
 context: |
     IMPLEMENTATION MISSION for bead lux-ghhf. Design mission m-2026-10-22-021
-    closed as pass: gvr wrote it, rmh accepted it with F1-F7, and the leader
+    closed as pass: [redacted-secret] wrote it, rmh accepted it with F1-F7, and the leader
     reviewed it. The scope is the client door only. HubDisplay loses all eleven
     client members. Callers take the concrete class they use (ClientLifecycle,
     HubClientRegistry, ListenerLegs). A small HubStoreFactory builds the shared
