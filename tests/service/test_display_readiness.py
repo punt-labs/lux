@@ -59,7 +59,7 @@ def test_success_requires_three_seconds_of_matching_hub_facts(paths: MagicMock) 
         clock.return_value = 5
         assert ready.observe(502)
     assert hub.call_args.args[0]._pid == 502
-    assert hub.call_args.args[0]._timeout == 0.5
+    assert hub.call_args.args[0]._timeout == 2.5
 
 
 def test_a_known_candidate_can_complete_stability_in_the_last_second(
