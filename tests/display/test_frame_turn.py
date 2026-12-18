@@ -52,9 +52,6 @@ class _Recorder:
     def frame_perf(self) -> dict[str, object]:
         return self._frame_perf()
 
-    def release_acks(self) -> None:
-        self.calls.append("release-acks")
-
     def swapped(self) -> tuple[float, ...]:
         self.calls.append("swapped")
         return ()
@@ -133,24 +130,24 @@ class TestTheSocketsTurn:
 
 
 class TestWhatASwapReleases:
-    def test_the_clock_the_held_acks_and_the_screenshot_in_that_order(self) -> None:
+    def test_the_clock_and_the_screenshot_in_that_order(self) -> None:
         rec = _Recorder()
 
         _turn(rec, clock=True).after_swap()
 
-        assert rec.calls == ["swapped", "release-acks", "screenshot"]
+        assert rec.calls == ["swapped", "screenshot"]
 
     def test_the_capture_is_taken_before_the_swap_and_delivered_after(self) -> None:
         # The back buffer holds the drawn frame only until the swap; a front-buffer
         # read after it is blank on Mesa/GLX. So the pixels are read before the
-        # swap and the reply, which must follow the acks, goes out after it.
+        # swap and the reply goes out after it.
         rec = _Recorder()
         turn = _turn(rec, clock=True)
 
         turn.before_swap()
         turn.after_swap()
 
-        assert rec.calls == ["capture", "swapped", "release-acks", "screenshot"]
+        assert rec.calls == ["capture", "swapped", "screenshot"]
 
 
 class TestTheFrameMeter:

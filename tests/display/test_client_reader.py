@@ -21,6 +21,7 @@ from punt_lux.display.socket_listener_callbacks import SocketListenerCallbacks
 from punt_lux.display.socket_server import SocketListener
 from punt_lux.trust import CertificateAuthority
 from punt_lux.wire.model import (
+    ConnectMessage,
     FrameReader,
     SceneMessage,
     TextElement,
@@ -149,7 +150,14 @@ class _FakeSock:
         return self
 
     def recv(self, _bufsize: int) -> bytes:
-        return self._data
+        data, self._data = self._data, b""
+        return data
+
+    def send(self, data: memoryview) -> int:
+        return len(data)
+
+    def setblocking(self, _flag: bool) -> None:
+        """Accept the non-blocking mode the listener sets."""
 
     def fileno(self) -> int:
         return self._fd
@@ -177,12 +185,11 @@ class TestRemovalPaths:
         scene = SceneMessage(
             id="s", elements=[TextElement(id="t", content="hi")], frame_id="s"
         )
-        sock = _inject(listener, _FakeSock(fd=502, data=encode_message(scene)))
+        sock = _inject(listener, _FakeSock(fd=502, data=encode_message(scene, 1)))
         listener._reader.read(sock)
         assert [m.id for m in received if isinstance(m, SceneMessage)] == ["s"]
 
-    def test_malformed_wire_data_removes_the_client(self) -> None:
-        listener, _ = _capturing_listener()
+    def test_an_undecodable_frame_is_reported_and_the_client_kept(self) -> None:
         errors: list[str] = []
         listener = SocketListener(
             SocketListenerCallbacks(
@@ -191,12 +198,33 @@ class TestRemovalPaths:
                 on_error=lambda sev, _m, _c: errors.append(sev),
             )
         )
-        # A valid 4-byte length header claiming a body, followed by junk that
-        # cannot decode -- drain_typed raises and the client is dropped.
+        # A whole frame whose body cannot decode: it is rejected, and the stream
+        # stays aligned so the connection goes on.
         bad = (5).to_bytes(4, "big") + b"\xff\xff\xff\xff\xff"
         sock = _inject(listener, _FakeSock(fd=503, data=bad))
         listener._reader.read(sock)
+        assert sock in listener.clients
+        assert errors == ["error"]
+
+    def test_an_unnumbered_frame_is_out_of_order_and_removes_the_client(self) -> None:
+        listener, received = _capturing_listener()
+        scene = SceneMessage(
+            id="s", elements=[TextElement(id="t", content="hi")], frame_id="s"
+        )
+        sock = _inject(listener, _FakeSock(fd=505, data=encode_message(scene)))
+        listener._reader.read(sock)
         assert sock not in listener.clients
+        assert received == []
+
+    def test_a_connect_for_another_protocol_removes_the_client(self) -> None:
+        listener, received = _capturing_listener()
+        connect = ConnectMessage(
+            name="hub", kind="hub", hub_id="test.invalid\x1f0", protocol="0.8"
+        )
+        sock = _inject(listener, _FakeSock(fd=506, data=encode_message(connect, 1)))
+        listener._reader.read(sock)
+        assert sock not in listener.clients
+        assert received == []
 
 
 class TestAHandlerThatRaises:
@@ -216,7 +244,7 @@ class TestAHandlerThatRaises:
         scene = SceneMessage(
             id="s", elements=[TextElement(id="t", content="hi")], frame_id="s"
         )
-        sock = _inject(listener, _FakeSock(fd=504, data=encode_message(scene)))
+        sock = _inject(listener, _FakeSock(fd=504, data=encode_message(scene, 1)))
 
         listener._reader.read(sock)  # must not raise
 

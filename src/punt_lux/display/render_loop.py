@@ -371,7 +371,6 @@ class RenderLoop:
         self._wrap_abc_elements(msg)
         hub = self._hub_reconciliation.hub_of(sock)
         self._scenes.handle_framed_scene(msg, sock.fileno(), hub)
-        self._sender.hold_ack(sock, msg.id)  # acked once a swap has completed
         if self._test_auto_click:
             self._auto_click_buttons(msg, hub)
 

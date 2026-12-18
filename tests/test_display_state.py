@@ -443,85 +443,60 @@ class TestPollClientsSkipsRemoved:
 # -----------------------------------------------------------------------
 
 
-class TestMalformedMessageDisconnects:
-    def test_invalid_json_disconnects_client(self) -> None:
-        """A client sending invalid JSON should be disconnected, not crash."""
+class TestMalformedMessageIsRejected:
+    @staticmethod
+    def _served(payload: bytes) -> tuple[RenderLoop, MagicMock]:
+        """A display whose one client has sent a whole frame with this body."""
+        import struct
+
         server = _make_server()
         sock = _mock_sock()
         server._socket_listener.clients.append(sock)
-        from punt_lux.wire.model import FrameReader
+        server._socket_listener._registry.register_connection(sock.fileno(), sock)
+        sock.recv.return_value = struct.pack("!I", len(payload)) + payload
+        return server, sock
 
-        reader = FrameReader()
-        server._socket_listener._registry._readers[sock.fileno()] = reader
-
-        # Feed a frame with invalid JSON (valid length prefix, bad payload)
-        import struct
-
-        bad_payload = b"not json"
-        frame = struct.pack("!I", len(bad_payload)) + bad_payload
-        sock.recv.return_value = frame
+    def test_invalid_json_is_rejected_and_the_client_kept(self) -> None:
+        """A frame that is not JSON is rejected, not fatal: the stream stays aligned."""
+        server, sock = self._served(b"not json")
 
         server._socket_listener._reader.read(sock)
 
-        # Client should be disconnected, not crash
-        assert sock not in server._socket_listener.clients
+        assert sock in server._socket_listener.clients
 
     def test_unknown_message_type_keeps_client_connected(
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
         """A client sending an unknown message type is NOT disconnected.
 
-        The frame is skipped undecoded and logged at WARNING with its type, so
-        an old display carries on beside a newer Hub's new message kinds.
+        The frame is rejected undecodable and the stream carries on, so an old
+        display lives beside a newer Hub's new message kinds.
         """
         import json
-        import struct
 
-        server = _make_server()
-        sock = _mock_sock()
-        server._socket_listener.clients.append(sock)
-        from punt_lux.wire.model import FrameReader
-
-        reader = FrameReader()
-        server._socket_listener._registry._readers[sock.fileno()] = reader
-
-        payload = json.dumps({"type": "bogus"}).encode("utf-8")
-        frame = struct.pack("!I", len(payload)) + payload
-        sock.recv.return_value = frame
+        server, sock = self._served(
+            json.dumps({"type": "bogus", "seq": 1}).encode("utf-8")
+        )
 
         with caplog.at_level("WARNING"):
             server._socket_listener._reader.read(sock)
 
         assert sock in server._socket_listener.clients
-        assert "unknown type bogus" in caplog.text
-        assert server._socket_listener._registry.reader_for(sock.fileno()) is reader
-        assert reader.buffer_size == 0
+        frames = server._socket_listener._reader._frames.get(sock.fileno())
+        assert frames is not None
+        assert frames.expected == 2
 
-    def test_known_type_missing_fields_disconnects_client(self) -> None:
-        """A known message type missing required fields raises KeyError.
-
-        _read_from_client catches KeyError and disconnects — prevents
-        malformed but type-valid messages from crashing the display.
-        """
+    def test_known_type_missing_fields_is_rejected_and_the_client_kept(self) -> None:
+        """A known message type missing required fields is rejected, not fatal."""
         import json
-        import struct
 
-        server = _make_server()
-        sock = _mock_sock()
-        server._socket_listener.clients.append(sock)
-        from punt_lux.wire.model import FrameReader
-
-        reader = FrameReader()
-        server._socket_listener._registry._readers[sock.fileno()] = reader
-
-        # "scene" is a known type, but missing required "id" and "elements"
-        payload = json.dumps({"type": "scene"}).encode("utf-8")
-        frame = struct.pack("!I", len(payload)) + payload
-        sock.recv.return_value = frame
+        server, sock = self._served(
+            json.dumps({"type": "scene", "seq": 1}).encode("utf-8")
+        )
 
         server._socket_listener._reader.read(sock)
 
-        assert sock not in server._socket_listener.clients
+        assert sock in server._socket_listener.clients
 
 
 class TestFlushEvents:

@@ -206,8 +206,8 @@ class TestCoexistence:
                     elements=[TextElement(id="t2", content="remote")],
                     frame_id="tls-scene",
                 )
-                send_message(unix_client, unix_scene)
-                send_message(tls_client, tls_scene)
+                send_message(unix_client, unix_scene, seq=1)
+                send_message(tls_client, tls_scene, seq=1)
 
                 _poll_until(unix_listener, lambda: len(received) >= 2)
 

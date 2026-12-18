@@ -54,6 +54,7 @@ class SocketListener:
             registry=self._registry,
             callbacks=callbacks,
             host=self,
+            sender=self._sender,
         )
         return self
 

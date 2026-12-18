@@ -16,7 +16,7 @@ import pytest
 
 from punt_lux.hub.display_link import DisplayLink
 from punt_lux.wire.model import (
-    AckMessage,
+    AcceptedMessage,
     ReadyMessage,
     SceneMessage,
     TextElement,
@@ -131,7 +131,7 @@ def test_socket_bidirectional(
     client.sendall(encode_frame(scene_msg))
 
     # Server sends ack back
-    ack_msg: dict[str, object] = {"type": "ack", "scene_id": "s1"}
+    ack_msg: dict[str, object] = {"type": "accepted", "seq": 1}
     server.sendall(encode_frame(ack_msg))
 
     # Verify both sides received correctly
@@ -142,7 +142,7 @@ def test_socket_bidirectional(
     received_ack, _ = decode_frame(client_data)
 
     assert received_scene["type"] == "scene"
-    assert received_ack["type"] == "ack"
+    assert received_ack["type"] == "accepted"
 
 
 # ---------------------------------------------------------------------------
@@ -164,14 +164,14 @@ class TestRapidSceneUpdates:
             nonlocal server_conn, ack_count
             server_conn = _mini_display_server(sock_path, ready_event)
             assert server_conn is not None
-            for _ in range(NUM_RAPID_SCENES):
+            for seq in range(1, NUM_RAPID_SCENES + 1):
                 msg = recv_message(server_conn, CLIENT_VOCABULARY, timeout=5)
                 if msg is None:
                     break
                 assert isinstance(msg, SceneMessage)
                 send_message(
                     server_conn,
-                    AckMessage(scene_id=msg.id, ts=time.time()),
+                    AcceptedMessage(seq=seq),
                 )
                 ack_count += 1
 
@@ -213,14 +213,14 @@ class TestRapidSceneUpdates:
             nonlocal server_conn
             server_conn = _mini_display_server(sock_path, ready_event)
             assert server_conn is not None
-            for _ in range(NUM_RAPID_SCENES):
+            for seq in range(1, NUM_RAPID_SCENES + 1):
                 msg = recv_message(server_conn, CLIENT_VOCABULARY, timeout=5)
                 if msg is None:
                     break
                 assert isinstance(msg, SceneMessage)
                 send_message(
                     server_conn,
-                    AckMessage(scene_id=msg.id, ts=time.time()),
+                    AcceptedMessage(seq=seq),
                 )
 
         t = threading.Thread(target=serve, daemon=True)
@@ -357,7 +357,7 @@ class TestReconnection:
                 assert isinstance(msg, SceneMessage)
                 send_message(
                     server_conn_1,
-                    AckMessage(scene_id=msg.id, ts=time.time()),
+                    AcceptedMessage(seq=1),
                 )
 
             t1 = threading.Thread(target=serve1, daemon=True)
@@ -393,7 +393,7 @@ class TestReconnection:
                 assert isinstance(msg, SceneMessage)
                 send_message(
                     server_conn_2,
-                    AckMessage(scene_id=msg.id, ts=time.time()),
+                    AcceptedMessage(seq=1),
                 )
 
             t2 = threading.Thread(target=serve2, daemon=True)

@@ -143,7 +143,7 @@ class TestAcceptAndPoll:
                     elements=[TextElement(id="t1", content="hello")],
                     frame_id="s1",
                 )
-                send_message(client, scene)
+                send_message(client, scene, seq=1)
 
                 # Poll to read it
                 server.poll_clients()

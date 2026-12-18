@@ -28,14 +28,26 @@ def _wide_scene_frame(count: int) -> bytes:
         ],
     }
     return encode_frame(
-        {"type": "scene", "id": "wide-scene", "frame_id": "f", "elements": [group]}
+        {
+            "type": "scene",
+            "id": "wide-scene",
+            "frame_id": "f",
+            "seq": 1,
+            "elements": [group],
+        }
     )
 
 
 def _plain_scene_frame() -> bytes:
     text = {"kind": "text", "id": "t", "content": "hello"}
     return encode_frame(
-        {"type": "scene", "id": "plain-scene", "frame_id": "f", "elements": [text]}
+        {
+            "type": "scene",
+            "id": "plain-scene",
+            "frame_id": "f",
+            "seq": 2,
+            "elements": [text],
+        }
     )
 
 

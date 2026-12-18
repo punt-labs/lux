@@ -1,6 +1,6 @@
 """The display answers every request once, in order, or ends the connection.
 
-The Hub matches an ack, a pong and a query response to its request by position and
+The Hub matches an accept, a pong and a query response to its request by position and
 order, with no request id. That holds only if the display never drops a reply on a
 connection it keeps: a reply it cannot send before its deadline ends the
 connection, and the Hub redials. These tests pin that discipline for every reply
@@ -19,7 +19,7 @@ import pytest
 
 from punt_lux.display import RenderLoop
 from punt_lux.wire.model import (
-    AckMessage,
+    AcceptedMessage,
     FrameReader,
     IntrospectRequest,
     ListScenesRequest,
@@ -31,6 +31,7 @@ from punt_lux.wire.model import (
     RemoteEventHandlerInvocation,
     SceneMessage,
     TextElement,
+    encode_message,
 )
 from punt_lux.wire.model.identity import HubId
 from punt_lux.wire.model.messages.wire_vocabulary import DISPLAY_VOCABULARY
@@ -51,13 +52,25 @@ class _Peer:
     sent: bytearray
     closed: bool
     _blocked: bool
+    _inbound: bytearray
 
     def __new__(cls, *, blocked: bool = False) -> Self:
         self = super().__new__(cls)
         self.sent = bytearray()
         self.closed = False
         self._blocked = blocked
+        self._inbound = bytearray()
         return self
+
+    def feed(self, *messages: Message, first_seq: int = 1) -> None:
+        """Queue numbered frames from the Hub for the display to read."""
+        for seq, message in enumerate(messages, start=first_seq):
+            self._inbound.extend(encode_message(message, seq))
+
+    def recv(self, count: int) -> bytes:
+        """Hand the display what the Hub queued, as a socket would."""
+        taken, self._inbound = self._inbound[:count], self._inbound[count:]
+        return bytes(taken)
 
     def send(self, data: memoryview) -> int:
         if self._blocked:
@@ -95,7 +108,7 @@ def _hub_client(*, blocked: bool = False) -> tuple[RenderLoop, _Peer, socket.soc
     sock = cast("socket.socket", peer)
     listener = loop._socket_listener
     listener.clients.append(sock)
-    listener.fd_to_client[_FD] = sock
+    listener._registry.register_connection(_FD, sock)
     listener.register_client_identity(_FD, kind="hub", name="hub", connect_time=0.0)
     return loop, peer, sock
 
@@ -115,15 +128,25 @@ def _scene(scene_id: str) -> SceneMessage:
 
 
 class TestAHubThatReads:
-    def test_every_scene_is_acked_once_in_the_order_it_was_sent(self) -> None:
+    def test_every_frame_is_accepted_once_in_the_order_it_was_sent(self) -> None:
         loop, peer, sock = _hub_client()
+        peer.feed(
+            *(_scene(scene_id) for scene_id in ("a", "b", "a", "c")),
+            PingMessage(ts=1.0),
+        )
 
-        for scene_id in ("a", "b", "a", "c"):
-            loop._handle_message(sock, _scene(scene_id))
-        loop._turn.after_swap()  # an ack goes out once a swap has completed
+        loop._socket_listener._reader.read(sock)
 
-        acked = [r.scene_id for r in peer.replies() if isinstance(r, AckMessage)]
-        assert acked == ["a", "b", "a", "c"]
+        accepted = [r.seq for r in peer.replies() if isinstance(r, AcceptedMessage)]
+        assert accepted == [1, 2, 3, 4, 5]
+
+    def test_a_frame_is_accepted_before_the_reply_it_elicits(self) -> None:
+        loop, peer, sock = _hub_client()
+        peer.feed(PingMessage(ts=1.5))
+
+        loop._socket_listener._reader.read(sock)
+
+        assert [type(r) for r in peer.replies()] == [AcceptedMessage, PongMessage]
 
     def test_every_ping_is_answered_by_one_pong_echoing_its_ts(self) -> None:
         loop, peer, sock = _hub_client()
@@ -151,17 +174,21 @@ class TestAHubThatReads:
 
         assert peer.replies() == [ReadyMessage()]
 
-    def test_a_scene_from_a_client_that_is_not_a_hub_is_not_acked(self) -> None:
-        # A Hub link is never rejected, so the ack-per-scene rule does not bend;
-        # a client the display refuses gets no ack, and is not a Hub's connection.
+    def test_a_scene_from_a_client_that_is_not_a_hub_is_accepted_but_not_installed(
+        self,
+    ) -> None:
+        # Accepted says only that the frame was read and decoded; the content gate
+        # still refuses the scene of a client that is not a Hub.
         loop, peer, sock = _hub_client()
         loop._socket_listener.register_client_identity(
             _FD, kind="test", name="probe", connect_time=0.0
         )
+        peer.feed(_scene("refused"))
 
-        loop._handle_message(sock, _scene("refused"))
+        loop._socket_listener._reader.read(sock)
 
-        assert [r for r in peer.replies() if isinstance(r, AckMessage)] == []
+        assert [r.seq for r in peer.replies() if isinstance(r, AcceptedMessage)] == [1]
+        assert "refused" not in loop._scenes.scene_ids()
 
 
 class TestAScreenshotIsNeverOverwritten:
@@ -197,12 +224,11 @@ class TestAHubThatDoesNotRead:
             SimpleNamespace(select=_never_writable),
         )
 
-    def test_an_ack_that_cannot_be_sent_severs_the_connection(self) -> None:
+    def test_an_accept_that_cannot_be_sent_severs_the_connection(self) -> None:
         loop, peer, sock = _hub_client(blocked=True)
+        peer.feed(_scene("a"))
 
-        loop._handle_message(sock, _scene("a"))
-
-        loop._turn.after_swap()  # the ack leaves once a swap has completed
+        loop._socket_listener._reader.read(sock)
 
         assert peer.closed
         assert sock not in loop._socket_listener.clients
@@ -271,14 +297,12 @@ class TestAHubThatDoesNotRead:
         self,
     ) -> None:
         loop, peer, sock = _hub_client(blocked=True)
+        peer.feed(*(_scene(f"s{i}") for i in range(5)))
 
-        for i in range(5):
-            if sock in loop._socket_listener.clients:
-                loop._handle_message(sock, _scene(f"s{i}"))
-        loop._turn.after_swap()  # the held acks leave once a swap has completed
+        loop._socket_listener._reader.read(sock)
 
-        # Either every ack arrived (none did: nothing was writable), or the
-        # connection ended; a live connection with a missing ack is the defect.
+        # Either every accept arrived (none did: nothing was writable), or the
+        # connection ended; a live connection with a missing accept is the defect.
         assert peer.replies() == []
         assert peer.closed
 

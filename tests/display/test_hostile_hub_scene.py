@@ -74,7 +74,7 @@ class TestCraftedPickle:
         with pytest.raises(ValueError, match="'kind'"):
             _decode(_scene([{"_pickled": payload}]))
 
-    def test_a_display_drops_the_hub_that_sent_a_pickle_and_keeps_running(
+    def test_a_display_rejects_the_frame_that_carried_a_pickle_and_keeps_running(
         self, tmp_path: Path
     ) -> None:
         """The real socket boundary records the refusal and drops only that peer."""
@@ -97,10 +97,14 @@ class TestCraftedPickle:
                 server.accept_connections()
                 ready = recv_message(client, DISPLAY_VOCABULARY, timeout=2.0)
                 assert isinstance(ready, ReadyMessage)
-                client.sendall(encode_frame(_scene([{"_pickled": payload}])))
+                client.sendall(
+                    encode_frame({**_scene([{"_pickled": payload}]), "seq": 1})
+                )
                 server.poll_clients()  # must not raise: the Display survives
                 assert any(ctx == "message_parse" for _sev, _msg, ctx in errors)
-                assert len(server.clients) == 0
+                assert (
+                    len(server.clients) == 1
+                )  # the frame is rejected; the stream is aligned
             finally:
                 client.close()
         finally:

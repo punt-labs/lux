@@ -22,7 +22,7 @@ import ast
 from pathlib import Path
 from typing import Self, final, get_args
 
-from punt_lux.wire.model.messages import DisplayMessage
+from punt_lux.wire.model.messages.message_unions import DisplayMessage
 from tests.class_references import ClassReferences, aliased_constructions
 from tools.source_tree import SourceTree
 
@@ -290,7 +290,7 @@ class TestEveryReplySiteGoesThroughReplyToClient:
     def test_the_replies_the_display_makes_are_derived_not_listed(self) -> None:
         replies = _reply_names(_display_sources())
 
-        assert {"AckMessage", "PongMessage", "QueryResponse"} <= replies
+        assert {"AcceptedMessage", "PongMessage", "QueryResponse"} <= replies
         assert "RemoteEventHandlerInvocation" not in replies
 
     def test_the_functions_that_return_a_reply_are_found_by_fixpoint(self) -> None:
@@ -347,12 +347,14 @@ class TestTheDoorsHaveOneOwner:
 
 
 class TestTheGuardFailsOnAPlantedViolation:
-    _SCAN = ReplySiteScan(frozenset({"AckMessage", "PongMessage", "QueryResponse"}))
+    _SCAN = ReplySiteScan(
+        frozenset({"AcceptedMessage", "PongMessage", "QueryResponse"})
+    )
 
     def test_a_reply_sent_with_send_to_client(self) -> None:
         planted = (
             "def handle(self, sock):\n"
-            "    self._socket_listener.send_to_client(sock, AckMessage(scene_id='s'))\n"
+            "    self._socket_listener.send_to_client(sock, AcceptedMessage(seq=1))\n"
         )
 
         assert self._SCAN.violations(planted, "render_loop") != []
@@ -395,7 +397,7 @@ class TestTheGuardFailsOnAPlantedViolation:
         assert "PongMessage" in _reply_names(planted)
 
     def test_a_reply_built_and_never_sent(self) -> None:
-        planted = "def handle(self, sock):\n    AckMessage(scene_id='s')\n"
+        planted = "def handle(self, sock):\n    AcceptedMessage(seq=1)\n"
 
         assert self._SCAN.violations(planted, "render_loop") != []
 
@@ -456,7 +458,7 @@ class TestTheGuardFailsOnAPlantedViolation:
 
     def test_a_reply_a_caller_discards(self) -> None:
         makers = frozenset(
-            {"AckMessage", "PongMessage", "QueryResponse", "_failed_screenshot"}
+            {"AcceptedMessage", "PongMessage", "QueryResponse", "_failed_screenshot"}
         )
         scan = ReplySiteScan(self._SCAN._replies, makers)
         planted = "def handle(self, sock):\n    self._failed_screenshot(exc)\n"
@@ -465,7 +467,7 @@ class TestTheGuardFailsOnAPlantedViolation:
 
     def test_a_reply_a_caller_hands_to_the_door_is_clean(self) -> None:
         makers = frozenset(
-            {"AckMessage", "PongMessage", "QueryResponse", "_failed_screenshot"}
+            {"AcceptedMessage", "PongMessage", "QueryResponse", "_failed_screenshot"}
         )
         scan = ReplySiteScan(self._SCAN._replies, makers)
         planted = (
@@ -484,7 +486,7 @@ class TestTheGuardFailsOnAPlantedViolation:
 
     def test_a_reply_named_by_the_event_sender(self) -> None:
         planted = (
-            "def deliver(self, sock):\n    self.send_to_client(sock, AckMessage)\n"
+            "def deliver(self, sock):\n    self.send_to_client(sock, AcceptedMessage)\n"
         )
 
         assert self._SCAN.violations(planted, _EVENT_SENDER) != []
@@ -492,7 +494,7 @@ class TestTheGuardFailsOnAPlantedViolation:
     def test_a_reply_sent_with_reply_to_client_is_clean(self) -> None:
         planted = (
             "def handle(self, sock):\n"
-            "    self._socket_listener.reply_to_client(sock, AckMessage('s'))\n"
+            "    self._socket_listener.reply_to_client(sock, AcceptedMessage(1))\n"
         )
 
         assert self._SCAN.violations(planted, "render_loop") == []
