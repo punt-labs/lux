@@ -117,7 +117,8 @@ class TestAcceptedVocabulary:
     def test_the_vocabulary_is_the_display_message_union(self) -> None:
         assert DISPLAY_VOCABULARY.tags == {
             "ready",
-            "ack",
+            "accepted",
+            "rejected",
             "remote_invocation",
             "observer",
             "pong",

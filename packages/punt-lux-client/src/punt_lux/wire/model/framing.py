@@ -36,9 +36,17 @@ def encode_frame(payload: dict[str, Any]) -> bytes:
     return struct.pack(HEADER_FORMAT, len(data)) + data
 
 
-def encode_message(msg: Message) -> bytes:
-    """Serialize a Message dataclass to a length-prefixed wire frame."""
-    return encode_frame(message_to_dict(msg))
+def encode_message(msg: Message, seq: int | None = None) -> bytes:
+    """Serialize a Message dataclass to a length-prefixed wire frame.
+
+    ``seq`` is the frame's number on its dial: a top-level key beside the
+    message's own fields, never a field of the message. ``None`` sends the
+    frame unnumbered.
+    """
+    payload = message_to_dict(msg)
+    if seq is not None:
+        payload["seq"] = seq
+    return encode_frame(payload)
 
 
 def decode_frame(data: bytes) -> tuple[dict[str, Any], bytes]:
@@ -60,9 +68,9 @@ def decode_frame(data: bytes) -> tuple[dict[str, Any], bytes]:
     return raw, data[HEADER_SIZE + length :]
 
 
-def send_message(sock: socket.socket, msg: Message) -> None:
-    """Send a framed message over a blocking socket."""
-    sock.sendall(encode_message(msg))
+def send_message(sock: socket.socket, msg: Message, seq: int | None = None) -> None:
+    """Send a framed message over a blocking socket, numbered ``seq`` if given."""
+    sock.sendall(encode_message(msg, seq))
 
 
 def recv_message(

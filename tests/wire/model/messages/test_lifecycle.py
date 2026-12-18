@@ -13,7 +13,6 @@ import pytest
 
 from punt_lux.wire.model.messages import message_from_dict, message_to_dict
 from punt_lux.wire.model.messages.lifecycle import (
-    AckMessage,
     HubManifestMessage,
     PingMessage,
     PongMessage,
@@ -82,18 +81,6 @@ class TestReadyMessage:
         d = original.to_dict()
         assert "capabilities" not in d
         assert ReadyMessage.from_dict(d) == original
-
-
-class TestAckMessage:
-    def test_roundtrip_success(self) -> None:
-        original = AckMessage(scene_id="s1", ts=2.0)
-        restored = AckMessage.from_dict(original.to_dict())
-        assert restored == original
-
-    def test_roundtrip_error(self) -> None:
-        original = AckMessage(scene_id="s1", error="boom")
-        restored = AckMessage.from_dict(original.to_dict())
-        assert restored == original
 
 
 class TestPongMessage:

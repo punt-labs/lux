@@ -1,4 +1,4 @@
-"""Assemble the wire message families and their codec registry.
+"""Assemble the wire message codec registry from every message family.
 
 The facade imports these entry points without depending on each codec.
 """
@@ -7,6 +7,11 @@ from __future__ import annotations
 
 from typing import final
 
+from punt_lux.wire.model.messages.acceptance import (
+    AcceptedMessage,
+    RejectedMessage,
+    register_codecs as _register_acceptance,
+)
 from punt_lux.wire.model.messages.connect_message import ConnectMessage
 from punt_lux.wire.model.messages.introspect import (
     IntrospectRequest,
@@ -19,7 +24,6 @@ from punt_lux.wire.model.messages.introspect import (
 )
 from punt_lux.wire.model.messages.lifecycle import (
     PROTOCOL_VERSION,
-    AckMessage,
     HubManifestMessage,
     PingMessage,
     PongMessage,
@@ -43,18 +47,15 @@ from punt_lux.wire.model.messages.scene import SceneMessage
 
 __all__ = [
     "PROTOCOL_VERSION",
-    "AckMessage",
+    "AcceptedMessage",
     "CallbackMenuMessage",
-    "ClientMessage",
     "ConnectMessage",
-    "DisplayMessage",
     "HubManifestMessage",
     "IntrospectRequest",
     "IntrospectResponse",
     "ListScenesRequest",
     "ListScenesResponse",
     "MenuMessage",
-    "Message",
     "MessageRegistry",
     "ObserverMessage",
     "PingMessage",
@@ -62,6 +63,7 @@ __all__ = [
     "QueryRequest",
     "QueryResponse",
     "ReadyMessage",
+    "RejectedMessage",
     "RemoteEventHandlerInvocation",
     "SceneMessage",
     "ThemeMessage",
@@ -73,33 +75,6 @@ __all__ = [
 _register_scene = SceneMessage.register_codecs
 _register_connect = ConnectMessage.register_codecs
 _register_remote_invocation = RemoteEventHandlerInvocation.register_codecs
-
-
-ClientMessage = (
-    SceneMessage
-    | PingMessage
-    | IntrospectRequest
-    | ListScenesRequest
-    | MenuMessage
-    | CallbackMenuMessage
-    | ThemeMessage
-    | ConnectMessage
-    | HubManifestMessage
-    | QueryRequest
-)
-
-
-DisplayMessage = (
-    ReadyMessage
-    | AckMessage
-    | RemoteEventHandlerInvocation
-    | ObserverMessage
-    | PongMessage
-    | IntrospectResponse
-    | ListScenesResponse
-    | QueryResponse
-)
-Message = ClientMessage | DisplayMessage | UnknownMessage
 
 
 @final
@@ -121,6 +96,7 @@ class _MessageWiring:
         _register_scene(registry.register)
         _register_connect(registry.register)
         _register_lifecycle(registry.register)
+        _register_acceptance(registry.register)
         _register_remote_invocation(registry.register)
         _register_menu(registry.register)
         _register_introspect(registry.register)

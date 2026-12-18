@@ -1,4 +1,4 @@
-"""Connection-lifecycle messages — ready, hub manifest, ack, ping/pong.
+"""Connection-lifecycle messages — ready, hub manifest, ping/pong.
 
 ``ConnectMessage`` -- the connection-identity handshake -- lives in its own
 sibling module, ``connect_message.py``: it grew its own required Hub-identity
@@ -16,7 +16,6 @@ from punt_lux.wire.model.messages.unknown_message import UnknownMessage
 
 __all__ = [
     "PROTOCOL_VERSION",
-    "AckMessage",
     "HubManifestMessage",
     "PingMessage",
     "PongMessage",
@@ -30,7 +29,10 @@ __all__ = [
 # 0.7: a modal carries its show generation and its close echoes it (DES-115).
 # 0.8: a tree declares node_toggled and a markdown block declares link_clicked in
 #      remote_handlers; a Display that predates either event refuses the scene.
-PROTOCOL_VERSION = "0.8"
+# 0.9: every Hub-to-Display frame carries ``seq`` and the Display answers each with
+#      ``accepted`` or ``rejected``; ``ConnectMessage`` declares ``protocol``; the
+#      per-scene ``ack`` is gone.
+PROTOCOL_VERSION = "0.9"
 
 _Register = Callable[
     [str, type, Callable[..., dict[str, Any]], Callable[[dict[str, Any]], Any]],
@@ -126,30 +128,6 @@ class ReadyMessage:
 
 
 @dataclass(frozen=True, slots=True)
-class AckMessage:
-    """Acknowledge a scene or update."""
-
-    scene_id: str
-    type: Literal["ack"] = "ack"
-    ts: float | None = None  # absent when the sender omits a timestamp
-    error: str | None = None  # absent on success; the failure reason otherwise
-
-    def to_dict(self) -> dict[str, Any]:
-        """Serialize to the wire dict, omitting absent optional fields."""
-        d: dict[str, Any] = {"type": self.type, "scene_id": self.scene_id}
-        if self.ts is not None:
-            d["ts"] = self.ts
-        if self.error is not None:
-            d["error"] = self.error
-        return d
-
-    @classmethod
-    def from_dict(cls, d: dict[str, Any]) -> Self:
-        """Rebuild from a wire dict."""
-        return cls(scene_id=d["scene_id"], ts=d.get("ts"), error=d.get("error"))
-
-
-@dataclass(frozen=True, slots=True)
 class PongMessage:
     """Echo a ping and optionally report the display's clock."""
 
@@ -187,7 +165,6 @@ class LifecycleCodecs:
     def register(register: _Register) -> None:
         """Register this module's message codecs into a MessageRegistry."""
         register("ready", ReadyMessage, ReadyMessage.to_dict, ReadyMessage.from_dict)
-        register("ack", AckMessage, AckMessage.to_dict, AckMessage.from_dict)
         register("pong", PongMessage, PongMessage.to_dict, PongMessage.from_dict)
         register("ping", PingMessage, PingMessage.to_dict, PingMessage.from_dict)
         register(
