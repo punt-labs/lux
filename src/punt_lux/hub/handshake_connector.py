@@ -107,20 +107,23 @@ class HandshakeConnector:
             ValueError: If the Ready frame is malformed.
         """
         ready = ReadyHandshake.receive(sock, endpoint, connect_timeout)
-        self._send_identity(sock)
+        sent_connect = self._send_identity(sock)
         logger.info("Connected to display at %s (protocol %s)", endpoint, ready.version)
-        return HandshakeResult(sock=sock, endpoint=endpoint, ready=ready)
+        return HandshakeResult(
+            sock=sock, endpoint=endpoint, ready=ready, sent_connect=sent_connect
+        )
 
-    def _send_identity(self, sock: socket.socket) -> None:
-        """Send this connection's declared identity, if it has a name."""
+    def _send_identity(self, sock: socket.socket) -> bool:
+        """Send this connection's declared identity as frame 1; whether it has one."""
         if not self._name:
-            return
+            return False
         try:
-            send_message(sock, self._connect_message(self._name))
+            send_message(sock, self._connect_message(self._name), seq=1)
         except (OSError, ValueError) as exc:
             sock.close()
             err = f"ConnectMessage failed after handshake: {exc}"
             raise DisplayNotConnectedError(err) from exc
+        return True
 
     def _connect_message(self, name: str) -> ConnectMessage:
         """Build this connection's declared identity, HubId included."""

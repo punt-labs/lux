@@ -203,7 +203,7 @@ class TestTheWriteVerbsLiveOnTheWriterAlone:
         )
 
     def test_the_dials_write_methods_are_derived_from_the_dial(self) -> None:
-        assert _dial_writes() == {"send", "send_scene"}
+        assert _dial_writes() == {"send"}
 
     def test_the_ask_port_has_no_write_verb_and_reaches_no_dial_write(self) -> None:
         source = _source(_HUB + "display_requests.py")

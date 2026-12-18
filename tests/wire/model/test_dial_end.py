@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import pytest
 
+from punt_lux.hub.accept_ledger import Unaccepted
 from punt_lux.hub.connection_closed import ConnectionClosedError
 from punt_lux.hub.dial_end import DialEnd
 from punt_lux.hub.reply_sink import ReplySink
+from punt_lux.wire.model.ids import SceneId
 
 
 class TestRecording:
@@ -83,11 +85,13 @@ class TestTheSinkThatOwnsOne:
         sink = ReplySink()
 
         assert sink.request_hub() is True
-        sink.owe_ack("a")  # the bytes were on the wire: owed whatever the end state
+        sink.enter(
+            Unaccepted(seq=1, kind="scene", scene_id=SceneId("a"))
+        )  # the bytes were on the wire: owed whatever the end state
 
         assert sink.ended is None
         assert sink.closing == "hub"
-        assert sink.owed_acks == 1
+        assert sink.unaccepted == 1
 
     def test_a_request_fails_a_waiter_at_once(self) -> None:
         sink = ReplySink()

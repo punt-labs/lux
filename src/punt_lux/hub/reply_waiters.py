@@ -1,8 +1,8 @@
 """ReplyWaiters -- who is waiting on a dial for a reply, and what they were sent.
 
 A caller that writes a ping or a query waits for the display to answer, and a caller
-that wants the ledger empty waits for the ack that empties it. This holds the three
-in-flight slots (the ping, the query and the drained-ack wait), the tickets a caller
+that wants the ledger empty waits for the accept that empties it. This holds the three
+in-flight slots (the ping, the query and the drained wait), the tickets a caller
 still waits on, and the answers not yet taken.
 
 It owns no lock, and makes none: it works under the one
@@ -24,7 +24,7 @@ from punt_lux.hub.connection_closed import ConnectionClosedError
 from punt_lux.hub.lock_discipline_error import LockDisciplineError
 from punt_lux.hub.owned_condition import OwnedCondition
 from punt_lux.hub.pending import Pending
-from punt_lux.wire.model import AckMessage, PongMessage, QueryResponse
+from punt_lux.wire.model import AcceptedMessage, PongMessage, QueryResponse
 
 if TYPE_CHECKING:
     from punt_lux.hub.dial_end import DialEnd
@@ -50,7 +50,7 @@ class ReplyWaiters:
     # PY-TS-14 OK: None while no query is in flight.
     _query: Pending[None, QueryResponse] | None
     # PY-TS-14 OK: None while nobody waits for the ledger to empty.
-    _drained: Pending[None, AckMessage] | None
+    _drained: Pending[None, AcceptedMessage] | None
     _waiting: set[object]  # tickets a caller still waits on
     _answers: dict[object, Message]  # replies not yet taken
     __slots__ = (
@@ -95,18 +95,20 @@ class ReplyWaiters:
         return pending
 
     # PY-TS-14 OK: None is a ledger already empty: there is nothing to wait for.
-    def expect_drained_locked(self, *, owed: bool) -> Pending[None, AckMessage] | None:
+    def expect_drained_locked(
+        self, *, owed: bool
+    ) -> Pending[None, AcceptedMessage] | None:
         """Record a wait for the ledger to empty; ``None`` if nothing is owed.
 
-        The caller holds the lock and says whether the ledger holds anything; the ack
+        The caller holds the lock and says whether the ledger holds anything; the accept
         that empties it answers the wait (:meth:`ledger_emptied_locked`).
         """
         self._require_held()
         self._require_live_locked()
         if not owed:
             return None
-        self._require_free(self._drained, "an ack wait")
-        pending = Pending(None, AckMessage)
+        self._require_free(self._drained, "a drained wait")
+        pending = Pending(None, AcceptedMessage)
         self._drained = pending
         self._waiting.add(pending)
         return pending
@@ -168,12 +170,12 @@ class ReplyWaiters:
         self._hand_over_locked(query, response)
         self._query = None
 
-    def ledger_emptied_locked(self, ack: AckMessage) -> None:
-        """Answer the wait for the ledger to empty, if there is one, with ``ack``."""
+    def ledger_emptied_locked(self, accepted: AcceptedMessage) -> None:
+        """Answer the wait for the ledger to empty, if there is one."""
         self._require_held()
         drained = self._drained
         if drained is not None:
-            self._hand_over_locked(drained, ack)
+            self._hand_over_locked(drained, accepted)
             self._drained = None
 
     def fail_all_locked(self) -> None:
@@ -208,7 +210,7 @@ class ReplyWaiters:
     def _require_free(
         slot: Pending[float, PongMessage]
         | Pending[None, QueryResponse]
-        | Pending[None, AckMessage]
+        | Pending[None, AcceptedMessage]
         | None,  # PY-TS-14 OK: None is a free slot
         what: str,
     ) -> None:

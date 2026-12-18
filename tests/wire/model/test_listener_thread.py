@@ -21,7 +21,7 @@ from punt_lux.hub.interaction_handlers import InteractionHandlers
 from punt_lux.hub.listener_thread import ListenerThread
 from punt_lux.wire.model import (
     HEADER_FORMAT,
-    AckMessage,
+    AcceptedMessage,
     ObserverMessage,
     PongMessage,
     SceneMessage,
@@ -233,28 +233,28 @@ class TestAReaderLivesAndDiesWithItsDial:
         made = _Rig(route)
         try:
             old = made.connection.require()
-            old.send_scene(_scene("s"))
+            old.send(_scene("s"))
             made.listener.start()
-            made.display.peer.send_raw(_event() + encode_message(_ack("s")))
+            made.display.peer.send_raw(_event() + encode_message(_ack(1)))
             assert entered.wait(3)
 
             made.listener.stop()
             made.connection.open()
             fresh = made.connection.require()
-            fresh.send_scene(_scene("t"))
+            fresh.send(_scene("t"))
             release.set()
 
             assert until(lambda: not made.listener.alive)
-            assert fresh.owed_acks == 1  # the old dial's ack did not settle this one
-            fresh.deliver(_ack("t"))
-            assert fresh.owed_acks == 0
+            assert fresh.unaccepted == 1  # the old dial's ack did not settle this one
+            fresh.deliver(_ack(1))
+            assert fresh.unaccepted == 0
         finally:
             release.set()
             made.close()
 
 
-def _ack(scene_id: str) -> Message:
-    return AckMessage(scene_id=scene_id)
+def _ack(seq: int) -> Message:
+    return AcceptedMessage(seq=seq)
 
 
 def _scene(scene_id: str) -> SceneMessage:
@@ -691,7 +691,7 @@ class TestMalformedFrames:
         self, rig: _Rig
     ) -> None:
         rig.listener.start()
-        rig.display.peer.send_raw(encode_frame({"type": "ack"}))
+        rig.display.peer.send_raw(encode_frame({"type": "accepted"}))
 
         assert until(lambda: not rig.listener.alive)
         assert rig.routed == []

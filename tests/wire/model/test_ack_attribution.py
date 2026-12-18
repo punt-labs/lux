@@ -32,7 +32,7 @@ from punt_lux.hub.connection_closed import (
 from punt_lux.hub.display_replies import DisplayReplies
 from punt_lux.hub.inbound_router import InboundRouter
 from punt_lux.wire.model import (
-    AckMessage,
+    AcceptedMessage,
     PingMessage,
     PongMessage,
     SceneMessage,
@@ -115,7 +115,7 @@ class TestAScenePaintedToDeathIsCharged:
         assert until(lambda: swapping.held == ["a"])
         swapping.swap()  # a survives its swap and is acked
         generation = generation_of(rig.link)
-        assert until(lambda: generation.owed_acks == 0)
+        assert until(lambda: generation.unaccepted == 0)
         rig.push("p")
         assert until(lambda: swapping.held == ["p"])
 
@@ -136,7 +136,7 @@ class TestAStalledDisplay:
         rig.push("z")
         assert until(lambda: swapping.held == ["z"])
         swapping.swap()  # z survives its swap
-        assert until(lambda: generation_of(rig.link).owed_acks == 0)
+        assert until(lambda: generation_of(rig.link).unaccepted == 0)
         rig.push("a")
         rig.push("b")
         assert until(lambda: swapping.held == ["a", "b"])  # the swaps stop completing
@@ -213,7 +213,7 @@ class TestSuspectsOutliveAHubEndedDial:
             rig.push("q")
             assert until(lambda: responder.held == ["p", "q"])
             responder.swap()  # p survived after all; q's ack is read on this dial
-            assert until(lambda: generation_of(rig.link).owed_acks == 0)
+            assert until(lambda: generation_of(rig.link).unaccepted == 0)
             rig.push("r")
             assert until(lambda: responder.held == ["r"])
 
@@ -320,6 +320,10 @@ class _Gate:
         self.release = threading.Event()
 
 
+# The number of the frame each scene is, on a dial that wrote only scenes.
+_SEQ = {"a": 1, "b": 2}
+
+
 def _hold_the_reader_on_the_ack_of(
     monkeypatch: pytest.MonkeyPatch, scene_id: str
 ) -> _Gate:
@@ -334,7 +338,7 @@ def _hold_the_reader_on_the_ack_of(
         *,
         inline: bool = False,
     ) -> None:
-        if isinstance(msg, AckMessage) and msg.scene_id == scene_id:
+        if isinstance(msg, AcceptedMessage) and msg.seq == _SEQ[scene_id]:
             gate.entered.set()
             assert gate.release.wait(3.0)
         real(self, generation, msg, inline=inline)
@@ -351,7 +355,7 @@ class TestTheAckInFlightAtRetire:
     ) -> None:
         link = _linked(display, listening=False)
         writer_of(link).send_scene(_scene("a"))
-        display.peer.send(AckMessage(scene_id="a"))  # sent, and not yet read
+        display.peer.send(AcceptedMessage(seq=1))  # sent, and not yet read
         display.sockets[-1].fail_next_send = True
 
         with pytest.raises(ConnectionClosedError):
@@ -366,7 +370,7 @@ class TestTheAckInFlightAtRetire:
         gate = _hold_the_reader_on_the_ack_of(monkeypatch, "a")
         link = _linked(display)
         writer_of(link).send_scene(_scene("a"))
-        display.peer.send(AckMessage(scene_id="a"))
+        display.peer.send(AcceptedMessage(seq=1))
         assert gate.entered.wait(3.0)  # the reader holds the ack: off the socket
         display.sockets[-1].fail_next_send = True
 
@@ -386,9 +390,9 @@ class TestTheAckInFlightAtRetire:
         link = _linked(display)
         writer_of(link).send_scene(_scene("a"))
         writer_of(link).send_scene(_scene("b"))
-        display.peer.send(AckMessage(scene_id="a"))
+        display.peer.send(AcceptedMessage(seq=1))
         assert gate.entered.wait(3.0)
-        display.peer.send(AckMessage(scene_id="b"))  # in the socket, not yet read
+        display.peer.send(AcceptedMessage(seq=2))  # in the socket, not yet read
         display.sockets[-1].fail_next_send = True
         failing = Call(lambda: writer_of(link).send_scene(_scene("c")))
         assert not failing.wait(0.3)  # the end is recorded; the reader is busy
@@ -439,7 +443,7 @@ class TestTheAckInFlightAtRetire:
         link = _linked(display)
         writer_of(link).send_scene(_scene("a"))
         writer_of(link).send_scene(_scene("b"))
-        display.peer.send(AckMessage(scene_id="a"))
+        display.peer.send(AcceptedMessage(seq=1))
         assert gate.entered.wait(3.0)
         display.sockets[-1].fail_next_send = True
         failing = Call(lambda: writer_of(link).send_scene(_scene("c")))

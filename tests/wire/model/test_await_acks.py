@@ -9,7 +9,7 @@ import pytest
 
 from punt_lux.hub.display_busy import DisplayBusyError
 from punt_lux.hub.display_connection import DisplayConnection
-from punt_lux.wire.model import AckMessage, RemoteEventHandlerInvocation
+from punt_lux.wire.model import AcceptedMessage, RemoteEventHandlerInvocation
 from tests.link_access import (
     drop_route,
     generation_of,
@@ -38,12 +38,12 @@ class TestTwoWaitsForAcks:
         link = _linked(display)
         writer_of(link).send_scene(_scene("a"))
         first = Call(lambda: link.desk.asks().await_acks(3.0))
-        assert until(lambda: generation_of(link).owed_acks == 1)
+        assert until(lambda: generation_of(link).unaccepted == 1)
 
         with pytest.raises(DisplayBusyError):
             link.desk.asks().await_acks(0.2)
 
-        display.peer.send(AckMessage(scene_id="a"))
+        display.peer.send(AcceptedMessage(seq=1))
         assert first.wait()
         assert first.result is True
 
@@ -61,7 +61,7 @@ class TestAClickHeldByAnInlineWaitForAcks:
         writer_of(link).send_scene(_scene("a"))
         click = RemoteEventHandlerInvocation(element_id="b", action="click")
 
-        display.peer.send(click, AckMessage(scene_id="a"))
+        display.peer.send(click, AcceptedMessage(seq=1))
 
         assert link.desk.asks().await_acks(3.0) is True
         assert seen == [click]

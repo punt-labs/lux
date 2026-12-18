@@ -9,11 +9,17 @@ from typing import TYPE_CHECKING
 import pytest
 
 from punt_lux.hub import dial_drain
+from punt_lux.hub.accept_ledger import Unaccepted
 from punt_lux.hub.dial_drain import DialDrain
 from punt_lux.hub.lock_discipline_error import LockDisciplineError
 from punt_lux.hub.reply_sink import ReplySink
 from punt_lux.hub.reply_waiters import ReplyOutOfOrderError
-from punt_lux.wire.model import AckMessage, ObserverMessage, PongMessage, encode_message
+from punt_lux.wire.model import (
+    AcceptedMessage,
+    ObserverMessage,
+    PongMessage,
+    encode_message,
+)
 from punt_lux.wire.model.ids import SceneId
 from tests.link_access import deaths_of, generation_of, writer_of
 from tests.wire.model.display_double import Display
@@ -48,24 +54,24 @@ class TestWhatTheDrainRoutes:
         self, display: Display
     ) -> None:
         generation = _generation(display)
-        display.peer.send(AckMessage(scene_id="a"), AckMessage(scene_id="b"))
+        display.peer.send(AcceptedMessage(seq=1), AcceptedMessage(seq=2))
 
         routed = _routed_by_a_drain(generation)
 
-        assert [m.scene_id for m in routed if isinstance(m, AckMessage)] == ["a", "b"]
+        assert [m.seq for m in routed if isinstance(m, AcceptedMessage)] == [1, 2]
 
     def test_frames_the_reader_took_off_the_socket_and_did_not_route_are_routed(
         self, display: Display
     ) -> None:
         generation = _generation(display)
-        buffered = encode_message(AckMessage(scene_id="a")) + encode_message(
-            AckMessage(scene_id="b")
+        buffered = encode_message(AcceptedMessage(seq=1)) + encode_message(
+            AcceptedMessage(seq=2)
         )
         generation.messages(buffered)  # fed to the frame buffer, never iterated
 
         routed = _routed_by_a_drain(generation)
 
-        assert [m.scene_id for m in routed if isinstance(m, AckMessage)] == ["a", "b"]
+        assert [m.seq for m in routed if isinstance(m, AcceptedMessage)] == [1, 2]
 
     def test_an_empty_socket_routes_nothing_and_does_not_wait(
         self, display: Display
@@ -139,13 +145,13 @@ class TestASkewedAckLeavesTheLedgerWhole:
 
     def test_the_sink_pops_an_ack_only_when_it_matches_the_head(self) -> None:
         sink = ReplySink()
-        sink.owe_ack("a")
-        sink.owe_ack("b")
+        sink.enter(Unaccepted(seq=1, kind="scene", scene_id=SceneId("a")))
+        sink.enter(Unaccepted(seq=2, kind="scene", scene_id=SceneId("b")))
 
         with pytest.raises(ReplyOutOfOrderError):
-            sink.deliver(AckMessage(scene_id="b"))
+            sink.deliver(AcceptedMessage(seq=2))
 
-        assert sink.owed_acks == 2
+        assert sink.unaccepted == 2
 
     def test_a_drain_that_reads_the_wrong_ack_captures_the_whole_ledger(
         self, display: Display
@@ -153,7 +159,7 @@ class TestASkewedAckLeavesTheLedgerWhole:
         link = _linked(display, listening=False)
         writer_of(link).send_scene(_scene("a"))
         writer_of(link).send_scene(_scene("b"))
-        display.peer.send(AckMessage(scene_id="b"))  # a's ack went missing
+        display.peer.send(AcceptedMessage(seq=2))  # a's ack went missing
         generation_of(link).end("display")
 
         link.close()  # nobody reads this dial: the closer drains it, then settles
@@ -167,7 +173,7 @@ class TestASkewedAckLeavesTheLedgerWhole:
         link = _linked(display, listening=False)
         writer_of(link).send_scene(_scene("a"))
         writer_of(link).send_scene(_scene("b"))
-        display.peer.send(AckMessage(scene_id="b"), AckMessage(scene_id="a"))
+        display.peer.send(AcceptedMessage(seq=2), AcceptedMessage(seq=1))
         generation_of(link).end("display")
 
         link.close()

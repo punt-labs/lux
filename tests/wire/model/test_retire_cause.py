@@ -45,7 +45,7 @@ from punt_lux.hub.respawn_backoff import RespawnBackoff
 from punt_lux.kernel.client_host import UNOBSERVED
 from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model import (
-    AckMessage,
+    AcceptedMessage,
     PongMessage,
     SceneMessage,
     TextElement,
@@ -129,7 +129,7 @@ class TestADialTheDisplayEnded:
     def test_a_frame_the_listener_cannot_decode(self, display: Display) -> None:
         link = _linked(display)
 
-        display.peer.send_raw(encode_frame({"type": "ack"}))  # no scene_id
+        display.peer.send_raw(encode_frame({"type": "accepted"}))  # no scene_id
         assert until(lambda: not link.is_connected)
 
         assert _is_the_displays_end(_next_request_error(link))
@@ -139,7 +139,7 @@ class TestADialTheDisplayEnded:
         pinging = Call(lambda: link.desk.asks().ping(timeout=3.0))
         display.peer.read(1)
 
-        display.peer.send_raw(encode_frame({"type": "ack"}))  # no scene_id
+        display.peer.send_raw(encode_frame({"type": "accepted"}))  # no scene_id
 
         assert pinging.wait()
         assert _is_the_displays_end(pinging.error or ValueError("no error"))
@@ -168,7 +168,7 @@ class TestADialTheHubEnded:
     def test_a_reply_nobody_was_owed(self, display: Display) -> None:
         link = _linked(display)
 
-        display.peer.send(AckMessage(scene_id="unsolicited"))
+        display.peer.send(AcceptedMessage(seq=9))
         assert until(lambda: not link.is_connected)
 
         assert isinstance(_next_request_error(link), HubRetiredError)
@@ -180,7 +180,7 @@ class TestADialTheHubEnded:
         pinging = Call(lambda: link.desk.asks().ping(timeout=3.0))
         display.peer.read(1)
 
-        display.peer.send(AckMessage(scene_id="unsolicited"))
+        display.peer.send(AcceptedMessage(seq=9))
 
         assert pinging.wait()
         assert isinstance(pinging.error, HubRetiredError)
@@ -689,7 +689,7 @@ class TestADeathThatOwedNothing:
     ) -> None:
         rig = _rig(display, {"s1": "x", "s2": "x"})
         rig.push("s1")
-        assert until(lambda: generation_of(rig.link).owed_acks == 0)  # all acked
+        assert until(lambda: generation_of(rig.link).unaccepted == 0)  # all acked
         dials = display.dials
         display.peer.close()  # a deliberate stop, with nothing in flight
         rig.after(dials)
@@ -706,7 +706,7 @@ class TestADeathThatOwedNothing:
     ) -> None:
         rig = _rig(display, {"a": "x", "p": "x"})
         rig.push("a")
-        assert until(lambda: generation_of(rig.link).owed_acks == 0)
+        assert until(lambda: generation_of(rig.link).unaccepted == 0)
 
         rig.push("p")
         assert until(lambda: not rig.link.is_connected)
@@ -874,7 +874,7 @@ class TestAHubRetireThatLandsBetweenTheCheckAndTheRetire:
         pinging = Call(lambda: link.desk.asks().ping(timeout=3.0))
         display.peer.read(2)
 
-        display.peer.send_raw(encode_frame({"type": "ack"}))  # no scene_id
+        display.peer.send_raw(encode_frame({"type": "accepted"}))  # no scene_id
 
         assert pinging.wait()
         assert pinging.error is not None
@@ -890,7 +890,9 @@ class TestAHubRetireThatLandsBetweenTheCheckAndTheRetire:
         display.peer.read(1)
 
         with caplog.at_level(logging.ERROR):
-            display.peer.send_raw(encode_frame({"type": "ack", "private": "sample"}))
+            display.peer.send_raw(
+                encode_frame({"type": "accepted", "private": "sample"})
+            )
             assert pinging.wait()
 
         assert any("malformed frame" in r.getMessage() for r in caplog.records)

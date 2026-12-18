@@ -139,6 +139,18 @@ def test_progress_is_seen_for_the_window_after_a_byte_moves(
     assert not line.is_progressing()
 
 
+def test_the_line_is_silent_exactly_when_it_is_not_progressing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _window(monkeypatch, 0.15)
+    line = SocketLine()
+    line.moved()
+
+    assert not line.silent_for()
+    time.sleep(0.25)
+    assert line.silent_for()
+
+
 def test_an_idle_line_held_briefly_is_not_refused_to_a_writer(
     monkeypatch: pytest.MonkeyPatch, holders: list[_Holder]
 ) -> None:
@@ -262,5 +274,6 @@ def test_the_line_offers_no_door_that_is_not_a_context_manager() -> None:
         "writing",
         "moved",
         "is_progressing",
+        "silent_for",
         "send",
     }

@@ -16,7 +16,7 @@ from punt_lux.hub.inbound_router import InboundRouter
 from punt_lux.hub.interaction_handlers import InteractionHandlers
 from punt_lux.kernel.polled_event import PolledEvent
 from punt_lux.wire.model import (
-    AckMessage,
+    AcceptedMessage,
     HubManifestMessage,
     ObserverMessage,
     PongMessage,
@@ -164,22 +164,22 @@ class TestReplies:
         router = InboundRouter(InteractionHandlers())
         generation.mark_closed("hub")  # retired: its ledger is taken
 
-        router.route(generation, AckMessage(scene_id="late"))
+        router.route(generation, AcceptedMessage(seq=1))
         router.route(generation, PongMessage(ts=1.0))
         router.route(generation, QueryResponse(method="m"))
 
-        assert generation.owed_acks == 0
+        assert generation.unaccepted == 0
 
     def test_an_ack_the_display_owes_settles_the_ledger(
         self, generation: DialGeneration
     ) -> None:
         router = InboundRouter(InteractionHandlers())
-        generation.send_scene(SceneMessage(id="s1", elements=[], frame_id="s1"))
-        assert generation.owed_acks == 1
+        generation.send(SceneMessage(id="s1", elements=[], frame_id="s1"))
+        assert generation.unaccepted == 1
 
-        router.route(generation, AckMessage(scene_id="s1"))
+        router.route(generation, AcceptedMessage(seq=1))
 
-        assert generation.owed_acks == 0
+        assert generation.unaccepted == 0
 
     def test_a_pong_and_a_query_response_are_kept_apart(
         self, generation: DialGeneration

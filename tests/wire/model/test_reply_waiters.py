@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from punt_lux.hub.accept_ledger import Unaccepted
 from punt_lux.hub.connection_closed import ConnectionClosedError
 from punt_lux.hub.dial_end import DialEnd
 from punt_lux.hub.lock_discipline_error import LockDisciplineError
@@ -17,7 +18,8 @@ from punt_lux.hub.owned_condition import OwnedCondition
 from punt_lux.hub.pending import Pending
 from punt_lux.hub.reply_sink import ReplySink
 from punt_lux.hub.reply_waiters import ReplyOutOfOrderError, ReplyWaiters
-from punt_lux.wire.model import AckMessage, PongMessage, QueryResponse
+from punt_lux.wire.model import AcceptedMessage, PongMessage, QueryResponse
+from punt_lux.wire.model.ids import SceneId
 
 _STRANGER: Pending[None, QueryResponse] = Pending(None, QueryResponse)
 
@@ -46,11 +48,11 @@ class _Rig:
         with self.cond:
             self.waiters.deliver_query_locked(response)
 
-    def ledger_emptied(self, ack: AckMessage) -> None:
+    def ledger_emptied(self, ack: AcceptedMessage) -> None:
         with self.cond:
             self.waiters.ledger_emptied_locked(ack)
 
-    def drained(self, *, owed: bool) -> Pending[None, AckMessage] | None:
+    def drained(self, *, owed: bool) -> Pending[None, AcceptedMessage] | None:
         with self.cond:
             return self.waiters.expect_drained_locked(owed=owed)
 
@@ -137,15 +139,15 @@ class TestTheDrainedWait:
         ticket = rig.drained(owed=True)
         assert ticket is not None
 
-        rig.ledger_emptied(AckMessage(scene_id="a"))
+        rig.ledger_emptied(AcceptedMessage(seq=1))
 
-        assert rig.waiters.await_reply(ticket, 0.0) == AckMessage(scene_id="a")
+        assert rig.waiters.await_reply(ticket, 0.0) == AcceptedMessage(seq=1)
 
     def test_a_second_wait_in_flight_is_refused(self) -> None:
         rig = _Rig()
         rig.drained(owed=True)
 
-        with pytest.raises(RuntimeError, match="an ack wait is already in flight"):
+        with pytest.raises(RuntimeError, match="a drained wait is already in flight"):
             rig.drained(owed=True)
 
     def test_an_abandoned_wait_frees_the_slot(self) -> None:
@@ -234,7 +236,7 @@ _LOCKED: dict[str, tuple[Callable[[_Rig], None], _Call]] = {
     ),
     "ledger_emptied_locked": (
         _in_flight,
-        lambda rig: rig.waiters.ledger_emptied_locked(AckMessage(scene_id="a")),
+        lambda rig: rig.waiters.ledger_emptied_locked(AcceptedMessage(seq=1)),
     ),
     "fail_all_locked": (_in_flight, lambda rig: rig.waiters.fail_all_locked()),
     "expect_drained_locked": (
@@ -401,10 +403,10 @@ class TestThroughTheSink:
         self,
     ) -> None:
         sink = ReplySink()
-        sink.owe_ack("a")
+        sink.enter(Unaccepted(seq=1, kind="scene", scene_id=SceneId("a")))
         ticket = sink.expect_drained()
         assert ticket is not None
 
-        sink.deliver(AckMessage(scene_id="a"))
+        sink.deliver(AcceptedMessage(seq=1))
 
-        assert sink.await_reply(ticket, 0.0) == AckMessage(scene_id="a")
+        assert sink.await_reply(ticket, 0.0) == AcceptedMessage(seq=1)

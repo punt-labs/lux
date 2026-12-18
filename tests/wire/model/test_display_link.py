@@ -16,7 +16,7 @@ from punt_lux.hub.dial_generation import DialGeneration
 from punt_lux.hub.display_link import DisplayLink
 from punt_lux.hub.display_not_connected import DisplayNotConnectedError
 from punt_lux.wire.model import (
-    AckMessage,
+    AcceptedMessage,
     ConnectMessage,
     MenuMessage,
     PingMessage,
@@ -94,7 +94,7 @@ class TestConnect:
             assert client.is_connected
             ready = generation_of(client).ready
             assert ready is not None
-            assert ready.version == "0.8"
+            assert ready.version == "0.9"
 
             client.close()
             _verify_closed(client)
@@ -318,7 +318,7 @@ class TestPostHandshakeHubId:
 
 class TestSendMessages:
     def test_show_sends_scene(self, tmp_path: Path) -> None:
-        """show() sends a SceneMessage and receives AckMessage."""
+        """show() sends a SceneMessage and receives AcceptedMessage."""
         import tempfile
 
         short_dir = tempfile.mkdtemp(prefix="lux-")
@@ -335,7 +335,7 @@ class TestSendMessages:
             assert isinstance(msg, SceneMessage)
             assert msg.id == "s1"
             assert len(msg.elements) == 1
-            send_message(server_conn, AckMessage(scene_id="s1", ts=time.time()))
+            send_message(server_conn, AcceptedMessage(seq=1))
 
         t = threading.Thread(target=serve, daemon=True)
         t.start()
@@ -361,7 +361,7 @@ class TestSendMessages:
             shutil.rmtree(short_dir, ignore_errors=True)
 
     def test_show_drops_interleaved_event(self, tmp_path: Path) -> None:
-        """show() returns AckMessage; interleaved non-ack frames are dropped."""
+        """show() returns AcceptedMessage; interleaved non-ack frames are dropped."""
         import tempfile
 
         short_dir = tempfile.mkdtemp(prefix="lux-")
@@ -384,7 +384,7 @@ class TestSendMessages:
                     element_id="b1", action="click", ts=time.time(), value=True
                 ),
             )
-            send_message(server_conn, AckMessage(scene_id="s1", ts=time.time()))
+            send_message(server_conn, AcceptedMessage(seq=1))
 
         t = threading.Thread(target=serve, daemon=True)
         t.start()
@@ -1061,7 +1061,7 @@ class TestBackgroundListener:
             assert server_conn is not None
             msg = recv_message(server_conn, CLIENT_VOCABULARY, timeout=5)
             assert isinstance(msg, SceneMessage)
-            send_message(server_conn, AckMessage(scene_id="s1", ts=time.time()))
+            send_message(server_conn, AcceptedMessage(seq=1))
 
         t = threading.Thread(target=serve, daemon=True)
         t.start()

@@ -156,4 +156,4 @@ class TestTheDoorsThatSettleInAFinally:
         display.sockets[-1].fail_next_send = True
 
         with pytest.raises(RuntimeError, match="own failure"):
-            generation.send_scene(_scene("a"))
+            generation.send(_scene("a"))
