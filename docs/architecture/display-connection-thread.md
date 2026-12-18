@@ -294,11 +294,19 @@ if the wake is lost, the next frame still drains the inbox, but if the
 connection thread dies, nothing else will notice, so that failure is posted
 and acted on.
 
-`GlfwLibrary` gets `post_empty_event()`. It is constructed on the render
-thread in `_on_post_init`, after GLFW is initialised, and conn is handed only
-the bound method. It is null-safe: a stopped flag, set at the start of
-`stop()` before the window is torn down, makes it return without calling GLFW,
-so it is never called after `glfwTerminate` or window destruction.
+`GlfwLibrary` gets `post_empty_event()`. The connection thread starts at
+process start, before GLFW is initialised and before any window exists, so it
+cannot be handed a live GLFW function. It is handed a `WakeGate`, an object
+with one `threading.Event` (`is_open`) and one callable. The gate is closed
+at construction and `wake()` on a closed gate does nothing. The render thread
+opens it in `_on_post_init`, after GLFW is initialised, by giving it the bound
+`GlfwLibrary.post_empty_event`. The connection thread therefore knows GLFW is
+ready by reading `is_open`, and never by guessing. A wake lost before the gate
+opens is harmless: the first frame after `_on_post_init` drains the inbox.
+The gate is closed again at the start of `stop()`, before the window is torn
+down, so `post_empty_event` is never called after `glfwTerminate` or window
+destruction. There is no new lock: `threading.Event` is the wake flag already
+listed in section 4.
 
 Assumptions to prove in the first commit, against a **real idle
 `hello_imgui` window**, not Xvfb at 25 fps: a test starts `immapp.run` with
@@ -307,7 +315,10 @@ Assumptions to prove in the first commit, against a **real idle
 nothing to paint, then checks that (a) a Python thread's counter advances
 while `run()` idles, so `immapp.run` releases the GIL; and (b) the thread
 calling `post_empty_event()` makes the next `show_gui` callback run within
-100 ms instead of about 1 s. The existing `BrowserOpener` thread and
+100 ms instead of about 1 s; and (c) the same posted event runs a frame
+while the window is hidden or occluded (the case that causes the defect),
+which a test that hides the window and posts the event checks. The existing
+`BrowserOpener` thread and
 `DisplayLog`'s lock suggest (a); nothing proves either yet. If (a) fails the
 whole design fails, and the first commit says so.
 
@@ -592,8 +603,8 @@ touch them. Test 7.2(25) holds `ensure()`, `cleanup_stale()` and
   that frame. A replaced scene keeps painting its previous copy until it
   reaches the slot, then the new copy is promoted and painted in the marked
   frame, so a replacement does not flicker. While the old copy is painted it
-  is inert: an interaction on it is discarded and never reaches
-  `PendingInteractions`, so no click is delivered by element id against a
+  is inert: an interaction on it is discarded (logged at DEBUG) and never
+  reaches `PendingInteractions`, so no click is delivered by element id against a
   handler table the Hub has already replaced. A scene seen for the first time
   shows nothing until its slot. Patches to a proven scene are not guarded
   (section 3.11 bounds).
@@ -681,7 +692,7 @@ before it sends anything. It does not wait on a `kind="test"` dial
 is refused at `ReadyHandshake` before there is anything to wait for.
 
 `CrashReportCharger` (replacing `DeathCharger`) hands each finding to
-`CrashAttribution.count_crash(scene_id)`, then `quarantine_counted`. The
+`CrashAttribution.count_crash(scene_id, age_seconds)`, then `quarantine_counted`. The
 rules that stay from DES-085: `ATTRIBUTION_THRESHOLD` 2 deaths within
 `ATTRIBUTION_WINDOW` 60 s quarantines the scene, because one death may be a
 driver fault that coincided with a render. A quarantined scene stays in
@@ -712,6 +723,10 @@ backoff), but it no longer attributes anything from the failure itself.
 - A Display killed from outside (`kill -9`, a reap) while a scene is marked
   leaves the mark. One such false mark is harmless, since it takes two
   within 60 s to quarantine.
+- The in-memory "sent" flag set when the post-send rename fails does not
+  survive a Display death. If the Display then dies, the next Display reads
+  the entry again and reports it again, which can count one crash twice. The
+  entry's `age_seconds` still places it in the tally at its true age.
 - A Hub that dies after the report left the Display's buffer and before the
   Hub counted it loses that finding. The poison scene crashes the next
   Display too and is recorded again, so the cost is one more crash.
@@ -797,22 +812,43 @@ this design prevents it.
   `immapp.run`, as today. The socket is authoritative for liveness (DES-037
   decision 1), so `ACCEPTING` is true from `listen` on and the large backlog
   (128) still covers the window before the thread starts.
-- **Start.** The connection thread starts in `RenderLoop._on_post_init`,
-  after the GL context exists. `ReadyMessage` therefore still means "a window
-  exists", as it does now. Between `listen` in `setup()` and the thread's
-  first read, the kernel queues incoming dials in the listen backlog (128)
-  and completes their connect, so a Hub's `connect` succeeds and its
-  `ReadyMessage` wait runs against the thread's first pass. A slow window
-  creation (the macOS cold-start stall that `LateDisplayGrace` covers) still
-  delays `Ready`, as today. Starting at `setup` instead would let
-  `ensure()` return before any window exists; open question Q1.
+- **Start.** The connection thread starts at process start: in the Display's
+  entry point, after `SocketListener.setup` has bound the socket and
+  `WorkingRecord.recover` has run, and before `immapp.run` creates the window.
+  What follows from that:
+  - `ReadyMessage` means "this process is listening". It no longer means "a
+    window exists". `DisplayPaths.ensure` returns when the socket accepts, so
+    it can return before a window exists. A slow window creation (the macOS
+    cold-start stall that `LateDisplayGrace` covers) no longer delays `Ready`,
+    accepts or pongs, so that grace fires far less.
+  - The Hub may send scenes, menus and a theme before there is a window. Each
+    is accepted (generic accept) and queued in the inbox, which is unbounded.
+    The render thread drains it at its first frame after `_on_post_init`. The
+    queued scene is installed and painted then, with its mark.
+  - The crash report goes out on identify, before any paint, with or without a
+    window. `WorkingRecord.recover` and `CrashFindings` need no window.
+  - A screen-state query that arrives before the first frame waits in the
+    inbox and is answered by that first frame. It can outlast the Hub's query
+    timeout if window creation is slow (the same known bound as for a hidden
+    Display in the swap, 3.4).
+  - The wake does nothing before `_on_post_init` opens the `WakeGate` (3.5).
+  - **A window that fails to open ends the process.** If `immapp.run` raises
+    or returns before `_on_post_init` ran, the entry point logs an ERROR,
+    stops the connection thread (which closes every client socket, so the Hub
+    sees the dial close), unlinks the socket path, removes the pid file, and
+    exits non-zero so the supervisor restarts it. A Display that can never
+    draw must not keep accepting a Hub's scenes. This is the rule of section 5
+    "Crash of the connection thread" applied to the other thread.
 - **Stop.** The connection thread is a daemon thread, so a wedged thread
   can never keep the process alive. `RenderLoop._on_exit` calls
   `connection_thread.stop()`: set the stopped flag, post `Stop`, wake the
   loop, join with a 3 s bound (the bound `hub/liveness.py` uses). The
   thread closes clients, the cross-host listener and the terminal link on
   its way out. If the join times out, `_on_exit` logs it and closes the
-  listening fd itself from the main thread. In every case, `_on_exit` then
+  listening fd itself from the main thread. The cleanup is one idempotent
+  `DisplayProcess.shutdown()` called from `_on_exit` and from a `finally` in
+  the entry point around `immapp.run`, so it also runs when the window never
+  opened and `before_exit` never fired. In every case, `_on_exit` then
   unlinks the socket path, removes the pid file, and clears the working
   record (state 0) and removes its file. Unlinking while a wedged
   thread may still hold the listen fd is safe: DES-037's bind is
@@ -1050,6 +1086,20 @@ fails today at about 8 s.
 28. **No gap in `seq`.** A message that fails to encode consumes no number:
     the next message carries the next number and the Display accepts it
     without an `out_of_order`.
+29. **Listening before the window exists.** Window creation is delayed by a
+    test hook (`_on_post_init` waits on an `Event`). A Hub-side probe dials,
+    gets `Ready` inside 100 ms, sends `Connect`, a manifest and a scene, and
+    gets an `Accepted` for each inside 100 ms. The crash report for an
+    identified Hub arrives before any paint. A render-state query waits.
+    Releasing the hook opens the `WakeGate`, the first frame drains the
+    inbox, the queued scene is installed and painted (its mark is set and
+    cleared) and the query is answered. `wake()` called before the gate opens
+    does nothing and raises nothing.
+30. **A window that fails to open ends the process.** A subprocess Display
+    whose window factory raises exits non-zero, closes the Hub-side probe's
+    dial (the probe reads end of file), unlinks the socket path and removes
+    the pid file. The same outcome when `immapp.run` returns without having
+    called `_on_post_init`.
 
 ### 7.3 Real entry point
 
@@ -1069,7 +1119,7 @@ for a clean first dial.
 Each commit passes `make check`.
 
 1. The failing 7.1 test and the GIL and wake assumption checks.
-2. `ConnectionThread`, the two queues, one writer per socket, and moving
+2. `ConnectionThread` (started at process start, section 5), the two queues, one writer per socket, and moving
    accept, `Ready`, read, identify, pong and the conn-side queries;
    `RenderLoop` consumes the inbox. Wire 0.9 lands here, on both tiers: the
    sequence number, `AcceptedMessage` and `RejectedMessage` in place of
@@ -1094,44 +1144,33 @@ this concurrency work does not need a model check, and the tests of
 section 7.2 are the proof. The models that describe the removed Hub-side
 mechanism are edited or retired, not extended.
 
-## 8. Open questions for the operator
+## 8. Decisions
 
-Each has a recommendation first.
+The operator ruled on each question the design raised.
 
-**Q1. When does the connection thread start?** Recommend `post_init`, so
-`ReadyMessage` still means "a window exists" and `ensure()` keeps its
-meaning. The alternative is to start at `setup`, which also removes the
-macOS cold-start stall (`LateDisplayGrace`, about 50 s on a notification
-storm) from the Hub's view, at the price that the Hub may push scenes to a
-Display with no window yet.
-
-**Q2. Is the terminal daemon connection in this change?** Recommend yes, as
-the fourth commit. It is a connection that costs every frame up to 6 ms and
-has the same shape as the Hub connection. The alternative is to leave it and
-file it, which leaves two kinds of connection on the render thread.
-
-**Q3. Are the screenshot encode and image decode off-thread in this
-change?** Recommend the screenshot encode worker yes (fifth commit, small,
-the reply already goes through the outbox), and image decode no: it needs a
-decoded-image handoff to the GL upload and touches `TextureCache`'s coupled
-memo (DES-071). It costs frames, not connections, and is its own unit.
-
-**Q4. Inbox bound and coalescing.** Recommend unbounded, no coalescing, and a
-logged high-water mark. Each arrival is accepted by the connection thread in
-order, and the Hub bounds what it writes (`MAX_UNACCEPTED`). No message
-vouches for a drawn frame any more, so the render thread could later skip a
-scene that a newer scene for the same id has superseded in the same drain.
-That is a possible optimization, not needed to fix the defect, and not in
-this change.
-
-**Q5. Replica-reading queries answered at the next frame.** Recommend yes,
-with the wake making that one frame. The alternative, a per-frame snapshot
-the connection thread answers from, adds a second copy of scene state to keep
-consistent. Hub-side query timeouts are seconds, not 1 s waits on liveness.
-
-**Q6. A connection-thread defect ends the Display.** Recommend yes (section
-5): a deaf Display is worse than a respawned one, and the working record
-(3.11) is idle at that point, so no scene is blamed.
+1. **The connection thread starts at process start.** Not at `post_init`.
+   The design accepts the consequences in section 5 "Start": `ReadyMessage`
+   means the process is listening, messages are accepted and queued until the
+   render thread starts, the wake goes through a `WakeGate` that opens after
+   GLFW is initialised, screen-state queries wait in the inbox, and a window
+   that fails to open ends the process.
+2. **The terminal daemon connection moves in this change.** `TerminalLink`
+   on the connection thread, `TerminalReplicas` on the render thread (3.6).
+   The only thread that touches a socket is the connection thread.
+3. **Screenshot PNG encoding moves to a worker in this change.** The render
+   thread reads the pixels and the worker encodes and writes. Image decoding
+   stays on the render thread and is filed as Linear PL-2242, "Decode images
+   off the Display's render thread". It needs a decoded-image handoff to the
+   GL upload and touches `TextureCache`'s coupled memo (DES-071).
+4. **The inbox is unbounded, with no merging.** Its peak size is logged. The
+   Hub bounds what it writes (`MAX_UNACCEPTED`). Coalescing superseded scenes
+   is not in this change.
+5. **Screen-state queries are answered by the render thread on its next
+   frame.** The wake makes that one frame.
+6. **A connection-thread defect logs and ends the Display.** A deaf Display
+   is worse than a respawned one. The working record is idle at that point,
+   so no scene is blamed. The Hub reconnects and resends, and a repeating
+   fault is attributed by the crash report.
 
 ## 9. ADRs this builds on or supersedes, and the draft ADR
 
@@ -1227,10 +1266,13 @@ window painted.
 **Decision.**
 
 - A `ConnectionThread` is the only thread that reads or writes a client
-  socket. It accepts dials, sends `ReadyMessage`, identifies peers, reads and
-  decodes frames, answers pings and queries that need no render state, and
-  owns the cross-host listener and the terminal daemon connection. It never
-  imports the replica, ImGui or GL.
+  socket. It starts at process start, before the window exists. It accepts
+  dials, sends `ReadyMessage` (the process is listening, not a window
+  exists), identifies peers, reads and decodes frames, answers pings and
+  queries that need no render state, and owns the cross-host listener and
+  the terminal daemon connection. It never imports the replica, ImGui or GL.
+  Messages that arrive before the window exists are accepted and queued. A
+  window that fails to open ends the process.
 - The render thread paints and applies what connections deliver. It never
   touches a socket, an fd or the client registry.
 - Every client is named across the handoff by a monotonic
@@ -1243,7 +1285,12 @@ window painted.
   buffer, and a reply that cannot start draining within 1 s severs the
   client.
 - The connection thread wakes the idle render loop with `glfwPostEmptyEvent`
-  when the inbox goes from empty to non-empty. The wake is best effort.
+  when the inbox goes from empty to non-empty, through a gate that opens
+  once GLFW is initialised. The wake is best effort. The inbox is unbounded
+  and its peak is logged. Screen-state queries are answered on the render
+  thread's next frame. A connection-thread defect logs and ends the Display.
+  Screenshot encoding moves to a worker. Image decoding stays on the render
+  thread (PL-2242).
 - **The Hub knows nothing about presentation.** It does not know whether a
   window is hidden or idle, or when anything was painted.
 - **Every message the Hub sends gets one generic acknowledgment.** The Hub
@@ -1307,7 +1354,7 @@ class is deleted its callers are changed in the same commit.
 | `hub/replicator_ports.py` | `DeathQueuePort`, `DisplayProbe`, `ClientProvider.take_deaths`, `forgive` | `DeathQueuePort` and `DisplayProbe` deleted. `take_deaths` and `forgive` removed from `ClientProvider`. |
 | `hub/display_requests.py` | `DisplayRequests` | `await_acks` deleted. `probe_alive` and `ping` stay. |
 | `hub/batch_sender.py` | `BatchSender`, `_PROBE_TIMEOUT_SECONDS` | `_isolating`, the probe timeout and `charge_deaths` deleted. `_push` always batches. `DeathCharger` is no longer constructed here. |
-| `hub/crash_attribution.py` | `CrashAttribution` | `mode`, `_mode`, `exit_isolation_if_stable`, `STABLE_INTERVAL` and the suspect-set `count_death` deleted. New `count_crash(scene_id)`. `ATTRIBUTION_THRESHOLD` and `ATTRIBUTION_WINDOW` unchanged. `quarantine_counted` stays. |
+| `hub/crash_attribution.py` | `CrashAttribution` | `mode`, `_mode`, `exit_isolation_if_stable`, `STABLE_INTERVAL` and the suspect-set `count_death` deleted. New `count_crash(scene_id, age_seconds)`. `ATTRIBUTION_THRESHOLD` and `ATTRIBUTION_WINDOW` unchanged. `quarantine_counted` stays. |
 | `hub/replicator.py` | `HubReplicator._tick_stability`, `_push_cycle` | No death charge and no isolation exit on the idle tick. `reset_backoff_if_stable` stays. `STABLE_INTERVAL` references removed. |
 | `hub/recovery.py` | `SendRecovery` | Docstring and `_heal` stop mentioning charging. The reap and reconnect logic is unchanged. |
 | `hub/late_display_grace.py` | `LateDisplayGrace` | No change to the wait-or-reap decision, `GRACE_CONNECT_SECONDS` or `LATE_GRACE_SECONDS`. `forgive` calls and the "death forgiven" log fate are removed. `LATE_VERDICT_LIMIT` now counts a Display that serves a handshake but accepts no push. It fires far less, because a hidden Display now serves the handshake in time. |
@@ -1321,7 +1368,7 @@ class is deleted its callers are changed in the same commit.
 |------|-----------------|--------|
 | `display/client_sender.py` | `ClientSender` | Deleted. Per-socket write buffers on conn replace it (3.3). `hold_ack` and `release_acks` go. |
 | `display/frame_turn.py` | `FrameTurn.after_swap` | No `release_acks`. Marks the swapped scenes proven and clears `WorkingRecord`. Drains the inbox at the top of the frame. |
-| `display/render_loop.py` | `RenderLoop._handle_scene`, `_on_post_init`, `_on_exit` | Installs inside `WorkingRecord.working_on`. Catches an install failure into `DisplayLog` and `FailedInstall`. Starts and stops `ConnectionThread`. Runs `WorkingRecord.recover` after `setup`. |
+| `display/render_loop.py` | `RenderLoop._handle_scene`, `_on_post_init`, `_on_exit` | Installs inside `WorkingRecord.working_on`. Catches an install failure into `DisplayLog` and `FailedInstall`. Opens the `WakeGate` in `_on_post_init`. Runs `WorkingRecord.recover` after `setup`. |
 | `display/socket_server.py`, `display/client_reader.py`, `display/client_registry.py`, `display/want_write_state.py` | `SocketListener`, `ClientReader`, `ClientRegistry`, `WantWriteState` | Move to `display/connection/` under conn ownership. The reader checks `seq` and writes accepts and rejects. |
 | `display/connection/` (new) | `ConnectionThread`, `Inbox`, `Outbox`, `ClientGeneration`, `ClientWriter`, `CrashFindings` | New (sections 3.1 to 3.3, 3.11). |
 | `display/working_record.py` (new) | `WorkingRecord`, `CrashFinding` | New (3.11). |
@@ -1331,6 +1378,8 @@ class is deleted its callers are changed in the same commit.
 | `service/display_paths.py` | `DisplayPaths` | New `working_path` and `crashed_path`. Neither is added to `_clear_dead_files`, and no `DisplayPaths` method removes them (3.11). |
 | `display/working_record.py` (new) | `WorkingRecord.recover`, orderly exit | The only code that touches the two files: recover moves a state-1 record into `.sock.crashed`, the connection thread removes reported entries, `_on_exit` removes the live record. |
 | `display/glfw_loader.py` | `GlfwLibrary` | New `post_empty_event`. |
+| `display/connection/wake_gate.py` (new) | `WakeGate` | New (3.5). |
+| `display/luxd_display.py`, `display/__main__.py` | entry point | Starts `ConnectionThread` before `immapp.run`, calls `DisplayProcess.shutdown()` from a `finally`, and exits non-zero when the window never opened (section 5). |
 
 ### 10.3 Wire (shared package)
 
@@ -1338,7 +1387,7 @@ class is deleted its callers are changed in the same commit.
 |------|-----------------|--------|
 | `packages/punt-lux-client/src/punt_lux/wire/model/messages/lifecycle.py` | `AckMessage`, `PROTOCOL_VERSION`, `LifecycleCodecs.register` | `AckMessage` deleted. Version "0.9". Codecs registered for the new messages. |
 | `packages/punt-lux-client/src/punt_lux/wire/model/messages/acceptance.py` (new) | `AcceptedMessage`, `RejectedMessage` | New. |
-| `packages/punt-lux-client/src/punt_lux/wire/model/messages/crash_report.py` (new) | `CrashReportMessage`, `CrashFinding` | New. |
+| `packages/punt-lux-client/src/punt_lux/wire/model/messages/crash_report.py` (new) | `CrashReportMessage`, `CrashFinding` | New. `CrashFinding` carries `scene_id`, `frame_id`, `phase`, `died_pid` and `age_seconds`. |
 | `packages/punt-lux-client/src/punt_lux/wire/model/messages/connect_message.py` | `ConnectMessage` | Gains `protocol`. |
 | `packages/punt-lux-client/src/punt_lux/wire/model/framing.py` | `encode_message` | Gains a `seq` argument that adds the top-level key. The reader exposes it. |
 | `packages/punt-lux-client/src/punt_lux/wire/model/submission_gate.py` | `SubmissionGate` | Gains the encoded-size check. |
