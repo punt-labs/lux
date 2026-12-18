@@ -32,6 +32,23 @@ rate. The render thread paints and consumes what connections deliver. The
 Hub's timeouts are not raised. No z-spec model check is run for this change
 (operator ruling, 2026-12-17); the threading is proven by tests (section 7).
 
+Three more principles bound the design.
+
+- **The Hub knows nothing about presentation.** It does not know whether a
+  window is hidden, minimized or idle, or when anything was painted. What
+  the Display does with a message after it has accepted it is the Display's
+  business (DES-088, DES-093). Nothing in the wire protocol reports it.
+- **The Hub validates; the Display only guards its own process.** The Hub
+  checks a scene with the shared wire-model code (`punt_lux.wire.model`) and
+  refuses a bad one to the calling agent at once, naming the bad field
+  (DES-039). A scene the Hub accepted but the Display cannot install is a
+  disagreement between two copies of one code base. It is not part of the
+  protocol. It goes to the Display's error log (section 3.10).
+- **Every message the Hub sends is acknowledged once, generically.** The
+  acknowledgment says "read, decoded, queued for the renderer", nothing
+  about install or paint (section 3.9). Crash attribution is the Display's
+  job, not the Hub's (section 3.11).
+
 ## 2. What the render thread does today besides painting
 
 One frame, from `RenderLoop.run` (`display/render_loop.py`):
@@ -54,10 +71,10 @@ context.
 | 7 | Pong | `RenderLoop._handle_message` then `ClientQueries.handle` (`PingMessage`) then `reply_to_client` | Cheap, but late: waits for the next frame | conn |
 | 8 | Queries that need no render state: `list_clients`, `list_errors`, `list_recent_events`, unknown kinds | `ClientQueries._query` then `QueryRouter.handle_query`; handlers `SocketListener.client_report`, `DisplayLog.report` | Cheap | conn |
 | 9 | Queries that read replica or ImGui state: `list_scenes`, `inspect_scene`, `display_state`, `get_display_info` (`hello_imgui.get_runner_params`), `get_window_settings`, `get_theme`, `set_frame_state`, `frame_perf`, introspect, list-scenes | `ClientQueries._introspect`, `_list_scenes`, `_query`; `SceneReports`, `SceneInspector`, `WindowSettings`, `FrameCommands` | Cheap; but they read state the render thread mutates | render, answered through the outbox |
-| 10 | Install a scene | `RenderLoop._handle_scene`: `ImGuiRendererFactory.receive` (bind factory, wrap handlers, plot audit), `SceneReplica.handle_framed_scene`, `ClientSender.hold_ack` | Proportional to scene size | render |
+| 10 | Install a scene | `RenderLoop._handle_scene`: `ImGuiRendererFactory.receive` (bind factory, wrap handlers, plot audit), `SceneReplica.handle_framed_scene`, `ClientSender.hold_ack` (deleted) | Proportional to scene size | render, inside `WorkingRecord.working_on` (3.11) |
 | 11 | Install menus and theme | `ContentMessageGate.handle_agent_menus`, `handle_callback_menus`, `handle_theme` (`hello_imgui.apply_theme`) | Cheap | render |
 | 12 | Manifest purge | `HubReconciliation.handle_manifest` then `scenes.departure.sweep.run` | Proportional to scenes held | render |
-| 13 | Release acks after the swap | `FrameTurn.after_swap` then `ClientSender.release_acks`, under a 0.1 s send budget | Blocks the render thread on a slow peer, up to 0.1 s | render decides, conn sends |
+| 13 | Acknowledge a Hub message | Today: `FrameTurn.after_swap` then `ClientSender.release_acks`, a per-scene ack after the swap, under a 0.1 s send budget. After: `AcceptedMessage` per inbound message, sent by conn right after decode (3.9). `release_acks` is deleted | Today blocks the render thread on a slow peer, up to 0.1 s | conn |
 | 14 | Deliver interactions to the Hub | `RenderLoop._flush_events` then `InteractionDelivery.deliver` then `ClientSender.send_to_client`, under the 0.1 s frame deadline | Blocks the render thread on a slow peer | render queues, conn sends |
 | 15 | Disconnect cleanup | `SocketListener.remove_client` then `RenderLoop._on_client_disconnected` (`reassign_scenes_of`, `MenuReplica.forget_hub`, `AddressRendering.forget_connection`) | Cheap | split: registry on conn, replica on render |
 | 16 | Terminal daemon connection | `TerminalActivity.pump` then `RemoteSessions.pump_frame` then `RemoteSessionPool.pump(0.006)`; `_ensure_connection` then `RedialPolicy.dial` then `TerminalConnection` (non-blocking `connect_ex`); `_receive` feeds `RemoteSession.receive`; keystrokes via `send` and `queue` | Up to 6 ms of every frame (`pump_frame`); the default `pump` budget is 3 ms. Also sets `fps_idling.enable_idling` | conn (I/O); sessions' screen state stays render |
@@ -69,6 +86,8 @@ context.
 | 22 | Link opening | `BrowserOpener.open` already runs on its own thread | None | worker (existing precedent) |
 | 23 | Scene receipt timing | `FrameTurn.scene_received` called from `_handle_scene` | Cheap | render (at install) |
 | 24 | Fonts, `DisplaySetup`, `WindowSettings.start` | `_on_post_init`, `DisplaySetup.parameters` | One-time at start | render |
+| 25 | Record which scene the Display is working on | New. `WorkingRecord` marks a scene before its install and before each first paint, and clears the mark after (3.11) | One memory write per mark, no system call | render |
+| 26 | Report the previous Display's death | New. `CrashFindings`, read once at start, sent to the identifying Hub as `CrashReportMessage` (3.11) | One small frame per Hub connect | conn |
 
 Findings that were not on the brief: items 1 and 4 (one accept and one
 64 KiB read per frame), 6, 13 and 14 (the render thread blocks inside socket
@@ -93,7 +112,9 @@ socket. It owns, and only it touches:
 - each socket's outgoing byte buffer (section 3.3);
 - the want-write set (`WantWriteState`);
 - `IdentityGuard` and the identify half of `HubReconciliation`;
-- the terminal daemon connection's socket and its buffers (section 3.6).
+- the terminal daemon connection's socket and its buffers (section 3.6);
+- `CrashFindings`, the previous Display's death as read at start, until a
+  Hub has been sent it (section 3.11).
 
 It never imports `display.replica`, `display.renderers`, `imgui_bundle` or
 `OpenGL`. A layer rule in `make check-layers` enforces that (section 7).
@@ -102,7 +123,8 @@ It never imports `display.replica`, `display.renderers`, `imgui_bundle` or
 `SceneReplica`, `MenuReplica`, `AddressRendering`, `WidgetStateStore`,
 `PendingInteractions`, the ImGui renderer factory, `TextureCache`
 (including GL upload), `WindowSettings`, theme, screenshot GL read, window
-placement. It never touches a socket.
+placement, and `WorkingRecord` (the on-disk mark of the scene being
+installed or painted, section 3.11). It never touches a socket.
 
 **Owners after the move.** There is no supervisor class that forwards to
 the old ones. `ConnectionThread` is the thread object and itself constructs
@@ -142,7 +164,7 @@ Two classes, `Inbox` and `Outbox`, each wrapping a `queue.SimpleQueue`
 (unbounded; `put` never blocks) and exposing typed methods, never a bare
 `put(object)`. `Inbox` has `post_scene`, `post_departed`, ... for the
 connection thread and `drain() -> tuple[Arrival, ...]` for the render
-thread. `Outbox` has `post_reply`, `post_acks`, `post_interaction`, ... for
+thread. `Outbox` has `post_reply`, `post_interaction`, ... for
 the render thread and `drain() -> tuple[Outbound, ...]` for the connection
 thread. `Arrival` and `Outbound` are closed unions of frozen dataclasses;
 the consumer dispatches with `match` and ends with `assert_never`, so a new
@@ -156,19 +178,21 @@ connection thread at accept (`SocketListener._admit`) from an
 `itertools.count`, never reused in the process. Every value that names a
 client carries a `ClientGeneration`, never an fd, a socket or a registry
 lookup. The render thread stores it where it stored an fd (`SceneReplica`
-owner records, `reassign_scenes_of`, held acks, pending interactions, and
+owner records, `reassign_scenes_of`, pending interactions, and
 `AddressRendering.note_connection`, which takes `str(generation)`); the
 orphan sentinel `_ORPHAN_FD = -1` becomes a reserved generation. The
 connection thread keeps `generation -> socket` and drops any outbound value
 whose generation is no longer in that map.
 
 This closes a defect the old code has latent and this split would make real.
-`ClientSender.hold_ack` keys by socket and `release_acks` checks
-`is_client(sock)`. A queue of `(fd, scene_id)` could deliver one dial's ack
-to a new dial that reused the fd; the Hub's `ReplySink._deliver_ack`
-(`hub/reply_sink.py`) raises `ReplyOutOfOrderError` for an ack nobody is owed
-and retires that new dial. With generations, a stale ack finds no live
-generation and is discarded.
+Today `ClientSender` keys by socket and checks `is_client(sock)`. A queue of
+`(fd, value)` could deliver one dial's query response to a new dial that
+reused the fd; the Hub's `ReplySink` (`hub/reply_sink.py`) raises
+`ReplyOutOfOrderError` for a response nobody is owed and retires that new
+dial. With generations, a stale `Reply` or `Interaction` finds no live
+generation and is discarded. (The generic acknowledgment of section 3.9 is
+written by conn on the socket it just read, so it never crosses the handoff
+and needs no generation.)
 
 **Inbox, connection to render.** Drained at the top of each frame by
 `FrameTurn.run`, in arrival order, before any painting. Contents:
@@ -181,8 +205,9 @@ generation and is discarded.
 | `ClientIdentified` | `generation`, `hub` | `RenderLoop._handle_connect` tail (`peer_hub_id_of`, `AddressRendering.note_connection`) |
 | `ClientDeparted` | `generation`, `hub` resolved before the registry forgot it | `RenderLoop._on_client_disconnected` (`hub_id_of(fd)`) |
 | `QueryAsked` | `generation`, the request (introspect, list-scenes, generic query that needs render state) | `ClientQueries.handle(sock, msg)` entry |
-| `DeliveryReport` | event keys that were sent, deferred, dropped or refused (3.7) | the return value of `InteractionDelivery.deliver` |
+| `DeliveryReport` | event keys that were sent, deferred, dropped or refused (3.8) | the return value of `InteractionDelivery.deliver` |
 | `TerminalFrames` | decoded daemon frames for the replicas | `RemoteSessionPool.pump` receive loop |
+| `ConnectionsFailed` | the `ProgrammerError` that ended the connection loop (section 5) | nothing: new, so a deaf Display ends instead of idling |
 
 Identity checks (items 5 and 6) happen on conn before posting, so the
 render thread only ever sees content from an identified fd, with its `HubId`
@@ -195,14 +220,13 @@ loop pass. Contents:
 | Value | Contents | Replaces |
 |-------|----------|----------|
 | `Reply` | `generation`, a reply message (query response, introspect response) | `ClientSender.reply_to_client` from query handlers |
-| `AckBatch` | `(generation, scene_id)` pairs, in install order | `ClientSender.release_acks` |
 | `Interaction` | `key`, `hub_token`, the `RemoteEventHandlerInvocation` | `ClientSender.send_to_client` |
 | `TerminalSend` | a daemon frame (keystrokes, attach, close) | `RemoteSessionPool.send` |
 | `Stop` | none | shutdown |
 
-Ownership of mutable state is never shared: the render thread holds the held
-acks and the pending-interaction buffer, the connection thread holds the
-registry and the socket buffers.
+Ownership of mutable state is never shared: the render thread holds the
+pending-interaction buffer and the working record, the connection thread
+holds the registry, the socket buffers and the crash findings.
 
 ### 3.3 One writer per socket
 
@@ -222,36 +246,30 @@ or any other peer.
 ### 3.4 What answers at once, and what waits
 
 Answered by the connection thread immediately, from its own state:
-`ReadyMessage` on accept; `PongMessage` for a ping; `list_clients`,
-`list_errors`, `list_recent_events` and unknown message kinds; the identify
-handshake; every protocol-level refusal (T6, Gate 2, unidentified content).
+`ReadyMessage` on accept; an `AcceptedMessage` for every message the Hub
+sends (3.9); `PongMessage` for a ping; `list_clients`, `list_errors`,
+`list_recent_events` and unknown message kinds; the identify handshake; the
+`CrashReportMessage` (3.11); every protocol-level refusal (T6, Gate 2,
+unidentified content, a `RejectedMessage`).
 
-A pong says the Display is reading and alive. It does not say a frame was
-painted. DES-102 already treats a pong that way ("a pong would say only that
-the display is reading"), so the Hub's keepalive and dial handshake need no
-change.
+A pong says the Display is reading and alive. An accept says one message was
+read and decoded. Neither says a frame was painted, and the Hub never learns
+that. The Hub's keepalive and dial handshake need no change for pongs.
 
 Must wait for the render thread, and why:
 
-- **Scene ack.** DES-102: "an ack means a frame survived the scene. The
-  display installs a scene on receipt but holds its ack. It sends every held
-  ack, in receipt order, after the next completed buffer swap." The render
-  thread installs arrivals at the top of frame N, holds
-  `(generation, scene_id)`, and posts one `AckBatch` from
-  `FrameTurn.after_swap` once the swap completed. The connection thread
-  writes it, to the live client of that generation, or discards it if that
-  generation has ended. A scene that arrives while frame N is
-  painting waits in the inbox until frame N+1; it is never installed
-  mid-frame. An ack is therefore never sent before a swap that follows the
-  scene's install. The `ack_on_receipt` defect that DES-102 records cannot
-  reappear.
+- **Scene install and paint.** Nothing reports it to the Hub. The render
+  thread drains the inbox at the top of frame N and installs each arrival
+  inside `WorkingRecord.working_on` (3.11). A scene that arrives while frame
+  N is painting waits in the inbox until frame N+1. It is never installed
+  mid-frame. If the install fails, the Display logs it and the frame shows
+  the error (3.10). The Hub is told nothing.
 - **Queries that read replica or ImGui state** (item 9). They are answered
   from the frame after they arrive, through the outbox. Only one query is in
   flight per dial, and the Hub matches a query response by being the one in
   flight, so a response arriving later than a pong cannot be mismatched.
-  Acks match by position among acks, pongs by the ping's `ts`
-  (`hub/reply_sink.py`), so different kinds may interleave freely; acks stay
-  in install order because one thread posts them.
+  Accepts match by sequence number, pongs by the ping's `ts`
+  (`hub/reply_sink.py`), so different kinds may interleave freely.
 - **Screenshot reply.** Unchanged: read before the swap, encoded by a
   worker, replied after.
 
@@ -265,8 +283,8 @@ When the first item lands in an empty inbox, the connection thread calls
 Posting only on the empty-to-non-empty edge avoids a wake per message.
 
 The wake is best effort. Correctness never depends on it: if the window is
-hidden and the swap itself blocks, the scene is painted and acked late, but
-the handshake, pong and every connection duty are unaffected. That is the
+hidden and the swap itself blocks, the scene is painted late, but the
+handshake, accept, pong and every connection duty are unaffected. That is the
 difference from `ConnectionsFailed` (section 5), which is not best effort:
 if the wake is lost, the next frame still drains the inbox, but if the
 connection thread dies, nothing else will notice, so that failure is posted
@@ -321,7 +339,7 @@ an fd, or a registry lookup. None may import `SocketListener`.
 | `InteractionDelivery.deliver` and `_deliver_one` | `SocketListener.fd_for_hub_token`, `fd_to_client`, `ClientSender.send_to_client` | nothing: it offers events to `Outbox.post_interaction`; conn resolves the Hub token to a client |
 | `ScreenshotQueue.request(sock)`, `_waiting`, `_read` | the requesting socket | the requester's `ClientGeneration`; the reply is `Outbox.post_reply(generation, ...)` |
 | `ClientQueries.handle(sock, msg)`, `_introspect`, `_list_scenes`, `_query` | the requesting socket and `ClientSender` | `QueryAsked.generation`; replies via the outbox. The conn-answered kinds (ping, `list_clients`, `list_errors`, `list_recent_events`) are handled in `PeerIdentity`/the conn router and never reach `ClientQueries` |
-| `RenderLoop._handle_scene` (`hub_of(sock)`, `sock.fileno()`, `hold_ack(sock, id)`) | socket, registry | `SceneArrived(generation, hub, scene, arrived_at)`; the held ack is `(generation, scene_id)` |
+| `RenderLoop._handle_scene` (`hub_of(sock)`, `sock.fileno()`, `hold_ack(sock, id)`) | socket, registry | `SceneArrived(generation, hub, scene, arrived_at)`; no ack is held |
 | `RenderLoop._on_client_disconnected(fd)` (`hub_id_of(fd)`) | fd, registry | `ClientDeparted(generation, hub)` |
 | `RenderLoop._handle_connect` (`peer_hub_id_of(fd)`) | fd, registry | `ClientIdentified(generation, hub)` |
 | `HubReconciliation.handle_manifest` (`kind_of`, `_live_hubs`, `hub_of`) | registry | `ManifestArrived(hub, scene_ids, live_hubs)` |
@@ -369,6 +387,231 @@ outcome comes back as a `DeliveryReport` in the inbox. The rules:
   events. They come back `deferred` and wait under the existing expiry for
   the Hub's redial, as they do now.
 
+### 3.9 Every Hub message is accepted, once, by sequence number
+
+Wire version 0.9 (section 3.12). One rule covers every message the Hub
+sends the Display: scenes, menus, callback menus, theme, the scene manifest,
+`ConnectMessage`, pings and queries.
+
+- **Numbering.** The Hub's per-dial writer (`DialWriter`) numbers each
+  message 1, 2, 3 in write order, under the socket lock, and adds the number
+  as a top-level `seq` key when it encodes the frame (`encode_message` gains
+  a `seq` argument). Message classes do not carry it. Every dialer is a
+  `DialGeneration`, so every dialer numbers its frames, including a
+  `kind="test"` peer.
+- **Acceptance.** When the connection thread has read a whole frame and
+  decoded it, it writes `{"type": "accepted", "seq": N}` at once, before it
+  posts the message to the inbox or answers it. "Accepted" means: read,
+  decoded, queued for the renderer. It says nothing about install or paint
+  and the Hub does not read it that way. A ping or a query is accepted and
+  then answered with its own reply, so the keepalive costs two small frames.
+- **Rejection.** The only negative form is `{"type": "rejected", "seq": N,
+  "reason": R}` with `R` one of `too_large` (the frame length is over
+  `MAX_MESSAGE_SIZE`, `wire/model/frame_header.py`), `undecodable`,
+  `protocol_version` (the `protocol` field of `ConnectMessage` is not this
+  Display's), or `out_of_order` (`seq` is not the expected next number). The
+  Display knows the number a frame must have, so it can reject a frame it
+  cannot decode. For `too_large` and `undecodable` it consumes the frame
+  body and the stream stays aligned. For `protocol_version` and
+  `out_of_order` it closes the connection after the frame.
+- **Not acknowledged.** Messages the Display sends (`ReadyMessage`, pongs,
+  query responses, interactions, the crash report) are not acknowledged.
+  Every one is a reply the Hub is already waiting for, or an event with a
+  local `DeliveryReport` (3.8).
+
+What the Hub does with it, in `ReplySink` (`hub/reply_sink.py`), which holds
+an accept ledger of `(seq, kind)`:
+
+| Use | Rule |
+|-----|------|
+| Proof of delivery | The ledger entry is removed when `accepted` for that `seq` arrives. An `accepted` that is not the head of the ledger is skew: `ReplyOutOfOrderError`, as today for an ack. |
+| Bound on unacknowledged messages | At most `MAX_UNACCEPTED` (64) entries. A writer at the bound waits for an accept, and gives up on the same no-progress rule as below. |
+| A connected but stuck Display | Entries outstanding and no accept (and no other byte) from the Display for `ACCEPT_TIMEOUT_SECONDS` (1.0, the value of `CONNECTION_TIMING.ping_timeout`) ends the dial as `unresponsive`. `LateDisplayGrace` then waits out or reaps as it does today. |
+| A rejection | The entry is removed, an ERROR line names the `seq`, the message kind and the reason, and the dial stays open for `too_large` and `undecodable`. The Hub's own checks (3.10) make those two impossible for a message it validated. |
+
+The stuck rule no longer depends on frame rate. A hidden window that idles
+at 1 fps accepts within one connection-loop pass. The Hub's waits stay at
+1 s and the Hub knows nothing about the window.
+
+`AckMessage`, `ReplySink.expect_drained`, `DisplayRequests.await_acks` and
+the ledger of scene ids are deleted. This supersedes the receipt rules of
+DES-102 (section 9).
+
+### 3.10 Who validates, and where a disagreement goes
+
+**The Hub validates, early.** `show` runs `SubmissionGate.first_rejection`
+(`wire/model/submission_gate.py`): every element's `validate()`, the
+duplicate-id scan, and the depth cap at the write seam (DES-039, DES-047).
+The gate gains one check, the size of the encoded scene frame against
+`MAX_MESSAGE_SIZE`, so a scene the wire would refuse is refused to the
+agent. The agent gets the aggregate reason at once, naming each bad element
+id and field, and the scene is not stored, replicated or sent. This code
+lives in `punt_lux.wire.model`, so the Display imports the same classes to
+decode.
+
+**The Display does not validate for acceptance.** It decodes with the shared
+codecs and installs. It keeps one guard: an install that raises is caught at
+the install boundary in `RenderLoop._handle_scene`, so no agent input
+terminates the Display (DES-043).
+
+**A disagreement is not in the protocol.** If the Hub accepted a scene that
+the Display cannot install, the Display:
+
+1. records it in `DisplayLog` (`record_error`, severity `error`, context the
+   scene id), which `error_ls` reads, and logs an ERROR line to `lux.log`;
+2. replaces that scene's content in its frame with an error notice naming
+   the scene and the reason (`SceneReplica` holds a `FailedInstall` in its
+   place), so the person looking at the screen sees it;
+3. sends the Hub nothing. The Hub's copy stays as the agent submitted it,
+   and the next scene for that id replaces the Display's.
+
+A disagreement is a bug in the shared code. The error log is where it is
+found.
+
+### 3.11 Crash attribution belongs to the Display
+
+The Hub cannot tell which scene killed a Display, because it does not know
+what the Display was doing. The Display knows. Before it installs or first
+paints a scene it writes that scene's id to a file. If it dies, the next
+Display reads the file and tells each Hub which of its scenes was in hand.
+
+**The record.** `WorkingRecord` (`display/working_record.py`, render thread)
+owns one fixed-size file, memory-mapped shared, 4096 bytes:
+
+| Offset | Size | Field |
+|--------|------|-------|
+| 0 | 4 | magic `LXWR` |
+| 4 | 1 | version, 1 |
+| 5 | 1 | state: 0 idle, 1 working |
+| 6 | 2 | payload length |
+| 8 | up to 4088 | payload, UTF-8 JSON |
+
+The payload is `{"pid": 4242, "hub": "<HubId wire token>", "scene_id":
+"<id exactly as the Hub sent it>", "frame_id": "...", "phase": "install" or
+"paint", "unproven": ["<id>", ...]}`. The `unproven` list is context for the
+log and is cut to fit. A mark writes the payload and length, then sets the
+state to 1. A clear sets the state to 0. A mark always follows a clear, so
+state 1 means a complete payload. A write to a shared mapping is a memory
+copy into the kernel's page cache: no system call, and it survives the
+process dying from a signal, an abort or a native crash. It does not survive
+power loss, and the Display does not need it to, since no Display state
+survives power loss.
+
+**Where it lives.** Beside the pid file, in the directory `DisplayPaths`
+already manages: `DisplayPaths.working_path`, which is
+`socket_path.with_suffix(".sock.working")` (as `pid_path` is
+`.sock.pid`, `service/display_paths.py`). The same lifecycle creates and
+removes it, so the demo stack and tests, which choose their own socket path,
+get their own record. It is created with mode 0600 and inherits the
+directory privacy `DisplayPaths` enforces for the pid file. It holds scene
+ids and no scene content.
+
+**When it is marked and cleared.**
+
+- Around each scene install: `with record.working_on(scene, "install")` in
+  `RenderLoop._handle_scene`. A frame that installs three scenes marks and
+  clears three times, so the record names the one in hand.
+- Around the first paint of each scene since its install. `SceneReplica`
+  keeps an unproven set: a scene joins it when installed (or replaced) and
+  leaves when the swap after its paint has completed (`FrameTurn.after_swap`).
+  While a scene is in the set, the code that renders it runs inside
+  `working_on(scene, "paint")`. This covers a scene in a background tab or a
+  docked frame, which is first painted when the person brings it into view,
+  and the lazy image decode and texture upload that first paint triggers.
+- Cleared on leaving each block, and again in `after_swap`, and in
+  `RenderLoop._on_exit` and the Display's signal handler for an orderly stop.
+- A scene that has been through a completed swap is proven and never marked
+  again. Frames with nothing unproven do no mark at all.
+
+**On start.** After `SocketListener.setup` has bound the socket (so this
+Display is the one owner, DES-037), `WorkingRecord.recover` runs on the main
+thread, before the connection thread starts. It opens the file, reads it,
+and if the state is 1 and the payload parses, produces a `CrashFinding`
+(`hub`, `scene_id`, `frame_id`, `phase`, `died_pid`). It then resets the file
+for its own pid. An unreadable file is logged at WARNING and yields no
+finding. Findings go to `CrashFindings`, which the connection thread owns.
+They are held in memory only.
+
+**The report.** `CrashReportMessage` (Display to Hub, wire 0.9):
+
+```json
+{"type": "crash_report",
+ "findings": [{"scene_id": "s-17", "frame_id": "f-3",
+               "phase": "paint", "died_pid": 4242}]}
+```
+
+When a peer identifies as `kind="hub"` and passes the identity gates, the
+connection thread sends one `CrashReportMessage` straight after it accepts
+the `ConnectMessage`. It lists the findings whose `hub` is that peer's
+`HubId`, and is empty when there are none, so the Hub always gets exactly
+one. Once the bytes have left the socket buffer, those findings are dropped.
+A Hub never learns another Hub's scene ids (DES-089, DES-090). A `kind="test"`
+peer gets no report. Over TLS the report goes only to a verified Hub
+(DES-090 Invariant 1).
+
+**On the Hub.** `DisplayLink.open_as_hub` opens the connection in this
+order: `ConnectMessage`, then waits (up to 1 s, like the `ReadyMessage`
+wait) for the `CrashReportMessage`, then the `HubManifestMessage`
+(DES-068), then the replicator repaints. So a scene the report brings to
+the threshold is quarantined before the repaint that would send it. If the
+wait times out, the Hub logs it and goes on.
+
+`CrashReportCharger` (replacing `DeathCharger`) hands each finding to
+`CrashAttribution.count_crash(scene_id)`, then `quarantine_counted`. The
+rules that stay from DES-085: `ATTRIBUTION_THRESHOLD` 2 deaths within
+`ATTRIBUTION_WINDOW` 60 s quarantines the scene, because one death may be a
+driver fault that coincided with a render. A quarantined scene stays in
+`HubDisplay`, is never replicated, reports `status: quarantined` with a
+`QuarantineRecord` (its `render_error` text now reads "the display crashed
+while it was painting this scene"), reaches the owner by pull and push, and
+is lifted only by the owner. A finding for a scene the store no longer
+holds is logged at INFO and ignored.
+
+**Removed from the Hub.** There is no ledger of scenes written but not
+acked, no carried suspect set, no death queue, and no one-scene-at-a-time
+isolation mode: `BatchSender._isolating`, `CrashAttribution.mode`,
+`exit_isolation_if_stable` and `STABLE_INTERVAL` go (section 10). A death no
+longer charges a batch. It charges the scene the Display named, or nothing.
+The Hub still sees a Display die as an end of file or a send failure and
+recovers as it does today (`SendRecovery`, `LateDisplayGrace`, the respawn
+backoff), but it no longer attributes anything from the failure itself.
+
+**Bounds, stated.**
+
+- A crash outside every marked section (the frame chrome, a menu, a proven
+  scene repainted) names no scene.
+- A Display killed from outside (`kill -9`, a reap) while a scene is marked
+  leaves the mark. One such false mark is harmless, since it takes two
+  within 60 s to quarantine.
+- A Display that dies before any Hub identifies loses its findings. The
+  poison scene crashes the next Display too and is recorded again, so the
+  cost is one more crash.
+- A Hub that dies between the report leaving the Display and the Hub
+  counting it costs the same one more crash.
+- With several Hubs on one Display, a finding names its own Hub, so another
+  Hub's poison scene no longer strikes this Hub's scenes.
+
+### 3.12 Wire version 0.9 and an old peer
+
+`PROTOCOL_VERSION` moves from `"0.8"` to `"0.9"`
+(`wire/model/messages/lifecycle.py`). Changes: `AckMessage` is replaced by
+`AcceptedMessage` and `RejectedMessage`; every Hub-to-Display frame carries
+`seq`; `ConnectMessage` carries `protocol`; `CrashReportMessage` is new.
+Hub and Display update together, as for 0.8.
+
+What an old peer sees:
+
+- A 0.9 Hub dials a 0.8 Display. `ReadyHandshake` (`hub/ready_handshake.py`)
+  reads `ReadyMessage.version` "0.8", refuses it with its existing "Expected
+  ReadyMessage protocol 0.9" text, and the dial fails like any refused dial.
+  The 0.8 Display is restarted onto 0.9 by `lux display restart`.
+- A 0.8 Hub dials a 0.9 Display. Its own `ReadyHandshake` refuses
+  `version` "0.9" the same way. A 0.8 Hub that skipped the check would send
+  a `ConnectMessage` with no `protocol` and no `seq`. The Display answers
+  `rejected` (`protocol_version`) and closes. The 0.8 Hub decodes `rejected`
+  as an unknown message, logs it, and sees the dial end.
+- Nothing is negotiated and no 0.8 behavior is kept.
+
 ## 4. Locks and shared state
 
 Design rule: **no object is touched by both threads, except the two queues
@@ -376,8 +619,8 @@ and `DisplayLog`.** Because ownership is by thread, there is nothing to lock.
 
 | Object | Owner | Other thread's access |
 |--------|-------|-----------------------|
-| Listening sockets, client sockets, `SocketListener`, `ClientReader`, write buffers, `ClientRegistry`, `WantWriteState`, `PeerIdentity`, `ContentGate`, the generation counter and `generation -> socket` map, `TerminalLink` | conn | none |
-| `SceneReplica`, `MenuReplica`, `AddressRendering`, `WidgetStateStore`, `PendingInteractions`, held acks, `FrameTurn`'s `FrameTiming` (scene arrival to swap), `TerminalReplicas`, `ContentInstaller`, `ManifestSweep`, `TextureCache`, `WindowSettings` | render | none |
+| Listening sockets, client sockets, `SocketListener`, `ClientReader`, write buffers, `ClientRegistry`, `WantWriteState`, `PeerIdentity`, `ContentGate`, the generation counter and `generation -> socket` map, the per-socket expected sequence number, `CrashFindings`, `TerminalLink` | conn | none |
+| `SceneReplica`, `MenuReplica`, `AddressRendering`, `WidgetStateStore`, `PendingInteractions`, `WorkingRecord`, the unproven-scene set, `FrameTurn`'s `FrameTiming` (scene arrival to swap), `TerminalReplicas`, `ContentInstaller`, `ManifestSweep`, `TextureCache`, `WindowSettings` | render | none |
 | Inbox, outbox | queue | `SimpleQueue.put` and `get_nowait` only; the queue's internal lock is never held across a blocking call |
 | `DisplayLog` | shared | existing leaf lock (`threading.Lock`); no other lock is taken while it is held |
 | Wake flag | shared | one `threading.Event`; set by conn, cleared by render |
@@ -443,7 +686,8 @@ this design prevents it.
   thread closes clients, the cross-host listener and the terminal link on
   its way out. If the join times out, `_on_exit` logs it and closes the
   listening fd itself from the main thread. In every case, `_on_exit` then
-  unlinks the socket path and removes the pid file. Unlinking while a wedged
+  unlinks the socket path, removes the pid file, and clears the working
+  record (state 0) and removes its file. Unlinking while a wedged
   thread may still hold the listen fd is safe: DES-037's bind is
   self-arbitrating (probe, clean stale, atomic `bind`), so the next Display
   binds a fresh path regardless of the old inode, and the old process is
@@ -453,8 +697,10 @@ this design prevents it.
   `FrameTurn.pump_cross_host` has). A `ProgrammerError` (a defect) posts
   `ConnectionsFailed` and the render thread sets the window to close, so a
   Display that cannot hear its Hub exits rather than sitting deaf. The Hub
-  then sees a dead socket and its existing respawn and quarantine path
-  (DES-085, DES-093) applies.
+  then sees a dead socket and its existing recovery and respawn path
+  (DES-093) applies. The working record (3.11) is idle at that moment unless
+  a scene was marked, so a connection-thread defect is never charged to a
+  scene by accident.
 - **Crash of the render thread** ends the process; the kernel closes every
   socket and the thread dies with it. Unchanged.
 - **Restart.** `lux display restart` and Hub restart behave as today, except
@@ -478,6 +724,17 @@ this design prevents it.
 - **A lock around each socket so both threads write.** The render thread
   would wait on a lock the connection thread holds during a slow send. One
   writer per socket removes the lock and the wait.
+- **Keep a per-scene receipt after the swap, and teach the Hub about
+  hidden windows.** A receipt tied to paint makes the Hub depend on whether
+  the window paints, which is the defect. A Hub that detects "hidden" and
+  waits longer needs presentation facts in the protocol, which DES-088 and
+  DES-093 keep out of it.
+- **A "scene S crashed me" message from the dying Display** (rejected by
+  DES-085 and still rejected: a dying process cannot be trusted to send
+  it). The record is written before the work and read by the next Display.
+- **Attribute from the Hub's side by isolating scenes.** It needs the Hub
+  to wait on proof of paint, and it only narrows a suspect set the Display
+  can name exactly.
 - **asyncio on the connection side.** The code is synchronous `select`
   throughout and the handoff is two queues; an event loop adds a second
   concurrency model for no gain.
@@ -493,10 +750,11 @@ once" is a stalled render thread, not a lucky timing.
 
 Setup: build the Display's sockets and a render driver that calls the
 per-frame entry once per second, imitating `hello_imgui` idling at 1 fps. A
-probe client dials, reads `ReadyMessage`, sends `ConnectMessage` then
-`PingMessage`, and records the time to `Ready` and to `Pong`.
+probe client dials, reads `ReadyMessage`, sends `ConnectMessage` (seq 1)
+then `PingMessage` (seq 2), and records the time to `Ready`, to `Accepted`
+for each, and to `Pong`.
 
-Assertion: both within 100 ms.
+Assertion: all within 100 ms.
 
 On the existing code the probe's `Ready` arrives up to 1 s after dial (the
 next `accept_connections`), so the test fails with a measured latency near
@@ -512,17 +770,20 @@ fails today at about 8 s.
    probe still gets `Ready`, `Pong` and `list_clients` inside 100 ms, and a
    `SceneMessage` lands in the inbox. This proves the connection thread
    needs nothing from the render thread.
-2. **Ack waits for a swap.** Send a scene, assert no `AckMessage` within
-   300 ms, drain the inbox, post the after-swap batch, then assert exactly one
-   ack arrives, in install order for several scenes. Proves DES-102.
+2. **Accept does not wait for the render thread.** With the render thread
+   stalled (test 1), send several scenes, menus and a theme. Assert one
+   `AcceptedMessage` per message arrives inside 100 ms each, in `seq` order,
+   before any inbox drain, and that each message then sits in the inbox
+   undelivered to the renderer. Proves the generic acknowledgment says
+   "queued for the renderer" and nothing about install or paint.
 3. **One peer stalled, another served.** Peer A never reads and its buffer
    is full. While A's replies are pending, the connection thread keeps
    answering peer B's `Ping` and `list_clients` inside 100 ms (measured per
    request, throughout A's stall), `FrameTurn.run` completes within one frame
    budget, `Outbox.post_*` returns at once, and A is severed at its deadline.
 4. **Single writer, no interleaving.** The render side posts 1000 replies and
-   acks across 8 clients while the connection thread pongs; every client's
-   `FrameReader` decodes every frame (no torn bytes) and acks keep install
+   accepts across 8 clients while the connection thread pongs; every client's
+   `FrameReader` decodes every frame (no torn bytes) and accepts keep `seq`
    order. Run with `sys.setswitchinterval(1e-6)` to force switches.
 5. **Thread affinity.** A small `ThreadOwned` guard on `ClientRegistry`,
    `SocketListener`, `SceneReplica` and `PendingInteractions` is bound to its
@@ -539,7 +800,7 @@ fails today at about 8 s.
 7. **Wake.** The wake callback fires once on the empty-to-non-empty edge and
    not again until the inbox is drained.
 8. **Shutdown.** `stop()` returns within the join bound with a client
-   mid-send; the socket path is unlinked only after the thread exits; a
+   mid-send; the socket path is unlinked only after the join returns or times out; a
    second `RenderLoop` can bind the path immediately (DES-037).
 9. **Cross-host.** The existing `CrossHostPump` stand-in test runs against
    the thread; `accept_pending` is called once per pass and a promoted
@@ -552,12 +813,12 @@ fails today at about 8 s.
     departure. A manifest whose `live_hubs` names a Hub that departs right
     after it is applied as the old code did.
 12. **File descriptor reuse.** Client A is accepted (generation g1, fd n),
-    a scene is installed and its ack held, A disconnects, client B is
-    accepted and reuses fd n (generation g2). The held ack for g1 is
-    released: B receives nothing, and a stale `AckBatch` for g1 is discarded
-    by conn. An unowed ack reaching B would make the Hub's `ReplySink`
-    retire it, so a Hub-side probe in the test asserts B's dial stays open.
-    Same for a `Reply` and an `Interaction` addressed to g1.
+    asks a render-state query, and disconnects before render answers. Client
+    B is accepted and reuses fd n (generation g2). Render then posts the
+    `Reply` for g1: B receives nothing, and conn discards it. A response
+    nobody is owed would make the Hub's `ReplySink` retire B's dial, so a
+    Hub-side probe in the test asserts B's dial stays open. Same for an
+    `Interaction` addressed to g1.
 13. **Async interaction timing.** With the connection thread held back (a
     controllable stall), render offers events A, B; a report is outstanding;
     C is emitted. Assert: A and B are not re-offered, C is offered after
@@ -582,6 +843,44 @@ fails today at about 8 s.
     and `test_frame_turn.py` cases are rewritten against the new owners, not
     deleted: scene routing, identity gates, manifest purge, disconnect
     cleanup, evicted-interaction compensation.
+18. **Sequence and acceptance.** The Hub-side writer numbers frames 1, 2, 3
+    in write order under concurrent writers. The Display accepts each by its
+    `seq`. `ReplySink` pops its ledger head on each accept. An accept out of
+    order raises `ReplyOutOfOrderError`. A writer at `MAX_UNACCEPTED` waits,
+    and proceeds when an accept arrives.
+19. **Rejection forms.** A frame over `MAX_MESSAGE_SIZE` gets `rejected`
+    (`too_large`) and the next frame is read normally. A frame of bad JSON
+    gets `rejected` (`undecodable`) with the expected `seq`. A
+    `ConnectMessage` with a different `protocol` gets `rejected`
+    (`protocol_version`) and the connection closes. A `seq` that skips gets
+    `rejected` (`out_of_order`) and the connection closes. The Hub logs
+    each at ERROR and keeps the dial for the first two.
+20. **Connected but stuck.** A Display stub that reads frames and never
+    accepts: after `ACCEPT_TIMEOUT_SECONDS` the dial ends `unresponsive`.
+    The same stub accepting within 100 ms while the render driver idles at
+    1 fps never trips it. The Hub side of this test has no window, no
+    presentation fact and no paint receipt anywhere in it.
+21. **Early validation.** A scene with a bad element field is refused by
+    `show` with the element id and field named, and nothing reaches the
+    store, the replicator or the wire. A scene whose encoded frame is over
+    `MAX_MESSAGE_SIZE` is refused the same way.
+22. **Disagreement goes to the log.** The Display is given a scene the Hub
+    accepted but whose install raises. `DisplayLog.error_ls` shows it,
+    `lux.log` has an ERROR line, the frame renders the error notice, and no
+    message of any kind goes to the Hub.
+23. **Working record.** `WorkingRecord` marks before install and before
+    each first paint, clears after, and a frame with nothing unproven makes
+    no mark. A subprocess marks a scene and is killed with SIGKILL: the next
+    `recover` returns that finding. A torn or unreadable file yields no
+    finding and a WARNING. The record is created 0600 beside the pid file.
+24. **Crash report and quarantine.** A new Display with a finding for Hub H
+    sends H exactly one `CrashReportMessage` after it accepts H's
+    `ConnectMessage`, an empty one when none, and sends another Hub nothing
+    and a `kind="test"` peer nothing. `open_as_hub` waits for it before the
+    manifest. Two reports naming the same scene within 60 s quarantine it in
+    `HubDisplay` before the repaint pushes it. One report does not. A scene
+    in a docked frame, first painted after a restart, is named when it
+    crashes the first paint.
 
 ### 7.3 Real entry point
 
@@ -596,17 +895,27 @@ for a clean first dial.
 
 ### 7.4 Commit order
 
+Each commit passes `make check`.
+
 1. The failing 7.1 test and the GIL and wake assumption checks.
 2. `ConnectionThread`, the two queues, one writer per socket, and moving
-   accept, `Ready`, read, identify, pong and the `conn`-side queries;
-   `RenderLoop` consumes the inbox. Scene, menu, theme, manifest, acks and
-   interactions go through the queues in this commit, because the single
-   writer rule needs them.
-3. The terminal daemon connection (section 3.6).
-4. The screenshot encode worker (item 19).
-5. ADR text appended to `DESIGN.md`, `system.tex` updated, and the docs the
-   change makes false corrected (`docs/architecture/display-server.tex`,
-   `CLAUDE.md` module table).
+   accept, `Ready`, read, identify, pong and the conn-side queries;
+   `RenderLoop` consumes the inbox. Wire 0.9 lands here, on both tiers: the
+   sequence number, `AcceptedMessage` and `RejectedMessage` in place of
+   `AckMessage`, the accept ledger in `ReplySink`, the stuck rule. Scene,
+   menu, theme, manifest and interactions go through the queues in this
+   commit, because the single writer rule needs them.
+3. Crash attribution moves to the Display: `WorkingRecord`, `CrashFindings`,
+   `CrashReportMessage`, `CrashReportCharger`, and the removal of isolation
+   mode and the suspect machinery (section 10). The Hub's early size check
+   in `SubmissionGate` and the Display's install-failure path (3.10) are in
+   this commit.
+4. The terminal daemon connection (section 3.6).
+5. The screenshot encode worker (item 19).
+6. ADR text appended to `DESIGN.md`, `system.tex` updated, the formal models
+   of the removed mechanism retired (section 10), and the docs the change
+   makes false corrected (`docs/architecture/display-server.tex`, `CLAUDE.md`
+   module table and its "Ready version" sentence).
 
 ## 8. Open questions for the operator
 
@@ -619,47 +928,41 @@ macOS cold-start stall (`LateDisplayGrace`, about 50 s on a notification
 storm) from the Hub's view, at the price that the Hub may push scenes to a
 Display with no window yet.
 
-**Q2. A hidden window may still ack a scene late.** The Hub's isolation
-probe waits 1.0 s for each scene's ack (`_PROBE_TIMEOUT_SECONDS` in
-`hub/batch_sender.py`) and drops the dial as unresponsive if none comes. The
-ack still has to follow a completed swap (DES-102), so a Display that cannot
-swap faster than 1 fps can still miss it. Recommend: wake the loop on arrival
-(section 3.5), measure on the real Display after merge, and only if a hidden
-window still swaps slowly bring a Hub-side ruling (for example, a pong with
-an ack pending counts as late rather than unresponsive). That would be a
-DES-102 amendment, not a timeout raise. Isolation mode runs only after a
-suspected crasher, so this is not on the normal restart path.
-
-**Q3. Is the terminal daemon connection in this change?** Recommend yes, as
-the third commit. It is a connection that costs every frame up to 6 ms and
+**Q2. Is the terminal daemon connection in this change?** Recommend yes, as
+the fourth commit. It is a connection that costs every frame up to 6 ms and
 has the same shape as the Hub connection. The alternative is to leave it and
 file it, which leaves two kinds of connection on the render thread.
 
-**Q4. Are the screenshot encode and image decode off-thread in this
-change?** Recommend the screenshot encode worker yes (fourth commit, small,
+**Q3. Are the screenshot encode and image decode off-thread in this
+change?** Recommend the screenshot encode worker yes (fifth commit, small,
 the reply already goes through the outbox), and image decode no: it needs a
 decoded-image handoff to the GL upload and touches `TextureCache`'s coupled
 memo (DES-071). It costs frames, not connections, and is its own unit.
 
-**Q5. Inbox bound and coalescing.** Recommend unbounded, no coalescing, and a
-logged high-water mark. Each arrival still owes an ack in order, and the Hub
-bounds what it writes. Coalescing latest-wins scenes would skip acks for
-scenes that were never painted, which weakens crash attribution (DES-102).
+**Q4. Inbox bound and coalescing.** Recommend unbounded, no coalescing, and a
+logged high-water mark. Each arrival is accepted by the connection thread in
+order, and the Hub bounds what it writes (`MAX_UNACCEPTED`). No message
+vouches for a drawn frame any more, so the render thread could later skip a
+scene that a newer scene for the same id has superseded in the same drain.
+That is a possible optimization, not needed to fix the defect, and not in
+this change.
 
-**Q6. Replica-reading queries answered at the next frame.** Recommend yes,
+**Q5. Replica-reading queries answered at the next frame.** Recommend yes,
 with the wake making that one frame. The alternative, a per-frame snapshot
 the connection thread answers from, adds a second copy of scene state to keep
 consistent. Hub-side query timeouts are seconds, not 1 s waits on liveness.
 
-**Q7. A connection-thread defect ends the Display.** Recommend yes (section
-5): a deaf Display is worse than a respawned one, and DES-085's attribution
-treats it as a death like any other.
+**Q6. A connection-thread defect ends the Display.** Recommend yes (section
+5): a deaf Display is worse than a respawned one, and the working record
+(3.11) is idle at that point, so no scene is blamed.
 
 ## 9. ADRs this builds on or supersedes, and the draft ADR
 
-Consulted in full: DES-002, DES-034, DES-037, DES-038, DES-090, DES-093,
-DES-102. Also read for what they imply: DES-085 (crash-loop quarantine),
-DES-104 (in-process screenshot), DES-071 (texture cache bounds).
+Read in full for this design: DES-002, DES-034, DES-037, DES-038, DES-039,
+DES-068, DES-085, DES-090, DES-093, DES-102. Also read: DES-043 (crash
+freedom), DES-047 (the write seam), DES-088 (the Display owns frame
+visibility), DES-071 (texture cache bounds), DES-104 (in-process
+screenshot).
 
 - **DES-002 (IPC, `select()` polling): amended.** The transport (Unix socket,
   4-byte length-prefixed JSON, `select`) stays. Superseded: "once per frame in
@@ -672,30 +975,67 @@ DES-104 (in-process screenshot), DES-071 (texture cache bounds).
 - **DES-037 (display singleton lifecycle): preserved.** Socket-authoritative
   liveness, the two-lock order, and self-arbitrating bind are unchanged.
   `setup()` and unlink remain on the main thread with no connection thread
-  running.
+  running. The working record sits beside the pid file and follows its
+  lifecycle.
 - **DES-038 (formal verification for concurrency): not applied.** The
   workspace rule asks for a model check on a change like this; the operator
   ruled against one for this change on 2026-12-17. The proof is the tests of
   section 7.2, and the design avoids the class by having no shared mutable
-  state and no locks beyond `DisplayLog`'s.
+  state and no locks beyond `DisplayLog`'s. The two models of the removed
+  attribution mechanism are retired (section 10), not extended.
+- **DES-039 (self-validating elements): built on.** The Hub validates a scene
+  with the shared wire-model code and refuses a bad one to the agent. This
+  design adds an encoded-size check to `SubmissionGate` and states that the
+  Display does no primary validation.
+- **DES-043 (crash freedom): built on.** An install that raises is caught at
+  the install boundary and reported to the Display's error log.
+- **DES-068 (manifest on identify): preserved.** The manifest is still sent
+  right after identifying and before any scene. The Display's crash report
+  (Display to Hub) now sits between the `ConnectMessage` and the manifest.
+- **DES-085 (crash-loop quarantine): superseded in part.** Superseded: the
+  mechanism that finds the suspect. The Hub no longer attributes a death to
+  a batch, a probed singleton or a carried suspect set. There is no
+  `isolating` send mode, no `STABLE_INTERVAL`, no `count_death` over a suspect
+  set. The Display names the scene (3.11) and the Hub counts that scene.
+  Kept: the threshold of 2 deaths in 60 s, quarantine as a replication
+  decision (the scene stays in `HubDisplay`), the `QuarantineRecord`, pull
+  and push notification, un-quarantine only by the owner, the respawn
+  backoff, and the focus-on-show rule. DES-085 rejected "a 'scene S crashed
+  me' message from the dying Display". That stays rejected: the report comes
+  from the next Display, from a record written before the work.
+- **DES-088 (the Display owns frame visibility): built on.** Visibility,
+  minimized or idle, is the Display's, and the Hub stays ignorant of it.
 - **DES-090 (cross-host transport): amended.** `accept_pending` "at most once
   per frame" becomes "at most once per connection-loop pass"; the bounds that
   made the cadence safe (`_MAX_PENDING`, the handshake budget) are unchanged.
-  Invariants 1 and 4 hold.
+  Invariants 1 and 4 hold. The crash report goes only to a verified,
+  identified Hub and names only that Hub's scenes.
 - **DES-093 (the Hub never controls the Display): built on.** The Hub still
   only dials and holds content; a Display that answers promptly makes its
   redial and grace logic fire less, not differently.
-- **DES-102 (a dial is a generation): built on.** Ack semantics, reply
-  matching by kind, and "a reply the client misses ends the dial" are kept.
-  Q2 names the one place it may later need an amendment.
+- **DES-102 (a dial is a generation): superseded in part.** Superseded: the
+  receipt rules. "An ack means a frame survived the scene", the per-generation
+  ledger of scene ids and its `scene_id` cross-check, the suspect set captured
+  from that ledger (the carried set, the drain-before-capture rule, the
+  display-ended and unresponsive charges), "the isolation probe waits on the
+  ack", and the bounds written about ack-before-first-paint and a minimized
+  window. They are replaced by the sequence-numbered accept ledger (3.9).
+  Kept: a dial is a generation and replies reach only the dial that asked;
+  `DisplayConnection` knows only the current dial; the request locks and the
+  lock order; only a query timeout retires at the request layer; "a reply
+  nobody is owed is skew"; the retire causes (display, hub, unresponsive) and
+  the first-cause-wins settlement that decides them; the one-second send
+  timeout; and "a reply the client misses ends the dial".
 
 Draft ADR text, to append to `DESIGN.md` after ratification:
 
 ```markdown
-## DES-120: The Display's Connections Run on Their Own Thread; the Render Thread Only Paints
+## DES-120: The Display's Connections Run on Their Own Thread; Every Hub Message Is Accepted by Sequence Number; the Display Attributes Its Own Crashes
 
 **Status:** PROPOSED (design mission m-2026-12-18-002). Amends DES-002 and
-DES-090; builds on DES-034, DES-037, DES-093 and DES-102.
+DES-090. Supersedes in part DES-102 (the receipt rules) and DES-085 (the
+attribution mechanism). Builds on DES-034, DES-037, DES-039, DES-043,
+DES-068, DES-088 and DES-093.
 
 **Context.** The Display serviced its sockets once per painted frame. A
 hidden or unchanging window idles to about 1 frame a second, so the Hub's 1 s
@@ -703,6 +1043,9 @@ handshake, ping and grace waits expired before the Display read them. After a
 Hub restart the Hub redialled every second for 60 s, each dial abandoned
 before it was read, and `lux display restart` reported "did not come back".
 The same cadence accepted one dial and read 64 KiB per socket per frame.
+DES-102 tied a per-scene ack to a completed swap, and DES-085 used those
+acks to find a crashing scene, so the Hub's behavior depended on whether the
+window painted.
 
 **Decision.**
 
@@ -715,31 +1058,279 @@ The same cadence accepted one dial and read 64 KiB per socket per frame.
   touches a socket, an fd or the client registry.
 - Every client is named across the handoff by a monotonic
   `ClientGeneration` minted at accept, never by an fd, so a reused fd cannot
-  receive another dial's ack (the Hub retires a dial that gets an unowed
-  ack). The connection thread discards values for ended generations.
-- Two typed queues carry all handoff: an inbox (arrivals, departures,
-  delivery reports) drained at the top of each frame, and an outbox (replies,
-  ack batches, interactions) drained by the connection thread. Values are
+  receive another dial's reply. The connection thread discards values for
+  ended generations.
+- Two typed queues carry all handoff: an inbox and an outbox. Values are
   owned by the thread holding them.
-- A scene is acked only after a swap that followed its install: the render
-  thread installs arrivals at the start of a frame, holds the acks, and posts
-  them after the swap. Queries that read render state are answered a frame
-  later. Pongs and Ready are answered at once.
-- The connection thread never blocks in a send; each socket has an output
+- The connection thread never blocks in a send. Each socket has an output
   buffer, and a reply that cannot start draining within 1 s severs the
-  client, as a missed reply does today.
+  client.
 - The connection thread wakes the idle render loop with `glfwPostEmptyEvent`
-  when the inbox goes from empty to non-empty. The wake is best effort;
-  nothing depends on it for correctness.
+  when the inbox goes from empty to non-empty. The wake is best effort.
+- **The Hub knows nothing about presentation.** It does not know whether a
+  window is hidden or idle, or when anything was painted.
+- **Every message the Hub sends gets one generic acknowledgment.** The Hub
+  numbers its frames per dial with `seq`. The Display's connection thread
+  sends `accepted` with that `seq` as soon as it has read and decoded the
+  frame: read, decoded, queued for the renderer, nothing about install or
+  paint. A transport-level `rejected` (frame too large, undecodable, wrong
+  protocol version, out of order) is the only negative form. The Hub uses
+  the acknowledgment for proof of delivery, a bound on unacknowledged
+  messages, and detection of a connected but stuck Display. Per-scene
+  receipts tied to a swap are removed.
+- **The Hub validates a scene early** with the shared wire-model code and
+  refuses a bad one to the agent. A scene the Hub accepted and the Display
+  cannot install is not in the protocol: the Display logs it to its error
+  log and shows the error in the frame.
+- **The Display attributes its own crashes.** Before installing or first
+  painting a scene the render thread marks it in a memory-mapped record
+  beside the pid file. The next Display reads the record at start and sends
+  each identifying Hub a `crash_report` naming that Hub's scene. The Hub
+  counts it and quarantines a scene reported twice in 60 s. The Hub's
+  isolation mode, suspect sets and death queue are removed.
+- Wire version moves from 0.8 to 0.9. Hub and Display update together.
 - The Hub's timeouts are unchanged.
 
 **Consequences.** A Display's responsiveness no longer depends on its frame
-rate. Both threads share the GIL, so "at once" is bounded by the longest
-native ImGui call. The only lock is `DisplayLog`'s. A connection-thread
-defect ends the Display. DES-002's "no threads" is superseded; its transport
-is unchanged.
+rate, and the Hub no longer needs to know whether it paints. Both threads
+share the GIL, so "at once" is bounded by the longest native ImGui call. The
+only lock is `DisplayLog`'s. A connection-thread defect ends the Display.
+DES-002's "no threads" is superseded; its transport is unchanged. Crash
+attribution is exact to the scene being installed or first painted, and
+blind to a crash outside such a section. The Hub's batch sender, replicator
+and recovery lose their ledger and isolation machinery.
 
 **Proof.** Tests with a stalled render thread, a stalled peer, a
-single-writer stress, a thread-affinity guard, and an import rule in
-`make check-layers`. No model check, by operator ruling.
+single-writer stress, a thread-affinity guard, an import rule in
+`make check-layers`, sequence and rejection tests, a killed-process record
+test and a Hub quarantine test. No model check, by operator ruling.
+```
+
+## 10. What changes
+
+Paths are under `src/punt_lux/` unless they start with `packages/`. Where a
+class is deleted its callers are changed in the same commit.
+
+### 10.1 Hub side
+
+| File | Class or member | Change |
+|------|-----------------|--------|
+| `hub/reply_sink.py` | `ReplySink` | The ledger of `SceneId` becomes an accept ledger of `(seq, kind)`. `_deliver_ack` becomes `_deliver_accept` (head match by `seq`). `expect_drained` is deleted. `REPLY_TYPES` swaps `AckMessage` for `AcceptedMessage` and `RejectedMessage`, and adds `CrashReportMessage`. `capture` no longer returns scenes owed. |
+| `hub/reply_waiters.py` | `ReplyWaiters` | `expect_drained_locked` and `ledger_emptied_locked` deleted. New `expect_crash_report`. `ReplyOutOfOrderError` stays. |
+| `hub/dial_generation.py` | `DialGeneration` | `owe_ack` on write becomes a `seq` assigned and ledgered on every write. `expect_drained` and `owed_acks` deleted. |
+| `hub/dial_writer.py` | `DialWriter` | Assigns `seq` under the socket lock and passes it to the encoder. Waits at `MAX_UNACCEPTED`. |
+| `hub/dial_reader.py`, `hub/display_replies.py` | `DialReader`, `DisplayReplies` | Route `accepted` and `rejected` instead of `ack`. A rejection is logged at ERROR. |
+| `hub/dial_end.py`, `hub/settlement.py`, `hub/display_connection.py` | `DialEnd`, `Settlement`, `DisplayConnection._capture` | Keep the first-cause-wins decision of display, hub or unresponsive. Delete the capture of a suspect ledger. The no-progress check raises `unresponsive` from the accept rule. |
+| `hub/suspect_book.py`, `hub/death_queue.py`, `hub/dial_death.py`, `hub/death_charger.py` | `SuspectBook`, `DeathQueue`, `DialDeath`, `DeathCharger` | Deleted. `CrashReportCharger` replaces `DeathCharger`. |
+| `hub/replicator_ports.py` | `DeathQueuePort`, `DisplayProbe`, `ClientProvider.take_deaths`, `forgive` | `DeathQueuePort` and `DisplayProbe` deleted. `take_deaths` and `forgive` removed from `ClientProvider`. |
+| `hub/display_requests.py` | `DisplayRequests` | `await_acks` deleted. `probe_alive` and `ping` stay. |
+| `hub/batch_sender.py` | `BatchSender`, `_PROBE_TIMEOUT_SECONDS` | `_isolating`, the probe timeout and `charge_deaths` deleted. `_push` always batches. `DeathCharger` is no longer constructed here. |
+| `hub/crash_attribution.py` | `CrashAttribution` | `mode`, `_mode`, `exit_isolation_if_stable`, `STABLE_INTERVAL` and the suspect-set `count_death` deleted. New `count_crash(scene_id)`. `ATTRIBUTION_THRESHOLD` and `ATTRIBUTION_WINDOW` unchanged. `quarantine_counted` stays. |
+| `hub/replicator.py` | `HubReplicator._tick_stability`, `_push_cycle` | No death charge and no isolation exit on the idle tick. `reset_backoff_if_stable` stays. `STABLE_INTERVAL` references removed. |
+| `hub/recovery.py` | `SendRecovery` | Docstring and `_heal` stop mentioning charging. The reap and reconnect logic is unchanged. |
+| `hub/late_display_grace.py` | `LateDisplayGrace` | No change to the wait-or-reap decision, `GRACE_CONNECT_SECONDS` or `LATE_GRACE_SECONDS`. `forgive` calls and the "death forgiven" log fate are removed. `LATE_VERDICT_LIMIT` now counts a Display that serves a handshake but accepts no push. It fires far less, because a hidden Display now serves the handshake in time. |
+| `hub/display_link.py`, `hub/clients.py` | `DisplayLink.open_as_hub`, `take_deaths`, `forgive`, `ClientRegistry._connect_and_reconcile` | `open_as_hub` sends `ConnectMessage`, waits for the crash report, hands it to `CrashReportCharger`, then sends the manifest. `take_deaths` and `forgive` deleted. |
+| `hub/ready_handshake.py` | `ReadyHandshake` | Compares `PROTOCOL_VERSION` as before. Now 0.9. |
+| `hub/keepalive_ports.py`, `hub/liveness.py` | keepalive | No change. The ping is accepted and answered. |
+
+### 10.2 Display side
+
+| File | Class or member | Change |
+|------|-----------------|--------|
+| `display/client_sender.py` | `ClientSender` | Deleted. Per-socket write buffers on conn replace it (3.3). `hold_ack` and `release_acks` go. |
+| `display/frame_turn.py` | `FrameTurn.after_swap` | No `release_acks`. Marks the swapped scenes proven and clears `WorkingRecord`. Drains the inbox at the top of the frame. |
+| `display/render_loop.py` | `RenderLoop._handle_scene`, `_on_post_init`, `_on_exit` | Installs inside `WorkingRecord.working_on`. Catches an install failure into `DisplayLog` and `FailedInstall`. Starts and stops `ConnectionThread`. Runs `WorkingRecord.recover` after `setup`. |
+| `display/socket_server.py`, `display/client_reader.py`, `display/client_registry.py`, `display/want_write_state.py` | `SocketListener`, `ClientReader`, `ClientRegistry`, `WantWriteState` | Move to `display/connection/` under conn ownership. The reader checks `seq` and writes accepts and rejects. |
+| `display/connection/` (new) | `ConnectionThread`, `Inbox`, `Outbox`, `ClientGeneration`, `ClientWriter`, `CrashFindings` | New (sections 3.1 to 3.3, 3.11). |
+| `display/working_record.py` (new) | `WorkingRecord`, `CrashFinding` | New (3.11). |
+| `display/replica/` | `SceneReplica` | Holds the unproven-scene set and `FailedInstall`. Keys owners by `ClientGeneration`. |
+| `display/hub_reconciliation.py`, `display/content_message_gate.py` | `HubReconciliation`, `ContentMessageGate` | Split along the thread line into `PeerIdentity` and `ManifestSweep`, `ContentGate` and `ContentInstaller` (3.1). |
+| `display/interaction_delivery.py`, `display/pending_interactions.py`, `display/screenshot_queue.py`, `display/client_queries.py` | per 3.7 and 3.8 | As in those sections. |
+| `service/display_paths.py` | `DisplayPaths` | New `working_path`. Cleanup removes the record with the pid file. |
+| `display/glfw_loader.py` | `GlfwLibrary` | New `post_empty_event`. |
+
+### 10.3 Wire (shared package)
+
+| File | Class or member | Change |
+|------|-----------------|--------|
+| `packages/punt-lux-client/src/punt_lux/wire/model/messages/lifecycle.py` | `AckMessage`, `PROTOCOL_VERSION`, `LifecycleCodecs.register` | `AckMessage` deleted. Version "0.9". Codecs registered for the new messages. |
+| `packages/punt-lux-client/src/punt_lux/wire/model/messages/acceptance.py` (new) | `AcceptedMessage`, `RejectedMessage` | New. |
+| `packages/punt-lux-client/src/punt_lux/wire/model/messages/crash_report.py` (new) | `CrashReportMessage`, `CrashFinding` | New. |
+| `packages/punt-lux-client/src/punt_lux/wire/model/messages/connect_message.py` | `ConnectMessage` | Gains `protocol`. |
+| `packages/punt-lux-client/src/punt_lux/wire/model/framing.py` | `encode_message` | Gains a `seq` argument that adds the top-level key. The reader exposes it. |
+| `packages/punt-lux-client/src/punt_lux/wire/model/submission_gate.py` | `SubmissionGate` | Gains the encoded-size check. |
+
+### 10.4 Docs and models
+
+| File | Change |
+|------|--------|
+| `docs/crash_attribution*.tex`, `docs/display_crash_loop*.tex`, `docs/dial_settlement*.tex` and their `make check-models` entries | Model the removed ledger and suspect mechanism. Retired in the documentation commit. `docs/listener_lifecycle.tex` and `docs/listener_locks.tex` stay, with the ack ledger rules edited to the accept ledger. |
+| `docs/architecture/system.tex`, `docs/architecture/display-server.tex`, `CLAUDE.md` | Updated in the documentation commit. |
+
+## 11. Sequence diagrams
+
+One diagram per operation. In each, the Hub event loop is the async
+server that hosts MCP and REST. The Hub link threads are the replicator,
+the reader of the Display dial, and the keepalive. A message with `seq` is
+a Hub-to-Display frame.
+
+### 11.1 Connect
+
+```mermaid
+sequenceDiagram
+    participant HEL as Hub event loop
+    participant HLT as Hub link threads
+    participant CT as Display connection thread
+    participant RT as Display render thread
+    Note over RT: window hidden, idling near 1 fps
+    HEL->>HLT: start replicator and keepalive
+    HLT->>CT: dial the Unix socket
+    Note over CT: the kernel queued the dial, the thread accepts within one pass
+    CT->>HLT: Ready, protocol 0.9
+    HLT->>CT: Connect seq 1, kind hub, HubId, protocol 0.9
+    CT->>HLT: Accepted seq 1
+    CT->>CT: identify the peer, check identity gates
+    CT->>HLT: CrashReport with findings for this HubId, maybe none
+    CT->>RT: inbox ClientIdentified, wake the loop
+    HLT->>HLT: count each finding, quarantine a scene reported twice in 60 s
+    HLT->>CT: HubManifest seq 2
+    CT->>HLT: Accepted seq 2
+    CT->>RT: inbox ManifestArrived
+    Note over RT: at its next frame the render thread applies identify then manifest in order
+    Note over HLT: the replicator then repaints the live scenes, see 11.3
+```
+
+### 11.2 Liveness
+
+```mermaid
+sequenceDiagram
+    participant HEL as Hub event loop
+    participant HLT as Hub link threads
+    participant CT as Display connection thread
+    participant RT as Display render thread
+    Note over HLT: keepalive tick, no accept or other byte for a while
+    HLT->>CT: Ping seq 9, ts t
+    CT->>HLT: Accepted seq 9
+    CT->>HLT: Pong, ts t
+    HLT->>HEL: display connected
+    Note over RT: the render thread is not involved and may be idling
+    alt no Accepted and no byte for 1 s while a message is outstanding
+        HLT->>HLT: end the dial as unresponsive
+        HLT->>CT: redial with a one second handshake wait
+        Note over HLT: served means wait it out, never served in 60 s means reap it
+    end
+```
+
+### 11.3 Show a scene
+
+```mermaid
+sequenceDiagram
+    participant AG as Agent or app
+    participant HEL as Hub event loop
+    participant HLT as Hub link threads
+    participant CT as Display connection thread
+    participant RT as Display render thread
+    AG->>HEL: show scene
+    HEL->>HEL: SubmissionGate, element validate, duplicate ids, size
+    alt scene is invalid
+        HEL-->>AG: rejected, names each bad element id and field
+    else scene is valid
+        HEL->>HEL: store in HubDisplay, mark dirty
+        HEL-->>AG: ok, no wait for the Display
+        HLT->>HLT: drain the dirty batch, encode with seq
+        HLT->>CT: Scene seq 12
+        CT->>CT: read the frame and decode it
+        CT->>HLT: Accepted seq 12
+        CT->>RT: inbox SceneArrived, wake the loop if it was empty
+        Note over HLT: Accepted clears the ledger entry, it says nothing about paint
+        RT->>RT: top of next frame, drain the inbox
+        RT->>RT: mark scene in the working record, install, paint, clear the mark
+        RT->>RT: swap, the scene is now proven
+        opt install raises
+            RT->>RT: error to DisplayLog and lux.log, the frame shows the error
+            Note over RT,HLT: nothing is sent to the Hub
+        end
+    end
+```
+
+### 11.4 User click
+
+```mermaid
+sequenceDiagram
+    participant AG as Agent or app
+    participant HEL as Hub event loop
+    participant HLT as Hub link threads
+    participant CT as Display connection thread
+    participant RT as Display render thread
+    RT->>RT: user clicks a button, the wrapped handler fires
+    RT->>CT: outbox Interaction, the connection loop wakes at once
+    CT->>HLT: RemoteEventHandlerInvocation for the element
+    CT->>RT: inbox DeliveryReport sent
+    HLT->>HEL: route the invocation to the owning handler
+    HEL->>HEL: resolve the element, run the real handler
+    opt handler changes scene state
+        HEL->>HEL: mark the scene dirty
+        HLT->>CT: Scene seq 13, see 11.3
+        CT->>HLT: Accepted seq 13
+    end
+    opt handler publishes a topic
+        HEL->>AG: topic delivered to the subscribed agent
+    end
+    Note over CT,RT: no Hub message acknowledges the interaction, the report is local
+```
+
+### 11.5 Query about the screen
+
+```mermaid
+sequenceDiagram
+    participant AG as Agent or app
+    participant HEL as Hub event loop
+    participant HLT as Hub link threads
+    participant CT as Display connection thread
+    participant RT as Display render thread
+    AG->>HEL: display_state or get_display_info
+    HEL->>HLT: query through the dial, one query in flight
+    HLT->>CT: Query seq 20
+    CT->>HLT: Accepted seq 20
+    alt query reads no render state, such as list_clients or list_errors
+        CT->>HLT: QueryResponse from conn state
+    else query reads replica or ImGui state
+        CT->>RT: inbox QueryAsked, wake the loop
+        RT->>RT: next frame, read the replica and window state
+        RT->>CT: outbox Reply
+        CT->>HLT: QueryResponse
+    end
+    HLT->>HEL: response matched as the one query in flight
+    HEL-->>AG: result
+    Note over HLT: a query that times out retires its dial
+```
+
+### 11.6 Display crash
+
+```mermaid
+sequenceDiagram
+    participant AG as Agent or app
+    participant HEL as Hub event loop
+    participant HLT as Hub link threads
+    participant CT as Display connection thread
+    participant RT as Display render thread
+    participant ND as New Display
+    RT->>RT: mark scene X, phase paint, in the working record file
+    RT--xRT: native crash, the process dies
+    HLT->>HLT: end of file or send failure, dial ends as display
+    Note over HLT: the Hub charges nothing from the failure itself
+    Note over ND: the service supervisor restarts the Display
+    ND->>ND: bind the socket, recover the record, finding scene X for HubId H
+    HLT->>ND: redial after backoff
+    ND->>HLT: Ready, protocol 0.9
+    HLT->>ND: Connect seq 1
+    ND->>HLT: Accepted seq 1
+    ND->>HLT: CrashReport, scene X, phase paint, died_pid
+    HLT->>HLT: count X, first death in 60 s, not yet quarantined
+    HLT->>ND: HubManifest seq 2, then Scene X seq 3
+    Note over ND: the same crash happens again and a newer Display restarts
+    HLT->>HLT: second report for X within 60 s, quarantine X in HubDisplay
+    HLT->>HEL: scene X status quarantined
+    HEL-->>AG: next write on X returns the quarantine record, subscribers get an event
+    Note over HLT,ND: the repaint skips X and the Display runs
 ```
