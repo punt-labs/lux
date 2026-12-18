@@ -133,8 +133,8 @@ and owns `SocketListener` (accept, client set, remove), `ClientReader`,
 replaced by those write buffers (a `ClientWriter` per socket), because its
 frame-deadline logic exists only to protect the render thread.
 `IdentityGuard` and the identify half of `HubReconciliation` run on conn.
-`RenderLoop` holds one `ConnectionThread` and uses only its `inbox` and
-`outbox` properties (3.2).
+The entry point constructs the `ConnectionThread` and hands it to
+`RenderLoop`, which uses only its `inbox` and `outbox` properties (3.2).
 
 Two classes split along the thread line, and the split is a class change,
 not a comment:
@@ -300,12 +300,20 @@ cannot be handed a live GLFW function. It is handed a `WakeGate`, an object
 with one `threading.Event` (`is_open`) and one callable. The gate is closed
 at construction and `wake()` on a closed gate does nothing. The render thread
 opens it in `_on_post_init`, after GLFW is initialised, by giving it the bound
-`GlfwLibrary.post_empty_event`. The connection thread therefore knows GLFW is
-ready by reading `is_open`, and never by guessing. A wake lost before the gate
+`GlfwLibrary.post_empty_event`. The render thread sets the callable first and
+the event second, so a reader that sees `is_open` always sees a callable. The
+connection thread therefore knows GLFW is ready by reading `is_open`, and
+never by guessing. A wake lost before the gate
 opens is harmless: the first frame after `_on_post_init` drains the inbox.
-The gate is closed again at the start of `stop()`, before the window is torn
-down, so `post_empty_event` is never called after `glfwTerminate` or window
-destruction. There is no new lock: `threading.Event` is the wake flag already
+`wake()` reads `is_open` and then calls, so a close can land between the two.
+Ordering makes that harmless. `stop()` closes the gate, posts `Stop`, and
+joins the connection thread (3 s bound) before `_on_exit` returns, which is
+before the window is torn down. After a successful join no wake can happen,
+because the only caller is the connection thread. If the join times out, a
+wake may still arrive late, so `GlfwLibrary.post_empty_event` also keeps a
+stopped flag, set first in `stop()`, and returns without calling GLFW when it
+is set. That shrinks the window to the few instructions between the flag read
+and the call. There is no new lock: `threading.Event` is the wake flag already
 listed in section 4.
 
 Assumptions to prove in the first commit, against a **real idle
@@ -317,7 +325,10 @@ while `run()` idles, so `immapp.run` releases the GIL; and (b) the thread
 calling `post_empty_event()` makes the next `show_gui` callback run within
 100 ms instead of about 1 s; and (c) the same posted event runs a frame
 while the window is hidden or occluded (the case that causes the defect),
-which a test that hides the window and posts the event checks. The existing
+which a test that hides the window and posts the event checks. Xvfb has no
+compositor, so occlusion is only approximated there (withdraw or iconify the
+window). The real occluded-window check runs on the operator's display after
+merge. The existing
 `BrowserOpener` thread and
 `DisplayLog`'s lock suggest (a); nothing proves either yet. If (a) fails the
 whole design fails, and the first commit says so.
@@ -832,6 +843,20 @@ this design prevents it.
     timeout if window creation is slow (the same known bound as for a hidden
     Display in the swap, 3.4).
   - The wake does nothing before `_on_post_init` opens the `WakeGate` (3.5).
+  - **A window that hangs is bounded by a startup deadline.** The entry
+    point arms a timer of `STARTUP_DEADLINE_SECONDS` (90 s) before
+    `immapp.run`. `_on_post_init` disarms it. If it fires first, the timer
+    logs an ERROR and takes the same shutdown as a failed open, then exits
+    non-zero. 90 s is above the roughly 50 s macOS cold-start stall that
+    `LateDisplayGrace` covers, so a slow but healthy start is never killed.
+    Without it, a GLFW or driver hang before `_on_post_init` leaves a Display
+    that answers `Ready`, accepts and pongs forever with nothing painted, and
+    the Hub cannot tell, because the Hub knows nothing about the window (ruling
+    1). The same deadline covers `ConnectionsFailed` raised before the first
+    frame, since nothing drains the inbox before the window exists, and it
+    bounds how long the listening socket stays open if the connection thread
+    dies before the window does. This tells the Hub nothing: the Display
+    polices itself.
   - **A window that fails to open ends the process.** If `immapp.run` raises
     or returns before `_on_post_init` ran, the entry point logs an ERROR,
     stops the connection thread (which closes every client socket, so the Hub
@@ -846,9 +871,17 @@ this design prevents it.
   thread closes clients, the cross-host listener and the terminal link on
   its way out. If the join times out, `_on_exit` logs it and closes the
   listening fd itself from the main thread. The cleanup is one idempotent
-  `DisplayProcess.shutdown()` called from `_on_exit` and from a `finally` in
-  the entry point around `immapp.run`, so it also runs when the window never
-  opened and `before_exit` never fired. In every case, `_on_exit` then
+  `DisplayProcess.shutdown()` called from `_on_exit`, from a `finally` in
+  the entry point around `immapp.run`, and from the startup deadline, so it
+  also runs when the window never opened and `before_exit` never fired.
+  `DisplayProcess` lives in `display/luxd_display.py` and owns the connection
+  thread, the listener, the pid file and the working record. Its idempotence
+  is a plain flag set first. That is safe without a lock because `_on_exit`,
+  the `finally` and the signal handler all run on the main thread, and a
+  signal that arrives mid-shutdown re-enters and returns at the flag. The
+  startup deadline timer runs on its own thread, so it does not call
+  `shutdown()` directly: it sends the process `SIGTERM`, which the same
+  signal handler turns into `shutdown()` and exit on the main thread. In every case, `_on_exit` then
   unlinks the socket path, removes the pid file, and clears the working
   record (state 0) and removes its file. Unlinking while a wedged
   thread may still hold the listen fd is safe: DES-037's bind is
@@ -1099,7 +1132,10 @@ fails today at about 8 s.
     whose window factory raises exits non-zero, closes the Hub-side probe's
     dial (the probe reads end of file), unlinks the socket path and removes
     the pid file. The same outcome when `immapp.run` returns without having
-    called `_on_post_init`.
+    called `_on_post_init`. A third case: the window factory blocks forever
+    and the startup deadline (overridden to 2 s in the test) fires, logs
+    ERROR and produces the same outcome. A fourth: `ConnectionsFailed` before
+    the first frame ends the process at the deadline, not never.
 
 ### 7.3 Real entry point
 
@@ -1136,7 +1172,13 @@ Each commit passes `make check`.
 6. ADR text appended to `DESIGN.md`, `system.tex` updated, the formal models
    edited or retired (section 10.4), and the docs the change makes false
    corrected (`docs/architecture/display-server.tex`, `CLAUDE.md` module
-   table and its "Ready version" sentence).
+   table and its "Ready version" sentence, `docs/display_lifecycle.tex` and
+   `docs/display_restart_readiness.tex`, whose wording equates `Ready` with a
+   window).
+
+Callers that treat `Ready` as "a window exists" change to wait for the first
+successful `display_info` instead: `lux display start` and `restart` (CLI),
+`tools/demo_stack`, and the `display_restart_readiness` model's wording.
 
 No new model is written for the Display-side working record, the crash
 report, the probation slot or the connection thread. The operator ruled that
@@ -1368,7 +1410,7 @@ class is deleted its callers are changed in the same commit.
 |------|-----------------|--------|
 | `display/client_sender.py` | `ClientSender` | Deleted. Per-socket write buffers on conn replace it (3.3). `hold_ack` and `release_acks` go. |
 | `display/frame_turn.py` | `FrameTurn.after_swap` | No `release_acks`. Marks the swapped scenes proven and clears `WorkingRecord`. Drains the inbox at the top of the frame. |
-| `display/render_loop.py` | `RenderLoop._handle_scene`, `_on_post_init`, `_on_exit` | Installs inside `WorkingRecord.working_on`. Catches an install failure into `DisplayLog` and `FailedInstall`. Opens the `WakeGate` in `_on_post_init`. Runs `WorkingRecord.recover` after `setup`. |
+| `display/render_loop.py` | `RenderLoop._handle_scene`, `_on_post_init`, `_on_exit` | Installs inside `WorkingRecord.working_on`. Catches an install failure into `DisplayLog` and `FailedInstall`. Opens the `WakeGate` in `_on_post_init` and disarms the startup deadline. `WorkingRecord.recover` is not here: it runs in the entry point after `setup`, before the thread starts. |
 | `display/socket_server.py`, `display/client_reader.py`, `display/client_registry.py`, `display/want_write_state.py` | `SocketListener`, `ClientReader`, `ClientRegistry`, `WantWriteState` | Move to `display/connection/` under conn ownership. The reader checks `seq` and writes accepts and rejects. |
 | `display/connection/` (new) | `ConnectionThread`, `Inbox`, `Outbox`, `ClientGeneration`, `ClientWriter`, `CrashFindings` | New (sections 3.1 to 3.3, 3.11). |
 | `display/working_record.py` (new) | `WorkingRecord`, `CrashFinding` | New (3.11). |
