@@ -642,8 +642,11 @@ touch them. Test 7.2(25) holds `ensure()`, `cleanup_stale()` and
   one per self-posted frame, and the first visible frame ends the idling.
   The Hub sees none of this, and accepts and pongs do not wait for it.
 - **Clear.** The mark is cleared after the swap, on leaving an install, in
-  `RenderLoop._on_exit` and in the Display's signal handler for an orderly
-  stop. A scene that has been through a completed swap is proven and never
+  `RenderLoop._on_exit`. There is no Python signal handler: the entry point
+  leaves SIGTERM and SIGHUP at their default action, because a Python handler
+  runs only on the main thread, which sits in ImGui's native loop. A SIGTERM
+  during a marked paint therefore leaves the mark, which is the existing
+  "killed from outside" bound. A scene that has been through a completed swap is proven and never
   marked again. Frames with nothing unproven make no mark.
 
 **On start.** After `SocketListener.setup` has bound the socket (so this
@@ -845,9 +848,18 @@ this design prevents it.
   - The wake does nothing before `_on_post_init` opens the `WakeGate` (3.5).
   - **A window that hangs is bounded by a startup deadline.** The entry
     point arms a timer of `STARTUP_DEADLINE_SECONDS` (90 s) before
-    `immapp.run`. `_on_post_init` disarms it. If it fires first, the timer
-    logs an ERROR and takes the same shutdown as a failed open, then exits
-    non-zero. 90 s is above the roughly 50 s macOS cold-start stall that
+    `immapp.run`. `_on_post_init` disarms it by setting an `Event` that the
+    timer checks again immediately before acting (no lock), so a window that
+    opens at the deadline is not killed. If the timer fires first, the timer
+    thread itself does the minimal cleanup and exits: it logs an ERROR,
+    unlinks the socket path, removes the pid file, and calls `os._exit(1)`.
+    It does not join the connection thread and does not call `shutdown()`:
+    the main thread is stuck in native code, and a Python handler or a
+    cross-thread request to it would never run. The kernel closes every
+    socket at exit, so the Hub sees each dial close. Nothing is marked in the
+    working record at that point, because no scene has been installed or
+    painted before `_on_post_init`, so the record is idle (state 0 or absent)
+    and no scene is blamed. 90 s is above the roughly 50 s macOS cold-start stall that
     `LateDisplayGrace` covers, so a slow but healthy start is never killed.
     Without it, a GLFW or driver hang before `_on_post_init` leaves a Display
     that answers `Ready`, accepts and pongs forever with nothing painted, and
@@ -871,17 +883,14 @@ this design prevents it.
   thread closes clients, the cross-host listener and the terminal link on
   its way out. If the join times out, `_on_exit` logs it and closes the
   listening fd itself from the main thread. The cleanup is one idempotent
-  `DisplayProcess.shutdown()` called from `_on_exit`, from a `finally` in
-  the entry point around `immapp.run`, and from the startup deadline, so it
-  also runs when the window never opened and `before_exit` never fired.
+  `DisplayProcess.shutdown()` called from `_on_exit` and from a `finally` in
+  the entry point around `immapp.run`, so it also runs when the window never opened and `before_exit` never fired.
   `DisplayProcess` lives in `display/luxd_display.py` and owns the connection
   thread, the listener, the pid file and the working record. Its idempotence
-  is a plain flag set first. That is safe without a lock because `_on_exit`,
-  the `finally` and the signal handler all run on the main thread, and a
-  signal that arrives mid-shutdown re-enters and returns at the flag. The
-  startup deadline timer runs on its own thread, so it does not call
-  `shutdown()` directly: it sends the process `SIGTERM`, which the same
-  signal handler turns into `shutdown()` and exit on the main thread. In every case, `_on_exit` then
+  is a plain flag set first. That is safe without a lock because `_on_exit`
+  and the `finally` both run on the main thread, one after the other. The
+  startup deadline path never calls `shutdown()`, so no second thread can
+  enter it and no cross-thread idempotence is needed. In every case, `_on_exit` then
   unlinks the socket path, removes the pid file, and clears the working
   record (state 0) and removes its file. Unlinking while a wedged
   thread may still hold the listen fd is safe: DES-037's bind is
@@ -1132,10 +1141,15 @@ fails today at about 8 s.
     whose window factory raises exits non-zero, closes the Hub-side probe's
     dial (the probe reads end of file), unlinks the socket path and removes
     the pid file. The same outcome when `immapp.run` returns without having
-    called `_on_post_init`. A third case: the window factory blocks forever
-    and the startup deadline (overridden to 2 s in the test) fires, logs
-    ERROR and produces the same outcome. A fourth: `ConnectionsFailed` before
-    the first frame ends the process at the deadline, not never.
+    called `_on_post_init`. A third case: a child process whose main
+    thread blocks in a native call (not a Python sleep) in place of the window
+    factory, with the startup deadline overridden to 2 s. The process exits
+    with status 1 within the deadline plus 1 s, the probe's dial closes, the
+    socket path is unlinked and the pid file is removed, with no join and no
+    `shutdown()`. A fourth: `ConnectionsFailed` before the first frame ends
+    the process at the deadline, not never, and the probe sees its dial close.
+    A fifth: `_on_post_init` runs just before the deadline fires and the timer
+    does not exit the process.
 
 ### 7.3 Real entry point
 
@@ -1179,6 +1193,11 @@ Each commit passes `make check`.
 Callers that treat `Ready` as "a window exists" change to wait for the first
 successful `display_info` instead: `lux display start` and `restart` (CLI),
 `tools/demo_stack`, and the `display_restart_readiness` model's wording.
+The CLI's "did not come back within 30s" bound is checked against this: a
+macOS cold start can stall about 50 s before the first frame, so the wait for
+the first `display_info` takes the startup deadline (90 s) plus 5 s as its
+bound, and the documentation commit states that number in the CLI help and
+the error text.
 
 No new model is written for the Display-side working record, the crash
 report, the probation slot or the connection thread. The operator ruled that
