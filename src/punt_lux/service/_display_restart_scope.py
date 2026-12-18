@@ -21,7 +21,9 @@ if TYPE_CHECKING:
     from punt_lux.service._display_restart_attempt import RestartAttempt
     from punt_lux.service.display_paths import DisplayPaths
 
-_PROBE_SECONDS = 0.5
+# A hidden Display paints, and so answers the Hub, about once a second; each
+# probe outlasts two such frames so a restart behind a hidden window is seen.
+_PROBE_SECONDS = 2.5
 type _Observe = Callable[[str | None, tuple[float, float]], bool]  # None: reset window.
 
 
@@ -115,13 +117,13 @@ class DisplayRestartScope:
             identity = HubDisplayProbe(
                 pid, min(_PROBE_SECONDS, self.remaining(stabilizing=stabilizing))
             ).connected()
-            return (
-                _ProbeConnected(identity) if identity else _ProbePending(self._pending)
-            )
         except (OSError, http.client.HTTPException, ValueError) as error:
             pending = _ProbePending(f"last Hub transport error: {error}")
             self._last_error = f"; {pending.reason}"
             return pending
+        # The Hub answered, so an earlier transport error no longer explains a timeout.
+        self._last_error = ""
+        return _ProbeConnected(identity) if identity else _ProbePending(self._pending)
 
     def timeout(self, *, stabilizing: bool) -> NoReturn:
         reason = self._pending

@@ -18,6 +18,13 @@
 
 ### Fixed
 
+- `lux display restart` no longer reports a failure when the Display came
+  back behind a hidden or idle window. An idle Display paints, and so answers
+  the Hub, about once a second; each readiness check now waits 2.5 s instead
+  of 0.5 s (PL-2239).
+- The test suite runs with a private home directory, so tests no longer
+  write fake-Display records into the user's real `~/.punt-labs/lux/logs/lux.log`
+  (PL-2239).
 - A restored window is pulled fully inside its monitor's work area, not just
   sized to fit it. A terminal frame that shows tabs opens with room for the tab
   bar, so its terminal still has 40 rows.

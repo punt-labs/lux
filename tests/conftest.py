@@ -45,6 +45,7 @@ def private_tmpdir(
         # user's own display.
         patch.setenv("LUX_SOCKET", f"{run}/display.sock")
         patch.setenv("XDG_RUNTIME_DIR", run)
+        (Path(run) / "home").mkdir(mode=0o700)
         patch.setattr(tempfile, "tempdir", run)
         # pytest picks its base temp lazily from the first test's TMPDIR; fix
         # it here so it lives for the session rather than for one test.
@@ -54,6 +55,26 @@ def private_tmpdir(
         # test could still be writing into it.
         StrayGuard().assert_clean()
         TmpGuard(Path(run)).assert_clean()
+
+
+@pytest.fixture(autouse=True)
+def private_home(
+    private_tmpdir: Path,
+    request: pytest.FixtureRequest,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Path:
+    """Point HOME at the session's private home, except for end-to-end tests.
+
+    Lux's durable log and per-user records live under ``Path.home()``; a test
+    that configures logging or resolves them must never reach the user's own
+    home, where its fake displays would read as real ones. End-to-end tests
+    install real services that launchd starts with the real HOME, so they keep it.
+    """
+    if request.node.get_closest_marker("e2e") is not None:
+        return Path.home()
+    home = private_tmpdir / "home"
+    monkeypatch.setenv("HOME", str(home))
+    return home
 
 
 @pytest.fixture(autouse=True)

@@ -84,6 +84,29 @@ def test_http_status_errors_remain_pending_until_the_deadline(status: int) -> No
         )
 
 
+def test_a_transport_error_the_hub_recovered_from_is_not_blamed_at_timeout() -> None:
+    with (
+        patch("punt_lux.service._readiness_http.time.monotonic") as clock,
+        patch(
+            "punt_lux.service._hub_display_probe.HubDisplayProbe.connected",
+            side_effect=[TimeoutError("timed out"), "hub-dial"],
+        ),
+    ):
+        clock.return_value = 0
+        scope = DisplayRestartScope(
+            RestartAttempt(DISPLAY_SPEC, 501, 0, 30, display_process()), MagicMock()
+        )
+        scope.connected(502, stabilizing=False)
+        assert scope.connected(502, stabilizing=False) == _ProbeConnected("hub-dial")
+        clock.return_value = 30
+        with pytest.raises(ReadinessError) as failure:
+            scope.remaining(stabilizing=True)
+    assert str(failure.value).split("\n")[0] == (
+        "display did not come back within 30s: "
+        "did not complete the Hub connection stability window"
+    )
+
+
 @pytest.mark.parametrize("identity", [None, "", "hub-dial"])
 def test_connected_result_distinguishes_waiting_from_a_pinned_dial(
     identity: str | None,
@@ -104,3 +127,20 @@ def test_connected_result_distinguishes_waiting_from_a_pinned_dial(
     assert not hasattr(result, "__dict__")
     with pytest.raises(FrozenInstanceError):
         setattr(result, next(iter(result.__dataclass_fields__)), "replacement")
+
+
+def test_each_hub_probe_outlasts_a_hidden_display_frame() -> None:
+    """A hidden Display paints, and so answers the Hub, about once a second.
+
+    A probe that gives up sooner fails every time while the window is hidden,
+    and the restart reports a Display that came back as one that did not.
+    """
+    hidden_frame_seconds = 1.0
+    with patch("punt_lux.service._display_restart_scope.HubDisplayProbe") as probe:
+        probe.return_value.connected.return_value = "hub-dial"
+        scope = DisplayRestartScope(
+            RestartAttempt(DISPLAY_SPEC, 501, 0, 30, display_process()), MagicMock()
+        )
+        scope.connected(502, stabilizing=False)
+    (_pid, budget), _ = probe.call_args
+    assert budget >= 2 * hidden_frame_seconds
