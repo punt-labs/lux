@@ -94,8 +94,9 @@ bystander, one scene that is pushed again and one that arrives new.
 \begin{zed}
   VIS ::= vOnScreen | vDocked \\
   LIFE ::= detached | owned \\
+  CODE ::= sceneGone | refusedShown \\
   VIOL ::= vLostDetached | vWipedEarly | vAckEarly | vSkippedBlind
-    | vEndedLater | vDupAsk
+    | vEndedLater | vDupAsk | vRanTwice | vRevived
 \end{zed}
 
 A frame's visibility, and the whole of it.  \texttt{vOnScreen}: painted as an
@@ -140,6 +141,13 @@ device with no counterpart in the code, and they are named where they appear.
   ended : OWNER \rel NOTICE \\
   asked : FRAME \pfun (1 \upto 2) \\
   inflight : \power NOTICE \\
+  showReq : OWNER \pfun (FRAME \cross SCENE) \\
+  pendOwn : OWNER \pfun (FRAME \cross SCENE) \\
+  lapsed : \power OWNER \\
+  settledOk : OWNER \pfun FRAME \\
+  settledDrop : OWNER \pfun FRAME \\
+  behind : \power FRAME \\
+  ran : OWNER \rel NOTICE \\
   viol : \power VIOL
 \where
   \dom vis = frames \\
@@ -224,6 +232,13 @@ very defects this model exists to catch.
   ended' = \emptyset \\
   asked' = \emptyset \\
   inflight' = \emptyset \\
+  showReq' = \emptyset \\
+  pendOwn' = \emptyset \\
+  lapsed' = \emptyset \\
+  settledOk' = \emptyset \\
+  settledDrop' = \emptyset \\
+  behind' = \emptyset \\
+  ran' = \emptyset \\
   viol' = \emptyset
 \end{schema}
 
@@ -281,12 +296,19 @@ its owner registers one.
   gate' = gate \\
   scheduled' = scheduled \\
   held' = held \\
-  owed' = owed \\
+  owed' = owed \setminus (OWNER \cross (\{ f? \} \cross (1 \upto 2))) \\
   inbox' = inbox \\
   handled' = handled \\
-  ended' = ended \\
+  ended' = ended \setminus (OWNER \cross (\{ f? \} \cross (1 \upto 2))) \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
   viol' = viol
 \end{schema}
 
@@ -330,6 +352,13 @@ new scene joins the tab strip without taking the selection.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
   viol' = viol
 \end{schema}
 
@@ -402,6 +431,13 @@ request in flight belong to the frame and are untouched.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
   viol' = viol
 \end{schema}
 
@@ -445,6 +481,13 @@ frame with no end handler.
   ended' = ended \\
   asked' = \{ f? \} \ndres asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \setminus \{ f? \} \\
+  ran' = ran \\
   viol' = viol
 \end{schema}
 
@@ -489,6 +532,13 @@ been pushed is not an operation of this model.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
   viol' = viol
 \end{schema}
 
@@ -528,13 +578,20 @@ never asked for is not ended by this operation.
   ready' = ready \\
   gate' = gate \\
   scheduled' = scheduled \setminus \{ f? \} \\
-  held' = held \\
+  held' = held \setminus (OWNER \cross \{ f? \}) \\
   owed' = owed \\
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
   asked' = \{ f? \} \ndres asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \setminus \{ f? \} \\
+  ran' = ran \\
   viol' = viol
 \end{schema}
 
@@ -584,6 +641,13 @@ state and gains a dock pill; \texttt{userDocked} records that the user did it.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
   viol' = viol
 \end{schema}
 
@@ -630,6 +694,13 @@ that excluded one is gone.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
   viol' = viol
 \end{schema}
 
@@ -676,6 +747,13 @@ frame on screen and takes focus.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
   viol' = viol
 \end{schema}
 
@@ -725,6 +803,13 @@ event, and so it writes no content.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
   viol' = viol
 \end{schema}
 
@@ -768,6 +853,13 @@ told apart.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
   viol' = viol
 \end{schema}
 
@@ -808,6 +900,13 @@ it.  Modelled so that focus does not accumulate and the system stays live.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
   viol' = viol
 \end{schema}
 
@@ -838,6 +937,10 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   s? \notin content \\
   f? \notin frames \\
   o? \in gate \\
+  o? \in \dom showReq \\
+  showReq~o? = (f?, s?) \\
+  o? \notin \dom settledOk \\
+  o? \notin \dom settledDrop \\
   genctr~f? < 2 \\
   frames' = frames \cup \{ f? \} \\
   content' = content \cup \{ s? \} \\
@@ -857,13 +960,20 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ready' = ready \\
   gate' = gate \setminus \{ o? \} \\
   scheduled' = scheduled \\
-  held' = held \cup \{ o? \mapsto f? \} \\
-  owed' = owed \\
+  held' = held \\
+  owed' = owed \setminus (OWNER \cross (\{ f? \} \cross (1 \upto 2))) \\
   inbox' = inbox \\
   handled' = handled \\
-  ended' = ended \\
+  ended' = ended \setminus (OWNER \cross (\{ f? \} \cross (1 \upto 2))) \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = \{ o? \} \ndres showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \cup \{ o? \mapsto f? \} \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
   viol' = viol
 \end{schema}
 
@@ -875,6 +985,7 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
 \where
   o? \in ready \\
   o? \notin gate \\
+  o? \in \dom showReq \\
   frames' = frames \\
   content' = content \\
   sceneFrame' = sceneFrame \\
@@ -900,6 +1011,13 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
   viol' = viol
 \end{schema}
 
@@ -907,9 +1025,12 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
 
 \begin{schema}{GateAbort}
   \Delta Sys \\
+  f? : FRAME \\
+  s? : SCENE \\
   o? : OWNER
 \where
   o? \in gate \\
+  showReq~o? = (f?, s?) \\
   frames' = frames \\
   content' = content \\
   sceneFrame' = sceneFrame \\
@@ -935,6 +1056,13 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = \{ o? \} \ndres showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \cup \{ o? \mapsto f? \} \\
+  behind' = behind \\
+  ran' = ran \\
   viol' = viol
 \end{schema}
 
@@ -976,6 +1104,13 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
   viol' = viol
 \end{schema}
 
@@ -1011,6 +1146,15 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  o? \in \dom pendOwn \implies settledOk' = settledOk \\
+  o? \notin \dom pendOwn \implies settledOk' = \{ o? \} \ndres settledOk \\
+  o? \in \dom pendOwn \implies settledDrop' = settledDrop \\
+  o? \notin \dom pendOwn \implies settledDrop' = \{ o? \} \ndres settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
   viol' = viol
 \end{schema}
 
@@ -1051,6 +1195,16 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \\
   asked' = gone? \ndres asked \\
   inflight' = inflight \\
+  showReq' = \{ o? \} \ndres showReq \\
+  restart? = 1 \implies pendOwn' = \{ o? \} \ndres pendOwn \\
+  restart? = 0 \implies pendOwn' = pendOwn \\
+  restart? = 1 \implies lapsed' = lapsed \setminus \{ o? \} \\
+  restart? = 0 \implies lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = (behind \cup \dom (owner \rres \{ o? \})) \setminus gone? \\
+  restart? = 1 \implies ran' = \{ o? \} \ndres ran \\
+  restart? = 0 \implies ran' = ran \\
   viol' = viol \cup \{ v : \{ vWipedEarly \} | gone? \neq \emptyset \}
 \end{schema}
 
@@ -1088,6 +1242,13 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \\
   asked' = gone? \ndres asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \setminus gone? \\
+  ran' = ran \\
   viol' = viol \cup \{ v : \{ vLostDetached \} | gone? \setminus \dom owner \neq \emptyset \}
 \end{schema}
 
@@ -1128,6 +1289,13 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \cup \{ owner~f? \mapsto (f?, genctr~f?) \} \\
   asked' = gone? \ndres asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \setminus gone? \\
+  ran' = ran \\
   viol' = viol
 \end{schema}
 
@@ -1141,6 +1309,7 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   gone? : \power FRAME
 \where
   (o?, (f?, g?)) \in inbox \\
+  (o?, (f?, g?)) \notin ran \\
   \lnot ((o?, f?) \in held \land genctr~f? > g?) \\
   gone? = \{ f? \} \cap \dom (owner \rres \{ o? \}) \\
   frames' = frames \setminus gone? \\
@@ -1168,6 +1337,13 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \setminus gone? \\
+  ran' = ran \cup \{ o? \mapsto (f?, g?) \} \\
   viol' = viol \cup \{ v : \{ vEndedLater \} | \exists f : gone? @ (o?, f) \in held \land genctr~f > g? \}
 \end{schema}
 
@@ -1207,6 +1383,13 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
   viol' = viol \cup \{ v : \{ vSkippedBlind \} | (o?, f?) \notin held \}
 \end{schema}
 
@@ -1244,6 +1427,13 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \setminus \{ o? \mapsto (f?, g?) \} \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
   viol' = viol \cup \{ v : \{ vAckEarly \} | (o?, (f?, g?)) \notin handled \}
 \end{schema}
 
@@ -1255,6 +1445,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
 \where
   o? \in legs \\
   o? \notin ready \\
+  o? \notin \dom pendOwn \\
+  \dom (owner \rres \{ o? \}) \subseteq held \limg \{ o? \} \rimg \\
   \{ o? \} \dres inbox = \emptyset \\
   frames' = frames \\
   content' = content \\
@@ -1281,7 +1473,566 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \setminus \dom (owner \rres \{ o? \}) \\
+  ran' = ran \\
   viol' = viol
+\end{schema}
+
+
+% ============================================================
+\section{What Lux Owns for an Owner-Ended Frame}
+\label{sec:lux-owns}
+% ============================================================
+
+An application that shows an owner-ended frame does three things: it shows
+the frame when the user asks, it pushes updates, and it stops when Lux says
+the user ended it.  Everything else in this section is Lux's: the Hub, and
+the client library that every application links.  The section adds the
+owner's side of the conversation to the model --- a show in flight, an update
+in flight, a handshake that adopts a frame the Hub kept --- so that each rule
+Lux keeps on the application's behalf is a guard or an effect of an operation
+here, and can be removed from the model to see what the application would
+otherwise suffer.
+
+Seven components carry it.  \texttt{showReq} holds the show the Hub has
+received and not yet processed, and \texttt{pendOwn} the show the owner is
+waiting on; \texttt{lapsed} marks an owner that has stopped waiting, by
+timeout or cancellation.  \texttt{settledOk} and \texttt{settledDrop} are the
+Hub's record of how a show ended: \emph{applied} or \emph{dropped}, kept until
+the owner has learnt it.  \texttt{behind} holds the frames whose content may
+trail the owner's state, because updates were lost in an outage.
+\texttt{ran} is the library's memory, per owner process, of the end notices
+it has already run the owner's handler for.  \texttt{held} keeps its meaning:
+the frames the owner process believes it has showing.
+
+The generation of a showing is assigned by the Hub, per frame id, and is never
+reset while the Hub runs: \texttt{genctr} is not written by any operation of
+this section except \texttt{HubRestart}, which starts a new boot.  An owner
+therefore never numbers a showing itself, and cannot reuse a number that an
+owed end carries.
+
+% -------------------------------------------------------------------
+\subsection{Showing: Request, Timeout, Resolution}
+% -------------------------------------------------------------------
+
+\paragraph{SendShow.}  A ready owner sends a show for a frame it does not hold.
+The request is at once the Hub's to process (\texttt{showReq}) and the
+owner's to wait on (\texttt{pendOwn}).  Processing is the pair
+\texttt{OwnerGate}, \texttt{PushOwnedFrame} of Section~\ref{sec:owned}, or
+\texttt{OwnerGate}, \texttt{GateAbort}; both consume the request and record
+its outcome.
+
+\begin{schema}{SendShow}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME \\
+  s? : SCENE
+\where
+  o? \in ready \\
+  o? \notin \dom pendOwn \\
+  o? \notin \dom settledOk \\
+  o? \notin \dom settledDrop \\
+  (o?, f?) \notin held \\
+  f? \notin frames \\
+  s? \notin content \\
+  genctr~f? < 2 \\
+  showReq' = showReq \cup \{ o? \mapsto (f?, s?) \} \\
+  pendOwn' = pendOwn \cup \{ o? \mapsto (f?, s?) \} \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
+  viol' = viol
+\end{schema}
+
+\paragraph{ShowTimeout.}  The owner stops waiting: the call timed out, or the
+task running it was cancelled.  The owner cannot tell whether the Hub applied
+the show, and does not guess: it asks.
+
+\begin{schema}{ShowTimeout}
+  \Delta Sys \\
+  o? : OWNER
+\where
+  o? \in \dom pendOwn \\
+  o? \notin lapsed \\
+  lapsed' = lapsed \cup \{ o? \} \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
+  viol' = viol
+\end{schema}
+
+\paragraph{Resolve.}  The owner asks the Hub how its show ended.  The Hub
+answers from its record if the request was processed.  If the request is
+still waiting, or was lost with a dropped leg, the Hub \emph{drops} it, so
+that it can never be applied afterwards, and records the outcome as dropped.
+The answer is final.  The Hub holds the store lock while it processes a
+request, so the two cannot interleave.
+
+\begin{schema}{Resolve}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME \\
+  s? : SCENE
+\where
+  o? \in lapsed \\
+  o? \in legs \\
+  o? \notin gate \\
+  pendOwn~o? = (f?, s?) \\
+  o? \notin \dom settledOk \\
+  o? \notin \dom settledDrop \\
+  showReq' = \{ o? \} \ndres showReq \\
+  settledDrop' = settledDrop \cup \{ o? \mapsto f? \} \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  behind' = behind \\
+  ran' = ran \\
+  viol' = viol
+\end{schema}
+
+\paragraph{LearnApplied, LearnDropped.}  The owner learns the outcome, from
+the show's reply or from \texttt{Resolve}.  An applied show puts the frame in
+the owner's memory; a dropped one leaves it out.  Either clears the owner's
+wait and the Hub's record.
+
+\begin{schema}{LearnApplied}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME \\
+  s? : SCENE
+\where
+  pendOwn~o? = (f?, s?) \\
+  o? \in \dom settledOk \\
+  settledOk~o? = f? \\
+  pendOwn' = \{ o? \} \ndres pendOwn \\
+  lapsed' = lapsed \setminus \{ o? \} \\
+  settledOk' = \{ o? \} \ndres settledOk \\
+  held' = held \cup \{ o? \mapsto f? \} \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
+  viol' = viol
+\end{schema}
+
+\begin{schema}{LearnDropped}
+  \Delta Sys \\
+  o? : OWNER
+\where
+  o? \in \dom pendOwn \\
+  o? \in \dom settledDrop \\
+  pendOwn' = \{ o? \} \ndres pendOwn \\
+  lapsed' = lapsed \setminus \{ o? \} \\
+  settledDrop' = \{ o? \} \ndres settledDrop \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  settledOk' = settledOk \\
+  behind' = behind \\
+  ran' = ran \\
+  viol' = viol
+\end{schema}
+
+% -------------------------------------------------------------------
+\subsection{Handshake: Adopting a Frame the Hub Kept}
+% -------------------------------------------------------------------
+
+\paragraph{Adopt.}  The handshake's ready frame lists the frames the Hub kept
+for the owner, each with its live generation.  An owner that lost its memory
+in a restart adopts each one: it now holds the frame, and its updates land
+there.  The owner does not restore its content, \texttt{OnConnect}, until it
+has adopted every kept frame; and it does not number a showing, because the
+generation it adopts is the Hub's.
+
+\begin{schema}{Adopt}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME
+\where
+  o? \in legs \\
+  o? \notin ready \\
+  f? \in frames \\
+  f? \in \dom owner \\
+  owner~f? = o? \\
+  (o?, f?) \notin held \\
+  held' = held \cup \{ o? \mapsto f? \} \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
+  viol' = viol
+\end{schema}
+
+% -------------------------------------------------------------------
+\subsection{Updating: Applied and Refused}
+% -------------------------------------------------------------------
+
+\paragraph{UpdateOk.}  The owner pushes an update for a frame it holds and the
+Hub applies it.  It is a content event: the frame's visibility is untouched,
+docked or not, and the frame is up to date.
+
+\begin{schema}{UpdateOk}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME
+\where
+  o? \in ready \\
+  (o?, f?) \in held \\
+  f? \in frames \\
+  f? \in \dom owner \\
+  owner~f? = o? \\
+  behind' = behind \setminus \{ f? \} \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  ran' = ran \\
+  viol' = viol
+\end{schema}
+
+\paragraph{UpdateRefused.}  The Hub refuses an update.  The refusal carries a
+code that says which of two things happened: \texttt{sceneGone} --- the frame
+is not there (the user ended it, or Lux restarted) --- or
+\texttt{refusedShown} --- the update was refused for another reason and the
+frame is still shown.  The owner acts on the code and on nothing else: after
+\texttt{sceneGone} it forgets the frame and stops updating it; after
+\texttt{refusedShown} it keeps the frame, and the next update goes to it.
+
+\begin{schema}{UpdateRefused}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME \\
+  code! : CODE
+\where
+  o? \in ready \\
+  (o?, f?) \in held \\
+  (f? \in frames \land f? \in \dom owner \land owner~f? = o?) \\
+    \iff code! = refusedShown \\
+  code! = sceneGone \implies held' = held \setminus \{ o? \mapsto f? \} \\
+  code! = refusedShown \implies held' = held \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
+  viol' = viol
+\end{schema}
+
+% -------------------------------------------------------------------
+\subsection{Handling an End Once}
+% -------------------------------------------------------------------
+
+\paragraph{HandleDup.}  A notice the library has already run the owner's
+handler for, listed again because the leg dropped before the acknowledgement,
+is acknowledged without running the handler a second time.  The memory is the
+owner process's: a restarted owner has none, and runs the handler again, so
+the handler must still be idempotent.
+
+\begin{schema}{HandleDup}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME \\
+  g? : 1 \upto 2
+\where
+  (o?, (f?, g?)) \in inbox \\
+  (o?, (f?, g?)) \in ran \\
+  inbox' = inbox \setminus \{ o? \mapsto (f?, g?) \} \\
+  handled' = handled \cup \{ o? \mapsto (f?, g?) \} \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
+  viol' = viol
+\end{schema}
+
+% -------------------------------------------------------------------
+\subsection{A Hub Restart}
+% -------------------------------------------------------------------
+
+\paragraph{HubRestart.}  The Hub restarts.  Every frame is gone, every owed
+notice and every request with it, and every connection; a new boot starts the
+generations afresh, which is sound because a generation names its boot and an
+owner's memory of an old boot supersedes nothing.  The owners' memory of the
+frames they hold is dropped for the same reason.  What survives is the
+owner's side of an unanswered show, which \texttt{Resolve} will answer
+\emph{dropped}.  Nothing here brings a frame back: a frame exists again only
+through \texttt{PushOwnedFrame}, on a show sent after the owner's next
+handshake.  The ghost \texttt{vRevived} is written if the new state holds an
+owned frame.
+
+\begin{schema}{HubRestart}
+  \Delta Sys
+\where
+  frames' = \emptyset \\
+  content' = \emptyset \\
+  sceneFrame' = \emptyset \\
+  vis' = \emptyset \\
+  activeTab' = \emptyset \\
+  focus' = \emptyset \\
+  handler' = \emptyset \\
+  endPending' = \emptyset \\
+  userDocked' = \emptyset \\
+  owner' = \emptyset \\
+  declOwned' = \emptyset \\
+  genctr' = \{ f : FRAME @ f \mapsto 0 \} \\
+  legs' = \emptyset \\
+  ready' = \emptyset \\
+  gate' = \emptyset \\
+  scheduled' = \emptyset \\
+  held' = \emptyset \\
+  owed' = \emptyset \\
+  inbox' = \emptyset \\
+  handled' = \emptyset \\
+  ended' = \emptyset \\
+  asked' = \emptyset \\
+  inflight' = \emptyset \\
+  showReq' = \emptyset \\
+  settledOk' = \emptyset \\
+  settledDrop' = \emptyset \\
+  behind' = \emptyset \\
+  ran' = \emptyset \\
+  viol' = viol \cup \{ v : \{ vRevived \} | frames' \cap \dom owner' \neq \emptyset \} \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed
 \end{schema}
 
 
@@ -1334,6 +2085,13 @@ showing was already outstanding.
   ended' = ended \\
   asked' = asked \oplus \{ f? \mapsto genctr~f? \} \\
   inflight' = inflight \cup \{ (f?, genctr~f?) \} \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
   viol' = viol \cup \{ v : \{ vDupAsk \} | (f?, genctr~f?) \in inflight @ v \}
 \end{schema}
 
@@ -1371,6 +2129,13 @@ showing was already outstanding.
   handled' = handled \\
   ended' = ended \\
   inflight' = inflight \setminus \{ (f?, g?) \} \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  behind' = behind \\
+  ran' = ran \\
   viol' = viol
 \end{schema}
 
