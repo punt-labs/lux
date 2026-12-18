@@ -340,6 +340,10 @@ class Responder:
     named in ``poison`` is read and never accepted: the display hangs up on it, a
     frame after it read the scene.
 
+    ``at_swap`` models a Display that holds accepts until a swap, which the shipped
+    Display does not do: it accepts each frame as it reads it. Tests use it to hold
+    frames unaccepted.
+
     With ``at_swap`` the display's accepts lag: from the first scene a dial has not
     yet had accepted, every frame's accept is held until ``swap()`` sends them in
     order. ``swap()`` is called by the test, or by the responder itself once it has
