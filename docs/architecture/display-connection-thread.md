@@ -1000,8 +1000,8 @@ fails today at about 8 s.
     a dial that never accepts ends the dial `unresponsive` after `D`.
 27. **`too_large` cannot wedge the loop.** An unidentified peer that
     declares a 4 GiB frame gets `rejected` and a close, and another peer is
-    served throughout. An identified Hub that sends a frame of `MAX_MESSAGE_SIZE
-    + 1` bytes gets `rejected`, its body is discarded without blocking, and
+    served throughout. An identified Hub that sends a frame one byte over
+    `MAX_MESSAGE_SIZE` gets `rejected`, its body is discarded without blocking, and
     the next frame is read. A declared length over `DISCARD_CAP_BYTES` gets
     `rejected` and a close even from an identified Hub.
 28. **No gap in `seq`.** A message that fails to encode consumes no number:
