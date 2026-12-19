@@ -79,9 +79,20 @@ class SceneOperations:
     def render(
         self, request: RenderRequest | OpError, *, scope: Scope
     ) -> SceneShown | OpError:
-        """Decode the wire tree in the caller's scope, install it, or reject it."""
+        """Decode the wire tree in the caller's scope, install it, or reject it.
+
+        A refusal at any step is recorded against the show's request id, so its
+        owner reads ``dropped`` rather than ``unknown``.
+        """
         if isinstance(request, OpError):
             return request
+        result = self._render(request, scope)
+        if isinstance(result, OpError):
+            self._display.frames.refused(scope.connection_id, request.show_request())
+        return result
+
+    def _render(self, request: RenderRequest, scope: Scope) -> SceneShown | OpError:
+        """Decode and install ``request`` in the caller's scope."""
         elements = self._decoder.decode(request.elements, scope.connection_id)
         if isinstance(elements, OpError):
             return elements

@@ -73,6 +73,17 @@ class OwnerShows:
         )
         return generation
 
+    def refused(self, request: ShowRequestId) -> None:
+        """Record that ``request`` was refused before anything was applied.
+
+        A request already answered unknown stays refused instead of becoming
+        ``dropped``: that answer is final.
+        """
+        self._follow(request)
+        if request not in self._tombstones:
+            self._recorded[request] = (self._clock(), ShowOutcome(outcome="dropped"))
+            self._expire()
+
     def resolve(
         self, request: ShowRequestId, kept: tuple[KeptFrame, ...]
     ) -> ShowOutcome:
@@ -106,12 +117,9 @@ class OwnerShows:
         self._pending.discard(request)
         self._recorded[request] = (self._clock(), outcome)
         self._expire()
-        for oldest in list(self._recorded)[: -self.RETAINED]:
-            del self._recorded[oldest]
 
     def _expire(self) -> None:
-        """Forget outcomes older than :data:`RETAINED_SECONDS`."""
+        """Keep the newest :data:`RETAINED` outcomes younger than the retention age."""
         cutoff = self._clock() - self.RETAINED_SECONDS
-        stale = [rid for rid, (at, _) in self._recorded.items() if at <= cutoff]
-        for request in stale:
-            del self._recorded[request]
+        live = [item for item in self._recorded.items() if item[1][0] > cutoff]
+        self._recorded = dict(live[-self.RETAINED :])

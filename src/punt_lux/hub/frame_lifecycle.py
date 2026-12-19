@@ -334,6 +334,11 @@ class FrameLifecycle:
         with self._lock.write():
             return self._shows.recording(owner, request, apply)
 
+    def refused(self, owner: ConnectionId, request: ShowRequestId | None) -> None:
+        """Record that a show of ``owner`` was refused, so its request reads dropped."""
+        with self._lock.write():
+            self._shows.refused(owner, request)
+
     def show_outcome(self, owner: ConnectionId, request: ShowRequestId) -> ShowOutcome:
         """Answer what became of ``request`` from ``owner``, finally.
 

@@ -135,6 +135,7 @@ class Rig:
         lifetime: str = "owned",
         end_action: str = "hub_remove",
         request_id: ShowRequestId | None = None,
+        elements: list[dict[str, object]] | None = None,
     ) -> SceneShown | OpError:
         deps = SceneOperationsDeps(
             self.factory.display, _Marker(), hub_element_factory, Hub()
@@ -142,7 +143,7 @@ class Rig:
         request = RenderRequest.parse(
             {
                 "scene_id": scene,
-                "elements": [{"kind": "text", "id": "t", "content": "hi"}],
+                "elements": elements or [{"kind": "text", "id": "t", "content": "hi"}],
                 "frame": {
                     "frame_id": frame,
                     "lifetime": lifetime,

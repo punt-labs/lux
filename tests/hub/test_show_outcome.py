@@ -167,3 +167,20 @@ def test_a_show_from_an_owner_with_no_leg_is_refused_at_once_and_reads_dropped()
     assert isinstance(refused, OpError)
     assert refused.code == "push_required"
     assert answer.outcome == "dropped"
+
+
+def test_a_show_refused_before_it_reaches_the_store_reads_dropped() -> None:
+    rig = _rig()
+    owner = ConnectionId("c1")
+    rig.connect(owner)
+
+    refused = rig.show(
+        owner,
+        "s1",
+        lifetime="detached",
+        request_id=_rid(1),
+        elements=[{"kind": "no-such-kind", "id": "x"}],
+    )
+
+    assert isinstance(refused, OpError)
+    assert rig.show_outcome(owner, _rid(1)).outcome == "dropped"

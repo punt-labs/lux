@@ -13,6 +13,7 @@ holds the store lock.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.owner_shows import OwnerShows
@@ -33,15 +34,13 @@ __all__ = ["ShowRecords"]
 class ShowRecords:
     """Show outcomes per owner identity, and the held push number per frame."""
 
-    _clock: Callable[[], float]
-    _shows: dict[ConnectionId, OwnerShows]
+    _shows: defaultdict[ConnectionId, OwnerShows]
     _pushes: dict[str, PushNumber]
-    __slots__ = ("_clock", "_pushes", "_shows")
+    __slots__ = ("_pushes", "_shows")
 
     def __new__(cls, clock: Callable[[], float]) -> Self:
         self = super().__new__(cls)
-        self._clock = clock
-        self._shows = {}
+        self._shows = defaultdict(lambda: OwnerShows(clock))
         self._pushes = {}
         return self
 
@@ -63,7 +62,12 @@ class ShowRecords:
         """
         if request is None:
             return apply()
-        return self._of(owner).recording(request, apply)
+        return self._shows[owner].recording(request, apply)
+
+    def refused(self, owner: ConnectionId, request: ShowRequestId | None) -> None:
+        """Note that a show was refused before it reached the store."""
+        if request is not None:
+            self._shows[owner].refused(request)
 
     def outcome(
         self,
@@ -72,7 +76,7 @@ class ShowRecords:
         kept: tuple[KeptFrame, ...],
     ) -> ShowOutcome:
         """Answer what became of ``request``, finally; the answer is read once."""
-        return self._of(owner).resolve(request, kept)
+        return self._shows[owner].resolve(request, kept)
 
     def admit_push(self, frame_id: str, number: PushNumber) -> bool:
         """Take ``number`` as the frame's held push number if it is newer.
@@ -93,6 +97,3 @@ class ShowRecords:
     def forget_owner(self, owner: ConnectionId) -> None:
         """Drop everything held for ``owner``: its reconnect grace has expired."""
         self._shows.pop(owner, None)
-
-    def _of(self, owner: ConnectionId) -> OwnerShows:
-        return self._shows.setdefault(owner, OwnerShows(self._clock))

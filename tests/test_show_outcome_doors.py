@@ -22,6 +22,7 @@ from punt_lux.tools import tools as core
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.owner_counts import ShowRequestId
 from punt_lux.wire.operations import OpError, Scope
+from punt_lux.wire.operations.show_outcome_reply import ShowOutcomeReply
 from tests.hub.owned_frame_rig import Rig
 from tests.rest._fakes import (
     DEFAULT_CONNECTION,
@@ -58,14 +59,17 @@ class Scenario:
         return self
 
 
-def _reading(result: ShowOutcome | dict[str, object] | OpError) -> Reading:
-    body = result if isinstance(result, dict) else result.model_dump(mode="json")
-    assert not isinstance(body, OpError)
-    return {"outcome": body["outcome"], "serial": body["frame_generation"]["serial"]}
+def _reading(result: ShowOutcome | OpError) -> Reading:
+    assert not isinstance(result, OpError)
+    return {"outcome": result.outcome, "serial": result.frame_generation.serial}
+
+
+def _body_reading(body: dict[str, object] | OpError) -> Reading:
+    return _reading(ShowOutcomeReply(body).read())
 
 
 def _ops_door(scn: Scenario) -> Reading:
-    return _reading(
+    return _body_reading(
         scn.ops.show_outcome(
             _REQUEST.nonce, _REQUEST.number, scope=Scope.in_process(_OWNER)
         )
@@ -83,14 +87,13 @@ def _mcp_door(scn: Scenario) -> Reading:
         patch.object(core, "scope", lambda: Scope.in_process(_OWNER)),
         patch.object(core, "_identity", lambda: _IDENTITY),
     ):
-        return _reading(tools_pkg.show_outcome(_REQUEST.nonce, _REQUEST.number))
+        return _body_reading(tools_pkg.show_outcome(_REQUEST.nonce, _REQUEST.number))
 
 
 def _rest_door(scn: Scenario) -> Reading:
     client = make_client(factory=scn.rig.factory)
     response = client.post(f"/display/shows/{_REQUEST.nonce}/{_REQUEST.number}/outcome")
-    body = response.json()
-    return {"outcome": body["outcome"], "serial": body["frame_generation"]["serial"]}
+    return _body_reading(response.json())
 
 
 _DOORS: dict[str, Door] = {
