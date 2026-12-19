@@ -24,10 +24,11 @@ class ClientWriter:
     """
 
     _buffer: bytearray
+    _sent: int
     _limit: int
     _patience: float
     _progress_at: float
-    __slots__ = ("_buffer", "_limit", "_patience", "_progress_at")
+    __slots__ = ("_buffer", "_limit", "_patience", "_progress_at", "_sent")
 
     def __new__(
         cls,
@@ -37,6 +38,7 @@ class ClientWriter:
     ) -> Self:
         self = super().__new__(cls)
         self._buffer = bytearray()
+        self._sent = 0  # bytes of ``_buffer`` already on the wire
         self._limit = limit
         self._patience = patience
         self._progress_at = 0.0
@@ -45,14 +47,16 @@ class ClientWriter:
     @property
     def has_pending(self) -> bool:
         """Whether bytes are waiting for the socket to take them."""
-        return bool(self._buffer)
+        return len(self._buffer) > self._sent
 
     def append(self, data: bytes, now: float) -> bool:
         """Queue ``data``; return ``False`` when the buffer would pass its limit."""
-        if len(self._buffer) + len(data) > self._limit:
+        if len(self._buffer) - self._sent + len(data) > self._limit:
             return False
-        if not self._buffer:
+        if not self.has_pending:
             self._progress_at = now  # the stuck clock starts when bytes first wait
+            self._buffer.clear()
+            self._sent = 0
         self._buffer.extend(data)
         return True
 
@@ -62,19 +66,22 @@ class ClientWriter:
         Raises:
             OSError: the socket failed; the connection is over.
         """
-        while self._buffer:
+        while self.has_pending:
             try:
-                sent = sock.send(self._buffer)
+                with memoryview(self._buffer)[self._sent :] as view:
+                    sent = sock.send(view)
             except (BlockingIOError, InterruptedError):
                 return
             if sent == 0:
                 return
-            del self._buffer[:sent]
+            self._sent += sent
             self._progress_at = now
+        self._buffer.clear()  # fully drained: reclaim the space once, not per send
+        self._sent = 0
 
     def is_stuck(self, now: float) -> bool:
         """Whether bytes have waited ``patience`` seconds with none leaving."""
-        return bool(self._buffer) and now - self._progress_at >= self._patience
+        return self.has_pending and now - self._progress_at >= self._patience
 
     def seconds_until_stuck(self, now: float) -> float:
         """Return how long until ``is_stuck`` turns true; zero once it is."""

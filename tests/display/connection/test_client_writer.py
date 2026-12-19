@@ -8,7 +8,11 @@ from collections.abc import Iterator
 
 import pytest
 
-from punt_lux.display.connection.client_writer import ClientWriter
+from punt_lux.display.connection.client_writer import (
+    BUFFER_LIMIT_BYTES,
+    STUCK_AFTER_SECONDS,
+    ClientWriter,
+)
 
 
 @pytest.fixture
@@ -123,3 +127,55 @@ class TestStuck:
             0.75,
             0.0,
         )
+
+
+class TestDefaults:
+    def test_the_buffer_limit_is_thirty_two_mebibytes(self) -> None:
+        writer = ClientWriter()
+        assert BUFFER_LIMIT_BYTES == 32 * 1024 * 1024
+        assert writer.append(b"x" * BUFFER_LIMIT_BYTES, 0.0)
+        assert not writer.append(b"x", 0.0)
+
+    def test_the_patience_is_one_second(self) -> None:
+        writer = ClientWriter()
+        writer.append(b"x", 0.0)
+        assert STUCK_AFTER_SECONDS == 1.0
+        assert (writer.is_stuck(0.999), writer.is_stuck(1.0)) == (False, True)
+
+
+class TestPartialSends:
+    def test_a_large_frame_arrives_whole_across_many_partial_sends(
+        self, pair: tuple[socket.socket, socket.socket]
+    ) -> None:
+        sender, receiver = pair
+        data = bytes(range(256)) * 4000
+        writer = ClientWriter()
+        writer.append(data, 0.0)
+        received = bytearray()
+        receiver.settimeout(0.0)
+        while writer.has_pending:
+            writer.flush(sender, 0.0)
+            with contextlib.suppress(BlockingIOError):
+                while chunk := receiver.recv(65536):
+                    received.extend(chunk)
+        with contextlib.suppress(BlockingIOError):
+            while chunk := receiver.recv(65536):
+                received.extend(chunk)
+        assert bytes(received) == data
+
+    def test_a_frame_appended_after_a_partial_send_follows_the_rest(
+        self, pair: tuple[socket.socket, socket.socket]
+    ) -> None:
+        sender, receiver = pair
+        writer = ClientWriter()
+        writer.append(b"a" * 200_000, 0.0)
+        writer.flush(sender, 0.0)
+        writer.append(b"END", 0.0)
+        received = bytearray()
+        receiver.settimeout(0.0)
+        while writer.has_pending or not received.endswith(b"END"):
+            writer.flush(sender, 0.0)
+            with contextlib.suppress(BlockingIOError):
+                while chunk := receiver.recv(65536):
+                    received.extend(chunk)
+        assert bytes(received) == b"a" * 200_000 + b"END"

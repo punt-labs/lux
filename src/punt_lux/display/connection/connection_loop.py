@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import logging
-import select
+import selectors
 import socket
 import time
-from typing import TYPE_CHECKING, Self, assert_never, final
+from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.connection.client_connection import (
     ClientConnection,
@@ -15,8 +15,7 @@ from punt_lux.display.connection.client_connection import (
 from punt_lux.display.connection.client_generation import GenerationMint
 from punt_lux.display.connection.client_writer import ClientWriter
 from punt_lux.display.connection.loop_waker import LoopWaker
-from punt_lux.display.connection.outbound import Interaction, Reply, Stop
-from punt_lux.kernel.programmer_error import ProgrammerError
+from punt_lux.display.connection.outbox_applier import OutboxApplier
 from punt_lux.wire.model import PingMessage, PongMessage, ReadyMessage
 
 if TYPE_CHECKING:
@@ -33,7 +32,6 @@ logger = logging.getLogger(__name__)
 __all__ = ["ConnectionLoop"]
 
 _IDLE_SELECT_SECONDS = 1.0
-_PASS_FAILURE_PAUSE_SECONDS = 0.05
 
 
 @final
@@ -48,13 +46,14 @@ class ConnectionLoop:
     _listener: socket.socket
     _handler: FrameHandler
     _inbox: Inbox
-    _outbox: Outbox
+    _applier: OutboxApplier
     _waker: LoopWaker
     _mint: GenerationMint
     _clock: Callable[[], float]
     _by_generation: dict[ClientGeneration, ClientConnection]
     _is_stopping: bool
     __slots__ = (
+        "_applier",
         "_by_generation",
         "_clock",
         "_handler",
@@ -62,7 +61,6 @@ class ConnectionLoop:
         "_is_stopping",
         "_listener",
         "_mint",
-        "_outbox",
         "_waker",
     )
 
@@ -81,7 +79,9 @@ class ConnectionLoop:
         self._listener = listener
         self._handler = handler
         self._inbox = inbox
-        self._outbox = outbox
+        self._applier = OutboxApplier(
+            outbox=outbox, handler=handler, send=self._reply_to
+        )
         self._waker = waker
         self._mint = GenerationMint()
         self._clock = clock
@@ -92,18 +92,12 @@ class ConnectionLoop:
     def run(self) -> None:
         """Serve until ``Stop`` arrives, then close every client.
 
-        A pass that raises anything but a defect is logged and the loop goes on;
-        a defect (``ProgrammerError``) ends the loop and propagates.
+        Any exception a pass raises ends the loop and propagates: a Display that
+        cannot serve its clients must exit and be restarted, not stall them.
         """
         try:
             while not self._is_stopping:
-                try:
-                    self._pass()
-                except ProgrammerError:
-                    raise
-                except Exception:  # crash boundary: one bad pass must not end serving
-                    logger.exception("a connection pass failed; carrying on")
-                    time.sleep(_PASS_FAILURE_PAUSE_SECONDS)
+                self._pass()
         finally:
             self._close_all()
 
@@ -113,7 +107,8 @@ class ConnectionLoop:
         readable, writable = self._wait(connections)
         now = self._clock()
         self._waker.drain()
-        self._apply_outbound(now)
+        if self._applier.apply(now):
+            self._is_stopping = True
         for conn in self._ready(readable, by_fd):
             self._serve_reads(conn, now)
         for conn in self._ready(writable, by_fd):
@@ -126,13 +121,28 @@ class ConnectionLoop:
     def _wait(
         self, connections: tuple[ClientConnection, ...]
     ) -> tuple[list[socket.socket], list[socket.socket]]:
-        """Block in ``select`` until a socket is ready or a writer would be stuck."""
-        readable, writable, _ = select.select(
-            [self._listener, self._waker.readable, *(c.socket for c in connections)],
-            [c.socket for c in connections if c.wants_write],
-            [],
-            self._select_timeout(connections, self._clock()),
-        )
+        """Block until a socket is ready or a writer would be stuck.
+
+        ``selectors`` rather than ``select.select``: the latter refuses
+        descriptors of 1024 and above, which a busy Display can reach.
+        """
+        readable: list[socket.socket] = []
+        writable: list[socket.socket] = []
+        with selectors.DefaultSelector() as sel:
+            for sock in (self._listener, self._waker.readable):
+                sel.register(sock, selectors.EVENT_READ, sock)
+            for conn in connections:
+                events = selectors.EVENT_READ
+                if conn.wants_write:
+                    events |= selectors.EVENT_WRITE
+                sel.register(conn.socket, events, conn.socket)
+            timeout = self._select_timeout(connections, self._clock())
+            for key, events in sel.select(timeout):
+                ready: socket.socket = key.data
+                if events & selectors.EVENT_READ:
+                    readable.append(ready)
+                if events & selectors.EVENT_WRITE:
+                    writable.append(ready)
         return readable, writable
 
     @staticmethod
@@ -184,14 +194,7 @@ class ConnectionLoop:
         if isinstance(message, PingMessage):
             self._send(conn, PongMessage(ts=message.ts, display_ts=time.time()), now)
             return
-        try:
-            decision = self._handler.handle(conn.generation, message)
-        except ProgrammerError:
-            raise
-        except Exception:  # handler boundary: a request left unanswered ends the dial
-            logger.exception("handling %s failed", type(message).__name__)
-            self._end(conn, "the handler failed")
-            return
+        decision = self._handler.handle(conn.generation, message)
         for arrival in decision.arrivals:
             self._inbox.post(arrival)
         for reply in decision.replies:
@@ -199,32 +202,13 @@ class ConnectionLoop:
         if not decision.keep_open:
             self._end(conn, "the protocol ended the connection")
 
-    def _apply_outbound(self, now: float) -> None:
-        for item in self._outbox.drain():
-            match item:
-                case Reply(generation=generation, message=message):
-                    self._reply_to(generation, message, now)
-                case Interaction(hub_token=token, event=event):
-                    self._deliver(token, event, now)
-                case Stop():
-                    self._is_stopping = True
-                case _:
-                    assert_never(item)
-
     def _reply_to(
         self, generation: ClientGeneration, message: Message, now: float
     ) -> None:
         if (conn := self._by_generation.get(generation)) is None:
-            logger.debug("dropped a reply for ended connection %s", generation)
+            logger.debug("dropped a message for ended connection %s", generation)
             return
         self._send(conn, message, now)
-
-    def _deliver(self, token: str | None, event: Message, now: float) -> None:
-        generation = None if token is None else self._handler.generation_for_hub(token)
-        if generation is None:
-            logger.debug("no live client for an interaction's Hub; dropped")
-            return
-        self._reply_to(generation, event, now)
 
     def _send(self, conn: ClientConnection, message: Message, now: float) -> None:
         try:

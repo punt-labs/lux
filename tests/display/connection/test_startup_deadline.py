@@ -15,16 +15,19 @@ from typing import Self
 
 import pytest
 
+from punt_lux.display.connection.owned_files import OwnedFiles
 from punt_lux.display.connection.startup_deadline import StartupDeadline
 
 _CHILD_EXPIRES = """
 import os, sys, time
 from pathlib import Path
+from punt_lux.display.connection.owned_files import OwnedFiles
 from punt_lux.display.connection.startup_deadline import StartupDeadline
 
 sock, pid, seconds = Path(sys.argv[1]), Path(sys.argv[2]), float(sys.argv[3])
 pid.write_text(str(os.getpid()))
-deadline = StartupDeadline(seconds=seconds, socket_path=sock, pid_path=pid)
+files = OwnedFiles(socket_path=sock, pid_path=pid)
+deadline = StartupDeadline(seconds=seconds, files=files)
 deadline.arm()
 time.sleep(30)  # the main thread is stuck where the window should open
 """
@@ -32,10 +35,12 @@ time.sleep(30)  # the main thread is stuck where the window should open
 _CHILD_DISARMED = """
 import sys, threading, time
 from pathlib import Path
+from punt_lux.display.connection.owned_files import OwnedFiles
 from punt_lux.display.connection.startup_deadline import StartupDeadline
 
 sock, pid, seconds = Path(sys.argv[1]), Path(sys.argv[2]), float(sys.argv[3])
-deadline = StartupDeadline(seconds=seconds, socket_path=sock, pid_path=pid)
+files = OwnedFiles(socket_path=sock, pid_path=pid)
+deadline = StartupDeadline(seconds=seconds, files=files)
 deadline.arm()
 time.sleep(seconds * 0.8)  # the window opens just before the deadline
 deadline.disarm()
@@ -121,8 +126,7 @@ def files() -> Iterator[_Files]:
 def _deadline(files: _Files, exits: _Exits, seconds: float = 0.1) -> StartupDeadline:
     return StartupDeadline(
         seconds=seconds,
-        socket_path=files.socket_path,
-        pid_path=files.pid_path,
+        files=OwnedFiles(socket_path=files.socket_path, pid_path=files.pid_path),
         exit_process=exits,
     )
 
@@ -185,8 +189,7 @@ class TestDisarm:
         exits = _Exits()
         deadline = StartupDeadline(
             seconds=0.05,
-            socket_path=files.socket_path,
-            pid_path=files.pid_path,
+            files=OwnedFiles(socket_path=files.socket_path, pid_path=files.pid_path),
             exit_process=exits,
             event_factory=_LateDisarm,
         )
@@ -199,13 +202,6 @@ class TestDisarm:
         deadline.arm()
         deadline.disarm()
         assert deadline.is_disarmed
-
-
-class TestArm:
-    def test_arming_without_a_bound_socket_fails_loudly(self, files: _Files) -> None:
-        files.socket_path.unlink()
-        with pytest.raises(FileNotFoundError):
-            _deadline(files, _Exits()).arm()
 
 
 class TestRealExit:

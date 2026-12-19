@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 import threading
 import time
+from pathlib import Path
+
+import pytest
 
 from punt_lux.display.connection import Reply
 from punt_lux.display.connection.arrivals import (
@@ -23,7 +29,10 @@ from punt_lux.wire.model import (
     encode_message,
 )
 from tests.display.connection.connection_harness import (
+    BAD_DEPARTURE_NAME,
     BOOM_NAME,
+    CRASH_NAME,
+    EXPLODING_HUB,
     HUB,
     Peer,
     RecordingHandler,
@@ -227,16 +236,6 @@ class TestIsolation:
             assert [type(a) for a in gone] == [ClientDeparted]
             assert stuck.is_closed_by_display()
 
-    def test_a_handler_failure_ends_only_that_connection(self) -> None:
-        with _server() as server:
-            bad, good = server.dial(), server.dial()
-            bad.receive()
-            bad.send(ConnectMessage(name="crash", kind="hub", hub_id="x:1"))
-            assert bad.is_closed_by_display()
-            good.receive()
-            good.send(PingMessage(ts=1.0))
-            assert isinstance(good.receive(_FAST), PongMessage)
-
     def test_an_undecodable_frame_ends_only_that_connection(self) -> None:
         with _server() as server:
             bad, good = server.dial(), server.dial()
@@ -247,6 +246,112 @@ class TestIsolation:
             good.receive()
             good.send(PingMessage(ts=1.0))
             assert isinstance(good.receive(_FAST), PongMessage)
+
+
+_CHILD_HIGH_LISTENER = """
+import resource
+from tests.display.connection.connection_harness import (
+    RecordingHandler,
+    ServedDisplay,
+)
+from punt_lux.wire.model import PingMessage
+
+floor = 1100
+soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+if soft < floor + 100:
+    resource.setrlimit(resource.RLIMIT_NOFILE, (floor + 100, hard))
+with ServedDisplay(RecordingHandler(), min_listener_fd=floor) as server:
+    assert server.listener.fileno() >= floor
+    peer = server.dial()
+    ready = peer.receive(1.0)
+    peer.send(PingMessage(ts=9.0))
+    pong = peer.receive(1.0)
+    print(type(ready).__name__, type(pong).__name__)
+"""
+
+
+class TestManyDescriptors:
+    """Run in a child process: a descriptor table grown past 1024 would leak into
+    every later test of this process."""
+
+    def test_a_listener_past_descriptor_one_thousand_is_served(self) -> None:
+        done = subprocess.run(
+            [sys.executable, "-c", _CHILD_HIGH_LISTENER],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+            cwd=Path(__file__).resolve().parents[3],
+            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+        )
+        assert (done.returncode, done.stdout.strip()) == (
+            0,
+            "ReadyMessage PongMessage",
+        ), done.stderr
+
+
+@pytest.fixture
+def thread_crashes(monkeypatch: pytest.MonkeyPatch) -> list[BaseException]:
+    """Collect what the connection thread lets escape instead of printing it."""
+    crashes: list[BaseException] = []
+
+    def record(args: threading.ExceptHookArgs) -> None:
+        if args.exc_value is not None:
+            crashes.append(args.exc_value)
+
+    monkeypatch.setattr(threading, "excepthook", record)
+    return crashes
+
+
+def _failure_of(server: ServedDisplay) -> ConnectionsFailed:
+    """Wait for the arrival that says the connection thread ended on a failure."""
+    deadline = time.monotonic() + 3.0
+    while time.monotonic() < deadline:
+        for arrival in server.thread.inbox.drain():
+            if isinstance(arrival, ConnectionsFailed):
+                return arrival
+        time.sleep(0.005)
+    pytest.fail("the connection thread never reported a failure")
+
+
+class TestAnyUnexpectedExceptionEndsTheDisplay:
+    def test_a_plain_exception_in_a_pass_ends_the_thread_and_every_client(
+        self, thread_crashes: list[BaseException]
+    ) -> None:
+        with _server() as server:
+            bad, other = server.dial(), server.dial()
+            bad.receive()
+            other.receive()
+            bad.send(ConnectMessage(name=CRASH_NAME, kind="hub", hub_id="x:1"))
+            failed = _failure_of(server)
+            assert type(failed.error) is RuntimeError
+            assert other.is_closed_by_display()
+            assert not server.thread.is_alive
+        assert thread_crashes == [failed.error]
+
+    def test_a_failing_outbound_item_ends_the_thread(
+        self, thread_crashes: list[BaseException]
+    ) -> None:
+        click = RemoteEventHandlerInvocation(element_id="b1", action="click")
+        with _server() as server:
+            peer = server.dial()
+            _identify(server, peer)
+            server.thread.outbox.post(Interaction(1, EXPLODING_HUB, click))
+            assert type(_failure_of(server).error) is RuntimeError
+            assert not server.thread.is_alive
+
+    def test_a_failing_departure_report_ends_the_thread(
+        self, thread_crashes: list[BaseException]
+    ) -> None:
+        with _server() as server:
+            peer = server.dial()
+            peer.receive()
+            peer.send(ConnectMessage(name=BAD_DEPARTURE_NAME, kind="hub", hub_id="x:1"))
+            (identified,) = wait_for(server, 1)
+            assert isinstance(identified, ClientIdentified)
+            peer.close()
+            assert type(_failure_of(server).error) is RuntimeError
+            assert not server.thread.is_alive
 
 
 class TestWake:
@@ -286,7 +391,9 @@ class TestLifecycle:
             names = {t.name: t.daemon for t in threading.enumerate()}
         assert names["lux-display-connections"] is True
 
-    def test_a_defect_posts_connections_failed_and_ends_the_thread(self) -> None:
+    def test_a_defect_posts_connections_failed_and_ends_the_thread(
+        self, thread_crashes: list[BaseException]
+    ) -> None:
         with _server() as server:
             bad, other = server.dial(), server.dial()
             bad.receive()

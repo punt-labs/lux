@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, final
 
 if TYPE_CHECKING:
     from punt_lux.display.connection.client_generation import ClientGeneration
-    from punt_lux.kernel.programmer_error import ProgrammerError
     from punt_lux.wire.model import (
         CallbackMenuMessage,
         IntrospectRequest,
@@ -115,9 +114,9 @@ class QueryAsked:
 @final
 @dataclass(frozen=True, slots=True)
 class ConnectionsFailed:
-    """The connection loop ended on a defect: a deaf Display must end."""
+    """The connection loop ended on an unexpected exception: the Display must end."""
 
-    error: ProgrammerError
+    error: Exception
 
 
 type Arrival = (

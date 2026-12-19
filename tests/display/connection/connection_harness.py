@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fcntl
 import shutil
 import socket
 import tempfile
@@ -33,7 +34,10 @@ if TYPE_CHECKING:
     from types import TracebackType
 
 __all__ = [
+    "BAD_DEPARTURE_NAME",
     "BOOM_NAME",
+    "CRASH_NAME",
+    "EXPLODING_HUB",
     "HUB",
     "Peer",
     "RecordingHandler",
@@ -44,7 +48,11 @@ __all__ = [
 HUB = HubId("pembroke", 7)
 # A ConnectMessage with this name makes the handler raise a defect.
 BOOM_NAME = "defect"
-_CRASH_NAME = "crash"
+CRASH_NAME = "crash"
+# A client that connects under this name makes ``departed`` raise for it.
+BAD_DEPARTURE_NAME = "leaves-badly"
+# Resolving this Hub token makes the handler raise.
+EXPLODING_HUB = "explode"
 _WAIT_SECONDS = 3.0
 
 
@@ -52,13 +60,15 @@ class RecordingHandler:
     """A FrameHandler that identifies on ``ConnectMessage`` and records threads."""
 
     _hubs: dict[str, ClientGeneration]
+    _bad_departures: set[ClientGeneration]
     _threads: set[int]
     _lock: threading.Lock
-    __slots__ = ("_hubs", "_lock", "_threads")
+    __slots__ = ("_bad_departures", "_hubs", "_lock", "_threads")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._hubs = {}
+        self._bad_departures = set()
         self._threads = set()
         self._lock = threading.Lock()
         return self
@@ -69,6 +79,10 @@ class RecordingHandler:
         with self._lock:
             return frozenset(self._threads)
 
+    def declare_hub(self, hub_token: str, generation: ClientGeneration) -> None:
+        """Make ``generation`` the client that declared ``hub_token``."""
+        self._hubs[hub_token] = generation
+
     def handle(self, generation: ClientGeneration, message: Message) -> FrameDecision:
         """Identify a Connect, forward a manifest, ignore the rest."""
         self._note_thread()
@@ -76,9 +90,11 @@ class RecordingHandler:
             if message.name == BOOM_NAME:
                 msg = "handler defect"
                 raise ProgrammerError(msg)
-            if message.name == _CRASH_NAME:
+            if message.name == CRASH_NAME:
                 msg = "handler failure"
                 raise RuntimeError(msg)
+            if message.name == BAD_DEPARTURE_NAME:
+                self._bad_departures.add(generation)
             self._hubs[message.hub_id] = generation
             return FrameDecision(arrivals=(ClientIdentified(generation, HUB),))
         if isinstance(message, HubManifestMessage):
@@ -94,11 +110,17 @@ class RecordingHandler:
     def departed(self, generation: ClientGeneration) -> tuple[Arrival, ...]:
         """Report the departure."""
         self._note_thread()
+        if generation in self._bad_departures:
+            msg = "departure failure"
+            raise RuntimeError(msg)
         return (ClientDeparted(generation, None),)
 
     def generation_for_hub(self, hub_token: str) -> ClientGeneration | None:
         """Return the client that connected declaring ``hub_token``."""
         self._note_thread()
+        if hub_token == EXPLODING_HUB:
+            msg = "hub lookup failure"
+            raise RuntimeError(msg)
         return self._hubs.get(hub_token)
 
     def _note_thread(self) -> None:
@@ -163,12 +185,18 @@ class ServedDisplay:
     _peers: list[Peer]
     __slots__ = ("_dir", "_gate", "_handler", "_listener", "_peers", "_thread")
 
-    def __new__(cls, handler: RecordingHandler) -> Self:
+    def __new__(cls, handler: RecordingHandler, *, min_listener_fd: int = 0) -> Self:
+        """Bind a listener; ``min_listener_fd`` moves it to at least that descriptor."""
         self = super().__new__(cls)
         self._dir = Path(tempfile.mkdtemp(prefix="lux-"))
-        self._listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self._listener.bind(str(self._dir / "d.sock"))
-        self._listener.listen(128)
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        listener.bind(str(self._dir / "d.sock"))
+        listener.listen(128)
+        if min_listener_fd:
+            moved = fcntl.fcntl(listener.fileno(), fcntl.F_DUPFD, min_listener_fd)
+            listener.close()
+            listener = socket.socket(fileno=moved)
+        self._listener = listener
         self._gate = WakeGate()
         self._handler = handler
         self._thread = ConnectionThread(

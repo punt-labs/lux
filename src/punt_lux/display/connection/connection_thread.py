@@ -12,7 +12,6 @@ from punt_lux.display.connection.inbox import Inbox
 from punt_lux.display.connection.loop_waker import LoopWaker
 from punt_lux.display.connection.outbound import Stop
 from punt_lux.display.connection.outbox import Outbox
-from punt_lux.kernel.programmer_error import ProgrammerError
 
 if TYPE_CHECKING:
     import socket
@@ -35,8 +34,8 @@ class ConnectionThread:
 
     The render thread sees two queues: ``inbox`` (decoded arrivals, drained at
     the top of each frame) and ``outbox`` (replies and interactions to send). A
-    defect on this thread is posted as ``ConnectionsFailed`` and the thread ends,
-    so a deaf Display is noticed instead of idling.
+    unexpected exception on this thread is posted as ``ConnectionsFailed`` and
+    the thread ends, so a deaf Display ends instead of idling.
     """
 
     _inbox: Inbox
@@ -110,6 +109,9 @@ class ConnectionThread:
     def _run(self) -> None:
         try:
             self._loop.run()
-        except ProgrammerError as exc:
-            logger.exception("the connection thread hit a defect and is ending")
-            self._inbox.post(ConnectionsFailed(exc))
+        except Exception as exc:
+            logger.exception("the connection thread failed and is ending")
+            self._inbox.post(
+                ConnectionsFailed(exc)
+            )  # the render thread ends the Display
+            raise

@@ -32,7 +32,7 @@ class LoopWaker:
         """Wake the loop; a full pipe already has a wake pending."""
         try:
             self._writer.send(b"\0")
-        except (BlockingIOError, OSError):
+        except OSError:
             return
 
     def drain(self) -> None:
