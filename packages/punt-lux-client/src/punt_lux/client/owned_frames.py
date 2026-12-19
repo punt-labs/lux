@@ -24,11 +24,13 @@ class OwnedFrames:
     """``frame id → generation`` for each frame this owner holds."""
 
     _held: dict[str, FrameGeneration]
-    __slots__ = ("_held",)
+    _ended: set[tuple[str, FrameGeneration]]
+    __slots__ = ("_ended", "_held")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._held = {}
+        self._ended = set()
         return self
 
     def remember(self, frame_id: str, generation: FrameGeneration) -> None:
@@ -54,7 +56,21 @@ class OwnedFrames:
         """Return whether this owner holds a showing of ``frame_id``."""
         return frame_id in self._held
 
+    def ended(self, frame_id: str, generation: FrameGeneration) -> None:
+        """Note that the end handler ran for this showing, so it never runs again.
+
+        The showing is one the owner now knows of, so it is held if no other is.
+        """
+        self._ended.add((frame_id, generation))
+        self._held.setdefault(frame_id, generation)
+
     def replaced(self, frame_id: str, generation: FrameGeneration) -> bool:
-        """Return whether the owner holds a later showing of ``frame_id``'s boot."""
+        """Return whether this showing needs no end: replaced, or already ended.
+
+        The owner holds a later showing of ``frame_id``'s boot, or ended this one
+        earlier in this process.
+        """
         held = self._held.get(frame_id)
-        return held is not None and held.supersedes(generation)
+        return (frame_id, generation) in self._ended or (
+            held is not None and held.supersedes(generation)
+        )

@@ -220,15 +220,16 @@ class EndServer:
     async def handle(self, frame_id: str, generation: FrameGeneration) -> bool:
         """Run the end handler for one owed end, then acknowledge it.
 
-        An end for a generation older than the one the owner holds is acknowledged
-        without running the handler: it describes a frame already replaced. With no
+        An end for a generation older than the one the owner holds, or one whose
+        handler already ran in this process, is acknowledged without running the
+        handler again. With no
         handler, or when the handler raises, nothing is acknowledged and the Hub
         lists the end again on the next handshake. Returns False only when a handler
         raised: that is a failure the owner retries. A client with no handler warns
         and leaves the end owed, but is not failing, so it still connects.
         """
         if self._frames.replaced(frame_id, generation):
-            logger.info("end of %s skipped: a later generation is held", frame_id)
+            logger.info("end of %s skipped: replaced or already ended", frame_id)
         elif self._handler is None:
             logger.warning(
                 "end of %s owed but this client has no end handler", frame_id
@@ -236,6 +237,8 @@ class EndServer:
             return True
         elif not await _run_handler(self._handler, frame_id, generation):
             return False
+        else:
+            self._frames.ended(frame_id, generation)
         if self._connection is None:
             msg = "an end server acknowledges only on a bound connection"
             raise ProgrammerError(msg)

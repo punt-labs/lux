@@ -392,7 +392,7 @@
     "avg_params": 1.31,
     "max_complexity": 6.0,
     "avg_complexity": 2.31,
-    "module_size": 146.0,
+    "module_size": 148.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -468,10 +468,10 @@
   },
   "packages/punt-lux-client/src/punt_lux/client/owned_frames.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 1.2,
+    "avg_params": 1.33,
     "max_complexity": 3.0,
-    "avg_complexity": 1.8,
-    "module_size": 27.0,
+    "avg_complexity": 1.83,
+    "module_size": 34.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
