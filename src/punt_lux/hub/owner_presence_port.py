@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.model.messages.end_notices import OwedEnd
+    from punt_lux.wire.model.messages.kept_frame import KeptFrame
 
 __all__ = ["NoOwnedFrames", "OwnerPresencePort"]
 
@@ -37,6 +38,10 @@ class OwnerPresencePort(Protocol):
 
     def owed_ends(self, connection_id: ConnectionId) -> tuple[OwedEnd, ...]:
         """Return every end ``connection_id`` has not acknowledged."""
+        ...
+
+    def kept_frames(self, connection_id: ConnectionId) -> tuple[KeptFrame, ...]:
+        """Return the frames the Hub still holds for ``connection_id``."""
         ...
 
     def acknowledge_end(self, connection_id: ConnectionId, end: OwedEnd) -> None:
@@ -65,6 +70,11 @@ class NoOwnedFrames:
 
     def owed_ends(self, connection_id: ConnectionId) -> tuple[OwedEnd, ...]:
         """Owe nothing."""
+        _ = connection_id
+        return ()
+
+    def kept_frames(self, connection_id: ConnectionId) -> tuple[KeptFrame, ...]:
+        """Keep nothing."""
         _ = connection_id
         return ()
 

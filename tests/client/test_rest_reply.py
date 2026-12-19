@@ -121,3 +121,27 @@ def test_the_hubs_held_refusal_survives_the_rest_round_trip() -> None:
     response = TestClient(app).get("/held")
     read = RestReply(HttpResponse(status=response.status_code, body=response.content))
     assert read.read(SceneShown) == held
+
+
+def test_read_json_returns_the_object_of_a_2xx_reply() -> None:
+    reply = RestReply(HttpResponse(status=200, body=b'{"outcome":"applied"}'))
+
+    assert reply.read_json() == {"outcome": "applied"}
+
+
+def test_read_json_maps_a_refusal_to_its_op_error() -> None:
+    reply = RestReply(HttpResponse(status=404, body=b'{"detail":"gone"}'))
+
+    result = reply.read_json()
+
+    assert isinstance(result, OpError)
+    assert result.code == "not_found"
+
+
+def test_read_json_treats_a_2xx_body_that_is_not_an_object_as_a_fault() -> None:
+    reply = RestReply(HttpResponse(status=200, body=b"[1]"))
+
+    result = reply.read_json()
+
+    assert isinstance(result, OpError)
+    assert result.code == "fault"

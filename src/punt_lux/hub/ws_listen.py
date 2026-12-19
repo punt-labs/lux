@@ -44,7 +44,6 @@ from punt_lux.wire.model.messages.listen import (
     CallbackFrame,
     ClientFrames,
     EventFrame,
-    ReadyFrame,
     RenewFrame,
     ServerFrame,
     SubscribeFrame,
@@ -160,10 +159,7 @@ class HubListenSession:
         try:
             self._attach_and_register_writer()
             await self._ws.send_text(
-                ReadyFrame(
-                    connection_id=str(self._conn),
-                    owed_ends=self._lifecycle.owed_ends(self._conn),
-                ).model_dump_json()
+                self._lifecycle.ready_frame(self._conn).model_dump_json()
             )
             self._drain_callbacks()  # push clicks buffered before this (re)connect
             await self._pump()

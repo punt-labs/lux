@@ -5,12 +5,16 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.wire.operations.common import OpError
+from punt_lux.wire.operations.show_outcome_reply import ShowOutcomeReply
 from punt_lux.wire.ops import Ctx
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.client_identity import ClientIdentity
-    from punt_lux.wire.operations import Ok, OpError, Scope
+    from punt_lux.wire.model.owner_counts import ShowRequestId
+    from punt_lux.wire.operations import Ok, Scope
     from punt_lux.wire.operations.frame_end import FrameEndResult
+    from punt_lux.wire.operations.show_outcome import ShowOutcome
     from punt_lux.wire.ops import FrameOps
 
 
@@ -44,3 +48,17 @@ class FrameAccessor:
         return await asyncio.to_thread(
             self._ctx.ops.end_frame, frame_id, scope=self._scope
         )
+
+    async def show_outcome(self, request: ShowRequestId) -> ShowOutcome | OpError:
+        """Ask what became of the show sent as ``request``; the answer is final.
+
+        Asking settles the request: a show that had not arrived is dropped and the
+        Hub applies it never, so the owner may safely show again.
+        """
+        body = await asyncio.to_thread(
+            self._ctx.ops.show_outcome,
+            request.nonce,
+            request.number,
+            scope=self._scope,
+        )
+        return ShowOutcomeReply(body).read()

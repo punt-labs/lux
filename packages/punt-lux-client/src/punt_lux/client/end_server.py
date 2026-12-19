@@ -25,17 +25,24 @@ from typing import TYPE_CHECKING, Protocol, Self, final, runtime_checkable
 from pydantic import ValidationError
 
 from punt_lux.client.end_leg import EndLeg
+from punt_lux.client.owned_frames import OwnedFrames
+from punt_lux.client.owner_sequence import OwnerSequence
+from punt_lux.client.push_replay import NoPushes
 from punt_lux.client.request_server import RequestRefusedError
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.messages.end_notices import AckEndFrame
+from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.scene_results import SceneShown
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Mapping
+    from collections.abc import Awaitable, Callable, Iterable, Mapping
 
     from punt_lux.client.end_leg import Sender
+    from punt_lux.client.push_replay import PushReplay
+    from punt_lux.wire.model.messages.kept_frame import KeptFrame
     from punt_lux.wire.model.messages.relay_frames import RequestFrame
+    from punt_lux.wire.operations import RenderRequest
     from punt_lux.wire.operations.render import FrameSpec
 
 __all__ = ["END_SERVICE", "EndHandler", "EndServer"]
@@ -96,28 +103,24 @@ async def _run_handler(
     return True
 
 
-def _remember(
-    held: dict[str, FrameGeneration], frame_id: str, generation: FrameGeneration
-) -> None:
-    """Hold ``generation`` for ``frame_id`` unless a later one of its boot is held."""
-    kept = held.get(frame_id)
-    if kept is None or not kept.supersedes(generation):
-        held[frame_id] = generation
+def _frame_id_of(request: object) -> str | None:
+    """Return the frame id a show request names, or None if it is not one."""
+    if not isinstance(request, _Showing):
+        return None
+    frame = request.frame
+    return request.scene_id if frame is None else frame.frame_id_for(request.scene_id)
 
 
 def _shown_generation(
     request: object, result: object
 ) -> tuple[str, FrameGeneration] | None:
     """Return the frame id and generation a successful show reported, else None."""
+    frame_id = _frame_id_of(request)
     if (
         isinstance(result, SceneShown)
         and result.frame_generation is not None
-        and isinstance(request, _Showing)
+        and frame_id is not None
     ):
-        frame = request.frame
-        frame_id = (
-            request.scene_id if frame is None else frame.frame_id_for(request.scene_id)
-        )
         return frame_id, result.frame_generation
     return None
 
@@ -143,16 +146,27 @@ class EndServer:
 
     _connection: Sender | None
     _handler: EndHandler | None
-    _held: dict[str, FrameGeneration]
+    _frames: OwnedFrames
     _leg: EndLeg
-    __slots__ = ("_connection", "_handler", "_held", "_leg")
+    _pushes: PushReplay
+    _sequence: OwnerSequence
+    __slots__ = (
+        "_connection",
+        "_frames",
+        "_handler",
+        "_leg",
+        "_pushes",
+        "_sequence",
+    )
 
     def __new__(cls, handler: EndHandler | None) -> Self:
         self = super().__new__(cls)
         self._connection = None
         self._handler = handler
-        self._held = {}
+        self._frames = OwnedFrames()
         self._leg = EndLeg(self.serve_request)
+        self._pushes = NoPushes()
+        self._sequence = OwnerSequence()
         return self
 
     def bind(self, connection: Sender) -> None:
@@ -172,9 +186,21 @@ class EndServer:
         """Count a handshake whose owed end failed; return the wait before the next."""
         return self._leg.retry_delay()
 
-    def settled(self) -> None:
-        """Note that every owed end of a handshake was handled."""
+    def replay_through(self, pushes: PushReplay) -> None:
+        """Send ``pushes``' unapplied scenes after each handshake's adoption."""
+        self._pushes = pushes
+
+    async def settled(self, kept: Iterable[KeptFrame]) -> None:
+        """Note that every owed end of a handshake was handled; adopt what was kept.
+
+        Ends run before adoption, so an owed end for a frame the user closed is
+        never adopted as a frame the owner still holds. The pushes the Hub has not
+        applied are then sent once, off the event loop: a push the Hub refuses
+        stays held for the next handshake, which never waits on it.
+        """
         self._leg.settled()
+        self._frames.adopt(kept)
+        await asyncio.to_thread(self._pushes.replay, self.note_shown)
 
     def note_generation(self, frame_id: str, generation: FrameGeneration) -> None:
         """Record the generation the owner's latest show into ``frame_id`` returned.
@@ -182,21 +208,42 @@ class EndServer:
         A generation from a Hub boot other than the one held replaces it: the Hub
         restarted, and what the owner held belongs to a frame the Hub no longer has.
         """
-        _remember(self._held, frame_id, generation)
+        self._frames.remember(frame_id, generation)
 
     def serves_ends(self) -> bool:
         """Return whether this server has a handler to end a frame with."""
         return self._handler is not None
 
+    def stamped(self, request: RenderRequest | OpError) -> RenderRequest | OpError:
+        """Return ``request`` as this process's push or show, whichever it is.
+
+        A scene for a frame the owner holds is a push, numbered so the Hub applies
+        only the newer of two that cross. A scene for any other frame is a show,
+        given an id the owner can ask the outcome of. Both draw on one process
+        nonce, so a restarted owner is never mistaken for the one before it. A
+        refusal made before the request existed passes through unstamped.
+        """
+        if isinstance(request, OpError):
+            return request
+        if self._frames.holds(request.frame_key()):
+            return request.pushed(self._sequence.next_push())
+        return request.showing(self._sequence.next_request())
+
     def note_shown(self, request: object, result: object) -> None:
-        """Record the generation a successful show returned, under its frame id.
+        """Record what the Hub answered a scene: its generation, or that it is gone.
 
         A failed show returns no generation and records nothing, so a stale notice
-        is skipped only for a frame the Hub actually replaced.
+        is skipped only for a frame the Hub actually replaced. An answer that the
+        frame holds no content makes the owner stop holding it: its next scene is a
+        new show.
         """
         shown = _shown_generation(request, result)
         if shown is not None:
-            _remember(self._held, *shown)
+            self._frames.remember(*shown)
+        elif isinstance(result, OpError) and result.frame_gone():
+            frame_id = _frame_id_of(request)
+            if frame_id is not None:
+                self._frames.forget(frame_id)
 
     async def serve_request(
         self, service: str, operation: str, payload: Mapping[str, object]
@@ -212,27 +259,36 @@ class EndServer:
             raise RequestRefusedError.coded(
                 "not_found", "this client has no end handler", retryable=False
             )
-        held = self._held.get(frame_id)
-        replaced = held is not None and held.supersedes(generation)
+        replaced = self._frames.replaced(frame_id, generation)
         if not replaced and not await _run_handler(self._handler, frame_id, generation):
             raise RequestRefusedError.coded(
                 "fault", "the end handler failed", retryable=True
             )
+        self._ran(frame_id, generation)
         return {}
+
+    def _ran(self, frame_id: str, generation: FrameGeneration) -> None:
+        """Note that the end of this showing ran, and drop the push held for it.
+
+        A push buffered for an ended frame must never replay: it would show again
+        what the user closed.
+        """
+        self._frames.ended(frame_id, generation)
+        self._pushes.forget(frame_id)
 
     async def handle(self, frame_id: str, generation: FrameGeneration) -> bool:
         """Run the end handler for one owed end, then acknowledge it.
 
-        An end for a generation older than the one the owner holds is acknowledged
-        without running the handler: it describes a frame already replaced. With no
+        An end for a generation older than the one the owner holds, or one whose
+        handler already ran in this process, is acknowledged without running the
+        handler again. With no
         handler, or when the handler raises, nothing is acknowledged and the Hub
         lists the end again on the next handshake. Returns False only when a handler
         raised: that is a failure the owner retries. A client with no handler warns
         and leaves the end owed, but is not failing, so it still connects.
         """
-        held = self._held.get(frame_id)
-        if held is not None and held.supersedes(generation):
-            logger.info("end of %s skipped: a later generation is held", frame_id)
+        if self._frames.replaced(frame_id, generation):
+            logger.info("end of %s skipped: replaced or already ended", frame_id)
         elif self._handler is None:
             logger.warning(
                 "end of %s owed but this client has no end handler", frame_id
@@ -240,6 +296,8 @@ class EndServer:
             return True
         elif not await _run_handler(self._handler, frame_id, generation):
             return False
+        else:
+            self._ran(frame_id, generation)
         if self._connection is None:
             msg = "an end server acknowledges only on a bound connection"
             raise ProgrammerError(msg)

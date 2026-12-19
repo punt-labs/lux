@@ -10,6 +10,7 @@ foreign server — not a success.
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING, Self, cast, final, get_args
 
 from pydantic import BaseModel, ValidationError
@@ -71,6 +72,31 @@ class RestReply:
                     code="fault",
                     reason=f"luxd returned an unexpected {response.status} body{tail}",
                 )
+        return self._refusal()
+
+    def read_json(self) -> dict[str, object] | OpError:
+        """Return the reply's JSON object, or the mapped ``OpError``.
+
+        For a caller that decodes the body into its own model; a 2xx body that is
+        not a JSON object is a fault, as in :meth:`read`.
+        """
+        response = self._response
+        if not 200 <= response.status < 300:
+            return self._refusal()
+        try:
+            body = json.loads(response.body)
+        except ValueError:
+            body = None
+        if isinstance(body, dict):
+            return cast("dict[str, object]", body)
+        return OpError(
+            code="fault",
+            reason=f"luxd returned an unexpected {response.status} body",
+        )
+
+    def _refusal(self) -> OpError:
+        """Map a non-2xx response to its ``OpError``."""
+        response = self._response
         body = ErrorBody(response.body)
         return OpError(
             code=self._code_of(body, response.status),

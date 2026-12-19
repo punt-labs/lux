@@ -27,6 +27,9 @@ OpErrorCode = Literal[
 ]
 
 
+_CLEARS_BY_WAITING: frozenset[OpErrorCode] = frozenset({"push_required"})
+
+
 class OpError(BaseModel):
     """Report an operation failure with a machine-readable code and reason.
 
@@ -41,6 +44,20 @@ class OpError(BaseModel):
     code: OpErrorCode
     reason: str
     retryable: bool = False
+
+    def may_clear(self) -> bool:
+        """Return whether waiting can make the same request succeed.
+
+        A refusal that cannot clear is final: the caller stops retrying it.
+        """
+        return self.retryable or self.code in _CLEARS_BY_WAITING
+
+    def frame_gone(self) -> bool:
+        """Return whether the refusal says the scene is gone, so updating must stop.
+
+        ``rejected`` says the opposite: the frame is still shown.
+        """
+        return self.code == "not_found"
 
     @classmethod
     def from_validation(cls, exc: ValidationError) -> OpError:

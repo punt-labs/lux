@@ -17,6 +17,9 @@
 %   src/punt_lux/display/frame_commands.py        -- FrameCommands.raise_it,
 %                                    set_state
 %
+% The visibility and end-request operations alone are also in
+% docs/frame-visibility-end-requests.tex, checked at two frames.
+%
 % Verification is scripts/verify_frame_visibility_model.sh (make check-models).
 % It type-checks this file with fuzz, model-checks it with probcli, and runs
 % the fidelity variants listed in Section "Fidelity".  The goals it uses are
@@ -94,8 +97,9 @@ bystander, one scene that is pushed again and one that arrives new.
 \begin{zed}
   VIS ::= vOnScreen | vDocked \\
   LIFE ::= detached | owned \\
+  CODE ::= sceneGone | refusedShown \\
   VIOL ::= vLostDetached | vWipedEarly | vAckEarly | vSkippedBlind
-    | vEndedLater | vDupAsk
+    | vEndedLater | vDupAsk | vRanTwice | vRevived | vUnsentAtReady | vAppliedAsDropped | vLostPush | vRefusedStuck
 \end{zed}
 
 A frame's visibility, and the whole of it.  \texttt{vOnScreen}: painted as an
@@ -140,6 +144,21 @@ device with no counterpart in the code, and they are named where they appear.
   ended : OWNER \rel NOTICE \\
   asked : FRAME \pfun (1 \upto 2) \\
   inflight : \power NOTICE \\
+  showReq : OWNER \pfun (FRAME \cross SCENE) \\
+  pendOwn : OWNER \pfun (FRAME \cross SCENE) \\
+  lapsed : \power OWNER \\
+  settledOk : OWNER \pfun FRAME \\
+  settledDrop : OWNER \pfun FRAME \\
+  unsent : \power FRAME \\
+  stale : \power FRAME \\
+  replaying : \power FRAME \\
+  newer : \power FRAME \\
+  newbuf : \power FRAME \\
+  parked : \power FRAME \\
+  libNo : OWNER \fun (0 \upto 3) \\
+  hubNo : FRAME \fun (0 \upto 3) \\
+  foreign : \power FRAME \\
+  ran : OWNER \rel NOTICE \\
   viol : \power VIOL
 \where
   \dom vis = frames \\
@@ -224,6 +243,21 @@ very defects this model exists to catch.
   ended' = \emptyset \\
   asked' = \emptyset \\
   inflight' = \emptyset \\
+  showReq' = \emptyset \\
+  pendOwn' = \emptyset \\
+  lapsed' = \emptyset \\
+  settledOk' = \emptyset \\
+  settledDrop' = \emptyset \\
+  unsent' = \emptyset \\
+  stale' = \emptyset \\
+  replaying' = \emptyset \\
+  newer' = \emptyset \\
+  newbuf' = \emptyset \\
+  parked' = \emptyset \\
+  libNo' = \{ o : OWNER @ o \mapsto 0 \} \\
+  hubNo' = \{ f : FRAME @ f \mapsto 0 \} \\
+  foreign' = \emptyset \\
+  ran' = \emptyset \\
   viol' = \emptyset
 \end{schema}
 
@@ -281,12 +315,27 @@ its owner registers one.
   gate' = gate \\
   scheduled' = scheduled \\
   held' = held \\
-  owed' = owed \\
+  owed' = owed \setminus (OWNER \cross (\{ f? \} \cross (1 \upto 2))) \\
   inbox' = inbox \\
   handled' = handled \\
-  ended' = ended \\
+  ended' = ended \setminus (OWNER \cross (\{ f? \} \cross (1 \upto 2))) \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -330,6 +379,21 @@ new scene joins the tab strip without taking the selection.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -402,6 +466,21 @@ request in flight belong to the frame and are untouched.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -445,6 +524,21 @@ frame with no end handler.
   ended' = ended \\
   asked' = \{ f? \} \ndres asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \setminus \{ f? \} \\
+  stale' = stale \setminus \{ f? \} \\
+  replaying' = replaying \setminus \{ f? \} \\
+  newer' = newer \setminus \{ f? \} \\
+  newbuf' = newbuf \setminus \{ f? \} \\
+  parked' = parked \setminus \{ f? \} \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -489,6 +583,21 @@ been pushed is not an operation of this model.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -528,13 +637,28 @@ never asked for is not ended by this operation.
   ready' = ready \\
   gate' = gate \\
   scheduled' = scheduled \setminus \{ f? \} \\
-  held' = held \\
+  held' = held \setminus (OWNER \cross \{ f? \}) \\
   owed' = owed \\
   inbox' = inbox \\
   handled' = handled \\
   ended' = ended \\
   asked' = \{ f? \} \ndres asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \setminus \{ f? \} \\
+  stale' = stale \setminus \{ f? \} \\
+  replaying' = replaying \setminus \{ f? \} \\
+  newer' = newer \setminus \{ f? \} \\
+  newbuf' = newbuf \setminus \{ f? \} \\
+  parked' = parked \setminus \{ f? \} \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -584,6 +708,21 @@ state and gains a dock pill; \texttt{userDocked} records that the user did it.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -630,6 +769,21 @@ that excluded one is gone.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -676,6 +830,21 @@ frame on screen and takes focus.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -725,6 +894,21 @@ event, and so it writes no content.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -768,6 +952,21 @@ told apart.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -808,6 +1007,21 @@ it.  Modelled so that focus does not accumulate and the system stays live.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -838,6 +1052,10 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   s? \notin content \\
   f? \notin frames \\
   o? \in gate \\
+  o? \in \dom showReq \\
+  showReq~o? = (f?, s?) \\
+  o? \notin \dom settledOk \\
+  o? \notin \dom settledDrop \\
   genctr~f? < 2 \\
   frames' = frames \cup \{ f? \} \\
   content' = content \cup \{ s? \} \\
@@ -857,13 +1075,28 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ready' = ready \\
   gate' = gate \setminus \{ o? \} \\
   scheduled' = scheduled \\
-  held' = held \cup \{ o? \mapsto f? \} \\
-  owed' = owed \\
+  held' = held \\
+  owed' = owed \setminus (OWNER \cross (\{ f? \} \cross (1 \upto 2))) \\
   inbox' = inbox \\
   handled' = handled \\
-  ended' = ended \\
+  ended' = ended \setminus (OWNER \cross (\{ f? \} \cross (1 \upto 2))) \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = \{ o? \} \ndres showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \cup \{ o? \mapsto f? \} \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \oplus \{ f? \mapsto 0 \} \\
+  foreign' = foreign \setminus \{ f? \} \\
   viol' = viol
 \end{schema}
 
@@ -875,6 +1108,7 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
 \where
   o? \in ready \\
   o? \notin gate \\
+  o? \in \dom showReq \\
   frames' = frames \\
   content' = content \\
   sceneFrame' = sceneFrame \\
@@ -900,6 +1134,21 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -907,9 +1156,12 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
 
 \begin{schema}{GateAbort}
   \Delta Sys \\
+  f? : FRAME \\
+  s? : SCENE \\
   o? : OWNER
 \where
   o? \in gate \\
+  showReq~o? = (f?, s?) \\
   frames' = frames \\
   content' = content \\
   sceneFrame' = sceneFrame \\
@@ -935,6 +1187,21 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = \{ o? \} \ndres showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \cup \{ o? \mapsto f? \} \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -976,6 +1243,21 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \oplus \{ f? \mapsto 0 \} \\
+  foreign' = foreign \setminus \{ f? \} \\
   viol' = viol
 \end{schema}
 
@@ -1011,6 +1293,23 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  o? \in \dom pendOwn \implies settledOk' = settledOk \\
+  o? \notin \dom pendOwn \implies settledOk' = \{ o? \} \ndres settledOk \\
+  o? \in \dom pendOwn \implies settledDrop' = settledDrop \\
+  o? \notin \dom pendOwn \implies settledDrop' = \{ o? \} \ndres settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -1051,6 +1350,28 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \\
   asked' = gone? \ndres asked \\
   inflight' = inflight \\
+  showReq' = \{ o? \} \ndres showReq \\
+  restart? = 1 \implies pendOwn' = \{ o? \} \ndres pendOwn \\
+  restart? = 0 \implies pendOwn' = pendOwn \\
+  restart? = 1 \implies lapsed' = lapsed \setminus \{ o? \} \\
+  restart? = 0 \implies lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  restart? = 1 \implies unsent' = (unsent \setminus \dom (owner \rres \{ o? \})) \setminus gone? \\
+  restart? = 0 \implies unsent' = unsent \setminus gone? \\
+  restart? = 1 \implies stale' = (stale \setminus \dom (owner \rres \{ o? \})) \setminus gone? \\
+  restart? = 0 \implies stale' = stale \setminus gone? \\
+  replaying' = (replaying \setminus \dom (owner \rres \{ o? \})) \setminus gone? \\
+  newer' = (newer \setminus \dom (owner \rres \{ o? \})) \setminus gone? \\
+  newbuf' = (newbuf \setminus \dom (owner \rres \{ o? \})) \setminus gone? \\
+  parked' = (parked \setminus \dom (owner \rres \{ o? \})) \setminus gone? \\
+  restart? = 1 \implies ran' = \{ o? \} \ndres ran \\
+  restart? = 0 \implies ran' = ran \\
+  restart? = 1 \implies libNo' = libNo \oplus \{ o? \mapsto 0 \} \\
+  restart? = 0 \implies libNo' = libNo \\
+  hubNo' = hubNo \\
+  restart? = 1 \implies foreign' = foreign \cup \dom (owner \rres \{ o? \}) \\
+  restart? = 0 \implies foreign' = foreign \\
   viol' = viol \cup \{ v : \{ vWipedEarly \} | gone? \neq \emptyset \}
 \end{schema}
 
@@ -1088,6 +1409,21 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \\
   asked' = gone? \ndres asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \setminus gone? \\
+  stale' = stale \setminus gone? \\
+  replaying' = replaying \setminus gone? \\
+  newer' = newer \setminus gone? \\
+  newbuf' = newbuf \setminus gone? \\
+  parked' = parked \setminus gone? \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol \cup \{ v : \{ vLostDetached \} | gone? \setminus \dom owner \neq \emptyset \}
 \end{schema}
 
@@ -1128,6 +1464,21 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \cup \{ owner~f? \mapsto (f?, genctr~f?) \} \\
   asked' = gone? \ndres asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \setminus gone? \\
+  stale' = stale \setminus gone? \\
+  replaying' = replaying \setminus gone? \\
+  newer' = newer \setminus gone? \\
+  newbuf' = newbuf \setminus gone? \\
+  parked' = parked \setminus gone? \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -1141,6 +1492,7 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   gone? : \power FRAME
 \where
   (o?, (f?, g?)) \in inbox \\
+  (o?, (f?, g?)) \notin ran \\
   \lnot ((o?, f?) \in held \land genctr~f? > g?) \\
   gone? = \{ f? \} \cap \dom (owner \rres \{ o? \}) \\
   frames' = frames \setminus gone? \\
@@ -1168,7 +1520,22 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
-  viol' = viol \cup \{ v : \{ vEndedLater \} | \exists f : gone? @ (o?, f) \in held \land genctr~f > g? \}
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \setminus gone? \\
+  stale' = stale \setminus gone? \\
+  replaying' = replaying \setminus gone? \\
+  newer' = newer \setminus gone? \\
+  newbuf' = newbuf \setminus gone? \\
+  parked' = parked \setminus gone? \\
+  ran' = ran \cup \{ o? \mapsto (f?, g?) \} \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
+  viol' = (viol \cup \{ v : \{ vEndedLater \} | \exists f : gone? @ (o?, f) \in held \land genctr~f > g? \}) \cup \{ v : \{ vRanTwice \} | (o?, (f?, g?)) \in ran \}
 \end{schema}
 
 \paragraph{HandleSkip.}  The owner holds a later generation of the frame, so a replayed notice is not acted on.
@@ -1207,6 +1574,21 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol \cup \{ v : \{ vSkippedBlind \} | (o?, f?) \notin held \}
 \end{schema}
 
@@ -1244,10 +1626,27 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \setminus \{ o? \mapsto (f?, g?) \} \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol \cup \{ v : \{ vAckEarly \} | (o?, (f?, g?)) \notin handled \}
 \end{schema}
 
-\paragraph{OnConnect.}  The client library calls \texttt{on\_connect}, which restores content, only when every listed notice has been handled.
+\paragraph{OnConnect.}  The client library calls \texttt{on\_connect}, which restores content, only when every listed notice has been handled, every kept frame adopted, and its buffer for the owner's frames sent, except for the frames that are
+\texttt{parked}.  The ghost \texttt{vUnsentAtReady} is written if the handshake completes while a frame of the owner is \texttt{stale} and not
+\texttt{parked}: it is the observable of a library that completed the handshake with the owner's content behind.
 
 \begin{schema}{OnConnect}
   \Delta Sys \\
@@ -1255,7 +1654,10 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
 \where
   o? \in legs \\
   o? \notin ready \\
+  o? \notin \dom pendOwn \\
+  \dom (owner \rres \{ o? \}) \subseteq held \limg \{ o? \} \rimg \\
   \{ o? \} \dres inbox = \emptyset \\
+  \dom (owner \rres \{ o? \}) \cap (unsent \setminus parked) = \emptyset \\
   frames' = frames \\
   content' = content \\
   sceneFrame' = sceneFrame \\
@@ -1281,8 +1683,1310 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   ended' = ended \\
   asked' = asked \\
   inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
+  viol' = viol \cup \{ v : \{ vUnsentAtReady \} | (\dom (owner \rres \{ o? \}) \cap stale) \setminus parked \neq \emptyset \}
+\end{schema}
+
+
+% ============================================================
+\section{What Lux Owns for an Owner-Ended Frame}
+\label{sec:lux-owns}
+% ============================================================
+
+An application that shows an owner-ended frame does three things: it shows
+the frame when the user asks, it pushes updates, and it stops when Lux says
+the user ended it.  Everything else in this section is Lux's: the Hub, and
+the client library that every application links.  The section adds the
+owner's side of the conversation to the model --- a show in flight, an update
+in flight, a handshake that adopts a frame the Hub kept --- so that each rule
+Lux keeps on the application's behalf is a guard or an effect of an operation
+here, and can be removed from the model to see what the application would
+otherwise suffer.
+
+Thirteen components carry it.  \texttt{showReq} holds the show the Hub has
+received and not yet processed, and \texttt{pendOwn} the show the owner is
+waiting on; \texttt{lapsed} marks an owner that has stopped waiting, by
+timeout or cancellation.  \texttt{settledOk} and \texttt{settledDrop} are the
+Hub's record of how a show ended: \emph{applied} or \emph{dropped}, kept until
+the owner has learnt it or the Hub evicts it (see below).  \texttt{unsent} is
+the client library's buffer: the frames for which the library holds the
+latest scene the application attempted to push and the Hub has not applied ---
+because the push was made while the owner had no ready leg, or was refused
+while the frame stayed shown.  The library sees every push the application
+makes, so the buffer costs the application nothing.  \texttt{stale} is a
+ghost: the frames whose content at the Hub is older than the application's
+latest scene, and for which the library is still bound to repair it.  A frame
+leaves \texttt{stale} (and \texttt{unsent}) in several ways, of which four matter here: a push the Hub applies
+(\texttt{UpdateOk}), a replay the Hub applies (\texttt{ReplayApply}), a replay
+the Hub refuses for good (\texttt{ReplayRefused}), and a refusal that says
+\texttt{sceneGone}.  The last two leave the Hub's content older than the
+application's, and the model untracks the frame all the same, because the
+library has nothing left to do for it: after \texttt{ReplayRefused} the Hub has
+said no to this scene and will say no again, and after \texttt{sceneGone} the
+frame is not there to be brought up to date.  The next push by the application
+starts a new run.  \texttt{stale} therefore means ``the library owes the Hub
+this scene'', not ``the Hub's content is behind''.  The library's buffer is correct exactly when \texttt{stale}
+is a subset of \texttt{unsent}; the model never lets the library see
+\texttt{stale}.  \texttt{replaying} holds the frames for which the library has
+sent its buffered scene and not yet had it applied, and \texttt{newer} those of
+them for which the application has pushed again since and the Hub has applied
+that push, so that the replay lands behind it.  \texttt{newbuf} holds those
+for which the application has pushed again since and that push did not reach
+the Hub (the leg was down, or the Hub refused it while the frame stayed shown),
+so that the library's buffer holds a scene newer than the replay.
+\texttt{parked} holds the frames whose replay the Hub refused with a retryable
+\texttt{rejected}: they stay in the buffer for the next reconnect, and the
+handshake completes without them.  \texttt{ran} is the
+library's memory, per owner process, of the end notices it has already run the
+owner's handler for.  \texttt{libNo}, \texttt{hubNo} and \texttt{foreign} are
+the push numbers of the paragraph below.  \texttt{held} keeps its meaning: the frames the owner
+process believes it has showing.
+
+\paragraph{The request id carries a process nonce.}  A show's request id is a
+pair: a nonce that names the owner process, and a counter that process
+numbers its shows with.  An owner that restarts keeps its identity (DES-114)
+and restarts its counter, so the counter alone would let the new process's
+first show collide with the recorded outcome of the old process's first show.
+The nonce prevents it: the Hub looks an outcome up by the whole pair, and
+evicts every outcome recorded for another nonce when the same identity
+completes a handshake with a new one.  The model carries this as the rule in
+\texttt{Attach}: a record survives a handshake only if the owner is still
+waiting on the request it answers ($o? \in \dom pendOwn$), which in
+a restarted process, whose \texttt{pendOwn} is lost with it, is false.  The
+variant \texttt{request\_id\_no\_nonce\_buggy} removes the rule and the guard
+that a show needs an owner with no record, and reaches a request waiting at
+the Hub beside a record that answers a different request.
+
+\paragraph{Outcome retention.}  The Hub keeps an outcome until the first of:
+the owner reads it (in the show's reply, or from \texttt{show\_outcome}); the
+same identity completes a handshake with a different nonce; the owner holds
+more than 64 unread outcomes, when the oldest is evicted; or an hour has passed
+since it was recorded.  \texttt{EvictOutcome} stands for the last three: it
+removes a record whenever it likes.  A request id the Hub holds no record of
+is \emph{unknown}, never \emph{dropped}: the Hub cannot tell an outcome it
+evicted from a request it never saw, and to call the first of these dropped
+would tell an owner that a frame the Hub applied was not.  The Hub answers
+\emph{unknown}, with the owner's kept-frame list read under the same hold of
+the store lock; the library reconciles by it.  A frame in the list is
+applied, because the Hub's refusal to apply a request it has answered
+unknown (it writes the id as a tombstone) means anything kept was applied
+before.  This argument is not modelled: the model has no tombstone and no
+request in transit, and \texttt{ResolveUnknown} simply adopts every frame in
+the list.  A frame not in the list is dropped, or applied and since ended, and
+an end owed for it reaches the owner by the handshake.  \texttt{ResolveUnknown}
+is this reconciliation.  The variant
+\texttt{unknown\_means\_dropped\_buggy} answers dropped instead, and reaches an
+owner that has been told its frame was never shown while the Hub holds it.
+
+The tombstone is not an outcome and is not under those bounds.  When the Hub
+answers \emph{unknown} for an id it holds no record of, it remembers the id as
+refused, so that a show carrying it that arrives late is refused and not
+applied.  A tombstone lives as long as the nonce it belongs to, and is dropped at the
+first of two events: the same identity completes a handshake with a different
+nonce, or the identity's reconnect grace expires.  It is not dropped by the
+64-record limit or by the hour.  An old process's tombstones
+cannot refuse a new process's requests, because the pair differs, and a
+tombstone cannot be evicted while its process could still send the request it
+refuses.  The model does not carry the tombstone as a component: it carries
+only that no show is applied after its owner was told otherwise
+(invariant~21).  It has no request in transit either: \texttt{SendShow} puts the
+request at the Hub at once, so invariant~21 does not cover a request that
+arrives at the Hub late.  Whether a tombstone refuses a late arrival is a
+property of the Hub's store, not of this model.
+
+\paragraph{The coarse reconciliation.}  \texttt{ResolveUnknown} reads the
+whole kept-frame list and not the frame the show was for.  A frame the Hub
+holds for the owner, and the owner's show for it unknown, might in principle
+have been placed there by an earlier showing of the same frame id; the list
+cannot tell the two apart.  The design answers it in two parts.  First, the
+library adopts the frame, and replays its buffer for it.  Second, the buffer
+holds only what the application \emph{pushed} while the leg was down or after
+the Hub refused it: the show's own scene does not enter the buffer, because a
+show is a request with its own outcome and not a push.  So when the
+application has pushed nothing since, the buffer is empty for the frame, there
+is nothing to replay, and the content the Hub holds is whatever the earlier
+showing placed there.  When the application has pushed, the replay applies
+(the push-number rule below makes it apply, whatever process the Hub's number
+belongs to) and the content is the application's latest.  \emph{This paragraph
+is not verified by the model.}  The model carries one showing per frame id for
+each run of the owner and has no operation that answers \emph{unknown} for a
+frame from an earlier showing while a later one stands, so none of its goals
+sees the case; the one thing the model does check is that the adoption itself
+happens (invariant~22).  What the model leaves open is stated, not shown.
+
+\paragraph{Push numbers carry the nonce.}  The library numbers every push an
+application makes, with one counter for each owner process, from 1, and the Hub
+applies a push only if it is newer than the one it holds for that frame.  The
+number is per owner process, not per frame; the two coincide only when the
+owner owns one frame, which is the case in the one-frame run.  The comparison is
+on the pair (nonce, number), not on the number: a restarted owner keeps its
+identity and restarts its counter at 0, so its first push is number 1, and
+the Hub, holding number 2 from the old process, would drop every push of the
+new one until its counter passed 2, and answer ``applied'' to none of them.
+The Hub therefore compares numbers only within one nonce.  A push under a
+different nonce from the one the Hub holds applies, and replaces the held pair.
+The Hub also resets the held number when the frame is shown again, since a new
+showing is a new run of numbers.  The model carries this as three components:
+\texttt{libNo}, the library's last number for each owner process;
+\texttt{hubNo}, the number the Hub holds for each frame; and \texttt{foreign},
+the frames whose held number belongs to an earlier process.  A restart
+(\texttt{Depart} with \texttt{restart? = 1}) resets \texttt{libNo} and adds the
+owner's frames to \texttt{foreign}; a new showing resets \texttt{hubNo} and
+removes the frame from \texttt{foreign}.  \texttt{UpdateOk} applies the push
+when the frame is foreign or its number is newer, and writes the ghost
+\texttt{vLostPush} if it does not.  The variant
+\texttt{push\_number\_survives\_restart\_buggy} compares numbers alone, and
+reaches the lost push.  A replay the Hub applies sets the held number to the library's latest
+number, and it does so whether or not a newer push is waiting in the buffer: a
+newer push that reached nobody (\texttt{newbuf}: buffered while the leg was
+down, or refused while the frame stayed shown) is not an applied push, and
+``newer, so the replay is a no-op'' holds only for a push the Hub applied
+(\texttt{newer}, set by \texttt{UpdateOk}).  The variant
+\texttt{replay\_buffered\_newer\_keeps\_number\_buggy} treats a buffered push
+as an applied one: the replay then clears the foreign mark and leaves the held
+number at the earlier process's value, and a later push is lost.  Numbers run
+from 0 to 3 in the model, so an owner process makes at most three pushes; that
+is a bound of the model and not of the library.
+
+\paragraph{A refused replay.}  A buffered scene that the Hub refuses
+(\texttt{rejected}: the frame is shown, the scene is not accepted) would wedge
+the handshake if it stayed in the buffer and the handshake waited for it:
+\texttt{OnConnect} waits for the buffer to empty.  There are two cases, and the
+refusal says which.  A refusal that is not retryable clears the entry from the
+buffer and the handshake completes (\texttt{ReplayRefused}).  A refusal that is
+retryable leaves the entry buffered and the handshake still completes: the
+frame is parked, is not sent again on this connection, and is retried on the
+owner's next reconnect (\texttt{ReplayParked}; \texttt{Depart} un-parks it).  A
+later push by the application is buffered and replayed as usual in both cases.
+If the application pushed since the replay was sent and that push did not
+reach the Hub (\texttt{newbuf}), its newer scene is in the buffer and stays.
+Clearing a non-retryable refusal permits one state that is worth naming:
+the Hub's content for the frame is older than the application's, and the
+buffer is empty.  The application's next push puts the frame right.  Parking
+permits the same, with the buffer not empty.  The variant
+\texttt{replay\_refusal\_kept\_buggy} keeps the refused entry in the buffer
+after a non-retryable refusal, and writes \texttt{vRefusedStuck}.  The retryable
+branch has no variant of its own, because nothing in its effects breaks an
+invariant that the model states; the script instead shows that a ready owner
+holding a parked frame is reachable, so the branch is not dead.  Two limits
+are stated here and not hidden.  A parked frame is retried only on a
+reconnect: if the leg stays up, the frame stays parked and the Hub's content
+stays behind until the owner reconnects or the application pushes again.
+And $parked \subseteq unsent$ is not an invariant of the model.
+\texttt{ReplayParked} can park a frame whose entry has already left
+\texttt{unsent}: an update the Hub applied while the replay was in flight
+empties the entry, and the refusal of the replay then arrives.  The frame is
+parked with nothing in the buffer.  It is harmless, since \texttt{ReplaySend}
+and \texttt{OnConnect} read \texttt{parked} only beside \texttt{unsent}, and
+\texttt{Depart} and the frame's removal clear it; but a later push that is
+buffered while the frame is still parked is not replayed until the owner
+reconnects, which is the first limit again.
+
+\paragraph{One outstanding show per owner.}  The model lets each owner have at
+most one show in flight: \texttt{showReq} and \texttt{pendOwn} are partial
+functions from the owner.  This is a bound of the model and not of the
+library, which may have several shows outstanding for one identity.  Nothing in
+the rules above depends on the bound, but nothing here shows that it does not
+matter either; it is a stated limitation.
+
+\paragraph{Resolve across an outage.}  \texttt{Resolve} and
+\texttt{ResolveUnknown} are the owner's calls to the Hub and need its leg
+(\texttt{o? $\in$ legs}).  An owner that stopped waiting while its leg was
+down waits for the reconnect to ask; the leg's absence past the grace period
+removes its frames, and the request it was waiting on, in the Hub's queue
+(\texttt{showReq}), is lost with the leg and so can never be applied late.
+
+The generation of a showing is assigned by the Hub, per frame id, and is never
+reset while the Hub runs: \texttt{genctr} is not written by any operation of
+this section except \texttt{HubRestart}, which starts a new boot.  An owner
+therefore never numbers a showing itself, and cannot reuse a number that an
+owed end carries.
+
+% -------------------------------------------------------------------
+\subsection{Showing: Request, Timeout, Resolution}
+% -------------------------------------------------------------------
+
+\paragraph{SendShow.}  An owner sends a show for a frame it does not hold.
+The request is at once the Hub's to process (\texttt{showReq}) and the
+owner's to wait on (\texttt{pendOwn}).  Processing is the pair
+\texttt{OwnerGate}, \texttt{PushOwnedFrame} of Section~\ref{sec:owned}, or
+\texttt{OwnerGate}, \texttt{GateAbort}; both consume the request and record
+its outcome.
+
+\begin{schema}{SendShow}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME \\
+  s? : SCENE
+\where
+  o? \notin \dom pendOwn \\
+  o? \notin \dom settledOk \\
+  o? \notin \dom settledDrop \\
+  (o?, f?) \notin held \\
+  f? \notin frames \\
+  s? \notin content \\
+  genctr~f? < 2 \\
+  showReq' = showReq \cup \{ o? \mapsto (f?, s?) \} \\
+  pendOwn' = pendOwn \cup \{ o? \mapsto (f?, s?) \} \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
+
+\paragraph{ShowTimeout.}  The owner stops waiting: the call timed out, or the
+task running it was cancelled.  The owner cannot tell whether the Hub applied
+the show, and does not guess: it asks.
+
+\begin{schema}{ShowTimeout}
+  \Delta Sys \\
+  o? : OWNER
+\where
+  o? \in \dom pendOwn \\
+  o? \notin lapsed \\
+  lapsed' = lapsed \cup \{ o? \} \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
+  viol' = viol
+\end{schema}
+
+\paragraph{Resolve.}  The owner asks the Hub how its show ended.  The Hub
+answers from its record if the request was processed.  If the request is
+still waiting, or was lost with a dropped leg, the Hub \emph{drops} it, so
+that it can never be applied afterwards, and records the outcome as dropped.
+The answer is final.  The Hub holds the store lock while it processes a
+request, so the two cannot interleave.
+
+\begin{schema}{Resolve}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME \\
+  s? : SCENE
+\where
+  o? \in lapsed \\
+  o? \in legs \\
+  o? \notin gate \\
+  pendOwn~o? = (f?, s?) \\
+  o? \notin \dom settledOk \\
+  o? \notin \dom settledDrop \\
+  o? \in \dom showReq \\
+  showReq' = \{ o? \} \ndres showReq \\
+  settledDrop' = settledDrop \cup \{ o? \mapsto f? \} \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
+  viol' = viol
+\end{schema}
+
+\paragraph{LearnApplied, LearnDropped.}  The owner learns the outcome, from
+the show's reply or from \texttt{Resolve}.  An applied show puts the frame in
+the owner's memory; a dropped one leaves it out.  Either clears the owner's
+wait and the Hub's record.
+
+\begin{schema}{LearnApplied}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME \\
+  s? : SCENE
+\where
+  pendOwn~o? = (f?, s?) \\
+  o? \in \dom settledOk \\
+  settledOk~o? = f? \\
+  pendOwn' = \{ o? \} \ndres pendOwn \\
+  lapsed' = lapsed \setminus \{ o? \} \\
+  settledOk' = \{ o? \} \ndres settledOk \\
+  held' = held \cup \{ o? \mapsto f? \} \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
+  viol' = viol
+\end{schema}
+
+\begin{schema}{LearnDropped}
+  \Delta Sys \\
+  o? : OWNER
+\where
+  o? \in \dom pendOwn \\
+  o? \in \dom settledDrop \\
+  pendOwn' = \{ o? \} \ndres pendOwn \\
+  lapsed' = lapsed \setminus \{ o? \} \\
+  settledDrop' = \{ o? \} \ndres settledDrop \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  settledOk' = settledOk \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
+  viol' = viol \cup \{ v : \{ vAppliedAsDropped \} | settledDrop~o? \in frames \land settledDrop~o? \in \dom owner \land owner~(settledDrop~o?) = o? \}
+\end{schema}
+
+% -------------------------------------------------------------------
+\subsection{Handshake: Adopting a Frame the Hub Kept}
+% -------------------------------------------------------------------
+
+\paragraph{Adopt.}  The handshake's ready frame lists the frames the Hub kept
+for the owner, each with its live generation.  An owner that lost its memory
+in a restart adopts each one: it now holds the frame, and its updates land
+there.  The owner does not restore its content, \texttt{OnConnect}, until it
+has adopted every kept frame; and it does not number a showing, because the
+generation it adopts is the Hub's.
+
+\begin{schema}{Adopt}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME
+\where
+  o? \in legs \\
+  o? \notin ready \\
+  f? \in frames \\
+  f? \in \dom owner \\
+  owner~f? = o? \\
+  (o?, f?) \notin held \\
+  held' = held \cup \{ o? \mapsto f? \} \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
+  viol' = viol
+\end{schema}
+
+% -------------------------------------------------------------------
+\subsection{Updating: Applied and Refused}
+% -------------------------------------------------------------------
+
+\paragraph{UpdateOk.}  The owner pushes an update for a frame it holds and the
+Hub applies it.  It is a content event: the frame's visibility is untouched,
+docked or not, and the frame is up to date.
+
+\begin{schema}{UpdateOk}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME \\
+  applied : 0 \upto 1
+\where
+  o? \in ready \\
+  libNo~o? < 3 \\
+  applied = 1 \iff (f? \in foreign \lor libNo~o? + 1 > hubNo~f?) \\
+  (o?, f?) \in held \\
+  f? \in frames \\
+  f? \in \dom owner \\
+  owner~f? = o? \\
+  unsent' = unsent \setminus \{ f? \} \\
+  stale' = stale \setminus \{ f? \} \\
+  replaying' = replaying \\
+  newer' = newer \cup (\{ f? \} \cap replaying) \\
+  newbuf' = newbuf \setminus \{ f? \} \\
+  parked' = parked \setminus \{ f? \} \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  ran' = ran \\
+  libNo' = libNo \oplus \{ o? \mapsto libNo~o? + 1 \} \\
+  applied = 1 \implies hubNo' = hubNo \oplus \{ f? \mapsto libNo~o? + 1 \} \\
+  applied = 0 \implies hubNo' = hubNo \\
+  applied = 1 \implies foreign' = foreign \setminus \{ f? \} \\
+  applied = 0 \implies foreign' = foreign \\
+  viol' = viol \cup \{ v : \{ vLostPush \} | applied = 0 \}
+\end{schema}
+
+\paragraph{UpdateRefused.}  The Hub refuses an update.  The refusal carries a
+code that says which of two things happened: \texttt{sceneGone} --- the frame
+is not there (the user ended it, or Lux restarted) --- or
+\texttt{refusedShown} --- the update was refused for another reason and the
+frame is still shown.  The owner acts on the code and on nothing else: after
+\texttt{sceneGone} it forgets the frame and stops updating it; after
+\texttt{refusedShown} it keeps the frame, and the next update goes to it.
+
+\begin{schema}{UpdateRefused}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME \\
+  code! : CODE
+\where
+  o? \in ready \\
+  libNo~o? < 3 \\
+  (o?, f?) \in held \\
+  (f? \in frames \land f? \in \dom owner \land owner~f? = o?)
+    \iff code! = refusedShown \\
+  code! = sceneGone \implies held' = held \setminus \{ o? \mapsto f? \} \\
+  code! = refusedShown \implies held' = held \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  code! = refusedShown \implies unsent' = unsent \cup \{ f? \} \\
+  code! = sceneGone \implies unsent' = unsent \setminus \{ f? \} \\
+  code! = refusedShown \implies stale' = stale \cup \{ f? \} \\
+  code! = sceneGone \implies stale' = stale \setminus \{ f? \} \\
+  code! = refusedShown \implies replaying' = replaying \\
+  code! = sceneGone \implies replaying' = replaying \setminus \{ f? \} \\
+  code! = refusedShown \implies newer' = newer \\
+  code! = sceneGone \implies newer' = newer \setminus \{ f? \} \\
+  code! = refusedShown \implies newbuf' = newbuf \cup (\{ f? \} \cap replaying) \\
+  code! = sceneGone \implies newbuf' = newbuf \setminus \{ f? \} \\
+  code! = refusedShown \implies parked' = parked \\
+  code! = sceneGone \implies parked' = parked \setminus \{ f? \} \\
+  ran' = ran \\
+  libNo' = libNo \oplus \{ o? \mapsto libNo~o? + 1 \} \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
+  viol' = viol
+\end{schema}
+
+% -------------------------------------------------------------------
+\subsection{Handling an End Once}
+% -------------------------------------------------------------------
+
+\paragraph{HandleDup.}  A notice the library has already run the owner's
+handler for, listed again because the leg dropped before the acknowledgement,
+is acknowledged without running the handler a second time.  The memory is the
+owner process's: a restarted owner has none, and runs the handler again, so
+the handler must still be idempotent.
+
+\begin{schema}{HandleDup}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME \\
+  g? : 1 \upto 2
+\where
+  (o?, (f?, g?)) \in inbox \\
+  (o?, (f?, g?)) \in ran \\
+  inbox' = inbox \setminus \{ o? \mapsto (f?, g?) \} \\
+  handled' = handled \cup \{ o? \mapsto (f?, g?) \} \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
+  viol' = viol
+\end{schema}
+
+% -------------------------------------------------------------------
+\subsection{A Hub Restart}
+% -------------------------------------------------------------------
+
+\paragraph{HubRestart.}  The Hub restarts.  Every frame is gone, every owed
+notice and every request with it, and every connection; a new boot starts the
+generations afresh, which is sound because a generation names its boot and an
+owner's memory of an old boot supersedes nothing.  The owners' memory of the
+frames they hold is dropped for the same reason.  What survives is the
+owner's side of an unanswered show, which \texttt{Resolve} will answer
+\emph{dropped}.  Nothing here brings a frame back: a frame exists again only
+through \texttt{PushOwnedFrame}, on a show sent after the owner's next
+handshake.  The ghost \texttt{vRevived} is written if the new state holds an
+owned frame.
+
+\begin{schema}{HubRestart}
+  \Delta Sys
+\where
+  frames' = \emptyset \\
+  content' = \emptyset \\
+  sceneFrame' = \emptyset \\
+  vis' = \emptyset \\
+  activeTab' = \emptyset \\
+  focus' = \emptyset \\
+  handler' = \emptyset \\
+  endPending' = \emptyset \\
+  userDocked' = \emptyset \\
+  owner' = \emptyset \\
+  declOwned' = \emptyset \\
+  genctr' = \{ f : FRAME @ f \mapsto 0 \} \\
+  legs' = \emptyset \\
+  ready' = \emptyset \\
+  gate' = \emptyset \\
+  scheduled' = \emptyset \\
+  held' = \emptyset \\
+  owed' = \emptyset \\
+  inbox' = \emptyset \\
+  handled' = \emptyset \\
+  ended' = \emptyset \\
+  asked' = \emptyset \\
+  inflight' = \emptyset \\
+  showReq' = \emptyset \\
+  settledOk' = \emptyset \\
+  settledDrop' = \emptyset \\
+  unsent' = \emptyset \\
+  stale' = \emptyset \\
+  replaying' = \emptyset \\
+  newer' = \emptyset \\
+  newbuf' = \emptyset \\
+  parked' = \emptyset \\
+  ran' = \emptyset \\
+  libNo' = libNo \\
+  hubNo' = \{ f : FRAME @ f \mapsto 0 \} \\
+  foreign' = \emptyset \\
+  viol' = viol \cup \{ v : \{ vRevived \} | frames' \cap \dom owner' \neq \emptyset \} \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed
+\end{schema}
+
+
+% -------------------------------------------------------------------
+\subsection{A Show Sent Without a Leg}
+% -------------------------------------------------------------------
+
+\paragraph{RefuseNoLeg.}  An owner may send a show at any time, over a door
+that carries no listen leg.  The Hub refuses an owned show whose owner has not
+completed its handshake, at the same lock hold as the leg check, and records
+the outcome as dropped (DES-109 decision 3, \texttt{push\_required}).  The
+request is not left waiting for the handshake: a request that waited could be
+applied after the owner had given up on it.
+
+\begin{schema}{RefuseNoLeg}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME \\
+  s? : SCENE
+\where
+  showReq~o? = (f?, s?) \\
+  o? \notin ready \\
+  o? \notin gate \\
+  showReq' = \{ o? \} \ndres showReq \\
+  settledDrop' = settledDrop \cup \{ o? \mapsto f? \} \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
+  viol' = viol
+\end{schema}
+
+
+% -------------------------------------------------------------------
+\subsection{The Library's Buffer, Outcome Retention, and Unknown Answers}
+\label{sec:buffer}
+% -------------------------------------------------------------------
+
+\paragraph{PushUnsent.}  The application pushes an update for a frame it holds while the owner has no ready leg.  The library cannot deliver it, and keeps the scene: the frame is now \texttt{unsent}, and, because the Hub's content is older than the application's, \texttt{stale}.  If a replay of the buffer is in flight, this push is newer than it and has reached nobody: the frame is in \texttt{newbuf}.
+
+\begin{schema}{PushUnsent}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME
+\where
+  o? \notin ready \\
+  libNo~o? < 3 \\
+  (o?, f?) \in held \\
+  f? \in frames \\
+  f? \in \dom owner \\
+  owner~f? = o? \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \cup \{ f? \} \\
+  stale' = stale \cup \{ f? \} \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \cup (\{ f? \} \cap replaying) \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \oplus \{ o? \mapsto libNo~o? + 1 \} \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
+  viol' = viol
+\end{schema}
+
+\paragraph{ReplaySend.}  The library sends the scene in its buffer for a frame the owner holds, once the leg is up.  It may do so before the handshake completes, because the frame has been adopted.
+
+\begin{schema}{ReplaySend}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME
+\where
+  o? \in legs \\
+  (o?, f?) \in held \\
+  f? \in unsent \\
+  f? \notin replaying \\
+  f? \notin parked \\
+  f? \in frames \\
+  f? \in \dom owner \\
+  owner~f? = o? \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \cup \{ f? \} \\
+  newer' = newer \setminus \{ f? \} \\
+  newbuf' = newbuf \setminus \{ f? \} \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
+  viol' = viol
+\end{schema}
+
+\paragraph{ReplayApply.}  The Hub receives the replay.  If the application has pushed since the replay was sent and the Hub applied that push (\texttt{newer}), the replay is a no-op: the Hub applies a push only if it is newer than the one it holds, so the newer push stands.  Otherwise the replay is applied, and the held number is set to the library's latest.  If the application has also pushed since and that push reached nobody (\texttt{newbuf}), the buffer holds the newer scene and keeps it, and the frame stays \texttt{unsent} and \texttt{stale}; if not, the frame is up to date.
+
+\begin{schema}{ReplayApply}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME
+\where
+  o? \in legs \\
+  f? \in replaying \\
+  f? \in frames \\
+  f? \in \dom owner \\
+  owner~f? = o? \\
+  f? \notin newbuf \implies (unsent' = unsent \setminus \{ f? \} \land stale' = stale \setminus \{ f? \}) \\
+  f? \in newbuf \implies (unsent' = unsent \land stale' = stale) \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  replaying' = replaying \setminus \{ f? \} \\
+  newer' = newer \setminus \{ f? \} \\
+  newbuf' = newbuf \setminus \{ f? \} \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  f? \notin newer \implies hubNo' = hubNo \oplus \{ f? \mapsto libNo~o? \} \\
+  f? \in newer \implies hubNo' = hubNo \\
+  foreign' = foreign \setminus \{ f? \} \\
+  viol' = viol
+\end{schema}
+
+\paragraph{ReplayRefused.}  The Hub refuses the replay for good: the frame is shown but the scene is rejected, and the refusal is not retryable (\texttt{rejected}, not \texttt{not\_found}).  The library clears the refused entry from its buffer and the handshake completes; a later push by the application is buffered and replayed as usual.  If the application pushed since the replay was sent and that push did not reach the Hub (\texttt{newbuf}), the buffer holds that newer scene, and it is kept.  The ghost \texttt{vRefusedStuck} is written if a refused entry survives in the buffer: with the entry kept, \texttt{OnConnect} would wait for a replay that can never succeed.
+
+\begin{schema}{ReplayRefused}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME
+\where
+  o? \in legs \\
+  f? \in replaying \\
+  f? \in frames \\
+  f? \in \dom owner \\
+  owner~f? = o? \\
+  f? \notin newbuf \implies (unsent' = unsent \setminus \{ f? \} \land stale' = stale \setminus \{ f? \}) \\
+  f? \in newbuf \implies (unsent' = unsent \land stale' = stale) \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  replaying' = replaying \setminus \{ f? \} \\
+  newer' = newer \setminus \{ f? \} \\
+  newbuf' = newbuf \setminus \{ f? \} \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
+  viol' = viol \cup \{ v : \{ vRefusedStuck \} | f? \notin newbuf \land f? \in unsent' \}
+\end{schema}
+
+\paragraph{ReplayParked.}  The Hub refuses the replay, and the refusal is retryable (\texttt{rejected} with a retry mark: the scene may be acceptable later).  The entry stays in the library's buffer, for the owner's next reconnect, and the handshake completes: the frame is \emph{parked}.  A parked frame is not sent again on this connection; \texttt{Depart} un-parks it, and an update the Hub applies (\texttt{UpdateOk}) empties its buffer entry.  The Hub's content for a parked frame is older than the application's, and that is the one state in which a ready owner is allowed to hold a stale frame: the push-number rule is intact, since the parked entry is replayed under its own number.  Clearing a non-retryable refusal permits the same thing, once: the Hub's content is older than the application's, and the buffer is empty.
+
+
+\begin{schema}{ReplayParked}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME
+\where
+  o? \in legs \\
+  f? \in replaying \\
+  f? \in frames \\
+  f? \in \dom owner \\
+  owner~f? = o? \\
+  unsent' = unsent \\
+  stale' = stale \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  replaying' = replaying \setminus \{ f? \} \\
+  newer' = newer \setminus \{ f? \} \\
+  newbuf' = newbuf \setminus \{ f? \} \\
+  parked' = parked \cup \{ f? \} \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
+  viol' = viol
+\end{schema}
+
+\paragraph{EvictOutcome.}  The Hub drops a recorded outcome the owner has not read: the owner holds too many, or the record is old.  Nothing says when; any record may go at any time, including one for a frame the Hub has applied.  The owner, still waiting on its show, will ask, and be told \emph{unknown}.
+
+\begin{schema}{EvictOutcome}
+  \Delta Sys \\
+  o? : OWNER
+\where
+  o? \in \dom settledOk \lor o? \in \dom settledDrop \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = \{ o? \} \ndres settledOk \\
+  settledDrop' = \{ o? \} \ndres settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
+  viol' = viol
+\end{schema}
+
+\paragraph{ResolveUnknown.}  The owner asks about a request the Hub holds no record of and is not holding.  The Hub answers \emph{unknown}, with the owner's kept-frame list, and the library reconciles against it: a frame the Hub holds for the owner was applied, so the owner holds it too; a frame it does not hold was dropped, or applied and since ended, and an end owed for it will reach the owner.  The ghost \texttt{vAppliedAsDropped} is written if the owner ends the exchange believing a show dropped for a frame the Hub holds.
+
+\begin{schema}{ResolveUnknown}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME \\
+  s? : SCENE
+\where
+  o? \in lapsed \\
+  o? \in legs \\
+  o? \notin gate \\
+  pendOwn~o? = (f?, s?) \\
+  o? \notin \dom showReq \\
+  o? \notin \dom settledOk \\
+  o? \notin \dom settledDrop \\
+  (f? \in frames \land f? \in \dom owner \land owner~f? = o?) \implies held' = held \cup \{ o? \mapsto f? \} \\
+  \lnot (f? \in frames \land f? \in \dom owner \land owner~f? = o?) \implies held' = held \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = \{ o? \} \ndres pendOwn \\
+  lapsed' = lapsed \setminus \{ o? \} \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
+  viol' = viol \cup \{ v : \{ vAppliedAsDropped \} | (o?, f?) \notin held' \land (f? \in frames \land f? \in \dom owner \land owner~f? = o?) \}
+\end{schema}
+
 
 
 % ============================================================
@@ -1334,6 +3038,21 @@ showing was already outstanding.
   ended' = ended \\
   asked' = asked \oplus \{ f? \mapsto genctr~f? \} \\
   inflight' = inflight \cup \{ (f?, genctr~f?) \} \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol \cup \{ v : \{ vDupAsk \} | (f?, genctr~f?) \in inflight @ v \}
 \end{schema}
 
@@ -1371,6 +3090,21 @@ showing was already outstanding.
   handled' = handled \\
   ended' = ended \\
   inflight' = inflight \setminus \{ (f?, g?) \} \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  unsent' = unsent \\
+  stale' = stale \\
+  replaying' = replaying \\
+  newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -1469,6 +3203,84 @@ Section~\ref{sec:verify}; \texttt{viol} is empty unless an operation wrote it.
 \end{enumerate}
 An owned frame has exactly one owner because \texttt{owner} is a function.
 
+\paragraph{Invariants 19 to 27 --- what Lux owns for an owner-ended frame.}
+Each answers one rule of Section~\ref{sec:lux-owns}, and each is checked, as
+the others are, by asking whether its negation is reachable.
+\begin{enumerate}
+  \item[19.] Stale ends --- no owed notice names a frame that is shown again:
+    $\{ o, f, g | (o, (f, g)) \in owed \land f \in frames \} = \emptyset$.
+    A new showing of a frame id drops the notices of the older ones, so an
+    end for an older showing is never delivered after a newer showing exists.
+  \item[20.] Generations --- every owed notice names a generation the Hub has
+    issued: $\{ o, f, g | (o, (f, g)) \in owed \land g > genctr~f \} =
+    \emptyset$.  The Hub's counter is never lowered while it runs, so an owner
+    cannot reuse a number an owed end carries.
+  \item[21.] Install outcomes --- a request the Hub holds is a request the
+    owner is waiting on; a request waiting at the Hub has no recorded outcome,
+    applied or dropped, which is what a request id that collides with an older
+    one would produce; and no owner is told \emph{dropped} for a frame the Hub
+    holds for it:
+    $\dom showReq \subseteq \dom pendOwn \land (\dom settledDrop \cup \dom
+    settledOk) \cap \dom showReq = \emptyset \land \texttt{vAppliedAsDropped}
+    \notin viol$.  A show is applied, or dropped, and never applied after the
+    owner was told otherwise; and an applied show is never told as dropped.
+  \item[22.] Owners know their frames --- a ready owner holds every frame it
+    owns, except the one frame its own pending show is for:
+    $\{ f | f \in \dom owner \land owner~f \in ready \land (owner~f, f)
+    \notin held \land \lnot (\exists s : SCENE @ (owner~f, (f, s)) \in pendOwn)
+    \} = \emptyset$.  The exception is per frame.  It is the owner that has
+    not yet learnt how its show of $f$ ended, whether because the reply has
+    not arrived or because the Hub evicted the record
+    (\texttt{EvictOutcome}); it asks, and \texttt{ResolveUnknown} reconciles.
+    A pending show for another frame excuses nothing: the owner already holds
+    $f$.  At one frame the two forms coincide, because the only frame an
+    owner can own is the frame its show is for; the per-frame form is the one
+    that will carry over if the bound is ever raised, and it is the form the
+    script checks.
+  \item[23.] Reconnects --- the library's buffer holds the latest scene of
+    every frame whose content at the Hub is older than the application's,
+    and a handshake does not complete while the buffer holds a frame of the
+    owner:
+    $stale \subseteq unsent \land \texttt{vUnsentAtReady} \notin viol$.  The
+    first conjunct is also what makes an applied newer push win: a replay that lands
+    after a newer push the Hub applied would leave the Hub's content older than the
+    application's with nothing in the buffer, and the variant
+    \texttt{replay\_overwrites\_buggy} does exactly that.
+  \item[24.] An end is handled once per owner process:
+    $\texttt{vRanTwice} \notin viol$.
+  \item[25.] A Hub restart revives no owned frame:
+    $\texttt{vRevived} \notin viol$.
+  \item[26.] A refusal's code is true.  This number belongs to no goal of its own in the script: it is covered by invariant~22, and the entry stays here so that the numbering matches the design note.  It is not a separate goal: an owner
+    told \texttt{sceneGone} for a frame that is still shown forgets the frame
+    and is then caught by invariant~22.  The evidence that the goal of
+    invariant~22 sees this is the variant \texttt{refusal\_always\_gone\_buggy},
+    which it finds.
+  \item[27.] An update never undocks a frame.  This number belongs to no goal of its own in the script: it is covered by invariant~3.  It is not a separate goal:
+    it falls under invariant~3.  The evidence that the goal of invariant~3
+    sees an update is the variant \texttt{update\_undocks\_buggy}, which it
+    finds.
+  \item[28.] No push is lost to a push number --- the Hub never drops an
+    application's push because the number the library gave it is not newer
+    than the number the Hub holds from an earlier owner process or an
+    earlier showing: $\texttt{vLostPush} \notin viol$.  The Hub compares
+    (nonce, number): a push under a different nonce from the one it holds
+    applies, whatever its number.
+  \item[29.] A refused replay does not wedge the handshake --- a replay the
+    Hub refuses for good clears its entry from the library's buffer, and a
+    replay it refuses retryably is parked, not waited for:
+    $\texttt{vRefusedStuck} \notin viol$.  Without this, \texttt{OnConnect}
+    waits for a buffer that can never be sent.  The ghost covers the
+    non-retryable branch only.  The parked branch is covered by the guard of
+    \texttt{OnConnect}, which lets the handshake complete while a parked frame
+    is in the buffer, and by the reachability goal \texttt{parked /= \{\} \&
+    ready /= \{\}}, which shows the branch can be taken; no goal says a parked
+    frame is eventually retried.
+\end{enumerate}
+A menu click on a docked frame brings it up because \texttt{Raise} is enabled
+from either visibility; that is a property of one operation and is checked as
+a trace replay (Section~\ref{sec:fidelity}), as the two replays already there.
+Deadlock freedom (invariant~5) is unchanged.
+
 That $\times$ writes no content, and that \texttt{OwnerEnd} is enabled only
 after a request, are properties of single operations and are checked as
 deterministic trace replays (Section~\ref{sec:fidelity}), not as goals.
@@ -1527,9 +3339,48 @@ check above is the authoritative one, and its deadlock detection is live
 rather than vacuous.
 
 \paragraph{Results.}  The numbers are recorded by the verification script
-(Section~\ref{sec:script}) on every run; the figures below are ProB 1.15.1
-at \texttt{DEFAULT\_SETSIZE 2}: the reachable state space is \textbf{292802
-states, 5323552 transitions}, with no deadlock, checked with one \texttt{OWNER} (\texttt{-card OWNER 1}) and \texttt{SYMMETRY\_MODE hash}.  Invariants 6 to 18 are checked in one run, on the disjunction of their goals (\texttt{owned-lifetime-invariants}).
+(Section~\ref{sec:script}) on every run; the figures below are ProB 1.15.1 at
+\texttt{DEFAULT\_SETSIZE 2}.  The specification is checked as two models in
+two runs, because the bound that suits the rules of
+Section~\ref{sec:lux-owns} is not the bound that suits the visibility
+invariants.
+
+\emph{Run one: the split model, two frames.}  The visibility and end-request
+operations alone are in a second file, \texttt{docs/frame-visibility-end-requests.tex}
+(the operations of Sections ``Content Operations'' and ``Visibility
+Operations'' of this file, without the owner's components).  It is checked with
+two frames and two scenes and no symmetry reduction, so the exploration is
+exact: \textbf{313 states, 4397 transitions}, no deadlock, every operation
+covered, and the goals of invariants 1 to 4 not found with all states visited.
+The split model is an over-approximation of the visibility and end-request operations of this file (see the last section of that file): it drops the guard \texttt{genctr~f? < 2} on \texttt{PushNewFrame} and the guard \texttt{owner~f? $\in$ legs} on \texttt{End} and \texttt{OwnerEnd}, and the script fails if the thirteen schemas the two files share differ once the owner-side lines are removed.  The three controls of Section~\ref{sec:fidelity} (\texttt{push-arrival},
+\texttt{end-no-handler}, \texttt{end-writes-visibility}) are run against that
+file at two frames and each reaches its goal.  Invariants 1 to 5 therefore
+hold at two frames for the visibility and end-request operations.
+
+\emph{Run two: this model, one frame.}  With \texttt{-card OWNER 1 -card FRAME
+1} and symmetry hashing, the reachable state space of the intact model is
+\textbf{417751 states, 6672321 transitions}, with no deadlock and every one of
+the forty-five operations covered.  Every invariant (1 to 4, 6 to 25, 28 and
+29) is checked in a single run as one disjunctive goal (the goals of
+Section~\ref{sec:verify-new} joined by \emph{or}): it is not found, with all
+states visited, so none of the disjuncts is reachable.  Each invariant is
+tied to a variant that reaches it (Section~\ref{sec:fidelity}), so the goal is
+known to see what it claims to see.
+
+\emph{What the runs do not show.}  The one-frame run covers no interaction
+between two frames.  The two-frame split run covers no interaction between
+two frames and the owner's side, because the split model has no owner
+components.  Deadlock freedom at two frames is established only for the split
+model.  No run of the complete model at two frames has been made to
+completion.  Two earlier attempts, both on the model of an earlier round (before
+the push numbers, the refused replay and the parked frames were added, and so
+on a smaller state space than this one): with every operation on, the two-frame
+space was not exhausted in 28 minutes, and a cut-down version with seven
+operations of the owner's side disabled had more than 100000 states discovered
+after fifteen minutes and had not finished.  Neither figure describes the
+current model, and the current model has not been tried at two frames.  The
+model's bound on numbers is 0 to 3 (the library makes at most three pushes per
+owner process), and each owner has at most one show in flight.
 
 \begin{center}
 \begin{tabular}{llr}
@@ -1543,18 +3394,51 @@ states, 5323552 transitions}, with no deadlock, checked with one \texttt{OWNER} 
 \end{tabular}
 \end{center}
 
-\texttt{ALL OPERATIONS COVERED}: every one of the twenty-seven operation schemas
-fires, so no invariant is discharged vacuously by an operation that never
-ran.
+\paragraph{Goals for invariants 19 to 29.}\label{sec:verify-new}
+\begin{verbatim}
+  # 19  {o,f,g | (o,(f,g)):owed & f:frames} /= {}
+  # 20  {o,f,g | (o,(f,g)):owed & g>genctr(f)} /= {}
+  # 21  not(dom(showReq) <: dom(pendOwn))
+        or dom(settledDrop) /\ dom(showReq) /= {}
+        or dom(settledOk) /\ dom(showReq) /= {}
+        or vAppliedAsDropped : viol
+  # 22  {f | f:dom(owner) & owner(f):ready & (owner(f),f)/:held
+        & not(#s.(s:SCENE & (owner(f)|->(f|->s)):pendOwn))} /= {}
+  # 23  vUnsentAtReady : viol            (and, separately)
+  # 23  not(stale <: unsent)
+  # 24  vRanTwice : viol
+  # 25  vRevived : viol
+  # 28  vLostPush : viol
+  # 29  vRefusedStuck : viol
+  # not an invariant: the retryable branch is reachable (found)
+  #     parked /= {} & ready /= {}
+\end{verbatim}
+The script joins every goal of this section, and the goals of invariants 1, 2,
+3, 4 and 6 to 18, in one disjunction, and runs it with \texttt{-nodead -goal}
+and the one-frame options above; it reports \emph{No counter example found, all
+states visited}.  \texttt{ALL OPERATIONS COVERED}: every one of the forty-five
+operation schemas fires, so no invariant is discharged vacuously by an
+operation that never ran.  The invariants 19 to 25 were also run one goal at
+a time against the model before the push numbers were added, each not found
+with all states visited; the disjunction replaces those runs because it
+costs one exploration where they cost eight.  At one frame the per-frame
+form of invariant~22 and the form that excuses any pending show coincide.
 
 \paragraph{Script.}\label{sec:script}
 \texttt{scripts/verify\_frame\_visibility\_model.sh}, run by
-\texttt{make check-models}, type-checks this file and each variant of
-Section~\ref{sec:fidelity}, checks the four goals and the deadlock freedom on
-this file, and requires each variant's goal to be found.  The variants are
-generated from this file by text substitution, and the script fails if a
-substitution changes nothing, so a variant cannot silently become a copy of
-the intact model.
+\texttt{make check-models}, type-checks this file, the split file and each
+variant of Section~\ref{sec:fidelity}, checks that the thirteen shared
+schemas of the two files agree, then makes the two runs above.  Run one
+is the split model's four goals, its deadlock check and its three controls.
+Run two is this model's deadlock check, its disjunctive goal, the goal of every
+variant that is to be found, the goal that shows a ready owner holding a
+parked frame is reachable, and the one goal that is to be masked
+(\texttt{replay\_ignores\_generation\_buggy}).  After the runs it replays four traces against both models.  The ProB runs of run two go
+\texttt{MODEL\_JOBS} (default four) at a time; the script does not finish
+until every run has, and fails if any has failed.  The variants are generated
+from these files by text substitution, and the script fails if a substitution
+changes nothing, so a variant cannot silently become a copy of the intact
+model.
 
 % ============================================================
 \section{Fidelity}
@@ -1567,10 +3451,10 @@ behaviour a plausible implementation would have, and each must reach the
 state the corresponding invariant forbids.
 
 \begin{center}
-\begin{tabular}{lll}
-  \textbf{Variant} & \textbf{Change} & \textbf{Goal found} \\
+\begin{tabular}{p{5.9cm}p{7.2cm}p{1.6cm}}
+  \textbf{Variant} & \textbf{Change} & \textbf{Goal} \\
   \hline
-  \texttt{push-arrival} & \texttt{PushNewFrame} and \texttt{PushNewScene}
+  \texttt{push-arrival} (split file) & \texttt{PushNewFrame} and \texttt{PushNewScene}
     carry the old \texttt{is\_new} side effect: raise the frame,
     request focus, take the tab & 1, 2, 3 \\
   \texttt{end-no-handler} & \texttt{End} does not require
@@ -1607,6 +3491,59 @@ state the corresponding invariant forbids.
     clears the mark whatever showing it names & 17, 18 \\
 \end{tabular}
 \end{center}
+
+\paragraph{The rules of Section~\ref{sec:lux-owns}.}  One variant removes each
+rule, by the substitution given, and the goal named is found.  The traces are
+ProB's, breadth-first, from one run at one frame and one owner; scene and
+frame names are those of ProB's symmetry reduction, and the two scenes named
+in one trace are the same request.  In every trace the owner begins
+\texttt{Attach, OnConnect}, except where a trace is said to begin otherwise.
+That prefix is omitted below.  The state counts are those of the run that found
+the goal.
+\begin{description}
+  \item[\texttt{stale\_owed\_kept\_buggy}] \texttt{PushOwnedFrame} keeps the notices of older showings; goal of invariant~19 (80442 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart(restart), AwayEnd, Attach, HandleAct, OnConnect, SendShow, OwnerGate, PushOwnedFrame.
+  \item[\texttt{generation\_reset\_buggy}] \texttt{AwayEnd} resets the frame's counter; goal of invariant~20 (1493 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, AwayEnd.
+  \item[\texttt{resolve\_keeps\_request\_buggy}] \texttt{Resolve} leaves the request to be applied; goal of invariant~21 (22 states).  Trace, from the start: SendShow, ShowTimeout, Attach, Resolve.
+  \item[\texttt{depart\_keeps\_request\_buggy}] \texttt{Depart} leaves the request of a dead leg; goal of invariant~21 (39 states).  Trace, from the start: Attach, SendShow, Depart(restart).
+  \item[\texttt{request\_id\_no\_nonce\_buggy}] The Hub tells requests apart by their counter alone: \texttt{Attach} keeps a record whether or not the owner process is the one that made it, and \texttt{SendShow} does not refuse an owner with a record; goal of invariant~21 (209 states).  Trace, from the start: SendShow, RefuseNoLeg, Attach, Depart(restart), SendShow.  The first show is refused and recorded dropped, the owner process restarts, and the new process's first show finds the old process's record beside its own waiting request.
+  \item[\texttt{unknown\_means\_dropped\_buggy}] \texttt{ResolveUnknown} answers dropped for a request with no record, even when the Hub holds the frame; goal of invariant~21 (3192 states).  Trace: SendShow, OwnerGate, ShowTimeout, PushOwnedFrame, EvictOutcome, ResolveUnknown.
+  \item[\texttt{no\_adopt\_buggy}] \texttt{OnConnect} does not wait for the adoption of kept frames; goal of invariant~22 (2277 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart(restart), Attach, OnConnect.
+  \item[\texttt{refusal\_always\_gone\_buggy}] \texttt{UpdateRefused} says \texttt{sceneGone} whatever the state; goal of invariant~22 (1465 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$sceneGone.
+  \item[\texttt{reconnect\_waits\_buggy}] \texttt{OnConnect} does not wait for the buffer to be sent; goal of invariant~23 (2409 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, Attach, LearnApplied, PushUnsent, OnConnect.
+  \item[\texttt{push\_not\_buffered\_buggy}] \texttt{PushUnsent} does not keep the scene the application pushed while the leg was down; goal of invariant~23 (1691 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, LearnApplied, PushUnsent.
+  \item[\texttt{refusal\_not\_buffered\_buggy}] \texttt{UpdateRefused} does not keep the scene the Hub refused while the frame stayed shown; goal of invariant~23 (2041 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$refusedShown.
+  \item[\texttt{replay\_overwrites\_buggy}] A replay that arrives after a newer push still lands; goal of invariant~23 (5504 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$refusedShown, ReplaySend, UpdateOk, ReplayApply.  The replay is sent, the application pushes again and the Hub applies that, and the replay then overwrites it.
+  \item[\texttt{handler\_twice\_buggy}] \texttt{HandleAct} ignores \texttt{ran}; goal of invariant~24 (2437 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, AwayEnd, Attach, HandleAct, Depart, Attach, HandleAct.
+  \item[\texttt{push\_number\_survives\_restart\_buggy}] The Hub compares push numbers alone, not (nonce, number); goal of invariant~28 (10388 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateOk, Depart(restart), Attach, Adopt, OnConnect, UpdateOk.  The first process's push is number 1 and the Hub holds it; the restarted process's first push is number 1 again, is not newer, and is dropped.
+  \item[\texttt{replay\_refusal\_kept\_buggy}] \texttt{ReplayRefused} keeps the refused entry in the buffer; goal of invariant~29 (1517 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$refusedShown, ReplaySend, ReplayRefused.  The entry that can never be sent stays, and \texttt{OnConnect} would wait for it for ever.
+  \item[\texttt{replay\_buffered\_newer\_keeps\_number\_buggy}] \texttt{ReplayApply} treats a newer push that reached nobody as an applied one: it leaves the held number where it was and still clears the foreign mark; goal of invariant~28 (23794 states).  Trace (ProB, breadth-first, 122143 states analysed): SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$refusedShown, UpdateOk, UpdateOk, Depart(restart), Attach, Adopt, OnConnect, UpdateRefused$\to$refusedShown, ReplaySend, UpdateRefused$\to$refusedShown, ReplayApply, UpdateOk.  The first process makes three pushes and the Hub holds number 3.  The restarted process pushes (a refusal, number 1, buffered), the library sends its replay, the application pushes again (number 2, refused, so in \texttt{newbuf}), and the replay arrives.  The variant leaves the held number at 3 and clears the foreign mark; the process's next push is number 3, not newer than 3, and is lost.  The numbers 0 to 3 are the smallest bound that reaches it.
+  \item[\texttt{restart\_revives\_buggy}] \texttt{HubRestart} keeps the store; goal of invariant~25 (2209 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, HubRestart.
+  \item[\texttt{update\_undocks\_buggy}] \texttt{UpdateOk} sets \texttt{vOnScreen}; goal of invariant~3, and so of invariant~27 (2059 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, SetDockState, LearnApplied, UpdateOk.
+\end{description}
+\texttt{Depart(restart)} is \texttt{Depart} with \texttt{restart? = 1}.  Each variant is
+one text substitution on the line of the named schema that states the rule,
+as in the variants above: the line that drops the older notices, that clears
+the request, that tells a request from another process's, that answers an
+unknown request, that waits for adoption, that waits for the buffer, that
+keeps the buffered scene, that lets a replay land, that computes the
+refusal's code, that tests \texttt{ran}, that clears the store in
+\texttt{HubRestart}, or that leaves \texttt{vis} alone.
+
+\paragraph{Two defences against a stale end.}  The library's generation
+check (\texttt{HandleAct}, variant \texttt{replay\_ignores\_generation\_buggy})
+and the Hub's dropping of older notices when a frame id is shown again
+(\texttt{stale\_owed\_kept\_buggy}) each prevent the same delivery, so each
+variant alone reaches nothing: removing only one leaves the other standing.
+The goal of invariant~15 is found only in the variant that removes both
+(\texttt{replay\_and\_stale\_buggy}, 13498 states explored), and the goal of
+invariant~19 is found with the Hub's defence removed alone.  The design keeps
+both: the library's check also covers a request already in flight when the
+frame is shown again.
+
+\paragraph{Replays added.}  A menu click on a docked frame brings it up
+(\texttt{PushNewFrame, Minimize, Raise} replays, and ends with the frame on
+screen); the script runs it beside the two replays above.  That an update never
+undocks is invariant~3 and the mutant \texttt{update\_undocks\_buggy}.
 
 \paragraph{\texttt{answer\_ignores\_generation\_buggy}.}  The answer for an
 older showing clears the mark of a newer one.  The owner is asked about

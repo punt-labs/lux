@@ -332,10 +332,10 @@ class _RequestingConnection:
             return self._frames.pop(0)
         # Keep the stream open until the request has been answered; a stream
         # that ends first cancels the request in flight, as a real disconnect does.
-        for _ in range(100):
+        for _ in range(2000):
             if self.sent:
                 break
-            await asyncio.sleep(0)
+            await asyncio.sleep(0.001)
         raise StopAsyncIteration
 
 

@@ -195,6 +195,7 @@ def test_the_handshake_readies_the_shared_connection_id() -> None:
             "kind": "ready",
             "connection_id": str(_CONN),
             "owed_ends": [],
+            "kept_frames": [],
         }
 
 

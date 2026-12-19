@@ -67,6 +67,7 @@ if TYPE_CHECKING:
     from punt_lux.hub.quarantine_record import QuarantineRecord
     from punt_lux.hub.store_lock import StoreGuard, StoreLock
     from punt_lux.wire.model.frame_generation import FrameGeneration
+    from punt_lux.wire.model.owner_counts import PushNumber, ShowRequestId
     from punt_lux.wire.model.scene_presentation import ScenePresentation
     from punt_lux.wire.model.scope import Scope
 
@@ -357,6 +358,8 @@ class HubDisplay:
         presentation: ScenePresentation,
         *,
         ttl_seconds: float | None = None,
+        request: ShowRequestId | None = None,
+        push: PushNumber | None = None,
     ) -> FrameGeneration:
         """Replace a scene's roots and show it into its frame with a TTL.
 
@@ -372,15 +375,31 @@ class HubDisplay:
                 written.
             PushRequiredError: the ending is ``owned`` and the caller holds no
                 listen leg; nothing is written.
+            FrameGoneError: ``push`` is numbered and the frame holds no content; a
+                push updates a frame and never opens one.
+            ShowAnsweredError: ``request`` was already answered unknown; nothing is
+                written.
+
+        A ``request`` is recorded under the same hold that applies the show: applied
+        with its generation, or dropped when the show is refused. A ``push`` older
+        than the one the frame holds changes nothing: the frame keeps the newer
+        content and the call returns its generation.
         """
-        with self._lock.write():
+
+        def place() -> FrameGeneration:
             if presentation.ending.lifetime == "owned":
                 self._clients.require_listener(scope.connection_id)
             self._frame_lifecycle.require_consistent_ending(presentation)
+            admitted = self._frame_lifecycle.admit_push(presentation.frame_id, push)
             generation = self._frame_lifecycle.open_frame(presentation.frame_id)
+            if not admitted:
+                return generation
             self.replace_scene(scope, scene_id, roots)
             self._frame_lifecycle.present(scene_id, presentation, ttl_seconds)
             return generation
+
+        with self._lock.write():
+            return self._frame_lifecycle.recording(scope.connection_id, request, place)
 
     # -- apply -------------------------------------------------------------
 

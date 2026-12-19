@@ -1404,13 +1404,11 @@ class TestUpdateTool:
         """An "intruder" removing "s1" can never even address "local"'s scene.
 
         "s1" composes against the caller's own connection (DES-086), so
-        "intruder"'s "s1" and "local"'s "s1" are different store keys —
+        "intruder"'s "s1" and "local"'s "s1" are different store keys --
         "intruder" cannot construct local's key, not merely fail an ownership
-        check against it. Its own composed scene never existed, so the
-        removal is the standing idempotent no-op RemoveElement already gives
-        an absent target — reported as an (empty, no-op) success, not a
-        rejection, and leaking nothing about whether "local"'s scene exists.
-        Local's real header is what proves nothing crossed the boundary.
+        check against it. Its own composed scene never existed, so the update
+        is refused as absent, leaking nothing about whether "local"'s scene
+        exists. Local's real header is what proves nothing crossed the boundary.
         """
         factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         store = factory.display
@@ -1419,11 +1417,13 @@ class TestUpdateTool:
 
         token = _session_key.set("intruder")
         try:
-            result = update("s1", [{"id": "hdr", "remove": True}])
+            with pytest.raises(ToolError) as _exc:
+                update("s1", [{"id": "hdr", "remove": True}])
+            result = str(_exc.value)
         finally:
             _session_key.reset(token)
 
-        assert result == "shown:s1"  # vacuous — intruder's own "s1" never existed
+        assert result.startswith("error: scene not updated")
         assert store.resolve(_scoped("s1"), ElementId("hdr")).id == "hdr"
         client.show_async.assert_not_called()
 

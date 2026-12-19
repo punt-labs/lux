@@ -55,6 +55,7 @@ STRUCTURED_TOOLS = frozenset(
         "list_scenes",
         "frame_end",
         "frame_remove",
+        "show_outcome",
     }
 )
 # Tools whose response is a typed Pydantic model rather than a text envelope.

@@ -19,8 +19,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 from urllib.parse import quote, urlencode
 
+from punt_lux.client.push_buffer import PushBuffer
 from punt_lux.client.rest_http_call import HttpCall
 from punt_lux.client.rest_reply import RestReply
+from punt_lux.client.rest_transport import HubUnavailableError
+from punt_lux.client.show_inquiry import ShowInquiry
 from punt_lux.wire.operations import (
     Cleared,
     OpError,
@@ -33,6 +36,8 @@ from punt_lux.wire.operations import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.client.rest_transport import HttpTransport
     from punt_lux.wire.operations import InspectScope, Scope
 
@@ -45,23 +50,55 @@ class _SceneRestOps:
 
     _transport: HttpTransport
     _headers: dict[str, str]
-    __slots__ = ("_headers", "_transport")
+    _pushes: PushBuffer
+    __slots__ = ("_headers", "_pushes", "_transport")
 
     def __new__(cls, transport: HttpTransport, headers: dict[str, str]) -> Self:
         self = super().__new__(cls)
         self._transport = transport
         self._headers = headers
+        self._pushes = PushBuffer()
         return self
 
     def render(
         self, request: RenderRequest | OpError, *, scope: Scope | None = None
     ) -> SceneShown | OpError:
-        """Install a whole scene through ``PUT /scenes/{scene_id}``."""
+        """Install a whole scene through ``PUT /scenes/{scene_id}``.
+
+        A numbered push is kept until the Hub answers it for good, so
+        :meth:`replay` can send it again. A show whose reply never came is settled
+        by asking the Hub what became of its request id.
+        """
         del scope  # REST composes scope from headers, not this parameter
         if isinstance(request, OpError):
             return request
+        return self._pushes.push(request, self._write)
+
+    def replay(
+        self, shown: Callable[[RenderRequest, SceneShown | OpError], None]
+    ) -> None:
+        """Send each push the Hub has not applied again; ``shown`` hears each answer."""
+
+        def send(push: RenderRequest) -> SceneShown | OpError:
+            result = self._write(push)
+            shown(push, result)
+            return result
+
+        self._pushes.replay(send)
+
+    def forget(self, frame_id: str) -> None:
+        """Drop the push held for ``frame_id``: the user ended the frame."""
+        self._pushes.forget(frame_id)
+
+    def _write(self, request: RenderRequest) -> SceneShown | OpError:
+        """Send ``request`` through ``PUT /scenes/{scene_id}``."""
         segment = quote(request.scene_id, safe="")
-        return self._send(HttpCall.write(f"/scenes/{segment}", request, self._headers))
+        call = HttpCall.write(f"/scenes/{segment}", request, self._headers)
+        try:
+            return self._send(call)
+        except HubUnavailableError as stall:
+            inquiry = ShowInquiry(self._transport, self._headers)
+            return inquiry.resolve(request, stall)
 
     def render_table(
         self, request: RenderTableRequest | OpError, *, scope: Scope | None = None

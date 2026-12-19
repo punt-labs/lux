@@ -35,6 +35,7 @@ _SCHEMAS = (
                     "list_frames",
                     "remove_frame",
                     "end_frame",
+                    "show_outcome",
                     "set_menu",
                     "register_callback",
                     "show_client_details",

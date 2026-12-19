@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model.element import Element as DomainElement
+    from punt_lux.wire.model.owner_counts import PushNumber, ShowRequestId
     from punt_lux.wire.model.scene_presentation import ScenePresentation
 
 __all__ = ["SceneSubmission"]
@@ -39,6 +40,10 @@ class SceneSubmission:
     # Absence is the contract: a frame with no deadline never expires, and a
     # re-show that names none clears whatever deadline the last one armed.
     ttl_seconds: float | None
+    # Absent when the owner asked no outcome of this show.
+    request: ShowRequestId | None = None
+    # Absent for a show and for an owner that numbers nothing.
+    push: PushNumber | None = None
 
     @classmethod
     def of(
@@ -47,9 +52,14 @@ class SceneSubmission:
         scene_id: str,
         presentation: ScenePresentation,
         ttl_seconds: float | None,
+        request: ShowRequestId | None = None,
     ) -> Self:
         """Offer the scene a surface named as a string — every wire scene id."""
-        return cls(elements, SceneId(scene_id), presentation, ttl_seconds)
+        return cls(elements, SceneId(scene_id), presentation, ttl_seconds, request)
+
+    def pushed(self, number: PushNumber | None) -> Self:
+        """Return this submission numbered as the owner's push ``number``."""
+        return replace(self, push=number)
 
     @property
     def name(self) -> str:

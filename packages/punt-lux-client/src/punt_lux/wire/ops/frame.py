@@ -27,3 +27,15 @@ class FrameOps(Protocol):
         ``rejected`` and an unknown one as ``not_found``.
         """
         ...
+
+    def show_outcome(
+        self, nonce: str, number: int, *, scope: Scope
+    ) -> dict[str, object] | OpError:
+        """Return what became of the caller's own show (``nonce``, ``number``).
+
+        The JSON body is a ``ShowOutcome``: ``applied`` names the generation it
+        installed; ``dropped`` means it was never applied and never will be;
+        ``unknown`` means the Hub holds no record and lists the frames it keeps for
+        the caller. Reading settles the request, so the answer is given once.
+        """
+        ...

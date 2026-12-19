@@ -18,6 +18,7 @@ from punt_lux.hub.menu_presence import MenuPresence
 from punt_lux.hub.owner_presence_port import NoOwnedFrames
 from punt_lux.hub.service_directory import ServiceDirectory
 from punt_lux.wire.model.messages.end_notices import OwedEnd
+from punt_lux.wire.model.messages.listen import ReadyFrame
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -108,10 +109,18 @@ class ClientLifecycle:
         with self._lock.write():
             self._frames = frames
 
-    def owed_ends(self, connection_id: ConnectionId) -> tuple[OwedEnd, ...]:
-        """Return every end the connection's owner has not acknowledged."""
+    def ready_frame(self, connection_id: ConnectionId) -> ReadyFrame:
+        """Build the handshake that tells the connection's owner where it stands.
+
+        The ends it has not acknowledged and the frames the Hub kept for it are read
+        in one hold of the lock, so both describe the same instant.
+        """
         with self._lock.read():
-            return self._frames.owed_ends(connection_id)
+            return ReadyFrame(
+                connection_id=str(connection_id),
+                owed_ends=self._frames.owed_ends(connection_id),
+                kept_frames=self._frames.kept_frames(connection_id),
+            )
 
     def apply_ack(self, connection_id: ConnectionId, ack: AckEndFrame) -> None:
         """Forget the end ``ack`` names: the connection's end handler ran for it."""
