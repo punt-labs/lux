@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Self
+from unittest.mock import MagicMock
 
 from punt_lux.display.connection.link_arrivals import (
     TerminalDown,
@@ -40,6 +41,7 @@ class TerminalRig:
             send=lambda _generation, _message, _now: None,
             offer=lambda _item, _now: (),
             terminal=self._link,
+            screenshots=MagicMock(),
         )
         return self
 

@@ -1,6 +1,6 @@
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false
 # pyright: reportUnknownArgumentType=false, reportMissingModuleSource=false
-"""FramebufferCapture -- the frame the display is about to present, as an image."""
+"""FramebufferCapture -- the frame the display is about to present, as raw pixels."""
 
 from __future__ import annotations
 
@@ -8,7 +8,8 @@ from typing import final
 
 import OpenGL.GL as GL
 from imgui_bundle import imgui
-from PIL import Image
+
+from punt_lux.display.connection.raw_frame import RawFrame
 
 __all__ = ["FramebufferCapture"]
 
@@ -29,12 +30,12 @@ class FramebufferCapture:
     __slots__ = ()
 
     @staticmethod
-    def read_frame() -> Image.Image:
-        """Read the whole back buffer at the live framebuffer scale, top row first.
+    def read_frame() -> RawFrame:
+        """Read the whole back buffer at the live framebuffer scale, bottom row first.
 
         Raises:
-            Exception: whatever the GL binding or the image decode raises; the
-                caller turns it into the query's error reply.
+            Exception: whatever the GL binding raises; the caller turns it into
+                the query's error reply.
         """
         io = imgui.get_io()
         scale_x, scale_y = (
@@ -48,5 +49,4 @@ class FramebufferCapture:
         data = GL.glReadPixels(
             0, 0, fb_width, fb_height, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE
         )
-        image = Image.frombytes("RGBA", (fb_width, fb_height), bytes(data))
-        return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        return RawFrame(fb_width, fb_height, bytes(data))

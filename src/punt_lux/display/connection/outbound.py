@@ -12,6 +12,7 @@ from punt_lux.display.connection.link_requests import (
     TerminalSend,
     TerminalWanted,
 )
+from punt_lux.display.connection.screenshot_captured import ScreenshotCaptured
 
 if TYPE_CHECKING:
     from punt_lux.display.connection.client_generation import ClientGeneration
@@ -49,6 +50,7 @@ type Outbound = (
     Reply
     | Interaction
     | Stop
+    | ScreenshotCaptured
     | TerminalWanted
     | TerminalReleased
     | TerminalSend

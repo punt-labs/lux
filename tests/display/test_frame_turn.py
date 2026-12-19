@@ -35,9 +35,6 @@ class _Recorder:
     def before_swap(self) -> None:
         self.calls.append("capture")
 
-    def after_swap(self) -> None:
-        self.calls.append("screenshot")
-
 
 def _turn(
     rec: _Recorder, *, clock: bool = False, meter: FrameMeter | None = None
@@ -77,24 +74,24 @@ class TestTheFramesSteps:
 
 
 class TestWhatASwapReleases:
-    def test_the_clock_and_the_screenshot_in_that_order(self) -> None:
+    def test_the_swap_is_timed_and_nothing_else_happens(self) -> None:
         rec = _Recorder()
 
         _turn(rec, clock=True).after_swap()
 
-        assert rec.calls == ["swapped", "screenshot"]
+        assert rec.calls == ["swapped"]
 
-    def test_the_capture_is_taken_before_the_swap_and_delivered_after(self) -> None:
+    def test_the_capture_is_taken_before_the_swap(self) -> None:
         # The back buffer holds the drawn frame only until the swap; a front-buffer
         # read after it is blank on Mesa/GLX. So the pixels are read before the
-        # swap and the reply goes out after it.
+        # swap, and the connection side writes them on its own.
         rec = _Recorder()
         turn = _turn(rec, clock=True)
 
         turn.before_swap()
         turn.after_swap()
 
-        assert rec.calls == ["capture", "swapped", "screenshot"]
+        assert rec.calls == ["capture", "swapped"]
 
 
 class TestTheFrameMeter:

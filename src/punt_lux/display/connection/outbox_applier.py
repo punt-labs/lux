@@ -16,6 +16,7 @@ from punt_lux.display.connection.link_requests import (
     TerminalWanted,
 )
 from punt_lux.display.connection.outbound import Interaction, Reply, Stop
+from punt_lux.display.connection.screenshot_captured import ScreenshotCaptured
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -23,6 +24,7 @@ if TYPE_CHECKING:
     from punt_lux.display.connection.client_generation import ClientGeneration
     from punt_lux.display.connection.inbox import Inbox
     from punt_lux.display.connection.outbox import Outbox
+    from punt_lux.display.connection.screenshot_writer import ScreenshotWriter
     from punt_lux.display.connection.terminal_link import TerminalLink
     from punt_lux.wire.model import Message
 
@@ -33,7 +35,9 @@ __all__ = ["OutboxApplier"]
 class OutboxApplier:
     """Carries out each outbox value.
 
-    A value is a reply, an interaction offer, a stop, or a terminal-link request.
+    A value is a reply, an interaction offer, a stop, a captured screenshot, or a
+    terminal-link request. A captured screenshot is written by the screenshot
+    writer's own worker, which posts the reply when the PNG is done.
 
     A ``Reply`` goes to its generation; a value for a client that has gone is
     dropped by ``send``. An ``Interaction`` is offered to whichever client declared
@@ -49,7 +53,8 @@ class OutboxApplier:
     _send: Callable[[ClientGeneration, Message, float], None]
     _offer: Callable[[Interaction, float], tuple[InteractionOutcome, ...]]
     _terminal: TerminalLink
-    __slots__ = ("_inbox", "_offer", "_outbox", "_send", "_terminal")
+    _screenshots: ScreenshotWriter
+    __slots__ = ("_inbox", "_offer", "_outbox", "_screenshots", "_send", "_terminal")
 
     def __new__(
         cls,
@@ -59,6 +64,7 @@ class OutboxApplier:
         send: Callable[[ClientGeneration, Message, float], None],
         offer: Callable[[Interaction, float], tuple[InteractionOutcome, ...]],
         terminal: TerminalLink,
+        screenshots: ScreenshotWriter,
     ) -> Self:
         self = super().__new__(cls)
         self._outbox = outbox
@@ -66,6 +72,7 @@ class OutboxApplier:
         self._send = send
         self._offer = offer
         self._terminal = terminal
+        self._screenshots = screenshots
         return self
 
     def apply(self, now: float) -> bool:
@@ -82,6 +89,8 @@ class OutboxApplier:
                 | TerminalEstablished,
             ):
                 self._terminal.apply(item)
+            elif isinstance(item, ScreenshotCaptured):
+                self._screenshots.submit(item)
             else:
                 is_stopping |= self._apply_one(item, now, outcomes)
         if outcomes:

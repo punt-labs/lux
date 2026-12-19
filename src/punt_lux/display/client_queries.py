@@ -86,10 +86,6 @@ class ClientQueries:
         """Read the frame just drawn for the queued screenshot, if any."""
         self._screenshots.before_swap()
 
-    def after_swap(self) -> None:
-        """Answer the queued screenshot, if any, now the frame has been swapped."""
-        self._screenshots.after_swap()
-
     @singledispatchmethod
     def answer(self, request: object, generation: ClientGeneration) -> None:
         """Answer ``request`` to the client ``generation``."""

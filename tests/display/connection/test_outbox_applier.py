@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Self
 from unittest.mock import MagicMock
 
@@ -21,6 +22,8 @@ from punt_lux.display.connection.link_requests import TerminalWanted
 from punt_lux.display.connection.outbound import Interaction, Reply, Stop
 from punt_lux.display.connection.outbox import Outbox
 from punt_lux.display.connection.outbox_applier import OutboxApplier
+from punt_lux.display.connection.raw_frame import RawFrame
+from punt_lux.display.connection.screenshot_captured import ScreenshotCaptured
 from punt_lux.display.connection.wake_gate import WakeGate
 from punt_lux.wire.model import Message, PongMessage, RemoteEventHandlerInvocation
 from tests.display.connection.connection_harness import (
@@ -39,7 +42,17 @@ class _Setup:
     inbox: Inbox
     applier: OutboxApplier
     terminal: MagicMock
-    __slots__ = ("answer", "applier", "inbox", "offered", "outbox", "sent", "terminal")
+    screenshots: MagicMock
+    __slots__ = (
+        "answer",
+        "applier",
+        "inbox",
+        "offered",
+        "outbox",
+        "screenshots",
+        "sent",
+        "terminal",
+    )
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
@@ -47,6 +60,7 @@ class _Setup:
         self.offered = []
         self.answer = None
         self.terminal = MagicMock()
+        self.screenshots = MagicMock()
         self.outbox = Outbox(lambda: None)
         self.inbox = Inbox(WakeGate())
         self.applier = OutboxApplier(
@@ -55,6 +69,7 @@ class _Setup:
             send=lambda g, m, n: self.sent.append((g, m, n)),
             offer=self._offer,
             terminal=self.terminal,
+            screenshots=self.screenshots,
         )
         return self
 
@@ -147,6 +162,7 @@ def test_a_failing_offer_propagates(setup: _Setup) -> None:
         send=lambda g, m, n: None,
         offer=explode,
         terminal=MagicMock(),
+        screenshots=MagicMock(),
     )
     setup.outbox.post(Interaction(1, HUB.wire_token, _CLICK))
     with pytest.raises(RuntimeError, match="offer failure"):
@@ -158,3 +174,13 @@ def test_a_terminal_request_goes_to_the_terminal_link(setup: _Setup) -> None:
     setup.outbox.post(request)
     setup.applier.apply(0.0)
     setup.terminal.apply.assert_called_once_with(request)
+
+
+def test_a_captured_screenshot_goes_to_the_screenshot_writer(setup: _Setup) -> None:
+    captured = ScreenshotCaptured(
+        ClientGeneration(1), RawFrame(1, 1, bytes(4)), Path("shots")
+    )
+    setup.outbox.post(captured)
+    setup.applier.apply(0.0)
+    setup.screenshots.submit.assert_called_once_with(captured)
+    setup.terminal.apply.assert_not_called()
