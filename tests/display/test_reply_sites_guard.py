@@ -262,7 +262,13 @@ class ReplySiteScan:
 
 
 def _display_sources() -> dict[str, str]:
-    return {p.stem: p.read_text(encoding="utf-8") for p in _DISPLAY.rglob("*.py")}
+    # The connection package owns its own writers (one ClientWriter per socket),
+    # not ClientSender's doors; tests/display/connection proves them.
+    return {
+        p.stem: p.read_text(encoding="utf-8")
+        for p in _DISPLAY.rglob("*.py")
+        if "connection" not in p.relative_to(_DISPLAY).parts[:-1]
+    }
 
 
 def _constructions_of(source: str, name: str) -> int:
