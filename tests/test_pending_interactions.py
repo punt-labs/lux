@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pytest
+
+from punt_lux.display.connection.delivery_report import InteractionOutcome
 from punt_lux.display.pending_interactions import PendingInteractions
 from punt_lux.display.replica.retired_elements import RetiredElements
 from punt_lux.wire.model import RemoteEventHandlerInvocation
@@ -12,6 +15,8 @@ from punt_lux.wire.model.identity import HubId
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+    from punt_lux.display.connection.delivery_report import Delivery
 
 
 def _retired(*element_ids: str) -> RetiredElements:
@@ -196,3 +201,67 @@ class TestDrainIsScopedToItsScene:
         assert evicted.lost == ()
         assert buf.pending_events() == [on_b]
         assert survivors == []
+
+
+class TestOfferAndSettle:
+    """An offered interaction stays held, unaged out, until its fate is reported."""
+
+    def test_each_admitted_event_is_offered_under_its_own_key(self) -> None:
+        buf = PendingInteractions(max_age=3.0, max_count=128)
+        buf.admit([_event("a"), _event("b")], now=100.0)
+        offers = buf.offerable(100.0)
+        assert [(o.key, o.event.element_id) for o in offers] == [(0, "a"), (1, "b")]
+
+    def test_an_event_in_flight_is_not_offered_again(self) -> None:
+        buf = PendingInteractions(max_age=3.0, max_count=128)
+        buf.admit([_event("a"), _event("b")], now=100.0)
+        buf.mark_in_flight([0])
+        assert _ids([o.event for o in buf.offerable(100.0)]) == ["b"]
+
+    def test_a_sent_event_leaves_the_buffer(self) -> None:
+        buf = PendingInteractions(max_age=3.0, max_count=128)
+        buf.admit([_event("a")], now=100.0)
+        buf.mark_in_flight([0])
+        buf.settle((InteractionOutcome(0, "sent"),), now=100.1)
+        assert buf.is_empty
+
+    def test_a_dropped_event_leaves_the_buffer_and_is_compensated(self) -> None:
+        buf = PendingInteractions(max_age=3.0, max_count=128)
+        buf.admit([_event("a")], now=100.0)
+        buf.mark_in_flight([0])
+        evicted = buf.settle((InteractionOutcome(0, "dropped"),), now=100.1)
+        assert buf.is_empty
+        assert _ids(evicted.lost) == ["a"]
+
+    @pytest.mark.parametrize("delivery", ["deferred", "refused"])
+    def test_a_deferred_event_is_held_and_offered_again_after_the_backoff(
+        self, delivery: Delivery
+    ) -> None:
+        buf = PendingInteractions(max_age=3.0, max_count=128, retry_after=0.5)
+        buf.admit([_event("a")], now=100.0)
+        buf.mark_in_flight([0])
+        buf.settle((InteractionOutcome(0, delivery),), now=100.1)
+        assert buf.offerable(100.3) == []
+        assert _ids([o.event for o in buf.offerable(100.6)]) == ["a"]
+
+    def test_an_event_in_flight_is_not_aged_out(self) -> None:
+        buf = PendingInteractions(max_age=3.0, max_count=128)
+        buf.admit([_event("a"), _event("b")], now=100.0)
+        buf.mark_in_flight([0])
+        evicted = buf.expire(200.0)
+        assert _ids(evicted.lost) == ["b"]
+        assert len(buf) == 1
+
+    def test_an_event_in_flight_survives_its_element_being_retired(self) -> None:
+        buf = PendingInteractions(max_age=3.0, max_count=128)
+        buf.admit([_event("a")], now=100.0)
+        buf.mark_in_flight([0])
+        evicted = buf.discard_elements(_retired("a"))
+        assert evicted.lost == ()
+        assert len(buf) == 1
+
+    def test_an_outcome_for_an_unknown_key_is_ignored(self) -> None:
+        buf = PendingInteractions(max_age=3.0, max_count=128)
+        buf.admit([_event("a")], now=100.0)
+        buf.settle((InteractionOutcome(99, "sent"),), now=100.1)
+        assert len(buf) == 1

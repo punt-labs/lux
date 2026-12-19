@@ -20,15 +20,21 @@ from __future__ import annotations
 
 import logging
 from collections import deque
-from dataclasses import dataclass
+from operator import attrgetter
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.evictions import Evictions
+from punt_lux.display.held_interaction import HeldInteraction
 from punt_lux.kernel.connection_timing import CONNECTION_TIMING
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
+    from punt_lux.display.connection.delivery_report import (
+        Delivery,
+        InteractionOutcome,
+    )
+    from punt_lux.display.fate import Fate
     from punt_lux.display.replica.retired_elements import (
         RetiredCause,
         RetiredElements,
@@ -37,7 +43,11 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["DEFAULT_MAX_AGE", "DEFAULT_MAX_COUNT", "PendingInteractions"]
+__all__ = [
+    "DEFAULT_MAX_AGE",
+    "DEFAULT_MAX_COUNT",
+    "PendingInteractions",
+]
 
 # Hold a click at least as long as the keepalive's worst-case reconnect (derived
 # in connection_timing from the keepalive timing, so the two cannot drift apart)
@@ -46,15 +56,9 @@ DEFAULT_MAX_AGE = CONNECTION_TIMING.interaction_max_age
 # A cap on held interactions so a user clicking a disconnected display cannot grow
 # the buffer without bound; the oldest are evicted (and compensated) first.
 DEFAULT_MAX_COUNT = 128
-
-
-@final
-@dataclass(frozen=True, slots=True)
-class _Held:
-    """One buffered interaction and the monotonic time it was first held."""
-
-    event: RemoteEventHandlerInvocation
-    held_at: float
+# How long an interaction the connection could not take waits before it is offered
+# again, so a full or absent connection does not turn every wake into a retry.
+_RETRY_AFTER = 0.25
 
 
 @final
@@ -69,20 +73,25 @@ class PendingInteractions:
     cannot make an entry immortal: the very next ``expire`` re-checks it.
     """
 
-    _events: deque[_Held]
+    _events: deque[HeldInteraction]
     _max_age: float
     _max_count: int
-    __slots__ = ("_events", "_max_age", "_max_count")
+    _retry_after: float
+    _next_key: int
+    __slots__ = ("_events", "_max_age", "_max_count", "_next_key", "_retry_after")
 
     def __new__(
         cls,
         max_age: float = DEFAULT_MAX_AGE,
         max_count: int = DEFAULT_MAX_COUNT,
+        retry_after: float = _RETRY_AFTER,
     ) -> Self:
         self = super().__new__(cls)
         self._events = deque()
         self._max_age = max_age
         self._max_count = max_count
+        self._retry_after = retry_after
+        self._next_key = 0
         return self
 
     def __len__(self) -> int:
@@ -95,7 +104,49 @@ class PendingInteractions:
 
     def admit(self, new: Iterable[RemoteEventHandlerInvocation], now: float) -> None:
         """Append this frame's interactions, each stamped with the time held."""
-        self._events.extend(_Held(event, now) for event in new)
+        for event in new:
+            self._events.append(HeldInteraction(self._next_key, event, now))
+            self._next_key += 1
+
+    def offerable(self, now: float) -> list[HeldInteraction]:
+        """Return the held interactions to offer the connection thread, in order."""
+        return [held for held in self._events if held.is_offerable(now)]
+
+    def mark_in_flight(self, keys: Iterable[int]) -> None:
+        """Record that the connection thread now has the interactions named."""
+        offered = set(keys)
+        for held in self._events:
+            if held.key in offered:
+                held.put_in_flight()
+
+    def settle(self, outcomes: Iterable[InteractionOutcome], now: float) -> Evictions:
+        """Apply the connection thread's report; return what the Hub never gets.
+
+        ``sent`` leaves the buffer. ``dropped`` (no Hub to send to) leaves it too
+        and comes back as an eviction the caller compensates. ``deferred`` and
+        ``refused`` stay held and are offered again after the backoff. An outcome
+        for a key no longer held is ignored.
+        """
+        fates = self._apply(outcomes, now + self._retry_after)
+        return Evictions.of(self._leave(fates), (h.event for h in self._events))
+
+    def _apply(
+        self, outcomes: Iterable[InteractionOutcome], retry_at: float
+    ) -> dict[int, Fate]:
+        """Tell each reported interaction its outcome; return its fate by key."""
+        reported: dict[int, Delivery] = {o.key: o.delivery for o in outcomes}
+        return {
+            h.key: h.apply(reported[h.key], retry_at)
+            for h in self._events
+            if h.key in reported
+        }
+
+    def _leave(self, fates: dict[int, Fate]) -> list[RemoteEventHandlerInvocation]:
+        """Remove the interactions whose stay ended; return those never delivered."""
+        leaving = [h for h in self._events if fates.get(h.key, "held") != "held"]
+        dropped = [h.event for h in leaving if fates[h.key] == "dropped"]
+        self._remove(leaving)
+        return dropped
 
     def expire(self, now: float) -> Evictions:
         """Drop expired or excess interactions and preserve the rest."""
@@ -117,10 +168,8 @@ class PendingInteractions:
         self._discard(lambda event: id(event) in consumed)
 
     def evict_all(self) -> Evictions:
-        """Discard all held interactions so none can target a cleared display."""
-        evicted = Evictions.of((held.event for held in self._events), ())
-        self._events.clear()
-        return evicted
+        """Discard the queued interactions so none can target a cleared display."""
+        return self._evicted(list(self._events))
 
     def compensate_dropped(
         self, dropped: Iterable[RemoteEventHandlerInvocation]
@@ -162,24 +211,35 @@ class PendingInteractions:
     def _discard(
         self, matches: Callable[[RemoteEventHandlerInvocation], bool]
     ) -> Evictions:
-        """Remove every held interaction ``matches`` selects, keeping the rest in order.
+        """Remove every queued interaction ``matches`` selects, keeping the rest.
 
         The removal is written once so every discard keeps the survivors in order.
         """
-        removed = [p.event for p in self._events if matches(p.event)]
-        self._events = deque(p for p in self._events if not matches(p.event))
+        return self._evicted([h for h in self._events if matches(h.event)])
+
+    def _evicted(self, doomed: list[HeldInteraction]) -> Evictions:
+        removed = self._remove(doomed)
         return Evictions.of(removed, self.pending_events())
 
+    def _remove(
+        self, doomed: list[HeldInteraction]
+    ) -> list[RemoteEventHandlerInvocation]:
+        """Remove and return the queued interactions among ``doomed``.
+
+        An interaction in flight is out of the render thread's hands and stays.
+        """
+        queued = [h for h in doomed if not h.is_in_flight]
+        self._events = deque(h for h in self._events if h not in queued)
+        return list(map(attrgetter("event"), queued))
+
     def _evict_aged(self, now: float) -> list[RemoteEventHandlerInvocation]:
-        """Remove and return interactions held past ``max_age`` (oldest first)."""
-        evicted: list[RemoteEventHandlerInvocation] = []
-        while self._events and now - self._events[0].held_at > self._max_age:
-            evicted.append(self._events.popleft().event)
-        return evicted
+        """Remove and return queued interactions held past ``max_age``."""
+        return self._remove(
+            [h for h in self._events if now - h.held_at > self._max_age]
+        )
 
     def _evict_overflow(self) -> list[RemoteEventHandlerInvocation]:
-        """Remove and return the oldest interactions beyond ``max_count``."""
-        evicted: list[RemoteEventHandlerInvocation] = []
-        while len(self._events) > self._max_count:
-            evicted.append(self._events.popleft().event)
-        return evicted
+        """Remove and return the oldest queued interactions beyond ``max_count``."""
+        excess = len(self._events) - self._max_count
+        queued = [h for h in self._events if not h.is_in_flight]
+        return self._remove(queued[: max(excess, 0)])
