@@ -1,0 +1,30 @@
+mission_id: m-2026-12-18-031
+status: closed
+type: design
+created_at: "2026-12-18T16:04:03Z"
+updated_at: "2026-12-19T14:04:30Z"
+closed_at: "2026-12-19T14:04:30Z"
+leader: claude
+worker: jms
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-18T16:04:03Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2244
+write_set:
+    - docs/frame-visibility-lifecycle.tex
+    - docs/frame-visibility-lifecycle.pdf
+    - docs/architecture/owned-frame-lifecycle.md
+success_criteria:
+    - 'docs/frame-visibility-lifecycle.tex (Owned Lifetime, DES-109) extended to answer every Lux-owned rule in PL-2244: stale ends, restarts with generation continuation, install outcomes of timed-out or cancelled shows, refusal classification, reconnect catch-up, docked frames, Lux restarts'
+    - fuzz clean; ProB model-checks every invariant and deadlock-freedom; each new rule has a mutant that yields a counterexample (fidelity)
+    - 'docs/architecture/owned-frame-lifecycle.md: the design in plain terms, wire and API changes, one named Lux test per rule, ADRs built on or superseded, and the operator questions with recommendations'
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Design mission for PL-2244. Worktree .claude/worktrees/pl-2244 on design/pl-2244-owned-frame-lifecycle from main 64f111f8. Vox''s model for reference: vox commit 9fabc013, docs/z-spec/lux-window-lifecycle.tex.'

@@ -1,0 +1,39 @@
+results:
+    - mission: m-2026-12-18-008
+      round: 1
+      created_at: "2026-12-18T15:30:13Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/display/glfw_loader.py
+          added: 4
+          removed: 0
+        - path: tests/display/idle_display.py
+          added: 121
+          removed: 0
+        - path: tests/display/idle_window_probe.py
+          added: 135
+          removed: 0
+        - path: tests/display/test_connection_independent_of_frames.py
+          added: 76
+          removed: 0
+        - path: tests/display/test_idle_window_assumptions.py
+          added: 88
+          removed: 0
+      evidence:
+        - name: 'commit 56d57c17: make check exit 0 (17023 passed, 2 xfailed), make test-integration exit 0 (215 passed)'
+          status: pass
+        - name: '7.1 failing output on unfixed code: single dial Ready 0.800 s, Accepted and Pong never arrive; 8 dials 7.801 s'
+          status: pass
+        - name: 'assumption checks on a real idle hello_imgui window: GIL released, posted empty event wakes in 0.4-0.6 ms'
+          status: pass
+        - name: commit 2 wire 0.9 staged work stopped at a coupling public_names regression (+2 on three facade files), per contract
+          status: fail
+      open_questions:
+        - 'Commit 2 re-scoped by the leader into two units: wire 0.9 on both tiers, and the ConnectionThread package; then RenderLoop wiring, startup, shutdown and caller waits'
+        - Assumption (c) occluded window is not approximated under Xvfb; the leader checks it on the real display after merge
+      prose: |
+        Commit 1 of the accepted design landed: the failing idle-Display latency test
+        (strict xfail until commit 2) and the idle-window assumption checks. Commit 2
+        is larger than one mission; the leader re-scopes it.

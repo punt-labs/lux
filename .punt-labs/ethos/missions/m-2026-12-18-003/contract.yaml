@@ -1,0 +1,31 @@
+mission_id: m-2026-12-18-003
+status: abandoned
+type: implement
+created_at: "2026-12-18T02:58:38Z"
+updated_at: "2026-12-18T14:54:43Z"
+closed_at: "2026-12-18T14:54:43Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-18T02:58:38Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs: {}
+write_set:
+    - src/punt_lux/display/
+    - tests/
+    - .punt-labs/oo-ratchet/
+success_criteria:
+    - make check passes
+    - all design decisions implemented
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: Implement architecture/display-connection-thread in src/punt_lux/display/ tests/ .punt-labs/oo-ratchet/ per design
+pipeline: standard-2026-12-18-8a0044
+depends_on:
+    - m-2026-12-18-002

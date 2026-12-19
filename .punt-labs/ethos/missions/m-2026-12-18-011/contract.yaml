@@ -1,0 +1,48 @@
+mission_id: m-2026-12-18-011
+status: closed
+type: implement
+created_at: "2026-12-18T15:31:31Z"
+updated_at: "2026-12-18T15:33:13Z"
+closed_at: "2026-12-18T15:33:13Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-18T15:31:31Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2239
+write_set:
+    - packages/punt-lux-client/src/punt_lux/
+    - src/punt_lux/hub/
+    - src/punt_lux/display/socket_server.py
+    - src/punt_lux/display/screenshot_queue.py
+    - src/punt_lux/display/client_queries.py
+    - src/punt_lux/display/render_loop.py
+    - src/punt_lux/display/frame_turn.py
+    - src/punt_lux/display/client_sender.py
+    - src/punt_lux/display/interaction_delivery.py
+    - tests/wire/
+    - tests/hub/
+    - tests/display/test_held_acks.py
+    - tests/display/test_socket_server.py
+    - tests/display/test_frame_turn.py
+    - tests/display/test_reply_sites_guard.py
+    - tests/display/test_reply_discipline.py
+    - tests/test_protocol.py
+    - tests/test_integration.py
+    - tests/test_query.py
+    - tests/characterization/
+    - .punt-labs/oo-ratchet/
+success_criteria:
+    - 'Wire 0.9 on both tiers per docs/architecture/display-connection-thread.md sections 3.9 and 3.12: per-dial seq assigned after a successful encode, AcceptedMessage and RejectedMessage replace AckMessage everywhere, the Display accepts every Hub message once on read and decode, the Hub accept ledger with MAX_UNACCEPTED and SocketLine.silent_for for the stuck rule, ConnectMessage protocol field, PROTOCOL_VERSION 0.9'
+    - 'Hub crash attribution keeps working in the interim: ledger entries carry (seq, kind, scene_id) until the crash-attribution unit removes it'
+    - Every commit passes make check and make test-integration with output under .tmp; ratchet audit append-only with passing verdicts
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: Unit A of the re-scoped PL-2239 commit 2, in worktree pl-2239b on fix/pl-2239-hub-idle-display, continuing the staged acceptance.py work. The connection thread package is unit B in parallel on another branch; this unit runs on today's single render thread.

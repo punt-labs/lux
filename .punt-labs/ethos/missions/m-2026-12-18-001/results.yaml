@@ -1,0 +1,19 @@
+results:
+    - mission: m-2026-12-18-001
+      round: 1
+      created_at: "2026-12-18T02:58:35Z"
+      author: claude
+      verdict: escalate
+      confidence: 1
+      files_changed: []
+      evidence:
+        - name: 'git status --short in worktree pl-2239b: clean, no file changed'
+          status: pass
+      open_questions:
+        - 'Superseded by the standard pipeline: a threading change needs a ratified design before implementation'
+      prose: |
+        Leader stopped the worker before any file change. The contract was an
+        implementation mission for an architectural change (separating Display
+        connection management from rendering); the operator ruled it must be
+        designed first. The work continues under the standard pipeline,
+        starting with its design stage.
