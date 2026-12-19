@@ -1344,7 +1344,7 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   settledDrop' = settledDrop \\
   behind' = behind \setminus gone? \\
   ran' = ran \cup \{ o? \mapsto (f?, g?) \} \\
-  viol' = viol \cup \{ v : \{ vEndedLater \} | \exists f : gone? @ (o?, f) \in held \land genctr~f > g? \}
+  viol' = (viol \cup \{ v : \{ vEndedLater \} | \exists f : gone? @ (o?, f) \in held \land genctr~f > g? \}) \cup \{ v : \{ vRanTwice \} | (o?, (f?, g?)) \in ran \}
 \end{schema}
 
 \paragraph{HandleSkip.}  The owner holds a later generation of the frame, so a replayed notice is not acted on.
@@ -1891,7 +1891,7 @@ frame is still shown.  The owner acts on the code and on nothing else: after
 \where
   o? \in ready \\
   (o?, f?) \in held \\
-  (f? \in frames \land f? \in \dom owner \land owner~f? = o?) \\
+  (f? \in frames \land f? \in \dom owner \land owner~f? = o?)
     \iff code! = refusedShown \\
   code! = sceneGone \implies held' = held \setminus \{ o? \mapsto f? \} \\
   code! = refusedShown \implies held' = held \\
@@ -2234,6 +2234,45 @@ Section~\ref{sec:verify}; \texttt{viol} is empty unless an operation wrote it.
 \end{enumerate}
 An owned frame has exactly one owner because \texttt{owner} is a function.
 
+\paragraph{Invariants 19 to 27 --- what Lux owns for an owner-ended frame.}
+Each answers one rule of Section~\ref{sec:lux-owns}, and each is checked, as
+the others are, by asking whether its negation is reachable.
+\begin{enumerate}
+  \item[19.] Stale ends --- no owed notice names a frame that is shown again:
+    $\{ o, f, g | (o, (f, g)) \in owed \land f \in frames \} = \emptyset$.
+    A new showing of a frame id drops the notices of the older ones, so an
+    end for an older showing is never delivered after a newer showing exists.
+  \item[20.] Generations --- every owed notice names a generation the Hub has
+    issued: $\{ o, f, g | (o, (f, g)) \in owed \land g > genctr~f \} =
+    \emptyset$.  The Hub's counter is never lowered while it runs, so an owner
+    cannot reuse a number an owed end carries.
+  \item[21.] Install outcomes --- a request the Hub holds is a request the
+    owner is waiting on, and a request whose outcome is recorded dropped is
+    not held: $\dom showReq \subseteq \dom pendOwn \land \dom settledDrop \cap
+    \dom showReq = \emptyset$.  A show is applied, or dropped, and never
+    applied after the owner was told otherwise.
+  \item[22.] Owners know their frames --- a ready owner holds every frame it
+    owns, or has been told its show was applied and has not yet read the
+    answer.
+  \item[23.] Reconnects --- no frame of a ready owner is behind:
+    $\{ f | f \in behind \land f \in \dom owner \land owner~f \in ready \} =
+    \emptyset$.
+  \item[24.] An end is handled once per owner process:
+    $\texttt{vRanTwice} \notin viol$.
+  \item[25.] A Hub restart revives no owned frame:
+    $\texttt{vRevived} \notin viol$.
+  \item[26.] A refusal's code is true: an owner that is told \texttt{sceneGone}
+    for a frame that is still shown would stop updating it, and falls under
+    invariant~22.
+  \item[27.] An update never undocks a frame: it falls under invariant~3, with
+    \texttt{UpdateOk} and \texttt{OnConnect} among the operations that must
+    leave \texttt{vis} alone.
+\end{enumerate}
+A menu click on a docked frame brings it up because \texttt{Raise} is enabled
+from either visibility; that is a property of one operation and is checked as
+a trace replay (Section~\ref{sec:fidelity}), as the two replays already there.
+Deadlock freedom (invariant~5) is unchanged.
+
 That $\times$ writes no content, and that \texttt{OwnerEnd} is enabled only
 after a request, are properties of single operations and are checked as
 deterministic trace replays (Section~\ref{sec:fidelity}), not as goals.
@@ -2293,8 +2332,23 @@ rather than vacuous.
 
 \paragraph{Results.}  The numbers are recorded by the verification script
 (Section~\ref{sec:script}) on every run; the figures below are ProB 1.15.1
-at \texttt{DEFAULT\_SETSIZE 2}: the reachable state space is \textbf{292802
-states, 5323552 transitions}, with no deadlock, checked with one \texttt{OWNER} (\texttt{-card OWNER 1}) and \texttt{SYMMETRY\_MODE hash}.  Invariants 6 to 18 are checked in one run, on the disjunction of their goals (\texttt{owned-lifetime-invariants}).
+at \texttt{DEFAULT\_SETSIZE 2} with one \texttt{OWNER} and one \texttt{FRAME}
+(\texttt{-card OWNER 1 -card FRAME 1}) and \texttt{SYMMETRY\_MODE hash}: the
+reachable state space is \textbf{14704 states, 222442 transitions}, with no
+deadlock and every one of the thirty-seven operations covered.  The model
+carried the owned lifetime with two frames before Section~\ref{sec:lux-owns}
+was added, at 292802 states; with the owner's side of the conversation added
+the two-frame space was not exhausted in 28 minutes, and the bound is
+therefore \emph{one frame, two scenes, one owner}.  Every rule of
+Section~\ref{sec:lux-owns} is a rule about one frame id, and a second frame
+adds only a bystander; invariants 1 to 4, which need the bystander, are
+carried by the operations that write \texttt{vis}, \texttt{focus} and
+\texttt{activeTab}, which the new operations do not touch except to clear them
+in \texttt{HubRestart}, and the mutant \texttt{update\_undocks\_buggy}
+confirms that the goal of invariant~3 sees an update that undocks.
+Invariants 6 to 18 are checked in one run, on the disjunction of their goals
+(\texttt{owned-lifetime-invariants}); invariants 19 to 25 are checked one run
+each, against the goals of Section~\ref{sec:verify-new}.
 
 \begin{center}
 \begin{tabular}{llr}
@@ -2308,7 +2362,22 @@ states, 5323552 transitions}, with no deadlock, checked with one \texttt{OWNER} 
 \end{tabular}
 \end{center}
 
-\texttt{ALL OPERATIONS COVERED}: every one of the twenty-seven operation schemas
+\paragraph{Goals for invariants 19 to 25.}\label{sec:verify-new}
+\begin{verbatim}
+  # 19  {o,f,g | (o,(f,g)):owed & f:frames} /= {}
+  # 20  {o,f,g | (o,(f,g)):owed & g>genctr(f)} /= {}
+  # 21  not(dom(showReq) <: dom(pendOwn))
+        or dom(settledDrop) /\ dom(showReq) /= {}
+  # 22  {f | f:dom(owner) & owner(f):ready & (owner(f),f)/:held
+        & not(owner(f):dom(settledOk) & settledOk(owner(f))=f)} /= {}
+  # 23  {f | f:behind & f:dom(owner) & owner(f):ready} /= {}
+  # 24  vRanTwice : viol
+  # 25  vRevived : viol
+\end{verbatim}
+Each is run with \texttt{-nodead -goal} and the options above; each reports
+\emph{No counter example found, all states visited}.
+
+\texttt{ALL OPERATIONS COVERED}: every one of the thirty-seven operation schemas
 fires, so no invariant is discharged vacuously by an operation that never
 ran.
 
@@ -2332,8 +2401,8 @@ behaviour a plausible implementation would have, and each must reach the
 state the corresponding invariant forbids.
 
 \begin{center}
-\begin{tabular}{lll}
-  \textbf{Variant} & \textbf{Change} & \textbf{Goal found} \\
+\begin{tabular}{p{5.9cm}p{7.2cm}p{1.6cm}}
+  \textbf{Variant} & \textbf{Change} & \textbf{Goal} \\
   \hline
   \texttt{push-arrival} & \texttt{PushNewFrame} and \texttt{PushNewScene}
     carry the old \texttt{is\_new} side effect: raise the frame,
@@ -2372,6 +2441,36 @@ state the corresponding invariant forbids.
     clears the mark whatever showing it names & 17, 18 \\
 \end{tabular}
 \end{center}
+
+\paragraph{The rules of Section~\ref{sec:lux-owns}.}  One variant removes each
+rule, by the substitution given, and the goal named is found.  The traces are
+ProB's, breadth-first, from one run at one frame and one owner; scene and
+frame names are those of ProB's symmetry reduction, and the two shows named
+differently in one trace are the same request.  In every trace the owner
+begins \texttt{Attach, OnConnect}, which is omitted below.
+\begin{description}
+  \item[\texttt{stale\_owed\_kept\_buggy}] \texttt{PushOwnedFrame} keeps the notices of older showings; goal of invariant~19.  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, AwayEnd, Attach, HandleAct, OnConnect, SendShow, OwnerGate, PushOwnedFrame.
+  \item[\texttt{generation\_reset\_buggy}] \texttt{AwayEnd} resets the frame's counter; goal of invariant~20.  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, AwayEnd.
+  \item[\texttt{resolve\_keeps\_request\_buggy}] \texttt{Resolve} leaves the request to be applied; goal of invariant~21.  Trace: SendShow, ShowTimeout, Resolve.
+  \item[\texttt{depart\_keeps\_request\_buggy}] \texttt{Depart} leaves the request of a dead leg; goal of invariant~21.  Trace: SendShow, Depart(restart).
+  \item[\texttt{no\_adopt\_buggy}] \texttt{OnConnect} does not wait for the adoption of kept frames; goal of invariant~22.  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart(restart), Attach, OnConnect.
+  \item[\texttt{refusal\_always\_gone\_buggy}] \texttt{UpdateRefused} says \texttt{sceneGone} whatever the state; goal of invariant~22.  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$sceneGone.
+  \item[\texttt{reconnect\_waits\_buggy}] \texttt{OnConnect} does not bring frames up to date; goal of invariant~23.  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, Attach, LearnApplied, OnConnect.
+  \item[\texttt{handler\_twice\_buggy}] \texttt{HandleAct} ignores \texttt{ran}; goal of invariant~24.  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, AwayEnd, Attach, HandleAct, Depart, Attach, HandleAct.
+  \item[\texttt{restart\_revives\_buggy}] \texttt{HubRestart} keeps the store; goal of invariant~25.  Trace: SendShow, OwnerGate, PushOwnedFrame, HubRestart.
+  \item[\texttt{update\_undocks\_buggy}] \texttt{UpdateOk} sets \texttt{vOnScreen}; goal of invariant~3.  Trace: SendShow, OwnerGate, PushOwnedFrame, SetDockState(vDocked), LearnApplied, UpdateOk.
+\end{description}
+\texttt{Depart(restart)} is \texttt{Depart} with \texttt{restart? = 1}.  Each variant is
+one text substitution on the line of the named schema that states the rule,
+as in the variants above: the line that drops the older notices, that
+clears the request, that waits for adoption, that clears \texttt{behind},
+that computes the refusal's code, that tests \texttt{ran}, that clears
+the store in \texttt{HubRestart}, or that leaves \texttt{vis} alone.
+
+\paragraph{Replays added.}  A menu click on a docked frame brings it up
+(\texttt{PushNewFrame, Minimize, Raise} replays, and ends with the frame on
+screen); the script runs it beside the two replays above.  That an update never
+undocks is invariant~3 and the mutant \texttt{update\_undocks\_buggy}.
 
 \paragraph{\texttt{answer\_ignores\_generation\_buggy}.}  The answer for an
 older showing clears the mark of a newer one.  The owner is asked about
