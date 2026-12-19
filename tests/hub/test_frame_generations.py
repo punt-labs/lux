@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 from punt_lux.hub.frame_generations import FrameGenerations
+from punt_lux.hub.grace_period import GracePeriod
+from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 from punt_lux.wire.model.frame_generation import FrameGeneration
+from punt_lux.wire.operations import OpError
+from tests.hub.owned_frame_rig import Rig
 
 
 def test_generations_of_one_boot_increase() -> None:
@@ -53,3 +58,20 @@ def test_never_shown_equals_no_live_generation() -> None:
 
     assert generations.generation_of("a") != never
     assert generations.next("a") != never
+
+
+def test_generation_never_lowered_after_frame_removal() -> None:
+    owner = ConnectionId("agent-1")
+    rig = Rig(GracePeriod.default())
+    rig.connect(owner)
+    frames = rig.factory.display.frames
+    frame = ConnectionScopedId.compose(owner, "board")
+    shown = rig.show(owner, "s1")
+    assert not isinstance(shown, OpError), shown
+    first = frames.generation_of(frame)
+
+    frames.remove_frame(frame)
+    reshown = rig.show(owner, "s1")
+    assert not isinstance(reshown, OpError), reshown
+
+    assert frames.generation_of(frame).supersedes(first)
