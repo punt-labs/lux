@@ -20,6 +20,9 @@ class PushReplay(Protocol):
     ) -> None:
         """Send each held push; ``shown`` hears the Hub's answer to each."""
 
+    def forget(self, frame_id: str) -> None:
+        """Drop the push held for ``frame_id``: the frame was ended."""
+
 
 @final
 class NoPushes:
@@ -31,3 +34,6 @@ class NoPushes:
         self, shown: Callable[[RenderRequest, SceneShown | OpError], None]
     ) -> None:
         """Send nothing."""
+
+    def forget(self, frame_id: str) -> None:
+        """Hold nothing, so drop nothing."""

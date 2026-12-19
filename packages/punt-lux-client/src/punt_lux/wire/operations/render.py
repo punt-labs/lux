@@ -153,6 +153,11 @@ class RenderRequest(BaseModel):
         """Return the number the owner gave this push, or None when it gave none."""
         return self.frame.push if self.frame is not None else None
 
+    def showing(self, request_id: ShowRequestId) -> RenderRequest:
+        """Return this request as a show the owner can ask the outcome of."""
+        frame = self._resolved_frame().model_copy(update={"request_id": request_id})
+        return self.model_copy(update={"frame": frame})
+
     def pushed(self, number: PushNumber) -> RenderRequest:
         """Return this request numbered as the owner's push ``number``."""
         frame = self._resolved_frame().model_copy(update={"push": number})

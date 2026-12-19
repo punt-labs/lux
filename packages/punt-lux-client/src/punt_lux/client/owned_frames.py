@@ -59,10 +59,15 @@ class OwnedFrames:
     def ended(self, frame_id: str, generation: FrameGeneration) -> None:
         """Note that the end handler ran for this showing, so it never runs again.
 
-        The showing is one the owner now knows of, so it is held if no other is.
+        The frame is no longer held: the owner's next scene for it is a new show.
         """
         self._ended.add((frame_id, generation))
-        self._held.setdefault(frame_id, generation)
+        if self._held.get(frame_id) == generation:
+            del self._held[frame_id]
+
+    def forget(self, frame_id: str) -> None:
+        """Stop holding ``frame_id``: the Hub says it holds no content for it."""
+        self._held.pop(frame_id, None)
 
     def replaced(self, frame_id: str, generation: FrameGeneration) -> bool:
         """Return whether this showing needs no end: replaced, or already ended.

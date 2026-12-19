@@ -3,17 +3,23 @@
 from __future__ import annotations
 
 import contextlib
+import itertools
 from typing import TYPE_CHECKING
 
 from punt_lux.client.push_buffer import PushBuffer
 from punt_lux.client.rest_transport import HubUnavailableError
+from punt_lux.wire.model.owner_counts import PushNumber
 from punt_lux.wire.operations import OpError, RenderRequest, SceneShown
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
 
-def scene(frame: str, content: str) -> RenderRequest:
+_COUNTER = itertools.count(1)
+
+
+def scene(frame: str, content: str, *, numbered: bool = True) -> RenderRequest:
+    """A scene for ``frame``: a numbered push, or an unnumbered show."""
     request = RenderRequest.parse(
         {
             "scene_id": f"s-{frame}",
@@ -22,7 +28,9 @@ def scene(frame: str, content: str) -> RenderRequest:
         }
     )
     assert isinstance(request, RenderRequest)
-    return request
+    if not numbered:
+        return request
+    return request.pushed(PushNumber(nonce="n", number=next(_COUNTER)))
 
 
 def contents(request: RenderRequest) -> str:
@@ -49,23 +57,37 @@ def refused(*, retryable: bool) -> OpError:
     return OpError(code="rejected", reason="not now", retryable=retryable)
 
 
-def numbers(requests: list[RenderRequest]) -> list[int]:
-    numbered = (r.push_number() for r in requests)
-    return [n.number for n in numbered if n is not None]
-
-
-def test_every_push_is_numbered_in_the_order_it_was_made() -> None:
+def test_a_show_is_sent_as_it_is_and_never_buffered() -> None:
     buffer = PushBuffer()
-    sent: list[RenderRequest] = []
+    buffer.push(scene("a", "one", numbered=False), lambda _r: refused(retryable=True))
+    replayed: list[RenderRequest] = []
 
-    def send(push: RenderRequest) -> SceneShown:
-        sent.append(push)
-        return applied(push)
+    buffer.replay(recording(replayed, "whole"))
 
-    buffer.push(scene("a", "one"), send)
-    buffer.push(scene("b", "two"), send)
+    assert replayed == []
 
-    assert numbers(sent) == [1, 2]
+
+def test_forgetting_a_frame_drops_the_push_held_for_it() -> None:
+    buffer = PushBuffer()
+    buffer.push(scene("a", "one"), lambda _r: refused(retryable=True))
+    buffer.push(scene("b", "two"), lambda _r: refused(retryable=True))
+    buffer.forget("a")
+    replayed: list[str] = []
+
+    buffer.replay(recording(replayed, "frame_key"))
+
+    assert replayed == ["b"]
+
+
+def test_a_push_the_hub_says_has_no_frame_is_cleared() -> None:
+    buffer = PushBuffer()
+    gone = OpError(code="not_found", reason="the frame holds no content")
+    buffer.push(scene("a", "one"), lambda _r: gone)
+    replayed: list[str] = []
+
+    buffer.replay(recording(replayed, "frame_key"))
+
+    assert replayed == []
 
 
 def test_an_applied_push_leaves_nothing_to_replay() -> None:
@@ -90,9 +112,8 @@ def test_a_push_that_never_reached_the_hub_is_replayed_with_its_number() -> None
 
     buffer.replay(recording(replayed, "whole"))
 
-    assert [
-        (contents(p), n) for p, n in zip(replayed, numbers(replayed), strict=True)
-    ] == [("one", 1)]
+    assert [contents(p) for p in replayed] == ["one"]
+    assert all(p.push_number() is not None for p in replayed)
 
 
 def test_replay_arriving_after_newer_push_does_not_overwrite_it() -> None:

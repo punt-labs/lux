@@ -12,7 +12,6 @@ import logging
 import threading
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.client.owner_sequence import OwnerSequence
 from punt_lux.client.rest_transport import HubUnavailableError
 from punt_lux.wire.operations.common import OpError
 
@@ -34,41 +33,43 @@ type PushSender = Callable[[RenderRequest], SceneShown | OpError]
 class PushBuffer:
     """``frame id → the latest push attempted``, each numbered when it was made."""
 
-    _sequence: OwnerSequence
     _latest: dict[str, RenderRequest]
     _lock: threading.Lock
-    __slots__ = ("_latest", "_lock", "_sequence")
+    __slots__ = ("_latest", "_lock")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
-        self._sequence = OwnerSequence()
         self._latest = {}
         self._lock = threading.Lock()
         return self
 
     def push(self, request: RenderRequest, send: PushSender) -> SceneShown | OpError:
-        """Send ``request``; a push is numbered and kept as its frame's latest first.
+        """Send ``request``; a numbered push is kept as its frame's latest first.
 
-        A request naming a show is not a push: it has its own outcome and is sent
-        as it is. A push stays buffered until the Hub gives a final answer; an
-        exception from ``send`` leaves it buffered for the replay after the next
+        A request without a push number is a show, which has its own outcome, and
+        is sent as it is. A push stays buffered until the Hub gives a final answer;
+        an exception from ``send`` leaves it buffered for the replay after the next
         handshake.
         """
-        if request.show_request() is not None:
+        if request.push_number() is None:
             return send(request)
-        push = request.pushed(self._sequence.next_push())
         with self._lock:
-            self._latest[push.frame_key()] = push
-        result = send(push)
-        self.answered(push, result)
+            self._latest[request.frame_key()] = request
+        result = send(request)
+        self.answered(request, result)
         return result
+
+    def forget(self, frame_id: str) -> None:
+        """Drop the push held for ``frame_id``: the user ended the frame."""
+        with self._lock:
+            self._latest.pop(frame_id, None)
 
     def answered(self, push: RenderRequest, result: SceneShown | OpError) -> None:
         """Clear ``push`` once the Hub gave a final answer to it.
 
-        Applied, frame gone and refused for good are final; a refusal that waiting
-        can clear is not. A newer push buffered meanwhile stays: only the entry
-        that was sent is cleared.
+        Applied, frame gone (``not_found``) and refused for good are final; a
+        refusal that waiting can clear is not. A newer push buffered meanwhile
+        stays: only the entry that was sent is cleared.
         """
         if isinstance(result, OpError) and result.may_clear():
             return

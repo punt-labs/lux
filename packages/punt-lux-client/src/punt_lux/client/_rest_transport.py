@@ -92,12 +92,6 @@ def _note_shown(request: object, result: object, ends: EndServer | None) -> None
         ends.note_shown(request, result)
 
 
-def _replay_through(ends: EndServer | None, scenes: _SceneRestOps) -> None:
-    """Have ``ends`` replay the pushes ``scenes`` holds once it adopts a handshake."""
-    if ends is not None:
-        ends.replay_through(scenes)
-
-
 @final
 class _RestTransport:
     """The REST transport :class:`~punt_lux.client.facade.LuxClient` composes.
@@ -138,7 +132,8 @@ class _RestTransport:
         self._scenes = _SceneRestOps(transport, self._headers)
         self._display = _DisplayRestOps(transport, self._headers)
         self._ends = ends
-        _replay_through(ends, self._scenes)
+        if ends is not None:
+            ends.replay_through(self._scenes)
         return self
 
     @property
@@ -200,7 +195,7 @@ class _RestTransport:
         """
         if ends is not None:
             self._ends = ends
-            _replay_through(ends, self._scenes)
+            ends.replay_through(self._scenes)
         return LuxHubClient.connect(
             self._identity,
             on_callback=on_callback,
@@ -223,8 +218,9 @@ class _RestTransport:
                 was built without an end handler.
         """
         _require_served(request, self._ends)
-        shown = self._scenes.render(request, scope=scope)
-        _note_shown(request, shown, self._ends)
+        sent = request if self._ends is None else self._ends.stamped(request)
+        shown = self._scenes.render(sent, scope=scope)
+        _note_shown(sent, shown, self._ends)
         return shown
 
     def render_table(

@@ -14,6 +14,7 @@ from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.messages.kept_frame import KeptFrame
 from punt_lux.wire.model.messages.listen import ReadyFrame
+from punt_lux.wire.model.owner_counts import PushNumber
 from punt_lux.wire.operations import OpError, RenderRequest, SceneShown
 
 _BOOT = "boot-a"
@@ -79,6 +80,7 @@ def test_restarted_owner_adopts_kept_frame_before_on_connect() -> None:
 
 
 def _scene(frame: str, content: str) -> RenderRequest:
+    """A numbered push of ``content`` into ``frame``."""
     request = RenderRequest.parse(
         {
             "scene_id": "s1",
@@ -87,7 +89,7 @@ def _scene(frame: str, content: str) -> RenderRequest:
         }
     )
     assert isinstance(request, RenderRequest)
-    return request
+    return request.pushed(PushNumber(nonce="n", number=1))
 
 
 def _buffered(*frames: str) -> PushBuffer:
@@ -115,6 +117,9 @@ class _Held:
         self._buffer = buffer
         self._events = events
         self._answer = answer
+
+    def forget(self, frame_id: str) -> None:
+        self._buffer.forget(frame_id)
 
     def replay(
         self, shown: Callable[[RenderRequest, SceneShown | OpError], None]

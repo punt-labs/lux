@@ -22,6 +22,8 @@ from urllib.parse import quote, urlencode
 from punt_lux.client.push_buffer import PushBuffer
 from punt_lux.client.rest_http_call import HttpCall
 from punt_lux.client.rest_reply import RestReply
+from punt_lux.client.rest_transport import HubUnavailableError
+from punt_lux.client.show_inquiry import ShowInquiry
 from punt_lux.wire.operations import (
     Cleared,
     OpError,
@@ -63,8 +65,9 @@ class _SceneRestOps:
     ) -> SceneShown | OpError:
         """Install a whole scene through ``PUT /scenes/{scene_id}``.
 
-        A scene that names no show request is a push: it is numbered and kept until
-        the Hub answers it for good, so :meth:`replay` can send it again.
+        A numbered push is kept until the Hub answers it for good, so
+        :meth:`replay` can send it again. A show whose reply never came is settled
+        by asking the Hub what became of its request id.
         """
         del scope  # REST composes scope from headers, not this parameter
         if isinstance(request, OpError):
@@ -83,10 +86,19 @@ class _SceneRestOps:
 
         self._pushes.replay(send)
 
+    def forget(self, frame_id: str) -> None:
+        """Drop the push held for ``frame_id``: the user ended the frame."""
+        self._pushes.forget(frame_id)
+
     def _write(self, request: RenderRequest) -> SceneShown | OpError:
         """Send ``request`` through ``PUT /scenes/{scene_id}``."""
         segment = quote(request.scene_id, safe="")
-        return self._send(HttpCall.write(f"/scenes/{segment}", request, self._headers))
+        call = HttpCall.write(f"/scenes/{segment}", request, self._headers)
+        try:
+            return self._send(call)
+        except HubUnavailableError as stall:
+            inquiry = ShowInquiry(self._transport, self._headers)
+            return inquiry.resolve(request, stall)
 
     def render_table(
         self, request: RenderTableRequest | OpError, *, scope: Scope | None = None

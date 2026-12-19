@@ -9,7 +9,6 @@ route tests use.
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 import pytest
@@ -105,31 +104,6 @@ def test_render_returns_the_typed_success() -> None:
     assert call.method == "PUT"
     assert call.path == "/scenes/s1"
     assert call.body is not None
-
-
-def test_render_numbers_the_push_it_sends() -> None:
-    transport = CannedTransport(
-        HttpResponse(status=200, body=b'{"kind":"ok","scene_id":"s1"}')
-    )
-    _client_over(transport).render(_render_request())
-    body = json.loads(_sent(transport).body or b"{}")
-    assert body["frame"]["push"]["number"] == 1
-
-
-def test_a_push_the_hub_never_received_is_replayed_after_the_next_handshake() -> None:
-    down = CannedTransport(HubUnavailableError("luxd is down"))
-    client = _client_over(down)
-    with pytest.raises(HubUnavailableError):
-        client.render(_render_request())
-
-    up = CannedTransport(
-        HttpResponse(status=200, body=b'{"kind":"ok","scene_id":"s1"}')
-    )
-    client._scenes._transport = up  # luxd is back; same client, same buffer
-    client._scenes.replay(lambda _push, _shown: None)
-
-    body = json.loads(_sent(up).body or b"{}")
-    assert body["frame"]["push"]["number"] == 1
 
 
 def test_render_table_targets_the_table_route() -> None:
