@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Self
-
 import pytest
 
 pytest.importorskip("pyghostty")
 pytest.importorskip("imgui_bundle")
 
+from punt_lux.display.connection.link_requests import (
+    TerminalReleased,
+    TerminalSend,
+    TerminalWanted,
+)
+from punt_lux.display.connection.outbound import Outbound
+from punt_lux.display.handoff import Handoff
 from punt_lux.display.terminal.remote import RemoteSession
 from punt_lux.display.terminal.remote_phase import RemotePhase
 from punt_lux.display.terminal.remote_pool import RemotePool
@@ -17,12 +21,25 @@ from punt_lux.wire.stream.frames import Frame, FrameKind
 from punt_lux.wire.stream.replies import ReplyCodec, SuccessReply
 
 
-def _pool() -> RemotePool:
-    return RemotePool(Path("/nonexistent/luxd-pty.sock"))
+def _pool() -> tuple[RemotePool, Handoff]:
+    handoff = Handoff.detached()
+    return RemotePool(handoff), handoff
+
+
+def _sent(posted: tuple[Outbound, ...]) -> list[Frame]:
+    return [o.frame for o in posted if isinstance(o, TerminalSend)]
+
+
+def _attached_pool() -> tuple[RemotePool, Handoff]:
+    """A pool whose hello was accepted, so attaches go out at once."""
+    pool, handoff = _pool()
+    pool._requests._ready = True
+    pool._link.up()
+    return pool, handoff
 
 
 def test_retain_only_closes_and_forgets_unnamed_replicas() -> None:
-    pool = _pool()
+    pool, _ = _pool()
     kept, gone = pool.get("kept", ""), pool.get("gone", "")
     pool.retain_only({"kept"})
     assert gone.phase is RemotePhase.CLOSED
@@ -30,7 +47,7 @@ def test_retain_only_closes_and_forgets_unnamed_replicas() -> None:
 
 
 def test_readded_name_gets_a_fresh_replica() -> None:
-    pool = _pool()
+    pool, _ = _pool()
     first = pool.get("t1", "")
     pool.retain_only(set())
     second = pool.get("t1", "")
@@ -39,7 +56,7 @@ def test_readded_name_gets_a_fresh_replica() -> None:
 
 
 def test_failed_replica_stays_on_screen_while_its_element_is_present() -> None:
-    pool = _pool()
+    pool, _ = _pool()
     session = pool.get("t1", "")
     session.fail("unknown session")
     pool.retain_only({"t1"})
@@ -54,15 +71,13 @@ def test_release_closes_the_daemon_channel() -> None:
 
 
 def _released_pool_with_a_live_peer() -> tuple[RemotePool, RemoteSession, list[Frame]]:
-    sent: list[Frame] = []
-    pool = _pool()
+    pool, handoff = _pool()
     gone, live = pool.get("gone", ""), pool.get("live", "")
     gone._channel, live._channel = 7, 8
     pool._channels[7], pool._channels[8] = gone, live
-    pool._connection = object()  # type: ignore[assignment]
-    pool.send = sent.append  # type: ignore[method-assign,assignment]
+    handoff.outbox.drain()
     pool.retain_only({"live"})
-    return pool, live, sent
+    return pool, live, _sent(handoff.outbox.drain())
 
 
 @pytest.mark.parametrize("kind", [FrameKind.DATA, FrameKind.SNAPSHOT, FrameKind.CLOSE])
@@ -75,124 +90,63 @@ def test_a_late_frame_for_a_released_channel_spares_other_terminals(
     assert live.phase is not RemotePhase.DISCONNECTED
 
 
-class _FakeConnection:
-    """Records queued frames and flushes; the daemon sends nothing back."""
-
-    _queued: list[Frame]
-    _pumps: int
-    _closed: bool
-    _drains: int
-
-    def __new__(cls) -> Self:
-        self = super().__new__(cls)
-        self._queued = []
-        self._pumps = 0
-        self._closed = False
-        self._drains = 0
-        return self
-
-    @property
-    def drains(self) -> int:
-        return self._drains
-
-    def drain(self, timeout_s: float) -> None:
-        self._drains += 1
-
-    @property
-    def closed(self) -> bool:
-        return self._closed
-
-    def close(self) -> None:
-        self._closed = True
-
-    @property
-    def queued(self) -> list[Frame]:
-        return self._queued
-
-    @property
-    def pumps(self) -> int:
-        return self._pumps
-
-    def queue(self, frame: Frame) -> None:
-        self._queued.append(frame)
-
-    def pump(self, budget_s: float) -> list[Frame]:
-        self._pumps += 1
-        return []
-
-
 def test_a_late_attach_reply_for_a_released_replica_closes_its_channel() -> None:
-    pool = _pool()
-    connection = _FakeConnection()
-    pool._connection = connection  # type: ignore[assignment]
-    pool._requests._ready = True
+    pool, handoff = _attached_pool()
     session = pool.get("gone", "")
     request_id = next(iter(pool._requests._pending))
     pool.get("live", "")
     pool.retain_only({"live"})
+    handoff.outbox.drain()
     reply = ReplyCodec.encode(SuccessReply(request_id, {"channel": 9}))
     pool._receive(Frame(0, FrameKind.DATA, reply))
     assert session.phase is RemotePhase.CLOSED
-    assert Frame(9, FrameKind.CLOSE, b"") in connection.queued
+    assert Frame(9, FrameKind.CLOSE, b"") in _sent(handoff.outbox.drain())
     assert 9 not in pool._channels
 
 
-def test_releasing_the_last_terminal_closes_the_idle_connection() -> None:
+def test_releasing_the_last_terminal_releases_the_idle_connection() -> None:
     """With no replica left, the socket closes: the daemon frees every viewer."""
-    pool = _pool()
-    connection = _FakeConnection()
-    pool._connection = connection  # type: ignore[assignment]
-    pool._requests._ready = True
+    pool, handoff = _attached_pool()
     session = pool.get("t1", "")
     session._channel = 7
     pool._channels[7] = session
+    handoff.outbox.drain()
     pool.retain_only(set())
-    assert connection.closed
-    assert pool._connection is None
+    assert TerminalReleased() in handoff.outbox.drain()
     assert not pool._released
     assert not pool._requests.ready
-    assert not pool.pump()
 
 
-def test_releasing_the_last_terminal_with_an_unsent_attach_sends_nothing() -> None:
+def test_releasing_the_last_terminal_with_an_unsent_attach_asks_for_nothing() -> None:
     """Model trace O: ReplicaAsk, ReleaseAsked, FinalPump must not bind a viewer."""
-    pool = _pool()
-    connection = _FakeConnection()
-    pool._connection = connection  # type: ignore[assignment]
-    pool._requests._ready = True
+    pool, handoff = _pool()
     pool.get("t1", "")
     pool.retain_only(set())
-    pool.pump()
-    assert connection.closed
-    assert connection.pumps == 0
+    pool.pump_frame()
+    assert handoff.outbox.drain() == (TerminalWanted(1), TerminalReleased())
 
 
 def test_a_name_reopened_before_its_cancelled_reply_waits_for_it() -> None:
     """Model trace F: the reopened attach is held until the old reply is read."""
-    pool = _pool()
-    connection = _FakeConnection()
-    pool._connection = connection  # type: ignore[assignment]
-    pool._requests._ready = True
+    pool, handoff = _attached_pool()
     pool.get("other", "")
     pool.get("n", "")
     old_id = max(pool._requests._pending)
     pool.retain_only({"other"})
     reopened = pool.get("n", "")
-    attaches = [f for f in connection.queued if b'"session":"n"' in f.payload]
-    assert len(attaches) == 1
+    queued = _sent(handoff.outbox.drain())
+    assert len([f for f in queued if b'"session":"n"' in f.payload]) == 1
     reply = ReplyCodec.encode(SuccessReply(old_id, {"channel": 9}))
     pool._receive(Frame(0, FrameKind.DATA, reply))
     for session in pool._requests.due():
         pool._attach(session)
-    attaches = [f for f in connection.queued if b'"session":"n"' in f.payload]
-    assert len(attaches) == 2
+    queued = _sent(handoff.outbox.drain())
+    assert len([f for f in queued if b'"session":"n"' in f.payload]) == 1
     assert reopened.phase is RemotePhase.CONNECTING
 
 
 def test_data_behind_a_late_attach_reply_spares_other_terminals() -> None:
-    pool = _pool()
-    pool._connection = _FakeConnection()  # type: ignore[assignment]
-    pool._requests._ready = True
+    pool, _ = _attached_pool()
     pool.get("gone", "")
     request_id = next(iter(pool._requests._pending))
     live = pool.get("live", "")
@@ -207,15 +161,15 @@ def test_data_behind_a_late_attach_reply_spares_other_terminals() -> None:
     assert live.phase is not RemotePhase.DISCONNECTED
 
 
-def test_input_queued_on_the_last_terminal_is_drained_before_close() -> None:
+def test_input_typed_on_the_last_terminal_is_posted_before_the_release() -> None:
     """Closing the idle connection must not discard keystrokes."""
-    pool = _pool()
-    connection = _FakeConnection()
-    pool._connection = connection  # type: ignore[assignment]
+    pool, handoff = _pool()
     session = pool.get("t1", "")
     session._channel = 7
     pool._channels[7] = session
+    handoff.outbox.drain()
     pool.send(Frame(7, FrameKind.DATA, b"echo hi\r"))
     pool.retain_only(set())
-    assert connection.drains == 1
-    assert connection.closed
+    posted = handoff.outbox.drain()
+    assert posted[0] == TerminalSend(Frame(7, FrameKind.DATA, b"echo hi\r"))
+    assert posted[-1] == TerminalReleased()

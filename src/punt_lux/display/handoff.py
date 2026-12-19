@@ -5,6 +5,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.connection.inbox import Inbox
+from punt_lux.display.connection.link_requests import (
+    TerminalDropped,
+    TerminalEstablished,
+    TerminalReleased,
+    TerminalSend,
+    TerminalWanted,
+)
 from punt_lux.display.connection.outbound import Interaction, Reply
 from punt_lux.display.connection.outbox import Outbox
 from punt_lux.display.connection.wake_gate import WakeGate
@@ -14,6 +21,7 @@ if TYPE_CHECKING:
     from punt_lux.display.connection.arrivals import Arrival
     from punt_lux.display.connection.client_generation import ClientGeneration
     from punt_lux.wire.model import Message, RemoteEventHandlerInvocation
+    from punt_lux.wire.stream.frames import Frame
 
 __all__ = ["Handoff"]
 
@@ -76,3 +84,23 @@ class Handoff:
     ) -> None:
         """Offer one interaction to the Hub that ``hub_token`` names."""
         self._outbox.post(Interaction(key, hub_token, event))
+
+    def want_terminal(self, link_id: int) -> None:
+        """Ask the connection thread to dial the terminal daemon as ``link_id``."""
+        self._outbox.post(TerminalWanted(link_id))
+
+    def release_terminal(self) -> None:
+        """Tell the connection thread no terminal element remains."""
+        self._outbox.post(TerminalReleased())
+
+    def send_terminal(self, frame: Frame) -> None:
+        """Queue ``frame`` for the terminal daemon."""
+        self._outbox.post(TerminalSend(frame))
+
+    def drop_terminal(self, link_id: int, reason: str, *, is_refusal: bool) -> None:
+        """Report the daemon's stream unusable and ask for a redial as ``link_id``."""
+        self._outbox.post(TerminalDropped(link_id, reason, is_refusal))
+
+    def establish_terminal(self) -> None:
+        """Report that the daemon accepted the hello."""
+        self._outbox.post(TerminalEstablished())

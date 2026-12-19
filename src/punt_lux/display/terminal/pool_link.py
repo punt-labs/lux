@@ -1,0 +1,88 @@
+"""The render thread's end of the terminal link the connection thread owns."""
+
+from __future__ import annotations
+
+from itertools import count
+from typing import TYPE_CHECKING, Self
+
+if TYPE_CHECKING:
+    from punt_lux.display.handoff import Handoff
+    from punt_lux.wire.stream.frames import Frame
+
+
+class PoolLink:
+    """Track whether the daemon link is wanted and up, and post its requests.
+
+    Each wanted link carries a fresh id so arrivals from a link given up since
+    are recognised and ignored.
+    """
+
+    _handoff: Handoff
+    _link_ids: count[int]
+    _link_id: int
+    _is_wanted: bool
+    _is_up: bool
+    _is_busy: bool
+
+    def __new__(cls, handoff: Handoff) -> Self:
+        self = super().__new__(cls)
+        self._handoff = handoff
+        self._link_ids = count(1)
+        self._link_id = 0
+        self._is_wanted = self._is_up = self._is_busy = False
+        return self
+
+    @property
+    def is_up(self) -> bool:
+        """Whether the connection thread has reported the daemon connected."""
+        return self._is_up
+
+    def accepts(self, link_id: int) -> bool:
+        """Return whether an arrival belongs to the current link."""
+        return link_id == self._link_id
+
+    def want(self) -> None:
+        """Ask the connection thread to dial the daemon, once."""
+        if not self._is_wanted:
+            self._is_wanted = True
+            self._link_id = next(self._link_ids)
+            self._handoff.want_terminal(self._link_id)
+
+    def release(self) -> None:
+        """Tell the connection thread to drop the daemon connection."""
+        if self._is_wanted:
+            self._is_wanted = False
+            self._handoff.release_terminal()
+        self._is_up = False
+
+    def send(self, frame: Frame) -> None:
+        """Post a frame for the daemon while the link is wanted."""
+        if self._is_wanted:
+            self._handoff.send_terminal(frame)
+
+    def up(self) -> None:
+        """Record that the daemon connection is open."""
+        self._is_up = True
+
+    def down(self) -> None:
+        """Record that the daemon connection is gone."""
+        self._is_up = False
+
+    def establish(self) -> None:
+        """Tell the connection thread the daemon accepted the hello."""
+        self._handoff.establish_terminal()
+
+    def drop(self, message: str, *, is_refusal: bool) -> None:
+        """Ask for a redial under a new link id after a bad stream."""
+        self._is_up = False
+        self._link_id = next(self._link_ids)
+        self._handoff.drop_terminal(self._link_id, message, is_refusal=is_refusal)
+
+    def note_output(self) -> None:
+        """Record that terminal output arrived this frame."""
+        self._is_busy = True
+
+    def take_busy(self) -> bool:
+        """Return whether output arrived since the last call, and clear it."""
+        busy, self._is_busy = self._is_busy, False
+        return busy

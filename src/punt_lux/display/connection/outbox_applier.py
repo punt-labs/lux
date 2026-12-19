@@ -8,6 +8,13 @@ from punt_lux.display.connection.delivery_report import (
     DeliveryReport,
     InteractionOutcome,
 )
+from punt_lux.display.connection.link_requests import (
+    TerminalDropped,
+    TerminalEstablished,
+    TerminalReleased,
+    TerminalSend,
+    TerminalWanted,
+)
 from punt_lux.display.connection.outbound import Interaction, Reply, Stop
 
 if TYPE_CHECKING:
@@ -15,8 +22,8 @@ if TYPE_CHECKING:
 
     from punt_lux.display.connection.client_generation import ClientGeneration
     from punt_lux.display.connection.inbox import Inbox
-    from punt_lux.display.connection.outbound import Outbound
     from punt_lux.display.connection.outbox import Outbox
+    from punt_lux.display.connection.terminal_link import TerminalLink
     from punt_lux.wire.model import Message
 
 __all__ = ["OutboxApplier"]
@@ -24,7 +31,9 @@ __all__ = ["OutboxApplier"]
 
 @final
 class OutboxApplier:
-    """Carries out each outbox value: a reply, an interaction offer, or a stop.
+    """Carries out each outbox value.
+
+    A value is a reply, an interaction offer, a stop, or a terminal-link request.
 
     A ``Reply`` goes to its generation; a value for a client that has gone is
     dropped by ``send``. An ``Interaction`` is offered to whichever client declared
@@ -39,7 +48,8 @@ class OutboxApplier:
     _inbox: Inbox
     _send: Callable[[ClientGeneration, Message, float], None]
     _offer: Callable[[Interaction, float], tuple[InteractionOutcome, ...]]
-    __slots__ = ("_inbox", "_offer", "_outbox", "_send")
+    _terminal: TerminalLink
+    __slots__ = ("_inbox", "_offer", "_outbox", "_send", "_terminal")
 
     def __new__(
         cls,
@@ -48,12 +58,14 @@ class OutboxApplier:
         inbox: Inbox,
         send: Callable[[ClientGeneration, Message, float], None],
         offer: Callable[[Interaction, float], tuple[InteractionOutcome, ...]],
+        terminal: TerminalLink,
     ) -> Self:
         self = super().__new__(cls)
         self._outbox = outbox
         self._inbox = inbox
         self._send = send
         self._offer = offer
+        self._terminal = terminal
         return self
 
     def apply(self, now: float) -> bool:
@@ -61,13 +73,26 @@ class OutboxApplier:
         is_stopping = False
         outcomes: list[InteractionOutcome] = []
         for item in self._outbox.drain():
-            is_stopping |= self._apply_one(item, now, outcomes)
+            if isinstance(
+                item,
+                TerminalWanted
+                | TerminalReleased
+                | TerminalSend
+                | TerminalDropped
+                | TerminalEstablished,
+            ):
+                self._terminal.apply(item)
+            else:
+                is_stopping |= self._apply_one(item, now, outcomes)
         if outcomes:
             self._inbox.post(DeliveryReport(tuple(outcomes)))
         return is_stopping
 
     def _apply_one(
-        self, item: Outbound, now: float, outcomes: list[InteractionOutcome]
+        self,
+        item: Reply | Interaction | Stop,
+        now: float,
+        outcomes: list[InteractionOutcome],
     ) -> bool:
         match item:
             case Reply(generation=generation, message=message):

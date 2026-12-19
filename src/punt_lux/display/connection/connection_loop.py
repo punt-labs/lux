@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from punt_lux.display.connection.no_cross_host_leg import NoCrossHostLeg
     from punt_lux.display.connection.outbound import Interaction
     from punt_lux.display.connection.outbox import Outbox
+    from punt_lux.display.connection.terminal_link import TerminalLink
     from punt_lux.display.display_log import ErrorRecorder
     from punt_lux.wire.model import Message
 
@@ -56,6 +57,7 @@ class ConnectionLoop:
     _inbox: Inbox
     _applier: OutboxApplier
     _waker: LoopWaker
+    _terminal: TerminalLink
     _mint: GenerationMint
     _clock: Callable[[], float]
     _record_error: ErrorRecorder
@@ -71,6 +73,7 @@ class ConnectionLoop:
         "_mint",
         "_new_clients",
         "_record_error",
+        "_terminal",
         "_waker",
     )
 
@@ -84,6 +87,7 @@ class ConnectionLoop:
         waker: LoopWaker,
         record_error: ErrorRecorder,
         cross_host: CrossHostLeg | NoCrossHostLeg,
+        terminal: TerminalLink,
         clock: Callable[[], float] = time.monotonic,
     ) -> Self:
         self = super().__new__(cls)
@@ -95,7 +99,9 @@ class ConnectionLoop:
             inbox=inbox,
             send=self._reply_to,
             offer=self._offer_to,
+            terminal=terminal,
         )
+        self._terminal = terminal
         self._waker = waker
         self._new_clients = NewClients(listener, cross_host)
         self._mint = GenerationMint()
@@ -115,6 +121,7 @@ class ConnectionLoop:
             while not self._is_stopping:
                 self._pass()
         finally:
+            self._terminal.close()
             self._close_all()
 
     def _pass(self) -> None:
@@ -131,6 +138,7 @@ class ConnectionLoop:
             self._flush(conn, now)
         for conn in connections:
             self._flush(conn, now)  # also ends a writer stuck without a wake-up
+        self._terminal.serve()
         self._report_sent()
         self._accept(readable, now)
 
@@ -152,8 +160,14 @@ class ConnectionLoop:
                 if conn.wants_write:
                     events |= selectors.EVENT_WRITE
                 sel.register(conn.socket, events, conn.socket)
+            self._terminal.watch(sel)
             timeout = self._select_timeout(
-                connections, self._clock(), self._new_clients.wait_seconds
+                connections,
+                self._clock(),
+                min(
+                    self._new_clients.wait_seconds,
+                    self._terminal.seconds_until_service(),
+                ),
             )
             for key, events in sel.select(timeout):
                 ready: socket.socket = key.data

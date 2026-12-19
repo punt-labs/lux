@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Self
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -16,6 +17,7 @@ from punt_lux.display.connection.delivery_report import (
     InteractionOutcome,
 )
 from punt_lux.display.connection.inbox import Inbox
+from punt_lux.display.connection.link_requests import TerminalWanted
 from punt_lux.display.connection.outbound import Interaction, Reply, Stop
 from punt_lux.display.connection.outbox import Outbox
 from punt_lux.display.connection.outbox_applier import OutboxApplier
@@ -36,13 +38,15 @@ class _Setup:
     outbox: Outbox
     inbox: Inbox
     applier: OutboxApplier
-    __slots__ = ("answer", "applier", "inbox", "offered", "outbox", "sent")
+    terminal: MagicMock
+    __slots__ = ("answer", "applier", "inbox", "offered", "outbox", "sent", "terminal")
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self.sent = []
         self.offered = []
         self.answer = None
+        self.terminal = MagicMock()
         self.outbox = Outbox(lambda: None)
         self.inbox = Inbox(WakeGate())
         self.applier = OutboxApplier(
@@ -50,6 +54,7 @@ class _Setup:
             inbox=self.inbox,
             send=lambda g, m, n: self.sent.append((g, m, n)),
             offer=self._offer,
+            terminal=self.terminal,
         )
         return self
 
@@ -137,8 +142,19 @@ def test_a_failing_offer_propagates(setup: _Setup) -> None:
         raise RuntimeError(msg)
 
     applier = OutboxApplier(
-        outbox=setup.outbox, inbox=setup.inbox, send=lambda g, m, n: None, offer=explode
+        outbox=setup.outbox,
+        inbox=setup.inbox,
+        send=lambda g, m, n: None,
+        offer=explode,
+        terminal=MagicMock(),
     )
     setup.outbox.post(Interaction(1, HUB.wire_token, _CLICK))
     with pytest.raises(RuntimeError, match="offer failure"):
         applier.apply(0.0)
+
+
+def test_a_terminal_request_goes_to_the_terminal_link(setup: _Setup) -> None:
+    request = TerminalWanted(4)
+    setup.outbox.post(request)
+    setup.applier.apply(0.0)
+    setup.terminal.apply.assert_called_once_with(request)

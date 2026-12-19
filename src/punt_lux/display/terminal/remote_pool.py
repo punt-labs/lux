@@ -1,6 +1,8 @@
-"""Connect Display directly to luxd-pty's local Unix socket.
+"""The Display's replicas of daemon-owned terminals, fed by the connection thread.
 
-LUX_PTY_SOCKET overrides ~/.punt-labs/lux/pty/luxd-pty.sock; Hub routing is the target.
+The socket to luxd-pty belongs to the connection thread (``TerminalLink``). This
+pool is the render thread's side: it applies the frames the thread read, speaks
+the hello/attach protocol through the handoff's outbox, and never touches a socket.
 """
 
 from __future__ import annotations
@@ -8,51 +10,55 @@ from __future__ import annotations
 import time
 from collections.abc import Collection
 from itertools import count
-from pathlib import Path
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, Self, assert_never
 
+from punt_lux.display.connection.link_arrivals import (
+    TerminalDown,
+    TerminalFrames,
+    TerminalUp,
+)
 from punt_lux.display.terminal.attachment_requests import AttachmentRequests
+from punt_lux.display.terminal.hello_refused_error import HelloRefusedError
 from punt_lux.display.terminal.idling_decision import IdlingDecision
-from punt_lux.display.terminal.redial_policy import RedialPolicy
+from punt_lux.display.terminal.pool_link import PoolLink
 from punt_lux.display.terminal.remote import RemoteSession
-from punt_lux.kernel.home_paths import LuxHome
+from punt_lux.display.terminal.remote_phase import RemotePhase
 from punt_lux.wire.stream.frames import Frame, FrameKind
 
 if TYPE_CHECKING:
-    from punt_lux.terminal.connection import TerminalConnection
+    from punt_lux.display.handoff import Handoff
+
+_DEAD_PHASES = (RemotePhase.FAILED, RemotePhase.CLOSED)
 
 
 class RemotePool:
-    _path: Path
+    _link: PoolLink
     _sessions: dict[str, RemoteSession]
     _channels: dict[int, RemoteSession]
     _released: set[int]
     _requests: AttachmentRequests
-    _connection: TerminalConnection | None
     _ids: count[int]
+    _refused: tuple[RemoteSession, ...]  # sessions failed by the last refusal
     _last_output_at: float
-    _redial: RedialPolicy
 
-    def __new__(cls, path: Path) -> Self:
+    def __new__(cls, handoff: Handoff) -> Self:
         self = super().__new__(cls)
-        self._path = path
+        self._link = PoolLink(handoff)
         self._sessions, self._channels = {}, {}
         self._released = set()
-        self._requests = AttachmentRequests(self.send, self._released.add)
-        self._connection = None
+        self._requests = AttachmentRequests(self._link.send, self._released.add)
         self._ids = count(1)
+        self._refused = ()
         self._last_output_at = 0
-        self._redial = RedialPolicy(path)
         return self
 
-    @classmethod
-    def default(cls) -> Self:
-        return cls(LuxHome.display_pty_socket())
-
     def pump_frame(self) -> IdlingDecision:
-        """Pump once and report what this frame saw of terminal output."""
+        """Attach what is due and report what this frame saw of terminal output."""
+        if self._link.is_up:
+            for session in self._requests.due():
+                self._attach(session)
         return IdlingDecision(
-            busy=self.pump(0.006),
+            busy=self._link.take_busy(),
             has_live_session=self._has_live_session,
             quiet_for=time.monotonic() - self._last_output_at,
         )
@@ -65,8 +71,9 @@ class RemotePool:
     def get(self, name: str, command: str) -> RemoteSession:
         if (existing := self._sessions.get(name)) is not None:
             return existing
-        session = RemoteSession(name, command, self.send)
+        session = RemoteSession(name, command, self._link.send)
         self._sessions[name] = session
+        self._link.want()
         if self._requests.ready:
             self._attach(session)
         return session
@@ -80,43 +87,61 @@ class RemotePool:
         """
         for name in [n for n in self._sessions if n not in names]:
             self._drop(self._sessions.pop(name))
-        if not self._sessions and self._connection is not None:
-            self._connection.drain(0.05)
-            self._reset_connection()
-            self._requests.reset()
-
-    def pump(self, budget_s: float = 0.003) -> bool:
         if not self._sessions:
-            return False
+            self._release_daemon()
+
+    def apply(self, arrival: TerminalUp | TerminalFrames | TerminalDown) -> None:
+        """Apply one arrival from the terminal link; ignore a link given up since."""
+        if not self._link.accepts(arrival.link_id):
+            return
+        match arrival:
+            case TerminalUp():
+                self._up()
+            case TerminalFrames(frames=frames):
+                self._received(frames)
+            case TerminalDown(message=message):
+                self._down(message)
+            case _:
+                assert_never(arrival)
+
+    def _up(self) -> None:
+        """Say hello on a new connection, reviving sessions a refusal failed."""
+        self._link.up()
+        for session in self._refused:
+            if session.phase is RemotePhase.FAILED:
+                session.disconnected("reconnecting to luxd-pty")
+        self._refused = ()
+        self._requests.hello(next(self._ids))
+
+    def _received(self, frames: tuple[Frame, ...]) -> None:
+        """Apply the frames the connection thread read from the daemon."""
         try:
-            self._ensure_connection()
-            if self._connection is None:
-                return False
-            for session in self._requests.due():
-                self._attach(session)
-            frames = self._connection.pump(budget_s)
             for frame in frames:
                 self._receive(frame)
-            if frames:
-                self._last_output_at = time.monotonic()
-            return bool(frames)
         except (OSError, EOFError, ValueError, RuntimeError, BufferError) as error:
             self._failed(error)
-            return False
+            return
+        self._link.note_output()
+        self._last_output_at = time.monotonic()
+
+    def _down(self, message: str) -> None:
+        """Mark every session disconnected: the link is gone."""
+        self._forget_connection()
+        self._requests.disconnect(tuple(self._sessions.values()), message)
 
     def send(self, frame: Frame) -> None:
-        if self._connection is not None:
-            try:
-                self._connection.queue(frame)
-            except (OSError, BufferError) as error:
-                self._failed(error)
+        self._link.send(frame)
 
     def close(self) -> None:
-        self._reset_connection()
-        self._requests.reset()
+        self._release_daemon()
         for session in self._sessions.values():
             session.close()
         self._sessions.clear()
+
+    def _release_daemon(self) -> None:
+        self._link.release()
+        self._forget_connection()
+        self._requests.reset()
 
     def _drop(self, session: RemoteSession) -> None:
         """Close one replica and tell the daemon to drop its viewer binding.
@@ -133,11 +158,6 @@ class RemotePool:
 
     def _attach(self, session: RemoteSession) -> None:
         self._requests.attach(next(self._ids), session)
-
-    def _ensure_connection(self) -> None:
-        if self._connection is None and (dialled := self._redial.dial()) is not None:
-            self._connection = dialled
-            self._requests.hello(next(self._ids))
 
     def _receive(self, frame: Frame) -> None:
         if frame.channel == 0:
@@ -157,7 +177,7 @@ class RemotePool:
         ready = self._requests.ready
         pending = self._requests.receive(data)
         if not ready and self._requests.ready:
-            self._redial.connected()
+            self._link.establish()
             for session in self._sessions.values():
                 self._attach(session)
         elif pending is not None:
@@ -166,14 +186,24 @@ class RemotePool:
             self._channels[pending.channel] = pending
 
     def _failed(self, error: Exception) -> None:
-        """Reconnect soon after a failure; after a refused hello, wait for a change."""
-        self._reset_connection()
-        sessions = tuple(self._sessions.values())
-        self._requests.disconnect(sessions, self._redial.failed(error, sessions))
+        """Ask for a redial after a stream the daemon should not have sent.
 
-    def _reset_connection(self) -> None:
-        if self._connection is not None:
-            self._connection.close()
-        self._connection = None
+        A refused hello fails the live sessions for good; anything else leaves
+        them to reconnect. Either way the sessions show the message the
+        connection thread reports back with the new link.
+        """
+        self._forget_connection()
+        is_refusal = isinstance(error, HelloRefusedError)
+        if is_refusal:
+            self._refused = tuple(
+                s for s in self._sessions.values() if s.phase not in _DEAD_PHASES
+            )
+            for session in self._refused:
+                session.fail(str(error))
+        self._requests.reset()
+        self._link.drop(str(error), is_refusal=is_refusal)
+
+    def _forget_connection(self) -> None:
+        self._link.down()
         self._channels.clear()
         self._released.clear()

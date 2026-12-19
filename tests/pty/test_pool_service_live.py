@@ -13,8 +13,8 @@ pytest.importorskip("pyghostty")
 pytest.importorskip("imgui_bundle")
 
 from punt_lux.display.terminal.remote_phase import RemotePhase
-from punt_lux.display.terminal.remote_pool import RemotePool
 from tests.pty.launchers import Launch
+from tests.pty.terminal_rig import TerminalRig
 from tests.pty.test_remote_live import PoolWait
 
 pytestmark = pytest.mark.integration
@@ -23,7 +23,7 @@ pytestmark = pytest.mark.integration
 def test_missing_service_is_not_started_by_display() -> None:
     with tempfile.TemporaryDirectory(prefix="lxdisabled-", dir="/tmp") as directory:
         path = Path(directory) / "p.sock"
-        pool = RemotePool(path)
+        pool = TerminalRig(path)
         try:
             session = pool.get("missing", "")
             pool.pump()
@@ -47,7 +47,7 @@ def test_terminal_connects_to_running_machine_owner(
             ]
         )
     )
-    pool = RemotePool(daemon)
+    pool = TerminalRig(daemon)
     try:
         session = pool.get(name, "")
         PoolWait.until(

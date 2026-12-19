@@ -13,7 +13,6 @@ pytest.importorskip("pyghostty")
 pytest.importorskip("imgui_bundle")
 
 from punt_lux.display.terminal.remote_phase import RemotePhase
-from punt_lux.display.terminal.remote_pool import RemotePool
 from punt_lux.terminal.snapshot import screen_rows, snapshot_version
 from punt_lux.wire.stream.attach import AttachRequest
 from punt_lux.wire.stream.control import WIRE_VERSION
@@ -22,6 +21,7 @@ from punt_lux.wire.stream.hello import HelloRequest
 from punt_lux.wire.stream.replies import SuccessReply
 from punt_lux.wire.stream.session_requests import ListRequest
 from tests.pty.launchers import Launch
+from tests.pty.terminal_rig import TerminalRig
 from tests.pty.wire_client import WireClient
 
 pytestmark = pytest.mark.integration
@@ -62,7 +62,7 @@ def test_reconnect_mid_sequence_attaches_via_visible_repaint_and_follows_the_pro
             pytest.fail("program did not enter the long parser sequence")
     finally:
         owner.close()
-    pool = RemotePool(daemon)
+    pool = TerminalRig(daemon)
     try:
         session = pool.get(name, "")
         was_disconnected = False

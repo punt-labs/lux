@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 
+from punt_lux.display.handoff import Handoff
 from punt_lux.display.terminal.activity import TerminalActivity
 from punt_lux.display.terminal.idling_decision import IdlingDecision
 from punt_lux.display.terminal.remote import RemoteSession
@@ -22,16 +22,17 @@ def _idling_after_pump(
     phase: RemotePhase | None, *, busy: bool, quiet_for: float
 ) -> bool:
     now = 100.0 + quiet_for
-    pool = RemotePool(Path("/nonexistent/luxd-pty.sock"))
+    pool = RemotePool(Handoff.detached())
     if phase is not None:
         session = pool.get("t1", "sh")
         session._phase = phase
         with patch("punt_lux.display.terminal.remote.time.monotonic", return_value=now):
             session.mark_shown()  # on screen this frame
+    if busy:
+        pool._link.note_output()
     params = SimpleNamespace(fps_idling=SimpleNamespace(enable_idling=True))
     with (
         patch.object(RemoteSessions, "_pool", pool),
-        patch.object(RemotePool, "pump", return_value=busy),
         patch.object(pool, "_last_output_at", 100.0),
         patch(
             "punt_lux.display.terminal.remote_pool.time.monotonic",
@@ -105,7 +106,7 @@ def test_recently_shown_but_not_yet_live_session_does_not_pin() -> None:
 
 
 def test_hidden_session_lets_the_pool_idle() -> None:
-    pool = RemotePool(Path("/nonexistent/luxd-pty.sock"))
+    pool = RemotePool(Handoff.detached())
     session = pool.get("t1", "sh")
     session._phase = RemotePhase.READY
     with patch("punt_lux.display.terminal.remote.time.monotonic", return_value=100.0):

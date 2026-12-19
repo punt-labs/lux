@@ -1,7 +1,7 @@
 """A Display reconnect keeps every running terminal attached, screens intact.
 
 Real daemon, real helper (``TerminalMenu``) and real Display-side pool
-(``RemotePool``); only the Hub is the in-memory stand-in.
+(``TerminalRig``); only the Hub is the in-memory stand-in.
 """
 
 from __future__ import annotations
@@ -19,11 +19,11 @@ pytest.importorskip("pyghostty")
 pytest.importorskip("imgui_bundle")
 
 from punt_lux.display.terminal.remote_phase import RemotePhase
-from punt_lux.display.terminal.remote_pool import RemotePool
 from punt_lux.pty.daemon_exchange import DaemonExchange
 from punt_lux.pty.menu_listener import TerminalMenu
 from tests.pty.launchers import Launch
 from tests.pty.stub_hub import StubHub
+from tests.pty.terminal_rig import TerminalRig
 
 pytestmark = pytest.mark.integration
 
@@ -37,7 +37,7 @@ def _program(tag: str) -> str:
     return shlex.join([sys.executable, "-u", "-c", _CODE.format(tag=tag)])
 
 
-async def _until(check: Callable[[], bool], pool: RemotePool | None = None) -> None:
+async def _until(check: Callable[[], bool], pool: TerminalRig | None = None) -> None:
     deadline = time.monotonic() + 15
     while not check():
         assert time.monotonic() < deadline, "condition not reached"
@@ -59,7 +59,7 @@ def test_display_reconnect_keeps_three_running_terminals_attached(
             await _until(lambda: len(hub.scenes) == 3)
             assert {s.removeprefix("terminal-") for s in hub.scenes} == set(tags)
             shows = len(hub.shows)
-            first = RemotePool(daemon)
+            first = TerminalRig(daemon)
             try:
                 replicas = {name: first.get(name, "") for name in tags}
                 await _until(
@@ -81,7 +81,7 @@ def test_display_reconnect_keeps_three_running_terminals_attached(
                 )
             finally:
                 first.close()  # the Display goes away and comes back
-            second = RemotePool(daemon)
+            second = TerminalRig(daemon)
             try:
                 again = {name: second.get(name, "") for name in tags}
                 await _until(
