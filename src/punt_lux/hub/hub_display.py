@@ -375,6 +375,8 @@ class HubDisplay:
                 written.
             PushRequiredError: the ending is ``owned`` and the caller holds no
                 listen leg; nothing is written.
+            FrameGoneError: ``push`` is numbered and the frame holds no content; a
+                push updates a frame and never opens one.
             ShowAnsweredError: ``request`` was already answered unknown; nothing is
                 written.
 
@@ -388,8 +390,9 @@ class HubDisplay:
             if presentation.ending.lifetime == "owned":
                 self._clients.require_listener(scope.connection_id)
             self._frame_lifecycle.require_consistent_ending(presentation)
+            admitted = self._frame_lifecycle.admit_push(presentation.frame_id, push)
             generation = self._frame_lifecycle.open_frame(presentation.frame_id)
-            if not self._frame_lifecycle.admit_push(presentation.frame_id, push):
+            if not admitted:
                 return generation
             self.replace_scene(scope, scene_id, roots)
             self._frame_lifecycle.present(scene_id, presentation, ttl_seconds)

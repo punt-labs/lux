@@ -17,6 +17,7 @@ from collections import defaultdict
 from contextlib import suppress
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.hub.frame_gone_error import FrameGoneError
 from punt_lux.hub.owner_shows import OwnerShows
 from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 
@@ -80,17 +81,30 @@ class ShowRecords:
         """Answer what became of ``request``, finally; the answer is read once."""
         return self._shows[owner].resolve(request, kept)
 
-    def admit_push(self, frame_id: str, number: PushNumber) -> bool:
+    def admit_push(
+        self, frame_id: str, number: PushNumber, *, has_content: bool
+    ) -> bool:
         """Take ``number`` as the frame's held push number if it is newer.
 
         A number under another nonce is another owner process, whose counter starts
         again, so it applies whatever its value and replaces the one held.
+
+        Raises:
+            FrameGoneError: the frame holds no content: a push updates a frame and
+                never opens one.
         """
+        self._require_content(has_content=has_content)
         held = self._pushes.get(frame_id)
         if held is not None and not number.supersedes(held):
             return False
         self._pushes[frame_id] = number
         return True
+
+    @staticmethod
+    def _require_content(*, has_content: bool) -> None:
+        """Refuse a push into a frame that holds nothing for it to update."""
+        if not has_content:
+            raise FrameGoneError
 
     def showing_again(self, frame_id: str) -> None:
         """Forget the held push number: a new showing starts a new run of numbers."""

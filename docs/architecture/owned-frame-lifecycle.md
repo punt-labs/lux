@@ -305,6 +305,7 @@ Display wire.
 | `show_outcome(request_id)` returns applied (with generation), dropped, or unknown with the kept-frame list; drops a request still waiting; the Hub keeps unread outcomes under the retention rule above | new operation in `operations/` and the four doors | rule 3 |
 | Update refusal: `not_found` when the scene is absent, `rejected` otherwise (see below) | `operations/scenes.py` | rule 4 |
 | Every push carries a number from a counter per owner process, which the library assigns, and the owner process's nonce; the Hub applies a push if its nonce differs from the held one or its number is newer, and resets the held number when the frame is shown again | `FrameSpec` path, `operations/scenes.py` | rule 5, newer push wins, restart |
+| The library stamps each scene it sends for an owned frame: a show (an id the owner can ask `show_outcome` about, which the library does itself when a show gets no reply) for a frame the owner does not hold, a numbered push for one it holds; both share one process nonce. A numbered push into a frame that holds no content is refused `not_found` and opens nothing, so a replay or a late push never reopens a frame the user ended or one a restart lost; the library then stops holding the frame, and drops the buffered push when it runs the frame's end | `client/`, `hub/` | rules 3, 5, 7 |
 | The library's buffer of the latest attempted scene per frame, replayed after adoption; a replay refused as `rejected` is cleared from the buffer, or, when the refusal is retryable, stays buffered for the next reconnect | `client/` | rule 5 |
 | Hub drops owed ends for a frame id when it shows it again | `hub/owner_ends.py` | rule 1 |
 
@@ -353,7 +354,7 @@ Each test fails on the unfixed code and names the rule. Names are proposals.
 | Retryable refusal | `tests/client/test_owner_handshake.py::test_retryably_refused_buffered_scene_stays_buffered_and_on_connect_runs` |
 | Replay behind a buffered newer push | `tests/hub/test_push_numbers.py::test_replay_applied_behind_a_buffered_newer_push_sets_the_held_number` |
 | Newer push wins | `tests/client/test_frame_buffer.py::test_replay_arriving_after_newer_push_does_not_overwrite_it` |
-| Docked frames | `tests/display/test_frame_book.py::test_menu_click_raises_docked_frame` and `test_update_keeps_docked_frame_docked` |
+| Docked frames | `tests/display/test_frame_commands.py::test_menu_click_raises_docked_frame` and `test_update_keeps_docked_frame_docked` |
 | Hub restart | `tests/hub/test_owned_frame_restart.py::test_restart_does_not_restore_owned_frame` |
 
 ## ADRs

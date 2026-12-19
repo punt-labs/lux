@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.kernel.connection_id import ConnectionId
+from punt_lux.wire.model.owner_counts import PushNumber
 from punt_lux.wire.operations import OpError
 from tests.hub.owned_frame_rig import Rig
 
@@ -38,3 +39,14 @@ def test_a_restarted_hub_numbers_the_next_showing_under_a_new_boot() -> None:
     assert first.frame_generation is not None
     assert second.frame_generation is not None
     assert first.frame_generation.boot != second.frame_generation.boot
+
+
+def test_a_push_after_a_restart_is_refused_and_opens_nothing() -> None:
+    after = Rig(GracePeriod.default())
+    after.connect(_OWNER)
+
+    push = after.show(_OWNER, "s1", push=PushNumber(nonce="a", number=1))
+
+    assert isinstance(push, OpError)
+    assert push.frame_gone()
+    assert not after.holds_content(_OWNER, "s1")

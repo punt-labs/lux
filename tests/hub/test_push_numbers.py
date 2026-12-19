@@ -35,8 +35,11 @@ def _content(rig: Rig) -> str:
 
 
 def _rig() -> Rig:
+    """A store whose owner has shown its frame, so its pushes have somewhere to go."""
     rig = Rig(GracePeriod.default())
     rig.connect(_OWNER)
+    shown = rig.show(_OWNER, "s1", elements=_text("shown"))
+    assert not isinstance(shown, OpError), shown
     return rig
 
 
@@ -67,10 +70,12 @@ def test_reshowing_a_frame_resets_the_held_push_number() -> None:
         ConnectionScopedId.compose(_OWNER, "board")
     )
     assert ended
+    shown = rig.show(_OWNER, "s1", elements=_text("second showing"))
+    assert not isinstance(shown, OpError), shown
 
-    _pushed(rig, _push("a", 1), "second showing")
+    _pushed(rig, _push("a", 1), "first push of the second showing")
 
-    assert _content(rig) == "second showing"
+    assert _content(rig) == "first push of the second showing"
 
 
 def test_replay_applied_behind_a_buffered_newer_push_sets_the_held_number() -> None:
@@ -83,3 +88,15 @@ def test_replay_applied_behind_a_buffered_newer_push_sets_the_held_number() -> N
     _pushed(rig, _push("a", 4), "buffered newer")
 
     assert _content(rig) == "buffered newer"
+
+
+def test_a_replayed_push_does_not_reopen_a_frame_the_user_ended() -> None:
+    rig = _rig()
+    _pushed(rig, _push("a", 1), "before the end")
+    rig.factory.display.frames.remove_frame(ConnectionScopedId.compose(_OWNER, "board"))
+
+    replay = rig.show(_OWNER, "s1", elements=_text("replay"), push=_push("a", 1))
+
+    assert isinstance(replay, OpError)
+    assert replay.frame_gone()
+    assert not rig.holds_content(_OWNER, "s1")
