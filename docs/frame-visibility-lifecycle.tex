@@ -17,6 +17,9 @@
 %   src/punt_lux/display/frame_commands.py        -- FrameCommands.raise_it,
 %                                    set_state
 %
+% The visibility and end-request operations alone are also in
+% docs/frame-visibility-end-requests.tex, checked at two frames.
+%
 % Verification is scripts/verify_frame_visibility_model.sh (make check-models).
 % It type-checks this file with fuzz, model-checks it with probcli, and runs
 % the fidelity variants listed in Section "Fidelity".  The goals it uses are
@@ -96,7 +99,7 @@ bystander, one scene that is pushed again and one that arrives new.
   LIFE ::= detached | owned \\
   CODE ::= sceneGone | refusedShown \\
   VIOL ::= vLostDetached | vWipedEarly | vAckEarly | vSkippedBlind
-    | vEndedLater | vDupAsk | vRanTwice | vRevived | vUnsentAtReady | vAppliedAsDropped
+    | vEndedLater | vDupAsk | vRanTwice | vRevived | vUnsentAtReady | vAppliedAsDropped | vLostPush | vRefusedStuck
 \end{zed}
 
 A frame's visibility, and the whole of it.  \texttt{vOnScreen}: painted as an
@@ -150,6 +153,9 @@ device with no counterpart in the code, and they are named where they appear.
   stale : \power FRAME \\
   replaying : \power FRAME \\
   newer : \power FRAME \\
+  libNo : OWNER \fun (0 \upto 2) \\
+  hubNo : FRAME \fun (0 \upto 2) \\
+  foreign : \power FRAME \\
   ran : OWNER \rel NOTICE \\
   viol : \power VIOL
 \where
@@ -244,6 +250,9 @@ very defects this model exists to catch.
   stale' = \emptyset \\
   replaying' = \emptyset \\
   newer' = \emptyset \\
+  libNo' = \{ o : OWNER @ o \mapsto 0 \} \\
+  hubNo' = \{ f : FRAME @ f \mapsto 0 \} \\
+  foreign' = \emptyset \\
   ran' = \emptyset \\
   viol' = \emptyset
 \end{schema}
@@ -318,6 +327,9 @@ its owner registers one.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -371,6 +383,9 @@ new scene joins the tab strip without taking the selection.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -453,6 +468,9 @@ request in flight belong to the frame and are untouched.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -506,6 +524,9 @@ frame with no end handler.
   replaying' = replaying \setminus \{ f? \} \\
   newer' = newer \setminus \{ f? \} \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -560,6 +581,9 @@ been pushed is not an operation of this model.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -616,6 +640,9 @@ never asked for is not ended by this operation.
   replaying' = replaying \setminus \{ f? \} \\
   newer' = newer \setminus \{ f? \} \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -675,6 +702,9 @@ state and gains a dock pill; \texttt{userDocked} records that the user did it.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -731,6 +761,9 @@ that excluded one is gone.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -787,6 +820,9 @@ frame on screen and takes focus.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -846,6 +882,9 @@ event, and so it writes no content.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -899,6 +938,9 @@ told apart.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -949,6 +991,9 @@ it.  Modelled so that focus does not accumulate and the system stays live.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -1019,6 +1064,9 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \oplus \{ f? \mapsto 0 \} \\
+  foreign' = foreign \setminus \{ f? \} \\
   viol' = viol
 \end{schema}
 
@@ -1066,6 +1114,9 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -1114,6 +1165,9 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -1165,6 +1219,9 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \oplus \{ f? \mapsto 0 \} \\
+  foreign' = foreign \setminus \{ f? \} \\
   viol' = viol
 \end{schema}
 
@@ -1212,6 +1269,9 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -1267,6 +1327,11 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   newer' = (newer \setminus \dom (owner \rres \{ o? \})) \setminus gone? \\
   restart? = 1 \implies ran' = \{ o? \} \ndres ran \\
   restart? = 0 \implies ran' = ran \\
+  restart? = 1 \implies libNo' = libNo \oplus \{ o? \mapsto 0 \} \\
+  restart? = 0 \implies libNo' = libNo \\
+  hubNo' = hubNo \\
+  restart? = 1 \implies foreign' = foreign \cup \dom (owner \rres \{ o? \}) \\
+  restart? = 0 \implies foreign' = foreign \\
   viol' = viol \cup \{ v : \{ vWipedEarly \} | gone? \neq \emptyset \}
 \end{schema}
 
@@ -1314,6 +1379,9 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   replaying' = replaying \setminus gone? \\
   newer' = newer \setminus gone? \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol \cup \{ v : \{ vLostDetached \} | gone? \setminus \dom owner \neq \emptyset \}
 \end{schema}
 
@@ -1364,6 +1432,9 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   replaying' = replaying \setminus gone? \\
   newer' = newer \setminus gone? \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -1415,6 +1486,9 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   replaying' = replaying \setminus gone? \\
   newer' = newer \setminus gone? \\
   ran' = ran \cup \{ o? \mapsto (f?, g?) \} \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = (viol \cup \{ v : \{ vEndedLater \} | \exists f : gone? @ (o?, f) \in held \land genctr~f > g? \}) \cup \{ v : \{ vRanTwice \} | (o?, (f?, g?)) \in ran \}
 \end{schema}
 
@@ -1464,6 +1538,9 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol \cup \{ v : \{ vSkippedBlind \} | (o?, f?) \notin held \}
 \end{schema}
 
@@ -1511,6 +1588,9 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol \cup \{ v : \{ vAckEarly \} | (o?, (f?, g?)) \notin handled \}
 \end{schema}
 
@@ -1561,6 +1641,9 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol \cup \{ v : \{ vUnsentAtReady \} | \dom (owner \rres \{ o? \}) \cap stale \neq \emptyset \}
 \end{schema}
 
@@ -1580,7 +1663,7 @@ Lux keeps on the application's behalf is a guard or an effect of an operation
 here, and can be removed from the model to see what the application would
 otherwise suffer.
 
-Ten components carry it.  \texttt{showReq} holds the show the Hub has
+Thirteen components carry it.  \texttt{showReq} holds the show the Hub has
 received and not yet processed, and \texttt{pendOwn} the show the owner is
 waiting on; \texttt{lapsed} marks an owner that has stopped waiting, by
 timeout or cancellation.  \texttt{settledOk} and \texttt{settledDrop} are the
@@ -1598,7 +1681,8 @@ is a subset of \texttt{unsent}; the model never lets the library see
 sent its buffered scene and not yet had it applied, and \texttt{newer} those of
 them for which the application has pushed again since.  \texttt{ran} is the
 library's memory, per owner process, of the end notices it has already run the
-owner's handler for.  \texttt{held} keeps its meaning: the frames the owner
+owner's handler for.  \texttt{libNo}, \texttt{hubNo} and \texttt{foreign} are
+the push numbers of the paragraph below.  \texttt{held} keeps its meaning: the frames the owner
 process believes it has showing.
 
 \paragraph{The request id carries a process nonce.}  A show's request id is a
@@ -1634,6 +1718,72 @@ an end owed for it reaches the owner by the handshake.  \texttt{ResolveUnknown}
 is this reconciliation.  The variant
 \texttt{unknown\_means\_dropped\_buggy} answers dropped instead, and reaches an
 owner that has been told its frame was never shown while the Hub holds it.
+
+The tombstone is not an outcome and is not under those bounds.  When the Hub
+answers \emph{unknown} for an id it holds no record of, it remembers the id as
+refused, so that a show carrying it that arrives late is refused and not
+applied.  A tombstone lives as long as the nonce it belongs to: it is dropped
+when the same identity completes a handshake with a different nonce, and not
+before, by the 64-record limit or by the hour.  An old process's tombstones
+cannot refuse a new process's requests, because the pair differs, and a
+tombstone cannot be evicted while its process could still send the request it
+refuses.  The model does not carry the tombstone as a component: it carries
+only that no show is applied after its owner was told otherwise
+(invariant~21).
+
+\paragraph{The coarse reconciliation.}  \texttt{ResolveUnknown} reads the
+whole kept-frame list and not the frame the show was for.  A frame the Hub
+holds for the owner, and the owner's show for it unknown, might in principle
+have been placed there by an earlier showing of the same frame id; the list
+cannot tell the two apart.  With the push numbers below, the library's buffer
+covers the difference: whatever the application's latest scene for the frame
+is, the library replays it after adoption, and the Hub applies it because the
+nonce is the same and the number is newer than any the Hub holds for that
+process, or because the nonce differs.  The content the owner ends up with is
+therefore the application's latest, whichever showing the adopted frame came
+from.
+
+\paragraph{Push numbers carry the nonce.}  The library numbers every push an
+application makes for a frame (counted per owner process, from 1) and the Hub
+applies a push only if it is newer than the one it holds.  The comparison is
+on the pair (nonce, number), not on the number: a restarted owner keeps its
+identity and restarts its counter at 0, so its first push is number 1, and
+the Hub, holding number 2 from the old process, would drop every push of the
+new one until its counter passed 2, and answer ``applied'' to none of them.
+The Hub therefore compares numbers only within one nonce.  A push under a
+different nonce from the one the Hub holds applies, and replaces the held pair.
+The Hub also resets the held number when the frame is shown again, since a new
+showing is a new run of numbers.  The model carries this as three components:
+\texttt{libNo}, the library's last number for each owner process;
+\texttt{hubNo}, the number the Hub holds for each frame; and \texttt{foreign},
+the frames whose held number belongs to an earlier process.  A restart
+(\texttt{Depart} with \texttt{restart? = 1}) resets \texttt{libNo} and adds the
+owner's frames to \texttt{foreign}; a new showing resets \texttt{hubNo} and
+removes the frame from \texttt{foreign}.  \texttt{UpdateOk} applies the push
+when the frame is foreign or its number is newer, and writes the ghost
+\texttt{vLostPush} if it does not.  The variant
+\texttt{push\_number\_survives\_restart\_buggy} compares numbers alone, and
+reaches the lost push.  Numbers run from 0 to 2 in the model, so an owner
+process makes at most two pushes; that is a bound of the model and not of the
+library.
+
+\paragraph{A refused replay.}  A buffered scene that the Hub refuses for good
+(\texttt{rejected}: the frame is shown, the scene is not acceptable) would
+wedge the handshake if it stayed in the buffer: \texttt{OnConnect} waits for
+the buffer to empty.  The rule is that a replay refused as \texttt{rejected} is
+cleared from the buffer, and the handshake completes.  A later push by the
+application is buffered and replayed as usual.  \texttt{ReplayRefused}
+carries it.  If the application pushed since the replay was sent, its newer
+scene is in the buffer and stays.  The variant
+\texttt{replay\_refusal\_kept\_buggy} keeps the refused entry, and writes
+\texttt{vRefusedStuck}.
+
+\paragraph{One outstanding show per owner.}  The model lets each owner have at
+most one show in flight: \texttt{showReq} and \texttt{pendOwn} are partial
+functions from the owner.  This is a bound of the model and not of the
+library, which may have several shows outstanding for one identity.  Nothing in
+the rules above depends on the bound, but nothing here shows that it does not
+matter either; it is a stated limitation.
 
 \paragraph{Resolve across an outage.}  \texttt{Resolve} and
 \texttt{ResolveUnknown} are the owner's calls to the Hub and need its leg
@@ -1707,6 +1857,9 @@ its outcome.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -1755,6 +1908,9 @@ the show, and does not guess: it asks.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -1813,6 +1969,9 @@ request, so the two cannot interleave.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -1865,6 +2024,9 @@ wait and the Hub's record.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -1909,6 +2071,9 @@ wait and the Hub's record.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol \cup \{ v : \{ vAppliedAsDropped \} | settledDrop~o? \in frames \land settledDrop~o? \in \dom owner \land owner~(settledDrop~o?) = o? \}
 \end{schema}
 
@@ -1969,6 +2134,9 @@ generation it adopts is the Hub's.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -1983,9 +2151,12 @@ docked or not, and the frame is up to date.
 \begin{schema}{UpdateOk}
   \Delta Sys \\
   o? : OWNER \\
-  f? : FRAME
+  f? : FRAME \\
+  applied : 0 \upto 1
 \where
   o? \in ready \\
+  libNo~o? < 2 \\
+  applied = 1 \iff (f? \in foreign \lor libNo~o? + 1 > hubNo~f?) \\
   (o?, f?) \in held \\
   f? \in frames \\
   f? \in \dom owner \\
@@ -2025,7 +2196,12 @@ docked or not, and the frame is up to date.
   settledOk' = settledOk \\
   settledDrop' = settledDrop \\
   ran' = ran \\
-  viol' = viol
+  libNo' = libNo \oplus \{ o? \mapsto libNo~o? + 1 \} \\
+  applied = 1 \implies hubNo' = hubNo \oplus \{ f? \mapsto libNo~o? + 1 \} \\
+  applied = 0 \implies hubNo' = hubNo \\
+  applied = 1 \implies foreign' = foreign \setminus \{ f? \} \\
+  applied = 0 \implies foreign' = foreign \\
+  viol' = viol \cup \{ v : \{ vLostPush \} | applied = 0 \}
 \end{schema}
 
 \paragraph{UpdateRefused.}  The Hub refuses an update.  The refusal carries a
@@ -2043,6 +2219,7 @@ frame is still shown.  The owner acts on the code and on nothing else: after
   code! : CODE
 \where
   o? \in ready \\
+  libNo~o? < 2 \\
   (o?, f?) \in held \\
   (f? \in frames \land f? \in \dom owner \land owner~f? = o?)
     \iff code! = refusedShown \\
@@ -2086,6 +2263,9 @@ frame is still shown.  The owner acts on the code and on nothing else: after
   code! = refusedShown \implies newer' = newer \cup (\{ f? \} \cap replaying) \\
   code! = sceneGone \implies newer' = newer \setminus \{ f? \} \\
   ran' = ran \\
+  libNo' = libNo \oplus \{ o? \mapsto libNo~o? + 1 \} \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -2142,6 +2322,9 @@ the handler must still be idempotent.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -2194,6 +2377,9 @@ owned frame.
   replaying' = \emptyset \\
   newer' = \emptyset \\
   ran' = \emptyset \\
+  libNo' = libNo \\
+  hubNo' = \{ f : FRAME @ f \mapsto 0 \} \\
+  foreign' = \emptyset \\
   viol' = viol \cup \{ v : \{ vRevived \} | frames' \cap \dom owner' \neq \emptyset \} \\
   autoFocused' = autoFocused \\
   tabStolen' = tabStolen \\
@@ -2257,6 +2443,9 @@ applied after the owner had given up on it.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -2274,6 +2463,7 @@ applied after the owner had given up on it.
   f? : FRAME
 \where
   o? \notin ready \\
+  libNo~o? < 2 \\
   (o?, f?) \in held \\
   f? \in frames \\
   f? \in \dom owner \\
@@ -2313,6 +2503,9 @@ applied after the owner had given up on it.
   replaying' = replaying \\
   newer' = newer \cup (\{ f? \} \cap replaying) \\
   ran' = ran \\
+  libNo' = libNo \oplus \{ o? \mapsto libNo~o? + 1 \} \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -2365,6 +2558,9 @@ applied after the owner had given up on it.
   replaying' = replaying \cup \{ f? \} \\
   newer' = newer \setminus \{ f? \} \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -2415,7 +2611,64 @@ applied after the owner had given up on it.
   replaying' = replaying \setminus \{ f? \} \\
   newer' = newer \setminus \{ f? \} \\
   ran' = ran \\
+  libNo' = libNo \\
+  f? \notin newer \implies hubNo' = hubNo \oplus \{ f? \mapsto libNo~o? \} \\
+  f? \in newer \implies hubNo' = hubNo \\
+  foreign' = foreign \setminus \{ f? \} \\
   viol' = viol
+\end{schema}
+
+\paragraph{ReplayRefused.}  The Hub refuses the replay for good: the frame is shown but the scene is rejected (\texttt{rejected}, not \texttt{not\_found}).  The library clears the refused entry from its buffer and the handshake completes; a later push by the application is buffered and replayed as usual.  If the application pushed since the replay was sent (\texttt{newer}), the buffer holds that newer scene, and it is kept.  The ghost \texttt{vRefusedStuck} is written if a refused entry survives in the buffer: with the entry kept, \texttt{OnConnect} would wait for a replay that can never succeed.
+
+\begin{schema}{ReplayRefused}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME
+\where
+  o? \in legs \\
+  f? \in replaying \\
+  f? \in frames \\
+  f? \in \dom owner \\
+  owner~f? = o? \\
+  f? \notin newer \implies (unsent' = unsent \setminus \{ f? \} \land stale' = stale \setminus \{ f? \}) \\
+  f? \in newer \implies (unsent' = unsent \land stale' = stale) \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  replaying' = replaying \setminus \{ f? \} \\
+  newer' = newer \setminus \{ f? \} \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
+  viol' = viol \cup \{ v : \{ vRefusedStuck \} | f? \notin newer \land f? \in unsent' \}
 \end{schema}
 
 \paragraph{EvictOutcome.}  The Hub drops a recorded outcome the owner has not read: the owner holds too many, or the record is old.  Nothing says when; any record may go at any time, including one for a frame the Hub has applied.  The owner, still waiting on its show, will ask, and be told \emph{unknown}.
@@ -2460,6 +2713,9 @@ applied after the owner had given up on it.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -2514,6 +2770,9 @@ applied after the owner had given up on it.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol \cup \{ v : \{ vAppliedAsDropped \} | (o?, f?) \notin held' \land (f? \in frames \land f? \in \dom owner \land owner~f? = o?) \}
 \end{schema}
 
@@ -2578,6 +2837,9 @@ showing was already outstanding.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol \cup \{ v : \{ vDupAsk \} | (f?, genctr~f?) \in inflight @ v \}
 \end{schema}
 
@@ -2625,6 +2887,9 @@ showing was already outstanding.
   replaying' = replaying \\
   newer' = newer \\
   ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
   viol' = viol
 \end{schema}
 
@@ -2745,12 +3010,18 @@ the others are, by asking whether its negation is reachable.
     \notin viol$.  A show is applied, or dropped, and never applied after the
     owner was told otherwise; and an applied show is never told as dropped.
   \item[22.] Owners know their frames --- a ready owner holds every frame it
-    owns, or is still waiting on a show:
+    owns, except the one frame its own pending show is for:
     $\{ f | f \in \dom owner \land owner~f \in ready \land (owner~f, f)
-    \notin held \land owner~f \notin \dom pendOwn \} = \emptyset$.  The second
-    case is the owner that has not yet learnt how its show ended, whether
-    because the reply has not arrived or because the Hub evicted the record
+    \notin held \land \lnot (\exists s : SCENE @ (owner~f, (f, s)) \in pendOwn)
+    \} = \emptyset$.  The exception is per frame.  It is the owner that has
+    not yet learnt how its show of $f$ ended, whether because the reply has
+    not arrived or because the Hub evicted the record
     (\texttt{EvictOutcome}); it asks, and \texttt{ResolveUnknown} reconciles.
+    A pending show for another frame excuses nothing: the owner already holds
+    $f$.  At one frame the two forms coincide, because the only frame an
+    owner can own is the frame its show is for; the per-frame form is the one
+    that will carry over if the bound is ever raised, and it is the form the
+    script checks.
   \item[23.] Reconnects --- the library's buffer holds the latest scene of
     every frame whose content at the Hub is older than the application's,
     and a handshake does not complete while the buffer holds a frame of the
@@ -2773,6 +3044,16 @@ the others are, by asking whether its negation is reachable.
     it falls under invariant~3.  The evidence that the goal of invariant~3
     sees an update is the variant \texttt{update\_undocks\_buggy}, which it
     finds.
+  \item[28.] No push is lost to a push number --- the Hub never drops an
+    application's push because the number the library gave it is not newer
+    than the number the Hub holds from an earlier owner process or an
+    earlier showing: $\texttt{vLostPush} \notin viol$.  The Hub compares
+    (nonce, number): a push under a different nonce from the one it holds
+    applies, whatever its number.
+  \item[29.] A refused replay does not wedge the handshake --- a replay the
+    Hub refuses for good clears its entry from the library's buffer:
+    $\texttt{vRefusedStuck} \notin viol$.  Without this, \texttt{OnConnect}
+    waits for a buffer that can never be sent.
 \end{enumerate}
 A menu click on a docked frame brings it up because \texttt{Raise} is enabled
 from either visibility; that is a property of one operation and is checked as
@@ -2838,35 +3119,44 @@ rather than vacuous.
 
 \paragraph{Results.}  The numbers are recorded by the verification script
 (Section~\ref{sec:script}) on every run; the figures below are ProB 1.15.1 at
-\texttt{DEFAULT\_SETSIZE 2} with one \texttt{OWNER} and \texttt{SYMMETRY\_MODE
-hash}.  The model is checked in two runs, because the bound that suits the rules
-of Section~\ref{sec:lux-owns} is not the bound that suits the visibility
+\texttt{DEFAULT\_SETSIZE 2}.  The specification is checked as two models in
+two runs, because the bound that suits the rules of
+Section~\ref{sec:lux-owns} is not the bound that suits the visibility
 invariants.
 
-\emph{Run one: one frame.}  With \texttt{-card FRAME 1}: the reachable state
-space of the intact model is \textbf{32230 states, 530620 transitions}, with no
-deadlock and every one of the forty-three operations covered.  Invariants 3 and 19 to
-25 were checked here, one run each, against the goals of
-Section~\ref{sec:verify-new}: each goal is not found with all states visited.  The
-script's goals for invariants 1, 2, 4 and 6 to 18 on this model were not run to
-completion in this revision.  Every rule
-of Section~\ref{sec:lux-owns} is a rule about one frame id.
+\emph{Run one: the split model, two frames.}  The visibility and end-request
+operations alone are in a second file, \texttt{docs/frame-visibility-end-requests.tex}
+(the operations of Sections ``Content Operations'' and ``Visibility
+Operations'' of this file, without the owner's components).  It is checked with
+two frames and two scenes and no symmetry reduction, so the exploration is
+exact: \textbf{313 states, 4397 transitions}, no deadlock, every operation
+covered, and the goals of invariants 1 to 4 not found with all states visited.
+The three controls of Section~\ref{sec:fidelity} (\texttt{push-arrival},
+\texttt{end-no-handler}, \texttt{end-writes-visibility}) are run against that
+file at two frames and each reaches its goal.  Invariants 1 to 5 therefore
+hold at two frames for the visibility and end-request operations.
 
-\emph{Run two: two frames.}  Invariants 1 to 4 need a bystander frame: a
-second frame that the user docks while the first is ended.  With every
-operation on, the two-frame space was not exhausted in 28 minutes.  The run
-therefore uses a core model in which the owner's side is cut down: the
-operations \texttt{ShowTimeout}, \texttt{EvictOutcome}, \texttt{PushUnsent},
-\texttt{ReplaySend}, \texttt{UpdateRefused}, \texttt{HandleDup} and
-\texttt{HubRestart} are switched off by a guard no state satisfies.  \textbf{That
-run was not completed in this revision.}  The cut-down core was explored for
-fifteen minutes and had more than 100000 states discovered, about two thirds of
-them checked, when it was stopped; no violation was found in the part
-explored, and that is all that can be said.  The visibility goals of
-invariants 1 to 4 are therefore established at two frames only for the model
-as it stood before this section was added (the earlier verification of this
-file), and at one frame for the model as it now stands.  The script runs the
-two-frame check; it has not yet been seen to finish.
+\emph{Run two: this model, one frame.}  With \texttt{-card OWNER 1 -card FRAME
+1} and symmetry hashing, the reachable state space of the intact model is
+\textbf{222296 states, 3475954 transitions}, with no deadlock and every one of
+the forty-four operations covered.  Every invariant (1 to 4, 6 to 25, 28 and
+29) is checked in a single run as one disjunctive goal (the goals of
+Section~\ref{sec:verify-new} joined by \emph{or}): it is not found, with all
+states visited, so none of the disjuncts is reachable.  Each invariant is
+tied to a variant that reaches it (Section~\ref{sec:fidelity}), so the goal is
+known to see what it claims to see.
+
+\emph{What the runs do not show.}  The one-frame run covers no interaction
+between two frames.  The two-frame split run covers no interaction between
+two frames and the owner's side, because the split model has no owner
+components.  Deadlock freedom at two frames is established only for the split
+model.  No run of the complete model at two frames has been made to
+completion: with every operation on, the two-frame space was not exhausted
+in 28 minutes, and a cut-down version with seven operations of the owner's side
+disabled had more than 100000 states discovered after fifteen minutes and had
+not finished.  The model's bound on numbers is 0 to 2 (the library makes at
+most two pushes per owner process), and each owner has at most one show in
+flight.
 
 \begin{center}
 \begin{tabular}{llr}
@@ -2880,7 +3170,7 @@ two-frame check; it has not yet been seen to finish.
 \end{tabular}
 \end{center}
 
-\paragraph{Goals for invariants 19 to 25.}\label{sec:verify-new}
+\paragraph{Goals for invariants 19 to 29.}\label{sec:verify-new}
 \begin{verbatim}
   # 19  {o,f,g | (o,(f,g)):owed & f:frames} /= {}
   # 20  {o,f,g | (o,(f,g)):owed & g>genctr(f)} /= {}
@@ -2889,30 +3179,38 @@ two-frame check; it has not yet been seen to finish.
         or dom(settledOk) /\ dom(showReq) /= {}
         or vAppliedAsDropped : viol
   # 22  {f | f:dom(owner) & owner(f):ready & (owner(f),f)/:held
-        & owner(f)/:dom(pendOwn)} /= {}
+        & not(#s.(s:SCENE & (owner(f)|->(f|->s)):pendOwn))} /= {}
   # 23  vUnsentAtReady : viol            (and, separately)
   # 23  not(stale <: unsent)
   # 24  vRanTwice : viol
   # 25  vRevived : viol
+  # 28  vLostPush : viol
+  # 29  vRefusedStuck : viol
 \end{verbatim}
-Each is run with \texttt{-nodead -goal} and the options above; each reports
-\emph{No counter example found, all states visited}.
-
-\texttt{ALL OPERATIONS COVERED}: every one of the thirty-eight operation schemas
-fires, so no invariant is discharged vacuously by an operation that never
-ran.
+The script joins every goal of this section, and the goals of invariants 1, 2,
+3, 4 and 6 to 18, in one disjunction, and runs it with \texttt{-nodead -goal}
+and the one-frame options above; it reports \emph{No counter example found, all
+states visited}.  \texttt{ALL OPERATIONS COVERED}: every one of the forty-four
+operation schemas fires, so no invariant is discharged vacuously by an
+operation that never ran.  The invariants 19 to 25 were also run one goal at
+a time against the model before the push numbers were added, each not found
+with all states visited; the disjunction replaces those runs because it
+costs one exploration where they cost eight.  At one frame the per-frame
+form of invariant~22 and the form that excuses any pending show coincide.
 
 \paragraph{Script.}\label{sec:script}
 \texttt{scripts/verify\_frame\_visibility\_model.sh}, run by
-\texttt{make check-models}, type-checks this file and each variant of
-Section~\ref{sec:fidelity}, then makes the two runs above: the four goals, the
-deadlock check and the owned-lifetime invariants on the two-frame model, each
-earlier variant's goal required to be found in it; then the same checks, the
-goals for invariants 19 to 25 and the coverage of every operation on the
-one-frame model, each of the new variants' goals required to be found in it.  The
-variants are generated from this file by text substitution, and the script fails
-if a substitution changes nothing, so a variant cannot silently become a copy
-of the intact model.
+\texttt{make check-models}, type-checks this file, the split file and each
+variant of Section~\ref{sec:fidelity}, then makes the two runs above.  Run one
+is the split model's four goals, its deadlock check and its three controls.
+Run two is this model's deadlock check, its disjunctive goal, the goal of every
+variant that is to be found, and the one goal that is to be masked
+(\texttt{replay\_ignores\_generation\_buggy}).  The ProB runs of run two go
+\texttt{MODEL\_JOBS} (default four) at a time; the script does not finish
+until every run has, and fails if any has failed.  The variants are generated
+from these files by text substitution, and the script fails if a substitution
+changes nothing, so a variant cannot silently become a copy of the intact
+model.
 
 % ============================================================
 \section{Fidelity}
@@ -2928,7 +3226,7 @@ state the corresponding invariant forbids.
 \begin{tabular}{p{5.9cm}p{7.2cm}p{1.6cm}}
   \textbf{Variant} & \textbf{Change} & \textbf{Goal} \\
   \hline
-  \texttt{push-arrival} & \texttt{PushNewFrame} and \texttt{PushNewScene}
+  \texttt{push-arrival} (split file) & \texttt{PushNewFrame} and \texttt{PushNewScene}
     carry the old \texttt{is\_new} side effect: raise the frame,
     request focus, take the tab & 1, 2, 3 \\
   \texttt{end-no-handler} & \texttt{End} does not require
@@ -2975,21 +3273,23 @@ in one trace are the same request.  In every trace the owner begins
 That prefix is omitted below.  The state counts are those of the run that found
 the goal.
 \begin{description}
-  \item[\texttt{stale\_owed\_kept\_buggy}] \texttt{PushOwnedFrame} keeps the notices of older showings; goal of invariant~19 (6642 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart(restart), AwayEnd, Attach, HandleAct, OnConnect, SendShow, OwnerGate, PushOwnedFrame.
-  \item[\texttt{generation\_reset\_buggy}] \texttt{AwayEnd} resets the frame's counter; goal of invariant~20 (1590 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, AwayEnd.
-  \item[\texttt{resolve\_keeps\_request\_buggy}] \texttt{Resolve} leaves the request to be applied; goal of invariant~21 (217 states).  Trace, from the start: SendShow, ShowTimeout, Attach, Resolve.
-  \item[\texttt{depart\_keeps\_request\_buggy}] \texttt{Depart} leaves the request of a dead leg; goal of invariant~21 (66 states).  Trace, from the start: Attach, SendShow, Depart(restart).
-  \item[\texttt{request\_id\_no\_nonce\_buggy}] The Hub tells requests apart by their counter alone: \texttt{Attach} keeps a record whether or not the owner process is the one that made it, and \texttt{SendShow} does not refuse an owner with a record; goal of invariant~21 (400 states).  Trace, from the start: SendShow, RefuseNoLeg, Attach, Depart(restart), SendShow.  The first show is refused and recorded dropped, the owner process restarts, and the new process's first show finds the old process's record beside its own waiting request.
-  \item[\texttt{unknown\_means\_dropped\_buggy}] \texttt{ResolveUnknown} answers dropped for a request with no record, even when the Hub holds the frame; goal of invariant~21 (358 states).  Trace: SendShow, OwnerGate, ShowTimeout, PushOwnedFrame, EvictOutcome, ResolveUnknown.
-  \item[\texttt{no\_adopt\_buggy}] \texttt{OnConnect} does not wait for the adoption of kept frames; goal of invariant~22 (1994 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart(restart), Attach, OnConnect.
-  \item[\texttt{refusal\_always\_gone\_buggy}] \texttt{UpdateRefused} says \texttt{sceneGone} whatever the state; goal of invariant~22 (1277 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$sceneGone.
-  \item[\texttt{reconnect\_waits\_buggy}] \texttt{OnConnect} does not wait for the buffer to be sent; goal of invariant~23 (1873 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, Attach, LearnApplied, PushUnsent, OnConnect.
-  \item[\texttt{push\_not\_buffered\_buggy}] \texttt{PushUnsent} does not keep the scene the application pushed while the leg was down; goal of invariant~23 (1982 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, LearnApplied, PushUnsent.
-  \item[\texttt{refusal\_not\_buffered\_buggy}] \texttt{UpdateRefused} does not keep the scene the Hub refused while the frame stayed shown; goal of invariant~23 (1858 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$refusedShown.
-  \item[\texttt{replay\_overwrites\_buggy}] A replay that arrives after a newer push still lands; goal of invariant~23 (1174 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$refusedShown, ReplaySend, UpdateOk, ReplayApply.  The replay is sent, the application pushes again and the Hub applies that, and the replay then overwrites it.
-  \item[\texttt{handler\_twice\_buggy}] \texttt{HandleAct} ignores \texttt{ran}; goal of invariant~24 (3923 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, AwayEnd, Attach, HandleAct, Depart, Attach, HandleAct.
-  \item[\texttt{restart\_revives\_buggy}] \texttt{HubRestart} keeps the store; goal of invariant~25 (2423 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, HubRestart.
-  \item[\texttt{update\_undocks\_buggy}] \texttt{UpdateOk} sets \texttt{vOnScreen}; goal of invariant~3, and so of invariant~27 (2063 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, SetDockState(vDocked), LearnApplied, UpdateOk.
+  \item[\texttt{stale\_owed\_kept\_buggy}] \texttt{PushOwnedFrame} keeps the notices of older showings; goal of invariant~19 (15930 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart(restart), AwayEnd, Attach, HandleAct, OnConnect, SendShow, OwnerGate, PushOwnedFrame.
+  \item[\texttt{generation\_reset\_buggy}] \texttt{AwayEnd} resets the frame's counter; goal of invariant~20 (1451 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, AwayEnd.
+  \item[\texttt{resolve\_keeps\_request\_buggy}] \texttt{Resolve} leaves the request to be applied; goal of invariant~21 (466 states).  Trace, from the start: SendShow, ShowTimeout, Attach, Resolve.
+  \item[\texttt{depart\_keeps\_request\_buggy}] \texttt{Depart} leaves the request of a dead leg; goal of invariant~21 (131 states).  Trace, from the start: Attach, SendShow, Depart(restart).
+  \item[\texttt{request\_id\_no\_nonce\_buggy}] The Hub tells requests apart by their counter alone: \texttt{Attach} keeps a record whether or not the owner process is the one that made it, and \texttt{SendShow} does not refuse an owner with a record; goal of invariant~21 (1264 states).  Trace, from the start: SendShow, RefuseNoLeg, Attach, Depart(restart), SendShow.  The first show is refused and recorded dropped, the owner process restarts, and the new process's first show finds the old process's record beside its own waiting request.
+  \item[\texttt{unknown\_means\_dropped\_buggy}] \texttt{ResolveUnknown} answers dropped for a request with no record, even when the Hub holds the frame; goal of invariant~21 (197 states).  Trace: SendShow, OwnerGate, ShowTimeout, PushOwnedFrame, EvictOutcome, ResolveUnknown.
+  \item[\texttt{no\_adopt\_buggy}] \texttt{OnConnect} does not wait for the adoption of kept frames; goal of invariant~22 (2364 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart(restart), Attach, OnConnect.
+  \item[\texttt{refusal\_always\_gone\_buggy}] \texttt{UpdateRefused} says \texttt{sceneGone} whatever the state; goal of invariant~22 (1918 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$sceneGone.
+  \item[\texttt{reconnect\_waits\_buggy}] \texttt{OnConnect} does not wait for the buffer to be sent; goal of invariant~23 (3003 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, Attach, LearnApplied, PushUnsent, OnConnect.
+  \item[\texttt{push\_not\_buffered\_buggy}] \texttt{PushUnsent} does not keep the scene the application pushed while the leg was down; goal of invariant~23 (1827 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, LearnApplied, PushUnsent.
+  \item[\texttt{refusal\_not\_buffered\_buggy}] \texttt{UpdateRefused} does not keep the scene the Hub refused while the frame stayed shown; goal of invariant~23 (1338 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$refusedShown.
+  \item[\texttt{replay\_overwrites\_buggy}] A replay that arrives after a newer push still lands; goal of invariant~23 (3902 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$refusedShown, ReplaySend, UpdateOk, ReplayApply.  The replay is sent, the application pushes again and the Hub applies that, and the replay then overwrites it.
+  \item[\texttt{handler\_twice\_buggy}] \texttt{HandleAct} ignores \texttt{ran}; goal of invariant~24 (1381 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, AwayEnd, Attach, HandleAct, Depart, Attach, HandleAct.
+  \item[\texttt{push\_number\_survives\_restart\_buggy}] The Hub compares push numbers alone, not (nonce, number); goal of invariant~28 (9008 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateOk, Depart(restart), Attach, Adopt, OnConnect, UpdateOk.  The first process's push is number 1 and the Hub holds it; the restarted process's first push is number 1 again, is not newer, and is dropped.
+  \item[\texttt{replay\_refusal\_kept\_buggy}] \texttt{ReplayRefused} keeps the refused entry in the buffer; goal of invariant~29 (1741 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$refusedShown, ReplaySend, ReplayRefused.  The entry that can never be sent stays, and \texttt{OnConnect} would wait for it for ever.
+  \item[\texttt{restart\_revives\_buggy}] \texttt{HubRestart} keeps the store; goal of invariant~25 (1578 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, HubRestart.
+  \item[\texttt{update\_undocks\_buggy}] \texttt{UpdateOk} sets \texttt{vOnScreen}; goal of invariant~3, and so of invariant~27 (2534 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, SetDockState, LearnApplied, UpdateOk.
 \end{description}
 \texttt{Depart(restart)} is \texttt{Depart} with \texttt{restart? = 1}.  Each variant is
 one text substitution on the line of the named schema that states the rule,
