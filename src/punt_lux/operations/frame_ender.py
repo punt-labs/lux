@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, ClassVar, Self, final
 from punt_lux.hub.frame_end_outcome import FrameEndRefused, FrameEndRelayed
 from punt_lux.hub.owner_end_relay import OwnerEndRelay
 from punt_lux.hub.owner_legs import OwnerLegs
+from punt_lux.wire.model.owner_counts import ShowRequestId
 from punt_lux.wire.operations.common import OpError
 from punt_lux.wire.operations.frame_end import FrameEndResult
 
@@ -62,6 +63,17 @@ class FrameEnder:
         self._marks = marks
         self._owner = OwnerEndRelay(OwnerLegs(clients), frames, marks)
         return self
+
+    def show_outcome(
+        self, nonce: str, number: int, caller: ConnectionId
+    ) -> dict[str, object]:
+        """Return the outcome of ``caller``'s show (``nonce``, ``number``) as JSON.
+
+        Asking settles the request. The record is kept per connection identity, so
+        an id the caller never sent reads ``unknown``, never another caller's.
+        """
+        request = ShowRequestId(nonce=nonce, number=number)
+        return self._frames.show_outcome(caller, request).model_dump(mode="json")
 
     def end(self, frame: str, caller: ConnectionId) -> FrameEndResult | OpError:
         """End ``frame``, which names one of ``caller``'s own frames or a Hub frame id.

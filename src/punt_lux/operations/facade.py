@@ -272,6 +272,13 @@ class Operations:
         """Run a frame's declared end action; ``frame_end`` calls this."""
         return self._frame_ender.end(frame_id, scope.connection_id)
 
+    @Timed("show_outcome")
+    def show_outcome(
+        self, nonce: str, number: int, *, scope: Scope
+    ) -> dict[str, object]:
+        """Return what became of the caller's show request, finally, as JSON."""
+        return self._frame_ender.show_outcome(nonce, number, scope.connection_id)
+
     def inspect_scene(
         self, scene_id: str, *, scope: Scope, facts: InspectScope = HUB_ONLY
     ) -> SceneInspection | OpError:

@@ -32,8 +32,10 @@ from punt_lux.hub.frame_generations import FrameGenerations
 from punt_lux.hub.owned_frame_grace import OwnedFrameGrace
 from punt_lux.hub.owner import Owner
 from punt_lux.hub.owner_ends import OwnerEnds
+from punt_lux.hub.show_records import ShowRecords
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.frame_generation import FrameGeneration
+from punt_lux.wire.model.messages.kept_frame import KeptFrame
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -46,7 +48,9 @@ if TYPE_CHECKING:
     from punt_lux.wire.model import ConnectionId, SceneId
     from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.model.messages.end_notices import OwedEnd
+    from punt_lux.wire.model.owner_counts import PushNumber, ShowRequestId
     from punt_lux.wire.model.scene_presentation import ScenePresentation
+    from punt_lux.wire.operations.show_outcome import ShowOutcome
 
 __all__ = ["FrameLifecycle", "SceneRootRemover"]
 
@@ -88,6 +92,7 @@ class FrameLifecycle:
     _owner_ends: OwnerEnds
     _lock: StoreLock
     _scenes: SceneContents
+    _shows: ShowRecords
     __slots__ = (
         "_expiry",
         "_frames",
@@ -97,6 +102,7 @@ class FrameLifecycle:
         "_owner_ends",
         "_remover",
         "_scenes",
+        "_shows",
     )
 
     def __new__(
@@ -118,6 +124,7 @@ class FrameLifecycle:
         self._owner_ends = OwnerEnds(self._generations, owner_has_leg)
         self._lock = lock
         self._scenes = scenes
+        self._shows = ShowRecords(clock)
         return self
 
     def present(
@@ -280,19 +287,88 @@ class FrameLifecycle:
         """Return the generation a show into ``frame_id`` belongs to.
 
         A frame holding content keeps its generation; a show into one that holds
-        none starts the next. Called before the show writes, under the store lock
-        the show holds.
+        none starts the next and drops the ends owed for the older showings. Called
+        before the show writes, under the store lock the show holds.
         """
         with self._lock.write():
             held = self._frames.scenes_in_frame(frame_id)
             if any(map(self._scenes.holds_roots, held)):
                 return self._generations.generation_of(frame_id)
+            self._owner_ends.reshown(frame_id)
+            self._shows.showing_again(frame_id)
             return self._generations.next(frame_id)
+
+    def has_content(self, frame_id: str) -> bool:
+        """Return whether ``frame_id`` holds content: a push has something to update."""
+        with self._lock.read():
+            return any(
+                map(self._scenes.holds_roots, self._frames.scenes_in_frame(frame_id))
+            )
+
+    def admit_push(self, frame_id: str, push: PushNumber | None) -> bool:
+        """Return whether ``push`` may change ``frame_id``, and hold its number if so.
+
+        A push is numbered or it is not; an unnumbered one always applies.
+
+        Raises:
+            FrameGoneError: ``push`` is numbered and the frame holds no content.
+        """
+        with self._lock.write():
+            return push is None or self._shows.admit_push(
+                frame_id, push, has_content=self.has_content(frame_id)
+            )
 
     def owed_ends(self, connection_id: ConnectionId) -> tuple[OwedEnd, ...]:
         """Return every end ``connection_id`` has not acknowledged."""
         with self._lock.read():
             return self._owner_ends.owed_to(connection_id)
+
+    def kept_frames(self, connection_id: ConnectionId) -> tuple[KeptFrame, ...]:
+        """Return the owned frames ``connection_id`` created that still hold content.
+
+        Each carries the live generation and the scenes it holds, in the owner's
+        own names, read under one lock hold so the three agree.
+        """
+        with self._lock.read():
+            return tuple(
+                KeptFrame.from_composed(
+                    frame_id,
+                    self._generations.generation_of(frame_id),
+                    tuple(self._frames.scenes_in_frame(frame_id)),
+                )
+                for frame_id in self._frames.owned_frame_ids(
+                    connection_id, self._scenes.holds_roots
+                )
+            )
+
+    def recording(
+        self,
+        owner: ConnectionId,
+        request: ShowRequestId | None,
+        apply: Callable[[], FrameGeneration],
+    ) -> FrameGeneration:
+        """Run a show's ``apply`` and record what became of its ``request``.
+
+        Raises:
+            ShowAnsweredError: ``request`` was answered unknown; nothing is applied.
+        """
+        with self._lock.write():
+            return self._shows.recording(owner, request, apply)
+
+    def refused(self, owner: ConnectionId, request: ShowRequestId | None) -> None:
+        """Record that a show of ``owner`` was refused, so its request reads dropped."""
+        with self._lock.write():
+            self._shows.refused(owner, request)
+
+    def show_outcome(self, owner: ConnectionId, request: ShowRequestId) -> ShowOutcome:
+        """Answer what became of ``request`` from ``owner``, finally.
+
+        The kept frames an unknown answer carries are read under the hold that
+        writes its tombstone, so the owner reconciles against a state no later show
+        can contradict.
+        """
+        with self._lock.write():
+            return self._shows.outcome(owner, request, self.kept_frames(owner))
 
     def acknowledge_end(self, connection_id: ConnectionId, end: OwedEnd) -> None:
         """Forget ``end`` for ``connection_id``; it stays owed until this is called."""
@@ -363,8 +439,10 @@ class FrameLifecycle:
         """
         with self._lock.write():
             scenes: set[SceneId] = set()
-            for frame_id in self._expiry.due_frames() | self._grace.due_frames():
+            absent = self._grace.due_frames()
+            for frame_id in self._expiry.due_frames() | absent:
                 scenes |= self._sweep_one(frame_id)
+            self._shows.forget_owners_of(absent)
             return frozenset(scenes)
 
     def _sweep_one(self, frame_id: str) -> frozenset[SceneId]:

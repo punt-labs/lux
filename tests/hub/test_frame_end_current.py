@@ -31,8 +31,10 @@ def _scene() -> SceneId:
     return SceneId(ConnectionScopedId.compose(_OWNER, "s1"))
 
 
-def _shown(rig: Rig, **declared: str) -> None:
-    shown = rig.show(_OWNER, "s1", **declared)
+def _shown(
+    rig: Rig, *, lifetime: str = "owned", end_action: str = "hub_remove"
+) -> None:
+    shown = rig.show(_OWNER, "s1", lifetime=lifetime, end_action=end_action)
     assert not isinstance(shown, OpError), shown
 
 

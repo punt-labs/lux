@@ -25,6 +25,8 @@ from punt_lux.wire.operations.scene_results import SceneShown
 if TYPE_CHECKING:
     from punt_lux.hub.call_entry import SessionTicket
     from punt_lux.hub.client_calls import PendingCall
+    from punt_lux.wire.model.owner_counts import PushNumber, ShowRequestId
+    from punt_lux.wire.operations.show_outcome import ShowOutcome
 
 __all__ = ["Leg", "Rig"]
 
@@ -132,6 +134,9 @@ class Rig:
         frame: str = "board",
         lifetime: str = "owned",
         end_action: str = "hub_remove",
+        request_id: ShowRequestId | None = None,
+        elements: list[dict[str, object]] | None = None,
+        push: PushNumber | None = None,
     ) -> SceneShown | OpError:
         deps = SceneOperationsDeps(
             self.factory.display, _Marker(), hub_element_factory, Hub()
@@ -139,15 +144,24 @@ class Rig:
         request = RenderRequest.parse(
             {
                 "scene_id": scene,
-                "elements": [{"kind": "text", "id": "t", "content": "hi"}],
+                "elements": elements or [{"kind": "text", "id": "t", "content": "hi"}],
                 "frame": {
                     "frame_id": frame,
                     "lifetime": lifetime,
                     "end_action": end_action,
+                    **(
+                        {"request_id": request_id.model_dump()}
+                        if request_id is not None
+                        else {}
+                    ),
+                    **({"push": push.model_dump()} if push is not None else {}),
                 },
             }
         )
         return SceneOperations(deps).render(request, scope=Scope.in_process(owner))
+
+    def show_outcome(self, owner: ConnectionId, request: ShowRequestId) -> ShowOutcome:
+        return self.factory.display.frames.show_outcome(owner, request)
 
     def scenes(self, owner: ConnectionId, frame: str = "board") -> list[SceneId]:
         scoped = ConnectionScopedId.compose(owner, frame)

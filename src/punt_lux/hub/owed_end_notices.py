@@ -45,3 +45,9 @@ class OwedEndNotices:
         held.pop(end, None)
         if not held:
             del self._owed[owner]
+
+    def drop_frame(self, owner: ConnectionId, frame_id: str) -> None:
+        """Forget every end ``owner`` is owed for ``frame_id``, whatever its showing."""
+        ends = filter(lambda end: end.frame_id == frame_id, self._owed.get(owner, ()))
+        for end in tuple(ends):
+            self.acknowledge(owner, end)

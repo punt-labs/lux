@@ -79,9 +79,20 @@ class SceneOperations:
     def render(
         self, request: RenderRequest | OpError, *, scope: Scope
     ) -> SceneShown | OpError:
-        """Decode the wire tree in the caller's scope, install it, or reject it."""
+        """Decode the wire tree in the caller's scope, install it, or reject it.
+
+        A refusal at any step is recorded against the show's request id, so its
+        owner reads ``dropped`` rather than ``unknown``.
+        """
         if isinstance(request, OpError):
             return request
+        result = self._render(request, scope)
+        if isinstance(result, OpError):
+            self._display.frames.refused(scope.connection_id, request.show_request())
+        return result
+
+    def _render(self, request: RenderRequest, scope: Scope) -> SceneShown | OpError:
+        """Decode and install ``request`` in the caller's scope."""
         elements = self._decoder.decode(request.elements, scope.connection_id)
         if isinstance(elements, OpError):
             return elements
@@ -91,7 +102,8 @@ class SceneOperations:
                 request.scene_id,
                 request.presentation(),
                 request.frame_ttl(),
-            ),
+                request.show_request(),
+            ).pushed(request.push_number()),
             scope=scope,
         )
 
@@ -129,6 +141,9 @@ class SceneOperations:
         between: without the shared hold, a check-then-act race silently
         converts "reject" into "accepted-but-never-rendered" the moment
         attribution quarantines the scene between the two calls.
+        An absent scene is ``not_found`` (the frame is gone: stop updating it); every
+        other refusal is ``rejected`` (the frame is still shown), so the code is read
+        from the store, never from the cause of the refusal.
         Publication happens after the lock is released to keep subscriber
         fan-out off the store lock. ``scene_id`` is composed against the
         caller's own connection before it ever reaches the store — the same
@@ -144,22 +159,34 @@ class SceneOperations:
             return sid
         record: QuarantineRecord | None
         with self._display.write_lock():
+            if not self._display.scene_roots(sid):
+                return OpError(
+                    code="not_found", reason=f"scene {scene_id!r} is not shown"
+                )
             record = self._display.quarantine_record(sid)
             if record is None:
-                writer = HubSceneWriter(self._display)
-                target = SceneScope(scope, sid)
-                result = writer.apply(target, request.to_wire())
-                if isinstance(result, WriteRejected):
-                    # The writer's own rejection message names the composed
-                    # store key via repr() (its \x1f separator is escaped
-                    # text there, not the raw byte) — restate it as the
-                    # caller's own raw name, the only spelling it ever chose.
-                    reason = result.reason.replace(repr(str(sid)), repr(scene_id))
-                    return OpError(code="rejected", reason=reason)
-                self._replicator.mark_dirty(sid)
-                return SceneShown(scene_id=scene_id)
+                return self._apply_patches(sid, scene_id, request, scope)
         self._notify_quarantine(scene_id, record, scope)
         return OpError(code="rejected", reason=record.describe(scene_id))
+
+    def _apply_patches(
+        self, sid: SceneId, scene_id: str, request: UpdateRequest, scope: Scope
+    ) -> SceneShown | OpError:
+        """Replay ``request`` through the writer and mark the scene for resend.
+
+        Called under the write lock the caller holds. The writer's own rejection
+        message names the composed store key via repr() (its unit separator is
+        escaped text there, not the raw byte), so it is restated with the caller's
+        own raw name, the only spelling it ever chose.
+        """
+        result = HubSceneWriter(self._display).apply(
+            SceneScope(scope, sid), request.to_wire()
+        )
+        if isinstance(result, WriteRejected):
+            reason = result.reason.replace(repr(str(sid)), repr(scene_id))
+            return OpError(code="rejected", reason=reason)
+        self._replicator.mark_dirty(sid)
+        return SceneShown(scene_id=scene_id)
 
     def _notify_quarantine(
         self, local_id: str, record: QuarantineRecord, scope: Scope

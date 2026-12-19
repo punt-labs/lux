@@ -271,7 +271,9 @@ class LuxHubClient:
             await connection.close()
             await self._backoff(self._ends.retry_delay())
             return
-        self._ends.settled()
+        # The Hub reports the frames it kept after an absence: the owner holds
+        # them before it runs, so an update lands where the frame is.
+        await self._ends.settled(ready.kept_frames)
         await self._fire_on_connect()
         renew = asyncio.create_task(self._renew_loop(connection))
         try:

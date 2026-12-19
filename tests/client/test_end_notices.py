@@ -244,10 +244,11 @@ class _Answering(_Connection):
     async def __anext__(self) -> str:
         if self._live:
             return self._live.pop(0)
-        for _ in range(100):
+        # A plain handler runs in a worker thread, so wait in real time for it.
+        for _ in range(2000):
             if self.sent:
                 break
-            await asyncio.sleep(0)
+            await asyncio.sleep(0.001)
         raise StopAsyncIteration
 
 

@@ -22,6 +22,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from punt_lux.wire.model.messages.end_notices import AckEndFrame, OwedEnd
+from punt_lux.wire.model.messages.kept_frame import KeptFrame
 from punt_lux.wire.model.messages.relay_frames import (
     RefusalFrame,
     ReplyFrame,
@@ -82,6 +83,9 @@ class ReadyFrame(BaseModel):
     connection_id: str
     # Every end the Hub still owes this owner, listed until it acknowledges each.
     owed_ends: tuple[OwedEnd, ...] = ()
+    # Every frame the Hub still holds for this owner; the owner adopts them before
+    # it restores anything. Optional, so an older Hub's handshake still parses.
+    kept_frames: tuple[KeptFrame, ...] = ()
 
 
 class EventFrame(BaseModel):

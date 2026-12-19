@@ -75,6 +75,12 @@ class StubFrameOps:
         self.last_call = {"frame_id": frame_id, "op": "end", "scope": scope}
         return cast("FrameEndResult | OpError", self._end_result)
 
+    def show_outcome(
+        self, nonce: str, number: int, *, scope: Scope
+    ) -> dict[str, object] | OpError:
+        self.last_call = {"request": (nonce, number), "op": "show_outcome"}
+        return {"kind": "ok", "outcome": "unknown"}
+
 
 @final
 class StubMenuOps:

@@ -132,6 +132,8 @@ class _RestTransport:
         self._scenes = _SceneRestOps(transport, self._headers)
         self._display = _DisplayRestOps(transport, self._headers)
         self._ends = ends
+        if ends is not None:
+            ends.replay_through(self._scenes)
         return self
 
     @property
@@ -193,6 +195,7 @@ class _RestTransport:
         """
         if ends is not None:
             self._ends = ends
+            ends.replay_through(self._scenes)
         return LuxHubClient.connect(
             self._identity,
             on_callback=on_callback,
@@ -215,8 +218,9 @@ class _RestTransport:
                 was built without an end handler.
         """
         _require_served(request, self._ends)
-        shown = self._scenes.render(request, scope=scope)
-        _note_shown(request, shown, self._ends)
+        sent = request if self._ends is None else self._ends.stamped(request)
+        shown = self._scenes.render(sent, scope=scope)
+        _note_shown(sent, shown, self._ends)
         return shown
 
     def render_table(
@@ -300,6 +304,15 @@ class _RestTransport:
         segment = quote(frame_id, safe="")
         call = HttpCall.command(f"/display/frames/{segment}/end", self._headers)
         return RestReply(self._transport.request(call)).read(FrameEndResult)
+
+    def show_outcome(
+        self, nonce: str, number: int, *, scope: Scope
+    ) -> dict[str, object] | OpError:
+        """Read a show's outcome via ``POST /display/shows/{nonce}/{n}/outcome``."""
+        del scope  # REST composes scope from headers, same as identify()
+        path = f"/display/shows/{quote(nonce, safe='')}/{number}/outcome"
+        call = HttpCall.command(path, self._headers)
+        return RestReply(self._transport.request(call)).read_json()
 
     def list_frames(self) -> FrameStates | OpError:
         """List the display's frames through ``GET /display/frames``."""

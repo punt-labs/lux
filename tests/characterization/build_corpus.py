@@ -204,12 +204,10 @@ LIFECYCLE_SCENARIOS: tuple[Scenario, ...] = (
         },
         setup={"display_running": True, "client": {}},
     ),
-    # ``update`` mutates the Hub's authoritative store first. A ``set`` aimed at
-    # an un-installed id is a hard error — a field patch cannot apply to an
-    # element that is not there. A ``remove`` of an un-installed id is idempotent:
-    # the target is already gone, so the write is accepted and the scene
-    # re-pushed. These two scenarios pin that asymmetry under an empty
-    # Hub. The scene/element ids never collide with any other scenario's installs.
+    # ``update`` mutates the Hub's authoritative store first. A scene the Hub
+    # does not show is refused whole, set or remove alike: the frame is gone, so
+    # the caller learns to stop updating it. These two scenarios pin that under an
+    # empty Hub. The scene/element ids never collide with any other scenario's installs.
     Scenario(
         name="update-set-unknown-element",
         tool="update",
