@@ -1520,7 +1520,7 @@ owed end carries.
 \subsection{Showing: Request, Timeout, Resolution}
 % -------------------------------------------------------------------
 
-\paragraph{SendShow.}  A ready owner sends a show for a frame it does not hold.
+\paragraph{SendShow.}  An owner sends a show for a frame it does not hold.
 The request is at once the Hub's to process (\texttt{showReq}) and the
 owner's to wait on (\texttt{pendOwn}).  Processing is the pair
 \texttt{OwnerGate}, \texttt{PushOwnedFrame} of Section~\ref{sec:owned}, or
@@ -1533,7 +1533,6 @@ its outcome.
   f? : FRAME \\
   s? : SCENE
 \where
-  o? \in ready \\
   o? \notin \dom pendOwn \\
   o? \notin \dom settledOk \\
   o? \notin \dom settledDrop \\
@@ -2036,6 +2035,62 @@ owned frame.
 \end{schema}
 
 
+% -------------------------------------------------------------------
+\subsection{A Show Sent Without a Leg}
+% -------------------------------------------------------------------
+
+\paragraph{RefuseNoLeg.}  An owner may send a show at any time, over a door
+that carries no listen leg.  The Hub refuses an owned show whose owner has not
+completed its handshake, at the same lock hold as the leg check, and records
+the outcome as dropped (DES-109 decision 3, \texttt{push\_required}).  The
+request is not left waiting for the handshake: a request that waited could be
+applied after the owner had given up on it.
+
+\begin{schema}{RefuseNoLeg}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME \\
+  s? : SCENE
+\where
+  showReq~o? = (f?, s?) \\
+  o? \notin ready \\
+  o? \notin gate \\
+  showReq' = \{ o? \} \ndres showReq \\
+  settledDrop' = settledDrop \cup \{ o? \mapsto f? \} \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  behind' = behind \\
+  ran' = ran \\
+  viol' = viol
+\end{schema}
+
+
 % ============================================================
 \section{Owner End Requests}
 % ============================================================
@@ -2334,8 +2389,8 @@ rather than vacuous.
 (Section~\ref{sec:script}) on every run; the figures below are ProB 1.15.1
 at \texttt{DEFAULT\_SETSIZE 2} with one \texttt{OWNER} and one \texttt{FRAME}
 (\texttt{-card OWNER 1 -card FRAME 1}) and \texttt{SYMMETRY\_MODE hash}: the
-reachable state space is \textbf{14704 states, 222442 transitions}, with no
-deadlock and every one of the thirty-seven operations covered.  The model
+reachable state space is \textbf{16716 states, 253647 transitions}, with no
+deadlock and every one of the thirty-eight operations covered.  The model
 carried the owned lifetime with two frames before Section~\ref{sec:lux-owns}
 was added, at 292802 states; with the owner's side of the conversation added
 the two-frame space was not exhausted in 28 minutes, and the bound is
@@ -2377,7 +2432,7 @@ each, against the goals of Section~\ref{sec:verify-new}.
 Each is run with \texttt{-nodead -goal} and the options above; each reports
 \emph{No counter example found, all states visited}.
 
-\texttt{ALL OPERATIONS COVERED}: every one of the thirty-seven operation schemas
+\texttt{ALL OPERATIONS COVERED}: every one of the thirty-eight operation schemas
 fires, so no invariant is discharged vacuously by an operation that never
 ran.
 
@@ -2466,6 +2521,17 @@ as in the variants above: the line that drops the older notices, that
 clears the request, that waits for adoption, that clears \texttt{behind},
 that computes the refusal's code, that tests \texttt{ran}, that clears
 the store in \texttt{HubRestart}, or that leaves \texttt{vis} alone.
+
+\paragraph{Two defences against a stale end.}  The library's generation
+check (\texttt{HandleAct}, variant \texttt{replay\_ignores\_generation\_buggy})
+and the Hub's dropping of older notices when a frame id is shown again
+(\texttt{stale\_owed\_kept\_buggy}) each prevent the same delivery, so each
+variant alone reaches nothing: removing only one leaves the other standing.
+The goal of invariant~15 is found only in the variant that removes both
+(\texttt{replay\_and\_stale\_buggy}, 13498 states explored), and the goal of
+invariant~19 is found with the Hub's defence removed alone.  The design keeps
+both: the library's check also covers a request already in flight when the
+frame is shown again.
 
 \paragraph{Replays added.}  A menu click on a docked frame brings it up
 (\texttt{PushNewFrame, Minimize, Raise} replays, and ends with the frame on

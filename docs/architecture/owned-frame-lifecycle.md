@@ -79,6 +79,10 @@ owner learns which. It is never applied late.
   waiting, or died with a dropped connection, the Hub drops it and answers
   dropped. The answer is final: the Hub never applies a request it has
   answered dropped (invariant 21).
+- A show from an owner with no live listen leg is refused at once and
+  recorded dropped (`push_required`, as DES-109 decision 3 already requires),
+  not queued for the handshake (`RefuseNoLeg`). A queued request could be
+  applied after the owner had given up on it.
 - The Hub takes the store lock to process a request, so a drop and an apply
   cannot interleave. The Hub keeps the outcome until the owner has read it.
 
@@ -231,11 +235,18 @@ stops restoring content and supplies `current_scene`.
 ## What the model establishes, and what it does not
 
 The model is flat, bounded, with a single initial state. It type-checks with
-fuzz. ProB explores 14,704 states and 222,442 transitions at one frame, two
-scenes and one owner, with no deadlock and all thirty-seven operations
+fuzz. ProB explores 16,716 states and 253,647 transitions at one frame, two
+scenes and one owner, with no deadlock and all thirty-eight operations
 covered. Each of invariants 19 to 25 holds, and each of ten variants that
 removes a rule reaches the state the invariant forbids (traces are in the
 model's Fidelity section).
+
+The library's generation check and the Hub's dropping of older owed ends
+each prevent a stale end alone. Removing only the old library check now
+reaches nothing; the model finds the violation only when both are removed
+(`replay_and_stale_buggy`). The design keeps both, because the library
+check also covers an end request already in flight when the frame is shown
+again.
 
 It does not establish three things.
 
