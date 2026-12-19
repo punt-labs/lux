@@ -72,21 +72,30 @@ class DisplayRequests:
         an unresponsive verdict only after ``D`` of silence, and then by a ping that
         goes unanswered. The look is made before the ping is sent, so its own bytes
         cannot vouch for the ping's answer.
+
+        A dial with frames unanswered that has moved no byte for ``D`` is stuck, and
+        is not alive however a ping would fare.
         """
         try:
-            return self._generation.is_progressing() or self.ping(timeout) is not None
+            return self._shows_life(timeout)
         except DisplayBusyError:
             return True
 
+    def _shows_life(self, timeout: float) -> bool:
+        """Whether the dial moves bytes, or being silent answers a ping."""
+        vitals = self._generation.vitals()
+        if vitals != "silent":
+            return vitals == "moving"  # a stuck dial is not alive however it pings
+        return self.ping(timeout) is not None
+
     def await_acks(self, timeout: float) -> bool:
-        """Whether the display acked every scene written to this dial in ``timeout``.
+        """Whether the display accepted every frame written to this dial in ``timeout``.
 
         The isolation loop's proof that the display survived the scene it was just
-        sent, before the next one goes out. An ack is sent only after a swap that
-        completed with the scene installed, so it is the one answer that says so; a
-        pong says only that the display is reading. ``False`` is a display that
-        stalled or died holding the scene. Raises :class:`DisplayBusyError` if another
-        wait for acks held the dial for the whole lock-wait budget.
+        sent, before the next one goes out. An accept says the display read the scene;
+        a pong says only that it is reading. ``False`` is a display that stalled or
+        died holding the scene. Raises :class:`DisplayBusyError` if another wait for
+        accepts held the dial for the whole lock-wait budget.
         """
         with self._exchange.exclusive("ack", timeout):
             pending = self._generation.expect_drained()

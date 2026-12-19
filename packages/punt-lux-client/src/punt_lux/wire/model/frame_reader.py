@@ -65,6 +65,40 @@ class FrameReader:
         """
         return [message_from_dict(d) for d in vocabulary.admitted(self.drain())]
 
+    def declared_length(self) -> int | None:
+        """Return the body length the next frame header declares, or ``None``."""
+        if len(self._buf) < HEADER_SIZE:
+            return None
+        (payload_len,) = struct.unpack_from(HEADER_FORMAT, self._buf, 0)
+        return int(payload_len)
+
+    def pop_body(self) -> bytes | None:
+        """Consume the next complete frame and return its body; ``None`` if partial.
+
+        The frame is consumed whatever its body holds, so a body that cannot be
+        decoded leaves the stream aligned on the next header. Raises
+        ``ValueError`` for a declared length over ``MAX_MESSAGE_SIZE``, and
+        consumes nothing then.
+        """
+        length = self.declared_length()
+        if length is None:
+            return None
+        if length > MAX_MESSAGE_SIZE:
+            err = f"Message exceeds maximum size: {length} > {MAX_MESSAGE_SIZE}"
+            raise ValueError(err)
+        total = HEADER_SIZE + length
+        if len(self._buf) < total:
+            return None
+        body = bytes(self._buf[HEADER_SIZE:total])
+        del self._buf[:total]
+        return body
+
+    def discard(self, count: int) -> int:
+        """Drop up to ``count`` buffered bytes from the front; return how many."""
+        dropped = min(count, len(self._buf))
+        del self._buf[:dropped]
+        return dropped
+
     def iter_typed(self, vocabulary: WireVocabulary) -> Iterator[Message]:
         """Yield each complete message as it is decoded, one frame at a time.
 

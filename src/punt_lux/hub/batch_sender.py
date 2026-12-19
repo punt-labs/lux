@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 __all__ = ["BatchSendError", "BatchSender"]
 
 # The isolation-mode roundtrip budget: after each singleton send, wait this
-# long for the display to ack the scene -- long enough under load, short enough
+# long for the display to accept the scene -- long enough under load, short enough
 # that a wedged display trips recovery quickly and blames the real crasher.
 _PROBE_TIMEOUT_SECONDS = 1.0
 
@@ -179,14 +179,13 @@ class BatchSender:
     def _isolating(
         self, scenes: frozenset[SceneId], flight: _InFlight
     ) -> tuple[SceneId, ...]:
-        """Send every scene alone, and wait for its ack before the next goes out.
+        """Send every scene alone, and wait for its accept before the next goes out.
 
-        The ack is sent only after a swap that completed with the scene installed, so
-        waiting for it makes the display take scene N (survive it, or die holding it)
-        before N+1 goes out: a death leaves a ledger of one. A pong would say only
-        that the display is reading. An ack that never comes is a display that stalled
-        or died holding the scene, so the dial is given up as unresponsive: its ledger
-        is charged and carried, and nothing more is sent on it.
+        The accept says the display has read the scene, so waiting for it makes the
+        display take scene N before N+1 goes out: a death leaves a ledger of one. An
+        accept that never comes is a display that stalled or died holding the scene,
+        so the dial is given up as unresponsive: its ledger is charged and carried,
+        and nothing more is sent on it.
         """
         emptied: list[SceneId] = []
         for scene_id in scenes:
@@ -196,7 +195,7 @@ class BatchSender:
             flight.on(probe.dial)
             if not probe.await_acks(_PROBE_TIMEOUT_SECONDS):
                 self._clients.drop_unresponsive(probe.dial)
-                msg = f"display did not ack {scene_id!r} after a swap"
+                msg = f"display did not accept {scene_id!r}"
                 raise UnresponsiveError(msg)
         return tuple(emptied)
 

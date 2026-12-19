@@ -6,6 +6,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal, Self
 
+from punt_lux.wire.model.messages.lifecycle import PROTOCOL_VERSION
+
 __all__ = ["ConnectMessage"]
 
 _Register = Callable[
@@ -36,11 +38,16 @@ class ConnectMessage:
     observe; a ``SceneMessage`` from one is rejected, not installed (a lux
     client never talks to the Display directly, per target.md).  The
     cross-host listener never accepts ``kind="test"``.
+
+    ``protocol`` is the wire version the sender speaks. A Display that speaks
+    another version refuses the connection, and a sender that predates the field
+    decodes as ``""``, which no version equals.
     """
 
     name: str
     kind: Literal["hub", "test"]
     hub_id: str
+    protocol: str = PROTOCOL_VERSION
     type: Literal["connect"] = "connect"
 
     def to_dict(self) -> dict[str, Any]:
@@ -50,6 +57,7 @@ class ConnectMessage:
             "name": self.name,
             "kind": self.kind,
             "hub_id": self.hub_id,
+            "protocol": self.protocol,
         }
 
     @classmethod
@@ -62,6 +70,7 @@ class ConnectMessage:
             name=cls._require_nonblank_str(d, "name"),
             kind=cls._require_kind(d),
             hub_id=cls._require_nonblank_str(d, "hub_id"),
+            protocol=str(d.get("protocol", "")),
         )
 
     @staticmethod

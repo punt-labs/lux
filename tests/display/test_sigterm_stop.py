@@ -13,14 +13,14 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from punt_lux.display.socket_listener_callbacks import SocketListenerCallbacks
-from punt_lux.display.socket_server import SocketListener
+from punt_lux.display.connection.socket_binder import SocketBinder
+from punt_lux.service.display_paths import DisplayPaths
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-# The real entry point runs with the render loop replaced by a stand-in that claims
-# the socket through the real listener, then blocks in native code with SIGTERM
+# The real entry point runs with the display process replaced by a stand-in that
+# claims the socket through the real binder, then blocks in native code with SIGTERM
 # masked on its main thread. That is how a hidden window that macOS has stopped
 # waking leaves the main thread: the signal reaches another thread, so no Python
 # handler can run. Only the kernel's default action can end such a process. The
@@ -35,30 +35,24 @@ import time
 from pathlib import Path
 
 import punt_lux.display.luxd_display as entry
-from punt_lux.display.socket_listener_callbacks import SocketListenerCallbacks
-from punt_lux.display.socket_server import SocketListener
+from punt_lux.display.connection.socket_binder import SocketBinder
+from punt_lux.service.display_paths import DisplayPaths
 
 
-class StuckLoop:
+class StuckProcess:
     def __init__(self, socket_path, test_auto_click=False):
         self._path = Path(socket_path)
 
     def run(self):
-        listener = SocketListener(
-            SocketListenerCallbacks(
-                on_message=lambda sock, msg: None,
-                on_client_disconnected=lambda fd: None,
-                on_error=lambda severity, message, context: None,
-            )
-        )
-        assert listener.setup(self._path)
+        listener = SocketBinder(DisplayPaths(self._path)).bind()
+        assert listener is not None
         threading.Thread(target=time.sleep, args=(60,)).start()
         signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGHUP})
         print("ready", flush=True)
         ctypes.CDLL(None).sleep(60)
 
 
-entry.RenderLoop = StuckLoop
+entry.DisplayProcess = StuckProcess
 entry.DisplayEntryPoint.serve(sys.argv[1])
 """
 
@@ -120,16 +114,11 @@ def test_the_next_start_clears_the_socket_the_stopped_display_left(
     stuck_display.wait(timeout=30)
     assert socket_path.exists()  # killed by the signal, nothing cleaned up
 
-    listener = SocketListener(
-        SocketListenerCallbacks(
-            on_message=lambda _sock, _msg: None,
-            on_client_disconnected=lambda _fd: None,
-            on_error=lambda _severity, _message, _context: None,
-        )
-    )
+    listener = SocketBinder(DisplayPaths(socket_path)).bind()
     try:
-        assert listener.setup(socket_path)
+        assert listener is not None
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
             client.connect(str(socket_path))
     finally:
-        listener.shutdown()
+        if listener is not None:
+            listener.close()

@@ -34,6 +34,10 @@ class GlfwLibrary:
         self._lib = ctypes.CDLL(cls._soname(), mode=getattr(ctypes, "RTLD_NOLOAD", 0))
         return self
 
+    def post_empty_event(self) -> None:
+        """Wake the thread blocked in GLFW's event wait; safe from any thread."""
+        self._lib.glfwPostEmptyEvent()
+
     def set_window_attrib(self, address: int, attrib: int, value: int) -> None:
         """Set integer window ``attrib`` to ``value`` on the window at ``address``."""
         self._lib.glfwSetWindowAttrib.argtypes = [

@@ -1,4 +1,4 @@
-"""Both display executable forms boot the same renderer and runtime."""
+"""Both display executable forms boot the same display process and runtime."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from punt_lux.display.luxd_display import DisplayEntryPoint
 @pytest.mark.parametrize("auto_click", [False, True])
 def test_serve_owns_runtime_and_renderer(socket: str | None, auto_click: bool) -> None:
     with (
-        patch("punt_lux.display.luxd_display.RenderLoop") as renderer,
+        patch("punt_lux.display.luxd_display.DisplayProcess") as renderer,
         patch("punt_lux.display.luxd_display.DaemonRuntime") as runtime,
     ):
         DisplayEntryPoint.serve(socket, test_auto_click=auto_click)
@@ -31,7 +31,7 @@ def test_serve_owns_runtime_and_renderer(socket: str | None, auto_click: bool) -
 def test_renderer_error_closes_runtime() -> None:
     with (
         patch(
-            "punt_lux.display.luxd_display.RenderLoop",
+            "punt_lux.display.luxd_display.DisplayProcess",
             side_effect=RuntimeError("renderer"),
         ),
         patch("punt_lux.display.luxd_display.DaemonRuntime") as runtime,

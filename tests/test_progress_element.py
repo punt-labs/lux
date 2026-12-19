@@ -29,6 +29,7 @@ from punt_lux.wire.model.encoder_factory import JsonEncoderFactory
 from punt_lux.wire.model.messages import message_from_dict, message_to_dict
 from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
 from punt_lux.wire.model.validation_walk import ElementTreeValidator
+from tests.display.inline_connections import feed, identify
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -59,11 +60,11 @@ def _mock_sock() -> MagicMock:
 
 def _inspect(server: RenderLoop, *elements: Element) -> QueryResponse:
     # A scene installs only from an identified 'hub' fd.
-    server._socket_listener.register_client_identity(
-        7, kind="hub", name="test-hub", connect_time=0.0
-    )
-    server._handle_message(
-        _mock_sock(), SceneMessage(id="s1", elements=list(elements), frame_id="s1")
+    identify(server, 7, kind="hub", name="test-hub", connect_time=0.0)
+    feed(
+        server,
+        _mock_sock(),
+        SceneMessage(id="s1", elements=list(elements), frame_id="s1"),
     )
     return server.query_router.handle_query("inspect_scene", {"scene_id": "s1"})
 

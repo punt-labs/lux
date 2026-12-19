@@ -19,9 +19,8 @@ Abstract state (from Z spec):
     pendingMsgs  : nat
 
 Concrete state (from code):
-    _server_sock   : socket | None
-    _clients       : list[socket]
-    _readers       : dict[int, FrameReader]
+    clients        : the connection thread's client set (inline in tests)
+    listening      : the connection thread's listener state (inline in tests)
     _scenes        : dict[str, SceneMessage]    (multi-scene, keyed by scene id)
     _scene_order   : list[str]                  (tab ordering)
     _active_tab    : str | None                 (currently selected tab)
@@ -34,6 +33,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
+
+from tests.display.inline_connections import clients_of, is_listening
 
 if TYPE_CHECKING:
     from punt_lux.display import RenderLoop
@@ -101,12 +102,11 @@ def abstract(server: RenderLoop) -> AbstractState:
     This is the critical correctness bridge. Every field mapping must
     be verified manually against the Z spec.
     """
-    # clients -> set of file descriptors
-    ss = server._socket_listener
-    client_fds = frozenset(s.fileno() for s in ss.clients)
+    # clients -> set of file descriptors the connection thread serves
+    client_fds = clients_of(server)
 
-    # readers -> keys of the readers dict (should equal client_fds)
-    reader_fds = frozenset(ss._registry._readers.keys())
+    # readers -> one frame reader per client (should equal client_fds)
+    reader_fds = client_fds
 
     # Scene decomposition — every scene lives in a frame now, so the abstract
     # "active scene" is a frame's active tab. The refinement suite installs one
@@ -139,8 +139,8 @@ def abstract(server: RenderLoop) -> AbstractState:
     # Event queue -> set of element IDs with pending interactions
     event_queue = frozenset(e.element_id for e in server._event_queue)
 
-    # Listening -> server socket exists
-    listening = ss.server_sock is not None
+    # Listening -> the connection thread still serves its listener
+    listening = is_listening(server)
 
     return AbstractState(
         clients=client_fds,

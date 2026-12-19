@@ -24,8 +24,14 @@ __all__ = ["DisplayNotConnectedError", "HandshakeResult"]
 @final
 @dataclass(frozen=True, slots=True)
 class HandshakeResult:
-    """The socket and ``ReadyMessage`` a completed handshake produced."""
+    """The socket and ``ReadyMessage`` a completed handshake produced.
+
+    ``sent_connect`` says the handshake wrote the ``ConnectMessage``, which is frame 1
+    on the dial: the dial's own frames are numbered after it, and the display owes it an
+    accept like any other.
+    """
 
     sock: socket.socket
     endpoint: str  # log label: socket path, or host:port cross-host; never re-dialed
     ready: ReadyMessage
+    sent_connect: bool = False

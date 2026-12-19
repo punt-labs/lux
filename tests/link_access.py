@@ -179,13 +179,13 @@ def shown(
     presentation: ScenePresentation | None = None,
     timeout: float = 5.0,
 ) -> bool:
-    """Send a scene as the replicator does, then wait for the display's ack of it.
+    """Send a scene as the replicator does, then wait for the display to accept it.
 
-    The ack settles the dial's ledger, so the scene was taken once nothing is owed.
+    The accept settles the dial's ledger, so the scene was taken once nothing is owed.
     A framed ``presentation`` defaults to the scene's own id, as the Hub frames one.
     """
-    link.connect(listen=True)  # the ack is read by the listener; a no-op if it runs
+    link.connect(listen=True)  # the accept is read by the listener; a no-op if it runs
     generation = generation_of(link)
     framed = presentation or ScenePresentation(frame_id=scene_id)
     writer_of(link).send_scene(framed.message(scene_id, list(elements)))
-    return until(lambda: generation.owed_acks == 0, timeout)
+    return until(lambda: generation.unaccepted == 0, timeout)

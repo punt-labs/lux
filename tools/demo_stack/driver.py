@@ -16,6 +16,8 @@ COMMAND_TIMEOUT = 30
 # ImGui reads input once per frame: rest on the target before pressing, and
 # hold the press for several frames.
 CLICK_SETTLE = 0.25
+PAINT_WAIT = 5.0  # how long a shown scene may take to be painted once
+PAINT_POLL = 0.1
 EVENT_WAIT = 3.0
 TOOL_HINTS = {
     "xdotool": "install xdotool (apt-get install xdotool)",
@@ -123,8 +125,15 @@ class StackDriver:
 
     def element_center(self, scene_id: str, element_id: str) -> tuple[int, int]:
         """Return the painted center of an element, in window coordinates."""
-        tree = self._json(self.inspect(scene_id, geometry=True), f"scene {scene_id!r}")
-        geometry = tree.get("geometry", {})
+        deadline = time.monotonic() + PAINT_WAIT
+        while True:
+            tree = self._json(
+                self.inspect(scene_id, geometry=True), f"scene {scene_id!r}"
+            )
+            geometry = tree.get("geometry", {})
+            if geometry.get("kind") == "present" or time.monotonic() >= deadline:
+                break
+            time.sleep(PAINT_POLL)  # the Display answers before it has painted
         if geometry.get("kind") != "present":
             msg = (
                 f"scene {scene_id!r} has no painted geometry yet "

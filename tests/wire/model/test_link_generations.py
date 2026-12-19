@@ -29,7 +29,7 @@ from punt_lux.hub.display_replies import DisplayReplies
 from punt_lux.hub.reply_sink import ReplySink
 from punt_lux.hub.request_exchange import RequestExchange
 from punt_lux.wire.model import (
-    AckMessage,
+    AcceptedMessage,
     HubManifestMessage,
     ObserverMessage,
     PingMessage,
@@ -86,13 +86,13 @@ class TestAcksAreMatchedByPosition:
         generation = generation_of(link)
         writer_of(link).send_scene(_scene("a"))
         writer_of(link).send_scene(_scene("b"))
-        assert generation.owed_acks == 2
+        assert generation.unaccepted == 2
 
-        display.peer.send(AckMessage(scene_id="a"))
-        assert until(lambda: generation.owed_acks == 1)
-        display.peer.send(AckMessage(scene_id="b"))
+        display.peer.send(AcceptedMessage(seq=1))
+        assert until(lambda: generation.unaccepted == 1)
+        display.peer.send(AcceptedMessage(seq=2))
 
-        assert until(lambda: generation.owed_acks == 0)
+        assert until(lambda: generation.unaccepted == 0)
         assert link.is_connected
         link.close()
 
@@ -104,11 +104,11 @@ class TestAcksAreMatchedByPosition:
         writer_of(link).send_scene(_scene("x"))
         writer_of(link).send_scene(_scene("x"))
 
-        display.peer.send(AckMessage(scene_id="x"))
-        assert until(lambda: generation.owed_acks == 1)
-        display.peer.send(AckMessage(scene_id="x", ts=2.0))
+        display.peer.send(AcceptedMessage(seq=1))
+        assert until(lambda: generation.unaccepted == 1)
+        display.peer.send(AcceptedMessage(seq=2))
 
-        assert until(lambda: generation.owed_acks == 0)
+        assert until(lambda: generation.unaccepted == 0)
         link.close()
 
     def test_an_ack_that_names_another_scene_than_the_oldest_owed_ends_the_dial(
@@ -119,7 +119,7 @@ class TestAcksAreMatchedByPosition:
         writer_of(link).send_scene(_scene("b"))
         display.peer.read(2)
 
-        display.peer.send(AckMessage(scene_id="b"))
+        display.peer.send(AcceptedMessage(seq=2))
 
         assert until(lambda: not link.is_connected)
 
@@ -128,7 +128,7 @@ class TestAcksAreMatchedByPosition:
         # the matching bytes, so an ack with none owed means the streams disagree.
         link = _linked(display)
 
-        display.peer.send(AckMessage(scene_id="unsolicited"))
+        display.peer.send(AcceptedMessage(seq=9))
 
         assert until(lambda: not link.is_connected)
 
@@ -142,10 +142,12 @@ class TestAcksAreMatchedByPosition:
         (_scene_msg, ping) = display.peer.read(2)
         assert isinstance(ping, PingMessage)
 
-        display.peer.send(AckMessage(scene_id="replicated"), PongMessage(ts=ping.ts))
+        display.peer.send(
+            AcceptedMessage(seq=1), AcceptedMessage(seq=2), PongMessage(ts=ping.ts)
+        )
 
         assert pinging.wait()
-        assert generation.owed_acks == 0
+        assert generation.unaccepted == 0
         link.close()
 
 
@@ -330,10 +332,10 @@ class TestAWriteThatRaises:
         writer_of(link).send_scene(_scene("next"))
         display.peers[1].read(1)
         generation = generation_of(link)
-        assert generation.owed_acks == 1  # the lost scene is owed nothing, this is
-        display.peers[1].send(AckMessage(scene_id="next"))
+        assert generation.unaccepted == 1  # the lost scene is owed nothing, this is
+        display.peers[1].send(AcceptedMessage(seq=1))
 
-        assert until(lambda: generation.owed_acks == 0)
+        assert until(lambda: generation.unaccepted == 0)
         link.close()
 
 
@@ -487,7 +489,7 @@ class TestBusyIsNotDead:
         (scene,) = display.peer.read(1)
         assert isinstance(scene, SceneMessage)
 
-        display.peer.send(AckMessage(scene_id="s"))
+        display.peer.send(AcceptedMessage(seq=1))
 
         assert waiting.wait()
         assert waiting.result is True
@@ -526,7 +528,9 @@ class TestBusyIsNotDead:
         waiting = Call(lambda: link.desk.asks().await_acks(3.0))
         display.peer.read(1)
 
-        display.peer.send(AckMessage(scene_id="s"), PongMessage(ts=sent.ts))
+        display.peer.send(
+            AcceptedMessage(seq=1), AcceptedMessage(seq=2), PongMessage(ts=sent.ts)
+        )
 
         assert waiting.wait()
         assert waiting.result is True
@@ -907,7 +911,7 @@ class TestWhoEndedADialIsWhatARetiredSenderLearns:
         link = _linked(display)
         dial = generation_of(link)
 
-        display.peer.send(AckMessage(scene_id="unsolicited"))
+        display.peer.send(AcceptedMessage(seq=9))
         assert until(lambda: not link.is_connected)
 
         with pytest.raises(HubRetiredError):
@@ -996,7 +1000,9 @@ class TestAnInlineReadThatFails:
         pinging = Call(lambda: link.desk.asks().ping(timeout=3.0))
         display.peer.read(1)
 
-        display.peer.send_raw(encode_frame({"type": "ack"}))  # no scene_id: KeyError
+        display.peer.send_raw(
+            encode_frame({"type": "accepted"})
+        )  # no scene_id: KeyError
 
         assert pinging.wait()
         assert pinging.error is not None

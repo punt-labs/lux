@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from punt_lux.display.display_log import DisplayLog
 from punt_lux.display.query_dispatcher import QueryRouter
 from punt_lux.display.replica import SceneReplica
 from punt_lux.display.replica.popup_ledger import PopupLedger
@@ -17,7 +18,7 @@ def _make_dispatcher(scenes: SceneReplica | None = None) -> QueryRouter:
         if scenes is not None
         else SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _i: None)
     )
-    return QueryRouter(sm)
+    return QueryRouter(sm, DisplayLog())
 
 
 def _scene(scene_id: str, frame_id: str) -> SceneMessage:

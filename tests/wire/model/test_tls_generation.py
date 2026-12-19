@@ -29,7 +29,7 @@ from punt_lux.kernel.send_timeout import (
     SEND_TIMEOUT_CEILING_SECONDS,
 )
 from punt_lux.wire.model import (
-    AckMessage,
+    AcceptedMessage,
     PingMessage,
     PongMessage,
     QueryRequest,
@@ -172,13 +172,13 @@ def test_a_tls_end_of_file_that_follows_queued_acks_is_read_then_the_displays_en
     generation = generation_of(link)
     writer_of(link).send_scene(_scene("a"))
     tls.peer.read(1)  # the display read it: nothing of the Hub's is left unread
-    tls.peer.send(AckMessage(scene_id="a"))  # queued toward the Hub
+    tls.peer.send(AcceptedMessage(seq=1))  # queued toward the Hub
     tls.peer.close()
 
     with caplog.at_level(logging.DEBUG):
         link.close()
 
-    assert generation.owed_acks == 0  # the ack was read before the end
+    assert generation.unaccepted == 0  # the ack was read before the end
     assert generation.ended == "display"  # and the end was the display's
     assert not any("cut short" in r.getMessage() for r in caplog.records)
     assert deaths_of(link) == ()
@@ -200,7 +200,7 @@ def test_a_tls_reset_is_the_displays_end_though_it_may_discard_a_queued_ack(
     link.connect()
     generation = generation_of(link)
     writer_of(link).send_scene(_scene("a"))  # the display never reads it
-    tls.peer.send(AckMessage(scene_id="a"))  # queued toward the Hub
+    tls.peer.send(AcceptedMessage(seq=1))  # queued toward the Hub
     tls.peer.close()  # closed with the scene unread: a reset
 
     with caplog.at_level(logging.DEBUG):
@@ -330,7 +330,7 @@ class TestABoundedWrite:
         connection.open()
         generation = connection.require()
 
-        took, error = _ends_within(_BOUND, lambda: generation.send_scene(_big_scene()))
+        took, error = _ends_within(_BOUND, lambda: generation.send(_big_scene()))
 
         assert isinstance(error, UnresponsiveError)
         assert took < SCENE_WRITE_DEADLINE_SECONDS + _MARGIN
@@ -353,12 +353,12 @@ class TestABoundedWrite:
 
         _a_tls_peer_that_trickles(generation, every=0.1)
 
-        took, error = _ends_within(30.0, lambda: generation.send_scene(scene))
+        took, error = _ends_within(30.0, lambda: generation.send(scene))
 
         assert error is None
         assert took > 3 * window  # the premise: the write outlasted the window
         assert generation.ended is None
-        assert generation.owed_acks == 1  # the scene is in the ledger
+        assert generation.unaccepted == 1  # the scene is in the ledger
         connection.close()
 
     def test_p27_a_keepalive_ping_that_is_the_first_write_to_stall_ends_the_dial(
@@ -426,7 +426,7 @@ class TestTheDrainNeverWaits:
         connection = bare_connection(tls, 5.0)
         connection.open()
         generation = connection.require()
-        tls.peer.send(AckMessage(scene_id="a"))  # behind the tickets
+        tls.peer.send(AcceptedMessage(seq=1))  # behind the tickets
         taken = bytearray()
 
         def looks_until_the_ack_arrives() -> bool:
@@ -439,7 +439,7 @@ class TestTheDrainNeverWaits:
         _, error = _ends_within(5.0, lambda: until(looks_until_the_ack_arrives, 4.0))
 
         assert error is None
-        assert list(generation.messages(bytes(taken))) == [AckMessage(scene_id="a")]
+        assert list(generation.messages(bytes(taken))) == [AcceptedMessage(seq=1)]
 
     def test_a_poll_with_only_post_handshake_records_pending_waits_for_nothing(
         self, tls: _TlsDisplay
@@ -525,7 +525,7 @@ class TestAReadThatNeedsToWriteIsNotTheDisplaysEnd:
         connection = bare_connection(tls, 5.0)
         connection.open()
         generation = connection.require()
-        tls.peer.send(AckMessage(scene_id="a"))
+        tls.peer.send(AcceptedMessage(seq=1))
         _wants_to_write(monkeypatch)
 
         looking = Call(generation.drain)

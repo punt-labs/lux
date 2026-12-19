@@ -14,13 +14,14 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.handshake_outcome import HandshakeResult
 from punt_lux.wire.model import (
-    AckMessage,
+    AcceptedMessage,
     FrameReader,
     PingMessage,
     PongMessage,
     ReadyMessage,
     SceneMessage,
     encode_message,
+    message_from_dict,
 )
 from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
 
@@ -48,18 +49,31 @@ class Peer:
 
     _sock: socket.socket
     _reader: FrameReader
-    _pending: list[Message]
-    __slots__ = ("_pending", "_reader", "_sock")
+    _pending: list[tuple[int, Message]]
+    _last_seq: int
+    __slots__ = ("_last_seq", "_pending", "_reader", "_sock")
 
     def __new__(cls, sock: socket.socket) -> Self:
         self = super().__new__(cls)
         self._sock = sock
         self._reader = FrameReader()
         self._pending = []
+        self._last_seq = 0
         return self
+
+    @property
+    def last_seq(self) -> int:
+        """The number of the last frame read."""
+        return self._last_seq
 
     def read(self, count: int = 1, timeout: float = 3.0) -> list[Message]:
         """Read ``count`` messages the Hub wrote, in order; fewer if time runs out."""
+        return [m for _, m in self.read_numbered(count, timeout)]
+
+    def read_numbered(
+        self, count: int = 1, timeout: float = 3.0
+    ) -> list[tuple[int, Message]]:
+        """Like :meth:`read`, with the number each frame carries."""
         deadline = time.monotonic() + timeout
         while len(self._pending) < count:
             remaining = deadline - time.monotonic()
@@ -73,9 +87,22 @@ class Peer:
             if not chunk:
                 break
             self._reader.feed(chunk)
-            self._pending.extend(self._reader.drain_typed(CLIENT_VOCABULARY))
+            for raw in CLIENT_VOCABULARY.admitted(self._reader.drain()):
+                self._pending.append((raw["seq"], message_from_dict(raw)))
         taken, self._pending = self._pending[:count], self._pending[count:]
+        if taken:
+            self._last_seq = taken[-1][0]
         return taken
+
+    def accept(self, *seqs: int) -> None:
+        """Write an accept for each frame number, as the display would."""
+        self.send(*(AcceptedMessage(seq=seq) for seq in seqs))
+
+    def accept_read(self, count: int = 1) -> list[Message]:
+        """Read ``count`` frames and accept each; return the messages."""
+        numbered = self.read_numbered(count)
+        self.accept(*(seq for seq, _ in numbered))
+        return [m for _, m in numbered]
 
     def send(self, *messages: Message) -> None:
         """Write replies, as the display would."""
@@ -309,17 +336,20 @@ class Call[T]:
 class Responder:
     """A display that answers every dial as the real one does, and can be poisoned.
 
-    A ping is answered with its pong. By default a scene is acked on receipt, and a
-    scene named in ``poison`` is read and never acked: the display hangs up on it, a
+    A frame is accepted on receipt and a ping is answered with its pong. A scene
+    named in ``poison`` is read and never accepted: the display hangs up on it, a
     frame after it read the scene.
 
-    With ``at_swap`` the display is the real one: a scene is installed on receipt and
-    its ack is held until the next completed swap, when every held ack goes out in
-    receipt order. A held poison scene crashes the swap that would have sent it: the
-    display hangs up with every held ack unsent. ``swap()`` is that swap, called by
-    the test, or by the responder itself once it has been idle for ``swap_after``
-    seconds (``auto_swap``), as frames complete on a live display. ``seen`` lists
-    every scene the display read, in order.
+    ``at_swap`` models a Display that holds accepts until a swap, which the shipped
+    Display does not do: it accepts each frame as it reads it. Tests use it to hold
+    frames unaccepted.
+
+    With ``at_swap`` the display's accepts lag: from the first scene a dial has not
+    yet had accepted, every frame's accept is held until ``swap()`` sends them in
+    order. ``swap()`` is called by the test, or by the responder itself once it has
+    been idle for ``swap_after`` seconds (``auto_swap``). A held poison scene hangs
+    the display up at ``swap()`` with every held accept unsent. ``seen`` lists every
+    scene the display read, in order.
     """
 
     _display: Display
@@ -328,7 +358,7 @@ class Responder:
     _swap_after: float | None
     _stop: threading.Event
     _thread: threading.Thread
-    _held: list[tuple[Peer, str]]
+    _held: list[tuple[Peer, int, str | None]]
     _guard: threading.Lock
     seen: list[str]
 
@@ -360,21 +390,21 @@ class Responder:
         self._thread.join(timeout=2.0)
 
     def swap(self) -> None:
-        """Complete a swap: send every held ack in receipt order, or die painting."""
+        """Send every held accept in order, or hang up on a held poison scene."""
         with self._guard:
             held, self._held = self._held, []
-        if any(scene in self._poison for _, scene in held):
-            self._display.close()  # the crash is the swap that never completes
+        if any(scene in self._poison for _, _, scene in held if scene is not None):
+            self._display.close()  # the crash is the accept that never comes
             return
-        for peer, scene in held:
+        for peer, seq, _ in held:
             with contextlib.suppress(OSError):
-                peer.send(AckMessage(scene_id=scene))
+                peer.accept(seq)
 
     @property
     def held(self) -> list[str]:
-        """The scenes installed and not yet acked, in receipt order."""
+        """The scenes read and not yet accepted, in receipt order."""
         with self._guard:
-            return [scene for _, scene in self._held]
+            return [scene for _, _, scene in self._held if scene is not None]
 
     def _serve(self) -> None:
         quiet_since = time.monotonic()
@@ -382,12 +412,12 @@ class Responder:
             idle = True
             for peer in list(self._display.peers):
                 try:
-                    messages = peer.read(1, timeout=0.002)
+                    numbered = peer.read_numbered(1, timeout=0.002)
                 except OSError:
                     continue  # a peer this display already hung up on
-                for message in messages:
+                for seq, message in numbered:
                     idle = False
-                    self._answer(peer, message)
+                    self._answer(peer, seq, message)
             if not idle:
                 quiet_since = time.monotonic()
                 continue
@@ -399,16 +429,22 @@ class Responder:
                 self.swap()
             time.sleep(0.002)
 
-    def _answer(self, peer: Peer, message: Message) -> None:
+    def _answer(self, peer: Peer, seq: int, message: Message) -> None:
         with contextlib.suppress(OSError):
+            scene = message.id if isinstance(message, SceneMessage) else None
+            if scene is not None:
+                self.seen.append(scene)
+                if scene in self._poison and not self._at_swap:
+                    peer.close()
+                    return
+            if self._at_swap and (scene is not None or self._is_held(peer)):
+                with self._guard:
+                    self._held.append((peer, seq, scene))
+            else:
+                peer.accept(seq)
             if isinstance(message, PingMessage):
                 peer.send(PongMessage(ts=message.ts))
-            elif isinstance(message, SceneMessage):
-                self.seen.append(message.id)
-                if self._at_swap:
-                    with self._guard:
-                        self._held.append((peer, message.id))
-                elif message.id in self._poison:
-                    peer.close()
-                else:
-                    peer.send(AckMessage(scene_id=message.id))
+
+    def _is_held(self, peer: Peer) -> bool:
+        with self._guard:
+            return any(held is peer for held, _, _ in self._held)

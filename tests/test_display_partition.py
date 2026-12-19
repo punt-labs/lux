@@ -18,7 +18,8 @@ from typing import Literal
 from unittest.mock import MagicMock
 
 from punt_lux.display import RenderLoop
-from punt_lux.display.render_loop import _ORPHAN_FD
+from punt_lux.display.connection.arrivals import ClientDeparted
+from punt_lux.display.connection.client_generation import ClientGeneration
 from punt_lux.wire.model import (
     ButtonElement,
     ConnectMessage,
@@ -32,6 +33,16 @@ from punt_lux.wire.model import (
 )
 from punt_lux.wire.model.identity import HubId
 from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
+from tests.display.inline_connections import (
+    admit,
+    clients_of,
+    depart,
+    feed,
+    identify,
+    is_listening,
+    name_of,
+    shutdown,
+)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -68,8 +79,7 @@ def _sock(fd: int = 42) -> MagicMock:
 
 
 def _register(server: RenderLoop, sock: MagicMock) -> None:
-    server._socket_listener.clients.append(sock)
-    server._socket_listener._registry._readers[sock.fileno()] = FrameReader()
+    admit(server, sock)
 
 
 def _hub_sock(server: RenderLoop, fd: int = 42) -> MagicMock:
@@ -78,9 +88,7 @@ def _hub_sock(server: RenderLoop, fd: int = 42) -> MagicMock:
     Use this when only one client needs to install a scene.
     """
     sock = _sock(fd)
-    server._socket_listener.register_client_identity(
-        fd, kind="hub", name="test-hub", connect_time=0.0
-    )
+    identify(server, fd, kind="hub", name="test-hub")
     return sock
 
 
@@ -90,9 +98,32 @@ def _register_hub(server: RenderLoop, sock: MagicMock) -> None:
     Installing a scene requires an identified Hub, not a bare connection.
     """
     _register(server, sock)
-    server._socket_listener.register_client_identity(
-        sock.fileno(), kind="hub", name="test-hub", connect_time=0.0
+    identify(server, sock.fileno(), kind="hub", name="test-hub")
+
+
+def _register_peer(server: RenderLoop, sock: MagicMock) -> None:
+    """Attach ``sock`` as a Hub of its own, so several clients coexist.
+
+    A second connection declaring the same Hub preempts the first, so tests that
+    count clients give each one its own Hub.
+    """
+    identify(
+        server,
+        sock.fileno(),
+        kind="hub",
+        name="test-hub",
+        hub_id=HubId("partition-host", sock.fileno()),
     )
+
+
+def _install_as(server: RenderLoop, fd: int, scene: SceneMessage) -> None:
+    """Install ``scene`` as the one Hub's connection ``fd`` pushed it."""
+    server._scenes.handle_framed_scene(scene, fd, HubId.stub())
+
+
+def _depart_as(server: RenderLoop, fd: int) -> None:
+    """Tell the render loop connection ``fd`` of the one Hub has gone."""
+    server._intake.apply(ClientDeparted(ClientGeneration(fd), HubId.stub()))
 
 
 def _scene_with(
@@ -124,38 +155,36 @@ class TestAcceptConnectionPartitions:
         """P1: Accept first client into empty server."""
         server = _server()
         sock = _sock(fd=10)
-        assert len(server._socket_listener.clients) == 0
-        _register_hub(server, sock)
-        assert len(server._socket_listener.clients) == 1
-        assert 10 in server._socket_listener._registry._readers
+        assert len(clients_of(server)) == 0
+        _register_peer(server, sock)
+        assert len(clients_of(server)) == 1
+        assert 10 in clients_of(server)
 
     def test_accept_2_one_existing_client(self):
         """P2: Accept second client when one already connected."""
         server = _server()
-        _register_hub(server, _sock(fd=10))
+        _register_peer(server, _sock(fd=10))
         sock2 = _sock(fd=20)
-        _register_hub(server, sock2)
-        assert len(server._socket_listener.clients) == 2
-        assert {10, 20} == set(server._socket_listener._registry._readers.keys())
+        _register_peer(server, sock2)
+        assert len(clients_of(server)) == 2
+        assert {10, 20} == clients_of(server)
 
     def test_accept_3_boundary_fills_to_max(self):
         """P3: Accept client when at maxClients-1 (reaches capacity).
         maxClients=3 in spec, so accept 3rd into server with 2."""
         server = _server()
-        _register_hub(server, _sock(fd=10))
-        _register_hub(server, _sock(fd=20))
+        _register_peer(server, _sock(fd=10))
+        _register_peer(server, _sock(fd=20))
         sock3 = _sock(fd=30)
-        _register_hub(server, sock3)
-        assert len(server._socket_listener.clients) == 3
+        _register_peer(server, sock3)
+        assert len(clients_of(server)) == 3
 
     def test_accept_4_rejected_not_listening(self):
         """REJECTED ¬P1: Server not listening (server_sock is None).
         In concrete code, _accept_connections() returns early."""
         server = _server()
-        assert server._socket_listener.server_sock is None  # not listening
-        # accept_connections is a no-op when not listening
-        server._socket_listener.accept_connections()
-        assert len(server._socket_listener.clients) == 0
+        assert not is_listening(server)
+        assert len(clients_of(server)) == 0
 
     def test_accept_5_rejected_duplicate_fd(self):
         """REJECTED ¬P2: Client FD already in clients set.
@@ -163,11 +192,10 @@ class TestAcceptConnectionPartitions:
         that reader dict is keyed by fd (duplicate would overwrite)."""
         server = _server()
         sock1 = _sock(fd=10)
-        _register_hub(server, sock1)
-        reader1 = server._socket_listener._registry._readers[10]
-        # Re-registering same fd overwrites the reader
-        _register_hub(server, _sock(fd=10))
-        assert server._socket_listener._registry._readers[10] is not reader1
+        _register_peer(server, sock1)
+        # Re-registering the same fd leaves one client, not two
+        _register_peer(server, _sock(fd=10))
+        assert clients_of(server) == {10}
 
     def test_accept_6_rejected_at_capacity(self):
         """REJECTED ¬P3: Server at maxClients capacity.
@@ -175,8 +203,8 @@ class TestAcceptConnectionPartitions:
         documents the spec constraint for awareness."""
         server = _server()
         for fd in range(10, 13):
-            _register_hub(server, _sock(fd=fd))
-        assert len(server._socket_listener.clients) == 3  # at max
+            _register_peer(server, _sock(fd=fd))
+        assert len(clients_of(server)) == 3  # at max
 
 
 # ---------------------------------------------------------------------------
@@ -194,32 +222,32 @@ class TestDisconnectClientPartitions:
         """P1: Disconnect sole client -> empty server."""
         server = _server()
         sock = _sock(fd=10)
-        _register_hub(server, sock)
-        server._socket_listener.remove_client(sock)
-        assert len(server._socket_listener.clients) == 0
-        assert 10 not in server._socket_listener._registry._readers
+        _register_peer(server, sock)
+        depart(server, sock)
+        assert len(clients_of(server)) == 0
+        assert 10 not in clients_of(server)
 
     def test_disconnect_2_one_of_two(self):
         """P2: Disconnect one of two clients -> one remains."""
         server = _server()
         sock1, sock2 = _sock(fd=10), _sock(fd=20)
-        _register_hub(server, sock1)
-        _register_hub(server, sock2)
-        server._socket_listener.remove_client(sock1)
-        assert len(server._socket_listener.clients) == 1
-        assert 20 in server._socket_listener._registry._readers
-        assert 10 not in server._socket_listener._registry._readers
+        _register_peer(server, sock1)
+        _register_peer(server, sock2)
+        depart(server, sock1)
+        assert len(clients_of(server)) == 1
+        assert 20 in clients_of(server)
+        assert 10 not in clients_of(server)
 
     def test_disconnect_3_preserves_scene(self):
         """P3: Disconnect does not affect current scene or events."""
         server = _server()
         sock = _sock(fd=10)
-        _register_hub(server, sock)
+        _register_peer(server, sock)
         _inject_scene(server, _scene_with("s1", TextElement(id="t1", content="A")))
         server._event_queue.append(
             RemoteEventHandlerInvocation(element_id="t1", action="click", ts=1.0)
         )
-        server._socket_listener.remove_client(sock)
+        depart(server, sock)
         assert _scene_count(server) > 0
         assert len(server._event_queue) == 1
 
@@ -228,8 +256,8 @@ class TestDisconnectClientPartitions:
         _remove_client on unknown socket is safe no-op."""
         server = _server()
         unknown = _sock(fd=99)
-        server._socket_listener.remove_client(unknown)
-        assert len(server._socket_listener.clients) == 0
+        depart(server, unknown)
+        assert len(clients_of(server)) == 0
 
 
 # ---------------------------------------------------------------------------
@@ -249,7 +277,7 @@ class TestReceiveScenePartitions:
         server = _server()
         sock = _hub_sock(server)
         scene = _scene_with("s1", TextElement(id="t1", content="Hi"))
-        server._handle_message(sock, scene)
+        feed(server, sock, scene)
         assert _scene_count(server) > 0
         assert _active_scene_id(server) == "s1"
         assert len(_scene(server, "s1").elements) == 1
@@ -264,7 +292,7 @@ class TestReceiveScenePartitions:
             ButtonElement(id="b1", label="B"),
             SeparatorElement(id="sep1"),
         )
-        server._handle_message(sock, scene)
+        feed(server, sock, scene)
         assert _scene_count(server) > 0
         assert len(_scene(server, "s1").elements) == 3
 
@@ -273,14 +301,14 @@ class TestReceiveScenePartitions:
         server = _server()
         sock = _hub_sock(server)
         old_scene = _scene_with("s1", ButtonElement(id="b1", label="Old"))
-        server._handle_message(sock, old_scene)
+        feed(server, sock, old_scene)
         server._event_queue.append(
             RemoteEventHandlerInvocation(element_id="b1", action="click", ts=1.0)
         )
         assert len(server._event_queue) == 1
 
         new_scene = _scene_with("s2", TextElement(id="t2", content="New"))
-        server._handle_message(sock, new_scene)
+        feed(server, sock, new_scene)
         assert _scene_count(server) > 0
         assert server._scenes.resolve_scene("s2") is not None
         assert len(server._event_queue) == 1  # events from s1 persist
@@ -293,7 +321,7 @@ class TestReceiveScenePartitions:
         """
         server = _server()
         sock = _hub_sock(server)
-        server._handle_message(sock, SceneMessage(id="s1", elements=[], frame_id="s1"))
+        feed(server, sock, SceneMessage(id="s1", elements=[], frame_id="s1"))
         assert server._scenes.resolve_scene("s1") is None
 
     def test_scene_5_all_element_kinds(self):
@@ -309,7 +337,7 @@ class TestReceiveScenePartitions:
             ButtonElement(id="b1", label="B"),
             SeparatorElement(id="sep1"),
         )
-        server._handle_message(sock, scene)
+        feed(server, sock, scene)
         assert _scene_count(server) > 0
         kinds = {e.kind for e in _scene(server, "s1").elements}
         assert kinds == {"text", "button", "separator"}
@@ -319,9 +347,9 @@ class TestReceiveScenePartitions:
         server = _server()
         sock = _hub_sock(server)
         scene1 = _scene_with("s1", TextElement(id="t1", content="V1"))
-        server._handle_message(sock, scene1)
+        feed(server, sock, scene1)
         scene2 = _scene_with("s1", TextElement(id="t1", content="V2"))
-        server._handle_message(sock, scene2)
+        feed(server, sock, scene2)
         assert _scene_count(server) > 0
         elem = _scene(server, "s1").elements[0]
         assert isinstance(elem, TextElement)
@@ -340,9 +368,7 @@ class TestClearScenePartitions:
         """P1: Clear existing scene."""
         server = _server()
         sock = _hub_sock(server)
-        server._handle_message(
-            sock, _scene_with("s1", TextElement(id="t1", content="A"))
-        )
+        feed(server, sock, _scene_with("s1", TextElement(id="t1", content="A")))
         server._handle_clear()
         assert _scene_count(server) == 0
 
@@ -356,7 +382,8 @@ class TestClearScenePartitions:
         """P3: Clear also drains the event queue (I7 preservation)."""
         server = _server()
         sock = _hub_sock(server)
-        server._handle_message(
+        feed(
+            server,
             sock,
             _scene_with("s1", ButtonElement(id="b1", label="X")),
         )
@@ -649,37 +676,30 @@ class TestShutdownPartitions:
     def test_shutdown_1_with_clients_and_scene(self):
         """P1: Shutdown server with active clients and scene."""
         server = _server()
-        _register_hub(server, _sock(fd=10))
-        _register_hub(server, _sock(fd=20))
+        _register_peer(server, _sock(fd=10))
+        _register_peer(server, _sock(fd=20))
         _inject_scene(server, _scene_with("s1", TextElement(id="t1", content="A")))
         server._event_queue.append(
             RemoteEventHandlerInvocation(element_id="t1", action="click", ts=1.0)
         )
         # Simulate shutdown (partial — no socket/file cleanup)
-        for client in list(server._socket_listener.clients):
-            client.close()
-        server._socket_listener.clients.clear()
-        server._socket_listener._registry._readers.clear()
+        shutdown(server)
         _clear_all_scenes(server)
         server._event_queue.clear()
-        server._socket_listener._server_sock = None
 
-        assert len(server._socket_listener.clients) == 0
-        assert len(server._socket_listener._registry._readers) == 0
+        assert len(clients_of(server)) == 0
         assert _scene_count(server) == 0
         assert len(server._event_queue) == 0
-        assert server._socket_listener.server_sock is None
+        assert not is_listening(server)
 
     def test_shutdown_2_empty_server(self):
         """P2: Shutdown already-empty server (idempotent)."""
         server = _server()
-        server._socket_listener.clients.clear()
-        server._socket_listener._registry._readers.clear()
+        shutdown(server)
         _clear_all_scenes(server)
         server._event_queue.clear()
-        server._socket_listener._server_sock = None
 
-        assert len(server._socket_listener.clients) == 0
+        assert len(clients_of(server)) == 0
         assert _scene_count(server) == 0
 
 
@@ -692,16 +712,15 @@ class TestInvariantPartitions:
     """Partitions that specifically exercise state invariant boundaries."""
 
     def test_inv_i1_reader_client_bijection(self):
-        """I1: readers = clients after connect/disconnect sequence."""
+        """I1: the clients served = the clients admitted, through connect/disconnect."""
         server = _server()
         s1, s2 = _sock(fd=10), _sock(fd=20)
-        _register_hub(server, s1)
-        _register_hub(server, s2)
-        ss = server._socket_listener
-        assert set(ss._registry._readers.keys()) == {s.fileno() for s in ss.clients}
+        _register_peer(server, s1)
+        _register_peer(server, s2)
+        assert clients_of(server) == {s1.fileno(), s2.fileno()}
 
-        ss.remove_client(s1)
-        assert set(ss._registry._readers.keys()) == {s.fileno() for s in ss.clients}
+        depart(server, s1)
+        assert clients_of(server) == {s2.fileno()}
 
     def test_inv_i6_elem_kinds_coverage(self):
         """I6: elemIds ⊆ dom elemKinds — all elements have a kind."""
@@ -713,7 +732,7 @@ class TestInvariantPartitions:
             ButtonElement(id="b1", label="B"),
             SeparatorElement(id="sep1"),
         )
-        server._handle_message(sock, scene)
+        feed(server, sock, scene)
         assert _scene_count(server) > 0
         elems = _scene(server, "s1").elements
         elem_ids = {e.id for e in elems if e.id}
@@ -727,7 +746,7 @@ class TestInvariantPartitions:
         server = _server()
         sock = _hub_sock(server)
         scene = _scene_with("s1", ButtonElement(id="b1", label="X"))
-        server._handle_message(sock, scene)
+        feed(server, sock, scene)
         assert _scene_count(server) > 0
         server._event_queue.append(
             RemoteEventHandlerInvocation(
@@ -747,9 +766,7 @@ class TestInvariantPartitions:
         """I7: Same-ID scene replace drains events for removed elements."""
         server = _server()
         sock = _hub_sock(server)
-        server._handle_message(
-            sock, _scene_with("s1", ButtonElement(id="b1", label="Old"))
-        )
+        feed(server, sock, _scene_with("s1", ButtonElement(id="b1", label="Old")))
         server._event_queue.append(
             RemoteEventHandlerInvocation(
                 element_id="b1",
@@ -760,9 +777,7 @@ class TestInvariantPartitions:
             )
         )
         # Replace s1 with new content that lacks b1
-        server._handle_message(
-            sock, _scene_with("s1", TextElement(id="t1", content="New"))
-        )
+        feed(server, sock, _scene_with("s1", TextElement(id="t1", content="New")))
         # b1 event drained — new scene has no b1
         assert len(server._event_queue) == 0
 
@@ -804,7 +819,7 @@ class TestCreateFramePartitions:
         sock = _sock(fd=10)
         _register_hub(server, sock)
         msg = _framed_scene("s1", "frame-beads", TextElement(id="t1", content="A"))
-        server._handle_message(sock, msg)
+        feed(server, sock, msg)
 
         assert "frame-beads" in server._scenes.frames
         frame = server._scenes.frames["frame-beads"]
@@ -828,7 +843,7 @@ class TestCreateFramePartitions:
             TextElement(id="t1", content="A"),
             frame_title="Beads Explorer",
         )
-        server._handle_message(sock, msg)
+        feed(server, sock, msg)
 
         assert server._scenes.frames["frame-beads"].heading.title == "Beads Explorer"
 
@@ -837,12 +852,8 @@ class TestCreateFramePartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_message(
-            sock, _framed_scene("s1", "f1", TextElement(id="t1", content="A"))
-        )
-        server._handle_message(
-            sock, _framed_scene("s2", "f1", TextElement(id="t2", content="B"))
-        )
+        feed(server, sock, _framed_scene("s1", "f1", TextElement(id="t1", content="A")))
+        feed(server, sock, _framed_scene("s2", "f1", TextElement(id="t2", content="B")))
 
         frame = server._scenes.frames["f1"]
         assert len(frame.scenes) == 2
@@ -858,7 +869,8 @@ class TestCreateFramePartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_message(
+        feed(
+            server,
             sock,
             _framed_scene("s1", "f1", ButtonElement(id="b1", label="Old")),
         )
@@ -871,7 +883,8 @@ class TestCreateFramePartitions:
                 hub_token=HubId.stub().wire_token,
             )
         )
-        server._handle_message(
+        feed(
+            server,
             sock,
             _framed_scene("s1", "f1", TextElement(id="t1", content="New")),
         )
@@ -888,11 +901,10 @@ class TestFrameCascadePartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._socket_listener._registry._fd_to_client[10] = sock
 
-        server._handle_scene(sock, _framed_scene("s1", "f1"))
-        server._handle_scene(sock, _framed_scene("s2", "f2"))
-        server._handle_scene(sock, _framed_scene("s3", "f3"))
+        feed(server, sock, _framed_scene("s1", "f1"))
+        feed(server, sock, _framed_scene("s2", "f2"))
+        feed(server, sock, _framed_scene("s3", "f3"))
 
         assert server._scenes.frames["f1"].cascade_index == 0
         assert server._scenes.frames["f2"].cascade_index == 1
@@ -907,14 +919,13 @@ class TestFrameCascadePartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._socket_listener._registry._fd_to_client[10] = sock
 
-        server._handle_scene(sock, _framed_scene("s1", "f1"))
-        server._handle_scene(sock, _framed_scene("s2", "f2"))
+        feed(server, sock, _framed_scene("s1", "f1"))
+        feed(server, sock, _framed_scene("s2", "f2"))
         server._scenes.dispose_frame("f1")
 
         # After disposing f1 (index 0), f2 keeps index 1, so f3 gets index 0
-        server._handle_scene(sock, _framed_scene("s3", "f3"))
+        feed(server, sock, _framed_scene("s3", "f3"))
         assert server._scenes.frames["f3"].cascade_index == 0
 
 
@@ -926,52 +937,56 @@ class TestConnectMessagePartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._socket_listener._registry._fd_to_client[10] = sock
 
-        server._handle_connect(
-            sock, ConnectMessage(name="quarry", kind="test", hub_id="test.invalid\x1f0")
+        feed(
+            server,
+            sock,
+            ConnectMessage(name="quarry", kind="test", hub_id="test.invalid\x1f0"),
         )
 
-        assert server.socket_listener.client_names.get(10) == "quarry"
+        assert name_of(server, sock) == "quarry"
 
     def test_identify_updates_name(self):
         """Sending ConnectMessage again updates the name (idempotent)."""
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._socket_listener._registry._fd_to_client[10] = sock
 
-        server._handle_connect(
-            sock, ConnectMessage(name="quarry", kind="test", hub_id="test.invalid\x1f0")
+        feed(
+            server,
+            sock,
+            ConnectMessage(name="quarry", kind="test", hub_id="test.invalid\x1f0"),
         )
-        server._handle_connect(
-            sock, ConnectMessage(name="biff", kind="test", hub_id="test.invalid\x1f0")
+        feed(
+            server,
+            sock,
+            ConnectMessage(name="biff", kind="test", hub_id="test.invalid\x1f0"),
         )
 
-        assert server.socket_listener.client_names.get(10) == "biff"
+        assert name_of(server, sock) == "biff"
 
     def test_disconnect_clears_name(self):
         """Disconnecting a client removes its name."""
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._socket_listener._registry._fd_to_client[10] = sock
 
-        server._handle_connect(
-            sock, ConnectMessage(name="quarry", kind="test", hub_id="test.invalid\x1f0")
+        feed(
+            server,
+            sock,
+            ConnectMessage(name="quarry", kind="test", hub_id="test.invalid\x1f0"),
         )
-        server._socket_listener.remove_client(sock)
+        depart(server, sock)
 
-        assert server.socket_listener.client_names.get(10) is None
+        assert name_of(server, sock) is None
 
     def test_unnamed_client_returns_none(self):
         """A client that never sent ConnectMessage has no name."""
         server = _server()
         sock = _sock(fd=10)
         _register(server, sock)
-        server._socket_listener._registry._fd_to_client[10] = sock
 
-        assert server.socket_listener.client_names.get(10) is None
+        assert name_of(server, sock) is None
 
 
 class TestDisposeFramePartitions:
@@ -982,13 +997,8 @@ class TestDisposeFramePartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._socket_listener._registry._fd_to_client[10] = sock
-        server._handle_message(
-            sock, _framed_scene("s1", "f1", TextElement(id="t1", content="A"))
-        )
-        server._handle_message(
-            sock, _framed_scene("s2", "f1", TextElement(id="t2", content="B"))
-        )
+        feed(server, sock, _framed_scene("s1", "f1", TextElement(id="t1", content="A")))
+        feed(server, sock, _framed_scene("s2", "f1", TextElement(id="t2", content="B")))
 
         server._scenes.dispose_frame("f1")
 
@@ -1009,10 +1019,7 @@ class TestDisposeFramePartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._socket_listener._registry._fd_to_client[10] = sock
-        server._handle_message(
-            sock, _framed_scene("s1", "f1", TextElement(id="t1", content="A"))
-        )
+        feed(server, sock, _framed_scene("s1", "f1", TextElement(id="t1", content="A")))
 
         server._scenes.minimize("f1")
 
@@ -1023,18 +1030,14 @@ class TestDisposeFramePartitions:
     def test_disconnect_transfers_client_scenes(self):
         """Disconnecting a client transfers its scenes to remaining client."""
         server = _server()
-        s1 = _sock(fd=10)
-        s2 = _sock(fd=20)
-        _register_hub(server, s1)
-        _register_hub(server, s2)
-        server._handle_message(
-            s1, _framed_scene("s1", "f1", TextElement(id="t1", content="A"))
+        _install_as(
+            server, 10, _framed_scene("s1", "f1", TextElement(id="t1", content="A"))
         )
-        server._handle_message(
-            s2, _framed_scene("s2", "f1", TextElement(id="t2", content="B"))
+        _install_as(
+            server, 20, _framed_scene("s2", "f1", TextElement(id="t2", content="B"))
         )
 
-        server._socket_listener.remove_client(s1)
+        _depart_as(server, 10)
 
         # Frame persists — s1 transferred to remaining client (fd=20)
         assert "f1" in server._scenes.frames
@@ -1049,30 +1052,24 @@ class TestDisposeFramePartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_message(
-            sock, _framed_scene("s1", "f1", TextElement(id="t1", content="A"))
-        )
+        feed(server, sock, _framed_scene("s1", "f1", TextElement(id="t1", content="A")))
 
-        server._socket_listener.remove_client(sock)
+        depart(server, sock)
 
         assert "f1" in server._scenes.frames
-        assert server._scenes.scene_to_owner["s1"] == _ORPHAN_FD
+        assert server._scenes.scene_to_owner["s1"] == ClientGeneration.orphan().value
 
     def test_disconnect_preserves_other_frames(self):
         """Disconnecting a client orphans its frame; other frames unaffected."""
         server = _server()
-        s1 = _sock(fd=10)
-        s2 = _sock(fd=20)
-        _register_hub(server, s1)
-        _register_hub(server, s2)
-        server._handle_message(
-            s1, _framed_scene("s1", "f1", TextElement(id="t1", content="A"))
+        _install_as(
+            server, 10, _framed_scene("s1", "f1", TextElement(id="t1", content="A"))
         )
-        server._handle_message(
-            s2, _framed_scene("s2", "f2", TextElement(id="t2", content="B"))
+        _install_as(
+            server, 20, _framed_scene("s2", "f2", TextElement(id="t2", content="B"))
         )
 
-        server._socket_listener.remove_client(s1)
+        _depart_as(server, 10)
 
         assert "f1" in server._scenes.frames
         assert "f2" in server._scenes.frames
@@ -1084,7 +1081,7 @@ class TestDisposeFramePartitions:
         sock = _sock(fd=10)
         _register_hub(server, sock)
 
-        server._socket_listener.remove_client(sock)
+        depart(server, sock)
 
         assert len(server._scenes.frames) == 0
 
@@ -1093,26 +1090,22 @@ class TestDisposeFramePartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_message(
-            sock, _framed_scene("s1", "f1", TextElement(id="t1", content="A"))
-        )
+        feed(server, sock, _framed_scene("s1", "f1", TextElement(id="t1", content="A")))
 
-        server._socket_listener.remove_client(sock)
+        depart(server, sock)
 
         assert "f1" in server._scenes.frames
         frame = server._scenes.frames["f1"]
         assert "s1" in frame.scenes
-        assert server._scenes.scene_to_owner["s1"] == _ORPHAN_FD
+        assert server._scenes.scene_to_owner["s1"] == ClientGeneration.orphan().value
 
     def test_orphaned_frame_minimizable_by_user(self):
         """An orphaned frame can be put away by the user like any other."""
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_message(
-            sock, _framed_scene("s1", "f1", TextElement(id="t1", content="A"))
-        )
-        server._socket_listener.remove_client(sock)
+        feed(server, sock, _framed_scene("s1", "f1", TextElement(id="t1", content="A")))
+        depart(server, sock)
         assert "f1" in server._scenes.frames
 
         server._scenes.minimize("f1")
@@ -1124,17 +1117,13 @@ class TestDisposeFramePartitions:
         server = _server()
         s1 = _sock(fd=10)
         _register_hub(server, s1)
-        server._handle_message(
-            s1, _framed_scene("s1", "f1", TextElement(id="t1", content="A"))
-        )
-        server._socket_listener.remove_client(s1)
+        feed(server, s1, _framed_scene("s1", "f1", TextElement(id="t1", content="A")))
+        depart(server, s1)
         assert "f1" in server._scenes.frames
 
         s2 = _sock(fd=20)
         _register_hub(server, s2)
-        server._handle_message(
-            s2, _framed_scene("s2", "f1", TextElement(id="t2", content="B"))
-        )
+        feed(server, s2, _framed_scene("s2", "f1", TextElement(id="t2", content="B")))
 
         frame = server._scenes.frames["f1"]
         assert 20 in frame.owner_fds
@@ -1142,18 +1131,14 @@ class TestDisposeFramePartitions:
     def test_ownership_transfers_on_disconnect(self):
         """Two clients in a frame; disconnect transfers scenes to survivor."""
         server = _server()
-        s1 = _sock(fd=10)
-        s2 = _sock(fd=20)
-        _register_hub(server, s1)
-        _register_hub(server, s2)
-        server._handle_message(
-            s1, _framed_scene("s1", "f1", TextElement(id="t1", content="A"))
+        _install_as(
+            server, 10, _framed_scene("s1", "f1", TextElement(id="t1", content="A"))
         )
-        server._handle_message(
-            s2, _framed_scene("s2", "f1", TextElement(id="t2", content="B"))
+        _install_as(
+            server, 20, _framed_scene("s2", "f1", TextElement(id="t2", content="B"))
         )
 
-        server._socket_listener.remove_client(s1)
+        _depart_as(server, 10)
 
         assert server._scenes.scene_to_owner["s1"] == 20
         assert server._scenes.scene_to_owner["s2"] == 20
@@ -1165,16 +1150,12 @@ class TestFrameOwnershipPartitions:
     def test_second_client_contributes_to_frame(self):
         """A different client can add scenes to any frame."""
         server = _server()
-        s1 = _sock(fd=10)
-        s2 = _sock(fd=20)
-        _register_hub(server, s1)
-        _register_hub(server, s2)
-        server._handle_message(
-            s1, _framed_scene("s1", "f1", TextElement(id="t1", content="A"))
+        _install_as(
+            server, 10, _framed_scene("s1", "f1", TextElement(id="t1", content="A"))
         )
 
-        server._handle_message(
-            s2, _framed_scene("s2", "f1", TextElement(id="t2", content="B"))
+        _install_as(
+            server, 20, _framed_scene("s2", "f1", TextElement(id="t2", content="B"))
         )
 
         frame = server._scenes.frames["f1"]
@@ -1186,15 +1167,11 @@ class TestFrameOwnershipPartitions:
     def test_scene_to_owner_tracks_contributing_client(self):
         """Each scene tracks which client contributed it."""
         server = _server()
-        s1 = _sock(fd=10)
-        s2 = _sock(fd=20)
-        _register_hub(server, s1)
-        _register_hub(server, s2)
-        server._handle_message(
-            s1, _framed_scene("s1", "f1", TextElement(id="t1", content="A"))
+        _install_as(
+            server, 10, _framed_scene("s1", "f1", TextElement(id="t1", content="A"))
         )
-        server._handle_message(
-            s2, _framed_scene("s2", "f1", TextElement(id="t2", content="B"))
+        _install_as(
+            server, 20, _framed_scene("s2", "f1", TextElement(id="t2", content="B"))
         )
 
         assert server._scenes.scene_to_owner["s1"] == 10
@@ -1209,7 +1186,7 @@ class TestNoPushEverTakesFocus:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_message(sock, _framed_scene("s1", "f1"))
+        feed(server, sock, _framed_scene("s1", "f1"))
         assert server._scenes.consume_focus("f1") is False
 
     def test_a_new_scene_leaves_a_docked_frame_docked(self):
@@ -1217,9 +1194,9 @@ class TestNoPushEverTakesFocus:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_message(sock, _framed_scene("s1", "f1"))
+        feed(server, sock, _framed_scene("s1", "f1"))
         server._scenes.minimize("f1")
-        server._handle_message(sock, _framed_scene("s2", "f1"))
+        feed(server, sock, _framed_scene("s2", "f1"))
         assert server._scenes.frames["f1"].is_docked is True
         assert server._scenes.consume_focus("f1") is False
 
@@ -1228,9 +1205,9 @@ class TestNoPushEverTakesFocus:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_message(sock, _framed_scene("s1", "f1"))
+        feed(server, sock, _framed_scene("s1", "f1"))
         server._scenes.minimize("f1")
-        server._handle_message(sock, _framed_scene("s1", "f1"))
+        feed(server, sock, _framed_scene("s1", "f1"))
         assert server._scenes.frames["f1"].is_docked is True
 
 
@@ -1242,7 +1219,7 @@ class TestFrameSizeAndFlagsPartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_scene(sock, _framed_scene("s1", "f1", frame_size=(400, 200)))
+        feed(server, sock, _framed_scene("s1", "f1", frame_size=(400, 200)))
         assert server._scenes.frames["f1"].initial_size == (400, 200)
 
     def test_frame_size_none_by_default(self):
@@ -1250,7 +1227,7 @@ class TestFrameSizeAndFlagsPartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_scene(sock, _framed_scene("s1", "f1"))
+        feed(server, sock, _framed_scene("s1", "f1"))
         assert server._scenes.frames["f1"].initial_size is None
 
     def test_frame_flags_stored(self):
@@ -1259,7 +1236,7 @@ class TestFrameSizeAndFlagsPartitions:
         sock = _sock(fd=10)
         _register_hub(server, sock)
         flags = {"no_resize": True, "auto_resize": False}
-        server._handle_scene(sock, _framed_scene("s1", "f1", frame_flags=flags))
+        feed(server, sock, _framed_scene("s1", "f1", frame_flags=flags))
         assert server._scenes.frames["f1"].hints.flags == flags
 
     def test_frame_flags_none_by_default(self):
@@ -1267,7 +1244,7 @@ class TestFrameSizeAndFlagsPartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_scene(sock, _framed_scene("s1", "f1"))
+        feed(server, sock, _framed_scene("s1", "f1"))
         assert server._scenes.frames["f1"].hints.flags is None
 
     def test_frame_size_only_set_on_creation(self):
@@ -1275,8 +1252,8 @@ class TestFrameSizeAndFlagsPartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_scene(sock, _framed_scene("s1", "f1", frame_size=(400, 200)))
-        server._handle_scene(sock, _framed_scene("s2", "f1", frame_size=(800, 600)))
+        feed(server, sock, _framed_scene("s1", "f1", frame_size=(400, 200)))
+        feed(server, sock, _framed_scene("s2", "f1", frame_size=(800, 600)))
         # initial_size is set at frame creation time, not updated
         assert server._scenes.frames["f1"].initial_size == (400, 200)
 
@@ -1285,11 +1262,10 @@ class TestFrameSizeAndFlagsPartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_scene(
-            sock, _framed_scene("s1", "f1", frame_flags={"no_resize": True})
-        )
+        feed(server, sock, _framed_scene("s1", "f1", frame_flags={"no_resize": True}))
         assert server._scenes.frames["f1"].hints.flags == {"no_resize": True}
-        server._handle_scene(
+        feed(
+            server,
             sock,
             _framed_scene("s2", "f1", frame_flags={"auto_resize": True}),
         )
@@ -1300,10 +1276,8 @@ class TestFrameSizeAndFlagsPartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_scene(
-            sock, _framed_scene("s1", "f1", frame_flags={"no_resize": True})
-        )
-        server._handle_scene(sock, _framed_scene("s2", "f1"))
+        feed(server, sock, _framed_scene("s1", "f1", frame_flags={"no_resize": True}))
+        feed(server, sock, _framed_scene("s2", "f1"))
         assert server._scenes.frames["f1"].hints.flags == {"no_resize": True}
 
 
@@ -1315,7 +1289,7 @@ class TestFrameLayoutPartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_scene(sock, _framed_scene("s1", "f1"))
+        feed(server, sock, _framed_scene("s1", "f1"))
         assert server._scenes.frames["f1"].hints.layout == "tab"
 
     def test_stack_layout_on_creation(self):
@@ -1323,7 +1297,7 @@ class TestFrameLayoutPartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_scene(sock, _framed_scene("s1", "f1", frame_layout="stack"))
+        feed(server, sock, _framed_scene("s1", "f1", frame_layout="stack"))
         assert server._scenes.frames["f1"].hints.layout == "stack"
 
     def test_layout_updated_by_subsequent_scene(self):
@@ -1331,8 +1305,8 @@ class TestFrameLayoutPartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_scene(sock, _framed_scene("s1", "f1", frame_layout="tab"))
-        server._handle_scene(sock, _framed_scene("s2", "f1", frame_layout="stack"))
+        feed(server, sock, _framed_scene("s1", "f1", frame_layout="tab"))
+        feed(server, sock, _framed_scene("s2", "f1", frame_layout="stack"))
         assert server._scenes.frames["f1"].hints.layout == "stack"
 
     def test_layout_unchanged_when_not_provided(self):
@@ -1340,8 +1314,8 @@ class TestFrameLayoutPartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_scene(sock, _framed_scene("s1", "f1", frame_layout="stack"))
-        server._handle_scene(sock, _framed_scene("s2", "f1"))
+        feed(server, sock, _framed_scene("s1", "f1", frame_layout="stack"))
+        feed(server, sock, _framed_scene("s2", "f1"))
         assert server._scenes.frames["f1"].hints.layout == "stack"
 
     def test_frame_layout_in_protocol_round_trip(self):
@@ -1438,9 +1412,7 @@ class TestTabCloseDisposes:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_message(
-            sock, _framed_scene("s1", "f1", TextElement(id="t1", content="A"))
-        )
+        feed(server, sock, _framed_scene("s1", "f1", TextElement(id="t1", content="A")))
         frame = server._scenes.frames["f1"]
 
         server._render_frame_tabs(frame, _TabBarClosingOneTab("s1"))
@@ -1453,8 +1425,10 @@ class TestTabCloseDisposes:
         sock = _sock(fd=10)
         _register_hub(server, sock)
         for sid in ("s1", "s2"):
-            server._handle_message(
-                sock, _framed_scene(sid, "f1", TextElement(id=f"t-{sid}", content="A"))
+            feed(
+                server,
+                sock,
+                _framed_scene(sid, "f1", TextElement(id=f"t-{sid}", content="A")),
             )
         frame = server._scenes.frames["f1"]
 
@@ -1473,7 +1447,8 @@ class TestTabCloseForgetsTheDepartedOwner:
         sock = _sock(fd=10)
         _register_hub(server, sock)
         for sid in ("s1", "s2"):
-            server._handle_message(
+            feed(
+                server,
                 sock,
                 SceneMessage(
                     id=sid,
@@ -1497,7 +1472,7 @@ class TestFrameVisibilityPartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_message(sock, _framed_scene("s1", "f1"))
+        feed(server, sock, _framed_scene("s1", "f1"))
         assert server._scenes.frames["f1"].is_on_screen is True
 
     def test_fit_all_undocks_every_docked_frame(self):
@@ -1505,8 +1480,8 @@ class TestFrameVisibilityPartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_message(sock, _framed_scene("s1", "f1"))
-        server._handle_message(sock, _framed_scene("s2", "f2"))
+        feed(server, sock, _framed_scene("s1", "f1"))
+        feed(server, sock, _framed_scene("s2", "f2"))
         server._scenes.minimize("f1")
         server._scenes.minimize("f2")
         server._fit_all_frames = True
@@ -1525,9 +1500,9 @@ class TestFrameVisibilityPartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        server._handle_message(sock, _framed_scene("s1", "f1"))
-        server._handle_message(sock, _framed_scene("s2", "f2"))
-        server._handle_message(sock, _framed_scene("s3", "f3"))
+        feed(server, sock, _framed_scene("s1", "f1"))
+        feed(server, sock, _framed_scene("s2", "f2"))
+        feed(server, sock, _framed_scene("s3", "f3"))
         server._scenes.minimize("f1")
         server._scenes.minimize("f2")
 

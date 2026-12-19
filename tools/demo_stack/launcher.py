@@ -172,6 +172,7 @@ class StackLauncher:
         self._start_hub()
         self._start_display()
         self._await_linked()
+        self._await_window()
 
     def _save(self) -> None:
         self.state.save(self.state.own_state_path)  # found from any checkout
@@ -341,6 +342,30 @@ class StackLauncher:
         raise self._failure(
             "hub",
             f"never linked the Display in {START_TIMEOUT:.0f}s (last ping: {reason})",
+        )
+
+    def _await_window(self) -> None:
+        """Wait until the Display's window is on screen.
+
+        The Display answers its Hub from the moment it starts, before the first
+        frame, so a link says nothing about whether anything is painted yet.
+        """
+        driver = StackDriver(self.state, self._bin_dir)
+        deadline = time.monotonic() + START_TIMEOUT
+        reason = "no window looked for"
+        while time.monotonic() < deadline:
+            self._require_alive("display")
+            try:
+                driver.window()
+            except StackInterruptedError:
+                raise
+            except StackError as exc:
+                reason = str(exc)
+            else:
+                return
+            time.sleep(0.25)
+        raise self._failure(
+            "display", f"opened no window in {START_TIMEOUT:.0f}s ({reason})"
         )
 
     def _require_alive(self, name: ProcessName) -> None:

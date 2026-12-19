@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Self, cast, final
 import pytest
 
 from punt_lux.hub import bounded_ask, dial_socket, socket_line
+from punt_lux.hub.accept_ledger import Unaccepted
 from punt_lux.hub.backoff_config import BackoffConfig
 from punt_lux.hub.batch_sender import BatchSendError
 from punt_lux.hub.bounded_ask import BoundedAsk
@@ -44,7 +45,7 @@ from punt_lux.hub.settler import Settler
 from punt_lux.hub.suspect_book import SuspectBook
 from punt_lux.kernel.bounded_send import TornStreamError
 from punt_lux.wire.model import (
-    AckMessage,
+    AcceptedMessage,
     PingMessage,
     PongMessage,
     QueryRequest,
@@ -184,9 +185,9 @@ class TestAStartThatFails:
         opening = Call(lambda: link.connect(listen=True))
         assert entered.wait(3.0)  # the dial is born holding the slot, reader unborn
         generation = generation_of(link)
-        generation.send_scene(_scene("a"))
+        generation.send(_scene("a"))
         display.sockets[-1].fail_next_send = True
-        failing = Call(lambda: generation.send_scene(_scene("b")))
+        failing = Call(lambda: generation.send(_scene("b")))
         assert not failing.wait(0.3)  # refused by the held slot, it waits for it
 
         release.set()
@@ -245,7 +246,7 @@ class TestARecordThatLandsInTheSettle:
             if not landed:
                 landed.append(generation)
                 generation.end("display")
-                display.peer.send(AckMessage(scene_id="a"))
+                display.peer.send(AcceptedMessage(seq=1))
             return saw
 
         monkeypatch.setattr(DialDrain, "run", run)
@@ -262,7 +263,7 @@ class TestARecordThatLandsInTheSettle:
         link.close()
 
         assert landed == [generation]
-        assert generation.owed_acks == 0  # the second look read the ack
+        assert generation.unaccepted == 0  # the second look read the ack
         assert deaths_of(link) == ()
 
     def test_p7_a_settle_with_no_reader_drains_again_before_it_captures(
@@ -276,7 +277,7 @@ class TestARecordThatLandsInTheSettle:
         link.close()
 
         assert landed == [generation]
-        assert generation.owed_acks == 0
+        assert generation.unaccepted == 0
         assert deaths_of(link) == ()
 
 
@@ -307,7 +308,7 @@ class TestAnInlineHolderPastItsLastCheck:
         display.peer.send(PongMessage(ts=ping.ts))  # the reply: the inline read is done
         assert entered.wait(3.0)  # past its last look, not yet released
         display.sockets[-1].fail_next_send = True
-        failing = Call(lambda: generation.send_scene(_scene("b")))
+        failing = Call(lambda: generation.send(_scene("b")))
         assert not failing.wait(0.3), repr(failing.error)  # the inline holder owes it
 
         release.set()
@@ -372,13 +373,13 @@ class TestADisplayThatDiesBeforeTheHubEndIsDecided:
         link = _linked(display, listening=False)
         writer_of(link).send_scene(_scene("a"))
         generation = generation_of(link)
-        display.peer.send(AckMessage(scene_id="a"))
+        display.peer.send(AcceptedMessage(seq=1))
         display.peer.close()  # the end of file is queued behind the ack
 
         link.close()
 
         assert generation.ended == "display"  # not the Hub's: the display was dead
-        assert generation.owed_acks == 0  # and its ack was read first
+        assert generation.unaccepted == 0  # and its ack was read first
         assert deaths_of(link) == ()
 
     def test_p8_a_display_dead_before_it_acked_is_charged_for_the_scene(
@@ -424,7 +425,7 @@ class TestAStalledHolder:
         assert pinging.wait(0.4)  # the waiter fails at once, not at the bound
         assert isinstance(pinging.error, HubRetiredError)
         with pytest.raises(HubRetiredError):
-            generation.send_scene(_scene("late"))  # writes are refused at once
+            generation.send(_scene("late"))  # writes are refused at once
         assert time.monotonic() - began < 0.5
         assert until(lambda: not link.is_connected)  # captured at the bound
         assert closing.wait()
@@ -451,7 +452,7 @@ class TestAStalledHolder:
             display.sockets[-1].fail_next_send = True
         else:
             display.sockets[-1].time_out_next_send = True
-        failing = Call(lambda: generation.send_scene(_scene("b")))
+        failing = Call(lambda: generation.send(_scene("b")))
 
         assert not failing.wait(0.05)  # it waits for the stalled holder
         assert failing.wait(3.0)  # and the bound captures the dial
@@ -478,7 +479,7 @@ class TestAStalledHolder:
 
         monkeypatch.setattr(DialDrain, "run", held)
         display.sockets[-1].fail_next_send = True
-        failing = Call(lambda: generation.send_scene(_scene("b")))
+        failing = Call(lambda: generation.send(_scene("b")))
         assert entered.wait(3.0)  # the listener is in its drain, ahead of its decision
 
         assert failing.wait(3.0)  # the bound fired and captured
@@ -548,7 +549,7 @@ class TestTheBound:
 
         monkeypatch.setattr(FlakySocket, "send", fails)
         failing = Call(
-            (lambda: generation.send_scene(_scene("b")))
+            (lambda: generation.send(_scene("b")))
             if asker == "writer"
             else (lambda: generation.send_ping(1.0))
         )
@@ -607,12 +608,14 @@ class TestASettleIsOneAndAnEndIsTheFirstRecorded:
         def end_stream(settler: Settler, cause: RetireCause) -> bool:
             # The ack the display sends as the stream is given up on sits unread in
             # the socket: a drain would read it, the undrained end does not.
-            display.peer.send(AckMessage(scene_id="a"))
+            display.peer.send(AcceptedMessage(seq=1))
             return real(settler, cause)
 
         monkeypatch.setattr(Settler, "end_stream", end_stream)
 
-        display.peer.send_raw(encode_frame({"type": "ack"}))  # it cannot be decoded
+        display.peer.send_raw(
+            encode_frame({"type": "accepted"})
+        )  # it cannot be decoded
 
         assert until(lambda: not link.is_connected)
         (death,) = deaths_of(link)
@@ -658,7 +661,7 @@ class TestAnAskerOnTheHoldersOwnThread:
         def handler(_event: RemoteEventHandlerInvocation) -> None:
             display.sockets[-1].fail_next_send = True
             try:
-                generation.send_scene(_scene("b"))  # fails on the listener thread
+                generation.send(_scene("b"))  # fails on the listener thread
             finally:
                 returned.set()
 
@@ -710,13 +713,13 @@ class TestTheEndOfAStreamTheDrainSees:
         link = _linked(display, listening=False)
         generation = generation_of(link)
         writer_of(link).send_scene(_scene("a"))  # the display never reads it
-        display.peer.send(AckMessage(scene_id="a"))  # queued toward the Hub
+        display.peer.send(AcceptedMessage(seq=1))  # queued toward the Hub
         display.peer.close()  # closed with the scene unread: a reset follows the ack
 
         with caplog.at_level(logging.DEBUG):
             link.close()
 
-        assert generation.owed_acks == 0  # the ack was read before the reset
+        assert generation.unaccepted == 0  # the ack was read before the reset
         assert generation.ended == "display"  # and the reset was the end
         assert any("cut short" in r.getMessage() for r in caplog.records)
         # On the same host the reset delivers what was queued: it is no warning.
@@ -730,13 +733,13 @@ class TestTheEndOfAStreamTheDrainSees:
         generation = generation_of(link)
         writer_of(link).send_scene(_scene("a"))
         display.peer.read(1)  # the display read it: no reset follows
-        display.peer.send(AckMessage(scene_id="a"))
+        display.peer.send(AcceptedMessage(seq=1))
         display.peer.close()
 
         with caplog.at_level(logging.DEBUG):
             link.close()
 
-        assert generation.owed_acks == 0
+        assert generation.unaccepted == 0
         assert generation.ended == "display"
         assert not any("cut short" in r.getMessage() for r in caplog.records)
         assert deaths_of(link) == ()
@@ -753,7 +756,7 @@ class TestASendThatTimesOut:
         display.sockets[-1].time_out_next_send = True
 
         with pytest.raises(UnresponsiveError):
-            generation.send_scene(_scene("b"))
+            generation.send(_scene("b"))
 
         assert generation.ended == "unresponsive"
         (death,) = deaths_of(link)
@@ -770,14 +773,14 @@ class TestTheWriter:
         link = _linked(display, listening=False)
         generation = generation_of(link)
         entered, gate = threading.Event(), threading.Event()
-        real = ReplySink.owe_ack
+        real = ReplySink.enter
 
-        def parked(this: ReplySink, scene_id: str) -> None:
+        def parked(this: ReplySink, entry: Unaccepted) -> None:
             entered.set()
             assert gate.wait(5.0)
-            real(this, scene_id)
+            real(this, entry)
 
-        monkeypatch.setattr(ReplySink, "owe_ack", parked)
+        monkeypatch.setattr(ReplySink, "enter", parked)
         writing = Call(lambda: writer_of(link).send_scene(_scene("a")))
         assert entered.wait(3.0)  # sendall returned; the entry is not yet made
         generation.request_hub()
@@ -790,6 +793,35 @@ class TestTheWriter:
         assert generation.ended == "hub"
         assert deaths_of(link) == ()
         assert link._connection._suspects.carried == _ids("a")  # test seam
+
+    @pytest.mark.parametrize("kind", ["scene", "ping", "query"])
+    def test_a_frame_written_as_the_dial_began_ending_raises_the_same_error(
+        self, display: Display, monkeypatch: pytest.MonkeyPatch, kind: str
+    ) -> None:
+        _unbounded(monkeypatch)
+        link = _linked(display, listening=False)
+        generation = generation_of(link)
+        entered, gate = threading.Event(), threading.Event()
+        real = ReplySink.enter
+
+        def parked(this: ReplySink, entry: Unaccepted) -> None:
+            entered.set()
+            assert gate.wait(5.0)
+            real(this, entry)
+
+        monkeypatch.setattr(ReplySink, "enter", parked)
+        sends = {
+            "scene": lambda: generation.send(_scene("a")),
+            "ping": lambda: generation.send_ping(1.0),
+            "query": lambda: generation.send_query(QueryRequest(method="m")),
+        }
+        writing = Call(sends[kind])
+        assert entered.wait(3.0)  # the frame is written; the entry is not yet made
+        generation.request_hub()
+        gate.set()
+        assert writing.wait()
+
+        assert isinstance(writing.error, HubRetiredError)
 
     @pytest.mark.parametrize(
         ("dead", "decided"), [(False, "hub"), (True, "display")], ids=["live", "dead"]
@@ -815,7 +847,7 @@ class TestTheWriter:
 
         monkeypatch.setattr(FlakySocket, "send", hub_asks_then_fails)
         with pytest.raises(ConnectionClosedError) as raised:
-            generation.send_scene(_scene("a"))
+            generation.send(_scene("a"))
 
         assert isinstance(raised.value, HubRetiredError) is not dead
         assert generation.ended == decided
@@ -837,9 +869,9 @@ class TestTheWriter:
             return real(this, data)
 
         monkeypatch.setattr(FlakySocket, "send", stand_in)
-        writing = Call(lambda: generation.send_scene(_scene("b")))
+        writing = Call(lambda: generation.send(_scene("b")))
         assert holding.wait(3.0)  # the writer holds the socket lock, mid-send
-        display.peer.send(AckMessage(scene_id="a"))  # queued behind the writer
+        display.peer.send(AcceptedMessage(seq=1))  # queued behind the writer
         generation.end("unresponsive")
         settling = Call(
             lambda: link._connection.retire(generation, cause="unresponsive")
@@ -878,9 +910,9 @@ class TestTheWriter:
             return real(this, data)
 
         monkeypatch.setattr(FlakySocket, "send", stand_in)
-        writing = Call(lambda: generation.send_scene(_scene("b")))
+        writing = Call(lambda: generation.send(_scene("b")))
         assert holding.wait(3.0)
-        display.peer.send(AckMessage(scene_id="a"))  # readable, behind the writer
+        display.peer.send(AcceptedMessage(seq=1))  # readable, behind the writer
         with caplog.at_level(logging.WARNING), pytest.raises(DrainIncompleteError):
             generation.drain()
         assert any("incomplete" in r.getMessage() for r in caplog.records)
@@ -919,19 +951,19 @@ class TestTheWriter:
         _unbounded(monkeypatch)
         link = _linked(display, listening=False)
         generation = generation_of(link)
-        real = ReplySink.owe_ack
+        real = ReplySink.enter
 
-        def captured_first(this: ReplySink, scene_id: str) -> None:
+        def captured_first(this: ReplySink, entry: Unaccepted) -> None:
             generation.end("display")
             link._connection._capture(generation, "display")  # test seam: the door
-            real(this, scene_id)
+            real(this, entry)
 
-        monkeypatch.setattr(ReplySink, "owe_ack", captured_first)
+        monkeypatch.setattr(ReplySink, "enter", captured_first)
 
         with pytest.raises(ConnectionClosedError):
-            generation.send_scene(_scene("a"))
+            generation.send(_scene("a"))
 
-        assert generation.owed_acks == 0
+        assert generation.unaccepted == 0
         assert deaths_of(link) == ()
 
     def test_p20_the_captures_shutdown_wakes_a_writer_stuck_in_sendall(
@@ -953,9 +985,9 @@ class TestTheWriter:
             return 0
 
         monkeypatch.setattr(FlakySocket, "send", jam)
-        writing = Call(lambda: generation.send_scene(_scene("b")))
+        writing = Call(lambda: generation.send(_scene("b")))
         assert stuck.wait(3.0)
-        display.peer.send(AckMessage(scene_id="a"))  # readable: the drain must wait
+        display.peer.send(AcceptedMessage(seq=1))  # readable: the drain must wait
         generation.end("unresponsive")
         settling = Call(
             lambda: link._connection.retire(generation, cause="unresponsive")
@@ -987,9 +1019,9 @@ class TestTheWriter:
         )
 
         with SteadyDrain(display.peer.raw, display.sockets[-1]._sock):
-            writing = Call(lambda: generation.send_scene(big))
+            writing = Call(lambda: generation.send(big))
             time.sleep(0.2)  # the writer holds the lock and is moving bytes
-            display.peer.send(AckMessage(scene_id="a"))  # readable: the drain waits
+            display.peer.send(AcceptedMessage(seq=1))  # readable: the drain waits
             generation.end("display")
             began = time.monotonic()
             settling = Call(
@@ -1008,17 +1040,17 @@ class TestTheWriter:
     def test_p21_a_scene_refused_after_the_capture_is_re_marked_for_the_next_dial(
         self, display: Display, monkeypatch: pytest.MonkeyPatch, how: str
     ) -> None:
-        # The writer holds the socket lock across sendall and owe_ack, so a settle by
-        # another thread cannot drain: it captures at the bound, undrained. The
-        # decode-error variant ends the dial as a frame that cannot be decoded does
+        # The writer holds the socket lock across sendall and the ledger entry, so a
+        # settle by another thread cannot drain: it captures at the bound, undrained.
+        # The decode-error variant ends the dial as a frame that cannot be decoded does
         # (the display's end), then settles it from that other thread.
         _bounded(monkeypatch, 0.3)
         monkeypatch.setattr(dial_socket, "SEND_TIMEOUT_CEILING_SECONDS", 0.2)
         link = _linked(display, listening=False)
         generation = generation_of(link)
-        real = ReplySink.owe_ack
+        real = ReplySink.enter
 
-        def captured_first(this: ReplySink, scene_id: str) -> None:
+        def captured_first(this: ReplySink, entry: Unaccepted) -> None:
             if how == "capture":
                 generation.end("display")
                 link._connection._capture(generation, "display")  # test seam
@@ -1026,12 +1058,12 @@ class TestTheWriter:
                 generation.end("display")  # the decode error's end
                 Call(lambda: link._connection.retire(generation, cause="display"))
                 assert until(lambda: generation.is_settled, 5.0)
-            real(this, scene_id)
+            real(this, entry)
 
-        monkeypatch.setattr(ReplySink, "owe_ack", captured_first)
+        monkeypatch.setattr(ReplySink, "enter", captured_first)
 
         with pytest.raises(ConnectionClosedError) as refused:
-            generation.send_scene(_scene("a"))
+            generation.send(_scene("a"))
 
         signal = DirtySignal()
         SendRecovery(
@@ -1045,7 +1077,7 @@ class TestTheWriter:
         )
 
         assert SceneId("a") in signal.wait_and_drain(0.0).scenes  # resent next dial
-        assert generation.owed_acks == 0  # in no ledger: nothing was charged for it
+        assert generation.unaccepted == 0  # in no ledger: nothing was charged for it
 
     def test_p22_a_drain_of_an_unreadable_socket_does_not_wait_for_the_writer(
         self, display: Display, monkeypatch: pytest.MonkeyPatch
@@ -1062,7 +1094,7 @@ class TestTheWriter:
             return real(this, data)
 
         monkeypatch.setattr(FlakySocket, "send", stand_in)
-        writing = Call(lambda: generation.send_scene(_scene("a")))
+        writing = Call(lambda: generation.send(_scene("a")))
         assert holding.wait(3.0)  # the writer holds the socket lock, mid-send
         try:
             looking = Call(generation.drain)  # nothing readable: no lock is taken
@@ -1098,7 +1130,7 @@ class TestTheWriter:
 
         monkeypatch.setattr(FlakySocket, "send", fails)
         with pytest.raises(HubRetiredError):
-            generation.send_scene(_scene("a"))
+            generation.send(_scene("a"))
 
         assert generation.ended == "hub"  # settled by the request, not the write
         assert deaths_of(link) == ()
@@ -1126,7 +1158,7 @@ class TestTheWriter:
         def drain_after_trying_a_write(this: DialDrain, gen: DialGeneration) -> bool:
             # The settle's drain starts in the window: a scene sent now is refused.
             try:
-                gen.send_scene(_scene("late"))
+                gen.send(_scene("late"))
             except HubRetiredError as exc:
                 in_the_window.append(exc)
             return real_run(this, gen)
@@ -1197,14 +1229,14 @@ class TestABoundedWrite:
 
         with SteadyDrain(display.peer.raw, display.sockets[-1]._sock):
             began = time.monotonic()
-            writing = Call(lambda: generation.send_scene(scene))
+            writing = Call(lambda: generation.send(scene))
             assert writing.wait(30.0), "the steady write did not end"
             took = time.monotonic() - began
 
         assert writing.error is None
         assert took > 3 * window  # the premise: the write outlasted the window
         assert generation.ended is None
-        assert generation.owed_acks == 1  # the scene is in the ledger
+        assert generation.unaccepted == 1  # the scene is in the ledger
 
     def test_p29_a_wait_for_the_lock_behind_a_steady_writer_is_not_cut(
         self, display: Display, monkeypatch: pytest.MonkeyPatch
@@ -1219,7 +1251,7 @@ class TestABoundedWrite:
         )
 
         with SteadyDrain(display.peer.raw, display.sockets[-1]._sock):
-            writing = Call(lambda: generation.send_scene(big))
+            writing = Call(lambda: generation.send(big))
             time.sleep(0.1)
             began = time.monotonic()
             waiting = Call(lambda: generation.send_ping(1.0))
@@ -1246,7 +1278,7 @@ class TestABoundedWrite:
         time.sleep(window + 0.1)  # nothing has moved for D: only acks can speak
         ends = time.monotonic() + 3 * window
         while time.monotonic() < ends:
-            display.peer.send(AckMessage(scene_id="a"))
+            display.peer.send(AcceptedMessage(seq=1))
             generation.poll_chunk(0.05)  # the reader takes it: a byte moved
             assert port.probe_alive(0.05), "a verdict while acks keep arriving"
             time.sleep(0.1)
@@ -1266,7 +1298,7 @@ class TestABoundedWrite:
         )
 
         with SteadyDrain(display.peer.raw, display.sockets[-1]._sock):
-            writing = Call(lambda: generation.send_scene(big))
+            writing = Call(lambda: generation.send(big))
             time.sleep(window + 0.1)  # past D from the start, nothing incoming
             assert not writing.done, "the premise: the write is still going"
             assert port.probe_alive(0.05), "a verdict while a write is progressing"
@@ -1311,7 +1343,7 @@ class TestABoundedWrite:
             "big", [TextElement(id="t", content="x" * (8 << 20))]
         )
 
-        failing = Call(lambda: generation.send_scene(big))
+        failing = Call(lambda: generation.send(big))
         assert failing.wait(30.0), "the write did not end"
 
         assert isinstance(failing.error, UnresponsiveError)
@@ -1330,7 +1362,7 @@ class TestABoundedWrite:
         )
 
         began = time.monotonic()
-        failing = Call(lambda: generation.send_scene(big))
+        failing = Call(lambda: generation.send(big))
         assert failing.wait(5.0), "the write did not end within the bound"
 
         assert time.monotonic() - began < 0.2 + 1.5
@@ -1347,7 +1379,7 @@ class TestABoundedWrite:
 
         monkeypatch.setattr(FlakySocket, "send", torn)
         with pytest.raises(UnresponsiveError) as raised:
-            generation.send_scene(_scene("a"))
+            generation.send(_scene("a"))
 
         assert isinstance(raised.value.__cause__, TornStreamError)
 
@@ -1370,7 +1402,7 @@ class TestABoundedWrite:
             return real(this, data)
 
         monkeypatch.setattr(FlakySocket, "send", stand_in)
-        stuck = Call(lambda: generation.send_scene(_scene("a")))
+        stuck = Call(lambda: generation.send(_scene("a")))
         assert holding.wait(3.0)
 
         began = time.monotonic()
@@ -1403,7 +1435,7 @@ class TestTheWriterRaisesTheDialsClosedError:
         display.sockets[-1].fail_next_send = True
 
         with pytest.raises(ConnectionClosedError) as raised:
-            generation.send_scene(_scene("a"))
+            generation.send(_scene("a"))
 
         assert not isinstance(raised.value, HubRetiredError | UnresponsiveError)
         assert isinstance(raised.value.__cause__, OSError)
@@ -1422,7 +1454,7 @@ class TestTheWriterRaisesTheDialsClosedError:
 
         monkeypatch.setattr(FlakySocket, "send", closed)
         with pytest.raises(HubRetiredError) as raised:
-            generation.send_scene(_scene("a"))
+            generation.send(_scene("a"))
 
         assert isinstance(raised.value.__cause__, ValueError)
 
@@ -1438,7 +1470,7 @@ class TestTheWriterRaisesTheDialsClosedError:
 
         monkeypatch.setattr(FlakySocket, "send", bug)
         with pytest.raises(ValueError, match="bug of the Hub"):
-            generation.send_scene(_scene("a"))
+            generation.send(_scene("a"))
 
         assert generation.is_closed
 

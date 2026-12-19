@@ -5,7 +5,6 @@ from __future__ import annotations
 import socket
 import tempfile
 import threading
-import time
 from pathlib import Path
 from typing import Any
 
@@ -14,11 +13,10 @@ import pytest
 from punt_lux.hub.display_link import DisplayLink
 from punt_lux.service.display_paths import DisplayPaths
 from punt_lux.wire.model import (
-    AckMessage,
+    AcceptedMessage,
     QueryRequest,
     QueryResponse,
     ReadyMessage,
-    SceneMessage,
     TextElement,
     message_from_dict,
     message_to_dict,
@@ -193,13 +191,14 @@ def _serve_queries(
     count: int,
     stop: threading.Event,
 ) -> None:
-    """Read *count* messages and respond to QueryRequests."""
-    for _ in range(count):
+    """Read *count* messages, accept each, and respond to QueryRequests."""
+    for seq in range(1, count + 1):
         if stop.is_set():
             break
         msg = recv_message(conn, CLIENT_VOCABULARY, timeout=5)
         if msg is None:
             break
+        send_message(conn, AcceptedMessage(seq=seq))
         if isinstance(msg, QueryRequest):
             if msg.method == "echo":
                 resp = QueryResponse(
@@ -217,8 +216,6 @@ def _serve_queries(
                     result={"handled": True},
                 )
             send_message(conn, resp)
-        elif isinstance(msg, SceneMessage):
-            send_message(conn, AckMessage(scene_id=msg.id, ts=time.time()))
 
 
 # ---------------------------------------------------------------------------

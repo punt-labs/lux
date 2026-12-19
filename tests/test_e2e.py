@@ -98,7 +98,11 @@ class TestWalkingSkeleton:
             _wait_for_socket(sock_path, proc)
 
             with DisplayLink.to_socket(
-                sock_path, auto_spawn=False, connect_timeout=5.0
+                sock_path,
+                name="e2e-hub",
+                kind="hub",
+                auto_spawn=False,
+                connect_timeout=5.0,
             ) as client:
                 assert client.is_connected
                 assert generation_of(client).ready is not None
@@ -157,7 +161,11 @@ class TestWalkingSkeleton:
             _wait_for_socket(sock_path, proc)
 
             client = DisplayLink.to_socket(
-                sock_path, auto_spawn=False, connect_timeout=5.0
+                sock_path,
+                name="e2e-hub",
+                kind="hub",
+                auto_spawn=False,
+                connect_timeout=5.0,
             )
             events: list[RemoteEventHandlerInvocation] = []
             done = threading.Event()

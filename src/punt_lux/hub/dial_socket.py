@@ -17,8 +17,9 @@ import contextlib
 import logging
 import socket
 import ssl
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, Literal, Self, final
 
+from punt_lux.hub.accept_ledger import Unaccepted
 from punt_lux.hub.connection_closed import ConnectionClosedError
 from punt_lux.hub.dial_writer import DialWriter
 from punt_lux.hub.drain_result import CutShort, Drained, DrainIncompleteError
@@ -37,6 +38,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 __all__ = ["DialSocket"]
+
+type Vitals = Literal["moving", "silent", "stuck"]
 
 _READ_CHUNK = 65536
 
@@ -71,22 +74,36 @@ class DialSocket:
         """Return a writer sharing the same socket line as reads.
 
         ``failed`` is told of a write that raised from its first byte on, which may
-        have left half a frame on the wire.
+        have left half a frame on the wire. The writer numbers its frames, records each
+        in the sink, and waits for the sink to have room for each before it writes.
+        A handshake that sent the Connect already wrote frame 1: it is owed an accept
+        like any frame, and the writer goes on from 2.
         """
+        first_seq = 1
+        if self._dial.sent_connect:
+            self._sink.enter(Unaccepted.connect())
+            first_seq = 2
         return DialWriter(
             self._dial.sock,
             self._line,
             require_open=self._require_open,
+            room=lambda: self._sink.wait_for_room(self._line.silent_for),
+            enter=lambda entry: self._sink.enter(entry),
             failed=failed,
+            first_seq=first_seq,
         )
 
-    def is_progressing(self) -> bool:
-        """Whether a byte moved on this socket within ``D``: the dial is live.
+    def vitals(self) -> Vitals:
+        """Whether the dial is moving bytes, silent for ``D``, or stuck.
 
-        The one clock the writer's deadline, a lock wait and the keepalive all read, so
-        none of them judges a dial that is moving bytes unresponsive.
+        Moving is the one clock the writer's deadline, a lock wait and the keepalive
+        all read, so none of them judges a dial that is moving bytes unresponsive.
+        Stuck is silence for ``D`` with frames the display has not answered: it is
+        not alive however a ping would fare.
         """
-        return self._line.is_progressing()
+        if self._line.is_progressing():
+            return "moving"
+        return "stuck" if self._sink.is_stuck(self._line.silent_for) else "silent"
 
     @property
     def endpoint(self) -> str:

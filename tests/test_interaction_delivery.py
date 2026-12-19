@@ -1,10 +1,10 @@
-"""Unit tests for InteractionDelivery — the display's outbound interaction leg.
+"""Unit tests for InteractionDelivery -- the display's outbound interaction leg.
 
-Cover the two delivery routes (scene owner, declared Hub) and the undeliverable
-case -- there is no broadcast fallback -- plus the eviction compensation for
-every interaction kind that latches display-side state, driving the
-collaborator directly with lightweight stand-ins for the socket server and
-scene widget state.
+The render thread offers each held interaction to the connection thread, which
+routes it to the Hub its token names (``OutboxApplier``) and reports what became
+of it. These tests cover the offer, the settling of the report -- sent, dropped,
+deferred, refused -- and the eviction compensation for every interaction kind that
+latches display-side state.
 """
 
 from __future__ import annotations
@@ -13,7 +13,13 @@ import dataclasses
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
+from punt_lux.display.connection.delivery_report import (
+    Delivery,
+    InteractionOutcome,
+)
+from punt_lux.display.connection.outbound import Interaction
 from punt_lux.display.evictions import Evictions
+from punt_lux.display.handoff import Handoff
 from punt_lux.display.interaction_delivery import InteractionDelivery
 from punt_lux.display.pending_interactions import PendingInteractions
 from punt_lux.display.replica import WidgetState
@@ -32,31 +38,43 @@ if TYPE_CHECKING:
 _HUB_A_TOKEN = "hub-a"
 
 
-def _build(
-    *,
-    fd_to_client: dict[int, object] | None = None,
-    scene_to_owner: dict[str, int] | None = None,
-    hub_fds: dict[str, int] | None = None,
-    send_results: dict[object, bool] | None = None,
-    scenes: MagicMock | None = None,
-) -> tuple[InteractionDelivery, MagicMock]:
-    socket_listener = MagicMock()
-    socket_listener.fd_to_client = fd_to_client or {}
-    socket_listener.fd_for_hub_token.side_effect = (hub_fds or {}).get
-    results = send_results or {}
-
-    def _send(sock: object, _msg: object) -> bool:
-        return results.get(sock, True)
-
-    socket_listener.sender.send_to_client.side_effect = _send
-    scenes = scenes if scenes is not None else MagicMock()
-    scenes.scene_to_owner = scene_to_owner or {}
+def _build(*, scenes: MagicMock | None = None) -> tuple[InteractionDelivery, Handoff]:
+    handoff = Handoff.detached()
     delivery = InteractionDelivery(
-        socket_listener=socket_listener,
-        sender=socket_listener.sender,
-        scenes=scenes,
+        handoff=handoff, scenes=scenes if scenes is not None else MagicMock()
     )
-    return delivery, socket_listener
+    return delivery, handoff
+
+
+def _offered(handoff: Handoff) -> list[Interaction]:
+    """Return what the render thread has offered the connection thread, in order."""
+    return [i for i in handoff.outbox.drain() if isinstance(i, Interaction)]
+
+
+def _flush(
+    delivery: InteractionDelivery,
+    pending: PendingInteractions,
+    handoff: Handoff,
+    *,
+    now: float = 100.0,
+) -> list[Interaction]:
+    """Offer what is due, as a frame's flush does, and return the offers."""
+    delivery.offer_due(pending, now)
+    return _offered(handoff)
+
+
+def _report(
+    delivery: InteractionDelivery,
+    pending: PendingInteractions,
+    offers: list[Interaction],
+    delivery_of: Delivery,
+    *,
+    now: float = 100.0,
+) -> Evictions:
+    """Settle ``offers`` as the connection thread reported them ``delivery_of``."""
+    return delivery.apply_outcomes(
+        pending, [InteractionOutcome(o.key, delivery_of) for o in offers], now
+    )
 
 
 def _compensator(
@@ -115,317 +133,244 @@ def _aged_out_while_newer_held(
     return buf.expire(now=104.0), buf
 
 
-class TestDeliver:
-    def test_routes_to_the_hub_the_scene_event_names(self) -> None:
-        owner_sock = object()
-        delivery, socket_listener = _build(
-            fd_to_client={7: owner_sock}, hub_fds={"hub-a": 7}
-        )
-        event = RemoteEventHandlerInvocation(
-            element_id="b", action="click", scene_id="s1", ts=1.0, hub_token="hub-a"
-        )
+def _click(
+    element_id: str = "b", hub_token: str | None = _HUB_A_TOKEN
+) -> RemoteEventHandlerInvocation:
+    return RemoteEventHandlerInvocation(
+        element_id=element_id, action="click", ts=1.0, hub_token=hub_token
+    )
 
-        assert delivery.deliver([event]) == ((event,), ())  # delivered, none dropped
-        socket_listener.sender.send_to_client.assert_called_once_with(owner_sock, event)
 
-    def test_a_sent_toggle_gives_its_hold_up_to_the_next_push(self) -> None:
-        owner_sock = object()
-        ws = WidgetState(TableStates())
-        scenes = MagicMock()
-        scenes.widget_state_for.return_value = ws
-        delivery, _ = _build(
-            fd_to_client={7: owner_sock}, hub_fds={"hub-a": 7}, scenes=scenes
-        )
-        pending = NodeOpenPending(ws, "tree")
-        pending.hold("a", is_open=True)
+class TestOffer:
+    def test_each_due_interaction_is_offered_with_its_hub_token_in_order(self) -> None:
+        delivery, handoff = _build()
+        pending = PendingInteractions()
+        first, second = _click("a", "hub-a"), _click("b", "hub-b")
+        pending.admit([first, second], now=100.0)
 
-        delivery.deliver([_node_toggled("a")])
-        ws.reset_session_slots()
+        offers = _flush(delivery, pending, handoff)
 
-        assert pending.confirm("a", authoritative=False) is False
+        assert [(o.hub_token, o.event) for o in offers] == [
+            ("hub-a", first),
+            ("hub-b", second),
+        ]
 
-    def test_a_blocked_toggle_keeps_its_hold_through_a_push(self) -> None:
-        owner_sock = object()
-        ws = WidgetState(TableStates())
-        scenes = MagicMock()
-        scenes.widget_state_for.return_value = ws
-        delivery, _ = _build(
-            fd_to_client={7: owner_sock},
-            hub_fds={"hub-a": 7},
-            send_results={owner_sock: False},
-            scenes=scenes,
-        )
-        pending = NodeOpenPending(ws, "tree")
-        pending.hold("a", is_open=True)
-
-        delivery.deliver([_node_toggled("a")])
-        ws.reset_session_slots()
-
-        assert pending.confirm("a", authoritative=False) is True
-
-    def test_routes_a_scene_less_event_to_its_declared_hub(self) -> None:
-        # A menu-sourced event carries no scene -- it carries the HubId its
-        # menu was replicated from instead, so delivery names that one Hub's
-        # connection rather than guessing.
-        hub_sock = object()
-        delivery, socket_listener = _build(
-            fd_to_client={9: hub_sock}, hub_fds={"hub-a": 9}
-        )
+    def test_a_menu_click_is_offered_naming_its_declared_hub_and_no_scene(
+        self,
+    ) -> None:
+        delivery, handoff = _build()
+        pending = PendingInteractions()
         event = RemoteEventHandlerInvocation(
             element_id="m", action="menu", ts=1.0, hub_token="hub-a"
         )
+        pending.admit([event], now=100.0)
 
-        assert delivery.deliver([event]) == ((event,), ())
-        socket_listener.sender.send_to_client.assert_called_once_with(hub_sock, event)
+        (offer,) = _flush(delivery, pending, handoff)
 
-    def test_a_popup_close_whose_hub_is_reconnecting_is_held_not_dropped(self) -> None:
-        sock = object()
-        hub_fds: dict[str, int] = {}
-        delivery, listener = _build(fd_to_client={9: sock})
-        listener.fd_for_hub_token.side_effect = hub_fds.get
-        event = RemoteEventHandlerInvocation(
-            element_id="m",
-            action="changed",
-            event_kind="modal_closed",
-            scene_id="s1",
-            ts=1.0,
-            value=1,
-            hub_token="hub-b",
-        )
+        assert (offer.hub_token, offer.event.scene_id) == ("hub-a", None)
 
-        assert delivery.deliver([event]) == ((), ())  # held for the reconnect
+    def test_a_popup_close_is_offered_to_the_hub_it_names_not_the_scene_owner(
+        self,
+    ) -> None:
+        # Two Hubs hold scene "s1". The close names Hub B by token, so only B's
+        # connection may receive it: the offer carries that token and nothing else
+        # to route by.
+        delivery, handoff = _build()
+        pending = PendingInteractions()
+        event = _evicted("modal_closed", "m", value=1, hub_token="hub-b")
+        pending.admit([event], now=100.0)
 
-        hub_fds["hub-b"] = 9
-        assert delivery.deliver([event]) == ((event,), ())
+        (offer,) = _flush(delivery, pending, handoff)
 
-    def test_a_popup_close_reaches_only_the_hub_it_names(self) -> None:
-        # Two Hubs hold scene "s1"; the flattened scene-owner map points at Hub A.
-        # The close names Hub B by token, so only B's connection may receive it.
-        a_sock, b_sock = object(), object()
-        delivery, socket_listener = _build(
-            fd_to_client={7: a_sock, 8: b_sock},
-            scene_to_owner={"s1": 7},
-            hub_fds={"hub-a": 7, "hub-b": 8},
-        )
-        event = RemoteEventHandlerInvocation(
-            element_id="m",
-            action="changed",
-            event_kind="modal_closed",
-            scene_id="s1",
-            ts=1.0,
-            value=1,
-            hub_token="hub-b",
-        )
+        assert offer.hub_token == "hub-b"
 
-        assert delivery.deliver([event]) == ((event,), ())
-        socket_listener.sender.send_to_client.assert_called_once_with(b_sock, event)
+    def test_an_interaction_in_flight_is_not_offered_again(self) -> None:
+        delivery, handoff = _build()
+        pending = PendingInteractions()
+        pending.admit([_click()], now=100.0)
+        _flush(delivery, pending, handoff)
 
-    def test_a_menu_click_never_reaches_a_second_live_hub(self) -> None:
-        # Two Hubs connected; a click declaring hub-a's token must resolve to
-        # hub-a's own connection only -- the misrouting a broadcast risked.
-        a_sock, b_sock = object(), object()
-        delivery, socket_listener = _build(
-            fd_to_client={9: a_sock, 10: b_sock}, hub_fds={"hub-a": 9, "hub-b": 10}
-        )
-        event = RemoteEventHandlerInvocation(
-            element_id="m", action="menu", ts=1.0, hub_token="hub-a"
-        )
+        assert _flush(delivery, pending, handoff, now=100.5) == []
 
-        delivery.deliver([event])
+    def test_a_scene_less_hub_less_event_is_offered_naming_no_hub(self) -> None:
+        # Unroutable now and forever: the connection thread reports it dropped.
+        delivery, handoff = _build()
+        pending = PendingInteractions()
+        pending.admit([_click(hub_token=None)], now=100.0)
 
-        sent_to = [
-            c.args[0] for c in socket_listener.sender.send_to_client.call_args_list
-        ]
-        assert sent_to == [a_sock]  # exactly hub-a's socket, never hub-b's
+        (offer,) = _flush(delivery, pending, handoff)
 
-    def test_a_frame_end_reaches_only_the_hub_of_the_clicked_frame(self) -> None:
-        # Two Hubs show the same local scene id, so the flattened scene map sends it
-        # to whichever Hub was recorded last (hub-b, fd 10). The close names its own
-        # Hub by token, and that, not the scene id, decides where it goes.
-        a_sock, b_sock = object(), object()
-        delivery, socket_listener = _build(
-            fd_to_client={9: a_sock, 10: b_sock},
-            scene_to_owner={"s1": 10},
-            hub_fds={"hub-a": 9, "hub-b": 10},
-        )
-        event = RemoteEventHandlerInvocation(
-            element_id="board",
-            action="frame_end",
-            event_kind="frame_end",
-            ts=1.0,
-            scene_id="s1",
-            hub_token="hub-a",
-        )
+        assert offer.hub_token is None
 
-        delivery.deliver([event])
 
-        sent_to = [
-            c.args[0] for c in socket_listener.sender.send_to_client.call_args_list
-        ]
-        assert sent_to == [a_sock]
+class TestSettle:
+    def test_a_sent_interaction_leaves_the_buffer(self) -> None:
+        delivery, handoff = _build()
+        pending = PendingInteractions()
+        pending.admit([_click()], now=100.0)
+        offers = _flush(delivery, pending, handoff)
 
-    def test_a_scene_less_hub_less_event_is_dropped_not_held(self) -> None:
-        # No scene, no declared Hub: unroutable now and forever, so dropped --
-        # removed and compensated at once, never left stuck in the buffer.
-        delivery, socket_listener = _build()
-        event = RemoteEventHandlerInvocation(element_id="b", action="click", ts=1.0)
+        evicted = _report(delivery, pending, offers, "sent")
 
-        assert delivery.deliver([event]) == ((event,), (event,))  # removed, dropped
-        socket_listener.sender.send_to_client.assert_not_called()
+        assert (pending.is_empty, evicted.lost) == (True, ())
 
-    def test_an_unresolvable_hub_token_is_deferred_not_dropped(self) -> None:
+    def test_a_dropped_interaction_leaves_the_buffer_and_is_compensated(self) -> None:
+        delivery, handoff = _build()
+        pending = PendingInteractions()
+        event = _click(hub_token=None)
+        pending.admit([event], now=100.0)
+        offers = _flush(delivery, pending, handoff)
+
+        evicted = _report(delivery, pending, offers, "dropped")
+
+        assert (pending.is_empty, list(evicted.lost)) == (True, [event])
+
+    def test_a_deferred_interaction_is_held_not_dropped(self) -> None:
         # The declared Hub is absent this instant -- perhaps mid-reconnect -- so
-        # the click is deferred: neither sent nor dropped, and kept in the buffer
-        # (removed is empty) so a reconnect within the window can still deliver it.
-        delivery, socket_listener = _build()
+        # the click stays held for a reconnect within the window.
+        delivery, handoff = _build()
+        pending = PendingInteractions()
         event = RemoteEventHandlerInvocation(
             element_id="m", action="menu", ts=1.0, hub_token="absent-hub"
         )
+        pending.admit([event], now=100.0)
+        offers = _flush(delivery, pending, handoff)
 
-        assert delivery.deliver([event]) == ((), ())  # kept, not dropped
-        socket_listener.sender.send_to_client.assert_not_called()
+        evicted = _report(delivery, pending, offers, "deferred")
+
+        assert (pending.pending_events(), evicted.lost) == ([event], ())
 
     def test_a_deferred_event_does_not_stall_a_later_deliverable_one(self) -> None:
-        """A menu click whose Hub is absent is held (deferred), yet must not
-        stall a deliverable click behind it: the deliverable one still goes."""
-        good_sock = object()
-        delivery, socket_listener = _build(
-            fd_to_client={9: good_sock}, hub_fds={"hub-a": 9}
-        )
-        deferred = RemoteEventHandlerInvocation(
-            element_id="m1", action="menu", ts=1.0, hub_token="absent-hub"
-        )
-        deliverable = RemoteEventHandlerInvocation(
-            element_id="m2", action="menu", ts=1.0, hub_token="hub-a"
+        delivery, handoff = _build()
+        pending = PendingInteractions()
+        deferred, deliverable = _click("m1", "absent-hub"), _click("m2", "hub-a")
+        pending.admit([deferred, deliverable], now=100.0)
+        first, second = _flush(delivery, pending, handoff)
+
+        delivery.apply_outcomes(
+            pending,
+            [
+                InteractionOutcome(first.key, "deferred"),
+                InteractionOutcome(second.key, "sent"),
+            ],
+            100.0,
         )
 
-        removed, dropped = delivery.deliver([deferred, deliverable])
+        assert pending.pending_events() == [deferred]  # only the deliverable left
 
-        assert removed == (deliverable,)  # only the deliverable one leaves the buffer
-        assert dropped == ()  # the deferred one is neither sent nor dropped -- held
-        socket_listener.sender.send_to_client.assert_called_once_with(
-            good_sock, deliverable
-        )
+    def test_a_refused_interaction_stays_held_in_order_to_be_offered_again(
+        self,
+    ) -> None:
+        # The client's buffer is full (a spent budget, a slow peer): every offer
+        # stays held, none lost, and goes out again in the same order.
+        delivery, handoff = _build()
+        pending = PendingInteractions(retry_after=0.0)
+        first, second = _click("a"), _click("b")
+        pending.admit([first, second], now=100.0)
+        offers = _flush(delivery, pending, handoff)
+        _report(delivery, pending, offers, "refused")
 
-    def test_delivery_stops_at_first_unsent_event(self) -> None:
-        # A failed send ends the frame: that event and every one after it stay
-        # unsent (removed is empty -- delivery stopped at the block), in order.
-        dead = object()
-        delivery, _ = _build(
-            fd_to_client={9: dead}, hub_fds={"hub-a": 9}, send_results={dead: False}
-        )
-        first = RemoteEventHandlerInvocation(
-            element_id="a", action="click", ts=1.0, hub_token="hub-a"
-        )
-        second = RemoteEventHandlerInvocation(
-            element_id="b", action="click", ts=1.0, hub_token="hub-a"
-        )
+        again = _flush(delivery, pending, handoff, now=100.1)
 
-        assert delivery.deliver([first, second]) == ((), ())  # none landed
+        assert [o.event for o in again] == [first, second]
 
-    def test_delivered_prefix_leaves_the_buffer_before_a_stop(self) -> None:
-        good, bad = object(), object()
-        delivery, _ = _build(
-            fd_to_client={8: good, 9: bad},
-            hub_fds={"hub-a": 8, "hub-b": 9},
-            send_results={bad: False},
-        )
-        # first routes to `good` via its declared Hub (delivered); second
-        # targets the dead scene owner and blocks the line.
-        first = RemoteEventHandlerInvocation(
-            element_id="a", action="click", ts=1.0, hub_token="hub-a"
-        )
-        second = RemoteEventHandlerInvocation(
-            element_id="b", action="click", scene_id="s9", ts=1.0, hub_token="hub-b"
+    def test_a_delivered_prefix_leaves_before_a_refusal(self) -> None:
+        delivery, handoff = _build()
+        pending = PendingInteractions()
+        first, second = _click("a", "hub-a"), _click("b", "hub-b")
+        pending.admit([first, second], now=100.0)
+        one, two = _flush(delivery, pending, handoff)
+
+        delivery.apply_outcomes(
+            pending,
+            [
+                InteractionOutcome(one.key, "sent"),
+                InteractionOutcome(two.key, "refused"),
+            ],
+            100.0,
         )
 
-        assert delivery.deliver([first, second]) == ((first,), ())  # only the prefix
-
-    def test_a_scene_event_that_names_no_hub_is_dropped(self) -> None:
-        owner_sock = object()
-        delivery, socket_listener = _build(
-            fd_to_client={7: owner_sock},
-            scene_to_owner={"s1": 7},
-            hub_fds={"hub-a": 7},
-        )
-        event = RemoteEventHandlerInvocation(
-            element_id="b", action="click", scene_id="s1", ts=1.0
-        )
-
-        assert delivery.deliver([event]) == (
-            (event,),
-            (event,),
-        )  # the scene map is no route
-        socket_listener.sender.send_to_client.assert_not_called()
-
-    def test_missing_owner_socket_stops_delivery(self) -> None:
-        delivery, socket_listener = _build(hub_fds={"hub-a": 7})  # fd 7 not mapped
-        event = RemoteEventHandlerInvocation(
-            element_id="b", action="click", scene_id="s1", ts=1.0, hub_token="hub-a"
-        )
-
-        assert delivery.deliver([event]) == ((), ())
-        socket_listener.sender.send_to_client.assert_not_called()
-
-    def test_spent_budget_delivers_nothing(self) -> None:
-        # When the frame budget is spent, ``SocketListener.send_to_client`` returns
-        # False (its deadline has passed). Delivery stops at the first refusal so
-        # the caller re-holds the whole prefix for the next frame.
-        sock = object()
-        delivery, socket_listener = _build(
-            fd_to_client={9: sock}, hub_fds={"hub-a": 9}, send_results={sock: False}
-        )
-        event = RemoteEventHandlerInvocation(
-            element_id="b", action="click", ts=1.0, hub_token="hub-a"
-        )
-
-        assert delivery.deliver([event]) == ((), ())
-        assert socket_listener.sender.send_to_client.call_count == 1
+        assert pending.pending_events() == [second]
 
     def test_a_menu_click_survives_its_hubs_reconnect(self) -> None:
         # The Hub is absent at the first flush -- the click is deferred and kept,
         # not dropped -- then it reconnects and the held click is delivered. This
         # is the reconnect-window case the deferral exists to close.
-        hub_sock = object()
-        delivery, socket_listener = _build()  # no Hubs connected yet
-        buf = PendingInteractions()
+        delivery, handoff = _build()
+        pending = PendingInteractions(retry_after=0.0)
         event = RemoteEventHandlerInvocation(
             element_id="m", action="menu", ts=1.0, hub_token="hub-a"
         )
-        buf.admit([event], now=100.0)
+        pending.admit([event], now=100.0)
+        offers = _flush(delivery, pending, handoff)
+        evicted = _report(delivery, pending, offers, "deferred")
+        assert (evicted.lost, pending.pending_events()) == ((), [event])  # still held
 
-        removed, dropped = delivery.deliver(buf.pending_events())
-        buf.discard_delivered(removed)
-        assert (removed, dropped) == ((), ())  # deferred: neither sent nor dropped
-        assert [e.element_id for e in buf.pending_events()] == ["m"]  # still held
+        again = _flush(delivery, pending, handoff, now=100.1)  # hub-a is back
+        _report(delivery, pending, again, "sent", now=100.1)
 
-        socket_listener.fd_to_client[9] = hub_sock  # hub-a reconnects
-        socket_listener.fd_for_hub_token.side_effect = {"hub-a": 9}.get
-
-        removed, dropped = delivery.deliver(buf.pending_events())
-        buf.discard_delivered(removed)
-        assert removed == (event,)
-        assert buf.is_empty  # delivered on reconnect, no longer held
-        socket_listener.sender.send_to_client.assert_called_once_with(hub_sock, event)
+        assert [o.event for o in again] == [event]
+        assert pending.is_empty  # delivered on reconnect, no longer held
 
     def test_a_deferred_menu_click_ages_out_when_its_hub_never_returns(self) -> None:
         # A truly-departed Hub's click is held only for the bounded window; once
         # it ages out the buffer gives it up. A menu click latches nothing, so
         # compensating the aged-out click is a harmless no-op (it must not raise).
-        delivery, socket_listener = _build()  # Hub never present
-        buf = PendingInteractions(max_age=3.0)
+        delivery, handoff = _build()
+        pending = PendingInteractions(max_age=3.0)
         event = RemoteEventHandlerInvocation(
             element_id="m", action="menu", ts=1.0, hub_token="gone-hub"
         )
-        buf.admit([event], now=100.0)
-        removed, _dropped = delivery.deliver(buf.pending_events())
-        buf.discard_delivered(removed)
-        assert [e.element_id for e in buf.pending_events()] == ["m"]  # held at first
+        pending.admit([event], now=100.0)
+        offers = _flush(delivery, pending, handoff)
+        _report(delivery, pending, offers, "deferred")
+        assert pending.pending_events() == [event]  # held at first
 
-        _compensator().compensate(buf.expire(now=104.0))  # past max_age
+        _compensator().compensate(pending.expire(now=104.0))  # past max_age
 
-        assert buf.is_empty  # aged out once the reconnect window lapsed
-        socket_listener.sender.send_to_client.assert_not_called()
+        assert pending.is_empty
+
+    def test_a_sent_toggle_gives_its_hold_up_to_the_next_push(self) -> None:
+        ws = WidgetState(TableStates())
+        scenes = MagicMock()
+        scenes.widget_state_for.return_value = ws
+        delivery, handoff = _build(scenes=scenes)
+        pending = NodeOpenPending(ws, "tree")
+        pending.hold("a", is_open=True)
+        held = PendingInteractions()
+        held.admit([_node_toggled("a")], now=100.0)
+        offers = _flush(delivery, held, handoff)
+
+        _report(delivery, held, offers, "sent")
+        ws.reset_session_slots()
+
+        assert pending.confirm("a", authoritative=False) is False
+
+    def test_a_refused_toggle_keeps_its_hold_through_a_push(self) -> None:
+        ws = WidgetState(TableStates())
+        scenes = MagicMock()
+        scenes.widget_state_for.return_value = ws
+        delivery, handoff = _build(scenes=scenes)
+        pending = NodeOpenPending(ws, "tree")
+        pending.hold("a", is_open=True)
+        held = PendingInteractions()
+        held.admit([_node_toggled("a")], now=100.0)
+        offers = _flush(delivery, held, handoff)
+
+        _report(delivery, held, offers, "refused")
+        ws.reset_session_slots()
+
+        assert pending.confirm("a", authoritative=False) is True
+
+    def test_a_report_for_an_interaction_no_longer_held_is_ignored(self) -> None:
+        delivery, _ = _build()
+        pending = PendingInteractions()
+
+        evicted = delivery.apply_outcomes(
+            pending, [InteractionOutcome(99, "sent")], 100.0
+        )
+
+        assert (pending.is_empty, evicted.lost) == (True, ())
 
 
 class TestCompensateEvicted:
@@ -706,12 +651,11 @@ class TestSupersededEvictionRevertsNothing:
         # while its answer is still outstanding, and the latch must survive.
         ws = WidgetState(TableStates())
         ws.set(f"h{WidgetState.HEADER_OPEN_PENDING_SUFFIX}", True)
-        owner_sock = object()
-        delivery, _ = _build(fd_to_client={7: owner_sock}, hub_fds={"hub-a": 7})
+        delivery, handoff = _build()
         compensator = _compensator(widget_state=ws)
         evicted, buf = _aged_out_while_newer_held("header_toggled", "h")
-        removed, _dropped = delivery.deliver(buf.pending_events())
-        buf.discard_delivered(removed)
+        offers = _flush(delivery, buf, handoff, now=104.0)
+        _report(delivery, buf, offers, "sent", now=104.0)
         assert buf.is_empty  # the surviving toggle went to the Hub this frame
 
         compensator.compensate(evicted)
@@ -777,10 +721,9 @@ class TestBranchHolds:
         comp.compensate(buf.expire(now=104.0))  # the older one ages out, superseded
         scenes = MagicMock()
         scenes.widget_state_for.return_value = ws
-        delivery, _ = _build(
-            fd_to_client={7: object()}, hub_fds={"hub-a": 7}, scenes=scenes
-        )
-        delivery.deliver(buf.pending_events())
+        delivery, handoff = _build(scenes=scenes)
+        offers = _flush(delivery, buf, handoff, now=104.0)
+        _report(delivery, buf, offers, "sent", now=104.0)
         ws.reset_session_slots()
 
         assert pending.confirm("a", authoritative=False) is False  # not stranded
@@ -818,15 +761,15 @@ class TestRevertLogging:
 
 class TestDeliveryNeverRaisesOnToggles:
     def test_a_toggle_with_a_malformed_value_is_still_reported_sent(self) -> None:
-        owner_sock = object()
         scenes = MagicMock()
         scenes.widget_state_for.return_value = WidgetState(TableStates())
-        delivery, _ = _build(
-            fd_to_client={7: owner_sock}, hub_fds={"hub-a": 7}, scenes=scenes
+        delivery, handoff = _build(scenes=scenes)
+        pending = PendingInteractions()
+        pending.admit(
+            [_evicted("node_toggled", "tree", value={"open": True})], now=100.0
         )
-        event = _evicted("node_toggled", "tree", value={"open": True})
+        offers = _flush(delivery, pending, handoff)
 
-        removed, dropped = delivery.deliver([event])
+        evicted = _report(delivery, pending, offers, "sent")
 
-        assert removed == (event,)
-        assert dropped == ()
+        assert (pending.is_empty, evicted.lost) == (True, ())

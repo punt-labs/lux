@@ -1,53 +1,44 @@
-"""ClientQueries -- every question a client asks is answered through the reply door."""
+"""ClientQueries -- every question a client asks is answered through the handoff."""
 
 from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
 from punt_lux.display.client_queries import ClientQueries
+from punt_lux.display.connection.client_generation import ClientGeneration
 from punt_lux.display.window_settings import WindowSettings
 from punt_lux.wire.model import (
     IntrospectRequest,
     IntrospectResponse,
     ListScenesRequest,
     ListScenesResponse,
-    PingMessage,
-    PongMessage,
     QueryRequest,
     QueryResponse,
-    UnknownMessage,
 )
 
-if TYPE_CHECKING:
-    import socket
-
-    import pytest
-
-
-_SOCK = cast("socket.socket", object())
+_GEN = ClientGeneration(5)
 
 
 def _queries(
     answers: dict[str, SimpleNamespace] | None = None,
 ) -> tuple[ClientQueries, MagicMock, MagicMock]:
-    sender, router = MagicMock(), MagicMock()
+    handoff, router = MagicMock(), MagicMock()
 
     def answer_for(method: str, _params: object) -> SimpleNamespace:
         return (answers or {})[method]
 
     router.handle_query.side_effect = answer_for
     queries = ClientQueries(
-        sender=sender,
+        handoff=handoff,
         query_router=router,
         scenes=MagicMock(),
         geometry=MagicMock(),
         settings=WindowSettings(),
         screenshot_dir=Path("/nonexistent/never-written"),
     )
-    return queries, sender, router
+    return queries, handoff, router
 
 
 def _answer(result: dict[str, object] | None = None, error: str | None = None):
@@ -56,7 +47,7 @@ def _answer(result: dict[str, object] | None = None, error: str | None = None):
 
 class TestTheHandlersItRegisters:
     def test_the_router_is_told_who_answers_each_generic_query(self) -> None:
-        _, _sender, router = _queries()
+        _, _handoff, router = _queries()
 
         registered = {call.args[0] for call in router.register_handler.call_args_list}
 
@@ -69,102 +60,81 @@ class TestTheHandlersItRegisters:
         }
 
 
-class TestEveryAnswerLeavesByTheReplyDoor:
-    def test_a_ping_is_answered_with_its_own_timestamp(self) -> None:
-        queries, sender, _router = _queries()
-
-        queries.handle(_SOCK, PingMessage(ts=7.0))
-
-        ((sock, pong),) = [c.args for c in sender.reply_to_client.call_args_list]
-        assert sock is _SOCK
-        assert isinstance(pong, PongMessage)
-        assert pong.ts == 7.0
-
+class TestEveryAnswerLeavesByTheHandoff:
     def test_an_introspection_returns_the_elements(self) -> None:
-        queries, sender, _router = _queries(
+        queries, handoff, _router = _queries(
             {"inspect_scene": _answer({"elements": [{"id": "e"}]})}
         )
 
-        queries.handle(_SOCK, IntrospectRequest(scene_id="s"))
+        queries.answer(IntrospectRequest(scene_id="s"), _GEN)
 
-        ((_, reply),) = [c.args for c in sender.reply_to_client.call_args_list]
+        ((_, reply),) = [c.args for c in handoff.reply.call_args_list]
         assert isinstance(reply, IntrospectResponse)
         assert reply.elements == [{"id": "e"}]
 
     def test_an_introspection_that_failed_carries_the_error(self) -> None:
-        queries, sender, _router = _queries(
+        queries, handoff, _router = _queries(
             {"inspect_scene": _answer(error="no such scene")}
         )
 
-        queries.handle(_SOCK, IntrospectRequest(scene_id="s"))
+        queries.answer(IntrospectRequest(scene_id="s"), _GEN)
 
-        ((_, reply),) = [c.args for c in sender.reply_to_client.call_args_list]
+        ((_, reply),) = [c.args for c in handoff.reply.call_args_list]
         assert isinstance(reply, IntrospectResponse)
         assert reply.error == "no such scene"
 
     def test_a_scene_listing_returns_the_scenes_and_frames(self) -> None:
-        queries, sender, _router = _queries(
+        queries, handoff, _router = _queries(
             {"list_scenes": _answer({"scenes": [{"id": "s"}], "frames": []})}
         )
 
-        queries.handle(_SOCK, ListScenesRequest())
+        queries.answer(ListScenesRequest(), _GEN)
 
-        ((_, reply),) = [c.args for c in sender.reply_to_client.call_args_list]
+        ((_, reply),) = [c.args for c in handoff.reply.call_args_list]
         assert isinstance(reply, ListScenesResponse)
         assert reply.scenes == [{"id": "s"}]
 
     def test_a_scene_listing_that_failed_says_so_and_is_never_an_empty_success(
         self,
     ) -> None:
-        queries, sender, _router = _queries({"list_scenes": _answer(error="boom")})
+        queries, handoff, _router = _queries({"list_scenes": _answer(error="boom")})
 
-        queries.handle(_SOCK, ListScenesRequest())
+        queries.answer(ListScenesRequest(), _GEN)
 
-        ((_, reply),) = [c.args for c in sender.reply_to_client.call_args_list]
+        ((_, reply),) = [c.args for c in handoff.reply.call_args_list]
         assert isinstance(reply, ListScenesResponse)
         assert reply.error == "boom"
 
     def test_a_generic_query_is_dispatched_by_its_method(self) -> None:
         response = QueryResponse(method="m", result={"k": 1})
-        queries, sender, router = _queries()
+        queries, handoff, router = _queries()
         router.handle_query.side_effect = None
         router.handle_query.return_value = response
 
-        queries.handle(_SOCK, QueryRequest(method="m", params={"a": 1}))
+        queries.answer(QueryRequest(method="m", params={"a": 1}), _GEN)
 
         router.handle_query.assert_called_once_with("m", {"a": 1})
-        sender.reply_to_client.assert_called_once_with(_SOCK, response)
+        handoff.reply.assert_called_once_with(_GEN, response)
 
 
 class TestTheQuestionsThatAreNotAnswered:
     def test_a_screenshot_query_waits_for_the_next_swap_not_the_router(
         self,
     ) -> None:
-        queries, sender, router = _queries()
+        queries, handoff, router = _queries()
 
-        queries.handle(_SOCK, QueryRequest(method="screenshot"))
+        queries.answer(QueryRequest(method="screenshot"), _GEN)
 
-        sender.reply_to_client.assert_not_called()
+        handoff.reply.assert_not_called()
         router.handle_query.assert_not_called()
 
     def test_a_second_screenshot_while_one_waits_is_refused_at_once(self) -> None:
-        queries, sender, _router = _queries()
+        queries, handoff, _router = _queries()
 
-        queries.handle(_SOCK, QueryRequest(method="screenshot"))
-        queries.handle(_SOCK, QueryRequest(method="screenshot"))
+        queries.answer(QueryRequest(method="screenshot"), _GEN)
+        queries.answer(QueryRequest(method="screenshot"), _GEN)
 
-        ((_, busy),) = [c.args for c in sender.reply_to_client.call_args_list]
+        ((_, busy),) = [c.args for c in handoff.reply.call_args_list]
         assert isinstance(busy, QueryResponse)
         assert busy.method == "screenshot"
         assert busy.error is not None
-
-    def test_an_unknown_kind_is_ignored_and_logged_at_debug(
-        self, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        queries, sender, _router = _queries()
-
-        with caplog.at_level("DEBUG"):
-            queries.handle(_SOCK, UnknownMessage(raw_type="mystery"))
-
-        sender.reply_to_client.assert_not_called()
-        assert "mystery" in caplog.text

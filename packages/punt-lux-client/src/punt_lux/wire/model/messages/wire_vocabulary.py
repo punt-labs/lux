@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Self, final, get_args
 
-from punt_lux.wire.model.messages import ClientMessage, DisplayMessage
+from punt_lux.wire.model.messages.message_unions import ClientMessage, DisplayMessage
 
 logger = logging.getLogger(__name__)
 

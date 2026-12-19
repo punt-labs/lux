@@ -31,8 +31,7 @@ from unittest.mock import patch
 
 import pytest
 
-from punt_lux.display.socket_listener_callbacks import SocketListenerCallbacks
-from punt_lux.display.socket_server import SocketListener
+from punt_lux.display.connection.socket_binder import SocketBinder
 from punt_lux.service.display_paths import DisplayPaths, SocketLiveness
 from punt_lux.wire.model import HEADER_FORMAT, ReadyMessage, encode_frame, send_message
 
@@ -1590,28 +1589,14 @@ class TestLockOrdering:
 
         monkeypatch.setattr(DisplayPaths, "_file_lock", spy_file_lock)
 
-        def noop_message(_sock: socket.socket, _msg: object) -> None:
-            """Discard inbound messages — the server never serves here."""
-
-        def noop_disconnect(_fd: int) -> None:
-            """Ignore client disconnects."""
-
-        def noop_error(_sev: str, _msg: str, _ctx: str) -> None:
-            """Ignore error reports."""
-
         # setup(): only ever the bind lock — never the spawn lock.
         events.clear()
-        server = SocketListener(
-            SocketListenerCallbacks(
-                on_message=noop_message,
-                on_client_disconnected=noop_disconnect,
-                on_error=noop_error,
-            )
-        )
+        listener = SocketBinder(DisplayPaths(short_socket())).bind()
         try:
-            assert server.setup(short_socket()) is True
+            assert listener is not None
         finally:
-            server.shutdown()
+            if listener is not None:
+                listener.close()
         assert events == [("acquire", "bind"), ("release", "bind")]
         assert ("acquire", "spawn") not in events  # setup must not take the spawn lock
 

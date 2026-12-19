@@ -120,6 +120,16 @@ class SocketLine:
             self._writing and self._clock.progressed_within(window)
         )
 
+    def silent_for(self) -> bool:
+        """Whether no byte has moved, either way, for ``D``.
+
+        The stuck test for a dial with frames unanswered. A completed write proves
+        nothing about the display, so this reads the clock of every byte, the write's
+        own included: a slow write is never silent while it moves, and a frame written
+        to an idle dial restarts the clock at its last byte.
+        """
+        return not self._clock.progressed_within(SCENE_WRITE_DEADLINE_SECONDS)
+
     def send(self, sock: socket.socket, wire: bytes) -> None:
         """Write all of ``wire``, unless no byte moves for ``D``; the lock is held.
 

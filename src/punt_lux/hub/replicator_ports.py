@@ -108,13 +108,12 @@ class DisplayProbe(Protocol):
         ...
 
     def await_acks(self, timeout: float) -> bool:
-        """Wait for the display to ack every scene written to this dial.
+        """Wait for the display to accept every frame written to this dial.
 
         The synchronous check between consecutive singleton sends: it makes the
-        display take scene N (ack it after a swap, or die holding it) before N+1 goes
-        out, so a death leaves a ledger of one scene. A pong would say only that the
-        display is reading. ``False``: no ack came in time. Raising OSError is a
-        failure of the dial, and the caller propagates it.
+        display take scene N (accept it, or die holding it) before N+1 goes out, so a
+        death leaves a ledger of one scene. ``False``: no accept came in time. Raising
+        OSError is a failure of the dial, and the caller propagates it.
         """
         ...
 

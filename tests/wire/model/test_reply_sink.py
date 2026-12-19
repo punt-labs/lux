@@ -7,14 +7,32 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from punt_lux.hub.accept_ledger import MAX_UNACCEPTED, Unaccepted
 from punt_lux.hub.connection_closed import ConnectionClosedError
 from punt_lux.hub.reply_sink import ReplySink
 from punt_lux.hub.reply_waiters import ReplyOutOfOrderError
 from punt_lux.hub.settlement import Settlement
-from punt_lux.wire.model import AckMessage, PongMessage, QueryResponse
+from punt_lux.wire.model import (
+    AcceptedMessage,
+    PongMessage,
+    QueryResponse,
+    RejectedMessage,
+)
+from punt_lux.wire.model.ids import SceneId
 
 if TYPE_CHECKING:
     from punt_lux.hub.connection_closed import RetireCause
+
+
+def _owe(sink: ReplySink, seq: int, scene: str | None = None) -> None:
+    """Record frame ``seq`` as written, naming ``scene`` when it is a scene."""
+    sink.enter(
+        Unaccepted(
+            seq=seq,
+            kind="scene" if scene else "ping",
+            scene_id=SceneId(scene) if scene else None,
+        )
+    )
 
 
 def _discard(sink: ReplySink, cause: RetireCause) -> Settlement:
@@ -23,51 +41,152 @@ def _discard(sink: ReplySink, cause: RetireCause) -> Settlement:
     return sink.capture()
 
 
-class TestAcks:
-    def test_an_ack_goes_to_the_oldest_scene_owed(self) -> None:
+class TestAccepts:
+    def test_an_accept_goes_to_the_oldest_frame_owed(self) -> None:
         sink = ReplySink()
-        sink.owe_ack("a")
-        sink.owe_ack("b")
+        _owe(sink, 1, "a")
+        _owe(sink, 2, "b")
 
-        sink.deliver(AckMessage(scene_id="a"))
-        assert sink.owed_acks == 1
-        sink.deliver(AckMessage(scene_id="b"))
+        sink.deliver(AcceptedMessage(seq=1))
+        assert sink.unaccepted == 1
+        sink.deliver(AcceptedMessage(seq=2))
 
-        assert sink.owed_acks == 0
+        assert sink.unaccepted == 0
 
-    def test_a_scene_id_that_repeats_is_told_apart_by_position(self) -> None:
+    def test_a_scene_id_that_repeats_is_told_apart_by_its_number(self) -> None:
         sink = ReplySink()
-        sink.owe_ack("x")
-        sink.owe_ack("x")
+        _owe(sink, 1, "x")
+        _owe(sink, 2, "x")
 
-        sink.deliver(AckMessage(scene_id="x", ts=1.0))
-        assert sink.owed_acks == 1
+        sink.deliver(AcceptedMessage(seq=1))
+        assert sink.unaccepted == 1
 
-        sink.deliver(AckMessage(scene_id="x", ts=2.0))
-        assert sink.owed_acks == 0
+        sink.deliver(AcceptedMessage(seq=2))
+        assert sink.unaccepted == 0
 
-    def test_an_ack_naming_another_scene_than_the_oldest_owed_is_refused(self) -> None:
+    def test_an_accept_for_another_frame_than_the_oldest_owed_is_refused(self) -> None:
         sink = ReplySink()
-        sink.owe_ack("a")
+        _owe(sink, 1, "a")
+        _owe(sink, 2, "b")
 
-        with pytest.raises(ReplyOutOfOrderError, match="'b' arrived where 'a'"):
-            sink.deliver(AckMessage(scene_id="b"))
+        with pytest.raises(ReplyOutOfOrderError, match="frame 2 arrived where frame 1"):
+            sink.deliver(AcceptedMessage(seq=2))
 
-    def test_an_ack_when_none_is_owed_is_a_skewed_stream_not_a_stray(self) -> None:
+        assert sink.unaccepted == 2
+
+    def test_an_accept_when_none_is_owed_is_a_skewed_stream_not_a_stray(self) -> None:
         sink = ReplySink()
 
         with pytest.raises(ReplyOutOfOrderError, match="none was owed"):
-            sink.deliver(AckMessage(scene_id="stray"))
+            sink.deliver(AcceptedMessage(seq=1))
 
-    def test_the_sink_is_bounded_by_the_scenes_written_not_the_replies_read(
+    def test_the_sink_is_bounded_by_the_frames_written_not_the_replies_read(
         self,
     ) -> None:
         sink = ReplySink()
-        for i in range(1000):
-            sink.owe_ack(f"s{i}")
-            sink.deliver(AckMessage(scene_id=f"s{i}"))
+        for i in range(1, 1001):
+            _owe(sink, i, f"s{i}")
+            sink.deliver(AcceptedMessage(seq=i))
 
-        assert sink.owed_acks == 0
+        assert sink.unaccepted == 0
+
+    def test_a_ping_is_owed_an_accept_like_any_frame(self) -> None:
+        sink = ReplySink()
+        _owe(sink, 1)
+
+        sink.deliver(AcceptedMessage(seq=1))
+
+        assert sink.unaccepted == 0
+
+
+class TestRejections:
+    def test_a_rejection_removes_its_frame_wherever_it_stands(self) -> None:
+        sink = ReplySink()
+        for seq, scene in ((1, "a"), (2, "b"), (3, "c")):
+            _owe(sink, seq, scene)
+
+        sink.deliver(RejectedMessage(seq=2, reason="undecodable"))
+        settlement = _discard(sink, "display")
+
+        assert settlement.owed == ("a", "c")
+
+    def test_a_rejection_is_logged_at_error_with_its_number_kind_and_reason(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        sink = ReplySink()
+        _owe(sink, 7, "a")
+
+        with caplog.at_level("ERROR"):
+            sink.deliver(RejectedMessage(seq=7, reason="too_large"))
+
+        (record,) = caplog.records
+        assert "frame 7" in record.getMessage()
+        assert "too_large" in record.getMessage()
+
+    def test_a_rejection_for_a_frame_not_owed_is_a_skewed_stream(self) -> None:
+        sink = ReplySink()
+
+        with pytest.raises(ReplyOutOfOrderError, match="none was owed"):
+            sink.deliver(RejectedMessage(seq=1, reason="out_of_order"))
+
+    def test_a_rejection_that_empties_the_ledger_answers_a_wait_for_it(self) -> None:
+        sink = ReplySink()
+        _owe(sink, 1, "a")
+        wait = sink.expect_drained()
+        assert wait is not None
+
+        sink.deliver(RejectedMessage(seq=1, reason="undecodable"))
+
+        assert sink.answered(wait)
+
+
+class TestRoomForAnotherFrame:
+    def test_a_sink_below_the_bound_has_room_at_once(self) -> None:
+        assert ReplySink().wait_for_room(lambda: True)
+
+    def test_a_full_sink_that_stays_silent_is_stuck(self) -> None:
+        sink = ReplySink()
+        for seq in range(1, MAX_UNACCEPTED + 1):
+            _owe(sink, seq)
+
+        assert not sink.wait_for_room(lambda: True)
+
+    def test_a_full_sink_waits_while_the_dial_moves_and_is_woken_by_an_accept(
+        self,
+    ) -> None:
+        sink = ReplySink()
+        for seq in range(1, MAX_UNACCEPTED + 1):
+            _owe(sink, seq)
+        timer = threading.Timer(0.05, lambda: sink.deliver(AcceptedMessage(seq=1)))
+        timer.start()
+
+        assert sink.wait_for_room(lambda: False)
+        timer.join()
+
+    def test_a_full_sink_returns_when_the_dial_ends_so_the_write_is_refused(
+        self,
+    ) -> None:
+        sink = ReplySink()
+        for seq in range(1, MAX_UNACCEPTED + 1):
+            _owe(sink, seq)
+        sink.request_hub()
+
+        assert sink.wait_for_room(lambda: False)
+
+    def test_a_dial_with_frames_unanswered_and_silent_is_stuck(self) -> None:
+        sink = ReplySink()
+        _owe(sink, 1)
+
+        assert sink.is_stuck(lambda: True)
+
+    def test_a_silent_dial_with_nothing_unanswered_is_not_stuck(self) -> None:
+        assert not ReplySink().is_stuck(lambda: True)
+
+    def test_a_dial_that_is_moving_is_not_stuck(self) -> None:
+        sink = ReplySink()
+        _owe(sink, 1)
+
+        assert not sink.is_stuck(lambda: False)
 
 
 class TestPongs:
@@ -180,24 +299,24 @@ class TestWaiting:
         with pytest.raises(ConnectionClosedError):
             sink.expect_query()
         with pytest.raises(ConnectionClosedError):
-            sink.owe_ack("a")
+            _owe(sink, 1, "a")
 
     def test_discarding_drops_what_was_owed(self) -> None:
         sink = ReplySink()
-        sink.owe_ack("a")
+        _owe(sink, 1, "a")
 
         _discard(sink, "hub")
 
-        assert sink.owed_acks == 0
+        assert sink.unaccepted == 0
 
 
 class TestTheLedgerIsWhatTheDisplayStillOwed:
     def test_the_discard_hands_back_the_scenes_never_acked_in_write_order(self) -> None:
         sink = ReplySink()
-        sink.owe_ack("a")
-        sink.owe_ack("b")
-        sink.owe_ack("c")
-        sink.deliver(AckMessage(scene_id="a"))
+        _owe(sink, 1, "a")
+        _owe(sink, 2, "b")
+        _owe(sink, 3, "c")
+        sink.deliver(AcceptedMessage(seq=1))
 
         settlement = _discard(sink, "display")
 
@@ -206,7 +325,7 @@ class TestTheLedgerIsWhatTheDisplayStillOwed:
 
     def test_a_second_discard_owes_nothing_and_keeps_the_first_cause(self) -> None:
         sink = ReplySink()
-        sink.owe_ack("a")
+        _owe(sink, 1, "a")
         _discard(sink, "display")
 
         second = _discard(sink, "hub")
@@ -215,9 +334,9 @@ class TestTheLedgerIsWhatTheDisplayStillOwed:
         assert second.cause == "display"
         assert sink.ended == "display"
 
-    def test_a_sink_that_never_saw_an_ack_reports_none_applied(self) -> None:
+    def test_a_sink_that_never_saw_an_accept_reports_none_applied(self) -> None:
         sink = ReplySink()
-        sink.owe_ack("a")
+        _owe(sink, 1, "a")
 
         assert not _discard(sink, "display").acked
 
@@ -230,24 +349,24 @@ class TestTheEndHasTwoPhases:
 
     def test_ending_records_the_first_cause_and_leaves_the_ledger(self) -> None:
         sink = ReplySink()
-        sink.owe_ack("a")
+        _owe(sink, 1, "a")
 
         assert sink.end("display")
         assert not sink.end("hub")
 
         assert sink.ended == "display"
-        assert sink.owed_acks == 1
+        assert sink.unaccepted == 1
         assert not sink.captured
 
     def test_an_ack_sent_before_the_end_is_still_applied_until_the_capture(
         self,
     ) -> None:
         sink = ReplySink()
-        sink.owe_ack("a")
-        sink.owe_ack("b")
+        _owe(sink, 1, "a")
+        _owe(sink, 2, "b")
         sink.end("display")
 
-        sink.deliver(AckMessage(scene_id="a"))  # read after the end, sent before it
+        sink.deliver(AcceptedMessage(seq=1))  # read after the end, sent before it
         settlement = sink.capture()
 
         assert settlement.owed == ("b",)
@@ -264,11 +383,11 @@ class TestTheEndHasTwoPhases:
 
     def test_nothing_is_delivered_once_the_ledger_is_captured(self) -> None:
         sink = ReplySink()
-        sink.owe_ack("a")
+        _owe(sink, 1, "a")
         sink.end("display")
         sink.capture()
 
-        sink.deliver(AckMessage(scene_id="a"))  # not a skew: the sink is closed
+        sink.deliver(AcceptedMessage(seq=1))  # not a skew: the sink is closed
 
         assert sink.captured
 
@@ -277,9 +396,9 @@ class TestTheEndHasTwoPhases:
         ping = sink.expect_pong(1.0)
         sink.end("unresponsive")
 
-        sink.owe_ack("a")  # the bytes were on the wire: owed whatever the end state
+        _owe(sink, 1, "a")  # the bytes were on the wire: owed whatever the end state
 
-        assert sink.owed_acks == 1
+        assert sink.unaccepted == 1
         with pytest.raises(ConnectionClosedError):
             sink.await_reply(ping, 0.0)
 
@@ -289,9 +408,9 @@ class TestTheEndHasTwoPhases:
         sink.capture()
 
         with pytest.raises(ConnectionClosedError):
-            sink.owe_ack("a")
+            _owe(sink, 1, "a")
 
-        assert sink.owed_acks == 0
+        assert sink.unaccepted == 0
 
     def test_capturing_a_sink_that_has_not_ended_is_refused(self) -> None:
         with pytest.raises(ValueError, match="not ended"):
@@ -299,7 +418,7 @@ class TestTheEndHasTwoPhases:
 
     def test_a_second_capture_owes_nothing(self) -> None:
         sink = ReplySink()
-        sink.owe_ack("a")
+        _owe(sink, 1, "a")
         sink.end("display")
         sink.capture()
 
@@ -312,20 +431,20 @@ class TestAWaitForTheLedgerToEmpty:
 
     def test_the_ack_that_empties_the_ledger_answers_it(self) -> None:
         sink = ReplySink()
-        sink.owe_ack("a")
-        sink.owe_ack("b")
+        _owe(sink, 1, "a")
+        _owe(sink, 2, "b")
         wait = sink.expect_drained()
         assert wait is not None
 
-        sink.deliver(AckMessage(scene_id="a"))
+        sink.deliver(AcceptedMessage(seq=1))
         assert not sink.answered(wait)
-        sink.deliver(AckMessage(scene_id="b"))
+        sink.deliver(AcceptedMessage(seq=2))
 
         assert sink.answered(wait)
 
     def test_an_end_fails_the_wait(self) -> None:
         sink = ReplySink()
-        sink.owe_ack("a")
+        _owe(sink, 1, "a")
         wait = sink.expect_drained()
         assert wait is not None
         sink.end("hub")
@@ -335,7 +454,7 @@ class TestAWaitForTheLedgerToEmpty:
 
     def test_a_second_wait_is_refused(self) -> None:
         sink = ReplySink()
-        sink.owe_ack("a")
+        _owe(sink, 1, "a")
         assert sink.expect_drained() is not None
 
         with pytest.raises(RuntimeError, match="already in flight"):
@@ -351,7 +470,7 @@ class TestARetiredDialNeverDelivers:
         _discard(sink, "hub")
 
         sink.deliver(PongMessage(ts=1.0))
-        sink.deliver(AckMessage(scene_id="stray"))  # not even a skew: it is retired
+        sink.deliver(AcceptedMessage(seq=1))  # not even a skew: it is retired
         sink.deliver(QueryResponse(method="m"))
 
         assert not sink.answered(ping)
@@ -392,7 +511,7 @@ class TestTheClosedFlagIsOneHoldWithTheDiscard:
 
         def deliver() -> None:
             try:
-                sink.deliver(AckMessage(scene_id="stray"))  # owed nothing
+                sink.deliver(AcceptedMessage(seq=1))  # owed nothing
             except ReplyOutOfOrderError as exc:
                 outcome.append(exc)
             else:
@@ -415,4 +534,4 @@ class TestTheClosedFlagIsOneHoldWithTheDiscard:
         sink = ReplySink()
 
         with pytest.raises(ReplyOutOfOrderError):
-            sink.deliver(AckMessage(scene_id="stray"))
+            sink.deliver(AcceptedMessage(seq=1))

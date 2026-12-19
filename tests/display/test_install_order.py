@@ -6,19 +6,16 @@ dial before any of the later's. Two things give that order: the new dial's
 ``ConnectMessage`` precedes its scenes on its own stream, and handling it closes the
 predecessor that declared the same ``HubId`` (DES-068), discarding every byte the
 predecessor had not yet delivered; and a scene from a socket that has not identified
-is refused and never acked.
+is refused.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
 from punt_lux.display import RenderLoop
 from punt_lux.wire.model import ConnectMessage, SceneMessage, TextElement
-
-if TYPE_CHECKING:
-    import socket
+from tests.display.inline_connections import clients_of, feed
 
 
 def _sock(fd: int) -> MagicMock:
@@ -36,11 +33,6 @@ def _scene(scene_id: str) -> SceneMessage:
     )
 
 
-def _hub(loop: RenderLoop, sock: socket.socket, fd: int) -> None:
-    loop._socket_listener.clients.append(sock)
-    loop._socket_listener.fd_to_client[fd] = sock
-
-
 _SAME_HUB = "pembroke\x1f123"
 
 
@@ -50,18 +42,12 @@ class TestAPredecessorIsClosedBeforeTheNewDialsFirstScene:
     ) -> None:
         loop = RenderLoop("/tmp/test-lux-install-order.sock")
         old, new = _sock(10), _sock(20)
-        _hub(loop, old, 10)
-        loop._handle_message(
-            old, ConnectMessage(name="lux-mcp", kind="hub", hub_id=_SAME_HUB)
-        )
-        loop._handle_message(old, _scene("before"))
-        _hub(loop, new, 20)
+        feed(loop, old, ConnectMessage(name="lux-mcp", kind="hub", hub_id=_SAME_HUB))
+        feed(loop, old, _scene("before"))
 
-        loop._handle_message(
-            new, ConnectMessage(name="lux-mcp", kind="hub", hub_id=_SAME_HUB)
-        )
-        loop._handle_message(old, _scene("late"))  # a byte the predecessor still held
-        loop._handle_message(new, _scene("after"))
+        feed(loop, new, ConnectMessage(name="lux-mcp", kind="hub", hub_id=_SAME_HUB))
+        feed(loop, old, _scene("late"))  # a byte the predecessor still held
+        feed(loop, new, _scene("after"))
 
         assert loop._scenes.resolve_scene("before") is not None
         assert loop._scenes.resolve_scene("late") is None
@@ -72,28 +58,19 @@ class TestAPredecessorIsClosedBeforeTheNewDialsFirstScene:
     ) -> None:
         loop = RenderLoop("/tmp/test-lux-install-order.sock")
         old, new = _sock(10), _sock(20)
-        _hub(loop, old, 10)
-        loop._handle_message(
-            old, ConnectMessage(name="lux-mcp", kind="hub", hub_id=_SAME_HUB)
-        )
-        _hub(loop, new, 20)
+        feed(loop, old, ConnectMessage(name="lux-mcp", kind="hub", hub_id=_SAME_HUB))
 
-        loop._handle_message(
-            new, ConnectMessage(name="lux-mcp", kind="hub", hub_id=_SAME_HUB)
-        )
+        feed(loop, new, ConnectMessage(name="lux-mcp", kind="hub", hub_id=_SAME_HUB))
 
-        assert old not in loop._socket_listener.clients
-        old.close.assert_called()
+        assert clients_of(loop) == {20}
 
 
-class TestAnUnidentifiedSocketsSceneIsRefusedAndNeverAcked:
-    def test_no_ack_is_held_for_it(self) -> None:
+class TestAnUnidentifiedSocketsSceneIsRefused:
+    def test_it_is_not_installed_and_the_connection_ends(self) -> None:
         loop = RenderLoop("/tmp/test-lux-install-order.sock")
         stranger = _sock(10)
-        _hub(loop, stranger, 10)
 
-        loop._handle_message(stranger, _scene("s1"))
-        loop._turn.after_swap()
+        feed(loop, stranger, _scene("s1"))
 
         assert loop._scenes.resolve_scene("s1") is None
-        stranger.send.assert_not_called()
+        assert clients_of(loop) == set()

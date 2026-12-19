@@ -1,6 +1,7 @@
 """DialWriter -- one write to a dial's socket, under its line, or the dial is failed.
 
-A write is bookkeeping around a bounded send: what must be registered before the first
+A write is bookkeeping around a bounded send: the wait for the display to have room for
+another unanswered frame, the frame's number, what must be registered before the first
 byte, the send itself, and what follows the last byte under the same lock hold. A write
 that raises from the first byte on may have left half a frame on the wire, so the dial
 is told, after the lock is released; the dial, not this object, decides who ended it and
@@ -10,13 +11,17 @@ whether the failure is the display's.
 from __future__ import annotations
 
 import contextlib
-from typing import TYPE_CHECKING, NoReturn, Self, final
+from typing import TYPE_CHECKING, Self, final
+
+from punt_lux.hub.accept_ledger import Unaccepted
+from punt_lux.wire.model import encode_message
 
 if TYPE_CHECKING:
     import socket
     from collections.abc import Callable
 
     from punt_lux.hub.socket_line import SocketLine
+    from punt_lux.wire.model import Message
 
 __all__ = ["DialWriter"]
 
@@ -28,8 +33,19 @@ class DialWriter:
     _sock: socket.socket
     _line: SocketLine
     _require_open: Callable[[], None]
+    _room: Callable[[], bool]
+    _enter: Callable[[Unaccepted], None]
     _failed: Callable[[BaseException], None]
-    __slots__ = ("_failed", "_line", "_require_open", "_sock")
+    _next_seq: int  # the number the next frame carries; moved only under the line
+    __slots__ = (
+        "_enter",
+        "_failed",
+        "_line",
+        "_next_seq",
+        "_require_open",
+        "_room",
+        "_sock",
+    )
 
     def __new__(
         cls,
@@ -37,25 +53,42 @@ class DialWriter:
         line: SocketLine,
         *,
         require_open: Callable[[], None],
+        room: Callable[[], bool],
+        enter: Callable[[Unaccepted], None],
         failed: Callable[[BaseException], None],
+        first_seq: int,
     ) -> Self:
         self = super().__new__(cls)
         self._sock = sock
         self._line = line
         self._require_open = require_open
+        self._room = room
+        self._enter = enter
         self._failed = failed
+        self._next_seq = first_seq
         return self
 
     def write[P, R](
-        self, wire: bytes, prepare: Callable[[], P], finish: Callable[[P], R]
+        self,
+        msg: Message,
+        prepare: Callable[[], P],
+        finish: Callable[[P], R],
     ) -> R:
-        """Write ``wire`` under the socket lock, unless no byte moves for ``D``.
+        """Write ``msg`` numbered, under the socket lock, unless silent for ``D``.
+
+        The wait for room comes first, with no lock held: a writer that waited for an
+        accept while holding the line would deadlock the reader that delivers it. A
+        display that leaves the ledger full and silent for ``D`` ends the dial as
+        unresponsive. The frame's number is taken under the line and advances only
+        once it has encoded and ``prepare`` has accepted, so a frame that was never
+        written leaves no gap.
 
         ``prepare`` is the bookkeeping that precedes the first byte (registering the
-        reply owed): if it refuses, nothing was written and nothing is ended. ``finish``
-        is what follows the last byte, under the same lock hold: the ack entry, or the
-        ticket handed back. Anything raised from the first byte on, a ``BaseException``
-        included, may have left a partial frame on the wire, so the dial is told.
+        reply owed): if it refuses, nothing was written and nothing is ended.
+        ``finish`` is what follows the last byte, under the same lock hold, after the
+        frame's ledger entry is made: the ticket handed back. Anything raised
+        from the first byte on, a ``BaseException`` included, may have left a partial
+        frame on the wire, so the dial is told.
 
         The same user-space bounded send on either transport, because ``SO_SNDTIMEO``
         does not bound a TLS write: the socket is made non-blocking for the write alone.
@@ -66,6 +99,23 @@ class DialWriter:
         ``D``, ends the dial as unresponsive. The socket lock is held, so nothing reads
         meanwhile.
         """
+        if not self._room():
+            exc = self._refusal()
+            self._failed(exc)  # a dial silent for D with the ledger full is ended
+            raise exc
+        result = self._write_locked(msg, prepare, finish)
+        # Owed an accept all the same; a dial that began ending during the write
+        # still raises, outside the lock, so the caller learns it.
+        self._require_open()
+        return result
+
+    def _write_locked[P, R](
+        self,
+        msg: Message,
+        prepare: Callable[[], P],
+        finish: Callable[[P], R],
+    ) -> R:
+        """Send ``msg`` numbered under the line, telling the dial of a failure."""
         # Told when the first byte may have gone, and for a lock held silent for D:
         # the dial is told after the lock is let go, and it decides who ended it.
         tell_dial = False
@@ -73,24 +123,31 @@ class DialWriter:
             with self._line.writing() as free:
                 if not free:
                     tell_dial = True
-                    self._refuse()
+                    raise self._refusal()
                 self._require_open()
+                seq = self._next_seq
+                wire = encode_message(msg, seq)
                 prepared = prepare()
+                self._next_seq = seq + 1
                 tell_dial = True
-                self._sock.settimeout(0.0)
-                try:
-                    self._line.send(self._sock, wire)
-                finally:
-                    with contextlib.suppress(OSError):  # closed by its own capture
-                        self._sock.settimeout(None)
+                self._send(wire)
+                self._enter(Unaccepted.of(seq, msg))
                 return finish(prepared)
         except BaseException as exc:
             if tell_dial:
                 self._failed(exc)
             raise
 
+    def _send(self, wire: bytes) -> None:
+        """Send ``wire`` bounded by progress, the socket non-blocking for this alone."""
+        self._sock.settimeout(0.0)
+        try:
+            self._line.send(self._sock, wire)
+        finally:
+            with contextlib.suppress(OSError):  # closed by its own capture
+                self._sock.settimeout(None)
+
     @staticmethod
-    def _refuse() -> NoReturn:
-        """Raise the refusal of a write whose lock stayed held, silent, for ``D``."""
-        msg = "the dial's socket lock was not free in time"
-        raise BlockingIOError(msg)
+    def _refusal() -> BlockingIOError:
+        """Return the refusal of a write the dial could not take for ``D``."""
+        return BlockingIOError("the dial's socket was not free in time")

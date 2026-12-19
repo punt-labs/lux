@@ -23,7 +23,7 @@ A ``setup`` dict has this shape::
         "time": float,                          # patches time.time when set
         "session_key": str,                     # ContextVar override (optional)
         "client": {                             # stub DisplayLink method specs
-            "show":   {"return": {...}},        # AckMessage payload or None
+            "show":   {"return": {...}},        # scene_id and ts payload or None
             "update": {"return": {...}},
             "ping":   {"return": {...}},
             "query":  {"method": "...", "result": {...}, "error": "..."},
@@ -47,6 +47,7 @@ import contextlib
 import inspect
 import unittest.mock as mock
 from collections.abc import Callable, Coroutine, Generator, Mapping
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from fastmcp.exceptions import ToolError
@@ -71,7 +72,6 @@ from punt_lux.service.display_paths import DisplayPaths
 from punt_lux.tools import repo_tools
 from punt_lux.tools.server import _session_key
 from punt_lux.wire.model import (
-    AckMessage,
     PongMessage,
     QueryResponse,
 )
@@ -84,6 +84,14 @@ if TYPE_CHECKING:
     from punt_lux.hub.dial_ref import DialRef
 
 __all__ = ["ToolCallError", "ToolExerciser"]
+
+
+@dataclass(frozen=True, slots=True)
+class _StubAck:
+    """What a stubbed ``show`` or ``update`` returns: the scene and when."""
+
+    scene_id: str
+    ts: float
 
 
 class ToolCallError(Exception):
@@ -154,10 +162,10 @@ class _StubClient:
     def is_connected(self) -> bool:
         return True
 
-    def show(self, *_args: object, **_kwargs: object) -> AckMessage | None:
+    def show(self, *_args: object, **_kwargs: object) -> _StubAck | None:
         return self._ack_or_none("show")
 
-    def update(self, *_args: object, **_kwargs: object) -> AckMessage | None:
+    def update(self, *_args: object, **_kwargs: object) -> _StubAck | None:
         return self._ack_or_none("update")
 
     def clear(self) -> None:
@@ -203,12 +211,12 @@ class _StubClient:
             error=cfg.get("error"),
         )
 
-    def _ack_or_none(self, key: str) -> AckMessage | None:
+    def _ack_or_none(self, key: str) -> _StubAck | None:
         cfg = self._require_spec(key)
         ret = cfg.get("return")
         if ret is None:
             return None
-        return AckMessage(scene_id=str(ret["scene_id"]), ts=float(ret["ts"]))
+        return _StubAck(scene_id=str(ret["scene_id"]), ts=float(ret["ts"]))
 
     def _require_spec(self, key: str) -> Mapping[str, Any]:
         """Return the spec for ``key``, an empty mapping for passthroughs, or raise."""

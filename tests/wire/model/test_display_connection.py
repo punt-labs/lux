@@ -17,7 +17,7 @@ from punt_lux.hub.display_connection import DisplayConnection
 from punt_lux.hub.display_not_connected import DisplayNotConnectedError
 from punt_lux.hub.handshake_outcome import HandshakeResult
 from punt_lux.wire.model import (
-    AckMessage,
+    AcceptedMessage,
     FrameReader,
     PingMessage,
     QueryRequest,
@@ -200,15 +200,15 @@ class TestRequire:
     def test_a_redial_makes_a_new_generation_that_carries_nothing_over(self) -> None:
         connection, _ = _opened()
         first = connection.require()
-        first.send_scene(SceneMessage(id="s", elements=[], frame_id="s"))
+        first.send(SceneMessage(id="s", elements=[], frame_id="s"))
 
         connection.close()
         connection.open()
         second = connection.require()
         try:
             assert second is not first
-            assert first.owed_acks == 0, "the retired dial's ledger went with it"
-            assert second.owed_acks == 0
+            assert first.unaccepted == 0, "the retired dial's ledger went with it"
+            assert second.unaccepted == 0
         finally:
             connection.close()
 
@@ -219,7 +219,7 @@ class TestTheDeathsAConnectionKeeps:
     @staticmethod
     def _owing() -> tuple[DisplayConnection, _Dialer]:
         connection, dialer = _opened()
-        connection.require().send_scene(SceneMessage(id="s", elements=[], frame_id="s"))
+        connection.require().send(SceneMessage(id="s", elements=[], frame_id="s"))
         return connection, dialer
 
     def test_a_dial_the_display_ended_with_an_ack_owed_queues_its_ledger(self) -> None:
@@ -270,7 +270,7 @@ class TestTheDeathsAConnectionKeeps:
         connection, dialer = self._owing()
         connection.retire(connection.require(), cause="display")
         connection.open()
-        connection.require().send_scene(SceneMessage(id="t", elements=[], frame_id="t"))
+        connection.require().send(SceneMessage(id="t", elements=[], frame_id="t"))
         connection.retire(connection.require(), cause="display")
 
         first, second = deaths_of(connection)
@@ -287,7 +287,7 @@ class TestTheLedgerAndTheError:
     ) -> None:
         connection, dialer = _opened()
         generation = connection.require()
-        generation.send_scene(SceneMessage(id="s", elements=[], frame_id="s"))
+        generation.send(SceneMessage(id="s", elements=[], frame_id="s"))
 
         settlement = generation.mark_closed("display")
 
@@ -300,7 +300,7 @@ class TestTheLedgerAndTheError:
     def test_the_first_cause_recorded_is_the_one_that_stands(self) -> None:
         connection, dialer = _opened()
         generation = connection.require()
-        generation.send_scene(SceneMessage(id="s", elements=[], frame_id="s"))
+        generation.send(SceneMessage(id="s", elements=[], frame_id="s"))
         generation.end("unresponsive")
 
         settlement = generation.mark_closed("hub")
@@ -329,7 +329,7 @@ class TestThePendingDeathsAreNeverDropped:
         count = 70
         with caplog.at_level("WARNING"):
             for turn in range(count):
-                connection.require().send_scene(
+                connection.require().send(
                     SceneMessage(id=f"s{turn}", elements=[], frame_id=f"s{turn}")
                 )
                 connection.retire(connection.require(), cause="display")
@@ -463,11 +463,11 @@ class TestSend:
         connection, dialer = _opened()
         generation = connection.require()
         try:
-            generation.send_scene(SceneMessage(id="s", elements=[], frame_id="s"))
+            generation.send(SceneMessage(id="s", elements=[], frame_id="s"))
 
-            assert generation.owed_acks == 1
-            generation.deliver(AckMessage(scene_id="s"))
-            assert generation.owed_acks == 0
+            assert generation.unaccepted == 1
+            generation.deliver(AcceptedMessage(seq=1))
+            assert generation.unaccepted == 0
         finally:
             connection.close()
             if dialer.peer is not None:
@@ -500,9 +500,9 @@ class TestSend:
 
         with pytest.raises(OSError):
             for _ in range(64):
-                generation.send_scene(SceneMessage(id="s", elements=[], frame_id="s"))
+                generation.send(SceneMessage(id="s", elements=[], frame_id="s"))
 
-        assert generation.owed_acks == 0
+        assert generation.unaccepted == 0
 
 
 class TestPollChunk:

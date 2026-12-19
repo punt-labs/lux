@@ -26,7 +26,7 @@ from punt_lux.hub.connection_closed import (
 )
 from punt_lux.hub.dial_drain import DialDrain
 from punt_lux.hub.reply_sink import ReplySink
-from punt_lux.wire.model import AckMessage
+from punt_lux.wire.model import AcceptedMessage
 from tests.link_access import deaths_of, generation_of, writer_of
 from tests.wire.model.display_double import Call, Display, until
 from tests.wire.model.test_ack_attribution import (
@@ -96,9 +96,9 @@ class TestAHubEndThatLosesTheCauseLeavesTheLedgerToTheReader:
         link = _linked(display)
         writer_of(link).send_scene(_scene("a"))
         writer_of(link).send_scene(_scene("b"))
-        display.peer.send(AckMessage(scene_id="a"))
+        display.peer.send(AcceptedMessage(seq=1))
         assert gate.entered.wait(3.0)  # the reader holds ack a, off the socket
-        display.peer.send(AckMessage(scene_id="b"))  # in the socket, unread
+        display.peer.send(AcceptedMessage(seq=2))  # in the socket, unread
         dial = link.desk.asks().dial
         _the_display_lands_before_the_first_hub_end(monkeypatch, link)
 
@@ -116,7 +116,7 @@ class TestAHubEndThatLosesTheCauseLeavesTheLedgerToTheReader:
     ) -> None:
         link = _linked(display, listening=False)
         writer_of(link).send_scene(_scene("a"))
-        display.peer.send(AckMessage(scene_id="a"))  # sent, and not yet read
+        display.peer.send(AcceptedMessage(seq=1))  # sent, and not yet read
         dial = link.desk.asks().dial
         _the_display_lands_before_the_first_hub_end(monkeypatch, link)
 
@@ -214,7 +214,7 @@ class TestAnInlineReaderThatLosesTheEndReportsTheWinnersCause:
 
         monkeypatch.setattr(ReplySink, "end", racing)
 
-        display.peer.send(AckMessage(scene_id="unsolicited"))
+        display.peer.send(AcceptedMessage(seq=9))
 
         assert pinging.wait()
         assert isinstance(pinging.error, ConnectionClosedError)
@@ -229,9 +229,9 @@ class TestAStopOrCloseRacingAnEndSomebodyRecorded:
         link = _linked(display)
         writer_of(link).send_scene(_scene("a"))
         writer_of(link).send_scene(_scene("b"))
-        display.peer.send(AckMessage(scene_id="a"))
+        display.peer.send(AcceptedMessage(seq=1))
         assert gate.entered.wait(3.0)
-        display.peer.send(AckMessage(scene_id="b"))  # in the socket, unread
+        display.peer.send(AcceptedMessage(seq=2))  # in the socket, unread
         display.sockets[-1].fail_next_send = True
         failing = Call(lambda: writer_of(link).send_scene(_scene("c")))
         assert not failing.wait(0.3)  # the end is recorded; the reader is busy
@@ -250,7 +250,7 @@ class TestAStopOrCloseRacingAnEndSomebodyRecorded:
     ) -> None:
         link = _linked(display, listening=False)
         writer_of(link).send_scene(_scene("a"))
-        display.peer.send(AckMessage(scene_id="a"))  # sent, and not yet read
+        display.peer.send(AcceptedMessage(seq=1))  # sent, and not yet read
         generation_of(link).end("display")  # recorded, and nobody has settled it
 
         link.close()

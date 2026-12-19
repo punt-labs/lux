@@ -1,14 +1,15 @@
-"""Route queued display interactions only to their owning Hub.
+"""Offer queued display interactions to the connection thread, and take its report.
 
-What cannot be delivered is reported back; ``EvictionCompensator`` gives up its
-display-side optimism.
+The connection thread sends each only to its owning Hub and reports what became of
+it; what cannot be delivered is compensated, which gives up its display-side
+optimism.
 """
 
 from __future__ import annotations
 
 import dataclasses
 import logging
-from typing import TYPE_CHECKING, Literal, Self
+from typing import TYPE_CHECKING, Self
 
 from punt_lux.display.sent_interaction_notice import SentInteractionNotice
 from punt_lux.kernel.programmer_error import ProgrammerError
@@ -17,9 +18,11 @@ from punt_lux.kernel.tracing import trace
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from punt_lux.display.client_sender import ClientSender
+    from punt_lux.display.connection.delivery_report import InteractionOutcome
+    from punt_lux.display.evictions import Evictions
+    from punt_lux.display.handoff import Handoff
+    from punt_lux.display.pending_interactions import PendingInteractions
     from punt_lux.display.replica import SceneReplica
-    from punt_lux.display.socket_server import SocketListener
     from punt_lux.wire.model import RemoteEventHandlerInvocation
     from punt_lux.wire.model.identity import HubScopedKey
 
@@ -27,36 +30,25 @@ logger = logging.getLogger(__name__)
 
 __all__ = ["InteractionDelivery"]
 
-# _deliver_one's outcome: sent; dropped (unroutable -- compensate); deferred
-# (Hub absent this instant, perhaps mid-reconnect -- hold without stalling);
-# blocked (send budget/socket -- stop the line, retry next frame).
-type _SendOutcome = Literal["sent", "dropped", "deferred", "blocked"]
-# deliver's report: events to drop from the buffer, then the unroutable subset.
-type _Events = tuple[RemoteEventHandlerInvocation, ...]
-type _DeliveryReport = tuple[_Events, _Events]
-
 
 class InteractionDelivery:
-    """Send queued display interactions to their owning Hub client.
+    """Offer queued display interactions to their owning Hub client.
 
     Stateless across frames — holds only the collaborators it routes through.
-    The display calls :meth:`deliver` each flush.
+    The display calls :meth:`offer_due` each flush, :meth:`apply_outcomes` per report.
     """
 
-    _socket_listener: SocketListener
-    _sender: ClientSender
+    _handoff: Handoff
     _notice: SentInteractionNotice
 
     def __new__(
         cls,
         *,
-        socket_listener: SocketListener,
-        sender: ClientSender,
+        handoff: Handoff,
         scenes: SceneReplica,
     ) -> Self:
         self = super().__new__(cls)
-        self._socket_listener = socket_listener
-        self._sender = sender
+        self._handoff = handoff
         self._notice = SentInteractionNotice(scenes)
         return self
 
@@ -95,45 +87,30 @@ class InteractionDelivery:
         )
         return event
 
+    def offer_due(self, pending: PendingInteractions, now: float) -> None:
+        """Offer every interaction that is due to the connection thread, in order.
+
+        The connection thread routes each to the Hub its token names and reports
+        what became of it; until the report comes back the interaction is in
+        flight and is not offered again.
+        """
+        due = pending.offerable(now)
+        for held in due:
+            self._handoff.offer(held.key, held.event.hub_token, held.event)
+        pending.mark_in_flight(held.key for held in due)
+
     @trace
-    def deliver(
-        self, events: Sequence[RemoteEventHandlerInvocation]
-    ) -> _DeliveryReport:
-        """Send queued interactions within the frame budget and report what was lost.
+    def apply_outcomes(
+        self,
+        pending: PendingInteractions,
+        outcomes: Sequence[InteractionOutcome],
+        now: float,
+    ) -> Evictions:
+        """Apply the connection thread's report; return what the Hub never gets.
 
-        ``blocked`` stops the line (retry next frame); ``deferred`` is skipped and kept
-        (its Hub may be mid-reconnect); ``dropped`` is given up now.
+        A sent interaction ends the display-side hold its kind put on a widget;
+        the ``Evictions`` name the dropped ones, which the caller compensates.
         """
-        removed: list[RemoteEventHandlerInvocation] = []
-        dropped: list[RemoteEventHandlerInvocation] = []
-        for event in events:
-            match self._deliver_one(event):
-                case "sent":
-                    removed.append(event)
-                    self._notice.left(event)
-                case "dropped":
-                    removed.append(event)
-                    dropped.append(event)
-                case "deferred":
-                    continue
-                case "blocked":
-                    break
-        return tuple(removed), tuple(dropped)
-
-    def _deliver_one(self, event: RemoteEventHandlerInvocation) -> _SendOutcome:
-        """Send one event to the Hub its token names -- never a broadcast.
-
-        A token names one Hub unambiguously; a scene id does not, since two Hubs
-        can hold the same local id. An event with no token came from no scene and
-        no menu: ``dropped``. One whose Hub is not connected this instant may be
-        mid-reconnect: ``deferred``, so the bounded buffer holds it for the window.
-        """
-        if event.hub_token is None:
-            return "dropped"
-        owner_fd = self._socket_listener.fd_for_hub_token(event.hub_token)
-        if owner_fd is None:
-            return "deferred"
-        target = self._socket_listener.fd_to_client.get(owner_fd)
-        if target is None or not self._sender.send_to_client(target, event):
-            return "blocked"
-        return "sent"
+        for event in pending.events_sent(outcomes):
+            self._notice.left(event)
+        return pending.apply_outcomes(outcomes, now)

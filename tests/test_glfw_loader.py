@@ -101,3 +101,12 @@ def test_window_placement_reads_position_and_size(
 
     assert glfw.window_position(0x1234) == (40, 30)
     assert glfw.window_size(0x1234) == (1300, 850)
+
+
+def test_post_empty_event_wakes_the_event_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The connection thread's wake reaches glfwPostEmptyEvent while GLFW is live."""
+    lib, _ = _mock_ctypes(monkeypatch, found="libglfw.so.3")
+
+    GlfwLibrary().post_empty_event()
+
+    lib.glfwPostEmptyEvent.assert_called_once_with()

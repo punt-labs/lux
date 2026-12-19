@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from punt_lux.wire.model import (
-    AckMessage,
+    AcceptedMessage,
     ButtonElement,
     CallbackMenuMessage,
     CheckboxElement,
@@ -38,6 +38,7 @@ from punt_lux.wire.model import (
     QueryResponse,
     RadioElement,
     ReadyMessage,
+    RejectedMessage,
     RemoteEventHandlerInvocation,
     SceneMessage,
     SelectableElement,
@@ -337,12 +338,12 @@ class TestMessages:
 
     def test_ready_message(self):
         msg = ReadyMessage()
-        assert msg.version == "0.8"
+        assert msg.version == "0.9"
         assert msg.capabilities == []
 
-    def test_ack_message(self):
-        msg = AckMessage(scene_id="s1", error="bad scene")
-        assert msg.error == "bad scene"
+    def test_rejected_message(self):
+        msg = RejectedMessage(seq=3, reason="undecodable")
+        assert msg.reason == "undecodable"
 
     def test_interaction_message(self):
         msg = RemoteEventHandlerInvocation(element_id="b1", action="click", value=42)
@@ -737,9 +738,9 @@ class TestSerialization:
                 ReadyMessage(version="0.1", capabilities=["implot"]),
                 id="ReadyMessage",
             ),
+            pytest.param(AcceptedMessage(seq=4), id="AcceptedMessage"),
             pytest.param(
-                AckMessage(scene_id="s1", ts=2.0, error=None),
-                id="AckMessage",
+                RejectedMessage(seq=5, reason="too_large"), id="RejectedMessage"
             ),
             pytest.param(
                 RemoteEventHandlerInvocation(
@@ -1619,7 +1620,8 @@ class TestMessageRegistry:
             "query_request",
             "query_response",
             "ready",
-            "ack",
+            "accepted",
+            "rejected",
             "remote_invocation",
             "observer",
             "pong",

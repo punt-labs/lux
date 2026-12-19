@@ -9,7 +9,8 @@ import pytest
 
 from punt_lux.display import RenderLoop
 from punt_lux.display.paint_clock import PaintClock
-from punt_lux.wire.model import FrameReader, SceneMessage, TextElement
+from punt_lux.wire.model import SceneMessage, TextElement
+from tests.display.inline_connections import feed, identify
 
 
 @pytest.fixture
@@ -52,12 +53,7 @@ def _register(server: RenderLoop, sock: MagicMock) -> None:
 
     Every test in this module installs a scene, which requires an identified Hub.
     """
-    server._socket_listener.clients.append(sock)
-    server._socket_listener._registry._readers[sock.fileno()] = FrameReader()
-    server._socket_listener._registry._fd_to_client[sock.fileno()] = sock
-    server._socket_listener.register_client_identity(
-        sock.fileno(), kind="hub", name="test-hub", connect_time=0.0
-    )
+    identify(server, sock.fileno(), kind="hub", name="test-hub")
 
 
 def test_a_received_scene_is_attested_at_the_swap_that_painted_it() -> None:
@@ -100,7 +96,8 @@ def test_the_display_stamps_a_scene_when_it_arrives(
     server = _server()
     sock = _sock()
     _register(server, sock)
-    server._handle_scene(
+    feed(
+        server,
         sock,
         SceneMessage(
             id="s1", elements=[TextElement(id="t1", content="hi")], frame_id="f1"
@@ -118,7 +115,8 @@ def test_the_display_marks_a_scene_painted_as_it_renders_it(
     server = _server()
     sock = _sock()
     _register(server, sock)
-    server._handle_scene(
+    feed(
+        server,
         sock,
         SceneMessage(
             id="s1", elements=[TextElement(id="t1", content="hi")], frame_id="f1"

@@ -30,13 +30,7 @@ def _standard_smoothness(
 
 def _turn_on(smoothness: FrameSmoothness) -> FrameTurn:
     sink: Any = Mock()
-    return FrameTurn(
-        sockets=sink,
-        sender=sink,
-        cross_host=None,
-        queries=sink,
-        timing=FrameTiming.standard(smoothness.meter),
-    )
+    return FrameTurn(queries=sink, timing=FrameTiming.standard(smoothness.meter))
 
 
 def test_opening_the_window_through_the_owner_shows_it(

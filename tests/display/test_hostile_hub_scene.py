@@ -1,7 +1,7 @@
 """A Hub's scene frame cannot run code, read files or crash the Display's decoder.
 
 Every case feeds bytes through the Display's own read path
-(``FrameReader.drain_typed(CLIENT_VOCABULARY)``, the call ``ClientReader`` makes)
+(``FrameReader.drain_typed(CLIENT_VOCABULARY)``, the call the connection thread makes)
 and asserts the refusal names what was wrong. The Display decodes a scene's
 elements with the per-kind JSON decoders only, so a crafted pickle is refused as
 an element without a kind and its ``__reduce__`` never runs (DES-111). The
@@ -13,27 +13,23 @@ from __future__ import annotations
 
 import base64
 import pickle
-import socket
 import struct
-import tempfile
-from pathlib import Path
+import time
 from typing import Any
 
 import pytest
 
-from punt_lux.display.socket_listener_callbacks import SocketListenerCallbacks
-from punt_lux.display.socket_server import SocketListener
-from punt_lux.wire.model import FrameReader, ReadyMessage, encode_frame, recv_message
+from punt_lux.display.connection.peer_handler import PeerHandler
+from punt_lux.display.display_log import DisplayLog
+from punt_lux.wire.model import FrameReader, ReadyMessage, encode_frame
 from punt_lux.wire.model.frame_header import HEADER_FORMAT, MAX_MESSAGE_SIZE
 from punt_lux.wire.model.json_payload import MAX_NESTING
 from punt_lux.wire.model.messages.remote_handler_table import (
     MAX_HANDLERS_PER_BUCKET,
     MAX_SCENE_HANDLERS,
 )
-from punt_lux.wire.model.messages.wire_vocabulary import (
-    CLIENT_VOCABULARY,
-    DISPLAY_VOCABULARY,
-)
+from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
+from tests.display.connection.connection_harness import ServedDisplay
 
 # Calls recorded by the gadget's ``__reduce__`` target; a refusal leaves it empty.
 GADGET_CALLS: list[str] = []
@@ -74,37 +70,31 @@ class TestCraftedPickle:
         with pytest.raises(ValueError, match="'kind'"):
             _decode(_scene([{"_pickled": payload}]))
 
-    def test_a_display_drops_the_hub_that_sent_a_pickle_and_keeps_running(
-        self, tmp_path: Path
+    def test_a_display_rejects_the_frame_that_carried_a_pickle_and_keeps_running(
+        self,
     ) -> None:
-        """The real socket boundary records the refusal and drops only that peer."""
+        """The real socket boundary records the refusal and keeps the stream aligned."""
         GADGET_CALLS.clear()
         payload = base64.b64encode(pickle.dumps(_Gadget())).decode("ascii")
         errors: list[tuple[str, str, str]] = []
-        server = SocketListener(
-            SocketListenerCallbacks(
-                on_message=lambda _sock, _msg: None,
-                on_client_disconnected=lambda _fd: None,
-                on_error=lambda sev, msg, ctx: errors.append((sev, msg, ctx)),
+        handler = PeerHandler.standard(DisplayLog())
+        with ServedDisplay(
+            handler,
+            record_error=lambda sev, msg, ctx: errors.append((sev, msg, ctx)),
+        ) as server:
+            peer = server.dial()
+            assert isinstance(peer.receive(), ReadyMessage)
+            peer.socket.sendall(
+                encode_frame({**_scene([{"_pickled": payload}]), "seq": 1})
             )
-        )
-        sock_path = Path(tempfile.mkdtemp(prefix="lux-")) / "d.sock"
-        try:
-            server.setup(sock_path)
-            client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            client.connect(str(sock_path))
-            try:
-                server.accept_connections()
-                ready = recv_message(client, DISPLAY_VOCABULARY, timeout=2.0)
-                assert isinstance(ready, ReadyMessage)
-                client.sendall(encode_frame(_scene([{"_pickled": payload}])))
-                server.poll_clients()  # must not raise: the Display survives
-                assert any(ctx == "message_parse" for _sev, _msg, ctx in errors)
-                assert len(server.clients) == 0
-            finally:
-                client.close()
-        finally:
-            server.shutdown()
+
+            deadline = time.monotonic() + 3.0
+            while not errors and time.monotonic() < deadline:
+                time.sleep(0.01)
+
+            assert any(ctx == "message_parse" for _sev, _msg, ctx in errors)
+            # The frame is rejected; the stream is aligned and the peer stays.
+            assert not peer.is_closed_by_display(0.3)
         assert GADGET_CALLS == []
 
 

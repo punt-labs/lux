@@ -49,7 +49,7 @@ DISPLAY_ONLY_REAL_FILES = [
     D + "renderers/image_renderer.py",
     D + "renderers/tooltip_painter.py",
     D + "framebuffer_capture.py",
-    D + "socket_server.py",
+    D + "connection/client_writer.py",
     D + "paint_telemetry.py",
     C + "applets/latency.py",
     C + "applets/__init__.py",

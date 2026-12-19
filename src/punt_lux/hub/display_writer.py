@@ -53,7 +53,7 @@ class DisplayWriter:
 
         The ack is still owed, and is matched and dropped when it arrives.
         """
-        self._generation.send_scene(message)
+        self._generation.send(message)
 
     def set_menu(self, menus: list[dict[str, object]]) -> None:
         """Set custom menu bar entries."""

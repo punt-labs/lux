@@ -17,7 +17,7 @@ import logging
 import signal
 from typing import final
 
-from punt_lux.display import RenderLoop
+from punt_lux.display.display_process import DisplayProcess
 from punt_lux.service.entry_runtime import DaemonRuntime
 
 __all__ = ["DisplayEntryPoint"]
@@ -47,7 +47,7 @@ class DisplayEntryPoint:
                 signal.signal(number, signal.SIG_DFL)
             logger.info("SIGTERM and SIGHUP keep their default action")
             logger.info("Starting Display")
-            RenderLoop(socket, test_auto_click=test_auto_click).run()
+            DisplayProcess(socket, test_auto_click=test_auto_click).run()
             logger.info("Display stopped")
 
     @staticmethod

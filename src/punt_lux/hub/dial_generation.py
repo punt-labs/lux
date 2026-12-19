@@ -3,10 +3,10 @@
 A dial makes a generation; nothing of an earlier one is carried over. It owns the
 socket (:class:`~punt_lux.hub.dial_socket.DialSocket`: what the display says),
 the writer that shares its line (:class:`~punt_lux.hub.dial_writer.DialWriter`)
-and the sink of replies it is owed, which a write registers in (the ack of a scene, the
-reply a ping or query waits for). Whoever holds a generation reads and writes *its*
-socket and settles *its* sink, so a thread that outlives a redial can never touch the
-new dial's bytes or waiters.
+and the sink of replies it is owed, which a write registers in (the accept every
+frame is owed, the reply a ping or query waits for). Whoever holds a generation reads
+and writes *its* socket and settles *its* sink, so a thread that outlives a redial
+can never touch the new dial's bytes or waiters.
 
 Lock order: the socket lock (:class:`~punt_lux.hub.socket_line.SocketLine`) is
 held across one write, and the ledger entry the write makes, which takes the sink's
@@ -26,11 +26,11 @@ from punt_lux.hub.connection_closed import (
     UnresponsiveError,
 )
 from punt_lux.hub.dial_identity import DialIdentity
-from punt_lux.hub.dial_socket import DialSocket
+from punt_lux.hub.dial_socket import DialSocket, Vitals
 from punt_lux.hub.reply_sink import ReplySink
 from punt_lux.kernel.bounded_send import TornStreamError
 from punt_lux.kernel.tracing import trace
-from punt_lux.wire.model import PingMessage, encode_message
+from punt_lux.wire.model import PingMessage
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -43,13 +43,12 @@ if TYPE_CHECKING:
     from punt_lux.hub.pending import Pending
     from punt_lux.hub.settlement import Settlement
     from punt_lux.wire.model import (
-        AckMessage,
+        AcceptedMessage,
         Message,
         PongMessage,
         QueryRequest,
         QueryResponse,
         ReadyMessage,
-        SceneMessage,
     )
 
 __all__ = ["DialEnds", "DialGeneration"]
@@ -101,18 +100,18 @@ class DialGeneration:
         return self._identity.name
 
     @property
-    def owed_acks(self) -> int:
-        """How many acks the display still owes this dial: the bound on its sink."""
-        return self._sink.owed_acks
+    def unaccepted(self) -> int:
+        """How many frames the display has not yet answered: the bound on its sink."""
+        return self._sink.unaccepted
 
     @property
     def endpoint(self) -> str:
         """The label of the display this dial reached, for logs only."""
         return self._socket.endpoint
 
-    def is_progressing(self) -> bool:
-        """Whether a byte moved on this dial's socket within ``D``: it is live."""
-        return self._socket.is_progressing()
+    def vitals(self) -> Vitals:
+        """Whether this dial is moving bytes, silent for ``D``, or stuck."""
+        return self._socket.vitals()
 
     @property
     def is_tls(self) -> bool:
@@ -146,7 +145,7 @@ class DialGeneration:
     def end(self, cause: RetireCause) -> bool:
         """Record who ended this dial, first cause wins; whether this call did.
 
-        Writes are refused and waiters fail, but the ledger is left alone and an ack
+        Writes are refused and waiters fail, but the ledger is left alone and an accept
         the display already sent is still applied, so the reader can read it before
         the dial is settled.
         """
@@ -204,22 +203,18 @@ class DialGeneration:
 
     @trace
     def send(self, msg: Message) -> None:
-        """Write ``msg``; a write that raises ends this dial before the caller sees."""
-        self._writer.write(encode_message(msg), lambda: None, lambda _: None)
+        """Write ``msg``; a write that raises ends this dial before the caller sees.
 
-    @trace
-    def send_scene(self, msg: SceneMessage) -> None:
-        """Write a scene, and record the ack it is owed once the write returned."""
-        self._writer.write(
-            encode_message(msg), lambda: None, lambda _: self._sink.owe_ack(msg.id)
-        )
-        self._require_open()  # owed all the same; the caller learns the dial is ending
+        A frame is owed an accept all the same once written; a dial that began ending
+        during the write still raises, so the caller learns it.
+        """
+        self._writer.write(msg, lambda: None, lambda _: None)
 
     @trace
     def send_ping(self, ts: float) -> Pending[float, PongMessage]:
         """Register the ping in flight, then write it; one step under the lock."""
         return self._writer.write(
-            encode_message(PingMessage(ts=ts)),
+            PingMessage(ts=ts),
             lambda: self._sink.expect_pong(ts),
             lambda pending: pending,
         )
@@ -228,7 +223,7 @@ class DialGeneration:
     def send_query(self, request: QueryRequest) -> Pending[None, QueryResponse]:
         """Register the query in flight, then write it; one step under the lock."""
         return self._writer.write(
-            encode_message(request), self._sink.expect_query, lambda pending: pending
+            request, self._sink.expect_query, lambda pending: pending
         )
 
     # PY-TS-14 OK: None is the timeout; an end of the dial raises instead.
@@ -249,8 +244,8 @@ class DialGeneration:
         return self._sink.answered(pending)
 
     # PY-TS-14 OK: None is a ledger already empty: there is nothing to wait for.
-    def expect_drained(self) -> Pending[None, AckMessage] | None:
-        """Register a wait for every scene written here to be acked; ``None`` if so."""
+    def expect_drained(self) -> Pending[None, AcceptedMessage] | None:
+        """Register a wait for every frame here to be accepted; ``None`` if so."""
         return self._sink.expect_drained()
 
     def abandon(self, pending: Pending[object, Message]) -> None:
