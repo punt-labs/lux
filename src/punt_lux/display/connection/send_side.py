@@ -7,11 +7,13 @@ import ssl
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.connection.connection_ended_error import ConnectionEndedError
+from punt_lux.display.connection.delivery_report import InteractionOutcome
 from punt_lux.display.connection.frame_marks import FrameMarks
 from punt_lux.wire.model import encode_message
 
 if TYPE_CHECKING:
     from punt_lux.display.connection.client_writer import ClientWriter
+    from punt_lux.display.connection.delivery_report import Delivery
     from punt_lux.wire.model import Message
 
 __all__ = ["SendSide"]
@@ -70,7 +72,7 @@ class SendSide:
 
         Unlike a reply, an interaction the client cannot take is not fatal: its
         sender holds it and offers it again. The frame has *left* once every byte of
-        it has gone to the socket; ``take_delivered`` reports that.
+        it has gone to the socket; ``outcomes`` reports that.
 
         Raises:
             ConnectionEndedError: the socket failed.
@@ -83,15 +85,23 @@ class SendSide:
         self.flush(now)
         return True
 
-    def take_delivered(self, *, is_closing: bool = False) -> tuple[int, ...]:
-        """Return the keys of offered interactions to report now.
+    def outcomes(self, *, is_closing: bool = False) -> tuple[InteractionOutcome, ...]:
+        """Return what became of the offered interactions since the last call.
 
-        Normally those whose bytes have all left the buffer. A closing client
-        reports every one still buffered, since those bytes never will.
+        Those whose bytes have all left are ``sent``. A closing client also reports
+        every one still buffered as ``deferred``: its bytes never will leave, and
+        the Hub may reconnect.
         """
-        if is_closing:
-            return self._marks.take_all()
-        return self._marks.take_left(self._writer.pending_bytes)
+        sent = self._outcomes(self._marks.take_left(self._writer.pending_bytes), "sent")
+        if not is_closing:
+            return sent
+        return sent + self._outcomes(self._marks.take_all(), "deferred")
+
+    @staticmethod
+    def _outcomes(
+        keys: tuple[int, ...], delivery: Delivery
+    ) -> tuple[InteractionOutcome, ...]:
+        return tuple(InteractionOutcome(key, delivery) for key in keys)
 
     def flush(self, now: float) -> None:
         """Send buffered bytes the socket will take; end the connection if stuck.

@@ -18,6 +18,7 @@ from punt_lux.display.connection.arrivals import (
     ConnectionsFailed,
     ManifestArrived,
 )
+from punt_lux.display.connection.delivery_report import DeliveryReport
 from punt_lux.display.connection.outbound import Interaction
 from punt_lux.wire.model import (
     ConnectMessage,
@@ -54,6 +55,23 @@ def _identify(server: ServedDisplay, peer: Peer) -> ClientIdentified:
     (arrival,) = wait_for(server, 1)
     assert isinstance(arrival, ClientIdentified)
     return arrival
+
+
+def _outcomes(
+    server: ServedDisplay, count: int, timeout: float = 3.0
+) -> dict[int, str]:
+    """Collect delivery outcomes by key until ``count`` are in or ``timeout`` passes."""
+    got: dict[int, str] = {}
+    seen = 0
+    deadline = time.monotonic() + timeout
+    while len(got) < count and time.monotonic() < deadline:
+        for arrival in wait_for(server, 1, 0.05):
+            if isinstance(arrival, DeliveryReport):
+                for outcome in arrival.outcomes:
+                    got[outcome.key] = outcome.delivery
+                    seen += 1
+    assert seen == len(got), "an interaction was reported more than once"
+    return got
 
 
 def _server() -> ServedDisplay:
@@ -209,17 +227,51 @@ class TestInteractions:
         assert isinstance(got, RemoteEventHandlerInvocation)
         assert got.element_id == "b1"
 
-    def test_an_interaction_for_an_unknown_hub_is_dropped_and_the_thread_lives(
+    def test_a_delivered_interaction_is_reported_sent(self) -> None:
+        with _server() as server:
+            peer = server.dial()
+            _identify(server, peer)
+            server.thread.outbox.post(Interaction(1, HUB.wire_token, self._click()))
+            peer.receive(_FAST)
+            report = _outcomes(server, 1)
+        assert report == {1: "sent"}
+
+    def test_an_interaction_for_an_unknown_hub_is_deferred_and_the_thread_lives(
         self,
     ) -> None:
         with _server() as server:
             peer = server.dial()
             _identify(server, peer)
             server.thread.outbox.post(Interaction(1, "elsewhere:1", self._click()))
-            server.thread.outbox.post(Interaction(2, None, self._click()))
             assert peer.receive(0.3) is None
+            report = _outcomes(server, 1)
             peer.send(PingMessage(ts=4.0))
             assert isinstance(peer.receive(_FAST), PongMessage)
+        assert report == {1: "deferred"}
+
+    def test_an_interaction_naming_no_hub_is_dropped(self) -> None:
+        with _server() as server:
+            peer = server.dial()
+            _identify(server, peer)
+            server.thread.outbox.post(Interaction(2, None, self._click()))
+            report = _outcomes(server, 1)
+        assert report == {2: "dropped"}
+
+    def test_every_interaction_offered_to_a_client_that_never_reads_is_reported_once(
+        self,
+    ) -> None:
+        bulk = RemoteEventHandlerInvocation(
+            element_id="x", action="click", value="v" * 60000
+        )
+        keys = range(1, 701)
+        with _server() as server:
+            stuck = server.dial()
+            _identify(server, stuck)
+            for key in keys:
+                server.thread.outbox.post(Interaction(key, HUB.wire_token, bulk))
+            reported = _outcomes(server, len(keys), timeout=8.0)
+        assert set(reported) == set(keys)
+        assert {"refused", "deferred"} <= set(reported.values())
 
 
 class TestIsolation:

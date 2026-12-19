@@ -11,6 +11,7 @@ from punt_lux.display.connection import ClientGeneration
 from punt_lux.display.connection.client_connection import ClientConnection
 from punt_lux.display.connection.client_writer import ClientWriter
 from punt_lux.display.connection.connection_ended_error import ConnectionEndedError
+from punt_lux.display.connection.delivery_report import InteractionOutcome
 from punt_lux.display.connection.received import Received
 from punt_lux.wire.model import (
     MAX_MESSAGE_SIZE,
@@ -137,7 +138,7 @@ class TestOffer:
         conn, _ = ends
         event = RemoteEventHandlerInvocation(element_id="b", action="click")
         assert conn.offer(7, event, 0.0)
-        assert conn.take_delivered() == (7,)
+        assert conn.outcomes() == (InteractionOutcome(7, "sent"),)
 
     def test_a_full_buffer_refuses_instead_of_ending_the_connection(self) -> None:
         ours, theirs = socket.socketpair()
@@ -170,8 +171,10 @@ class TestOffer:
                 element_id="b", action="click", value="x" * 4_000_000
             )
             assert conn.offer(9, big, 0.0)
-            assert conn.take_delivered() == ()
-            assert conn.take_delivered(is_closing=True) == (9,)
+            assert conn.outcomes() == ()
+            assert conn.outcomes(is_closing=True) == (
+                InteractionOutcome(9, "deferred"),
+            )
         finally:
             ours.close()
             theirs.close()

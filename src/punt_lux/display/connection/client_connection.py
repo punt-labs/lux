@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
     from punt_lux.display.connection.client_generation import ClientGeneration
     from punt_lux.display.connection.client_writer import ClientWriter
+    from punt_lux.display.connection.delivery_report import InteractionOutcome
     from punt_lux.display.display_log import ErrorRecorder
     from punt_lux.wire.model import Message
 
@@ -113,9 +114,9 @@ class ClientConnection:
         """
         return self._outgoing.offer(key, message, now)
 
-    def take_delivered(self, *, is_closing: bool = False) -> tuple[int, ...]:
-        """Return the keys of offered interactions to report now."""
-        return self._outgoing.take_delivered(is_closing=is_closing)
+    def outcomes(self, *, is_closing: bool = False) -> tuple[InteractionOutcome, ...]:
+        """Return what became of the offered interactions since the last call."""
+        return self._outgoing.outcomes(is_closing=is_closing)
 
     def flush(self, now: float) -> None:
         """Send buffered bytes the socket will take; end the connection if stuck.

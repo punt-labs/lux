@@ -13,6 +13,10 @@ from punt_lux.display.connection.client_connection import ClientConnection
 from punt_lux.display.connection.client_generation import GenerationMint
 from punt_lux.display.connection.client_writer import ClientWriter
 from punt_lux.display.connection.connection_ended_error import ConnectionEndedError
+from punt_lux.display.connection.delivery_report import (
+    DeliveryReport,
+    InteractionOutcome,
+)
 from punt_lux.display.connection.loop_waker import LoopWaker
 from punt_lux.display.connection.outbox_applier import OutboxApplier
 from punt_lux.wire.model import PingMessage, PongMessage, ReadyMessage
@@ -23,6 +27,7 @@ if TYPE_CHECKING:
     from punt_lux.display.connection.client_generation import ClientGeneration
     from punt_lux.display.connection.frame_handler import FrameHandler
     from punt_lux.display.connection.inbox import Inbox
+    from punt_lux.display.connection.outbound import Interaction
     from punt_lux.display.connection.outbox import Outbox
     from punt_lux.display.display_log import ErrorRecorder
     from punt_lux.wire.model import Message
@@ -83,7 +88,10 @@ class ConnectionLoop:
         self._handler = handler
         self._inbox = inbox
         self._applier = OutboxApplier(
-            outbox=outbox, handler=handler, send=self._reply_to
+            outbox=outbox,
+            inbox=inbox,
+            send=self._reply_to,
+            offer=self._offer_to,
         )
         self._waker = waker
         self._mint = GenerationMint()
@@ -119,6 +127,7 @@ class ConnectionLoop:
             self._flush(conn, now)
         for conn in connections:
             self._flush(conn, now)  # also ends a writer stuck without a wake-up
+        self._report_sent()
         if self._listener in readable:
             self._accept(now)
 
@@ -226,6 +235,33 @@ class ConnectionLoop:
             return
         self._send(conn, message, now)
 
+    def _offer_to(
+        self, item: Interaction, now: float
+    ) -> tuple[InteractionOutcome, ...]:
+        """Offer ``item`` to the client declaring its Hub; report what is known now.
+
+        An accepted offer is reported ``sent`` once its bytes leave, and a client
+        that ended on it reports every offer still buffered ``deferred``; neither
+        is known here. An item naming no Hub is ``dropped``.
+        """
+        if item.hub_token is None:
+            return (InteractionOutcome(item.key, "dropped"),)
+        generation = self._handler.generation_for_hub(item.hub_token)
+        conn = None if generation is None else self._by_generation.get(generation)
+        if conn is None:
+            return (InteractionOutcome(item.key, "deferred"),)
+        try:
+            is_accepted = conn.offer(item.key, item.event, now)
+        except ConnectionEndedError as exc:
+            self._end(conn, str(exc))
+            return ()
+        return () if is_accepted else (InteractionOutcome(item.key, "refused"),)
+
+    def _report_sent(self) -> None:
+        sent = tuple(o for c in self._by_generation.values() for o in c.outcomes())
+        if sent:
+            self._inbox.post(DeliveryReport(sent))
+
     def _send(self, conn: ClientConnection, message: Message, now: float) -> None:
         try:
             conn.send(message, now)
@@ -248,6 +284,8 @@ class ConnectionLoop:
         if self._by_generation.pop(conn.generation, None) is None:
             return
         logger.info("client connection %s ended: %s", conn.generation, reason)
+        if unsent := conn.outcomes(is_closing=True):
+            self._inbox.post(DeliveryReport(unsent))
         conn.close()
         for arrival in self._handler.departed(conn.generation):
             self._inbox.post(arrival)
