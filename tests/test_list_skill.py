@@ -1,4 +1,4 @@
-"""The lux:list skill tells the agent how to pick a unique row key."""
+"""The lux:scene-list skill tells the agent how to pick a unique row key."""
 
 from __future__ import annotations
 
@@ -9,7 +9,13 @@ from punt_lux.wire.model.ids import SceneId
 from punt_lux.wire.model.submission_gate import SubmissionGate
 from punt_lux.wire.operations.table import RenderTableRequest as TableRequest
 
-_SKILL = Path(__file__).resolve().parents[1] / "plugin" / "skills" / "list" / "SKILL.md"
+_SKILL = (
+    Path(__file__).resolve().parents[1]
+    / "plugin"
+    / "skills"
+    / "scene-list"
+    / "SKILL.md"
+)
 
 
 def test_skill_requires_a_unique_non_empty_key_per_row() -> None:

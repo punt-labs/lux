@@ -1,5 +1,5 @@
 ---
-name: progress
+name: scene-progress
 description: >
   Show a live progress bar in the Lux window for a long-running task, then
   update it in place as each step finishes. Use when the user asks to "show
@@ -18,7 +18,7 @@ allowed-tools:
   - mcp__lux__frame_end
 ---
 
-# /lux:progress — Live Progress Bar
+# /lux:scene-progress — Live Progress Bar
 
 Show the scene once, then patch it per step. Never call `scene_show` again to
 move the bar: a re-show replaces the whole scene, while `scene_update` changes

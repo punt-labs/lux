@@ -30,7 +30,9 @@ if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
 
 _FRAME = "columns-frame"
-_SKILL = Path(__file__).parents[2] / "plugin" / "skills" / "dashboard" / "SKILL.md"
+_SKILL = (
+    Path(__file__).parents[2] / "plugin" / "skills" / "scene-dashboard" / "SKILL.md"
+)
 
 
 class _Rect(NamedTuple):

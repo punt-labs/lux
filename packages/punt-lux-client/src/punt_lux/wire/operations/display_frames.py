@@ -12,7 +12,7 @@ luxd's one connection, and not from the Hub's own store.
 :data:`~punt_lux.wire.operations.query_visibility.FrameVisibilityState`, off
 (``not_requested``) unless the caller passes ``want_visibility``, so a bare
 ``list_scenes`` stays the one Hub-local read Hub-authoritative reads are meant to
-be. ``frame_ls`` here is the unconditional cousin: reaching the display is the
+be. ``list_frames`` here is the unconditional cousin: reaching the display is the
 whole point of the read rather than an extra a caller opts into, so every frame
 reports a plain :data:`FrameVisibility` outright, with no "not requested" state
 to represent.

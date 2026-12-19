@@ -1,5 +1,5 @@
 ---
-name: log
+name: scene-log
 description: >
   Show a log in the Lux window: coloured by level, filtered as the user types,
   fast at 10,000 lines or more, and following the newest line as lines are
@@ -15,7 +15,7 @@ allowed-tools:
   - mcp__lux__scene_update
 ---
 
-# /lux:log — A Log You Filter and Follow
+# /lux:scene-log — A Log You Filter and Follow
 
 Show a log with a `log` element in `scene_show`, then add lines with
 `scene_update`. The Display draws only the lines in view, so a long log scrolls

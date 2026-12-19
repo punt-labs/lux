@@ -1,5 +1,5 @@
 ---
-name: dashboard
+name: scene-dashboard
 description: >
   Display a dashboard in the Lux window: a row of metric cards, a chart and a
   table in one scene. Use when the user asks for a "dashboard", "metrics
@@ -12,7 +12,7 @@ allowed-tools:
   - mcp__lux__scene_show
 ---
 
-# /lux:dashboard — Metrics, Chart and Table in One Scene
+# /lux:scene-dashboard — Metrics, Chart and Table in One Scene
 
 Build the dashboard with `scene_show`. There is no dashboard tool: a dashboard is a vertical stack of a metrics row and, when the user wants them, a chart and a table. Load `/lux:elements` if you need a field this skill does not list.
 

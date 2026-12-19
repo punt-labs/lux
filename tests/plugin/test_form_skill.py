@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-_SKILL = Path(__file__).parents[2] / "plugin" / "skills" / "form" / "SKILL.md"
+_SKILL = Path(__file__).parents[2] / "plugin" / "skills" / "scene-form" / "SKILL.md"
 
 
 @pytest.fixture(scope="module")

@@ -258,9 +258,9 @@ class Operations:
         return self._display.ping(wait)
 
     @Timed("frame_ls")
-    def frame_ls(self) -> FrameStates | OpError:
+    def list_frames(self) -> FrameStates | OpError:
         """List every frame the display holds and where it is showing each one."""
-        return self._display.frame_ls()
+        return self._display.list_frames()
 
     @Timed("remove_frame")
     def remove_frame(self, frame_id: str, *, scope: Scope) -> Ok | OpError:

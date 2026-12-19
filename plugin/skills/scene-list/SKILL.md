@@ -1,5 +1,5 @@
 ---
-name: list
+name: scene-list
 description: >
   Show a list in the Lux window that the user can search as they type: a table
   with a live search box, optional filter dropdowns and a detail panel. Use only
@@ -13,7 +13,7 @@ allowed-tools:
   - mcp__lux__scene_table
 ---
 
-# /lux:list — A List You Search as You Type
+# /lux:scene-list — A List You Search as You Type
 
 Show a list with the `scene_table` tool. Its search box filters the rows as the user types, about a tenth of a second after the last key, with no Enter. The Hub does the filtering.
 

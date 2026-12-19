@@ -314,7 +314,7 @@ class _RestTransport:
         call = HttpCall.command(path, self._headers)
         return RestReply(self._transport.request(call)).read_json()
 
-    def frame_ls(self) -> FrameStates | OpError:
+    def list_frames(self) -> FrameStates | OpError:
         """List the display's frames through ``GET /display/frames``."""
         call = HttpCall.read("/display/frames", self._headers)
         return RestReply(self._transport.request(call)).read(FrameStates)

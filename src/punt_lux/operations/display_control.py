@@ -126,7 +126,7 @@ class DisplayControlOperations:
             return OpError(code="fault", reason=reason)
         return Ok()
 
-    def frame_ls(self) -> FrameStates | OpError:
+    def list_frames(self) -> FrameStates | OpError:
         """Return every frame the display holds and where it is showing each one.
 
         The read that makes a closed frame observable from outside the display.

@@ -1,5 +1,5 @@
 ---
-name: markdown
+name: scene-markdown
 description: >
   Show formatted documents in the Lux window: headings, bold and italic text,
   lists, code blocks and links, and learn which link the user clicked. Use when
@@ -24,7 +24,7 @@ allowed-tools:
   - mcp__lux__error_ls
 ---
 
-# /lux:markdown — Markdown Documents
+# /lux:scene-markdown — Markdown Documents
 
 Show markdown with a `markdown` element in `scene_show`. The Display renders it;
 you describe it.

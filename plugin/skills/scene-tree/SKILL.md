@@ -1,5 +1,5 @@
 ---
-name: tree
+name: scene-tree
 description: >
   Show hierarchical data as a tree in the Lux window where branches can start
   open, nodes carry colour, and a click on a node reaches the agent. Use when
@@ -21,7 +21,7 @@ allowed-tools:
   - mcp__lux__topic_recv
 ---
 
-# /lux:tree — Interactive Tree
+# /lux:scene-tree — Interactive Tree
 
 Show a hierarchy with a `tree` element. Each node has a stable id, an optional colour, and an `open` flag. A click on a node's label selects it and tells you which node it was; opening a branch can tell you too.
 

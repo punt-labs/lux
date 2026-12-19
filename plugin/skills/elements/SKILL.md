@@ -96,7 +96,7 @@ not. Call `topic_subscribe("<topic>")`, then `topic_recv()`. It returns at once,
 with `event:<topic>:<json>` or `none`, so call it again after the user acts. The
 payloads are `{"kind": "node_selected", "scene_id", "element_id", "node_id"}` and
 `{"kind": "node_toggled", "scene_id", "element_id", "node_id", "open"}`. See
-`/lux:tree`.
+`/lux:scene-tree`.
 
 ### Data elements
 
@@ -115,7 +115,7 @@ Bar chart:    {"kind": "plot", "id": "p2", "interaction": "static",
                "series": [{"label": "tests", "type": "bar", "y": [412, 9]}]}
 ```
 
-Table fields beyond `columns`, `rows` and `flags` (`/lux:table` shows them in use):
+Table fields beyond `columns`, `rows` and `flags` (`/lux:scene-table` shows them in use):
 
 - `column_widths`: one stretch weight per column. Showing the table again with
   new weights applies them once and keeps the sort; the same weights keep any
@@ -159,7 +159,7 @@ Plot fields beyond the series:
   axis object is rejected. A `scene_update` patch of `x_axis` or `y_axis` merges
   the keys it names into the existing axis and keeps the rest.
 
-`/lux:chart` says when to choose static or interactive.
+`/lux:scene-chart` says when to choose static or interactive.
 
 ### Log element
 
@@ -169,7 +169,7 @@ Log:          {"kind": "log", "id": "lg1", "follow": true,
                          "a bare string is an info line"]}
 ```
 
-`log` is a clipped, filterable, appendable log view; see `/lux:log`. `level` is
+`log` is a clipped, filterable, appendable log view; see `/lux:scene-log`. `level` is
 `"debug"`, `"info"`, `"warning"` or `"error"` (default `"info"`); `follow`
 (default `true`) keeps the view at the newest line until the user scrolls up;
 `max_lines` (default 50000) drops the oldest lines past it. Append with
@@ -191,7 +191,7 @@ Spinner:      {"kind": "spinner", "id": "sp1", "label": "Loading..."}
 ```text
 Markdown:     {"kind": "markdown", "id": "md1", "content": "# Title\n**bold**"}
               links to http(s) open in the browser; other links reach you as
-              link_clicked events when a publish handler is declared (see /lux:markdown)
+              link_clicked events when a publish handler is declared (see /lux:scene-markdown)
 ```
 
 ### Canvas element

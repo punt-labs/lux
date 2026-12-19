@@ -70,8 +70,12 @@
   replaced by `pgrep_pids`.
 - Breaking: the `list_frames` MCP tool is now `frame_ls`, and the plugin
   command `/lux:list-frames` is now `/lux:frame-ls`. There is no alias; the
-  library method and the usage-telemetry operation name change with them
-  (PL-2315).
+  usage-telemetry operation name changes with them (PL-2315).
+- Breaking: the visual skills are renamed `lux:scene-chart`, `lux:scene-table`,
+  `lux:scene-list`, `lux:scene-tree`, `lux:scene-log`, `lux:scene-files`,
+  `lux:scene-markdown`, `lux:scene-form`, `lux:scene-progress` and
+  `lux:scene-dashboard`. The `/lux:scene-table` command is gone: the skill of
+  that name takes its place and accepts the same arguments (PL-2315).
 - Breaking: `/lux y` and `/lux n` are removed; `/lux` takes `enable`,
   `disable` or no argument. Set the display preference with
   `lux display mode on|off --repo <path>` (PL-2315).
