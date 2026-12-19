@@ -91,6 +91,7 @@ class SceneOperations:
                 request.scene_id,
                 request.presentation(),
                 request.frame_ttl(),
+                request.show_request(),
             ),
             scope=scope,
         )

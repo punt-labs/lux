@@ -45,23 +45,25 @@ class ShowRecords:
         self._pushes = {}
         return self
 
-    def admit_show(self, owner: ConnectionId, request: ShowRequestId) -> bool:
-        """Take ``request`` as pending, or refuse it: it was answered unknown."""
-        return self._of(owner).admit(request)
+    def recording(
+        self,
+        owner: ConnectionId,
+        request: ShowRequestId | None,
+        apply: Callable[[], FrameGeneration],
+    ) -> FrameGeneration:
+        """Run ``apply`` for a show, and record what became of ``request``.
 
-    def show_applied(
-        self, owner: ConnectionId, request: ShowRequestId, generation: FrameGeneration
-    ) -> None:
-        """Record that ``request`` installed ``generation``."""
-        self._of(owner).applied(request, generation)
+        The caller holds the store lock, so nothing answers the request between its
+        admission and its record. A request already answered unknown is refused
+        before ``apply`` runs; one whose ``apply`` raises is dropped. A show that
+        named no request just runs.
 
-    def show_dropped(self, owner: ConnectionId, request: ShowRequestId) -> None:
-        """Record that ``request`` was refused and will never be applied."""
-        self._of(owner).dropped(request)
-
-    def still_wanted(self, owner: ConnectionId, request: ShowRequestId) -> bool:
-        """Return whether nobody dropped ``request`` since it was admitted."""
-        return self._of(owner).still_pending(request)
+        Raises:
+            ShowAnsweredError: ``request`` was answered unknown; nothing is applied.
+        """
+        if request is None:
+            return apply()
+        return self._of(owner).recording(request, apply)
 
     def outcome(
         self,

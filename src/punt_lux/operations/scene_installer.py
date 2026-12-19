@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.frame_ending_conflict import FrameEndingConflictError
 from punt_lux.hub.push_required_error import PushRequiredError
+from punt_lux.hub.show_answered_error import ShowAnsweredError
 from punt_lux.hub.write_refusals import NestingExceededError
 from punt_lux.operations.composition_boundary import CompositionBoundary
 from punt_lux.wire.model.submission_gate import SubmissionGate
@@ -80,10 +81,12 @@ class SceneInstaller:
                 scoped.elements,
                 scoped.presentation,
                 ttl_seconds=scoped.ttl_seconds,
+                request=scoped.request,
             )
         except (
             NestingExceededError,
             FrameEndingConflictError,
+            ShowAnsweredError,
         ) as exc:  # the store refused it whole: nothing dropped
             return OpError(code="rejected", reason=exc.reason)
         except PushRequiredError:

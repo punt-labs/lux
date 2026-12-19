@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar, Self, final
 
+from punt_lux.hub.show_answered_error import ShowAnsweredError
 from punt_lux.wire.operations.show_outcome import ShowOutcome
 
 if TYPE_CHECKING:
@@ -49,38 +50,35 @@ class OwnerShows:
         self._tombstones = set()
         return self
 
-    def admit(self, request: ShowRequestId) -> bool:
-        """Take ``request`` as pending, or refuse it because it was answered unknown.
+    def recording(
+        self, request: ShowRequestId, apply: Callable[[], FrameGeneration]
+    ) -> FrameGeneration:
+        """Run ``apply`` for ``request`` and record that it installed what it did.
 
-        A nonce other than the one held is a restarted owner process: everything
-        recorded under the old one goes before the new request is admitted.
+        The request is pending while ``apply`` runs, and stays so if it raises:
+        pending is what :meth:`resolve` reads as ``dropped``. A nonce other than the
+        one held is a restarted owner process, so everything held for the old one
+        goes first.
+
+        Raises:
+            ShowAnsweredError: ``request`` was answered unknown; ``apply`` never runs.
         """
         self._follow(request)
         if request in self._tombstones:
-            return False
+            raise ShowAnsweredError
         self._pending.add(request)
-        return True
-
-    def still_pending(self, request: ShowRequestId) -> bool:
-        """Return whether ``request`` may still be applied: nobody dropped it."""
-        return request in self._pending
-
-    def applied(self, request: ShowRequestId, generation: FrameGeneration) -> None:
-        """Record that ``request`` installed ``generation``."""
+        generation = apply()
         self._settle(
             request, ShowOutcome(outcome="applied", frame_generation=generation)
         )
-
-    def dropped(self, request: ShowRequestId) -> None:
-        """Record that ``request`` was never applied, and never will be."""
-        self._settle(request, ShowOutcome(outcome="dropped"))
+        return generation
 
     def resolve(
         self, request: ShowRequestId, kept: tuple[KeptFrame, ...]
     ) -> ShowOutcome:
         """Answer what became of ``request``, finally, and forget the record.
 
-        A request still pending is dropped, so it can never be applied late. One
+        A request still pending was refused, or never finished: it is dropped. One
         with no record is ``unknown`` and becomes a tombstone: the Hub cannot tell
         an outcome it evicted from a request it never saw.
         """

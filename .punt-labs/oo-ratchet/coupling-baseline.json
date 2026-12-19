@@ -272,6 +272,13 @@
     "max_lcom": 0.4,
     "avg_lcom": 0.4
   },
+  "packages/punt-lux-client/src/punt_lux/client/owner_sequence.py": {
+    "efferent_coupling": 1.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
   "packages/punt-lux-client/src/punt_lux/client/request_server.py": {
     "efferent_coupling": 2.0,
     "public_names": 3.0,
@@ -2765,7 +2772,7 @@
     "avg_lcom": 0.0
   },
   "packages/punt-lux-client/src/punt_lux/wire/operations/render.py": {
-    "efferent_coupling": 4.0,
+    "efferent_coupling": 5.0,
     "public_names": 3.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,
@@ -6321,11 +6328,11 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/hub/frame_lifecycle.py": {
-    "efferent_coupling": 9.0,
+    "efferent_coupling": 10.0,
     "public_names": 2.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.303,
-    "avg_lcom": 0.303
+    "max_lcom": 0.298,
+    "avg_lcom": 0.298
   },
   "src/punt_lux/hub/frame_owner_facts.py": {
     "efferent_coupling": 1.0,
@@ -6769,11 +6776,11 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/hub/owner_shows.py": {
-    "efferent_coupling": 1.0,
+    "efferent_coupling": 2.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.472,
-    "avg_lcom": 0.472
+    "max_lcom": 0.067,
+    "avg_lcom": 0.067
   },
   "src/punt_lux/hub/owner_tracker.py": {
     "efferent_coupling": 2.0,
@@ -7118,12 +7125,19 @@
     "max_lcom": 0.0,
     "avg_lcom": 0.0
   },
+  "src/punt_lux/hub/show_answered_error.py": {
+    "efferent_coupling": 0.0,
+    "public_names": 1.0,
+    "circular_imports": 0.0,
+    "max_lcom": 0.0,
+    "avg_lcom": 0.0
+  },
   "src/punt_lux/hub/show_records.py": {
     "efferent_coupling": 1.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
-    "max_lcom": 0.867,
-    "avg_lcom": 0.867
+    "max_lcom": 0.714,
+    "avg_lcom": 0.714
   },
   "src/punt_lux/hub/socket_line.py": {
     "efferent_coupling": 5.0,
@@ -7504,7 +7518,7 @@
     "avg_lcom": 0.0
   },
   "src/punt_lux/operations/scene_installer.py": {
-    "efferent_coupling": 7.0,
+    "efferent_coupling": 8.0,
     "public_names": 1.0,
     "circular_imports": 0.0,
     "max_lcom": 0.0,

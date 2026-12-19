@@ -32,6 +32,7 @@ from punt_lux.hub.frame_generations import FrameGenerations
 from punt_lux.hub.owned_frame_grace import OwnedFrameGrace
 from punt_lux.hub.owner import Owner
 from punt_lux.hub.owner_ends import OwnerEnds
+from punt_lux.hub.show_records import ShowRecords
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.messages.kept_frame import KeptFrame
@@ -47,7 +48,9 @@ if TYPE_CHECKING:
     from punt_lux.wire.model import ConnectionId, SceneId
     from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.model.messages.end_notices import OwedEnd
+    from punt_lux.wire.model.owner_counts import ShowRequestId
     from punt_lux.wire.model.scene_presentation import ScenePresentation
+    from punt_lux.wire.operations.show_outcome import ShowOutcome
 
 __all__ = ["FrameLifecycle", "SceneRootRemover"]
 
@@ -89,6 +92,7 @@ class FrameLifecycle:
     _owner_ends: OwnerEnds
     _lock: StoreLock
     _scenes: SceneContents
+    _shows: ShowRecords
     __slots__ = (
         "_expiry",
         "_frames",
@@ -98,6 +102,7 @@ class FrameLifecycle:
         "_owner_ends",
         "_remover",
         "_scenes",
+        "_shows",
     )
 
     def __new__(
@@ -119,6 +124,7 @@ class FrameLifecycle:
         self._owner_ends = OwnerEnds(self._generations, owner_has_leg)
         self._lock = lock
         self._scenes = scenes
+        self._shows = ShowRecords(clock)
         return self
 
     def present(
@@ -313,6 +319,30 @@ class FrameLifecycle:
                     connection_id, self._scenes.holds_roots
                 )
             )
+
+    def recording(
+        self,
+        owner: ConnectionId,
+        request: ShowRequestId | None,
+        apply: Callable[[], FrameGeneration],
+    ) -> FrameGeneration:
+        """Run a show's ``apply`` and record what became of its ``request``.
+
+        Raises:
+            ShowAnsweredError: ``request`` was answered unknown; nothing is applied.
+        """
+        with self._lock.write():
+            return self._shows.recording(owner, request, apply)
+
+    def show_outcome(self, owner: ConnectionId, request: ShowRequestId) -> ShowOutcome:
+        """Answer what became of ``request`` from ``owner``, finally.
+
+        The kept frames an unknown answer carries are read under the hold that
+        writes its tombstone, so the owner reconciles against a state no later show
+        can contradict.
+        """
+        with self._lock.write():
+            return self._shows.outcome(owner, request, self.kept_frames(owner))
 
     def acknowledge_end(self, connection_id: ConnectionId, end: OwedEnd) -> None:
         """Forget ``end`` for ``connection_id``; it stays owed until this is called."""

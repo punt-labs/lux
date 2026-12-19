@@ -13,6 +13,7 @@ from punt_lux.wire.model.frame_ending import (
     FrameEnding,
     FrameLifetime,
 )
+from punt_lux.wire.model.owner_counts import ShowRequestId
 from punt_lux.wire.model.scene_presentation import SceneLayout, ScenePresentation
 from punt_lux.wire.operations.common import OpError
 
@@ -53,6 +54,9 @@ class FrameSpec(BaseModel):
     ttl_seconds: float | None = Field(default=None, gt=0)
     lifetime: FrameLifetime = "detached"
     end_action: EndAction = "hub_remove"
+    # Absent for a caller that never asks what became of its show; a set id is
+    # recorded by the Hub so the owner can read the final outcome.
+    request_id: ShowRequestId | None = None
 
     @model_validator(mode="after")
     def _paired(self) -> Self:
@@ -137,6 +141,10 @@ class RenderRequest(BaseModel):
         if isinstance(pairing, EndingPairingError):
             return pairing.reason
         return OpError.describe(err)
+
+    def show_request(self) -> ShowRequestId | None:
+        """Return the id the owner gave this show, or None when it asked for none."""
+        return self.frame.request_id if self.frame is not None else None
 
     def frame_ttl(self) -> float | None:
         """Return the frame's TTL in seconds, or None for a permanent frame (PY-TS-14).

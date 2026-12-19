@@ -2,10 +2,18 @@
 
 from __future__ import annotations
 
+import pytest
+
+from punt_lux.hub.grace_period import GracePeriod
 from punt_lux.hub.owner_shows import OwnerShows
+from punt_lux.hub.show_answered_error import ShowAnsweredError
+from punt_lux.kernel.connection_id import ConnectionId
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.messages.kept_frame import KeptFrame
 from punt_lux.wire.model.owner_counts import ShowRequestId
+from punt_lux.wire.operations.common import OpError
+from punt_lux.wire.operations.scene_results import SceneShown
+from tests.hub.owned_frame_rig import Rig
 
 
 class _Clock:
@@ -24,20 +32,28 @@ _GEN = FrameGeneration(boot="b", serial=2)
 _KEPT = (KeptFrame(frame_id="board", generation=_GEN, scene_ids=("s1",)),)
 
 
+def _apply(shows: OwnerShows, request: ShowRequestId) -> None:
+    shows.recording(request, lambda: _GEN)
+
+
+def _fails() -> FrameGeneration:
+    msg = "the Hub refused the show"
+    raise ValueError(msg)
+
+
 def test_timed_out_show_is_dropped_and_never_applied_late() -> None:
     shows = OwnerShows(_Clock())
-    assert shows.admit(_rid(1))
+    with pytest.raises(ValueError, match="refused"):
+        shows.recording(_rid(1), _fails)
 
     answer = shows.resolve(_rid(1), ())
 
     assert answer.outcome == "dropped"
-    assert not shows.still_pending(_rid(1))
 
 
 def test_timed_out_show_already_applied_reports_applied_with_generation() -> None:
     shows = OwnerShows(_Clock())
-    shows.admit(_rid(1))
-    shows.applied(_rid(1), _GEN)
+    _apply(shows, _rid(1))
 
     answer = shows.resolve(_rid(1), ())
 
@@ -46,8 +62,7 @@ def test_timed_out_show_already_applied_reports_applied_with_generation() -> Non
 
 def test_an_outcome_is_read_once() -> None:
     shows = OwnerShows(_Clock())
-    shows.admit(_rid(1))
-    shows.applied(_rid(1), _GEN)
+    _apply(shows, _rid(1))
     shows.resolve(_rid(1), ())
 
     assert shows.resolve(_rid(1), ()).outcome == "unknown"
@@ -55,21 +70,18 @@ def test_an_outcome_is_read_once() -> None:
 
 def test_restarted_owner_request_one_does_not_read_old_process_outcome() -> None:
     shows = OwnerShows(_Clock())
-    shows.admit(_rid(1, nonce="old"))
-    shows.applied(_rid(1, nonce="old"), _GEN)
+    _apply(shows, _rid(1, nonce="old"))
 
-    shows.admit(_rid(1, nonce="new"))
     answer = shows.resolve(_rid(1, nonce="new"), ())
 
-    assert answer.outcome == "dropped"
+    assert answer.outcome == "unknown"
     assert answer.frame_generation != _GEN
 
 
 def test_evicted_outcome_answers_unknown_with_kept_frames_never_dropped() -> None:
     clock = _Clock()
     shows = OwnerShows(clock)
-    shows.admit(_rid(1))
-    shows.applied(_rid(1), _GEN)
+    _apply(shows, _rid(1))
     clock.now = OwnerShows.RETAINED_SECONDS
 
     answer = shows.resolve(_rid(1), _KEPT)
@@ -80,8 +92,7 @@ def test_evicted_outcome_answers_unknown_with_kept_frames_never_dropped() -> Non
 def test_the_oldest_unread_outcome_goes_past_sixty_four() -> None:
     shows = OwnerShows(_Clock())
     for number in range(1, OwnerShows.RETAINED + 2):
-        shows.admit(_rid(number))
-        shows.applied(_rid(number), _GEN)
+        _apply(shows, _rid(number))
 
     assert shows.resolve(_rid(1), ()).outcome == "unknown"
     assert shows.resolve(_rid(2), ()).outcome == "applied"
@@ -91,8 +102,9 @@ def test_a_request_answered_unknown_is_refused_when_it_arrives_late() -> None:
     shows = OwnerShows(_Clock())
     shows.resolve(_rid(7), ())
 
-    assert not shows.admit(_rid(7))
-    assert shows.admit(_rid(8))
+    with pytest.raises(ShowAnsweredError):
+        _apply(shows, _rid(7))
+    _apply(shows, _rid(8))
 
 
 def test_a_tombstone_outlives_the_outcome_bounds() -> None:
@@ -101,11 +113,57 @@ def test_a_tombstone_outlives_the_outcome_bounds() -> None:
     shows.resolve(_rid(7), ())
     clock.now = 10 * OwnerShows.RETAINED_SECONDS
 
-    assert not shows.admit(_rid(7))
+    with pytest.raises(ShowAnsweredError):
+        _apply(shows, _rid(7))
 
 
 def test_another_process_tombstone_never_refuses_this_process() -> None:
     shows = OwnerShows(_Clock())
     shows.resolve(_rid(7, nonce="old"), ())
 
-    assert shows.admit(_rid(7, nonce="new"))
+    _apply(shows, _rid(7, nonce="new"))
+
+
+def _rig() -> Rig:
+    return Rig(GracePeriod.default())
+
+
+def test_a_show_with_a_request_id_reads_applied_with_the_generation() -> None:
+    rig = _rig()
+    owner = ConnectionId("c1")
+    rig.connect(owner)
+    shown = rig.show(owner, "s1", request_id=_rid(1))
+
+    answer = rig.show_outcome(owner, _rid(1))
+
+    assert isinstance(shown, SceneShown)
+    assert (answer.outcome, answer.frame_generation) == (
+        "applied",
+        shown.frame_generation,
+    )
+
+
+def test_a_show_asked_about_before_it_arrives_is_refused_and_applies_nothing() -> None:
+    rig = _rig()
+    owner = ConnectionId("c1")
+    rig.connect(owner)
+    rig.show_outcome(owner, _rid(1))
+
+    refused = rig.show(owner, "s1", request_id=_rid(1))
+
+    assert isinstance(refused, OpError)
+    assert not rig.holds_content(owner, "s1")
+
+
+def test_a_show_from_an_owner_with_no_leg_is_refused_at_once_and_reads_dropped() -> (
+    None
+):
+    rig = _rig()
+    owner = ConnectionId("c1")
+
+    refused = rig.show(owner, "s1", request_id=_rid(1))
+    answer = rig.show_outcome(owner, _rid(1))
+
+    assert isinstance(refused, OpError)
+    assert refused.code == "push_required"
+    assert answer.outcome == "dropped"
