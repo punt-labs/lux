@@ -164,7 +164,7 @@ operations with `lux` commands or the [Python library](library.md).
 | `scene_update(scene_id, patches)` | `lux scene update <scene> [<json>]` | Changes or removes elements by ID. If any patch fails, none is applied. |
 | `scene_clear(scene_id)`, `scene_clear_all()`, `frame_remove(frame_id)`, `frame_end(frame_id)` | see [Clean Up](#clean-up) | Remove your scenes or frames, or end a frame as its close button does. |
 | `scene_inspect(scene_id)`, `scene_ls()` | see [See What Is on Screen](#see-what-is-on-screen) | Read back what you showed. |
-| `frame_ls()` | --- | Lists the window's frames and whether each is on screen or minimized. |
+| `frame_ls()` | `/lux:frame-ls` | Lists the window's frames and whether each is on screen or minimized. |
 
 <details>
 <summary>Frames: where a scene appears and how it ends</summary>

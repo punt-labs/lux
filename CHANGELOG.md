@@ -78,7 +78,10 @@
   that name takes its place and accepts the same arguments (PL-2315).
 - Breaking: `/lux y` and `/lux n` are removed; `/lux` takes `enable`,
   `disable` or no argument. Set the display preference with
-  `lux display mode on|off --repo <path>` (PL-2315).
+  `lux display mode on|off --repo <path>`. `lux display mode off` does not close
+  the window; an agent should call `scene_clear_all` to close it. Run
+  `lux enable --refresh` so the deposited guide stops offering `/lux y`
+  (PL-2315).
 
 ## [0.37.0] - 2026-12-16
 

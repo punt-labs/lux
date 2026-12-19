@@ -5,8 +5,10 @@ description: >
   the right, coloured text or cells, explicit column widths, sorting, resizing
   and row selection. Use when the user asks for "a table", "a grid", "a
   leaderboard", "right-align the numbers", "colour the failing rows", "highlight
-  a cell", or "set the column widths". For a table the user filters, searches
-  or drills into, use lux:scene-data-explorer instead.
+  a cell", or "set the column widths". Given a scene id, a columns list and a
+  rows list as JSON, it passes them straight to the scene_table tool, with
+  optional filters and a detail panel. To design a searchable table from a
+  request in words, use lux:scene-data-explorer.
 allowed-tools:
   - mcp__plugin_lux_lux__scene_show
   - mcp__plugin_lux-dev_lux__scene_show

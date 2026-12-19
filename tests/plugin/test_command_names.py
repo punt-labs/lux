@@ -28,7 +28,40 @@ def test_lux_command_offers_enable_disable_and_status_only() -> None:
     assert 'argument-hint: "enable [project|local] | disable [project|local]"' in text
     assert "/lux y" not in text
     assert "/lux n" not in text
-    assert "lux display mode" not in text
+
+
+def test_lux_command_gives_an_unrecognized_argument_its_own_branch() -> None:
+    text = (COMMANDS / "lux.md").read_text(encoding="utf-8")
+    assert "### Unrecognized argument" in text
+    assert "### No argument" in text
+    unrecognized = text.split("### Unrecognized argument", 1)[1]
+    assert "lux display mode on|off --repo" in unrecognized
+    assert "is not a /lux argument" in unrecognized
+
+
+def test_lux_command_description_names_what_it_does() -> None:
+    text = (COMMANDS / "lux.md").read_text(encoding="utf-8")
+    assert 'description: "Turn Lux integration on or off, or show its status"' in text
+
+
+def test_deposited_guide_names_the_cli_for_the_display_preference() -> None:
+    text = GUIDE.read_text(encoding="utf-8")
+    assert "lux display mode" in text
+    assert "scene_clear_all" in text
+
+
+def test_frame_ls_slash_command_is_listed_in_the_reference() -> None:
+    text = (ROOT / "docs" / "reference.md").read_text(encoding="utf-8")
+    assert "/lux:frame-ls" in text
+
+
+def test_scene_table_skill_description_covers_its_pass_through() -> None:
+    text = (ROOT / "plugin" / "skills" / "scene-table" / "SKILL.md").read_text(
+        encoding="utf-8"
+    )
+    description = text.split("allowed-tools:", 1)[0]
+    assert "instead" not in description
+    assert "scene_table" in description
 
 
 def test_deposited_guide_does_not_offer_lux_y_or_n() -> None:
