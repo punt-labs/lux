@@ -408,9 +408,9 @@ ExitPR ≙ [ Δ LoopState; pr : PR |
 Full-diff local review is where issues die cheaply. A local round costs
 seconds; a remote review cycle costs minutes to hours. `local_review`
 (specified in punt-kit `standards/pr-review.md`)
-runs `code-reviewer`, `silent-failure-hunter`, and `qodo review` on the unit's
+runs `code-reviewer`, `silent-failure-hunter`, and Qodo's `start-pre-pr-review` (Qodo MCP) on the unit's
 first full diff and on every fix diff of 20 lines or more; a fix diff under 20
-lines gets `qodo review` alone. `djb` joins any diff that touches credentials,
+lines gets Qodo's `start-pre-pr-review` alone. `djb` joins any diff that touches credentials,
 secrets, or caller text that reaches a file, a log line, or a header — in lux
 that is `src/punt_lux/trust/`, the identity headers, and the cross-host
 listener — whatever the diff's size. Every fix diff goes through the same
@@ -429,7 +429,7 @@ From the second round on, the review is scoped to what the diff changed:
 regressions it introduces and Highs inside it. Without that boundary a
 failure-focused reviewer walks outward into code the diff never touched and
 the rounds do not converge. The three reviewers are not substitutes — in the
-vox pilot each found defects the other two missed. `qodo review` is the
+vox pilot each found defects the other two missed. Qodo's local review is the
 engine that later reviews the PR, so what it finds locally does not come back
 as a PR round.
 
@@ -457,7 +457,7 @@ High fix and only if the cap leaves room. A High found in the last round is
 fixed if a user would see it; otherwise it is dismissed under "Lux is visual
 first".
 
-There is no other remote reviewer. All review is `qodo review` and the local
+There is no other remote reviewer. All review is Qodo's `start-pre-pr-review` and the local
 review agents before the PR, then Qodo on the PR.
 
 This holds only when two settings are in place: `.pr_agent.toml` is on

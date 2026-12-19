@@ -482,7 +482,7 @@ imported above, so always in context. It is the single source of truth for the
 three levels (backlog, PR, mission), the review-agent selection, the demo
 gate, and the merge gate. Do not restate loop rules here.
 
-PR review follows punt-kit/standards/pr-review.md: local review (qodo review + silent-failure-hunter + code-reviewer) before the PR, then Qodo once at open. Local and remote rounds together are at most three per PR. There is no other reviewer.
+PR review follows punt-kit/standards/pr-review.md: local review (Qodo's `start-pre-pr-review` on the Qodo MCP server, never the `qodo` CLI, + silent-failure-hunter + code-reviewer) before the PR, then Qodo once at open. Local and remote rounds together are at most three per PR. There is no other reviewer.
 
 Three lux-specific operational facts the loops rely on:
 
