@@ -207,7 +207,7 @@ and needs no generation.)
 | `QueryAsked` | `generation`, the request (introspect, list-scenes, generic query that needs render state) | `ClientQueries.handle(sock, msg)` entry |
 | `DeliveryReport` | event keys that were sent, deferred, dropped or refused (3.8) | the return value of `InteractionDelivery.deliver` |
 | `TerminalFrames` | decoded daemon frames for the replicas | `RemoteSessionPool.pump` receive loop |
-| `ConnectionsFailed` | the `ProgrammerError` that ended the connection loop (section 5) | nothing: new, so a deaf Display ends instead of idling |
+| `ConnectionsFailed` | the exception that ended the connection loop (section 5) | nothing: new, so a deaf Display ends instead of idling |
 
 Identity checks (items 5 and 6) happen on conn before posting, so the
 render thread only ever sees content from an identified fd, with its `HubId`
@@ -897,10 +897,10 @@ this design prevents it.
   self-arbitrating (probe, clean stale, atomic `bind`), so the next Display
   binds a fresh path regardless of the old inode, and the old process is
   about to exit.
-- **Crash of the connection thread.** A non-`ProgrammerError` in one loop pass
-  is logged and the pass continues (the same crash boundary
-  `FrameTurn.pump_cross_host` has). A `ProgrammerError` (a defect) posts
-  `ConnectionsFailed` and the render thread sets the window to close, so a
+- **Crash of the connection thread.** Any unexpected exception in the loop
+  (a handler, an outbound item, a departure report, a pass) is logged, posts
+  `ConnectionsFailed` and ends the thread; nothing is caught and carried on.
+  The render thread sets the window to close, so a
   Display that cannot hear its Hub exits rather than sitting deaf. The Hub
   then sees a dead socket and its existing recovery and respawn path
   (DES-093) applies. The working record (3.11) is idle at that moment unless
@@ -1010,8 +1010,8 @@ fails today at about 8 s.
 9. **Cross-host.** The existing `CrossHostPump` stand-in test runs against
    the thread; `accept_pending` is called once per pass and a promoted
    socket reaches the content gate unidentified (Invariant 1).
-10. **Failure.** A `ProgrammerError` in the loop posts `ConnectionsFailed`
-    and ends the window.
+10. **Failure.** Any exception in the loop (a handler, an outbound item, a
+    departure report) posts `ConnectionsFailed` and ends the window.
 11. **Inbox ordering across kinds.** Conn reads a scene, a Hub's
     departure, and a manifest in that order; render sees them in that order,
     and the sweep runs against a replica that already reflects the
