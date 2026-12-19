@@ -41,7 +41,7 @@ lint: check-comments check-docstrings ## Lint and format check
 	uv run --extra display ruff check .
 	uv run --extra display ruff format --check .
 	npx markdownlint-cli2 "**/*.md" "#node_modules"
-	bash scripts/check-plugin-surface.sh
+	scripts/check-plugin-surface.sh
 
 check-comments: ## Reject commented-out code and tracker references in Python prose
 	uv run --locked ruff check --select ERA001 .
@@ -72,15 +72,15 @@ check: check-oo check-coupling check-suppressions check-layers lint type test ##
 
 .PHONY: check-models
 check-models: ## Type-check and model-check readiness, display lifecycle, registry lifecycle, frame visibility, terminal, client calls, retry tokens, late-Display grace, commit-on-idle reconciliation and fidelity mutants
-	PROBCLI="$(PROBCLI)" bash scripts/verify_readiness_model.sh
-	PROBCLI="$(PROBCLI)" bash scripts/verify_display_lifecycle_model.sh
-	PROBCLI="$(PROBCLI)" bash scripts/verify_peripheral_registry_model.sh
-	PROBCLI="$(PROBCLI)" bash scripts/verify_frame_visibility_model.sh
-	PROBCLI="$(PROBCLI)" bash scripts/verify_terminal_model.sh
-	PROBCLI="$(PROBCLI)" bash scripts/verify_client_calls_model.sh
-	PROBCLI="$(PROBCLI)" bash scripts/verify_new_tokens_model.sh
-	PROBCLI="$(PROBCLI)" bash scripts/verify_late_display_grace_model.sh
-	PROBCLI="$(PROBCLI)" bash scripts/verify_commit_on_idle_model.sh
+	PROBCLI="$(PROBCLI)" scripts/verify_readiness_model.sh
+	PROBCLI="$(PROBCLI)" scripts/verify_display_lifecycle_model.sh
+	PROBCLI="$(PROBCLI)" scripts/verify_peripheral_registry_model.sh
+	PROBCLI="$(PROBCLI)" scripts/verify_frame_visibility_model.sh
+	PROBCLI="$(PROBCLI)" scripts/verify_terminal_model.sh
+	PROBCLI="$(PROBCLI)" scripts/verify_client_calls_model.sh
+	PROBCLI="$(PROBCLI)" scripts/verify_new_tokens_model.sh
+	PROBCLI="$(PROBCLI)" scripts/verify_late_display_grace_model.sh
+	PROBCLI="$(PROBCLI)" scripts/verify_commit_on_idle_model.sh
 
 # CI compares PRs with their merge base and pushes to main with the pre-push
 # tip (github.event.before). Without BASE_REF, the package resolves the merge
@@ -103,7 +103,7 @@ update-suppressions: ## Update suppression baseline
 	uv run --extra display oo-ratchet suppressions check $(SERVICE_SOURCES)
 
 check-plugin-surface: ## Verify the plugin/ surface resolves entirely inside itself
-	bash scripts/check-plugin-surface.sh
+	scripts/check-plugin-surface.sh
 
 check-layers: ## Layer ratchet — reject new violations and stale baseline entries
 	uv run --extra display python -m tools.layer_contract $(if $(BASE_REF),--base-ref $(BASE_REF),)
