@@ -30,14 +30,7 @@ def display() -> Iterator[IdleDisplay]:
     shown.stop()
 
 
-_NOT_YET = pytest.mark.xfail(
-    strict=True,
-    reason="PL-2239: the Display serves its sockets only inside a frame",
-)
-
-
 class TestIdleDisplayAnswers:
-    @_NOT_YET
     def test_a_dial_is_greeted_accepted_and_ponged_within_100ms(
         self, display: IdleDisplay
     ) -> None:
@@ -61,7 +54,6 @@ class TestIdleDisplayAnswers:
         }
         assert max(waits.values()) <= _BOUND_SECONDS, waits
 
-    @_NOT_YET
     def test_eight_queued_dials_all_get_ready_within_100ms(
         self, display: IdleDisplay
     ) -> None:

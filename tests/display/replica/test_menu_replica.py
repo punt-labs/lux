@@ -15,10 +15,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from punt_lux.display.connection.outbound import Interaction
+from punt_lux.display.handoff import Handoff
 from punt_lux.display.interaction_delivery import InteractionDelivery
 from punt_lux.display.menus import MenuModel, Submenu
 from punt_lux.display.menus.inventory import MenuInventory
 from punt_lux.display.menus.wire import WireMenu
+from punt_lux.display.pending_interactions import PendingInteractions
 from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.display.replica.projects_bar import ProjectsBar
 from punt_lux.display.replica.replicated_menus import ReplicatedMenus
@@ -442,12 +445,12 @@ class TestMenuClickRoutesToItsOwningHub:
         assert by_id["a\x1fopen"].hub_token == hub_a.wire_token
         assert by_id["b\x1fopen"].hub_token == hub_b.wire_token
 
-    def test_a_click_delivers_only_to_its_declared_hub_not_a_second_live_one(
+    def test_a_click_is_offered_only_to_its_declared_hub_not_a_second_live_one(
         self,
     ) -> None:
-        """The full loop: MenuReplica emits with ``hub_token``,
-        InteractionDelivery resolves that Hub's one fd and sends there --
-        never both, never the wrong one."""
+        """The full loop: MenuReplica emits with ``hub_token``, InteractionDelivery
+        offers it naming that one Hub -- the connection thread then resolves that
+        Hub's connection and no other, so it is never broadcast."""
         sent: list[RemoteEventHandlerInvocation] = []
         manager = _manager(emit_event=sent.append)
         hub_a, hub_b = HubId("host-a", 1), HubId("host-b", 2)
@@ -459,27 +462,15 @@ class TestMenuClickRoutesToItsOwningHub:
         )
         manager.render_bar(FakeImGui(("Open",)))
         (event_for_a,) = [e for e in sent if e.element_id == "a\x1fopen"]
+        handoff = Handoff.detached()
+        delivery = InteractionDelivery(handoff=handoff, scenes=MagicMock())
+        pending = PendingInteractions()
+        pending.admit([event_for_a], now=100.0)
 
-        a_sock, b_sock = object(), object()
-        socket_listener = MagicMock()
-        socket_listener.fd_to_client = {9: a_sock, 10: b_sock}
-        socket_listener.fd_for_hub_token.side_effect = {
-            hub_a.wire_token: 9,
-            hub_b.wire_token: 10,
-        }.get
-        socket_listener.sender.send_to_client.return_value = True
-        scenes = MagicMock()
-        scenes.scene_to_owner = {}
-        delivery = InteractionDelivery(
-            socket_listener=socket_listener,
-            sender=socket_listener.sender,
-            scenes=scenes,
-        )
+        delivery.offer_due(pending, 100.0)
 
-        delivery.deliver([event_for_a])
-
-        socket_listener.sender.send_to_client.assert_called_once_with(
-            a_sock, event_for_a
+        assert handoff.outbox.drain() == (
+            Interaction(0, hub_a.wire_token, event_for_a),
         )
 
 

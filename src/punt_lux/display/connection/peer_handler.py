@@ -13,6 +13,10 @@ from punt_lux.display.connection.arrivals import (
     SceneArrived,
     ThemeArrived,
 )
+from punt_lux.display.connection.client_registry import ClientRegistry
+from punt_lux.display.connection.connect_gates import ConnectGates
+from punt_lux.display.connection.connect_handling import ConnectHandling
+from punt_lux.display.connection.connection_queries import ConnectionQueries
 from punt_lux.display.connection.frame_handler import FrameDecision
 from punt_lux.wire.model import (
     CallbackMenuMessage,
@@ -30,10 +34,7 @@ if TYPE_CHECKING:
 
     from punt_lux.display.connection.arrivals import Arrival
     from punt_lux.display.connection.client_generation import ClientGeneration
-    from punt_lux.display.connection.client_registry import ClientRegistry
-    from punt_lux.display.connection.connect_handling import ConnectHandling
-    from punt_lux.display.connection.connection_queries import ConnectionQueries
-    from punt_lux.display.display_log import ErrorRecorder
+    from punt_lux.display.display_log import DisplayLog, ErrorRecorder
     from punt_lux.wire.model import Message
 
 __all__ = ["PeerHandler"]
@@ -72,6 +73,19 @@ class PeerHandler:
         self._record_error = record_error
         self._clock = clock
         return self
+
+    @classmethod
+    def standard(cls, log: DisplayLog) -> Self:
+        """Build the handler a Display serves with: real gates, queries over ``log``."""
+        registry = ClientRegistry()
+        return cls(
+            registry=registry,
+            connect=ConnectHandling(
+                registry=registry, gates=ConnectGates(), record_error=log.record_error
+            ),
+            queries=ConnectionQueries(registry=registry, log=log),
+            record_error=log.record_error,
+        )
 
     def admitted(self, generation: ClientGeneration, sock: socket.socket) -> None:
         """Record a freshly accepted client and the socket it connected on."""

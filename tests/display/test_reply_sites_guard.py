@@ -1,19 +1,19 @@
-"""Every reply the display makes reaches ``reply_to_client``, found structurally.
+"""Every reply the display makes reaches ``Handoff.reply``, found structurally.
 
-The Hub matches a reply to its request by order, so a reply the display cannot send
-must end the connection (``reply_to_client``), never be deferred and forgotten, and
-never be built and dropped. The doors are closed in the code first: ``send_to_client``
-takes an event by its type (``tests/display/test_socket_server.py``), and one
-function writes a byte to a client. This guard reads the sources for the rest. The
-reply kinds are not listed: they are every message the display constructs, less the
-kinds its interaction sender sends. A reply is *made* by constructing one or by
-calling a function that returns one (found by fixpoint, not named), and every value
-so made must either go straight into ``reply_to_client`` or be returned to a caller,
-which is then held to the same rule; anything else drops it or sends it another way.
-The doors belong to one :class:`ClientSender`, built by the listener that owns the
-sockets; a second construction anywhere in the package is a second set of doors, so
-the guard counts constructions the way the other capabilities' guards do.
-The guard fails on planted violations, so it cannot pass by checking nothing.
+The Hub matches a reply to its request by order, so a reply the render thread makes
+must go to the connection thread, which sends it or ends the connection, and must
+never be built and dropped. The render thread has one door for replies,
+``Handoff.reply``, and one for interactions, ``Handoff.offer``; it never writes a byte
+to a client. This guard reads the sources for the rest. The reply kinds are not
+listed: they are every message the display constructs, less the kinds its interaction
+sender sends. A reply is *made* by constructing one or by calling a function that
+returns one (found by fixpoint, not named), and every value so made must either go
+straight into ``reply`` or be returned to a caller, which is then held to the same
+rule; anything else drops it or sends it another way. The doors belong to one
+:class:`Handoff`; a second construction of ``Reply`` or ``Interaction`` anywhere in the
+render side is a second set of doors, so the guard counts constructions the way the
+other capabilities' guards do. The guard fails on planted violations, so it cannot
+pass by checking nothing.
 """
 
 from __future__ import annotations
@@ -22,21 +22,22 @@ import ast
 from pathlib import Path
 from typing import Self, final, get_args
 
+import pytest
+
 from punt_lux.wire.model.messages.message_unions import DisplayMessage
 from tests.class_references import ClassReferences, aliased_constructions
 from tools.source_tree import SourceTree
 
 _SRC = Path(__file__).resolve().parents[2] / "src"
 _DISPLAY = _SRC / "punt_lux" / "display"
-_SENDER = "ClientSender"
-_SENDER_HOME = "src/punt_lux/display/socket_server.py"
+_DOOR_OWNER = "punt_lux.display.handoff"
+_DOOR_HOME = "handoff"
+_DOOR_TYPES = ("Reply", "Interaction")
 _EVENT_SENDER = "interaction_delivery"
-_DOOR_HOME = "client_sender"
-_REPLY_DOOR = "reply_to_client"
-_EVENT_DOOR = "send_to_client"
-_TRANSMIT = "_transmit"
-# The only functions of the door's home that may write a byte to a client.
-_MAY_TRANSMIT = frozenset({_EVENT_DOOR, _REPLY_DOOR})
+_REPLY_DOOR = "reply"
+_EVENT_DOOR = "offer"
+# Writing a byte to a client belongs to the connection thread alone.
+_TRANSMITS = frozenset({"sendall", "_transmit"})
 
 type _Func = ast.FunctionDef | ast.AsyncFunctionDef
 
@@ -189,14 +190,12 @@ class ReplySiteScan:
             found.append(
                 f"{module}.{func.name}: {_EVENT_DOOR} outside the event sender"
             )
-        if _TRANSMIT in called and (module, func.name) not in {
-            (_DOOR_HOME, name) for name in _MAY_TRANSMIT
-        }:
+        if called & _TRANSMITS:
             found.append(f"{module}.{func.name}: writes to a client outside the doors")
         return found
 
     def _fates(self, func: _Func, module: str, spelled: frozenset[str]) -> list[str]:
-        """Every made reply must go into ``reply_to_client`` or be returned."""
+        """Every made reply must go into ``reply`` or be returned."""
         makers = set(self._makers) | spelled
         parent = _parents(func)
         bound = _reply_vars(func, makers)
@@ -261,13 +260,17 @@ class ReplySiteScan:
         return {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
 
 
-def _display_sources() -> dict[str, str]:
-    # The connection package owns its own writers (one ClientWriter per socket),
-    # not ClientSender's doors; tests/display/connection proves them.
+def _display_sources(*, with_connection: bool = False) -> dict[str, str]:
+    """The display's sources; the connection package owns its own writers.
+
+    It is left out of the scan by default: tests/display/connection proves the one
+    ClientWriter per socket. It is in when the reply kinds are derived, because the
+    connection thread makes the accept and the pong.
+    """
     return {
         p.stem: p.read_text(encoding="utf-8")
         for p in _DISPLAY.rglob("*.py")
-        if "connection" not in p.relative_to(_DISPLAY).parts[:-1]
+        if with_connection or "connection" not in p.relative_to(_DISPLAY).parts[:-1]
     }
 
 
@@ -294,7 +297,7 @@ def _reply_names(sources: dict[str, str]) -> frozenset[str]:
 
 class TestEveryReplySiteGoesThroughReplyToClient:
     def test_the_replies_the_display_makes_are_derived_not_listed(self) -> None:
-        replies = _reply_names(_display_sources())
+        replies = _reply_names(_display_sources(with_connection=True))
 
         assert {"AcceptedMessage", "PongMessage", "QueryResponse"} <= replies
         assert "RemoteEventHandlerInvocation" not in replies
@@ -302,13 +305,15 @@ class TestEveryReplySiteGoesThroughReplyToClient:
     def test_the_functions_that_return_a_reply_are_found_by_fixpoint(self) -> None:
         sources = _display_sources()
 
-        makers = ReplyMakers(_reply_names(sources), sources).names
+        makers = ReplyMakers(
+            _reply_names(_display_sources(with_connection=True)), sources
+        ).names
 
         assert "_failed_screenshot" in makers  # ScreenshotQueue builds its own reply
 
     def test_no_display_module_replies_any_other_way(self) -> None:
         sources = _display_sources()
-        replies = _reply_names(sources)
+        replies = _reply_names(_display_sources(with_connection=True))
         scan = ReplySiteScan(replies, ReplyMakers(replies, sources).names)
 
         offenders = [
@@ -319,37 +324,38 @@ class TestEveryReplySiteGoesThroughReplyToClient:
 
 
 class TestTheDoorsHaveOneOwner:
-    def test_the_sender_is_built_once_by_the_listener_that_owns_the_sockets(
-        self,
-    ) -> None:
+    @pytest.mark.parametrize("door", _DOOR_TYPES)
+    def test_each_door_value_is_built_only_by_the_handoff(self, door: str) -> None:
         built = {
             path.relative_to(_SRC.parent).as_posix(): count
-            for path in SourceTree(_SRC).modules().values()
-            if (count := _constructions_of(path.read_text(encoding="utf-8"), _SENDER))
+            for name, path in SourceTree(_SRC).modules().items()
+            if name.startswith("punt_lux.display.")
+            and ".connection." not in name
+            and (count := _constructions_of(path.read_text(encoding="utf-8"), door))
         }
 
-        assert built == {_SENDER_HOME: 1}
+        assert built == {f"src/{_DOOR_OWNER.replace('.', '/')}.py": 1}
 
     def test_a_second_construction_is_counted_in_every_spelling(self) -> None:
         for planted in (
-            "def f(host):\n    return ClientSender(host)\n",
-            "def f(host):\n    return client_sender.ClientSender(host)\n",
-            *aliased_constructions("punt_lux.display.client_sender", _SENDER),
+            "def f(host):\n    return Reply(host)\n",
+            "def f(host):\n    return outbound.Reply(host)\n",
+            *aliased_constructions("punt_lux.display.connection.outbound", "Reply"),
         ):
-            assert _constructions_of(planted, _SENDER) == 1, planted
+            assert _constructions_of(planted, "Reply") == 1, planted
 
-    def test_an_aliased_name_that_is_not_the_sender_is_not_counted(self) -> None:
+    def test_an_aliased_name_that_is_not_the_door_is_not_counted(self) -> None:
         planted = (
-            "from punt_lux.display.client_sender import Other as C\n"
+            "from punt_lux.display.connection.outbound import Other as C\n"
             "def f(host):\n    return C(host)\n"
         )
 
-        assert _constructions_of(planted, _SENDER) == 0
+        assert _constructions_of(planted, "Reply") == 0
 
-    def test_a_module_that_only_annotates_the_sender_builds_none(self) -> None:
-        planted = "def f(sender: ClientSender) -> None:\n    sender.go()\n"
+    def test_a_module_that_only_annotates_the_door_builds_none(self) -> None:
+        planted = "def f(reply: Reply) -> None:\n    reply.go()\n"
 
-        assert _constructions_of(planted, _SENDER) == 0
+        assert _constructions_of(planted, "Reply") == 0
 
 
 class TestTheGuardFailsOnAPlantedViolation:
@@ -360,7 +366,7 @@ class TestTheGuardFailsOnAPlantedViolation:
     def test_a_reply_sent_with_send_to_client(self) -> None:
         planted = (
             "def handle(self, sock):\n"
-            "    self._socket_listener.send_to_client(sock, AcceptedMessage(seq=1))\n"
+            "    self._handoff.offer(sock, AcceptedMessage(seq=1))\n"
         )
 
         assert self._SCAN.violations(planted, "render_loop") != []
@@ -386,7 +392,7 @@ class TestTheGuardFailsOnAPlantedViolation:
         planted = (
             "from punt_lux.wire.model import PongMessage as P\n"
             "def handle(self, sock, msg):\n"
-            "    self._socket_listener.reply_to_client(sock, P(ts=msg.ts))\n"
+            "    self._handoff.reply(sock, P(ts=msg.ts))\n"
         )
 
         assert self._SCAN.violations(planted, "render_loop") == []
@@ -411,7 +417,7 @@ class TestTheGuardFailsOnAPlantedViolation:
         # The early ``return`` is not the reply's: it must not excuse the drop.
         planted = (
             "def _handle_ping(self, sock, msg):\n"
-            "    if sock not in self._socket_listener.clients:\n"
+            "    if sock is None:\n"
             "        return\n"
             "    PongMessage(ts=msg.ts)\n"
         )
@@ -441,7 +447,7 @@ class TestTheGuardFailsOnAPlantedViolation:
             "def handle(self, sock, msg):\n"
             "    answer = QueryResponse(method='m')\n"
             "    pong = PongMessage(ts=answer.ts)\n"
-            "    self._socket_listener.reply_to_client(sock, pong)\n"
+            "    self._handoff.reply(sock, pong)\n"
         )
 
         assert self._SCAN.violations(planted, "render_loop") == []
@@ -478,7 +484,7 @@ class TestTheGuardFailsOnAPlantedViolation:
         scan = ReplySiteScan(self._SCAN._replies, makers)
         planted = (
             "def handle(self, sock):\n"
-            "    self._listener.reply_to_client(sock, self._failed_screenshot(exc))\n"
+            "    self._handoff.reply(sock, self._failed_screenshot(exc))\n"
         )
 
         assert scan.violations(planted, "render_loop") == []
@@ -491,16 +497,14 @@ class TestTheGuardFailsOnAPlantedViolation:
         assert self._SCAN.violations(planted, "render_loop") != []
 
     def test_a_reply_named_by_the_event_sender(self) -> None:
-        planted = (
-            "def deliver(self, sock):\n    self.send_to_client(sock, AcceptedMessage)\n"
-        )
+        planted = "def deliver(self, sock):\n    self.offer(sock, AcceptedMessage)\n"
 
         assert self._SCAN.violations(planted, _EVENT_SENDER) != []
 
-    def test_a_reply_sent_with_reply_to_client_is_clean(self) -> None:
+    def test_a_reply_sent_with_reply_is_clean(self) -> None:
         planted = (
             "def handle(self, sock):\n"
-            "    self._socket_listener.reply_to_client(sock, AcceptedMessage(1))\n"
+            "    self._handoff.reply(sock, AcceptedMessage(1))\n"
         )
 
         assert self._SCAN.violations(planted, "render_loop") == []
@@ -509,7 +513,7 @@ class TestTheGuardFailsOnAPlantedViolation:
         planted = (
             "def handle(self, sock, msg):\n"
             "    pong = PongMessage(ts=msg.ts)\n"
-            "    self._socket_listener.reply_to_client(sock, pong)\n"
+            "    self._handoff.reply(sock, pong)\n"
         )
 
         assert self._SCAN.violations(planted, "render_loop") == []
@@ -519,13 +523,12 @@ class TestTheGuardFailsOnAPlantedViolation:
 
         assert self._SCAN.violations(planted, "render_loop") == []
 
-    def test_the_doors_are_the_only_functions_that_write_a_byte(self) -> None:
+    def test_no_render_side_function_writes_a_byte(self) -> None:
         planted = (
-            "def reply_to_client(self, sock, msg):\n"
+            "def reply(self, sock, msg):\n"
             "    self._transmit(sock, msg)\n"
-            "def send_to_client(self, sock, msg):\n"
-            "    return self._transmit(sock, msg)\n"
+            "def offer(self, sock, msg):\n"
+            "    return sock.sendall(msg)\n"
         )
 
-        assert self._SCAN.violations(planted, "client_sender") == []
-        assert self._SCAN.violations(planted, "render_loop") != []
+        assert len(self._SCAN.violations(planted, "handoff")) == 2

@@ -19,7 +19,7 @@ from punt_lux.display.connection.arrivals import (
     ManifestArrived,
 )
 from punt_lux.display.connection.connection_thread import ConnectionThread
-from punt_lux.display.connection.frame_handler import FrameDecision
+from punt_lux.display.connection.frame_handler import FrameDecision, FrameHandler
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model import (
     AcceptedMessage,
@@ -33,6 +33,9 @@ from punt_lux.wire.model.messages.wire_vocabulary import DISPLAY_VOCABULARY
 
 if TYPE_CHECKING:
     from types import TracebackType
+
+    from punt_lux.display.cross_host_pump import CrossHostPump
+    from punt_lux.display.display_log import ErrorRecorder
 
 __all__ = [
     "BAD_DEPARTURE_NAME",
@@ -56,6 +59,10 @@ BAD_DEPARTURE_NAME = "leaves-badly"
 # Resolving this Hub token makes the handler raise.
 EXPLODING_HUB = "explode"
 _WAIT_SECONDS = 3.0
+
+
+def _ignore_errors(_severity: str, _message: str, _context: str) -> None:
+    """Drop what the thread records."""
 
 
 class RecordingHandler:
@@ -199,19 +206,30 @@ class Peer:
         self._sock.close()
 
 
-class ServedDisplay:
+class ServedDisplay[H: FrameHandler]:
     """A bound AF_UNIX listener served by a started ConnectionThread."""
 
     _dir: Path
     _listener: socket.socket
     _gate: WakeGate
-    _handler: RecordingHandler
+    _handler: H
     _thread: ConnectionThread
     _peers: list[Peer]
     __slots__ = ("_dir", "_gate", "_handler", "_listener", "_peers", "_thread")
 
-    def __new__(cls, handler: RecordingHandler, *, min_listener_fd: int = 0) -> Self:
-        """Bind a listener; ``min_listener_fd`` moves it to at least that descriptor."""
+    def __new__(
+        cls,
+        handler: H,
+        *,
+        min_listener_fd: int = 0,
+        record_error: ErrorRecorder = _ignore_errors,
+        cross_host: CrossHostPump | None = None,  # PY-TS-14 OK: the leg is opt-in
+    ) -> Self:
+        """Bind a listener; ``min_listener_fd`` moves it to at least that descriptor.
+
+        ``record_error`` receives what the connection thread records; it ignores
+        it by default.
+        """
         self = super().__new__(cls)
         self._dir = Path(tempfile.mkdtemp(prefix="lux-"))
         listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -228,13 +246,14 @@ class ServedDisplay:
             listener=self._listener,
             handler=self._handler,
             wake=self._gate,
-            record_error=lambda _s, _w, _m: None,
+            record_error=record_error,
+            cross_host=cross_host,
         )
         self._peers = []
         return self
 
     @property
-    def handler(self) -> RecordingHandler:
+    def handler(self) -> H:
         """The handler the thread consults."""
         return self._handler
 
@@ -281,8 +300,8 @@ class ServedDisplay:
         shutil.rmtree(self._dir, ignore_errors=True)
 
 
-def wait_for(
-    server: ServedDisplay, count: int, timeout: float = _WAIT_SECONDS
+def wait_for[H: FrameHandler](
+    server: ServedDisplay[H], count: int, timeout: float = _WAIT_SECONDS
 ) -> list[Arrival]:
     """Drain the inbox until ``count`` arrivals have come or ``timeout`` passes."""
     got: list[Arrival] = []

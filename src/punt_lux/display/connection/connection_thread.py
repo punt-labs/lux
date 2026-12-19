@@ -8,8 +8,10 @@ from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.connection.arrivals import ConnectionsFailed
 from punt_lux.display.connection.connection_loop import ConnectionLoop
+from punt_lux.display.connection.cross_host_leg import CrossHostLeg
 from punt_lux.display.connection.inbox import Inbox
 from punt_lux.display.connection.loop_waker import LoopWaker
+from punt_lux.display.connection.no_cross_host_leg import NoCrossHostLeg
 from punt_lux.display.connection.outbound import Stop
 from punt_lux.display.connection.outbox import Outbox
 
@@ -18,6 +20,7 @@ if TYPE_CHECKING:
 
     from punt_lux.display.connection.frame_handler import FrameHandler
     from punt_lux.display.connection.wake_gate import WakeGate
+    from punt_lux.display.cross_host_pump import CrossHostPump
     from punt_lux.display.display_log import ErrorRecorder
 
 logger = logging.getLogger(__name__)
@@ -54,6 +57,7 @@ class ConnectionThread:
         handler: FrameHandler,
         wake: WakeGate,
         record_error: ErrorRecorder,
+        cross_host: CrossHostPump | None = None,  # PY-TS-14 OK: the leg is opt-in
     ) -> Self:
         self = super().__new__(cls)
         self._wake = wake
@@ -67,6 +71,9 @@ class ConnectionThread:
             outbox=self._outbox,
             waker=self._waker,
             record_error=record_error,
+            cross_host=(
+                NoCrossHostLeg() if cross_host is None else CrossHostLeg(cross_host)
+            ),
         )
         self._thread = threading.Thread(
             target=self._run, name="lux-display-connections", daemon=True

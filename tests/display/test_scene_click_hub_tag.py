@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import logging
-from unittest.mock import MagicMock
 
 import pytest
 
 from punt_lux.display import RenderLoop
+from punt_lux.display.connection.outbound import Interaction
 from punt_lux.wire.model import (
     ButtonElement,
     Element,
@@ -17,6 +17,7 @@ from punt_lux.wire.model import (
 )
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
+from tests.display.inline_connections import identify
 
 _HUB_A = HubId("hub-a.invalid", 1)
 _HUB_B = HubId("hub-b.invalid", 2)
@@ -128,25 +129,19 @@ class TestSurvivingClickRoutesToItsHub:
         installs = [(_HUB_A, _FD_A), (_HUB_B, _FD_B)]
         for hub, fd in installs if a_first else reversed(installs):
             _show(server, hub, fd, _scene("main", with_files=True))
-            server._socket_listener.register_client_identity(
-                fd, kind="hub", name=str(fd), connect_time=0.0, hub_id=hub
-            )
+            identify(server, fd, kind="hub", name=str(fd), hub_id=hub)
         event = _click_in(server, painter, "main", monkeypatch)
 
-        socks = {_FD_A: object(), _FD_B: object()}
-        server._socket_listener.fd_to_client.update(socks)  # type: ignore[arg-type]
-        sent: list[object] = []
-        sender = MagicMock()
+        server._flush_events()
 
-        def record(sock: object, _msg: object) -> bool:
-            sent.append(sock)
-            return True
-
-        sender.send_to_client.side_effect = record
-        monkeypatch.setattr(server._interaction_delivery, "_sender", sender)
-        server._interaction_delivery.deliver([event])
-
-        assert sent == [socks[_FD_A if painter == _HUB_A else _FD_B]]
+        offered = [
+            i
+            for i in server._intake.handoff.outbox.drain()
+            if isinstance(i, Interaction)
+        ]
+        assert [(i.hub_token, i.event) for i in offered] == [
+            (painter.wire_token, event)
+        ]
 
 
 class TestMoveKeepsItsClicks:

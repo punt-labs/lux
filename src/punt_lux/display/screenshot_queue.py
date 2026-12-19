@@ -2,12 +2,11 @@
 
 The drawn frame is in the back buffer only until the swap, so the pixels are
 read in ``before_swap``. The PNG is written and the reply sent in
-``after_swap``, after the acks the swap releases, so the Hub's ordered reply
-stream is unchanged. A read that fails is answered at once, before the swap:
-there is no frame to carry across it. One request waits at a time; a request
-that arrives while another waits is answered at once with an error, never
-allowed to replace it: the requester of a replaced request would wait out its
-whole timeout for a reply that never comes.
+``after_swap``, as a reply to the requester's generation. A read that fails is
+answered at once, before the swap: there is no frame to carry across it. One
+request waits at a time; a request that arrives while another waits is answered
+at once with an error, never allowed to replace it: the requester of a replaced
+request would wait out its whole timeout for a reply that never comes.
 """
 
 from __future__ import annotations
@@ -23,13 +22,13 @@ from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model import QueryResponse
 
 if TYPE_CHECKING:
-    import socket
     from pathlib import Path
 
     from PIL import Image
 
-    from punt_lux.display.client_sender import ClientSender
+    from punt_lux.display.connection.client_generation import ClientGeneration
     from punt_lux.display.display_log import ErrorRecorder
+    from punt_lux.display.handoff import Handoff
 
 logger = logging.getLogger(__name__)
 
@@ -42,43 +41,43 @@ _METHOD = "screenshot"
 class ScreenshotQueue:
     """Holds the requester of the next frame's screenshot, and the frame once read."""
 
-    _sender: ClientSender
+    _handoff: Handoff
     _record_error: ErrorRecorder
     _directory: Path
-    _waiting: socket.socket | None  # None = no screenshot waits for the next frame
+    _waiting: ClientGeneration | None  # None = no screenshot waits for the next frame
     # PY-TS-14 OK: None between frames; set by before_swap, cleared by after_swap.
-    _read: tuple[socket.socket, Image.Image] | None
-    __slots__ = ("_directory", "_read", "_record_error", "_sender", "_waiting")
+    _read: tuple[ClientGeneration, Image.Image] | None
+    __slots__ = ("_directory", "_handoff", "_read", "_record_error", "_waiting")
 
     def __new__(
-        cls, record_error: ErrorRecorder, sender: ClientSender, directory: Path
+        cls, record_error: ErrorRecorder, handoff: Handoff, directory: Path
     ) -> Self:
         self = super().__new__(cls)
-        self._sender = sender
+        self._handoff = handoff
         self._record_error = record_error
         self._directory = directory
         self._waiting = None
         self._read = None
         return self
 
-    def request(self, sock: socket.socket) -> None:
-        """Take a screenshot for ``sock`` at the next frame, or refuse it at once."""
+    def request(self, generation: ClientGeneration) -> None:
+        """Take a screenshot for ``generation`` at the next frame, or refuse at once."""
         if self._waiting is not None:
             busy = QueryResponse(
                 method=_METHOD,
                 error="a screenshot is already waiting for the next frame",
             )
-            self._sender.reply_to_client(sock, busy)
+            self._handoff.reply(generation, busy)
             return
-        self._waiting = sock
+        self._waiting = generation
 
     def before_swap(self) -> None:
         """Read the frame just drawn for the waiting requester, while GL_BACK holds it.
 
         A read that fails is answered now with its error: nothing waits for the swap.
         """
-        sock = self._waiting
-        if sock is None:
+        generation = self._waiting
+        if generation is None:
             return
         self._waiting = None
         try:
@@ -87,9 +86,9 @@ class ScreenshotQueue:
             raise
         except Exception as exc:  # the reply carries the failure
             logger.exception("Screenshot read failed")
-            self._sender.reply_to_client(sock, self._failed_screenshot(exc))
+            self._handoff.reply(generation, self._failed_screenshot(exc))
             return
-        self._read = (sock, frame)
+        self._read = (generation, frame)
 
     def after_swap(self) -> None:
         """Write the frame read before this swap and reply to its requester."""
@@ -97,17 +96,17 @@ class ScreenshotQueue:
         if read is None:
             return
         self._read = None
-        sock, frame = read
+        generation, frame = read
         try:
             path = self._save(self._directory, frame)
         except ProgrammerError:
             raise
         except Exception as exc:  # the reply carries the failure
             logger.exception("Screenshot write failed")
-            self._sender.reply_to_client(sock, self._failed_screenshot(exc))
+            self._handoff.reply(generation, self._failed_screenshot(exc))
             return
         reply = QueryResponse(method=_METHOD, result={"path": path})
-        self._sender.reply_to_client(sock, reply)
+        self._handoff.reply(generation, reply)
 
     def _failed_screenshot(self, exc: Exception) -> QueryResponse:
         """Record the failure in the display's log; the reply that carries it."""

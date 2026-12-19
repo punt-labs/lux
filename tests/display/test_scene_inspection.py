@@ -32,6 +32,7 @@ from punt_lux.wire.model.elements import (
 )
 from punt_lux.wire.model.elements.plot_series import PlotSeries
 from punt_lux.wire.model.elements.tree import TreeElement
+from tests.display.inline_connections import feed, identify
 
 if TYPE_CHECKING:
     from punt_lux.wire.model import QueryResponse
@@ -54,12 +55,8 @@ def _mock_sock() -> MagicMock:
 def _feed(server: RenderLoop, elements: list[Element]) -> QueryResponse:
     """Push an all-native scene, then run the enriched inspect_scene query."""
     # A scene installs only from an identified 'hub' fd.
-    server._socket_listener.register_client_identity(
-        7, kind="hub", name="test-hub", connect_time=0.0
-    )
-    server._handle_message(
-        _mock_sock(), SceneMessage(id="s1", elements=elements, frame_id="s1")
-    )
+    identify(server, 7, kind="hub", name="test-hub", connect_time=0.0)
+    feed(server, _mock_sock(), SceneMessage(id="s1", elements=elements, frame_id="s1"))
     return server.query_router.handle_query("inspect_scene", {"scene_id": "s1"})
 
 

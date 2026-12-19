@@ -18,6 +18,7 @@ from punt_lux.display.connection.delivery_report import (
     InteractionOutcome,
 )
 from punt_lux.display.connection.loop_waker import LoopWaker
+from punt_lux.display.connection.new_clients import NewClients
 from punt_lux.display.connection.outbox_applier import OutboxApplier
 from punt_lux.wire.model import PingMessage, PongMessage, ReadyMessage
 
@@ -25,8 +26,10 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from punt_lux.display.connection.client_generation import ClientGeneration
+    from punt_lux.display.connection.cross_host_leg import CrossHostLeg
     from punt_lux.display.connection.frame_handler import FrameHandler
     from punt_lux.display.connection.inbox import Inbox
+    from punt_lux.display.connection.no_cross_host_leg import NoCrossHostLeg
     from punt_lux.display.connection.outbound import Interaction
     from punt_lux.display.connection.outbox import Outbox
     from punt_lux.display.display_log import ErrorRecorder
@@ -48,7 +51,7 @@ class ConnectionLoop:
     client's own buffer, and ``select`` is the only wait.
     """
 
-    _listener: socket.socket
+    _new_clients: NewClients
     _handler: FrameHandler
     _inbox: Inbox
     _applier: OutboxApplier
@@ -65,8 +68,8 @@ class ConnectionLoop:
         "_handler",
         "_inbox",
         "_is_stopping",
-        "_listener",
         "_mint",
+        "_new_clients",
         "_record_error",
         "_waker",
     )
@@ -80,11 +83,11 @@ class ConnectionLoop:
         outbox: Outbox,
         waker: LoopWaker,
         record_error: ErrorRecorder,
+        cross_host: CrossHostLeg | NoCrossHostLeg,
         clock: Callable[[], float] = time.monotonic,
     ) -> Self:
         self = super().__new__(cls)
         listener.settimeout(0.0)
-        self._listener = listener
         self._handler = handler
         self._inbox = inbox
         self._applier = OutboxApplier(
@@ -94,6 +97,7 @@ class ConnectionLoop:
             offer=self._offer_to,
         )
         self._waker = waker
+        self._new_clients = NewClients(listener, cross_host)
         self._mint = GenerationMint()
         self._clock = clock
         self._record_error = record_error
@@ -128,8 +132,7 @@ class ConnectionLoop:
         for conn in connections:
             self._flush(conn, now)  # also ends a writer stuck without a wake-up
         self._report_sent()
-        if self._listener in readable:
-            self._accept(now)
+        self._accept(readable, now)
 
     def _wait(
         self, connections: tuple[ClientConnection, ...]
@@ -142,14 +145,16 @@ class ConnectionLoop:
         readable: list[socket.socket] = []
         writable: list[socket.socket] = []
         with selectors.DefaultSelector() as sel:
-            for sock in (self._listener, self._waker.readable):
+            for sock in (self._new_clients.listener, self._waker.readable):
                 sel.register(sock, selectors.EVENT_READ, sock)
             for conn in connections:
                 events = selectors.EVENT_READ
                 if conn.wants_write:
                     events |= selectors.EVENT_WRITE
                 sel.register(conn.socket, events, conn.socket)
-            timeout = self._select_timeout(connections, self._clock())
+            timeout = self._select_timeout(
+                connections, self._clock(), self._new_clients.wait_seconds
+            )
             for key, events in sel.select(timeout):
                 ready: socket.socket = key.data
                 if events & selectors.EVENT_READ:
@@ -171,19 +176,19 @@ class ConnectionLoop:
         return [c for s in sockets if (c := by_fd.get(s.fileno())) is not None]
 
     @staticmethod
-    def _select_timeout(connections: tuple[ClientConnection, ...], now: float) -> float:
+    def _select_timeout(
+        connections: tuple[ClientConnection, ...], now: float, cross_host_wait: float
+    ) -> float:
         waits = [c.seconds_until_stuck(now) for c in connections if c.wants_write]
-        return min([_IDLE_SELECT_SECONDS, *waits])
+        return min([_IDLE_SELECT_SECONDS, cross_host_wait, *waits])
 
-    def _accept(self, now: float) -> None:
-        while True:
-            try:
-                sock, _ = self._listener.accept()
-            except (BlockingIOError, InterruptedError):
-                return
-            except OSError:
-                logger.exception("accept failed")
-                return
+    def _accept(self, readable: list[socket.socket], now: float) -> None:
+        """Admit each new client, from either leg, and greet it.
+
+        No identity is recorded: that waits for the peer's own ``ConnectMessage``,
+        so a client that has not identified bears no content.
+        """
+        for sock in self._new_clients.accept(readable):
             generation = self._mint.next()
             conn = ClientConnection(
                 generation,
@@ -294,3 +299,4 @@ class ConnectionLoop:
         for conn in tuple(self._by_generation.values()):
             self._by_generation.pop(conn.generation, None)
             conn.close()
+        self._new_clients.shutdown()

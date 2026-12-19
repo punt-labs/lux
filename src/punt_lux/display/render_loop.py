@@ -1,7 +1,7 @@
-"""The ImGui render loop, with non-blocking Unix socket IPC.
+"""The ImGui render loop: paints, and installs what connections hand it.
 
-Polls I/O every frame with zero-timeout ``select()`` -- no threads/asyncio.
-Pillow imports at module level; ImGui and OpenGL imports are deferred to
+Never touches a socket: each frame it drains the handoff's inbox and applies every
+arrival. Pillow imports at module level; ImGui and OpenGL imports are deferred to
 method bodies, so unit tests can import this without a GPU (``run()`` needs one).
 """
 
@@ -9,70 +9,53 @@ from __future__ import annotations
 
 import functools
 import logging
-import socket
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Self
 
+from punt_lux.display.arrival_applier import ArrivalApplier
 from punt_lux.display.auto_click import AutoClicker
 from punt_lux.display.client_queries import ClientQueries
 from punt_lux.display.content_fits import ContentFits
-from punt_lux.display.content_message_gate import ContentMessageGate
 from punt_lux.display.dock_bar import DockBar
+from punt_lux.display.frame_intake import FrameIntake
 from punt_lux.display.frame_placement import FramePlacement
 from punt_lux.display.frame_presentation import FramePresentation, Gesture
 from punt_lux.display.frame_smoothness import FrameSmoothness
 from punt_lux.display.frame_turn import FrameTurn
-from punt_lux.display.hub_reconciliation import HubReconciliation
-from punt_lux.display.identity_guard import IdentityGuard
+from punt_lux.display.handoff import Handoff
 from punt_lux.display.interaction_delivery import InteractionDelivery
 from punt_lux.display.menus.frame_info_button import FrameInfoButton
+from punt_lux.display.no_lifecycle import NoLifecycle
 from punt_lux.display.pending_interactions import PendingInteractions
 from punt_lux.display.query_dispatcher import QueryRouter
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.replica import Frame, PopupLedger, SceneReplica
 from punt_lux.display.replica.menu_replica import MenuReplica, OwnMenus
 from punt_lux.display.setup import DisplaySetup
-from punt_lux.display.socket_server import SocketListener, SocketListenerCallbacks
 from punt_lux.display.terminal.activity import TerminalActivity
 from punt_lux.display.texture_cache import TextureCache
 from punt_lux.display.window_chrome import WindowChrome
 from punt_lux.display.window_settings import WindowSettings
 from punt_lux.kernel.tracing import trace
 from punt_lux.service.display_paths import DisplayPaths
-from punt_lux.wire.model import (
-    CallbackMenuMessage,
-    ConnectMessage,
-    HubManifestMessage,
-    MenuMessage,
-    RemoteEventHandlerInvocation,
-    SceneMessage,
-    ThemeMessage,
-)
+from punt_lux.wire.model import RemoteEventHandlerInvocation, SceneMessage
 
 if TYPE_CHECKING:
-    from punt_lux.display.client_sender import ClientSender
-    from punt_lux.display.cross_host_pump import CrossHostPump
+    from punt_lux.display.connection.arrivals import SceneArrived
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.replica.retired_elements import RetiredElements
-    from punt_lux.wire.model import Message
+    from punt_lux.display.window_lifecycle import WindowLifecycle
     from punt_lux.wire.model.identity import HubId, HubScopedKey
 
 logger = logging.getLogger(__name__)
 
-# Sentinel fd for a scene whose owning client disconnected with no co-owner;
-# it persists until the user closes the frame or a new client adopts it.
-_ORPHAN_FD = -1
-
-# SPIKE: keep full frame rate this long after terminal output stops.
-
 
 class RenderLoop:
-    """The ImGui render loop, with non-blocking Unix socket IPC."""
+    """The ImGui render loop, fed by the connection thread through a handoff."""
 
     _socket_path: Path
-    _socket_listener: SocketListener
-    _sender: ClientSender
+    _intake: FrameIntake
     _scenes: SceneReplica
     _addressing: AddressRendering
     _event_queue: list[RemoteEventHandlerInvocation]
@@ -88,13 +71,9 @@ class RenderLoop:
     _current_scene: HubScopedKey | None  # None outside any scene's paint
     _query_router: QueryRouter
     _queries: ClientQueries
-    _display_paths: DisplayPaths
     _imgui_renderer_factory: ImGuiRendererFactory
     _setup: DisplaySetup
     _luxd_factory: Any  # JsonElementFactory, declared Any to avoid an import cycle
-    _identity: IdentityGuard
-    _hub_reconciliation: HubReconciliation
-    _content_gate: ContentMessageGate
     _turn: FrameTurn
     _smoothness: FrameSmoothness
 
@@ -103,11 +82,16 @@ class RenderLoop:
         socket_path: str | None = None,
         *,
         test_auto_click: bool = False,
-        cross_host_listener: CrossHostPump | None = None,
+        handoff: Handoff | None = None,  # PY-TS-14 OK: None builds a detached one
+        lifecycle: WindowLifecycle | None = None,  # PY-TS-14 OK: None owns no process
+        pending: PendingInteractions | None = None,  # PY-TS-14 OK: None is the default
     ) -> Self:
         self = super().__new__(cls)
-        self._display_paths = DisplayPaths(Path(socket_path) if socket_path else None)
-        self._socket_path = self._display_paths.socket_path
+        self._socket_path = DisplayPaths(
+            Path(socket_path) if socket_path else None
+        ).socket_path
+        handoff = Handoff.detached() if handoff is None else handoff
+        lifecycle = NoLifecycle() if lifecycle is None else lifecycle
         popups = PopupLedger()
         self._scenes = SceneReplica(
             popups=popups,
@@ -141,46 +125,17 @@ class RenderLoop:
         self._frame_info_button = FrameInfoButton(
             frame_for=self._scenes.frame, facts_for=self._scenes.owner_facts_for
         )
-        # QueryRouter must precede SocketListener -- it supplies on_error.
-        self._query_router = QueryRouter(self._scenes)
-        socket_callbacks = SocketListenerCallbacks(
-            on_message=self._handle_message,
-            on_client_disconnected=self._on_client_disconnected,
-            on_error=self._query_router.record_error,
-        )
-        self._socket_listener, self._sender = SocketListener.with_sender(
-            socket_callbacks
-        )
-        self._query_router.register_handler(
-            "list_clients", self._socket_listener.client_report
-        )
+        self._query_router = QueryRouter(self._scenes, handoff.log)
         self._query_router.register_handler("list_menus", self._menus.inventory_report)
         self._interaction_delivery = InteractionDelivery(
-            socket_listener=self._socket_listener,
-            sender=self._sender,
-            scenes=self._scenes,
-        )
-        self._identity = IdentityGuard(
-            socket_listener=self._socket_listener,
-            record_error=self._query_router.record_error,
-        )
-        self._hub_reconciliation = HubReconciliation(
-            socket_listener=self._socket_listener,
-            scenes=self._scenes,
-            record_error=self._query_router.record_error,
-            identity=self._identity,
-        )
-        self._content_gate = ContentMessageGate(
-            menus=self._menus,
-            apply_theme=self._settings.apply_theme,
-            identity=self._identity,
+            handoff=handoff, scenes=self._scenes
         )
         # Inline import keeps this off efferent coupling.
         from punt_lux.display.json_decode_sentinel import JsonDecodeSentinel
 
         self._luxd_factory = JsonDecodeSentinel.install()
         self._event_queue = []
-        self._pending = PendingInteractions()
+        self._pending = PendingInteractions() if pending is None else pending
         self._textures = TextureCache()
         self._test_auto_click = test_auto_click
         self._current_scene = None
@@ -196,7 +151,7 @@ class RenderLoop:
 
         # Register display-specific query handlers that need ImGui state.
         self._queries = ClientQueries(
-            sender=self._sender,
+            handoff=handoff,
             query_router=self._query_router,
             scenes=self._scenes,
             geometry=self._imgui_renderer_factory.geometry.recorder,
@@ -204,11 +159,24 @@ class RenderLoop:
             screenshot_dir=self._socket_path.parent / "screenshots",
         )
         self._turn = FrameTurn.standard(
-            sockets=self._socket_listener,
-            sender=self._sender,
-            cross_host=cross_host_listener,
             queries=self._queries,
+            router=self._query_router,
             meter=self._smoothness.meter,
+        )
+        arrivals = ArrivalApplier(
+            scenes=self._scenes,
+            menus=self._menus,
+            settings=self._settings,
+            addressing=self._addressing,
+            queries=self._queries,
+            delivery=self._interaction_delivery,
+            pending=self._pending,
+            lifecycle=lifecycle,
+            install=self._install_scene,
+            record_error=self._query_router.record_error,
+        )
+        self._intake = FrameIntake(
+            handoff=handoff, arrivals=arrivals, lifecycle=lifecycle
         )
         return self
 
@@ -226,11 +194,6 @@ class RenderLoop:
         """Return the scene replica for external inspection."""
         return self._scenes
 
-    @property
-    def socket_listener(self) -> SocketListener:
-        """Return the socket server for external inspection."""
-        return self._socket_listener
-
     def _drain_stale_events(self, retired: RetiredElements) -> None:
         """Drop queued and held interactions for removed elements -- both queues."""
         self._event_queue, evicted = self._pending.drain_elements(
@@ -241,17 +204,11 @@ class RenderLoop:
     # -- public entry point ------------------------------------------------
 
     def run(self) -> None:
-        """Start the display server (blocking -- ImGui owns the main loop).
+        """Open the window and paint until it closes (blocking -- ImGui owns the loop).
 
-        Claims the socket before opening the window: if a live display already
-        owns it, this returns immediately so a redundant or racing spawn exits
-        cleanly instead of flashing a second window.
+        The process that owns the connection thread has already claimed the socket
+        and started serving before this is called.
         """
-        if not self._socket_listener.setup(self._socket_path):
-            return
-        # The socket claim succeeded: record the pid and say so.
-        self._display_paths.write_pid()
-        logger.info("Display server listening on %s", self._socket_path)
         from imgui_bundle import immapp
 
         runner_params = DisplaySetup.parameters()
@@ -259,6 +216,7 @@ class RenderLoop:
         runner_params.callbacks.post_init = self._on_post_init
         runner_params.callbacks.show_gui = functools.partial(
             self._turn.run,
+            self._intake.begin_frame,
             TerminalActivity.pump,
             self._render_scene,
             self._flush_events,
@@ -276,6 +234,7 @@ class RenderLoop:
         """Initialize graphics resources once the OpenGL context is ready."""
         DisplaySetup.post_init()
         self._settings.start()
+        self._intake.window_opened()
 
     def _clear_all(self) -> None:
         """Discard all frames, scenes, and widget state from the menu callback."""
@@ -294,41 +253,10 @@ class RenderLoop:
         """Release graphics resources before the window closes."""
         TerminalActivity.close()
         self._textures.cleanup()
-        self._turn.shutdown()  # the cross-host listen socket and pending peers
-        self._socket_listener.shutdown()
-        self._socket_path.unlink(missing_ok=True)
-        self._display_paths.remove_pid()
+        self._intake.window_closing()
         logger.info("Display server stopped")
 
     # -- menu bar ----------------------------------------------------------
-
-    # -- socket callbacks ---------------------------------------------------
-
-    def _on_client_disconnected(self, fd: int) -> None:
-        """Reassign this client's scenes; retire a departed Hub's own menu."""
-        self._scenes.reassign_scenes_of(fd, _ORPHAN_FD)
-        hub = self._socket_listener.hub_id_of(fd)
-        self._menus.forget_hub(hub) if hub is not None else None
-        self._addressing.forget_connection(hub, str(fd)) if hub is not None else None
-
-    # -- message handling --------------------------------------------------
-
-    def _handle_message(self, sock: socket.socket, msg: Message) -> None:
-        """Dispatch a scene/menu/theme-mutating message; read-only kinds delegate."""
-        if isinstance(msg, SceneMessage):
-            self._handle_scene(sock, msg)
-        elif isinstance(msg, MenuMessage):
-            self._content_gate.handle_agent_menus(sock, msg)
-        elif isinstance(msg, CallbackMenuMessage):
-            self._content_gate.handle_callback_menus(sock, msg)
-        elif isinstance(msg, ThemeMessage):
-            self._content_gate.handle_theme(sock, msg)
-        elif isinstance(msg, ConnectMessage):
-            self._handle_connect(sock, msg)
-        elif isinstance(msg, HubManifestMessage):
-            self._hub_reconciliation.handle_manifest(sock, msg)
-        else:
-            self._queries.handle(sock, msg)
 
     def _handle_clear(self) -> None:
         """Drop all scenes and reset per-frame state — the World-menu 'clear all'."""
@@ -336,13 +264,6 @@ class RenderLoop:
         self._scenes.clear_all()
         self._event_queue.clear()
         self._imgui_renderer_factory.widget_state = self._scenes.blank_widget_state()
-
-    def _handle_connect(self, sock: socket.socket, msg: ConnectMessage) -> None:
-        """Record the peer identity, preempt stale Hubs, and register title labels."""
-        fd = sock.fileno()
-        self._hub_reconciliation.handle_connect(sock, msg)
-        hub = self._socket_listener.peer_hub_id_of(fd)
-        self._addressing.note_connection(hub, str(fd)) if hub is not None else None
 
     @trace
     def _emit_event(self, event: RemoteEventHandlerInvocation) -> None:
@@ -363,16 +284,14 @@ class RenderLoop:
             self._interaction_delivery.stamped(event, self._current_scene)
         )
 
-    def _handle_scene(self, sock: socket.socket, msg: SceneMessage) -> None:
+    def _install_scene(self, arrival: SceneArrived) -> None:
         """Route a scene into its frame, creating the frame if needed."""
-        if self._hub_reconciliation.reject_scene_unless_hub(sock):
-            return
+        msg = arrival.scene
         self._turn.scene_received(msg.id)
         self._wrap_abc_elements(msg)
-        hub = self._hub_reconciliation.hub_of(sock)
-        self._scenes.handle_framed_scene(msg, sock.fileno(), hub)
+        self._scenes.handle_framed_scene(msg, arrival.generation.value, arrival.hub)
         if self._test_auto_click:
-            self._auto_click_buttons(msg, hub)
+            self._auto_click_buttons(msg, arrival.hub)
 
     def _wrap_abc_elements(self, msg: SceneMessage) -> None:
         """Install a received scene's elements: factory, remote handlers, plot audit.
@@ -576,7 +495,7 @@ class RenderLoop:
             self._query_router.record_event(event.to_log_entry())
 
     def _flush_events(self) -> None:
-        """Deliver queued interactions within one frame budget; hold the rest."""
+        """Offer queued interactions to the connection thread; hold the rest."""
         if not self._event_queue and self._pending.is_empty:
             return
         self._record_queued_events()
@@ -584,11 +503,5 @@ class RenderLoop:
         self._pending.admit(self._event_queue, now)
         self._event_queue.clear()
         expired = self._pending.expire(now)
-        if self._socket_listener.clients:
-            removed, dropped = self._interaction_delivery.deliver(
-                self._pending.pending_events()
-            )
-            self._pending.discard_delivered(removed)
-            if dropped:
-                self._scenes.compensate(self._pending.compensate_dropped(dropped))
+        self._interaction_delivery.offer_due(self._pending, now)
         self._scenes.compensate(expired)

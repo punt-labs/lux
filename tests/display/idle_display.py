@@ -14,6 +14,13 @@ from pathlib import Path
 from typing import Any, Self
 
 from punt_lux.display import RenderLoop
+from punt_lux.display.connection import WakeGate
+from punt_lux.display.connection.connection_thread import ConnectionThread
+from punt_lux.display.connection.peer_handler import PeerHandler
+from punt_lux.display.connection.socket_binder import SocketBinder
+from punt_lux.display.display_log import DisplayLog
+from punt_lux.display.handoff import Handoff
+from punt_lux.service.display_paths import DisplayPaths
 from punt_lux.wire.model.frame_header import HEADER_FORMAT, HEADER_SIZE
 from punt_lux.wire.model.framing import encode_frame
 from punt_lux.wire.model.messages import Message, message_to_dict
@@ -23,22 +30,37 @@ PROBE_TIMEOUT_SECONDS = 2.5
 
 
 class IdleDisplay:
-    """A real ``RenderLoop`` on a bound socket, driven at the idle frame rate.
+    """A real connection thread and ``RenderLoop`` on a bound socket, idling.
 
     ``hello_imgui`` idles a hidden or unchanging window to about one frame a
-    second.  The driver imitates that without a window: it takes the per-frame
-    turn once, then once every ``FRAME_PERIOD_SECONDS``.
+    second.  The driver imitates that without a window: it takes the render
+    thread's per-frame turn once, then once every ``FRAME_PERIOD_SECONDS``.  The
+    wake gate stays closed, as it is before the window exists, so only the
+    connection thread can answer a dial between frames.
     """
 
     _loop: RenderLoop
     _directory: Path
+    _thread: ConnectionThread
+    _listener: socket.socket | None
     _stop: threading.Event
     _driver: threading.Thread
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._directory = Path(tempfile.mkdtemp(prefix="lux-"))
-        self._loop = RenderLoop(str(self._directory / "d.sock"))
+        log = DisplayLog()
+        self._listener = None
+        self._thread = ConnectionThread(
+            listener=self._bind(),
+            handler=PeerHandler.standard(log),
+            wake=WakeGate(),
+            record_error=log.record_error,
+        )
+        self._loop = RenderLoop(
+            str(self._directory / "d.sock"),
+            handoff=Handoff(self._thread.inbox, self._thread.outbox, log),
+        )
         self._stop = threading.Event()
         self._driver = threading.Thread(target=self._drive, daemon=True)
         return self
@@ -49,19 +71,28 @@ class IdleDisplay:
         return self._directory / "d.sock"
 
     def start(self) -> None:
-        """Bind the socket and start painting once a second."""
-        assert self._loop.socket_listener.setup(self.socket_path)
+        """Start serving the socket and painting once a second."""
+        self._thread.start()
         self._driver.start()
 
     def stop(self) -> None:
-        """Stop the driver and close every socket."""
+        """Stop the driver and the connection thread, closing every socket."""
         self._stop.set()
         self._driver.join(timeout=3.0)
-        self._loop.socket_listener.shutdown()
+        self._thread.stop()
+        if self._listener is not None:
+            self._listener.close()
+
+    def _bind(self) -> socket.socket:
+        listener = SocketBinder(DisplayPaths(self.socket_path)).bind()
+        assert listener is not None
+        self._listener = listener
+        return listener
 
     def _drive(self) -> None:
         while True:
-            self._loop._turn.run(self._loop._flush_events)
+            self._loop._intake.begin_frame()
+            self._loop._flush_events()
             if self._stop.wait(FRAME_PERIOD_SECONDS):
                 return
 

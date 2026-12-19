@@ -11,7 +11,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from punt_lux.display.connection.delivery_report import InteractionOutcome
+from punt_lux.display.connection.outbound import Interaction
+from punt_lux.display.handoff import Handoff
 from punt_lux.display.interaction_delivery import InteractionDelivery
+from punt_lux.display.pending_interactions import PendingInteractions
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.tree import ImGuiTreeRenderer
 from punt_lux.display.replica import WidgetState
@@ -32,8 +36,6 @@ if TYPE_CHECKING:
 
 _HUB_A = HubId("host-a", 1)
 _HUB_B = HubId("host-b", 2)
-_FD_A = 11
-_FD_B = 22
 
 
 class _Rig:
@@ -42,7 +44,8 @@ class _Rig:
     state_a: WidgetState
     state_b: WidgetState
     delivery: InteractionDelivery
-    sent_to: list[object]
+    handoff: Handoff
+    pending: PendingInteractions
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
@@ -50,25 +53,28 @@ class _Rig:
         self.state_a = store.open(HubScopedKey(_HUB_A, "main"))
         self.state_b = store.open(HubScopedKey(_HUB_B, "main"))
         scenes = MagicMock()
-        scenes.scene_to_owner = {"main": _FD_A}  # the flattened map keeps one Hub
         scenes.widget_state_for.side_effect = self._widget_state_for(store)
-        listener = MagicMock()
-        listener.fd_to_client = {_FD_A: "sock-a", _FD_B: "sock-b"}
-        listener.fd_for_hub_token.side_effect = {
-            _HUB_A.wire_token: _FD_A,
-            _HUB_B.wire_token: _FD_B,
-        }.get
-        self.sent_to = []
-
-        def send(sock: object, _msg: object) -> bool:
-            self.sent_to.append(sock)
-            return True
-
-        listener.sender.send_to_client.side_effect = send
-        self.delivery = InteractionDelivery(
-            socket_listener=listener, sender=listener.sender, scenes=scenes
-        )
+        self.handoff = Handoff.detached()
+        self.pending = PendingInteractions()
+        self.delivery = InteractionDelivery(handoff=self.handoff, scenes=scenes)
         return self
+
+    @property
+    def sent_to(self) -> list[str | None]:
+        """The Hubs the offered interactions name, oldest first."""
+        return [
+            i.hub_token
+            for i in self.handoff.outbox.drain()
+            if isinstance(i, Interaction)
+        ]
+
+    def deliver(self, event: RemoteEventHandlerInvocation) -> None:
+        """Offer ``event`` to the connection thread, which reports it sent."""
+        self.pending.admit([event], now=100.0)
+        self.delivery.offer_due(self.pending, 100.0)
+        self.delivery.apply_outcomes(
+            self.pending, [InteractionOutcome(0, "sent")], 100.0
+        )
 
     @staticmethod
     def _widget_state_for(
@@ -106,7 +112,7 @@ class _Rig:
             tree.nodes[0]
         )
         event = InteractionDelivery.stamped(queued[0], factory.popups.scene)
-        self.delivery.deliver((event,))
+        self.deliver(event)
 
     @staticmethod
     def _tree() -> TreeElement:
@@ -145,7 +151,7 @@ class _Rig:
         renderer._toggled(tree.nodes[0], is_open=True)
         # the render loop stamps whatever scene is painting beside the event
         event = InteractionDelivery.stamped(queued[0], factory.popups.scene)
-        self.delivery.deliver((event,))
+        self.deliver(event)
 
 
 def _is_ended_by_push(state: WidgetState) -> bool:
@@ -153,15 +159,11 @@ def _is_ended_by_push(state: WidgetState) -> bool:
     return not NodeOpenPending(state, "t").confirm("n", authoritative=False)
 
 
-@pytest.mark.parametrize(
-    ("hub", "sock"), [(_HUB_A, "sock-a"), (_HUB_B, "sock-b")], ids=["a", "b"]
-)
-def test_a_toggle_is_sent_to_the_hub_whose_frame_painted_it(
-    hub: HubId, sock: str
-) -> None:
+@pytest.mark.parametrize("hub", [_HUB_A, _HUB_B], ids=["a", "b"])
+def test_a_toggle_is_offered_to_the_hub_whose_frame_painted_it(hub: HubId) -> None:
     rig = _Rig()
     rig.toggle_in(hub)
-    assert rig.sent_to == [sock]
+    assert rig.sent_to == [hub.wire_token]
 
 
 @pytest.mark.parametrize("hub", [_HUB_A, _HUB_B], ids=["a", "b"])
@@ -174,12 +176,8 @@ def test_a_toggle_marks_the_hold_of_the_hub_whose_frame_painted_it(
     assert _is_ended_by_push(painted)
 
 
-@pytest.mark.parametrize(
-    ("hub", "sock"), [(_HUB_A, "sock-a"), (_HUB_B, "sock-b")], ids=["a", "b"]
-)
-def test_a_selection_is_sent_to_the_hub_whose_frame_painted_it(
-    hub: HubId, sock: str
-) -> None:
+@pytest.mark.parametrize("hub", [_HUB_A, _HUB_B], ids=["a", "b"])
+def test_a_selection_is_offered_to_the_hub_whose_frame_painted_it(hub: HubId) -> None:
     rig = _Rig()
     rig.select_in(hub)
-    assert rig.sent_to == [sock]
+    assert rig.sent_to == [hub.wire_token]

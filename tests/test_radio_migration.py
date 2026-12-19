@@ -34,6 +34,7 @@ from punt_lux.wire.model.messages import message_from_dict, message_to_dict
 from punt_lux.wire.model.messages.remote_invocation import RemoteEventHandlerInvocation
 from punt_lux.wire.model.renderers.raising import RaisingRendererFactory
 from punt_lux.wire.model.validation_walk import ElementTreeValidator
+from tests.display.inline_connections import feed, identify
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -61,11 +62,9 @@ def _inspect(server: RenderLoop, elem: object) -> QueryResponse:
     sock.send.side_effect = len  # a real socket accepts the bytes and returns the count
     sock.fileno.return_value = 7
     # A scene installs only from an identified 'hub' fd.
-    server._socket_listener.register_client_identity(
-        7, kind="hub", name="test-hub", connect_time=0.0
-    )
-    server._handle_message(
-        sock, SceneMessage(id="s1", elements=[cast("Any", elem)], frame_id="s1")
+    identify(server, 7, kind="hub", name="test-hub", connect_time=0.0)
+    feed(
+        server, sock, SceneMessage(id="s1", elements=[cast("Any", elem)], frame_id="s1")
     )
     return server.query_router.handle_query("inspect_scene", {"scene_id": "s1"})
 

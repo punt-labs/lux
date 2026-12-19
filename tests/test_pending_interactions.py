@@ -43,6 +43,19 @@ def _event(
     )
 
 
+def _deliver(
+    buf: PendingInteractions, events: Sequence[RemoteEventHandlerInvocation]
+) -> None:
+    """Report ``events`` sent by the connection thread, as it names them by key."""
+    keys = {id(e) for e in events}
+    sent = [
+        InteractionOutcome(held.key, "sent")
+        for held in buf.offerable(now=1_000.0)
+        if id(held.event) in keys
+    ]
+    buf.apply_outcomes(sent, now=1_000.0)
+
+
 def _ids(events: Sequence[RemoteEventHandlerInvocation]) -> list[str]:
     return [ev.element_id for ev in events]
 
@@ -57,21 +70,21 @@ class TestAdmitAndDeliver:
         assert not buf.is_empty
         assert _ids(buf.pending_events()) == ["a", "b"]
 
-    def test_discard_delivered_drops_the_delivered_events(self) -> None:
+    def test_a_sent_report_drops_the_delivered_events(self) -> None:
         buf = PendingInteractions(max_age=3.0, max_count=128)
         a, b, c = _event("a"), _event("b"), _event("c")
         buf.admit([a, b, c], now=100.0)
-        buf.discard_delivered([a, b])  # a and b delivered
+        _deliver(buf, [a, b])  # a and b delivered
         assert _ids(buf.pending_events()) == ["c"]
 
-    def test_discard_delivered_keeps_a_skipped_event_mid_stream(self) -> None:
+    def test_a_sent_report_keeps_a_skipped_event_mid_stream(self) -> None:
         # A deferred event (its Hub absent) is skipped by delivery and NOT in the
-        # delivered set; discarding only the delivered ones leaves it held, so a
+        # sent set; settling only the sent ones leaves it held, so a
         # truly-gone Hub's click never sweeps out a deliverable one behind it.
         buf = PendingInteractions(max_age=3.0, max_count=128)
         deferred, delivered = _event("deferred"), _event("delivered")
         buf.admit([deferred, delivered], now=100.0)
-        buf.discard_delivered([delivered])  # only the delivered one leaves
+        _deliver(buf, [delivered])  # only the delivered one leaves
         assert _ids(buf.pending_events()) == ["deferred"]  # the skipped one survives
 
     def test_reconnect_delivers_the_whole_gap_in_order(self) -> None:
@@ -82,7 +95,7 @@ class TestAdmitAndDeliver:
         buf.admit([_event("c3")], now=101.0)
         events = buf.pending_events()
         assert _ids(events) == ["c1", "c2", "c3"]
-        buf.discard_delivered(events)  # a reconnect delivers them all
+        _deliver(buf, events)  # a reconnect delivers them all
         assert buf.is_empty
 
 
@@ -112,9 +125,7 @@ class TestExpire:
         buf = PendingInteractions(max_age=3.0, max_count=128)
         delivered, held = _event("delivered"), _event("held")
         buf.admit([delivered, held], now=100.0)
-        buf.discard_delivered(
-            [delivered]
-        )  # "delivered" landed; "held" kept held_at=100
+        _deliver(buf, [delivered])  # "delivered" landed; "held" kept held_at=100
         assert _ids(buf.pending_events()) == ["held"]
         evicted = buf.expire(now=110.0)  # the stalled next frame arrives 10s later
         assert _ids(evicted.lost) == ["held"]  # aged out on its original clock
@@ -222,14 +233,14 @@ class TestOfferAndSettle:
         buf = PendingInteractions(max_age=3.0, max_count=128)
         buf.admit([_event("a")], now=100.0)
         buf.mark_in_flight([0])
-        buf.settle((InteractionOutcome(0, "sent"),), now=100.1)
+        buf.apply_outcomes((InteractionOutcome(0, "sent"),), now=100.1)
         assert buf.is_empty
 
     def test_a_dropped_event_leaves_the_buffer_and_is_compensated(self) -> None:
         buf = PendingInteractions(max_age=3.0, max_count=128)
         buf.admit([_event("a")], now=100.0)
         buf.mark_in_flight([0])
-        evicted = buf.settle((InteractionOutcome(0, "dropped"),), now=100.1)
+        evicted = buf.apply_outcomes((InteractionOutcome(0, "dropped"),), now=100.1)
         assert buf.is_empty
         assert _ids(evicted.lost) == ["a"]
 
@@ -240,7 +251,7 @@ class TestOfferAndSettle:
         buf = PendingInteractions(max_age=3.0, max_count=128, retry_after=0.5)
         buf.admit([_event("a")], now=100.0)
         buf.mark_in_flight([0])
-        buf.settle((InteractionOutcome(0, delivery),), now=100.1)
+        buf.apply_outcomes((InteractionOutcome(0, delivery),), now=100.1)
         assert buf.offerable(100.3) == []
         assert _ids([o.event for o in buf.offerable(100.6)]) == ["a"]
 
@@ -263,5 +274,5 @@ class TestOfferAndSettle:
     def test_an_outcome_for_an_unknown_key_is_ignored(self) -> None:
         buf = PendingInteractions(max_age=3.0, max_count=128)
         buf.admit([_event("a")], now=100.0)
-        buf.settle((InteractionOutcome(99, "sent"),), now=100.1)
+        buf.apply_outcomes((InteractionOutcome(99, "sent"),), now=100.1)
         assert len(buf) == 1

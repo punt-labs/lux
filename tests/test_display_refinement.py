@@ -28,6 +28,7 @@ from punt_lux.wire.model import (
 )
 from punt_lux.wire.model.identity import HubId
 from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
+from tests.display.inline_connections import depart, feed, identify, shutdown
 
 from .display_abstraction import (
     abstract,
@@ -65,10 +66,12 @@ def _register_client(server: RenderLoop, sock: MagicMock) -> None:
     Identified as ``kind="hub"`` -- a scene installs only from an
     identified ``"hub"`` fd.
     """
-    server._socket_listener.clients.append(sock)
-    server._socket_listener._registry._readers[sock.fileno()] = FrameReader()
-    server._socket_listener.register_client_identity(
-        sock.fileno(), kind="hub", name="test-hub", connect_time=0.0
+    identify(
+        server,
+        sock.fileno(),
+        kind="hub",
+        name="test-hub",
+        hub_id=HubId("refine-host", sock.fileno()),  # one Hub per fd: no preemption
     )
 
 
@@ -120,8 +123,11 @@ class TestRefinementReceiveScene:
         server = _make_server()
         sock = _mock_sock()
         # A scene installs only from an identified 'hub' fd.
-        server._socket_listener.register_client_identity(
-            sock.fileno(), kind="hub", name="test-hub", connect_time=0.0
+        identify(
+            server,
+            sock.fileno(),
+            kind="hub",
+            name="test-hub",
         )
         abs_before = abstract(server)
 
@@ -133,7 +139,7 @@ class TestRefinementReceiveScene:
             ],
             frame_id="s1",
         )
-        server._handle_message(sock, scene)
+        feed(server, sock, scene)
 
         abs_after = abstract_receive_scene(
             abs_before,
@@ -148,8 +154,11 @@ class TestRefinementReceiveScene:
         server = _make_server()
         sock = _mock_sock()
         # A scene installs only from an identified 'hub' fd.
-        server._socket_listener.register_client_identity(
-            sock.fileno(), kind="hub", name="test-hub", connect_time=0.0
+        identify(
+            server,
+            sock.fileno(),
+            kind="hub",
+            name="test-hub",
         )
         _set_scene(server, "s1")
         server._event_queue.append(
@@ -169,7 +178,7 @@ class TestRefinementReceiveScene:
         new_scene = SceneMessage(
             id="s1", elements=[TextElement(id="t2", content="New")], frame_id="s1"
         )
-        server._handle_message(sock, new_scene)
+        feed(server, sock, new_scene)
 
         abs_after = abstract_receive_scene(
             abs_before,
@@ -183,8 +192,11 @@ class TestRefinementReceiveScene:
         server = _make_server()
         sock = _mock_sock()
         # A scene installs only from an identified 'hub' fd.
-        server._socket_listener.register_client_identity(
-            sock.fileno(), kind="hub", name="test-hub", connect_time=0.0
+        identify(
+            server,
+            sock.fileno(),
+            kind="hub",
+            name="test-hub",
         )
         abs_before = abstract(server)
 
@@ -197,7 +209,7 @@ class TestRefinementReceiveScene:
             ],
             frame_id="s1",
         )
-        server._handle_message(sock, scene)
+        feed(server, sock, scene)
 
         abs_after = abstract_receive_scene(
             abs_before,
@@ -220,8 +232,11 @@ class TestRefinementReceiveScene:
         server = _make_server()
         sock = _mock_sock()
         # A scene installs only from an identified 'hub' fd.
-        server._socket_listener.register_client_identity(
-            sock.fileno(), kind="hub", name="test-hub", connect_time=0.0
+        identify(
+            server,
+            sock.fileno(),
+            kind="hub",
+            name="test-hub",
         )
         scene = SceneMessage(
             id="s1",
@@ -233,7 +248,7 @@ class TestRefinementReceiveScene:
             ],
             frame_id="s1",
         )
-        server._handle_message(sock, scene)
+        feed(server, sock, scene)
 
         snap = abstract(server)
         # Only the two named elements survive the empty-id filter.
@@ -251,10 +266,14 @@ class TestRefinementReceiveScene:
         server = _make_server()
         sock = _mock_sock()
         # A scene installs only from an identified 'hub' fd.
-        server._socket_listener.register_client_identity(
-            sock.fileno(), kind="hub", name="test-hub", connect_time=0.0
+        identify(
+            server,
+            sock.fileno(),
+            kind="hub",
+            name="test-hub",
         )
-        server._handle_message(
+        feed(
+            server,
             sock,
             SceneMessage(
                 id="s1", elements=[TextElement(id="t1", content="Hi")], frame_id="s1"
@@ -263,9 +282,7 @@ class TestRefinementReceiveScene:
         abs_before = abstract(server)
         assert abs_before.has_scene  # installed
 
-        server._handle_message(
-            sock, SceneMessage(id="s1", elements=[], frame_id="s1")
-        )  # removal
+        feed(server, sock, SceneMessage(id="s1", elements=[], frame_id="s1"))  # removal
 
         abs_after = abstract_receive_scene(
             abs_before,
@@ -332,7 +349,7 @@ class TestRefinementDisconnectClient:
         _register_client(server, sock)
         abs_before = abstract(server)
 
-        server._socket_listener.remove_client(sock)
+        depart(server, sock)
 
         abs_after = abstract_disconnect_client(abs_before, 10)
         assert abstract(server) == abs_after
@@ -345,7 +362,7 @@ class TestRefinementDisconnectClient:
         _register_client(server, sock2)
         abs_before = abstract(server)
 
-        server._socket_listener.remove_client(sock1)
+        depart(server, sock1)
 
         abs_after = abstract_disconnect_client(abs_before, 10)
         assert abstract(server) == abs_after
@@ -357,7 +374,7 @@ class TestRefinementDisconnectClient:
         _set_scene(server)
         abs_before = abstract(server)
 
-        server._socket_listener.remove_client(sock)
+        depart(server, sock)
 
         abs_after = abstract_disconnect_client(abs_before, 10)
         assert abstract(server) == abs_after
@@ -437,13 +454,9 @@ class TestRefinementShutdown:
         abs_before = abstract(server)
 
         # Concrete shutdown (partial — socket/file cleanup skipped)
-        for client in list(server._socket_listener.clients):
-            client.close()
-        server._socket_listener.clients.clear()
-        server._socket_listener._registry._readers.clear()
+        shutdown(server)
         server._scenes.clear_all()
         server._event_queue.clear()
-        server._socket_listener._server_sock = None
 
         abs_after = abstract_shutdown(abs_before)
         assert abstract(server) == abs_after
@@ -452,11 +465,9 @@ class TestRefinementShutdown:
         server = _make_server()
         abs_before = abstract(server)
 
-        server._socket_listener.clients.clear()
-        server._socket_listener._registry._readers.clear()
+        shutdown(server)
         server._scenes.clear_all()
         server._event_queue.clear()
-        server._socket_listener._server_sock = None
 
         abs_after = abstract_shutdown(abs_before)
         assert abstract(server) == abs_after
@@ -566,7 +577,7 @@ class TestRefinementComposed:
         scene = SceneMessage(
             id="s1", elements=[TextElement(id="t1", content="A")], frame_id="s1"
         )
-        server._handle_message(sock, scene)
+        feed(server, sock, scene)
         server._handle_clear()
 
         # Abstract: same sequence
@@ -584,6 +595,6 @@ class TestRefinementComposed:
 
         sock = _mock_sock(fd=99)
         _register_client(server, sock)
-        server._socket_listener.remove_client(sock)
+        depart(server, sock)
 
         assert abstract(server) == abs_state

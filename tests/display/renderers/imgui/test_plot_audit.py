@@ -20,6 +20,7 @@ from punt_lux.display.replica.widget_state import WidgetState
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.elements import GroupElement, PlotElement
 from punt_lux.wire.model.elements.plot_series import PlotSeries
+from tests.display.inline_connections import feed, identify
 
 if TYPE_CHECKING:
     import pytest
@@ -167,9 +168,7 @@ def _server() -> RenderLoop:
     server = RenderLoop(
         socket_path=str(Path(tempfile.mkdtemp(prefix="lux-")) / "display.sock")
     )
-    server._socket_listener.register_client_identity(
-        7, kind="hub", name="test-hub", connect_time=0.0
-    )
+    identify(server, 7, kind="hub", name="test-hub", connect_time=0.0)
     return server
 
 
@@ -177,7 +176,7 @@ def _arrive(server: RenderLoop, msg: SceneMessage) -> None:
     sock = MagicMock()
     sock.fileno.return_value = 7
     sock.send.side_effect = len
-    server._handle_message(sock, msg)
+    feed(server, sock, msg)
 
 
 class TestThroughTheDisplaysSceneArrival:

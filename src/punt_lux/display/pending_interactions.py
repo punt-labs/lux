@@ -119,7 +119,9 @@ class PendingInteractions:
             if held.key in offered:
                 held.put_in_flight()
 
-    def settle(self, outcomes: Iterable[InteractionOutcome], now: float) -> Evictions:
+    def apply_outcomes(
+        self, outcomes: Iterable[InteractionOutcome], now: float
+    ) -> Evictions:
         """Apply the connection thread's report; return what the Hub never gets.
 
         ``sent`` leaves the buffer. ``dropped`` (no Hub to send to) leaves it too
@@ -157,25 +159,19 @@ class PendingInteractions:
         return evicted
 
     def pending_events(self) -> list[RemoteEventHandlerInvocation]:
-        """Return the held interactions in order, for a delivery attempt."""
+        """Return the held interactions in order."""
         return [pending.event for pending in self._events]
 
-    def discard_delivered(
-        self, delivered: Iterable[RemoteEventHandlerInvocation]
-    ) -> None:
-        """Drop delivered events by identity; a mid-stream deferred one survives."""
-        consumed = {id(event) for event in delivered}
-        self._discard(lambda event: id(event) in consumed)
+    def events_sent(
+        self, outcomes: Iterable[InteractionOutcome]
+    ) -> list[RemoteEventHandlerInvocation]:
+        """Return the held interactions that ``outcomes`` report as sent."""
+        sent = {o.key for o in outcomes if o.delivery == "sent"}
+        return [h.event for h in self._events if h.key in sent]
 
     def evict_all(self) -> Evictions:
         """Discard the queued interactions so none can target a cleared display."""
         return self._evicted(list(self._events))
-
-    def compensate_dropped(
-        self, dropped: Iterable[RemoteEventHandlerInvocation]
-    ) -> Evictions:
-        """Split ``dropped`` against pending; call after ``discard_delivered``."""
-        return Evictions.of(dropped, (held.event for held in self._events))
 
     def discard_elements(self, retired: RetiredElements) -> Evictions:
         """Remove held interactions targeting a now-removed element.

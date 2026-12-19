@@ -49,7 +49,7 @@ def _connect(name: str = "peer") -> ConnectMessage:
     return ConnectMessage(name=name, kind="hub", hub_id=HUB.wire_token)
 
 
-def _identify(server: ServedDisplay, peer: Peer) -> ClientIdentified:
+def _identify(server: ServedDisplay[RecordingHandler], peer: Peer) -> ClientIdentified:
     assert isinstance(peer.receive(), ReadyMessage)
     peer.send(_connect())
     (arrival,) = wait_for(server, 1)
@@ -58,7 +58,7 @@ def _identify(server: ServedDisplay, peer: Peer) -> ClientIdentified:
 
 
 def _outcomes(
-    server: ServedDisplay, count: int, timeout: float = 3.0
+    server: ServedDisplay[RecordingHandler], count: int, timeout: float = 3.0
 ) -> dict[int, str]:
     """Collect delivery outcomes by key until ``count`` are in or ``timeout`` passes."""
     got: dict[int, str] = {}
@@ -74,7 +74,7 @@ def _outcomes(
     return got
 
 
-def _server() -> ServedDisplay:
+def _server() -> ServedDisplay[RecordingHandler]:
     return ServedDisplay(RecordingHandler())
 
 
@@ -372,7 +372,7 @@ def thread_crashes(monkeypatch: pytest.MonkeyPatch) -> list[BaseException]:
     return crashes
 
 
-def _failure_of(server: ServedDisplay) -> ConnectionsFailed:
+def _failure_of(server: ServedDisplay[RecordingHandler]) -> ConnectionsFailed:
     """Wait for the arrival that says the connection thread ended on a failure."""
     deadline = time.monotonic() + 3.0
     while time.monotonic() < deadline:
