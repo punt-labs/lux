@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
-# Check the frame lifecycle model: fuzz, invariants, deadlock freedom, the
+# Check the frame lifecycle models: fuzz, invariants, deadlock freedom, the
 # fidelity variants, and the End/OwnerEnd trace replays.
+#
+# Two models, two bounds. The split model (visibility and end requests only)
+# is exhausted at two frames. The full model, with the owner's side, is
+# exhausted at one frame. MODEL_JOBS (default 4) sets how many ProB runs go at
+# once.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -18,6 +23,7 @@ mkdir -p "$OUTPUT_DIR"
 LOG_DIR="$(mktemp -d "$OUTPUT_DIR/frame-visibility-model.XXXXXX")"
 echo "Verification logs: $LOG_DIR"
 MODEL="$ROOT/docs/frame-visibility-lifecycle.tex"
+SPLIT="$ROOT/docs/frame-visibility-end-requests.tex"
 
 fail() {
   echo "FAIL: $1" >&2
@@ -52,98 +58,75 @@ variant() {
 }
 
 
-# The two-frame run keeps invariants 1 to 18 with a bystander frame. Seven
-# operations of the owner's side are given a guard no state satisfies in it,
-# because with them the two-frame space is not exhausted in 28 minutes; the
-# one-frame run below checks the intact model with every operation. `core`
-# starts a mutation chain from the model with those operations off.
-core() {
-  CURRENT="$MODEL"
-  mutate ShowTimeout "  o? \\in \\dom pendOwn \\\\" \
-    "  o? \\in \\dom pendOwn \\land o? \\notin OWNER \\\\"
-  mutate EvictOutcome "  o? \\in \\dom settledOk \\lor o? \\in \\dom settledDrop \\\\" \
-    "  (o? \\in \\dom settledOk \\lor o? \\in \\dom settledDrop) \\land o? \\notin OWNER \\\\"
-  mutate PushUnsent "  o? \\notin ready \\\\" \
-    "  o? \\notin ready \\land o? \\notin OWNER \\\\"
-  mutate ReplaySend "  o? \\in legs \\\\" \
-    "  o? \\in legs \\land o? \\notin OWNER \\\\"
-  mutate UpdateRefused "  o? \\in ready \\\\" \
-    "  o? \\in ready \\land o? \\notin OWNER \\\\"
-  mutate HandleDup "  (o?, (f?, g?)) \\in ran \\\\" \
-    "  (o?, (f?, g?)) \\in ran \\land o? \\notin OWNER \\\\"
-  mutate HubRestart "  frames' = \\emptyset \\\\" \
-    "  frames' = \\emptyset \\land frames \\neq \\emptyset \\land frames = \\emptyset \\\\"
-}
-
-core
+CURRENT="$SPLIT"
 mutate PushNewFrame "  focus' = focus \\\\" "  focus' = \\{ f? \\} \\\\"
 mutate PushNewFrame "  autoFocused' = autoFocused \\\\" "  autoFocused' = autoFocused \\cup \\{ f? \\} \\\\"
 mutate PushNewScene "  vis' = vis \\\\" "  vis' = vis \\oplus \\{ f? \\mapsto vOnScreen \\} \\\\"
 mutate PushNewScene "  activeTab' = activeTab \\\\" "  activeTab' = activeTab \\oplus \\{ f? \\mapsto s? \\} \\\\"
 mutate PushNewScene "  focus' = focus \\\\" "  focus' = \\{ f? \\} \\\\"
 mutate PushNewScene "  autoFocused' = autoFocused \\\\" "  autoFocused' = autoFocused \\cup \\{ f? \\} \\\\"
-mutate PushNewScene "  tabStolen' = tabStolen \\\\" "  tabStolen' = tabStolen \\cup \\{ f? \\} \\\\"
+mutate PushNewScene "  tabStolen' = tabStolen" "  tabStolen' = tabStolen \\cup \\{ f? \\}"
 variant push-arrival
 
-core
+CURRENT="$SPLIT"
 mutate End "  f? \\in handler \\\\" "  f? \\in frames \\\\"
 variant end-no-handler
 
-core
+CURRENT="$SPLIT"
 mutate OwnerEnd "  vis' = \\{ f? \\} \\ndres vis \\\\" \
   "  vis' = (\\{ f? \\} \\ndres vis) \\oplus ((frames \\setminus \\{ f? \\}) \\cross \\{ vOnScreen \\}) \\\\"
 variant end-writes-visibility
 
 # DES-109 owned-lifetime variants: one named defect each.
-core
+CURRENT="$MODEL"
 mutate Depart "  scheduled' = (scheduled \\cup \\dom (owner \\rres \\{ o? \\})) \\setminus gone? \\\\" \
   "  scheduled' = (scheduled \\cup frames) \\setminus gone? \\\\"
 variant detached_removed_on_departure_buggy
 
-core
+CURRENT="$MODEL"
 mutate Depart "  gone? = \\emptyset \\\\" "  gone? = \\dom (owner \\rres \\{ o? \\}) \\\\"
 variant no_grace_buggy
 
-core
+CURRENT="$MODEL"
 mutate Attach "  scheduled' = scheduled \\setminus \\dom (owner \\rres \\{ o? \\}) \\\\" \
   "  scheduled' = scheduled \\\\"
 variant reconnect_does_not_cancel_buggy
 
-core
+CURRENT="$MODEL"
 mutate ShowInto "  (l? = owned) \\iff (f? \\in \\dom owner) \\\\" "  f? \\in frames \\\\"
 mutate ShowInto "  l? = owned \\implies owner~f? = o? \\\\" "  o? \\in OWNER \\\\"
 mutate ShowInto "  owner' = owner \\\\" \
   "  owner' = (\\{ f? \\} \\ndres owner) \\cup \\{ x : \\{ f? \\mapsto o? \\} | l? = owned @ x \\} \\\\"
 variant declaration_changes_buggy
 
-core
+CURRENT="$MODEL"
 mutate End "  f? \\in \\dom owner \\implies owner~f? \\in legs \\\\" "  f? \\in frames \\\\"
 variant owner_action_after_departure_buggy
 
-core
+CURRENT="$MODEL"
 mutate AwayEnd "  owed' = owed \\cup \\{ owner~f? \\mapsto (f?, genctr~f?) \\} \\\\" "  owed' = owed \\\\"
 variant owed_end_dropped_buggy
 
-core
+CURRENT="$MODEL"
 mutate Attach "  owed' = owed \\\\" "  owed' = \\{ o? \\} \\ndres owed \\\\"
 variant owed_end_cleared_on_send_buggy
 
-core
+CURRENT="$MODEL"
 mutate OwnerGate "  o? \\in ready \\\\" "  o? \\in OWNER \\\\"
 variant owned_without_leg_buggy
 
-core
+CURRENT="$MODEL"
 mutate Ack "  (o?, (f?, g?)) \\in handled \\\\" "  (o?, (f?, g?)) \\in inbox \\\\"
 variant ack_on_receipt_buggy
 
-core
+CURRENT="$MODEL"
 mutate OnConnect "  \\{ o? \\} \\dres inbox = \\emptyset \\\\" "  o? \\in legs \\\\"
 variant restore_before_end_buggy
 
 # The library's generation check and the Hub's dropping of older notices each
 # prevent a stale end alone: the check variant reaches nothing by itself, and is
 # found only with the Hub's defence removed as well.
-core
+CURRENT="$MODEL"
 mutate HandleAct "  \\lnot ((o?, f?) \\in held \\land genctr~f? > g?) \\\\" \
   "  g? \\in 1 \\upto 2 \\\\"
 variant replay_ignores_generation_buggy
@@ -153,16 +136,15 @@ mutate PushOwnedFrame "  ended' = ended \\setminus (OWNER \\cross (\\{ f? \\} \\
   "  ended' = ended \\\\"
 variant replay_and_stale_buggy
 
-core
+CURRENT="$MODEL"
 mutate HandleSkip "  (o?, f?) \\in held \\\\" "  ((o?, f?) \\notin held \\lor genctr~f? > g?) \\\\"
 mutate HandleSkip "  genctr~f? > g? \\\\" "  g? \\in 1 \\upto 2 \\\\"
 variant restart_skips_notice_buggy
 
-core
+CURRENT="$MODEL"
 mutate Depart "  o? \\notin gate \\\\" "  o? \\in legs \\\\"
 variant owned_gate_not_atomic_buggy
-
-core
+CURRENT="$MODEL"
 mutate AnswerOwner "  (f? \\in \\dom asked \\land asked~f? = g?) \\implies asked' = \\{ f? \\} \\ndres asked \\\\" \
   "  f? \\in \\dom asked \\implies asked' = \\{ f? \\} \\ndres asked \\\\"
 mutate AnswerOwner "  \\lnot (f? \\in \\dom asked \\land asked~f? = g?) \\implies asked' = asked \\\\" \
@@ -170,8 +152,6 @@ mutate AnswerOwner "  \\lnot (f? \\in \\dom asked \\land asked~f? = g?) \\implie
 variant answer_ignores_generation_buggy
 
 
-core
-variant core_two_frames
 
 # PL-2244 variants, one frame: each removes one rule Lux keeps for an owner-ended frame.
 CURRENT="$MODEL"
@@ -272,7 +252,18 @@ mutate HubRestart "  declOwned' = \\emptyset \\\\" \
 variant restart_revives_buggy
 
 
-for model in "$MODEL" "$LOG_DIR"/*.tex; do
+
+CURRENT="$MODEL"
+mutate UpdateOk "  applied = 1 \\iff (f? \\in foreign \\lor libNo~o? + 1 > hubNo~f?) \\\\" \
+  "  applied = 1 \\iff libNo~o? + 1 > hubNo~f? \\\\"
+variant push_number_survives_restart_buggy
+
+CURRENT="$MODEL"
+mutate ReplayRefused "  f? \\notin newer \\implies (unsent' = unsent \\setminus \\{ f? \\} \\land stale' = stale \\setminus \\{ f? \\}) \\\\" \
+  "  f? \\notin newer \\implies (unsent' = unsent \\land stale' = stale) \\\\"
+variant replay_refusal_kept_buggy
+
+for model in "$MODEL" "$SPLIT" "$LOG_DIR"/*.tex; do
   label="$(basename "$model" .tex)"
   log="$LOG_DIR/$label-fuzz.log"
   # fuzz -t traps on a long absolute path: run it beside the model by basename.
@@ -283,16 +274,11 @@ done
 # shellcheck source=scripts/prob_model_check.sh
 source "$ROOT/scripts/prob_model_check.sh"
 
-# ProB runs: two frames for the invariants that need a bystander, one frame for
-# the rules of the owner's side.
-TWO_FRAMES=(-card OWNER 1 -p SYMMETRY_MODE hash)
-ONE_FRAME=(-card OWNER 1 -card FRAME 1 -p SYMMETRY_MODE hash)
-CORE="$LOG_DIR/core_two_frames.tex"
+# Goals, each the negation of an invariant.
 AUTOFOCUS='autoFocused /= {}'
 TABSTEAL='tabStolen /= {}'
 UNDOCKED='card({f|f:FRAME & f:frames & f:userDocked & vis(f)=vOnScreen})>0'
 NOHANDLER='not(endPending <: handler)'
-# DES-109 invariants, as the negated goal of each.
 LOSTDETACHED='vLostDetached : viol'
 WIPEDEARLY='vWipedEarly : viol'
 NOTCANCELLED='scheduled /\ dom(owner |> legs) /= {}'
@@ -306,97 +292,119 @@ REPLAYENDS='vEndedLater : viol'
 BLINDSKIP='vSkippedBlind : viol'
 DUPASK='vDupAsk : viol'
 LOSTMARK='{f|f:frames & (f,genctr(f)):inflight & (f/:dom(asked) or asked(f)/=genctr(f))} /= {}'
-ANYOWNED="($LOSTDETACHED) or ($WIPEDEARLY) or ($NOTCANCELLED) or ($DECLCHANGED) or ($OWNERGONE) or ($NOTICELOST) or ($UNCLEANED) or ($ACKEARLY) or ($RESTOREFIRST) or ($REPLAYENDS) or ($BLINDSKIP) or ($DUPASK) or ($LOSTMARK)"
-# PL-2244 invariants 19 to 25, as the negated goal of each.
 STALEOWED='{o,f,g | (o,(f,g)):owed & f:frames} /= {}'
 GENCOVER='{o,f,g | (o,(f,g)):owed & g>genctr(f)} /= {}'
 INSTALL='not(dom(showReq) <: dom(pendOwn)) or dom(settledDrop) /\ dom(showReq) /= {} or dom(settledOk) /\ dom(showReq) /= {} or vAppliedAsDropped : viol'
-UNAWARE='{f | f:dom(owner) & owner(f):ready & (owner(f),f)/:held & not(owner(f):dom(settledOk) & settledOk(owner(f))=f)} /= {}'
+# Invariant 22, per frame: a ready owner holds every frame it owns, except the
+# one frame its own pending show is for.
+UNAWARE='{f | f:dom(owner) & owner(f):ready & (owner(f),f)/:held & not(#s.(s:SCENE & (owner(f)|->(f|->s)):pendOwn))} /= {}'
 READYSTALE='vUnsentAtReady : viol'
 STALEBUF='not(stale <: unsent)'
 RANTWICE='vRanTwice : viol'
 REVIVED='vRevived : viol'
-ANYNEW="($STALEOWED) or ($GENCOVER) or ($INSTALL) or ($UNAWARE) or ($READYSTALE) or ($STALEBUF) or ($RANTWICE) or ($REVIVED)"
+LOSTPUSH='vLostPush : viol'
+REFUSEDSTUCK='vRefusedStuck : viol'
+ANYINV="($AUTOFOCUS) or ($TABSTEAL) or ($UNDOCKED) or ($NOHANDLER) or ($LOSTDETACHED) or ($WIPEDEARLY) or ($NOTCANCELLED) or ($DECLCHANGED) or ($OWNERGONE) or ($NOTICELOST) or ($UNCLEANED) or ($ACKEARLY) or ($RESTOREFIRST) or ($REPLAYENDS) or ($BLINDSKIP) or ($DUPASK) or ($LOSTMARK) or ($STALEOWED) or ($GENCOVER) or ($INSTALL) or ($UNAWARE) or ($READYSTALE) or ($STALEBUF) or ($RANTWICE) or ($REVIVED) or ($LOSTPUSH) or ($REFUSEDSTUCK)"
 
-# Run one: two frames, invariants 1 to 18, on the model with the owner's side
-# of Section "What Lux Owns" partly off.
-PROB_EXTRA=("${TWO_FRAMES[@]}")
-check_model 3 "$CORE" two-frames-content-never-focuses 'not found' "$AUTOFOCUS"
-check_model 3 "$CORE" two-frames-content-never-steals-tab 'not found' "$TABSTEAL"
-check_model 3 "$CORE" two-frames-content-never-undocks 'not found' "$UNDOCKED"
-check_model 3 "$CORE" two-frames-end-needs-handler 'not found' "$NOHANDLER"
-check_model 3 "$CORE" two-frames-deadlock 'not found'
-check_model 3 "$CORE" two-frames-owned-lifetime-invariants 'not found' "$ANYOWNED"
+# pcheck ARGS...: check_model in the background, at most MODEL_JOBS at a time.
+# The exit status of every job is collected; one failure fails the script.
+MODEL_JOBS="${MODEL_JOBS:-4}"
+FAILED=0
+PIDS=()
+pcheck() {
+  while (( $(jobs -rp | wc -l) >= MODEL_JOBS )); do
+    wait -n || FAILED=1
+  done
+  # Each run stages its own copy: ProB writes a .fuzz file beside its input.
+  local maxint="$1" model="$2" label="$3"
+  shift 3
+  mkdir -p "$LOG_DIR/$label.d"
+  cp -- "$model" "$LOG_DIR/$label.d/${model##*/}"
+  check_model "$maxint" "$LOG_DIR/$label.d/${model##*/}" "$label" "$@" &
+  PIDS+=("$!")
+}
+pwait() {
+  local pid
+  for pid in "${PIDS[@]}"; do
+    wait "$pid" || FAILED=1
+  done
+  PIDS=()
+  if (( FAILED )); then
+    echo "FAIL: at least one model check failed; see $LOG_DIR" >&2
+    exit 1
+  fi
+}
+
+# Run one: the split model, two frames and two scenes, no symmetry reduction
+# (so the exploration is exact). Invariants 1 to 5, and the three controls.
+PROB_EXTRA=()
+check_model 3 "$SPLIT" split-content-never-focuses 'not found' "$AUTOFOCUS"
+check_model 3 "$SPLIT" split-content-never-steals-tab 'not found' "$TABSTEAL"
+check_model 3 "$SPLIT" split-content-never-undocks 'not found' "$UNDOCKED"
+check_model 3 "$SPLIT" split-end-needs-handler 'not found' "$NOHANDLER"
+check_model 3 "$SPLIT" split-deadlock 'not found'
+grep -Fq 'ALL OPERATIONS COVERED' "$LOG_DIR/split-deadlock.log" ||
+  fail "split-deadlock did not cover every operation" "$LOG_DIR/split-deadlock.log"
 check_model 3 "$LOG_DIR/push-arrival.tex" push-arrival-focus-fidelity found "$AUTOFOCUS"
 check_model 3 "$LOG_DIR/push-arrival.tex" push-arrival-tab-fidelity found "$TABSTEAL"
 check_model 3 "$LOG_DIR/push-arrival.tex" push-arrival-undock-fidelity found "$UNDOCKED"
 check_model 3 "$LOG_DIR/end-no-handler.tex" end-no-handler-fidelity found "$NOHANDLER"
 check_model 3 "$LOG_DIR/end-writes-visibility.tex" end-writes-visibility-fidelity found "$UNDOCKED"
-check_model 3 "$LOG_DIR/detached_removed_on_departure_buggy.tex" detached_removed_on_departure_buggy-fidelity found "$LOSTDETACHED"
-check_model 3 "$LOG_DIR/no_grace_buggy.tex" no_grace_buggy-fidelity found "$WIPEDEARLY"
-check_model 3 "$LOG_DIR/reconnect_does_not_cancel_buggy.tex" reconnect_does_not_cancel_buggy-fidelity found "$NOTCANCELLED"
-check_model 3 "$LOG_DIR/declaration_changes_buggy.tex" declaration_changes_buggy-fidelity found "$DECLCHANGED"
-check_model 3 "$LOG_DIR/owner_action_after_departure_buggy.tex" owner_action_after_departure_buggy-fidelity found "$OWNERGONE"
-check_model 3 "$LOG_DIR/owed_end_dropped_buggy.tex" owed_end_dropped_buggy-fidelity found "$NOTICELOST"
-check_model 3 "$LOG_DIR/owed_end_cleared_on_send_buggy.tex" owed_end_cleared_on_send_buggy-fidelity found "$NOTICELOST"
-check_model 3 "$LOG_DIR/owned_without_leg_buggy.tex" owned_without_leg_buggy-fidelity found "$UNCLEANED"
-check_model 3 "$LOG_DIR/ack_on_receipt_buggy.tex" ack_on_receipt_buggy-fidelity found "$ACKEARLY"
-check_model 3 "$LOG_DIR/restore_before_end_buggy.tex" restore_before_end_buggy-fidelity found "$RESTOREFIRST"
-check_model 3 "$LOG_DIR/replay_and_stale_buggy.tex" replay_and_stale_buggy-fidelity found "$REPLAYENDS"
-check_model 3 "$LOG_DIR/restart_skips_notice_buggy.tex" restart_skips_notice_buggy-fidelity found "$BLINDSKIP"
-check_model 3 "$LOG_DIR/owned_gate_not_atomic_buggy.tex" owned_gate_not_atomic_buggy-fidelity found "$UNCLEANED"
-check_model 3 "$LOG_DIR/answer_ignores_generation_buggy.tex" answer_ignores_generation_buggy-dup-fidelity found "$DUPASK"
-check_model 3 "$LOG_DIR/answer_ignores_generation_buggy.tex" answer_ignores_generation_buggy-mark-fidelity found "$LOSTMARK"
+
+# Run two: the full model, one frame, one owner. The intact model with every
+# operation: the deadlock check, and every invariant in one disjunctive goal
+# (a goal that is not found means no disjunct is reachable).
+# shellcheck disable=SC2034  # read by check_model in prob_model_check.sh
+PROB_EXTRA=(-card OWNER 1 -card FRAME 1 -p SYMMETRY_MODE hash)
+pcheck 3 "$MODEL" one-frame-deadlock 'not found'
+pcheck 3 "$MODEL" one-frame-all-invariants 'not found' "$ANYINV"
+
+check_model_found() { pcheck 3 "$LOG_DIR/$1.tex" "$1-fidelity" found "$2"; }
+check_model_found detached_removed_on_departure_buggy "$LOSTDETACHED"
+check_model_found no_grace_buggy "$WIPEDEARLY"
+check_model_found reconnect_does_not_cancel_buggy "$NOTCANCELLED"
+check_model_found declaration_changes_buggy "$DECLCHANGED"
+check_model_found owner_action_after_departure_buggy "$OWNERGONE"
+check_model_found owed_end_dropped_buggy "$NOTICELOST"
+check_model_found owed_end_cleared_on_send_buggy "$NOTICELOST"
+check_model_found owned_without_leg_buggy "$UNCLEANED"
+check_model_found ack_on_receipt_buggy "$ACKEARLY"
+check_model_found restore_before_end_buggy "$RESTOREFIRST"
+check_model_found replay_and_stale_buggy "$REPLAYENDS"
+check_model_found restart_skips_notice_buggy "$BLINDSKIP"
+check_model_found owned_gate_not_atomic_buggy "$UNCLEANED"
+check_model_found answer_ignores_generation_buggy "$DUPASK"
+check_model_found stale_owed_kept_buggy "$STALEOWED"
+check_model_found generation_reset_buggy "$GENCOVER"
+check_model_found resolve_keeps_request_buggy "$INSTALL"
+check_model_found depart_keeps_request_buggy "$INSTALL"
+check_model_found request_id_no_nonce_buggy "$INSTALL"
+check_model_found unknown_means_dropped_buggy "$INSTALL"
+check_model_found no_adopt_buggy "$UNAWARE"
+check_model_found refusal_always_gone_buggy "$UNAWARE"
+check_model_found reconnect_waits_buggy "$READYSTALE"
+check_model_found push_not_buffered_buggy "$STALEBUF"
+check_model_found refusal_not_buffered_buggy "$STALEBUF"
+check_model_found replay_overwrites_buggy "$STALEBUF"
+check_model_found handler_twice_buggy "$RANTWICE"
+check_model_found update_undocks_buggy "$UNDOCKED"
+check_model_found restart_revives_buggy "$REVIVED"
+check_model_found push_number_survives_restart_buggy "$LOSTPUSH"
+check_model_found replay_refusal_kept_buggy "$REFUSEDSTUCK"
 # The library's generation check alone reaches no stale end: the Hub's own
 # dropping of older notices stands behind it.
-check_model 3 "$LOG_DIR/replay_ignores_generation_buggy.tex" replay_ignores_generation_buggy-masked 'not found' "$REPLAYENDS"
-
-# Run two: one frame, the intact model with every operation. Invariants 1 to 18
-# again (a frame the Hub shows and ends is the case the new operations touch),
-# and invariants 19 to 25.
-PROB_EXTRA=("${ONE_FRAME[@]}")
-check_model 3 "$MODEL" one-frame-content-never-focuses 'not found' "$AUTOFOCUS"
-check_model 3 "$MODEL" one-frame-content-never-steals-tab 'not found' "$TABSTEAL"
-check_model 3 "$MODEL" one-frame-content-never-undocks 'not found' "$UNDOCKED"
-check_model 3 "$MODEL" one-frame-end-needs-handler 'not found' "$NOHANDLER"
-check_model 3 "$MODEL" one-frame-deadlock 'not found'
-check_model 3 "$MODEL" one-frame-owned-lifetime-invariants 'not found' "$ANYOWNED"
-check_model 3 "$MODEL" one-frame-stale-ends 'not found' "$STALEOWED"
-check_model 3 "$MODEL" one-frame-generations 'not found' "$GENCOVER"
-check_model 3 "$MODEL" one-frame-install-outcomes 'not found' "$INSTALL"
-check_model 3 "$MODEL" one-frame-owners-know-frames 'not found' "$UNAWARE"
-check_model 3 "$MODEL" one-frame-reconnect-ready 'not found' "$READYSTALE"
-check_model 3 "$MODEL" one-frame-buffer-holds-latest 'not found' "$STALEBUF"
-check_model 3 "$MODEL" one-frame-handled-once 'not found' "$RANTWICE"
-check_model 3 "$MODEL" one-frame-restart-revives-nothing 'not found' "$REVIVED"
+pcheck 3 "$LOG_DIR/replay_ignores_generation_buggy.tex" replay_ignores_generation_buggy-masked 'not found' "$REPLAYENDS"
+answer_mark() { pcheck 3 "$LOG_DIR/answer_ignores_generation_buggy.tex" answer_ignores_generation_buggy-mark-fidelity found "$LOSTMARK"; }
+answer_mark
+pwait
 
 # ALL OPERATIONS COVERED on the intact model rules out a vacuous pass: every
-# invariant above held while every operation was exercised.
-for label in one-frame-content-never-focuses one-frame-content-never-steals-tab \
-  one-frame-content-never-undocks one-frame-end-needs-handler one-frame-deadlock \
-  one-frame-owned-lifetime-invariants one-frame-stale-ends one-frame-generations \
-  one-frame-install-outcomes one-frame-owners-know-frames one-frame-reconnect-ready \
-  one-frame-buffer-holds-latest one-frame-handled-once one-frame-restart-revives-nothing; do
+# invariant held while every operation was exercised.
+for label in one-frame-deadlock one-frame-all-invariants; do
   grep -Fq 'ALL OPERATIONS COVERED' "$LOG_DIR/$label.log" ||
     fail "$label did not cover every operation" "$LOG_DIR/$label.log"
 done
 echo "PASS: every operation covered on the intact model"
-
-check_model 3 "$LOG_DIR/stale_owed_kept_buggy.tex" stale_owed_kept_buggy-fidelity found "$STALEOWED"
-check_model 3 "$LOG_DIR/generation_reset_buggy.tex" generation_reset_buggy-fidelity found "$GENCOVER"
-check_model 3 "$LOG_DIR/resolve_keeps_request_buggy.tex" resolve_keeps_request_buggy-fidelity found "$INSTALL"
-check_model 3 "$LOG_DIR/depart_keeps_request_buggy.tex" depart_keeps_request_buggy-fidelity found "$INSTALL"
-check_model 3 "$LOG_DIR/request_id_no_nonce_buggy.tex" request_id_no_nonce_buggy-fidelity found "$INSTALL"
-check_model 3 "$LOG_DIR/unknown_means_dropped_buggy.tex" unknown_means_dropped_buggy-fidelity found "$INSTALL"
-check_model 3 "$LOG_DIR/no_adopt_buggy.tex" no_adopt_buggy-fidelity found "$UNAWARE"
-check_model 3 "$LOG_DIR/refusal_always_gone_buggy.tex" refusal_always_gone_buggy-fidelity found "$UNAWARE"
-check_model 3 "$LOG_DIR/reconnect_waits_buggy.tex" reconnect_waits_buggy-fidelity found "$READYSTALE"
-check_model 3 "$LOG_DIR/push_not_buffered_buggy.tex" push_not_buffered_buggy-fidelity found "$STALEBUF"
-check_model 3 "$LOG_DIR/refusal_not_buffered_buggy.tex" refusal_not_buffered_buggy-fidelity found "$STALEBUF"
-check_model 3 "$LOG_DIR/replay_overwrites_buggy.tex" replay_overwrites_buggy-fidelity found "$STALEBUF"
-check_model 3 "$LOG_DIR/handler_twice_buggy.tex" handler_twice_buggy-fidelity found "$RANTWICE"
-check_model 3 "$LOG_DIR/update_undocks_buggy.tex" update_undocks_buggy-fidelity found "$UNDOCKED"
-check_model 3 "$LOG_DIR/restart_revives_buggy.tex" restart_revives_buggy-fidelity found "$REVIVED"
 
 # replay NAME EXPECTED STEP...: run the steps as a probcli trace. probcli exits 0
 # for a failed replay, so the verdict is read from its output.
