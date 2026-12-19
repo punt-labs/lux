@@ -153,8 +153,10 @@ device with no counterpart in the code, and they are named where they appear.
   stale : \power FRAME \\
   replaying : \power FRAME \\
   newer : \power FRAME \\
-  libNo : OWNER \fun (0 \upto 2) \\
-  hubNo : FRAME \fun (0 \upto 2) \\
+  newbuf : \power FRAME \\
+  parked : \power FRAME \\
+  libNo : OWNER \fun (0 \upto 3) \\
+  hubNo : FRAME \fun (0 \upto 3) \\
   foreign : \power FRAME \\
   ran : OWNER \rel NOTICE \\
   viol : \power VIOL
@@ -250,6 +252,8 @@ very defects this model exists to catch.
   stale' = \emptyset \\
   replaying' = \emptyset \\
   newer' = \emptyset \\
+  newbuf' = \emptyset \\
+  parked' = \emptyset \\
   libNo' = \{ o : OWNER @ o \mapsto 0 \} \\
   hubNo' = \{ f : FRAME @ f \mapsto 0 \} \\
   foreign' = \emptyset \\
@@ -326,6 +330,8 @@ its owner registers one.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -382,6 +388,8 @@ new scene joins the tab strip without taking the selection.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -467,6 +475,8 @@ request in flight belong to the frame and are untouched.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -523,6 +533,8 @@ frame with no end handler.
   stale' = stale \setminus \{ f? \} \\
   replaying' = replaying \setminus \{ f? \} \\
   newer' = newer \setminus \{ f? \} \\
+  newbuf' = newbuf \setminus \{ f? \} \\
+  parked' = parked \setminus \{ f? \} \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -580,6 +592,8 @@ been pushed is not an operation of this model.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -639,6 +653,8 @@ never asked for is not ended by this operation.
   stale' = stale \setminus \{ f? \} \\
   replaying' = replaying \setminus \{ f? \} \\
   newer' = newer \setminus \{ f? \} \\
+  newbuf' = newbuf \setminus \{ f? \} \\
+  parked' = parked \setminus \{ f? \} \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -701,6 +717,8 @@ state and gains a dock pill; \texttt{userDocked} records that the user did it.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -760,6 +778,8 @@ that excluded one is gone.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -819,6 +839,8 @@ frame on screen and takes focus.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -881,6 +903,8 @@ event, and so it writes no content.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -937,6 +961,8 @@ told apart.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -990,6 +1016,8 @@ it.  Modelled so that focus does not accumulate and the system stays live.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -1063,6 +1091,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \oplus \{ f? \mapsto 0 \} \\
@@ -1113,6 +1143,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -1164,6 +1196,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -1218,6 +1252,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \oplus \{ f? \mapsto 0 \} \\
@@ -1268,6 +1304,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -1325,6 +1363,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   restart? = 0 \implies stale' = stale \setminus gone? \\
   replaying' = (replaying \setminus \dom (owner \rres \{ o? \})) \setminus gone? \\
   newer' = (newer \setminus \dom (owner \rres \{ o? \})) \setminus gone? \\
+  newbuf' = (newbuf \setminus \dom (owner \rres \{ o? \})) \setminus gone? \\
+  parked' = (parked \setminus \dom (owner \rres \{ o? \})) \setminus gone? \\
   restart? = 1 \implies ran' = \{ o? \} \ndres ran \\
   restart? = 0 \implies ran' = ran \\
   restart? = 1 \implies libNo' = libNo \oplus \{ o? \mapsto 0 \} \\
@@ -1378,6 +1418,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   stale' = stale \setminus gone? \\
   replaying' = replaying \setminus gone? \\
   newer' = newer \setminus gone? \\
+  newbuf' = newbuf \setminus gone? \\
+  parked' = parked \setminus gone? \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -1431,6 +1473,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   stale' = stale \setminus gone? \\
   replaying' = replaying \setminus gone? \\
   newer' = newer \setminus gone? \\
+  newbuf' = newbuf \setminus gone? \\
+  parked' = parked \setminus gone? \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -1485,6 +1529,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   stale' = stale \setminus gone? \\
   replaying' = replaying \setminus gone? \\
   newer' = newer \setminus gone? \\
+  newbuf' = newbuf \setminus gone? \\
+  parked' = parked \setminus gone? \\
   ran' = ran \cup \{ o? \mapsto (f?, g?) \} \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -1537,6 +1583,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -1587,6 +1635,8 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -1594,7 +1644,9 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   viol' = viol \cup \{ v : \{ vAckEarly \} | (o?, (f?, g?)) \notin handled \}
 \end{schema}
 
-\paragraph{OnConnect.}  The client library calls \texttt{on\_connect}, which restores content, only when every listed notice has been handled, every kept frame adopted, and its buffer for the owner's frames sent.  The ghost \texttt{vUnsentAtReady} is written if the handshake completes while a frame of the owner is \texttt{stale}: it is the observable of a library that completed the handshake with the owner's content behind.
+\paragraph{OnConnect.}  The client library calls \texttt{on\_connect}, which restores content, only when every listed notice has been handled, every kept frame adopted, and its buffer for the owner's frames sent, except for the frames that are
+\texttt{parked}.  The ghost \texttt{vUnsentAtReady} is written if the handshake completes while a frame of the owner is \texttt{stale} and not
+\texttt{parked}: it is the observable of a library that completed the handshake with the owner's content behind.
 
 \begin{schema}{OnConnect}
   \Delta Sys \\
@@ -1605,7 +1657,7 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   o? \notin \dom pendOwn \\
   \dom (owner \rres \{ o? \}) \subseteq held \limg \{ o? \} \rimg \\
   \{ o? \} \dres inbox = \emptyset \\
-  \dom (owner \rres \{ o? \}) \cap unsent = \emptyset \\
+  \dom (owner \rres \{ o? \}) \cap (unsent \setminus parked) = \emptyset \\
   frames' = frames \\
   content' = content \\
   sceneFrame' = sceneFrame \\
@@ -1640,11 +1692,13 @@ one handshake.  \texttt{ended} and \texttt{viol} are ghosts.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
   foreign' = foreign \\
-  viol' = viol \cup \{ v : \{ vUnsentAtReady \} | \dom (owner \rres \{ o? \}) \cap stale \neq \emptyset \}
+  viol' = viol \cup \{ v : \{ vUnsentAtReady \} | (\dom (owner \rres \{ o? \}) \cap stale) \setminus parked \neq \emptyset \}
 \end{schema}
 
 
@@ -1679,7 +1733,14 @@ latest scene.  The library's buffer is correct exactly when \texttt{stale}
 is a subset of \texttt{unsent}; the model never lets the library see
 \texttt{stale}.  \texttt{replaying} holds the frames for which the library has
 sent its buffered scene and not yet had it applied, and \texttt{newer} those of
-them for which the application has pushed again since.  \texttt{ran} is the
+them for which the application has pushed again since and the Hub has applied
+that push, so that the replay lands behind it.  \texttt{newbuf} holds those
+for which the application has pushed again since and that push did not reach
+the Hub (the leg was down, or the Hub refused it while the frame stayed shown),
+so that the library's buffer holds a scene newer than the replay.
+\texttt{parked} holds the frames whose replay the Hub refused with a retryable
+\texttt{rejected}: they stay in the buffer for the next reconnect, and the
+handshake completes without them.  \texttt{ran} is the
 library's memory, per owner process, of the end notices it has already run the
 owner's handler for.  \texttt{libNo}, \texttt{hubNo} and \texttt{foreign} are
 the push numbers of the paragraph below.  \texttt{held} keeps its meaning: the frames the owner
@@ -1722,30 +1783,44 @@ owner that has been told its frame was never shown while the Hub holds it.
 The tombstone is not an outcome and is not under those bounds.  When the Hub
 answers \emph{unknown} for an id it holds no record of, it remembers the id as
 refused, so that a show carrying it that arrives late is refused and not
-applied.  A tombstone lives as long as the nonce it belongs to: it is dropped
-when the same identity completes a handshake with a different nonce, and not
-before, by the 64-record limit or by the hour.  An old process's tombstones
+applied.  A tombstone lives as long as the nonce it belongs to, and is dropped at the
+first of two events: the same identity completes a handshake with a different
+nonce, or the identity's reconnect grace expires.  It is not dropped by the
+64-record limit or by the hour.  An old process's tombstones
 cannot refuse a new process's requests, because the pair differs, and a
 tombstone cannot be evicted while its process could still send the request it
 refuses.  The model does not carry the tombstone as a component: it carries
 only that no show is applied after its owner was told otherwise
-(invariant~21).
+(invariant~21).  It has no request in transit either: \texttt{SendShow} puts the
+request at the Hub at once, so invariant~21 does not cover a request that
+arrives at the Hub late.  Whether a tombstone refuses a late arrival is a
+property of the Hub's store, not of this model.
 
 \paragraph{The coarse reconciliation.}  \texttt{ResolveUnknown} reads the
 whole kept-frame list and not the frame the show was for.  A frame the Hub
 holds for the owner, and the owner's show for it unknown, might in principle
 have been placed there by an earlier showing of the same frame id; the list
-cannot tell the two apart.  With the push numbers below, the library's buffer
-covers the difference: whatever the application's latest scene for the frame
-is, the library replays it after adoption, and the Hub applies it because the
-nonce is the same and the number is newer than any the Hub holds for that
-process, or because the nonce differs.  The content the owner ends up with is
-therefore the application's latest, whichever showing the adopted frame came
-from.
+cannot tell the two apart.  The design answers it in two parts.  First, the
+library adopts the frame, and replays its buffer for it.  Second, the buffer
+holds only what the application \emph{pushed} while the leg was down or after
+the Hub refused it: the show's own scene does not enter the buffer, because a
+show is a request with its own outcome and not a push.  So when the
+application has pushed nothing since, the buffer is empty for the frame, there
+is nothing to replay, and the content the Hub holds is whatever the earlier
+showing placed there.  When the application has pushed, the replay applies
+(the push-number rule below makes it apply, whatever process the Hub's number
+belongs to) and the content is the application's latest.  \emph{This paragraph
+is not verified by the model.}  The model carries one showing per frame id for
+each run of the owner and has no operation that answers \emph{unknown} for a
+frame from an earlier showing while a later one stands, so none of its goals
+sees the case; the one thing the model does check is that the adoption itself
+happens (invariant~22).  What the model leaves open is stated, not shown.
 
 \paragraph{Push numbers carry the nonce.}  The library numbers every push an
-application makes for a frame (counted per owner process, from 1) and the Hub
-applies a push only if it is newer than the one it holds.  The comparison is
+application makes, with one counter for each owner process, from 1, and the Hub
+applies a push only if it is newer than the one it holds for that frame.  The
+number is per owner process, not per frame; the two coincide only when the
+owner owns one frame, which is the case in the one-frame run.  The comparison is
 on the pair (nonce, number), not on the number: a restarted owner keeps its
 identity and restarts its counter at 0, so its first push is number 1, and
 the Hub, holding number 2 from the old process, would drop every push of the
@@ -1763,20 +1838,39 @@ removes the frame from \texttt{foreign}.  \texttt{UpdateOk} applies the push
 when the frame is foreign or its number is newer, and writes the ghost
 \texttt{vLostPush} if it does not.  The variant
 \texttt{push\_number\_survives\_restart\_buggy} compares numbers alone, and
-reaches the lost push.  Numbers run from 0 to 2 in the model, so an owner
-process makes at most two pushes; that is a bound of the model and not of the
-library.
+reaches the lost push.  A replay the Hub applies sets the held number to the library's latest
+number, and it does so whether or not a newer push is waiting in the buffer: a
+newer push that reached nobody (\texttt{newbuf}: buffered while the leg was
+down, or refused while the frame stayed shown) is not an applied push, and
+``newer, so the replay is a no-op'' holds only for a push the Hub applied
+(\texttt{newer}, set by \texttt{UpdateOk}).  The variant
+\texttt{replay\_buffered\_newer\_keeps\_number\_buggy} treats a buffered push
+as an applied one: the replay then clears the foreign mark and leaves the held
+number at the earlier process's value, and a later push is lost.  Numbers run
+from 0 to 3 in the model, so an owner process makes at most three pushes; that
+is a bound of the model and not of the library,.
 
-\paragraph{A refused replay.}  A buffered scene that the Hub refuses for good
-(\texttt{rejected}: the frame is shown, the scene is not acceptable) would
-wedge the handshake if it stayed in the buffer: \texttt{OnConnect} waits for
-the buffer to empty.  The rule is that a replay refused as \texttt{rejected} is
-cleared from the buffer, and the handshake completes.  A later push by the
-application is buffered and replayed as usual.  \texttt{ReplayRefused}
-carries it.  If the application pushed since the replay was sent, its newer
-scene is in the buffer and stays.  The variant
-\texttt{replay\_refusal\_kept\_buggy} keeps the refused entry, and writes
-\texttt{vRefusedStuck}.
+\paragraph{A refused replay.}  A buffered scene that the Hub refuses
+(\texttt{rejected}: the frame is shown, the scene is not accepted) would wedge
+the handshake if it stayed in the buffer and the handshake waited for it:
+\texttt{OnConnect} waits for the buffer to empty.  There are two cases, and the
+refusal says which.  A refusal that is not retryable clears the entry from the
+buffer and the handshake completes (\texttt{ReplayRefused}).  A refusal that is
+retryable leaves the entry buffered and the handshake still completes: the
+frame is parked, is not sent again on this connection, and is retried on the
+owner's next reconnect (\texttt{ReplayParked}; \texttt{Depart} un-parks it).  A
+later push by the application is buffered and replayed as usual in both cases.
+If the application pushed since the replay was sent and that push did not
+reach the Hub (\texttt{newbuf}), its newer scene is in the buffer and stays.
+Clearing a non-retryable refusal permits one state that is worth naming:
+the Hub's content for the frame is older than the application's, and the
+buffer is empty.  The application's next push puts the frame right.  Parking
+permits the same, with the buffer not empty.  The variant
+\texttt{replay\_refusal\_kept\_buggy} keeps the refused entry in the buffer
+after a non-retryable refusal, and writes \texttt{vRefusedStuck}.  The retryable
+branch has no variant of its own, because nothing in its effects breaks an
+invariant that the model states; the script instead shows that a ready owner
+holding a parked frame is reachable, so the branch is not dead.
 
 \paragraph{One outstanding show per owner.}  The model lets each owner have at
 most one show in flight: \texttt{showReq} and \texttt{pendOwn} are partial
@@ -1856,6 +1950,8 @@ its outcome.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -1907,6 +2003,8 @@ the show, and does not guess: it asks.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -1968,6 +2066,8 @@ request, so the two cannot interleave.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -2023,6 +2123,8 @@ wait and the Hub's record.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -2070,6 +2172,8 @@ wait and the Hub's record.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -2133,6 +2237,8 @@ generation it adopts is the Hub's.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -2155,7 +2261,7 @@ docked or not, and the frame is up to date.
   applied : 0 \upto 1
 \where
   o? \in ready \\
-  libNo~o? < 2 \\
+  libNo~o? < 3 \\
   applied = 1 \iff (f? \in foreign \lor libNo~o? + 1 > hubNo~f?) \\
   (o?, f?) \in held \\
   f? \in frames \\
@@ -2165,6 +2271,8 @@ docked or not, and the frame is up to date.
   stale' = stale \setminus \{ f? \} \\
   replaying' = replaying \\
   newer' = newer \cup (\{ f? \} \cap replaying) \\
+  newbuf' = newbuf \setminus \{ f? \} \\
+  parked' = parked \setminus \{ f? \} \\
   frames' = frames \\
   content' = content \\
   sceneFrame' = sceneFrame \\
@@ -2219,7 +2327,7 @@ frame is still shown.  The owner acts on the code and on nothing else: after
   code! : CODE
 \where
   o? \in ready \\
-  libNo~o? < 2 \\
+  libNo~o? < 3 \\
   (o?, f?) \in held \\
   (f? \in frames \land f? \in \dom owner \land owner~f? = o?)
     \iff code! = refusedShown \\
@@ -2260,8 +2368,12 @@ frame is still shown.  The owner acts on the code and on nothing else: after
   code! = sceneGone \implies stale' = stale \setminus \{ f? \} \\
   code! = refusedShown \implies replaying' = replaying \\
   code! = sceneGone \implies replaying' = replaying \setminus \{ f? \} \\
-  code! = refusedShown \implies newer' = newer \cup (\{ f? \} \cap replaying) \\
+  code! = refusedShown \implies newer' = newer \\
   code! = sceneGone \implies newer' = newer \setminus \{ f? \} \\
+  code! = refusedShown \implies newbuf' = newbuf \cup (\{ f? \} \cap replaying) \\
+  code! = sceneGone \implies newbuf' = newbuf \setminus \{ f? \} \\
+  code! = refusedShown \implies parked' = parked \\
+  code! = sceneGone \implies parked' = parked \setminus \{ f? \} \\
   ran' = ran \\
   libNo' = libNo \oplus \{ o? \mapsto libNo~o? + 1 \} \\
   hubNo' = hubNo \\
@@ -2321,6 +2433,8 @@ the handler must still be idempotent.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -2376,6 +2490,8 @@ owned frame.
   stale' = \emptyset \\
   replaying' = \emptyset \\
   newer' = \emptyset \\
+  newbuf' = \emptyset \\
+  parked' = \emptyset \\
   ran' = \emptyset \\
   libNo' = libNo \\
   hubNo' = \{ f : FRAME @ f \mapsto 0 \} \\
@@ -2442,6 +2558,8 @@ applied after the owner had given up on it.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -2455,7 +2573,7 @@ applied after the owner had given up on it.
 \label{sec:buffer}
 % -------------------------------------------------------------------
 
-\paragraph{PushUnsent.}  The application pushes an update for a frame it holds while the owner has no ready leg.  The library cannot deliver it, and keeps the scene: the frame is now \texttt{unsent}, and, because the Hub's content is older than the application's, \texttt{stale}.  If a replay of the buffer is in flight, this push is newer than it.
+\paragraph{PushUnsent.}  The application pushes an update for a frame it holds while the owner has no ready leg.  The library cannot deliver it, and keeps the scene: the frame is now \texttt{unsent}, and, because the Hub's content is older than the application's, \texttt{stale}.  If a replay of the buffer is in flight, this push is newer than it and has reached nobody: the frame is in \texttt{newbuf}.
 
 \begin{schema}{PushUnsent}
   \Delta Sys \\
@@ -2463,7 +2581,7 @@ applied after the owner had given up on it.
   f? : FRAME
 \where
   o? \notin ready \\
-  libNo~o? < 2 \\
+  libNo~o? < 3 \\
   (o?, f?) \in held \\
   f? \in frames \\
   f? \in \dom owner \\
@@ -2501,7 +2619,9 @@ applied after the owner had given up on it.
   unsent' = unsent \cup \{ f? \} \\
   stale' = stale \cup \{ f? \} \\
   replaying' = replaying \\
-  newer' = newer \cup (\{ f? \} \cap replaying) \\
+  newer' = newer \\
+  newbuf' = newbuf \cup (\{ f? \} \cap replaying) \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \oplus \{ o? \mapsto libNo~o? + 1 \} \\
   hubNo' = hubNo \\
@@ -2520,6 +2640,7 @@ applied after the owner had given up on it.
   (o?, f?) \in held \\
   f? \in unsent \\
   f? \notin replaying \\
+  f? \notin parked \\
   f? \in frames \\
   f? \in \dom owner \\
   owner~f? = o? \\
@@ -2557,6 +2678,8 @@ applied after the owner had given up on it.
   stale' = stale \\
   replaying' = replaying \cup \{ f? \} \\
   newer' = newer \setminus \{ f? \} \\
+  newbuf' = newbuf \setminus \{ f? \} \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -2564,7 +2687,7 @@ applied after the owner had given up on it.
   viol' = viol
 \end{schema}
 
-\paragraph{ReplayApply.}  The Hub receives the replay.  If the application has pushed since the replay was sent (\texttt{newer}), the replay is a no-op: the Hub applies a push only if it is newer than the one it holds, so the newer push stands, and whatever the library's buffer holds for the frame is kept.  Otherwise the replay is applied and the frame is up to date.
+\paragraph{ReplayApply.}  The Hub receives the replay.  If the application has pushed since the replay was sent and the Hub applied that push (\texttt{newer}), the replay is a no-op: the Hub applies a push only if it is newer than the one it holds, so the newer push stands.  Otherwise the replay is applied, and the held number is set to the library's latest.  If the application has also pushed since and that push reached nobody (\texttt{newbuf}), the buffer holds the newer scene and keeps it, and the frame stays \texttt{unsent} and \texttt{stale}; if not, the frame is up to date.
 
 \begin{schema}{ReplayApply}
   \Delta Sys \\
@@ -2576,8 +2699,8 @@ applied after the owner had given up on it.
   f? \in frames \\
   f? \in \dom owner \\
   owner~f? = o? \\
-  f? \notin newer \implies (unsent' = unsent \setminus \{ f? \} \land stale' = stale \setminus \{ f? \}) \\
-  f? \in newer \implies (unsent' = unsent \land stale' = stale) \\
+  f? \notin newbuf \implies (unsent' = unsent \setminus \{ f? \} \land stale' = stale \setminus \{ f? \}) \\
+  f? \in newbuf \implies (unsent' = unsent \land stale' = stale) \\
   frames' = frames \\
   content' = content \\
   sceneFrame' = sceneFrame \\
@@ -2610,6 +2733,8 @@ applied after the owner had given up on it.
   settledDrop' = settledDrop \\
   replaying' = replaying \setminus \{ f? \} \\
   newer' = newer \setminus \{ f? \} \\
+  newbuf' = newbuf \setminus \{ f? \} \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   f? \notin newer \implies hubNo' = hubNo \oplus \{ f? \mapsto libNo~o? \} \\
@@ -2618,7 +2743,7 @@ applied after the owner had given up on it.
   viol' = viol
 \end{schema}
 
-\paragraph{ReplayRefused.}  The Hub refuses the replay for good: the frame is shown but the scene is rejected (\texttt{rejected}, not \texttt{not\_found}).  The library clears the refused entry from its buffer and the handshake completes; a later push by the application is buffered and replayed as usual.  If the application pushed since the replay was sent (\texttt{newer}), the buffer holds that newer scene, and it is kept.  The ghost \texttt{vRefusedStuck} is written if a refused entry survives in the buffer: with the entry kept, \texttt{OnConnect} would wait for a replay that can never succeed.
+\paragraph{ReplayRefused.}  The Hub refuses the replay for good: the frame is shown but the scene is rejected, and the refusal is not retryable (\texttt{rejected}, not \texttt{not\_found}).  The library clears the refused entry from its buffer and the handshake completes; a later push by the application is buffered and replayed as usual.  If the application pushed since the replay was sent and that push did not reach the Hub (\texttt{newbuf}), the buffer holds that newer scene, and it is kept.  The ghost \texttt{vRefusedStuck} is written if a refused entry survives in the buffer: with the entry kept, \texttt{OnConnect} would wait for a replay that can never succeed.
 
 \begin{schema}{ReplayRefused}
   \Delta Sys \\
@@ -2630,8 +2755,8 @@ applied after the owner had given up on it.
   f? \in frames \\
   f? \in \dom owner \\
   owner~f? = o? \\
-  f? \notin newer \implies (unsent' = unsent \setminus \{ f? \} \land stale' = stale \setminus \{ f? \}) \\
-  f? \in newer \implies (unsent' = unsent \land stale' = stale) \\
+  f? \notin newbuf \implies (unsent' = unsent \setminus \{ f? \} \land stale' = stale \setminus \{ f? \}) \\
+  f? \in newbuf \implies (unsent' = unsent \land stale' = stale) \\
   frames' = frames \\
   content' = content \\
   sceneFrame' = sceneFrame \\
@@ -2664,11 +2789,69 @@ applied after the owner had given up on it.
   settledDrop' = settledDrop \\
   replaying' = replaying \setminus \{ f? \} \\
   newer' = newer \setminus \{ f? \} \\
+  newbuf' = newbuf \setminus \{ f? \} \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
   foreign' = foreign \\
-  viol' = viol \cup \{ v : \{ vRefusedStuck \} | f? \notin newer \land f? \in unsent' \}
+  viol' = viol \cup \{ v : \{ vRefusedStuck \} | f? \notin newbuf \land f? \in unsent' \}
+\end{schema}
+
+\paragraph{ReplayParked.}  The Hub refuses the replay, and the refusal is retryable (\texttt{rejected} with a retry mark: the scene may be acceptable later).  The entry stays in the library's buffer, for the owner's next reconnect, and the handshake completes: the frame is \emph{parked}.  A parked frame is not sent again on this connection; \texttt{Depart} un-parks it, and an update the Hub applies (\texttt{UpdateOk}) empties its buffer entry.  The Hub's content for a parked frame is older than the application's, and that is the one state in which a ready owner is allowed to hold a stale frame: the push-number rule is intact, since the parked entry is replayed under its own number.  Clearing a non-retryable refusal permits the same thing, once: the Hub's content is older than the application's, and the buffer is empty.
+
+
+\begin{schema}{ReplayParked}
+  \Delta Sys \\
+  o? : OWNER \\
+  f? : FRAME
+\where
+  o? \in legs \\
+  f? \in replaying \\
+  f? \in frames \\
+  f? \in \dom owner \\
+  owner~f? = o? \\
+  unsent' = unsent \\
+  stale' = stale \\
+  frames' = frames \\
+  content' = content \\
+  sceneFrame' = sceneFrame \\
+  vis' = vis \\
+  activeTab' = activeTab \\
+  focus' = focus \\
+  handler' = handler \\
+  endPending' = endPending \\
+  userDocked' = userDocked \\
+  autoFocused' = autoFocused \\
+  tabStolen' = tabStolen \\
+  owner' = owner \\
+  declOwned' = declOwned \\
+  genctr' = genctr \\
+  legs' = legs \\
+  ready' = ready \\
+  gate' = gate \\
+  scheduled' = scheduled \\
+  held' = held \\
+  owed' = owed \\
+  inbox' = inbox \\
+  handled' = handled \\
+  ended' = ended \\
+  asked' = asked \\
+  inflight' = inflight \\
+  showReq' = showReq \\
+  pendOwn' = pendOwn \\
+  lapsed' = lapsed \\
+  settledOk' = settledOk \\
+  settledDrop' = settledDrop \\
+  replaying' = replaying \setminus \{ f? \} \\
+  newer' = newer \setminus \{ f? \} \\
+  newbuf' = newbuf \setminus \{ f? \} \\
+  parked' = parked \cup \{ f? \} \\
+  ran' = ran \\
+  libNo' = libNo \\
+  hubNo' = hubNo \\
+  foreign' = foreign \\
+  viol' = viol
 \end{schema}
 
 \paragraph{EvictOutcome.}  The Hub drops a recorded outcome the owner has not read: the owner holds too many, or the record is old.  Nothing says when; any record may go at any time, including one for a frame the Hub has applied.  The owner, still waiting on its show, will ask, and be told \emph{unknown}.
@@ -2712,6 +2895,8 @@ applied after the owner had given up on it.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -2769,6 +2954,8 @@ applied after the owner had given up on it.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -2836,6 +3023,8 @@ showing was already outstanding.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -2886,6 +3075,8 @@ showing was already outstanding.
   stale' = stale \\
   replaying' = replaying \\
   newer' = newer \\
+  newbuf' = newbuf \\
+  parked' = parked \\
   ran' = ran \\
   libNo' = libNo \\
   hubNo' = hubNo \\
@@ -3027,20 +3218,20 @@ the others are, by asking whether its negation is reachable.
     and a handshake does not complete while the buffer holds a frame of the
     owner:
     $stale \subseteq unsent \land \texttt{vUnsentAtReady} \notin viol$.  The
-    first conjunct is also what makes a newer push win: a replay that lands
-    after a newer push would leave the Hub's content older than the
+    first conjunct is also what makes an applied newer push win: a replay that lands
+    after a newer push the Hub applied would leave the Hub's content older than the
     application's with nothing in the buffer, and the variant
     \texttt{replay\_overwrites\_buggy} does exactly that.
   \item[24.] An end is handled once per owner process:
     $\texttt{vRanTwice} \notin viol$.
   \item[25.] A Hub restart revives no owned frame:
     $\texttt{vRevived} \notin viol$.
-  \item[26.] A refusal's code is true.  It is not a separate goal: an owner
+  \item[26.] A refusal's code is true.  This number belongs to no goal of its own in the script: it is covered by invariant~22, and the entry stays here so that the numbering matches the design note.  It is not a separate goal: an owner
     told \texttt{sceneGone} for a frame that is still shown forgets the frame
     and is then caught by invariant~22.  The evidence that the goal of
     invariant~22 sees this is the variant \texttt{refusal\_always\_gone\_buggy},
     which it finds.
-  \item[27.] An update never undocks a frame.  It is not a separate goal:
+  \item[27.] An update never undocks a frame.  This number belongs to no goal of its own in the script: it is covered by invariant~3.  It is not a separate goal:
     it falls under invariant~3.  The evidence that the goal of invariant~3
     sees an update is the variant \texttt{update\_undocks\_buggy}, which it
     finds.
@@ -3051,7 +3242,8 @@ the others are, by asking whether its negation is reachable.
     (nonce, number): a push under a different nonce from the one it holds
     applies, whatever its number.
   \item[29.] A refused replay does not wedge the handshake --- a replay the
-    Hub refuses for good clears its entry from the library's buffer:
+    Hub refuses for good clears its entry from the library's buffer, and a
+    replay it refuses retryably is parked, not waited for:
     $\texttt{vRefusedStuck} \notin viol$.  Without this, \texttt{OnConnect}
     waits for a buffer that can never be sent.
 \end{enumerate}

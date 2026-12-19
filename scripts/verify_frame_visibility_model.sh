@@ -205,7 +205,7 @@ mutate UpdateRefused "    \\iff code! = refusedShown \\\\" \
 variant refusal_always_gone_buggy
 
 CURRENT="$MODEL"
-mutate OnConnect "  \\dom (owner \\rres \\{ o? \\}) \\cap unsent = \\emptyset \\\\" \
+mutate OnConnect "  \\dom (owner \\rres \\{ o? \\}) \\cap (unsent \\setminus parked) = \\emptyset \\\\" \
   "  o? \\in legs \\\\"
 variant reconnect_waits_buggy
 
@@ -220,8 +220,8 @@ mutate UpdateRefused "  code! = refusedShown \\implies unsent' = unsent \\cup \\
 variant refusal_not_buffered_buggy
 
 CURRENT="$MODEL"
-mutate ReplayApply "  f? \\in newer \\implies (unsent' = unsent \\land stale' = stale) \\\\" \
-  "  f? \\in newer \\implies (unsent' = unsent \\setminus \\{ f? \\} \\land stale' = stale \\cup \\{ f? \\}) \\\\"
+mutate ReplayApply "  f? \\notin newbuf \\implies (unsent' = unsent \\setminus \\{ f? \\} \\land stale' = stale \\setminus \\{ f? \\}) \\\\" \
+  "  f? \\notin newbuf \\implies (unsent' = unsent \\setminus \\{ f? \\} \\land stale' = (stale \\setminus \\{ f? \\}) \\cup (\\{ f? \\} \\cap newer)) \\\\"
 variant replay_overwrites_buggy
 
 CURRENT="$MODEL"
@@ -259,9 +259,19 @@ mutate UpdateOk "  applied = 1 \\iff (f? \\in foreign \\lor libNo~o? + 1 > hubNo
 variant push_number_survives_restart_buggy
 
 CURRENT="$MODEL"
-mutate ReplayRefused "  f? \\notin newer \\implies (unsent' = unsent \\setminus \\{ f? \\} \\land stale' = stale \\setminus \\{ f? \\}) \\\\" \
-  "  f? \\notin newer \\implies (unsent' = unsent \\land stale' = stale) \\\\"
+mutate ReplayRefused "  f? \\notin newbuf \\implies (unsent' = unsent \\setminus \\{ f? \\} \\land stale' = stale \\setminus \\{ f? \\}) \\\\" \
+  "  f? \\notin newbuf \\implies (unsent' = unsent \\land stale' = stale) \\\\"
 variant replay_refusal_kept_buggy
+
+# A newer push that reached nobody (buffered or refused) does not stop the replay
+# from being applied; the old rule treated it like an applied push, left the
+# held number at the old process's value, and still cleared the foreign mark.
+CURRENT="$MODEL"
+mutate ReplayApply "  f? \\notin newer \\implies hubNo' = hubNo \\oplus \\{ f? \\mapsto libNo~o? \\} \\\\" \
+  "  (f? \\notin newer \\land f? \\notin newbuf) \\implies hubNo' = hubNo \\oplus \\{ f? \\mapsto libNo~o? \\} \\\\"
+mutate ReplayApply "  f? \\in newer \\implies hubNo' = hubNo \\\\" \
+  "  (f? \\in newer \\lor f? \\in newbuf) \\implies hubNo' = hubNo \\\\"
+variant replay_buffered_newer_keeps_number_buggy
 
 for model in "$MODEL" "$SPLIT" "$LOG_DIR"/*.tex; do
   label="$(basename "$model" .tex)"
@@ -270,6 +280,33 @@ for model in "$MODEL" "$SPLIT" "$LOG_DIR"/*.tex; do
   (cd "${model%/*}" && "$FUZZ" -t "./${model##*/}") > "$log" 2>&1 || fail "$label fuzz" "$log"
   echo "PASS: $label fuzz"
 done
+
+# schema_core SCHEMA FILE: the body of SCHEMA with every line that names an
+# owner-side component removed and the trailing line separators dropped. What
+# remains is the part the two models share.
+schema_core() {
+  awk -v name="$1" '
+    BEGIN {
+      owned = "(owner|declOwned|genctr|legs|ready|gate|scheduled|held|owed|inbox|handled|ended|asked|inflight|showReq|pendOwn|lapsed|settledOk|settledDrop|unsent|stale|replaying|newer|newbuf|parked|libNo|hubNo|foreign|ran|viol)"
+      pat = "(^|[^A-Za-z])" owned "([^A-Za-z]|$)"
+    }
+    $0 == "\\begin{schema}{" name "}" { inside = 1; print; next }
+    inside && $0 == "\\end{schema}" { inside = 0; print; exit }
+    inside && $0 !~ pat { sub(/[ ]*\\\\[ ]*$/, ""); print }
+  ' "$2"
+}
+
+# The thirteen schemas of the split model must be the full model's, less the
+# owner-side lines. A change to one file that the other does not follow fails here.
+for schema in PushNewFrame PushNewScene PushRepeat DisposeScene DisposeFrame \
+  RegisterEndHandler OwnerEnd Minimize SetDockState Raise End SelectTab ConsumeFocus; do
+  schema_core "$schema" "$MODEL" > "$LOG_DIR/core-full.txt"
+  schema_core "$schema" "$SPLIT" > "$LOG_DIR/core-split.txt"
+  [[ -s "$LOG_DIR/core-full.txt" ]] || fail "schema $schema is missing from the full model" "$LOG_DIR/core-full.txt"
+  diff -u "$LOG_DIR/core-full.txt" "$LOG_DIR/core-split.txt" > "$LOG_DIR/core-$schema.diff" ||
+    fail "schema $schema drifted between the full and the split model" "$LOG_DIR/core-$schema.diff"
+done
+echo "PASS: the 13 shared schemas agree between the full and the split model"
 
 # shellcheck source=scripts/prob_model_check.sh
 source "$ROOT/scripts/prob_model_check.sh"
@@ -391,6 +428,9 @@ check_model_found update_undocks_buggy "$UNDOCKED"
 check_model_found restart_revives_buggy "$REVIVED"
 check_model_found push_number_survives_restart_buggy "$LOSTPUSH"
 check_model_found replay_refusal_kept_buggy "$REFUSEDSTUCK"
+check_model_found replay_buffered_newer_keeps_number_buggy "$LOSTPUSH"
+# The retryable branch is reachable: a ready owner holding a parked frame.
+pcheck 3 "$MODEL" parked-frame-reachable found 'parked /= {} & ready /= {}'
 # The library's generation check alone reaches no stale end: the Hub's own
 # dropping of older notices stands behind it.
 pcheck 3 "$LOG_DIR/replay_ignores_generation_buggy.tex" replay_ignores_generation_buggy-masked 'not found' "$REPLAYENDS"
@@ -411,9 +451,9 @@ echo "PASS: every operation covered on the intact model"
 replay() {
   local name="$1" expected="$2"
   shift 2
-  local dir="$LOG_DIR/replay-$name"
+  local dir="$LOG_DIR/replay-$REPLAY_LABEL-$name"
   mkdir -p "$dir"
-  cp "$MODEL" "$dir/m.tex"
+  cp "$REPLAY_MODEL" "$dir/m.tex"
   {
     echo "machine('m')."
     echo "'\$initialise_machine'."
@@ -427,15 +467,19 @@ replay() {
     grep -q "trace_checking_fails" "$dir/replay.log" || fail "replay $name should fail" "$dir/replay.log"
     grep -q "OPERATION:$expected," "$dir/replay.log" || fail "replay $name should fail at $expected" "$dir/replay.log"
   fi
-  echo "PASS: replay $name $expected"
+  echo "PASS: replay $REPLAY_LABEL $name $expected"
 }
 
 NEW="'PushNewFrame'(fd(1,'FRAME'),fd(1,'SCENE'))."
 HANDLER="'RegisterEndHandler'(fd(1,'FRAME'))."
 END="'End'(fd(1,'FRAME'))."
 OWNER="'OwnerEnd'(fd(1,'FRAME'))."
-replay end-then-owner-ends replays "$NEW" "$HANDLER" "$END" "$OWNER"
-replay end-without-handler End "$NEW" "$END"
-replay owner-end-without-request OwnerEnd "$NEW" "$HANDLER" "$OWNER"
-replay menu-click-raises-docked-frame replays "$NEW" "'Minimize'(fd(1,'FRAME'))" "'Raise'(fd(1,'FRAME'))"
+# The four replays run against both models: they use only operations the two share.
+for REPLAY_LABEL in full split; do
+  if [[ "$REPLAY_LABEL" == full ]]; then REPLAY_MODEL="$MODEL"; else REPLAY_MODEL="$SPLIT"; fi
+  replay end-then-owner-ends replays "$NEW" "$HANDLER" "$END" "$OWNER"
+  replay end-without-handler End "$NEW" "$END"
+  replay owner-end-without-request OwnerEnd "$NEW" "$HANDLER" "$OWNER"
+  replay menu-click-raises-docked-frame replays "$NEW" "'Minimize'(fd(1,'FRAME'))" "'Raise'(fd(1,'FRAME'))"
+done
 echo 'PASS: all frame visibility model checks'

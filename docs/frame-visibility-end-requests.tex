@@ -111,6 +111,8 @@ device with no counterpart in the code, and they are named where they appear.
   \dom vis = frames \\
   \dom activeTab = frames \\
   \dom sceneFrame = content \\
+  \ran sceneFrame \subseteq frames \\
+  \forall f : frames @ f \in \ran sceneFrame \\
   \forall f : frames @ activeTab~f \in content \\
   \forall f : frames @ sceneFrame~(activeTab~f) = f \\
   focus \subseteq frames \\
@@ -143,7 +145,7 @@ operations only, and cleared by a restore or by the frame's removal.
 
 The predicate carries only \emph{structural} invariants: the coverage of the
 three partial functions, the no-husk rule (every frame holds at least one
-scene, which is why a frame and its content appear and disappear together),
+scene, which is why a frame and its content appear and disappear together: every scene lives in a frame that exists, and every frame holds a scene),
 the active tab pointing at a scene of its own frame, the cardinality of the
 focus request, and the registration and the request each naming an existing
 frame.  These hold in every design, correct or broken, so they act as
@@ -689,7 +691,7 @@ not write visibility.
 
 \paragraph{Replays.}  Two properties are properties of one operation, and a
 trace replay with \texttt{probcli -t} states each deterministically.  The
-script runs both.
+script runs the replay below, its two variants that must fail, and a fourth replay (\texttt{Minimize} then \texttt{Raise} on one frame), each against this file and against the full model; the four traces use only operations the two share.
 
 \begin{verbatim}
   machine('frame-visibility-lifecycle').
@@ -709,6 +711,8 @@ the replay fail at \texttt{End}; dropping the \texttt{End} step makes it fail at
 
 
 \section{What this file does not carry}
+
+\paragraph{This file is an over-approximation of the full model.}  Every behaviour of the visibility and end-request operations of \texttt{docs/frame-visibility-lifecycle.tex}, read on the eleven components they share, is a behaviour of this file; this file also has behaviours the full model does not.  Three guards of the full model are dropped, and each makes the operation it guards enabled in more states: the bound \texttt{genctr~f? < 2} on \texttt{PushNewFrame} (a frame may be shown any number of times here), and the guard \texttt{f? $\in$ dom owner $\Rightarrow$ owner~f? $\in$ legs} on \texttt{End} and on \texttt{OwnerEnd} (here the owner's leg is not modelled, so a frame can be asked to end, and be ended, whether or not its owner is attached).  The effects the operations have on the owner-side components --- scheduled removals, the owner's kept-frame list, the library's buffer --- are dropped with the components.  A safety property proved here for the eleven components therefore holds of the full model's behaviours on them.  A property that depends on the dropped guards or on the owner-side components cannot be stated here.  The script checks that the thirteen schemas in the two files are the same, line by line, once the owner-side lines are removed from the full model's; a change to one without the other fails the script.
 
 The owner's side: legs, handshakes, show requests, outcomes, the library's buffer, push numbers and the Hub restart.  Those are in \texttt{docs/frame-visibility-lifecycle.tex}, which is checked at one frame.  Nothing in this file says anything about an interaction between two frames and the owner's side.
 
