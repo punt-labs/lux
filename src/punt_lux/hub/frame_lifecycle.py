@@ -280,13 +280,14 @@ class FrameLifecycle:
         """Return the generation a show into ``frame_id`` belongs to.
 
         A frame holding content keeps its generation; a show into one that holds
-        none starts the next. Called before the show writes, under the store lock
-        the show holds.
+        none starts the next and drops the ends owed for the older showings. Called
+        before the show writes, under the store lock the show holds.
         """
         with self._lock.write():
             held = self._frames.scenes_in_frame(frame_id)
             if any(map(self._scenes.holds_roots, held)):
                 return self._generations.generation_of(frame_id)
+            self._owner_ends.reshown(frame_id)
             return self._generations.next(frame_id)
 
     def owed_ends(self, connection_id: ConnectionId) -> tuple[OwedEnd, ...]:

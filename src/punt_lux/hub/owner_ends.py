@@ -100,6 +100,15 @@ class OwnerEnds:
         """
         self._asked.answered(request.frame_id, request.generation)
 
+    def reshown(self, frame_id: str) -> None:
+        """Drop the ends owed for ``frame_id``: a new showing makes them stale.
+
+        An end names the showing the user closed. Once the frame id is shown again
+        that showing is gone, and telling the owner it ended would end the new one.
+        """
+        owner = ConnectionScopedId.from_composed(frame_id)
+        self._owed.drop_frame(owner.connection_id, owner.local_id)
+
     def forget(self, frame_id: str) -> None:
         """Drop ``frame_id``'s pending ask: the frame is gone, whatever its showing."""
         self._asked.forget(frame_id)

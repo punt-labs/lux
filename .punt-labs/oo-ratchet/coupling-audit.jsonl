@@ -1645,3 +1645,5 @@
 {"ts":"2026-12-17T18:25:00Z","commit":"49b867eb","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-17T18:25:27Z","commit":"49b867eb","source":null,"files_scored":1239,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-17T18:25:27Z","commit":"49b867eb","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-19T14:16:17Z","commit":"63d21e35","source":null,"files_scored":1239,"files_improved":2,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/hub/frame_lifecycle.py":{"max_lcom":[0.323,0.32],"avg_lcom":[0.323,0.32]},"src/punt_lux/operations/scenes.py":{"max_lcom":[0.6,0.571],"avg_lcom":[0.6,0.571]}}}
+{"ts":"2026-12-19T14:16:18Z","commit":"63d21e35","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
