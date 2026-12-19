@@ -168,3 +168,44 @@ def test_collapsed_is_read_as_the_minimize_state() -> None:
 
     assert changed == {"frame_id": _FRAME, "changed": {"minimized": True}}
     assert scenes.frames[_FRAME].is_docked is True
+
+
+def _pushed(content: str) -> SceneMessage:
+    return SceneMessage(
+        id="beads-lux",
+        elements=[TextElement(id="t", content=content)],
+        frame_id=_FRAME,
+        title="Beads",
+    )
+
+
+def test_menu_click_raises_docked_frame() -> None:
+    """A menu click restores a docked frame and asks for its focus."""
+    scenes = _manager_with_a_frame()
+    scenes.minimize(_FRAME)
+
+    assert scenes.raise_frame(_FRAME) is True
+    assert scenes.frames[_FRAME].is_on_screen is True
+    assert scenes.consume_focus(_FRAME) is True
+
+
+def test_update_keeps_docked_frame_docked() -> None:
+    """A push of new content into a docked frame leaves it in the dock."""
+    scenes = _manager_with_a_frame()
+    scenes.minimize(_FRAME)
+
+    scenes.handle_framed_scene(_pushed("Updated issues"), owner_fd=1)
+
+    assert scenes.frames[_FRAME].is_docked is True
+    assert scenes.consume_focus(_FRAME) is False
+
+
+def test_reconnect_refresh_keeps_docked_frame_docked() -> None:
+    """A scene a reconnecting owner sends again, from a new socket, does not undock."""
+    scenes = _manager_with_a_frame()
+    scenes.minimize(_FRAME)
+
+    scenes.handle_framed_scene(_pushed("Loading issues…"), owner_fd=2)
+
+    assert scenes.frames[_FRAME].is_docked is True
+    assert scenes.consume_focus(_FRAME) is False
