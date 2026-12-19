@@ -106,7 +106,10 @@ class OwnerEnds:
         An end names the showing the user closed. Once the frame id is shown again
         that showing is gone, and telling the owner it ended would end the new one.
         """
-        owner = ConnectionScopedId.from_composed(frame_id)
+        try:
+            owner = ConnectionScopedId.from_composed(frame_id)
+        except ValueError:
+            return  # a frame no connection composed has no owner to be owed an end
         self._owed.drop_frame(owner.connection_id, owner.local_id)
 
     def forget(self, frame_id: str) -> None:

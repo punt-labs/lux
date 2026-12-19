@@ -34,6 +34,7 @@ from punt_lux.hub.owner import Owner
 from punt_lux.hub.owner_ends import OwnerEnds
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.frame_generation import FrameGeneration
+from punt_lux.wire.model.messages.kept_frame import KeptFrame
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -294,6 +295,24 @@ class FrameLifecycle:
         """Return every end ``connection_id`` has not acknowledged."""
         with self._lock.read():
             return self._owner_ends.owed_to(connection_id)
+
+    def kept_frames(self, connection_id: ConnectionId) -> tuple[KeptFrame, ...]:
+        """Return the owned frames ``connection_id`` created that still hold content.
+
+        Each carries the live generation and the scenes it holds, in the owner's
+        own names, read under one lock hold so the three agree.
+        """
+        with self._lock.read():
+            return tuple(
+                KeptFrame.from_composed(
+                    frame_id,
+                    self._generations.generation_of(frame_id),
+                    tuple(self._frames.scenes_in_frame(frame_id)),
+                )
+                for frame_id in self._frames.owned_frame_ids(
+                    connection_id, self._scenes.holds_roots
+                )
+            )
 
     def acknowledge_end(self, connection_id: ConnectionId, end: OwedEnd) -> None:
         """Forget ``end`` for ``connection_id``; it stays owed until this is called."""

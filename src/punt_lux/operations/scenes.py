@@ -163,7 +163,7 @@ class SceneOperations:
         """Replay ``request`` through the writer and mark the scene for resend.
 
         Called under the write lock the caller holds. The writer's own rejection
-        message names the composed store key via repr() (its \\x1f separator is
+        message names the composed store key via repr() (its unit separator is
         escaped text there, not the raw byte), so it is restated with the caller's
         own raw name, the only spelling it ever chose.
         """

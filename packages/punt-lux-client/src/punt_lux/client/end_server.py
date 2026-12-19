@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Protocol, Self, final, runtime_checkable
 from pydantic import ValidationError
 
 from punt_lux.client.end_leg import EndLeg
+from punt_lux.client.owned_frames import OwnedFrames
 from punt_lux.client.request_server import RequestRefusedError
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.frame_generation import FrameGeneration
@@ -32,9 +33,10 @@ from punt_lux.wire.model.messages.end_notices import AckEndFrame
 from punt_lux.wire.operations.scene_results import SceneShown
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Mapping
+    from collections.abc import Awaitable, Callable, Iterable, Mapping
 
     from punt_lux.client.end_leg import Sender
+    from punt_lux.wire.model.messages.kept_frame import KeptFrame
     from punt_lux.wire.model.messages.relay_frames import RequestFrame
     from punt_lux.wire.operations.render import FrameSpec
 
@@ -96,15 +98,6 @@ async def _run_handler(
     return True
 
 
-def _remember(
-    held: dict[str, FrameGeneration], frame_id: str, generation: FrameGeneration
-) -> None:
-    """Hold ``generation`` for ``frame_id`` unless a later one of its boot is held."""
-    kept = held.get(frame_id)
-    if kept is None or not kept.supersedes(generation):
-        held[frame_id] = generation
-
-
 def _shown_generation(
     request: object, result: object
 ) -> tuple[str, FrameGeneration] | None:
@@ -143,15 +136,15 @@ class EndServer:
 
     _connection: Sender | None
     _handler: EndHandler | None
-    _held: dict[str, FrameGeneration]
+    _frames: OwnedFrames
     _leg: EndLeg
-    __slots__ = ("_connection", "_handler", "_held", "_leg")
+    __slots__ = ("_connection", "_frames", "_handler", "_leg")
 
     def __new__(cls, handler: EndHandler | None) -> Self:
         self = super().__new__(cls)
         self._connection = None
         self._handler = handler
-        self._held = {}
+        self._frames = OwnedFrames()
         self._leg = EndLeg(self.serve_request)
         return self
 
@@ -172,9 +165,14 @@ class EndServer:
         """Count a handshake whose owed end failed; return the wait before the next."""
         return self._leg.retry_delay()
 
-    def settled(self) -> None:
-        """Note that every owed end of a handshake was handled."""
+    def settled(self, kept: Iterable[KeptFrame]) -> None:
+        """Note that every owed end of a handshake was handled; adopt what was kept.
+
+        Ends run before adoption, so an owed end for a frame the user closed is
+        never adopted as a frame the owner still holds.
+        """
         self._leg.settled()
+        self._frames.adopt(kept)
 
     def note_generation(self, frame_id: str, generation: FrameGeneration) -> None:
         """Record the generation the owner's latest show into ``frame_id`` returned.
@@ -182,7 +180,7 @@ class EndServer:
         A generation from a Hub boot other than the one held replaces it: the Hub
         restarted, and what the owner held belongs to a frame the Hub no longer has.
         """
-        _remember(self._held, frame_id, generation)
+        self._frames.remember(frame_id, generation)
 
     def serves_ends(self) -> bool:
         """Return whether this server has a handler to end a frame with."""
@@ -196,7 +194,7 @@ class EndServer:
         """
         shown = _shown_generation(request, result)
         if shown is not None:
-            _remember(self._held, *shown)
+            self._frames.remember(*shown)
 
     async def serve_request(
         self, service: str, operation: str, payload: Mapping[str, object]
@@ -212,8 +210,7 @@ class EndServer:
             raise RequestRefusedError.coded(
                 "not_found", "this client has no end handler", retryable=False
             )
-        held = self._held.get(frame_id)
-        replaced = held is not None and held.supersedes(generation)
+        replaced = self._frames.replaced(frame_id, generation)
         if not replaced and not await _run_handler(self._handler, frame_id, generation):
             raise RequestRefusedError.coded(
                 "fault", "the end handler failed", retryable=True
@@ -230,8 +227,7 @@ class EndServer:
         raised: that is a failure the owner retries. A client with no handler warns
         and leaves the end owed, but is not failing, so it still connects.
         """
-        held = self._held.get(frame_id)
-        if held is not None and held.supersedes(generation):
+        if self._frames.replaced(frame_id, generation):
             logger.info("end of %s skipped: a later generation is held", frame_id)
         elif self._handler is None:
             logger.warning(

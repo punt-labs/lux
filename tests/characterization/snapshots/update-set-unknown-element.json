@@ -16,7 +16,7 @@
       "upd-scene"
     ]
   ],
-  "response": "error: scene not updated \u2014 unknown element: 'upd-missing' in scene 'upd-scene'",
+  "response": "error: scene not updated \u2014 scene 'upd-scene' is not shown",
   "setup": {
     "client": {},
     "display_running": true
