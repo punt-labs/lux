@@ -42,6 +42,13 @@ class OpError(BaseModel):
     reason: str
     retryable: bool = False
 
+    def frame_gone(self) -> bool:
+        """Return whether the refusal says the scene is gone, so updating must stop.
+
+        ``rejected`` says the opposite: the frame is still shown.
+        """
+        return self.code == "not_found"
+
     @classmethod
     def from_validation(cls, exc: ValidationError) -> OpError:
         """Build an ``invalid_request`` from a Pydantic failure, naming the field."""
