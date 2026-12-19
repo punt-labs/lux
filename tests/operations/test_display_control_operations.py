@@ -223,7 +223,7 @@ def test_set_frame_state_returns_ok_and_rejects_empty_patch() -> None:
     assert empty.reason == "no frame state provided"
 
 
-def test_list_frames_reports_where_each_frame_is_shown() -> None:
+def test_frame_ls_reports_where_each_frame_is_shown() -> None:
     # The read that makes a docked frame observable from outside the display.
     # Docking is a visibility, not an erasure, so the frame the user minimized
     # is listed like any other -- a caller can tell it from a frame that never
@@ -254,7 +254,7 @@ def test_list_frames_reports_where_each_frame_is_shown() -> None:
         )
     )
 
-    result = _ops(port).list_frames()
+    result = _ops(port).frame_ls()
 
     assert isinstance(result, FrameStates)
     assert [(f.frame_id, f.visibility) for f in result.frames] == [
@@ -264,21 +264,21 @@ def test_list_frames_reports_where_each_frame_is_shown() -> None:
     assert port.last_method == "list_scenes"
 
 
-def test_list_frames_refuses_a_reply_it_does_not_recognise() -> None:
+def test_frame_ls_refuses_a_reply_it_does_not_recognise() -> None:
     # "The display answered with something I do not understand" and "the display
     # holds no frames" are different facts, and an empty list would conflate them.
     port = _FakePort(query=DisplayReplied({"frames": [{"frame_id": "f1"}]}))
 
-    result = _ops(port).list_frames()
+    result = _ops(port).frame_ls()
 
     assert isinstance(result, OpError)
 
 
-def test_list_frames_passes_a_display_failure_through() -> None:
+def test_frame_ls_passes_a_display_failure_through() -> None:
     """No display running is a fault the caller sees, never an empty frame list."""
     port = _FakePort(query=DisplayFault.UNAVAILABLE)
 
-    result = _ops(port).list_frames()
+    result = _ops(port).frame_ls()
 
     assert isinstance(result, OpError)
     assert result.code == "display_unavailable"

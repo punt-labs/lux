@@ -81,9 +81,9 @@ def test_display_info_parts_pass_through_whole(repo: Path, part: str) -> None:
     assert json.loads(_panel(repo, "display_info", response)) == response
 
 
-def test_list_frames_and_status_pass_through_whole(repo: Path) -> None:
+def test_frame_ls_and_status_pass_through_whole(repo: Path) -> None:
     frames = {"frames": [{"id": "work", "visibility": "on_screen"}]}
-    assert json.loads(_panel(repo, "list_frames", frames)) == frames
+    assert json.loads(_panel(repo, "frame_ls", frames)) == frames
     status = "Lux is enabled\nLux display preference: on"
     assert _panel(repo, "status", status) == status
 

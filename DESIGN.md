@@ -9918,3 +9918,41 @@ gives the same scale with the existing leaf-renderer shape); a Hub-authoritative
 filter (round-trips every keystroke, DES-046); a new patch operation `append`
 (a second patch grammar to validate everywhere, for what a typed `set` field
 already carries).
+
+## DES-120: `list_frames` Becomes `frame_ls`; `/lux` Takes Only `enable`, `disable` and Status
+
+**Status:** SHIPPED (PL-2315).
+
+**Problem.** Two names on main broke settled rulings. `list_frames` was the one
+MCP tool that did not follow noun_verb (`scene_ls`, `session_ls`, `event_ls`,
+`frame_end`, `frame_remove`), and its plugin command was `/lux:list-frames`.
+`/lux` still took `y` and `n`, which set the personal display preference,
+although DES-108 makes checkout integration independent of the display and the
+"Lux names" ruling (2026-12-13) fixes what `/lux` is for.
+
+**Decision.**
+
+1. `list_frames` is renamed `frame_ls` on every surface in one change, with no
+   alias: the MCP tool, the `Operations` facade method, the REST handler, the
+   `LuxClient` REST transport method, the usage-telemetry operation name, the
+   plugin command (`plugin/commands/frame-ls.md`, invoked `/lux:frame-ls`), and
+   every doc that named it. The REST path `/display/frames` is a noun path and
+   is unchanged.
+2. `/lux` takes `enable [project|local]`, `disable [project|local]`, or no
+   argument (status). `y` and `n` are removed from the command and from the
+   deposited guide. The personal display preference stays reachable through the
+   CLI: `lux display mode on|off --repo <path>`.
+
+**Why.** DES-087 fixes one noun_verb vocabulary across CLI, MCP, REST and
+library; a tool that breaks it makes agents guess. DES-113 fixes plugin command
+names as hyphenated and reached only as `lux:<name>`, so the command follows the
+tool. DES-108 makes integration independent of the display; a slash command that
+flips the display preference beside `enable` and `disable` blurs that line. The
+CLI keeps the write, and DES-088 still holds: only a user action changes it.
+punt-kit DES-027 sets the rename rule: one release, no aliases.
+
+**Legacy command cleanup.** `plugin/hooks/legacy-commands.sh` lists only files
+that released lux versions copied bare into `~/.claude/commands`. No release
+copied `list-frames.md` (copies stopped in #692, DES-113), so it is not added.
+
+**Builds on.** DES-087, DES-088, DES-108, DES-113, punt-kit DES-027.

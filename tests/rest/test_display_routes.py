@@ -76,7 +76,7 @@ def test_get_window_settings() -> None:
     assert resp.json()["opacity"] == 0.9
 
 
-def test_list_frames_reports_a_docked_frame_over_http() -> None:
+def test_frame_ls_reports_a_docked_frame_over_http() -> None:
     # The whole point of the route: a frame the user docked is still listed, with
     # its visibility, so it is verifiable from outside the display process.
     reply = DisplayReplied(

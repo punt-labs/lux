@@ -71,7 +71,7 @@ class DisplayRoutes:
         router.add_api_route(
             "/display/window", self.get_window_settings, methods=["GET"]
         )
-        router.add_api_route("/display/frames", self.list_frames, methods=["GET"])
+        router.add_api_route("/display/frames", self.frame_ls, methods=["GET"])
         router.add_api_route("/display/screenshot", self.screenshot, methods=["GET"])
         router.add_api_route("/display/ping", self.ping, methods=["GET"])
         router.add_api_route("/events", self.list_recent_events, methods=["GET"])
@@ -100,9 +100,9 @@ class DisplayRoutes:
         result = asyncio.run(display_window_get_command.execute(ctx))
         return self._errors.respond(result)
 
-    def list_frames(self) -> FrameStates:
+    def frame_ls(self) -> FrameStates:
         """List the display's frames and where each one is currently shown."""
-        return self._errors.respond(self._ops.list_frames())
+        return self._errors.respond(self._ops.frame_ls())
 
     def screenshot(self, identity: WritingIdentity) -> Screenshot:
         """Capture the next painted frame; the path is on the display host.

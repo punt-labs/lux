@@ -403,7 +403,7 @@ scene_table(
 
 `frame_end(frame_id)` ends a frame as its close button does: it runs the frame's
 declared end action. `frame_id` is your own name for a frame you showed, or a
-frame's Hub id as `list_frames` shows it.
+frame's Hub id as `frame_ls` shows it.
 
 The result's `outcome` is one of two values:
 

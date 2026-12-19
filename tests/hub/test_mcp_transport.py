@@ -54,7 +54,7 @@ _EXPECTED_TOOLS = frozenset(
         "frame_end",
         "frame_remove",
         "show_outcome",
-        "list_frames",
+        "frame_ls",
         "menu_ls",
         "menu_set",
         "ping",

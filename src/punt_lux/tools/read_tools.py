@@ -48,11 +48,11 @@ from punt_lux.wire.operations import (
 )
 
 __all__ = [
+    "frame_ls",
     "get_display_info",
     "inspect_scene",
     "list_clients",
     "list_errors",
-    "list_frames",
     "list_menus",
     "list_recent_events",
     "list_scenes",
@@ -111,12 +111,12 @@ def list_scenes(*, want_visibility: bool = False) -> SceneList:
 
 
 @mcp.tool()
-def list_frames() -> FrameStates | OpError:
+def frame_ls() -> FrameStates | OpError:
     """List the display's frames and where each is shown now: on_screen, or docked
     (minimized; a docked frame keeps its content). It reads the live display and
     returns an error if the display is unavailable.
     """
-    return _core.OPERATIONS.list_frames()
+    return _core.OPERATIONS.frame_ls()
 
 
 @mcp.tool(name="display_screenshot")

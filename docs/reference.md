@@ -11,7 +11,7 @@ menu; the [user guide](user-guide.md) explains that and how Lux works.
 | `/lux` | `lux status` | Shows whether Lux is on for this checkout and whether the window is running. |
 | `/lux enable [local\|project]` | `lux enable [--scope local\|project]` | Turns Lux on for this checkout (`local`, the default) or for everyone in the repository (`project`), and grants its [permission rules](user-guide.md#permission-rules). |
 | `/lux disable [local\|project]` | `lux disable [--scope local\|project]` | Turns Lux off in that scope. |
-| `/lux y`, `/lux n` | --- | Turns your own display preference on or off. Changes nothing for the repository and starts or stops no service. |
+| --- | `lux display mode on\|off --repo <path>` | Turns your own display preference on or off. Changes nothing for the repository and starts or stops no service. |
 | --- | `lux doctor` | Checks the installation: Python, the window packages, fonts, and the Claude Code plugin. Exits 0 only when every check passes. |
 | --- | `lux install`, `lux uninstall` | Installs or removes the Claude Code plugin. |
 | --- | `lux version` | Prints the version. |
@@ -83,7 +83,7 @@ command.
 | `/lux:scene-clear <scene>` | `lux scene clear <scene>` | Removes one of your scenes and empties its frame. Refused for a scene you do not own. |
 | `/lux:scene-clear-all` | `lux scene clear-all` | Removes every scene you own. |
 | `/lux:frame-remove <frame>` | `lux frame remove <frame>` | Removes one of your frames and all of its scenes. |
-| `/lux:frame-end <frame>` | `lux frame end <frame>` | Ends a frame as its close button does: runs the end action the frame declared. Takes your own name for a frame or its Hub id (`list_frames`). Refused as `rejected` for a frame whose end action is `none`, and as `not_found` for an unknown one. |
+| `/lux:frame-end <frame>` | `lux frame end <frame>` | Ends a frame as its close button does: runs the end action the frame declared. Takes your own name for a frame or its Hub id (`frame_ls`). Refused as `rejected` for a frame whose end action is `none`, and as `not_found` for an unknown one. |
 
 In the window, the close button (×) on a frame ends its content, and the
 collapse triangle minimizes it.
@@ -164,7 +164,7 @@ operations with `lux` commands or the [Python library](library.md).
 | `scene_update(scene_id, patches)` | `lux scene update <scene> [<json>]` | Changes or removes elements by ID. If any patch fails, none is applied. |
 | `scene_clear(scene_id)`, `scene_clear_all()`, `frame_remove(frame_id)`, `frame_end(frame_id)` | see [Clean Up](#clean-up) | Remove your scenes or frames, or end a frame as its close button does. |
 | `scene_inspect(scene_id)`, `scene_ls()` | see [See What Is on Screen](#see-what-is-on-screen) | Read back what you showed. |
-| `list_frames()` | --- | Lists the window's frames and whether each is on screen or minimized. |
+| `frame_ls()` | --- | Lists the window's frames and whether each is on screen or minimized. |
 
 <details>
 <summary>Frames: where a scene appears and how it ends</summary>

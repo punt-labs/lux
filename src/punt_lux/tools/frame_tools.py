@@ -38,7 +38,7 @@ def frame_remove(frame_id: str) -> Ok | OpError:
 @mcp.tool(name="frame_end")
 def frame_end(frame_id: str) -> FrameEndResult | OpError:
     """End frame_id as its close button does, running the frame's declared end action;
-    frame_id is your own name for a frame you showed, or a Hub id from list_frames.
+    frame_id is your own name for a frame you showed, or a Hub id from frame_ls.
     The result's outcome is removed, or owner_asked when the owner was handed the
     end request and the frame may still be on screen. Refusals: invalid_request,
     not_found, rejected (end_action none, or the owner is already being asked),

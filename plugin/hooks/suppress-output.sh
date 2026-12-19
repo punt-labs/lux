@@ -45,7 +45,7 @@ fi
 
 # One-line panel entries for tools whose result is a short status string. A
 # tool not named here, including every structured result (display_info,
-# list_frames, status), takes the fallback below and shows in full.
+# frame_ls, status), takes the fallback below and shows in full.
 case "$TOOL_NAME" in
   scene_show | scene_update)
     SCENE=$(echo "$RESULT" | sed -n 's/^shown://p')

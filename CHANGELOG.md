@@ -68,6 +68,13 @@
   the service's own pid record) to `ServiceManager.__new__`. `PidRecord`,
   `NoPidRecord` and `ServiceProcess` are now exported, and `pgrep_pid` is
   replaced by `pgrep_pids`.
+- Breaking: the `list_frames` MCP tool is now `frame_ls`, and the plugin
+  command `/lux:list-frames` is now `/lux:frame-ls`. There is no alias; the
+  library method and the usage-telemetry operation name change with them
+  (PL-2315).
+- Breaking: `/lux y` and `/lux n` are removed; `/lux` takes `enable`,
+  `disable` or no argument. Set the display preference with
+  `lux display mode on|off --repo <path>` (PL-2315).
 
 ## [0.37.0] - 2026-12-16
 
