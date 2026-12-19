@@ -3323,15 +3323,15 @@ Operations'' of this file, without the owner's components).  It is checked with
 two frames and two scenes and no symmetry reduction, so the exploration is
 exact: \textbf{313 states, 4397 transitions}, no deadlock, every operation
 covered, and the goals of invariants 1 to 4 not found with all states visited.
-The three controls of Section~\ref{sec:fidelity} (\texttt{push-arrival},
+The split model is an over-approximation of the visibility and end-request operations of this file (see the last section of that file): it drops the guard \texttt{genctr~f? < 2} on \texttt{PushNewFrame} and the guard \texttt{owner~f? $\in$ legs} on \texttt{End} and \texttt{OwnerEnd}, and the script fails if the thirteen schemas the two files share differ once the owner-side lines are removed.  The three controls of Section~\ref{sec:fidelity} (\texttt{push-arrival},
 \texttt{end-no-handler}, \texttt{end-writes-visibility}) are run against that
 file at two frames and each reaches its goal.  Invariants 1 to 5 therefore
 hold at two frames for the visibility and end-request operations.
 
 \emph{Run two: this model, one frame.}  With \texttt{-card OWNER 1 -card FRAME
 1} and symmetry hashing, the reachable state space of the intact model is
-\textbf{222296 states, 3475954 transitions}, with no deadlock and every one of
-the forty-four operations covered.  Every invariant (1 to 4, 6 to 25, 28 and
+\textbf{417751 states, 6672321 transitions}, with no deadlock and every one of
+the forty-five operations covered.  Every invariant (1 to 4, 6 to 25, 28 and
 29) is checked in a single run as one disjunctive goal (the goals of
 Section~\ref{sec:verify-new} joined by \emph{or}): it is not found, with all
 states visited, so none of the disjuncts is reachable.  Each invariant is
@@ -3343,12 +3343,15 @@ between two frames.  The two-frame split run covers no interaction between
 two frames and the owner's side, because the split model has no owner
 components.  Deadlock freedom at two frames is established only for the split
 model.  No run of the complete model at two frames has been made to
-completion: with every operation on, the two-frame space was not exhausted
-in 28 minutes, and a cut-down version with seven operations of the owner's side
-disabled had more than 100000 states discovered after fifteen minutes and had
-not finished.  The model's bound on numbers is 0 to 2 (the library makes at
-most two pushes per owner process), and each owner has at most one show in
-flight.
+completion.  Two earlier attempts, both on the model of an earlier round (before
+the push numbers, the refused replay and the parked frames were added, and so
+on a smaller state space than this one): with every operation on, the two-frame
+space was not exhausted in 28 minutes, and a cut-down version with seven
+operations of the owner's side disabled had more than 100000 states discovered
+after fifteen minutes and had not finished.  Neither figure describes the
+current model, and the current model has not been tried at two frames.  The
+model's bound on numbers is 0 to 3 (the library makes at most three pushes per
+owner process), and each owner has at most one show in flight.
 
 \begin{center}
 \begin{tabular}{llr}
@@ -3378,11 +3381,13 @@ flight.
   # 25  vRevived : viol
   # 28  vLostPush : viol
   # 29  vRefusedStuck : viol
+  # not an invariant: the retryable branch is reachable (found)
+  #     parked /= {} & ready /= {}
 \end{verbatim}
 The script joins every goal of this section, and the goals of invariants 1, 2,
 3, 4 and 6 to 18, in one disjunction, and runs it with \texttt{-nodead -goal}
 and the one-frame options above; it reports \emph{No counter example found, all
-states visited}.  \texttt{ALL OPERATIONS COVERED}: every one of the forty-four
+states visited}.  \texttt{ALL OPERATIONS COVERED}: every one of the forty-five
 operation schemas fires, so no invariant is discharged vacuously by an
 operation that never ran.  The invariants 19 to 25 were also run one goal at
 a time against the model before the push numbers were added, each not found
@@ -3393,11 +3398,13 @@ form of invariant~22 and the form that excuses any pending show coincide.
 \paragraph{Script.}\label{sec:script}
 \texttt{scripts/verify\_frame\_visibility\_model.sh}, run by
 \texttt{make check-models}, type-checks this file, the split file and each
-variant of Section~\ref{sec:fidelity}, then makes the two runs above.  Run one
+variant of Section~\ref{sec:fidelity}, checks that the thirteen shared
+schemas of the two files agree, then makes the two runs above.  Run one
 is the split model's four goals, its deadlock check and its three controls.
 Run two is this model's deadlock check, its disjunctive goal, the goal of every
-variant that is to be found, and the one goal that is to be masked
-(\texttt{replay\_ignores\_generation\_buggy}).  The ProB runs of run two go
+variant that is to be found, the goal that shows a ready owner holding a
+parked frame is reachable, and the one goal that is to be masked
+(\texttt{replay\_ignores\_generation\_buggy}).  After the runs it replays four traces against both models.  The ProB runs of run two go
 \texttt{MODEL\_JOBS} (default four) at a time; the script does not finish
 until every run has, and fails if any has failed.  The variants are generated
 from these files by text substitution, and the script fails if a substitution
@@ -3465,23 +3472,24 @@ in one trace are the same request.  In every trace the owner begins
 That prefix is omitted below.  The state counts are those of the run that found
 the goal.
 \begin{description}
-  \item[\texttt{stale\_owed\_kept\_buggy}] \texttt{PushOwnedFrame} keeps the notices of older showings; goal of invariant~19 (15930 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart(restart), AwayEnd, Attach, HandleAct, OnConnect, SendShow, OwnerGate, PushOwnedFrame.
-  \item[\texttt{generation\_reset\_buggy}] \texttt{AwayEnd} resets the frame's counter; goal of invariant~20 (1451 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, AwayEnd.
-  \item[\texttt{resolve\_keeps\_request\_buggy}] \texttt{Resolve} leaves the request to be applied; goal of invariant~21 (466 states).  Trace, from the start: SendShow, ShowTimeout, Attach, Resolve.
-  \item[\texttt{depart\_keeps\_request\_buggy}] \texttt{Depart} leaves the request of a dead leg; goal of invariant~21 (131 states).  Trace, from the start: Attach, SendShow, Depart(restart).
-  \item[\texttt{request\_id\_no\_nonce\_buggy}] The Hub tells requests apart by their counter alone: \texttt{Attach} keeps a record whether or not the owner process is the one that made it, and \texttt{SendShow} does not refuse an owner with a record; goal of invariant~21 (1264 states).  Trace, from the start: SendShow, RefuseNoLeg, Attach, Depart(restart), SendShow.  The first show is refused and recorded dropped, the owner process restarts, and the new process's first show finds the old process's record beside its own waiting request.
-  \item[\texttt{unknown\_means\_dropped\_buggy}] \texttt{ResolveUnknown} answers dropped for a request with no record, even when the Hub holds the frame; goal of invariant~21 (197 states).  Trace: SendShow, OwnerGate, ShowTimeout, PushOwnedFrame, EvictOutcome, ResolveUnknown.
-  \item[\texttt{no\_adopt\_buggy}] \texttt{OnConnect} does not wait for the adoption of kept frames; goal of invariant~22 (2364 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart(restart), Attach, OnConnect.
-  \item[\texttt{refusal\_always\_gone\_buggy}] \texttt{UpdateRefused} says \texttt{sceneGone} whatever the state; goal of invariant~22 (1918 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$sceneGone.
-  \item[\texttt{reconnect\_waits\_buggy}] \texttt{OnConnect} does not wait for the buffer to be sent; goal of invariant~23 (3003 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, Attach, LearnApplied, PushUnsent, OnConnect.
-  \item[\texttt{push\_not\_buffered\_buggy}] \texttt{PushUnsent} does not keep the scene the application pushed while the leg was down; goal of invariant~23 (1827 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, LearnApplied, PushUnsent.
-  \item[\texttt{refusal\_not\_buffered\_buggy}] \texttt{UpdateRefused} does not keep the scene the Hub refused while the frame stayed shown; goal of invariant~23 (1338 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$refusedShown.
-  \item[\texttt{replay\_overwrites\_buggy}] A replay that arrives after a newer push still lands; goal of invariant~23 (3902 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$refusedShown, ReplaySend, UpdateOk, ReplayApply.  The replay is sent, the application pushes again and the Hub applies that, and the replay then overwrites it.
-  \item[\texttt{handler\_twice\_buggy}] \texttt{HandleAct} ignores \texttt{ran}; goal of invariant~24 (1381 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, AwayEnd, Attach, HandleAct, Depart, Attach, HandleAct.
-  \item[\texttt{push\_number\_survives\_restart\_buggy}] The Hub compares push numbers alone, not (nonce, number); goal of invariant~28 (9008 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateOk, Depart(restart), Attach, Adopt, OnConnect, UpdateOk.  The first process's push is number 1 and the Hub holds it; the restarted process's first push is number 1 again, is not newer, and is dropped.
-  \item[\texttt{replay\_refusal\_kept\_buggy}] \texttt{ReplayRefused} keeps the refused entry in the buffer; goal of invariant~29 (1741 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$refusedShown, ReplaySend, ReplayRefused.  The entry that can never be sent stays, and \texttt{OnConnect} would wait for it for ever.
-  \item[\texttt{restart\_revives\_buggy}] \texttt{HubRestart} keeps the store; goal of invariant~25 (1578 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, HubRestart.
-  \item[\texttt{update\_undocks\_buggy}] \texttt{UpdateOk} sets \texttt{vOnScreen}; goal of invariant~3, and so of invariant~27 (2534 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, SetDockState, LearnApplied, UpdateOk.
+  \item[\texttt{stale\_owed\_kept\_buggy}] \texttt{PushOwnedFrame} keeps the notices of older showings; goal of invariant~19 (80442 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart(restart), AwayEnd, Attach, HandleAct, OnConnect, SendShow, OwnerGate, PushOwnedFrame.
+  \item[\texttt{generation\_reset\_buggy}] \texttt{AwayEnd} resets the frame's counter; goal of invariant~20 (1493 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, AwayEnd.
+  \item[\texttt{resolve\_keeps\_request\_buggy}] \texttt{Resolve} leaves the request to be applied; goal of invariant~21 (22 states).  Trace, from the start: SendShow, ShowTimeout, Attach, Resolve.
+  \item[\texttt{depart\_keeps\_request\_buggy}] \texttt{Depart} leaves the request of a dead leg; goal of invariant~21 (39 states).  Trace, from the start: Attach, SendShow, Depart(restart).
+  \item[\texttt{request\_id\_no\_nonce\_buggy}] The Hub tells requests apart by their counter alone: \texttt{Attach} keeps a record whether or not the owner process is the one that made it, and \texttt{SendShow} does not refuse an owner with a record; goal of invariant~21 (209 states).  Trace, from the start: SendShow, RefuseNoLeg, Attach, Depart(restart), SendShow.  The first show is refused and recorded dropped, the owner process restarts, and the new process's first show finds the old process's record beside its own waiting request.
+  \item[\texttt{unknown\_means\_dropped\_buggy}] \texttt{ResolveUnknown} answers dropped for a request with no record, even when the Hub holds the frame; goal of invariant~21 (3192 states).  Trace: SendShow, OwnerGate, ShowTimeout, PushOwnedFrame, EvictOutcome, ResolveUnknown.
+  \item[\texttt{no\_adopt\_buggy}] \texttt{OnConnect} does not wait for the adoption of kept frames; goal of invariant~22 (2277 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart(restart), Attach, OnConnect.
+  \item[\texttt{refusal\_always\_gone\_buggy}] \texttt{UpdateRefused} says \texttt{sceneGone} whatever the state; goal of invariant~22 (1465 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$sceneGone.
+  \item[\texttt{reconnect\_waits\_buggy}] \texttt{OnConnect} does not wait for the buffer to be sent; goal of invariant~23 (2409 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, Attach, LearnApplied, PushUnsent, OnConnect.
+  \item[\texttt{push\_not\_buffered\_buggy}] \texttt{PushUnsent} does not keep the scene the application pushed while the leg was down; goal of invariant~23 (1691 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, LearnApplied, PushUnsent.
+  \item[\texttt{refusal\_not\_buffered\_buggy}] \texttt{UpdateRefused} does not keep the scene the Hub refused while the frame stayed shown; goal of invariant~23 (2041 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$refusedShown.
+  \item[\texttt{replay\_overwrites\_buggy}] A replay that arrives after a newer push still lands; goal of invariant~23 (5504 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$refusedShown, ReplaySend, UpdateOk, ReplayApply.  The replay is sent, the application pushes again and the Hub applies that, and the replay then overwrites it.
+  \item[\texttt{handler\_twice\_buggy}] \texttt{HandleAct} ignores \texttt{ran}; goal of invariant~24 (2437 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, Depart, AwayEnd, Attach, HandleAct, Depart, Attach, HandleAct.
+  \item[\texttt{push\_number\_survives\_restart\_buggy}] The Hub compares push numbers alone, not (nonce, number); goal of invariant~28 (10388 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateOk, Depart(restart), Attach, Adopt, OnConnect, UpdateOk.  The first process's push is number 1 and the Hub holds it; the restarted process's first push is number 1 again, is not newer, and is dropped.
+  \item[\texttt{replay\_refusal\_kept\_buggy}] \texttt{ReplayRefused} keeps the refused entry in the buffer; goal of invariant~29 (1517 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$refusedShown, ReplaySend, ReplayRefused.  The entry that can never be sent stays, and \texttt{OnConnect} would wait for it for ever.
+  \item[\texttt{replay\_buffered\_newer\_keeps\_number\_buggy}] \texttt{ReplayApply} treats a newer push that reached nobody as an applied one: it leaves the held number where it was and still clears the foreign mark; goal of invariant~28 (23794 states).  Trace (ProB, breadth-first, 122143 states analysed): SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused$\to$refusedShown, UpdateOk, UpdateOk, Depart(restart), Attach, Adopt, OnConnect, UpdateRefused$\to$refusedShown, ReplaySend, UpdateRefused$\to$refusedShown, ReplayApply, UpdateOk.  The first process makes three pushes and the Hub holds number 3.  The restarted process pushes (a refusal, number 1, buffered), the library sends its replay, the application pushes again (number 2, refused, so in \texttt{newbuf}), and the replay arrives.  The variant leaves the held number at 3 and clears the foreign mark; the process's next push is number 3, not newer than 3, and is lost.  The numbers 0 to 3 are the smallest bound that reaches it.
+  \item[\texttt{restart\_revives\_buggy}] \texttt{HubRestart} keeps the store; goal of invariant~25 (2209 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, HubRestart.
+  \item[\texttt{update\_undocks\_buggy}] \texttt{UpdateOk} sets \texttt{vOnScreen}; goal of invariant~3, and so of invariant~27 (2059 states).  Trace: SendShow, OwnerGate, PushOwnedFrame, SetDockState, LearnApplied, UpdateOk.
 \end{description}
 \texttt{Depart(restart)} is \texttt{Depart} with \texttt{restart? = 1}.  Each variant is
 one text substitution on the line of the named schema that states the rule,

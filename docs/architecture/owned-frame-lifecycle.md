@@ -118,20 +118,31 @@ owner learns which. It is never applied late.
   that holds no frame the Hub holds for it. Invariant 21 now says so
   directly: no owner is told dropped for a frame the Hub holds for it.
 - **Tombstones are not outcomes.** A tombstone written for an unknown id is
-  not under the 64-record or one-hour bounds. It lives as long as its nonce
-  and is dropped when the same identity handshakes with a different nonce. An
-  old process's tombstones cannot refuse a new process's requests, because the
+  not under the 64-record or one-hour bounds. It lives as long as its nonce:
+  it is dropped when the same identity handshakes with a different nonce, or
+  when the identity's reconnect grace expires, whichever comes first. An old
+  process's tombstones cannot refuse a new process's requests, because the
   pair differs, and a tombstone cannot be evicted while its process could
   still send the request it refuses. The model does not carry the tombstone as
-  a component; it carries the property, that no show is applied after its owner
-  was told otherwise (invariant 21).
+  a component; it carries the property, that no show is applied after its
+  owner was told otherwise (invariant 21). The model also has no request in
+  transit, because `SendShow` puts the request at the Hub at once, so
+  invariant 21 does not cover a late arrival. Whether a tombstone refuses one
+  is a property of the Hub's store, tested there, and not shown by the model.
 - **The kept-frame list is coarse.** `unknown` reconciles against the whole
   list, not the frame the show was for, so it cannot tell a frame placed by
-  this show from one placed by an earlier showing of the same id. With the
-  push numbers of rule 5, the library's buffer covers the difference: it
-  replays the application's latest scene for the frame after adoption, and the
-  Hub applies it, so the content is the application's latest whichever showing
-  the adopted frame came from.
+  this show from one placed by an earlier showing of the same id. The
+  library's buffer covers part of the difference. It holds what the
+  application pushed while the leg was down or after the Hub refused it; the
+  show's own scene does not enter the buffer, because a show is a request with
+  its own outcome and not a push. So when the application has pushed nothing
+  since, there is nothing to replay and the frame keeps the content the earlier
+  showing placed there. When it has pushed, the replay applies (the
+  push-number rule of rule 5 makes it apply, whatever process the Hub's number
+  belongs to) and the content is the application's latest. This paragraph is
+  not verified by the model: the model has one showing per frame id for each
+  run of the owner, and no operation answers `unknown` for a frame from an
+  earlier showing while a later one stands. It is stated, not shown.
 - **One show outstanding per owner is a bound of the model, not of the
   library.** The model's `showReq` and `pendOwn` are partial functions from
   the owner. The library may have several shows outstanding for one identity.
@@ -180,15 +191,28 @@ waiting for the application's next change.
   (`reconnect_waits_buggy`). A push that is buffered because the leg was down,
   or because the Hub refused it while the frame stayed shown, is sent by the
   same replay.
-- **A newer push wins.** The library numbers every push per frame and the Hub
-  applies a push only if its number is newer than the one it holds, so a
-  replay that arrives after a newer push is a no-op. In the model, a replay in
-  flight is `replaying`; a push made while one is in flight marks it `newer`,
-  and the replay's arrival then changes nothing. The variant
-  `replay_overwrites_buggy` lets it overwrite and reaches a frame whose Hub
-  content is older than the application's with nothing in the buffer.
-  `push_not_buffered_buggy` and `refusal_not_buffered_buggy` drop the buffer
-  entry and are caught by the same invariant.
+- **A newer push wins.** The library numbers every push (one counter for
+  each owner process, so a number is per owner process, not per frame; the two
+  coincide only when the owner owns one frame, as in the one-frame run) and the
+  Hub applies a push only if its number is newer than the one it holds for the
+  frame, so a replay that arrives after a newer push the Hub applied is a
+  no-op. In the model, a replay in flight is `replaying`; an applied push made
+  while one is in flight marks it `newer`, and the replay's arrival then
+  changes nothing. The variant `replay_overwrites_buggy` lets it overwrite and
+  reaches a frame whose Hub content is older than the application's with
+  nothing in the buffer. `push_not_buffered_buggy` and
+  `refusal_not_buffered_buggy` drop the buffer entry and are caught by the same
+  invariant.
+- **A newer push that reached nobody is not a newer push.** A push made while
+  a replay is in flight, that was buffered because the leg was down or refused
+  while the frame stayed shown, has not reached the Hub. The replay is then
+  applied, and the held number is set to the library's latest; the buffer
+  keeps the newer scene, and the frame stays unsent and stale until the next
+  replay. In the model this is `newbuf`, distinct from `newer`. Treating it as
+  `newer` clears the foreign mark and leaves the held number at the earlier
+  process's value, and a later push is lost; the variant
+  `replay_buffered_newer_keeps_number_buggy` reaches it (invariant 28). Test:
+  `tests/hub/test_push_numbers.py::test_replay_applied_behind_a_buffered_newer_push_sets_the_held_number`.
 - **Push numbers are scoped by the process nonce.** A restarted owner keeps
   its identity but restarts its counter at 0, so its first push is number 1
   while the Hub still holds number 2 from the old process. Comparing numbers
@@ -204,18 +228,30 @@ waiting for the application's next change.
   newer. The variant `push_number_survives_restart_buggy` compares numbers
   alone and reaches the lost push (invariant 28). Test:
   `tests/hub/test_push_numbers.py::test_restarted_owner_first_push_applies_when_hub_holds_older_process_number`.
-  The model's numbers run 0 to 2, so an owner process makes at most two pushes
-  in the model; that is a bound of the model, not of the library.
+  The model's numbers run 0 to 3, so an owner process makes at most three
+  pushes in the model; that is a bound of the model, not of the library.
 - **A refused replay does not wedge the handshake.** If the Hub refuses a
-  buffered scene for good (`rejected`: the frame is shown, the scene is not
-  acceptable), the library clears that entry from its buffer and the handshake
-  completes. A later push by the application is buffered and replayed as usual.
-  Without this rule `on_connect` would wait for a buffer that can never be
-  sent. If the application pushed again since the replay was sent, the newer
-  scene is in the buffer and stays. `ReplayRefused` carries it; the variant
-  `replay_refusal_kept_buggy` keeps the refused entry and writes
-  `vRefusedStuck` (invariant 29). Test:
-  `tests/client/test_owner_handshake.py::test_permanently_refused_buffered_scene_is_cleared_and_on_connect_runs`.
+  buffered scene (`rejected`: the frame is shown, the scene is not accepted),
+  the refusal says whether it is retryable. A refusal that is not retryable
+  clears the entry from the buffer and the handshake completes
+  (`ReplayRefused`). A retryable refusal leaves the entry buffered and the
+  handshake still completes: the frame is parked, is not sent again on this
+  connection, and is retried on the owner's next reconnect (`ReplayParked`).
+  A later push by the application is buffered and replayed as usual in both
+  cases. Without the rule `on_connect` would wait for a buffer that can never
+  be sent. If the application pushed again since the replay was sent and that
+  push did not reach the Hub, the newer scene is in the buffer and stays.
+  Clearing permits one state worth naming: the Hub's content is older than the
+  application's, and the buffer is empty; the application's next push puts the
+  frame right. Parking permits the same with the buffer not empty. The variant
+  `replay_refusal_kept_buggy` keeps the refused entry after a non-retryable
+  refusal and writes `vRefusedStuck` (invariant 29). The retryable branch has
+  no variant of its own, because nothing in its effects breaks an invariant
+  the model states; the script shows instead that a ready owner holding a
+  parked frame is reachable. Tests:
+  `tests/client/test_owner_handshake.py::test_permanently_refused_buffered_scene_is_cleared_and_on_connect_runs`
+  and
+  `tests/client/test_owner_handshake.py::test_retryably_refused_buffered_scene_stays_buffered_and_on_connect_runs`.
 - A restarted owner has no buffer: it lived in the owner process. It adopts
   the frame the Hub kept, with the content the Hub holds, and the
   application's next push goes there. This is the one case where the Hub's
@@ -253,8 +289,8 @@ Display wire.
 | Show request carries `request_id` (process nonce plus counter); show reply names the outcome | `FrameSpec` path, `SceneShown` | rule 3 |
 | `show_outcome(request_id)` returns applied (with generation), dropped, or unknown with the kept-frame list; drops a request still waiting; the Hub keeps unread outcomes under the retention rule above | new operation in `operations/` and the four doors | rule 3 |
 | Update refusal: `not_found` when the scene is absent, `rejected` otherwise (see below) | `operations/scenes.py` | rule 4 |
-| Every push carries a per-frame number the library assigns, and the owner process's nonce; the Hub applies a push if its nonce differs from the held one or its number is newer, and resets the held number when the frame is shown again | `FrameSpec` path, `operations/scenes.py` | rule 5, newer push wins, restart |
-| The library's buffer of the latest attempted scene per frame, replayed after adoption; a replay refused as `rejected` is cleared from the buffer | `client/` | rule 5 |
+| Every push carries a number from a counter per owner process, which the library assigns, and the owner process's nonce; the Hub applies a push if its nonce differs from the held one or its number is newer, and resets the held number when the frame is shown again | `FrameSpec` path, `operations/scenes.py` | rule 5, newer push wins, restart |
+| The library's buffer of the latest attempted scene per frame, replayed after adoption; a replay refused as `rejected` is cleared from the buffer, or, when the refusal is retryable, stays buffered for the next reconnect | `client/` | rule 5 |
 | Hub drops owed ends for a frame id when it shows it again | `hub/owner_ends.py` | rule 1 |
 
 All the new wire fields are optional with defaults. An old library that does
@@ -299,6 +335,8 @@ Each test fails on the unfixed code and names the rule. Names are proposals.
 | Push number, restart | `tests/hub/test_push_numbers.py::test_restarted_owner_first_push_applies_when_hub_holds_older_process_number` (the Hub holds (nonce A, 2); a push (nonce B, 1) applies; the same push compared by number alone is dropped) |
 | Push number, re-show | `tests/hub/test_push_numbers.py::test_reshowing_a_frame_resets_the_held_push_number` |
 | Refused replay | `tests/client/test_owner_handshake.py::test_permanently_refused_buffered_scene_is_cleared_and_on_connect_runs` |
+| Retryable refusal | `tests/client/test_owner_handshake.py::test_retryably_refused_buffered_scene_stays_buffered_and_on_connect_runs` |
+| Replay behind a buffered newer push | `tests/hub/test_push_numbers.py::test_replay_applied_behind_a_buffered_newer_push_sets_the_held_number` |
 | Newer push wins | `tests/client/test_frame_buffer.py::test_replay_arriving_after_newer_push_does_not_overwrite_it` |
 | Docked frames | `tests/display/test_frame_book.py::test_menu_click_raises_docked_frame` and `test_update_keeps_docked_frame_docked` |
 | Hub restart | `tests/hub/test_owned_frame_restart.py::test_restart_does_not_restore_owned_frame` |
@@ -375,7 +413,8 @@ owes a frame. Vox's model of its own window found fifteen of them.
    frames and the library reconciles against them. The Hub keeps an unread
    outcome until it is read, the identity handshakes with a new nonce, the
    identity holds more than 64 of them, or an hour passes. A tombstone for an
-   unknown id is not an outcome: it lives as long as its nonce.
+   unknown id is not an outcome: it lives as long as its nonce, and is dropped
+   when the identity's reconnect grace expires.
 5. An update refused because the scene is absent is `not_found`; any other
    refusal of an update to a shown frame is `rejected`.
 6. The library keeps the latest scene the application attempted for each
@@ -384,8 +423,10 @@ owes a frame. Vox's model of its own window found fifteen of them.
    always wins over a replay. A push is numbered, and the Hub compares
    (nonce, number): a push under a different nonce from the one it holds
    applies, and showing a frame again resets the held number. A replay the Hub
-   refuses as `rejected` is cleared from the buffer and the handshake
-   completes. The application writes no code for this.
+   refuses as `rejected` and not retryable is cleared from the buffer and the
+   handshake completes; one it refuses retryably stays buffered, is retried on
+   the next reconnect, and the handshake completes. The application writes no
+   code for this.
 7. A Hub restart restores no owned frame.
 
 **Alternatives rejected.** An application-held generation counter (vox's
@@ -418,26 +459,47 @@ files). Both type-check with fuzz.
   each reach their goal against it at two frames. A run by hand at three
   frames and three scenes, which is not in the script, also finishes: 11,449
   states, 235,774 transitions, no deadlock.
-- **The full model, one frame, one owner.** ProB explores 222,296 states and
-  3,475,954 transitions of the intact model: no deadlock, and all
-  forty-four operations covered. Every invariant (1 to 4, 6 to 25, 28 and 29)
+- **The split is an over-approximation of the full model's visibility and
+  end-request operations.** It carries their eleven components and drops three
+  guards, each of which makes an operation enabled in more states here than
+  in the full model: `genctr f < 2` on `PushNewFrame` (a frame may be shown
+  any number of times), and `owner f in legs` on `End` and on `OwnerEnd` (the
+  owner's leg is not modelled). It has the two no-husk predicates of the full
+  model. The script fails if the thirteen schemas the two files share differ
+  once the owner-side lines are removed from the full model's, so a change to
+  one without the other is caught. The four trace replays run against both.
+- **The full model, one frame, one owner.** ProB explores 417,751 states and
+  6,672,321 transitions of the intact model: no deadlock, and all
+  forty-five operations covered. Every invariant (1 to 4, 6 to 25, 28 and 29)
   is checked in one run as a single disjunctive goal; it is not found, with
-  all states visited. Thirty-one variants each reach the goal of the
+  all states visited. Thirty-two variants each reach the goal of the
   invariant they break, and one (`replay_ignores_generation_buggy`) is
-  masked, as before. Four trace replays pass.
+  masked, as before. A ready owner holding a parked frame is reachable (2,587
+  states). Eight trace replays pass (four against each model).
+- **Invariants 26 and 27 have no goal of their own.** 26 (a refusal's code is
+  true) is covered by invariant 22, and `refusal_always_gone_buggy` shows the
+  goal of 22 sees it. 27 (an update never undocks a frame) is covered by
+  invariant 3, and `update_undocks_buggy` shows the goal of 3 sees it. The
+  numbers stay so that the numbering matches the model's own.
 
 What these runs do not show:
 
 - The one-frame run covers no interaction between two frames. The split run
   covers two frames, but with no owner. No run of the complete model at two
-  frames has finished: with every operation on it was not exhausted in 28
-  minutes, and a version with seven owner-side operations switched off had
-  more than 100,000 states discovered after fifteen minutes and had not
-  finished. Deadlock freedom at two frames is therefore claimed only for the
+  frames has finished. Two earlier attempts, both on the model of an earlier
+  round, before the push numbers, the refused replay and the parked frames
+  were added: with every operation on it was not exhausted in 28 minutes, and
+  a version with seven owner-side operations switched off had more than
+  100,000 states discovered after fifteen minutes and had not finished.
+  Neither figure describes the current model, which has not been tried at two
+  frames. Deadlock freedom at two frames is therefore claimed only for the
   split model.
-- The model's push numbers run 0 to 2, so an owner process makes at most two
-  pushes, and each owner has at most one show in flight. Both are bounds of
-  the model, not of the library.
+- The model's push numbers run 0 to 3, so an owner process makes at most
+  three pushes, and each owner has at most one show in flight. Both are
+  bounds of the model, not of the library.
+- The coarse reconciliation of `unknown` (see rule 3) and the tombstone's
+  refusal of a late request are not checked: the model has one showing per
+  frame id for each run of the owner and no request in transit.
 - More than one owner. Frame ids are scoped to the creating connection
   (DES-086), so two owners cannot meet on a frame.
 - Timing. The grace period is not a state, as before. Neither is the
@@ -455,16 +517,27 @@ nothing; the model finds the violation only when both are removed
 check also covers an end request already in flight when the frame is shown
 again.
 
-New variants in this round, each with its trace (ProB, breadth-first, one
-frame, one owner; each begins `Attach, OnConnect` unless said otherwise):
+New variants, each with its trace (ProB, breadth-first, one frame, one
+owner; each begins `Attach, OnConnect` unless said otherwise):
 
-- `push_number_survives_restart_buggy` (invariant 28, 9,008 states): SendShow,
-  OwnerGate, PushOwnedFrame, LearnApplied, UpdateOk, Depart(restart), Attach,
-  Adopt, OnConnect, UpdateOk. The restarted process's first push is number 1
-  again and is dropped.
-- `replay_refusal_kept_buggy` (invariant 29, 1,741 states): SendShow,
+- `push_number_survives_restart_buggy` (invariant 28, 10,388 states in the
+  script): SendShow, OwnerGate, PushOwnedFrame, LearnApplied, UpdateOk,
+  Depart(restart), Attach, Adopt, OnConnect, UpdateOk. The restarted
+  process's first push is number 1 again and is dropped.
+- `replay_refusal_kept_buggy` (invariant 29, 1,517 states): SendShow,
   OwnerGate, PushOwnedFrame, LearnApplied, UpdateRefused (refusedShown),
   ReplaySend, ReplayRefused. The refused entry stays in the buffer.
+- `replay_buffered_newer_keeps_number_buggy` (invariant 28, 23,794 states in
+  the script; the breadth-first trace took 122,143): SendShow, OwnerGate,
+  PushOwnedFrame, LearnApplied, UpdateRefused (refusedShown), UpdateOk,
+  UpdateOk, Depart(restart), Attach, Adopt, OnConnect, UpdateRefused
+  (refusedShown), ReplaySend, UpdateRefused (refusedShown), ReplayApply,
+  UpdateOk. The first process makes three pushes and the Hub holds number 3.
+  The restarted process pushes twice, both refused and so buffered, the
+  second while its replay is in flight. The old rule treats that second push
+  as applied: the replay leaves the held number at 3 and clears the foreign
+  mark, and the next push, number 3, is not newer and is lost. Numbers 0 to 3
+  are the smallest range that reaches it.
 
 ## Open questions for the operator
 
@@ -509,10 +582,12 @@ change them in the same release.
 ### 5. Is the one-frame bound acceptable for the owner's rules?
 
 Recommended: yes, with the split in place. Every owner rule concerns one
-frame id and the one-frame space (222,296 states) is exhausted. The
+frame id and the one-frame space (417,751 states) is exhausted. The
 visibility and end-request invariants (1 to 4) are checked at two frames, and
-at three, in their own file. What is not checked is a second frame beside the
-owner's protocol: no run of the combined model at two frames finished. If the
+at three, in their own file, which is an over-approximation of the same
+operations. What is not checked is a second frame beside the owner's
+protocol: no run of the combined model at two frames has finished, and the
+current model has not been tried at two frames. If the
 operator wants that closed, the next step is to reduce the owner's state (the
 push numbers are the largest part) until the two-frame space is tractable, not
 to wait longer.
