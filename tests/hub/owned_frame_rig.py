@@ -25,7 +25,7 @@ from punt_lux.wire.operations.scene_results import SceneShown
 if TYPE_CHECKING:
     from punt_lux.hub.call_entry import SessionTicket
     from punt_lux.hub.client_calls import PendingCall
-    from punt_lux.wire.model.owner_counts import ShowRequestId
+    from punt_lux.wire.model.owner_counts import PushNumber, ShowRequestId
     from punt_lux.wire.operations.show_outcome import ShowOutcome
 
 __all__ = ["Leg", "Rig"]
@@ -136,6 +136,7 @@ class Rig:
         end_action: str = "hub_remove",
         request_id: ShowRequestId | None = None,
         elements: list[dict[str, object]] | None = None,
+        push: PushNumber | None = None,
     ) -> SceneShown | OpError:
         deps = SceneOperationsDeps(
             self.factory.display, _Marker(), hub_element_factory, Hub()
@@ -153,6 +154,7 @@ class Rig:
                         if request_id is not None
                         else {}
                     ),
+                    **({"push": push.model_dump()} if push is not None else {}),
                 },
             }
         )

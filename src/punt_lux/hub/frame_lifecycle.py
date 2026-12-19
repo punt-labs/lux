@@ -48,7 +48,7 @@ if TYPE_CHECKING:
     from punt_lux.wire.model import ConnectionId, SceneId
     from punt_lux.wire.model.client_identity import ClientIdentity
     from punt_lux.wire.model.messages.end_notices import OwedEnd
-    from punt_lux.wire.model.owner_counts import ShowRequestId
+    from punt_lux.wire.model.owner_counts import PushNumber, ShowRequestId
     from punt_lux.wire.model.scene_presentation import ScenePresentation
     from punt_lux.wire.operations.show_outcome import ShowOutcome
 
@@ -295,7 +295,16 @@ class FrameLifecycle:
             if any(map(self._scenes.holds_roots, held)):
                 return self._generations.generation_of(frame_id)
             self._owner_ends.reshown(frame_id)
+            self._shows.showing_again(frame_id)
             return self._generations.next(frame_id)
+
+    def admit_push(self, frame_id: str, push: PushNumber | None) -> bool:
+        """Return whether ``push`` may change ``frame_id``, and hold its number if so.
+
+        A push is numbered or it is not; an unnumbered one always applies.
+        """
+        with self._lock.write():
+            return push is None or self._shows.admit_push(frame_id, push)
 
     def owed_ends(self, connection_id: ConnectionId) -> tuple[OwedEnd, ...]:
         """Return every end ``connection_id`` has not acknowledged."""

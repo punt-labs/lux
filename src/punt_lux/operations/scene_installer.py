@@ -82,6 +82,7 @@ class SceneInstaller:
                 scoped.presentation,
                 ttl_seconds=scoped.ttl_seconds,
                 request=scoped.request,
+                push=scoped.push,
             )
         except (
             NestingExceededError,

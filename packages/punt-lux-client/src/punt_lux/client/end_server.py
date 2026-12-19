@@ -26,6 +26,7 @@ from pydantic import ValidationError
 
 from punt_lux.client.end_leg import EndLeg
 from punt_lux.client.owned_frames import OwnedFrames
+from punt_lux.client.push_replay import NoPushes
 from punt_lux.client.request_server import RequestRefusedError
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.frame_generation import FrameGeneration
@@ -36,6 +37,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Iterable, Mapping
 
     from punt_lux.client.end_leg import Sender
+    from punt_lux.client.push_replay import PushReplay
     from punt_lux.wire.model.messages.kept_frame import KeptFrame
     from punt_lux.wire.model.messages.relay_frames import RequestFrame
     from punt_lux.wire.operations.render import FrameSpec
@@ -138,7 +140,8 @@ class EndServer:
     _handler: EndHandler | None
     _frames: OwnedFrames
     _leg: EndLeg
-    __slots__ = ("_connection", "_frames", "_handler", "_leg")
+    _pushes: PushReplay
+    __slots__ = ("_connection", "_frames", "_handler", "_leg", "_pushes")
 
     def __new__(cls, handler: EndHandler | None) -> Self:
         self = super().__new__(cls)
@@ -146,6 +149,7 @@ class EndServer:
         self._handler = handler
         self._frames = OwnedFrames()
         self._leg = EndLeg(self.serve_request)
+        self._pushes = NoPushes()
         return self
 
     def bind(self, connection: Sender) -> None:
@@ -165,14 +169,21 @@ class EndServer:
         """Count a handshake whose owed end failed; return the wait before the next."""
         return self._leg.retry_delay()
 
-    def settled(self, kept: Iterable[KeptFrame]) -> None:
+    def replay_through(self, pushes: PushReplay) -> None:
+        """Send ``pushes``' unapplied scenes after each handshake's adoption."""
+        self._pushes = pushes
+
+    async def settled(self, kept: Iterable[KeptFrame]) -> None:
         """Note that every owed end of a handshake was handled; adopt what was kept.
 
         Ends run before adoption, so an owed end for a frame the user closed is
-        never adopted as a frame the owner still holds.
+        never adopted as a frame the owner still holds. The pushes the Hub has not
+        applied are then sent once, off the event loop: a push the Hub refuses
+        stays held for the next handshake, which never waits on it.
         """
         self._leg.settled()
         self._frames.adopt(kept)
+        await asyncio.to_thread(self._pushes.replay, self.note_shown)
 
     def note_generation(self, frame_id: str, generation: FrameGeneration) -> None:
         """Record the generation the owner's latest show into ``frame_id`` returned.

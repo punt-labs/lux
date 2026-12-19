@@ -13,7 +13,7 @@ from punt_lux.wire.model.frame_ending import (
     FrameEnding,
     FrameLifetime,
 )
-from punt_lux.wire.model.owner_counts import ShowRequestId
+from punt_lux.wire.model.owner_counts import PushNumber, ShowRequestId
 from punt_lux.wire.model.scene_presentation import SceneLayout, ScenePresentation
 from punt_lux.wire.operations.common import OpError
 
@@ -57,6 +57,9 @@ class FrameSpec(BaseModel):
     # Absent for a caller that never asks what became of its show; a set id is
     # recorded by the Hub so the owner can read the final outcome.
     request_id: ShowRequestId | None = None
+    # Absent for a show and for a caller that numbers nothing; a push carries its
+    # number so the Hub applies only the newer of two that cross.
+    push: PushNumber | None = None
 
     @model_validator(mode="after")
     def _paired(self) -> Self:
@@ -145,6 +148,19 @@ class RenderRequest(BaseModel):
     def show_request(self) -> ShowRequestId | None:
         """Return the id the owner gave this show, or None when it asked for none."""
         return self.frame.request_id if self.frame is not None else None
+
+    def push_number(self) -> PushNumber | None:
+        """Return the number the owner gave this push, or None when it gave none."""
+        return self.frame.push if self.frame is not None else None
+
+    def pushed(self, number: PushNumber) -> RenderRequest:
+        """Return this request numbered as the owner's push ``number``."""
+        frame = self._resolved_frame().model_copy(update={"push": number})
+        return self.model_copy(update={"frame": frame})
+
+    def frame_key(self) -> str:
+        """Return the id of the frame this request shows into, as the owner names it."""
+        return self.presentation().frame_id
 
     def frame_ttl(self) -> float | None:
         """Return the frame's TTL in seconds, or None for a permanent frame (PY-TS-14).

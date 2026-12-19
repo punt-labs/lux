@@ -103,7 +103,7 @@ class SceneOperations:
                 request.presentation(),
                 request.frame_ttl(),
                 request.show_request(),
-            ),
+            ).pushed(request.push_number()),
             scope=scope,
         )
 

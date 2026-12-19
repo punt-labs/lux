@@ -42,6 +42,13 @@ class OpError(BaseModel):
     reason: str
     retryable: bool = False
 
+    def may_clear(self) -> bool:
+        """Return whether waiting can make the same request succeed.
+
+        A refusal that cannot clear is final: the caller stops retrying it.
+        """
+        return self.retryable or self.code == "push_required"
+
     def frame_gone(self) -> bool:
         """Return whether the refusal says the scene is gone, so updating must stop.
 
