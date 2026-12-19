@@ -184,3 +184,29 @@ def test_a_show_refused_before_it_reaches_the_store_reads_dropped() -> None:
 
     assert isinstance(refused, OpError)
     assert rig.show_outcome(owner, _rid(1)).outcome == "dropped"
+
+
+def test_grace_expiry_forgets_the_owners_show_records() -> None:
+    rig = _rig()
+    owner = ConnectionId("c1")
+    leg = rig.connect(owner)
+    rig.show(owner, "s1", request_id=_rid(1))
+    rig.disconnect(owner, leg)
+
+    rig.clock.now = 300.0
+    rig.sweep()
+
+    assert rig.show_outcome(owner, _rid(1)).outcome == "unknown"
+
+
+def test_an_owner_inside_its_grace_keeps_its_show_records() -> None:
+    rig = _rig()
+    owner = ConnectionId("c1")
+    leg = rig.connect(owner)
+    rig.show(owner, "s1", request_id=_rid(1))
+    rig.disconnect(owner, leg)
+
+    rig.clock.now = 299.0
+    rig.sweep()
+
+    assert rig.show_outcome(owner, _rid(1)).outcome == "applied"

@@ -3463,3 +3463,5 @@
 {"ts":"2026-12-19T15:59:07Z","commit":"983dbb5e","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-19T15:59:45Z","commit":"983dbb5e","source":null,"files_scored":1249,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"packages/punt-lux-client/src/punt_lux/client/owned_frames.py":{"module_size":[33.0,34.0]}},"removed":[]}
 {"ts":"2026-12-19T15:59:46Z","commit":"983dbb5e","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-19T16:00:26Z","commit":"8565236e","source":null,"files_scored":1249,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/hub/frame_lifecycle.py":{"module_size":[291.0,293.0]},"src/punt_lux/hub/show_records.py":{"avg_complexity":[1.57,1.71],"module_size":[51.0,56.0]}},"removed":[]}
+{"ts":"2026-12-19T16:00:27Z","commit":"8565236e","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}

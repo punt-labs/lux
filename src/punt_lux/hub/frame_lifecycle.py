@@ -418,8 +418,10 @@ class FrameLifecycle:
         """
         with self._lock.write():
             scenes: set[SceneId] = set()
-            for frame_id in self._expiry.due_frames() | self._grace.due_frames():
+            absent = self._grace.due_frames()
+            for frame_id in self._expiry.due_frames() | absent:
                 scenes |= self._sweep_one(frame_id)
+            self._shows.forget_owners_of(absent)
             return frozenset(scenes)
 
     def _sweep_one(self, frame_id: str) -> frozenset[SceneId]:

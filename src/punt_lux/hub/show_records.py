@@ -14,12 +14,14 @@ holds the store lock.
 from __future__ import annotations
 
 from collections import defaultdict
+from contextlib import suppress
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.hub.owner_shows import OwnerShows
+from punt_lux.wire.model.connection_scoped_id import ConnectionScopedId
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable
 
     from punt_lux.kernel.connection_id import ConnectionId
     from punt_lux.wire.model.frame_generation import FrameGeneration
@@ -94,6 +96,12 @@ class ShowRecords:
         """Forget the held push number: a new showing starts a new run of numbers."""
         self._pushes.pop(frame_id, None)
 
-    def forget_owner(self, owner: ConnectionId) -> None:
-        """Drop everything held for ``owner``: its reconnect grace has expired."""
-        self._shows.pop(owner, None)
+    def forget_owners_of(self, frame_ids: Iterable[str]) -> None:
+        """Drop everything held for the owner of each frame whose grace has expired.
+
+        A frame id no connection composed names no owner, and is skipped.
+        """
+        for frame_id in frame_ids:
+            with suppress(ValueError):
+                owner = ConnectionScopedId.from_composed(frame_id).connection_id
+                self._shows.pop(owner, None)
