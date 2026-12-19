@@ -184,6 +184,7 @@ class ConnectionLoop:
                 record_error=self._record_error,
             )
             self._by_generation[conn.generation] = conn
+            self._handler.admitted(generation, sock)
             self._send(conn, ReadyMessage(), now)
 
     def _serve_reads(self, conn: ClientConnection, now: float) -> None:
@@ -208,6 +209,8 @@ class ConnectionLoop:
             self._send(conn, PongMessage(ts=message.ts, display_ts=time.time()), now)
             return
         decision = self._handler.handle(conn.generation, message)
+        for stale in decision.ends:
+            self._end_generation(stale, "preempted by a newer connection")
         for arrival in decision.arrivals:
             self._inbox.post(arrival)
         for reply in decision.replies:
@@ -236,6 +239,10 @@ class ConnectionLoop:
             conn.flush(now)
         except ConnectionEndedError as exc:
             self._end(conn, str(exc))
+
+    def _end_generation(self, generation: ClientGeneration, reason: str) -> None:
+        if (conn := self._by_generation.get(generation)) is not None:
+            self._end(conn, reason)
 
     def _end(self, conn: ClientConnection, reason: str) -> None:
         if self._by_generation.pop(conn.generation, None) is None:

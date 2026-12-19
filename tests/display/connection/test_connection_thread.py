@@ -34,6 +34,7 @@ from tests.display.connection.connection_harness import (
     CRASH_NAME,
     EXPLODING_HUB,
     HUB,
+    TAKEOVER_NAME,
     Peer,
     RecordingHandler,
     ServedDisplay,
@@ -176,6 +177,23 @@ class TestReplies:
             (gone,) = wait_for(server, 1)
         assert isinstance(gone, ClientDeparted)
         assert gone.generation == arrival.generation
+
+
+class TestPreemption:
+    def test_a_decision_that_ends_a_client_closes_it_before_its_arrivals_post(
+        self,
+    ) -> None:
+        with _server() as server:
+            stale = server.dial()
+            first = _identify(server, stale)
+            fresh = server.dial()
+            fresh.receive()
+            fresh.send(_connect(TAKEOVER_NAME))
+            arrivals = wait_for(server, 2)
+            assert stale.is_closed_by_display(_FAST)
+        assert [type(a) for a in arrivals] == [ClientDeparted, ClientIdentified]
+        assert isinstance(arrivals[0], ClientDeparted)
+        assert arrivals[0].generation == first.generation
 
 
 class TestInteractions:

@@ -50,6 +50,7 @@ HUB = HubId("pembroke", 7)
 # A ConnectMessage with this name makes the handler raise a defect.
 BOOM_NAME = "defect"
 CRASH_NAME = "crash"
+TAKEOVER_NAME = "takeover"  # a Connect that preempts the client holding its hub_id
 # A client that connects under this name makes ``departed`` raise for it.
 BAD_DEPARTURE_NAME = "leaves-badly"
 # Resolving this Hub token makes the handler raise.
@@ -80,6 +81,10 @@ class RecordingHandler:
         with self._lock:
             return frozenset(self._threads)
 
+    def admitted(self, generation: ClientGeneration, sock: socket.socket) -> None:
+        """Note the thread; the recording handler keeps no sockets."""
+        self._note_thread()
+
     def is_hub(self, generation: ClientGeneration) -> bool:
         """Whether ``generation`` declared a Hub."""
         return generation in self._hubs.values()
@@ -100,8 +105,13 @@ class RecordingHandler:
                 raise RuntimeError(msg)
             if message.name == BAD_DEPARTURE_NAME:
                 self._bad_departures.add(generation)
+            previous = self._hubs.get(message.hub_id)
             self._hubs[message.hub_id] = generation
-            return FrameDecision(arrivals=(ClientIdentified(generation, HUB),))
+            is_taking_over = message.name == TAKEOVER_NAME
+            ends = (previous,) if is_taking_over and previous is not None else ()
+            return FrameDecision(
+                ends=ends, arrivals=(ClientIdentified(generation, HUB),)
+            )
         if isinstance(message, HubManifestMessage):
             return FrameDecision(
                 arrivals=(
