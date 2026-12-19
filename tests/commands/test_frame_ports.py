@@ -19,6 +19,12 @@ class _Implementer:
         del scope
         return FrameEndResult(frame_id=frame_id, outcome="removed")
 
+    def show_outcome(
+        self, nonce: str, number: int, *, scope: Scope
+    ) -> dict[str, object] | OpError:
+        del nonce, number, scope
+        return {"outcome": "unknown"}
+
 
 def test_a_matching_shape_satisfies_the_protocol_structurally() -> None:
     assert isinstance(_Implementer(), FrameOps)

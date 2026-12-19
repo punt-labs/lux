@@ -37,6 +37,11 @@ class FrameRoutes:
         frame = "/display/frames/{frame_id:path}"
         router.add_api_route(f"{frame}/remove", self.remove_frame, methods=["POST"])
         router.add_api_route(f"{frame}/end", self.end_frame, methods=["POST"])
+        router.add_api_route(
+            "/display/shows/{nonce}/{number}/outcome",
+            self.show_outcome,
+            methods=["POST"],
+        )
         self._router = router
         return self
 
@@ -52,3 +57,9 @@ class FrameRoutes:
     def end_frame(self, frame_id: str, scope: OwningScope) -> FrameEndResult:
         """End a frame as its close button does: run its end action (DES-109)."""
         return self._errors.respond(self._ops.end_frame(frame_id, scope=scope))
+
+    def show_outcome(
+        self, nonce: str, number: int, scope: OwningScope
+    ) -> dict[str, object]:
+        """Read what became of a show the caller sent: its final answer, once."""
+        return self._errors.respond(self._ops.show_outcome(nonce, number, scope=scope))

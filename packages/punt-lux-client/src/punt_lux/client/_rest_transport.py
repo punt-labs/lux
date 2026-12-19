@@ -301,6 +301,15 @@ class _RestTransport:
         call = HttpCall.command(f"/display/frames/{segment}/end", self._headers)
         return RestReply(self._transport.request(call)).read(FrameEndResult)
 
+    def show_outcome(
+        self, nonce: str, number: int, *, scope: Scope
+    ) -> dict[str, object] | OpError:
+        """Read a show's outcome via ``POST /display/shows/{nonce}/{n}/outcome``."""
+        del scope  # REST composes scope from headers, same as identify()
+        path = f"/display/shows/{quote(nonce, safe='')}/{number}/outcome"
+        call = HttpCall.command(path, self._headers)
+        return RestReply(self._transport.request(call)).read_json()
+
     def list_frames(self) -> FrameStates | OpError:
         """List the display's frames through ``GET /display/frames``."""
         call = HttpCall.read("/display/frames", self._headers)

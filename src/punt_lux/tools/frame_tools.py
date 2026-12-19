@@ -7,12 +7,16 @@ import asyncio
 from punt_lux.commands import Ctx as CommandCtx, FrameOps, frame_remove as remove_cmd
 from punt_lux.commands._frame_request import FrameRequest
 from punt_lux.commands.frame_end import frame_end as end_cmd
+from punt_lux.commands.show_outcome import (
+    ShowOutcomeRequest,
+    show_outcome as outcome_cmd,
+)
 from punt_lux.tools import tools as _core
 from punt_lux.tools.server import mcp
 from punt_lux.wire.operations import Ok, OpError
 from punt_lux.wire.operations.frame_end import FrameEndResult
 
-__all__ = ["frame_end", "frame_remove"]
+__all__ = ["frame_end", "frame_remove", "show_outcome"]
 
 
 def _request(frame_id: str) -> FrameRequest:
@@ -41,3 +45,18 @@ def frame_end(frame_id: str) -> FrameEndResult | OpError:
     provider_unavailable (retryable), fault. The lux:elements skill has the detail.
     """
     return asyncio.run(end_cmd.execute(_request(frame_id)))
+
+
+@mcp.tool(name="show_outcome")
+def show_outcome(nonce: str, number: int) -> dict[str, object] | OpError:
+    """Ask what became of your show whose request id is nonce and number, once you
+    stopped waiting for its answer. The result's outcome is applied (with the frame
+    generation it installed), dropped (never applied, never will be), or unknown (no
+    record; kept_frames lists the frames the Hub holds for you). Asking is final: a
+    show that had not arrived is refused when it does. Refusals: invalid_request.
+    """
+    ctx: CommandCtx[FrameOps] = CommandCtx(
+        ops=_core.OPERATIONS, identity=_core._identity()
+    )
+    request = ShowOutcomeRequest.of(ctx, nonce, number, _core.scope())
+    return asyncio.run(outcome_cmd.execute(request))
