@@ -2,18 +2,17 @@
 
 from __future__ import annotations
 
+import functools
 import logging
 import selectors
 import socket
 import time
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.display.connection.client_connection import (
-    ClientConnection,
-    ConnectionEndedError,
-)
+from punt_lux.display.connection.client_connection import ClientConnection
 from punt_lux.display.connection.client_generation import GenerationMint
 from punt_lux.display.connection.client_writer import ClientWriter
+from punt_lux.display.connection.connection_ended_error import ConnectionEndedError
 from punt_lux.display.connection.loop_waker import LoopWaker
 from punt_lux.display.connection.outbox_applier import OutboxApplier
 from punt_lux.wire.model import PingMessage, PongMessage, ReadyMessage
@@ -25,6 +24,7 @@ if TYPE_CHECKING:
     from punt_lux.display.connection.frame_handler import FrameHandler
     from punt_lux.display.connection.inbox import Inbox
     from punt_lux.display.connection.outbox import Outbox
+    from punt_lux.display.display_log import ErrorRecorder
     from punt_lux.wire.model import Message
 
 logger = logging.getLogger(__name__)
@@ -50,6 +50,7 @@ class ConnectionLoop:
     _waker: LoopWaker
     _mint: GenerationMint
     _clock: Callable[[], float]
+    _record_error: ErrorRecorder
     _by_generation: dict[ClientGeneration, ClientConnection]
     _is_stopping: bool
     __slots__ = (
@@ -61,6 +62,7 @@ class ConnectionLoop:
         "_is_stopping",
         "_listener",
         "_mint",
+        "_record_error",
         "_waker",
     )
 
@@ -72,6 +74,7 @@ class ConnectionLoop:
         inbox: Inbox,
         outbox: Outbox,
         waker: LoopWaker,
+        record_error: ErrorRecorder,
         clock: Callable[[], float] = time.monotonic,
     ) -> Self:
         self = super().__new__(cls)
@@ -85,6 +88,7 @@ class ConnectionLoop:
         self._waker = waker
         self._mint = GenerationMint()
         self._clock = clock
+        self._record_error = record_error
         self._by_generation = {}
         self._is_stopping = False
         return self
@@ -171,7 +175,14 @@ class ConnectionLoop:
             except OSError:
                 logger.exception("accept failed")
                 return
-            conn = ClientConnection(self._mint.next(), sock, ClientWriter())
+            generation = self._mint.next()
+            conn = ClientConnection(
+                generation,
+                sock,
+                ClientWriter(),
+                is_hub=functools.partial(self._handler.is_hub, generation),
+                record_error=self._record_error,
+            )
             self._by_generation[conn.generation] = conn
             self._send(conn, ReadyMessage(), now)
 
@@ -179,14 +190,16 @@ class ConnectionLoop:
         if conn.generation not in self._by_generation:
             return  # ended earlier in this pass
         try:
-            messages = conn.receive()
+            received = conn.receive(now)
         except ConnectionEndedError as exc:
             self._end(conn, str(exc))
             return
-        for message in messages:
+        for message in received.messages:
             if conn.generation not in self._by_generation:
                 return
             self._serve_message(conn, message, now)
+        if received.end is not None:
+            self._end(conn, f"frame refused: {received.end}")
 
     def _serve_message(
         self, conn: ClientConnection, message: Message, now: float

@@ -28,7 +28,13 @@ class ClientWriter:
     _limit: int
     _patience: float
     _progress_at: float
-    __slots__ = ("_buffer", "_limit", "_patience", "_progress_at", "_sent")
+    __slots__ = (
+        "_buffer",
+        "_limit",
+        "_patience",
+        "_progress_at",
+        "_sent",
+    )
 
     def __new__(
         cls,
@@ -44,21 +50,21 @@ class ClientWriter:
         self._progress_at = 0.0
         return self
 
-    @property
-    def has_pending(self) -> bool:
-        """Whether bytes are waiting for the socket to take them."""
-        return len(self._buffer) > self._sent
-
     def append(self, data: bytes, now: float) -> bool:
         """Queue ``data``; return ``False`` when the buffer would pass its limit."""
         if len(self._buffer) - self._sent + len(data) > self._limit:
             return False
-        if not self.has_pending:
+        if not self.pending_bytes > 0:
             self._progress_at = now  # the stuck clock starts when bytes first wait
             self._buffer.clear()
             self._sent = 0
         self._buffer.extend(data)
         return True
+
+    @property
+    def pending_bytes(self) -> int:
+        """How many bytes are waiting for the socket to take them."""
+        return len(self._buffer) - self._sent
 
     def flush(self, sock: socket.socket, now: float) -> None:
         """Send what ``sock`` will take now; leave the rest buffered.
@@ -66,7 +72,7 @@ class ClientWriter:
         Raises:
             OSError: the socket failed; the connection is over.
         """
-        while self.has_pending:
+        while self.pending_bytes > 0:
             try:
                 with memoryview(self._buffer)[self._sent :] as view:
                     sent = sock.send(view)
@@ -81,7 +87,7 @@ class ClientWriter:
 
     def is_stuck(self, now: float) -> bool:
         """Whether bytes have waited ``patience`` seconds with none leaving."""
-        return self.has_pending and now - self._progress_at >= self._patience
+        return self.pending_bytes > 0 and now - self._progress_at >= self._patience
 
     def seconds_until_stuck(self, now: float) -> float:
         """Return how long until ``is_stuck`` turns true; zero once it is."""

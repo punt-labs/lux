@@ -5,26 +5,23 @@ from __future__ import annotations
 import socket
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.display.connection.client_writer import ClientWriter
-from punt_lux.wire.model import (
-    HEADER_SIZE,
-    MAX_MESSAGE_SIZE,
-    FrameReader,
-    encode_message,
-)
-from punt_lux.wire.model.messages.wire_vocabulary import CLIENT_VOCABULARY
+from punt_lux.display.connection.connection_ended_error import ConnectionEndedError
+from punt_lux.display.connection.frame_acceptance import FrameAcceptance
+from punt_lux.display.connection.received import Received
+from punt_lux.display.connection.record_reader import RecordReader
+from punt_lux.display.connection.send_side import SendSide
+from punt_lux.display.connection.stream_ended_error import StreamEndedError
+from punt_lux.wire.model import FrameReader
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from punt_lux.display.connection.client_generation import ClientGeneration
+    from punt_lux.display.connection.client_writer import ClientWriter
+    from punt_lux.display.display_log import ErrorRecorder
     from punt_lux.wire.model import Message
 
-__all__ = ["ClientConnection", "ConnectionEndedError"]
-
-_RECV_BYTES = 262144
-
-
-class ConnectionEndedError(Exception):
-    """The client's connection is over; ``str`` says why."""
+__all__ = ["ClientConnection"]
 
 
 @final
@@ -32,27 +29,39 @@ class ClientConnection:
     """A client the connection thread accepted.
 
     ``receive`` and ``send`` never block. Each raises ``ConnectionEndedError`` when
-    the connection can go on no longer, so the loop ends it in one place.
+    the connection can go on no longer, so the loop ends it in one place. Every
+    frame read is answered (accepted or rejected) before it is returned.
     """
 
     _generation: ClientGeneration
-    _sock: socket.socket
-    _reader: FrameReader
-    _writer: ClientWriter
-    __slots__ = ("_generation", "_reader", "_sock", "_writer")
+    _acceptance: FrameAcceptance
+    _records: RecordReader
+    _outgoing: SendSide
+    __slots__ = (
+        "_acceptance",
+        "_generation",
+        "_outgoing",
+        "_records",
+    )
 
     def __new__(
         cls,
         generation: ClientGeneration,
         sock: socket.socket,
         writer: ClientWriter,
+        *,
+        is_hub: Callable[[], bool],
+        record_error: ErrorRecorder,
     ) -> Self:
         self = super().__new__(cls)
         self._generation = generation
-        self._sock = sock
         sock.settimeout(0.0)
-        self._reader = FrameReader()
-        self._writer = writer
+        reader = FrameReader()
+        self._acceptance = FrameAcceptance(
+            reader, is_hub=is_hub, record_error=record_error
+        )
+        self._records = RecordReader(sock, reader)
+        self._outgoing = SendSide(sock, writer)
         return self
 
     @property
@@ -63,39 +72,29 @@ class ClientConnection:
     @property
     def socket(self) -> socket.socket:
         """The client socket, for ``select``."""
-        return self._sock
+        return self._outgoing.socket
 
     @property
     def wants_write(self) -> bool:
-        """Whether buffered bytes wait for the socket to become writable."""
-        return self._writer.has_pending
+        """Whether buffered bytes, or a TLS read, wait for the socket to be writable."""
+        return self._outgoing.has_pending or self._records.is_wanting_write
 
-    def receive(self) -> tuple[Message, ...]:
-        """Read what the socket holds and return the complete messages in it.
+    def receive(self, now: float) -> Received:
+        """Read what the socket holds, answer each frame, return those to handle.
 
         Raises:
-            ConnectionEndedError: end of stream, a socket error, an oversized buffer,
-                or a frame that cannot be decoded.
+            ConnectionEndedError: end of stream, a socket error, or an oversized
+                buffer. A frame that cannot be accepted ends the connection after
+                its rejection, through ``Received.end``.
         """
         try:
-            data = self._sock.recv(_RECV_BYTES)
-        except (BlockingIOError, InterruptedError):
-            return ()
-        except OSError as exc:
-            msg = f"read failed: {exc}"
-            raise ConnectionEndedError(msg) from exc
-        if not data:
-            msg = "the client closed its end"
-            raise ConnectionEndedError(msg)
-        self._reader.feed(data)
-        if self._reader.buffer_size > MAX_MESSAGE_SIZE + HEADER_SIZE:
-            msg = "the client overran the frame buffer"
-            raise ConnectionEndedError(msg)
-        try:
-            return tuple(self._reader.drain_typed(CLIENT_VOCABULARY))
-        except ValueError as exc:
-            msg = f"undecodable frame: {exc}"
-            raise ConnectionEndedError(msg) from exc
+            self._records.read()
+        except StreamEndedError as exc:
+            raise ConnectionEndedError(str(exc)) from exc
+        acceptance = self._acceptance.read()
+        for answer in acceptance.answers:
+            self.send(answer, now)
+        return Received(acceptance.messages, acceptance.end)
 
     def send(self, message: Message, now: float) -> None:
         """Buffer ``message`` for this client and flush what the socket takes.
@@ -104,15 +103,19 @@ class ClientConnection:
             ConnectionEndedError: the message cannot be encoded, the buffer is over
                 its limit, or the socket failed.
         """
-        try:
-            frame = encode_message(message)
-        except ValueError as exc:  # a reply over the frame maximum cannot be sent
-            msg = f"reply cannot be encoded: {exc}"
-            raise ConnectionEndedError(msg) from exc
-        if not self._writer.append(frame, now):
-            msg = "the client is not reading: its send buffer is full"
-            raise ConnectionEndedError(msg)
-        self.flush(now)
+        self._outgoing.send(message, now)
+
+    def offer(self, key: int, message: Message, now: float) -> bool:
+        """Buffer an interaction under ``key``; ``False`` when the buffer is full.
+
+        Raises:
+            ConnectionEndedError: the socket failed.
+        """
+        return self._outgoing.offer(key, message, now)
+
+    def take_delivered(self, *, is_closing: bool = False) -> tuple[int, ...]:
+        """Return the keys of offered interactions to report now."""
+        return self._outgoing.take_delivered(is_closing=is_closing)
 
     def flush(self, now: float) -> None:
         """Send buffered bytes the socket will take; end the connection if stuck.
@@ -120,19 +123,12 @@ class ClientConnection:
         Raises:
             ConnectionEndedError: the socket failed or no byte has left for too long.
         """
-        try:
-            self._writer.flush(self._sock, now)
-        except OSError as exc:
-            msg = f"write failed: {exc}"
-            raise ConnectionEndedError(msg) from exc
-        if self._writer.is_stuck(now):
-            msg = "a reply was stuck for too long"
-            raise ConnectionEndedError(msg)
+        self._outgoing.flush(now)
 
     def seconds_until_stuck(self, now: float) -> float:
         """Return how long until buffered bytes count as stuck."""
-        return self._writer.seconds_until_stuck(now)
+        return self._outgoing.seconds_until_stuck(now)
 
     def close(self) -> None:
         """Close the socket."""
-        self._sock.close()
+        self._outgoing.close()

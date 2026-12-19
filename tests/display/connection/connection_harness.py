@@ -22,6 +22,7 @@ from punt_lux.display.connection.connection_thread import ConnectionThread
 from punt_lux.display.connection.frame_handler import FrameDecision
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model import (
+    AcceptedMessage,
     ConnectMessage,
     HubManifestMessage,
     Message,
@@ -79,6 +80,10 @@ class RecordingHandler:
         with self._lock:
             return frozenset(self._threads)
 
+    def is_hub(self, generation: ClientGeneration) -> bool:
+        """Whether ``generation`` declared a Hub."""
+        return generation in self._hubs.values()
+
     def declare_hub(self, hub_token: str, generation: ClientGeneration) -> None:
         """Make ``generation`` the client that declared ``hub_token``."""
         self._hubs[hub_token] = generation
@@ -132,10 +137,12 @@ class Peer:
     """A client dialling the Display's socket."""
 
     _sock: socket.socket
-    __slots__ = ("_sock",)
+    _seq: int
+    __slots__ = ("_seq", "_sock")
 
     def __new__(cls, path: Path) -> Self:
         self = super().__new__(cls)
+        self._seq = 0
         self._sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self._sock.connect(str(path))
         return self
@@ -146,15 +153,23 @@ class Peer:
         return self._sock
 
     def send(self, message: Message) -> None:
-        """Send one framed message."""
-        send_message(self._sock, message)
+        """Send one framed message, numbered as the Hub's dial writer does."""
+        self._seq += 1
+        send_message(self._sock, message, self._seq)
 
     def receive(self, timeout: float = _WAIT_SECONDS) -> Message | None:
-        """Receive one message, or ``None`` after ``timeout`` seconds.
+        """Receive one message that is not an acceptance, or ``None`` on timeout.
 
         Raises:
             ConnectionError: the Display closed the connection mid-message.
         """
+        while (message := self.receive_any(timeout)) is not None:
+            if not isinstance(message, AcceptedMessage):
+                return message
+        return None
+
+    def receive_any(self, timeout: float = _WAIT_SECONDS) -> Message | None:
+        """Receive one message of any kind, or ``None`` after ``timeout`` seconds."""
         return recv_message(self._sock, DISPLAY_VOCABULARY, timeout)
 
     def is_closed_by_display(self, timeout: float = _WAIT_SECONDS) -> bool:
@@ -200,7 +215,10 @@ class ServedDisplay:
         self._gate = WakeGate()
         self._handler = handler
         self._thread = ConnectionThread(
-            listener=self._listener, handler=self._handler, wake=self._gate
+            listener=self._listener,
+            handler=self._handler,
+            wake=self._gate,
+            record_error=lambda _s, _w, _m: None,
         )
         self._peers = []
         return self

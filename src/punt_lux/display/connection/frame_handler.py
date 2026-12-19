@@ -42,6 +42,10 @@ class FrameHandler(Protocol):
         """Forget ``generation`` and return the arrivals its departure causes."""
         ...
 
+    def is_hub(self, generation: ClientGeneration) -> bool:
+        """Whether ``generation`` has identified as a Hub."""
+        ...
+
     def generation_for_hub(self, hub_token: str) -> ClientGeneration | None:
         """Return the live client declaring ``hub_token``.
 

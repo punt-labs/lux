@@ -95,7 +95,7 @@ class TestReadAndIdentify:
         ]
 
     def test_a_frame_split_across_sends_is_reassembled(self) -> None:
-        frame = encode_message(PingMessage(ts=6.0))
+        frame = encode_message(PingMessage(ts=6.0), 1)
         with _server() as server:
             peer = server.dial()
             peer.receive()
@@ -236,12 +236,11 @@ class TestIsolation:
             assert [type(a) for a in gone] == [ClientDeparted]
             assert stuck.is_closed_by_display()
 
-    def test_an_undecodable_frame_ends_only_that_connection(self) -> None:
+    def test_a_frame_out_of_order_ends_only_that_connection(self) -> None:
         with _server() as server:
             bad, good = server.dial(), server.dial()
             bad.receive()
-            body = b"not json"
-            bad.socket.sendall(len(body).to_bytes(4, "big") + body)
+            bad.socket.sendall(encode_message(PingMessage(ts=1.0), 9))
             assert bad.is_closed_by_display()
             good.receive()
             good.send(PingMessage(ts=1.0))

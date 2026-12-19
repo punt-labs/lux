@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
     from punt_lux.display.connection.frame_handler import FrameHandler
     from punt_lux.display.connection.wake_gate import WakeGate
+    from punt_lux.display.display_log import ErrorRecorder
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +53,7 @@ class ConnectionThread:
         listener: socket.socket,
         handler: FrameHandler,
         wake: WakeGate,
+        record_error: ErrorRecorder,
     ) -> Self:
         self = super().__new__(cls)
         self._wake = wake
@@ -64,6 +66,7 @@ class ConnectionThread:
             inbox=self._inbox,
             outbox=self._outbox,
             waker=self._waker,
+            record_error=record_error,
         )
         self._thread = threading.Thread(
             target=self._run, name="lux-display-connections", daemon=True

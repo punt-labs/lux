@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, final
 
+from punt_lux.display.connection.delivery_report import DeliveryReport
+
 if TYPE_CHECKING:
     from punt_lux.display.connection.client_generation import ClientGeneration
     from punt_lux.wire.model import (
@@ -128,5 +130,6 @@ type Arrival = (
     | ClientIdentified
     | ClientDeparted
     | QueryAsked
+    | DeliveryReport
     | ConnectionsFailed
 )

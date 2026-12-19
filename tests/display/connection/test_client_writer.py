@@ -34,7 +34,7 @@ class TestFlush:
         writer = ClientWriter()
         assert writer.append(b"hello", 0.0)
         writer.flush(sender, 0.0)
-        assert (receiver.recv(10), writer.has_pending) == (b"hello", False)
+        assert (receiver.recv(10), writer.pending_bytes > 0) == (b"hello", False)
 
     def test_what_the_socket_will_not_take_stays_buffered(
         self, pair: tuple[socket.socket, socket.socket]
@@ -43,7 +43,7 @@ class TestFlush:
         writer = ClientWriter()
         writer.append(b"x" * 1_000_000, 0.0)
         writer.flush(sender, 0.0)
-        assert writer.has_pending
+        assert writer.pending_bytes > 0
 
     def test_flush_never_blocks_on_a_full_socket(
         self, pair: tuple[socket.socket, socket.socket]
@@ -89,7 +89,7 @@ class TestLimit:
         writer = ClientWriter(limit=4)
         writer.append(b"abc", 0.0)
         writer.append(b"toolong", 0.0)
-        assert writer.has_pending
+        assert writer.pending_bytes > 0
 
 
 class TestStuck:
@@ -153,7 +153,7 @@ class TestPartialSends:
         writer.append(data, 0.0)
         received = bytearray()
         receiver.settimeout(0.0)
-        while writer.has_pending:
+        while writer.pending_bytes > 0:
             writer.flush(sender, 0.0)
             with contextlib.suppress(BlockingIOError):
                 while chunk := receiver.recv(65536):
@@ -173,7 +173,7 @@ class TestPartialSends:
         writer.append(b"END", 0.0)
         received = bytearray()
         receiver.settimeout(0.0)
-        while writer.has_pending or not received.endswith(b"END"):
+        while writer.pending_bytes > 0 or not received.endswith(b"END"):
             writer.flush(sender, 0.0)
             with contextlib.suppress(BlockingIOError):
                 while chunk := receiver.recv(65536):

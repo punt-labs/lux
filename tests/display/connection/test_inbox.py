@@ -19,6 +19,10 @@ from punt_lux.display.connection.arrivals import (
     ClientIdentified,
     ConnectionsFailed,
 )
+from punt_lux.display.connection.delivery_report import (
+    DeliveryReport,
+    InteractionOutcome,
+)
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.identity import HubId
 
@@ -171,3 +175,10 @@ class TestInboxThreads:
         thread.join()
         assert received == [_identified(n) for n in range(total)]
         assert wakes.count >= 1
+
+
+def test_a_delivery_report_is_an_arrival() -> None:
+    inbox = Inbox(WakeGate())
+    report = DeliveryReport((InteractionOutcome(3, "deferred"),))
+    inbox.post(report)
+    assert inbox.drain() == (report,)
