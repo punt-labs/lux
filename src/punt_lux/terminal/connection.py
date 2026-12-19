@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import errno
 import select
+import selectors
 import socket
 import time
 from pathlib import Path
@@ -34,6 +35,17 @@ class TerminalConnection:
             self.close()
             raise OSError(code, "luxd-pty unavailable; enable it on this machine")
         return self
+
+    def watch(self, sel: selectors.BaseSelector) -> None:
+        """Register the socket with ``sel``.
+
+        It is watched for reading, and for writing while it is still connecting or
+        holds unsent bytes.
+        """
+        events = selectors.EVENT_READ
+        if not self._connected or self._writer.pending_bytes:
+            events |= selectors.EVENT_WRITE
+        sel.register(self._socket, events, self._socket)
 
     def queue(self, frame: Frame) -> None:
         if self._closed:

@@ -5,6 +5,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, final
 
+from punt_lux.display.connection.link_requests import (
+    TerminalDropped,
+    TerminalEstablished,
+    TerminalReleased,
+    TerminalSend,
+    TerminalWanted,
+)
+from punt_lux.display.connection.screenshot_captured import ScreenshotCaptured
+
 if TYPE_CHECKING:
     from punt_lux.display.connection.client_generation import ClientGeneration
     from punt_lux.wire.model import Message, RemoteEventHandlerInvocation
@@ -37,4 +46,14 @@ class Stop:
     """End the connection loop."""
 
 
-type Outbound = Reply | Interaction | Stop
+type Outbound = (
+    Reply
+    | Interaction
+    | Stop
+    | ScreenshotCaptured
+    | TerminalWanted
+    | TerminalReleased
+    | TerminalSend
+    | TerminalDropped
+    | TerminalEstablished
+)

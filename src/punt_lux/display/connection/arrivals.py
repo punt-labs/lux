@@ -6,6 +6,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, final
 
 from punt_lux.display.connection.delivery_report import DeliveryReport
+from punt_lux.display.connection.link_arrivals import (
+    TerminalDown,
+    TerminalFrames,
+    TerminalUp,
+)
 
 if TYPE_CHECKING:
     from punt_lux.display.connection.client_generation import ClientGeneration
@@ -132,4 +137,7 @@ type Arrival = (
     | QueryAsked
     | DeliveryReport
     | ConnectionsFailed
+    | TerminalUp
+    | TerminalFrames
+    | TerminalDown
 )

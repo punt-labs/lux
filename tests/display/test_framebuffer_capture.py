@@ -44,7 +44,8 @@ def test_the_read_covers_the_whole_framebuffer_at_the_live_retina_scale() -> Non
     ):
         frame = FramebufferCapture.read_frame()
 
-    assert frame.size == (int(_W * _SCALE), int(_H * _SCALE))
+    assert (frame.width, frame.height) == (int(_W * _SCALE), int(_H * _SCALE))
+    assert len(frame.pixels) == frame.width * frame.height * 4
     # Before the swap the drawn frame is in the back buffer; GL_FRONT is the
     # previous frame, and on Mesa/GLX reads blank.
     read_buffer.assert_called_once_with(GL.GL_BACK)

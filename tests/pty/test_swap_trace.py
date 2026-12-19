@@ -21,13 +21,13 @@ pytest.importorskip("pyghostty")
 pytest.importorskip("imgui_bundle")
 
 from punt_lux.display.terminal.remote_phase import RemotePhase
-from punt_lux.display.terminal.remote_pool import RemotePool
 from punt_lux.terminal.snapshot import snapshot_version
 from punt_lux.wire.stream.control import WIRE_VERSION
 from punt_lux.wire.stream.hello import HelloRequest
 from punt_lux.wire.stream.replies import SuccessReply
 from punt_lux.wire.stream.session_requests import KillRequest
 from tests.pty.launchers import Launch
+from tests.pty.terminal_rig import TerminalRig
 from tests.pty.wire_client import WireClient
 
 pytestmark = pytest.mark.integration
@@ -39,7 +39,7 @@ def _program(tag: str) -> str:
     return shlex.join([sys.executable, "-u", "-c", _CODE.format(tag=tag)])
 
 
-def _pump_until(pool: RemotePool, check: Callable[[], bool]) -> None:
+def _pump_until(pool: TerminalRig, check: Callable[[], bool]) -> None:
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
         pool.pump()
@@ -63,7 +63,7 @@ def test_swap_trace_windows_do_not_exchange_content_after_reconnect(
 ) -> None:
     ended = launch.session(_program("ENDED"))
     kept = launch.session(_program("KEPT"))
-    first = RemotePool(daemon)
+    first = TerminalRig(daemon)
     try:
         windows = {name: first.get(name, "") for name in (ended, kept)}
         _pump_until(
@@ -74,7 +74,7 @@ def test_swap_trace_windows_do_not_exchange_content_after_reconnect(
     _kill(daemon, ended)
     fresh = launch.session(_program("FRESH"))
     assert fresh not in (ended, kept), "a session id was reused"
-    second = RemotePool(daemon)
+    second = TerminalRig(daemon)
     try:
         stale = second.get(ended, "")  # the scene still names the ended shell
         survivor = second.get(kept, "")

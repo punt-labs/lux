@@ -93,6 +93,7 @@ class RenderLoop:
         handoff = Handoff.detached() if handoff is None else handoff
         lifecycle = NoLifecycle() if lifecycle is None else lifecycle
         popups = PopupLedger()
+        terminals = TerminalActivity.install(handoff)
         self._scenes = SceneReplica(
             popups=popups,
             on_scene_replaced=self._drain_stale_events,
@@ -176,7 +177,10 @@ class RenderLoop:
             record_error=self._query_router.record_error,
         )
         self._intake = FrameIntake(
-            handoff=handoff, arrivals=arrivals, lifecycle=lifecycle
+            handoff=handoff,
+            arrivals=arrivals,
+            terminals=terminals,
+            lifecycle=lifecycle,
         )
         return self
 

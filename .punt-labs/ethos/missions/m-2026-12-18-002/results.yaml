@@ -1,0 +1,27 @@
+results:
+    - mission: m-2026-12-18-002
+      round: 1
+      created_at: "2026-12-18T14:54:20Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: docs/architecture/display-connection-thread.md
+          added: 1645
+          removed: 0
+      evidence:
+        - name: gvr evaluator verdict ACCEPT on design commit 1c0c34fb after eight review passes
+          status: pass
+        - name: 'markdownlint-cli2 on a copy of the document: 0 issues'
+          status: pass
+        - name: operator ruled all six open questions on 2026-12-18; section 8 Decisions records them
+          status: pass
+      open_questions:
+        - 'Non-blocking gvr notes carried into the implementation contract: conditional pid/socket removal in the deadline path, disarm wording, flush before os._exit, crash-loop note, line tidy'
+      prose: |
+        Design for PL-2239: a Display connection thread that owns every socket and
+        answers at any frame rate; generic accept per Hub message by sequence number;
+        Hub-side early validation; Display-owned crash attribution with a working
+        record, a probation slot and a crash report; wire 0.9; process-start thread
+        with a WakeGate and a 90 s startup deadline. Iterated across review rounds
+        on branch fix/pl-2239-hub-idle-display, commits e530e403 through 1c0c34fb.

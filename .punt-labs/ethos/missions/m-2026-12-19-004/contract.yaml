@@ -1,0 +1,40 @@
+mission_id: m-2026-12-19-004
+status: open
+type: implement
+created_at: "2026-12-19T14:16:08Z"
+updated_at: "2026-12-19T14:16:08Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-19T14:16:08Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2239
+write_set:
+    - src/punt_lux/display/
+    - src/punt_lux/service/
+    - src/punt_lux/cli/
+    - src/punt_lux/kernel/
+    - src/punt_lux/wire/
+    - tests/display/
+    - tests/service/
+    - tests/cli/
+    - tests/integration/
+    - tests/kernel/
+    - tools/layer_contract/
+    - docs/architecture/display-connection-thread.md
+success_criteria:
+    - 'Unit C of docs/architecture/display-connection-thread.md: RenderLoop consumes the Inbox and posts to the Outbox; the old per-frame socket service is removed'
+    - Entry point starts the ConnectionThread at process start, arms StartupDeadline, wires WakeGate, ends the Display on ConnectionsFailed
+    - lux display restart waits on display_info; the idle-Display latency xfail is removed and passes
+    - Reply-site guard rewritten; layer rule added; cross-host TLS accept and DeliveryReport; terminal connection and screenshot encode moved per operator rulings
+    - make check exits 0 and make test-integration passes on every commit
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: Worktree .claude/worktrees/pl-2239b. Ratchet files are written only by make update-oo and make update-coupling.

@@ -2,8 +2,8 @@
 
 Each frame runs its steps in order: apply the connection thread's arrivals, draw,
 then offer the interactions the clients are owed. After the buffer swap completes the
-turn flushes what only a completed swap may release: the paint clock and a screenshot
-waiting for the frame just painted. It never touches a socket.
+turn flushes what only a completed swap may release: the paint clock. It never
+touches a socket.
 """
 
 from __future__ import annotations
@@ -68,6 +68,5 @@ class FrameTurn:
         self._queries.before_swap()
 
     def after_swap(self) -> None:
-        """Time the swap, then flush what it releases: the screenshot."""
+        """Time the swap."""
         self._timing.swapped()
-        self._queries.after_swap()

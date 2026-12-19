@@ -1,0 +1,28 @@
+results:
+    - mission: m-2026-12-18-010
+      round: 1
+      created_at: "2026-12-19T14:15:53Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: src/punt_lux/display/connection/connection_loop.py
+          added: 190
+          removed: 0
+        - path: src/punt_lux/display/connection/connection_thread.py
+          added: 78
+          removed: 0
+      evidence:
+        - name: 'leader make check on e870b022/8b1edd4f: 17175 passed, exit 0'
+          status: pass
+        - name: ratchet audit append-only; fail lines resolved by code fixes and the leader's client_writer bless
+          status: pass
+        - name: gvr evaluation ACCEPT; follow-ups and the operator ruling (any exception ends the Display) applied
+          status: pass
+      open_questions:
+        - OwnedFiles entered the coupling baseline at LCOM 0.667 as a new file; one responsibility (files the Display owns)
+      prose: |
+        Display connection package: ClientGeneration, WakeGate, typed Inbox/Outbox,
+        ClientWriter, ClientConnection, ConnectionLoop, OutboxApplier,
+        ConnectionThread, StartupDeadline and OwnedFiles, with tests. Commits
+        a66afac7, 2cfe2726, e870b022, 8b1edd4f.

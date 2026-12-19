@@ -13,13 +13,13 @@ pytest.importorskip("pyghostty")
 pytest.importorskip("imgui_bundle")
 
 from punt_lux.display.terminal.remote_phase import RemotePhase
-from punt_lux.display.terminal.remote_pool import RemotePool
 from punt_lux.terminal.snapshot import snapshot_version
 from punt_lux.wire.stream.control import WIRE_VERSION
 from punt_lux.wire.stream.hello import HelloRequest
 from punt_lux.wire.stream.replies import SuccessReply
 from punt_lux.wire.stream.session_requests import KillRequest, ListRequest
 from tests.pty.launchers import Launch
+from tests.pty.terminal_rig import TerminalRig
 from tests.pty.test_remote_live import PoolWait
 from tests.pty.wire_client import WireClient
 
@@ -56,7 +56,7 @@ class LifecycleCycle:
         path: Path, index: int, client: WireClient, launch: Launch
     ) -> dict[str, object]:
         name = launch.session(COMMAND)
-        first = RemotePool(path)
+        first = TerminalRig(path)
         try:
             session = first.get(name, "")
             PoolWait.until(
@@ -75,7 +75,7 @@ class LifecycleCycle:
                 PoolWait.until(first, lambda: session.phase is RemotePhase.EXITED)
         finally:
             first.close()
-        second = RemotePool(path)
+        second = TerminalRig(path)
         try:
             replica = second.get(name, "")
             if exited:

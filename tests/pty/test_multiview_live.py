@@ -14,8 +14,8 @@ pytest.importorskip("pyghostty")
 pytest.importorskip("imgui_bundle")
 
 from punt_lux.display.terminal.remote_phase import RemotePhase
-from punt_lux.display.terminal.remote_pool import RemotePool
 from tests.pty.launchers import Launch
+from tests.pty.terminal_rig import TerminalRig
 from tests.pty.test_remote_live import PoolWait
 
 pytestmark = pytest.mark.integration
@@ -23,7 +23,9 @@ pytestmark = pytest.mark.integration
 
 class BothPools:
     @staticmethod
-    def until(first: RemotePool, second: RemotePool, check: Callable[[], bool]) -> None:
+    def until(
+        first: TerminalRig, second: TerminalRig, check: Callable[[], bool]
+    ) -> None:
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
             first.pump()
@@ -43,7 +45,7 @@ def test_two_viewers_share_screen_and_resize_without_respawn(
         "sys.stdin.readline()"
     )
     name = launch.session(shlex.join([sys.executable, "-u", "-c", code]))
-    first, second = RemotePool(daemon), RemotePool(daemon)
+    first, second = TerminalRig(daemon), TerminalRig(daemon)
     try:
         a, b = first.get(name, ""), second.get(name, "")
         BothPools.until(

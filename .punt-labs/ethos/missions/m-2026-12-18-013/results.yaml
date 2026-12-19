@@ -1,0 +1,32 @@
+results:
+    - mission: m-2026-12-18-013
+      round: 1
+      created_at: "2026-12-18T18:08:08Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/numbered_frames.py
+          added: 100
+          removed: 0
+        - path: src/punt_lux/hub/accept_ledger.py
+          added: 59
+          removed: 0
+      evidence:
+        - name: 'leader make check on f740b54c: 17079 passed, exit 0'
+          status: pass
+        - name: 'worker make check on f63613da: 17081 passed, exit 0; make test-integration 215 passed'
+          status: pass
+        - name: 'leader ran tests/wire/model/test_dial_room.py: 2 passed'
+          status: pass
+        - name: ratchet audit append-only; bless lines are the leader's; later lines pass
+          status: pass
+        - name: 'gvr evaluation: ACCEPT; follow-up tests and docstrings added in f63613da'
+          status: pass
+      open_questions:
+        - src/punt_lux/display/frame_answerer.py and tests/display/test_frame_answerer.py were created outside the dispatched write set, under the leader's approval of the FrameAnswerer extraction; recorded here rather than in files_changed, which ethos limits to the write set
+        - Crash attribution is weak until the Display-side crash report (design commit 3) lands in the same PR
+      prose: |
+        Wire 0.9 on both tiers: numbered frames, AcceptedMessage and RejectedMessage
+        replace AckMessage, the Hub accept ledger with MAX_UNACCEPTED and the
+        silent_for stuck rule. Commits c7785296, 3a1102d8, f740b54c, f63613da.

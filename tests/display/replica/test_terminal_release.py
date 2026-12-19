@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Self
 
 import pytest
 
+from punt_lux.display.handoff import Handoff
 from punt_lux.display.replica import SceneReplica
 from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.terminal.remote_phase import RemotePhase
@@ -104,7 +104,7 @@ def test_hidden_frame_keeps_its_session(replica: SceneReplica, held: Held) -> No
 
 def test_cache_leak_trace_name_reuse_gets_fresh_replica() -> None:
     """Model trace: shell exits, scene cleared, same name returns for a new shell."""
-    pool = RemotePool(Path("/nonexistent/luxd-pty.sock"))
+    pool = RemotePool(Handoff.detached())
     replica = SceneReplica(
         popups=PopupLedger(),
         on_scene_replaced=lambda _ids: None,

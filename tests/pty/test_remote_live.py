@@ -14,13 +14,13 @@ pytest.importorskip("pyghostty")
 pytest.importorskip("imgui_bundle")
 
 from punt_lux.display.terminal.remote_phase import RemotePhase
-from punt_lux.display.terminal.remote_pool import RemotePool
 from punt_lux.terminal.snapshot import snapshot_version
 from punt_lux.wire.stream.control import WIRE_VERSION
 from punt_lux.wire.stream.hello import HelloRequest
 from punt_lux.wire.stream.replies import SuccessReply
 from punt_lux.wire.stream.session_requests import KillRequest, ListRequest
 from tests.pty.launchers import Launch
+from tests.pty.terminal_rig import TerminalRig
 from tests.pty.wire_client import WireClient
 
 pytestmark = pytest.mark.integration
@@ -28,7 +28,7 @@ pytestmark = pytest.mark.integration
 
 class PoolWait:
     @staticmethod
-    def until(pool: RemotePool, condition: Callable[[], bool]) -> None:
+    def until(pool: TerminalRig, condition: Callable[[], bool]) -> None:
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
             pool.pump()
@@ -63,7 +63,7 @@ def test_new_replica_pool_reattaches_to_the_same_process_and_screen(
         "sys.stdin.readline()"
     )
     name = launch.session(shlex.join([sys.executable, "-u", "-c", code]))
-    first = RemotePool(daemon)
+    first = TerminalRig(daemon)
     try:
         session = first.get(name, "")
         PoolWait.until(
@@ -79,7 +79,7 @@ def test_new_replica_pool_reattaches_to_the_same_process_and_screen(
     finally:
         first.close()
     time.sleep(0.05)
-    second = RemotePool(daemon)
+    second = TerminalRig(daemon)
     try:
         session = second.get(name, "")
         PoolWait.until(second, lambda: session.phase is RemotePhase.READY)
@@ -100,7 +100,7 @@ def test_exited_program_is_removed_and_a_new_replica_is_refused(
 ) -> None:
     code = "import sys; sys.stdin.readline(); print('finished')"
     name = launch.session(shlex.join([sys.executable, "-u", "-c", code]))
-    first = RemotePool(daemon)
+    first = TerminalRig(daemon)
     try:
         session = first.get(name, "")
         PoolWait.until(first, lambda: session.phase is RemotePhase.READY)
@@ -109,7 +109,7 @@ def test_exited_program_is_removed_and_a_new_replica_is_refused(
         assert "finished" in session.view.term.text()
     finally:
         first.close()
-    second = RemotePool(daemon)
+    second = TerminalRig(daemon)
     try:
         replica = second.get(name, "")
         PoolWait.until(second, lambda: replica.phase is RemotePhase.FAILED)

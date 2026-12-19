@@ -2,13 +2,26 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from imgui_bundle import hello_imgui
 
+from punt_lux.display.terminal.remote_pool import RemotePool
 from punt_lux.display.terminal.remote_sessions import RemoteSessions
+
+if TYPE_CHECKING:
+    from punt_lux.display.handoff import Handoff
 
 
 class TerminalActivity:
-    """Pump terminal output and keep the window awake while it is changing."""
+    """Keep the window awake while terminal output is arriving."""
+
+    @staticmethod
+    def install(handoff: Handoff) -> RemotePool:
+        """Make the replicas the paint callbacks reach, fed through ``handoff``."""
+        pool = RemotePool(handoff)
+        RemoteSessions.install(pool)
+        return pool
 
     @staticmethod
     def pump() -> None:
@@ -23,5 +36,5 @@ class TerminalActivity:
 
     @staticmethod
     def close() -> None:
-        """Release replicas and connection; the daemon keeps its programs."""
+        """Release replicas and the daemon connection; the daemon keeps its programs."""
         RemoteSessions.close_all()

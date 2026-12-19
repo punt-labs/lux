@@ -1,0 +1,16 @@
+results:
+    - mission: m-2026-12-18-011
+      round: 1
+      created_at: "2026-12-18T15:33:12Z"
+      author: rmh
+      verdict: escalate
+      confidence: 1
+      files_changed: []
+      evidence:
+        - name: read the design and the Hub and Display sources; the Display reader client_reader.py is outside the write set
+          status: pass
+      open_questions:
+        - Write set must add src/punt_lux/display/client_reader.py, client_registry.py, hub_reconciliation.py, socket_listener_callbacks.py and about 14 more test files
+      prose: |
+        Stopped at the write-set boundary before writing code. The leader re-dispatches
+        the unit with the write set the worker listed.

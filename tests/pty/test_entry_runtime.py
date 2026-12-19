@@ -15,7 +15,6 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from punt_lux.display.terminal.remote_pool import RemotePool
 from punt_lux.kernel.home_paths import LuxHome
 from punt_lux.pty.entry_runtime import DaemonOptions, TerminalRuntime
 
@@ -43,7 +42,7 @@ def test_terminal_daemon_and_display_share_the_default_socket(
 
     socket = DaemonOptions.parse(ArgumentParser()).socket
     assert socket == tmp_path / "pty/luxd-pty.sock"
-    assert RemotePool.default()._path == socket
+    assert LuxHome.display_pty_socket() == socket
 
 
 def test_display_keeps_its_socket_override(
@@ -52,7 +51,7 @@ def test_display_keeps_its_socket_override(
     override = tmp_path / "override.sock"
     monkeypatch.setenv("LUX_PTY_SOCKET", str(override))
 
-    assert RemotePool.default()._path == override
+    assert LuxHome.display_pty_socket() == override
 
 
 def test_missing_terminal_extra_logs_a_safe_durable_cause(

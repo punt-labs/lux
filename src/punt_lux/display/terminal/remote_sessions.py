@@ -5,15 +5,26 @@ from __future__ import annotations
 from collections.abc import Collection
 from typing import TYPE_CHECKING, ClassVar
 
-from punt_lux.display.terminal.remote import RemoteSession
+from punt_lux.display.handoff import Handoff
 from punt_lux.display.terminal.remote_pool import RemotePool
 
 if TYPE_CHECKING:
     from punt_lux.display.terminal.idling_decision import IdlingDecision
+    from punt_lux.display.terminal.remote import RemoteSession
 
 
 class RemoteSessions:
-    _pool: ClassVar[RemotePool] = RemotePool.default()
+    """The render thread's terminal replicas, as the paint callbacks reach them.
+
+    The render loop installs the pool it feeds from the connection thread; until
+    then a pool with no connection thread behind it stands in.
+    """
+
+    _pool: ClassVar[RemotePool] = RemotePool(Handoff.detached())
+
+    @classmethod
+    def install(cls, pool: RemotePool) -> None:
+        cls._pool = pool
 
     @classmethod
     def get(cls, name: str, command: str) -> RemoteSession:

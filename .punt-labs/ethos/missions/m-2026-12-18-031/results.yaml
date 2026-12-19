@@ -1,0 +1,29 @@
+results:
+    - mission: m-2026-12-18-031
+      round: 1
+      created_at: "2026-12-19T14:04:26Z"
+      author: jms
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: docs/frame-visibility-lifecycle.tex
+          added: 1800
+          removed: 40
+        - path: docs/architecture/owned-frame-lifecycle.md
+          added: 500
+          removed: 0
+      evidence:
+        - name: 'leader re-ran scripts/verify_frame_visibility_model.sh on e2088f9a: PASS all frame visibility model checks, exit 0'
+          status: pass
+        - name: 'gvr evaluation round 4: ACCEPT; notes N1-N6 applied as prose in b5b54308'
+          status: pass
+        - name: fuzz clean on both .tex files; markdownlint clean on the design note
+          status: pass
+      open_questions:
+        - The complete model is checked at one frame only; invariants 1-4 are checked at two frames on the split model
+      prose: |
+        Lux's frame lifecycle spec extended to cover every PL-2244 rule: kept-frame
+        adoption at handshake, Hub-numbered generations, show_outcome with a process
+        nonce, not_found versus rejected refusals, a library push buffer replayed on
+        reconnect, docked frames kept, no revival on Lux restart. Commits 3abea714
+        through b5b54308 on design/pl-2244-owned-frame-lifecycle.

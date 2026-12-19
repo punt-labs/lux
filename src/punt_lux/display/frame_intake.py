@@ -4,10 +4,17 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, final
 
+from punt_lux.display.connection.link_arrivals import (
+    TerminalDown,
+    TerminalFrames,
+    TerminalUp,
+)
+
 if TYPE_CHECKING:
     from punt_lux.display.arrival_applier import ArrivalApplier
     from punt_lux.display.connection.arrivals import Arrival
     from punt_lux.display.handoff import Handoff
+    from punt_lux.display.terminal.remote_pool import RemotePool
     from punt_lux.display.window_lifecycle import WindowLifecycle
 
 __all__ = ["FrameIntake"]
@@ -15,7 +22,10 @@ __all__ = ["FrameIntake"]
 
 @final
 class FrameIntake:
-    """Drains the handoff's inbox into the applier, once at the top of each frame.
+    """Drains the handoff's inbox, once at the top of each frame.
+
+    Terminal link arrivals go to the terminal pool that owns that link; every
+    other arrival goes to the applier.
 
     It also forwards the window's opening and closing to the process lifecycle.
     The first frame it begins is the first the window paints: that tells the
@@ -24,20 +34,29 @@ class FrameIntake:
 
     _handoff: Handoff
     _arrivals: ArrivalApplier
+    _terminals: RemotePool
     _lifecycle: WindowLifecycle
     _is_first_frame: bool
-    __slots__ = ("_arrivals", "_handoff", "_is_first_frame", "_lifecycle")
+    __slots__ = (
+        "_arrivals",
+        "_handoff",
+        "_is_first_frame",
+        "_lifecycle",
+        "_terminals",
+    )
 
     def __new__(
         cls,
         *,
         handoff: Handoff,
         arrivals: ArrivalApplier,
+        terminals: RemotePool,
         lifecycle: WindowLifecycle,
     ) -> Self:
         self = super().__new__(cls)
         self._handoff = handoff
         self._arrivals = arrivals
+        self._terminals = terminals
         self._lifecycle = lifecycle
         self._is_first_frame = True
         return self
@@ -57,7 +76,10 @@ class FrameIntake:
 
     def apply(self, arrival: Arrival) -> None:
         """Apply one arrival the connection thread handed over."""
-        self._arrivals.apply(arrival)
+        if isinstance(arrival, TerminalUp | TerminalFrames | TerminalDown):
+            self._terminals.apply(arrival)
+        else:
+            self._arrivals.apply(arrival)
 
     def begin_frame(self) -> None:
         """Apply everything the connection thread posted since the last frame."""
@@ -65,4 +87,4 @@ class FrameIntake:
             self._is_first_frame = False
             self._lifecycle.first_frame()
         for arrival in self._handoff.drain():
-            self._arrivals.apply(arrival)
+            self.apply(arrival)

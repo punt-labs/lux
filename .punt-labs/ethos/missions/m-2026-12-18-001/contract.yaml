@@ -1,0 +1,35 @@
+mission_id: m-2026-12-18-001
+status: closed
+type: implement
+created_at: "2026-12-18T02:57:02Z"
+updated_at: "2026-12-18T02:58:36Z"
+closed_at: "2026-12-18T02:58:36Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-18T02:57:02Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2239
+write_set:
+    - src/punt_lux/display/
+    - tests/
+    - DESIGN.md
+    - CHANGELOG.md
+    - docs/
+    - .punt-labs/oo-ratchet/
+success_criteria:
+    - An idle or hidden Display (hello_imgui fps idling, about 1 frame a second) answers a new Hub dial, its handshake, a ping and a scene ack within 100 ms, measured by a test that fails on main
+    - All socket reads, writes and ImGui calls stay on the render thread; only the wake-up of the render loop may happen on another thread, and the design says why that is safe
+    - After make reload, lux display restart immediately followed by lux display link reports connected, with no 'did not come back within 30s' and no once-a-second dropped ReadyMessage lines in lux.log
+    - A new ADR at the end of DESIGN.md supersedes DES-002's rejection of a socket thread, citing the measured 1 fps idle frame rate as the new evidence; CHANGELOG Unreleased gets a Fixed entry
+    - make check and make test-integration pass; OO and coupling ratchets pass via make update-oo / make update-coupling only
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Worktree: <repo>/.claude/worktrees/pl-2239b, branch fix/pl-2239-hub-idle-display. Evidence: on the operator''s real Display the Hub dialed at 16:16:38, got no reply within its 1 s waits (batch_sender ack 1.0 s, liveness ping 1.0 s, late_display_grace GRACE_CONNECT_SECONDS 1.0 s) because the Display only services its socket once per painted frame (display/frame_turn.py FrameTurn.run, accept_connections/poll_clients) and hello_imgui idles a hidden or unchanging window to about 1 frame a second. The Hub then dropped and redialed every second for 60 s; each redial was abandoned before the Display read it (client_sender dropped ReadyMessage). Xvfb demo stack runs 25 fps and does not reproduce; reproduce by forcing idling (e.g. fps_idle about 1) in the test. Operator ruling: the Display must answer between frames; the Hub waits are not to be raised as the fix. ADRs: DES-002 (select once per frame, threads rejected on a 60 fps premise), DES-034, DES-037, DES-102. No z-spec model check required (operator ruling).'
