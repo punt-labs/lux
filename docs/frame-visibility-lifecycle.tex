@@ -1729,7 +1729,17 @@ because the push was made while the owner had no ready leg, or was refused
 while the frame stayed shown.  The library sees every push the application
 makes, so the buffer costs the application nothing.  \texttt{stale} is a
 ghost: the frames whose content at the Hub is older than the application's
-latest scene.  The library's buffer is correct exactly when \texttt{stale}
+latest scene, and for which the library is still bound to repair it.  A frame
+leaves \texttt{stale} (and \texttt{unsent}) in several ways, of which four matter here: a push the Hub applies
+(\texttt{UpdateOk}), a replay the Hub applies (\texttt{ReplayApply}), a replay
+the Hub refuses for good (\texttt{ReplayRefused}), and a refusal that says
+\texttt{sceneGone}.  The last two leave the Hub's content older than the
+application's, and the model untracks the frame all the same, because the
+library has nothing left to do for it: after \texttt{ReplayRefused} the Hub has
+said no to this scene and will say no again, and after \texttt{sceneGone} the
+frame is not there to be brought up to date.  The next push by the application
+starts a new run.  \texttt{stale} therefore means ``the library owes the Hub
+this scene'', not ``the Hub's content is behind''.  The library's buffer is correct exactly when \texttt{stale}
 is a subset of \texttt{unsent}; the model never lets the library see
 \texttt{stale}.  \texttt{replaying} holds the frames for which the library has
 sent its buffered scene and not yet had it applied, and \texttt{newer} those of
@@ -1774,7 +1784,9 @@ would tell an owner that a frame the Hub applied was not.  The Hub answers
 the store lock; the library reconciles by it.  A frame in the list is
 applied, because the Hub's refusal to apply a request it has answered
 unknown (it writes the id as a tombstone) means anything kept was applied
-before.  A frame not in the list is dropped, or applied and since ended, and
+before.  This argument is not modelled: the model has no tombstone and no
+request in transit, and \texttt{ResolveUnknown} simply adopts every frame in
+the list.  A frame not in the list is dropped, or applied and since ended, and
 an end owed for it reaches the owner by the handshake.  \texttt{ResolveUnknown}
 is this reconciliation.  The variant
 \texttt{unknown\_means\_dropped\_buggy} answers dropped instead, and reaches an
@@ -1848,7 +1860,7 @@ down, or refused while the frame stayed shown) is not an applied push, and
 as an applied one: the replay then clears the foreign mark and leaves the held
 number at the earlier process's value, and a later push is lost.  Numbers run
 from 0 to 3 in the model, so an owner process makes at most three pushes; that
-is a bound of the model and not of the library,.
+is a bound of the model and not of the library.
 
 \paragraph{A refused replay.}  A buffered scene that the Hub refuses
 (\texttt{rejected}: the frame is shown, the scene is not accepted) would wedge
@@ -1870,7 +1882,19 @@ permits the same, with the buffer not empty.  The variant
 after a non-retryable refusal, and writes \texttt{vRefusedStuck}.  The retryable
 branch has no variant of its own, because nothing in its effects breaks an
 invariant that the model states; the script instead shows that a ready owner
-holding a parked frame is reachable, so the branch is not dead.
+holding a parked frame is reachable, so the branch is not dead.  Two limits
+are stated here and not hidden.  A parked frame is retried only on a
+reconnect: if the leg stays up, the frame stays parked and the Hub's content
+stays behind until the owner reconnects or the application pushes again.
+And $parked \subseteq unsent$ is not an invariant of the model.
+\texttt{ReplayParked} can park a frame whose entry has already left
+\texttt{unsent}: an update the Hub applied while the replay was in flight
+empties the entry, and the refusal of the replay then arrives.  The frame is
+parked with nothing in the buffer.  It is harmless, since \texttt{ReplaySend}
+and \texttt{OnConnect} read \texttt{parked} only beside \texttt{unsent}, and
+\texttt{Depart} and the frame's removal clear it; but a later push that is
+buffered while the frame is still parked is not replayed until the owner
+reconnects, which is the first limit again.
 
 \paragraph{One outstanding show per owner.}  The model lets each owner have at
 most one show in flight: \texttt{showReq} and \texttt{pendOwn} are partial
@@ -3245,7 +3269,12 @@ the others are, by asking whether its negation is reachable.
     Hub refuses for good clears its entry from the library's buffer, and a
     replay it refuses retryably is parked, not waited for:
     $\texttt{vRefusedStuck} \notin viol$.  Without this, \texttt{OnConnect}
-    waits for a buffer that can never be sent.
+    waits for a buffer that can never be sent.  The ghost covers the
+    non-retryable branch only.  The parked branch is covered by the guard of
+    \texttt{OnConnect}, which lets the handshake complete while a parked frame
+    is in the buffer, and by the reachability goal \texttt{parked /= \{\} \&
+    ready /= \{\}}, which shows the branch can be taken; no goal says a parked
+    frame is eventually retried.
 \end{enumerate}
 A menu click on a docked frame brings it up because \texttt{Raise} is enabled
 from either visibility; that is a property of one operation and is checked as

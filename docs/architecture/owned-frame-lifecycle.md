@@ -113,7 +113,11 @@ owner learns which. It is never applied late.
   writes the id as a tombstone so a request that arrives later with that id
   is refused. The library reconciles against the list: a frame in it was
   applied; a frame not in it was dropped, or applied and since ended, in which
-  case the end reaches the owner as an owed end (`ResolveUnknown`). The model
+  case the end reaches the owner as an owed end (`ResolveUnknown`). The
+  argument that a frame in the list was applied (the Hub refuses to apply a
+  request it answered unknown, so anything kept was applied before) is not
+  modelled: the model has no tombstone and no request in transit, and
+  `ResolveUnknown` adopts every frame in the list. The model
   variant `unknown_means_dropped_buggy` answers dropped and reaches an owner
   that holds no frame the Hub holds for it. Invariant 21 now says so
   directly: no owner is told dropped for a frame the Hub holds for it.
@@ -248,7 +252,18 @@ waiting for the application's next change.
   refusal and writes `vRefusedStuck` (invariant 29). The retryable branch has
   no variant of its own, because nothing in its effects breaks an invariant
   the model states; the script shows instead that a ready owner holding a
-  parked frame is reachable. Tests:
+  parked frame is reachable. Invariant 29's ghost covers the non-retryable
+  branch only; the parked branch is covered by the guard of `OnConnect`, which
+  lets the handshake complete with a parked frame in the buffer, and by that
+  reachability goal. No goal says a parked frame is eventually retried. Two
+  limits: a parked frame is retried only on a reconnect, so with the leg up
+  the Hub's content stays behind until the owner reconnects or the application
+  pushes again; and `parked ⊆ unsent` is not an invariant, because a frame can
+  be parked after an applied update emptied its buffer entry while the replay
+  was in flight. The model's `stale` means "the library owes the Hub this
+  scene", not "the Hub's content is behind": a non-retryable refusal and a
+  `scene_gone` refusal untrack the frame, because the library has nothing left
+  to do for it, and the application's next push starts a new run. Tests:
   `tests/client/test_owner_handshake.py::test_permanently_refused_buffered_scene_is_cleared_and_on_connect_runs`
   and
   `tests/client/test_owner_handshake.py::test_retryably_refused_buffered_scene_stays_buffered_and_on_connect_runs`.
