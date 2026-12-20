@@ -86,7 +86,8 @@
 ### Removed
 
 - Breaking: the bundled beads applet. The `lux-beads` program and the `lux beads`
-  command are gone, and the session-start hook no longer starts an applet. Run
+  command are gone, with the hidden `lux hook applet-event` verb, and the
+  session-start hook no longer starts an applet. Run
   `bd` directly for the issue board. The applet support library
   (`punt_lux.applets`) stays for tool-owned applets such as vox's music player
   (PL-2316, DES-121).

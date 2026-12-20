@@ -25,7 +25,6 @@ class RootCommands:
     def register(app: typer.Typer) -> None:
         hooks = typer.Typer(hidden=True)
         app.add_typer(hooks, name="hook")
-        HookCommands.register(hooks)
         hooks.command("session-start")(RootCommands.session_start)
         RepoCommands.register(app)
         app.command()(RootCommands.status)

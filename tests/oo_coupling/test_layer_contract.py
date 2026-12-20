@@ -74,7 +74,6 @@ class TestLayerContract:
             ("punt_lux.hub.mcp_session_scope", "hub"),
             ("punt_lux.kernel.logging_config", "kernel"),
             ("punt_lux.kernel.usage", "kernel"),
-            ("punt_lux.service.applet_event", "service"),
             ("punt_lux.cli.hook_cli", "cli"),
             ("punt_lux.service.session_start", "service"),
             ("punt_lux.terminalish", "unassigned"),

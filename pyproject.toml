@@ -651,7 +651,6 @@ domain = [
     "punt_service._doctor_result",
     "punt_service._service_errors",
     "punt_lux.service.service_spec",
-    "punt_lux.service.applet_event",
     "punt_lux.kernel.connection_identity",
     "punt_lux.kernel.connection_timing",
     "punt_lux.service.doctor_report",

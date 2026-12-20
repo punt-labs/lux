@@ -246,9 +246,9 @@ checkbox, or button and receive the answer back. When the user clicks, the
 interaction routes back to the owning Hub, the real handler runs there, and the
 Hub re-sends the updated view. That loop is the first interaction primitive, the
 seed of a two-way surface where the user drives a terminal-based agent through a
-GUI instead of only reading its output. The canonical example is an issue
-browser: a filterable table that refreshes as the agent works, running live in
-every active agent session
+GUI instead of only reading its output. The canonical example is the
+ask-the-user dialog: the agent sends a dialog with its options, the user clicks
+one, and the agent receives the answer
 (see~\faqref{faq:evidence}).
 
 \prsection{Customer Quote}
@@ -413,13 +413,11 @@ architecture, or contribute a new element kind.
   marketplace) and used daily. The precise scope matters and we state it
   plainly: the daily user is \emph{one} primary human developer (Jim Freeman)
   plus the agent fleet he runs across the Punt Labs repositories. When we say the
-  issue browser (a filterable table that refreshes as the agent works)
-  ``runs in every session,''
+  agent-sent table and dialog views ``run in every session,''
   that counts \emph{agent} sessions, not distinct human users. It is a genuine
   daily-driver signal, but n${=}$1 human. That single view still demonstrates the
   two claims the product rests on: the data-display core has real daily value,
-  and the live-refresh hook makes the surface feel current without the agent
-  having to coordinate updates. The interaction loop, an agent asking a
+  and the surface stays current as the agent sends updates. The interaction loop, an agent asking a
   question and receiving the answer through a dialog, is exercised in real
   sessions, not just tests. A second proof point now exists at the application
   level: vox (the companion voice tool) ships a music player as a Lux Hub app --
@@ -807,9 +805,8 @@ Explicitly excluded to keep the vocabulary curated and the trust model simple.
   \featureitem{Applets as arbitrary in-display applications}{what IS in scope
     (reversing this row's earlier full exclusion, by operator ruling
     2026-08-01): \emph{Lux applets} -- external programs on the library client
-    that own menu entries and render through the Hub, either shipped by their
-    own tool (vox's music player) or bundled with Lux for software that is not
-    Punt Labs-built (top/clock/irc-class candidates). What
+    that own menu entries and render through the Hub, shipped by the tool
+    that owns them (vox's music player); Lux bundles none (DES-121). What
     stays out: applications running \emph{inside} the display process, and Lux
     itself becoming an application platform with in-display code
     execution}\label{feat:no-apps}

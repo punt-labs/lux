@@ -70,7 +70,7 @@ class ClickLatency:
         A figure alone cannot tell two clicks apart. Answering in 28 ms with the
         board the applet already had is a different click from answering in
         28 ms with the word "Loading", and a four-second read is a different
-        problem depending on whether the four seconds were ``tool``'s or ours. The
+        problem depending on whether the four seconds were the tool's or ours. The
         stage says which; the figure says how long.
         """
         self._times.note(said)

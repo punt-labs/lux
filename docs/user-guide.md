@@ -85,7 +85,7 @@ To configure a session by hand and check the connection, see
 
 The **Projects** menu has one submenu per repository checkout. Every Claude
 Code session working in the same checkout on the same machine shares that
-submenu, and entries that read the same are numbered (**Music**, **Music (2)**).
+submenu, and entries that read the same are numbered (**Z-Spec Tutorial**, **Z-Spec Tutorial (2)**).
 Two checkouts that share a directory name, such as `~/work/lux` and
 `~/forks/lux`, are separate submenus numbered `lux` and `lux (2)`. A program
 with no repository is not a project. A machine-wide program such as vox's

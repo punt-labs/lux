@@ -9998,9 +9998,12 @@ went in #692 and the applet still shipped.
    command and cleans up older command copies, and nothing else. The
    repo-enabled check no longer accepts `lux-beads` as proof that Lux is
    installed.
-3. A plugin version that still spawns `lux-beads` prints nothing at session
-   start when the program is missing: its launch is guarded by `command -v`, and
-   its diagnostics go to `/dev/null` with `|| true`.
+3. The launch diagnostics that existed only for the applet go too: the hidden
+   `lux hook applet-event` verb and `punt_lux.service.applet_event`. A plugin
+   version that still spawns `lux-beads` prints nothing at session start when the
+   program is missing: its launch is guarded by `command -v`, and its calls to the
+   removed verb send output to `/dev/null` with `|| true`, so an unknown verb is
+   silent.
 4. The applet support library in `punt-lux-client` (`AppletLeg`, `SessionWatch`,
    `ServiceRunner` and the rest of `punt_lux.applets`) stays. Tool-owned applets
    such as vox's music player use it. Its tests use a neutral stand-in service

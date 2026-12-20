@@ -6,7 +6,7 @@ way are told apart with a number, so the second is ``lux (2)`` and the third
 ``lux (3)``.
 
 Naming is per submenu, not per connection. Two applet connections in one Claude
-Code session — ``lux-notes`` and a tool's own applet under the same process —
+Code session — two tools' own applets under the same process —
 share a :class:`MenuGroupKey`, so they share one name and contribute one
 submenu (DES-067). Every other kind is its own submenu, keyed by connection
 id. The DES-064 collision-numbering still fires between two DIFFERENT sessions

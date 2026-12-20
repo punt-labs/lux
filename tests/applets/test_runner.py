@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
 
 @final
-class _BdBoundService:
+class _ToolBoundService:
     """A service whose warm-up is one ``tool`` query, whatever ``tool`` does."""
 
     _outcomes: list[object]
@@ -62,7 +62,7 @@ def _runner(service: object) -> ServiceRunner:
     return ServiceRunner(identity, cast("AppletService", service))
 
 
-def _bd(directory: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def _hanging_tool(directory: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A ``tool`` that hangs while ``hang`` exists, then answers ``[]``."""
     started = directory / "started"
     hang = directory / "hang"
@@ -80,8 +80,8 @@ def _bd(directory: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def test_cancelling_the_warm_up_ends_the_bd_it_waits_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    started = _bd(tmp_path, monkeypatch)
-    service = _BdBoundService()
+    started = _hanging_tool(tmp_path, monkeypatch)
+    service = _ToolBoundService()
     runner = _runner(service)
 
     async def leave_mid_query() -> None:
@@ -100,9 +100,9 @@ def test_cancelling_the_warm_up_ends_the_bd_it_waits_on(
 def test_a_cancelled_call_does_not_stop_the_next_from_running_bd(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    started = _bd(tmp_path, monkeypatch)
-    first = _BdBoundService()
-    second = _BdBoundService()
+    started = _hanging_tool(tmp_path, monkeypatch)
+    first = _ToolBoundService()
+    second = _ToolBoundService()
 
     async def cancel_one_then_run_another() -> None:
         job = asyncio.ensure_future(_runner(first).warmed())
@@ -118,7 +118,7 @@ def test_a_cancelled_call_does_not_stop_the_next_from_running_bd(
     assert second.outcomes[0] == "[]\n"
 
 
-def _polling_bd(directory: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def _polling_tool(directory: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A ``tool`` that waits, as its own child, until ``hang`` is gone, then answers."""
     started = directory / "started"
     hang = directory / "hang"
@@ -140,9 +140,9 @@ def _running(started: Path) -> int:
 def test_cancelling_one_call_leaves_the_other_calls_bd_to_answer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    started = _polling_bd(tmp_path, monkeypatch)
-    cancelled = _BdBoundService()
-    survivor = _BdBoundService()
+    started = _polling_tool(tmp_path, monkeypatch)
+    cancelled = _ToolBoundService()
+    survivor = _ToolBoundService()
 
     async def cancel_one_of_two() -> None:
         doomed = asyncio.ensure_future(_runner(cancelled).warmed())
@@ -228,7 +228,7 @@ def test_a_cold_click_cancelled_mid_query_pushes_no_failure_and_warns_nothing(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    started = _polling_bd(tmp_path, monkeypatch)
+    started = _polling_tool(tmp_path, monkeypatch)
     client = _Recorder()
     runner = _tool_runner(client, monkeypatch)
 
@@ -254,7 +254,7 @@ def test_a_warm_up_cancelled_mid_query_warns_nothing(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    started = _polling_bd(tmp_path, monkeypatch)
+    started = _polling_tool(tmp_path, monkeypatch)
     runner = _tool_runner(_Recorder(), monkeypatch)
 
     async def leave_mid_warm_up() -> None:

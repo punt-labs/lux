@@ -1,34 +1,19 @@
-"""Installed Claude Code hook command registration and diagnostics boundary."""
+"""Logging setup shared by the installed Claude Code hook commands."""
 
 from __future__ import annotations
 
 from typing import final
 
-import typer
-
 from punt_lux.kernel.logging_config import configure_logging
-from punt_lux.service.applet_event import AppletEvent, AppletRecords
 
 
 @final
 class HookCommands:
-    """Register the shell hook's safe event sink."""
+    """Configure the process-wide log sink for a hook command."""
 
     __slots__ = ()
 
-    @classmethod
-    def register(cls, app: typer.Typer) -> None:
-        """Attach the internal commands to the CLI's hook group."""
-        app.command("applet-event")(cls.applet_event)
-
-    @staticmethod
-    def applet_event(
-        event: AppletEvent, child_pid: int = typer.Option(0, min=0)
-    ) -> None:
-        """Persist a controlled launch event even with standard streams discarded."""
-        HookCommands.configure_logging()
-        AppletRecords.record(event, child_pid)
-
     @staticmethod
     def configure_logging() -> None:
+        """Route this hook process's log records to the shared Lux sink."""
         configure_logging("lux", "hook")

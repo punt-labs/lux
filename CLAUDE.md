@@ -206,7 +206,7 @@ re-dispatch.
 | `kernel/display_defaults.py` | Shared display round-trip timeout, independent of Hub implementation |
 | `hub/luxd.py`, `hub/mcp_*.py`, `hub/ws_*.py`, `hub/hub_{composition,lifespan}.py` | Hub gateway, transports, sessions and lifetime composition, moved physically into the Hub package |
 | `display/luxd_display.py`, `display/__main__.py` | Display renderer entry point and module executable; `service/display_foreground.py` owns foreground launch without a CLI-to-Display import |
-| `cli/hook_cli.py` | Headless hook CLI, no longer a root single-file module |
+| `cli/hook_cli.py` | Log-sink setup for the hidden `lux hook` commands |
 | `service/terminal_service.py`, `service/terminal_enablement.py` | Terminal supervisor registration and opt-in lifecycle, independent of PTY execution |
 | `commands/` | Separate shared execution/formatting layer allowed to import only kernel and wire; both Hub and CLI may import it |
 | `kernel/hub_paths.py`, `kernel/hub_defaults.py` | Process-independent Hub metadata paths, liveness checks and default port, shared by lifecycle and transport clients |
