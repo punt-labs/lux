@@ -59,7 +59,7 @@ a separate series in [`docs/adr/README.md`](docs/adr/README.md).
 | DES-027 | Application Containment | SUPERSEDED by DES-063, DES-122 |
 | DES-028 | Screenshot Capture | SUPERSEDED by DES-104 |
 | DES-029 | Protocol Dataclasses | ACCEPTED |
-| DES-030 | Three-Layer Type Model | PROPOSED |
+| DES-030 | Three-Layer Type Model | ACCEPTED |
 | DES-031 | Domain Model Across All Three Tiers | ACCEPTED |
 | DES-032 | Element Owns Behavior, Not I/O | ACCEPTED |
 | DES-033 | Renderer and Decoder Families with Asymmetric Cardinality | ACCEPTED |
@@ -2207,7 +2207,7 @@ mutability requirements. See DES-030.
 
 ## DES-030: Three-Layer Type Model — Wire / Scene Graph / Snapshot
 
-**Status:** PROPOSED
+**Status:** ACCEPTED (operator ruling 2026-12-20)
 **Date:** 2026-05-16
 
 ### Problem
@@ -8706,7 +8706,7 @@ The Terminals menu, launchers, the `lux terminal` commands and minimize/end
 
 ## DES-107: The Hub Relays a Typed Request to a Provider Client and Returns Its Reply
 
-**Status:** SHIPPED: the relay and its `provider_lost` reply are in `src/punt_lux/operations/services.py`. Design mission PL-1284
+**Status:** SHIPPED (operator ratification 2026-12-20): the relay and its `provider_lost` reply are in `src/punt_lux/operations/services.py`. Design mission PL-1284
 (gvr). Builds on DES-055, DES-057, DES-058, DES-061, DES-063, DES-087, DES-089,
 DES-090, DES-101, DES-102, DES-103 and DES-106; leaves DES-056, DES-086,
 DES-093 and DES-100 unchanged. Amends `docs/architecture/terminal-lifecycle.md`
