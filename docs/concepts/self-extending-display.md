@@ -181,7 +181,7 @@ and shared protocols.
 
 ## What Lux v1 proved
 
-- The display has value. The beads browser is used daily across multiple repos.
+- The display has value. Agents use it daily across multiple repos.
 - Per-project frames with multi-client ownership works. Multiple agents sharing
   one display surface is real.
 - The hook architecture (PostToolUse auto-refresh) makes the display feel live.
