@@ -19,6 +19,7 @@ from punt_lux.display import RenderLoop
 from punt_lux.display.content_fits import ContentFits
 from punt_lux.display.frame_placement import FramePlacement
 from punt_lux.display.geometry_capture import GeometryCapture
+from punt_lux.display.menus.frame_info_glyph import FrameInfoGlyph
 from punt_lux.display.replica.frame import Frame
 from punt_lux.wire.model import SceneMessage, TextElement
 from punt_lux.wire.model.frame_generation import FrameGeneration
@@ -270,6 +271,21 @@ def test_the_button_is_drawn_on_an_expanded_frame(
 
     assert fake.draw.rects  # the glyph's background was painted
     assert fake.draw.texts  # and its label
+
+
+def test_the_disc_is_painted_where_the_title_floor_reserves_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _no_op_geometry(monkeypatch)
+    server = _make_server()
+    fake = _FakeImgui(expanded=True, clicked=False)
+    window_right = fake.get_window_pos().x + fake.get_window_size().x
+    band = fake.get_frame_height()
+
+    server._render_single_frame(_frame(), fake, _PLACEMENT)
+
+    low_x = fake.draw.rects[0][0]
+    assert low_x == window_right - FrameInfoGlyph.reserved_width(band)
 
 
 def test_the_button_is_not_drawn_on_a_collapsed_frame(
