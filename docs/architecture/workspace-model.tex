@@ -30,15 +30,32 @@
 \section{Introduction}
 % ===================================================================
 
-\paragraph{Document status.}
-This is a formal workspace-model specification of a shipped subsystem, not the
-canonical rewrite-target document. The workspace model it describes --- frames,
-the World menu, and the dock bar --- has shipped since roughly v0.9 and is live
-in the current display. It predates the Hub/Display split, so it models the
-workspace layer within the legacy single-process design; the target topology
-(\texttt{target/target.md}) relocates authoritative state into the Hub without
-retiring these workspace concepts. For the current whole-system narrative, see
-\texttt{system.tex}.
+\paragraph{Scope.}
+This is a Z model of the workspace design in DES-022, amended by DES-088. No
+test refines code against it; \texttt{system.tex} describes what the code
+does, and \texttt{target/target.md} is the design target. The model treats
+the workspace as one process whose clients own frames directly. In the code,
+agent sessions own frames in the Hub (\texttt{HubDisplay}), and the Display
+holds a replica per Hub. Where the code and the model agree and differ:
+\begin{itemize}
+  \item \emph{Agree.} Frames hold one or more scenes as tabs; a
+    \texttt{SceneMessage} with an unknown \texttt{frame\_id} creates a frame;
+    frame visibility has the three values of $FrameVis$, and closing is a
+    visibility change the Display owns (DES-088); a content event disposes a
+    frame; a client names itself with \texttt{ConnectMessage}.
+  \item \emph{Differ: disconnect.} $DisconnectClient$ removes a client's
+    frames at once. In the code a departed Hub's scenes stay on the Display
+    as orphans until that Hub's next manifest or its death purges them
+    (\texttt{ArrivalApplier}, \texttt{PurgeSweep}), and the Hub keeps an
+    agent's owned frames through a reconnect grace (DES-124,
+    \texttt{hub/owned\_frame\_grace.py}).
+  \item \emph{Differ: menus.} The code has no per-item registration and no
+    Tools/World target. An agent replaces all of its menus at once
+    (\texttt{menu\_set}, \texttt{MenuMessage}), applets declare callback
+    menus (\texttt{CallbackMenuMessage}), and the Display shows the
+    replicated menus in both the application bar and the World panel
+    (\texttt{display/replica/menu\_replica.py}).
+\end{itemize}
 
 The workspace model, inspired by Pharo/Squeak's live environment, makes
 the display a \emph{workspace} containing independent, movable
@@ -46,7 +63,7 @@ the display a \emph{workspace} containing independent, movable
 client and contains one or more \emph{scenes}.
 
 This specification models the workspace layer that sits above the
-existing scene renderer (specified in \texttt{display-server.tex}).
+scene renderer (specified in \texttt{display-server.tex}).
 It covers:
 \begin{itemize}
   \item Client identity from the connection handshake
@@ -56,7 +73,8 @@ It covers:
   \item Scene-to-frame targeting
 \end{itemize}
 
-We abstract away the element tree inside scenes (already modeled) and
+We abstract away the element tree inside scenes (modeled in
+\texttt{display-server.tex}) and
 focus on the workspace state --- frames, ownership, and the World menu.
 
 % ===================================================================
@@ -90,7 +108,7 @@ place in \texttt{frames}, and is simply not painted (DES-088).
   FrameVis ::= fvNormal | fvMinimized | fvClosed
 \end{zed}
 
-Menu target --- which menu surface an item belongs to:
+Menu target --- which menu an item belongs to in the DES-022 design:
 \begin{zed}
   MenuTarget ::= mtTools | mtWorld
 \end{zed}
@@ -345,8 +363,7 @@ transition and nothing else (DES-088): the frame stays in \texttt{frames}
 with its owner and its scenes, so a later \texttt{RestoreFrame} has
 something to act on and a later push into it still reads as a repeat
 rather than an arrival.  No interaction event is sent to the owning
-client --- where a window sits is the Display's own business, and the
-event that used to carry a close is retired.
+client: where a window sits is the Display's own business.
 
 \begin{schema}{CloseFrame}
   \Delta Workspace \\
@@ -371,8 +388,8 @@ event that used to carry a close is retired.
 \subsection{Dispose Frame (Content)}
 % -------------------------------------------------------------------
 
-The removal \texttt{CloseFrame} used to be, now under its own name and
-reached only by a \emph{content} event: an empty push, a manifest purge
+Removing a frame is reached only by a \emph{content} event: an empty push,
+a manifest purge
 that disowns the last scene, a frame TTL, or Clear All.  The client is
 saying the content is gone, so the frame goes with it --- whatever
 visibility the user had left it in.  A frame with no content is a husk,
