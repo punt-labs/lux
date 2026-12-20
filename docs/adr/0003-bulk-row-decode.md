@@ -1,6 +1,6 @@
 # ADR-0003: Rebuild only dirty rows, decoding each row in bulk with numpy
 
-- **Status:** Accepted
+- **Status:** SHIPPED (`src/punt_lux/display/terminal/row_builder.py`)
 - **Date:** 2026-11-15
 - **Evidence:** `src/punt_lux/display/terminal/row_builder.py`,
   `render_state.py`

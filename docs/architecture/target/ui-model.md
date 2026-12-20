@@ -1,6 +1,6 @@
 # Lux Target UI Model
 
-**Status:** target UI object model for the rewrite.
+**Status:** design target for the UI object model.
 
 Start with [target.md](./target.md). This document covers the UI class
 hierarchy and its semantics, not process topology.
@@ -38,9 +38,8 @@ Every authoritative interaction resolves against `HubDisplay`.
 A Hub may host many independent UIs at once. Each one is a root tree installed
 into `HubDisplay`.
 
-In current terminology these are often called scenes. In practice they are the
-authoritative UI for one app, one tool invocation, or one agent-produced
-surface.
+Lux calls each one a scene. A scene is the authoritative UI for one app, one
+tool invocation, or one piece of agent output.
 
 ### Element
 
@@ -60,7 +59,7 @@ Elements may carry state and behavior. They are not just wire structs.
 
 A `Composite` is an `Element` with children.
 
-This is the load-bearing UI pattern in Lux. Composite elements manage child
+Every nested Lux UI is built from composites. Composite elements manage child
 relationships, and observer-driven behavior can propagate through this
 hierarchy.
 
@@ -118,7 +117,7 @@ logic may publish `closeTicket`, `markTicketInProgress`, or other app-defined
 topics. Lux provides the Hub-managed pub-sub mechanism; the meaning of those
 topics belongs to the app or agent.
 
-Pub-sub is not the canonical state-replication channel. State changes still
+Pub-sub is not the canonical state-replication channel. State changes
 flow through the Hub's authoritative UI model and the Display's replicated
 copy; pub-sub exists so apps and agents can react to those state changes or to
 other non-UI triggers.
@@ -143,7 +142,7 @@ is authority and execution role, not the element catalog.
 
 ## Component Example
 
-The button/dialog path is the clearest current example of the intended model.
+The button/dialog path shows the model.
 
 - `DialogElement` owns a private dialog model.
 - Child `ButtonElement`s act as the dialog's controllers.
@@ -152,8 +151,8 @@ The button/dialog path is the clearest current example of the intended model.
 - The Display-side copy of that same button only forwards the interaction back
   to the Hub.
 
-This is the kind of object-level behavior Lux is aiming for: reusable standard
-components with authoritative Hub-side behavior, not passive wire structs.
+Lux's standard components are reusable and carry authoritative Hub-side
+behavior; they are not passive wire structs.
 
 ## View Logic Versus Business Logic
 

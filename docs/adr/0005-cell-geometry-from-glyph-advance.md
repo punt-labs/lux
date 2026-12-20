@@ -1,6 +1,6 @@
 # ADR-0005: Measure the cell from the glyph advance, not `calc_text_size`
 
-- **Status:** Accepted
+- **Status:** SHIPPED (`src/punt_lux/display/terminal/painter.py`)
 - **Date:** 2026-11-15
 - **Evidence:** `src/punt_lux/display/terminal/painter.py` (`CellGrid`)
 
