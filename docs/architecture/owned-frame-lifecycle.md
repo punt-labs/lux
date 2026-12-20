@@ -1,40 +1,30 @@
 # Owner-ended frames: Lux owns the window lifecycle
 
-Design for PL-2244. Status: proposed, awaiting the operator's ruling on the
-questions at the end. Model: `docs/frame-visibility-lifecycle.tex`, section
-"What Lux Owns for an Owner-Ended Frame".
+Extends DES-109 (PL-2244). Model: `docs/frame-visibility-lifecycle.tex`,
+section "What Lux Owns for an Owner-Ended Frame".
 
-## The ruling
+## The rule
 
 An application that shows an owner-ended frame (`end_action="owner"`,
 `lifetime="owned"`) does three things. It shows the frame when the user asks.
 It pushes updates. It stops when Lux says the user ended it. Every other rule
-about the frame's life belongs to Lux: the Hub, and the client library every
-application links.
+about the frame's life belongs to Lux: the Hub (`hub/owner_shows.py`,
+`hub/show_records.py`, `hub/owner_ends.py`), and the client library every
+application links (`client/frame.py`, `client/show_inquiry.py`,
+`client/end_server.py`).
 
-Vox's own model of this lifecycle found fifteen places where the application
-had to know something Lux knows better. This design moves each of them into
-Lux and checks the result with a model.
-
-## What exists today
-
-Three facts about the code decide what is new.
+## Facts the rules build on
 
 - The Hub numbers each showing of a frame id. The number is a boot id plus a
   counter per frame id, and nothing but a Hub restart resets it
-  (`hub/frame_generations.py`). So an owner never has to number a showing.
+  (`hub/frame_generations.py`). An owner never numbers a showing.
 - The owner's end handling lives in the client library, not in the
-  application (`client/end_server.py`). The library skips an end when it holds
-  a later showing, runs the handler for each owed end, and acknowledges only
-  after the handler returned.
-- The handshake reply (`ReadyFrame`, on the Hub/owner listen leg) carries only
-  the owed ends. It does not say which frames the Hub kept for this owner. A
-  show that the owner stopped waiting for has no way to report what became of
-  it. An update refusal reaches the owner as `rejected` with a sentence
-  (`operations/scenes.py`).
-- The Display wire has its own version, `PROTOCOL_VERSION` in
-  `wire/model/messages/lifecycle.py` (0.8 today), which PL-2239 is moving to
-  0.9. Nothing in this design touches the Display wire.
+  application. The library skips an end when it holds a later showing, runs
+  the handler for each owed end, and acknowledges only after the handler
+  returned.
+- Every rule below is on the Hub/owner listen leg (`ReadyFrame`,
+  `wire/model/messages/listen.py`) and the REST and MCP doors that show
+  frames. None is on the Display wire.
 
 ## What Lux does for each rule
 
@@ -47,15 +37,14 @@ to the model.
 Lux never delivers an end for an older showing once a newer one exists.
 
 - When the Hub shows a frame id again, it drops every owed end it holds for
-  older showings of that id (invariant 19). Today the Hub drops an owed end
-  only when the owner acknowledges it, so a notice can outlive a re-show.
+  older showings of that id (invariant 19).
 - An end owed across an outage is listed in the next handshake, run once,
   and acknowledged (invariants 11, 14 and 24). "Once" means once per owner
   process: the library remembers which ends it has run, and acknowledges a
   repeat without running the handler (`HandleDup`). A restarted owner has no
   such memory and may run the handler again, so a handler must stay
   idempotent.
-- The library skips an end it holds a later showing for (unchanged).
+- The library skips an end it holds a later showing for.
 - The library's memory of ends it has run (`ran`) is per owner process and is
   cleared when the Hub restarts. A generation names a boot (boot id plus a
   counter), so a notice from a new boot is a different notice even when its
@@ -102,9 +91,9 @@ owner learns which. It is never applied late.
 - **Retention.** The Hub keeps an unread outcome until the first of: the owner
   reads it (in the show's reply or from `show_outcome`); the same identity
   handshakes with a different nonce; the identity holds more than 64 unread
-  outcomes (the oldest goes); one hour after it was recorded. These bounds
-  are a proposal; the model fixes only that eviction may happen at any time
-  (`EvictOutcome`).
+  outcomes (the oldest goes); one hour after it was recorded. The model fixes
+  only that eviction may happen at any time (`EvictOutcome`); nothing in it
+  depends on the numbers.
 - **Unknown, never dropped.** A request id with no record is answered
   `unknown`, not `dropped`. The Hub cannot tell an outcome it evicted from a
   request it never saw, and calling the first "dropped" would tell an owner
@@ -119,7 +108,7 @@ owner learns which. It is never applied late.
   modelled: the model has no tombstone and no request in transit, and
   `ResolveUnknown` adopts every frame in the list. The model
   variant `unknown_means_dropped_buggy` answers dropped and reaches an owner
-  that holds no frame the Hub holds for it. Invariant 21 now says so
+  that holds no frame the Hub holds for it. Invariant 21 says so
   directly: no owner is told dropped for a frame the Hub holds for it.
 - **Tombstones are not outcomes.** A tombstone written for an unknown id is
   not under the 64-record or one-hour bounds. It lives as long as its nonce:
@@ -153,7 +142,7 @@ owner learns which. It is never applied late.
   Nothing above depends on the bound, but the model does not show that it does
   not matter; it is a stated limitation.
 - A show from an owner with no live listen leg is refused at once and
-  recorded dropped (`push_required`, as DES-109 decision 3 already requires),
+  recorded dropped (`push_required`, as DES-109 decision 3 requires),
   not queued for the handshake (`RefuseNoLeg`). A queued request could be
   applied after the owner had given up on it.
 - The Hub takes the store lock to process a request, so a drop and an apply
@@ -170,7 +159,7 @@ A refusal says plainly which of two things happened.
 
 - `not_found`: the scene is gone. The user ended it, the grace period ran out,
   or Lux restarted. The library tells the application to stop updating it.
-- `rejected`, with `retryable` set as today: the update was refused and the
+- `rejected`, with `retryable` set: the update was refused and the
   frame is still shown. The application keeps the frame, and its next update
   goes there.
 
@@ -271,16 +260,14 @@ waiting for the application's next change.
   the frame the Hub kept, with the content the Hub holds, and the
   application's next push goes there. This is the one case where the Hub's
   content can be older than the application's with nothing to replay; the
-  model clears `stale` on an owner restart to say so. It is a consequence of
-  "apps only push content": if the application wanted the new process to
-  refresh its frame at start-up it would have to push, which is the app's
-  business. It is the operator's decision whether Lux should do more (see
-  question 1).
+  model clears `stale` on an owner restart to say so. It follows from "apps
+  only push content": an application that wants its new process to refresh
+  the frame at start-up pushes once. Lux offers no restart hook for this.
 
 ### 6. Docked frames
 
-A menu click on a docked frame brings it up. This works today (`Raise` is
-enabled from either visibility) and the model keeps it as a replay. An update
+A menu click on a docked frame brings it up (`Raise` is enabled from either
+visibility). An update
 never undocks a frame: `UpdateOk` and the reconnect refresh leave visibility
 alone (invariant 3, with the variant `update_undocks_buggy`).
 
@@ -291,50 +278,39 @@ a new boot id. A frame exists again only through a show the owner sends after
 its next handshake (invariant 25). An owner that held a frame learns on its
 next update that the scene is gone (`not_found`).
 
-## Wire and API changes
+## Wire and API
 
-These are changes for a later implementation mission. The model fixes their
-shape; it does not fix their spelling. Every one of them is on the Hub/owner
-listen leg and the REST and MCP doors that show frames. None is on the
-Display wire.
+Every item is on the Hub/owner listen leg and the REST and MCP doors that show
+frames. None is on the Display wire.
 
-| Change | Where | Why |
+| Field or rule | Where | Why |
 |---|---|---|
 | `ReadyFrame.kept_frames`: tuple of frame id, live generation, scene ids; optional, default empty | `wire/model/messages/listen.py` | rule 2 |
 | Show request carries `request_id` (process nonce plus counter); show reply names the outcome | `FrameSpec` path, `SceneShown` | rule 3 |
-| `show_outcome(request_id)` returns applied (with generation), dropped, or unknown with the kept-frame list; drops a request still waiting; the Hub keeps unread outcomes under the retention rule above | new operation in `operations/` and the four doors | rule 3 |
-| Update refusal: `not_found` when the scene is absent, `rejected` otherwise (see below) | `operations/scenes.py` | rule 4 |
+| `show_outcome(request_id)` returns applied (with generation), dropped, or unknown with the kept-frame list; drops a request still waiting; the Hub keeps unread outcomes under the retention rule above | an operation in `operations/` and the four doors | rule 3 |
+| Update refusal: `not_found` when the scene is absent, `rejected` otherwise | `operations/scenes.py` | rule 4 |
 | Every push carries a number from a counter per owner process, which the library assigns, and the owner process's nonce; the Hub applies a push if its nonce differs from the held one or its number is newer, and resets the held number when the frame is shown again | `FrameSpec` path, `operations/scenes.py` | rule 5, newer push wins, restart |
 | The library stamps each scene it sends for an owned frame: a show (an id the owner can ask `show_outcome` about, which the library does itself when a show gets no reply) for a frame the owner does not hold, a numbered push for one it holds; both share one process nonce. A numbered push into a frame that holds no content is refused `not_found` and opens nothing, so a replay or a late push never reopens a frame the user ended or one a restart lost; the library then stops holding the frame, and drops the buffered push when it runs the frame's end | `client/`, `hub/` | rules 3, 5, 7 |
 | The library's buffer of the latest attempted scene per frame, replayed after adoption; a replay refused as `rejected` is cleared from the buffer, or, when the refusal is retryable, stays buffered for the next reconnect | `client/` | rule 5 |
 | Hub drops owed ends for a frame id when it shows it again | `hub/owner_ends.py` | rule 1 |
 
-All the new wire fields are optional with defaults. An old library that does
-not send a `request_id` or a push number gets today's behaviour; an old Hub that
-does not send `kept_frames` leaves the new library with nothing to adopt. So
-these changes are backward compatible on the listen leg, and nothing moves a
-version number. `PROTOCOL_VERSION` (`wire/model/messages/lifecycle.py`) is the
-Display wire's ready version, which PL-2239 is moving to 0.9; this design does
-not touch it.
+These listen-leg fields are optional with defaults. A library that sends no
+`request_id` or push number gets unnumbered shows and pushes; a Hub that sends
+no `kept_frames` leaves the library with nothing to adopt. No version number
+covers them. `PROTOCOL_VERSION` (`wire/model/messages/lifecycle.py`) is the
+Display wire's ready version and is unrelated.
 
-**The refusal change alters today's contract.** The update path returns
-`rejected` with a sentence for an absent scene, and its existing callers may
-branch on that code. After this change an absent scene is `not_found`, and
-`rejected` means "refused, still shown". A caller that treated `rejected` as
-"scene gone" will now keep updating a scene that is gone, and one that treated
-`rejected` as retryable will now see `not_found`. The implementation mission
-must grep the callers (vox among them) and change them in the same release.
-This is operator question 4.
+**Refusal codes.** An absent scene is `not_found` ("the named scene or resource
+does not exist"); `rejected` means the update was refused and the frame is
+still shown. A caller stops updating on `not_found` and keeps the frame on
+`rejected`.
 
-The application's `on_connect` no longer restores content. It receives the
-kept frames and, for frames the Hub did not keep, does nothing until the user
-asks. This is the one change that breaks an existing owner (vox's
-`on_connect` reinstalls the music scene unconditionally today; DES-109 work
-unit 4 already required it to skip an ended frame).
+**`on_connect` does not restore content.** It receives the kept frames. For a
+frame the Hub did not keep, the owner does nothing until the user asks, so a
+restart of Lux or of the owner never reopens a window the user did not ask
+for (rule 7).
 
 ## One Lux test per rule
-
-Each test fails on the unfixed code and names the rule. Names are proposals.
 
 | Rule | Test |
 |---|---|
@@ -364,8 +340,8 @@ Built on:
 - DES-109 (owned lifetime, owed ends, generations): extended. The wording of
   decision 3 is: the `ReadyFrame` that completes the handshake "lists every
   owed end notice by frame id and generation, and the client library runs the
-  owner's end handler for each of them before it calls `on_connect`". This
-  design keeps that sentence and adds to it: the same `ReadyFrame` also lists
+  owner's end handler for each of them before it calls `on_connect`". The
+  rules here add to it: the same `ReadyFrame` also lists
   the frames the Hub kept, and the library, after running the owed ends,
   adopts those frames and sends its buffered scenes, and only then calls
   `on_connect`. Decision 3's "Ready version 0.5 marks this field" is about the
@@ -375,7 +351,7 @@ Built on:
 - DES-114 (grace period; decision 4, the same identity on restart):
   unchanged, and relied on: the request id's nonce exists because the identity
   is kept while the process is not.
-- DES-088 and DES-065 (content never writes visibility): confirmed. The new
+- DES-088 and DES-065 (content never writes visibility): confirmed. The owner
   operations are content events and leave `vis` alone.
 - DES-056, DES-086 (frames as the user's unit, connection-scoped keys):
   relied on. The kept-frame list uses the connection-scoped frame ids of
@@ -385,86 +361,20 @@ Built on:
   holds, on the Display wire, so the Display can purge orphans. `kept_frames`
   is the Hub telling an *owner* which frames the Hub holds for it, on the
   listen leg, so the owner can adopt them. They are the same idea on two
-  different legs. The first draft of this note called one "the manifest-on-identify for
-  owned frames"; that was wrong, and neither message changes the other.
+  different legs, and neither message changes the other.
 - DES-101 (the client door is a lifecycle callers hold): relied on. The
   library, not the application, owns the end server, the adoption, the buffer
   and the replay.
 - DES-103 decision 6 (minimize and end): unchanged.
 
 Superseded: none. DES-109's statement that the owner's end handler "skips a
-notice only when it holds a later generation" stays true of the library; it
-stops being an application obligation.
-
-## Draft ADR
-
-```markdown
-## DES-120: Lux Owns the Lifecycle of an Owner-Ended Frame; Apps Show, Push and Stop
-
-**Status:** Proposed (PL-2244). Extends DES-109. Builds on DES-056, DES-065,
-DES-086, DES-088, DES-101, DES-114. Model: required;
-`docs/frame-visibility-lifecycle.tex`, section "What Lux Owns for an
-Owner-Ended Frame".
-
-**Problem.** An application that shows an owner-ended frame carried rules that
-only Lux can keep: which ends are stale, what a restarted owner holds, what
-became of a show that timed out, what a refusal means, and what a reconnect
-owes a frame. Vox's model of its own window found fifteen of them.
-
-**Decision.**
-
-1. An application shows its frame when the user asks, pushes updates, and
-   stops when Lux says the user ended it. Nothing else.
-2. A new showing of a frame id drops the owed ends of older showings. Owed
-   ends are listed in the next handshake, run once per owner process and
-   acknowledged.
-3. The handshake lists the frames the Hub kept for the owner, with their live
-   generations. After running the owed ends the library adopts them, sends its
-   buffered scenes, and only then calls `on_connect`. The Hub assigns
-   generations and never lowers a counter while it runs.
-4. A show carries a request id: a process nonce and a counter.
-   `show_outcome` answers applied, dropped, or unknown, and drops a request
-   still waiting. A request answered dropped is never applied. An id the Hub
-   holds no record of is unknown, never dropped; unknown carries the kept
-   frames and the library reconciles against them. The Hub keeps an unread
-   outcome until it is read, the identity handshakes with a new nonce, the
-   identity holds more than 64 of them, or an hour passes. A tombstone for an
-   unknown id is not an outcome: it lives as long as its nonce, and is dropped
-   when the identity's reconnect grace expires.
-5. An update refused because the scene is absent is `not_found`; any other
-   refusal of an update to a shown frame is `rejected`.
-6. The library keeps the latest scene the application attempted for each
-   frame the Hub has not applied, including pushes made while the leg was down
-   and pushes the Hub refused, and replays it after adoption. A newer push
-   always wins over a replay. A push is numbered, and the Hub compares
-   (nonce, number): a push under a different nonce from the one it holds
-   applies, and showing a frame again resets the held number. A replay the Hub
-   refuses as `rejected` and not retryable is cleared from the buffer and the
-   handshake completes; one it refuses retryably stays buffered, is retried on
-   the next reconnect, and the handshake completes. The application writes no
-   code for this.
-7. A Hub restart restores no owned frame.
-
-**Alternatives rejected.** An application-held generation counter (vox's
-`voxdGen`): it needs the Hub's number to continue and cannot see owed ends. A
-callback by which the library asks the application for its current scene after
-a reconnect: it is application code the ruling says apps do not write, and the
-library already holds the last scene. A Hub-side deadline for a show: clocks
-differ, and the owner still cannot learn the outcome. Persisting owed ends
-across a Hub restart: the frames they end do not survive it. A request counter
-without a nonce: a restarted owner's request 1 collides with the old process's.
-
-**Impacts.** DES-109: extended. No version number moves: every new field is
-optional on the listen leg, and the Display wire (`PROTOCOL_VERSION`) is
-untouched. Vox: `on_connect` stops restoring content. Update callers that
-branch on `rejected` for an absent scene.
-```
+notice only when it holds a later generation" holds for the library; it is
+not an application obligation.
 
 ## What the model establishes, and what it does not
 
 There are two Z models, checked in two runs, by one script
-(`scripts/verify_frame_visibility_model.sh`, run to completion on the final
-files). Both type-check with fuzz.
+(`scripts/verify_frame_visibility_model.sh`). Both type-check with fuzz.
 
 - **The split model, two frames.** `docs/frame-visibility-end-requests.tex`
   has only the visibility and end-request operations (no owner components).
@@ -490,7 +400,7 @@ files). Both type-check with fuzz.
   is checked in one run as a single disjunctive goal; it is not found, with
   all states visited. Thirty-two variants each reach the goal of the
   invariant they break, and one (`replay_ignores_generation_buggy`) is
-  masked, as before. A ready owner holding a parked frame is reachable (2,587
+  masked. A ready owner holding a parked frame is reachable (2,587
   states). Eight trace replays pass (four against each model).
 - **Invariants 26 and 27 have no goal of their own.** 26 (a refusal's code is
   true) is covered by invariant 22, and `refusal_always_gone_buggy` shows the
@@ -502,14 +412,9 @@ What these runs do not show:
 
 - The one-frame run covers no interaction between two frames. The split run
   covers two frames, but with no owner. No run of the complete model at two
-  frames has finished. Two earlier attempts, both on the model of an earlier
-  round, before the push numbers, the refused replay and the parked frames
-  were added: with every operation on it was not exhausted in 28 minutes, and
-  a version with seven owner-side operations switched off had more than
-  100,000 states discovered after fifteen minutes and had not finished.
-  Neither figure describes the current model, which has not been tried at two
-  frames. Deadlock freedom at two frames is therefore claimed only for the
-  split model.
+  frames has finished, so deadlock freedom at two frames is claimed only for
+  the split model. Closing that gap means reducing the owner's state (the push
+  numbers are the largest part) until the two-frame space is tractable.
 - The model's push numbers run 0 to 3, so an owner process makes at most
   three pushes, and each owner has at most one show in flight. Both are
   bounds of the model, not of the library.
@@ -518,7 +423,7 @@ What these runs do not show:
   frame id for each run of the owner and no request in transit.
 - More than one owner. Frame ids are scoped to the creating connection
   (DES-086), so two owners cannot meet on a frame.
-- Timing. The grace period is not a state, as before. Neither is the
+- Timing. The grace period is not a state. Neither is the
   retention bound on outcomes: `EvictOutcome` may fire at any time.
 - Invariant 22 is stated per frame: a ready owner holds every frame it owns
   except the one its own pending show is for. At one frame this coincides
@@ -529,11 +434,10 @@ What these runs do not show:
 The library's generation check and the Hub's dropping of older owed ends
 each prevent a stale end alone. Removing only the library check reaches
 nothing; the model finds the violation only when both are removed
-(`replay_and_stale_buggy`). The design keeps both, because the library
-check also covers an end request already in flight when the frame is shown
-again.
+(`replay_and_stale_buggy`). Lux keeps both, because the library check also
+covers an end request already in flight when the frame is shown again.
 
-New variants, each with its trace (ProB, breadth-first, one frame, one
+Three variants for push numbers and replay refusals, each with its trace (ProB, breadth-first, one frame, one
 owner; each begins `Attach, OnConnect` unless said otherwise):
 
 - `push_number_survives_restart_buggy` (invariant 28, 10,388 states in the
@@ -550,74 +454,24 @@ owner; each begins `Attach, OnConnect` unless said otherwise):
   (refusedShown), ReplaySend, UpdateRefused (refusedShown), ReplayApply,
   UpdateOk. The first process makes three pushes and the Hub holds number 3.
   The restarted process pushes twice, both refused and so buffered, the
-  second while its replay is in flight. The old rule treats that second push
+  second while its replay is in flight. The variant treats that second push
   as applied: the replay leaves the held number at 3 and clears the foreign
   mark, and the next push, number 3, is not newer and is lost. Numbers 0 to 3
   are the smallest range that reaches it.
 
-## Open questions for the operator
+## Why these choices
 
-Each has a recommendation first.
-
-### 1. Should Lux refresh the frame of a restarted owner?
-
-Recommended: no. A restarted owner has lost its buffer, so it adopts the frame
-with the content the Hub holds and the application's next push goes there.
-That is all "apps only push content" allows without application code, and the
-Hub's content is the last thing the user saw. The alternative is a
-`on_restart` hook by which the library asks the application to push once at
-start-up; it is one more thing an application writes, so I recommend against it
-unless the operator wants a restarted app to correct a stale frame without
-waiting for its next change.
-
-### 2. Does `on_connect` stop restoring content?
-
-Recommended: yes, for owned frames. A restart of Lux or of the owner must
-not reopen a window the user never asked for (rule 7). `on_connect` becomes
-"here are the frames Lux kept". This breaks vox's current behaviour and needs
-the vox owner's agreement before it ships (cross-repo breaking change).
-
-### 3. Should the Hub keep owed ends across its own restart?
-
-Recommended: no. Owed ends name frames, and a Hub restart removes every
-frame, so an owed end has nothing left to end. The model drops them in
-`HubRestart`. The cost is that an owner told `not_found` on its next update
-learns the frame is gone but not that the user ended it, which makes no
-difference to what the owner must do (stop).
-
-### 4. Does one `not_found` code serve for "scene gone"?
-
-Recommended: reuse `not_found`, with its existing meaning ("the named scene or
-resource does not exist"), and `rejected` for a refused update of a shown
-frame. The alternative is two new codes (`scene_gone`, `frame_refused`). A new
-code is a wire change for every consumer of `OpErrorCode`; reuse is not, but
-reuse changes today's contract for callers that branch on `rejected` for an
-absent scene (see "Wire and API changes"). The implementation must find and
-change them in the same release.
-
-### 5. Is the one-frame bound acceptable for the owner's rules?
-
-Recommended: yes, with the split in place. Every owner rule concerns one
-frame id and the one-frame space (417,751 states) is exhausted. The
-visibility and end-request invariants (1 to 4) are checked at two frames, and
-at three, in their own file, which is an over-approximation of the same
-operations. What is not checked is a second frame beside the owner's
-protocol: no run of the combined model at two frames has finished, and the
-current model has not been tried at two frames. If the
-operator wants that closed, the next step is to reduce the owner's state (the
-push numbers are the largest part) until the two-frame space is tractable, not
-to wait longer.
-
-### 6. What are the retention bounds on unread outcomes?
-
-Recommended: 64 per identity and one hour, oldest first. Nothing in the model
-depends on the numbers: it lets eviction happen at any time and requires
-`unknown` to be safe. Smaller bounds cost an extra reconciliation; larger ones
-cost Hub memory for owners that never read. The operator may prefer different
-numbers.
-
-## Not done in this mission
-
-No source code. The implementation mission must read the model's variants as
-the list of mutants its Lux tests should kill. The verification script runs
-both bounds; the combined model at two frames is not checked.
+- **No refresh of a restarted owner's frame.** A restarted owner has lost its
+  buffer, so it adopts the frame with the content the Hub holds, which is the
+  last thing the user saw. A restart hook would be application code, which
+  the rule says applications do not write.
+- **Owed ends do not survive a Hub restart.** Owed ends name frames, and a Hub
+  restart removes every frame, so an owed end has nothing left to end. The
+  model drops them in `HubRestart`. An owner then learns on its next update
+  (`not_found`) that the frame is gone, and stops, as it would for an end.
+- **`not_found` is reused for "scene gone".** It keeps its meaning ("the named
+  scene or resource does not exist"), so `OpErrorCode` gains no code.
+- **The owner's rules are checked at one frame.** Every owner rule concerns one
+  frame id, and the one-frame space (417,751 states) is exhausted. The
+  visibility and end-request invariants are checked at two and three frames
+  in their own file.
