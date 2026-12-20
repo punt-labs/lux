@@ -1,6 +1,6 @@
 # Lux Introspection API
 
-**Status:** verification and control surface.
+**Status:** design target for the verification and control tools.
 
 Start with [target.md](./target.md). This document explains how agents and
 operators inspect the live system and verify outcomes.
@@ -19,7 +19,7 @@ This is what makes "done" verifiable.
 
 ## Read-Only Introspection
 
-The core read-only surface includes:
+The read-only introspection tools are:
 
 - `scene_inspect`
 - `scene_ls`
@@ -55,18 +55,18 @@ When an agent submits a UI, every element self-validates (see
 If any element's data does not fit its widget, the render call returns the
 collected errors instead of an ack — each naming the offending element's `id`
 and `kind` — and the invalid tree is not rendered. This is a verification
-surface in its own right: the agent gets a precise, machine-readable account of
+step in its own right: the agent gets a precise, machine-readable account of
 what was wrong with its own tree and can correct it in one round, rather than
 rendering garbage and inspecting the damage afterward.
 
-The two surfaces compose: validation catches malformed input before render;
+The two mechanisms compose: validation catches malformed input before render;
 read-only introspection (`scene_inspect`, `event_ls`, `error_ls`)
 confirms what the valid tree became once rendered.
 
 ## Control
 
-Some operations may change live display or Hub state. Those belong to the
-control surface, not pure introspection.
+Some operations change live display or Hub state. Those are control
+operations, not introspection.
 
 The architectural split is:
 
@@ -82,7 +82,7 @@ The display-mode operation is scoped to a caller-supplied repository, not to
 server-global state. The MCP tool `display_info` with `part="mode"` requires an absolute
 `repo` path naming the caller's project. It reads the display preference from
 `.punt-labs/local/lux/display.local.md` in the repository's main checkout,
-falling back to the legacy `.punt-labs/lux.md` when the local file is absent.
+falling back to `.punt-labs/lux.md` when the local file is absent.
 luxd holds no display-config state of its own — it runs wherever the service
 manager started it (typically `$HOME`), so every caller must say which project
 it means. A missing, relative, or non-existent
@@ -103,7 +103,7 @@ The API should expose enough information to inspect:
 - recent errors
 - current display metadata
 
-That inspection surface exists to verify what the real Hub/Display system did,
+Those inspection tools exist to verify what the real Hub/Display system did,
 not to infer outcomes from implementation details. Business events, UI updates,
 and rendered state should be verifiable without asking the user to narrate what
 they saw.
@@ -125,5 +125,5 @@ directly. Display facts — recent events, errors, display info, theme, window
 settings, screenshot, and ping — are proxied over luxd's single bounded
 connection to the display, where a display-side `QueryRouter`
 (`display/query_dispatcher.py`) serves the render-side handlers that touch
-ImGui state. That routing is implementation detail. The architectural point
-that outlives it: Lux exposes a stable inspection surface for verification.
+ImGui state. The design requirement is the stable set of inspection tools;
+the routing behind them may change.

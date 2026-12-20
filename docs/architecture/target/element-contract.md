@@ -93,7 +93,7 @@ The families are:
   `input_text`, `input_number`, `radio`, `color_picker`, `selectable`
 - composite/layout elements: `group`, `window`, `tab_bar`,
   `collapsing_header`, `tree`, `modal`, `dialog`
-- structured and richer display elements: `table`, `plot`, `draw`,
+- structured and richer display elements: `table`, `plot`, `draw`, `log`,
   `terminal` (shows a daemon session)
 
 The exact field schema of each kind may evolve, but the catalog itself is part
@@ -104,7 +104,7 @@ around missing concepts by inventing their own cross-boundary classes.
 
 Every kind in the catalog is built on the Element ABC that gives this
 contract its behavioral teeth. Elements own data *and* behavior: a handler
-registry, the composite render template, and the property-observer surface.
+registry, the composite render template, and property observers.
 Each kind has a sibling codec, and the set of registered kinds is held in
 `AbcKindNames`.
 
@@ -121,14 +121,15 @@ kind is added on the ABC path and ships self-validating.
 
 User-facing app or agent UI is framed.
 
-- A scene or app UI should render inside a frame or framed root surface.
-- If a client omits explicit frame metadata, Lux should still treat the UI as
-  framed through an implicit frame rooted at that scene or app surface.
+- A scene or app UI renders inside a frame: a titled, movable window on the
+  Display.
+- If a client omits explicit frame metadata, Lux still treats the UI as
+  framed, through an implicit frame rooted at that scene.
 - Display background, world background, idle screens, and other display chrome
   are separate from app content.
 
 App content should not appear as free-floating elements directly against the
-display background unless Lux explicitly defines that surface as display chrome
+display background unless Lux explicitly defines that area as display chrome
 rather than hosted app UI.
 
 ## Tier Contract
