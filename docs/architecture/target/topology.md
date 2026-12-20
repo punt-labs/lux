@@ -23,7 +23,7 @@ It does not define the UI class hierarchy. That lives in
 clients
   - MCP agents
   - direct apps via client API
-  - future front doors
+  - other front doors
           |
           v
 Hub
@@ -52,14 +52,14 @@ Each Hub registers one Display endpoint under the typed
 `display/ui-replica` key in `hub/peripherals.py`. `PeripheralRegistry` selects
 endpoints and starts/stops their bound workers; it does not route wire messages.
 Operations and the replicator resolve the same Display endpoint. Display workers
-still start replication before liveness and stop liveness before replication,
+start replication before liveness and stop liveness before replication,
 after expiry and lease sweeps have finished.
 
 There is one endpoint per kind, with no discovery or multi-Display selector.
-A future audio kind can register a separate contract and lifecycle without
+An audio kind can register a separate contract and lifecycle without
 receiving UI scenes or menus. Audio availability cannot make the Display appear
 connected or satisfy the exact Display PID/dial restart proof. No audio protocol
-or playback daemon is introduced here; Vox continues to own its playback.
+or playback daemon is part of this design; vox owns its own playback.
 
 ## Clients
 
@@ -178,16 +178,6 @@ That can be added later only if needed.
 3. The Hub resolves the authoritative element.
 4. The Hub runs the real handler.
 5. If the UI changed, the Hub re-sends the full updated UI.
-
-## What Is Built
-
-The shipped code implements this topology for every element kind:
-
-- client-side UI submission into Hub-side indexing
-- Hub-side `HubDisplay` authority
-- Display-side handler wrapping on the Element-ABC path
-- remote invocation back to the Hub
-- Hub-side handler execution and full-scene re-push
 
 ## Deployment
 

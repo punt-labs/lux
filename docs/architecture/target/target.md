@@ -1,17 +1,14 @@
 # Lux Target Architecture
 
-**Status:** canonical target for the rewrite.
+**Status:** canonical design target.
 
-This document describes the architecture Lux is moving toward. It is not a
-claim that the current code already cleanly implements this model. For the
-current architecture — what the shipped code does today, honestly framed as a
-system mid-migration toward this target — see [system.tex](../system.tex).
-
-If you read only one target-architecture document, read this one.
+This document states the architecture Lux is designed to have. On a design
+conflict with any other document, this one wins. The architecture of the
+shipped code is described in [system.tex](../system.tex).
 
 ## Problem
 
-Lux exists so many agents and apps can share one visual surface.
+Lux exists so many agents and apps can share one window on the user's screen.
 
 - Minimum scope: one user with many agent/app UIs aggregated by one Hub.
 - Maximum scope: many users with many agent/app UIs aggregated by one Hub.
@@ -47,18 +44,18 @@ MCP is one entry point into the Hub, not the architecture itself.
 
 Lux should support multiple front doors:
 
-- MCP agents calling tools such as `show()` and `show_table()`
-- direct applications using a client API
-- future transports that speak the same Hub-facing model
+- MCP agents calling tools such as `scene_show` and `scene_table`
+- direct applications using the client SDK (`LuxClient`) over REST
+- other transports that speak the same Hub-facing model
 
 A headless Python app can keep its authoritative UI in the Hub. An agent can
 also create ad hoc UI directly through the Hub. Both fit the same model.
 
-The MCP surface stays small on purpose. `show()` is the one universal render
-API — it takes an arbitrary element tree — and widget conveniences
-(`show_table`, dashboards, ask-user flows) are composed from it as skills
-rather than added as standing tools, so the tool contract every agent carries
-does not grow per widget. The elements are limited; the ways they combine are
+The set of MCP tools stays small on purpose. `scene_show` is the one universal
+render tool — it takes an arbitrary element tree — and widget conveniences
+(dashboards, forms, ask-user flows) are composed from it as skills rather than
+added as standing tools, so the tool contract every agent carries does not
+grow per widget. The elements are limited; the ways they combine are
 unlimited. See [DES-040](../../../DESIGN.md).
 
 ## Communication Model
@@ -66,7 +63,7 @@ unlimited. See [DES-040](../../../DESIGN.md).
 Lux has two primary communication legs:
 
 - **Agent/App ↔ Hub:** clients submit UI, call client-API or MCP operations,
-  use app-level pub-sub, and use introspection/control surfaces.
+  use app-level pub-sub, and call the introspection and control tools.
 - **Hub ↔ Display:** the Hub sends replicated UI state to the Display, and the
   Display sends user interactions back to the Hub.
 
@@ -91,7 +88,7 @@ same rule and reach each other through a Hub. See
 Agent or app
   - MCP client
   - client API user
-  - future front door
+  - other front door
           |
           v
 Hub
@@ -204,11 +201,10 @@ distributed incremental diff protocol.
 
 ## Platform Packages
 
-Lux is becoming a family of processes that share one set of packages, not one
-process. This section records the package names and layer rules agreed before
-any more code moves. The layers remain unpublished source packages in one
-aggregate import graph; three distributions are published, as described below.
-`make check-layers` ratchets the layer rules across both Lux source roots.
+Lux is a family of processes that share one set of packages. The layers are
+source packages in one import graph; three distributions are published, as
+described below. `make check-layers` enforces the layer rules across both Lux
+source roots.
 
 ### Process roles
 
@@ -232,13 +228,13 @@ lookup requires the same key instance. The shipped `DISPLAY` key is
 wire capabilities. Registration and worker binding freeze when lifecycle begins.
 
 Only endpoint selection and worker lifecycle are generic. Start follows endpoint
-registration order; stop reverses it. The Display endpoint retains lazy connect,
-manifest reconciliation, Ready 0.5, pickles, the single replication writer and
-menu-before-scene order. Screenshots, UI introspection, menus and restart readiness
-remain Display-only. There is no broadcast, discovery, multi-Display selection
-or aggregate connected state. A later audio endpoint can register its own typed
-contract and workers without changing Display code; no audio wire protocol is
-defined by this seam.
+registration order; stop reverses it. The Display endpoint keeps lazy connect,
+manifest reconciliation, the Ready handshake, the single replication writer
+and menu-before-scene order. Screenshots, UI introspection, menus and restart
+readiness are Display-only. There is no broadcast, discovery, multi-Display
+selection or aggregate connected state. An audio endpoint can register its own
+typed contract and workers without changing Display code; `PeripheralRegistry`
+defines no audio wire protocol.
 
 ### Packages
 
@@ -307,8 +303,10 @@ Where things live:
   and applet-name formatting belong to `wire.model`, so clients, applets and
   request models do not depend on Hub behavior.
 - Applet machinery (leg, claim, watch, runner, single-flight) lives in
-  `punt_lux.applets`. Lux ships no applet of its own; each tool ships its own
-  (DES-121).
+  `punt_lux.applets`. Each applet ships as its own package, in its tool's own
+  repository; the Lux core ships few applets, if any (DES-122). The one Lux
+  ships is the Terminal menu helper that `luxd-pty` starts,
+  `punt_lux.pty.menu_entry`.
 - The PTY owner lives in `punt_lux.pty`, and its stream contracts in
   `wire.stream`. `pty.menu_projection` imports `OpError` from
   `wire.operations`. PTY control and stream frames use JSON and binary codecs,
@@ -370,40 +368,23 @@ Display and pty may both use terminal's headless VT, but never each other.
 
 ### Terminal streams go through the Hub
 
-**Target, not yet built.** Terminal output, snapshots, input and resize travel
-Display → Hub → luxd-pty and back, like any other UI state and interaction.
-The Display dials luxd-pty directly over a local socket. That direct link is
-the latency baseline the Hub path is measured against, not the target.
+Terminal output, snapshots, input and resize travel Display → Hub → luxd-pty
+and back, like any other UI state and interaction. A direct Display-to-luxd-pty
+socket is a latency baseline to measure the Hub path against, not the design.
 
 ### Mesh (reserved)
 
-**Target, not yet built.** Hubs will sometimes share state, for example a blackboard. Only the package
-slots are reserved; there is no protocol or conflict-handling design yet.
+Hubs will sometimes share state, for example a blackboard. The design reserves
+only the package slots; it specifies no peering protocol or conflict
+handling.
 
 - `wire/facts`: a log of tuples with a current-state query on top.
 - `wire/mesh` and `hub/mesh`: Hub peering messages and the Hub side of peering.
 
 ### Packaging and other repositories
 
-- Lux keeps the `uv_build` backend and ships one distribution for now. The
-  packages above become separate distributions in a uv workspace later.
 - vox stays in its own repository and consumes the shared Lux packages
   (wire, service, client) instead of carrying its own copies.
-
-## Current Demonstrated Slice
-
-Only a small slice of this target is demonstrated cleanly in the code today.
-
-The real sliver is:
-
-- Hub-side `HubDisplay` authority
-- connection-scoped Hub pub-sub
-- ABC-backed Lux elements on the button/dialog path
-- Display-side handler wrapping for remote dispatch
-- Hub-side re-dispatch of the real handler after a display click
-
-That sliver is enough to validate the architectural direction. It is not yet
-evidence that the entire current codebase cleanly implements the full target.
 
 ## Verification
 
