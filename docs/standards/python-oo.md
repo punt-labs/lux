@@ -12,8 +12,10 @@ core runtime paths.
 
 ## Scope
 
-This standard applies to production Python in `src/punt_lux/`, `packages/punt-lux-client/src/` and `packages/punt-service/src/` (the ratchet scans all three), and to tests
-that define or exercise runtime seams.
+This standard applies to production Python in `src/punt_lux/`,
+`packages/punt-lux-client/src/` and `packages/punt-service/src/` (the ratchet
+scans all three). It also applies to tests that define test doubles for
+runtime classes or drive the Hub and Display through their public classes.
 
 It applies especially to:
 
@@ -147,6 +149,9 @@ This standard is enforced, not aspirational.
 If a change would require regressing the OO standard, the design is wrong and
 must be reconsidered.
 
+How far the code meets this standard is reported in
+[python-oo-scorecard.md](python-oo-scorecard.md), never in this file.
+
 ## Relationship To Other Rules
 
 This file is the repo-level standard for Lux.
@@ -155,11 +160,11 @@ It complements:
 
 - `.claude/rules/python-*.md` — the repo-local Python rules
 - [../architecture/target/target.md](../architecture/target/target.md) — the
-  rewrite target
+  design target
 - [../architecture/target/ui-model.md](../architecture/target/ui-model.md) —
-  the authoritative UI model the code is moving toward
+  the target UI model
 
 When in doubt:
 
-- architecture docs say **what Lux is trying to become**
+- the target architecture docs say **what Lux is designed to be**
 - this standard says **how Lux code must be written**
