@@ -219,10 +219,8 @@ ignore = [
 "tools/*" = ["T20", "S603", "S607", "C901", "PERF403"]
 "tests/*" = ["S101", "S105", "S106", "S108", "S603", "T20", "SLF001", "ARG", "FBT", "PLC0415", "A002"]
 "tests/e2e/test_legacy_sweep.py" = ["S101", "S603", "S607"]
-"demos/*" = ["T20", "S311", "C901"]
 "scripts/*" = ["T20", "S108", "S603", "S607", "PLC0415"]
 "src/punt_lux/cli/__main__.py" = ["T20", "FBT", "PLC0415"]
-"src/punt_lux/consent.py" = ["PLC0415"]
 "packages/punt-lux-client/src/punt_lux/kernel/runtime.py" = ["S102", "BLE001"]
 "src/punt_lux/service/config.py" = ["S607"]
 "src/punt_lux/service/hooks.py" = ["S607"]
@@ -234,8 +232,6 @@ ignore = [
 "src/punt_lux/display/gl_texture.py" = ["PLC0415"]
 "src/punt_lux/display/idle_screen.py" = ["PLC0415"]
 "src/punt_lux/display/macos.py" = ["PLC0415"]
-"src/punt_lux/cli.py" = ["T20", "FBT", "PLC0415"]
-"src/punt_lux/show.py" = ["T20", "FBT", "PLC0415"]
 "src/punt_lux/cli/*.py" = ["T20", "FBT", "PLC0415"]
 "src/punt_lux/hub/luxd.py" = ["PLC0415"]
 "src/punt_lux/tools/server.py" = ["PLC0415"]
@@ -266,13 +262,10 @@ ignore = [
 "packages/punt-lux-client/src/punt_lux/wire/model/event_handler_host.py" = ["PLC0415"]
 "src/punt_lux/hub/hub_interaction_dispatch.py" = ["PLC0415"]
 "src/punt_lux/hub/element_index.py" = ["PLC0415"]
-"src/punt_lux/hub/builtin_callbacks.py" = ["PLC0415"]
 "packages/punt-lux-client/src/punt_lux/wire/model/element_factory.py" = ["PLC0415"]
 "packages/punt-lux-client/src/punt_lux/wire/model/elements/dialog_codec.py" = ["PLC0415"]
 # Lazy import of SceneMessage inside decode() breaks a codec↔message cycle
 "packages/punt-lux-client/src/punt_lux/wire/model/messages/scene_codec.py" = ["PLC0415"]
-# Native serialization for Hub→Display element transport (trusted IPC)
-"packages/punt-lux-client/src/punt_lux/wire/model/messages/pickled_element_codec.py" = ["S301"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10
