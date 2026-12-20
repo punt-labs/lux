@@ -14,8 +14,10 @@ core runtime paths.
 
 This standard applies to production Python in `src/punt_lux/`,
 `packages/punt-lux-client/src/` and `packages/punt-service/src/` (the ratchet
-scans all three). It also applies to tests that define test doubles for
-runtime classes or drive the Hub and Display through their public classes.
+scans all three). It also applies to every test that defines or exercises a
+point where a test substitutes a collaborator of runtime code. Examples: a test that defines a test
+double for a runtime class, and a test that drives the Hub and Display
+through their public classes.
 
 It applies especially to:
 

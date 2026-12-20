@@ -77,9 +77,13 @@ owner learns which. It is never applied late.
   an owner that restarts keeps its connection identity (DES-114 decision 4)
   and restarts its counter. With the counter alone, the new process's request 1
   would find the recorded outcome of the old process's request 1 and be told
-  the wrong thing. The Hub looks an outcome up by the whole pair, and when the
-  same identity completes a handshake with a different nonce it evicts every
-  outcome recorded under the old one. The model variant
+  the wrong thing. The Hub looks an outcome up by the whole pair. The handshake
+  carries no nonce, so the Hub learns of a new process only from its requests:
+  when a show, or a `show_outcome` request, arrives from the same identity
+  under a different nonce, the Hub evicts every pending request, outcome and
+  tombstone held under the old one (`OwnerShows._follow`, called from
+  `OwnerShows.recording`, `OwnerShows.refused` and `OwnerShows.resolve`). The
+  model variant
   `request_id_no_nonce_buggy` removes both and reaches a request waiting at
   the Hub beside a record that answers a different request (invariant 21).
 - If the owner stops waiting, the library asks the Hub
@@ -89,9 +93,12 @@ owner learns which. It is never applied late.
   (invariant 21). If the Hub has recorded the outcome, it answers applied
   (with the generation) or dropped from the record.
 - **Retention.** The Hub keeps an unread outcome until the first of: the owner
-  reads it (in the show's reply or from `show_outcome`); the same identity
-  handshakes with a different nonce; the identity holds more than 64 unread
-  outcomes (the oldest goes); one hour after it was recorded. The model fixes
+  reads it (in the show's reply or from `show_outcome`); a show or
+  `show_outcome` request from the same identity carries a different nonce; the
+  reconnect grace of one of the identity's frames expires
+  (`ShowRecords.forget_owners_of` drops everything held for that identity); the
+  identity holds more than 64 unread outcomes (the oldest goes); one hour after
+  it was recorded. The model fixes
   only that eviction may happen at any time (`EvictOutcome`); nothing in it
   depends on the numbers.
 - **Unknown, never dropped.** A request id with no record is answered
@@ -100,9 +107,13 @@ owner learns which. It is never applied late.
   that a frame the Hub applied was never shown. `unknown` carries the owner's
   kept-frame list, read under the same hold of the store lock, and the Hub
   writes the id as a tombstone so a request that arrives later with that id
-  is refused. The library reconciles against the list: a frame in it was
-  applied; a frame not in it was dropped, or applied and since ended, in which
-  case the end reaches the owner as an owed end (`ResolveUnknown`). The
+  is refused. That is the Hub's answer. The client library does not use the
+  list: `ShowInquiry.resolve` turns `applied` into a shown scene, and turns
+  both `dropped` and `unknown` into a retryable `timeout` error ("show
+  again"), discarding the kept-frame list. The model's `ResolveUnknown` describes an
+  owner that reconciles against the list: a frame in it was applied; a frame
+  not in it was dropped, or applied and since ended, in which case the end
+  reaches the owner as an owed end. The library does not do this. The
   argument that a frame in the list was applied (the Hub refuses to apply a
   request it answered unknown, so anything kept was applied before) is not
   modelled: the model has no tombstone and no request in transit, and
@@ -112,8 +123,9 @@ owner learns which. It is never applied late.
   directly: no owner is told dropped for a frame the Hub holds for it.
 - **Tombstones are not outcomes.** A tombstone written for an unknown id is
   not under the 64-record or one-hour bounds. It lives as long as its nonce:
-  it is dropped when the same identity handshakes with a different nonce, or
-  when the identity's reconnect grace expires, whichever comes first. An old
+  it is dropped when a show or `show_outcome` request from the same identity
+  carries a different nonce, or when the reconnect grace of one of the
+  identity's frames expires, whichever comes first. An old
   process's tombstones cannot refuse a new process's requests, because the
   pair differs, and a tombstone cannot be evicted while its process could
   still send the request it refuses. The model does not carry the tombstone as
@@ -122,9 +134,12 @@ owner learns which. It is never applied late.
   transit, because `SendShow` puts the request at the Hub at once, so
   invariant 21 does not cover a late arrival. Whether a tombstone refuses one
   is a property of the Hub's store, tested there, and not shown by the model.
-- **The kept-frame list is coarse.** `unknown` reconciles against the whole
-  list, not the frame the show was for, so it cannot tell a frame placed by
-  this show from one placed by an earlier showing of the same id. The
+- **The kept-frame list is coarse.** The list `unknown` carries is every frame
+  the Hub keeps for the owner, not the frame the show was for, so an owner
+  that reconciles against it, as the model's `ResolveUnknown` does, cannot
+  tell a frame placed by this show from one placed by an earlier showing of
+  the same id. The client library does not reconcile; it reports a retryable
+  `timeout` and the application shows again. In the model, the
   library's buffer covers part of the difference. It holds what the
   application pushed while the leg was down or after the Hub refused it; the
   show's own scene does not enter the buffer, because a show is a request with
@@ -287,7 +302,7 @@ frames. None is on the Display wire.
 |---|---|---|
 | `ReadyFrame.kept_frames`: tuple of frame id, live generation, scene ids; optional, default empty | `wire/model/messages/listen.py` | rule 2 |
 | Show request carries `request_id` (process nonce plus counter); show reply names the outcome | `FrameSpec` path, `SceneShown` | rule 3 |
-| `show_outcome(request_id)` returns applied (with generation), dropped, or unknown with the kept-frame list; drops a request still waiting; the Hub keeps unread outcomes under the retention rule above | an operation in `operations/` and the four doors | rule 3 |
+| `show_outcome(request_id)` returns applied (with generation), dropped, or unknown with the kept-frame list; drops a request still waiting; the Hub keeps unread outcomes under the retention rule above. The client library (`ShowInquiry.resolve`) returns applied as a shown scene and both dropped and unknown as a retryable `timeout`, without reading the kept-frame list | an operation in `operations/` and the four doors | rule 3 |
 | Update refusal: `not_found` when the scene is absent, `rejected` otherwise | `operations/scenes.py` | rule 4 |
 | Every push carries a number from a counter per owner process, which the library assigns, and the owner process's nonce; the Hub applies a push if its nonce differs from the held one or its number is newer, and resets the held number when the frame is shown again | `FrameSpec` path, `operations/scenes.py` | rule 5, newer push wins, restart |
 | The library stamps each scene it sends for an owned frame: a show (an id the owner can ask `show_outcome` about, which the library does itself when a show gets no reply) for a frame the owner does not hold, a numbered push for one it holds; both share one process nonce. A numbered push into a frame that holds no content is refused `not_found` and opens nothing, so a replay or a late push never reopens a frame the user ended or one a restart lost; the library then stops holding the frame, and drops the buffered push when it runs the frame's end | `client/`, `hub/` | rules 3, 5, 7 |
@@ -305,8 +320,10 @@ does not exist"); `rejected` means the update was refused and the frame is
 still shown. A caller stops updating on `not_found` and keeps the frame on
 `rejected`.
 
-**`on_connect` does not restore content.** It receives the kept frames. For a
-frame the Hub did not keep, the owner does nothing until the user asks, so a
+**`on_connect` does not restore content.** It takes no arguments. The library
+adopts the kept frames from the handshake itself, before it calls
+`on_connect`, so an update the application sends from `on_connect` lands
+where the frame is. For a frame the Hub did not keep, the owner does nothing until the user asks, so a
 restart of Lux or of the owner never reopens a window the user did not ask
 for (rule 7).
 
