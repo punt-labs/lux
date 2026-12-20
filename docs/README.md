@@ -67,6 +67,9 @@ Target — what the design converges on:
   interactions route back to the Hub.
 - [architecture/target/topology.md](./architecture/target/topology.md) — the
   processes and their connections.
+- [architecture/target/crosshost.md](./architecture/target/crosshost.md) —
+  multi-Hub addressing (DES-089, DES-100) and cross-host transport and trust
+  (DES-090).
 - [architecture/target/ui-model.md](./architecture/target/ui-model.md) — the
   UI model: elements, scenes, frames and handlers.
 - [architecture/target/element-contract.md](./architecture/target/element-contract.md)
