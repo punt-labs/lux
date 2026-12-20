@@ -63,10 +63,8 @@
       "Bash(export)",
       "Bash(find / *)",
       "Bash(ftp:*)",
-      "Bash(make --directory*)",
       "Bash(make --eval*)",
       "Bash(make --file*)",
-      "Bash(make -C*)",
       "Bash(make -E*)",
       "Bash(make -f*)",
       "Bash(nc:*)",
@@ -92,7 +90,6 @@
     "ask": [
       "Bash(bash:*)",
       "Bash(git branch --force:*)",
-      "Bash(git branch -D:*)",
       "Bash(git branch -f:*)",
       "Bash(git checkout --:*)",
       "Bash(git checkout --force:*)",
