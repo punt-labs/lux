@@ -9,9 +9,9 @@ Part of [Punt Labs](https://github.com/punt-labs). This repo must be checked out
 
 If cloned outside the workspace, these rules and configuration will not be present.
 
-**OO Python standards adopted 2026-05-13.** The codebase does not yet fully comply. Every commit must improve OO scores (`make check-oo`), never regress. Do not match existing code patterns that violate the rules — write new code to the standard and improve touched files incrementally.
+**OO Python standards adopted 2026-05-13.** How far the code meets them is measured by the OO ratchet (`make check-oo`) and recorded in [`docs/standards/python-oo-scorecard.md`](docs/standards/python-oo-scorecard.md). Every commit must improve OO scores, never regress. Do not match existing code patterns that violate the rules — write new code to the standard and improve touched files incrementally.
 
-Lux is a **visual output surface for Claude Code**. Vox gives agents a voice; Lux gives agents a screen. Clients submit UI to the Hub over MCP or REST; the Hub replicates element trees to the ImGui Display over Unix socket IPC.
+Lux is a **visual output window for Claude Code**. Vox gives agents a voice; Lux gives agents a screen. Clients submit UI to the Hub over MCP or REST; the Hub replicates element trees to the ImGui Display over Unix socket IPC.
 
 - **Package**: `punt-lux`
 - **Executables**: `lux` (CLI), `luxd-hub` (Hub daemon), `luxd-display` (Display renderer), `luxd-pty` (terminal daemon)
@@ -21,27 +21,28 @@ Lux is a **visual output surface for Claude Code**. Vox gives agents a voice; Lu
 ## Mandatory Reading
 
 The authoritative process document, [`docs/WORKFLOW.md`](docs/WORKFLOW.md), is
-`@`-imported so it stays in context every session — it is the one source of
-truth for the three development loops and has no per-turn backstop. On any
+`@`-imported so it stays in context every session — it is the one place the
+three development loops are specified, and no other file repeats them. On any
 design conflict, [`target.md`](docs/architecture/target/target.md) wins. The
 full linked index is in [Key Documents](#key-documents) below.
 
 @docs/WORKFLOW.md
 
-Three more source-of-truth documents are **non-autoloaded references** — linked,
-not `@`-imported, because each is reachable on demand and consulting it every
-session is pure context cost:
+Two more governing documents are **non-autoloaded references** — linked,
+not `@`-imported, because each is reachable on demand and loading it every
+session costs context:
 
-- [`docs/README.md`](docs/README.md) — the docs map and conflict triage. Read it
-  when the documentation feels contradictory or you need the right doc for a
-  question; it is an index, not a per-turn rule.
+- [`docs/README.md`](docs/README.md) — the docs map: every document in the
+  repository, grouped by class. Read it when the documentation feels
+  contradictory or you need the right doc for a question; it is an index, not
+  a per-turn rule.
 - [`target.md`](docs/architecture/target/target.md) — the canonical design
-  target for the rewrite, authoritative on any design conflict. Read it before
+  target, authoritative on any design conflict. Read it before
   any architecture decision or design proposal (and see the `DESIGN.md` ADR-log
   consult rule in `docs/WORKFLOW.md`).
 
-These org-wide standards from the `punt-kit` sibling repo are the merged source
-of truth for how Punt Labs tools are built. They are **non-autoloaded
+These org-wide standards from the `punt-kit` sibling repo govern how Punt Labs
+tools are built. They are **non-autoloaded
 references** — linked, not `@`-imported — because each is already carried
 per-turn by the `.claude/rules/python-*.md` files (`paths: ["**/*.py"]`) that
 auto-load the moment an agent touches a `.py` file. The full standards are one
@@ -58,69 +59,48 @@ link away; consult them when a per-turn rule does not settle the question:
 - [`architecture.md`](../punt-kit/standards/architecture.md) — the
   engine-and-clients model lux **is**: the Hub is the engine, the Display a
   decomposition of that one engine, and the MCP tools, CLI, library, and REST
-  its thin client surfaces. Carried per-turn by `python-package-architecture.md`.
-
-<!-- docs/README.md, target.md, python.md, oo.md, and architecture.md are
-non-autoloaded references (linked above), not @-imports: the three punt-kit
-standards are enforced per-turn by .claude/rules/python-*.md (paths: **/*.py),
-and docs/README.md + target.md are on-demand design references. Only
-docs/WORKFLOW.md stays @-imported (no per-turn backstop). This keeps a clean
-session's instruction load under the harness 150k-char limit. -->
-<!-- @docs/README.md -->
-<!-- @docs/architecture/target/target.md -->
-<!-- @../punt-kit/standards/architecture.md -->
-<!-- @../punt-kit/standards/oo.md -->
-<!-- @../punt-kit/standards/python.md -->
+  its thin clients. Carried per-turn by `python-package-architecture.md`.
 
 ## Read This First
 
-**This codebase is being rewritten toward a new architecture.** The repo
-contains a mix of:
+Two kinds of architecture document exist, and they answer different questions:
 
-- current implementation
-- migration scaffolding
-- target-state architecture docs
-- historical and alternative concept docs
+- **Target architecture** — `docs/architecture/target/target.md` and its
+  siblings: what the design must converge on. On any design conflict, the
+  target wins.
+- **Current architecture** — `docs/architecture/system.tex`
+  (→ `system.pdf`): what the code does today.
+
+Other entry points:
+
+- **Docs map:** `docs/README.md`
+- **Coding standard:** `docs/standards/python-oo.md`
+- **Decision log:** `DESIGN.md`
 
 Do not infer the intended architecture from whichever file you opened first.
-
-- **Canonical design target:** `docs/architecture/target/target.md`
-- **Docs map / conflict triage:** `docs/README.md`
-- **Coding standard:** `docs/standards/python-oo.md`
-- **Current/intermediate architecture:** `docs/architecture/system.tex`
-- **Rule for conflicts:** if a document disagrees with
-  `docs/architecture/target/target.md`, treat that target doc as the source of
-  truth for design intent.
-
-For implementation work, distinguish carefully between:
+For implementation work, agents must keep two things apart:
 
 - **current behavior** — what the code and tests do today
-- **target architecture** — what the rewrite is converging toward
+- **target architecture** — what the code must converge on
 
-Do not re-entrench legacy structure just because it is present in the tree.
+Do not build on an existing structure just because it is present in the tree.
 When making design decisions, align new work with
-`docs/architecture/target/target.md`. When writing Python, follow
-`docs/standards/python-oo.md`.
+`docs/architecture/target/target.md`.
+When writing Python, follow `docs/standards/python-oo.md`.
 
 ## Architecture
 
-### Rewrite status
+### What is implemented
 
-The repository is mid-migration from an older display-server-centered design to
-the newer Hub/Display architecture. Some modules already reflect the new model;
-others are transitional or legacy. Agents must keep that distinction explicit.
+- The Hub/Display split runs: the Hub (`luxd-hub`) owns every scene, menu and
+  session, and the Display (`luxd-display`) renders a replica.
+- Every wire element kind is an `Element` subclass with its own JSON codec
+  (the Element-ABC contract in `docs/architecture/target/element-contract.md`).
+- Interactions on the Display run the real handler on the Hub (D21, below).
+- The target documents also describe capabilities no entry point wires yet;
+  `docs/architecture/system.tex` is the record of what the code does.
 
-- The **target architecture** is documented in `docs/architecture/target/`.
-- The **current implementation** runs the Hub/Display split with every wire
-  element kind on the Element-ABC path; some target capabilities remain
-  transitional or unwired.
-- The purpose of new work is generally to move the codebase toward the target,
-  not to treat every current implementation detail as architecturally blessed.
-
-### Target rendering model
-
-The paragraphs below describe the architecture the rewrite is converging on.
-They are not a claim that every module already implements this cleanly today.
+### Rendering model
 
 Lux has multiple front doors into the Hub, especially MCP tools and direct
 client APIs. Clients submit UI to the Hub, the Hub installs authoritative UI
@@ -163,64 +143,74 @@ When a handler mutates Hub-side state (e.g., dialog dismissed via `mark_removed`
 
 ### Key architectural boundary: protocol vs. rendering
 
-Shared domain values, elements, messages, and framing now live in
-`punt_lux.wire.model`. Hub state and replication now live in `punt_lux.hub`;
-the old `punt_lux.domain` package is removed. PTY execution now lives in
-`punt_lux.pty`; its shared stream contracts live in `punt_lux.wire.stream`.
-Shared patch requests and their validation errors belong in
-`wire.model.patch_batch` and `wire.model.write_errors`, not Hub. The model
-facade's `Element` is the wire union; `ElementProtocol` is
-the structural interface from `wire.model.element`. `ConnectionId` and
-`ProgrammerError` live in kernel; protocol-aware display socket/process
-lifecycle belongs to `service.display_paths`. No old-path alias modules exist.
-Ready version `0.8` requires scene elements as per-kind JSON with the `remote_handlers` table (no pickles, DES-111; a tree declares `node_toggled` and a markdown block `link_clicked` there), the two-state frame visibility and the frame generation on every scene; older Displays must be
-restarted before accepting scenes (on the operator's install the leader runs `make restart` from `main`; on a branch, restart the demo stack).
+Shared domain values, elements, messages, and framing live in
+`punt_lux.wire.model`. Hub state and replication live in `punt_lux.hub`.
+PTY execution lives in `punt_lux.pty`; its shared stream contracts live in
+`punt_lux.wire.stream`. Shared patch requests and their validation errors
+belong in `wire.model.patch_batch` and `wire.model.write_errors`, not Hub. The
+model facade's `Element` is the wire union; `ElementProtocol` is the
+structural interface, the `Element` class from `wire.model.element`.
+`ConnectionId` and `ProgrammerError` live in kernel; protocol-aware display
+socket/process lifecycle belongs to `service.display_paths`. No alias module
+re-exports a symbol under a second path.
+Protocol version `0.9` (`PROTOCOL_VERSION` in `wire/model/messages/lifecycle.py`)
+requires scene elements as per-kind JSON with the `remote_handlers` table (no
+pickles, DES-111; a tree declares `node_toggled` and a markdown block
+`link_clicked` there), the two-state frame visibility, the frame generation on
+every scene, and a sequence number on every Hub-to-Display frame, which the
+Display answers with `AcceptedMessage` or `RejectedMessage`. A Display on a
+different protocol version must be restarted before it accepts scenes (on the
+operator's install the leader runs `make restart` from `main`; on a branch,
+restart the demo stack).
 
-The **JSON protocol** (the `wire/model/` package — `elements/`, `messages/`) is the API surface. Agents describe what they want as a tree of typed elements — tables, text, plots, groups, buttons, sliders, etc. The **rendering layer** (the `display/` package — `render_loop.py`, the per-kind adapters in `display/renderers/imgui/`, `replica/menu_replica.py`, `texture_cache.py`, `idle_screen.py`) consumes the protocol and paints ImGui widgets. Changes to the protocol are contract changes — every consumer (agents, tests, the display) depends on them. Changes to rendering are implementation — they affect only the display process.
+The **JSON protocol** (the `wire/model/` package — `elements/`, `messages/`) is the API. Agents describe what they want as a tree of typed elements — tables, text, plots, groups, buttons, sliders, etc. The **rendering layer** (the `display/` package — `render_loop.py`, the per-kind adapters in `display/renderers/imgui/`, `replica/menu_replica.py`, `texture_cache.py`, `idle_screen.py`) consumes the protocol and paints ImGui widgets. Changes to the protocol are contract changes — every consumer (agents, tests, the display) depends on them. Changes to rendering are implementation — they affect only the display process.
 
 This separation means: protocol bugs break agents. Rendering bugs break the display. They overlap only when a new element kind is added (protocol + rendering in a single coordinated change).
 
 ### Three-tier distributed architecture
 
-- **`luxd-display`** — ImGui renderer. Receives element objects from the Hub, wraps handlers with `remote_dispatch`, renders every frame. Native dependencies (`imgui-bundle`, `numpy`, `Pillow`) live here behind the `[display]` optional extra.
-- **`luxd-hub`** — Session hub. Fronts everything through the typed `Operations` facade (`operations/`); stores authoritative scenes in `HubDisplay`, menus in `HubMenuRegistry`, and sessions in `HubClientRegistry`; serves MCP (streamable HTTP) and REST (FastAPI, same port) as thin adapter surfaces; pushes replicas to the display via the HubReplicator; receives and dispatches remote handler invocations from display clicks. The CLI is a third thin client over REST (`LuxClient`). The plugin's MCP config connects directly to `http://127.0.0.1:8430/mcp` — no per-session process in the tool path.
-- **Lux applets** — standalone programs on the library client (REST + the WebSocket listen leg) that own menu entries and service clicks (DES-063). Species: machine-global daemon (vox's music player, in the vox repo), on-demand renderer (z-spec). Applet support code (`AppletLeg`, `SessionWatch`) lives in `packages/punt-lux-client/src/punt_lux/applets/`. The Lux core ships few applets, if any (DES-122): today only the Terminal menu helper that `luxd-pty` starts (`punt_lux.pty.menu_entry`). Lux may ship more applets of its own, each as a discrete package, and other repos ship theirs the same way. The beads applet was removed (DES-121).
+- **`luxd-display`** — ImGui renderer. Receives element objects from the Hub, wraps their handlers in a `RemoteDispatchGroup` (`wire/model/handlers/remote_dispatch.py`), renders every frame. A connection thread owns the sockets and answers the Hub between painted frames. Native dependencies (`imgui-bundle`, `numpy`, `Pillow`) live here behind the `[display]` optional extra.
+- **`luxd-hub`** — Session hub. Fronts everything through the typed `Operations` facade (`operations/`); stores authoritative scenes in `HubDisplay`, menus in `HubMenuRegistry`, and sessions in `HubClientRegistry`; serves MCP (streamable HTTP) and REST (FastAPI, same port) as thin adapters; pushes replicas to the display via the HubReplicator; receives and dispatches remote handler invocations from display clicks. The CLI is a third thin client over REST (`LuxClient`). The plugin's MCP config connects directly to `http://127.0.0.1:8430/mcp` — no per-session process in the tool path.
+- **Lux applets** — standalone programs on the library client (REST + the WebSocket listen leg) that own menu entries and service clicks (DES-063). Species: machine-global daemon (vox's music player, in the vox repo), on-demand renderer (z-spec). Applet support code (`AppletLeg`, `SessionWatch`) lives in `packages/punt-lux-client/src/punt_lux/applets/`. The Lux core ships few applets, if any (DES-122): today only the Terminal menu helper that `luxd-pty` starts (`punt_lux.pty.menu_entry`). Lux may ship more applets of its own, each as a discrete package, and other repos ship theirs the same way.
 
-This is the rewrite target, documented in
+The target documents for this split are
 `docs/architecture/target/target.md`,
 `docs/architecture/target/topology.md`, and
-`docs/architecture/target/ui-model.md`. The shipped core follows this
-Hub/Display split; the target also describes capabilities beyond the
-current entry-point wiring.
-
-The shipped core includes `HubDisplay`, Hub-scoped pub-sub, and every wire
-element kind on the ABC path with remote handler wrapping and Hub-side
-re-dispatch.
+`docs/architecture/target/ui-model.md`. The shipped core includes
+`HubDisplay`, Hub-scoped pub-sub, and every wire element kind on the ABC path
+with remote handler wrapping and Hub-side re-dispatch.
 
 ### Key packages and modules
 
+Paths are relative to the `punt_lux` namespace package, which spans two source
+roots: `src/punt_lux/` (Hub, Display, PTY, CLI, tools, REST, operations,
+service) and `packages/punt-lux-client/src/punt_lux/` (`kernel/`, `wire/`,
+`client/`, `applets/`). The supervisor backends and `ServiceSpec` are a third
+distribution, `packages/punt-service/src/punt_service/`.
+
 | Module | Responsibility |
 |--------|---------------|
-| `service/` | Shared install and daemon lifecycle: supervisor backends, migration sweeps, service managers, project config, permissions, hook decisions and diagnostics |
-| `kernel/` | All shared implementation primitives now live inside the package: timing, tracing, bounded I/O, process/connection identity, credentials and code runtime; no root-module aliases |
+| `service/` | Lux's install and daemon lifecycle: service managers, stale-install sweeps, project config, permissions, hook decisions and diagnostics |
+| `kernel/` | Shared implementation primitives: timing, tracing, bounded I/O, process/connection identity, credentials and code runtime |
 | `kernel/display_defaults.py` | Shared display round-trip timeout, independent of Hub implementation |
-| `hub/luxd.py`, `hub/mcp_*.py`, `hub/ws_*.py`, `hub/hub_{composition,lifespan}.py` | Hub gateway, transports, sessions and lifetime composition, moved physically into the Hub package |
+| `hub/luxd.py`, `hub/mcp_*.py`, `hub/ws_*.py`, `hub/hub_{composition,lifespan}.py` | Hub gateway, transports, sessions and lifetime composition |
 | `display/luxd_display.py`, `display/__main__.py` | Display renderer entry point and module executable; `service/display_foreground.py` owns foreground launch without a CLI-to-Display import |
 | `cli/hook_cli.py` | Log-sink setup for the hidden `lux hook` commands |
 | `service/terminal_service.py`, `service/terminal_enablement.py` | Terminal supervisor registration and opt-in lifecycle, independent of PTY execution |
 | `commands/` | Separate shared execution/formatting layer allowed to import only kernel and wire; both Hub and CLI may import it |
 | `kernel/hub_paths.py`, `kernel/hub_defaults.py` | Process-independent Hub metadata paths, liveness checks and default port, shared by lifecycle and transport clients |
-| `display/render_loop.py` | `RenderLoop` — ImGui render loop and coordinator — still over the 300-line target; remaining debt from the original `display.py` |
+| `display/render_loop.py` | `RenderLoop` — ImGui render loop and coordinator |
+| `display/connection/` | `ConnectionThread` — owns every Display socket, accepts and answers numbered frames, and hands arrivals to the render thread |
 | `display/renderers/imgui/` | Per-element-kind ImGui adapters (one module per kind; every leaf inherits `LeafRenderer`) |
-| `display/replica/` | The Display's replica of what the Hub sent: `SceneReplica` (scene state, frame composition), `FrameBook`, `WidgetStateStore`, `MenuReplica` (the replicated menu state both menu surfaces render) |
+| `display/replica/` | The Display's replica of what the Hub sent: `SceneReplica` (scene state, frame composition), `FrameBook`, `WidgetStateStore`, `MenuReplica` (the replicated menus, rendered in both the application bar and the World panel) |
 | `display/texture_cache.py` | Image texture upload with bounded LRU eviction (`TextureLru`) and a coupled data-key memo |
 | `display/idle_screen.py` | Idle splash when no scene is active |
 | `wire/model/elements/*.py` | JSON element types, all on the Element-ABC path — one module per kind, each with a sibling `<kind>_codec.py` except `terminal`, whose codec is in `terminal.py`; `AbcKindNames` lists every kind |
 | `wire/model/messages/*.py` | Wire message types across modules: lifecycle, scene, menu, introspect, `observer` (Agent Subscribe), `remote_invocation` (D21 `RemoteEventHandlerInvocation`), registry |
 | `operations/` | Hub-owned `Operations` facade, `HubPorts`, and concern classes; public request/result values live in `wire/operations/` |
 | `wire/operations/`, `wire/ops/` | Public operation requests/results and per-family operation Protocols, shared by SDK and commands without loading the Hub |
-| `service/service_spec.py` | Public `ServiceSpec`, exported from `punt_lux.service`, configures reusable launchd/systemd backends; Lux's Hub/Display specs are unchanged |
-| `rest/` | Typed FastAPI surface on luxd (`RestSurface`, six concern routers, one `OpError`→HTTP table) |
+| `service/service_spec.py` | `HUB_SPEC` and `DISPLAY_SPEC`: Lux's daemon identities and supervisor policy, as `punt_service.ServiceSpec` values for the reusable launchd/systemd backends |
+| `rest/` | Typed FastAPI app on luxd (`RestSurface`, one router per concern in `RestRouters`, one `OpError`→HTTP table) |
 | `client/facade.py` | `LuxClient` — public library facade; its private REST transport serves the CLI and library |
 | `client/` | Runtime-isolated SDK: WebSocket/HTTP transports and direct async operation-port accessors; no commands or Hub imports |
 | `wire/model/identity_headers.py`, `wire/model/header_value.py` | Shared identity-header contract and header encoding, used by both SDK and Hub adapters |
@@ -238,7 +228,7 @@ Start with `docs/architecture/target/target.md`. Use
 
 ### Vision
 
-**v1 (current):** A display canvas for Claude Code agents — tables, data, dashboards — **plus agent↔user interaction**: the agent can ask the user a question and receive the response. That loop shipped with the Hub/Display io-model (Hub-side handler dispatch + `recv`/`publish`, the Dialog/Checkbox/Button path). The protocol is the API surface — agents describe JSON, Lux renders it.
+**v1 (current):** A display canvas for Claude Code agents — tables, data, dashboards — **plus agent↔user interaction**: the agent can ask the user a question and receive the response. Hub-side handler dispatch plus `recv`/`publish` (the Dialog/Checkbox/Button path) implements that loop. The protocol is the API — agents describe JSON, Lux renders it.
 
 **v2 (future):** **Full ImGui element coverage** — every ImGui widget available as a Lux element — evolving toward a Pharo-inspired live environment where MCP is the message bus and Lux is the Morphic rendering layer (agent introspects and reshapes UI at runtime; system browser, inspector, workspace).
 
@@ -265,7 +255,7 @@ Do not add ad-hoc debug prints — use the logger at the appropriate level. **No
 
 ### OO Python is non-negotiable
 
-Default Python — procedural functions operating on dataclasses, `| None` everywhere, `str` fields with comments listing valid values — fails this project's quality bar. The rules in `.claude/rules/python-*.md` exist precisely to fix that bias and they are NOT load-bearing unless the agent (or the mission author writing a YAML) explicitly cites them. The user has had to repeat OO 101 across multiple sessions while agents shipped procedural code. Stop.
+Default Python — procedural functions operating on dataclasses, `| None` everywhere, `str` fields with comments listing valid values — fails this project's quality bar. The rules in `.claude/rules/python-*.md` exist to correct that bias, and they change a sub-agent's output only when the agent (or the mission author writing a YAML) cites them explicitly. Do not ship procedural code.
 
 **Five rules, cited verbatim in every mission YAML for wire/model/data work:**
 
@@ -283,11 +273,11 @@ Default Python — procedural functions operating on dataclasses, `| None` every
 
 ### Module-size constraints
 
-**`display/render_loop.py` (`RenderLoop`) must be decomposed further** — it is over the 300-line target. Any PR that adds rendering logic to it without extracting existing code will be rejected. `render_loop.py` still carries the bulk of the mass of the original `display.py`, which was split into the `display/` package. (`element_renderer.py` and the other legacy renderers were deleted with the legacy render path in B7.)
+**`display/render_loop.py` (`RenderLoop`) must be decomposed further** — it is over the 300-line module target (PY-OO-2). Any PR that adds rendering logic to it without extracting existing code will be rejected.
 
-**Protocol codec debt — resolved by the element migration.** Every element kind now has a class-based codec beside its element module (`JsonXEncoder`/`JsonXDecoder`); the legacy family modules with module-level `_<kind>_to_dict` functions were deleted in B7. The remaining procedural corners live in `wire/model/messages/*.py` — fix a message codec onto its class when you touch the file.
+**Element codecs.** Every element kind has a class-based codec beside its element module (`Json<Kind>Encoder`/`Json<Kind>Decoder` in `<kind>_codec.py`). The remaining procedural corners live in `wire/model/messages/*.py` — fix a message codec onto its class when you touch the file.
 
-**MCP tool boilerplate — resolved.** Every tool under `tools/` (`read_tools.py`, `write_tools.py`, `composite_tools.py`, `display_write_tools.py`, `subscribe_tools.py`) is a grep-provable parse-call-format adapter over the `Operations` facade, and the REST routes are the same adapters over HTTP. New capabilities are added as operations; the surfaces inherit them.
+**MCP tools.** Every tool under `tools/` (`read_tools.py`, `write_tools.py`, `composite_tools.py`, `display_write_tools.py`, `subscribe_tools.py`) is a grep-provable parse-call-format adapter over the `Operations` facade, and the REST routes are the same adapters over HTTP. New capabilities are added as operations; the MCP tools, REST routes and CLI inherit them.
 
 **Ratchet tooling:** `uv sync` installs the dev-only PyPI package
 `punt-oo-ratchet==0.11.1`. The `oo-ratchet oo`, `oo-ratchet coupling`, and
@@ -303,11 +293,9 @@ copies under `tools/`. Their baselines and audit logs are committed under `.punt
 Workflow:
 
 1. Write code that improves OO quality on the files you touch.
-2. `make check` runs `check-oo --check` automatically. If it fails, fix the regression.
+2. `make check` runs the OO ratchet (`make check-oo`). If it fails, fix the regression.
 3. After all checks pass, run `make update-oo` to write the new baseline.
 4. Stage `.punt-labs/oo-ratchet/oo-baseline.json` and `.punt-labs/oo-ratchet/oo-audit.jsonl` with your commit — they are committed files.
-
-Bootstrap (first time only): run `make update-oo` to create the initial baseline. After that, the ratchet is active.
 
 **Do not negotiate with the ratchet.** Do not edit `.punt-labs/oo-ratchet/oo-baseline.json` by hand. Do not suppress `check-oo`. Do not argue a regression is "acceptable." If the ratchet fails, improve the code until it passes. The ratchet is the quality standard's enforcement — working around it defeats the purpose.
 
@@ -324,7 +312,7 @@ Bootstrap (first time only): run `make update-oo` to create the initial baseline
 - `make metrics` — ABC complexity analysis.
 - `make coverage` — test coverage HTML report.
 
-**Makefile note:** `make check` uses `uv run --extra display` for all targets. pyright runs via `npx pyright` (not `uv run pyright`) because the display extras pull native dependencies that confuse uv's pyright wrapper.
+**Makefile note:** the ratchet, lint, type and test targets run through `uv run --extra display`; `check-comments` and `check-docstrings` use `uv run --locked`. pyright runs via `npx pyright` (not `uv run pyright`) because the display extras pull native dependencies that confuse uv's pyright wrapper.
 
 ## Testing
 
@@ -333,7 +321,12 @@ Bootstrap (first time only): run `make update-oo` to create the initial baseline
 | Layer | Make target | Runs in CI | What it covers |
 |-------|-------------|------------|----------------|
 | Unit | `make test` | yes | Protocol types, serialization, scene management, element builders, client |
+| Integration | `make test-integration` | yes | Socket IPC, cross-component state, the `tests/e2e/` business-event-loop harness |
+| E2E | `make test-e2e` | yes (macOS) | CLI, process lifecycle, the launchd install path; no test opens a window |
 | Visual | `tools.demo_stack` screenshot | no | What the user sees: run while coding, from the branch's own worktree, read back after every change |
+
+`tests/CLAUDE.md` has the full pyramid, the slow class and the round-trip
+acceptance procedure for element kinds.
 
 ### Lux is visual first
 
@@ -363,11 +356,11 @@ Lux's biggest testing gap is automated checking of the rendering layer. `display
 Some defects are not fixable by writing another test. When a change involves
 **concurrency, a lock discipline, a stateful protocol, or a safety-critical
 state machine**, model-checking finds in one pass what empirical testing chases
-across many rounds. The display singleton lifecycle proved it: 13 review rounds
-on lux-w8t5 plus 3 on lux-h29e, each surfacing another interleaving — then one
-ProB model-check verified all five invariants and deadlock-freedom exhaustively,
-and the coverage audit exposed that "passing" tests were exercising a
-monkeypatched premise, not the real mechanism.
+across many rounds. DES-038 records the case that set this rule: review rounds
+on the display singleton lifecycle kept surfacing new interleavings, one ProB
+model check verified all five invariants and deadlock-freedom exhaustively, and
+the coverage audit showed the "passing" tests exercised a monkeypatched premise,
+not the real mechanism.
 
 **z-spec is REQUIRED — not optional — for a change in any of these classes:**
 
@@ -382,7 +375,7 @@ monkeypatched premise, not the real mechanism.
   invariant of the form "at most one X", "never X while Y", "operations must
   follow order Z", or a defined set of states and transitions.
 - **The recurrence signal (the hard rule).** The MOMENT the *same class* of
-  defect surfaces across **two or more** fix/review rounds — stop. Do not open a
+  defect recurs across **two or more** fix/review rounds — stop. Do not open a
   third empirical round. Formalize the state machine and model-check it.
   Recurrence means the problem is a state-space problem, and the state space is
   finite and checkable.
@@ -416,15 +409,15 @@ probcli.
 
 ## Ethos & Delegation
 
-Identity: `agent: claude` per `.punt-labs/ethos/ethos.yaml`. The registry at `.punt-labs/ethos/` is **vendored** (not a submodule) and holds only lux's roster — 12 identities on the `lux` team (`teams/lux.yaml`), not the org's full engineering roster. Upstream changes to `punt-labs/team` don't propagate; a real org-standard change worth pulling in gets deliberately synced by copying the specific files. Persona tuning for lux (e.g. rmh's tool list) lives here and never leaks to other repos.
+Identity: `agent: claude` per `.punt-labs/ethos.yaml`. The registry at `.punt-labs/ethos/` is **vendored** (not a submodule) and holds only lux's roster — 12 identities on the `lux` team (`teams/lux.yaml`), not the org's full engineering roster. Upstream changes to `punt-labs/team` don't propagate; a real org-standard change worth pulling in gets deliberately synced by copying the specific files. Persona tuning for lux (e.g. rmh's tool list) lives here and never leaks to other repos.
 
 All code delegation uses ethos missions. Every non-trivial delegation has two phases: (1) **design mission** — describes problem, constraints, and invariants but does NOT prescribe a write set; (2) **implementation mission** — uses the write set produced by the design phase. The design mission's output IS the write set — the specialist decides what to create, split, or extract.
 
-The COO must not read implementation files before writing the design spec. "Add a handler to `display/render_loop.py` at line 923" is a predetermined write set that prevents the specialist from making design decisions. "Add a query operation that returns display metadata — the codebase has a generic query infrastructure, the implementation must follow code quality standards" gives the specialist latitude to decompose and restructure. This is how the original `display.py` grew huge and `display/render_loop.py` stayed over the target — write sets were predetermined to existing files instead of letting the specialist extract.
+The COO must not read implementation files before writing the design spec. "Add a handler to `display/render_loop.py` at line 923" is a predetermined write set that prevents the specialist from making design decisions. "Add a query operation that returns display metadata — the codebase has a generic query infrastructure, the implementation must follow code quality standards" gives the specialist latitude to decompose and restructure. A write set predetermined to existing files makes those files grow, because the specialist cannot extract; `display/render_loop.py` is over its size target for that reason.
 
 ### Why these pairings
 
-Lux spans two domains that require distinct expertise: (1) **visual/UX** — element design, layout, theming, composability — owned by `edt` (information design) and `dna` (interaction design), with `kpz` for GPU/performance; (2) **wire/model/infrastructure** — JSON element types, Unix-socket IPC, scene management, MCP tool surface — owned by `rmh`/`gvr` for Python, `mdm` for CLI, `djb` for IPC trust boundary. The protocol is the contract between these domains — changes to it require a worker from one domain and an evaluator from the other.
+Lux spans two domains that require distinct expertise: (1) **visual/UX** — element design, layout, theming, composability — owned by `edt` (information design) and `dna` (interaction design), with `kpz` for GPU/performance; (2) **wire/model/infrastructure** — JSON element types, Unix-socket IPC, scene management, MCP tools — owned by `rmh`/`gvr` for Python, `mdm` for CLI, `djb` for IPC trust boundary. The protocol is the contract between these domains — changes to it require a worker from one domain and an evaluator from the other.
 
 | Task type | Worker | Evaluator |
 |-----------|--------|-----------|
@@ -432,8 +425,8 @@ Lux spans two domains that require distinct expertise: (1) **visual/UX** — ele
 | Visual / layout / theming change | `dna` | `edt` |
 | Python implementation (rendering, IPC, scenes) | `rmh` (Hettinger) | `gvr` (van Rossum) |
 | Protocol amendment (JSON patch, Unix-socket schema) | `gvr` | `rmh` |
-| CLI surface (`lux …` commands, plugin shell) | `mdm` (McIlroy) | `rop` (Pike) |
-| MCP tool surface (`scene_show`, `scene_update`, `scene_clear`, etc.) | `mdm` | `rmh` |
+| CLI (`lux …` commands, plugin shell) | `mdm` (McIlroy) | `rop` (Pike) |
+| MCP tools (`scene_show`, `scene_update`, `scene_clear`, etc.) | `mdm` | `rmh` |
 | GPU / perf-sensitive rendering paths | `kpz` (Karpathy) | `rmh` |
 | Security review (socket auth, IPC trust boundary) | `djb` (Bernstein) | `rmh` |
 | Release / packaging / hybrid plugin pipeline | `adb` (Lovelace) | `mdm` |
@@ -441,13 +434,12 @@ Lux spans two domains that require distinct expertise: (1) **visual/UX** — ele
 
 ### Pipeline selection
 
-Use `standard` pipeline (design → implement → test → review) for new elements, protocol changes, or any work touching the JSON wire format. Use `quick` (implement → review) only for documented bugfixes inside an existing element that don't change the protocol. Review-cycle fix rounds (Qodo findings) use bare `Agent()`, not missions. Treat the JSON protocol as the API surface — any change demands an evaluator distinct from the worker.
+Use `standard` pipeline (design → implement → test → review) for new elements, protocol changes, or any work touching the JSON wire format. Use `quick` (implement → review) only for documented bugfixes inside an existing element that don't change the protocol. Review-cycle fix rounds (Qodo findings) use bare `Agent()`, not missions. Treat the JSON protocol as the API — any change demands an evaluator distinct from the worker.
 
 ## Issue Tracking
 
 Linear is the sole tracker of record for lux: the Punt Labs team, issues
-labelled `repo:lux`, listed in the shared `lux` view. `.punt-labs/punt/CLAUDE.md`
-(imported below) carries the full rules for reading and writing issues.
+labelled `repo:lux`, listed in the shared `lux` view.
 
 Create, claim (In Progress), finish (Done) and cancel issues in Linear, with
 the `repo:lux` label plus a type label (`Bug`, `Feature`, `Improvement`,
@@ -476,7 +468,7 @@ record; tasks are the display.
 ## Development Loop
 
 The loops are specified once, in [`docs/WORKFLOW.md`](docs/WORKFLOW.md) —
-imported above, so always in context. It is the single source of truth for the
+imported above, so always in context. It is the only specification of the
 three levels (backlog, PR, mission), the review-agent selection, the demo
 gate, and the merge gate. Do not restate loop rules here.
 
@@ -485,7 +477,7 @@ PR review follows punt-kit/standards/pr-review.md: local review (Qodo's `start-p
 Three lux-specific operational facts the loops rely on:
 
 - **The demo stack is where branch code is seen** — `uv run --extra display
-  python -m tools.demo_stack start|status|show <scene.json>|inspect|events|click|click-element|key|screenshot <png>|stop`, run from
+  python -m tools.demo_stack start|status|show <scene-id> <elements.json>|inspect|scenes|events|click|click-element|key|screenshot <png>|stop`, run from
   the branch's worktree, gives an isolated Hub and Display on their own Xvfb
   display. Workers and the leader use it while coding and at the demo.
 - **The leader updates the operator's installed Lux from `main` after a
@@ -509,38 +501,38 @@ Use `/punt:auto release [version=X.Y.Z]`. Lux is a CLI + Plugin Hybrid — relea
 `release` on PyPI. See [workspace releases](docs/workspace.md#release-versions)
 for publish order and partial-release recovery.
 
-**The shippable plugin surface lives in `plugin/`.** `plugin/.claude-plugin/`, `plugin/commands/`, `plugin/hooks/`, and `plugin/skills/` are the only directories a marketplace install fetches: the catalog entry uses Claude Code's `git-subdir` source (`"path": "plugin"`), which is a blobless partial clone plus a cone sparse-checkout. Nothing outside `plugin/` may be referenced from inside it, and `${CLAUDE_PLUGIN_ROOT}` resolves to `plugin/`. The wheel is unaffected — `uv_build` ships `src/punt_lux` only, so the plugin surface has never been packaged.
+**The shippable plugin lives in `plugin/`.** `plugin/.claude-plugin/`, `plugin/commands/`, `plugin/hooks/`, and `plugin/skills/` are the only directories a marketplace install fetches: the catalog entry uses Claude Code's `git-subdir` source (`"path": "plugin"`), which is a blobless partial clone plus a cone sparse-checkout. Nothing outside `plugin/` may be referenced from inside it, and `${CLAUDE_PLUGIN_ROOT}` resolves to `plugin/`. The wheel ships `src/punt_lux` only (`uv_build`), so no plugin file is packaged.
 
 Release scripts: `scripts/release-plugin.sh` (swap `lux-dev` → `lux`), `scripts/restore-dev-plugin.sh` (restore dev state after tag).
 
-**Gotcha from v0.5.0:** `.gitignore` must cover all transient files (`.coverage`, `*.ini`, `demos/`, `__pycache__/`, LaTeX artifacts) — `punt release run` checks for a clean working tree.
+**Clean tree:** `.gitignore` must cover all transient files (`.coverage`, `*.ini`, `demos/`, `__pycache__/`, LaTeX artifacts) — `punt release run` checks for a clean working tree.
 
 ## Key Documents
 
-**Read before writing code** (the first two are `@`-imported in [Mandatory Reading](#mandatory-reading)):
+**Read before writing code** (linked from [Mandatory Reading](#mandatory-reading)):
 
-- [`docs/architecture/target/target.md`](docs/architecture/target/target.md) — **start here**; canonical design target for the rewrite. On any conflict, this wins.
-- [`docs/README.md`](docs/README.md) — docs map and conflict triage; says what is current vs legacy vs concept.
-- [`docs/standards/python-oo.md`](docs/standards/python-oo.md) — mandatory OO implementation standard and ratchet policy.
+- [`docs/architecture/target/target.md`](docs/architecture/target/target.md) — **start here**; canonical design target. On any conflict, this wins.
+- [`docs/README.md`](docs/README.md) — docs map: every document, grouped by class (guide, reference, architecture, formal specification, standard, ADR, concept).
+- [`docs/standards/python-oo.md`](docs/standards/python-oo.md) — mandatory OO implementation standard and ratchet policy; [`docs/standards/python-oo-scorecard.md`](docs/standards/python-oo-scorecard.md) records how far the code meets it.
 
 **Target architecture:**
 
 - [`docs/architecture/target/topology.md`](docs/architecture/target/topology.md) — process topology target.
 - [`docs/architecture/target/ui-model.md`](docs/architecture/target/ui-model.md) — authoritative UI model target.
-- [`docs/architecture/target/element-contract.md`](docs/architecture/target/element-contract.md) — the Element-ABC contract every migrated kind satisfies.
-- [`docs/architecture/target/introspection-api.md`](docs/architecture/target/introspection-api.md) — introspection and control surface.
+- [`docs/architecture/target/element-contract.md`](docs/architecture/target/element-contract.md) — the Element-ABC contract every element kind satisfies.
+- [`docs/architecture/target/introspection-api.md`](docs/architecture/target/introspection-api.md) — introspection and control operations.
 
 **Decisions, specs, product:**
 
-- [`DESIGN.md`](DESIGN.md) — ADR log (80+ entries, appended in order). **Consult it before proposing any design** — a design mission, a design review, or a naming/UX/architecture suggestion made directly to the operator. The ADR headings are the index: `grep '^## DES-' DESIGN.md`, pick every heading that touches the topic, read those entries in full, and cite the ones you built on (or supersede) in the proposal. A proposal that cites no ADR on a topic the log covers has skipped this step. Do not read the file start to finish; do not re-litigate a settled decision without new evidence. Append new ADRs at the end; do not reorganize existing ones.
+- [`DESIGN.md`](DESIGN.md) — ADR log (over 100 entries, appended in order; terminal ADRs are under [`docs/adr/`](docs/adr/README.md)). **Consult it before proposing any design** — a design mission, a design review, or a naming/UX/architecture suggestion made directly to the operator. The ADR headings are the index: `grep '^## DES-' DESIGN.md`, pick every heading that touches the topic, read those entries in full, and cite the ones you built on (or supersede) in the proposal. A proposal that cites no ADR on a topic the log covers has skipped this step. Do not read the file start to finish; do not re-litigate a settled decision without new evidence. Append new ADRs at the end; do not reorganize existing ones.
 - [`docs/display_lifecycle.tex`](docs/display_lifecycle.tex) → [`docs/display_lifecycle.pdf`](docs/display_lifecycle.pdf) — the ProB-verified display-singleton lifecycle spec (DES-037/038); partition [coverage](docs/display_lifecycle_coverage.md). Keep the PDF in sync with the `.tex` (rebuild + commit together).
 - [`prfaq.tex`](prfaq.tex) → [`prfaq.pdf`](prfaq.pdf) — the Working Backwards PR/FAQ (product direction, hypothesis stage). Update when the change shifts product direction.
 - [`CHANGELOG.md`](CHANGELOG.md) — release history; add entries under `## [Unreleased]`.
 - [`README.md`](README.md) — user-facing overview; update when user-facing behavior changes.
 
-**Current/intermediate — NOT the target:**
+**Current architecture — NOT the target:**
 
-- [`docs/architecture/system.tex`](docs/architecture/system.tex) → [`docs/architecture/system.pdf`](docs/architecture/system.pdf) — the current/intermediate architecture, not the rewrite target. Aligns to `target.md` on any conflict.
+- [`docs/architecture/system.tex`](docs/architecture/system.tex) → [`docs/architecture/system.pdf`](docs/architecture/system.pdf) — what the code does today, not the design target. Aligns to `target.md` on any conflict.
 
 Do **not** use [`docs/concepts/*`](docs/concepts/) to guide implementation. Those
 are alternative concepts, not approved plans, and not under active development.

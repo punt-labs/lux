@@ -11,7 +11,7 @@ Lux records exactly two measurements, as histograms, in
 
 | Measurement | Recorded with it |
 |---|---|
-| How long a background-service operation took, in milliseconds | The operation's name, one of `render`, `update`, `clear`, `clear_scene`, `render_table`, `render_dashboard`, `frame_ls`, `remove_frame`, `set_menu`, `register_callback`, `show_client_details`, and whether it ended `ok` or `error` |
+| How long a background-service operation took, in milliseconds | The operation's name, one of `render`, `update`, `clear`, `clear_scene`, `render_table`, `frame_ls`, `remove_frame`, `end_frame`, `show_outcome`, `set_menu`, `register_callback`, `show_client_details`, and whether it ended `ok` or `error` |
 | How long the window took to first draw new content, in milliseconds | Nothing else |
 
 Nothing an agent or program sends is recorded: no scene, element, text,

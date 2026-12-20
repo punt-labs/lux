@@ -1,6 +1,6 @@
 # Contributing to Lux
 
-Thank you for your interest in contributing to Lux. This guide covers what you need to get started.
+Thank you for contributing to Lux.
 
 ## Getting Started
 
@@ -90,7 +90,7 @@ the coupling ratchet
 (`make check-coupling`), the suppression ratchet (`make check-suppressions`),
 the layer ratchet (`make check-layers`), `make lint`, `make type`, and `make test`. The formal
 model checks are a separate target, `make check-models`: run it when a `.tex` model or its
-verify script changes. CI runs it on every pull request. The OO ratchet compares OO scores
+verify script changes. The OO ratchet compares OO scores
 against `.punt-labs/oo-ratchet/oo-baseline.json` and fails if any metric regresses on a touched
 file. After improving OO quality, run `make update-oo` and stage
 `.punt-labs/oo-ratchet/oo-baseline.json` and `.punt-labs/oo-ratchet/oo-audit.jsonl` in the same commit.
@@ -120,7 +120,7 @@ npx markdownlint-cli2 "**/*.md" "#node_modules"
 ```
 
 ```bash
-bash scripts/check-plugin-surface.sh
+scripts/check-plugin-surface.sh
 ```
 
 `make check-models` requires the `fuzz` Z typechecker and ProB's `probcli` in
@@ -195,12 +195,25 @@ testing:
 claude --plugin-dir plugin
 ```
 
-Installing the CLI (`uv tool install`, `install.sh`, or `pip`) is unaffected:
-the wheel ships `src/punt_lux` and never contained the plugin surface.
+The wheel ships `src/punt_lux` only; no plugin file is in it, so installing
+the CLI (`uv tool install`, `install.sh`, or `pip`) installs no plugin.
 
 ### Visual Verification
 
-Capture the running Lux window's next painted frame to a PNG:
+To see a branch's code, run the demo stack from that branch's worktree: a
+private Hub and Display on a virtual X screen, separate from your own Lux. It
+needs Linux with `Xvfb`, `xdotool` and ImageMagick.
+
+```bash
+uv run --extra display python -m tools.demo_stack start
+```
+
+Show a scene with `demo_stack show`, capture it with
+`demo_stack screenshot <png>`, and read the PNG back. Stop the stack with
+`demo_stack stop`. [docs/demo-stack.md](docs/demo-stack.md) lists every
+subcommand.
+
+To capture the installed Lux window's next painted frame to a PNG:
 
 ```bash
 lux display screenshot
@@ -212,8 +225,7 @@ It prints the path, under `/tmp/lux-$USER/screenshots` (or
 path. The capture is the framebuffer the display just drew, so it needs no
 Screen Recording permission, works with the window occluded or on another
 Space, and matches what ImGui painted rather than what the window server
-composited. Read the PNG back to check the widgets at the demo gate
-(`docs/WORKFLOW.md`).
+composited.
 
 The display cannot create its window while the screen is locked or asleep;
 `caffeinate -d` keeps the screen awake for a long demo.
