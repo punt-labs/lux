@@ -8,8 +8,10 @@ It is where branch code is seen: workers run it while coding, and the leader
 runs it at the demo gate (see [WORKFLOW.md](./WORKFLOW.md)). The leader drives
 every demo and every interaction on it, reads the screenshots back, and checks
 the Hub and Display state with `inspect`, `scenes` and `events`. The operator
-does no hands-on checks. `make restart` and `make reload` update the operator's
-installed Lux from `main` after a merge; they are never part of a demo.
+does no hands-on checks. `make restart` and `make reload` build and install
+the checkout they are run from, then restart the operator's services. The
+leader runs them from a `main` checkout after a merge; they are never part of
+a demo.
 
 ## Isolation
 
@@ -103,5 +105,6 @@ A button inside a dialog uses `"click": "cancel"` (or `confirm`); see the
    to see what the Hub received and did. Take a second screenshot.
 4. `make demo-stack ARGS="stop"`. Always stop; it leaves nothing running.
 
-The operator's own window is never sent clicks or keys and never runs a branch
-build. It is updated from `main` after a merge.
+The operator's own window is never sent clicks or keys, and branch code is
+never installed on it. After a merge, the leader runs `make restart` or
+`make reload` from a `main` checkout to update it.

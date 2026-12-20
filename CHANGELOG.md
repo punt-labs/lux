@@ -61,6 +61,8 @@
   A failed Hub restart now reports the pid file's record and the running pids.
   When a process of the Hub's name holds port 8430 but the pid file does not
   name it, the port check says so and names the pid file.
+- `lux doctor` and `lux display serve` tell users to install the display
+  extra with `uv tool install 'punt-lux[display]'` instead of `pip install`.
 
 ### Changed
 
