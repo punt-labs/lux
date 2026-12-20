@@ -103,7 +103,8 @@ connection to the background service open and handle clicks on their entries.
 vox's music player, z-spec's tutorial browser, and the terminal service are
 applets.
 
-Lux ships no applet of its own: each tool brings its own.
+Apart from the terminal service's **New terminal** entry, Lux ships no applet;
+each tool brings its own.
 
 An agent can still add its own menus. Their items either raise one of the
 agent's frames or send the agent an event it reads on its next turn.
@@ -158,9 +159,9 @@ When Lux is off, its hooks start no applets and its repository-bound tools do
 nothing apart from status and enablement. Your display preference is separate:
 `lux display mode on|off --repo <path>` turns it on and off for you, in
 `.punt-labs/local/lux/display.local.md` in the main checkout (or in the
-invoking worktree if the main repository is bare). Lux reads the old
-`.punt-labs/lux.md` preference if no local preference exists; enabling copies
-the old value without changing the old file.
+invoking worktree if the main repository is bare). When that file does not
+exist, Lux reads the display setting from `.punt-labs/lux.md`, and enabling
+copies that value into the local file without changing `.punt-labs/lux.md`.
 
 ### Permission Rules
 
@@ -182,17 +183,18 @@ Claude Code asks before running:
 - the Lux MCP `enablement` tool
 
 `lux hub` and `lux display` `start`, `stop`, `restart`, and `doctor` run without
-a prompt. A checkout enabled by an earlier version still holds the old prompts
-for them. The next `lux enable` or `lux disable` removes those rules from the
-settings file of the scope it runs for: the default run cleans
-`.claude/settings.local.json`, and `--scope project` cleans the tracked
-`.claude/settings.json`. `lux enable` and `lux disable` print the rules they
-removed.
+a prompt, and so does `lux display mode`.
 
 Each command is written as a `Bash(<command>:*)` rule, for example
 `Bash(lux hub install:*)`. A command that starts with an option, such as
-`lux --version`, does not prompt. Both commands also remove `Bash(lux -*)`,
-which earlier versions added.
+`lux --version`, does not prompt.
+
+`lux enable` and `lux disable` also remove rules Lux no longer grants:
+`Bash(lux -*)`, `Bash(lux display mode:*)`, and the ask rules for `lux hub` and
+`lux display` `start`, `stop`, `restart` and `doctor`. They act on the settings
+file of the scope they run for (`.claude/settings.local.json` by default,
+`.claude/settings.json` with `--scope project`) and print the rules they
+removed.
 
 ## Terminals
 
@@ -200,7 +202,7 @@ Run `lux terminal install` once on each machine whose shells you want in Lux.
 It starts the terminal service, which adds **New terminal** to the Terminals
 menu. Each click opens one more shell in its own frame, titled `Terminal N`
 with the lowest number no running terminal holds. A frame closes when its
-shell exits.
+shell exits, and its close button (×) ends the shell.
 
 Shells keep running when the window restarts or closes; stopping the terminal
 service (`lux terminal uninstall` or `lux terminal restart`) ends them. Several

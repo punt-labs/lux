@@ -8,11 +8,11 @@ menu; the [user guide](user-guide.md) explains that and how Lux works.
 
 | Slash | Shell | What it does |
 |---|---|---|
-| `/lux` | `lux status` | Shows whether Lux is on for this checkout and whether the window is running. |
+| `/lux`, `/lux:status` | `lux status` | Shows whether Lux is on for this checkout and whether the window is running. |
 | `/lux enable [local\|project]` | `lux enable [--scope local\|project]` | Turns Lux on for this checkout (`local`, the default) or for everyone in the repository (`project`), and grants its [permission rules](user-guide.md#permission-rules). |
 | `/lux disable [local\|project]` | `lux disable [--scope local\|project]` | Turns Lux off in that scope. |
 | --- | `lux display mode on\|off --repo <path>` | Turns your own display preference on or off. Changes nothing for the repository and starts or stops no service. |
-| --- | `lux doctor` | Checks the installation: Python, the window packages, fonts, and the Claude Code plugin. Exits 0 only when every check passes. |
+| --- | `lux doctor` | Checks the installation: Python, the window packages, fonts, the window's socket, the Claude Code plugin, and this checkout's Lux state. Exits 1 only when Python is older than 3.13; the other checks are advisory. |
 | --- | `lux install`, `lux uninstall` | Installs or removes the Claude Code plugin. |
 | --- | `lux version` | Prints the version. |
 
@@ -39,6 +39,12 @@ and sends it to Lux.
 | `/lux:scene-table <request>` | Shows a plain data grid with right-aligned numbers, coloured text or cells, and set column widths, for example `/lux:scene-table scores with failures in red`. |
 | `/lux:scene-chart <request>` | Draws a line, scatter or bar chart, static or interactive, for example `/lux:scene-chart tests per suite as a bar chart`. |
 | `/lux:scene-dashboard <request>` | Builds a row of metric cards, plus a chart and a table when you ask for them, in one scene, for example `/lux:scene-dashboard open issues by week`. |
+| `/lux:scene-tree <request>` | Shows hierarchical data as a tree with coloured nodes, and reports which node you click, for example `/lux:scene-tree test results by suite`. |
+| `/lux:scene-files <request>` | Browses a directory as a file tree with a preview panel, for example `/lux:scene-files the docs directory`. |
+| `/lux:scene-markdown <request>` | Shows a formatted document and reports which link you click, for example `/lux:scene-markdown the README`. |
+| `/lux:scene-log <request>` | Shows a log coloured by level, filtered as you type, that follows the newest line, for example `/lux:scene-log the hub log`. |
+| `/lux:scene-progress <request>` | Shows a progress bar for a long task and updates it as each step finishes, for example `/lux:scene-progress the test run`. |
+| `/lux:scene-form <request>` | Asks you to fill in a form and reads back the answers, for example `/lux:scene-form release settings`. |
 
 You can also just ask: "show that as a chart in Lux" works without a slash
 command.
@@ -159,8 +165,10 @@ operations with `lux` commands or the [Python library](library.md).
 | `scene_table(scene_id, columns, rows)` | `lux scene table <scene> [<json>]` | Shows a searchable, filterable table with an optional detail panel. |
 | `scene_update(scene_id, patches)` | `lux scene update <scene> [<json>]` | Changes or removes elements by ID. If any patch fails, none is applied. |
 | `scene_clear(scene_id)`, `scene_clear_all()`, `frame_remove(frame_id)`, `frame_end(frame_id)` | see [Clean Up](#clean-up) | Remove your scenes or frames, or end a frame as its close button does. |
-| `scene_inspect(scene_id)`, `scene_ls()` | see [See What Is on Screen](#see-what-is-on-screen) | Read back what you showed. |
-| `frame_ls()` | `/lux:frame-ls` | Lists the window's frames and whether each is on screen or minimized. |
+| `scene_inspect(scene_id, want_geometry)`, `scene_ls(want_visibility)` | see [See What Is on Screen](#see-what-is-on-screen) | Read back what you showed. |
+| `scene_show`, `scene_update` as slash commands | `/lux:scene-show`, `/lux:scene-update` | The same tools, typed by hand. |
+| `frame_ls()` | --- (slash: `/lux:frame-ls`) | Lists the window's frames and whether each is on screen or minimized. Reads the live window, so it fails when no window is connected. |
+| `show_outcome(nonce, number)` | --- | Reports what became of a `scene_show` whose answer you stopped waiting for: `applied`, `dropped`, or `unknown`. Asking is final: a show that arrives later is refused. |
 
 <details>
 <summary>Frames: where a scene appears and how it ends</summary>
@@ -197,7 +205,7 @@ an applet can own a menu entry or a service; see
 | `topic_subscribe(topic)` | --- | `/lux:topic-subscribe <topic>` | Subscribes this session to an app topic; events queue for it. |
 | `topic_unsubscribe(topic)` | --- | `/lux:topic-unsubscribe <topic>` | Stops the subscription. |
 | `topic_publish(topic, payload)` | --- | `/lux:topic-publish <topic> [<json>]` | Sends an event to every subscriber of the topic. |
-| `topic_recv()` | --- | `/lux:topic-recv` | Takes the next queued event without waiting; returns `event:<topic>:<payload>` or `none`. |
+| `topic_recv(timeout_seconds)` | --- | `/lux:topic-recv` | Takes the next queued event; returns `event:<topic>:<payload>` or `none`. `timeout_seconds` (0 to 60, default 0) waits that long for an event. |
 | `callback_register(callback_id, label)` | `lux callback register <id> <label>` | `/lux:callback-register <id> <label>` | Registers a menu entry your connection receives clicks on. Refused (`push_required`) without a listener connection, so a one-shot command is always refused. |
 | `callback_pending()` | --- | `/lux:callback-pending` | Shows clicks waiting for this session, without consuming them. |
 | `service_register(service)` | `lux service register <service>` | `/lux:service-register <service>` | Registers a service your connection serves. Refused without a listener connection. |
@@ -221,6 +229,7 @@ These tools return what the matching commands in
 | Data | `table`, `plot`, `progress`, `spinner`, `markdown`, `log` (levelled lines, clipped, filterable, appendable, follows the newest) |
 | Canvas | `draw` (line, rect, circle, triangle, polyline, text, bezier) |
 | Layout | `group`, `tab_bar`, `collapsing_header`, `window`, `modal`, `dialog` (confirmation dialog whose buttons run handlers in the background service) |
+| Terminal | `terminal` (attaches to a shell the terminal service already holds) |
 
 Every element with an `id` accepts an optional `tooltip`, shown on hover.
 Windows, tab bars, groups, and collapsing headers can hold any element, to any
@@ -341,6 +350,7 @@ kind       ::= "cli" | "mcp-session" | "applet" | "app"
 
 MCP tool   ::= noun "_" verb                ; e.g. scene_show, frame_remove
              | "display_info"               ; one tool, part=meta|window|theme|state|link|mode
+             | "show_outcome"               ; no CLI counterpart
 slash      ::= "/lux:" word { "-" word } [operands]  ; e.g. scene-show, status, ping
 ```
 

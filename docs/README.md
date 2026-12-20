@@ -67,6 +67,9 @@ Target — what the design converges on:
   interactions route back to the Hub.
 - [architecture/target/topology.md](./architecture/target/topology.md) — the
   processes and their connections.
+- [architecture/target/crosshost.md](./architecture/target/crosshost.md) —
+  multi-Hub addressing (DES-089, DES-100) and cross-host transport and trust
+  (DES-090).
 - [architecture/target/ui-model.md](./architecture/target/ui-model.md) — the
   UI model: elements, scenes, frames and handlers.
 - [architecture/target/element-contract.md](./architecture/target/element-contract.md)
@@ -90,9 +93,6 @@ Current — what the code does:
 - [architecture/display-server.tex](./architecture/display-server.tex) →
   [pdf](./architecture/display-server.pdf) — a Z model of the Display's frame
   handling; refinement tests hold the Display code to it.
-- [architecture/workspace-model.tex](./architecture/workspace-model.tex) →
-  [pdf](./architecture/workspace-model.pdf) — a Z model of frames, client
-  identity, the World menu and frame aggregation.
 - [architecture/navigation-mockup.html](./architecture/navigation-mockup.html)
   — three ways to find a window in the terminal menus.
 - [architecture/workspace-extraction.json](./architecture/workspace-extraction.json)

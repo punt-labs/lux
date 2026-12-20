@@ -2,7 +2,7 @@
 % display-server.tex
 %
 % Z Specification for the Lux Display Server
-% Formal model of DisplayServer._on_frame() and FrameReader
+% Formal model of the Display's RenderLoop and FrameReader
 %
 
 \documentclass[a4paper,10pt,fleqn]{article}
@@ -30,23 +30,28 @@
 \section{Introduction}
 % ===================================================================
 
-\paragraph{Document status.}
-This is a formal subsystem specification of the \emph{legacy single-process
-display server} --- the design where one process owns the socket, the scene
-state, and the render loop. It is not the shipped three-process Hub/Display
-runtime the system is migrating toward, and it is not the canonical
-rewrite-target document. For the rewrite target, start with
-\texttt{target/target.md}; for the current whole-system narrative --- including
-the Hub/Display slice that supersedes this single-process model --- see
-\texttt{system.tex}. This spec is retained because its refinement and partition
-tests (\texttt{tests/test\_display\_refinement.py},
-\texttt{tests/test\_display\_partition.py}) still hold the current display code
-to the model defined here.
+\paragraph{Scope.}
+This is an abstract Z model of the Display process (\texttt{luxd-display}).
+The concrete state is the \texttt{RenderLoop} class in
+\texttt{src/punt\_lux/display/render\_loop.py} together with its connection
+thread (\texttt{display/connection/}, DES-123). The abstraction function in
+\texttt{tests/display\_abstraction.py} maps that state onto the schema below,
+and two test files hold the code to the model:
+\texttt{tests/test\_display\_refinement.py} checks that every concrete
+operation commutes with its abstract schema, and
+\texttt{tests/test\_display\_partition.py} covers the schema partitions.
+For the whole system, including the Hub, see \texttt{system.tex}; for the
+design target, see \texttt{target/target.md}.
 
-The Lux display server is an ImGui render loop that listens on a Unix
-domain socket and renders scenes.  Each frame, it accepts new
-connections, polls clients for messages, renders the current scene,
-and flushes interaction events.
+The Display is an ImGui render loop. A connection thread owns the Unix
+domain socket, accepts connections from Hubs, and hands arriving messages to
+the render thread. Each frame, the render thread applies those messages,
+paints the scenes, and offers queued interaction events back to the
+connection thread for delivery to the owning Hub.
+
+The model abstracts the Display's frames and tabs to a single active scene:
+the abstraction function picks the first frame with an active tab. A
+\emph{frame} is a Display window that holds one or more scenes as tabs.
 
 This specification models the stateful core:
 \begin{itemize}
@@ -85,17 +90,25 @@ the action string on a button click.
   ZBOOL ::= ztrue | zfalse
 \end{zed}
 
-Element kinds supported in Phase~1:
+The model covers four of the wire's element kinds: text, button, separator
+and image (\texttt{ELEMENT\_KINDS} in \texttt{tests/display\_abstraction.py}).
 \begin{zed}
   ElementKind ::= ekText | ekButton | ekSeparator | ekImage
 \end{zed}
 
-Client message types:
+Abstract message types a Hub sends to the Display. On the wire, $cmScene$
+and $cmUpdate$ are both a \texttt{SceneMessage}: the Hub resends a whole
+scene on every change. $cmPing$ is a \texttt{PingMessage}. $cmClear$ is the
+World menu's ``clear all'' (\texttt{RenderLoop.\_handle\_clear}), which runs
+inside the Display rather than arriving as a message.
 \begin{zed}
   ClientMsgType ::= cmScene | cmUpdate | cmClear | cmPing
 \end{zed}
 
-Display message types (sent back to clients):
+Abstract message types the Display sends back. On the wire these are
+\texttt{ReadyMessage}, \texttt{AcceptedMessage} (the answer to a numbered
+frame), \texttt{PongMessage}, and \texttt{RemoteEventHandlerInvocation}
+(an interaction the owning Hub must run, D21).
 \begin{zed}
   DisplayMsgType ::= dmReady | dmAck | dmPong | dmInteraction
 \end{zed}
@@ -235,7 +248,7 @@ A client sends a new scene, replacing any existing one. An empty element set is
 a removal, not an install: the scene disappears (\texttt{hasScene' = zfalse})
 rather than lingering as an empty husk --- the Hub blanks a removed scene by
 re-pushing it with no elements, and the display treats that empty push as the
-dismissal it is. A non-empty push installs the scene as before. Either way the
+dismissal it is. A non-empty push installs the scene. Either way the
 event queue is cleared, since old element references are stale.
 
 \begin{schema}{ReceiveScene}
@@ -263,7 +276,7 @@ event queue is cleared, since old element references are stale.
 \subsection{Clear Scene}
 % -------------------------------------------------------------------
 
-A client sends a clear message, removing all content.
+The World menu's ``clear all'' removes all content.
 
 \begin{schema}{ClearScene}
   \Delta DisplayServer
@@ -284,7 +297,8 @@ A client sends a clear message, removing all content.
 \subsection{Remove Element (Patch)}
 % -------------------------------------------------------------------
 
-An update message removes an element by ID from the current scene.
+A scene resend that omits one element removes that element from the current
+scene.
 
 \begin{schema}{RemoveElement}
   \Delta DisplayServer \\
@@ -309,8 +323,8 @@ An update message removes an element by ID from the current scene.
 \subsection{Button Click (Interaction)}
 % -------------------------------------------------------------------
 
-The display detects a button click.  An interaction event is queued
-for broadcast to all clients.
+The Display detects a button click. The button's wrapped handler queues a
+\texttt{RemoteEventHandlerInvocation} for the Hub that owns the scene.
 
 \begin{schema}{ButtonClick}
   \Delta DisplayServer \\
@@ -336,8 +350,9 @@ for broadcast to all clients.
 \subsection{Flush Events}
 % -------------------------------------------------------------------
 
-At the end of each frame, queued events are broadcast to all
-clients and the queue is emptied.
+At the end of each painted frame, \texttt{RenderLoop.\_flush\_events} offers
+the queued events to the connection thread, which delivers each to its
+owning Hub, and the queue is emptied.
 
 \begin{schema}{FlushEvents}
   \Delta DisplayServer

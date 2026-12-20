@@ -4,10 +4,14 @@ The demo stack is a complete Lux Hub and Display on a virtual X screen
 (Xvfb). An agent drives clicks in it without touching the operator's desktop,
 Hub (port 8430), Display socket or `~/.punt-labs/lux`.
 
-It adds a way for the leader to drive clicks and keys at the demo gate (see
-[WORKFLOW.md](./WORKFLOW.md)) without the operator's desktop. The gate itself is
-unchanged: `make restart`, the introspection tools and the screenshot read-back
-still apply, and the operator still judges interaction feel.
+It is where branch code is seen: workers run it while coding, and the leader
+runs it at the demo gate (see [WORKFLOW.md](./WORKFLOW.md)). The leader drives
+every demo and every interaction on it, reads the screenshots back, and checks
+the Hub and Display state with `inspect`, `scenes` and `events`. The operator
+does no hands-on checks. `make restart` and `make reload` build and install
+the checkout they are run from, then restart the operator's services. The
+leader runs them from a `main` checkout after a merge; they are never part of
+a demo.
 
 ## Isolation
 
@@ -36,7 +40,7 @@ make demo-stack ARGS="click-element scene-id btn"   # click an element's painted
 make demo-stack ARGS="click 600 426"                # window coordinates
 make demo-stack ARGS="click-element scene-id btn --expect-event"  # fail if the Display records no event
 make demo-stack ARGS="key Escape"                   # focus the window, press via XTEST
-make demo-stack ARGS="events"                       # recent interaction events (JSON)
+make demo-stack ARGS="events"                       # recent interaction events (JSON; --count N, default 20)
 make demo-stack ARGS="scenes"                       # live scenes (JSON)
 make demo-stack ARGS="screenshot .tmp/shot.png"     # whole Xvfb screen, always PNG
 make demo-stack ARGS="status"                       # addresses again
@@ -51,9 +55,9 @@ make demo-stack ARGS="stop --all"                   # stop and remove every list
 work from any checkout, including one that never started the stack, so a stack
 left behind by a deleted worktree can be found and stopped. `list` marks a stack
 whose processes have all exited as `no live process` and leaves its directory
-alone; `stop` removes it. A stack started before
-`state.json` existed is listed as "started by an older demo-stack, or start
-crashed before its first save"; its processes are those of your user that run
+alone; `stop` removes it. A stack root with no `state.json` is listed as
+"started by an older demo-stack, or start crashed before its first save"; its
+processes are those of your user that run
 from the stack root as Xvfb, `luxd-hub` or `luxd-display` (a shell sitting there
 is left alone), and `stop` signals only those, then removes the
 directory.
@@ -101,4 +105,6 @@ A button inside a dialog uses `"click": "cancel"` (or `confirm`); see the
    to see what the Hub received and did. Take a second screenshot.
 4. `make demo-stack ARGS="stop"`. Always stop; it leaves nothing running.
 
-Use `make restart` and the real window only for the operator's feel check.
+The operator's own window is never sent clicks or keys, and branch code is
+never installed on it. After a merge, the leader runs `make restart` or
+`make reload` from a `main` checkout to update it.

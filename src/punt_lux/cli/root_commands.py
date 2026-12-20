@@ -74,6 +74,7 @@ class RootCommands:
         quiet: QuietFlag = False,
     ) -> None:
         """Check installation health."""
+        from punt_lux.service.display_foreground import DisplayForeground
         from punt_lux.service.display_paths import DisplayPaths
         from punt_lux.service.doctor_checks import EnvironmentChecks
         from punt_lux.service.doctor_report import FAIL, OK, OPTIONAL, DoctorReport
@@ -101,7 +102,8 @@ class RootCommands:
         except ImportError:
             _check(
                 OPTIONAL,
-                "imgui-bundle not installed (run: pip install 'punt-lux[display]')",
+                "imgui-bundle not installed (run: "
+                f"{DisplayForeground.INSTALL_COMMAND})",
                 required=False,
             )
 

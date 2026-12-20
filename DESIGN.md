@@ -95,7 +95,7 @@ a separate series in [`docs/adr/README.md`](docs/adr/README.md).
 | DES-063 | Lux Applets | PARTLY SUPERSEDED by DES-121, DES-122 |
 | DES-064 | The Clients Menu | PARTLY SUPERSEDED by DES-116 |
 | DES-065 | User-Controlled Window Visibility | ACCEPTED |
-| DES-066 | The Menubar App | ACCEPTED |
+| DES-066 | The Menubar App | OBSOLETE (no tray app; in-window menu bar, DES-103) |
 | DES-067 | Menu Grouping by (Repo, Session) | ACCEPTED |
 | DES-068 | Hub/Display Scene Reconciliation | SHIPPED |
 | DES-069 | Table Hot-Path Memoization | SHIPPED |
@@ -5625,9 +5625,10 @@ the applet's menu entry the notification affordance?).
 
 ## DES-066: The Menubar App — One User-Facing Surface Consolidating Control Over `luxd-hub` and `luxd-display`
 
-**Status:** ACCEPTED, not built: `src/` has no menubar app (operator conversation 2026-08-14); implementation
-tracked as bead `lux-mxvy` and children (R2 = `lux-mxvy.2`, R3 =
-`lux-mxvy.3`, R5 = `lux-mxvy.5`, R6 = `lux-mxvy.6`)
+**Status:** OBSOLETE (operator ruling 2026-12-20): no tray or menubar app
+will be built. The Display stays a normal Dock/taskbar application, and its
+controls live in the in-window menu bar (DES-103). The decision text below was
+never implemented.
 
 **Problem.** Lux's two-process design (`luxd` Hub + `lux-display`
 renderer) is honest engineering but leaks through the user interface: on

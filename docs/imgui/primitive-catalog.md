@@ -1,7 +1,8 @@
 # Dear ImGui: Comprehensive Widget & Primitive Reference
 
-Research date: 2026-03-06
-Sources: imgui.h (ocornut/imgui), implot.h (epezent/implot), imgui_bundle (pthom/imgui_bundle)
+Sources: imgui.h (ocornut/imgui), implot.h (epezent/implot), imgui_bundle (pthom/imgui_bundle).
+Lux's display extra pins `imgui-bundle==1.92.900` (`pyproject.toml`); the bundled
+library list in Part 4 is checked against that wheel.
 
 ---
 
@@ -599,7 +600,9 @@ These are available via `GetWindowDrawList()`, `GetForegroundDrawList()`, or `Ge
 | **ImCoolBar** | `ImCoolBar` | macOS Dock-style icon bar with magnification |
 | **ImAnim** | `ImAnim` | Animation utilities for ImGui |
 | **nanovg** | `nanovg` | Vector graphics rendering (NanoVG integration) |
-| **imgui_test_engine** | `imgui_test_engine` | Automated GUI testing framework |
+| **imgui_test_engine** | `imgui_test_engine` | Automated GUI testing framework (not in the `imgui-bundle==1.92.900` wheel Lux pins) |
+| **imgui_microtex** | `imgui_microtex` | LaTeX math rendering |
+| **imgui_terminal** | `imgui_terminal` | Terminal emulator widget (Python module `imgui_bundle.imgui_terminal`); Lux's own terminal view in `display/terminal/` matches its interface and default colours |
 
 ### 4.2 ImPlot3D Plot Types
 
@@ -752,5 +755,5 @@ The `ShowDemoWindow()` function demonstrates all core widgets organized as:
 | ImDrawList drawing primitives | ~30 |
 | ImPlot plot types | 18 |
 | ImPlot API functions | ~80+ |
-| imgui-bundle extension libraries | 21 |
+| imgui-bundle extension libraries | 23 |
 | Total distinct widget/primitive types | ~250+ |
