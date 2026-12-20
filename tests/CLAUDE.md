@@ -8,7 +8,7 @@
 | 2 — Integration | `@pytest.mark.integration` | yes (blocking) | `make test-integration` | Socket IPC, cross-component state, multi-element scenes, the tests/e2e/ business-event-loop harness |
 | 3 — E2E | `@pytest.mark.e2e` | yes (macOS job, `e2e and not gui`) | `make test-e2e` | CLI args, process lifecycle, the launchd install path, wire protocol end-to-end; no test opens its own window |
 | 3 — E2E, window | `@pytest.mark.e2e` and `@pytest.mark.gui` | no | `make test-e2e-gui` | Tests that spawn a real ImGui window |
-| 4 — Visual | manual | no | `lux display screenshot`, read the PNG | ImGui rendering correctness — needs a running display, read back from the capture |
+| 4 — Visual | manual | no | `demo_stack screenshot`, read the PNG | ImGui rendering correctness — needs the demo stack running from the branch's worktree, read back from the capture |
 | Slow — Timing | `@pytest.mark.slow` | yes (non-blocking) | `make test-slow` | Latency/frame-budget smokes whose absolute wall-clock bound tracks machine load |
 
 `make test` runs tier 1 (unit) only. The default `addopts` marker filter in
@@ -23,7 +23,7 @@ CI runs tiers 1, 2 and 3 as separate jobs in `.github/workflows/test.yml`. The
 as a **blocking** check on the same `ubuntu-latest` runner. The `e2e-macos` job runs `make test-e2e` on a macOS runner, where the real
 launchd install path exists. The slow class runs
 in its own `slow` job (`make test-slow`) marked `continue-on-error: true`, so a
-timing hiccup on a loaded runner surfaces for visibility but the job is
+timing hiccup on a loaded runner shows in the run but the job is
 **non-gating in CI** and kept **non-required in branch protection**. The default `addopts` filter is
 untouched; each job overrides the marker via its Make target, exactly as they do
 locally.
@@ -71,36 +71,36 @@ elapsed time. Behavior assertions are stable; wall-clock bounds are not.
 
 ## Writing tests
 
-Kernel implementation tests mirror `kernel/` under `tests/kernel/`; moved
-Hub transport/session tests live under `tests/hub/`, and hook CLI tests under
+Kernel implementation tests mirror `kernel/` under `tests/kernel/`; Hub
+transport and session tests live under `tests/hub/`, and hook CLI tests under
 `tests/cli/`. Terminal service and enablement tests belong in `tests/service/`,
 not `tests/pty/`. `tests/test_root_module_moves.py` uses `tests/fresh_imports.py`
-to import every moved module at its new path, reject every old path, enforce
-the two pending root entry modules, and isolate commands and lifecycle from
-daemon imports. `tests/root_module_moves.py` shares that move inventory with
-the shipped-element pickle regression tests. Display entry-point tests cover
-the renderer under `tests/display/`; foreground launch tests cover exec,
-missing extras, empty/default options and errors under `tests/service/`.
+to import every package-owned module at its path, reject each retired path,
+assert the `punt_lux` namespace root holds no Python modules, and isolate
+commands and lifecycle from daemon imports. `tests/root_module_moves.py` holds
+that module inventory. Display entry-point tests cover the renderer under
+`tests/display/`; foreground launch tests cover exec, missing extras,
+empty/default options and errors under `tests/service/`.
 
 Shared model tests mirror `wire/model/` under `tests/wire/model/`; Hub tests
 mirror `hub/` under `tests/hub/`. PTY execution tests mirror `pty/` under
 `tests/pty/`, including process-group tests; stream contract tests mirror
 `wire/stream/` under `tests/wire/stream/`. Each package's `test_imports.py`
-imports its modules in fresh interpreters and rejects its removed package path.
-Client SDK tests mirror `client/` under `tests/client/`, including the relocated
+imports its modules in fresh interpreters and rejects its retired package path.
+Client SDK tests mirror `client/` under `tests/client/`, including the
 WebSocket and HTTP contract tests. Identity headers, client identity and applet-name
 tests belong in `tests/wire/model/`. Public operation model tests mirror
 `wire/operations/` under `tests/wire/operations/`. `tests/test_package_isolation.py`
-uses the shared fresh-interpreter helper to reject removed contract paths and
+uses the shared fresh-interpreter helper to reject retired contract paths and
 prove root/client/service imports load no Hub, commands, operations facade,
 Display or PTY modules. `tests/client/test_imports.py` imports every
 SDK module in a fresh interpreter with blocking DNS forbidden and verifies that
-the removed root SDK and Hub identity module paths have no aliases.
+the retired root SDK and Hub identity module paths have no aliases.
 `tests/hub/test_imports.py` imports every Hub module in a fresh interpreter
 with blocking DNS forbidden.
-`tests/wire/model/test_imports.py` imports each new model module in a fresh
-interpreter. Legacy Hub pickle-name compatibility is covered by
-`tests/wire/model/messages/test_pickled_element_codec.py`.
+`tests/wire/model/test_imports.py` imports each model module in a fresh
+interpreter. `tests/test_no_pickle_import.py` fails if any module under `src/`
+or `packages/` imports a pickle module (DES-111).
 
 **Protocol tests are the primary safety net.** Every element kind must
 have a test that verifies the serialization roundtrip: build → serialize →
@@ -126,18 +126,18 @@ regression tests.
 Every element kind must survive the full round trip — agent → wire → Hub →
 Display → (interaction) → Hub — verified at each level. This is the **acceptance
 gate**: an element kind is not accepted until every level passes and Level 6 is
-confirmed from the screenshot (and by the operator, for an element that takes
-input). Levels 1–2 are pure serialization roundtrips (unit tests, no
-process boundary); Levels 3–5 exercise the **real** Hub/Display boundary and must
-never stub it. The levels build on each other; run every level each cycle. A green
-Level 1 over a stubbed Level 4 is the exact failure mode that has bitten this
-project before.
+confirmed from the screenshot (and, for an element that takes input, from an
+interaction the leader drives on the demo stack). Levels 1–2 are pure
+serialization roundtrips (unit tests, no process boundary); Levels 3–5 exercise
+the **real** Hub/Display boundary and must never stub it. The levels build on
+each other; run every level each cycle. A green Level 1 over a stubbed Level 4
+proves nothing about the Hub/Display boundary.
 
 ### Level 1 — Serialization roundtrip (unit, `make test`)
 
 Build the element → `to_dict` → `from_dict` → assert equal. This exercises the
-JSON codec surface. Every kind has one; a protocol change without it is
-unshippable.
+element's JSON codec (`<kind>_codec.py`). Every kind has one; a protocol change
+without it is unshippable.
 
 ### Self-validation (every kind)
 
@@ -161,13 +161,14 @@ so nested elements can never silently skip the walk. An element kind is not
 
 ### Level 2 — Wire roundtrip (unit/integration)
 
-The Hub→Display wire is the `SceneMessage` codec (`wire/model/messages/scene.py`):
-it serializes to a dict, and each element crosses as a base64-encoded
-pickled `_pickled` entry inside that dict. Build a scene containing the element → serialize the scene message →
-deserialize → assert the element compares equal. This is a **different surface**
-from Level 1: an element kind's wire form is the pickled `_pickled` entry, its Level-1
-form is the plain JSON dict, and both must pass. A kind whose pickle path is exercised while its JSON encode path goes untested
-ships with a hidden asymmetry.
+The Hub→Display wire is the `SceneMessage` codec (`wire/model/messages/scene.py`,
+which delegates to `SceneCodec` in `scene_codec.py`): each element crosses as
+its per-kind JSON, and the scene carries the `remote_handlers` table (DES-111).
+Build a scene containing the element → serialize the scene message →
+deserialize → assert the element compares equal. This tests a **different
+codec** from Level 1: the scene codec walks the element tree and the handler
+table, so a kind that passes Level 1 can still lose a field or a handler at
+Level 2. Both must pass.
 
 ### Level 3 — Hub/Display crossing (integration)
 
@@ -178,7 +179,7 @@ intact.
 
 ### Level 4 — Interaction roundtrip / D21 (integration, interactive kinds only)
 
-For kinds that fire events (button, checkbox, dialog, future inputs), drive the
+For kinds that fire events (button, checkbox, dialog, and every other input kind), drive the
 **full leg** end to end: Display-side `fire(event)` → the wrapped handler emits a
 `RemoteEventHandlerInvocation` over the **real socket** → the Hub resolves the
 element and fires the real handler **once** on its authoritative copy → the Hub
@@ -191,7 +192,7 @@ reflects the mutation.
 (`tests/e2e/`, `@pytest.mark.integration`). It wires a windowless production
 `RenderLoop` to the production Hub dispatch across the shipped
 `InMemoryConnection` — the same `Connection` interface `LineSocket` implements —
-and proves the full bidirectional loop for a **composed** surface: an injected
+and proves the full bidirectional loop for a **composed** scene: an injected
 interaction crosses the faithful boundary, the real handler runs once on the
 Hub's authoritative `HubDisplay` copy, a business event a real subscriber
 receives is published, the simulated agent reacts by pushing a change back, and
@@ -212,14 +213,17 @@ replica; to check what the Display holds, use `display_info(part="state")`.
 
 ### Level 6 — Live visual confirmation (tier 4, required for rendering)
 
-`make restart`, render the element live, capture it with `lux display
-screenshot`, and read the PNG back against the written expectation.
-Introspection confirms the scene was received; the screenshot confirms
-fidelity. Capture the introspection snapshot (`scene_inspect`,
-`event_ls`) with it. For an element that takes input (a button, a
-checkbox, a dialog), the operator also drives the interaction and confirms its
-feel (`interactive(pr)` in `docs/WORKFLOW.md`); an element whose adapter reads
-no input (text, image, separator, progress, spinner) needs no operator step.
+Start the demo stack from the branch's own worktree (`uv run --extra display
+python -m tools.demo_stack start`), show the element with `demo_stack show`,
+capture it with `demo_stack screenshot`, and read the PNG back against the
+written expectation. Introspection confirms the scene was received; the
+screenshot confirms fidelity. Capture the introspection snapshot
+(`demo_stack inspect`, `demo_stack events`) with it. For an element that takes
+input (a button, a checkbox, a dialog), the leader also drives the interaction
+on the demo stack (`demo_stack click`, `click-element`, `key`) and confirms the
+result (`interactive(pr)` in `docs/WORKFLOW.md`); an element whose adapter
+reads no input (text, image, separator, progress, spinner) needs no
+interaction step.
 
 ## Conventions
 
@@ -330,7 +334,8 @@ though it does not verify pixel-level rendering fidelity.
 so an e2e test can read back real pixels, not only the scene tree.
 
 **Live verification (required for rendering fidelity).** When changing
-rendering code, run `make restart`, exercise the affected element, and read
-the screenshot back. The introspection API confirms the scene was received;
-the screenshot confirms it looks right. Until `display/render_loop.py` is
-decomposed into smaller testable units, there is no substitute for this step.
+rendering code, start the demo stack from the branch's own worktree, show the
+affected element, and read the `demo_stack screenshot` PNG back. The
+introspection API confirms the scene was received; the screenshot confirms it
+looks right. `display/render_loop.py` has no unit-level render tests, so there
+is no substitute for this step.
