@@ -1,7 +1,8 @@
 # ADR-0007: Independent terminal owner; Display holds replaceable replicas
 
-- **Status:** Accepted. The owner's start policy is
-  [ADR-0008](0008-machine-enabled-terminal-menu-launcher.md): the daemon is a
+- **Status:** PARTLY SUPERSEDED by
+  [ADR-0008](0008-machine-enabled-terminal-menu-launcher.md) (the owner's
+  start policy). The rest is SHIPPED. Under ADR-0008 the daemon is a
   supervised service, and nothing starts it implicitly. How sessions are
   created, identified and removed is DES-106.
 - **Date:** 2026-11-18

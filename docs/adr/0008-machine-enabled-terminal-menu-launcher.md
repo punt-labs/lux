@@ -1,6 +1,6 @@
 # ADR-0008: Machine-installed owner registers the New terminal launcher
 
-- **Status:** Accepted.
+- **Status:** SHIPPED (`src/punt_lux/cli/terminal.py`).
 - **Date:** 2026-11-18
 - **Supersedes:** ADR-0007's demand-start policy. Native ownership, replicas,
   snapshots, credit and Display-independent program lifetime remain.

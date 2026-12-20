@@ -19,12 +19,137 @@ it as background and rationale, not as the primary architecture guide.
 
 ---
 
+## Status Index
+
+Each entry's `**Status:**` line, directly under its heading, holds one of:
+ACCEPTED (decided), SHIPPED (decided and in the code), PROPOSED (awaiting a
+ruling), SUPERSEDED by a later entry, PARTLY SUPERSEDED (the named decisions no
+longer hold), or OBSOLETE (its subject is gone from the code and no entry
+replaced it). DES-072 to DES-084 are unused numbers. The terminal decisions are
+a separate series in [`docs/adr/README.md`](docs/adr/README.md).
+
+| ADR | Title | Status |
+| --- | --- | --- |
+| DES-001 | Rendering Toolkit | ACCEPTED |
+| DES-002 | IPC | PARTLY SUPERSEDED by DES-123 (no threads) |
+| DES-003 | Display Protocol | ACCEPTED |
+| DES-004 | Rendering Posture | PARTLY SUPERSEDED by DES-035, DES-036 |
+| DES-005 | Element Vocabulary | ACCEPTED |
+| DES-006 | Window Behavior | ACCEPTED |
+| DES-007 | Image Generation Backend | OBSOLETE |
+| DES-008 | Cross-Platform Requirement | ACCEPTED |
+| DES-009 | Z Specification | ACCEPTED |
+| DES-010 | PlotElement | ACCEPTED |
+| DES-011 | PlotElement | ACCEPTED |
+| DES-012 | render_function Integration | SUPERSEDED by DES-035, DES-036 |
+| DES-013 | Window Chrome and Transparency Options | SHIPPED |
+| DES-014 | Command & Hook Architecture | ACCEPTED |
+| DES-015 | Stop Hook | OBSOLETE |
+| DES-016 | Signal Accumulation | OBSOLETE |
+| DES-017 | Config State | SUPERSEDED by DES-108 |
+| DES-018 | Built-In Table Filtering | ACCEPTED |
+| DES-019 | Built-In Table Detail Panel | ACCEPTED |
+| DES-020 | SMP Font Coverage | ACCEPTED |
+| DES-021 | Tools Menu | SUPERSEDED by DES-058 |
+| DES-022 | Workspace Model | PARTLY SUPERSEDED by DES-088 |
+| DES-023 | Dependency Layering | ACCEPTED |
+| DES-024 | Table Row Select Event | ACCEPTED |
+| DES-025 | Frame Auto-Focus | SUPERSEDED by DES-065, DES-088 |
+| DES-026 | Markdown Font Size | ACCEPTED |
+| DES-027 | Application Containment | SUPERSEDED by DES-063, DES-122 |
+| DES-028 | Screenshot Capture | SUPERSEDED by DES-104 |
+| DES-029 | Protocol Dataclasses | ACCEPTED |
+| DES-030 | Three-Layer Type Model | ACCEPTED |
+| DES-031 | Domain Model Across All Three Tiers | ACCEPTED |
+| DES-032 | Element Owns Behavior, Not I/O | ACCEPTED |
+| DES-033 | Renderer and Decoder Families with Asymmetric Cardinality | ACCEPTED |
+| DES-034 | IPC and Rendering Are Decoupled | ACCEPTED |
+| DES-035 | Handler Routing | ACCEPTED |
+| DES-036 | Observer Pattern at the MCP Boundary | ACCEPTED |
+| DES-037 | Display Singleton Lifecycle | ACCEPTED |
+| DES-038 | Formal Verification (Z + ProB) for Concurrency and State-Machine Defects | ACCEPTED |
+| DES-039 | Self-Validating Elements | ACCEPTED |
+| DES-040 | Interaction Model and Tool/Skill Surface | PARTLY SUPERSEDED by DES-112 |
+| DES-041 | Migration Strategy | ACCEPTED |
+| DES-042 | The Render Engine | SHIPPED |
+| DES-043 | Patch-Application Crash-Freedom | SHIPPED |
+| DES-044 | End-to-End Business-Event-Loop Harness | SHIPPED |
+| DES-045 | Sub-Element Addressing | ACCEPTED |
+| DES-046 | View-State Locality | ACCEPTED |
+| DES-047 | Hub-Authoritative Write Path | ACCEPTED |
+| DES-048 | Commit-on-Idle Reconciliation | ACCEPTED |
+| DES-049 | The Shared `ContinuousEditArbiter` | ACCEPTED |
+| DES-050 | Value-Proportional Color Channels | ACCEPTED |
+| DES-051 | One ABC-Kind Registry | ACCEPTED |
+| DES-052 | Atomic-Selection Migration | ACCEPTED |
+| DES-053 | `selectable` as a Bool Checkbox in a List Row | ACCEPTED |
+| DES-054 | One Render-Dispatch Table | ACCEPTED |
+| DES-055 | One Code Path | ACCEPTED |
+| DES-056 | Scene-Frame Lifecycle | ACCEPTED |
+| DES-057 | Client Identity | ACCEPTED |
+| DES-058 | The Menu Is Sessions' Callbacks | ACCEPTED |
+| DES-059 | One Menu, Two Projections | ACCEPTED |
+| DES-060 | Announce on Arrival Only | SUPERSEDED by DES-065, DES-088 |
+| DES-061 | The 100ms Menu Contract | ACCEPTED |
+| DES-062 | `lux mcp-serve` | SUPERSEDED by DES-063 |
+| DES-063 | Lux Applets | PARTLY SUPERSEDED by DES-121, DES-122 |
+| DES-064 | The Clients Menu | PARTLY SUPERSEDED by DES-116 |
+| DES-065 | User-Controlled Window Visibility | ACCEPTED |
+| DES-066 | The Menubar App | ACCEPTED |
+| DES-067 | Menu Grouping by (Repo, Session) | ACCEPTED |
+| DES-068 | Hub/Display Scene Reconciliation | SHIPPED |
+| DES-069 | Table Hot-Path Memoization | SHIPPED |
+| DES-070 | Scale-Perf Test as Permanent Guardrail | SHIPPED |
+| DES-071 | TextureCache Bounds | SHIPPED |
+| DES-085 | Display Crash-Loop Quarantine | SHIPPED |
+| DES-086 | Connection-Scoped Store Keys | SHIPPED |
+| DES-087 | Client Surface Parity | SHIPPED |
+| DES-088 | Closed Is a Visibility the Display Owns | ACCEPTED |
+| DES-089 | Identity Is a Path | ACCEPTED |
+| DES-090 | Cross-Host Hub-to-Display Transport and Trust | ACCEPTED |
+| DES-091 | Screenshot Capture on Linux | SUPERSEDED by DES-104 |
+| DES-092 | `get_display_state` | ACCEPTED |
+| DES-093 | Display Linkage | SHIPPED |
+| DES-094 | Session Liveness Is a Heuristic, Not a Trust Boundary | ACCEPTED |
+| DES-095 | The Coupling Ratchet and the Complexity Ratchet Are Reconciled by a Facade, Not by Weakening Either Gate | ACCEPTED |
+| DES-096 | A Bounded, Scoped, Tool-Computed Coupling Bless for the First-Edge Case | ACCEPTED |
+| DES-097 | Extend the Bounded Within-Cap Bless to the OO Ratchet, Extraction-First | ACCEPTED |
+| DES-098 | An Agent Menu Click Reaches Its Owning MCP Session | ACCEPTED |
+| DES-099 | A Hub-Native Menu Command Must Carry the Frame It Opens, or a Second Click Is a Silent No-Op | ACCEPTED |
+| DES-100 | The Connection Rung Is Always Shown | ACCEPTED |
+| DES-101 | The Client Door Is a Lifecycle Callers Hold, Not a Store They Ask | ACCEPTED |
+| DES-102 | A Display Dial Is a Generation | PARTLY SUPERSEDED by DES-123 (receipt rules) |
+| DES-103 | Three Navigation Views Over One Menu Model, Minimize and End Instead of Close | ACCEPTED |
+| DES-104 | In-Process Screenshot Works | SHIPPED |
+| DES-105 | Typed Hub Peripheral Registry, Display Semantics Stay Local | ACCEPTED |
+| DES-106 | A Terminal Daemon Holds Many Sessions, Created by `new` and Resumed by `attach` | ACCEPTED |
+| DES-107 | The Hub Relays a Typed Request to a Provider Client and Returns Its Reply | SHIPPED |
+| DES-108 | Checkout integration is independent of the display and PTY service | SHIPPED |
+| DES-109 | A Frame's Owner Declares Its Lifetime and What × Does | ACCEPTED |
+| DES-110 | Internal-Import Count Is a Ceiling, Not a Ratchet | ACCEPTED |
+| DES-111 | Scenes Cross to the Display as Per-Kind JSON, Never as Pickles | ACCEPTED |
+| DES-112 | MCP Tool Descriptions | ACCEPTED |
+| DES-113 | Plugin Commands and Skills Use Hyphens and Are Reached Only as `lux:<name>` | SHIPPED |
+| DES-114 | The Hub's Operator Sets the Owned-Frame Grace Period; Owners Still Cannot | ACCEPTED |
+| DES-115 | One Popup Arbiter Decides Open, Displaced and Dismissed; Each Popup Show Has a Generation | SHIPPED |
+| DES-116 | A Project's Number Is Held While It Is Listed; the Machine Leads a Title While Two Machines Are Listed | ACCEPTED |
+| DES-117 | Projects Lists Repositories Only; Machine-Wide Daemons Are Services, the Terminal Daemon Is Terminals | ACCEPTED |
+| DES-118 | A Text Input Can Commit Live, Debounced; the Arbiter Honours Every In-Flight Commit | SHIPPED |
+| DES-119 | A Log Is Its Own Element Kind | SHIPPED |
+| DES-120 | `list_frames` Becomes `frame_ls`; `/lux` Takes Only `enable`, `disable` and Status; Skills Are Named `scene-<noun>` | SHIPPED |
+| DES-121 | The Bundled Beads Applet Is Removed | SHIPPED |
+| DES-122 | The Lux Core Ships Few Applets; Each Applet Is Its Own Package | ACCEPTED |
+| DES-123 | The Display's Connections Run on Their Own Thread | SHIPPED (crash attribution not built) |
+| DES-124 | Lux Owns the Lifecycle of an Owner-Ended Frame | SHIPPED |
+
+---
+
 ## System Architecture
 
 ```text
 Claude Code plugin -- MCP streamable HTTP /mcp --+
 lux CLI / LuxClient library ------ REST --------+--> 127.0.0.1:8430
-lux-beads / other applets -- REST + WS listen ---+         |
+applets (e.g. vox music) --- REST + WS listen ---+         |
                                                           v
 luxd-hub: MCP / RestSurface -> Operations -> HubDisplay
                                                |
@@ -77,8 +202,8 @@ part of the current rendering path.
 
 ## DES-001: Rendering Toolkit — ImGui via imgui-bundle
 
+**Status:** ACCEPTED
 **Date:** 2026-03-06
-**Status:** SETTLED
 **Topic:** Which GUI toolkit renders the Lux display surface
 
 ### Design
@@ -127,8 +252,9 @@ No interactivity — terminal owns input, no click events on placed images. Lux 
 
 ## DES-002: IPC — Unix Domain Socket with select() Polling
 
+**Status:** PARTLY SUPERSEDED by DES-123 (the Display's sockets run on a
+connection thread; the transport is unchanged)
 **Date:** 2026-03-06
-**Status:** SETTLED
 **Topic:** How the MCP server communicates with the display process
 
 ### Design
@@ -181,8 +307,8 @@ Mixing asyncio with ImGui's render loop requires custom event loop integration. 
 
 ## DES-003: Display Protocol — Declarative JSON Scenes
 
+**Status:** ACCEPTED
 **Date:** 2026-03-06
-**Status:** SETTLED
 **Topic:** Message format between MCP server and display
 
 ### Design
@@ -242,8 +368,8 @@ Adds build step, hurts debuggability, and LLMs cannot construct binary messages 
 
 ## DES-004: Rendering Posture — Full JSON Vocabulary + Opt-In Code Running
 
+**Status:** PARTLY SUPERSEDED by DES-035, DES-036 (decision 2, opt-in code running)
 **Date:** 2026-03-06
-**Status:** SETTLED (partially superseded)
 **Topic:** How much control Claude has over the display surface
 
 > **Partially superseded (v0.19.0):** The full-JSON-vocabulary decision stands
@@ -300,8 +426,8 @@ Games, complex animations, and novel visualizations cannot be expressed as stati
 
 ## DES-005: Element Vocabulary — Full ImGui Primitive Coverage
 
+**Status:** ACCEPTED
 **Date:** 2026-03-06
-**Status:** SETTLED
 **Topic:** Which ImGui primitives are exposed as JSON element kinds
 
 ### Design
@@ -366,8 +492,8 @@ Spike D (in progress) is implementing the renderer/dispatch table and building w
 
 ## DES-006: Window Behavior
 
+**Status:** ACCEPTED
 **Date:** 2026-03-06
-**Status:** SETTLED
 **Topic:** Display window positioning and behavior
 
 ### Design
@@ -384,8 +510,8 @@ Docking requires OS-specific accessibility APIs (macOS `CGWindow`, Linux `xdotoo
 
 ## DES-007: Image Generation Backend — OpenAI
 
+**Status:** OBSOLETE: the operator rejected this backend and none was built.
 **Date:** 2026-03-06
-**Status:** REJECTED (never implemented)
 **Topic:** Which image generation provider to use initially
 
 ### Design
@@ -400,8 +526,8 @@ Never implemented. Lux focused on data display (tables, dashboards, diagrams) ra
 
 ## DES-008: Cross-Platform Requirement
 
+**Status:** ACCEPTED
 **Date:** 2026-03-06
-**Status:** SETTLED
 **Topic:** Platform support scope
 
 ### Design
@@ -416,8 +542,8 @@ Punt Labs tools target developers and AI agents working in terminals. macOS and 
 
 ## DES-009: Z Specification — ProB Animatability Constraints
 
+**Status:** ACCEPTED
 **Date:** 2026-03-07
-**Status:** SETTLED
 **Topic:** How to write Z specifications that ProB can animate and model-check
 
 ### Context
@@ -488,8 +614,8 @@ make prob SPEC=docs/foo.tex PROB_SETSIZE=3 PROB_MAXINT=8
 
 ## DES-010: PlotElement — ImPlot Title/ID Separation
 
-**Date:** 2026-03-07
 **Status:** ACCEPTED (known limitation)
+**Date:** 2026-03-07
 **Topic:** How plot titles interact with ImGui's `##` ID separator
 
 ### Design
@@ -519,8 +645,8 @@ Replace the heuristic with unconditional append: strip any existing `##` suffix 
 
 ## DES-011: PlotElement — `plot_bars` API Compatibility
 
-**Date:** 2026-03-07
 **Status:** ACCEPTED
+**Date:** 2026-03-07
 **Topic:** `implot.plot_bars` signature varies across imgui-bundle versions
 
 ### Design
@@ -551,8 +677,8 @@ Pin a minimum imgui-bundle version in `pyproject.toml` and remove the fallback.
 
 ## DES-012: render_function Integration — Lifecycle, Hot Reload, and Event Routing
 
+**Status:** SUPERSEDED by DES-035, DES-036 (v0.19.0)
 **Date:** 2026-03-07
-**Status:** SUPERSEDED (v0.19.0)
 **Topic:** How the render_function element kind is wired into the display server
 
 > **Superseded (v0.19.0):** `render_function` is not a registered element kind.
@@ -651,8 +777,8 @@ Each source change is a new trust decision (consent required), but application s
 
 ## DES-013: Window Chrome and Transparency Options
 
+**Status:** SHIPPED (borderless + top_most); transparency is documented only
 **Date**: 2026-03-07
-**Status**: Implemented (borderless + top_most), documented (transparency)
 
 ### Context
 
@@ -700,8 +826,8 @@ Note: `remember_status_bar_settings` is set to `False` to prevent HelloImGui's i
 
 ## DES-014: Command & Hook Architecture — CLI-First with Plugin Projection
 
-**Date:** 2026-03-08
 **Status:** ACCEPTED
+**Date:** 2026-03-08
 **Topic:** How Lux exposes user commands, hooks, and slash commands following punt-kit standards
 
 ### Context
@@ -771,8 +897,8 @@ The display server runs independently — `lux on` implies starting/stopping the
 
 ## DES-015: Stop Hook — Decision-Block for Visual Summary
 
+**Status:** OBSOLETE: no Stop hook ships; `plugin/hooks/hooks.json` registers none.
 **Date:** 2026-03-08
-**Status:** SUPERSEDED
 **Topic:** How the Stop hook forces a visual summary before session end
 
 > **Superseded:** No `stop` hook is present in the shipped code. `hooks/`
@@ -840,8 +966,8 @@ A non-blocking hook would add `additionalContext` suggesting the LLM show a summ
 
 ## DES-016: Signal Accumulation — PostToolUse Bash Classification
 
+**Status:** OBSOLETE: no `signals.json` signal accumulation exists in `src/` (v0.19.0).
 **Date:** 2026-03-08
-**Status:** SUPERSEDED (v0.19.0)
 **Topic:** How Bash command output is classified into signals that inform the Stop hook
 
 > **Superseded (v0.19.0):** The `signals.json` signal-accumulation mechanism is
@@ -887,8 +1013,8 @@ Signals are stored in `.lux/signals.json` as a simple array of `{type, timestamp
 
 ## DES-017: Config State — `.lux/config.md` with YAML Frontmatter
 
+**Status:** SUPERSEDED by DES-108 (v0.19.0)
 **Date:** 2026-03-08
-**Status:** SUPERSEDED (v0.19.0)
 **Topic:** Where Lux stores per-project configuration
 
 > **Superseded (v0.19.0):** Shipped config is `.punt-labs/lux.md` with a single
@@ -953,8 +1079,8 @@ The model never touches config files directly — it uses the MCP or CLI layer. 
 
 ## DES-018: Built-In Table Filtering — Client-Side Search, Sort, and Combo Filters
 
-**Date:** 2026-03-08
 **Status:** ACCEPTED
+**Date:** 2026-03-08
 **Topic:** Whether filtering and search should be built into the table element or handled by the LLM via recv/update
 
 ### Context
@@ -1070,8 +1196,8 @@ Small JavaScript-like filter functions evaluated in the display (e.g., `row => r
 
 ## DES-019: Built-In Table Detail Panel — Row Selection with Split Layout
 
-**Date:** 2026-03-08
 **Status:** ACCEPTED
+**Date:** 2026-03-08
 **Topic:** Whether row-selection → detail-panel should be built into the table element or handled by the LLM via recv/update
 
 ### Context
@@ -1174,8 +1300,8 @@ Instead of parallel arrays, detail rows could use a key field to match table row
 
 ## DES-020: SMP Font Coverage — Math Font Merge for Double-Struck Letters
 
-**Date:** 2026-03-10
 **Status:** ACCEPTED
+**Date:** 2026-03-10
 **Topic:** How the display server renders Supplementary Multilingual Plane (SMP) characters
 
 ### Context
@@ -1208,6 +1334,8 @@ BMP double-struck characters (U+2124 etc.) render from Arial Unicode (primary fo
 Bundling a font file in the package would add weight and licensing complexity. Both STIX Two Math and Noto Sans Math ship with their respective OS distributions. If neither is present, the display degrades gracefully (replacement glyphs for those specific characters only).
 
 ## DES-021: Tools Menu — Multi-Client Registration and Routed Callbacks
+
+**Status:** SUPERSEDED by DES-058 (v0.22.x)
 
 > **Superseded (v0.22.x, the menu epic + DES-058/DES-062):** the shared
 > "Tools" menu and the `register_tool` MCP tool described here no longer
@@ -1457,6 +1585,8 @@ Each slice is one PR. Slice N depends on slice N-1.
 
 ## DES-022: Workspace Model — Frames, World Menu, and Client Namespaces
 
+**Status:** PARTLY SUPERSEDED by DES-088 (the `frame_close` row of Frame Lifecycle)
+
 ### Problem
 
 Lux currently renders all content in a single canvas area. Multiple connected clients (Lux plugin, Vox, Quarry, etc.) write scenes into a shared space. Collisions are managed via tabs — a pragmatic solution, but one that solves an *isolation* problem at the wrong layer. The tab mechanism conflates collision avoidance with content organization.
@@ -1646,8 +1776,8 @@ Each slice is one PR. Slice 1 is the spike — if it reveals blocking issues, th
 
 ## DES-023: Dependency Layering — Lightweight Install via Extras
 
-**Date:** 2026-03-12
 **Status:** ACCEPTED
+**Date:** 2026-03-12
 **PR:** #54
 
 ### Problem
@@ -1749,8 +1879,8 @@ Base install dropped from ~66 MB to ~2 MB. Vox and Z-Spec benefit automatically 
 
 ## DES-024: Table Row Select Event
 
-**Date:** 2026-03-12
 **Status:** ACCEPTED
+**Date:** 2026-03-12
 **PR:** #53
 
 ### Problem
@@ -1786,8 +1916,8 @@ The `copy_id` flag gates selectability. Tables without it remain non-interactive
 
 ## DES-025: Frame Auto-Focus
 
+**Status:** SUPERSEDED by DES-065, DES-088
 **Date:** 2026-03-12
-**Status:** ACCEPTED
 **PR:** #53
 
 ### Problem
@@ -1808,8 +1938,8 @@ This means a background agent continuously updating a frame will keep stealing f
 
 ## DES-026: Markdown Font Size — Match imgui_md to ImGui Default
 
-**Date:** 2026-03-14
 **Status:** ACCEPTED
+**Date:** 2026-03-14
 **Bead:** lux-sc1
 
 ### Problem
@@ -1865,8 +1995,8 @@ For wrapping: `imgui.push_text_wrap_pos(0.0)` before `render_unindented()` const
 
 ## DES-027: Application Containment — the `apps/` Subsystem
 
+**Status:** SUPERSEDED by DES-063, DES-122; `src/punt_lux/apps/` does not exist
 **Date:** 2026-03-14
-**Status:** ACCEPTED
 
 ### Problem
 
@@ -1932,8 +2062,8 @@ DES-022's rejected alternative — "Server-side frame creation: the display coul
 
 ## DES-028: Screenshot Capture — Framebuffer Access
 
-**Date:** 2026-05-12
 **Status:** SUPERSEDED by DES-104 (the root cause recorded here was wrong)
+**Date:** 2026-05-12
 **Topic:** How the display server captures its own rendered output as a PNG for agent introspection
 
 ### Motivation
@@ -2010,8 +2140,8 @@ Read `~/Coding/hello_imgui/` source:
 
 ## DES-029: Protocol Dataclasses — `frozen=True, slots=True` on Wire Types
 
-**Date:** 2026-05-16
 **Status:** ACCEPTED
+**Date:** 2026-05-16
 
 ### Problem
 
@@ -2080,8 +2210,8 @@ mutability requirements. See DES-030.
 
 ## DES-030: Three-Layer Type Model — Wire / Scene Graph / Snapshot
 
+**Status:** ACCEPTED (operator ruling 2026-12-20)
 **Date:** 2026-05-16
-**Status:** PROPOSED
 
 ### Problem
 
@@ -2187,8 +2317,8 @@ calls, is moving in the wrong direction.
 
 ## DES-031: Domain Model Across All Three Tiers — Not Just a JSON Renderer
 
-**Date:** 2026-05-22
 **Status:** ACCEPTED
+**Date:** 2026-05-22
 **Decided by:** the operator
 **Companion plan:** `docs/oo-refactor/migration-plan.md`
 
@@ -2389,8 +2519,8 @@ review.
 
 ## DES-032: Element Owns Behavior, Not I/O — Codec Methods Move Off the Class
 
-**Date:** 2026-05-23
 **Status:** ACCEPTED
+**Date:** 2026-05-23
 **Decided by:** the operator
 **Companion doc:** `docs/architecture/archive/io-model.md`
 
@@ -2587,8 +2717,8 @@ migration of codec off the class proceeds with explicit authority.
 
 ## DES-033: Renderer and Decoder Families with Asymmetric Cardinality
 
+**Status:** ACCEPTED, amended by DES-034
 **Date:** 2026-05-23
-**Status:** ACCEPTED
 **Decided by:** the operator
 **Companion doc:** `docs/architecture/archive/io-model.md`
 
@@ -2831,8 +2961,8 @@ answer to point at and so that the implementation is bounded.
 
 ## DES-034: IPC and Rendering Are Decoupled — Renderer vs Encoder Distinction
 
-**Date:** 2026-05-23
 **Status:** ACCEPTED
+**Date:** 2026-05-23
 **Decided by:** the operator
 **Companion doc:** `docs/architecture/archive/io-model.md`
 
@@ -3008,8 +3138,8 @@ agent who reads the io-model and reaches for the wrong synthesis.
 
 ## DES-035: Handler Routing — Ownership, Client Kind, and Pattern Are Three Independent Axes
 
-**Date:** 2026-05-23
 **Status:** ACCEPTED
+**Date:** 2026-05-23
 **Decided by:** the operator
 **Companion doc:** `docs/architecture/archive/io-model.md`
 
@@ -3191,8 +3321,8 @@ to one-axis routing rules.
 
 ## DES-036: Observer Pattern at the MCP Boundary
 
-**Date:** 2026-05-23
 **Status:** ACCEPTED
+**Date:** 2026-05-23
 **Decided by:** the operator
 **Companion doc:** `docs/architecture/archive/io-model.md`
 
@@ -3434,8 +3564,8 @@ re-proposed as polling or as point-to-point.
 
 ## DES-037: Display Singleton Lifecycle — Socket-Authoritative Liveness, Two-Lock Discipline, Self-Arbitrating Bind
 
-**Date:** 2026-07-04
 **Status:** ACCEPTED
+**Date:** 2026-07-04
 **Decided by:** the operator
 **Companion doc:** `docs/display_lifecycle.tex` (Z spec, ProB-verified) + `docs/display_lifecycle_coverage.md`
 
@@ -3553,8 +3683,8 @@ by four architectural commitments:
 
 ## DES-038: Formal Verification (Z + ProB) for Concurrency and State-Machine Defects
 
-**Date:** 2026-07-04
 **Status:** ACCEPTED
+**Date:** 2026-07-04
 **Decided by:** the operator
 **Companion doc:** `CLAUDE.md` §"Formal Verification (z-spec)"
 
@@ -3635,8 +3765,8 @@ The full rule is codified as a standard in `CLAUDE.md`.
 
 ## DES-039: Self-Validating Elements — Component-Appropriate `validate()`, Collect Across the Hierarchy, Return to the Agent
 
-**Date:** 2026-07-04
 **Status:** ACCEPTED
+**Date:** 2026-07-04
 **Decided by:** the operator
 **Companion docs:** `docs/architecture/target/element-contract.md`,
 `docs/architecture/target/ui-model.md`
@@ -3757,8 +3887,8 @@ kinds migrate.
 
 ## DES-040: Interaction Model and Tool/Skill Surface — View Logic vs Business Logic, `show` as the Universal API, Widgets as Skills
 
+**Status:** PARTLY SUPERSEDED by DES-112 (the tool surface) (tool descriptions and the removed `scene_dashboard`); the view/business-logic split stands
 **Date:** 2026-07-04
-**Status:** SUPERSEDED by DES-112 for the tool surface (tool descriptions and the removed `scene_dashboard`); the view/business-logic split stands
 **Decided by:** the operator
 **Companion docs:** `docs/architecture/target/ui-model.md`,
 `docs/architecture/target/introspection-api.md`
@@ -3849,8 +3979,8 @@ settled by the operator; capturing them here prevents re-litigation.
 
 ## DES-041: Migration Strategy — Fork, Don't Mix; Order by Testability
 
-**Date:** 2026-07-05
 **Status:** ACCEPTED
+**Date:** 2026-07-05
 **Decided by:** the operator
 **Companion doc:** `docs/architecture/migration/README.md` (removed; in git history)
 **Supersedes:** the "incremental crossing, big-bang deletion" migration
@@ -3942,8 +4072,8 @@ built**.
 
 ## DES-042: The Render Engine — `Element.render()` Is the Paint Path (Template Method + Per-Kind Adapters)
 
+**Status:** SHIPPED
 **Date:** 2026-07-05
-**Status:** ACCEPTED
 **Decided by:** the operator
 **Companion doc:** `docs/architecture/migration/render-path-unification-design.md` (removed; in git history)
 **Implemented:** PR #239 (built on the DI-truth fix, PR #237)
@@ -4016,8 +4146,8 @@ special case.
 
 ## DES-043: Patch-Application Crash-Freedom — No Agent Input Terminates the Display
 
+**Status:** SHIPPED
 **Date:** 2026-07-05
-**Status:** ACCEPTED
 **Decided by:** the operator
 **Companion doc:** `docs/patch_application.tex` (regression artifact)
 **Applies:** DES-038 (formal verification for state-machine defects)
@@ -4093,8 +4223,8 @@ lesson — formalize on the second repeat, not the fourth — is recorded.
 
 ## DES-044: End-to-End Business-Event-Loop Harness — In-Process, Boundary-Faithful Verification
 
+**Status:** SHIPPED
 **Date:** 2026-07-06
-**Status:** ACCEPTED
 **Decided by:** the operator
 **Companion doc:** `docs/architecture/e2e-harness-design.md` (removed; in git history)
 **Implemented:** PR #243
@@ -4190,7 +4320,7 @@ is genuinely unstubbed.
 
 ## DES-045: Sub-Element Addressing — Stable ID, Never a Positional Index
 
-**Status:** accepted. Cross-cutting invariant for every composite element.
+**Status:** ACCEPTED. Cross-cutting invariant for every composite element.
 
 Element-level identity and routing are already settled and uniform. Every
 element — a scene root or a nested child — has a **stable, scene-scoped,
@@ -4253,7 +4383,7 @@ element.
 
 ## DES-046: View-State Locality — Discrete Agent-Drivable Selections Are Hub-Authoritative; Continuous In-Progress Input Is Display-Local
 
-**Status:** accepted. Cross-cutting; determines which UI state crosses the
+**Status:** ACCEPTED. Cross-cutting; determines which UI state crosses the
 Hub/Display boundary and is therefore addressable (see DES-045).
 
 The Hub (`HubDisplay`) is the authoritative store; the Display is a replica for
@@ -4338,7 +4468,7 @@ The line is drawn by **kind of state**, not by widget:
 
 ## DES-047: Hub-Authoritative Write Path — One Contract, One Seam, Legacy by Value-Replacement
 
-**Status:** accepted (design-first; ratified with amendments). Full design in
+**Status:** ACCEPTED (design-first; ratified with amendments). Full design in
 `docs/architecture/migration/hub-write-path-design.md` (removed; in git history).
 
 A *write* mutates authoritative UI state — patch one field, remove an element and
@@ -4420,7 +4550,7 @@ the pipeline the ratified legacy `replace()` seam builds on.
 
 ## DES-048: Commit-on-Idle Reconciliation — the Mechanism for Display-Local Continuous Input
 
-**Status:** accepted. The concrete mechanism implementing DES-046's
+**Status:** ACCEPTED. The concrete mechanism implementing DES-046's
 "continuous, in-progress input is Display-local" for the non-atomic mutable
 kinds (`input_text`, `slider`, `color_picker`, `input_number`). Model:
 [`docs/commit_on_idle_reconciliation.tex`](docs/commit_on_idle_reconciliation.tex)
@@ -4506,7 +4636,7 @@ committed value, commit-time-Hub value):
 
 ## DES-049: The Shared `ContinuousEditArbiter` — One Verified Reconciler Behind a Value-Accessor Seam
 
-**Status:** accepted. Extracted once three carriers existed (rule of three).
+**Status:** ACCEPTED. Extracted once three carriers existed (rule of three).
 Design:
 `docs/architecture/migration/continuous-edit-extraction-design.md` (removed; in git history).
 
@@ -4582,7 +4712,7 @@ abstraction.
 
 ## DES-050: Value-Proportional Color Channels — Custom Rendering Where Stock ImGui Markers Are Labels
 
-**Status:** accepted. Surfaced by the operator demo of `color_picker`, not by
+**Status:** ACCEPTED. Surfaced by the operator demo of `color_picker`, not by
 tests. Renderers: `imgui/color_channel_strip.py`, `imgui/full_color_picker.py`.
 
 Stock ImGui `color_edit3` / `color_picker3` render each RGB channel input with a
@@ -4656,7 +4786,7 @@ Development Loop) exists.
 
 ## DES-051: One ABC-Kind Registry — Retire the Six-Copy Element-Factory Ratchet
 
-**Status:** accepted. Modules: `wire/model/elements/abc_kind_names.py`,
+**Status:** ACCEPTED. Modules: `wire/model/elements/abc_kind_names.py`,
 `abc_kind_spec.py`, `abc_kind_specs.py`, `abc_registry.py`, `abc_kind_table.py`,
 `button_sugar.py`; consumers `element_factory.py`, `encoder_factory.py`,
 `container_abc_gate.py`, `elements/__init__.py`, `dialog_codec.py`.
@@ -4759,7 +4889,7 @@ named file would leave the disease.
 
 ## DES-052: Atomic-Selection Migration — `combo` and `radio` as an Int-Index Checkbox
 
-**Status:** accepted. Modules: `wire/model/elements/combo.py`, `radio.py`,
+**Status:** ACCEPTED. Modules: `wire/model/elements/combo.py`, `radio.py`,
 `combo_codec.py`, `radio_codec.py`, `standalone_combo_handler.py`,
 `standalone_radio_handler.py`, `display/renderers/{combo,radio}_renderer.py`,
 `display/renderers/imgui/{combo,radio}.py`; `PatchField.as_int`.
@@ -4859,7 +4989,7 @@ radio, each fully verified before the next.
 
 ## DES-053: `selectable` as a Bool Checkbox in a List Row — the Shared-Handler Payoff
 
-**Status:** accepted. Modules: `wire/model/elements/selectable.py`,
+**Status:** ACCEPTED. Modules: `wire/model/elements/selectable.py`,
 `selectable_codec.py`, `display/renderers/selectable_renderer.py`,
 `display/renderers/imgui/selectable.py`; `wire/model/elements/inputs.py` deleted.
 
@@ -4944,7 +5074,7 @@ the shared handler with **zero** new handler code.
 
 ## DES-054: One Render-Dispatch Table — Retire `_NATIVE_DISPATCH`, Route Through the Factory
 
-**Status:** accepted. Modules: `display/element_renderer.py`,
+**Status:** ACCEPTED. Modules: `display/element_renderer.py`,
 `display/renderers/imgui/factory.py`, `display/renderers/tooltip_painter.py`,
 `display/renderers/imgui/__init__.py`,
 `display/renderers/{tree,plot,modal,leaf_widget}_renderer.py`. Design doc:
@@ -5042,7 +5172,7 @@ strengthened here), DES-041 (fork-don't-mix); bead `lux-m4r8`.
 
 ## DES-055: One Code Path — Typed Hub Operations, a REST Front Door, Thin Adapters
 
-**Status:** accepted.
+**Status:** ACCEPTED.
 
 **Context.** lux's engine core became Hub-authoritative: `HubDisplay` owns UI
 state and one replicator is the sole display writer. The front of house did not
@@ -5103,7 +5233,7 @@ stays open but unbuilt: luxd is loopback-only until authentication is added.
 
 ## DES-056: Scene-Frame Lifecycle — Frames Are the User's Unit, Scenes the Agent's
 
-**Status:** SETTLED (PR #275, #280; operator-ratified 2026-07-24)
+**Status:** ACCEPTED (PR #275, #280; operator-ratified 2026-07-24)
 
 **Problem.** Closing behavior conflated three different lifetimes: a scene
 (the agent's unit of content), a frame (the window-like container the user
@@ -5124,7 +5254,7 @@ use); husk frames surviving their scenes (dead chrome the user must clean).
 
 ## DES-057: Client Identity — Declared Kind/Name, Leases, One Identity for Both Legs
 
-**Status:** SETTLED (the identity train, PRs #290–#292)
+**Status:** ACCEPTED (the identity train, PRs #290–#292)
 
 **Problem.** Hub state was keyed by anonymous connections: scenes and menu
 entries could not be attributed, survived their owners as ghosts, and a
@@ -5146,7 +5276,7 @@ not); permanent registrations (ghost menu entries from dead daemons).
 
 ## DES-058: The Menu Is Sessions' Callbacks — Uniform `session ▸ callback`, Push Delivery
 
-**Status:** SETTLED (the menu epic, PRs #293–#296, #299; operator-ruled)
+**Status:** ACCEPTED (the menu epic, PRs #293–#296, #299; operator-ruled)
 
 **Problem.** The menu bar needed dynamic entries from many live clients
 without luxd owning any client's behavior, and an earlier "capability"
@@ -5177,7 +5307,7 @@ entry directly. Removed along with `handle_post_bash`/`read_hook_input` in
 
 ## DES-059: One Menu, Two Projections — the Menu Bar and the World Menu Are Identical
 
-**Status:** SETTLED (PR #302; operator-ruled: "these have to be identical")
+**Status:** ACCEPTED (PR #302; operator-ruled: "these have to be identical")
 
 **Problem.** The World menu (left-click on the display background) built its
 entries from a source predating the callback model, so dynamically registered
@@ -5199,7 +5329,7 @@ tree (couples projections instead of sharing the model).
 
 ## DES-060: Announce on Arrival Only — Updates Never Take Focus, Minimize State, or the Tab
 
-**Status:** SETTLED (PR #302, bead lux-q3pu; operator-ruled)
+**Status:** SUPERSEDED by DES-065, DES-088 (PR #302, bead lux-q3pu; operator-ruled)
 
 **Problem.** Every scene push — new or replace — unminimized its frame and
 requested focus, so a beads refresh or now-playing update re-raised whatever
@@ -5218,7 +5348,7 @@ model's stricter reading is a one-line change awaiting an operator ruling.
 
 ## DES-061: The 100ms Menu Contract — Only Push-Reachable Processes Own Menu Entries
 
-**Status:** SETTLED (operator absolute, 2026-07-31); implementation in PR-B
+**Status:** ACCEPTED (operator absolute, 2026-07-31); implementation in PR-B
 (bead lux-uoy4)
 
 **Problem.** A menu entry serviced by polling — or by a turn of the model —
@@ -5241,6 +5371,9 @@ terms); a separate per-session listener daemon beside the session
 
 ## DES-062: `lux mcp-serve` — the Per-Session MCP Server With a Servicing Thread
 
+**Status:** SUPERSEDED by DES-063 before release (operator-confirmed design, 2026-07-31); shipping in PR-B
+(bead lux-uoy4)
+
 > **Superseded before release (DES-063, operator-ruled 2026-08-01).** Built
 > and verified, then recognized as the reintroduction of the per-session
 > transport bridge DES-055 had deliberately retired — the proxy leg carried
@@ -5250,9 +5383,6 @@ terms); a separate per-session listener daemon beside the session
 > design's implementation verified (the push-reachability gate, the
 > model-checked succession rules, the identity encoding, the raise-first
 > click order) shipped unchanged; only the process carrying it changed.
-
-**Status:** SETTLED (operator-confirmed design, 2026-07-31); shipping in PR-B
-(bead lux-uoy4)
 
 **Problem.** With the plugin connecting straight to luxd's HTTP endpoint, a
 Claude Code session holds no push-reachable connection, so it cannot own menu
@@ -5274,7 +5404,7 @@ to keep aligned); servicing clicks from the chat loop (DES-061 forbids it).
 
 ## DES-063: Lux Applets — Session-Bound Programs on the Client Surface; Direct HTTP for the Tool Surface
 
-**Status:** SETTLED (operator-ruled 2026-08-01); shipped in PR-B
+**Status:** PARTLY SUPERSEDED by DES-121, DES-122 (decisions 2, 3); amended by DES-088. Operator-ruled 2026-08-01; shipped in PR-B
 
 **Problem.** Two things had been conflated in one process: the path by which
 Claude Code calls MCP tools hosted in luxd, and the mechanism by which a menu
@@ -5361,7 +5491,7 @@ presentation, not issue tracking).
 
 ## DES-064: The Clients Menu — the Live Roster of the Display's Clients, With Built-In Details
 
-**Status:** SETTLED (operator-discussed and ruled 2026-08-02); implementing
+**Status:** PARTLY SUPERSEDED by DES-116 (the promotion of a client's number); amended by DES-067, DES-103 (operator-discussed and ruled 2026-08-02); implementing
 as bead lux-2m32
 
 **Problem.** The menu epic gave every registrant its own top-level submenu,
@@ -5438,7 +5568,7 @@ the per-repo enablement standard is the thinning mechanism).
 
 ## DES-065: User-Controlled Window Visibility — `show()` Is a Notification, Not a Window-Raise
 
-**Status:** SETTLED (operator conversation 2026-08-14); implementation
+**Status:** ACCEPTED (operator conversation 2026-08-14); implementation
 tracked as bead `lux-mxvy` and children (R1 = `lux-mxvy.1`, R8 =
 `lux-mxvy.8`)
 
@@ -5495,7 +5625,7 @@ the applet's menu entry the notification affordance?).
 
 ## DES-066: The Menubar App — One User-Facing Surface Consolidating Control Over `luxd-hub` and `luxd-display`
 
-**Status:** SETTLED (operator conversation 2026-08-14); implementation
+**Status:** ACCEPTED, not built: `src/` has no menubar app (operator conversation 2026-08-14); implementation
 tracked as bead `lux-mxvy` and children (R2 = `lux-mxvy.2`, R3 =
 `lux-mxvy.3`, R5 = `lux-mxvy.5`, R6 = `lux-mxvy.6`)
 
@@ -5587,7 +5717,7 @@ ADR builds on is coherent from 0.24.0 forward.
 
 ## DES-067: Menu Grouping by (Repo, Session) — Amend DES-064 So a Session's Two Applets Sit Under One Submenu
 
-**Status:** SETTLED (operator ruling 2026-08-14, `bd proceed`);
+**Status:** ACCEPTED (operator ruling 2026-08-14, `bd proceed`);
 tracked as bead `lux-k3u6` (P1 regression from `lux-e6i4`)
 
 **Problem.** The `lux-e6i4` fix (0.24.0) made two applets in one Claude
@@ -5739,7 +5869,7 @@ does not block it.
 
 ## DES-088: Closed Is a Visibility the Display Owns — Frame Content and Frame Visibility Are Two Axes
 
-**Status:** SETTLED (operator ratification 2026-08-29); implements
+**Status:** ACCEPTED, amended by DES-103 (operator ratification 2026-08-29); implements
 R8 of DES-065, bead `lux-mxvy.8`. Design note:
 `docs/design-des065-visibility.md` (removed; in git history). Formal model:
 `docs/frame-visibility-lifecycle.tex`, fuzz-clean and ProB
@@ -5931,7 +6061,7 @@ of them.
 
 ## DES-071: TextureCache Bounds — LRU + Coupled DataKeyMemo Eviction Under One Cap
 
-**Status:** SETTLED (shipped v0.30.0, bead `lux-qfzu.2`, PR #411)
+**Status:** SHIPPED (v0.30.0, bead `lux-qfzu.2`, PR #411)
 
 **Numbering.** Pasted in PR #417 under the heading DES-068, a number the
 Hub/Display reconciliation ADR (bead `lux-e9vy`, ratified 2026-08-15) already
@@ -6015,7 +6145,7 @@ forward — a rule shape worth naming for future perf-adjacent evals.
 
 ## DES-069: Table Hot-Path Memoization — `id()`-Key Invalidation on Reassigned-Tuple Data
 
-**Status:** SETTLED (shipped v0.30.0, beads `lux-qfzu.3` + `lux-qfzu.4`, PR #413)
+**Status:** SHIPPED (v0.30.0, beads `lux-qfzu.3` + `lux-qfzu.4`, PR #413)
 
 **Problem.** Two O(rows) scans ran on the table hot path every frame a
 table was visible:
@@ -6100,7 +6230,7 @@ as a follow-up ride-along on the next touch of `filtered_table_model.py`
 
 ## DES-070: Scale-Perf Test as Permanent Guardrail — Receipts Required, Not Optional
 
-**Status:** SETTLED (shipped v0.30.0, bead `lux-qfzu.1`, PR #410)
+**Status:** SHIPPED (v0.30.0, bead `lux-qfzu.1`, PR #410)
 
 **Problem.** The display had no perf test above 10 elements or 4 table
 rows before the lux-qfzu epic. The "10k rows via `imgui.ListClipper`"
@@ -6174,7 +6304,7 @@ before/after evidence.
 
 ## DES-089: Identity Is a Path — the Full Addressing Ladder, and Multi-Hub Aggregation
 
-**Status:** ACCEPTED — ratified by the operator 2026-09-05 (design mission
+**Status:** ACCEPTED, amended by DES-100 — ratified by the operator 2026-09-05 (design mission
 m-2026-09-04-001, worker gvr; two design forks within it already ruled by
 the operator on 2026-09-04, see "Resolved forks," below). The mission's
 internal evaluator sign-off preceded this and was not itself ratification;
@@ -6620,7 +6750,7 @@ own dependency detail.
 
 ## DES-092: `get_display_state` — a Standalone, Curated, Facts-Only Display-State Read
 
-**Status:** SETTLED (bead `lux-221j`)
+**Status:** ACCEPTED (bead `lux-221j`)
 
 **Problem.** An agent verifying a rendered scene can inspect the Hub's
 authoritative store (`inspect_scene`, `list_scenes`) but has no way to read
@@ -6704,10 +6834,10 @@ operations.
 
 ## DES-091: Screenshot Capture on Linux — External Window Capture, Not Framebuffer Access
 
-**Date:** 2026-09-08
 **Status:** SUPERSEDED by DES-104 — the external capture (`make screenshot`,
 `scripts/screenshot.sh`, `scripts/screenshot_macos.py`) is retired; the
 in-process capture it worked around is the one tool
+**Date:** 2026-09-08
 **Topic:** `make screenshot` — an agent-driven visual verification mechanism for the demo gate, on Linux only
 
 ### Relationship to DES-028
@@ -6790,7 +6920,7 @@ deliberately kept out of `make check`; CI has no display to capture.
 
 ## DES-093: Display Linkage — the Hub Holds Content and Never Controls the Display
 
-**Status:** accepted; implemented (bead `lux-81t3.1`, epic `lux-81t3`).
+**Status:** SHIPPED (bead `lux-81t3.1`, epic `lux-81t3`).
 Full design: `docs/architecture/display-presence-demand-driven.md` (removed; in git history).
 Formally verified: [`docs/display_linkage.tex`](docs/display_linkage.tex) +
 [coverage](docs/display_linkage_coverage.md) (ProB — 8 invariants + deadlock,
@@ -7246,7 +7376,7 @@ is the principled hybrid, one item, one leg, chosen by how the owner connects.
 
 ## DES-099: A Hub-Native Menu Command Must Carry the Frame It Opens, or a Second Click Is a Silent No-Op
 
-**Status:** Accepted, then narrowed by operator ruling (2026-10-22) — see
+**Status:** ACCEPTED, then narrowed by operator ruling (2026-10-22) — see
 "Ruling" immediately below; it supersedes the per-repo-group Details design
 that the rest of this entry analyses. Branch `fix/lux-ghhf-details-frame-id`
 (bead `lux-ghhf`, P1).
@@ -7490,7 +7620,7 @@ folded into this data-plumbing fix.
 
 ## DES-100: The Connection Rung Is Always Shown — Every Owned Frame Carries Its Session Label
 
-**Status:** SETTLED (operator ruling, 2026-10-22). Amends DES-089's elision
+**Status:** ACCEPTED (operator ruling, 2026-10-22). Amends DES-089's elision
 rule for the connection rung only. Bead `lux-xrli`. Design:
 `docs/architecture/connection-rung-design.md` (removed; in git history).
 
@@ -7539,7 +7669,7 @@ new interleaving, convergence by the existing dirty-then-fresh-read rule.
 
 ## DES-101: The Client Door Is a Lifecycle Callers Hold, Not a Store They Ask
 
-**Status:** SETTLED (leader-ruled 2026-10-22; mission m-2026-10-22-034,
+**Status:** ACCEPTED (leader-ruled 2026-10-22; mission m-2026-10-22-034,
 evaluator rmh accepted). Bead `lux-ghhf`. Design:
 `docs/architecture/hub-display-narrowing.md` (removed; in git history).
 
@@ -7667,7 +7797,8 @@ session's listed entries (below), and a second take of the write surface is a
 
 ## DES-102: A Display Dial Is a Generation — Replies Reach Only the Dial That Asked
 
-**Status:** SETTLED (operator-ruled 2026-10-23, Option A; models accepted by jra:
+**Status:** PARTLY SUPERSEDED by DES-123 (the per-scene receipt rules);
+otherwise ACCEPTED (operator-ruled 2026-10-23, Option A; models accepted by jra:
 mission m-2026-10-23-024 for `docs/listener_lifecycle.tex`, mission
 m-2026-10-24-010 for `docs/listener_locks.tex`). Implementation mission
 m-2026-10-24-009 (worker rmh, evaluator gvr). Bead `lux-ghhf`. Builds on
@@ -8105,7 +8236,7 @@ DES-067 and DES-086 are preserved verbatim.
 
 ## DES-103: Three Navigation Views Over One Menu Model, Minimize and End Instead of Close
 
-**Status:** SETTLED (operator ratification 2026-11-21, after a design
+**Status:** ACCEPTED, amended by DES-109, DES-116, DES-117 (operator ratification 2026-11-21, after a design
 conversation the same day). Interactive mockup:
 `docs/architecture/navigation-mockup.html`.
 Amends DES-064, DES-067 and DES-088. Revises the multiple-terminals lifecycle
@@ -8394,8 +8525,8 @@ Two further problems surfaced in the same discussion.
 
 ## DES-104: In-Process Screenshot Works — DES-028 Mis-Diagnosed a Scale Bug as Render-Loop Timing
 
-**Date:** 2026-11-22
 **Status:** SHIPPED
+**Date:** 2026-11-22
 **Topic:** Why `lux display screenshot` never produced an image, and the one-line
 cause; the `screenshot` query answered a frame late instead of a dedicated
 message pair
@@ -8495,7 +8626,7 @@ remove.
 
 ## DES-105: Typed Hub Peripheral Registry, Display Semantics Stay Local
 
-**Status:** Accepted. Step 10 of the layer restructure.
+**Status:** ACCEPTED. Step 10 of the layer restructure.
 
 The Hub registers one endpoint per kind in a private `PeripheralRegistry`.
 `PeripheralKey[P]` is an immutable, identity-bearing typed key with a kind and
@@ -8532,7 +8663,7 @@ no downstream repository.
 
 ## DES-106: A Terminal Daemon Holds Many Sessions, Created by `new` and Resumed by `attach`
 
-**Status:** Accepted. The daemon unit of DES-103's multiple-terminals work;
+**Status:** ACCEPTED. The daemon unit of DES-103's multiple-terminals work;
 builds on DES-056, DES-088 and DES-103, and implements
 `docs/architecture/terminal-lifecycle.md` sections 2, 3 and 5.
 
@@ -8579,7 +8710,7 @@ The Terminals menu, launchers, the `lux terminal` commands and minimize/end
 
 ## DES-107: The Hub Relays a Typed Request to a Provider Client and Returns Its Reply
 
-**Status:** Proposed, awaiting operator ratification. Design mission PL-1284
+**Status:** SHIPPED (operator ratification 2026-12-20): the relay and its `provider_lost` reply are in `src/punt_lux/operations/services.py`. Design mission PL-1284
 (gvr). Builds on DES-055, DES-057, DES-058, DES-061, DES-063, DES-087, DES-089,
 DES-090, DES-101, DES-102, DES-103 and DES-106; leaves DES-056, DES-086,
 DES-093 and DES-100 unchanged. Amends `docs/architecture/terminal-lifecycle.md`
@@ -9087,6 +9218,8 @@ Unit 3's contract carries this requirement and its design review includes
 
 ## DES-108: Checkout integration is independent of the display and PTY service
 
+**Status:** SHIPPED
+
 **Decision.** Use the Punt Labs enable/disable standard: a shared marker and
 local overrides determine whether Claude Code integration runs in a checkout.
 The CLI and MCP edit the same scoped state. A repo opt-out has precedence over
@@ -9107,7 +9240,7 @@ install` and `lux terminal uninstall`, not repo enablement.
 
 ## DES-109: A Frame's Owner Declares Its Lifetime and What × Does
 
-**Status:** Accepted. Decided by the operator on 2026-11-28 in review of the
+**Status:** ACCEPTED, amended by DES-114, extended by DES-124. Decided by the operator on 2026-11-28 in review of the
 frame lifecycle page (<https://claude.ai/artifact/G6ARLakRxeAwwLXhctC2rA>).
 Amends DES-103 decision 6. Builds on DES-065 (R8), DES-088, DES-057, DES-058,
 DES-101 and DES-107. Model: required, specified under "Formal model" below.
@@ -9476,8 +9609,8 @@ wire, and nothing loads foreign bytes through them.
 
 ## DES-112: MCP Tool Descriptions — One Paragraph, 500 Characters, Reference in a Skill
 
-**Date:** 2026-12-13
 **Status:** ACCEPTED
+**Date:** 2026-12-13
 **Decided by:** the operator
 **Supersedes:** DES-040 (tool surface only)
 
@@ -9517,6 +9650,8 @@ Six display-reading tools and `scene_dashboard` crowded the tool list.
 - **DES-087** - EXCEPTION recorded for `display_info(part)`.
 
 ## DES-113: Plugin Commands and Skills Use Hyphens and Are Reached Only as `lux:<name>`
+
+**Status:** SHIPPED
 
 **Decision.** Every file in `plugin/commands/` and every skill directory in
 `plugin/skills/` is named with hyphens, never dots (`scene-show.md`,
@@ -9573,7 +9708,7 @@ including when the list cannot be loaded.
 
 ## DES-114: The Hub's Operator Sets the Owned-Frame Grace Period; Owners Still Cannot
 
-**Status:** SETTLED (leader decision 2026-12-13, PL-1309). Amends DES-109
+**Status:** ACCEPTED (leader decision 2026-12-13, PL-1309). Amends DES-109
 decision 5. Builds on DES-106 and DES-107.
 
 **Problem.** DES-109 decision 5 fixed the period between an owner's listen leg
@@ -9653,6 +9788,8 @@ seconds.
 
 ## DES-115: One Popup Arbiter Decides Open, Displaced and Dismissed; Each Popup Show Has a Generation
 
+**Status:** SHIPPED
+
 **Decision.** On the Display, one popup arbiter owns every `open_popup` call
 for `modal` and `dialog` elements. Each popup element is in exactly one state:
 not shown, waiting, shown or closing.
@@ -9717,7 +9854,7 @@ real headless ImGui through the production render loop.
 
 ## DES-116: A Project's Number Is Held While It Is Listed; the Machine Leads a Title While Two Machines Are Listed
 
-**Status:** Accepted. Amends DES-103 decision 2. Drops the promotion in DES-064.
+**Status:** ACCEPTED. Amends DES-103 decision 2. Drops the promotion in DES-064.
 
 **Context.** DES-064 numbered clients that read alike (`lux`, `lux (2)`) and,
 when the holder of a plain name left, handed the plain name to a survivor. DES-103
@@ -9757,7 +9894,7 @@ Hubs, machines and projects and assert decisions 1, 2 and 4 at every step.
 
 ## DES-117: Projects Lists Repositories Only; Machine-Wide Daemons Are Services, the Terminal Daemon Is Terminals
 
-**Status:** Accepted (operator ruling 2026-12-15). Amends DES-103 decision 2.
+**Status:** ACCEPTED (operator ruling 2026-12-15). Amends DES-103 decision 2.
 Builds on DES-058, DES-059, DES-064, DES-067, DES-089, DES-100 and DES-116.
 
 **Context.** DES-103 decision 2 left a connection with no repository, `voxd`,
@@ -9810,6 +9947,8 @@ leads a project title; one machine keeps the bare label.
 
 ## DES-118: A Text Input Can Commit Live, Debounced; the Arbiter Honours Every In-Flight Commit
 
+**Status:** SHIPPED
+
 **Decision.** `input_text` takes `commit: Literal["on_commit", "live"]`
 (default `"on_commit"`; the wire omits the default). A `live` input fires one
 `ValueChanged` after each pause in typing (150 ms, `LiveCommitDebounce`), keeps
@@ -9852,6 +9991,8 @@ keystrokes, invariant 6); an echo token per commit (value equality still
 suffices over an exactly round-tripping carrier).
 
 ## DES-119: A Log Is Its Own Element Kind — Clipped, Levelled, Appended by Patch, Following Display-Locally
+
+**Status:** SHIPPED
 
 **Decision.** A new element kind `log` carries an immutable run of lines
 (`LogLines`, each a `LogLine` with `text` and `level: Literal["debug", "info",
@@ -10046,3 +10187,150 @@ applet's release independent of Lux's.
 lux-default applets". DES-063's other decisions and DES-121 hold.
 
 **Builds on.** DES-063, DES-121.
+
+## DES-123: The Display's Connections Run on Their Own Thread; Every Hub Message Is Accepted by Sequence Number
+
+**Status:** SHIPPED (PR #721, #722; design mission m-2026-12-18-002), except
+three parts that were not built: the Display's own crash attribution (the Hub
+still attributes crashes, and DES-085 holds), the early encoded-size check in
+`SubmissionGate`, and the in-frame error notice for a scene the Display cannot
+install (it is logged to `DisplayLog` only). Amends DES-002 and DES-090.
+Supersedes in part DES-102 (the receipt rules). Builds on DES-034, DES-037,
+DES-039, DES-043, DES-068, DES-088 and DES-093. Recorded here from the design
+draft in `docs/architecture/display-connection-thread.md`.
+
+**Context.** The Display serviced its sockets once per painted frame. A
+hidden or unchanging window idles to about 1 frame a second, so the Hub's 1 s
+handshake, ping and grace waits expired before the Display read them. After a
+Hub restart the Hub redialled every second for 60 s, each dial abandoned
+before it was read, and `lux display restart` reported "did not come back".
+The same cadence accepted one dial and read 64 KiB per socket per frame.
+DES-102 tied a per-scene ack to a completed swap, and DES-085 used those
+acks to find a crashing scene, so the Hub's behavior depended on whether the
+window painted.
+
+**Decision.**
+
+- A `ConnectionThread` is the only thread that reads or writes a client
+  socket. It starts at process start, before the window exists. It accepts
+  dials, sends `ReadyMessage` (the process is listening, not a window
+  exists), identifies peers, reads and decodes frames, answers pings and
+  queries that need no render state, and owns the cross-host listener and
+  the terminal daemon connection. It never imports the replica, ImGui or GL.
+  Messages that arrive before the window exists are accepted and queued. A
+  window that fails to open ends the process.
+- The render thread paints and applies what connections deliver. It never
+  touches a socket, an fd or the client registry.
+- Every client is named across the handoff by a monotonic
+  `ClientGeneration` minted at accept, never by an fd, so a reused fd cannot
+  receive another dial's reply. The connection thread discards values for
+  ended generations.
+- Two typed queues carry all handoff: an inbox and an outbox. Values are
+  owned by the thread holding them.
+- The connection thread never blocks in a send. Each socket has an output
+  buffer, and a reply that cannot start draining within 1 s severs the
+  client.
+- The connection thread wakes the idle render loop with `glfwPostEmptyEvent`
+  when the inbox goes from empty to non-empty, through a gate that opens
+  once GLFW is initialised. The wake is best effort. The inbox is unbounded
+  and its peak is logged. Screen-state queries are answered on the render
+  thread's next frame. A connection-thread defect logs and ends the Display.
+  Screenshot encoding moves to a worker. Image decoding stays on the render
+  thread (PL-2242).
+- **The Hub knows nothing about presentation.** It does not know whether a
+  window is hidden or idle, or when anything was painted.
+- **Every message the Hub sends gets one generic acknowledgment.** The Hub
+  numbers its frames per dial with `seq`. The Display's connection thread
+  sends `accepted` with that `seq` as soon as it has read and decoded the
+  frame: read, decoded, queued for the renderer, nothing about install or
+  paint. A transport-level `rejected` (frame too large, undecodable, wrong
+  protocol version, out of order) is the only negative form. The Hub uses
+  the acknowledgment for proof of delivery, a bound on unacknowledged
+  messages, and detection of a connected but stuck Display. Per-scene
+  receipts tied to a swap are removed.
+- **The Hub validates a scene early** with the shared wire-model code and
+  refuses a bad one to the agent. A scene the Hub accepted and the Display
+  cannot install is not in the protocol: the Display logs it to its error
+  log and shows the error in the frame. (Not built: the in-frame notice.)
+- **The Display attributes its own crashes.** (Not built; DES-085 holds.)
+  Before installing a scene, and from the start of its first paint through
+  the swap, the render thread marks it in a memory-mapped record beside the
+  pid file, and admits one first paint per frame so the mark names one
+  scene. The next Display moves the record into a findings file and sends
+  each identifying Hub a `crash_report` naming that Hub's scene, removing
+  the finding once the report has left its send buffer. The Hub counts the
+  report and quarantines a scene reported twice in 60 s.
+- Wire version moves from 0.8 to 0.9. Hub and Display update together.
+- The Hub's timeouts are unchanged.
+
+**Consequences.** A Display's responsiveness no longer depends on its frame
+rate, and the Hub no longer needs to know whether it paints. Both threads
+share the GIL, so "at once" is bounded by the longest native ImGui call. The
+only lock is `DisplayLog`'s. A connection-thread defect ends the Display.
+DES-002's "no threads" is superseded; its transport is unchanged.
+
+**Proof.** Tests with a stalled render thread, a stalled peer, a
+single-writer stress, a thread-affinity guard, and sequence and rejection
+tests. No model check, by operator ruling.
+
+## DES-124: Lux Owns the Lifecycle of an Owner-Ended Frame; Apps Show, Push and Stop
+
+**Status:** SHIPPED (PL-2244: `hub/owner_shows.py`, `hub/show_records.py`,
+`kept_frames` on the listen leg, `show_outcome`). Extends DES-109. Builds on
+DES-056, DES-065, DES-086, DES-088, DES-101, DES-114. Model:
+`docs/frame-visibility-lifecycle.tex`, section "What Lux Owns for an
+Owner-Ended Frame". Recorded here from the design draft in
+`docs/architecture/owned-frame-lifecycle.md`.
+
+**Problem.** An application that shows an owner-ended frame carried rules that
+only Lux can keep: which ends are stale, what a restarted owner holds, what
+became of a show that timed out, what a refusal means, and what a reconnect
+owes a frame. Vox's model of its own window found fifteen of them.
+
+**Decision.**
+
+1. An application shows its frame when the user asks, pushes updates, and
+   stops when Lux says the user ended it. Nothing else.
+2. A new showing of a frame id drops the owed ends of older showings. Owed
+   ends are listed in the next handshake, run once per owner process and
+   acknowledged.
+3. The handshake lists the frames the Hub kept for the owner, with their live
+   generations. After running the owed ends the library adopts them, sends its
+   buffered scenes, and only then calls `on_connect`. The Hub assigns
+   generations and never lowers a counter while it runs.
+4. A show carries a request id: a process nonce and a counter.
+   `show_outcome` answers applied, dropped, or unknown, and drops a request
+   still waiting. A request answered dropped is never applied. An id the Hub
+   holds no record of is unknown, never dropped; unknown carries the kept
+   frames and the library reconciles against them. The Hub keeps an unread
+   outcome until it is read, the identity handshakes with a new nonce, the
+   identity holds more than 64 of them, or an hour passes. A tombstone for an
+   unknown id is not an outcome: it lives as long as its nonce, and is dropped
+   when the identity's reconnect grace expires.
+5. An update refused because the scene is absent is `not_found`; any other
+   refusal of an update to a shown frame is `rejected`.
+6. The library keeps the latest scene the application attempted for each
+   frame the Hub has not applied, including pushes made while the leg was down
+   and pushes the Hub refused, and replays it after adoption. A newer push
+   always wins over a replay. A push is numbered, and the Hub compares
+   (nonce, number): a push under a different nonce from the one it holds
+   applies, and showing a frame again resets the held number. A replay the Hub
+   refuses as `rejected` and not retryable is cleared from the buffer and the
+   handshake completes; one it refuses retryably stays buffered, is retried on
+   the next reconnect, and the handshake completes. The application writes no
+   code for this.
+7. A Hub restart restores no owned frame.
+
+**Alternatives rejected.** An application-held generation counter (vox's
+`voxdGen`): it needs the Hub's number to continue and cannot see owed ends. A
+callback by which the library asks the application for its current scene after
+a reconnect: it is application code the ruling says apps do not write, and the
+library already holds the last scene. A Hub-side deadline for a show: clocks
+differ, and the owner still cannot learn the outcome. Persisting owed ends
+across a Hub restart: the frames they end do not survive it. A request counter
+without a nonce: a restarted owner's request 1 collides with the old process's.
+
+**Impacts.** DES-109: extended. No version number moves: every new field is
+optional on the listen leg, and the Display wire (`PROTOCOL_VERSION`) is
+untouched. Vox: `on_connect` stops restoring content. Update callers that
+branch on `rejected` for an absent scene.
