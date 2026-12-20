@@ -25,13 +25,13 @@ root exports.
 `LuxClient` is the public Python library API of `luxd`. A downstream
 application reaches the Hub through this typed facade — not by hand-rolling
 REST calls, and not by holding the transport classes directly — so it gets the
-same validation, typing, and identity handling every other surface does. It
+same validation, typing, and identity handling every other client does. It
 imports without the `[display]` extra (no ImGui/OpenGL pulled in).
 
 Every operation lives under a **noun-grouped accessor** — `client.scene.*`,
 `client.frame.*`, `client.menu.*`, `client.session.*`, `client.callback.*`, `client.service.*`,
 `client.display.*`, `client.event.*`, `client.error.*` — matching the
-vocabulary the CLI, MCP, and REST surfaces speak. IDE completion on
+vocabulary the CLI, MCP tools, and REST routes use. IDE completion on
 `client.scene.` shows the noun's verbs; the same shape appears on
 `lux scene <verb>` (CLI), `scene_<verb>` (MCP), and `/scenes` (REST).
 
@@ -62,27 +62,27 @@ asyncio.run(render_hello())
 
 Every request carries the caller's `X-Lux-Client-*` identity headers, so each
 installed scene is attributed to its repository rather than an anonymous caller.
-An unreachable `luxd` raises `HubUnavailableError`; a reachable Hub's refusal
-of a request comes back as a typed `OpError` in the result.
+An unreachable `luxd` raises `HubUnavailableError`
+(`punt_lux.client.rest_transport`); a reachable Hub's refusal of a request comes
+back as a typed `OpError` in the result.
 
 Every accessor method is `async` and returns the typed operation result. The
-facade generally dispatches through the shared command singletons in
-`punt_lux.commands`, so a library caller executes the same code path as the
-CLI, MCP, and REST adapters.
+accessors call the Hub's REST routes, which run the same `Operations` facade
+the CLI and MCP tools use.
 
-### Shipped accessors
+### Accessors
 
-The library facade exposes eight accessors:
+The library facade exposes nine accessors:
 
 | Accessor | Verbs |
 |----------|-------|
 | `client.scene` | `show`, `update`, `clear`, `clear_all`, `inspect`, `ls`, `table` |
-| `client.frame` | `remove`, `end` |
+| `client.frame` | `remove`, `end`, `show_outcome` |
 | `client.menu` | `ls`, `set` |
 | `client.session` | `ls`, `identify` |
 | `client.callback` | `register` |
 | `client.service` | `register`, `ls` |
-| `client.display` | `info`, `get_theme`, `get_window`, `get_mode`, `get_state`, `screenshot` |
+| `client.display` | `info`, `get_theme`, `get_window`, `get_mode`, `get_state`, `screenshot`, `perf` |
 | `client.event` | `ls` |
 | `client.error` | `ls` |
 
@@ -90,14 +90,18 @@ Top-level (no noun grouping):
 
 - `client.ping(wait=None)` — round-trip diagnostics
 - `client.listener(...)` — build a persistent WebSocket listen client (see below)
+- `client.sync` — the same operations as synchronous calls, for a caller that
+  must not run an event loop, such as an applet's worker thread
 
-Verbs deferred to follow-on issues: `client.frame.lower` / `client.frame.expire`
-(`lux-01iw` / `lux-0qrw`, waiting on the MCP tools), `client.menu.get`
-(`lux-m69c`), `client.session.inspect` (`lux-aom6`), `client.callback.pending`
-(architecturally REST-unreachable — landing with the listen-leg wiring).
-Theme and window setters are user-only gestures in the Display.
-`client.topic.*` (publish / subscribe / receive)
-lands once the REST routes ship or a listener-based accessor is chosen.
+The library has no `topic` accessor (the Hub has no REST route for topics) and
+no `callback.pending`, `session.inspect` or frame-list verb. A daemon receives
+topic events and callbacks through `client.listener(...)`.
+Theme and window settings are read-only here; the user changes them in the
+Lux window.
+
+`LuxHubClient` (`punt_lux.client.hub_client`) is the class `client.listener`
+returns. It is public for callers that hold the listen connection directly.
+The REST transport behind the accessors is private to `punt_lux.client`.
 
 ## Listening: a persistent hub client
 
@@ -212,6 +216,9 @@ come the event's own fields:
 |---|---|
 | `button_clicked` | *(none — the click is the whole event)* |
 | `modal_closed` | *(none)* |
+| `dialog_closed` | *(none)* |
+| `node_selected` | `node_id` — the tree node clicked |
+| `node_toggled` | `node_id` and `open` — the tree node and its new state |
 | `value_changed` | `value` — the input's committed value |
 | `tab_changed` | `tab_id` — the newly-active tab |
 | `header_toggled` | `open` — the header's new state |
@@ -234,42 +241,6 @@ a payload of your own:
 
 That delivers `("music.play", {"album_id": "jazz-1"})` — the payload verbatim,
 with nothing added.
-
-## Migrating from the old transport-flavoured names
-
-The REST transport is now a private implementation detail of `LuxClient`
-(`punt_lux.client._rest_transport`, not importable by name from outside
-`client/`) -- consumers hold a `LuxClient` and reach its accessors, or its
-`.sync` property for a synchronous ops surface (an applet's worker thread,
-for example). `LuxHubClient` (`punt_lux.client.hub_client`) is unchanged and remains
-public for callers that hold the listen leg directly.
-
-| Old (transport-flavoured, synchronous) | New (facade, async) |
-|----------------------------------------|---------------------|
-| `LuxRestClient.connect()` (removed) | `LuxClient.connect()` |
-| `LuxRestClient.for_identity(...)` (removed) | `LuxClient.for_identity(...)` |
-| `client.render(req)` | `await client.scene.show(req)` |
-| `client.render_table(req)` | `await client.scene.table(req)` |
-| `client.update(sid, req)` | `await client.scene.update(sid, req)` |
-| `client.clear_scene(sid)` | `await client.scene.clear(sid)` |
-| `client.clear()` | `await client.scene.clear_all()` |
-| `client.list_scenes()` | `await client.scene.ls()` |
-| `client.inspect_scene(sid, facts=...)` | `await client.scene.inspect(sid, facts=...)` |
-| `client.close_frame(fid)` | `await client.frame.remove(fid)` |
-| `client.list_menus()` | `await client.menu.ls()` |
-| `client.set_menu(req)` | `await client.menu.set(req)` |
-| `client.list_clients()` | `await client.session.ls()` |
-| `client.identify(decl, scope=...)` | `await client.session.identify(decl)` |
-| `client.register_callback(id, label)` | `await client.callback.register(id, label)` |
-| `client.get_display_info()` | `await client.display.info()` |
-| `client.get_theme()` | `await client.display.get_theme()` |
-| `client.get_window_settings()` | `await client.display.get_window()` |
-| `client.read_display_mode(repo)` | `await client.display.get_mode(repo)` |
-| `client.screenshot()` | `await client.display.screenshot()` |
-| `client.list_recent_events(count)` | `await client.event.ls(count)` |
-| `client.list_errors(count)` | `await client.error.ls(count)` |
-| `client.ping(wait)` | `await client.ping(wait)` |
-| `client.listener(...)` | `client.listener(...)` (unchanged) |
 
 ## Connecting to `luxd`'s MCP endpoint directly
 
@@ -309,6 +280,5 @@ async def probe() -> None:
 asyncio.run(probe())
 ```
 
-The probe initializes a session, lists the tool surface, and calls a read-only
-tool. `luxd` binds loopback only and refuses a non-loopback `--host` at
-startup; remote access awaits authentication.
+The probe initializes a session, lists the tools, and calls a read-only tool.
+`luxd` binds loopback only and refuses a non-loopback `--host` at startup.

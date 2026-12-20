@@ -16,6 +16,8 @@ class DisplayForeground:
     _dependencies: ClassVar[frozenset[str]] = frozenset(
         {"imgui_bundle", "numpy", "PIL.Image", "OpenGL.GL"}
     )
+    # The command the README gives users; Lux installs as a uv tool, never pip.
+    INSTALL_COMMAND: ClassVar[str] = "uv tool install 'punt-lux[display]'"
 
     @classmethod
     def is_dependency(cls, module: str) -> bool:

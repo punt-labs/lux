@@ -21,8 +21,9 @@ window on A through a Unix socket that SSH forwards from A to B. Clicks travel
 back the same way.
 
 `luxd` looks for the window's socket at `$XDG_RUNTIME_DIR/lux/display.sock`,
-or at `/tmp/lux-$USER/display.sock` when `XDG_RUNTIME_DIR` is not set. The
-tunnel puts A's socket at that path on B.
+or at `/tmp/lux-$USER/display.sock` when `XDG_RUNTIME_DIR` is not set.
+`LUX_SOCKET`, when set, names the socket instead. The tunnel puts A's socket at
+that path on B.
 
 ## On machine A (screen)
 
@@ -112,7 +113,7 @@ Host machine-B
   ExitOnForwardFailure yes
 ```
 
-Every `ssh machine-B` now opens the tunnel. For a tunnel that reconnects on
+Every `ssh machine-B` then opens the tunnel. For a tunnel that reconnects on
 its own, use `autossh`:
 
 ```bash
@@ -130,12 +131,12 @@ pgrep -l luxd-display
 
 - It prints a process: B is running its own window. Run `lux display stop`
   and `lux display uninstall` on B, reconnect, and run `lux hub restart`.
-- It prints nothing, and `lux display status` says `display running`: an
-  earlier SSH connection to B still holds the path. Close it
+- It prints nothing, and `lux display status` says `display running`: another
+  SSH connection to B still holds the path. Close it
   (`ssh -O exit machine-B` for a shared connection, or end that session or
   `autossh`) and reconnect.
 - It prints nothing, and `lux display status` says `Display not running`: the
-  file is left over from an earlier tunnel. Move it away, for example
+  file is left over from a closed tunnel. Move it away, for example
   `mv /run/user/1000/lux/display.sock ~/stale-display.sock`, and reconnect.
 
 sshd can replace a leftover file by itself if B's `/etc/ssh/sshd_config` has
@@ -152,7 +153,7 @@ tunnel opened, or to a window on B. Run `lux hub restart` on B, then
 `ls -l /run/user/1000/lux/display.sock`.
 
 **`luxd is not running`:** the background service on B is stopped. Run
-`lux hub start`.
+`lux hub start`, or `lux hub install` if it was never registered.
 
 ## Security
 

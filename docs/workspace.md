@@ -1,9 +1,11 @@
 # Published workspace
 
-The root remains `punt-lux`; the other published members are
+The root project is `punt-lux`; the other published members are
 `packages/punt-lux-client` and `packages/punt-service`. All use `uv_build`.
 `uv sync --locked --extra display` installs all three editable distributions.
-`make build` builds all three wheels and source distributions. No root
+`make build` builds all three wheels and source distributions
+(`uv build --all-packages`) and runs `twine check` on them. `punt_lux` is a
+namespace package split across `punt-lux` and `punt-lux-client`, so no
 `punt_lux/__init__.py` belongs in any wheel.
 
 ## Release versions
@@ -11,7 +13,7 @@ The root remains `punt-lux`; the other published members are
 All three project versions and both exact internal dependency pins must agree.
 `tests/test_workspace.py` enforces this. Do not bump them for ordinary changes.
 
-The shared `punt release run` implementation currently bumps only the root
+The shared `punt release run` implementation bumps only the root
 `pyproject.toml` in Phase 2, before its lock refresh and build. It does not
 discover workspace members. The Lux companion operation is:
 
@@ -38,24 +40,27 @@ To recover a partial release, fix the failure and select **Re-run failed jobs**
 on the original Actions run while its build artifacts are still available.
 Successful publish jobs are not rerun.
 
-There are no additional CLI entry points in either headless distribution.
-Lux's scripts and extras remain in the root product. No publishing action is
+Neither `punt-lux-client` nor `punt-service` declares a CLI entry point.
+Lux's scripts and extras live in the root `punt-lux` project. No publishing action is
 required to test the workspace locally.
 
 ## Ratchets
 
-Lux scans join `src/punt_lux` and the client portion with `--namespace punt_lux`.
-The product-neutral engine is scanned separately with `--namespace punt_service`.
-Physical baseline and waiver keys remain repository-relative; module-based
-Lux layer declarations retain their existing names. Shared baselines retain
-both distributions' physical rows. The neutral OO check permits no improvement
-because this extraction should preserve its existing metrics; it still rejects
-regressions, and the aggregate product check still requires an improvement.
-The suppression tool has one repository snapshot rather than one per namespace:
-`update-suppressions` snapshots Lux and checks service without overwriting that
-snapshot. Both checks compare live source at the Git base, not snapshot totals.
-The new `punt_service` namespace is a first adoption; its two existing source
-suppressions are unchanged by extraction.
+Every ratchet target runs twice. The Lux scan joins `src/punt_lux` and
+`packages/punt-lux-client/src/punt_lux` with `--namespace punt_lux`. The
+`punt-service` distribution, which holds no Lux-specific code, is scanned
+separately with `--namespace punt_service`. Baseline and waiver keys are
+repository-relative paths, and the shared baseline files hold rows for both
+scans.
+
+`make check-oo` requires an improvement on the Lux scan. The `punt_service`
+scan runs with `--allow-no-improvement`: it rejects regressions but does not
+demand an improvement.
+
+The suppression tool keeps one snapshot for the repository, not one per
+namespace. `make update-suppressions` writes the Lux snapshot and only checks
+`punt_service`, so it never overwrites that snapshot. Both checks compare live
+source at the Git base, not snapshot totals.
 
 The development ratchet is pinned to the published `punt-oo-ratchet==0.11.1`
 release from PyPI.

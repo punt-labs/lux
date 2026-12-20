@@ -46,7 +46,8 @@ def test_partial_display_extra_retains_install_guidance(missing: str) -> None:
         result = runner.invoke(app, ["display", "serve"])
     assert result.exit_code == 1
     assert "Display extras not installed" in result.output
-    assert "pip install 'punt-lux[display]'" in result.output
+    assert "uv tool install 'punt-lux[display]'" in result.output
+    assert "pip install" not in result.output
     assert "Traceback" not in result.output
     execute.assert_not_called()
 

@@ -163,7 +163,8 @@ def serve(
     except ModuleNotFoundError as exc:
         if exc.name and DisplayForeground.is_dependency(exc.name):
             typer.echo(
-                "Display extras not installed. Run: pip install 'punt-lux[display]'",
+                "Display extras not installed. Run: "
+                + DisplayForeground.INSTALL_COMMAND,
                 err=True,
             )
             raise typer.Exit(code=1) from None
