@@ -1807,3 +1807,5 @@
 {"ts":"2026-12-20T03:26:03Z","commit":"0a9aaaa6","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-20T03:55:02Z","commit":"200ff7b0","source":null,"files_scored":1270,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-20T03:55:03Z","commit":"200ff7b0","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-20T23:58:17Z","commit":"760bcdae","source":null,"files_scored":1269,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{},"removed":["packages/punt-lux-client/src/punt_lux/kernel/runtime.py"]}
+{"ts":"2026-12-20T23:58:18Z","commit":"760bcdae","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

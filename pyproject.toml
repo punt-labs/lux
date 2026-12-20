@@ -221,7 +221,6 @@ ignore = [
 "tests/e2e/test_legacy_sweep.py" = ["S101", "S603", "S607"]
 "scripts/*" = ["T20", "S108", "S603", "S607", "PLC0415"]
 "src/punt_lux/cli/__main__.py" = ["T20", "FBT", "PLC0415"]
-"packages/punt-lux-client/src/punt_lux/kernel/runtime.py" = ["S102", "BLE001"]
 "src/punt_lux/service/config.py" = ["S607"]
 "src/punt_lux/service/hooks.py" = ["S607"]
 "src/punt_lux/display/render_loop.py" = ["PLC0415"]
@@ -542,7 +541,6 @@ application = [
     "punt_lux.hub.hub_lifespan",
     "punt_lux.service.hub_restart",
     "punt_lux.hub.mcp_session",
-    "punt_lux.kernel.runtime",
     "punt_lux.service",
     "punt_lux.hub.session_cleanup",
     "punt_lux.service.session_start",

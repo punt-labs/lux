@@ -881,19 +881,6 @@
     "module_size": 27.0,
     "public_attr_violations": 0.0
   },
-  "packages/punt-lux-client/src/punt_lux/kernel/runtime.py": {
-    "avg_complexity": 1.59,
-    "avg_params": 0.91,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 2.0,
-    "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
-    "max_complexity": 6.0,
-    "method_ratio": 1.0,
-    "module_size": 156.0,
-    "public_attr_violations": 0.0
-  },
   "packages/punt-lux-client/src/punt_lux/kernel/send_timeout.py": {
     "avg_complexity": 1.0,
     "avg_params": 1.0,
