@@ -1,0 +1,109 @@
+"""TitleBarFloor — the narrowest frame width that shows a whole title."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+from punt_lux.display.replica.frame import Frame
+from punt_lux.display.title_bar_floor import TitleBarFloor
+from punt_lux.wire.model.frame_generation import FrameGeneration
+from punt_lux.wire.model.identity import HubId
+
+_CHAR = 8.0
+_PAD = 4.0
+_INNER = 4.0
+_FONT = 14.0
+_BAND = 20.0
+_CAP = 600.0
+# Disc footprint: band 20 + gap 4 + disc 0.625 * 20, plus the margin
+# (padding + two inner spacings = 12).
+_RESERVED = 36.5 + 12.0
+
+
+class _Imgui:
+    """Fixed-pitch metrics: 8 px a character, ``align`` the title alignment."""
+
+    __slots__ = ("_align",)
+
+    def __init__(self, align: float) -> None:
+        self._align = align
+
+    def get_style(self) -> SimpleNamespace:
+        return SimpleNamespace(
+            frame_padding=SimpleNamespace(x=_PAD),
+            item_inner_spacing=SimpleNamespace(x=_INNER),
+            window_title_align=SimpleNamespace(x=self._align),
+        )
+
+    @staticmethod
+    def get_font_size() -> float:
+        return _FONT
+
+    @staticmethod
+    def get_frame_height() -> float:
+        return _BAND
+
+    @staticmethod
+    def calc_text_size(
+        text: str, *, hide_text_after_double_hash: bool = False
+    ) -> SimpleNamespace:
+        shown = text.split("##", 1)[0] if hide_text_after_double_hash else text
+        return SimpleNamespace(x=_CHAR * len(shown), y=_FONT)
+
+
+def _frame(*, flags: dict[str, bool] | None = None, closable: bool = True) -> Frame:
+    return Frame(
+        hub=HubId.stub(),
+        frame_id="f1",
+        title="Save",
+        owner_fds=set(),
+        scenes={},
+        scene_order=[],
+        flags=flags,
+        end_action="hub_remove" if closable else "none",
+        generation=FrameGeneration.never_shown(),
+    )
+
+
+def _width(
+    title: str,
+    *,
+    align: float = 0.0,
+    frame: Frame | None = None,
+    cap: float = _CAP,
+) -> float:
+    floor = TitleBarFloor(_Imgui(align))
+    return floor.minimum_width(frame or _frame(), title, cap)
+
+
+def test_left_aligned_title_needs_arrow_text_and_disc_footprint() -> None:
+    left = _PAD + _FONT + _INNER
+    assert _width("Save") == left + _CHAR * 4 + _RESERVED + 0.5  # rounded up
+
+
+def test_a_frame_with_no_title_bar_needs_no_width() -> None:
+    assert _width("Save", frame=_frame(flags={"no_title_bar": True})) == 0.0
+
+
+def test_a_centered_title_needs_more_room_than_a_left_aligned_one() -> None:
+    assert _width("Save", align=0.5) > _width("Save", align=0.0)
+
+
+def test_a_close_button_leaves_room_for_the_title_to_centre() -> None:
+    with_close = _width("Save", align=0.5, frame=_frame(closable=True))
+    without_close = _width("Save", align=0.5, frame=_frame(closable=False))
+
+    assert with_close == 129.0
+    assert without_close == 147.0
+
+
+def test_text_after_double_hash_is_not_measured() -> None:
+    assert _width("Save##some-long-hidden-suffix") == _width("Save")
+
+
+def test_a_title_wider_than_the_cap_is_held_at_the_cap() -> None:
+    assert _width("x" * 200) == _CAP
+
+
+def test_a_right_aligned_title_still_has_a_finite_width() -> None:
+    assert _width("Save", align=1.0) == _width("Save", align=0.9)

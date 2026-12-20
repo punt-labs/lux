@@ -53,7 +53,7 @@ def _settled_size(frame: Frame, content: tuple[float, float]) -> tuple[float, fl
     size = (0.0, 0.0)
     for _ in range(_FRAMES):
         imgui.new_frame()
-        placement.place(frame, imgui)
+        placement.place(frame, imgui, "f1")
         imgui.begin("f1")
         imgui.dummy(imgui.ImVec2(*content))
         win = imgui.get_window_size()
@@ -96,7 +96,7 @@ def _size_after(
     size = (0.0, 0.0)
     for _ in range(frames):
         imgui.new_frame()
-        placement.place(frame, imgui)
+        placement.place(frame, imgui, "f1")
         imgui.begin("f1")
         placement.keep_fitted(frame, imgui)
         imgui.dummy(imgui.ImVec2(*content))
@@ -151,7 +151,7 @@ def _frames(
     rect = (0.0, 0.0, 0.0, 0.0)
     for _ in range(count):
         imgui.new_frame()
-        placement.place(frame, imgui)
+        placement.place(frame, imgui, "f1")
         imgui.begin("f1")
         placement.keep_fitted(frame, imgui)
         imgui.dummy(imgui.ImVec2(*content))

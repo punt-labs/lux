@@ -1803,3 +1803,7 @@
 {"ts":"2026-12-20T01:19:43Z","commit":"240b5c0d","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-20T01:30:19Z","commit":"240b5c0d","source":null,"files_scored":1269,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-20T01:30:20Z","commit":"240b5c0d","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-20T03:26:02Z","commit":"0a9aaaa6","source":null,"files_scored":1270,"files_improved":1,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/display/frame_placement.py":{"efferent_coupling":[3.0,4.0]}},"backfilled":["src/punt_lux/display/title_bar_floor.py"]}
+{"ts":"2026-12-20T03:26:03Z","commit":"0a9aaaa6","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-20T03:55:02Z","commit":"200ff7b0","source":null,"files_scored":1270,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-20T03:55:03Z","commit":"200ff7b0","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

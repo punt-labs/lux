@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Self
 from punt_lux.display.content_fits import ContentFits
 from punt_lux.display.frame_presentation import FramePresentation
 from punt_lux.display.frame_tiling import FrameTiling
+from punt_lux.display.title_bar_floor import TitleBarFloor
 
 if TYPE_CHECKING:
     from punt_lux.display.replica import Frame
@@ -66,8 +67,14 @@ class FramePlacement:
             frames=frames,
         )
 
-    def place(self, frame: Frame, imgui: Any) -> None:
-        """Set the next window's position and size for ``frame``."""
+    def place(self, frame: Frame, imgui: Any, title: str) -> None:
+        """Set the next window's position and size for ``frame``.
+
+        Args:
+            frame: The frame about to be painted.
+            imgui: The ImGui module, or its scripted stand-in.
+            title: The window label ImGui will draw; text after ``##`` is hidden.
+        """
         tiled = self._tiled_cell(frame)
         if tiled is not None:
             cond = imgui.Cond_.always.value
@@ -77,7 +84,7 @@ class FramePlacement:
             x = self._CASCADE_BASE[0] + frame.cascade_index * self._CASCADE_STEP[0]
             y = self._CASCADE_BASE[1] + frame.cascade_index * self._CASCADE_STEP[1]
             width, height = FramePresentation.initial_size(frame, imgui)
-            self._cap_fitted_size(frame, imgui)
+            self._cap_fitted_size(frame, imgui, title)
         imgui.set_next_window_pos((x, y), cond)
         imgui.set_next_window_size((width, height), cond)
 
@@ -91,14 +98,21 @@ class FramePlacement:
             return None
         return self.tile_layout.get(frame.frame_id)
 
-    def _cap_fitted_size(self, frame: Frame, imgui: Any) -> None:
+    def _cap_fitted_size(self, frame: Frame, imgui: Any, title: str) -> None:
         """Bound a frame that fits its content: its title bar below, ``max_size`` above.
 
-        The floor keeps the collapse arrow, title, info glyph and close button
-        from crowding when the content is tiny; past the cap the frame scrolls.
+        The floor keeps the collapse arrow, whole title, info glyph and close
+        button from crowding when the content is tiny; past the cap the frame
+        scrolls, and a title wider than the cap is clipped before the glyph.
         """
         if FramePresentation.is_content_fit(frame):
             band = imgui.get_frame_height()
+            max_width = self.max_size[0]
+            title_floor = TitleBarFloor(imgui).minimum_width(frame, title, max_width)
             imgui.set_next_window_size_constraints(
-                (self._MIN_BANDS[0] * band, self._MIN_BANDS[1] * band), self.max_size
+                (
+                    min(max(self._MIN_BANDS[0] * band, title_floor), max_width),
+                    self._MIN_BANDS[1] * band,
+                ),
+                (max_width, self.max_size[1]),
             )

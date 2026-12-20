@@ -40,6 +40,32 @@ class FrameInfoGlyph:
         self._painter = GlyphPainter()
         return self
 
+    @classmethod
+    def reserved_width(cls, band: float) -> float:
+        """Return the width the disc and the close button take at the title bar's right.
+
+        The title text must end before this much of the window's right edge.
+
+        Args:
+            band: The title-bar height, which sizes the close button and the disc.
+        """
+        return cls._right_inset(band) + cls._diameter(band)
+
+    @classmethod
+    def _diameter(cls, band: float) -> float:
+        """Return the disc's diameter for a title bar ``band`` tall."""
+        return band * cls._SCALE
+
+    @classmethod
+    def _right_inset(cls, band: float) -> float:
+        """Return how far the disc's right edge sits from the window's right edge.
+
+        The close button takes one ``band``, then the gap. ``render`` places the
+        disc by this and ``reserved_width`` adds the diameter to it, so the
+        painted disc and the width the title floor reserves cannot drift apart.
+        """
+        return band + cls._GAP
+
     def render(self, canvas: GlyphCanvas) -> GlyphReading:
         """Paint the glyph into the current window and read the mouse on it.
 
@@ -48,8 +74,9 @@ class FrameInfoGlyph:
         imgui = canvas.imgui
         pos, size = imgui.get_window_pos(), imgui.get_window_size()
         far = ImVec2(pos.x + size.x, pos.y + size.y)
-        glyph = (band := imgui.get_frame_height()) * self._SCALE
-        high = ImVec2(far.x - band - self._GAP, pos.y + (band + glyph) / 2)
+        band = imgui.get_frame_height()
+        glyph = self._diameter(band)
+        high = ImVec2(far.x - self._right_inset(band), pos.y + (band + glyph) / 2)
         low = ImVec2(high.x - glyph, high.y - glyph)
         hovered = self._hit.is_on(canvas, low, high)
         self._painter.paint(imgui, (pos, far), (low, high), hovered=hovered)

@@ -115,7 +115,7 @@ def _settled_size(
     for _ in range(frames):
         imgui.end_frame()
         imgui.new_frame()
-        placement.place(frame, imgui)
+        placement.place(frame, imgui, "f1")
         imgui.begin("f1")
         placement.keep_fitted(frame, imgui)
         imgui.dummy(imgui.ImVec2(*grid))
