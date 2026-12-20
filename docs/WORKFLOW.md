@@ -344,9 +344,11 @@ function pr_loop(unit):
 #                      summary, and the comment says "interaction: leader"
 #                      when the leader drove the interaction on that commit
 #       demo_exempt(f) = f is *.md, under docs/, tests/, or .github/ (except
-#                      .github/workflows/), or a root file named .oo-*,
-#                      .suppression-* or .layer-* ending in -baseline.json
-#                      or -audit.jsonl; and is NOT under plugin/ — commands, skills,
+#                      .github/workflows/), or a ratchet file: an oo-,
+#                      coupling- or suppression- baseline.json, audit.jsonl
+#                      or relax.json under .punt-labs/oo-ratchet/, or a root
+#                      .layer-baseline.json or .layer-audit.jsonl; and is NOT
+#                      under plugin/ — commands, skills,
 #                      agents, and hooks there are behavior even when Markdown,
 #                      because Claude Code executes them, and a workflow under
 #                      .github/workflows/ is behavior that runs in CI
@@ -428,8 +430,8 @@ fixed.
 From the second round on, the review is scoped to what the diff changed:
 regressions it introduces and Highs inside it. Without that boundary a
 failure-focused reviewer walks outward into code the diff never touched and
-the rounds do not converge. The three reviewers are not substitutes — in the
-vox pilot each found defects the other two missed. Qodo's local review is the
+the rounds do not converge. The three reviewers are not substitutes — each
+finds defects the other two miss. Qodo's local review is the
 engine that later reviews the PR, so what it finds locally does not come back
 as a PR round.
 
