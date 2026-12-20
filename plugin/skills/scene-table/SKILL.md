@@ -1,12 +1,14 @@
 ---
-name: table
+name: scene-table
 description: >
   Show a plain data grid in the Lux window with scene_show: numbers aligned to
   the right, coloured text or cells, explicit column widths, sorting, resizing
   and row selection. Use when the user asks for "a table", "a grid", "a
   leaderboard", "right-align the numbers", "colour the failing rows", "highlight
-  a cell", or "set the column widths". For a table the user filters, searches
-  or drills into, use lux:scene-data-explorer instead.
+  a cell", or "set the column widths". Given a scene id, a columns list and a
+  rows list as JSON, it passes them straight to the scene_table tool, with
+  optional filters and a detail panel. To design a searchable table from a
+  request in words, use lux:scene-data-explorer.
 allowed-tools:
   - mcp__plugin_lux_lux__scene_show
   - mcp__plugin_lux-dev_lux__scene_show
@@ -14,13 +16,25 @@ allowed-tools:
   - mcp__plugin_lux-dev_lux__scene_update
   - mcp__lux__scene_show
   - mcp__lux__scene_update
+  - mcp__plugin_lux_lux__scene_table
+  - mcp__plugin_lux-dev_lux__scene_table
+  - mcp__lux__scene_table
 ---
 
-# /lux:table — Data Grid
+# /lux:scene-table — Data Grid
 
 Show a `table` element with `scene_show`. The Display paints it; sorting,
 resizing and selection happen in the window. For filters, a search box and a
 detail panel, use `scene_table` (`/lux:scene-data-explorer`) instead.
+
+## Pass-through: `/lux:scene-table <scene_id> <columns-json> <rows-json>`
+
+When `$ARGUMENTS` is a scene id, a columns list (JSON) and a rows list (JSON),
+with optional `key=value` pairs (`filters`, `detail`, `flags`, `key_column`,
+`table_id`, `title`, `frame`, a JSON object with `frame_id`, `frame_title`,
+`lifetime` and `end_action`), skip the phases below: call the `scene_table`
+MCP tool with those values and report `"shown:<scene_id>"` on success. Filter
+and detail shapes: see the `lux:elements` skill.
 
 ## Phase 1: Decide What the Grid Needs
 

@@ -110,7 +110,7 @@ def list_scenes(*, want_visibility: bool = False) -> SceneList:
     return _core.OPERATIONS.list_scenes(InspectScope(want_visibility=want_visibility))
 
 
-@mcp.tool()
+@mcp.tool(name="frame_ls")
 def list_frames() -> FrameStates | OpError:
     """List the display's frames and where each is shown now: on_screen, or docked
     (minimized; a docked frame keeps its content). It reads the live display and

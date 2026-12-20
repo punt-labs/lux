@@ -9918,3 +9918,63 @@ gives the same scale with the existing leaf-renderer shape); a Hub-authoritative
 filter (round-trips every keystroke, DES-046); a new patch operation `append`
 (a second patch grammar to validate everywhere, for what a typed `set` field
 already carries).
+
+## DES-120: `list_frames` Becomes `frame_ls`; `/lux` Takes Only `enable`, `disable` and Status; Skills Are Named `scene-<noun>`
+
+**Status:** SHIPPED (PL-2315).
+
+**Problem.** Three names on main broke settled rulings. `list_frames` was the one
+MCP tool that did not follow noun_verb (`scene_ls`, `session_ls`, `event_ls`,
+`frame_end`, `frame_remove`), and its plugin command was `/lux:list-frames`.
+`/lux` still took `y` and `n`, which set the personal display preference,
+although DES-108 makes checkout integration independent of the display. Ten
+visual skills (`chart`, `table`, `list`, `tree`, `log`, `files`, `markdown`,
+`form`, `progress`, `dashboard`) had bare names whose first word was not one of
+DES-087's nouns. The "Lux names" ruling (2026-12-13) settles all three.
+
+**Decision.**
+
+1. The MCP tool `list_frames` is renamed `frame_ls`, with no alias, on every
+   name a user or agent sees: the MCP tool name, the plugin command
+   (`plugin/commands/frame-ls.md`, invoked `/lux:frame-ls`), the usage-telemetry
+   operation name, and every doc that named it. The REST path `/display/frames`
+   is a noun path and is unchanged. `lux frame` has no listing verb on main, so
+   no CLI verb changes.
+2. Python identifiers keep their own names and are not tied to MCP, command,
+   REST or CLI names. The function stays `list_frames` and is registered with
+   `@mcp.tool(name="frame_ls")`, as its neighbours are; the `Operations` and
+   transport methods keep `list_frames`.
+3. `/lux` takes `enable [project|local]`, `disable [project|local]`, or no
+   argument (status). `y` and `n` are removed from the command and from the
+   deposited guide. The personal display preference stays reachable through the
+   CLI: `lux display mode on|off --repo <path>`.
+4. The ten skills are renamed `scene-chart`, `scene-table`, `scene-list`,
+   `scene-tree`, `scene-log`, `scene-files`, `scene-markdown`, `scene-form`,
+   `scene-progress` and `scene-dashboard` (`scene` is the DES-087 noun they
+   all build). `elements` and `scene-data-explorer` keep their names. A test
+   requires every other skill directory to start with a DES-087 noun and no
+   skill to share a name with a command.
+5. The skill `scene-table` and the command `scene-table.md` (the pass-through
+   for the `scene_table` tool) both claimed `/lux:scene-table`. DES-113 gives
+   each entry one name, so the skill takes the name and the command file is
+   removed; its pass-through (scene id, columns JSON, rows JSON, optional
+   `key=value` pairs, then the `scene_table` call) is now the first section of
+   the skill, with `scene_table` added to its tools. `scene-data-explorer`
+   remains the skill for searchable tables.
+
+**Why.** DES-087 fixes one noun_verb vocabulary across the client surfaces; a
+tool or skill that breaks it makes agents guess. DES-113 fixes plugin names as
+hyphenated, reached only as `lux:<name>`, one name per entry. DES-108 makes
+integration independent of the display; a slash command that flips the display
+preference beside `enable` and `disable` blurs that line. The CLI keeps the
+write, and DES-088 still holds: only a user action changes it. punt-kit DES-027
+sets the rename rule: one release, no aliases. Python names follow Python
+standards, so renaming the user-visible name does not ripple through the
+engine.
+
+**Legacy command cleanup.** `plugin/hooks/legacy-commands.sh` lists only files
+that released lux versions copied bare into `~/.claude/commands`. No release
+copied `list-frames.md` or `scene-table.md` (copies stopped in #692, DES-113), so
+neither is added. Skills are never copied.
+
+**Builds on.** DES-087, DES-088, DES-108, DES-113, punt-kit DES-027.

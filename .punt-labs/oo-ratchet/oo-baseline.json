@@ -4282,17 +4282,14 @@
     "public_attr_violations": 0.0
   },
   "packages/punt-lux-client/src/punt_lux/wire/operations/display_frames.py": {
-    "avg_complexity": 4.0,
-    "avg_params": 1.0,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 2.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 1.0,
     "max_complexity": 4.0,
-    "method_ratio": 1.0,
+    "avg_complexity": 4.0,
     "module_size": 28.0,
-    "public_attr_violations": 0.0
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "packages/punt-lux-client/src/punt_lux/wire/operations/display_identity.py": {
     "avg_complexity": 2.0,
@@ -12697,17 +12694,14 @@
     "public_attr_violations": 0.0
   },
   "src/punt_lux/operations/display_control.py": {
-    "avg_complexity": 2.67,
-    "avg_params": 0.44,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 1.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 0.44,
     "max_complexity": 6.0,
-    "method_ratio": 1.0,
+    "avg_complexity": 2.67,
     "module_size": 81.0,
-    "public_attr_violations": 0.0
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/operations/display_facts.py": {
     "avg_complexity": 1.8,
@@ -14062,17 +14056,14 @@
     "public_attr_violations": 0.0
   },
   "src/punt_lux/rest/display.py": {
-    "avg_complexity": 1.0,
-    "avg_params": 1.1,
-    "class_to_func_ratio": 1.0,
-    "classes_per_module": 1.0,
     "encapsulation_ratio": 1.0,
-    "future_annotations": 1.0,
-    "init_violations": 0.0,
+    "avg_params": 1.1,
     "max_complexity": 1.0,
-    "method_ratio": 1.0,
+    "avg_complexity": 1.0,
     "module_size": 97.0,
-    "public_attr_violations": 0.0
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
   },
   "src/punt_lux/rest/display_link.py": {
     "avg_complexity": 1.0,

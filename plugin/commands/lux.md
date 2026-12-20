@@ -1,19 +1,18 @@
 ---
-description: "Configure Lux integration and display preference"
-argument-hint: "enable [project|local] | disable [project|local] | y | n"
-allowed-tools: ["Bash", "mcp__plugin_lux_lux__enablement", "mcp__plugin_lux_lux__status", "mcp__plugin_lux_lux__scene_clear_all", "mcp__plugin_lux-dev_lux__enablement", "mcp__plugin_lux-dev_lux__status", "mcp__plugin_lux-dev_lux__scene_clear_all", "mcp__lux__enablement", "mcp__lux__status", "mcp__lux__scene_clear_all"]
+description: "Turn Lux integration on or off, or show its status"
+argument-hint: "enable [project|local] | disable [project|local]"
+allowed-tools: ["Bash", "mcp__plugin_lux_lux__enablement", "mcp__plugin_lux_lux__status", "mcp__plugin_lux-dev_lux__enablement", "mcp__plugin_lux-dev_lux__status", "mcp__lux__enablement", "mcp__lux__status"]
 ---
 
 # /lux command
 
 Configure Lux integration for the invoking checkout, including a linked Git
-worktree. Display preference is independent of the checkout's integration state.
+worktree.
 
 ## Usage
 
 - `/lux enable [project|local]` — enable repository integration
 - `/lux disable [project|local]` — disable repository integration
-- `/lux y` / `/lux n` — change only the personal display preference
 - `/lux` — show repository integration and the display preference
 
 ## Implementation
@@ -28,19 +27,14 @@ explicitly says `project`. An explicit `--refresh`, `--clear-opt-out`, or
 `--opt-out` maps to the corresponding boolean tool parameter. Report the
 result; do not commit changes for the user.
 
-For `y` or `n`, use the CLI: only a user action changes display preference
-(DES-088). It does not grant permissions or turn repo integration on.
-
-### `y`
-
-Run `lux display mode on --repo <repo>`. Confirm: "Lux display preference: on."
-
-### `n`
-
-1. Run `lux display mode off --repo <repo>`.
-2. If repo integration is enabled, call `scene_clear_all` to dismiss the window.
-3. Confirm: "Lux display preference: off."
-
-### No argument or unrecognized
+### No argument
 
 Call `status` with `repo="<repo>"` and report its two lines.
+
+### Unrecognized argument
+
+Any other argument, `y` and `n` included, is refused. Say:
+
+> `/lux <arg>` is not a /lux argument; /lux takes enable, disable, or nothing. To change your display preference run `lux display mode on|off --repo <repo>`.
+
+Then call `status` with `repo="<repo>"` and report its two lines.

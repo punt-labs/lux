@@ -1,8 +1,9 @@
 mission_id: m-2026-12-19-002
-status: open
+status: closed
 type: implement
 created_at: "2026-12-19T14:04:57Z"
-updated_at: "2026-12-19T14:04:57Z"
+updated_at: "2026-12-19T22:11:42Z"
+closed_at: "2026-12-19T22:11:42Z"
 leader: claude
 worker: rmh
 evaluator:

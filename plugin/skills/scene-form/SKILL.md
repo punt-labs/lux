@@ -1,5 +1,5 @@
 ---
-name: form
+name: scene-form
 description: >
   Ask the user to fill in a form in the Lux window and read back the answers.
   Use when the user asks you to "show a form", "ask me with fields", "collect
@@ -27,7 +27,7 @@ allowed-tools:
   - mcp__lux__frame_end
 ---
 
-# /lux:form — Ask the User With a Form
+# /lux:scene-form — Ask the User With a Form
 
 A form is `input_text`, `combo` and `checkbox` fields plus a Submit `button` that
 publishes a topic. You pick a topic that belongs to this one form, subscribe, show

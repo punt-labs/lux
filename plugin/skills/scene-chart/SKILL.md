@@ -1,5 +1,5 @@
 ---
-name: chart
+name: scene-chart
 description: >
   Draw a chart in the Lux window: a line, scatter or bar chart, with category
   labels, whole-number ticks and padded axes, either static (a fixed picture)
@@ -12,7 +12,7 @@ allowed-tools:
   - mcp__lux__scene_show
 ---
 
-# /lux:chart — Charts
+# /lux:scene-chart — Charts
 
 Show a chart with `scene_show` and one `plot` element. Load `/lux:elements` for
 every field of the element; this skill says which ones to set and when.

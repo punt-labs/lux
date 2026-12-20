@@ -167,7 +167,7 @@ state.
 
 When Lux is off, its hooks start no applets and its repository-bound tools do
 nothing apart from status and enablement. Your display preference is separate:
-`/lux y` and `/lux n` turn it on and off for you, in
+`lux display mode on|off --repo <path>` turns it on and off for you, in
 `.punt-labs/local/lux/display.local.md` in the main checkout (or in the
 invoking worktree if the main repository is bare). Lux reads the old
 `.punt-labs/lux.md` preference if no local preference exists; enabling copies

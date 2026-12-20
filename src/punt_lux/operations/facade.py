@@ -257,7 +257,7 @@ class Operations:
         """Round-trip a ping bounded by ``wait`` seconds (``None`` uses the budget)."""
         return self._display.ping(wait)
 
-    @Timed("list_frames")
+    @Timed("frame_ls")
     def list_frames(self) -> FrameStates | OpError:
         """List every frame the display holds and where it is showing each one."""
         return self._display.list_frames()

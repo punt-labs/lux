@@ -23,7 +23,7 @@ The core read-only surface includes:
 
 - `scene_inspect`
 - `scene_ls`
-- `list_frames`
+- `frame_ls`
 - `event_ls`
 - `error_ls`
 - `session_ls`
@@ -87,8 +87,8 @@ luxd holds no display-config state of its own — it runs wherever the service
 manager started it (typically `$HOME`), so every caller must say which project
 it means. A missing, relative, or non-existent
 `repo` argument is rejected with an `invalid_request` error. Changing the
-preference is a CLI and slash-command action (`lux display mode on|off --repo
-<path>`, `/lux y|n`), not an MCP tool.
+preference is a CLI action (`lux display mode on|off --repo <path>`), not an
+MCP tool.
 
 ## Scope
 

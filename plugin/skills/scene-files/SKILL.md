@@ -1,5 +1,5 @@
 ---
-name: files
+name: scene-files
 description: >
   Browse a directory in the Lux window as a file tree with a preview panel: open
   folders to list them, click a file to see it. Use when the user asks to "browse
@@ -24,7 +24,7 @@ allowed-tools:
   - mcp__lux__topic_recv
 ---
 
-# /lux:files — File Browser
+# /lux:scene-files — File Browser
 
 Show a directory as a `tree` beside a preview panel. The Display never reads a
 file: you list every folder and read every preview, and send them as scene

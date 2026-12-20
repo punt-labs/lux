@@ -1,0 +1,109 @@
+results:
+    - mission: m-2026-12-19-030
+      round: 1
+      created_at: "2026-12-19T22:34:09Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 2
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 2
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 15
+          removed: 24
+        - path: CHANGELOG.md
+          added: 7
+          removed: 0
+        - path: DESIGN.md
+          added: 38
+          removed: 0
+        - path: docs/architecture/target/introspection-api.md
+          added: 3
+          removed: 3
+        - path: docs/reference.md
+          added: 3
+          removed: 3
+        - path: docs/user-guide.md
+          added: 1
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/client/_rest_transport.py
+          added: 1
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/kernel/usage.py
+          added: 1
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/wire/operations/display_frames.py
+          added: 1
+          removed: 1
+        - path: plugin/commands/frame-end.md
+          added: 1
+          removed: 1
+        - path: plugin/commands/frame-ls.md
+          added: 17
+          removed: 0
+        - path: plugin/commands/list-frames.md
+          added: 0
+          removed: 17
+        - path: plugin/commands/lux.md
+          added: 3
+          removed: 17
+        - path: plugin/hooks/suppress-output.sh
+          added: 1
+          removed: 1
+        - path: plugin/skills/elements/SKILL.md
+          added: 1
+          removed: 1
+        - path: src/punt_lux/operations/display_control.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/operations/facade.py
+          added: 3
+          removed: 3
+        - path: src/punt_lux/rest/display.py
+          added: 3
+          removed: 3
+        - path: src/punt_lux/service/lux-guide.md
+          added: 0
+          removed: 2
+        - path: src/punt_lux/tools/frame_tools.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/tools/read_tools.py
+          added: 3
+          removed: 3
+        - path: tests/hub/test_mcp_transport.py
+          added: 1
+          removed: 1
+        - path: tests/operations/test_display_control_operations.py
+          added: 6
+          removed: 6
+        - path: tests/plugin/test_command_names.py
+          added: 35
+          removed: 0
+        - path: tests/rest/test_display_routes.py
+          added: 1
+          removed: 1
+        - path: tests/service/test_suppress_output.py
+          added: 2
+          removed: 2
+      evidence:
+        - name: 'failing before fix: .tmp/fail-before.txt (7 failed in 4 test files, AttributeError frame_ls and missing frame-ls.md)'
+          status: pass
+        - name: make check, .tmp/check2.txt, exit 0, 17411 passed, 2 skipped, 257 deselected
+          status: pass
+        - name: make test-integration, .tmp/integration.txt, exit 0, 215 passed
+          status: pass
+        - name: 'make update-oo and make update-coupling run; files improved: 0 in both'
+          status: pass
+      open_questions:
+        - PRIVACY.md is outside the contract write_set; it was edited (list_frames to frame_ls in the telemetry table) and is committed but not declared in files_changed.
+        - No CLI verb for listing frames exists on main (lux frame has only remove and end), so no CLI rename was made.
+        - 'The touched Python files were one-line renames; no OO metric improved (oo-ratchet update reports files improved: 0). check-oo passed.'
+      prose: |
+        One commit 469e138f. The REST path /display/frames is a noun path and is unchanged;
+        its handler is renamed. plugin/hooks/legacy-commands.sh is untouched: no release
+        copied list-frames.md. The legacy-command drift test passed inside make check.

@@ -1,10 +1,10 @@
 """The form recipe's per-form Submit topic against the real Hub and session inbox.
 
-``plugin/skills/form/SKILL.md`` has the agent subscribe to ``form.submit.<random>``,
-check each received event's topic and payload against its own form, and
-unsubscribe when the form is over. These tests drive that recipe through
-``PubSubOperations`` and show that a click left over from form A cannot complete
-form B, while the old shared topic let it.
+``plugin/skills/scene-form/SKILL.md`` has the agent subscribe to
+``form.submit.<random>``, check each received event's topic and payload against
+its own form, and unsubscribe when the form is over. These tests drive that
+recipe through ``PubSubOperations`` and show that a click left over from form A
+cannot complete form B, while the old shared topic let it.
 """
 
 from __future__ import annotations
