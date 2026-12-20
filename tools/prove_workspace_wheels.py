@@ -61,7 +61,7 @@ import punt_lux.wire.operations
 import punt_lux.applets
 import punt_lux.kernel
 forbidden = ('punt_lux.hub', 'punt_lux.display', 'punt_lux.pty',
-             'punt_lux.beads', 'punt_lux.service', 'punt_service',
+             'punt_lux.service', 'punt_service',
              'fastapi', 'starlette', 'mcp', 'mcp_types', 'fastmcp')
 assert not any(n == p or n.startswith(p + '.') for n in sys.modules for p in forbidden)
 assert not any(importlib.util.find_spec(n) is not None for n in forbidden)

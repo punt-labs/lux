@@ -17,7 +17,6 @@ from punt_lux.wire.model.element import Element as WireElement
 from punt_lux.wire.model.element_abc import Element as AbcElement
 from punt_lux.wire.model.ids import ElementId, SceneId
 from punt_lux.wire.model.interaction import ValueChanged
-from punt_lux.wire.operations import RenderTableRequest
 from punt_lux.wire.operations.query_clients import ClientList
 
 from ._fakes import DEFAULT_CONNECTION, StubPort, make_client
@@ -335,7 +334,7 @@ def test_an_expiring_lease_round_trips_with_its_length() -> None:
     lifecycle.identify(
         ConnectionId("applet"),
         ClientIdentity(
-            kind="applet", name="lux · lux · #4b97 · lux-beads", repo="/w/lux"
+            kind="applet", name="lux · lux · #4b97 · lux-notes", repo="/w/lux"
         ),
         UNOBSERVED,
     )
@@ -392,44 +391,6 @@ def test_replacing_a_composed_scene_does_not_leak_the_old_model() -> None:
     client.put("/scenes/issues/table", json=_TABLE_BODY)  # replace with fresh build
     gc.collect()
     assert ref() is None, "the replaced table (and its observer cycle) leaked"
-
-
-def test_beads_board_request_installs_live_chrome_through_the_table_route() -> None:
-    # `lux show beads` builds a RenderTableRequest; through the /table route the
-    # Hub CONSTRUCTS the composition, so the beads board's search box, status/type
-    # combos, and detail are live — the fix for the dead-chrome defect where the
-    # generic render route decoded a pre-composed tree with built-in handlers only.
-    from punt_lux.beads.beads_board import BeadsBoard
-    from punt_lux.beads.beads_result import BeadsRows
-
-    issues = [
-        {
-            "id": "b-1",
-            "title": "one",
-            "status": "open",
-            "priority": 1,
-            "issue_type": "bug",
-            "description": "d",
-            "owner": "a",
-            "created_at": "2026-01-01T00:00:00Z",
-            "updated_at": "2026-01-02T00:00:00Z",
-        }
-    ]
-    request = BeadsBoard("beads-proj", "Beads: proj").request(BeadsRows.of(issues))
-    assert isinstance(request, RenderTableRequest)  # issues yield a table, not text
-    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
-    store = factory.display
-    client = make_client(factory=factory)
-    resp = client.put("/scenes/beads-proj/table", json=request.model_dump())
-    assert resp.status_code == 200
-    scene = _scoped("beads-proj")
-    # The composed chrome is present as real elements, not a lone dead table.
-    for element_id in ("table-search", "table", "table-detail"):
-        assert store.resolve(scene, ElementId(element_id)) is not None
-    search = cast("AbcElement", store.resolve(scene, ElementId("table-search")))
-    # The search input carries the composition's live SearchFilterHandler on top
-    # of its built-in value mirror — two ValueChanged handlers, live chrome.
-    assert search.handler_count(ValueChanged) == 2
 
 
 def test_render_table_route_rejects_a_body_scene_id_that_differs() -> None:

@@ -528,12 +528,12 @@ def test_scene_scoped_clear_preserves_a_custom_frame_binding() -> None:
         Scope.in_process(ConnectionId("local")),
         _scoped("board"),
         [CollapsingHeaderElement(id="hdr", label="Board", open=False)],
-        ScenePresentation(frame_id="beads-lux"),
+        ScenePresentation(frame_id="notes-lux"),
         ttl_seconds=None,
     )
     _ops(store, recorder).clear(scope=_LOCAL, scene_id="board")
     assert store.scene_roots(_scoped("board")) == []
-    assert store.frames.presentation_for(_scoped("board")).frame_id == "beads-lux"
+    assert store.frames.presentation_for(_scoped("board")).frame_id == "notes-lux"
 
 
 class TestQuarantinedScenes:

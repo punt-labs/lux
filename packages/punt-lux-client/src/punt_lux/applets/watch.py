@@ -49,7 +49,7 @@ class NoSession:
     """Nothing to watch: the applet was run by hand, and its terminal ends it.
 
     The Null Object for the one case with no session behind it. A developer
-    running ``lux-beads`` in a terminal is the tie themselves — Ctrl-C is the
+    running an applet by hand in a terminal is the tie themselves — Ctrl-C is the
     stop — so this never returns rather than inventing a deadline nobody asked
     for.
     """

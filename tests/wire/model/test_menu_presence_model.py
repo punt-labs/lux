@@ -143,7 +143,7 @@ def _identity(conn: ConnectionId, kind: str) -> ClientIdentity:
     name = f"claude-{conn}"
     if kind == "applet":
         return ClientIdentity(
-            kind="applet", name=f"lux · lux · #{conn[-1]} · beads", repo="/w/lux"
+            kind="applet", name=f"lux · lux · #{conn[-1]} · notes", repo="/w/lux"
         )
     return ClientIdentity(kind=kind, name=name, repo="/w/lux")  # type: ignore[arg-type]  # one of the kinds
 

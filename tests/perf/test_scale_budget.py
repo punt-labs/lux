@@ -111,8 +111,8 @@ class TableScaleFixture:
     """Build the three ``show_table`` wire shapes used for the scale budget.
 
     Each scenario builds a fresh composition via ``TableComposition.build``
-    — the real production entry point (``operations/conveniences.py`` and
-    ``beads.browser`` share it) — so the measured cost is the same
+    — the real production entry point (``operations/conveniences.py``
+    uses it) — so the measured cost is the same
     ``FilteredTableModel`` / ``TableElement`` path a live show_table call
     exercises, not a hand-rolled stand-in.
     """

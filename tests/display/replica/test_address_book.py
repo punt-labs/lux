@@ -31,10 +31,10 @@ class TestAddressFor:
         book = AddressBook()
         book.note_connection(_PEMBROKE_1, "c1")
         addr = book.address_for(
-            _PEMBROKE_1, Rung("c1", "lux (2)"), Rung("leaf1", "Beads")
+            _PEMBROKE_1, Rung("c1", "lux (2)"), Rung("leaf1", "Notes")
         )
         assert addr.connection.label == "lux (2)"
-        assert addr.leaf.label == "Beads"
+        assert addr.leaf.label == "Notes"
 
     def test_an_unregistered_hub_labels_itself_by_bare_hostname(self) -> None:
         book = AddressBook()
@@ -169,9 +169,9 @@ class TestFullyDisambiguatedTitleFlow:
         assert solo_title == "lux :: Vox"
 
         # Two connections sharing a repo, one Hub: "lux (2) :: Vox".
-        book.note_connection(_PEMBROKE_1, "beads-session")
+        book.note_connection(_PEMBROKE_1, "notes-session")
         second_conn = book.address_for(
-            _PEMBROKE_1, Rung("beads-session", "lux (2)"), Rung("music-player", "Vox")
+            _PEMBROKE_1, Rung("notes-session", "lux (2)"), Rung("music-player", "Vox")
         )
         second_title = second_conn.title(
             hub_ambiguous=book.hub_ambiguous(),
@@ -182,7 +182,7 @@ class TestFullyDisambiguatedTitleFlow:
         # A second Hub arrives: "pembroke :: lux (2) :: Vox".
         book.note_connection(_OKINOS, "other-session")
         with_hub = book.address_for(
-            _PEMBROKE_1, Rung("beads-session", "lux (2)"), Rung("music-player", "Vox")
+            _PEMBROKE_1, Rung("notes-session", "lux (2)"), Rung("music-player", "Vox")
         )
         with_hub_title = with_hub.title(
             hub_ambiguous=book.hub_ambiguous(),

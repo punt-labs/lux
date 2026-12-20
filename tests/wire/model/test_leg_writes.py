@@ -27,13 +27,13 @@ def _write() -> SessionWrite:
     return SessionWrite.recorded(None, 0.0, _agent(), UNOBSERVED)
 
 
-_BEADS = SessionCallback(id="beads", label="Beads")
+_NOTES = SessionCallback(id="notes", label="Notes")
 
 
 def _held(callbacks: bool) -> ClientSession:
     session = ClientSession(0.0).with_identity(_agent()).attached(_Leg())
     if callbacks:
-        session = session.with_callback(_BEADS)
+        session = session.with_callback(_NOTES)
     return session
 
 
@@ -41,7 +41,7 @@ class TestRegistration:
     def test_a_registration_that_took_carries_its_write(self) -> None:
         write = SessionWrite(None, _held(callbacks=True), 0.0)
 
-        registration = Registration.took(write, _BEADS)
+        registration = Registration.took(write, _NOTES)
 
         assert (registration.outcome, registration.write) == ("registered", write)
 
@@ -67,14 +67,14 @@ class TestRegistration:
         session = _held(callbacks=False)
 
         with pytest.raises(ValueError, match="did not store"):
-            Registration.took(SessionWrite(session, session, 0.0), _BEADS)
+            Registration.took(SessionWrite(session, session, 0.0), _NOTES)
 
     def test_a_registered_outcome_whose_write_stored_a_callback_is_accepted(
         self,
     ) -> None:
         session = _held(callbacks=True)
 
-        registration = Registration.took(SessionWrite(None, session, 0.0), _BEADS)
+        registration = Registration.took(SessionWrite(None, session, 0.0), _NOTES)
 
         assert registration.outcome == "registered"
 

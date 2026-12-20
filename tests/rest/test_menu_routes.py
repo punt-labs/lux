@@ -40,7 +40,7 @@ def test_set_menu_rejects_a_malformed_entry_with_422() -> None:
 def test_register_callback_succeeds_for_an_identified_listening_caller() -> None:
     client = make_client(listening=True)  # identity headers plus a live listen leg
     resp = client.post(
-        "/menus/callbacks", json={"callback": {"id": "beads", "label": "Beads"}}
+        "/menus/callbacks", json={"callback": {"id": "notes", "label": "Notes"}}
     )
     assert resp.status_code == 200
     assert resp.json() == {"kind": "ok"}
@@ -49,7 +49,7 @@ def test_register_callback_succeeds_for_an_identified_listening_caller() -> None
 def test_register_callback_then_list_shows_the_client_under_clients() -> None:
     client = make_client(listening=True)
     client.post(
-        "/menus/callbacks", json={"callback": {"id": "beads", "label": "Beads"}}
+        "/menus/callbacks", json={"callback": {"id": "notes", "label": "Notes"}}
     )
     listed = client.get("/menus").json()
     # One Clients menu, with the caller under it named for its repository.
@@ -63,7 +63,7 @@ def test_register_callback_without_a_listen_leg_is_refused_with_403() -> None:
     # it could add would make its connection deliverable.
     client = make_client()  # identified, but holding no listen leg
     resp = client.post(
-        "/menus/callbacks", json={"callback": {"id": "beads", "label": "Beads"}}
+        "/menus/callbacks", json={"callback": {"id": "notes", "label": "Notes"}}
     )
     assert resp.status_code == 403
     assert "listen leg" in resp.json()["detail"]
@@ -75,7 +75,7 @@ def test_register_callback_without_identity_is_challenged() -> None:
     # before the push gate — whether or not a leg is held.
     client = make_client(identity={}, listening=True)
     resp = client.post(
-        "/menus/callbacks", json={"callback": {"id": "beads", "label": "Beads"}}
+        "/menus/callbacks", json={"callback": {"id": "notes", "label": "Notes"}}
     )
     assert resp.status_code == 401
 
@@ -83,6 +83,6 @@ def test_register_callback_without_identity_is_challenged() -> None:
 def test_register_callback_rejects_an_empty_id_with_422() -> None:
     client = make_client(listening=True)
     resp = client.post(
-        "/menus/callbacks", json={"callback": {"id": "", "label": "Beads"}}
+        "/menus/callbacks", json={"callback": {"id": "", "label": "Notes"}}
     )
     assert resp.status_code == 422

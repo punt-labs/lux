@@ -358,7 +358,7 @@ the table configuration is invalid or submission is denied.
 - `title`: the window title.
 - `frame`: the frame to show into, as one object. Omit it to frame the scene by
   its own id. Fields: `frame_id` (target frame for tab isolation, e.g.
-  `"beads-lux"`), `frame_title` (display title, e.g. `"Beads: lux"`), `lifetime`
+  `"issues-lux"`), `frame_title` (display title, e.g. `"Issues: lux"`), `lifetime`
   (`"detached"`, default, or `"owned"`: tied to this session, needs a listen leg),
   and `end_action` (`"hub_remove"`, default; `"owner"`, which needs lifetime
   `"owned"`; or `"none"`). The end actions behave as described under

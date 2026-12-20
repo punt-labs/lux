@@ -68,10 +68,10 @@ def test_timed_records_elapsed_milliseconds(database: Path) -> None:
 
     @timed
     def _run() -> SceneShown:
-        return SceneShown(scene_id="beads-lux")
+        return SceneShown(scene_id="notes-lux")
 
     with capture_usage():
-        assert _run().scene_id == "beads-lux"
+        assert _run().scene_id == "notes-lux"
 
     [(name, version, unit, count, elapsed, attributes)] = _metrics(database)
     assert (name, version, unit, count, elapsed) == (
@@ -83,7 +83,7 @@ def test_timed_records_elapsed_milliseconds(database: Path) -> None:
     )
     assert '"operation": "render"' in attributes
     assert '"outcome": "ok"' in attributes
-    assert "beads-lux" not in attributes
+    assert "notes-lux" not in attributes
 
 
 def test_timed_returns_the_operations_own_result() -> None:

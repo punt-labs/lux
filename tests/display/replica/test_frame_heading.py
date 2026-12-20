@@ -23,9 +23,9 @@ class TestAdopt:
     def test_takes_a_new_title_and_a_new_label(self) -> None:
         heading = FrameHeading("Vox", "lux")
 
-        heading.adopt("Beads", "lux (2)")
+        heading.adopt("Notes", "lux (2)")
 
-        assert (heading.title, heading.scope_label) == ("Beads", "lux (2)")
+        assert (heading.title, heading.scope_label) == ("Notes", "lux (2)")
 
     def test_an_omitted_title_leaves_the_last_one(self) -> None:
         heading = FrameHeading("Vox", "lux")

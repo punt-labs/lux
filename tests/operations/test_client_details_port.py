@@ -95,7 +95,7 @@ def _named(
     """Record a client and take the read that names it, as the menu build does."""
     conn = ConnectionId(connection)
     identity = ClientIdentity(
-        kind="applet", name="lux · lux · #4b97 · lux-beads", repo="/w/lux"
+        kind="applet", name="lux · lux · #4b97 · lux-notes", repo="/w/lux"
     )
     lifecycle.identify(conn, identity, UNOBSERVED)
     clients.named_sessions()

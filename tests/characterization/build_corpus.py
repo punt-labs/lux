@@ -497,7 +497,7 @@ CALLBACK_SCENARIOS: tuple[Scenario, ...] = (
     Scenario(
         name="register-callback-no-listen-leg",
         tool="register_callback",
-        inputs={"callback_id": "beads", "label": "Beads"},
+        inputs={"callback_id": "notes", "label": "Notes"},
         setup={
             "display_running": False,
             "session_key": "corpus-register-callback-no-listen-leg",

@@ -1,9 +1,9 @@
-"""ServiceRunner: cancelling a job ends the ``bd`` it is waiting on, and only that.
+"""ServiceRunner: cancelling a job ends the ``tool`` it is waiting on, and only that.
 
 The applet leaves by cancelling its tasks. A job parked on a worker thread cannot
 be cancelled, so the runner ends the child that call started; the thread then
 returns and the process can shut down by its ordinary path. The next call is a
-different call and runs its own ``bd`` as if nothing had happened.
+different call and runs its own ``tool`` as if nothing had happened.
 """
 
 from __future__ import annotations
@@ -16,16 +16,10 @@ from typing import TYPE_CHECKING, Self, cast, final
 
 from punt_lux.applets.identity import AppletIdentity
 from punt_lux.applets.latency import ClickLatency
+from punt_lux.applets.menu_entry import MenuEntry
 from punt_lux.applets.process_exit import ProcessCancelledError
 from punt_lux.applets.runner import ServiceRunner
-from punt_lux.beads.applet_board import AppletBoard
-from punt_lux.beads.bd_command import BdOutput, BdRun, BoardScope
-from punt_lux.beads.beads_board import BeadsBoard
-from punt_lux.beads.beads_service import BeadsService
-from punt_lux.beads.board_load import BoardLoad
-from punt_lux.beads.board_slot import BoardSlot
-from punt_lux.beads.browser import BeadsBrowser
-from tests.beads.board_doubles import RecordingClient
+from tests.applets.tool_run import ToolRun
 
 if TYPE_CHECKING:
     import pytest
@@ -35,7 +29,7 @@ if TYPE_CHECKING:
 
 @final
 class _BdBoundService:
-    """A service whose warm-up is one ``bd`` query, whatever ``bd`` does."""
+    """A service whose warm-up is one ``tool`` query, whatever ``tool`` does."""
 
     _outcomes: list[object]
     _returned: threading.Event
@@ -57,25 +51,23 @@ class _BdBoundService:
 
     def prefetch(self) -> None:
         try:
-            self._outcomes.append(
-                BdRun().completed(BoardScope.for_board(all_issues=False))
-            )
+            self._outcomes.append(ToolRun().completed())
         except ProcessCancelledError as exc:
             self._outcomes.append(exc)
         self._returned.set()
 
 
-def _runner(service: _BdBoundService) -> ServiceRunner:
-    identity = AppletIdentity.for_session("lux-beads", 1).client
+def _runner(service: object) -> ServiceRunner:
+    identity = AppletIdentity.for_session("lux-notes", 1).client
     return ServiceRunner(identity, cast("AppletService", service))
 
 
 def _bd(directory: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A ``bd`` that hangs while ``hang`` exists and answers ``[]`` once it is gone."""
+    """A ``tool`` that hangs while ``hang`` exists, then answers ``[]``."""
     started = directory / "started"
     hang = directory / "hang"
     hang.write_text("")
-    script = directory / "bd"
+    script = directory / "tool"
     script.write_text(
         f'#!/bin/sh\necho $$ > "{started}"\n'
         f'if [ -e "{hang}" ]; then exec sleep 60; fi\necho "[]"\n'
@@ -123,15 +115,15 @@ def test_a_cancelled_call_does_not_stop_the_next_from_running_bd(
 
     asyncio.run(cancel_one_then_run_another())
 
-    assert isinstance(second.outcomes[0], BdOutput)
+    assert second.outcomes[0] == "[]\n"
 
 
 def _polling_bd(directory: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A ``bd`` that waits, as its own child, until ``hang`` is gone, then answers."""
+    """A ``tool`` that waits, as its own child, until ``hang`` is gone, then answers."""
     started = directory / "started"
     hang = directory / "hang"
     hang.write_text("")
-    script = directory / "bd"
+    script = directory / "tool"
     script.write_text(
         f'#!/bin/sh\necho $$ >> "{started}"\n'
         f'while [ -e "{hang}" ]; do sleep 0.05; done\necho "[]"\n'
@@ -165,28 +157,70 @@ def test_cancelling_one_call_leaves_the_other_calls_bd_to_answer(
     asyncio.run(cancel_one_of_two())
 
     assert isinstance(cancelled.outcomes[0], ProcessCancelledError)
-    assert isinstance(survivor.outcomes[0], BdOutput)
+    assert survivor.outcomes[0] == "[]\n"
 
 
-def _beads_runner(client: object, monkeypatch: pytest.MonkeyPatch) -> ServiceRunner:
-    """A runner over the real Beads service, whose Hub writes land on *client*.
+@final
+class _Recorder:
+    """What a click pushed to the Hub: placeholders and finished tables."""
 
-    The recorder is structural, so it is handed over as the one thing it stands
-    in for.
-    """
+    _scenes: list[str]
+    _tables: list[str]
+    __slots__ = ("_scenes", "_tables")
+
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self._scenes = []
+        self._tables = []
+        return self
+
+    @property
+    def scenes(self) -> list[str]:
+        return self._scenes
+
+    @property
+    def tables(self) -> list[str]:
+        return self._tables
+
+
+@final
+class _ToolService:
+    """A service that answers a click with a placeholder, then runs ``tool``."""
+
+    _recorder: _Recorder
+    __slots__ = ("_recorder",)
+
+    def __new__(cls, recorder: _Recorder) -> Self:
+        self = super().__new__(cls)
+        self._recorder = recorder
+        return self
+
+    @property
+    def entry(self) -> MenuEntry:
+        return MenuEntry("notes", "Notes", "notes-test")
+
+    def prefetch(self) -> None:
+        ToolRun().completed()
+
+    def acknowledge(self, client: object, latency: ClickLatency) -> None:
+        self._recorder.scenes.append("placeholder")
+
+    def service(self, client: object, latency: ClickLatency) -> None:
+        self._recorder.tables.append(ToolRun().completed())
+
+
+def _tool_runner(recorder: _Recorder, monkeypatch: pytest.MonkeyPatch) -> ServiceRunner:
+    """A runner over a service whose Hub writes land on *recorder*."""
 
     def no_luxd(_identity: object) -> object:
         return object()
 
-    def recorder(_client: object) -> object:
-        return client
+    def hub(_client: object) -> object:
+        return object()
 
     monkeypatch.setattr("punt_lux.applets.runner.LuxClient.for_identity", no_luxd)
-    monkeypatch.setattr("punt_lux.applets.runner.ScopedBoardOps.for_client", recorder)
-    board = BeadsBoard.for_project("lux")
-    load = BoardLoad(board, BeadsBrowser())
-    service = BeadsService(AppletBoard(load, BoardSlot()), load.entry("beads", "Beads"))
-    return _runner(cast("_BdBoundService", service))
+    monkeypatch.setattr("punt_lux.applets.runner.ScopedBoardOps.for_client", hub)
+    return _runner(_ToolService(recorder))
 
 
 def test_a_cold_click_cancelled_mid_query_pushes_no_failure_and_warns_nothing(
@@ -195,11 +229,11 @@ def test_a_cold_click_cancelled_mid_query_pushes_no_failure_and_warns_nothing(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     started = _polling_bd(tmp_path, monkeypatch)
-    client = RecordingClient()
-    runner = _beads_runner(client, monkeypatch)
+    client = _Recorder()
+    runner = _tool_runner(client, monkeypatch)
 
     async def leave_mid_click() -> None:
-        job = asyncio.ensure_future(runner.clicked(ClickLatency("beads")))
+        job = asyncio.ensure_future(runner.clicked(ClickLatency("notes")))
         while not started.exists():
             await asyncio.sleep(0.02)
         job.cancel()
@@ -221,7 +255,7 @@ def test_a_warm_up_cancelled_mid_query_warns_nothing(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     started = _polling_bd(tmp_path, monkeypatch)
-    runner = _beads_runner(RecordingClient(), monkeypatch)
+    runner = _tool_runner(_Recorder(), monkeypatch)
 
     async def leave_mid_warm_up() -> None:
         job = asyncio.ensure_future(runner.warmed())

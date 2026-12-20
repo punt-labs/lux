@@ -20,22 +20,22 @@ from punt_lux.wire.model.session_callback import (
 
 
 def test_a_callback_carries_a_non_empty_id_and_label() -> None:
-    callback = SessionCallback(id="beads", label="Beads")
-    assert (callback.id, callback.label) == ("beads", "Beads")
+    callback = SessionCallback(id="notes", label="Notes")
+    assert (callback.id, callback.label) == ("notes", "Notes")
 
 
 def test_a_callback_owns_no_frame_by_default() -> None:
-    assert SessionCallback(id="beads", label="Beads").frame_id is None
+    assert SessionCallback(id="notes", label="Notes").frame_id is None
 
 
 def test_a_callback_may_name_the_frame_it_owns() -> None:
-    callback = SessionCallback(id="beads", label="Beads", frame_id="beads-lux")
-    assert callback.frame_id == "beads-lux"
+    callback = SessionCallback(id="notes", label="Notes", frame_id="notes-lux")
+    assert callback.frame_id == "notes-lux"
 
 
 @pytest.mark.parametrize("field", ["id", "label"])
 def test_an_empty_field_is_rejected(field: str) -> None:
-    values = {"id": "beads", "label": "Beads", field: ""}
+    values = {"id": "notes", "label": "Notes", field: ""}
     with pytest.raises(ValidationError):
         SessionCallback(**values)
 
@@ -44,25 +44,25 @@ def test_an_id_with_the_separator_is_rejected() -> None:
     # The unit separator joins connection and callback in the leaf id; an id that
     # carried it would split ambiguously at dispatch.
     with pytest.raises(ValidationError):
-        SessionCallback(id="be\x1fads", label="Beads")
+        SessionCallback(id="be\x1fads", label="Notes")
 
 
 def test_a_blank_frame_id_is_rejected() -> None:
     # ConnectionScopedId.compose applies this identical rule; registration must
     # fail here rather than deep inside menu composition.
     with pytest.raises(ValidationError):
-        SessionCallback(id="beads", label="Beads", frame_id=" ")
+        SessionCallback(id="notes", label="Notes", frame_id=" ")
 
 
 def test_a_frame_id_with_the_separator_is_rejected() -> None:
     # frame_id is later composed with the owning connection via
     # ConnectionScopedId.compose, which splits on this same separator.
     with pytest.raises(ValidationError):
-        SessionCallback(id="beads", label="Beads", frame_id="beads\x1flux")
+        SessionCallback(id="notes", label="Notes", frame_id="notes\x1flux")
 
 
 def test_the_leaf_id_round_trips_through_the_invocation() -> None:
-    invocation = CallbackInvocation(ConnectionId("vox-session"), "beads")
+    invocation = CallbackInvocation(ConnectionId("vox-session"), "notes")
     parsed = CallbackInvocation.from_menu_id(invocation.menu_id)
     assert parsed == invocation
 
@@ -70,7 +70,7 @@ def test_the_leaf_id_round_trips_through_the_invocation() -> None:
 def test_a_leaf_id_without_a_kind_tag_is_rejected() -> None:
     # An untagged, kindless id never named a real stamped leaf.
     with pytest.raises(ValueError, match="not a menu leaf id"):
-        MenuLeaf.parse("beads")
+        MenuLeaf.parse("notes")
 
 
 def test_a_leaf_id_with_an_empty_local_id_is_rejected() -> None:
@@ -80,12 +80,12 @@ def test_a_leaf_id_with_an_empty_local_id_is_rejected() -> None:
 
 def test_a_leaf_id_with_an_empty_connection_is_rejected() -> None:
     with pytest.raises(ValueError, match="not a menu leaf id"):
-        MenuLeaf.parse("cb\x1f\x1fbeads")
+        MenuLeaf.parse("cb\x1f\x1fnotes")
 
 
 def test_a_leaf_id_with_an_unknown_kind_tag_is_rejected() -> None:
     with pytest.raises(ValueError, match="not a menu leaf id"):
-        MenuLeaf.parse("xx\x1fvox-session\x1fbeads")
+        MenuLeaf.parse("xx\x1fvox-session\x1fnotes")
 
 
 def test_callback_and_menu_leaves_share_a_body_but_differ_by_kind_tag() -> None:

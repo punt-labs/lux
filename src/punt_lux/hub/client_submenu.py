@@ -4,7 +4,7 @@ A group is listed under one top-level menu (:class:`TopMenu`): ``Projects`` for 
 repository, ``Services`` for a machine-wide daemon, ``Terminals`` for the terminal
 daemon. A submenu is one group's name over its members' callbacks, plus one entry for
 each member that registered none, which the Hub answers itself. Two entries that
-would read the same are numbered, ``Beads`` and ``Beads (2)`` (DES-103).
+would read the same are numbered, ``Notes`` and ``Notes (2)`` (DES-103).
 """
 
 from __future__ import annotations

@@ -112,7 +112,7 @@ class TestDeparture:
 
     def test_a_survivor_with_several_scenes_is_still_not_marked(self) -> None:
         factory, marker, _, _, _ = _two_sessions_of_one_repo()
-        _show(factory, _SECOND, "beads")
+        _show(factory, _SECOND, "notes")
         marker.scenes.clear()
 
         factory.lifecycle.depart(_FIRST)

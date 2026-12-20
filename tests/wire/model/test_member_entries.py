@@ -45,13 +45,13 @@ class TestABareConnection:
 
 class TestAConnectionWithCommands:
     def test_it_contributes_its_commands_and_no_entry_for_itself(self) -> None:
-        beads = SessionCallback(id="beads", label="Beads", frame_id="beads-lux")
+        notes = SessionCallback(id="notes", label="Notes", frame_id="notes-lux")
         run = SessionCallback(id="run", label="Run")
 
-        actions = MemberEntries(_member("claude", beads, run)).actions()
+        actions = MemberEntries(_member("claude", notes, run)).actions()
 
-        assert [a.label for a in actions] == ["Beads", "Run"]
+        assert [a.label for a in actions] == ["Notes", "Run"]
         assert [a.frame_id for a in actions] == [
-            MenuFrames(_CONN).of(beads),
+            MenuFrames(_CONN).of(notes),
             None,
         ]

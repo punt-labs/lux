@@ -52,7 +52,7 @@ def test_attaching_seats_the_listener_and_reports_the_slot() -> None:
 def test_attaching_over_callbacks_reports_them_cleared() -> None:
     first = _Leg()
     seated = SessionWrite.recorded(None, 0.0, _agent(), UNOBSERVED).seated(first).after
-    registered = seated.registering(SessionCallback(id="beads", label="Beads"), 0.0)
+    registered = seated.registering(SessionCallback(id="notes", label="Notes"), 0.0)
     assert registered is not None
 
     write = SessionWrite.recorded(registered, 1.0, _agent(), UNOBSERVED).seated(_Leg())
@@ -64,7 +64,7 @@ def test_an_attach_that_clears_callbacks_revises_the_menu_though_presence_held()
     None
 ):
     seated = ClientSession(0.0).with_identity(_agent()).attached(_Leg())
-    registered = seated.registering(SessionCallback(id="beads", label="Beads"), 0.0)
+    registered = seated.registering(SessionCallback(id="notes", label="Notes"), 0.0)
     assert registered is not None
 
     write = SessionWrite.recorded(registered, 1.0, _agent(), UNOBSERVED).seated(_Leg())

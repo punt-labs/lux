@@ -1,20 +1,20 @@
 """AppletLeg — servicing a click without starving the leg's own lease.
 
 The leg's loop does two things: it renews the session's lease, and it receives
-clicks. The work a click asks for blocks — ``bd`` runs to its own timeout, the
+clicks. The work a click asks for blocks — ``tool`` runs to its own timeout, the
 board push is HTTP — so it must not run on that loop. If it did, a slow click
 would stall the renewal until the lease lapsed, and the session's menu entry
 would disappear mid-service.
 
 Nor may the loop wait for that work: the receive loop reads the frame behind a
 click only when the click's handler returns, so a click awaited there holds the
-next click behind a ``bd`` query. The work behind two clicks is one piece of
+next click behind a ``tool`` query. The work behind two clicks is one piece of
 work, though, so the second click is answered and stands down rather than
 starting a query of its own.
 
 The load that runs ahead of the first click blocks for the same reason and is
 held to the same rule, plus one of its own: the handshake it is started from must
-not wait for it either, or the entry would take as long to appear as ``bd`` takes
+not wait for it either, or the entry would take as long to appear as ``tool`` takes
 to answer.
 """
 
@@ -29,24 +29,20 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.applets.leg import AppletLeg
 from punt_lux.applets.menu_entry import MenuEntry
 from punt_lux.applets.runner import ServiceRunner
-from punt_lux.beads.applet_board import AppletBoard
-from punt_lux.beads.beads_board import BeadsBoard
-from punt_lux.beads.beads_result import BeadsRows
-from punt_lux.beads.beads_service import BeadsService
-from punt_lux.beads.board_load import BoardLoad
-from punt_lux.beads.board_slot import BoardSlot
 from punt_lux.client.hub_client import LuxHubClient
 from punt_lux.client.rest_transport import HubUnavailableError
 from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.messages.listen import CallbackFrame, ReadyFrame
 from punt_lux.wire.operations import Ok, OpError
-from tests.beads.board_doubles import GATE_SECONDS, ISSUE, Gated, RecordingClient
 
 if TYPE_CHECKING:
     import pytest
 
     from punt_lux.applets.board_ops import BoardOps
     from punt_lux.applets.latency import ClickLatency
+
+# How long a test waits on another thread before calling it a failure.
+GATE_SECONDS = 5.0
 
 _IDENTITY = ClientIdentity(kind="mcp-session", name="lux · lux · #1", repo="/w/lux")
 
@@ -56,7 +52,7 @@ _IDENTITY = ClientIdentity(kind="mcp-session", name="lux · lux · #1", repo="/w
 _POLL_SECONDS = 0.01
 
 
-async def _clicked(leg: AppletLeg, callback_id: str = "beads") -> None:
+async def _clicked(leg: AppletLeg, callback_id: str = "notes") -> None:
     """Deliver one click and wait out the work it started — a whole click.
 
     The leg starts a click and returns, so a test that only delivered one would
@@ -99,7 +95,7 @@ class _SlowService:
 
     @property
     def entry(self) -> MenuEntry:
-        return MenuEntry("beads", "Beads", "beads-test")
+        return MenuEntry("notes", "Notes", "notes-test")
 
     def prefetch(self) -> None:
         """Nothing to warm: this service exists to exercise the click."""
@@ -135,7 +131,7 @@ class _WarmingService:
 
     @property
     def entry(self) -> MenuEntry:
-        return MenuEntry("beads", "Beads", "beads-test")
+        return MenuEntry("notes", "Notes", "notes-test")
 
     def prefetch(self) -> None:
         self._started.set()
@@ -161,7 +157,7 @@ class _ExplodingWarmUp:
 
     @property
     def entry(self) -> MenuEntry:
-        return MenuEntry("beads", "Beads", "beads-test")
+        return MenuEntry("notes", "Notes", "notes-test")
 
     def prefetch(self) -> None:
         raise RuntimeError("something nobody modelled")
@@ -255,7 +251,7 @@ def test_a_slow_click_does_not_stall_the_loop_that_holds_the_lease(
 
     async def _drive() -> int:
         ticks = 0
-        await leg._on_callback("beads")
+        await leg._on_callback("notes")
         await asyncio.to_thread(started.wait, 5)  # the work has begun and blocked
         for _ in range(5):  # the loop keeps running while the work blocks
             await asyncio.sleep(0)
@@ -314,7 +310,7 @@ def test_registration_carries_the_services_frame(
 
     asyncio.run(leg._register())
 
-    assert recording.calls == (("beads", "Beads", "beads-test"),)
+    assert recording.calls == (("notes", "Notes", "notes-test"),)
 
 
 def test_registration_does_not_wait_for_the_warm_up_behind_it(
@@ -324,7 +320,7 @@ def test_registration_does_not_wait_for_the_warm_up_behind_it(
 
     ``on_connect`` is awaited before the receive loop starts and before the
     keepalive that holds the session's lease, so a prefetch awaited there would
-    hold both for as long as ``bd`` takes. Registration must return with the
+    hold both for as long as ``tool`` takes. Registration must return with the
     warm-up still in flight — which is what this pins: the prefetch has begun and
     is blocked, and ``_register`` has already returned.
     """
@@ -397,7 +393,7 @@ class _PushingService:
 
     @property
     def entry(self) -> MenuEntry:
-        return MenuEntry("beads", "Beads", "beads-test")
+        return MenuEntry("notes", "Notes", "notes-test")
 
     def prefetch(self) -> None:
         """Nothing to warm: this service exists to exercise the push."""
@@ -417,7 +413,7 @@ class _ExplodingService:
 
     @property
     def entry(self) -> MenuEntry:
-        return MenuEntry("beads", "Beads", "beads-test")
+        return MenuEntry("notes", "Notes", "notes-test")
 
     def prefetch(self) -> None:
         """Nothing to warm: the failure under test is in the click's work."""
@@ -498,7 +494,7 @@ class _OrderedService:
 
     @property
     def entry(self) -> MenuEntry:
-        return MenuEntry("beads", "Beads", "beads-test")
+        return MenuEntry("notes", "Notes", "notes-test")
 
     def prefetch(self) -> None:
         self._steps.append("prefetch")
@@ -547,7 +543,7 @@ def test_the_leg_times_the_answer_it_is_the_one_holding_the_clock_for(
     with caplog.at_level(logging.INFO):
         asyncio.run(_clicked(leg))
 
-    assert "click beads: answered" in caplog.text
+    assert "click notes: answered" in caplog.text
 
 
 def test_a_click_that_failed_still_says_where_its_time_went(
@@ -564,7 +560,7 @@ def test_a_click_that_failed_still_says_where_its_time_went(
     with caplog.at_level(logging.INFO):
         asyncio.run(_clicked(leg))
 
-    assert "click beads: answered" in caplog.text
+    assert "click notes: answered" in caplog.text
     assert "total" in caplog.text
 
 
@@ -592,7 +588,7 @@ class _ParkedService:
 
     @property
     def entry(self) -> MenuEntry:
-        return MenuEntry("beads", "Beads", "beads-test")
+        return MenuEntry("notes", "Notes", "notes-test")
 
     def prefetch(self) -> None:
         """Nothing to warm: this service exists to exercise two clicks at once."""
@@ -672,7 +668,7 @@ def test_a_click_does_not_hold_the_click_behind_it(
     """The receive loop reads its next frame only when this click's handler returns.
 
     So a click awaited on that path holds the click behind it for the length of a
-    ``bd`` query: the second click goes unraised and unacknowledged, which is a
+    ``tool`` query: the second click goes unraised and unacknowledged, which is a
     menu entry that does nothing for several seconds. Both clicks are delivered
     by the real receive loop here, and the second must be answered while the
     first one's work is still parked.
@@ -683,7 +679,7 @@ def test_a_click_does_not_hold_the_click_behind_it(
 
     async def _drive() -> None:
         await asyncio.wait_for(
-            _listening(leg)._run_session(_Frames("beads", "beads")),  # type: ignore[arg-type]  # the connection is structural; this one carries frames, not a socket
+            _listening(leg)._run_session(_Frames("notes", "notes")),  # type: ignore[arg-type]  # the connection is structural; this one carries frames, not a socket
             GATE_SECONDS,
         )
         assert await asyncio.to_thread(service.answered_both, GATE_SECONDS)
@@ -697,26 +693,52 @@ def test_a_click_does_not_hold_the_click_behind_it(
     assert service.serviced == 1  # and one of the two did the work for both
 
 
-def _beads(source: Gated) -> BeadsService:
-    """The real Beads service, over a source a test can hold at the query."""
-    board = BeadsBoard.for_project("lux")
-    load = BoardLoad(board, source)
-    return BeadsService(AppletBoard(load, BoardSlot()), load.entry("beads", "Beads"))
+@final
+class _HeldQuery:
+    """A service whose click work hangs until released, counting the runs it gets."""
 
+    _queries: int
+    _reached: threading.Event
+    _released: threading.Event
+    __slots__ = ("_queries", "_reached", "_released")
 
-def _held_query() -> Gated:
-    """A source whose first query hangs until released, and then returns issues.
+    def __new__(cls) -> Self:
+        self = super().__new__(cls)
+        self._queries = 0
+        self._reached = threading.Event()
+        self._released = threading.Event()
+        return self
 
-    Both runs answer with the same rows: what is under test is how many runs
-    there were, so a query that failed would answer the question with a red
-    message instead of a board.
-    """
-    rows = BeadsRows.of([ISSUE])
-    return Gated(rows, gated=rows)
+    @property
+    def entry(self) -> MenuEntry:
+        return MenuEntry("notes", "Notes", "notes-test")
+
+    def prefetch(self) -> None:
+        """Nothing to warm: this service exists to hold one query open."""
+
+    def acknowledge(self, client: BoardOps, latency: ClickLatency) -> None:
+        """Instant by construction: the phase under a budget never blocks."""
+
+    def service(self, client: BoardOps, latency: ClickLatency) -> None:
+        self._queries += 1
+        self._reached.set()
+        self._released.wait(timeout=GATE_SECONDS)
+
+    @property
+    def queries(self) -> int:
+        return self._queries
+
+    def reached(self) -> None:
+        """Block until the first query is in flight, so the next click crosses it."""
+        assert self._reached.wait(timeout=GATE_SECONDS), "the query never ran"
+
+    def release(self) -> None:
+        """Let the held query finish."""
+        self._released.set()
 
 
 async def _clicked_twice(
-    leg: AppletLeg, source: Gated, caplog: pytest.LogCaptureFixture
+    leg: AppletLeg, source: _HeldQuery, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Click, hold that click's query open across a second click, then release it.
 
@@ -725,9 +747,9 @@ async def _clicked_twice(
     says: one is the applet declining to start a second, not two that happened
     not to overlap.
     """
-    await leg._on_callback("beads")
+    await leg._on_callback("notes")
     await asyncio.to_thread(source.reached)
-    await leg._on_callback("beads")
+    await leg._on_callback("notes")
     await _said(caplog, "stood down")
     source.release()
     await leg._underway.drained()
@@ -736,24 +758,21 @@ async def _clicked_twice(
 def test_a_click_arriving_mid_query_does_not_start_a_second_one(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Two clicks a second apart are two answers and one ``bd``.
+    """Two clicks a second apart are two answers and one ``tool``.
 
     The query already running reads the same issues the second click would ask
     for, and the board it produces lands in the frame that click just raised —
     so it serves both. Starting a second would fetch rows the first is already
     fetching, and a user drumming on the entry would start one per click.
     """
-    source = _held_query()
-    client = RecordingClient()
-    _patch_rest(monkeypatch, client)
-    leg = AppletLeg(_IDENTITY, _beads(source))
+    source = _HeldQuery()
+    _patch_rest(monkeypatch, _RefusingClient())
+    leg = AppletLeg(_IDENTITY, source)
 
     with caplog.at_level(logging.INFO):
         asyncio.run(_clicked_twice(leg, source, caplog))
 
-    assert source.loads == 1  # one query across both clicks
-    assert len(client.scenes) == 2  # each click answered with its own placeholder
-    assert len(client.tables) == 1  # and the one query's board went up behind them
+    assert source.queries == 1  # one query across both clicks
 
 
 def test_a_click_that_stood_down_reports_no_figures_for_a_query_it_never_ran(
@@ -765,19 +784,17 @@ def test_a_click_that_stood_down_reports_no_figures_for_a_query_it_never_ran(
     says why there is nothing after it. The query's figures belong to the click
     that started it.
     """
-    source = _held_query()
-    _patch_rest(monkeypatch, RecordingClient())
-    leg = AppletLeg(_IDENTITY, _beads(source))
+    source = _HeldQuery()
+    _patch_rest(monkeypatch, _RefusingClient())
+    leg = AppletLeg(_IDENTITY, source)
 
     with caplog.at_level(logging.INFO):
         asyncio.run(_clicked_twice(leg, source, caplog))
 
-    lines = [r.getMessage() for r in caplog.records if "click beads:" in r.getMessage()]
+    lines = [r.getMessage() for r in caplog.records if "click notes:" in r.getMessage()]
     stood_down = next(line for line in lines if "stood down" in line)
     assert "a load was already running" in stood_down
     assert "answered" in stood_down  # its own answer, timed as every click's is
-    assert "fetched" not in stood_down  # and no figure for the query it skipped
-    assert any("fetched" in line for line in lines)  # which the other click reports
 
 
 def test_a_click_that_could_not_be_started_is_reported_rather_than_lost(

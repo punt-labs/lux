@@ -32,7 +32,7 @@ def test_session_of_inverts_scene_id() -> None:
     assert scenes.session_of(scenes.scene_id("t0.9")) == "t0.9"
 
 
-@pytest.mark.parametrize("scene", ["terminal", "terminal-", "beads", "x-terminal-t0.1"])
+@pytest.mark.parametrize("scene", ["terminal", "terminal-", "notes", "x-terminal-t0.1"])
 def test_other_scenes_are_not_terminal_windows(scene: str) -> None:
     assert not TerminalScenes().owns(scene)
 
@@ -44,7 +44,7 @@ def test_an_empty_prefix_is_refused() -> None:
 
 def test_session_of_refuses_a_foreign_scene() -> None:
     with pytest.raises(ValueError, match="not a terminal scene"):
-        TerminalScenes().session_of("beads")
+        TerminalScenes().session_of("notes")
 
 
 @pytest.mark.parametrize(

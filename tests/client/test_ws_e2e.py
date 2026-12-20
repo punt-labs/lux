@@ -89,10 +89,10 @@ async def _drive(
         await _until(lambda: bool(registered))  # handshake, listener, on_connect
         assert isinstance(registered[0], Ok)  # the leg was held when it registered
         outcome = hub_callback_router.route(
-            CallbackInvocation(conn, "beads")  # type: ignore[arg-type]  # ConnectionId is a str NewType
+            CallbackInvocation(conn, "notes")  # type: ignore[arg-type]  # ConnectionId is a str NewType
         )
         assert outcome == "routed"
-        await _until(lambda: received == ["beads"])
+        await _until(lambda: received == ["notes"])
     finally:
         client.stop()
         listen.cancel()
@@ -119,7 +119,7 @@ def test_register_from_on_connect_then_receive_the_click_over_the_websocket() ->
             # The app's register-fresh work, run after every handshake — by which
             # point the Hub has this connection's listener, so the gate is met.
             on_connect=lambda: registered.append(
-                rest.register_callback("beads", "Beads")
+                rest.register_callback("notes", "Notes")
             ),
         )
         asyncio.run(_drive(client, received, registered, conn))
@@ -226,7 +226,7 @@ def test_registering_without_the_leg_is_refused_on_the_production_path() -> None
     with _running_luxd() as port:
         result = _RestTransport(
             LoopbackTransport(port, 5.0), identity
-        ).register_callback("beads", "Beads")
+        ).register_callback("notes", "Notes")
     assert isinstance(result, OpError)
     assert result.code == "push_required"
     assert "listen leg" in result.reason

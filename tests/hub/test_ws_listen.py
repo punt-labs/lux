@@ -183,7 +183,7 @@ def _leg_of(clients: HubClientRegistry) -> CallbackListener | None:
 def _register(lifecycle: ClientLifecycle, callback_id: str) -> None:
     """Register a callback the way a connected app does — against its own leg."""
     outcome = lifecycle.register_callback(
-        _CONN, SessionCallback(id=callback_id, label="Beads"), UNOBSERVED
+        _CONN, SessionCallback(id=callback_id, label="Notes"), UNOBSERVED
     )
     assert outcome == "registered"
 
@@ -210,9 +210,9 @@ def test_a_routed_click_is_pushed_to_the_live_connection() -> None:
     client, router = wired.client, wired.router
     with client.websocket_connect("/ws", headers=_HEADERS) as ws:
         ws.receive_json()  # ready — the leg holds the connection's slot by now
-        _register(wired.lifecycle, "beads")
-        assert router.route(CallbackInvocation(_CONN, "beads")) == "routed"
-        assert ws.receive_json() == {"kind": "callback", "callback_id": "beads"}
+        _register(wired.lifecycle, "notes")
+        assert router.route(CallbackInvocation(_CONN, "notes")) == "routed"
+        assert ws.receive_json() == {"kind": "callback", "callback_id": "notes"}
 
 
 def test_a_click_buffered_before_connect_is_drained_on_connect() -> None:
@@ -229,15 +229,15 @@ def test_a_click_buffered_before_connect_is_drained_on_connect() -> None:
     quiet = _SilentLeg()
     wired.lifecycle.attach(_CONN, _IDENTITY, quiet, UNOBSERVED)
     outcome = wired.lifecycle.register_callback(
-        _CONN, SessionCallback(id="beads", label="Beads"), UNOBSERVED
+        _CONN, SessionCallback(id="notes", label="Notes"), UNOBSERVED
     )
     assert outcome == "registered"
-    assert router.route(CallbackInvocation(_CONN, "beads")) == "routed"
+    assert router.route(CallbackInvocation(_CONN, "notes")) == "routed"
 
     with client.websocket_connect("/ws", headers=_HEADERS) as ws:
         ws.receive_json()  # ready
         # The buffered click drains on connect, before any new route.
-        assert ws.receive_json() == {"kind": "callback", "callback_id": "beads"}
+        assert ws.receive_json() == {"kind": "callback", "callback_id": "notes"}
 
 
 def test_a_departed_connections_menu_items_leave_with_it() -> None:
@@ -252,12 +252,12 @@ def test_a_departed_connections_menu_items_leave_with_it() -> None:
     client, clients = wired.client, wired.clients
     with client.websocket_connect("/ws", headers=_HEADERS) as ws:
         ws.receive_json()  # ready — the leg is up and holds the connection's slot
-        _register(wired.lifecycle, "beads")
+        _register(wired.lifecycle, "notes")
         session = clients.session_of(_CONN)
         assert session is not None
-        assert session.owns_callback("beads")
+        assert session.owns_callback("notes")
 
-    _eventually(lambda: not _owns(clients, "beads"))
+    _eventually(lambda: not _owns(clients, "notes"))
     survivor = clients.session_of(_CONN)
     assert survivor is not None  # the session stays; a reconnect re-registers
     assert survivor.identity is not None
@@ -372,7 +372,7 @@ def test_the_write_loop_ends_cleanly_when_the_peer_disconnected() -> None:
     # disconnect must not become a server error out of run().
     async def scenario() -> None:
         session = _session_over(WebSocketDisconnect(code=1006))
-        session._outbound.put_nowait(CallbackFrame(callback_id="beads"))
+        session._outbound.put_nowait(CallbackFrame(callback_id="notes"))
         await session._write_loop()  # returns rather than propagating
 
     asyncio.run(scenario())
@@ -383,7 +383,7 @@ def test_the_write_loop_ends_cleanly_on_a_send_after_close() -> None:
     # peer-gone, not a fault, so the loop ends cleanly.
     async def scenario() -> None:
         session = _session_over(RuntimeError("Cannot call send once closed"))
-        session._outbound.put_nowait(CallbackFrame(callback_id="beads"))
+        session._outbound.put_nowait(CallbackFrame(callback_id="notes"))
         await session._write_loop()
 
     asyncio.run(scenario())
@@ -456,13 +456,13 @@ def test_a_new_leg_arrives_with_none_of_its_predecessors_menu_entries() -> None:
     client, clients, menus = wired.client, wired.clients, wired.menus
     with client.websocket_connect("/ws", headers=_HEADERS) as first:
         first.receive_json()  # ready
-        _register(wired.lifecycle, "beads")
-        assert _owns(clients, "beads")
+        _register(wired.lifecycle, "notes")
+        assert _owns(clients, "notes")
         pushes = menus.pushes
 
         with client.websocket_connect("/ws", headers=_HEADERS) as second:
             second.receive_json()  # ready
-            assert not _owns(clients, "beads")
+            assert not _owns(clients, "notes")
             # The bar must lose them here. Nothing else would: this session may
             # register nothing, and a click on a cleared entry finds the fault
             # rather than repairing it.
@@ -496,7 +496,7 @@ def test_a_superseded_sessions_teardown_leaves_its_successor_whole() -> None:
     with client.websocket_connect("/ws", headers=_HEADERS) as second:
         second.receive_json()  # ready
         successor = _leg_of(clients)
-        _register(wired.lifecycle, "beads")
+        _register(wired.lifecycle, "notes")
 
         # It departs while the successor is live and pumping. Closing the client
         # side joins the server task, so its teardown has run by the time this
@@ -504,10 +504,10 @@ def test_a_superseded_sessions_teardown_leaves_its_successor_whole() -> None:
         predecessor.close()
 
         assert _leg_of(clients) is successor  # the slot was not taken
-        assert _owns(clients, "beads")  # nor were its entries
+        assert _owns(clients, "notes")  # nor were its entries
         # And it is still reachable: a click routes and lands on its socket.
-        assert router.route(CallbackInvocation(_CONN, "beads")) == "routed"
-        assert second.receive_json() == {"kind": "callback", "callback_id": "beads"}
+        assert router.route(CallbackInvocation(_CONN, "notes")) == "routed"
+        assert second.receive_json() == {"kind": "callback", "callback_id": "notes"}
 
 
 def test_a_stale_teardown_leaves_the_successors_subscriptions_and_writer() -> None:

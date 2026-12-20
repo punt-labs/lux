@@ -80,7 +80,7 @@ def _cli() -> ClientIdentity:
 
 
 def _applet() -> ClientIdentity:
-    return ClientIdentity(kind="applet", name="lux · lux · #1 · beads", repo="/w/lux")
+    return ClientIdentity(kind="applet", name="lux · lux · #1 · notes", repo="/w/lux")
 
 
 def _wired() -> tuple[HubStoreFactory, _Marker, _Clock]:

@@ -119,7 +119,6 @@ lux = "punt_lux.cli.__main__:_entry"
 luxd-hub = "punt_lux.hub.luxd:main"
 luxd-display = "punt_lux.display.luxd_display:DisplayEntryPoint.main"
 luxd-pty = "punt_lux.pty.__main__:PtyEntryPoint.main"
-lux-beads = "punt_lux.beads.applet:app"
 
 [project.urls]
 Homepage = "https://github.com/punt-labs/lux"
@@ -239,7 +238,6 @@ ignore = [
 "src/punt_lux/show.py" = ["T20", "FBT", "PLC0415"]
 "src/punt_lux/cli/*.py" = ["T20", "FBT", "PLC0415"]
 "src/punt_lux/hub/luxd.py" = ["PLC0415"]
-"src/punt_lux/beads/browser.py" = ["PLC0415"]
 "src/punt_lux/tools/server.py" = ["PLC0415"]
 # FastAPI resolves the resolve_scope dependency's annotations at runtime to inject
 # Request/Response, so these are runtime imports despite being annotation-only (TC002).
@@ -418,7 +416,6 @@ entry = [
     "punt_lux.pty.__main__",
     "punt_lux.pty.application",
     "punt_lux.pty.entry_runtime",
-    "punt_lux.beads.applet",
     "punt_lux.hub.details_instance",
     "punt_lux.hub.frame_owner_facts_instance",
     "punt_lux.hub.replicator_instance",
@@ -538,9 +535,6 @@ adapters = [
     "punt_lux.pty.terminal_windows",
     "punt_lux.pty.terminal_child",
     "punt_lux.applets.process_child",
-    "punt_lux.beads.bd_command",
-    "punt_lux.beads.board_channel",
-    "punt_lux.beads.board_glass",
     "punt_lux.applets.claim",
     "punt_lux.applets.watch",
 ]
@@ -638,34 +632,17 @@ application = [
     "punt_lux.pty.session_birth",
     "punt_lux.pty.session_lifecycle",
     "punt_lux.pty.stream_output",
-    "punt_lux.beads",
-    "punt_lux.beads._beads_payload",
-    "punt_lux.beads.browser",
-    "punt_lux.beads.beads_board",
     "punt_lux.applets",
-    "punt_lux.beads.applet_board",
-    "punt_lux.beads.beads_service",
-    "punt_lux.beads.beads_source",
-    "punt_lux.beads.blank_board",
-    "punt_lux.beads.board_cache",
-    "punt_lux.beads.board_load",
     "punt_lux.applets.board_ops",
-    "punt_lux.beads.board_run",
-    "punt_lux.beads.board_slot",
-    "punt_lux.beads.board_work",
-    "punt_lux.beads.held_board",
     "punt_lux.applets.latency",
     "punt_lux.applets.leg",
-    "punt_lux.beads.loading_board",
     "punt_lux.applets.menu_entry",
-    "punt_lux.beads.no_board",
     "punt_lux.applets.program",
     "punt_lux.applets.runner",
     "punt_lux.applets.service",
     "punt_lux.applets.serviced_click",
     "punt_lux.applets.single_flight",
     "punt_lux.applets.underway",
-    "punt_lux.beads.unreadable_board",
 ]
 domain = [
     "punt_lux.kernel.display_defaults",
@@ -724,15 +701,9 @@ domain = [
     "punt_lux.pty.viewer_size",
     "punt_lux.pty.viewers",
     "punt_lux.applets.process_exit",
-    "punt_lux.beads.beads_detail",
-    "punt_lux.beads.beads_load",
-    "punt_lux.beads.beads_result",
-    "punt_lux.beads.board_order",
-    "punt_lux.beads.built_board",
     "punt_lux.applets.figure",
     "punt_lux.applets.identity",
     "punt_lux.applets.stage_times",
-    "punt_lux.beads.board_read",
 ]
 
 [tool.pytest.ini_options]

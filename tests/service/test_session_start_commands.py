@@ -6,7 +6,6 @@ import os
 import re
 import shutil
 import subprocess
-import time
 from pathlib import Path
 
 import pytest
@@ -68,20 +67,11 @@ def _run(
     plugin: Path,
     home: Path,
     repo: Path,
-    applet_marker: Path | None = None,
     *,
     system_path: str = "/usr/bin:/bin",
 ) -> subprocess.CompletedProcess[str]:
     bin_dir = home / "bin"
     bin_dir.mkdir(exist_ok=True)
-    stubs = {
-        "lux-beads": f"touch '{applet_marker}'" if applet_marker else "exit 1",
-        "pgrep": "exit 1",
-    }
-    for stub, body in stubs.items():
-        script = bin_dir / stub
-        script.write_text(f"#!/bin/sh\n{body}\n")
-        script.chmod(0o700)
     path = f"{bin_dir}:{system_path}" if system_path else str(bin_dir)
     env = {**os.environ, "HOME": str(home), "PATH": path}
     return subprocess.run(
@@ -231,14 +221,9 @@ def test_a_broken_list_does_not_stop_the_hook(
     prod_plugin: Path, home: Path, repo: Path
 ) -> None:
     (prod_plugin / "hooks/legacy-commands.sh").write_text("if then\n")
-    marker = home / "launched"
-    result = _run(prod_plugin, home, repo, applet_marker=marker)
+    result = _run(prod_plugin, home, repo)
     assert result.returncode == 0
     assert "cannot load legacy-commands.sh" in result.stderr
-    deadline = time.monotonic() + 5
-    while not marker.exists() and time.monotonic() < deadline:
-        time.sleep(0.01)
-    assert marker.exists()
 
 
 def test_an_empty_list_is_reported_and_removes_nothing(

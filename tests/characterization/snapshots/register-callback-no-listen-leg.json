@@ -2,11 +2,11 @@
   "inputs": [
     [
       "callback_id",
-      "beads"
+      "notes"
     ],
     [
       "label",
-      "Beads"
+      "Notes"
     ]
   ],
   "response": "error: this connection holds no listen leg, so a click on the menu item could never reach it; register from a connection holding luxd's /ws leg \u2014 a session's applet, or a client built with LuxClient.listener",

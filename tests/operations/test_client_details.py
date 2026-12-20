@@ -95,7 +95,7 @@ def _wired(
     return ClientDetailsOperations(listing, SceneInstaller(store, marks)), marks
 
 
-def _identity(name: str = "lux · lux · #4b97 · lux-beads") -> ClientIdentity:
+def _identity(name: str = "lux · lux · #4b97 · lux-notes") -> ClientIdentity:
     return ClientIdentity(kind="applet", name=name, repo="/Users/someone/lux")
 
 
@@ -144,7 +144,7 @@ class TestWhatDetailsReports:
         assert isinstance(result, SceneShown)
         rows = _rows(store, "c1", result.scene_id)
         assert rows["Client"] == "lux"  # what the menu calls it
-        assert rows["Declared name"] == "lux · lux · #4b97 · lux-beads"
+        assert rows["Declared name"] == "lux · lux · #4b97 · lux-notes"
         assert rows["Kind"] == "applet"
         assert rows["Repository"] == "/Users/someone/lux"
         assert rows["Connection"] == "c1"
@@ -279,7 +279,7 @@ class TestWhatDetailsReports:
             "c1",
             ClientIdentity(
                 kind="applet",
-                name="lux · lux · #4b97 · beads",
+                name="lux · lux · #4b97 · notes",
                 repo="/w/lux",
                 lease_ttl=60.0,
             ),
@@ -323,7 +323,7 @@ class TestHowItIsShown:
 
         assert isinstance(result, SceneShown)
         presentation = store.frames.presentation_for(_scoped("c1", result.scene_id))
-        assert presentation.frame_title == "lux-beads"  # the program; Display qualifies
+        assert presentation.frame_title == "lux-notes"  # the program; Display qualifies
 
     def test_two_clients_details_are_two_scenes(self) -> None:
         factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
@@ -452,7 +452,7 @@ class TestAClickThatOutlivedItsClient:
             "c1",
             ClientIdentity(
                 kind="applet",
-                name="lux · lux · #4b97 · beads",
+                name="lux · lux · #4b97 · notes",
                 repo="/w/lux",
                 lease_ttl=60.0,
             ),

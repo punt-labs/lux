@@ -35,10 +35,10 @@ def test_one_path_on_two_machines_does_not_share() -> None:
 
 def test_applets_of_different_sessions_in_one_checkout_share() -> None:
     first = ClientIdentity(
-        kind="applet", name=format_name("lux", 111, "lux-beads"), repo="/w/lux"
+        kind="applet", name=format_name("lux", 111, "lux-notes"), repo="/w/lux"
     )
     second = ClientIdentity(
-        kind="applet", name=format_name("lux", 222, "lux-beads"), repo="/w/lux"
+        kind="applet", name=format_name("lux", 222, "lux-notes"), repo="/w/lux"
     )
 
     assert _key("a", first) == _key("b", second)

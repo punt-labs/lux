@@ -7,7 +7,7 @@ from punt_lux.wire.model.client_identity import ClientIdentity
 from punt_lux.wire.model.menu_models import MenuAction
 from punt_lux.wire.model.session_callback import SessionCallback
 from tests.hub.test_callback_menu import (
-    _beads,
+    _alerts,
     _labels_under,
     _menus,
     _session,
@@ -35,13 +35,13 @@ def _voxd() -> ClientSession:
 
 class TestWhichMenuAClientIsUnder:
     def test_a_repository_is_a_project(self) -> None:
-        menus = _menus(("lux", _session("claude", "/w/lux", _beads())))
+        menus = _menus(("lux", _session("claude", "/w/lux", _alerts())))
 
         assert [menu.label for menu in menus] == ["Projects"]
 
     def test_a_service_is_never_listed_under_projects(self) -> None:
         menus = _menus(
-            ("vox", _voxd()), ("lux", _session("claude", "/w/lux", _beads()))
+            ("vox", _voxd()), ("lux", _session("claude", "/w/lux", _alerts()))
         )
 
         assert _labels_under(_top_menu(menus, "Projects")) == ["lux"]
@@ -73,7 +73,7 @@ class TestTheBarOrder:
         menus = _menus(
             ("vox", _voxd()),
             ("pty", _terminal_daemon()),
-            ("lux", _session("claude", "/w/lux", _beads())),
+            ("lux", _session("claude", "/w/lux", _alerts())),
         )
 
         assert [menu.label for menu in menus] == ["Projects", "Terminals", "Services"]

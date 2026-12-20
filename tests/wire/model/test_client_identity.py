@@ -44,7 +44,7 @@ def test_connection_id_differs_across_distinct_identities() -> None:
 def test_a_client_is_named_for_the_repository_it_works_in() -> None:
     """The menu calls a client after where it works, not what it declared."""
     identity = ClientIdentity(
-        kind="applet", name="lux · lux · #4b97 · lux-beads", repo="/w/lux"
+        kind="applet", name="lux · lux · #4b97 · lux-notes", repo="/w/lux"
     )
     assert identity.menu_label == "lux"
 
@@ -193,7 +193,7 @@ class TestAppletShape:
     def test_a_non_hex_pid_part_is_rejected(self) -> None:
         with pytest.raises(ValidationError, match="applet name must match"):
             ClientIdentity(
-                kind="applet", name="lux · foo · #xyz · beads", repo="/w/foo"
+                kind="applet", name="lux · foo · #xyz · notes", repo="/w/foo"
             )
 
     def test_a_program_containing_the_separator_is_rejected(self) -> None:
@@ -204,16 +204,16 @@ class TestAppletShape:
 
     def test_a_repo_containing_the_separator_is_rejected(self) -> None:
         """A repo directory with ``·`` composes into a name the parser refuses."""
-        composed = "lux · foo · bar · #4b97 · beads"
+        composed = "lux · foo · bar · #4b97 · notes"
         with pytest.raises(ValidationError, match="applet name must match"):
             ClientIdentity(kind="applet", name=composed, repo="/w/foo · bar")
 
     def test_a_missing_leading_tool_is_rejected(self) -> None:
         with pytest.raises(ValidationError, match="applet name must match"):
-            ClientIdentity(kind="applet", name="foo · #4b97 · beads", repo="/w/foo")
+            ClientIdentity(kind="applet", name="foo · #4b97 · notes", repo="/w/foo")
 
     def test_a_valid_four_part_name_is_accepted(self) -> None:
-        ClientIdentity(kind="applet", name="lux · foo · #4b97 · beads", repo="/w/foo")
+        ClientIdentity(kind="applet", name="lux · foo · #4b97 · notes", repo="/w/foo")
 
     def test_non_applet_kinds_do_not_go_through_the_regex(self) -> None:
         """A CLI whose declared name happens to have separators is left alone."""

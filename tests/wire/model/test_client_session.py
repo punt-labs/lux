@@ -38,8 +38,8 @@ def _cli() -> ClientIdentity:
     return ClientIdentity(kind="cli", name="lux", repo="/w/lux")
 
 
-def _beads() -> SessionCallback:
-    return SessionCallback(id="beads", label="Beads")
+def _notes() -> SessionCallback:
+    return SessionCallback(id="notes", label="Notes")
 
 
 def _listening() -> ClientSession:
@@ -105,22 +105,22 @@ def test_uses_a_real_monotonic_stamp_by_default() -> None:
 def test_a_new_session_owns_no_callbacks() -> None:
     session = ClientSession(0.0)
     assert session.callbacks == ()
-    assert not session.owns_callback("beads")
+    assert not session.owns_callback("notes")
 
 
 def test_with_callback_registers_it_and_reports_ownership() -> None:
-    session = _listening().with_callback(_beads())
-    assert session.owns_callback("beads")
-    assert session.callbacks == (_beads(),)
+    session = _listening().with_callback(_notes())
+    assert session.owns_callback("notes")
+    assert session.callbacks == (_notes(),)
 
 
 def test_with_callback_replaces_the_earlier_callback_of_the_same_id() -> None:
     session = (
         _listening()
-        .with_callback(SessionCallback(id="beads", label="Beads"))
-        .with_callback(SessionCallback(id="beads", label="Beads Browser"))
+        .with_callback(SessionCallback(id="notes", label="Notes"))
+        .with_callback(SessionCallback(id="notes", label="Notes Browser"))
     )
-    assert session.callbacks == (SessionCallback(id="beads", label="Beads Browser"),)
+    assert session.callbacks == (SessionCallback(id="notes", label="Notes Browser"),)
 
 
 def test_a_session_with_no_leg_cannot_be_handed_a_callback() -> None:
@@ -131,27 +131,27 @@ def test_a_session_with_no_leg_cannot_be_handed_a_callback() -> None:
     condition the running system meets.
     """
     with pytest.raises(ValueError, match="callback needs its listener"):
-        ClientSession(0.0).with_callback(_beads())
+        ClientSession(0.0).with_callback(_notes())
 
 
 def test_renewed_and_with_identity_carry_the_callbacks_forward() -> None:
-    session = _listening().with_callback(_beads())
-    assert session.renewed(10.0).owns_callback("beads")
-    assert session.with_identity(_cli()).owns_callback("beads")
+    session = _listening().with_callback(_notes())
+    assert session.renewed(10.0).owns_callback("notes")
+    assert session.with_identity(_cli()).owns_callback("notes")
 
 
 def test_an_identified_live_session_accepts_a_callback() -> None:
     session = _listening().with_identity(_cli())
-    accepted = session.registering(_beads(), now=10.0)
+    accepted = session.registering(_notes(), now=10.0)
     assert accepted is not None
-    assert accepted.owns_callback("beads")
+    assert accepted.owns_callback("notes")
 
 
 def test_an_unidentified_session_declines_a_callback() -> None:
-    assert _listening().registering(_beads(), now=10.0) is None
+    assert _listening().registering(_notes(), now=10.0) is None
 
 
 def test_a_lapsed_session_declines_a_callback() -> None:
     session = _listening().with_identity(_cli())
     # Past the 90s cli lease — the session declines rather than accrue a dead entry.
-    assert session.registering(_beads(), now=100.0) is None
+    assert session.registering(_notes(), now=100.0) is None

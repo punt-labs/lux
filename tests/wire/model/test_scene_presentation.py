@@ -96,14 +96,14 @@ def test_scoped_leaves_every_other_field_untouched() -> None:
     pres = ScenePresentation(
         frame_id="board",
         title="Board",
-        frame_title="Beads: lux",
+        frame_title="Notes: lux",
         frame_size=(640, 480),
         frame_flags={"no_resize": True},
         frame_layout="stack",
     )
     scoped = pres.scoped(ConnectionId("session-a"))
     assert scoped.title == "Board"
-    assert scoped.frame_title == "Beads: lux"
+    assert scoped.frame_title == "Notes: lux"
     assert scoped.frame_size == (640, 480)
     assert scoped.frame_flags == {"no_resize": True}
     assert scoped.frame_layout == "stack"
@@ -114,7 +114,7 @@ def test_push_resends_every_presentation_field() -> None:
         frame_id="board",
         title="Board",
         layout="single",
-        frame_title="Beads: lux",
+        frame_title="Notes: lux",
         frame_size=(640, 480),
         frame_flags={"no_resize": True},
         frame_layout="stack",
@@ -122,15 +122,15 @@ def test_push_resends_every_presentation_field() -> None:
     pusher = _RecordingPusher()
     pres.push(
         pusher,
-        SceneId("beads"),
+        SceneId("notes"),
         [],
         ownership=FrameOwnership(),
         generation=FrameGeneration.never_shown(),
     )
     (call,) = pusher.calls
-    assert call["scene_id"] == "beads"
+    assert call["scene_id"] == "notes"
     assert call["frame_id"] == "board"
-    assert call["frame_title"] == "Beads: lux"
+    assert call["frame_title"] == "Notes: lux"
     assert call["frame_size"] == (640, 480)
     assert call["frame_flags"] == {"no_resize": True}
     assert call["frame_layout"] == "stack"
@@ -145,7 +145,7 @@ def test_push_forwards_the_ownership_it_is_given() -> None:
     rows = (("Client", "lux"),)
     pres.push(
         pusher,
-        SceneId("beads"),
+        SceneId("notes"),
         [],
         ownership=FrameOwnership(rows, "lux (2)"),
         generation=FrameGeneration.never_shown(),
@@ -160,7 +160,7 @@ def test_push_of_an_unowned_frame_sends_neither_rows_nor_label() -> None:
     pusher = _RecordingPusher()
     pres.push(
         pusher,
-        SceneId("beads"),
+        SceneId("notes"),
         [],
         ownership=FrameOwnership(),
         generation=FrameGeneration.never_shown(),
@@ -179,10 +179,10 @@ def test_frame_id_for_local_resolves_a_recorded_scoped_frame() -> None:
     # This is the read raise_frame needs: a caller names its frame by the
     # plain local id it gave it, resolved within its OWN connection.
     reg = ScenePresentationRegistry()
-    scoped = ScenePresentation(frame_id="beads-lux").scoped(ConnectionId("c1"))
-    reg.record(SceneId("c1\x1fbeads-lux"), scoped)
+    scoped = ScenePresentation(frame_id="notes-lux").scoped(ConnectionId("c1"))
+    reg.record(SceneId("c1\x1fnotes-lux"), scoped)
     assert (
-        reg.frame_id_for_local("beads-lux", connection=ConnectionId("c1"))
+        reg.frame_id_for_local("notes-lux", connection=ConnectionId("c1"))
         == scoped.frame_id
     )
 
@@ -193,14 +193,14 @@ def test_frame_id_for_local_resolves_again_after_a_forget_and_reshow() -> None:
     # a fresh lookup would -- no search across other connections needed.
     reg = ScenePresentationRegistry()
     reg.record(
-        SceneId("c1\x1fbeads-lux"),
-        ScenePresentation(frame_id="beads-lux").scoped(ConnectionId("c1")),
+        SceneId("c1\x1fnotes-lux"),
+        ScenePresentation(frame_id="notes-lux").scoped(ConnectionId("c1")),
     )
-    reg.forget(SceneId("c1\x1fbeads-lux"))
-    reshown = ScenePresentation(frame_id="beads-lux").scoped(ConnectionId("c1"))
-    reg.record(SceneId("c1\x1fbeads-lux"), reshown)
+    reg.forget(SceneId("c1\x1fnotes-lux"))
+    reshown = ScenePresentation(frame_id="notes-lux").scoped(ConnectionId("c1"))
+    reg.record(SceneId("c1\x1fnotes-lux"), reshown)
     assert (
-        reg.frame_id_for_local("beads-lux", connection=ConnectionId("c1"))
+        reg.frame_id_for_local("notes-lux", connection=ConnectionId("c1"))
         == reshown.frame_id
     )
 
@@ -292,20 +292,20 @@ class TestMessage:
             frame_id="board",
             title="Board",
             layout="rows",
-            frame_title="Beads: lux",
+            frame_title="Notes: lux",
             frame_size=(640, 480),
             frame_flags={"no_resize": True},
             frame_layout="stack",
         )
 
-        message = pres.message(SceneId("beads"), [])
+        message = pres.message(SceneId("notes"), [])
 
         assert (message.id, message.frame_id, message.title) == (
-            "beads",
+            "notes",
             "board",
             "Board",
         )
-        assert (message.layout, message.frame_title) == ("rows", "Beads: lux")
+        assert (message.layout, message.frame_title) == ("rows", "Notes: lux")
         assert (message.frame_size, message.frame_layout) == ((640, 480), "stack")
         assert message.frame_flags == {"no_resize": True}
 
@@ -346,7 +346,7 @@ def test_push_forwards_the_generation_it_is_given() -> None:
     generation = FrameGeneration(boot="b", serial=4)
     pres.push(
         pusher,
-        SceneId("beads"),
+        SceneId("notes"),
         [],
         ownership=FrameOwnership(),
         generation=generation,

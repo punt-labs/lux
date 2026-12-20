@@ -175,14 +175,14 @@ class TestMenuModelComposition:
             [
                 wire_menu(
                     "lux",
-                    [{"label": "Beads", "id": "c\x1fbeads", "frame_id": "beads-lux"}],
+                    [{"label": "Notes", "id": "c\x1fnotes", "frame_id": "notes-lux"}],
                 )
             ]
         )
 
-        manager.render_bar(FakeImGui(("Beads",)))
+        manager.render_bar(FakeImGui(("Notes",)))
 
-        assert raised == ["beads-lux"]
+        assert raised == ["notes-lux"]
 
 
 class TestTheDisplaysOwnItems:
@@ -382,12 +382,12 @@ class TestTheDockedFrameList:
         imgui = FakeImGui()
         frames = {
             "a": make_frame("a", visibility=FrameVisibility.DOCKED, title="Music"),
-            "b": make_frame("b", visibility=FrameVisibility.DOCKED, title="Beads"),
+            "b": make_frame("b", visibility=FrameVisibility.DOCKED, title="Notes"),
         }
 
         _manager(get_frames=lambda: frames).render_bar(imgui)
 
-        assert imgui.labels_under("Windows")[4:6] == ("Music", "Beads")
+        assert imgui.labels_under("Windows")[4:6] == ("Music", "Notes")
 
     def test_the_list_is_absent_when_nothing_is_docked(self) -> None:
         """No docked frames, no rule and no entries — the menu does not grow."""
@@ -410,7 +410,7 @@ class TestTheDockedFrameList:
         raised: list[str] = []
         frames = {
             "a": make_frame("a", visibility=FrameVisibility.DOCKED, title="Music"),
-            "b": make_frame("b", visibility=FrameVisibility.DOCKED, title="Beads"),
+            "b": make_frame("b", visibility=FrameVisibility.DOCKED, title="Notes"),
         }
 
         def record_raise(frame_id: str, _hub: HubId) -> None:
@@ -482,7 +482,7 @@ class TestOneProjectsMenuAcrossHubs:
         manager.replace_callback_menus(
             [
                 wire_menu(
-                    "Projects", [wire_menu("lux", [{"label": "Beads", "id": "a\x1fb"}])]
+                    "Projects", [wire_menu("lux", [{"label": "Notes", "id": "a\x1fb"}])]
                 )
             ],
             hub=HubId("host-a", 1),
@@ -505,7 +505,7 @@ class TestOneProjectsMenuAcrossHubs:
         manager.replace_callback_menus(
             [
                 wire_menu(
-                    "Projects", [wire_menu("lux", [{"label": "Beads", "id": "a\x1fb"}])]
+                    "Projects", [wire_menu("lux", [{"label": "Notes", "id": "a\x1fb"}])]
                 )
             ],
             hub=HubId("host-a", 1),
@@ -518,7 +518,7 @@ class TestOneProjectsMenuAcrossHubs:
             ],
             hub=HubId("host-b", 2),
         )
-        imgui = FakeImGui(("Beads", "Music"))
+        imgui = FakeImGui(("Notes", "Music"))
 
         manager.render_bar(imgui)
 
@@ -948,16 +948,16 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
     def test_one_checkout_relayed_by_two_hubs_is_one_submenu(self) -> None:
         manager = _manager()
         checkout = "checkout\x1fmac\x1f/w/lux"
-        self._send_projects(manager, HubId("h", 1), ("lux", checkout, "lux", "Beads"))
+        self._send_projects(manager, HubId("h", 1), ("lux", checkout, "lux", "Notes"))
         self._send_projects(manager, HubId("h", 2), ("lux", checkout, "lux", "Build"))
-        imgui = FakeImGui(("Beads", "Build"))
+        imgui = FakeImGui(("Notes", "Build"))
 
         manager.render_bar(imgui)
 
         assert (
             imgui.labels_under("Projects"),
             imgui.labels_under("Projects", "lux"),
-        ) == (("lux",), ("Beads", "Build"))
+        ) == (("lux",), ("Notes", "Build"))
 
     def test_three_checkouts_across_two_hubs_are_numbered_on_the_base(self) -> None:
         manager = _manager()
@@ -1087,9 +1087,9 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
     def test_two_hubs_relaying_one_checkout_number_a_repeated_item(self) -> None:
         manager = _manager()
         checkout = "checkout\x1fmac\x1f/w/lux"
-        self._send_projects(manager, HubId("h", 1), ("lux", checkout, "lux", "Beads"))
-        self._send_projects(manager, HubId("h", 2), ("lux", checkout, "lux", "Beads"))
-        imgui = FakeImGui(("Beads", "Beads (2)"))
+        self._send_projects(manager, HubId("h", 1), ("lux", checkout, "lux", "Notes"))
+        self._send_projects(manager, HubId("h", 2), ("lux", checkout, "lux", "Notes"))
+        imgui = FakeImGui(("Notes", "Notes (2)"))
 
         manager.render_bar(imgui)
         rows = manager.inventory_report()["menu_items"]
@@ -1097,7 +1097,7 @@ class TestProjectTitlesAreSettledWhenMenusArrive:
         assert (
             imgui.labels_under("Projects", "lux"),
             [r["label"] for r in rows if r["path"] == ["Projects", "lux"]],
-        ) == (("Beads", "Beads (2)"), ["Beads", "Beads (2)"])
+        ) == (("Notes", "Notes (2)"), ["Notes", "Notes (2)"])
 
     def test_the_bar_and_the_inventory_agree_on_one_merged_tree(self) -> None:
         manager = _manager()

@@ -134,7 +134,7 @@ def test_other_scenes_are_not_taken_for_terminal_windows() -> None:
     async def scenario() -> None:
         from punt_lux.wire.operations import RenderRequest
 
-        await hub.show(RenderRequest(scene_id="beads", elements=[]))
+        await hub.show(RenderRequest(scene_id="notes", elements=[]))
         await windows.refresh()
 
     asyncio.run(scenario())

@@ -58,8 +58,8 @@ def _register(server: RenderLoop, sock: MagicMock) -> None:
 
 def test_a_received_scene_is_attested_at_the_swap_that_painted_it() -> None:
     clock = PaintClock(_StepClock(0.02))
-    clock.received("beads-lux")
-    clock.painted("beads-lux")
+    clock.received("notes-lux")
+    clock.painted("notes-lux")
     assert clock.swapped() == (20.0,)
 
 

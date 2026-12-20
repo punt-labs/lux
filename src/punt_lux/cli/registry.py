@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.cli import (
     display_link as _display_link,  # noqa: F401  # pyright: ignore[reportUnusedImport]
 )
-from punt_lux.cli.beads import beads as beads_command
 from punt_lux.cli.callback import callback_app
 from punt_lux.cli.error import error_app
 from punt_lux.cli.event import event_app
@@ -56,7 +55,6 @@ class _SubcommandRegistry:
         app.add_typer(error_app, name="error")
         app.add_typer(callback_app, name="callback")
         app.add_typer(service_app, name="service")
-        app.command("beads")(beads_command)
         app.command()(plugin_install)
         app.command()(plugin_uninstall)
 

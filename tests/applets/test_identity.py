@@ -34,7 +34,7 @@ def test_declares_an_applet_owning_the_git_repository(
 ) -> None:
     repo = _make_repo(tmp_path, "lux")
     monkeypatch.chdir(repo)
-    identity = AppletIdentity.for_session("lux-beads", 42)
+    identity = AppletIdentity.for_session("lux-notes", 42)
     assert identity.client.kind == "applet"
     assert identity.client.repo == str(repo)
 
@@ -44,8 +44,8 @@ def test_the_name_reads_as_tool_repository_session_and_program(
 ) -> None:
     """The name is what a user reads in the menu bar, in one uniform shape."""
     monkeypatch.chdir(_make_repo(tmp_path, "quarry"))
-    identity = AppletIdentity.for_session("lux-beads", 0x2A)
-    assert identity.client.name == "lux · quarry · #2a · lux-beads"
+    identity = AppletIdentity.for_session("lux-notes", 0x2A)
+    assert identity.client.name == "lux · quarry · #2a · lux-notes"
 
 
 def test_two_sessions_on_one_repository_are_two_connections(
@@ -53,8 +53,8 @@ def test_two_sessions_on_one_repository_are_two_connections(
 ) -> None:
     """The whole point of the session id: no silent takeover of another's clicks."""
     monkeypatch.chdir(_make_repo(tmp_path, "lux"))
-    first = AppletIdentity.for_session("lux-beads", 111)
-    second = AppletIdentity.for_session("lux-beads", 222)
+    first = AppletIdentity.for_session("lux-notes", 111)
+    second = AppletIdentity.for_session("lux-notes", 222)
 
     assert first.client.name != second.client.name
     assert (
@@ -73,12 +73,12 @@ def test_two_programs_in_one_session_are_two_connections(
     callback later silently takes over the earlier one's menu entry.
     """
     monkeypatch.chdir(_make_repo(tmp_path, "lux"))
-    beads = AppletIdentity.for_session("lux-beads", 12345)
+    notes = AppletIdentity.for_session("lux-notes", 12345)
     vox_panel = AppletIdentity.for_session("vox-panel", 12345)
 
-    assert beads.client.name != vox_panel.client.name
+    assert notes.client.name != vox_panel.client.name
     assert (
-        ConnectionSeed(beads.client.model_dump()).connection_id
+        ConnectionSeed(notes.client.model_dump()).connection_id
         != ConnectionSeed(vox_panel.client.model_dump()).connection_id
     )
 
@@ -93,8 +93,8 @@ def test_one_session_restarted_is_the_same_connection(
     entry beside the first.
     """
     monkeypatch.chdir(_make_repo(tmp_path, "lux"))
-    first = AppletIdentity.for_session("lux-beads", 111)
-    respawned = AppletIdentity.for_session("lux-beads", 111)
+    first = AppletIdentity.for_session("lux-notes", 111)
+    respawned = AppletIdentity.for_session("lux-notes", 111)
 
     assert (
         ConnectionSeed(first.client.model_dump()).connection_id
@@ -106,7 +106,7 @@ def test_declares_a_lease_short_enough_to_retire_a_dead_session(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.chdir(_make_repo(tmp_path, "lux"))
-    ttl = AppletIdentity.for_session("lux-beads", 1).client.lease_ttl
+    ttl = AppletIdentity.for_session("lux-notes", 1).client.lease_ttl
     assert ttl is not None
     # Longer than several keepalives (15s), short enough that a killed session's
     # menu entry is gone within the minute.
@@ -115,9 +115,9 @@ def test_declares_a_lease_short_enough_to_retire_a_dead_session(
 
 def test_headless_outside_a_repository(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(Path, "cwd", staticmethod(lambda: _NO_REPO))
-    identity = AppletIdentity.for_session("lux-beads", 0x1F)
+    identity = AppletIdentity.for_session("lux-notes", 0x1F)
     assert identity.client.repo is None
-    assert identity.client.name == "lux · lux-session · #1f · lux-beads"
+    assert identity.client.name == "lux · lux-session · #1f · lux-notes"
 
 
 def test_empty_program_is_rejected() -> None:
@@ -136,7 +136,7 @@ def test_whitespace_only_program_is_rejected(program: str) -> None:
 def test_nul_in_program_is_rejected() -> None:
     """A NUL would break ConnectionSeed's field-joining invariant."""
     with pytest.raises(ValueError, match="NUL"):
-        AppletIdentity.for_session("lux\x00beads", 12345)
+        AppletIdentity.for_session("lux\x00notes", 12345)
 
 
 def test_program_leading_trailing_whitespace_is_stripped(
@@ -144,8 +144,8 @@ def test_program_leading_trailing_whitespace_is_stripped(
 ) -> None:
     """Accidental whitespace around a program label must not fork its identity."""
     monkeypatch.chdir(_make_repo(tmp_path, "lux"))
-    padded = AppletIdentity.for_session("  beads  ", 42)
-    bare = AppletIdentity.for_session("beads", 42)
+    padded = AppletIdentity.for_session("  notes  ", 42)
+    bare = AppletIdentity.for_session("notes", 42)
 
     assert padded.client.name == bare.client.name
     assert (
@@ -166,7 +166,7 @@ class TestSessionPidRoundTrip:
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
         monkeypatch.chdir(_make_repo(tmp_path, "lux"))
-        identity = AppletIdentity.for_session("lux-beads", 12345)
+        identity = AppletIdentity.for_session("lux-notes", 12345)
 
         assert session_pid_from_name(identity.client.name) == 12345
 
@@ -175,7 +175,7 @@ class TestSessionPidRoundTrip:
     ) -> None:
         """The pid embeds as hex, so a large value must round-trip too."""
         monkeypatch.chdir(_make_repo(tmp_path, "lux"))
-        identity = AppletIdentity.for_session("lux-beads", 0xDEADBEEF)
+        identity = AppletIdentity.for_session("lux-notes", 0xDEADBEEF)
 
         assert session_pid_from_name(identity.client.name) == 0xDEADBEEF
 

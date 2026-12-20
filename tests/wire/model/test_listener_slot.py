@@ -26,8 +26,8 @@ class _Leg:
         """Delivery is elsewhere: this class exists to have an identity."""
 
 
-def _beads() -> SessionCallback:
-    return SessionCallback(id="beads", label="Beads")
+def _notes() -> SessionCallback:
+    return SessionCallback(id="notes", label="Notes")
 
 
 def test_an_empty_slot_holds_nothing() -> None:
@@ -52,8 +52,8 @@ def test_the_occupant_is_recognised_by_identity_not_by_kind() -> None:
 
 def test_taking_the_slot_leaves_the_previous_occupants_callbacks_behind() -> None:
     """A new occupant starts empty: the entries suited only the last one."""
-    slot = ListenerSlot().occupied_by(_Leg()).with_callback(_beads())
-    assert slot.callbacks == (_beads(),)
+    slot = ListenerSlot().occupied_by(_Leg()).with_callback(_notes())
+    assert slot.callbacks == (_notes(),)
 
     successor = _Leg()
     taken = slot.occupied_by(successor)
@@ -69,7 +69,7 @@ def test_releasing_the_slot_cannot_leave_the_callbacks_behind() -> None:
     listener cleared and the callbacks still present is one they can read. Holding
     both in one value means there is no such state to reach.
     """
-    released = ListenerSlot().occupied_by(_Leg()).with_callback(_beads()).released()
+    released = ListenerSlot().occupied_by(_Leg()).with_callback(_notes()).released()
 
     assert released.is_held is False
     assert released.listener is None
@@ -77,8 +77,8 @@ def test_releasing_the_slot_cannot_leave_the_callbacks_behind() -> None:
 
 
 def test_a_callback_is_found_by_its_id() -> None:
-    slot = ListenerSlot().occupied_by(_Leg()).with_callback(_beads())
-    assert slot.owns("beads") is True
+    slot = ListenerSlot().occupied_by(_Leg()).with_callback(_notes())
+    assert slot.owns("notes") is True
     assert slot.owns("something-else") is False
 
 
@@ -86,15 +86,15 @@ def test_registering_a_known_id_replaces_rather_than_duplicates() -> None:
     slot = (
         ListenerSlot()
         .occupied_by(_Leg())
-        .with_callback(SessionCallback(id="beads", label="Beads"))
-        .with_callback(SessionCallback(id="beads", label="Beads Browser"))
+        .with_callback(SessionCallback(id="notes", label="Notes"))
+        .with_callback(SessionCallback(id="notes", label="Notes Browser"))
     )
-    assert slot.callbacks == (SessionCallback(id="beads", label="Beads Browser"),)
+    assert slot.callbacks == (SessionCallback(id="notes", label="Notes Browser"),)
 
 
 def test_adding_a_callback_leaves_the_occupant_alone() -> None:
     leg = _Leg()
-    slot = ListenerSlot().occupied_by(leg).with_callback(_beads())
+    slot = ListenerSlot().occupied_by(leg).with_callback(_notes())
     assert slot.held_by(leg)
 
 
@@ -106,7 +106,7 @@ def test_an_unheld_slot_refuses_a_callback() -> None:
     the module states is a rule the module should be unable to break.
     """
     with pytest.raises(ValueError, match="callback needs its listener"):
-        ListenerSlot().with_callback(_beads())
+        ListenerSlot().with_callback(_notes())
 
 
 def test_the_constructor_refuses_a_callback_with_no_listener() -> None:
@@ -116,4 +116,4 @@ def test_the_constructor_refuses_a_callback_with_no_listener() -> None:
     rule would be another. Guarding the constructor answers all of them at once.
     """
     with pytest.raises(ValueError, match="callback needs its listener"):
-        ListenerSlot(None, {"beads": _beads()})
+        ListenerSlot(None, {"notes": _notes()})

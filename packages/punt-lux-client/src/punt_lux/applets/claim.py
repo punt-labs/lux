@@ -80,7 +80,7 @@ class SessionClaim:
         self = super().__new__(cls)
         self._path = path
         # Opened for update rather than truncated, so losing the claim leaves the
-        # holder's pid intact for whoever reads it. Not inheritable, or a ``bd``
+        # holder's pid intact for whoever reads it. Not inheritable, or a ``tool``
         # child would hold the claim open after the applet that took it had gone.
         # Not through a symlink either: the directory may be shared with other
         # users, and taking the claim writes to whatever this opens.

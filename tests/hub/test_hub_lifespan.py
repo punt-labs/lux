@@ -49,12 +49,12 @@ def test_hub_and_claim_share_a_private_root(
             assert stat.S_IMODE(paths.dir.stat().st_mode) == 0o775
             paths.dir.parent.chmod(namespace_mode)
         if claim_first:
-            assert SessionClaim.for_session("lux-beads", 4321).take()
+            assert SessionClaim.for_session("lux-notes", 4321).take()
         assert HubLifespan(paths).record_listening(8430) == os.getpid()
         assert paths.read_port() == 8430
         assert stat.S_IMODE(paths.dir.parent.stat().st_mode) == 0o700
         assert stat.S_IMODE(paths.dir.stat().st_mode) == 0o700
-        assert SessionClaim.for_session("lux-beads", 4321).take()
+        assert SessionClaim.for_session("lux-notes", 4321).take()
         assert stat.S_IMODE((paths.dir / "sessions").stat().st_mode) == 0o700
     finally:
         os.umask(previous_umask)
@@ -74,8 +74,8 @@ def test_hub_and_claim_use_an_owned_namespace_symlink_target(
 
     assert HubLifespan(paths).record_listening(8430) == os.getpid()
     assert (root / "hub.port").read_text() == "8430"
-    assert SessionClaim.for_session("lux-beads", 4321).take()
-    assert (root / "sessions" / "lux-beads-4321.pid").is_file()
+    assert SessionClaim.for_session("lux-notes", 4321).take()
+    assert (root / "sessions" / "lux-notes-4321.pid").is_file()
     assert stat.S_IMODE(target.stat().st_mode) == 0o700
 
 
@@ -107,11 +107,11 @@ def test_hub_and_claim_reject_a_symlink_below_the_namespace(
         if hub_first:
             HubLifespan(paths).record_listening(8430)
         else:
-            SessionClaim.for_session("lux-beads", 4321)
+            SessionClaim.for_session("lux-notes", 4321)
 
     assert stat.S_IMODE(namespace.stat().st_mode) == 0o700
     with pytest.raises(PermissionError, match="not an owned directory"):
-        SessionClaim.for_session("lux-beads", 4321)
+        SessionClaim.for_session("lux-notes", 4321)
     assert stat.S_IMODE(target.stat().st_mode) == 0o755
     assert not list(target.iterdir())
 

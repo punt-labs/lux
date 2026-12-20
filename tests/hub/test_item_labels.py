@@ -15,47 +15,47 @@ def _labels(actions: list[MenuAction]) -> dict[str, str]:
 
 
 def test_commands_come_back_in_label_order() -> None:
-    numbered = ItemLabels().numbered([_action("1", "Build"), _action("2", "Beads")])
+    numbered = ItemLabels().numbered([_action("1", "Build"), _action("2", "Alerts")])
 
-    assert [a.label for a in numbered] == ["Beads", "Build"]
+    assert [a.label for a in numbered] == ["Alerts", "Build"]
 
 
 def test_equal_labels_are_numbered_in_arrival_order() -> None:
-    numbered = ItemLabels().numbered([_action("1", "Beads"), _action("2", "Beads")])
+    numbered = ItemLabels().numbered([_action("1", "Alerts"), _action("2", "Alerts")])
 
-    assert _labels(numbered) == {"1": "Beads", "2": "Beads (2)"}
+    assert _labels(numbered) == {"1": "Alerts", "2": "Alerts (2)"}
 
 
 def test_a_number_never_lands_on_a_label_a_command_registered() -> None:
     numbered = ItemLabels().numbered(
-        [_action("1", "Beads"), _action("2", "Beads"), _action("3", "Beads (2)")]
+        [_action("1", "Alerts"), _action("2", "Alerts"), _action("3", "Alerts (2)")]
     )
 
-    assert _labels(numbered) == {"1": "Beads", "2": "Beads (3)", "3": "Beads (2)"}
+    assert _labels(numbered) == {"1": "Alerts", "2": "Alerts (3)", "3": "Alerts (2)"}
 
 
 def test_a_newer_command_does_not_take_a_label_an_older_one_holds() -> None:
     labels = ItemLabels()
-    labels.numbered([_action("new", "Beads")])
+    labels.numbered([_action("new", "Alerts")])
 
-    read = labels.numbered([_action("old", "Beads"), _action("new", "Beads")])
+    read = labels.numbered([_action("old", "Alerts"), _action("new", "Alerts")])
 
-    assert _labels(read) == {"new": "Beads", "old": "Beads (2)"}
+    assert _labels(read) == {"new": "Alerts", "old": "Alerts (2)"}
 
 
 def test_a_command_leaving_frees_its_label_without_renaming_the_rest() -> None:
     labels = ItemLabels()
-    labels.numbered([_action(i, "Beads") for i in "abc"])
+    labels.numbered([_action(i, "Alerts") for i in "abc"])
 
-    read = labels.numbered([_action("a", "Beads"), _action("c", "Beads")])
+    read = labels.numbered([_action("a", "Alerts"), _action("c", "Alerts")])
 
-    assert _labels(read) == {"a": "Beads", "c": "Beads (3)"}
+    assert _labels(read) == {"a": "Alerts", "c": "Alerts (3)"}
 
 
 def test_a_survivor_keeps_its_number_when_the_plain_holder_leaves() -> None:
     labels = ItemLabels()
-    labels.numbered([_action("a", "Beads"), _action("b", "Beads")])
+    labels.numbered([_action("a", "Alerts"), _action("b", "Alerts")])
 
-    read = labels.numbered([_action("b", "Beads")])
+    read = labels.numbered([_action("b", "Alerts")])
 
-    assert _labels(read) == {"b": "Beads (2)"}
+    assert _labels(read) == {"b": "Alerts (2)"}

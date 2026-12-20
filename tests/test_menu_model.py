@@ -161,7 +161,7 @@ class TestSubmenuFromWire:
             checked_menu(
                 wire_menu(
                     "Projects",
-                    [wire_menu("lux", [{"label": "Beads", "id": "c\x1fb"}])],
+                    [wire_menu("lux", [{"label": "Notes", "id": "c\x1fb"}])],
                 )
             ),
             MenuHandlers(ignore, ignore, HubId.stub()),
@@ -170,7 +170,7 @@ class TestSubmenuFromWire:
         menu.render(imgui)
 
         assert imgui.labels_under("Projects") == ("lux",)
-        assert imgui.labels_under("Projects", "lux") == ("Beads",)
+        assert imgui.labels_under("Projects", "lux") == ("Notes",)
 
     def test_a_disabled_item_routes_nothing_when_clicked(self) -> None:
         sent: list[RemoteEventHandlerInvocation] = []
@@ -195,7 +195,7 @@ class TestSubmenuFromWire:
             checked_menu(
                 wire_menu(
                     "Projects",
-                    [{"label": "Beads", "id": "c\x1fbeads", "frame_id": "beads-lux"}],
+                    [{"label": "Notes", "id": "c\x1fnotes", "frame_id": "notes-lux"}],
                 )
             ),
             MenuHandlers(
@@ -205,9 +205,9 @@ class TestSubmenuFromWire:
             ),
         )
 
-        menu.render(FakeImGui(("Beads",)))
+        menu.render(FakeImGui(("Notes",)))
 
-        assert calls == ["raise:beads-lux", "emit"]
+        assert calls == ["raise:notes-lux", "emit"]
 
     def test_a_leaf_with_no_frame_never_raises(self) -> None:
         raised: list[str] = []

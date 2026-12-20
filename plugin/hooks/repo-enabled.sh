@@ -6,5 +6,5 @@ lux_repo_enabled() {
   state="$root/.punt-labs"
   [[ ! -e "$state/lux/opt-out" && ! -e "$state/local/lux/disabled" ]] || return 1
   [[ -e "$state/lux/enabled" || -e "$state/local/lux/enabled" ]] || return 1
-  command -v lux >/dev/null 2>&1 || command -v lux-beads >/dev/null 2>&1
+  command -v lux >/dev/null 2>&1
 }

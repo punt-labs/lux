@@ -818,17 +818,17 @@ class TestCreateFramePartitions:
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
-        msg = _framed_scene("s1", "frame-beads", TextElement(id="t1", content="A"))
+        msg = _framed_scene("s1", "frame-notes", TextElement(id="t1", content="A"))
         feed(server, sock, msg)
 
-        assert "frame-beads" in server._scenes.frames
-        frame = server._scenes.frames["frame-beads"]
+        assert "frame-notes" in server._scenes.frames
+        frame = server._scenes.frames["frame-notes"]
         assert frame.owner_fds == {10}
-        assert frame.heading.title == "frame-beads"
+        assert frame.heading.title == "frame-notes"
         assert "s1" in frame.scenes
         assert frame.scene_order == ["s1"]
         assert frame.active_tab == "s1"
-        assert server._scenes.scene_to_frame["s1"] == "frame-beads"
+        assert server._scenes.scene_to_frame["s1"] == "frame-notes"
         # The scene resolves through its frame — the only place scenes now live.
         assert server._scenes.resolve_scene("s1") is not None
 
@@ -839,13 +839,13 @@ class TestCreateFramePartitions:
         _register_hub(server, sock)
         msg = _framed_scene(
             "s1",
-            "frame-beads",
+            "frame-notes",
             TextElement(id="t1", content="A"),
-            frame_title="Beads Explorer",
+            frame_title="Notes Explorer",
         )
         feed(server, sock, msg)
 
-        assert server._scenes.frames["frame-beads"].heading.title == "Beads Explorer"
+        assert server._scenes.frames["frame-notes"].heading.title == "Notes Explorer"
 
     def test_add_scene_to_existing_frame(self):
         """Second scene added to same frame creates a tab."""
