@@ -202,7 +202,7 @@ Run `lux terminal install` once on each machine whose shells you want in Lux.
 It starts the terminal service, which adds **New terminal** to the Terminals
 menu. Each click opens one more shell in its own frame, titled `Terminal N`
 with the lowest number no running terminal holds. A frame closes when its
-shell exits.
+shell exits, and its close button (×) ends the shell.
 
 Shells keep running when the window restarts or closes; stopping the terminal
 service (`lux terminal uninstall` or `lux terminal restart`) ends them. Several

@@ -17,30 +17,29 @@ terminal; P2 is polish.
 
 | # | Limitation | Pri | Status | Notes |
 |---|---|---|---|---|
-| 1.1 | A window's × does not end its shell | P1 | missing | × removes the window through the Hub (DES-109); the shell keeps running until it exits or the service stops. The owner-declared end action that makes × end the shell is not built. |
-| 1.2 | No way to list or end sessions from the command line | P1 | missing | `lux terminal` has `install`, `uninstall`, `restart` and `status` only. The daemon can list, watch and kill sessions, but nothing in the CLI or a menu exposes it. |
-| 1.3 | Who may start a shell is not gated | P0 | partial | A `new` request carries no command line, so it can start only the login shell, and a scene element can name only a session the daemon issued. Any process of the same user that reaches the daemon's socket can still send `new`; there is no consent check. |
-| 1.4 | No restart action on an exited terminal | P1 | missing | The window closes when the shell exits. Click **New terminal** for another. |
-| 1.5 | No working directory, environment or shell choice | P1 | missing | A new session is always the login shell, with the user's `HOME`, `USER`, `LOGNAME` and `SHELL`. `launcher` names exist on the wire, but the daemon lists none. |
-| 1.6 | Exit status isn't reported | P2 | missing | Show it, and send an interaction event an agent can read. |
-| 1.7 | No agent API to read the screen or send input | P1 | missing | The daemon holds an authoritative copy of each screen, so "what's on screen" and "is it waiting for input" are answerable without a Display; nothing exposes them. |
-| 1.8 | The shell inherits secrets from its directory's `.envrc` | P1 | missing | direnv exports API keys and tokens into the terminal, same as in kitty. A terminal that agents can start (1.3) should account for it. |
-| 1.9 | A daemon restart ends every shell | P2 | missing | The service stops its shells with SIGHUP, then SIGKILL, and new sessions get new ids. A window of an ended shell cannot re-attach. |
-| 1.10 | One daemon per user, 16 sessions | P2 | partial | The helper's **New terminal** entry is the one item of the Terminals menu, led by its machine (`mac :: New terminal`) while two or more machines offer one; there is no terminal manager scene or per-machine submenu, and the Display routes to one local daemon only. |
-| 1.11 | Frames of a daemon that never returns are not removed | P2 | missing | The Hub keeps a departed owner's scenes; the frame stays until something removes it. |
+| 1.1 | No way to list or end sessions from the command line | P1 | missing | `lux terminal` has `install`, `uninstall`, `restart` and `status` only. The daemon can list, watch and kill sessions, but nothing in the CLI or a menu exposes it. |
+| 1.2 | Who may start a shell is not gated | P0 | partial | A `new` request carries no command line, so it can start only the login shell, and a scene element can name only a session the daemon issued. Any process of the same user that reaches the daemon's socket can still send `new`; there is no consent check. |
+| 1.3 | No restart action on an exited terminal | P1 | missing | The window closes when the shell exits. Click **New terminal** for another. |
+| 1.4 | No working directory, environment or shell choice | P1 | missing | A new session is always the login shell, with the user's `HOME`, `USER`, `LOGNAME` and `SHELL`. `launcher` names exist on the wire, but the daemon lists none. |
+| 1.5 | Exit status isn't reported | P2 | missing | Show it, and send an interaction event an agent can read. |
+| 1.6 | No agent API to read the screen or send input | P1 | missing | The daemon holds an authoritative copy of each screen, so "what's on screen" and "is it waiting for input" are answerable without a Display; nothing exposes them. |
+| 1.7 | The shell inherits secrets from its directory's `.envrc` | P1 | missing | direnv exports API keys and tokens into the terminal, same as in kitty. A terminal that agents can start (1.2) should account for it. |
+| 1.8 | A daemon restart ends every shell | P2 | missing | The service stops its shells with SIGHUP, then SIGKILL, and new sessions get new ids. A window of an ended shell cannot re-attach. |
+| 1.9 | One daemon per user, 16 sessions | P2 | partial | The helper's **New terminal** entry is the one item of the Terminals menu, led by its machine (`mac :: New terminal`) while two or more machines offer one; there is no terminal manager scene or per-machine submenu, and the Display routes to one local daemon only. |
+| 1.10 | Frames of a daemon that never returns are not removed | P2 | missing | The Hub keeps a departed owner's scenes; the frame stays until something removes it. |
 
 ## 2. Input
 
 | # | Limitation | Pri | Status | Notes |
 |---|---|---|---|---|
 | 2.1 | Input-method (IME) composition | P1 | partial | Committed text works; the in-progress text isn't shown at the cursor, and the IME isn't positioned at the cursor. |
-| 2.2 | Option as Meta (Alt) on macOS | P1 | missing | Option currently composes characters (é, ∑). Needs a setting, like other macOS terminals. |
+| 2.2 | Option as Meta (Alt) on macOS | P1 | missing | Option composes characters (é, ∑). Needs a setting, like other macOS terminals. |
 | 2.3 | Key repeat, dead keys, non-US layouts | P1 | partial | Repeat works; other layouts and dead keys aren't tested. |
 | 2.4 | Function keys above F12, media keys, keypad | P2 | partial | F1–F12 are mapped; the numeric keypad is mapped only for Enter. |
 | 2.5 | Copy and paste shortcuts aren't configurable | P2 | missing | Cmd+C/V on macOS, Ctrl+Shift+C/V elsewhere. Conflicts with Lux menus aren't designed. |
 | 2.6 | No context menu (copy, paste, clear, select all) | P2 | missing | Right-click is sent to the program when it has mouse tracking on. |
 | 2.7 | Mouse wheel scroll speed and smooth scrolling | P2 | partial | Fixed at 3 lines per notch; trackpad scrolling isn't smooth. |
-| 2.8 | The Lux keyboard boundary isn't specified | P1 | partial | Lux binds no global keys today. A product needs a rule for which keys the Lux UI may take while a terminal has focus. |
+| 2.8 | The Lux keyboard boundary isn't specified | P1 | partial | Lux binds no global keys. A product needs a rule for which keys the Lux UI may take while a terminal has focus. |
 
 ## 3. Appearance
 
@@ -59,7 +58,7 @@ terminal; P2 is polish.
 | 3.11 | Cursor blink and styles | P2 | partial | Block, bar, underline and hollow are drawn; blinking isn't. |
 | 3.12 | Strikethrough, overline, faint, hidden | P2 | partial | Hidden works; the others aren't drawn. |
 | 3.13 | Hyperlinks (OSC 8) and clickable URLs | P2 | missing | Ghostty tracks hyperlinks; nothing opens them. |
-| 3.14 | Inline images (kitty graphics, sixel) | P2 | missing | Ghostty decodes kitty graphics; nothing draws them. This is where Lux's rich-graphics advantage over herdr would show. |
+| 3.14 | Inline images (kitty graphics, sixel) | P2 | missing | Ghostty decodes kitty graphics; nothing draws them. |
 | 3.15 | No padding or margin around the grid | P2 | missing | |
 | 3.16 | Bell | P2 | missing | No visual or sound bell. |
 
