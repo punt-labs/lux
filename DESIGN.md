@@ -31,7 +31,7 @@ a separate series in [`docs/adr/README.md`](docs/adr/README.md).
 | ADR | Title | Status |
 | --- | --- | --- |
 | DES-001 | Rendering Toolkit | ACCEPTED |
-| DES-002 | IPC | ACCEPTED |
+| DES-002 | IPC | PARTLY SUPERSEDED by DES-123 (no threads) |
 | DES-003 | Display Protocol | ACCEPTED |
 | DES-004 | Rendering Posture | PARTLY SUPERSEDED by DES-035, DES-036 |
 | DES-005 | Element Vocabulary | ACCEPTED |
@@ -118,7 +118,7 @@ a separate series in [`docs/adr/README.md`](docs/adr/README.md).
 | DES-099 | A Hub-Native Menu Command Must Carry the Frame It Opens, or a Second Click Is a Silent No-Op | ACCEPTED |
 | DES-100 | The Connection Rung Is Always Shown | ACCEPTED |
 | DES-101 | The Client Door Is a Lifecycle Callers Hold, Not a Store They Ask | ACCEPTED |
-| DES-102 | A Display Dial Is a Generation | ACCEPTED |
+| DES-102 | A Display Dial Is a Generation | PARTLY SUPERSEDED by DES-123 (receipt rules) |
 | DES-103 | Three Navigation Views Over One Menu Model, Minimize and End Instead of Close | ACCEPTED |
 | DES-104 | In-Process Screenshot Works | SHIPPED |
 | DES-105 | Typed Hub Peripheral Registry, Display Semantics Stay Local | ACCEPTED |
@@ -139,6 +139,8 @@ a separate series in [`docs/adr/README.md`](docs/adr/README.md).
 | DES-120 | `list_frames` Becomes `frame_ls`; `/lux` Takes Only `enable`, `disable` and Status; Skills Are Named `scene-<noun>` | SHIPPED |
 | DES-121 | The Bundled Beads Applet Is Removed | SHIPPED |
 | DES-122 | The Lux Core Ships Few Applets; Each Applet Is Its Own Package | ACCEPTED |
+| DES-123 | The Display's Connections Run on Their Own Thread | SHIPPED (crash attribution not built) |
+| DES-124 | Lux Owns the Lifecycle of an Owner-Ended Frame | SHIPPED |
 
 ---
 
@@ -250,7 +252,8 @@ No interactivity — terminal owns input, no click events on placed images. Lux 
 
 ## DES-002: IPC — Unix Domain Socket with select() Polling
 
-**Status:** ACCEPTED
+**Status:** PARTLY SUPERSEDED by DES-123 (the Display's sockets run on a
+connection thread; the transport is unchanged)
 **Date:** 2026-03-06
 **Topic:** How the MCP server communicates with the display process
 
@@ -7794,7 +7797,8 @@ session's listed entries (below), and a second take of the write surface is a
 
 ## DES-102: A Display Dial Is a Generation — Replies Reach Only the Dial That Asked
 
-**Status:** ACCEPTED (operator-ruled 2026-10-23, Option A; models accepted by jra:
+**Status:** PARTLY SUPERSEDED by DES-123 (the per-scene receipt rules);
+otherwise ACCEPTED (operator-ruled 2026-10-23, Option A; models accepted by jra:
 mission m-2026-10-23-024 for `docs/listener_lifecycle.tex`, mission
 m-2026-10-24-010 for `docs/listener_locks.tex`). Implementation mission
 m-2026-10-24-009 (worker rmh, evaluator gvr). Bead `lux-ghhf`. Builds on
@@ -9236,7 +9240,7 @@ install` and `lux terminal uninstall`, not repo enablement.
 
 ## DES-109: A Frame's Owner Declares Its Lifetime and What × Does
 
-**Status:** ACCEPTED, amended by DES-114. Decided by the operator on 2026-11-28 in review of the
+**Status:** ACCEPTED, amended by DES-114, extended by DES-124. Decided by the operator on 2026-11-28 in review of the
 frame lifecycle page (<https://claude.ai/artifact/G6ARLakRxeAwwLXhctC2rA>).
 Amends DES-103 decision 6. Builds on DES-065 (R8), DES-088, DES-057, DES-058,
 DES-101 and DES-107. Model: required, specified under "Formal model" below.
@@ -10183,3 +10187,150 @@ applet's release independent of Lux's.
 lux-default applets". DES-063's other decisions and DES-121 hold.
 
 **Builds on.** DES-063, DES-121.
+
+## DES-123: The Display's Connections Run on Their Own Thread; Every Hub Message Is Accepted by Sequence Number
+
+**Status:** SHIPPED (PR #721, #722; design mission m-2026-12-18-002), except
+three parts that were not built: the Display's own crash attribution (the Hub
+still attributes crashes, and DES-085 holds), the early encoded-size check in
+`SubmissionGate`, and the in-frame error notice for a scene the Display cannot
+install (it is logged to `DisplayLog` only). Amends DES-002 and DES-090.
+Supersedes in part DES-102 (the receipt rules). Builds on DES-034, DES-037,
+DES-039, DES-043, DES-068, DES-088 and DES-093. Recorded here from the design
+draft in `docs/architecture/display-connection-thread.md`.
+
+**Context.** The Display serviced its sockets once per painted frame. A
+hidden or unchanging window idles to about 1 frame a second, so the Hub's 1 s
+handshake, ping and grace waits expired before the Display read them. After a
+Hub restart the Hub redialled every second for 60 s, each dial abandoned
+before it was read, and `lux display restart` reported "did not come back".
+The same cadence accepted one dial and read 64 KiB per socket per frame.
+DES-102 tied a per-scene ack to a completed swap, and DES-085 used those
+acks to find a crashing scene, so the Hub's behavior depended on whether the
+window painted.
+
+**Decision.**
+
+- A `ConnectionThread` is the only thread that reads or writes a client
+  socket. It starts at process start, before the window exists. It accepts
+  dials, sends `ReadyMessage` (the process is listening, not a window
+  exists), identifies peers, reads and decodes frames, answers pings and
+  queries that need no render state, and owns the cross-host listener and
+  the terminal daemon connection. It never imports the replica, ImGui or GL.
+  Messages that arrive before the window exists are accepted and queued. A
+  window that fails to open ends the process.
+- The render thread paints and applies what connections deliver. It never
+  touches a socket, an fd or the client registry.
+- Every client is named across the handoff by a monotonic
+  `ClientGeneration` minted at accept, never by an fd, so a reused fd cannot
+  receive another dial's reply. The connection thread discards values for
+  ended generations.
+- Two typed queues carry all handoff: an inbox and an outbox. Values are
+  owned by the thread holding them.
+- The connection thread never blocks in a send. Each socket has an output
+  buffer, and a reply that cannot start draining within 1 s severs the
+  client.
+- The connection thread wakes the idle render loop with `glfwPostEmptyEvent`
+  when the inbox goes from empty to non-empty, through a gate that opens
+  once GLFW is initialised. The wake is best effort. The inbox is unbounded
+  and its peak is logged. Screen-state queries are answered on the render
+  thread's next frame. A connection-thread defect logs and ends the Display.
+  Screenshot encoding moves to a worker. Image decoding stays on the render
+  thread (PL-2242).
+- **The Hub knows nothing about presentation.** It does not know whether a
+  window is hidden or idle, or when anything was painted.
+- **Every message the Hub sends gets one generic acknowledgment.** The Hub
+  numbers its frames per dial with `seq`. The Display's connection thread
+  sends `accepted` with that `seq` as soon as it has read and decoded the
+  frame: read, decoded, queued for the renderer, nothing about install or
+  paint. A transport-level `rejected` (frame too large, undecodable, wrong
+  protocol version, out of order) is the only negative form. The Hub uses
+  the acknowledgment for proof of delivery, a bound on unacknowledged
+  messages, and detection of a connected but stuck Display. Per-scene
+  receipts tied to a swap are removed.
+- **The Hub validates a scene early** with the shared wire-model code and
+  refuses a bad one to the agent. A scene the Hub accepted and the Display
+  cannot install is not in the protocol: the Display logs it to its error
+  log and shows the error in the frame. (Not built: the in-frame notice.)
+- **The Display attributes its own crashes.** (Not built; DES-085 holds.)
+  Before installing a scene, and from the start of its first paint through
+  the swap, the render thread marks it in a memory-mapped record beside the
+  pid file, and admits one first paint per frame so the mark names one
+  scene. The next Display moves the record into a findings file and sends
+  each identifying Hub a `crash_report` naming that Hub's scene, removing
+  the finding once the report has left its send buffer. The Hub counts the
+  report and quarantines a scene reported twice in 60 s.
+- Wire version moves from 0.8 to 0.9. Hub and Display update together.
+- The Hub's timeouts are unchanged.
+
+**Consequences.** A Display's responsiveness no longer depends on its frame
+rate, and the Hub no longer needs to know whether it paints. Both threads
+share the GIL, so "at once" is bounded by the longest native ImGui call. The
+only lock is `DisplayLog`'s. A connection-thread defect ends the Display.
+DES-002's "no threads" is superseded; its transport is unchanged.
+
+**Proof.** Tests with a stalled render thread, a stalled peer, a
+single-writer stress, a thread-affinity guard, and sequence and rejection
+tests. No model check, by operator ruling.
+
+## DES-124: Lux Owns the Lifecycle of an Owner-Ended Frame; Apps Show, Push and Stop
+
+**Status:** SHIPPED (PL-2244: `hub/owner_shows.py`, `hub/show_records.py`,
+`kept_frames` on the listen leg, `show_outcome`). Extends DES-109. Builds on
+DES-056, DES-065, DES-086, DES-088, DES-101, DES-114. Model:
+`docs/frame-visibility-lifecycle.tex`, section "What Lux Owns for an
+Owner-Ended Frame". Recorded here from the design draft in
+`docs/architecture/owned-frame-lifecycle.md`.
+
+**Problem.** An application that shows an owner-ended frame carried rules that
+only Lux can keep: which ends are stale, what a restarted owner holds, what
+became of a show that timed out, what a refusal means, and what a reconnect
+owes a frame. Vox's model of its own window found fifteen of them.
+
+**Decision.**
+
+1. An application shows its frame when the user asks, pushes updates, and
+   stops when Lux says the user ended it. Nothing else.
+2. A new showing of a frame id drops the owed ends of older showings. Owed
+   ends are listed in the next handshake, run once per owner process and
+   acknowledged.
+3. The handshake lists the frames the Hub kept for the owner, with their live
+   generations. After running the owed ends the library adopts them, sends its
+   buffered scenes, and only then calls `on_connect`. The Hub assigns
+   generations and never lowers a counter while it runs.
+4. A show carries a request id: a process nonce and a counter.
+   `show_outcome` answers applied, dropped, or unknown, and drops a request
+   still waiting. A request answered dropped is never applied. An id the Hub
+   holds no record of is unknown, never dropped; unknown carries the kept
+   frames and the library reconciles against them. The Hub keeps an unread
+   outcome until it is read, the identity handshakes with a new nonce, the
+   identity holds more than 64 of them, or an hour passes. A tombstone for an
+   unknown id is not an outcome: it lives as long as its nonce, and is dropped
+   when the identity's reconnect grace expires.
+5. An update refused because the scene is absent is `not_found`; any other
+   refusal of an update to a shown frame is `rejected`.
+6. The library keeps the latest scene the application attempted for each
+   frame the Hub has not applied, including pushes made while the leg was down
+   and pushes the Hub refused, and replays it after adoption. A newer push
+   always wins over a replay. A push is numbered, and the Hub compares
+   (nonce, number): a push under a different nonce from the one it holds
+   applies, and showing a frame again resets the held number. A replay the Hub
+   refuses as `rejected` and not retryable is cleared from the buffer and the
+   handshake completes; one it refuses retryably stays buffered, is retried on
+   the next reconnect, and the handshake completes. The application writes no
+   code for this.
+7. A Hub restart restores no owned frame.
+
+**Alternatives rejected.** An application-held generation counter (vox's
+`voxdGen`): it needs the Hub's number to continue and cannot see owed ends. A
+callback by which the library asks the application for its current scene after
+a reconnect: it is application code the ruling says apps do not write, and the
+library already holds the last scene. A Hub-side deadline for a show: clocks
+differ, and the owner still cannot learn the outcome. Persisting owed ends
+across a Hub restart: the frames they end do not survive it. A request counter
+without a nonce: a restarted owner's request 1 collides with the old process's.
+
+**Impacts.** DES-109: extended. No version number moves: every new field is
+optional on the listen leg, and the Display wire (`PROTOCOL_VERSION`) is
+untouched. Vox: `on_connect` stops restoring content. Update callers that
+branch on `rejected` for an absent scene.
