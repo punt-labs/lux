@@ -24,13 +24,12 @@ use the terminal is in [the user guide](../user-guide.md#terminals).
 | [0003](0003-bulk-row-decode.md) | Rebuild only dirty rows; decode each row in bulk with numpy | SHIPPED |
 | [0004](0004-input-through-ghostty-encoders.md) | Turn all input into bytes with Ghostty's encoders | SHIPPED |
 | [0005](0005-cell-geometry-from-glyph-advance.md) | Measure the cell from the glyph advance, not `calc_text_size` | SHIPPED |
+| [0006](0006-terminal-element-and-sessions.md) | A `terminal` element names a session; the Display pumps sessions each frame | PARTLY SUPERSEDED by ADR-0007 (session lifetime) and DES-106 |
 | [0007](0007-independent-terminal-owner-and-replicas.md) | Independent owner, replaceable replicas, credit/reset and lifecycle | PARTLY SUPERSEDED by ADR-0008 (start policy) |
 | [0008](0008-machine-enabled-terminal-menu-launcher.md) | Machine-installed owner registers the New terminal launcher, like voxd | SHIPPED |
 
 Statuses use the same set as `DESIGN.md`: ACCEPTED, SHIPPED, PROPOSED,
-SUPERSEDED, PARTLY SUPERSEDED and OBSOLETE. ADR-0006, the spike's
-Display-owned terminal sessions, is not in the tree; ADR-0007 and DES-106
-replaced its session lifetime. The
+SUPERSEDED, PARTLY SUPERSEDED and OBSOLETE. The
 status index for the `DES-NNN` series is at the top of
 [`DESIGN.md`](../../DESIGN.md#status-index).
 
