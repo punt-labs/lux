@@ -77,13 +77,15 @@ Other entry points:
 - **Coding standard:** `docs/standards/python-oo.md`
 - **Decision log:** `DESIGN.md`
 
-For implementation work, keep two things apart:
+Do not infer the intended architecture from whichever file you opened first.
+For implementation work, agents must keep two things apart:
 
 - **current behavior** — what the code and tests do today
 - **target architecture** — what the code must converge on
 
-A structure present in the tree is not endorsed by being there. When making
-design decisions, align new work with `docs/architecture/target/target.md`.
+Do not build on an existing structure just because it is present in the tree.
+When making design decisions, align new work with
+`docs/architecture/target/target.md`.
 When writing Python, follow `docs/standards/python-oo.md`.
 
 ## Architecture
