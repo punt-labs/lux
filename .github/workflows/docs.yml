@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
-      - uses: DavidAnson/markdownlint-cli2-action@43213749550a578ed5491917c9f25d5f19fcb12d # v22
+      - uses: DavidAnson/markdownlint-cli2-action@1db934b1a771020019d9373ab1c3b69f24fe5cc9 # v22
         with:
           globs: |
             **/*.md
