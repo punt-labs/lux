@@ -208,8 +208,8 @@ The architecture should not depend on co-location.
 - [ui-model.md](./ui-model.md)
 - [element-contract.md](./element-contract.md)
 - [introspection-api.md](./introspection-api.md)
-- [system.tex](../system.tex) §"Identity, Addressing, and Multi-Hub
-  Topology" and §"Cross-Host Transport and Trust" — identity ladder,
-  multi-Hub aggregation, and cross-host transport/trust (DES-089, DES-090)
+- [crosshost.md](./crosshost.md) — identity ladder, multi-Hub aggregation,
+  and cross-host transport and trust (DES-089, DES-090, DES-100); what is
+  built today is in [system.tex](../system.tex)
 - Malformed UI is rejected at the Hub, before install and before replication;
   an invalid tree never becomes authoritative and never crosses to the Display.
