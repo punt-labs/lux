@@ -10276,7 +10276,13 @@ tests. No model check, by operator ruling.
 ## DES-124: Lux Owns the Lifecycle of an Owner-Ended Frame; Apps Show, Push and Stop
 
 **Status:** SHIPPED (PL-2244: `hub/owner_shows.py`, `hub/show_records.py`,
-`kept_frames` on the listen leg, `show_outcome`). Extends DES-109. Builds on
+`kept_frames` on the listen leg, `show_outcome`), with two differences from
+decision 4 as written: the client library does not reconcile an `unknown`
+answer against the kept frames (`ShowInquiry.resolve` returns a retryable
+timeout for both `dropped` and `unknown`, and the application shows again), and
+old outcomes are evicted by the first show, refused show or `show_outcome`
+request under a new nonce, or when the reconnect grace of one of the identity's
+frames expires, not by a handshake (the handshake carries no nonce). Extends DES-109. Builds on
 DES-056, DES-065, DES-086, DES-088, DES-101, DES-114. Model:
 `docs/frame-visibility-lifecycle.tex`, section "What Lux Owns for an
 Owner-Ended Frame". Recorded here from the design draft in
