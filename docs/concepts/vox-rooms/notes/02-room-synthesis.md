@@ -115,7 +115,7 @@ The terminal is the one surface agents already live in. Lux's advantage is that 
 
 - **Beside: a companion pane.** An agent in a terminal pane calls `show()`. Its plot, diff (ImGuiColorTextEdit), node graph (imgui-node-editor) or image (ImmVision) lands in the adjacent pane of the same frame. The terminal and the views are siblings under one owner.
 - **Inside: inline elements in the scrollback.** Terminals already have inline-graphics conventions: the kitty graphics protocol, sixel and OSC 8 hyperlinks. Lux could accept an OSC escape that names a Lux scene. `lux show plot.json` from a shell would then drop a live, interactive widget into the scrollback, not a picture. tmux and herdr cannot do this.
-- **Hub-side layout engines** (Graphviz or ELK, §5.3 of the notes) turn an agent's process tree, `bd` dependencies or a mesh topology into a laid-out node graph next to the terminals.
+- **Hub-side layout engines** (Graphviz or ELK, §5.3 of the notes) turn an agent's process tree, issue dependencies or a mesh topology into a laid-out node graph next to the terminals.
 
 ## 5. The transcript and the blackboard
 

@@ -91,7 +91,7 @@ Top-level (no noun grouping):
 - `client.ping(wait=None)` — round-trip diagnostics
 - `client.listener(...)` — build a persistent WebSocket listen client (see below)
 
-Verbs deferred to follow-on beads: `client.frame.lower` / `client.frame.expire`
+Verbs deferred to follow-on issues: `client.frame.lower` / `client.frame.expire`
 (`lux-01iw` / `lux-0qrw`, waiting on the MCP tools), `client.menu.get`
 (`lux-m69c`), `client.session.inspect` (`lux-aom6`), `client.callback.pending`
 (architecturally REST-unreachable — landing with the listen-leg wiring).

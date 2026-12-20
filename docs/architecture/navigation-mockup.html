@@ -106,7 +106,7 @@ pre.toml { margin: 4px 0 0; padding: 8px 10px; background: #0e1117; border: 1px 
 <div class="wrap">
   <header>
     <h1>Three ways to find a window</h1>
-    <p class="brief">One menu model, three views, on a menu bar that reads <b>Lux · Projects · Terminals · Windows · Help</b>. <b>Projects</b> groups by repository only: two lux sessions share one <b>lux</b> submenu, and a second Beads becomes <b>Beads (2)</b>. The session is in the window title and the <b>i</b> button, not the menu. <b>Terminals</b> groups by the machine the shell runs on. Its <b>New</b> lists <b>launchers</b>: Shell first, then the named commands each machine lists in its own <b>terminals.toml</b>. It asks which machine only when more than one offers the launcher. <b>Add launcher…</b> shows how an agent or you adds one, and the rule that agents need the machine's permission. <b>Windows</b> lists every open window. Use the menu bar, or click the desktop for the same menus. Switch between one machine and three to see the host level appear and disappear.</p>
+    <p class="brief">One menu model, three views, on a menu bar that reads <b>Lux · Projects · Terminals · Windows · Help</b>. <b>Projects</b> groups by repository only: two lux sessions share one <b>lux</b> submenu, and a second Z-Spec Tutorial becomes <b>Z-Spec Tutorial (2)</b>. The session is in the window title and the <b>i</b> button, not the menu. <b>Terminals</b> groups by the machine the shell runs on. Its <b>New</b> lists <b>launchers</b>: Shell first, then the named commands each machine lists in its own <b>terminals.toml</b>. It asks which machine only when more than one offers the launcher. <b>Add launcher…</b> shows how an agent or you adds one, and the rule that agents need the machine's permission. <b>Windows</b> lists every open window. Use the menu bar, or click the desktop for the same menus. Switch between one machine and three to see the host level appear and disappear.</p>
   </header>
 
   <section class="controls" aria-label="Scenario">
@@ -164,10 +164,10 @@ const runtimeAdded = [];
 let z = 10, seq = 0;
 const terms = [];
 const panels = [
-  { kind: 'panel', id: 'p1', repo: 'lux', session: 'lux', app: 'Beads', host: 'local-mac', x: 760, y: 340, z: ++z, docked: false },
+  { kind: 'panel', id: 'p1', repo: 'lux', session: 'lux', app: 'Z-Spec Tutorial', host: 'local-mac', x: 760, y: 340, z: ++z, docked: false },
   { kind: 'panel', id: 'p2', repo: 'lux', session: 'lux', app: 'Vox', host: 'local-mac', x: 800, y: 440, z: ++z, docked: true },
-  { kind: 'panel', id: 'p4', repo: 'lux', session: 'lux (2)', app: 'Beads', host: 'local-mac', x: 780, y: 230, z: ++z, docked: false },
-  { kind: 'panel', id: 'p5', repo: 'txt2tex', session: 'txt2tex', app: 'Beads', host: 'local-mac', x: 820, y: 520, z: ++z, docked: true },
+  { kind: 'panel', id: 'p4', repo: 'lux', session: 'lux (2)', app: 'Z-Spec Tutorial', host: 'local-mac', x: 780, y: 230, z: ++z, docked: false },
+  { kind: 'panel', id: 'p5', repo: 'txt2tex', session: 'txt2tex', app: 'Z-Spec Tutorial', host: 'local-mac', x: 820, y: 520, z: ++z, docked: true },
   { kind: 'panel', id: 'p3', repo: null, session: 'voxd', app: 'Music', host: 'local-mac', x: 740, y: 60, z: ++z, docked: false },
 ];
 const menu = { open: false, x: 0, y: 0, path: [], from: null };

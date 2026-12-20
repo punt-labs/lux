@@ -76,12 +76,11 @@ class TestHandleSessionStart:
         assert "do not register menu callbacks" in ctx
         assert "do not poll for clicks" in ctx
 
-    def test_display_on_names_no_beads_command(self) -> None:
+    def test_display_on_names_no_slash_command(self) -> None:
         with patch(
             "punt_lux.service.session_start.current_display", return_value=_DISPLAY_ON
         ):
             ctx = _ctx(handle_session_start())
-        assert "beads" not in ctx.lower()
         assert "/lux:" not in ctx
 
     def test_display_off_says_nothing_about_menus(self) -> None:

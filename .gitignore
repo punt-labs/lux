@@ -62,6 +62,10 @@ CLAUDE.local.md
 */**/.claude/
 
 # --- Lock files (except uv.lock) ---
+# Every punt CLI takes a sibling lock before mutating a shared host file
+# (tool-enable-disable.md 2.4); it persists by design because unlinking it races
+# the next writer. A lock is named after its host file and tools differ on the
+# suffix, so .CLAUDE.md.lock and .settings.json.punt-import.lock both occur.
 .*.lock
 *.punt-import.lock
 .CLAUDE.md.lock
@@ -207,15 +211,6 @@ docs/*.synctex.gz
 # Demo trees — release tooling requires a clean working tree
 # (CLAUDE.md gotcha from v0.5.0: punt release fails if demos/ is dirty)
 demos/
-
-# Retired beads tracker state (Linear is the tracker of record)
-
-# Sibling lock files. Two sources: bd's transient .create.lock, and the lock
-# every punt CLI takes before mutating a shared host file (tool-enable-disable.md
-# 2.4), which persists by design because unlinking it races the next writer. The
-# pattern is broad because a punt lock is named after its host file and tools
-# differ on the suffix — .CLAUDE.md.lock and .settings.json.punt-import.lock
-# both occur.
 
 # Per-user plugin local config (vox/biff/etc.) — never tracked
 *.local.md
