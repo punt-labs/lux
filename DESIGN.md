@@ -10019,3 +10019,30 @@ decision 3's "`lux-applets` ... beads first". Everything else in DES-063 holds:
 the tool surface is direct HTTP, and menu entries belong to applets.
 
 **Builds on.** DES-063, DES-087, the 2026-12-13 Lux names ruling (D8).
+
+## DES-122: The Lux Core Ships Few Applets; Each Applet Is Its Own Package
+
+**Status:** ACCEPTED (operator ruling, 2026-12-20). Supersedes DES-063 decision
+3's single `lux-applets` collection.
+
+**Problem.** After DES-121 removed the beads applet, CLAUDE.md said "Lux bundles
+no applet", which read as a ban. The open issues for a clock, a GitHub status
+strip, a help browser, a traffic log and an inspector were canceled on that
+basis. The operator ruled the sentence wrong.
+
+**Decision.**
+
+1. The Lux core ships few applets, if any. The Terminal menu helper that `luxd-pty`
+   starts (`punt_lux.pty.menu_entry`) is the one shipped today.
+2. Lux may ship further applets of its own, each as a discrete package, not as
+   part of the core and not in one shared `lux-applets` collection.
+3. Other repos ship their applets the same way, in their own repo (vox's music
+   player is the reference).
+
+**Why.** Keeping applets out of the core keeps the core small and keeps each
+applet's release independent of Lux's.
+
+**Supersedes.** DES-063 decision 3's "`lux-applets` is the collection of
+lux-default applets". DES-063's other decisions and DES-121 hold.
+
+**Builds on.** DES-063, DES-121.
