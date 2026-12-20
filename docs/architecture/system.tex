@@ -29,7 +29,7 @@
   columns=fullflexible,
 }
 
-\newcommand{\modpath}[1]{\path{src/punt_lux/#1}}
+\newcommand{\modpath}[1]{\path{punt_lux/#1}}
 \newcommand{\tool}[1]{\texttt{#1}}
 \newcommand{\msg}[1]{\texttt{#1}}
 \newcommand{\elem}[1]{\texttt{#1}}
@@ -38,8 +38,8 @@
 \begin{document}
 
 \title{Lux: Current Architecture Specification}
-\author{Visual Output Surface for AI Agents --- a System in Transition}
-\date{July 2026 --- v0.21.0}
+\author{A Visual Output Window for AI Agents}
+\date{December 2026 --- v0.37.0}
 \hypersetup{
   pdftitle={Lux: Current Architecture Specification},
   pdfauthor={Punt Labs},
@@ -55,12 +55,12 @@
 \section{Overview}
 % ===================================================================
 
-Lux is a visual output surface for Claude Code agents and local
+Lux is a visual output window for Claude Code agents and local
 applications.  An agent or an app describes a user interface as a tree of
 typed JSON elements and submits it to Lux; Lux installs that interface in
 one authoritative store and renders it in a native ImGui window.
 
-The system is built from one engine fronted by thin client surfaces.  The
+The system is built from one engine fronted by thin clients.  The
 engine is split into two cooperating processes:
 
 \begin{itemize}
@@ -73,19 +73,25 @@ engine is split into two cooperating processes:
     directly.
 \end{itemize}
 
-Four client surfaces reach the Hub, and each is thin:
+Four thin clients reach the Hub:
 
 \begin{itemize}
-  \item The \textbf{library} surface is \texttt{LuxClient} ---
+  \item The \textbf{library} is \texttt{LuxClient} ---
     a typed REST client of the Hub with a WebSocket listen leg.
-  \item The \textbf{MCP} surface is a set of tools an agent calls; it
-    speaks streamable HTTP to the Hub.
-  \item The \textbf{REST} surface is a typed FastAPI application on the
+  \item The \textbf{MCP tools} are what an agent calls; they
+    speak streamable HTTP to the Hub.
+  \item The \textbf{REST API} is a typed FastAPI application on the
     Hub; it is the front door for the command-line tool and any non-MCP
     caller.
-  \item The \textbf{CLI} (\tool{lux}) is an HTTP client of the REST
-    surface.
+  \item The \textbf{CLI} (\tool{lux}) is an HTTP client of the REST API.
 \end{itemize}
+
+A third daemon, \tool{luxd-pty}, runs terminal sessions for the
+\elem{terminal} element. Module paths in this document are relative to the
+\texttt{punt\_lux} namespace package, which spans two source roots:
+\path{src/punt_lux/} (Hub, Display, PTY, CLI, MCP tools, REST, operations,
+service) and \path{packages/punt-lux-client/src/punt_lux/} (\texttt{kernel/},
+\texttt{wire/}, \texttt{client/}, \texttt{applets/}).
 
 \subsection{Current Process and Front Doors}
 
@@ -129,29 +135,26 @@ target disagree, the target defines the \emph{direction} and this document
 reports the \emph{present}.  Each place the present diverges from the
 target is called out explicitly.
 
-The code has converged substantially on the target.  The Hub is
-authoritative, the operations layer is the single home of every
-capability, the MCP tools and REST routes are adapters over it, and the
-command-line tool reaches the Hub over REST. The original design record
-needs these implementation-status distinctions:
+The Hub is authoritative, the operations layer holds every capability, the
+MCP tools and REST routes are adapters over it, and the command-line tool
+reaches the Hub over REST. Three facts qualify that summary:
 
 \begin{itemize}
-  \item \textbf{Element migration.} All twenty-five wire element
-    kinds are on the Element-ABC path (data and behavior on the class);
-    the legacy rendering path has been removed.
+  \item \textbf{Element kinds.} All twenty-seven wire element
+    kinds are on the Element-ABC path (data and behavior on the class).
     See Section \S\ref{sec:hubdisplay}.
   \item \textbf{The display's own state.}  The Display still owns its
     render loop, its themes and window settings, and its diagnostic ring
     buffers.  The Hub reaches those facts by proxying a read or write over
     its one connection to the Display (Section \S\ref{sec:tools}).
   \item \textbf{Multi-Hub addressing and cross-host transport.}  Sections
-    \S\ref{sec:addressing} and \S\ref{sec:crosshost} specify a design ---
-    ACCEPTED, ratified by the operator 2026-09-05 (DES-089, DES-090) ---
-    for a Display aggregating more than one Hub, including Hubs on
-    other machines. The addressing types and multi-Hub replica stores are
-    implemented. Cross-host transport and trust components also exist, but
-    the standard entry points still use the local Unix socket; the sections
-    preserve the accepted transport design, not a claim of CLI wiring.
+    \S\ref{sec:addressing} and \S\ref{sec:crosshost} describe a Display
+    aggregating more than one Hub, including Hubs on other machines
+    (DES-089, DES-090). The addressing types and multi-Hub replica stores
+    are implemented. The cross-host transport and trust components exist,
+    but the standard entry points use the local Unix socket; Section
+    \S\ref{sec:crosshost} gives the transport design those components
+    follow, and states which parts no entry point wires.
 \end{itemize}
 
 \subsection{Companion Documents}
@@ -162,7 +165,11 @@ The sibling files provide narrower supporting views:
   \item \texttt{target/target.md} --- the canonical rewrite target.  Start
     there for design intent; return here for current behavior.
   \item \texttt{target/introspection-api.md} --- the verification and
-    control surface an agent uses to inspect live Hub and Display state.
+    control operations an agent uses to inspect live Hub and Display state.
+  \item \texttt{display-connection-thread.md} --- the Display's
+    connection thread and per-frame acknowledgement (DES-123).
+  \item \texttt{owned-frame-lifecycle.md} --- what Lux owns for a frame its
+    owner can end (DES-124).
 \end{itemize}
 
 The formal models hold parts of the system to checked specifications;
@@ -178,7 +185,7 @@ Section \S\ref{sec:formal}.
   \item \textbf{The Hub is the authority.}  Interface state that a client
     submits is owned by the Hub.  The Display is a replica, and it loses
     every disagreement.
-  \item \textbf{Protocol is the API surface.}  An agent describes an
+  \item \textbf{Protocol is the API.}  An agent describes an
     interface as JSON; Lux renders it.  There is no shared memory and no
     required Python import.
   \item \textbf{UI state crosses the wire; render calls do not.}
@@ -195,17 +202,16 @@ Section \S\ref{sec:formal}.
 
 \subsection{Component Map}
 
-The package divides into the engine and its client surfaces.  The engine
+The package divides into the engine and its clients.  The engine
 is the operations layer, the Hub domain, the scene state, and the
-protocol; the surfaces are the MCP tools, the REST routers, the CLI, and
+protocol; the clients are the MCP tools, the REST routers, the CLI, and
 the transport plumbing that carries each.  The Display is the engine's
 second process.
 
 The SDK lives under \modpath{client/}: \modpath{client/hub\_client.py}
 owns WebSocket access, and \modpath{client/rest\_transport.py} defines the
-HTTP transport contract.  The distinct
-\modpath{client/\_rest\_transport.py} remains the private implementation;
-neither move adds compatibility aliases or facade re-exports.
+HTTP transport contract; \modpath{client/\_rest\_transport.py} is the
+private implementation.
 Shared client identity and applet-name formatting live in
 \modpath{wire/model/client\_identity.py} and
 \modpath{wire/model/applet\_name\_format.py}, not the Hub.
@@ -218,19 +224,16 @@ values in \modpath{wire/model/identity\_headers.py} and
 Importing the public root, client SDK or service package loads no Hub,
 commands, operations facade, Display or PTY modules. The public
 \texttt{ServiceSpec} in \modpath{service/service\_spec.py} configures both
-supervisor backends for non-Lux daemons as well as Lux's unchanged specs.
-The identity values do not cross in Hub-to-Display element pickles, so
-Ready remains version \texttt{0.3} with the existing legacy-name remapping.
+supervisor backends (launchd and systemd, in the separate
+\texttt{punt-service} distribution) for non-Lux daemons as well as Lux's own
+\texttt{HUB\_SPEC} and \texttt{DISPLAY\_SPEC}.
 
-All 34 formerly top-level implementation modules now live inside their
-kernel, Hub, Display or CLI package, with filenames preserved. Only the pending
-root initializer and CLI entry module remain. Shared timing, logging, tracing,
+The \texttt{punt\_lux} namespace root holds no Python modules; every
+implementation module sits in a package. Shared timing, logging, tracing,
 credentials and bounded I/O belong to \modpath{kernel/}; Hub transport and
-session composition belong to \modpath{hub/}. Commands stay at
-\modpath{commands/} as a separate layer depending only on kernel and wire;
-both Hub and CLI may import commands, with identical execution and output.
-The runtime layer baseline is empty. No moved implementation class crosses
-the shipped element-pickle or Ready boundary, so Ready remains \texttt{0.3}.
+session composition belong to \modpath{hub/}. \modpath{commands/} is a
+separate layer that imports only kernel and wire; both Hub and CLI may
+import it, with identical execution and output.
 
 Terminal registration and enablement belong to
 \modpath{service/terminal_service.py} and
@@ -240,7 +243,7 @@ The CLI's foreground display lifecycle uses
 \texttt{python -P -m punt\_lux.display} in the same environment with the same
 PID and terminal. Its renderer entry point is
 \modpath{display/luxd_display.py}; the shared round-trip budget lives in
-\modpath{kernel/display_defaults.py}. Removed paths have no import aliases.
+\modpath{kernel/display_defaults.py}.
 
 \begin{longtable}{p{2.6cm}p{3.3cm}p{8.2cm}}
 \toprule
@@ -286,12 +289,14 @@ Replica       & \modpath{display/replica/}       & The Display's scene
                 \texttt{MenuReplica} owns the replicated menu state. \\
 Protocol      & \modpath{wire/model/}              & The wire contract:
                 length-prefixed JSON framing, the \texttt{FrameReader}
-                streaming buffer, the twenty-five element kinds in
+                streaming buffer, the twenty-seven element kinds in
                 \modpath{wire/model/elements/}, and the message families in
                 \modpath{wire/model/messages/}. \\
 Display       & \modpath{display/}               & The ImGui render loop
                 and coordinator: \texttt{RenderLoop} in
-                \texttt{render\_loop.py}, per-kind adapters in
+                \texttt{render\_loop.py}, the \texttt{ConnectionThread} in
+                \texttt{connection/} that owns every socket (DES-123),
+                per-kind adapters in
                 \texttt{renderers/imgui/}, replicated menus in
                 \texttt{replica/menu\_replica.py}, \texttt{idle\_screen.py}, and
                 \texttt{texture\_cache.py}. \\
@@ -303,7 +308,7 @@ MCP tools     & \modpath{tools/}                 & Thin adapters over the
                 \texttt{subscribe\_tools.py} are the session pub-sub tools;
                 \texttt{server.py} owns the \texttt{FastMCP} instance. \\
 REST          & \modpath{rest/}                  & The typed FastAPI
-                surface.  \texttt{RestSurface} composes concern routers
+                application.  \texttt{RestSurface} composes concern routers
                 (\texttt{scenes}, \texttt{menus}, \texttt{display},
                 \texttt{display\_link}, \texttt{frame}, \texttt{config});
                 \texttt{status.py} is the one
@@ -320,7 +325,7 @@ Client facade & \modpath{client/facade.py} & \texttt{LuxClient}
                 \modpath{client/rest\_loopback.py} is the in-process transport
                 tests use. \\
 Gateway       & \modpath{hub/luxd.py}                & Builds the one FastAPI
-                app on uvicorn, mounts the MCP leg and the REST surface,
+                app on uvicorn, mounts the MCP leg and the REST routes,
                 and starts the frame-expiry sweep on the event loop. \\
 Display client & \modpath{hub/display\_link.py}    & \texttt{DisplayLink}
                 --- the Unix-socket client of the Display.  Constructed in
@@ -328,7 +333,7 @@ Display client & \modpath{hub/display\_link.py}    & \texttt{DisplayLink}
                 AST guard enforces that (Section \S\ref{sec:ipc}). \\
 Paths         & \modpath{service/display\_paths.py} & \texttt{DisplayPaths}
                 --- display socket discovery, PID lifecycle, and
-                auto-spawn.  \modpath{hub\_paths.py} is the symmetric
+                auto-spawn.  \modpath{kernel/hub\_paths.py} is the symmetric
                 \texttt{HubPaths} for luxd's port and PID files. \\
 Table UI      & \modpath{wire/model/compositions/table_composition.py}
                 & \texttt{TableComposition} --- builds the searchable table
@@ -336,7 +341,7 @@ Table UI      & \modpath{wire/model/compositions/table_composition.py}
 Config        & \modpath{service/config.py}              & \texttt{ConfigManager}
                 --- reads and writes the per-repo display-mode toggle in
                 \texttt{<repo>/.punt-labs/lux.md}. \\
-CLI           & \modpath{\_\_main\_\_.py}        & The Typer app: show,
+CLI           & \modpath{cli/}        & The Typer app: show,
                 service, status, and installation commands. \\
 \bottomrule
 \end{longtable}
@@ -368,9 +373,9 @@ string contract.  The operation accepts the parse result and passes an
 
 The consequence is one schema per capability, applied at one point.  A bad
 \field{layout} becomes an \texttt{invalid\_request} error inside
-\texttt{parse}; the MCP adapter renders it to the legacy status string, and
+\texttt{parse}; the MCP adapter renders it to a status string, and
 a REST route renders it to an HTTP 422.  The rules live in one place; only
-the rendering differs by surface.
+the rendering differs by client.
 
 \subsubsection{The Error Contract}
 
@@ -400,7 +405,7 @@ is the human sentence for logs and messages.
 \end{tabular}
 \end{center}
 
-The REST surface maps each code to one HTTP status through a single shared
+The REST API maps each code to one HTTP status through a single shared
 table (\modpath{rest/status.py}): \texttt{invalid\_request} to 422,
 \texttt{identification\_required} to 401, \texttt{push\_required} to 403,
 \texttt{not\_found} to 404, \texttt{rejected} to 409, \texttt{fault} to
@@ -419,7 +424,7 @@ Three data paths connect a client to the Display.
 \begin{enumerate}
   \item A client calls a capability --- the \tool{scene\_show} MCP tool, a
     \texttt{PUT /scenes/\{id\}} REST call, or a \tool{lux scene} command.
-  \item The surface builds a plain mapping and calls the request builder,
+  \item The client adapter builds a plain mapping and calls the request builder,
     then calls one operation.  For \tool{scene\_show} that is
     \texttt{Operations.render}.
   \item The operation validates the request, then installs the scene into
@@ -492,38 +497,35 @@ Shared domain values, element objects, messages, and framing live together in
 is exported as \texttt{ElementProtocol}, distinct from the wire
 \texttt{Element} union. Adapters wrap these models: the Display renders them,
 and the replicator moves serialized elements over the wire.
-Hub state and replication now live in \modpath{hub/}; the empty
-\modpath{domain/} package is removed. The PTY owner now lives in \modpath{pty/},
-including process-group management; its shared stream contracts live in
-\modpath{wire/stream/}. The former \modpath{ptyd/} and
-\modpath{protocol/pty/} imports are removed without aliases. The
-\texttt{luxd-pty} executable, process behavior, and stream formats are unchanged.
-The terminal menu projection imports request values from
-\modpath{wire/operations/}, removing the direct static PTY-to-Hub edge.
+Hub state and replication live in \modpath{hub/}. The PTY owner, including
+process-group management, lives in \modpath{pty/}; its shared stream
+contracts live in \modpath{wire/stream/}. PTY control and stream traffic use
+JSON and binary framing. The terminal menu projection imports request values
+from \modpath{wire/operations/}, so PTY code does not import the Hub.
 The operations initializer exports only the Hub-owned facade and its ports;
-public operation values now live in \modpath{wire/operations/}, outside that
-initializer. The public root no longer re-exports the Hub's ping command.
-The pickle decoder resolves old stream globals at their new namespace without
-import aliases. Ready remains version \texttt{0.3}: terminal element pickles
-carry primitive placement fields, not stream contracts or PTY execution
-objects. PTY control and stream traffic use JSON and binary framing, not pickle.
+public operation values live in \modpath{wire/operations/}, outside that
+initializer.
 Shared patch requests and validation errors live in
 \modpath{wire/model/patch\_batch.py} and \modpath{wire/model/write\_errors.py},
 so shared request models do not depend on Hub implementation.
 \texttt{ConnectionId} and \texttt{ProgrammerError} live in \modpath{kernel/};
 \texttt{LeaseTerm} is a shared wire value. Display socket/process lifecycle,
 including protocol-aware readiness checks, belongs to
-\modpath{service/display\_paths.py}. There are no old-import alias modules;
-only the pickle decoder remaps legacy shared-model and Hub module names from an older
-Hub. Each move must shrink the layer baseline through real dependency fixes.
-Ready version \texttt{0.4} requires the shared-model and top-level Hub pickle
-namespaces and the two-state frame visibility. An older Display is refused before scenes are sent, with an error
-directing the operator to restart \texttt{luxd-display}.
+\modpath{service/display\_paths.py}. No module imports pickle
+(\texttt{tests/test\_no\_pickle\_import.py}, DES-111).
+
+The Hub-to-Display protocol version is \texttt{0.9}
+(\texttt{PROTOCOL\_VERSION} in \modpath{wire/model/messages/lifecycle.py}).
+It requires scene elements as per-kind JSON with the \texttt{remote\_handlers}
+table, the two-state frame visibility, the frame generation on every scene,
+and a sequence number on every Hub-to-Display frame. A Display on a different
+version is refused before scenes are sent, with an error directing the
+operator to restart \texttt{luxd-display}.
 
 \subsection{HubDisplay: the Authoritative Store}
 
 \texttt{HubDisplay} (\modpath{hub/hub\_display.py}) is the Hub's
-single authoritative surface for scene state.  It is a facade over typed
+single authoritative store of scene state.  It is a facade over typed
 collaborators, each with one responsibility:
 
 \begin{center}
@@ -576,7 +578,7 @@ behavior:
     \texttt{Event} subclass.  \texttt{fire} snapshots the bucket so a
     handler that mutates the registry mid-dispatch cannot affect the
     in-flight call.
-  \item \textbf{Property-observer surface.}  \texttt{add\_observer},
+  \item \textbf{Property observers.}  \texttt{add\_observer},
     \texttt{mark\_removed}, and \texttt{removed} let a parent composite
     react to a child being removed. Explicit element removal and component
     self-dismissal use \texttt{mark\_removed}; connection departure releases
@@ -606,7 +608,9 @@ Both tiers hold the same element state and both call
     authoritative element, checks its owner, and fires the real event once.
 \end{itemize}
 
-Four event kinds cross this boundary today:
+Eight event kinds cross this boundary (the full list is in the
+\msg{RemoteEventHandlerInvocation} row of Section \S\ref{sec:wire-messages});
+the four general-purpose ones are:
 
 \begin{center}
 \begin{tabular}{llp{6.5cm}}
@@ -655,13 +659,12 @@ path.
 \toprule
 \textbf{Role} & \textbf{What it covers} \\
 \midrule
-\textbf{Element-ABC}  & All twenty-five element kinds.  Every kind decodes,
-  mutates, and renders through the Element-ABC path; the pre-migration
-  frozen-dataclass model and its fork were deleted in B7. Five kinds ---
+\textbf{Element-ABC}  & All twenty-seven element kinds.  Every kind decodes,
+  mutates, and renders through the Element-ABC path. Five kinds ---
   \texttt{group}, \texttt{collapsing\_header}, \texttt{tab\_bar},
   \texttt{modal}, and \texttt{window} --- are ABC
   containers holding ABC children.  \texttt{HubDisplay} authority with
-  ownership and cascade removal, the D21 six-event path, the frame
+  ownership and cascade removal, the D21 event path, the frame
   lifecycle, and Agent Subscribe/Publish are all in this column. \\
 \textbf{Display}      & The Display process runs the D21 event path and owns
   rendering, scene tabs, frames, and its own diagnostic buffers --- a
@@ -670,8 +673,8 @@ path.
 \end{tabular}
 \end{center}
 
-The direction is fixed by \texttt{target/target.md}; DES-041 records the
-completed element migration.
+\texttt{target/target.md} fixes this split; DES-041 records the decision
+that put every kind on the Element-ABC path.
 
 % ===================================================================
 \section{Wire Protocol}
@@ -689,7 +692,7 @@ Every message is a length-prefixed JSON frame:
 \end{lstlisting}
 
 Maximum payload size is 16\,MiB ($2^{24}$ bytes).  The
-\texttt{FrameReader} (in \modpath{wire/model/\_\_init\_\_.py}) accumulates
+\texttt{FrameReader} (in \modpath{wire/model/frame\_reader.py}) accumulates
 partial reads into a byte buffer and yields complete frames via
 \texttt{drain()} (raw dicts) or \texttt{drain\_typed()} (Message
 dataclasses).  An oversize frame raises \texttt{ValueError}, which the
@@ -699,7 +702,7 @@ This framing is the Hub-to-Display wire.  A client reaches the Hub over
 HTTP (MCP streamable HTTP, or REST), not over this socket; the socket is
 Hub-internal (Section \S\ref{sec:ipc}).
 
-\subsection{Message Types}
+\subsection{Message Types}\label{sec:wire-messages}
 
 The message layer includes the core families in
 \modpath{wire/model/messages/}: \texttt{scene}, \texttt{lifecycle},
@@ -734,6 +737,8 @@ registry without touching the module default.
 \msg{ThemeMessage}  & Apply a theme by name. \\
 \msg{QueryRequest}  & A control or introspection request the display
   answers.  Fields: \field{method}, \field{params}. \\
+\msg{IntrospectRequest}, \msg{ListScenesRequest} & Read the Display's
+  replica of one scene, or list its scenes. \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -747,14 +752,21 @@ registry without touching the module default.
 \midrule
 \msg{ReadyMessage}       & Handshake on connect: protocol version and
   capabilities. \\
-\msg{AckMessage}         & Acknowledges a scene or update: \field{scene\_id},
-  \field{ts}, optional \field{error}. \\
+\msg{AcceptedMessage}    & The connection thread read, decoded and queued
+  the Hub frame numbered \field{seq}. It says nothing about install or
+  paint (DES-123). \\
+\msg{RejectedMessage}    & The Display could not take frame \field{seq}:
+  \field{reason} (too large, undecodable, wrong protocol version, out of
+  order). \\
 \msg{RemoteEventHandlerInvocation} & A user interaction forwarded to the
   owning Hub: \field{element\_id}, \field{action}, \field{event\_kind}
   (\texttt{button\_clicked}, \texttt{value\_changed},
   \texttt{header\_toggled}, \texttt{tab\_changed},
-  \texttt{modal\_closed}, \texttt{row\_selection\_changed}), \field{value},
+  \texttt{modal\_closed}, \texttt{row\_selection\_changed},
+  \texttt{node\_toggled}, \texttt{link\_clicked}), \field{value},
   \field{ts}, optional \field{scene\_id}. \\
+\msg{IntrospectResponse}, \msg{ListScenesResponse} & Answers to the two
+  replica reads. \\
 \msg{ObserverMessage}    & A connection-scoped business event for the Agent
   Subscribe/Publish path: \field{topic} + \field{payload}. \\
 \msg{PongMessage}        & Ping response. \\
@@ -769,10 +781,10 @@ compatibility rather than disconnecting the peer.
 
 \subsection{Element Kinds}
 
-The wire layer exposes twenty-five element kinds. All twenty-five are on
-the Element-ABC path (Section \S\ref{sec:hubdisplay}); the pre-migration
-frozen-dataclass model and its \texttt{ElementCodec} dispatch table were
-deleted in B7.  The \texttt{Element} union is assembled in
+The wire layer exposes twenty-seven element kinds, listed in
+\texttt{AbcKindNames} (\modpath{wire/model/elements/abc\_kind\_names.py}).
+All are on the Element-ABC path (Section \S\ref{sec:hubdisplay}).  The
+\texttt{Element} union is assembled in
 \modpath{wire/model/elements/\_\_init\_\_.py}.
 
 \texttt{SplitPaneElement} (\modpath{wire/model/elements/split_pane.py}) is a
@@ -847,6 +859,11 @@ which the group decoder turns back into a split pane.
 \texttt{table}     & \elem{table}             & Columns, rows, built-in
               selection and native scrolling; filters and detail panels
               are composed sibling elements. ABC. \\
+\midrule
+\texttt{streams}   & \elem{log}               & Append-only lines coloured by
+              level.  ABC. \\
+            & \elem{terminal}          & A live terminal session served by
+              \tool{luxd-pty}; its codec is in \texttt{terminal.py}.  ABC. \\
 \bottomrule
 \end{longtable}
 
@@ -906,9 +923,9 @@ frame closes; a frame still holding other scenes stays open.
 The Hub blanks a scene by pushing it with no elements.  The Display treats
 an empty-element push as a removal, not as an empty window: it dismisses the
 scene from its frame and closes the frame once it holds nothing --- every
-scene is framed, so there is no separate unframed removal path.  This is the
-amended contract the legacy display-server model now checks (Section
-\S\ref{sec:formal}).
+scene is framed, so there is no separate unframed removal path.  The
+display-server Z model's $ReceiveScene$ schema states this contract, and its
+refinement tests check it (Section \S\ref{sec:formal}).
 
 When the user closes a frame, \texttt{SceneReplica.close} marks its
 Display-local visibility closed and retains its content. The close never
@@ -1017,15 +1034,15 @@ split out of \texttt{SceneReplica} so each has one job.
 \end{center}
 
 Left-clicking the docking background opens the World menu, which is the menu
-bar brought to where the user clicked.  Both surfaces render one menu model
+bar brought to where the user clicked.  Both render one menu model
 (\modpath{display/menus/model.py}) that \texttt{MenuReplica} composes each
 frame: the display's own Lux, Windows, and Help menus, then the bars agents
 submit through \texttt{set\_menu}, then one submenu per live session that
-registered a callback.  Neither surface builds entries of its own
+registered a callback.  Neither builds entries of its own
 (\texttt{MenuBar} and \texttt{WorldPanel} in
 \modpath{display/menus/projections.py} each take the model they render), so
 the two cannot show different menus, and a click on a leaf sends the same
-\texttt{RemoteEventHandlerInvocation} whichever surface it came from.  A
+\texttt{RemoteEventHandlerInvocation} whichever one it came from.  A
 minimized frame appears as a button in a bottom dock bar; clicking it
 restores the frame.
 
@@ -1034,43 +1051,38 @@ restores the frame.
 % ===================================================================
 
 \begin{quote}
-\small\textit{Design status: DES-089 in \texttt{DESIGN.md}, Status:
-ACCEPTED --- ratified by the operator 2026-09-05.  The addressing model
-below is implemented in \modpath{display/replica/lux_address.py},
+\small\textit{DES-089. The addressing model is implemented in
+\modpath{display/replica/lux_address.py},
 \modpath{display/replica/address_book.py}, and
 \modpath{wire/model/hub_scoped_store.py}. The listings are abbreviated
-implementation sketches, not complete source copies.}
+sketches of that code.}
 \end{quote}
 
 \subsection{Problem}
 
 The Display is an aggregator: it renders content it did not produce, from
-producers it does not control, from a Hub that may itself aggregate many
-agents and many users --- and, per the operator's ruling, may itself be
-more than one Hub.  Two failures follow when a lower layer's identity is
+producers it does not control, from Hubs that may each aggregate many
+agents and many users.  Two failures follow when a lower layer's identity is
 used, unqualified, at a higher layer that can see more than one of that
 lower layer.
 
-The first is visible: Dear ImGui raises ``N visible items with conflicting
+The first is visible: Dear ImGui raises N visible items with conflicting
 ID'' when two rendered widgets share a label, because ImGui uses the label
 as both display text and identity unless told otherwise.  Four session
-panels all titled ``Vox'' collide the moment a second one exists.
+panels all titled Vox'' collide the moment a second one exists.
 
-The second is silent, and it is not hypothetical --- it already happened
-once, at the layer below this one.  \texttt{HubDisplay} used to store every
-scene and frame under the literal string a client submitted; two
-connections choosing the same \field{scene\_id} did not error, the second
-silently evicted the first's root.  The fix was \texttt{ConnectionScopedId}:
-compose the store key from the writing connection's own id, so collision
-becomes unrepresentable rather than merely checked.
+The second is silent.  If \texttt{HubDisplay} stored every scene and frame
+under the literal string a client submitted, two connections choosing the
+same \field{scene\_id} would not error; the second would evict the first's
+root.  \texttt{ConnectionScopedId} prevents this: the store key is composed
+from the writing connection's own id, so collision is unrepresentable rather
+than merely checked.
 
-Before the addressing implementation, the Display's flat scene and menu
-dictionaries lacked a Hub-of-origin dimension.
-\texttt{ConnectionId} is computed independently by each Hub, so two Hubs
-can mint the same Rung-2 id. Without the Hub dimension, a second Hub's
-push could silently clobber the first Hub's scene. The implemented
-\texttt{HubScopedStore} prevents that collision
-(\modpath{wire/model/hub_scoped_store.py}).
+The same failure exists one layer up.  \texttt{ConnectionId} is computed
+independently by each Hub, so two Hubs can mint the same Rung-2 id.  The
+Display's \texttt{HubScopedStore} (\modpath{wire/model/hub_scoped_store.py})
+adds the Hub-of-origin dimension, so a second Hub's push cannot overwrite
+the first Hub's scene.
 
 \subsection{Identity Is a Path}
 
@@ -1126,7 +1138,7 @@ Rung 3 -- Hub-of-origin scope         unique across every Hub the Display holds
 \end{tabular}
 \end{center}
 
-Rung 2's own scope claim is the load-bearing fact Rung 3 rests on:
+Rung 2's own scope claim is the fact Rung 3 depends on:
 \texttt{ConnectionId} is computed independently, per Hub process, from
 fields the client declares to that Hub.  Nothing makes it globally unique
 --- a single Hub has no way to know about, let alone coordinate with, any
@@ -1327,81 +1339,45 @@ class ConnectMessage:
     type: Literal["connect"] = "connect"
 \end{lstlisting}
 
-\field{kind} keeps exactly its existing, narrower job ---
-\field{reject\_scene\_if\_test\_kind} still rejects test-origin content ---
-and nothing else.  Identity and that one behavioral gate are orthogonal:
-\field{hub\_id} no longer varies by \field{kind} at all, so there is no
-discriminated shape left for \field{kind} to encode.  \textbf{This retires,
-rather than defers, the earlier finding that the \texttt{Optional[str]}
-was a discriminated state standing in for a type the design had not yet
-given it} (Rule 5 of the OO standard, \path{punt-labs/.claude/rules}).  The
-fix is not a \texttt{HubConnectMessage}/\texttt{TestConnectMessage} split
-held in reserve as a follow-on: a message-type split earns its keep only
-when the variants' \emph{required fields} genuinely differ, and after this
-change they do not --- every connecting kind carries the identical field
-set, and \field{kind} is a plain \texttt{Literal} tag selecting later
-behavior, exactly the ordinary case a \texttt{Literal} field exists for.
-Splitting the message here would buy two classes serializing an identical
-shape, for no discriminated behavior gained.  The smell Rule 5 warns
-against is not the presence of a \field{kind} field; it is a field whose
-\emph{meaning} silently changes what else is required or permitted.  With
-\field{hub\_id} required across the board, \field{kind} no longer has that
-shape, so a single \msg{ConnectMessage} is the cleaner --- and now the
-only motivated --- expression.
+\field{kind} selects behavior only: a scene installs only from a
+\texttt{"hub"} connection, and \texttt{ConnectGates}
+(\modpath{display/connection/connect\_gates.py}) refuses a cross-host (TLS)
+peer that declares \texttt{"test"}.  Identity does not depend on \field{kind}; every
+connecting kind carries the same fields, so one \msg{ConnectMessage} class
+serves them all and \field{kind} is a plain \texttt{Literal} tag.
 
-Wire compatibility and multi-Hub correctness are not the same question,
-and making \field{hub\_id} required at the type level moves the failure
-mode earlier rather than removing it.  A sender's dict that omits
-\field{hub\_id} now fails at \emph{decode} ---
-\msg{ConnectMessage.from\_dict} raises constructing the dataclass ---
-rather than decoding successfully and being caught by a separate runtime
-check.  This is the one honest residual of this design, and it is
-acceptable, in fact preferable: an un-adopted external sender (a
-pre-\texttt{W2} vox or z-spec process that has not yet added \field{hub\_id}
-to the \msg{ConnectMessage} it sends) fails loudly at connect time once
-this change lands, rather than decoding and then silently degrading.  A
-Hub connection missing \field{hub\_id} was already invalid under this
-design before this ruling --- only the \emph{point} at which it is caught
-moves, from a validation check after decode to the decode itself.  Failing
-loudly with a message that amounts to ``adopt \field{hub\_id}'' is a
-clearer signal than decoding successfully and failing a validation check
-three lines later, and there is no silent-degradation path being traded
-away to get it.  \field{hub\_id}'s adoption was never going to be a change
-one repo rolls out ahead of the others regardless of this ruling: vox and
-z-spec both run their own Hub connections (DES-063's applet model) and
-must add \field{hub\_id} to the \msg{ConnectMessage} they send in lockstep
-with this change landing here, per the org's cross-repo breaking-change
-protocol (notify, agree, land together, verify end-to-end, release
-together).  See the increment-of-work document for the coordination
-sequence.
+\field{hub\_id} is required at the type level.  A sender's dict that omits
+it fails at decode (\msg{ConnectMessage.from\_dict} raises), so a sender that
+does not send \field{hub\_id} fails loudly at connect time rather than
+connecting and degrading.
 
-\subsection{Every Aggregated Surface, Uniformly}
+\subsection{Every Aggregated Item Kind, Uniformly}
 
-The failure mode is not per-surface; the same mistake recurs at the next
-surface unless one mechanism owns it.  Four surfaces the Display aggregates
-today or imminently:
+The failure mode is not specific to one kind of item; the same mistake
+recurs at the next kind unless one mechanism owns it.  The Display
+aggregates four kinds of item:
 
 \begin{longtable}{p{1.9cm}p{2.3cm}p{2.3cm}p{2.1cm}p{4.1cm}}
 \toprule
-\textbf{Surface} & \textbf{Rung 1 (today)} & \textbf{Rung 2 (today)} & \textbf{Rung 3 (design)} & \textbf{Current leaf renderer} \\
+\textbf{Item} & \textbf{Rung 1} & \textbf{Rung 2} & \textbf{Rung 3} & \textbf{Leaf renderer} \\
 \midrule
 \endfirsthead
 \toprule
-\textbf{Surface} & \textbf{Rung 1 (today)} & \textbf{Rung 2 (today)} & \textbf{Rung 3 (design)} & \textbf{Current leaf renderer} \\
+\textbf{Item} & \textbf{Rung 1} & \textbf{Rung 2} & \textbf{Rung 3} & \textbf{Leaf renderer} \\
 \midrule
 \endhead
 Menus (Projects, Windows) & \field{register\_callback}'s \field{label} &
   \texttt{CallbackInvocation.menu\_id} & \field{hidden\_id} on
-  \texttt{MenuItem} & \texttt{MenuItem(label, activate)} --- keys on the
-  bare label today \\
+  \texttt{MenuItem} & \texttt{MenuItem(label, activate)}, keyed by
+  \field{hidden\_id} \\
 Frames/windows & a caller-named \field{frame\_title}/\field{frame\_id} &
   \texttt{ConnectionScopedId} & \field{hidden\_id} on the ImGui window id &
   \texttt{AddressRendering.frame\_title} over \field{Frame.heading}
   (title plus scope label); the window id stays \field{hidden\_id} \\
 Scenes & a caller-named \field{scene\_id} & \texttt{ConnectionScopedId} &
   \texttt{HubScopedKey} in a \texttt{HubScopedStore} (\S\ref{sec:hubscopedstore})
-  & Flat \texttt{dict[str, ...]}
-  keyed by the bare Rung-2 string --- the silent-collision surface \\
+  & \texttt{SceneIndex} and \texttt{FrameBook}, keyed by
+  \texttt{HubScopedKey} \\
 Tree nodes & none --- \elem{tree} carries no id today & none --- inert per
   its own docstring & \field{hidden\_id} once a node has one & N/A --- no
   selection model yet \\
@@ -1529,7 +1505,7 @@ second, competing source of truth for the same collection.
 
 \subsection{Multi-Hub Topology}
 
-\textbf{Operator ruling (2026-09-04): cross-host is in scope now.}  One
+\textbf{Cross-host is in scope (DES-090).}  One
 Display aggregates Hubs across multiple machines, not only multiple
 \tool{luxd} processes on one host.  The addressing model above --- rungs,
 \texttt{LuxAddress}, \texttt{AddressBook}, per-store keying --- is
@@ -1649,7 +1625,7 @@ code already has.
 There is no Hub registry, no discovery protocol, no broadcast, and no new
 authentication handshake for the same-host case.  A Hub connects to the
 Display's already-published Unix socket path exactly as it does today.
-``Discovery'' is unlocking a door that is already open: a second
+``Discovery'' is opening a door that is already open: a second
 \tool{luxd} process finds and connects to the identical socket the first
 one did, because nothing about the socket path is Hub-specific.  Discovery
 and connection establishment for the cross-host case are delegated to
@@ -1673,7 +1649,7 @@ aggregated store, composed inside a \texttt{HubScopedStore}
 \texttt{dict}.  A store typed \texttt{dict[str, Frame]} for something more
 than one Hub can populate is the violation, visible at the type signature
 --- not merely at review time.  Concretely, one regression test is the
-load-bearing check: two synthetic Hub connections independently producing
+deciding check: two synthetic Hub connections independently producing
 colliding Rung-2 strings must produce two distinct entries in the
 Display's storage, never one clobbering the other.
 
@@ -1704,10 +1680,9 @@ Hub is a real risk this design closes.
 
 \begin{quote}
 \small\textit{Design status: DES-090 in \texttt{DESIGN.md}, Status:
-ACCEPTED --- ratified by the operator 2026-09-05.  Companion to
+ACCEPTED.  Companion to
 \S\ref{sec:addressing} (DES-089), which states the five-point contract
-this design satisfies.  The text below preserves the accepted transport design. Components now
-exist in \modpath{trust/}, \modpath{display/cross_host_listener.py}, and
+this design satisfies.  The components exist in \modpath{trust/}, \modpath{display/cross_host_listener.py}, and
 \modpath{hub/cross_host_connector.py}; standard entry points do not
 wire the network leg.}
 \end{quote}
@@ -1719,10 +1694,9 @@ that can open the path is, by construction, a process the same OS user
 already controls.  \S\ref{sec:ipc}'s loopback policy states the analogous
 refusal explicitly for luxd's other leg (MCP/REST); the Hub-to-Display leg
 has never had an equivalent policy, because it has never needed one.
-Cross-host is exactly what gives it a reason to: the operator ruled
-(2026-09-04) that a single user's Display may aggregate Hubs running on
-other machines, now, not deferred, which breaks the one assumption the
-whole trust model rests on.  A network socket has no equivalent free
+Cross-host gives it a reason to: a single user's Display may aggregate
+Hubs running on other machines (DES-090), which breaks the one assumption
+the whole trust model rests on.  A network socket has no equivalent free
 lunch --- anyone who can route a packet to the Display's port can attempt
 to speak the Hub protocol to it.
 
@@ -1972,7 +1946,7 @@ first place.
     channel differ.
 \end{enumerate}
 
-\textbf{Implementation (W7, \modpath{punt\_lux.trust}):} the private-key/CSR
+\textbf{Implementation (\modpath{trust/}):} the private-key/CSR
 half of enrollment is provider-\emph{independent} and lives outside the
 protocol above it --- generating a keypair and a self-signed CSR naming a
 hostname (\field{EnrollmentRequest.generate}) needs nothing from whichever
@@ -1994,7 +1968,7 @@ verification policy to accept it (RFC 5280 \S4.2.1.1) --- both CA creation
 and leaf issuance set these extensions; their absence surfaces as
 \emph{"Missing Authority Key Identifier"} at handshake time, not at
 signing time, so it is easy to omit and only discover under a real
-\field{ssl.SSLContext} handshake, which is why the W7 test suite drives one
+\field{ssl.SSLContext} handshake, which is why the trust test suite drives one
 over TCP loopback rather than asserting on the \field{cryptography}
 objects alone.
 
@@ -2276,7 +2250,7 @@ more than a corporate PKI's.
     \S\ref{sec:crosshost-fork} needs.
 \end{enumerate}
 
-\textbf{Implementation (W7).}  \modpath{punt\_lux.trust.CertificateAuthority}
+\textbf{Implementation.}  \texttt{CertificateAuthority} (\modpath{trust/})
 implements steps 1--2 above (\field{create}/\field{save}/\field{load},
 \field{issue\_leaf} for the same-machine case);
 \modpath{punt\_lux.trust.EnrollmentRequest}/\modpath{EnrolledIdentity}
@@ -2288,17 +2262,16 @@ passphrase-protection this section recommends is not yet implemented}:
 \field{serialization.NoEncryption()}, relying solely on the \texttt{0600}
 file-permission discipline stated above.  A passphrase layer belongs at
 whichever surface first collects operator input for key material ---
-plausibly the enrollment CLI a later bead adds, not the
-\field{punt\_lux.trust} value classes themselves, which have no prompt to
-collect one from.  This gap is deliberate-for-now, not silently dropped:
-tracked as follow-on scope, not closed by W7.
+an enrollment command, not the
+\modpath{trust/} value classes themselves, which have no prompt to
+collect one from.
 
 A friendlier enrollment flow --- a short-lived pairing code exchanged over
 the LAN, closer to a device-pairing UX --- is a real usability improvement
 over copy/paste CSR signing, but it is its own protocol with its own
 threat model (a pairing code is a bearer credential with a race between
 generation and use) and is deliberately out of scope for this design,
-noted as a rejected-for-now alternative rather than a gap.
+noted as a rejected alternative rather than a gap.
 
 \textbf{Certificate lifetime, expiry, and rotation.}  The CA's self-signed
 root is issued with a long validity (10 years), regenerated only on a full
@@ -2329,7 +2302,7 @@ event.
 \subsubsection{Provider 2 (Optional): AWS Private CA (Managed)}\label{sec:crosshost-enroll-aws}
 
 \textbf{What AWS Private CA is, at design level.}  AWS Private CA
-(formerly ACM Private CA) is a managed private-certificate-authority
+is a managed private-certificate-authority
 service: it operates a root and, optionally, subordinate CAs on the
 operator's behalf, issues private X.509 certificates, supports CRL
 and OCSP for revocation, and gates issuance with IAM
@@ -2565,18 +2538,17 @@ first in the increment-of-work document's bead map.
 % ===================================================================
 
 luxd runs one FastAPI application on one uvicorn port (default 8430).  Two
-surfaces mount on that app: the MCP leg at \texttt{/mcp}, and the typed
+legs mount on that app: the MCP leg at \texttt{/mcp}, and the typed
 REST routers beside it.  A \texttt{/health} route reports liveness and the
 live session count.
 
 \subsection{The MCP Leg: Streamable HTTP}
 
-luxd's MCP surface is streamable HTTP (\modpath{hub/mcp_transport.py}), the
-MCP SDK's current transport, mounted as an ASGI application at \texttt{/mcp}
-on the same FastAPI app as the REST routes.  There is no separate WebSocket
-endpoint, and mcp-proxy no longer sits in lux's path: Claude Code connects
-to \texttt{http://127.0.0.1:8430/mcp} directly through its native HTTP MCP
-configuration.
+luxd's MCP leg is streamable HTTP (\modpath{hub/mcp_transport.py}),
+mounted as an ASGI application at \texttt{/mcp} on the same FastAPI app as
+the REST routes.  Claude Code connects to
+\texttt{http://127.0.0.1:8430/mcp} directly through its native HTTP MCP
+configuration; no per-session process sits in the tool path.
 
 Each MCP session has its own identity.  \texttt{McpAsgiApp}
 (\modpath{hub/mcp_endpoint.py}) resolves the session identity on each request
@@ -2626,11 +2598,34 @@ Display replication still starts before liveness and stops after it, once the
 expiry and lease sweeps have finished. Worker errors propagate without retry.
 
 There is no generic message broadcast, discovery or aggregate connected state.
-Screenshots, menus, UI introspection, Ready 0.3, pickles, menu-before-scene
-replication and the exact Display PID/dial restart proof remain Display-only
-and unchanged. A future audio endpoint can register an independent typed
-contract and workers without editing Display code; this seam defines no audio
-wire protocol and does not move playback out of Vox.
+Screenshots, menus, UI introspection, menu-before-scene replication and the
+Display PID/dial restart proof are Display-only. The registry defines no audio
+endpoint; Vox plays audio itself.
+
+\subsection{The Display's Connection Thread}
+
+Inside the Display, one \texttt{ConnectionThread}
+(\modpath{display/connection/}) is the only thread that reads or writes a
+client socket (DES-123). It starts at process start, before the window
+exists. It accepts dials, sends \msg{ReadyMessage}, identifies peers, reads
+and decodes frames, and answers pings and the queries that need no render
+state. It also owns the cross-host listener and the terminal daemon
+connection. It never imports the replica, ImGui or GL.
+
+The render thread paints and applies what the connection thread delivers; it
+never touches a socket. Two typed queues, an inbox and an outbox, carry
+every handoff, and every client is named across the handoff by a monotonic
+\texttt{ClientGeneration} minted at accept, so a reused fd cannot receive
+another dial's reply. When the inbox goes from empty to non-empty, the
+connection thread wakes an idle render loop with \texttt{glfwPostEmptyEvent}.
+
+The Hub numbers each frame it sends with \field{seq}. The connection thread
+answers \msg{AcceptedMessage} as soon as it has read and decoded the frame,
+or \msg{RejectedMessage} with a reason. The Hub uses the acknowledgement as
+proof of delivery, to bound unacknowledged frames, and to detect a connected
+but stuck Display. The Hub knows nothing about whether the window is hidden
+or when anything was painted. Each socket has an output buffer; a reply that
+cannot start draining within one second severs the client.
 
 An AST guard enforces this
 (\path{tests/wire/model/test_display_socket_internal.py}).  The guard parses
@@ -2681,10 +2676,10 @@ combo filters, and the detail panel as ordinary elements; their handlers
 run on the Hub and re-push the changed UI.
 
 % ===================================================================
-\section{Client Surfaces}\label{sec:tools}
+\section{Clients}\label{sec:tools}
 % ===================================================================
 
-Every surface is a thin adapter over the operations facade
+Every client is a thin adapter over the operations facade
 (\S\ref{sec:operations}).  An MCP tool parses its arguments, calls one
 operation, and formats the result; it holds no validation, no scene
 construction, and no display round-trips.
@@ -2725,7 +2720,7 @@ Display capture machinery is not exposed through that operation.
 
 \subsection{REST Routes}
 
-The REST surface (\modpath{rest/}) binds each route body to a request
+The REST API (\modpath{rest/}) binds each route body to a request
 model, calls one operation, and returns the result model; FastAPI derives
 the OpenAPI schema from the model, so there is no second schema to maintain.
 
@@ -2852,7 +2847,7 @@ composed controls change; the Display grid uses native scrolling and sorting.
 \subsection{Trust Boundaries}
 
 There are two boundaries in the code as shipped today.  The first is
-luxd's HTTP surface: it binds loopback, refuses a non-loopback bind at
+luxd's HTTP listener: it binds loopback, refuses a non-loopback bind at
 startup, and rejects a foreign \texttt{Host} or \texttt{Origin} header
 (Section \S\ref{sec:ipc}).  The second is the Display's Unix socket: luxd
 is its only client, filesystem permissions protect the socket directory
@@ -2874,7 +2869,7 @@ DES-004 and DES-012 record the historical code-on-demand capability and its
 consent model. No current wire element kind accepts a render function;
 that historical execution path is not part of the current rendering API.
 
-\subsection{Protocol Robustness}
+\subsection{Protocol Error Handling}
 
 \begin{itemize}
   \item Malformed JSON disconnects the peer; it does not crash the Display.
@@ -2921,8 +2916,8 @@ that historical execution path is not part of the current rendering API.
 The following four foundational Z specifications are checked with Spivey's
 \texttt{fuzz} and ProB. Additional lifecycle, visibility, namespacing,
 listen, and cross-host models and their coverage audits are indexed in
-\texttt{docs/README.md}. The legacy display-server model is still exercised
-by refinement tests.
+\texttt{docs/README.md}. Refinement tests hold the Display's
+\texttt{RenderLoop} to the display-server model.
 
 \begin{center}
 \begin{tabular}{p{4.3cm}p{9cm}}
@@ -2946,25 +2941,23 @@ by refinement tests.
 \texttt{docs/display\_lifecycle.tex} & The Display-singleton spawn
   lifecycle (DES-037/038): at most one Display exists across concurrent
   spawn attempts, and the lifecycle is deadlock-free. \\
-\texttt{docs/architecture/ display-server.tex} & The legacy display-server
-  state machine: client connect and disconnect, scene replacement,
-  patching, and event flush.  Amended so that an empty-element push is a
-  scene removal, matching the frames-die-with-scenes behavior (Section
-  \S\ref{sec:frames}); the refinement harness now drives an empty push and
-  holds the code to the amended model. \\
+\texttt{docs/architecture/ display-server.tex} & The Display's state
+  machine: Hub connect and disconnect, scene replacement, element removal,
+  and event flush.  An empty-element push is a scene removal, matching the
+  frames-die-with-scenes behavior (Section \S\ref{sec:frames}). \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 Refinement tests in \texttt{tests/test\_display\_refinement.py} tie the
-concrete Python back to the legacy model through an abstraction function,
-and partition tests in \texttt{tests/test\_display\_partition.py} derive
-cases from its operation schemas.  The legacy model predates multi-scene
-tabs and the Hub/Display split; its abstraction maps multi-scene state to
-the active tab.
+concrete Python back to the display-server model through an abstraction
+function (\texttt{tests/display\_abstraction.py}), and partition tests in
+\texttt{tests/test\_display\_partition.py} derive cases from its operation
+schemas.  The model has one scene; the abstraction maps the Display's frames
+and tabs to the first frame's active tab.
 
 DES-090's no-content-before-verification and one-live-connection-per-Hub
-invariants now have companion models:
+invariants have companion models:
 \path{docs/crosshost_connection_lifecycle.tex} and
 \path{docs/crosshost_hubid_preemption.tex}, with fidelity controls and the
 coverage audit \path{docs/crosshost_transport_coverage.md}.
@@ -2980,7 +2973,7 @@ The suite is layered; the exact count changes, so this records the shape.
     typed draw-command decode, value validation, and self-validation
     (DES-039).  Every element kind has a Level-1 roundtrip; a protocol
     change without one is unshippable.
-  \item \textbf{Operations and surfaces.}  The operations facade over
+  \item \textbf{Operations and clients.}  The operations facade over
     fakes, the REST routers via \texttt{TestClient}, the MCP adapters, and
     the CLI's \texttt{LuxClient}.
   \item \textbf{Hub domain.}  \texttt{HubDisplay} authority and ownership,
@@ -2990,11 +2983,11 @@ The suite is layered; the exact count changes, so this records the shape.
     replays a captured snapshot per tool so the string contract cannot
     drift silently.
   \item \textbf{Formal-model alignment.}  The refinement and partition
-    tests against the legacy display-server model.
+    tests against the display-server model.
   \item \textbf{Integration and e2e.}  Marker-gated tests exercise the real
     Hub/Display boundary; the business-event-loop harness
     (\texttt{tests/e2e/}) proves the full bidirectional D21 loop for a
-    composed surface across the faithful in-memory connection.
+    composed scene across the faithful in-memory connection.
 \end{itemize}
 
 Quality gates run through the Makefile: \texttt{ruff} (lint and format),
