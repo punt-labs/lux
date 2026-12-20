@@ -468,9 +468,8 @@ where the real handler runs.
     whole scene and the Display renders the current tree.
 \end{enumerate}
 
-Closing a frame is Display-local: \texttt{SceneReplica.close} hides it
-without deleting Hub content or sending an interaction to the Hub
-(Section \S\ref{sec:frames}).
+Minimizing a frame is Display-local; pressing its close button sends the
+owning Hub a frame-end request (Section \S\ref{sec:frames}).
 
 \subsubsection{Update Path (Incremental Patching)}
 
@@ -607,7 +606,8 @@ Both tiers hold the same element state and both call
     authoritative element, checks its owner, and fires the real event once.
 \end{itemize}
 
-Eight event kinds cross this boundary (the full list is in the
+Ten event kinds cross this boundary (\texttt{EventKind} in
+\modpath{wire/model/event\_kinds.py}; the full list is in the
 \msg{RemoteEventHandlerInvocation} row of Section \S\ref{sec:wire-messages});
 the four general-purpose ones are:
 
@@ -761,7 +761,8 @@ registry without touching the module default.
   owning Hub: \field{element\_id}, \field{action}, \field{event\_kind}
   (\texttt{button\_clicked}, \texttt{value\_changed},
   \texttt{header\_toggled}, \texttt{tab\_changed},
-  \texttt{modal\_closed}, \texttt{row\_selection\_changed},
+  \texttt{modal\_closed}, \texttt{dialog\_closed},
+  \texttt{row\_selection\_changed}, \texttt{node\_selected},
   \texttt{node\_toggled}, \texttt{link\_clicked}), \field{value},
   \field{ts}, optional \field{scene\_id}. \\
 \msg{IntrospectResponse}, \msg{ListScenesResponse} & Answers to the two
@@ -926,10 +927,21 @@ scene is framed, so there is no separate unframed removal path.  The
 display-server Z model's $ReceiveScene$ schema states this contract, and its
 refinement tests check it (Section \S\ref{sec:formal}).
 
-When the user closes a frame, \texttt{SceneReplica.close} marks its
-Display-local visibility closed and retains its content. The close never
-reaches the Hub. \texttt{Frame.restore} reopens it; content removal and TTL
-expiry remain separate Hub-owned operations (DES-088).
+A frame has two visibility states, on screen and docked
+(\texttt{FrameVisibility}, \modpath{display/replica/frame\_visibility.py}).
+Minimizing docks a frame and keeps its scenes, widget state and tab;
+\texttt{Frame.restore} brings it back. Only the user changes visibility, and
+no content event writes it (DES-088).
+
+Closing is a different gesture. The frame's owner declares a close-button
+action when it shows into the frame (\texttt{FrameEnding},
+\modpath{wire/model/frame\_ending.py}): \texttt{hub\_remove} lets the Hub take
+the content down, \texttt{owner} asks the owner to end it, and \texttt{none}
+offers no close button. The Display ends nothing itself: pressing the button
+sends the owning Hub a frame-end \msg{RemoteEventHandlerInvocation}
+(\texttt{FrameEndButton}, \modpath{display/replica/frame\_end\_button.py}),
+and the Hub checks the declaration and acts. The \tool{frame\_end} tool runs
+the same path.
 
 \subsection{Scenes Survive Their Session}
 
@@ -1016,9 +1028,8 @@ split out of \texttt{SceneReplica} so each has one job.
   scenes, keyed by \field{scene\_id}. \\
 \field{scene\_order}    & \texttt{list[str]} --- tab ordering. \\
 \field{active\_tab}     & \texttt{str | None} --- the visible scene. \\
-\field{visibility} & \texttt{FrameVisibility} --- on screen, docked, or closed;
-  queried through \texttt{is\_on\_screen}, \texttt{is\_docked}, and
-  \texttt{is\_closed}. \\
+\field{visibility} & \texttt{FrameVisibility} --- on screen or docked;
+  queried through \texttt{is\_on\_screen} and \texttt{is\_docked}. \\
 \field{cascade\_index}  & \texttt{int} --- stagger offset for initial
   placement. \\
 \field{initial\_size}   & \texttt{tuple[int,int] | None} --- first-use size

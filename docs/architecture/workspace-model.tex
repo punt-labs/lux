@@ -40,15 +40,27 @@ holds a replica per Hub. Where the code and the model agree and differ:
 \begin{itemize}
   \item \emph{Agree.} Frames hold one or more scenes as tabs; a
     \texttt{SceneMessage} with an unknown \texttt{frame\_id} creates a frame;
-    frame visibility has the three values of $FrameVis$, and closing is a
-    visibility change the Display owns (DES-088); a content event disposes a
-    frame; a client names itself with \texttt{ConnectMessage}.
+    visibility is the Display's, and no content event writes it (DES-088);
+    a content event disposes a frame; a client names itself with
+    \texttt{ConnectMessage}.
+  \item \emph{Differ: visibility and closing.} $FrameVis$ has three values
+    and $CloseFrame$ is a visibility change. The code has two visibility
+    states, on screen and docked (\texttt{FrameVisibility}). Its close
+    button does not change visibility: it sends the owning Hub a frame-end
+    request (\texttt{FrameEndButton}), and the Hub acts on the owner's
+    declared close action (\texttt{FrameEnding}: \texttt{hub\_remove},
+    \texttt{owner} or \texttt{none}). The \texttt{frame\_end} tool runs the
+    same path.
   \item \emph{Differ: disconnect.} $DisconnectClient$ removes a client's
-    frames at once. In the code a departed Hub's scenes stay on the Display
-    as orphans until that Hub's next manifest or its death purges them
-    (\texttt{ArrivalApplier}, \texttt{PurgeSweep}), and the Hub keeps an
-    agent's owned frames through a reconnect grace (DES-124,
-    \texttt{hub/owned\_frame\_grace.py}).
+    frames at once. In the code, a departure removes nothing:
+    \texttt{ArrivalApplier} reassigns the departed connection's scenes to
+    the orphan generation and forgets that Hub's menus and address. Scenes
+    leave only when a Hub sends a manifest: \texttt{PurgeSweep}, using
+    \texttt{ManifestPurge}, drops the sender's scenes that the manifest
+    omits and every scene whose Hub is no longer live.
+  \item \emph{Differ: owned frames.} Separately, the Hub keeps an agent's
+    owned frames through a reconnect grace before cleaning them up
+    (DES-124, \texttt{hub/owned\_frame\_grace.py}).
   \item \emph{Differ: menus.} The code has no per-item registration and no
     Tools/World target. An agent replaces all of its menus at once
     (\texttt{menu\_set}, \texttt{MenuMessage}), applets declare callback
@@ -100,8 +112,8 @@ identify menu items and their nesting path in the World menu.
   ZBOOL ::= ztrue | zfalse
 \end{zed}
 
-Frame visibility state.  \texttt{fvClosed} is a value here, not the
-absence of the frame: the user putting a window away says nothing about
+Frame visibility state, as modeled (the code has two states; see Scope).
+\texttt{fvClosed} is a value here, not the absence of the frame: the user putting a window away says nothing about
 what it holds, so a closed frame keeps its scenes, its owner and its
 place in \texttt{frames}, and is simply not painted (DES-088).
 \begin{zed}
@@ -358,8 +370,9 @@ is in the display-server spec).
 \subsection{Close Frame (User)}
 % -------------------------------------------------------------------
 
-The user clicks the close button on a frame.  It is a \emph{visibility}
-transition and nothing else (DES-088): the frame stays in \texttt{frames}
+In the model, the user clicks the close button on a frame and it is a
+\emph{visibility} transition and nothing else (in the code the close button
+sends a frame-end request; see Scope): the frame stays in \texttt{frames}
 with its owner and its scenes, so a later \texttt{RestoreFrame} has
 something to act on and a later push into it still reads as a repeat
 rather than an arrival.  No interaction event is sent to the owning
@@ -442,8 +455,8 @@ being an unbounded leak.
 % -------------------------------------------------------------------
 
 Enabled from \emph{any} visibility, which is what makes a closed frame
-reachable again: an applet's menu-entry click, a dock pill, Expand All,
-or the Windows menu's list of closed frames all arrive here (DES-088).
+reachable again in the model; a dock pill is the code's restore gesture
+(DES-088).
 
 \begin{schema}{RestoreFrame}
   \Delta Workspace \\
