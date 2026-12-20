@@ -12,10 +12,18 @@ successful Hub `GET /display` reply naming that same PID and its pinned
 `hub_connection_id`. It then requires matching replies on that same Hub dial
 and a live owned socket for three seconds, within the
 30-second readiness deadline. A crash during this window fails
-instead of accepting a replacement from a crash loop. The Hub must be reachable:
-start it first (`make restart` already does). A replacement Hub dial or a pending probe restarts the stability
-window; an inconclusive slow reply alone does not prove a crash. Hub restart
-readiness is unchanged.
+instead of accepting a replacement from a crash loop. The Hub must be reachable,
+so start it first; `make restart` restarts the Hub before the Display. A
+replacement Hub dial or a pending probe restarts the stability window; an
+inconclusive slow reply alone does not prove a crash.
+
+## Hub Restart Readiness
+
+`lux hub restart` asks the service supervisor to restart `luxd`, then polls
+every half second for up to 30 seconds. It accepts the new Hub once
+`~/.punt-labs/lux/hub.pid` names a live process different from the old one;
+`luxd` writes that file only after it binds its port. It then prints the new
+PID and port. On timeout it reports the last state it saw.
 
 Local ownership probes make one connection within the remaining deadline.
 Hub probes share one budget across connection, headers, and body reads.
