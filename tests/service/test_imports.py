@@ -51,7 +51,6 @@ _GENERIC = {
                 "_service_errors",
                 "service_spec",
                 "_shim_ownership",
-                "applet_event",
                 "claude_permissions",
                 "config",
                 "display_mode_store",

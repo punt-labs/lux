@@ -8,8 +8,8 @@ and does the work itself the moment a click arrives.
 The leg owns the applet's event loop and nothing that blocks may run on it — not
 the work a click asks for, and not the load that runs ahead of the first click.
 What must keep running there is the keepalive that holds the session's lease.
-Servicing a Beads click shells out to ``bd`` and pushes a scene over HTTP —
-both blocking, and ``bd`` may take as long as its own timeout. A slow click
+Servicing a click shells out to a command-line tool and pushes a scene over HTTP —
+both blocking, and the tool may take as long as its own timeout. A slow click
 running *on* the loop would starve the renewal and lapse the very session whose
 menu item was clicked, so the entry would vanish mid-service and the push would
 land from a session the Hub had already swept. Blocking work therefore goes to a
@@ -138,7 +138,7 @@ class AppletLeg:
 
         This runs from ``on_connect``, which the client awaits before it starts
         its receive loop and before the keepalive that holds this session's lease
-        — so a prefetch awaited here would hold both for as long as ``bd`` takes.
+        — so a prefetch awaited here would hold both for as long as the tool takes.
         It is started, and the handshake goes on without it.
         """
         self._underway.start(self._runner.warmed())

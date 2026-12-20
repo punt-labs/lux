@@ -22,8 +22,8 @@ class DistinctText:
     ``lux<NBSP>`` are the same line. The first holder of a text keeps
     it; a later one takes the lowest number whose shown text nobody holds and
     nobody has reserved. A reserved text is one a later line already reads as,
-    so ``Beads``, ``Beads`` and a literal ``Beads (2)`` read ``Beads``,
-    ``Beads (3)`` and ``Beads (2)``. Each text's numbers are tried once in
+    so ``Notes``, ``Notes`` and a literal ``Notes (2)`` read ``Notes``,
+    ``Notes (3)`` and ``Notes (2)``. Each text's numbers are tried once in
     ascending order, so numbering a list is linear in its length.
     """
 

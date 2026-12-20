@@ -35,7 +35,7 @@ def test_every_stage_is_reported_on_one_line_in_the_order_it_was_spent(
     asked what happened — a story split across four lines is a story they have to
     reassemble before they can paste it.
     """
-    latency = ClickLatency("beads")
+    latency = ClickLatency("notes")
     with latency.answering():
         pass
     with latency.stage("fetched"):
@@ -50,7 +50,7 @@ def test_every_stage_is_reported_on_one_line_in_the_order_it_was_spent(
 
     assert len(caplog.records) == 1
     line = caplog.records[0].getMessage()
-    assert line.startswith("click beads:")
+    assert line.startswith("click notes:")
     assert (
         line.index("answered")
         < line.index("fetched")
@@ -64,7 +64,7 @@ def test_a_stage_carries_its_own_duration_and_not_its_neighbour_s(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """A line that smeared the wait across the stages would name the wrong one."""
-    latency = ClickLatency("beads")
+    latency = ClickLatency("notes")
     with latency.stage("fetched"):
         time.sleep(0.05)
     with latency.stage("built"):
@@ -87,10 +87,10 @@ def test_a_stage_that_failed_is_still_timed_and_still_raises(
     Timing it must not swallow it: the servicing failure boundary above is what
     decides what a failed click renders, and it cannot decide if it never hears.
     """
-    latency = ClickLatency("beads")
+    latency = ClickLatency("notes")
     with pytest.raises(RuntimeError), latency.stage("fetched"):
         time.sleep(0.05)
-        raise RuntimeError("bd blew up")
+        raise RuntimeError("tool blew up")
 
     with caplog.at_level(logging.INFO):
         latency.report()
@@ -104,7 +104,7 @@ def test_a_click_slower_than_its_budget_says_so(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """A latency inside the budget is routine; one outside it is worth a warning."""
-    latency = ClickLatency("beads")
+    latency = ClickLatency("notes")
     with latency.answering():
         time.sleep(0.12)  # past the 100 ms budget
 
@@ -125,7 +125,7 @@ def test_a_click_that_never_reached_a_stage_reports_no_breach(
     Reporting it as over budget would blame the one stage that never ran, and the
     line is meant to say how far the click got — here, nowhere.
     """
-    latency = ClickLatency("beads")
+    latency = ClickLatency("notes")
     time.sleep(0.12)  # longer than the budget, but not spent answering anything
 
     with caplog.at_level(logging.INFO):

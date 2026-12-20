@@ -79,7 +79,7 @@ class _Leg:
 
 def _registering(session: ClientSession, callback_id: str, now: float) -> ClientSession:
     updated = session.attached(_Leg()).registering(
-        SessionCallback(id=callback_id, label="Beads"), now
+        SessionCallback(id=callback_id, label="Notes"), now
     )
     assert updated is not None
     return updated
@@ -88,25 +88,25 @@ def _registering(session: ClientSession, callback_id: str, now: float) -> Client
 def test_a_new_entry_on_a_listed_agent_revises_the_menu() -> None:
     agent = ClientSession(0.0).with_identity(_agent())
 
-    assert _change(agent, _registering(agent, "beads", 0.0), 0.0) == "revised"
+    assert _change(agent, _registering(agent, "notes", 0.0), 0.0) == "revised"
 
 
 def test_a_changed_entry_label_on_a_listed_session_revises_the_menu() -> None:
-    first = _registering(ClientSession(0.0).with_identity(_agent()), "beads", 0.0)
-    relabelled = first.registering(SessionCallback(id="beads", label="Board"), 0.0)
+    first = _registering(ClientSession(0.0).with_identity(_agent()), "notes", 0.0)
+    relabelled = first.registering(SessionCallback(id="notes", label="Board"), 0.0)
 
     assert relabelled is not None
     assert _change(first, relabelled, 0.0) == "revised"
 
 
 def test_the_same_entries_on_a_renewed_session_change_nothing() -> None:
-    first = _registering(ClientSession(0.0).with_identity(_agent()), "beads", 0.0)
+    first = _registering(ClientSession(0.0).with_identity(_agent()), "notes", 0.0)
 
     assert _change(first, first.renewed(10.0), 10.0) == "unchanged"
 
 
 def test_entries_withdrawn_from_a_lapsed_session_still_revise_the_menu() -> None:
     # A lapse leaves the entry on the Display; only a lapse-blind mark removes it.
-    held = _registering(ClientSession(0.0).with_identity(_agent()), "beads", 0.0)
+    held = _registering(ClientSession(0.0).with_identity(_agent()), "notes", 0.0)
 
     assert _change(held, held.attached(_Leg()), _FAR_FUTURE) == "revised"

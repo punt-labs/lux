@@ -72,17 +72,16 @@ class TestHandleSessionStart:
             "punt_lux.service.session_start.current_display", return_value=_DISPLAY_ON
         ):
             ctx = _ctx(handle_session_start())
-        assert "applets" in ctx
+        assert "Applets" in ctx
         assert "do not register menu callbacks" in ctx
         assert "do not poll for clicks" in ctx
 
-    def test_display_on_points_at_the_command_for_the_board(self) -> None:
-        # The board is a shell command, not a skill.
+    def test_display_on_names_no_beads_command(self) -> None:
         with patch(
             "punt_lux.service.session_start.current_display", return_value=_DISPLAY_ON
         ):
             ctx = _ctx(handle_session_start())
-        assert "`lux beads`" in ctx
+        assert "beads" not in ctx.lower()
         assert "/lux:" not in ctx
 
     def test_display_off_says_nothing_about_menus(self) -> None:

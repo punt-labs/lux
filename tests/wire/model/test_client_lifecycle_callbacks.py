@@ -76,7 +76,7 @@ class _Leg:
 
 
 def _applet() -> ClientIdentity:
-    return ClientIdentity(kind="applet", name="lux · lux · #1 · beads", repo="/w/lux")
+    return ClientIdentity(kind="applet", name="lux · lux · #1 · notes", repo="/w/lux")
 
 
 def _agent() -> ClientIdentity:

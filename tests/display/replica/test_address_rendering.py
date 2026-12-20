@@ -75,8 +75,8 @@ class TestFrameTitle:
 
     def test_two_applets_of_one_session_share_the_label(self) -> None:
         rendering = _rendering((_PEMBROKE_1, "c1"))
-        assert rendering.frame_title(_frame(_PEMBROKE_1, "b", "Beads", "lux")) == (
-            "lux :: Beads"
+        assert rendering.frame_title(_frame(_PEMBROKE_1, "b", "Notes", "lux")) == (
+            "lux :: Notes"
         )
         assert rendering.frame_title(_frame(_PEMBROKE_1, "v", "Vox", "lux")) == (
             "lux :: Vox"

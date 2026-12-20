@@ -39,26 +39,26 @@ class TestCallbackRegister:
         with patch(
             "punt_lux.client.facade.LuxClient.for_identity", return_value=client
         ):
-            result = runner.invoke(app, ["callback", "register", "beads", "Beads"])
+            result = runner.invoke(app, ["callback", "register", "notes", "Notes"])
         assert result.exit_code == 0
-        assert "registered:beads" in result.output
-        assert client.calls == [("beads", "Beads", None)]
+        assert "registered:notes" in result.output
+        assert client.calls == [("notes", "Notes", None)]
 
 
 class TestRegisterAdapter:
     def test_adapter_forwards_the_frame_id_the_request_carries(self) -> None:
         request = RegisterCallbackRequest.parse(
-            CallbackFields("beads", "Beads", "beads-lux")
+            CallbackFields("notes", "Notes", "notes-lux")
         )
         client = _CallbackClient()
         result = _CallbackRegisterAdapter(client).register_callback(
             request, scope=_SCOPE
         )
         assert isinstance(result, Ok)
-        assert client.calls == [("beads", "Beads", "beads-lux")]
+        assert client.calls == [("notes", "Notes", "notes-lux")]
 
     def test_adapter_returns_a_parse_error_without_calling_the_client(self) -> None:
-        request = RegisterCallbackRequest.parse(CallbackFields("", "Beads"))
+        request = RegisterCallbackRequest.parse(CallbackFields("", "Notes"))
         client = _CallbackClient()
         result = _CallbackRegisterAdapter(client).register_callback(
             request, scope=_SCOPE

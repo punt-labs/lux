@@ -399,7 +399,7 @@ class TestMessages:
     def test_callback_menu_roundtrip(self):
         submenus: list[dict[str, Any]] = [
             {"label": "voxd", "items": [{"label": "Music", "id": "voxd\x1fmusic"}]},
-            {"label": "lux", "items": [{"label": "Beads", "id": "lux\x1fb"}]},
+            {"label": "lux", "items": [{"label": "Notes", "id": "lux\x1fb"}]},
         ]
         original = CallbackMenuMessage(submenus=submenus)
         d = message_to_dict(original)
@@ -448,16 +448,16 @@ class TestSerialization:
         original = SceneMessage(
             id="s1",
             elements=[TextElement(id="t1", content="hello")],
-            frame_id="beads-explorer",
-            frame_title="Beads Explorer",
+            frame_id="notes-explorer",
+            frame_title="Notes Explorer",
         )
         d = message_to_dict(original)
-        assert d["frame_id"] == "beads-explorer"
-        assert d["frame_title"] == "Beads Explorer"
+        assert d["frame_id"] == "notes-explorer"
+        assert d["frame_title"] == "Notes Explorer"
         restored = message_from_dict(d)
         assert isinstance(restored, SceneMessage)
-        assert restored.frame_id == "beads-explorer"
-        assert restored.frame_title == "Beads Explorer"
+        assert restored.frame_id == "notes-explorer"
+        assert restored.frame_title == "Notes Explorer"
 
     def test_framed_scene_with_size_and_flags_roundtrip(self):
         original = SceneMessage(

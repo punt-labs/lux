@@ -40,24 +40,24 @@ class TestApplet:
     """Applet connections in one session share a name."""
 
     def test_two_applets_in_one_session_share_a_key(self) -> None:
-        beads = _applet(12345, "lux-beads")
+        notes = _applet(12345, "lux-notes")
         vox = _applet(12345, "vox-panel")
 
-        assert MenuGroupKey.of(ConnectionId("a"), beads) == MenuGroupKey.of(
+        assert MenuGroupKey.of(ConnectionId("a"), notes) == MenuGroupKey.of(
             ConnectionId("b"), vox
         )
 
     def test_two_applets_in_different_sessions_do_not_share(self) -> None:
-        first = _applet(111, "lux-beads")
-        second = _applet(222, "lux-beads")
+        first = _applet(111, "lux-notes")
+        second = _applet(222, "lux-notes")
 
         assert MenuGroupKey.of(ConnectionId("a"), first) != MenuGroupKey.of(
             ConnectionId("b"), second
         )
 
     def test_two_checkouts_with_one_directory_name_do_not_share(self) -> None:
-        first = _applet(111, "lux-beads", repo="/work/lux")
-        second = _applet(111, "lux-beads", repo="/forks/lux")
+        first = _applet(111, "lux-notes", repo="/work/lux")
+        second = _applet(111, "lux-notes", repo="/forks/lux")
 
         assert MenuGroupKey.of(ConnectionId("a"), first) != MenuGroupKey.of(
             ConnectionId("b"), second
@@ -68,13 +68,13 @@ class TestApplet:
         # unrelated sessions, so their same-named callbacks must not share a menu.
         here = ClientIdentity(
             kind="applet",
-            name=format_name("lux", 12345, "lux-beads"),
+            name=format_name("lux", 12345, "lux-notes"),
             host="okinos",
             repo="/w/lux",
         )
         there = ClientIdentity(
             kind="applet",
-            name=format_name("lux", 12345, "lux-beads"),
+            name=format_name("lux", 12345, "lux-notes"),
             host="pembroke",
             repo="/w/lux",
         )
@@ -84,11 +84,11 @@ class TestApplet:
         )
 
     def test_the_key_is_hashable(self) -> None:
-        beads = _applet(12345, "lux-beads")
+        notes = _applet(12345, "lux-notes")
         vox = _applet(12345, "vox-panel")
 
         siblings = {
-            MenuGroupKey.of(ConnectionId("a"), beads),
+            MenuGroupKey.of(ConnectionId("a"), notes),
             MenuGroupKey.of(ConnectionId("b"), vox),
         }
         assert len(siblings) == 1
@@ -123,16 +123,16 @@ class TestHeadlessApplet:
     """
 
     def test_two_headless_applets_in_one_session_share_a_key(self) -> None:
-        beads = _applet(12345, "lux-beads", repo=None)
+        notes = _applet(12345, "lux-notes", repo=None)
         vox = _applet(12345, "vox-panel", repo=None)
 
-        assert MenuGroupKey.of(ConnectionId("a"), beads) == MenuGroupKey.of(
+        assert MenuGroupKey.of(ConnectionId("a"), notes) == MenuGroupKey.of(
             ConnectionId("b"), vox
         )
 
     def test_two_headless_applets_in_different_sessions_do_not_share(self) -> None:
-        first = _applet(111, "lux-beads", repo=None)
-        second = _applet(222, "lux-beads", repo=None)
+        first = _applet(111, "lux-notes", repo=None)
+        second = _applet(222, "lux-notes", repo=None)
 
         assert MenuGroupKey.of(ConnectionId("a"), first) != MenuGroupKey.of(
             ConnectionId("b"), second
@@ -140,8 +140,8 @@ class TestHeadlessApplet:
 
     def test_a_headless_and_a_repo_applet_do_not_share(self) -> None:
         """A headless session and a repo session don't accidentally merge."""
-        headless = _applet(12345, "lux-beads", repo=None)
-        repoed = _applet(12345, "lux-beads", repo="/w/lux")
+        headless = _applet(12345, "lux-notes", repo=None)
+        repoed = _applet(12345, "lux-notes", repo="/w/lux")
 
         assert MenuGroupKey.of(ConnectionId("a"), headless) != MenuGroupKey.of(
             ConnectionId("b"), repoed
@@ -156,8 +156,8 @@ class TestDes064StillFiresForDifferentCheckouts:
     """
 
     def test_same_program_different_checkouts_are_two_keys(self) -> None:
-        session_a = _applet(0xAAAA, "lux-beads", repo="/a/lux")
-        session_b = _applet(0xBBBB, "lux-beads", repo="/b/lux")
+        session_a = _applet(0xAAAA, "lux-notes", repo="/a/lux")
+        session_b = _applet(0xBBBB, "lux-notes", repo="/b/lux")
 
         assert MenuGroupKey.of(ConnectionId("a"), session_a) != MenuGroupKey.of(
             ConnectionId("b"), session_b
@@ -206,7 +206,7 @@ class TestLoopbackPeer:
     def test_an_applet_seen_on_loopback_groups_with_one_declaring_this_machine(
         self,
     ) -> None:
-        name = format_name("lux", 12345, "lux-beads")
+        name = format_name("lux", 12345, "lux-notes")
         declared = ClientIdentity(
             kind="applet", name=name, repo="/w/lux", host=LocalHost.name()
         )
@@ -224,7 +224,7 @@ class TestLoopbackPeer:
     def test_an_applet_that_declares_another_host_stays_separate(self) -> None:
         local = ClientIdentity(
             kind="applet",
-            name=format_name("lux", 12345, "lux-beads"),
+            name=format_name("lux", 12345, "lux-notes"),
             repo="/w/lux",
             host="127.0.0.1",
         )

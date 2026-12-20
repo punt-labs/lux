@@ -165,8 +165,8 @@ class _Wired:
         """Tear the session's leg down the way its own teardown does."""
         self._lifecycle.detach(conn, listener)
 
-    def register(self, conn: ConnectionId, callback_id: str = "beads") -> Ok | OpError:
-        request = RegisterCallbackRequest.parse(CallbackFields(callback_id, "Beads"))
+    def register(self, conn: ConnectionId, callback_id: str = "notes") -> Ok | OpError:
+        request = RegisterCallbackRequest.parse(CallbackFields(callback_id, "Notes"))
         return self._ops.register_callback(request, scope=Scope.in_process(conn))
 
 
@@ -285,7 +285,7 @@ def test_registering_on_a_lapsed_reachable_applet_marks_menus_and_binds_one_sink
     conn = ConnectionId("applet")
     wired.connect(
         conn,
-        ClientIdentity(kind="applet", name="lux · lux · #1 · beads", repo="/w/lux"),
+        ClientIdentity(kind="applet", name="lux · lux · #1 · notes", repo="/w/lux"),
     )
     clock.advance(100.0)  # past an applet's 60 s lease
     before = wired.pushed

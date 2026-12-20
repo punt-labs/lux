@@ -246,9 +246,9 @@ checkbox, or button and receive the answer back. When the user clicks, the
 interaction routes back to the owning Hub, the real handler runs there, and the
 Hub re-sends the updated view. That loop is the first interaction primitive, the
 seed of a two-way surface where the user drives a terminal-based agent through a
-GUI instead of only reading its output. The canonical example is the beads issue
-browser: a filterable table that auto-refreshes on every \texttt{bd} command
-through a post-tool hook, running live in every active agent session
+GUI instead of only reading its output. The canonical example is the
+ask-the-user dialog: the agent sends a dialog with its options, the user clicks
+one, and the agent receives the answer
 (see~\faqref{faq:evidence}).
 
 \prsection{Customer Quote}
@@ -256,7 +256,7 @@ through a post-tool hook, running live in every active agent session
 \begin{customerquote}
 \textit{``I keep four Claude Code sessions open across three repos. Before Lux I
 had four terminals and no idea what any of them were doing without scrolling
-back. Now one window shows me a beads board, a test-run table, and a build
+back. Now one window shows me an issue board, a test-run table, and a build
 dashboard, one frame per agent, all live. When a migration script needed me
 to confirm a destructive step, the agent didn't dump a wall of text and wait;
 it put a dialog on the screen with the two options. I clicked. That is the
@@ -275,7 +275,7 @@ Getting started takes one command:
     {\small\texttt{curl -fsSL https://raw.githubusercontent.com/\allowbreak punt-labs/lux/main/install.sh | sh}}
   \item Restart Claude Code. The Lux display window opens automatically the
     first time any agent sends visual output.
-  \item Ask an agent to show you something: ``show me the beads board,''
+  \item Ask an agent to show you something: ``show me the open issues,''
     ``put the test results in a table.'' The view appears in the window, live.
 \end{enumerate}
 
@@ -413,13 +413,11 @@ architecture, or contribute a new element kind.
   marketplace) and used daily. The precise scope matters and we state it
   plainly: the daily user is \emph{one} primary human developer (Jim Freeman)
   plus the agent fleet he runs across the Punt Labs repositories. When we say the
-  beads issue browser (a filterable table that auto-refreshes on every
-  \texttt{bd} command through a post-tool hook) ``runs in every session,''
+  agent-sent table and dialog views ``run in every session,''
   that counts \emph{agent} sessions, not distinct human users. It is a genuine
   daily-driver signal, but n${=}$1 human. That single view still demonstrates the
   two claims the product rests on: the data-display core has real daily value,
-  and the live-refresh hook makes the surface feel current without the agent
-  having to coordinate updates. The interaction loop, an agent asking a
+  and the surface stays current as the agent sends updates. The interaction loop, an agent asking a
   question and receiving the answer through a dialog, is exercised in real
   sessions, not just tests. A second proof point now exists at the application
   level: vox (the companion voice tool) ships a music player as a Lux Hub app --
@@ -605,7 +603,7 @@ architecture, or contribute a new element kind.
   Lux has no direct revenue. It is free and MIT-licensed. Its strategic value is
   ecosystem pull for the Punt Labs agent-tool suite. Lux is the visual
   counterpart to the other tools in the suite: vox (voice), biff (presence), and
-  quarry (search). It surfaces them, too: the beads board, presence panels, and
+  quarry (search). It surfaces them, too: issue boards, presence panels, and
   status views render in the Lux window. A developer who adopts Lux is one step
   from the rest of the suite. On the cost side there is no COGS (Lux runs
   entirely on the developer's own machine), so Punt Labs' development and
@@ -661,7 +659,7 @@ architecture, or contribute a new element kind.
   full list is in the Feature Appendix. One earlier exclusion was reversed:
   applets are now in scope as \emph{Lux applets} -- programs on the library
   client that own menu entries and service clicks (the vox music player is the
-  first third-party one; \texttt{lux-beads} the first bundled one).
+  first third-party one).
 \end{faqpair}
 
 % ══════════════════════════════════════════════════════════════════════════════
@@ -779,8 +777,8 @@ The v2 direction. Valuable, not v1-blocking.
   \featureitem{Texture-cache eviction policy}{bound the image texture cache,
     which today grows without eviction}\label{feat:texture}
   \featureitem{Companion-tool surfacing}{render biff presence panels, vox
-    controls, and quarry search as first-class Lux views alongside the beads
-    board}\label{feat:companion}
+    controls, and quarry search as first-class Lux views alongside issue
+    boards}\label{feat:companion}
 \end{enumerate}
 
 \subsection*{Won't Do}
@@ -807,9 +805,8 @@ Explicitly excluded to keep the vocabulary curated and the trust model simple.
   \featureitem{Applets as arbitrary in-display applications}{what IS in scope
     (reversing this row's earlier full exclusion, by operator ruling
     2026-08-01): \emph{Lux applets} -- external programs on the library client
-    that own menu entries and render through the Hub, either shipped by their
-    own tool (vox's music player) or bundled with Lux for software that is not
-    Punt Labs-built (\texttt{lux-beads}; top/clock/irc-class candidates). What
+    that own menu entries and render through the Hub, shipped by the tool
+    that owns them (vox's music player); Lux bundles none (DES-121). What
     stays out: applications running \emph{inside} the display process, and Lux
     itself becoming an application platform with in-display code
     execution}\label{feat:no-apps}

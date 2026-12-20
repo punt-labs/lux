@@ -4,11 +4,11 @@ An applet is a program, not a daemon and not part of luxd. It runs for the life
 of one Claude Code session, in that session's repository and shell, holding the
 Lux client's two legs: the WebSocket its clicks arrive on and the REST calls its
 work pushes. Everything luxd cannot do itself lives here — launchd starts luxd
-with no ``PATH``, no repository and no credentials, so it can no more run ``bd``
-than read the user's mail.
+with no ``PATH``, no repository and no credentials, so it can no more run a
+command-line tool than read the user's mail.
 
-They are for software Punt Labs did not build. Beads is the first; the shape is
-the same for anything else with a command-line front door.
+They are for software with a command-line front door; the shape is the same for
+every tool that wants a menu entry.
 
 One module each: an :class:`AppletIdentity` to be known by, a
 :class:`SessionClaim` on the session, an :class:`AppletLeg` to serve it on, a

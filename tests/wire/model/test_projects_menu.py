@@ -67,33 +67,33 @@ def _titled(menus: list[Menu], top: str = "Projects") -> list[tuple[str, str | N
 
 
 def test_the_top_level_menu_is_named_projects() -> None:
-    menus = _menus(("a", _session("claude", "/w/lux", "Beads")))
+    menus = _menus(("a", _session("claude", "/w/lux", "Alerts")))
 
     assert [menu.label for menu in menus] == ["Projects"]
 
 
 def test_two_sessions_in_one_repository_share_one_submenu() -> None:
     menus = _menus(
-        ("a", _session("claude", "/w/lux", "Beads")),
+        ("a", _session("claude", "/w/lux", "Alerts")),
         ("b", _session("claude", "/w/lux", "Build")),
     )
 
-    assert _submenus(menus) == {"lux": ["Beads", "Build"]}
+    assert _submenus(menus) == {"lux": ["Alerts", "Build"]}
 
 
 def test_two_sessions_with_the_same_item_label_number_the_items() -> None:
     menus = _menus(
-        ("a", _session("claude", "/w/lux", "Beads")),
-        ("b", _session("claude", "/w/lux", "Beads")),
+        ("a", _session("claude", "/w/lux", "Alerts")),
+        ("b", _session("claude", "/w/lux", "Alerts")),
     )
 
-    assert _submenus(menus) == {"lux": ["Beads", "Beads (2)"]}
+    assert _submenus(menus) == {"lux": ["Alerts", "Alerts (2)"]}
 
 
 def test_two_checkouts_with_one_directory_name_stay_separate() -> None:
     menus = _menus(
-        ("a", _session("claude", "/work/lux", "Beads")),
-        ("b", _session("claude", "/forks/lux", "Beads")),
+        ("a", _session("claude", "/work/lux", "Alerts")),
+        ("b", _session("claude", "/forks/lux", "Alerts")),
     )
 
     assert sorted(_submenus(menus)) == ["lux", "lux (2)"]
@@ -101,8 +101,8 @@ def test_two_checkouts_with_one_directory_name_stay_separate() -> None:
 
 def test_one_path_on_two_machines_stays_separate() -> None:
     menus = _menus(
-        ("a", _session("claude", "/w/lux", "Beads", host="mac")),
-        ("b", _session("claude", "/w/lux", "Beads", host="pembroke")),
+        ("a", _session("claude", "/w/lux", "Alerts", host="mac")),
+        ("b", _session("claude", "/w/lux", "Alerts", host="pembroke")),
     )
 
     assert sorted(_titled(menus)) == [("lux", "mac"), ("lux", "pembroke")]
@@ -110,41 +110,41 @@ def test_one_path_on_two_machines_stays_separate() -> None:
 
 def test_a_program_with_no_repository_is_a_service_named_for_itself() -> None:
     menus = _menus(
-        ("a", _session("claude", "/w/lux", "Beads")),
+        ("a", _session("claude", "/w/lux", "Alerts")),
         ("v", _session("voxd", None, "Music", kind="app")),
     )
 
-    assert _submenus(menus) == {"lux": ["Beads"]}
+    assert _submenus(menus) == {"lux": ["Alerts"]}
     assert _submenus(menus, "Services") == {"voxd": ["Music"]}
 
 
 def test_items_sort_by_label_and_equal_labels_number_in_connection_order() -> None:
     menus = _menus(
-        ("first", _session("claude", "/w/lux", "Build", "Beads")),
-        ("second", _session("claude", "/w/lux", "Beads")),
+        ("first", _session("claude", "/w/lux", "Build", "Alerts")),
+        ("second", _session("claude", "/w/lux", "Alerts")),
     )
     (lux,) = _project_menus(menus)
-    beads = {i.label: i.id for i in lux.items if isinstance(i, MenuAction)}
+    alerts = {i.label: i.id for i in lux.items if isinstance(i, MenuAction)}
 
     assert [i.label for i in lux.items if isinstance(i, MenuAction)] == [
-        "Beads",
-        "Beads (2)",
+        "Alerts",
+        "Alerts (2)",
         "Build",
     ]
-    assert "first" in beads["Beads"]
-    assert "second" in beads["Beads (2)"]
+    assert "first" in alerts["Alerts"]
+    assert "second" in alerts["Alerts (2)"]
 
 
 def test_one_machine_leaves_the_host_out_of_the_label() -> None:
-    menus = _menus(("a", _session("claude", "/w/lux", "Beads", host="mac")))
+    menus = _menus(("a", _session("claude", "/w/lux", "Alerts", host="mac")))
 
     assert list(_submenus(menus)) == ["lux"]
 
 
 def test_every_submenu_carries_the_host_its_clients_declared() -> None:
     menus = _menus(
-        ("a", _session("claude", "/w/lux", "Beads", host="okinos")),
-        ("b", _session("claude", "/w/lux", "Beads", host="pembroke")),
+        ("a", _session("claude", "/w/lux", "Alerts", host="okinos")),
+        ("b", _session("claude", "/w/lux", "Alerts", host="pembroke")),
         ("v", _session("voxd", None, "Music", kind="app", host="okinos")),
     )
 
@@ -154,8 +154,8 @@ def test_every_submenu_carries_the_host_its_clients_declared() -> None:
 
 def test_one_checkout_is_one_submenu_with_two_frame_labels() -> None:
     live = {
-        ConnectionId("a"): _session("claude", "/w/lux", "Beads"),
-        ConnectionId("b"): _session("claude", "/w/lux", "Beads"),
+        ConnectionId("a"): _session("claude", "/w/lux", "Alerts"),
+        ConnectionId("b"): _session("claude", "/w/lux", "Alerts"),
     }
     named = NamedSessions.over(live, ClientRoster())
 
@@ -170,9 +170,9 @@ def test_one_checkout_is_one_submenu_with_two_frame_labels() -> None:
 
 def test_a_second_checkout_is_lux_2_whatever_the_session_count() -> None:
     menus = _menus(
-        ("a", _session("claude", "/work/lux", "Beads")),
+        ("a", _session("claude", "/work/lux", "Alerts")),
         ("b", _session("claude", "/work/lux", "Build")),
-        ("c", _session("claude", "/forks/lux", "Beads")),
+        ("c", _session("claude", "/forks/lux", "Alerts")),
     )
 
     assert sorted(_submenus(menus)) == ["lux", "lux (2)"]
@@ -180,9 +180,9 @@ def test_a_second_checkout_is_lux_2_whatever_the_session_count() -> None:
 
 def test_the_senior_session_leaving_leaves_its_checkout_named_lux() -> None:
     live = {
-        ConnectionId("a"): _session("claude", "/work/lux", "Beads"),
+        ConnectionId("a"): _session("claude", "/work/lux", "Alerts"),
         ConnectionId("b"): _session("claude", "/work/lux", "Build"),
-        ConnectionId("c"): _session("claude", "/forks/lux", "Beads"),
+        ConnectionId("c"): _session("claude", "/forks/lux", "Alerts"),
     }
     roster = ClientRoster()
     NamedSessions.over(live, roster)
@@ -192,7 +192,7 @@ def test_the_senior_session_leaving_leaves_its_checkout_named_lux() -> None:
 
     assert {t: [i.label for i in m] for t, m in _items(menus).items()} == {
         "lux": ["Build"],
-        "lux (2)": ["Beads"],
+        "lux (2)": ["Alerts"],
     }
 
 
@@ -205,23 +205,23 @@ def _items(menus: list[Menu]) -> dict[str, list[MenuAction]]:
     }
 
 
-def test_a_registered_beads_2_does_not_collide_with_a_numbered_duplicate() -> None:
+def test_a_registered_alerts_2_does_not_collide_with_a_numbered_duplicate() -> None:
     menus = _menus(
-        ("a", _session("claude", "/w/lux", "Beads", "Beads (2)")),
-        ("b", _session("claude", "/w/lux", "Beads")),
+        ("a", _session("claude", "/w/lux", "Alerts", "Alerts (2)")),
+        ("b", _session("claude", "/w/lux", "Alerts")),
     )
 
-    assert _submenus(menus) == {"lux": ["Beads", "Beads (2)", "Beads (3)"]}
+    assert _submenus(menus) == {"lux": ["Alerts", "Alerts (2)", "Alerts (3)"]}
 
 
-def test_a_newer_sessions_beads_stays_beads_when_an_older_one_registers_later() -> None:
+def test_a_newer_sessions_alerts_stay_alerts_when_an_older_registers_later() -> None:
     menu = CallbackMenu()
     roster = ClientRoster()
-    live = {ConnectionId("new"): _session("claude", "/w/lux", "Beads")}
+    live = {ConnectionId("new"): _session("claude", "/w/lux", "Alerts")}
     menu.read(NamedSessions.over(live, roster))
 
     live = {
-        ConnectionId("old"): _session("claude", "/w/lux", "Beads"),
+        ConnectionId("old"): _session("claude", "/w/lux", "Alerts"),
         **live,
     }
     read = menu.read(NamedSessions.over(live, roster))
@@ -231,15 +231,15 @@ def test_a_newer_sessions_beads_stays_beads_when_an_older_one_registers_later() 
     held = {
         i.id.split("\x1f")[1]: i.label for i in lux.items if isinstance(i, MenuAction)
     }
-    assert held == {"new": "Beads", "old": "Beads (2)"}
+    assert held == {"new": "Alerts", "old": "Alerts (2)"}
 
 
 def test_the_first_session_leaving_does_not_swap_two_checkouts_on_the_bar() -> None:
     menu = CallbackMenu()
     roster = ClientRoster()
     live = {
-        ConnectionId("a1"): _session("claude", "/x/lux", "Beads"),
-        ConnectionId("b"): _session("claude", "/y/lux", "Beads"),
+        ConnectionId("a1"): _session("claude", "/x/lux", "Alerts"),
+        ConnectionId("b"): _session("claude", "/y/lux", "Alerts"),
         ConnectionId("a2"): _session("claude", "/x/lux", "Build"),
     }
     menu.read(NamedSessions.over(live, roster))
@@ -247,7 +247,7 @@ def test_the_first_session_leaving_does_not_swap_two_checkouts_on_the_bar() -> N
 
     read = menu.read(NamedSessions.over(live, roster))
 
-    assert _submenus(read) == {"lux": ["Build"], "lux (2)": ["Beads"]}
+    assert _submenus(read) == {"lux": ["Build"], "lux (2)": ["Alerts"]}
 
 
 def test_a_headless_app_on_two_machines_is_numbered_within_each() -> None:
@@ -280,8 +280,8 @@ def _project_menus(menus: list[Menu], top: str = "Projects") -> list[Menu]:
 
 def test_a_checkout_submenu_declares_its_project_and_unnumbered_base() -> None:
     menus = _menus(
-        ("a", _session("claude", "/a/lux", "Beads")),
-        ("b", _session("claude", "/b/lux", "Beads")),
+        ("a", _session("claude", "/a/lux", "Alerts")),
+        ("b", _session("claude", "/b/lux", "Alerts")),
     )
 
     declared = [(m.label, m.project, m.base) for m in _project_menus(menus)]
@@ -312,8 +312,8 @@ def test_project_and_base_are_on_the_wire_only_when_set() -> None:
 
 def test_sessions_at_the_root_share_one_submenu_whatever_they_are_called() -> None:
     menus = _menus(
-        ("a", _session("claude", "/", "Beads")),
+        ("a", _session("claude", "/", "Alerts")),
         ("b", _session("codex", "/", "Build")),
     )
 
-    assert _submenus(menus) == {"/": ["Beads", "Build"]}
+    assert _submenus(menus) == {"/": ["Alerts", "Build"]}

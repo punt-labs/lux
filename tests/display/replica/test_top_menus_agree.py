@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from punt_lux.wire.model.identity import HubId
 from punt_lux.wire.model.menu_models import Menu, MenuAction
 from tests.display.replica.test_projects_tree import _bar, _item
-from tests.hub.test_callback_menu import _beads, _menus, _session
+from tests.hub.test_callback_menu import _alerts, _menus, _session
 from tests.hub.test_top_menus import _terminal_daemon, _voxd
 from tests.menu_doubles import make_menu_replica, wire_menu
 
@@ -41,7 +41,7 @@ def _live_hub_menus() -> list[Menu]:
     return _menus(
         ("vox", _voxd()),
         ("pty", _terminal_daemon()),
-        ("lux", _session("claude", "/w/lux", _beads())),
+        ("lux", _session("claude", "/w/lux", _alerts())),
     )
 
 
@@ -97,7 +97,7 @@ def test_hubs_that_send_different_menus_still_give_one_bar_order() -> None:
         hub=HubId("a", 1),
     )
     manager.replace_callback_menus(
-        [wire_menu("Projects", [wire_menu("lux", [_item("Beads")], host="mac")])],
+        [wire_menu("Projects", [wire_menu("lux", [_item("Notes")], host="mac")])],
         hub=HubId("b", 2),
     )
 

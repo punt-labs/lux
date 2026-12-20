@@ -26,7 +26,7 @@ def _session(repo: str, host: str = "mac") -> ClientSession:
             ClientIdentity(kind="mcp-session", name="claude", repo=repo, host=host)
         )
         .attached(_SilentLeg())
-        .with_callback(SessionCallback(id="b", label="Beads"))
+        .with_callback(SessionCallback(id="b", label="Notes"))
     )
 
 

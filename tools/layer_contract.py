@@ -35,7 +35,6 @@ class LayerContract:
         "pty": "pty",
         "cli": "cli",
         "applets": "applets",
-        "beads": "beads",
     }
     _allowed: ClassVar[dict[str, set[str]]] = {
         "kernel": set(),
@@ -56,10 +55,8 @@ class LayerContract:
             "client",
             "applets",
             "commands",
-            "beads",
         },
         "applets": {"kernel", "wire", "trust", "service", "client"},
-        "beads": {"kernel", "wire", "trust", "service", "client", "applets"},
     }
 
     def classify(self, module: str) -> str:

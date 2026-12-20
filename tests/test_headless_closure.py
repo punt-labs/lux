@@ -24,7 +24,7 @@ _FORBIDDEN = {
             "service",
             "trust",
             "commands",
-            "beads",
+            "notes",
             "operations",
             "rest",
             "tools",

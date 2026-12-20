@@ -60,8 +60,8 @@ def _session(
     return session
 
 
-def _beads() -> SessionCallback:
-    return SessionCallback(id="beads", label="Beads")
+def _alerts() -> SessionCallback:
+    return SessionCallback(id="alerts", label="Alerts")
 
 
 def _menus(
@@ -110,12 +110,12 @@ class TestTheClientsMenu:
     def test_a_one_command_client_is_a_submenu_under_clients(self) -> None:
         conn = ConnectionId("lux")
 
-        menus = _menus(("lux", _session("claude", "/w/lux", _beads())))
+        menus = _menus(("lux", _session("claude", "/w/lux", _alerts())))
 
         client = _submenu(menus, "lux")
-        assert _labels_under(client) == ["Beads"]
+        assert _labels_under(client) == ["Alerts"]
         assert client.items[0] == MenuAction(
-            id=CallbackInvocation(conn, "beads").menu_id, label="Beads"
+            id=CallbackInvocation(conn, "alerts").menu_id, label="Alerts"
         )
 
     def test_a_callbacks_frame_id_threads_onto_its_leaf_scoped_to_its_connection(
@@ -125,22 +125,22 @@ class TestTheClientsMenu:
         # composition FrameBook keys frames by (DES-086) -- never the raw
         # local name, or a Display-local raise finds nothing to restore.
         conn = ConnectionId("lux")
-        callback = SessionCallback(id="beads", label="Beads", frame_id="beads-lux")
+        callback = SessionCallback(id="alerts", label="Alerts", frame_id="alerts-lux")
 
         menus = _menus(("lux", _session("claude", "/w/lux", callback)))
 
         client = _submenu(menus, "lux")
         assert client.items[0] == MenuAction(
-            id=CallbackInvocation(conn, "beads").menu_id,
-            label="Beads",
-            frame_id=ConnectionScopedId.compose(conn, "beads-lux"),
+            id=CallbackInvocation(conn, "alerts").menu_id,
+            label="Alerts",
+            frame_id=ConnectionScopedId.compose(conn, "alerts-lux"),
         )
 
     def test_a_many_command_client_has_the_same_shape(self) -> None:
         session = _session(
             "claude",
             "/w/lux",
-            SessionCallback(id="beads", label="Beads"),
+            SessionCallback(id="alerts", label="Alerts"),
             SessionCallback(id="build", label="Build"),
         )
 
@@ -149,37 +149,37 @@ class TestTheClientsMenu:
         # One Clients menu, one submenu in it, several leaves — no flattening
         # and no count-dependent shape.
         assert len(_clients_menu(menus).items) == 1
-        assert _labels_under(_submenu(menus, "lux")) == ["Beads", "Build"]
+        assert _labels_under(_submenu(menus, "lux")) == ["Alerts", "Build"]
 
     def test_a_leaf_is_named_for_the_command_alone(self) -> None:
         """The hierarchy disambiguates, so the leaf label carries nothing else."""
         menus = _menus(
-            ("s", _session("lux · lux · #4b97 · lux-beads", "/w/lux", _beads()))
+            ("s", _session("lux · lux · #4b97 · lux-alerts", "/w/lux", _alerts()))
         )
 
-        assert _labels_under(_submenu(menus, "lux")) == ["Beads"]
+        assert _labels_under(_submenu(menus, "lux")) == ["Alerts"]
 
     def test_two_clients_are_two_submenus_under_the_one_menu(self) -> None:
         vox, lux = ConnectionId("vox"), ConnectionId("lux")
 
         menus = _menus(
-            ("vox", _session("claude", "/w/vox", _beads())),
-            ("lux", _session("claude", "/w/lux", _beads())),
+            ("vox", _session("claude", "/w/vox", _alerts())),
+            ("lux", _session("claude", "/w/lux", _alerts())),
         )
 
         assert _labels_under(_clients_menu(menus)) == ["lux", "vox"]
         # The leaf ids carry their own connection, so a click routes correctly.
         assert _submenu(menus, "lux").items[0] == MenuAction(
-            id=CallbackInvocation(lux, "beads").menu_id, label="Beads"
+            id=CallbackInvocation(lux, "alerts").menu_id, label="Alerts"
         )
         assert _submenu(menus, "vox").items[0] == MenuAction(
-            id=CallbackInvocation(vox, "beads").menu_id, label="Beads"
+            id=CallbackInvocation(vox, "alerts").menu_id, label="Alerts"
         )
 
     def test_submenus_are_ordered_by_label(self) -> None:
         menus = _menus(
-            ("q", _session("claude", "/w/quarry", _beads())),
-            ("l", _session("claude", "/w/lux", _beads())),
+            ("q", _session("claude", "/w/quarry", _alerts())),
+            ("l", _session("claude", "/w/lux", _alerts())),
         )
 
         assert _labels_under(_clients_menu(menus)) == ["lux", "quarry"]
@@ -213,7 +213,7 @@ class TestEveryKindIsAClient:
             (
                 "lux",
                 _session(
-                    "lux · lux · #4b97 · lux-beads", "/w/lux", _beads(), kind="applet"
+                    "lux · lux · #4b97 · lux-alerts", "/w/lux", _alerts(), kind="applet"
                 ),
             ),
         )
@@ -232,9 +232,9 @@ class TestWhatANameIs:
             (
                 "s",
                 _session(
-                    "lux · lux · #4b97 · lux-beads",
+                    "lux · lux · #4b97 · lux-alerts",
                     "/Users/someone/lux",
-                    _beads(),
+                    _alerts(),
                     kind="applet",
                 ),
             )
@@ -243,7 +243,7 @@ class TestWhatANameIs:
         assert _labels_under(_clients_menu(menus)) == ["lux"]
 
     def test_a_client_with_no_repository_is_called_what_it_calls_itself(self) -> None:
-        session = _session("lux-cli", None, _beads(), kind="cli")
+        session = _session("lux-cli", None, _alerts(), kind="cli")
 
         menus = _menus(("cli", session))
 
@@ -255,23 +255,23 @@ class TestWhatANameIs:
         A blank label is one the Menu model refuses, so composing this client's
         submenu raised where the bar is built.
         """
-        menus = _menus(("root", _session("lux-cli", "/", _beads(), kind="cli")))
+        menus = _menus(("root", _session("lux-cli", "/", _alerts(), kind="cli")))
 
-        assert _labels_under(_submenu(menus, "/")) == ["Beads"]
+        assert _labels_under(_submenu(menus, "/")) == ["Alerts"]
 
     def test_a_client_at_the_root_does_not_take_the_bar_down_with_it(self) -> None:
         """The whole menu is composed at once, so one bad label cost everyone."""
         menus = _menus(
-            ("root", _session("lux-cli", "/", _beads(), kind="cli")),
-            ("lux", _session("claude", "/w/lux", _beads())),
+            ("root", _session("lux-cli", "/", _alerts(), kind="cli")),
+            ("lux", _session("claude", "/w/lux", _alerts())),
         )
 
         assert _labels_under(_clients_menu(menus)) == ["/", "lux"]
 
     def test_two_clients_on_one_repository_are_numbered(self) -> None:
         menus = _menus(
-            ("first", _session("claude", "/w/lux", _beads())),
-            ("second", _session("lux · lux · #4b97 · lux-beads", "/x/lux", _beads())),
+            ("first", _session("claude", "/w/lux", _alerts())),
+            ("second", _session("lux · lux · #4b97 · lux-alerts", "/x/lux", _alerts())),
         )
 
         assert _labels_under(_clients_menu(menus)) == ["lux", "lux (2)"]
@@ -286,8 +286,8 @@ class TestWhatANameIs:
         :meth:`test_the_client_left_alone_by_a_departure_loses_its_number`.
         """
         roster = ClientRoster()
-        first = ("first", _session("claude", "/w/lux", _beads()))
-        second = ("second", _session("claude", "/x/lux", _beads()))
+        first = ("first", _session("claude", "/w/lux", _alerts()))
+        second = ("second", _session("claude", "/x/lux", _alerts()))
         assert _labels_under(_clients_menu(_menus(first, second, roster=roster))) == [
             "lux",
             "lux (2)",
@@ -301,8 +301,8 @@ class TestWhatANameIs:
     def test_the_client_left_alone_by_a_departure_loses_its_number(self) -> None:
         """A number is for telling two clients apart; alone, there is nobody to tell."""
         roster = ClientRoster()
-        first = ("first", _session("claude", "/w/lux", _beads()))
-        second = ("second", _session("claude", "/x/lux", _beads()))
+        first = ("first", _session("claude", "/w/lux", _alerts()))
+        second = ("second", _session("claude", "/x/lux", _alerts()))
         _menus(first, second, roster=roster)
 
         release_of(roster).release([ConnectionId("first")])
@@ -318,8 +318,8 @@ class TestWhatANameIs:
         release — it belongs to the connection, which never went away.
         """
         roster = ClientRoster()
-        first = ("first", _session("claude", "/w/lux", _beads()))
-        second = ("second", _session("claude", "/x/lux", _beads()))
+        first = ("first", _session("claude", "/w/lux", _alerts()))
+        second = ("second", _session("claude", "/x/lux", _alerts()))
         _menus(first, second, roster=roster)
         assert roster.held()[ConnectionId("second")] == "lux (2)"
 
@@ -335,15 +335,15 @@ class TestWhatANameIs:
 
     def test_the_name_the_departed_client_held_goes_to_the_next(self) -> None:
         roster = ClientRoster()
-        first = ("first", _session("claude", "/w/lux", _beads()))
-        second = ("second", _session("claude", "/x/lux", _beads()))
+        first = ("first", _session("claude", "/w/lux", _alerts()))
+        second = ("second", _session("claude", "/x/lux", _alerts()))
         _menus(first, second, roster=roster)
 
         # The first goes — the registry says so as it removes the session — and a
         # newcomer arrives on the repository it named. The survivor keeps its number
         # and the newcomer takes the freed plain name.
         release_of(roster).release([ConnectionId("first")])
-        third = ("third", _session("claude", "/w/lux", _beads()))
+        third = ("third", _session("claude", "/w/lux", _alerts()))
         menus = _menus(second, third, roster=roster)
 
         assert _labels_under(_clients_menu(menus)) == ["lux", "lux (2)"]
@@ -375,9 +375,9 @@ class TestTheDetailsEntry:
         )
 
     def test_a_connection_with_a_callback_gets_no_entry(self) -> None:
-        menus = _menus(("lux", _session("claude", "/w/lux", _beads())))
+        menus = _menus(("lux", _session("claude", "/w/lux", _alerts())))
 
-        assert _labels_under(_submenu(menus, "lux")) == ["Beads"]
+        assert _labels_under(_submenu(menus, "lux")) == ["Alerts"]
 
     def test_two_callbackless_connections_in_one_repo_get_two_entries(self) -> None:
         menus = _menus(
@@ -408,11 +408,11 @@ class TestTheDetailsEntry:
         ]
 
     def test_a_clients_own_command_is_not_the_details_command(self) -> None:
-        menus = _menus(("lux", _session("claude", "/w/lux", _beads())))
+        menus = _menus(("lux", _session("claude", "/w/lux", _alerts())))
 
-        beads = _submenu(menus, "lux").items[0]
-        assert isinstance(beads, MenuAction)
-        assert not CallbackInvocation.from_menu_id(beads.id).is_details
+        alerts = _submenu(menus, "lux").items[0]
+        assert isinstance(alerts, MenuAction)
+        assert not CallbackInvocation.from_menu_id(alerts.id).is_details
 
 
 class TestWhatContributesNothing:
@@ -420,7 +420,7 @@ class TestWhatContributesNothing:
 
     def test_an_unidentified_client_contributes_no_submenu(self) -> None:
         # Reachable by push and holding an entry, but it never said who it is.
-        bare = ClientSession(0.0).attached(_SilentLeg()).with_callback(_beads())
+        bare = ClientSession(0.0).attached(_SilentLeg()).with_callback(_alerts())
 
         assert _menus(("bare", bare)) == []
 
@@ -447,7 +447,7 @@ class TestWhatContributesNothing:
     def test_an_unidentified_client_takes_no_name(self) -> None:
         """Nothing anonymous is on the roster."""
         roster = ClientRoster()
-        bare = ClientSession(0.0).attached(_SilentLeg()).with_callback(_beads())
+        bare = ClientSession(0.0).attached(_SilentLeg()).with_callback(_alerts())
 
         _menus(("bare", bare), roster=roster)
 
@@ -506,30 +506,30 @@ class TestAppletGrouping:
 
     def test_two_applets_in_one_session_share_one_submenu(self) -> None:
         pid = 12345
-        beads = SessionCallback(id="beads", label="Beads")
+        alerts = SessionCallback(id="alerts", label="Alerts")
         vox = SessionCallback(id="music", label="Music")
 
         menus = _menus(
-            ("beads", _applet_session(pid, "lux-beads", beads)),
+            ("alerts", _applet_session(pid, "lux-alerts", alerts)),
             ("vox", _applet_session(pid, "vox-panel", vox)),
         )
 
         # One submenu, both applets' callbacks together.
         assert _labels_under(_clients_menu(menus)) == ["lux"]
-        assert _labels_under(_submenu(menus, "lux")) == ["Beads", "Music"]
+        assert _labels_under(_submenu(menus, "lux")) == ["Alerts", "Music"]
 
     def test_two_applets_in_one_session_route_clicks_to_their_own_connection(
         self,
     ) -> None:
         """A leaf carries the connection of the applet that registered it."""
         pid = 12345
-        beads_conn, vox_conn = ConnectionId("beads"), ConnectionId("vox")
+        alerts_conn, vox_conn = ConnectionId("alerts"), ConnectionId("vox")
 
         menus = _menus(
             (
-                "beads",
+                "alerts",
                 _applet_session(
-                    pid, "lux-beads", SessionCallback(id="beads", label="Beads")
+                    pid, "lux-alerts", SessionCallback(id="alerts", label="Alerts")
                 ),
             ),
             (
@@ -542,15 +542,17 @@ class TestAppletGrouping:
 
         items = _submenu(menus, "lux").items
         by_label = {item.label: item for item in items if isinstance(item, MenuAction)}
-        assert by_label["Beads"].id == CallbackInvocation(beads_conn, "beads").menu_id
+        assert (
+            by_label["Alerts"].id == CallbackInvocation(alerts_conn, "alerts").menu_id
+        )
         assert by_label["Music"].id == CallbackInvocation(vox_conn, "music").menu_id
 
     def test_two_sessions_in_one_checkout_are_one_submenu(self) -> None:
-        beads = SessionCallback(id="b", label="B")
+        alerts = SessionCallback(id="b", label="B")
 
         menus = _menus(
-            ("a", _applet_session(0xAAAA, "lux-beads", beads)),
-            ("b", _applet_session(0xBBBB, "lux-beads", beads)),
+            ("a", _applet_session(0xAAAA, "lux-alerts", alerts)),
+            ("b", _applet_session(0xBBBB, "lux-alerts", alerts)),
         )
 
         assert _labels_under(_clients_menu(menus)) == ["lux"]
@@ -566,11 +568,11 @@ class TestTheReplica:
         conn = ConnectionId("lux")
         leg = _SilentLeg()
         identity = ClientIdentity(
-            kind="applet", name="lux · lux · #4b97 · lux-beads", repo="/w/lux"
+            kind="applet", name="lux · lux · #4b97 · lux-alerts", repo="/w/lux"
         )
         factory.lifecycle.attach(conn, identity, leg, UNOBSERVED)
         factory.lifecycle.register_callback(
-            conn, SessionCallback(id="beads", label="Beads"), UNOBSERVED
+            conn, SessionCallback(id="alerts", label="Alerts"), UNOBSERVED
         )
 
         wire = CallbackMenuReplica(registry).callback_menu_wire()
@@ -586,8 +588,8 @@ class TestTheReplica:
                         "base": "lux",
                         "items": [
                             {
-                                "label": "Beads",
-                                "id": CallbackInvocation(conn, "beads").menu_id,
+                                "label": "Alerts",
+                                "id": CallbackInvocation(conn, "alerts").menu_id,
                             },
                         ],
                     }
@@ -600,7 +602,7 @@ class TestTheReplica:
 
         factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
         registry = factory.clients
-        beads = SessionCallback(id="beads", label="Beads")
+        alerts = SessionCallback(id="alerts", label="Alerts")
         for name in ("first", "second"):
             conn, leg = ConnectionId(name), _SilentLeg()
             factory.lifecycle.attach(
@@ -609,7 +611,7 @@ class TestTheReplica:
                 leg,
                 UNOBSERVED,
             )
-            factory.lifecycle.register_callback(conn, beads, UNOBSERVED)
+            factory.lifecycle.register_callback(conn, alerts, UNOBSERVED)
 
         wire = CallbackMenuReplica(registry).callback_menu_wire()
         read = CallbackMenu().read(registry.named_sessions())
@@ -636,7 +638,7 @@ class TestTheReplica:
         factory.lifecycle.identify(
             ghost,
             ClientIdentity(
-                kind="applet", name="lux · lux · #4b97 · lux-beads", repo="/old/lux"
+                kind="applet", name="lux · lux · #4b97 · lux-alerts", repo="/old/lux"
             ),
             UNOBSERVED,
         )
@@ -644,13 +646,13 @@ class TestTheReplica:
         factory.lifecycle.attach(
             arriving,
             ClientIdentity(
-                kind="applet", name="lux · lux · #f00d · lux-beads", repo="/w/lux"
+                kind="applet", name="lux · lux · #f00d · lux-alerts", repo="/w/lux"
             ),
             leg,
             UNOBSERVED,
         )
         factory.lifecycle.register_callback(
-            arriving, SessionCallback(id="beads", label="Beads"), UNOBSERVED
+            arriving, SessionCallback(id="alerts", label="Alerts"), UNOBSERVED
         )
         replica = CallbackMenuReplica(registry)
         assert _labels_under(

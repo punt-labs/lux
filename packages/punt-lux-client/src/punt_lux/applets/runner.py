@@ -1,6 +1,6 @@
 """ServiceRunner — a service's blocking work, run where it cannot cost the leg.
 
-Everything a service does blocks: servicing a Beads click shells out to ``bd``
+Everything a service does blocks: servicing a click shells out to a command-line tool
 and pushes a scene over HTTP, and the warm-up behind the entry is the same query
 without the push. None of it may run on the leg's loop, which is the one renewing
 the session's lease — a slow click running there would lapse the very session
@@ -96,7 +96,7 @@ class ServiceRunner:
 
     @staticmethod
     async def _guarded(job: Callable[[], None], failure: str) -> None:
-        """Run *job* as one call with its own ``bd`` leash; a failure is a log line."""
+        """Run *job* as one call with its own leash; a failure is a log line."""
         try:
             await ProcessLeash().served(job)
         except ProgrammerError:

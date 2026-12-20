@@ -7,7 +7,7 @@ repository is a machine-wide service, listed under ``Services`` in a submenu nam
 for itself (voxd). The terminal daemon is listed under ``Terminals`` with its one
 command directly under the menu (DES-117). DES-064's collision-numbering tells two
 different checkouts of one directory name apart (``lux``, ``lux (2)``), and entries
-that read the same within one submenu are numbered too (``Beads``, ``Beads (2)``).
+that read the same within one submenu are numbered too (``Notes``, ``Notes (2)``).
 
 The menu is the live roster made visible. A submenu exists exactly while at
 least one of its members holds a lease — presence of those who registered,
@@ -17,7 +17,7 @@ touching the bar. A top-level menu with no submenu is not sent.
 The hierarchy is what tells clients apart, so the labels stop trying to. A
 submenu is named for the repository its clients work in
 (:attr:`ClientIdentity.menu_label`); a leaf is named for the command alone
-— ``Beads``, not ``lux · lux · #4b97 Beads``.
+— ``Notes``, not ``lux · lux · #4b97 Notes``.
 
 A member that registered no command -- the agent session -- is listed by its
 own name below the group's commands; the Hub answers that entry itself. A

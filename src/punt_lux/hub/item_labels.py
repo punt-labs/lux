@@ -1,7 +1,7 @@
 """ItemLabels: the order and numbering of the commands inside one project's submenu.
 
 Commands sort by label. Two that read the same are told apart with a number,
-``Beads`` then ``Beads (2)``, and a command keeps its number for as long as it is
+``Notes`` then ``Notes (2)``, and a command keeps its number for as long as it is
 listed: a later command never takes a label an earlier one holds, and one that
 leaves frees its label without renaming the rest (DES-064, DES-103).
 """
@@ -39,7 +39,7 @@ class ItemLabels:
     def numbered(self, actions: Iterable[MenuAction]) -> list[MenuAction]:
         """Return *actions* in label order, equal labels numbered by arrival.
 
-        A command is known by its id: the one that held ``Beads`` last read holds
+        A command is known by its id: the one that held ``Notes`` last read holds
         it again, whatever else registered or left in between.
         """
         listed = list(actions)

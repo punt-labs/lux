@@ -2,7 +2,7 @@
 
 The two surfaces must show the same menus and route a click identically. They
 did not: the World panel built its own short list of the display's own menus, so
-a session's callback entry (lux's Beads, voxd's Music) reached the bar and never
+a session's callback entry (lux's Notes, voxd's Music) reached the bar and never
 the panel. These tests hold both surfaces to one model, so a menu that reaches
 one and not the other fails here rather than in front of the user.
 """
@@ -59,7 +59,7 @@ _CLIENTS_MENU = wire_menu(
         wire_menu(
             "lux",
             [
-                {"label": "Beads", "id": "conn-1\x1fbeads"},
+                {"label": "Notes", "id": "conn-1\x1fnotes"},
                 {"label": SEPARATOR},
                 {"label": "Details", "id": "conn-1\x1f\x1fdetails"},
             ],
@@ -67,7 +67,7 @@ _CLIENTS_MENU = wire_menu(
         wire_menu(
             "quarry",
             [
-                {"label": "Beads", "id": "conn-2\x1fbeads"},
+                {"label": "Notes", "id": "conn-2\x1fnotes"},
                 {"label": SEPARATOR},
                 {"label": "Details", "id": "conn-2\x1f\x1fdetails"},
             ],
@@ -208,12 +208,12 @@ class TestTheClientsMenu:
             assert "Projects" in imgui.labels_under()
             assert imgui.labels_under("Projects") == ("lux", "quarry")
             assert imgui.labels_under("Projects", "lux") == (
-                "Beads",
+                "Notes",
                 SEPARATOR,
                 "Details",
             )
             assert imgui.labels_under("Projects", "quarry") == (
-                "Beads",
+                "Notes",
                 SEPARATOR,
                 "Details",
             )
@@ -237,13 +237,13 @@ class TestTheClientsMenu:
         manager.replace_callback_menus(
             [
                 wire_menu(
-                    "Projects", [wire_menu("lux", [{"label": "Beads", "id": "c\x1fb"}])]
+                    "Projects", [wire_menu("lux", [{"label": "Notes", "id": "c\x1fb"}])]
                 )
             ]
         )
 
-        _draw_bar(manager, clicks=("Beads",))
-        _draw_panel(manager, clicks=("Beads",))
+        _draw_bar(manager, clicks=("Notes",))
+        _draw_panel(manager, clicks=("Notes",))
 
         assert len(sent) == 2
         from_bar, from_panel = sent
@@ -251,7 +251,7 @@ class TestTheClientsMenu:
         assert from_bar.value == from_panel.value
         # The click is attributed to the client that owns the entry, not to the
         # menu the clients are gathered under.
-        assert from_bar.value == {"menu": "lux", "item": "Beads"}
+        assert from_bar.value == {"menu": "lux", "item": "Notes"}
 
     def test_a_client_that_left_takes_its_submenu_off_both_surfaces(self) -> None:
         manager = make_menu_replica()
@@ -262,7 +262,7 @@ class TestTheClientsMenu:
         manager.replace_callback_menus(
             [
                 wire_menu(
-                    "Projects", [wire_menu("lux", [{"label": "Beads", "id": "c\x1fb"}])]
+                    "Projects", [wire_menu("lux", [{"label": "Notes", "id": "c\x1fb"}])]
                 )
             ]
         )

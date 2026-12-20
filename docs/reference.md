@@ -40,10 +40,6 @@ and sends it to Lux.
 | `/lux:scene-chart <request>` | Draws a line, scatter or bar chart, static or interactive, for example `/lux:scene-chart tests per suite as a bar chart`. |
 | `/lux:scene-dashboard <request>` | Builds a row of metric cards, plus a chart and a table when you ask for them, in one scene, for example `/lux:scene-dashboard open issues by week`. |
 
-`lux beads [--all]` shows the repository's issue board from a shell, with no
-agent: a table you can search and filter, with the selected issue's details
-below.
-
 You can also just ask: "show that as a chart in Lux" works without a slash
 command.
 
@@ -334,7 +330,6 @@ setup      ::= "enable" [ "--scope" scope ] [ "--refresh" ] [ "--clear-opt-out" 
              | "disable" [ "--scope" scope ] [ "--opt-out" ]
              | "status" | "doctor" | "install" | "uninstall" | "version"
              | "ping" [ "--timeout" <seconds> ]
-             | "beads" [ "--all" ]
 
 body       ::= <json> | "--from" <file>          ; or JSON on stdin
 scope      ::= "local" | "project"

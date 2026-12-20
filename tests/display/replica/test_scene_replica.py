@@ -98,7 +98,7 @@ class TestEmptyPushIsRemoval:
     ``show(scene_id, [])`` dismisses the scene rather than leaving an empty window;
     a scene whose tree still holds an element (a zero-row table is one
     ``TableElement``) is kept. Documents the boundary so the direct-empty-show
-    change stays deliberate and the beads zero-rows case stays safe.
+    change stays deliberate and the notes zero-rows case stays safe.
     """
 
     def test_empty_element_push_dismisses_the_scene(self) -> None:

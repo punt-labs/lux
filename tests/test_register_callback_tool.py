@@ -166,7 +166,7 @@ def test_a_session_with_no_listen_leg_is_refused_the_push_requirement() -> None:
     with _isolated_ops(listening=False):
         write_tools.identify("mcp-session", "claude", "/w/lux")
         with pytest.raises(ToolError) as _exc:
-            subscribe_tools.register_callback("beads", "Beads")
+            subscribe_tools.register_callback("notes", "Notes")
     result = str(_exc.value)
     assert result.startswith("error: ")
     assert "listen leg" in result
@@ -182,7 +182,7 @@ def test_a_session_that_never_identified_meets_the_leg_it_cannot_hold() -> None:
     push requirement — and identifying alone would not clear it.
     """
     with _isolated_ops(listening=False), pytest.raises(ToolError) as _exc:
-        subscribe_tools.register_callback("beads", "Beads")
+        subscribe_tools.register_callback("notes", "Notes")
     result = str(_exc.value)
     assert result.startswith("error: ")
     assert "listen leg" in result
@@ -193,7 +193,7 @@ def test_an_identified_session_registers_and_the_menu_shows_its_entry() -> None:
         assert write_tools.identify("mcp-session", "claude", "/w/lux").startswith(
             "identified:"
         )
-        assert subscribe_tools.register_callback("beads", "Beads") == "registered:beads"
+        assert subscribe_tools.register_callback("notes", "Notes") == "registered:notes"
 
         # The Hub-authoritative bar the display renders: the one Clients menu is
         # appended after any agent menus, with this session under it named for
@@ -205,18 +205,18 @@ def test_an_identified_session_registers_and_the_menu_shows_its_entry() -> None:
     assert client.label == "lux"
     leaf = client.items[0]
     assert isinstance(leaf, MenuAction)
-    assert leaf.label == "Beads"
+    assert leaf.label == "Notes"
     # The leaf carries the routable id a click sends back — registration and the
     # click path agree on the same menu id.
-    assert leaf.id == CallbackInvocation(ConnectionId(_SESSION), "beads").menu_id
+    assert leaf.id == CallbackInvocation(ConnectionId(_SESSION), "notes").menu_id
 
 
 def test_a_click_on_the_registered_entry_pushes_to_the_session() -> None:
     with _isolated_ops() as (_ops, rig):
         write_tools.identify("mcp-session", "claude", "/w/lux")
-        subscribe_tools.register_callback("beads", "Beads")
+        subscribe_tools.register_callback("notes", "Notes")
 
         # A display click routes the leaf's invocation to the owning session, and
         # the session's leg is woken then and there — no read to poll for it.
-        rig.click("beads")
+        rig.click("notes")
         assert rig.woken == 1

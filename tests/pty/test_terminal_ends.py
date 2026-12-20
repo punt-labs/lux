@@ -72,5 +72,5 @@ def test_a_session_the_daemon_no_longer_holds_is_already_ended(
 
 def test_a_frame_that_is_not_a_terminal_window_asks_nothing() -> None:
     ends, daemon = _ends(None)
-    ends.end("beads", _GENERATION)
+    ends.end("notes", _GENERATION)
     assert daemon.asked == 0

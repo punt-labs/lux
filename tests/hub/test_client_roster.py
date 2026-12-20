@@ -370,12 +370,12 @@ class TestAppletGrouping:
 
         names = roster.names_for(
             {
-                ConnectionId("beads"): _applet(pid, "lux-beads"),
+                ConnectionId("notes"): _applet(pid, "lux-notes"),
                 ConnectionId("vox"): _applet(pid, "vox-panel"),
             }
         )
 
-        assert names[ConnectionId("beads")] == "lux"
+        assert names[ConnectionId("notes")] == "lux"
         assert names[ConnectionId("vox")] == "lux"
 
     def test_two_applets_in_different_sessions_are_still_numbered(self) -> None:
@@ -384,9 +384,9 @@ class TestAppletGrouping:
 
         names = roster.names_for(
             {
-                ConnectionId("a"): _applet(111, "lux-beads"),
+                ConnectionId("a"): _applet(111, "lux-notes"),
                 ConnectionId("b"): _applet(
-                    222, "lux-beads", repo="/Users/someone/b/lux"
+                    222, "lux-notes", repo="/Users/someone/b/lux"
                 ),
             }
         )
@@ -399,17 +399,17 @@ class TestAppletGrouping:
 
         names = roster.names_for(
             {
-                ConnectionId("a-beads"): _applet(0xAAAA, "lux-beads"),
+                ConnectionId("a-notes"): _applet(0xAAAA, "lux-notes"),
                 ConnectionId("a-vox"): _applet(0xAAAA, "vox-panel"),
-                ConnectionId("b-beads"): _applet(
-                    0xBBBB, "lux-beads", repo="/Users/someone/b/lux"
+                ConnectionId("b-notes"): _applet(
+                    0xBBBB, "lux-notes", repo="/Users/someone/b/lux"
                 ),
             }
         )
 
-        assert names[ConnectionId("a-beads")] == "lux"
+        assert names[ConnectionId("a-notes")] == "lux"
         assert names[ConnectionId("a-vox")] == "lux"
-        assert names[ConnectionId("b-beads")] == "lux (2)"
+        assert names[ConnectionId("b-notes")] == "lux (2)"
 
     def test_releasing_one_sibling_leaves_the_group_named(self) -> None:
         """A group's name lives as long as any of its connections is here."""
@@ -417,12 +417,12 @@ class TestAppletGrouping:
         pid = 12345
         roster.names_for(
             {
-                ConnectionId("beads"): _applet(pid, "lux-beads"),
+                ConnectionId("notes"): _applet(pid, "lux-notes"),
                 ConnectionId("vox"): _applet(pid, "vox-panel"),
             }
         )
 
-        release_of(roster).release([ConnectionId("beads")])
+        release_of(roster).release([ConnectionId("notes")])
 
         assert roster.held() == {ConnectionId("vox"): "lux"}
 
@@ -431,17 +431,17 @@ class TestAppletGrouping:
         roster = ClientRoster()
         roster.names_for(
             {
-                ConnectionId("a-beads"): _applet(0xAAAA, "lux-beads"),
+                ConnectionId("a-notes"): _applet(0xAAAA, "lux-notes"),
                 ConnectionId("a-vox"): _applet(0xAAAA, "vox-panel"),
-                ConnectionId("b-beads"): _applet(
-                    0xBBBB, "lux-beads", repo="/Users/someone/b/lux"
+                ConnectionId("b-notes"): _applet(
+                    0xBBBB, "lux-notes", repo="/Users/someone/b/lux"
                 ),
             }
         )
 
-        release_of(roster).release([ConnectionId("a-beads"), ConnectionId("a-vox")])
+        release_of(roster).release([ConnectionId("a-notes"), ConnectionId("a-vox")])
 
-        assert roster.held() == {ConnectionId("b-beads"): "lux (2)"}
+        assert roster.held() == {ConnectionId("b-notes"): "lux (2)"}
 
     def test_a_non_applet_never_joins_an_applet_group(self) -> None:
         """A kind that is not ``applet`` is its own submenu, whatever it reads as."""
@@ -449,7 +449,7 @@ class TestAppletGrouping:
 
         names = roster.names_for(
             {
-                ConnectionId("applet"): _applet(12345, "lux-beads"),
+                ConnectionId("applet"): _applet(12345, "lux-notes"),
                 ConnectionId("mcp"): _lux("mcp"),
             }
         )

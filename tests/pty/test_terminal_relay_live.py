@@ -20,7 +20,7 @@ from punt_lux.wire.model.scope import Scope
 from punt_lux.wire.operations import OpError
 from punt_lux.wire.operations.service_requests import RelayRequest
 from punt_lux.wire.operations.service_results import RelayReply
-from tests.beads.test_beads_e2e import _running_luxd, _until
+from tests.live_luxd import running_luxd, until
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -56,7 +56,7 @@ def test_the_hub_relays_terminal_requests_to_the_real_daemon() -> None:
     # A unix socket path is limited to about 104 characters on macOS, so the home
     # directory is a short mkdtemp, not pytest's tmp_path.
     home = Path(tempfile.mkdtemp(prefix="lux-"))
-    with _running_luxd() as port:
+    with running_luxd() as port:
         state = home / ".punt-labs/lux"
         state.mkdir(parents=True)
         (state / "hub.port").write_text(str(port))
@@ -75,7 +75,7 @@ def test_the_hub_relays_terminal_requests_to_the_real_daemon() -> None:
                 {"kind": "cli", "name": "relay-probe"}, scope=_CALLER
             )
             assert not isinstance(declared, OpError), declared
-            _until(
+            until(
                 lambda: any(
                     entry.service == "terminal"
                     for entry in ops.list_services(scope=_CALLER).services
@@ -109,7 +109,7 @@ def test_the_hub_relays_terminal_requests_to_the_real_daemon() -> None:
             assert missing.code == "not_found"
 
             assert _reply(ops, "kill", session=session) == {}
-            _until(lambda: _sessions(ops) == [], timeout=10)
+            until(lambda: _sessions(ops) == [], timeout=10)
         finally:
             if process.poll() is None:
                 process.terminate()

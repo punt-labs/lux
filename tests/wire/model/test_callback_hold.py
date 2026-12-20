@@ -66,28 +66,28 @@ def _session(
     )
     session = session.attached(leg if leg is not None else _Waker())
     for callback_id in callback_ids:
-        session = session.with_callback(SessionCallback(id=callback_id, label="Beads"))
+        session = session.with_callback(SessionCallback(id=callback_id, label="Notes"))
     return session
 
 
 def test_a_click_for_a_registered_callback_is_held_for_its_session() -> None:
     conn = ConnectionId("vox")
-    router = CallbackRouter(_Live({conn: _session("vox", "beads")}))
-    outcome = router.route(CallbackInvocation(conn, "beads"))
+    router = CallbackRouter(_Live({conn: _session("vox", "notes")}))
+    outcome = router.route(CallbackInvocation(conn, "notes"))
     assert outcome == "routed"
-    assert router.pending(conn) == (CallbackInvocation(conn, "beads"),)
+    assert router.pending(conn) == (CallbackInvocation(conn, "notes"),)
 
 
 def test_a_click_for_a_lapsed_or_absent_session_reports_provider_gone() -> None:
     conn = ConnectionId("gone")
     router = CallbackRouter(_Live({}))  # the session has left the live set
-    assert router.route(CallbackInvocation(conn, "beads")) == "provider_gone"
+    assert router.route(CallbackInvocation(conn, "notes")) == "provider_gone"
     assert router.pending(conn) == ()
 
 
 def test_a_click_for_an_unregistered_callback_is_unknown() -> None:
     conn = ConnectionId("vox")
-    router = CallbackRouter(_Live({conn: _session("vox", "beads")}))
+    router = CallbackRouter(_Live({conn: _session("vox", "notes")}))
     assert router.route(CallbackInvocation(conn, "other")) == "unknown_callback"
     assert router.pending(conn) == ()
 
@@ -95,19 +95,19 @@ def test_a_click_for_an_unregistered_callback_is_unknown() -> None:
 def test_two_sessions_never_share_a_hold() -> None:
     vox, lux = ConnectionId("vox"), ConnectionId("lux")
     router = CallbackRouter(
-        _Live({vox: _session("vox", "beads"), lux: _session("lux", "beads")})
+        _Live({vox: _session("vox", "notes"), lux: _session("lux", "notes")})
     )
-    router.route(CallbackInvocation(vox, "beads"))
-    router.route(CallbackInvocation(lux, "beads"))
-    assert router.pending(vox) == (CallbackInvocation(vox, "beads"),)
-    assert router.pending(lux) == (CallbackInvocation(lux, "beads"),)
+    router.route(CallbackInvocation(vox, "notes"))
+    router.route(CallbackInvocation(lux, "notes"))
+    assert router.pending(vox) == (CallbackInvocation(vox, "notes"),)
+    assert router.pending(lux) == (CallbackInvocation(lux, "notes"),)
 
 
 def test_the_hold_is_bounded_dropping_the_oldest() -> None:
     conn = ConnectionId("vox")
-    router = CallbackRouter(_Live({conn: _session("vox", "beads")}), capacity=2)
+    router = CallbackRouter(_Live({conn: _session("vox", "notes")}), capacity=2)
     for _ in range(5):
-        router.route(CallbackInvocation(conn, "beads"))
+        router.route(CallbackInvocation(conn, "notes"))
     pending = router.pending(conn)
     assert len(pending) == 2  # capped at capacity, oldest dropped
 
@@ -123,8 +123,8 @@ def test_a_full_hold_says_which_click_it_drops(
     the connection and the callback it discarded.
     """
     conn = ConnectionId("vox")
-    router = CallbackRouter(_Live({conn: _session("vox", "beads", "extra")}))
-    assert router.route(CallbackInvocation(conn, "beads")) == "routed"
+    router = CallbackRouter(_Live({conn: _session("vox", "notes", "extra")}))
+    assert router.route(CallbackInvocation(conn, "notes")) == "routed"
 
     with caplog.at_level(logging.WARNING):
         for _ in range(_HOLD_CAPACITY):  # the last one overruns the bound
@@ -132,7 +132,7 @@ def test_a_full_hold_says_which_click_it_drops(
 
     assert caplog.text.count("hold is full") == 1  # only the overrun warns
     assert "vox" in caplog.text
-    assert "beads" in caplog.text  # the oldest, named
+    assert "notes" in caplog.text  # the oldest, named
     assert len(router.pending(conn)) == _HOLD_CAPACITY
 
 
@@ -140,29 +140,29 @@ def test_a_hold_below_its_bound_drops_nothing_and_says_nothing(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     conn = ConnectionId("vox")
-    router = CallbackRouter(_Live({conn: _session("vox", "beads")}), capacity=2)
+    router = CallbackRouter(_Live({conn: _session("vox", "notes")}), capacity=2)
     with caplog.at_level(logging.WARNING):
-        router.route(CallbackInvocation(conn, "beads"))
-        router.route(CallbackInvocation(conn, "beads"))
+        router.route(CallbackInvocation(conn, "notes"))
+        router.route(CallbackInvocation(conn, "notes"))
     assert caplog.text == ""
     assert len(router.pending(conn)) == 2
 
 
 def test_take_clears_the_hold_and_pending_does_not() -> None:
     conn = ConnectionId("vox")
-    router = CallbackRouter(_Live({conn: _session("vox", "beads")}))
-    router.route(CallbackInvocation(conn, "beads"))
-    assert router.pending(conn) == (CallbackInvocation(conn, "beads"),)  # still held
-    assert router.take(conn) == (CallbackInvocation(conn, "beads"),)
+    router = CallbackRouter(_Live({conn: _session("vox", "notes")}))
+    router.route(CallbackInvocation(conn, "notes"))
+    assert router.pending(conn) == (CallbackInvocation(conn, "notes"),)  # still held
+    assert router.take(conn) == (CallbackInvocation(conn, "notes"),)
     assert router.pending(conn) == ()  # drained
 
 
 def test_a_departed_session_has_its_hold_swept() -> None:
     conn = ConnectionId("vox")
-    live = _Live({conn: _session("vox", "beads")})
+    live = _Live({conn: _session("vox", "notes")})
     router = CallbackRouter(live)
-    router.route(CallbackInvocation(conn, "beads"))
-    assert router.pending(conn) == (CallbackInvocation(conn, "beads"),)
+    router.route(CallbackInvocation(conn, "notes"))
+    assert router.pending(conn) == (CallbackInvocation(conn, "notes"),)
 
     live._sessions.clear()  # the session's lease lapses; it leaves the live set
     # The next routing sweeps the departed session's hold rather than stranding it.
@@ -179,10 +179,10 @@ def test_a_sweep_that_loses_clicks_says_so(caplog: pytest.LogCaptureFixture) -> 
     connection rather than dropping them in silence.
     """
     conn = ConnectionId("vox")
-    live = _Live({conn: _session("vox", "beads")})
+    live = _Live({conn: _session("vox", "notes")})
     router = CallbackRouter(live)
-    router.route(CallbackInvocation(conn, "beads"))
-    router.route(CallbackInvocation(conn, "beads"))
+    router.route(CallbackInvocation(conn, "notes"))
+    router.route(CallbackInvocation(conn, "notes"))
 
     live._sessions.clear()
     with caplog.at_level(logging.WARNING):
@@ -197,9 +197,9 @@ def test_a_session_that_leaves_with_nothing_owed_is_silent(
 ) -> None:
     """The warning marks lost work, not departure — the ordinary exit stays quiet."""
     conn = ConnectionId("vox")
-    live = _Live({conn: _session("vox", "beads")})
+    live = _Live({conn: _session("vox", "notes")})
     router = CallbackRouter(live)
-    router.route(CallbackInvocation(conn, "beads"))
+    router.route(CallbackInvocation(conn, "notes"))
     assert len(router.take(conn)) == 1  # the leg drained it before the lease lapsed
 
     live._sessions.clear()
@@ -211,9 +211,9 @@ def test_a_session_that_leaves_with_nothing_owed_is_silent(
 
 def test_pending_sweeps_an_expired_session_without_a_route_in_between() -> None:
     conn = ConnectionId("vox")
-    live = _Live({conn: _session("vox", "beads")})
+    live = _Live({conn: _session("vox", "notes")})
     router = CallbackRouter(live)
-    router.route(CallbackInvocation(conn, "beads"))
+    router.route(CallbackInvocation(conn, "notes"))
 
     live._sessions.clear()  # the lease lapses; no route() fires after this
     # pending() itself sweeps against the live set, so the hold dies with the lease.
@@ -222,9 +222,9 @@ def test_pending_sweeps_an_expired_session_without_a_route_in_between() -> None:
 
 def test_take_sweeps_an_expired_session_without_a_route_in_between() -> None:
     conn = ConnectionId("vox")
-    live = _Live({conn: _session("vox", "beads")})
+    live = _Live({conn: _session("vox", "notes")})
     router = CallbackRouter(live)
-    router.route(CallbackInvocation(conn, "beads"))
+    router.route(CallbackInvocation(conn, "notes"))
 
     live._sessions.clear()  # the lease lapses; no route() fires after this
     assert router.take(conn) == ()
@@ -233,15 +233,15 @@ def test_take_sweeps_an_expired_session_without_a_route_in_between() -> None:
 def test_a_routed_invocation_wakes_the_connections_listener() -> None:
     conn = ConnectionId("vox")
     waker = _Waker()
-    router = CallbackRouter(_Live({conn: _session("vox", "beads", leg=waker)}))
-    assert router.route(CallbackInvocation(conn, "beads")) == "routed"
+    router = CallbackRouter(_Live({conn: _session("vox", "notes", leg=waker)}))
+    assert router.route(CallbackInvocation(conn, "notes")) == "routed"
     assert waker.wakes == 1
 
 
 def test_a_rejected_click_never_wakes_a_listener() -> None:
     conn = ConnectionId("vox")
     waker = _Waker()
-    router = CallbackRouter(_Live({conn: _session("vox", "beads", leg=waker)}))
+    router = CallbackRouter(_Live({conn: _session("vox", "notes", leg=waker)}))
     # unknown_callback and provider_gone both short-circuit before the hold/notify.
     assert router.route(CallbackInvocation(conn, "other")) == "unknown_callback"
     assert (
@@ -258,7 +258,7 @@ def test_a_session_that_released_its_leg_is_no_longer_woken() -> None:
     """
     conn = ConnectionId("vox")
     waker = _Waker()
-    session = _session("vox", "beads", leg=waker)
+    session = _session("vox", "notes", leg=waker)
     live = _Live({conn: session})
     router = CallbackRouter(live)
 
@@ -266,7 +266,7 @@ def test_a_session_that_released_its_leg_is_no_longer_woken() -> None:
     assert torn_down is not None
     live._sessions[conn] = torn_down
 
-    assert router.route(CallbackInvocation(conn, "beads")) == "unknown_callback"
+    assert router.route(CallbackInvocation(conn, "notes")) == "unknown_callback"
     assert waker.wakes == 0
 
 
@@ -276,10 +276,10 @@ def test_the_wake_runs_outside_the_router_lock() -> None:
     conn = ConnectionId("vox")
     observed: list[tuple[CallbackInvocation, ...]] = []
     waker = _Waker(on_wake=lambda: observed.append(router.pending(conn)))
-    router = CallbackRouter(_Live({conn: _session("vox", "beads", leg=waker)}))
-    router.route(CallbackInvocation(conn, "beads"))
+    router = CallbackRouter(_Live({conn: _session("vox", "notes", leg=waker)}))
+    router.route(CallbackInvocation(conn, "notes"))
     # The reentrant pending() saw the just-held invocation and did not deadlock.
-    assert observed == [(CallbackInvocation(conn, "beads"),)]
+    assert observed == [(CallbackInvocation(conn, "notes"),)]
 
 
 def test_the_live_read_precedes_the_router_lock() -> None:
@@ -289,7 +289,7 @@ def test_the_live_read_precedes_the_router_lock() -> None:
     # non-reentrant router lock if the order were reversed; that route() returns
     # proves the read stays outside the lock.
     conn = ConnectionId("vox")
-    session = _session("vox", "beads")
+    session = _session("vox", "notes")
     probe: list[tuple[CallbackInvocation, ...]] = []
 
     @final
@@ -307,16 +307,16 @@ def test_the_live_read_precedes_the_router_lock() -> None:
     live = _Reentrant()
     router = CallbackRouter(live)
     live.router = router
-    assert router.route(CallbackInvocation(conn, "beads")) == "routed"  # no deadlock
+    assert router.route(CallbackInvocation(conn, "notes")) == "routed"  # no deadlock
     assert probe == [()]  # the reentrant router read completed and saw nothing
 
 
 def test_the_persistent_listener_and_the_poll_hold_are_the_same_buffer() -> None:
     # A woken listener drains via take(), the identical hold a poller would drain.
     conn = ConnectionId("vox")
-    router = CallbackRouter(_Live({conn: _session("vox", "beads", leg=_Waker())}))
-    router.route(CallbackInvocation(conn, "beads"))
-    assert router.take(conn) == (CallbackInvocation(conn, "beads"),)
+    router = CallbackRouter(_Live({conn: _session("vox", "notes", leg=_Waker())}))
+    router.route(CallbackInvocation(conn, "notes"))
+    assert router.take(conn) == (CallbackInvocation(conn, "notes"),)
     assert router.pending(conn) == ()
 
 
@@ -336,17 +336,17 @@ def test_a_raising_listener_is_isolated_and_the_click_is_kept() -> None:
     """
     conn = ConnectionId("vox")
     boom = _Waker(on_wake=_raise)
-    live = _Live({conn: _session("vox", "beads", leg=boom)})
+    live = _Live({conn: _session("vox", "notes", leg=boom)})
     router = CallbackRouter(live)
 
     # Routing survives the raising wake and reports success — the click landed.
-    assert router.route(CallbackInvocation(conn, "beads")) == "routed"
-    assert router.pending(conn) == (CallbackInvocation(conn, "beads"),)  # kept
+    assert router.route(CallbackInvocation(conn, "notes")) == "routed"
+    assert router.pending(conn) == (CallbackInvocation(conn, "notes"),)  # kept
     assert boom.wakes == 1
 
     # The leg is still the session's, so the next click is offered to it again and
     # is buffered just the same; the session's own teardown is what ends this.
-    assert router.route(CallbackInvocation(conn, "beads")) == "routed"
+    assert router.route(CallbackInvocation(conn, "notes")) == "routed"
     assert boom.wakes == 2
     assert live._sessions[conn].held_by(boom)
     assert len(router.pending(conn)) == 2  # both clicks held for the drain

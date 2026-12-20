@@ -1221,7 +1221,7 @@ sending --- a scene at \texttt{wsend} or the menu at \texttt{wmsend}:
 No mutator operation mentions \texttt{clientLock} in its effect, so no
 mutator can ever hold it.  The design removes the two second-writer paths
 the current code has --- the inline resend in the click dispatch and the
-beads app's direct render --- so that the worker's \texttt{wsend} and
+an applet's direct render --- so that the worker's \texttt{wsend} and
 \texttt{wmsend} are the only places a send happens.
 
 \paragraph{Invariant 2 --- agent-path liveness.}

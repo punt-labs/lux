@@ -4,7 +4,7 @@ Clicks arrive faster than the work behind them finishes. Each one is answered on
 its own, because each is a user's own click with its own budget — but the work
 behind two clicks a second apart is one piece of work: the load already running
 reads the same issues, and the board it produces lands in the frame the second
-click has just raised. Starting it again would spawn a second ``bd`` for rows
+click has just raised. Starting it again would spawn a second tool process for rows
 the first is already fetching, and a user drumming on the menu entry would spawn
 one per click.
 

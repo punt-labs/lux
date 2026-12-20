@@ -92,7 +92,7 @@ Four client surfaces reach the Hub, and each is thin:
 \begin{lstlisting}
 Claude Code plugin -- MCP HTTP /mcp --+
 lux CLI / LuxClient ------ REST -----+--> 127.0.0.1:8430
-lux-beads / applets -- REST + WS -----+         |
+applets -- REST + WS ----------------+
                                               v
 luxd-hub: MCP / RestSurface -> Operations -> HubDisplay
                                                |
@@ -330,12 +330,9 @@ Paths         & \modpath{service/display\_paths.py} & \texttt{DisplayPaths}
                 --- display socket discovery, PID lifecycle, and
                 auto-spawn.  \modpath{hub\_paths.py} is the symmetric
                 \texttt{HubPaths} for luxd's port and PID files. \\
-Beads applet  & \modpath{beads/browser.py} & \texttt{BeadsBrowser}
-                --- loads and orders issues; it holds no socket.
-                \texttt{BeadsBoard} in \modpath{beads/beads\_board.py}
-                builds requests; \texttt{TableComposition} in
-                \modpath{wire/model/compositions/table_composition.py}
-                builds the table UI on the Hub. \\
+Table UI      & \modpath{wire/model/compositions/table_composition.py}
+                & \texttt{TableComposition} --- builds the searchable table
+                UI on the Hub from a render-table request. \\
 Config        & \modpath{service/config.py}              & \texttt{ConfigManager}
                 --- reads and writes the per-repo display-mode toggle in
                 \texttt{<repo>/.punt-labs/lux.md}. \\
@@ -421,7 +418,7 @@ Three data paths connect a client to the Display.
 
 \begin{enumerate}
   \item A client calls a capability --- the \tool{scene\_show} MCP tool, a
-    \texttt{PUT /scenes/\{id\}} REST call, or \tool{lux show beads}.
+    \texttt{PUT /scenes/\{id\}} REST call, or a \tool{lux scene} command.
   \item The surface builds a plain mapping and calls the request builder,
     then calls one operation.  For \tool{scene\_show} that is
     \texttt{Operations.render}.
@@ -1097,7 +1094,7 @@ and \texttt{AddressBook} (\modpath{display/replica/lux_address.py} and
 
 \begin{lstlisting}
 Rung 1 -- Producer label            unscoped, freely reused
-  "Vox", "Beads", "music-player"
+  "Vox", "Z-Spec", "music-player"
         |
         |  namespaced by the Hub that owns the connection (DES-058, DES-086)
         v
@@ -2771,9 +2768,9 @@ callbacks and topic events. MCP exposes the subscribe/publish/recv tools.
 
 \subsection{The Command-Line Tool}
 
-The CLI is the third thin client of the one engine.  \tool{lux show beads}
-loads issues with \texttt{BeadsBrowser}, builds a request with
-\texttt{BeadsBoard}, and sends it to luxd's REST API through \texttt{LuxClient}
+The CLI is the third thin client of the one engine.  A \tool{lux scene}
+command builds a request and sends it to luxd's REST API through
+\texttt{LuxClient}
 (\modpath{client/facade.py}); it never touches the display socket. The
 client locates luxd's port from \texttt{HubPaths}, posts the request model,
 and reads the typed result.  Two outcomes are distinct: luxd being

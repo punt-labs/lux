@@ -22,7 +22,7 @@ def test_it_is_the_ascii_unit_separator() -> None:
 
 def test_session_callback_rejects_an_id_carrying_it() -> None:
     with pytest.raises(ValidationError):
-        SessionCallback(id=f"be{ID_SEPARATOR}ads", label="Beads")
+        SessionCallback(id=f"be{ID_SEPARATOR}ads", label="Notes")
 
 
 def test_connection_scoped_id_rejects_a_local_id_carrying_it() -> None:

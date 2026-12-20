@@ -25,8 +25,8 @@ class _SilentLeg:
         """No delivery here — these tests are about what a read carries."""
 
 
-def _beads() -> SessionCallback:
-    return SessionCallback(id="beads", label="Beads")
+def _notes() -> SessionCallback:
+    return SessionCallback(id="notes", label="Notes")
 
 
 def _session(repo: str | None = "/Users/someone/lux", *commands: SessionCallback):
@@ -99,13 +99,13 @@ class TestCommandingClients:
     """The clients a menu is composed from: named, and holding a command."""
 
     def test_a_named_client_with_commands_is_yielded(self) -> None:
-        named = _over(("a", _session("/Users/someone/lux", _beads())))
+        named = _over(("a", _session("/Users/someone/lux", _notes())))
 
         clients = list(named.commanding())
 
         assert [client.connection_id for client in clients] == [ConnectionId("a")]
         assert [client.name for client in clients] == ["lux"]
-        assert [client.callbacks for client in clients] == [(_beads(),)]
+        assert [client.callbacks for client in clients] == [(_notes(),)]
 
     def test_a_named_non_agent_with_no_command_is_left_out(self) -> None:
         # A cli is not the display's agent, so with no command it earns nothing;
@@ -122,7 +122,7 @@ class TestCommandingClients:
 
     def test_an_anonymous_client_with_a_command_is_left_out(self) -> None:
         """Nothing anonymous reaches the bar, however much it registered."""
-        anonymous = ClientSession(0.0).attached(_SilentLeg()).with_callback(_beads())
+        anonymous = ClientSession(0.0).attached(_SilentLeg()).with_callback(_notes())
 
         named = NamedSessions.over({ConnectionId("bare"): anonymous}, ClientRoster())
 
@@ -131,8 +131,8 @@ class TestCommandingClients:
     def test_clients_come_in_connection_order(self) -> None:
         """The order that decides who is the plain ``lux`` decides this too."""
         named = _over(
-            ("early", _session("/a/lux", _beads())),
-            ("late", _session("/b/lux", _beads())),
+            ("early", _session("/a/lux", _notes())),
+            ("late", _session("/b/lux", _notes())),
         )
 
         assert [client.name for client in named.commanding()] == ["lux", "lux (2)"]
@@ -159,7 +159,7 @@ class TestCommandingGroups:
     """The submenus a menu is composed from — one per project."""
 
     def test_a_non_applet_is_a_one_member_group(self) -> None:
-        named = _over(("a", _session("/Users/someone/lux", _beads())))
+        named = _over(("a", _session("/Users/someone/lux", _notes())))
 
         groups = list(named.commanding_groups())
 
@@ -169,11 +169,11 @@ class TestCommandingGroups:
     def test_two_applets_in_one_session_are_one_group(self) -> None:
         """DES-067: same (repo, session_pid) yields a two-member group."""
         pid = 12345
-        beads = SessionCallback(id="beads", label="Beads")
+        notes = SessionCallback(id="notes", label="Notes")
         music = SessionCallback(id="music", label="Music")
 
         named = _over(
-            ("b", _applet_session(pid, "lux-beads", beads)),
+            ("b", _applet_session(pid, "lux-notes", notes)),
             ("v", _applet_session(pid, "vox-panel", music)),
         )
 
@@ -186,16 +186,16 @@ class TestCommandingGroups:
             for member in groups[0].members
             for callback in member.callbacks
         }
-        assert member_labels == {"Beads", "Music"}
+        assert member_labels == {"Notes", "Music"}
 
     def test_two_applets_in_different_sessions_of_one_checkout_are_one_group(
         self,
     ) -> None:
-        beads = SessionCallback(id="beads", label="Beads")
+        notes = SessionCallback(id="notes", label="Notes")
 
         named = _over(
-            ("a", _applet_session(0xAAAA, "lux-beads", beads)),
-            ("b", _applet_session(0xBBBB, "lux-beads", beads)),
+            ("a", _applet_session(0xAAAA, "lux-notes", notes)),
+            ("b", _applet_session(0xBBBB, "lux-notes", notes)),
         )
 
         (group,) = named.commanding_groups()
@@ -204,11 +204,11 @@ class TestCommandingGroups:
 
     def test_two_applets_in_different_checkouts_are_two_groups(self) -> None:
         """DES-064's collision-numbering still fires between different checkouts."""
-        beads = SessionCallback(id="beads", label="Beads")
+        notes = SessionCallback(id="notes", label="Notes")
 
         named = _over(
-            ("a", _applet_session(0xAAAA, "lux-beads", beads, repo="/a/lux")),
-            ("b", _applet_session(0xBBBB, "lux-beads", beads, repo="/b/lux")),
+            ("a", _applet_session(0xAAAA, "lux-notes", notes, repo="/a/lux")),
+            ("b", _applet_session(0xBBBB, "lux-notes", notes, repo="/b/lux")),
         )
 
         groups = list(named.commanding_groups())
@@ -219,11 +219,11 @@ class TestCommandingGroups:
     def test_the_senior_member_of_a_group_is_first(self) -> None:
         """The first-registered applet is the senior, whom Details points at."""
         pid = 12345
-        beads = SessionCallback(id="beads", label="Beads")
+        notes = SessionCallback(id="notes", label="Notes")
 
         named = _over(
-            ("first", _applet_session(pid, "lux-beads", beads)),
-            ("second", _applet_session(pid, "vox-panel", beads)),
+            ("first", _applet_session(pid, "lux-notes", notes)),
+            ("second", _applet_session(pid, "vox-panel", notes)),
         )
 
         groups = list(named.commanding_groups())
@@ -286,12 +286,12 @@ class TestHeadlessGroupName:
     """A group with no repository keeps the name its session holds in the roster."""
 
     def test_the_first_applet_leaving_does_not_rename_the_group(self) -> None:
-        beads = SessionCallback(id="beads", label="Beads")
+        notes = SessionCallback(id="notes", label="Notes")
         music = SessionCallback(id="music", label="Music")
         pid = 0xAAAA
         roster = ClientRoster()
         live = {
-            ConnectionId("b"): _applet_session(pid, "lux-beads", beads, repo=None),
+            ConnectionId("b"): _applet_session(pid, "lux-notes", notes, repo=None),
             ConnectionId("v"): _applet_session(pid, "vox-panel", music, repo=None),
         }
         (before,) = NamedSessions.over(live, roster).commanding_groups()

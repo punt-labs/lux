@@ -90,15 +90,15 @@ class TestNumberingByWhatReadsOnScreen:
             HubId("h", 1),
             _project(
                 "lux",
-                [_item("Beads", "a"), _item("Beads", "b"), _item("Beads (2)", "c")],
+                [_item("Notes", "a"), _item("Notes", "b"), _item("Notes (2)", "c")],
                 path="/w/lux",
             ),
         )
 
         assert _bar(manager).labels_under("Projects", "lux") == (
-            "Beads",
-            "Beads (3)",
-            "Beads (2)",
+            "Notes",
+            "Notes (3)",
+            "Notes (2)",
         )
 
     def test_items_that_differ_only_by_a_zero_width_space_are_numbered_apart(
@@ -110,7 +110,7 @@ class TestNumberingByWhatReadsOnScreen:
             HubId("h", 1),
             _project(
                 "lux",
-                [_item("Beads", "a"), _item(f"Be{_ZWSP}ads", "b")],
+                [_item("Notes", "a"), _item(f"Be{_ZWSP}ads", "b")],
                 path="/w/lux",
             ),
         )
@@ -125,7 +125,7 @@ class TestNumberingByWhatReadsOnScreen:
         MenuMerge.by_project(HeldItemLabels()).joined(
             [
                 WireMenu.of_payload(
-                    wire_menu("p", [_item("Beads", str(n)) for n in range(count)]),
+                    wire_menu("p", [_item("Notes", str(n)) for n in range(count)]),
                     field=WireField("t"),
                 )
             ],
@@ -562,7 +562,7 @@ def _random_submenu(
     items: list[dict[str, Any]] = []
     for _ in range(rng.randint(1, 3)):
         serial[0] += 1
-        label = rng.choice(["Beads", "Build", "Beads (2)", "Be\u200bads"])
+        label = rng.choice(["Notes", "Build", "Notes (2)", "Be\u200bads"])
         items.append(_item(label, f"{key}|{hub.pid}|{serial[0]}"))
     return wire_menu(
         base,

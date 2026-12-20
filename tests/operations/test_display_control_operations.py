@@ -243,7 +243,7 @@ def test_list_frames_reports_where_each_frame_is_shown() -> None:
                     },
                     {
                         "frame_id": "f2",
-                        "title": "Beads",
+                        "title": "Notes",
                         "scene_count": 1,
                         "scene_ids": ["s2"],
                         "layout": "tab",

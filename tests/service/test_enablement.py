@@ -2,16 +2,12 @@
 
 from __future__ import annotations
 
-import contextlib
 import fcntl
 import json
 import os
 import shutil
-import signal
 import subprocess
 import sys
-import time
-from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -66,33 +62,6 @@ def named_plugin_hook(tmp_path_factory: pytest.TempPathFactory, name: str) -> Pa
     data["name"] = name
     manifest.write_text(json.dumps(data, indent=2) + "\n")
     return plugin / "hooks/session-start.sh"
-
-
-def _session_applets() -> list[int]:
-    """Return the pids of ``lux-beads`` applets watching this test process."""
-    found = subprocess.run(
-        ["/usr/bin/pgrep", "-f", f"lux-beads --session-pid {os.getpid()}$"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    return [int(pid) for pid in found.stdout.split()]
-
-
-@pytest.fixture(autouse=True)
-def no_applet_outlives_the_test() -> Iterator[None]:
-    """The session-start hook launches an applet that watches its parent, which is
-    this process, so it would run on after the test and write into the removed home.
-    """
-    yield
-    for pid in _session_applets():
-        # An applet can exit between pgrep and kill; gone is the outcome wanted.
-        with contextlib.suppress(ProcessLookupError):
-            os.kill(pid, signal.SIGTERM)
-    deadline = time.monotonic() + 10.0
-    while _session_applets() and time.monotonic() < deadline:
-        time.sleep(0.05)
-    assert _session_applets() == []
 
 
 @pytest.fixture

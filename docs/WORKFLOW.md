@@ -328,7 +328,7 @@ function pr_loop(unit):
 #                      then interactive, then rendering
 #       rendering(pr) = the PR changes a file under display/,
 #                      wire/model/elements/, wire/model/compositions/,
-#                      applets/, or beads/ of the punt_lux package, in any
+#                      or applets/ of the punt_lux package, in any
 #                      source root (src/ or packages/<dist>/src/) (which
 #                      elements and layout are sent) — what the Display
 #                      paints — as reported by make demo-class

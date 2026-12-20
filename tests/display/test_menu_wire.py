@@ -47,7 +47,7 @@ _BAR: dict[str, Any] = {
 }
 _CLIENTS: dict[str, Any] = {
     "label": "Projects",
-    "items": [{"label": "lux", "items": [{"label": "Beads", "id": "c1\x1fbeads"}]}],
+    "items": [{"label": "lux", "items": [{"label": "Notes", "id": "c1\x1fnotes"}]}],
 }
 # The payload that used to take the whole bar, and the whole query, with it.
 _ITEMS_NOT_A_LIST: dict[str, Any] = {"label": "voxd", "items": 7}
@@ -105,11 +105,11 @@ class TestWhatIsAccepted:
         assert [entry.label for entry in menu.entries] == ["Open"]
 
     def test_an_action_may_carry_the_frame_it_owns(self) -> None:
-        item = {"label": "Beads", "id": "beads", "frame_id": "beads-lux"}
+        item = {"label": "Notes", "id": "notes", "frame_id": "notes-lux"}
         action = _checked({"label": "Projects", "items": [item]}).entries[0]
 
         assert isinstance(action, WireAction)
-        assert action.frame_id == "beads-lux"
+        assert action.frame_id == "notes-lux"
 
     def test_an_action_with_no_frame_owns_none(self) -> None:
         item = {"label": "Details", "id": "d"}
@@ -182,7 +182,7 @@ class TestWhatIsRefused:
     def test_a_malformed_entry_deep_in_a_nest_names_its_place(self) -> None:
         nested = {
             "label": "Projects",
-            "items": [{"label": "lux", "items": [{"label": "Beads", "id": 7}]}],
+            "items": [{"label": "lux", "items": [{"label": "Notes", "id": 7}]}],
         }
 
         with pytest.raises(ValueError, match=r"^menus\.items\.0\.items\.0\.id: "):
@@ -235,7 +235,7 @@ class TestWalkingTheLines:
         lines = list(_checked(_CLIENTS).lines())
 
         assert [(path, line.item_id) for path, line in lines] == [
-            (("Projects", "lux"), "c1\x1fbeads")
+            (("Projects", "lux"), "c1\x1fnotes")
         ]
 
     def test_a_menu_with_no_entries_walks_to_nothing(self) -> None:
@@ -246,7 +246,7 @@ class TestTheFrameIdRoundTrip:
     """A callback's frame ownership survives Hub → wire → Display, or is absent."""
 
     def test_a_registered_frame_survives_the_hub_to_wire_boundary(self) -> None:
-        callback = SessionCallback(id="beads", label="Beads", frame_id="beads-lux")
+        callback = SessionCallback(id="notes", label="Notes", frame_id="notes-lux")
         action = MenuAction(
             id=CallbackInvocation(ConnectionId("lux"), callback.id).menu_id,
             label=callback.label,
@@ -257,7 +257,7 @@ class TestTheFrameIdRoundTrip:
 
         (wire_action,) = menu.entries
         assert isinstance(wire_action, WireAction)
-        assert wire_action.frame_id == "beads-lux"
+        assert wire_action.frame_id == "notes-lux"
 
     def test_no_registered_frame_survives_as_none(self) -> None:
         callback = SessionCallback(id="details", label="Details")
@@ -290,7 +290,7 @@ class TestTheFrameIdRoundTrip:
         catch this class of bug.
         """
         conn = ConnectionId("lux")
-        callback = SessionCallback(id="beads", label="Beads", frame_id="beads-lux")
+        callback = SessionCallback(id="notes", label="Notes", frame_id="notes-lux")
         session = (
             ClientSession(0.0)
             .with_identity(
@@ -313,12 +313,12 @@ class TestTheFrameIdRoundTrip:
                 ignore, lambda frame_id, _hub: raised.append(frame_id), HubId.stub()
             ),
         )
-        display_menu.render(FakeImGui(("Beads",)))
+        display_menu.render(FakeImGui(("Notes",)))
         (raised_id,) = raised
 
         # The exact key a real scene push establishes for this connection's
         # frame -- and the exact restore-a-docked-board scenario.
-        real_key = ConnectionScopedId.compose(conn, "beads-lux")
+        real_key = ConnectionScopedId.compose(conn, "notes-lux")
         book = FrameBook()
         book.ensure(_scene(frame_id=real_key), owner_fd=1)
         book.minimize(real_key)
@@ -348,15 +348,15 @@ class TestTheFrameIdRoundTrip:
 
     def test_each_entry_raises_its_own_frame(self) -> None:
         agent, applet = ConnectionId("agent"), ConnectionId("lux")
-        callback = SessionCallback(id="beads", label="Beads", frame_id="beads-lux")
+        callback = SessionCallback(id="notes", label="Notes", frame_id="notes-lux")
         named = NamedSessions.over(
             {agent: _bare_session(), applet: _bare_session(callback)}, ClientRoster()
         )
 
-        beads = _click(named, "Beads")
+        notes = _click(named, "Notes")
         own = _click(named, "claude")
 
-        assert beads == [ConnectionScopedId.compose(applet, "beads-lux")]
+        assert notes == [ConnectionScopedId.compose(applet, "notes-lux")]
         assert own == [ConnectionScopedId.compose(agent, f"lux.client-details.{agent}")]
 
     def test_raising_a_frame_the_display_never_saw_is_a_silent_no_op(self) -> None:

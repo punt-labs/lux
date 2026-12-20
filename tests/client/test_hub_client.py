@@ -117,8 +117,8 @@ def _client_with_on_connect(on_connect: Callable[[], None]) -> LuxHubClient:
 def test_a_callback_frame_dispatches_to_the_callback_handler() -> None:
     seen: list[str] = []
     client = _client(on_callback=seen.append)
-    asyncio.run(client._dispatch(CallbackFrame(callback_id="beads").model_dump_json()))
-    assert seen == ["beads"]
+    asyncio.run(client._dispatch(CallbackFrame(callback_id="notes").model_dump_json()))
+    assert seen == ["notes"]
 
 
 def test_an_event_frame_dispatches_topic_and_payload() -> None:
@@ -140,8 +140,8 @@ def test_an_async_handler_is_awaited() -> None:
         seen.append(callback_id)
 
     client = _client(on_callback=handler)
-    asyncio.run(client._dispatch(CallbackFrame(callback_id="beads").model_dump_json()))
-    assert seen == ["beads"]
+    asyncio.run(client._dispatch(CallbackFrame(callback_id="notes").model_dump_json()))
+    assert seen == ["notes"]
 
 
 def test_the_handshake_frame_yields_the_connection_id() -> None:
@@ -153,7 +153,7 @@ def test_the_handshake_frame_yields_the_connection_id() -> None:
 def test_a_non_ready_first_frame_is_a_protocol_error() -> None:
     client = _client()
     with pytest.raises(ValueError, match="ready handshake"):
-        client._ready(CallbackFrame(callback_id="beads").model_dump_json())
+        client._ready(CallbackFrame(callback_id="notes").model_dump_json())
 
 
 def test_subscribe_accumulates_topics_for_the_next_connect() -> None:

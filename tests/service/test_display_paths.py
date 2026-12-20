@@ -840,7 +840,7 @@ class TestEnsure:
     ) -> None:
         """`make restart`'s reap()+ensure() reuses a display raced in mid-gap.
 
-        Models the Makefile sequence (reap then ensure) with the beads hook's
+        Models the Makefile sequence (reap then ensure) with a session hook's
         ensure() sneaking a spawn into the gap after reap releases the lock.
         make-restart's ensure() checks is_running() under the lock and REUSES
         it — exactly one display, never the two the old bare `lux display &`
@@ -877,7 +877,7 @@ class TestEnsure:
             assert hook_spawned.wait(timeout=5), "hook never spawned"
             restart_dp.ensure(timeout=3.0)  # must reuse, not spawn a second
 
-        def beads_hook() -> None:
+        def session_hook() -> None:
             assert reap_done.wait(timeout=5), "reap never released"
             hook_dp.ensure(timeout=3.0)  # spawns the single display
             hook_spawned.set()
@@ -889,7 +889,7 @@ class TestEnsure:
             ):
                 threads = [
                     threading.Thread(target=make_restart),
-                    threading.Thread(target=beads_hook),
+                    threading.Thread(target=session_hook),
                 ]
                 for t in threads:
                     t.start()

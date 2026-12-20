@@ -283,7 +283,7 @@ def test_an_empty_error_body_falls_back_to_the_status_line() -> None:
 @pytest.mark.parametrize("body", [b'{"detail":""}', b'{"detail":[]}'])
 def test_a_blank_detail_falls_back_to_the_body(body: bytes) -> None:
     # An empty detail string or empty detail list must not leave the reason
-    # blank ("Beads board not shown:"); the decoded body is the fallback so the
+    # blank ("Notes board not shown:"); the decoded body is the fallback so the
     # message always carries content.
     transport = CannedTransport(HttpResponse(status=502, body=body))
     result = _client_over(transport).render(_render_request())
@@ -389,8 +389,8 @@ def test_render_round_trips_a_space_bearing_scene_id() -> None:
     # percent-encodes the path segment and the real surface decodes it back, so
     # the id survives the request-target intact.
     client = _client_over(SurfaceTransport(make_client()))
-    result = client.render(_render_request("beads-my project"))
-    _assert_first_showing(result, "beads-my project")
+    result = client.render(_render_request("notes-my project"))
+    _assert_first_showing(result, "notes-my project")
 
 
 def test_render_reports_a_duplicate_id_as_a_rejected_error() -> None:

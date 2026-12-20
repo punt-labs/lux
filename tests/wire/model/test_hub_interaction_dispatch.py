@@ -296,7 +296,7 @@ def test_menu_click_for_a_malformed_leaf_id_is_rejected_without_crash(
     _registry, _router, replicator = _isolated_router(monkeypatch)
     HubInteractionDispatch.dispatch(
         RemoteEventHandlerInvocation(
-            scene_id=None, element_id="app-beads", action="menu", ts=1.0, value=None
+            scene_id=None, element_id="app-notes", action="menu", ts=1.0, value=None
         )
     )
     replicator.mark_menus.assert_not_called()

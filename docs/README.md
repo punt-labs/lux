@@ -159,7 +159,6 @@ cannot reproduce its defect is too abstract to trust.
 | [tab_bar_selection.tex](./tab_bar_selection.tex) → [pdf](./tab_bar_selection.pdf) | — | The tab-bar selection state machine |
 | [header_toggle_reconciliation.tex](./header_toggle_reconciliation.tex) | — | A collapsing header's open state across the click-to-re-push window: one click moves the rendered state once, and the Hub wins once it has spoken |
 | [commit_on_idle_reconciliation.tex](./commit_on_idle_reconciliation.tex) → [pdf](./commit_on_idle_reconciliation.pdf) | — | Commit-on-idle reconciliation for continuously edited, non-atomic inputs |
-| [board_ordering.tex](./board_ordering.tex) | [board_ordering_coverage.md](./board_ordering_coverage.md) | The beads board's ordering: neither the slot nor the Display goes backwards, and the Display never shows a board the slot refused |
 
 ### Terminals
 

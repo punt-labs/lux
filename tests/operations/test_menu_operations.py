@@ -276,7 +276,7 @@ def test_list_menus_round_trips_the_separator_sentinel() -> None:
 def test_list_menus_appends_the_callback_submenus_after_the_agent_bar() -> None:
     # The read reports both parts side by side: the agent bar first, then the
     # Clients menu the callback model contributes.
-    callback_submenu = Menu(label="vox", items=[MenuAction(id="c", label="Beads")])
+    callback_submenu = Menu(label="vox", items=[MenuAction(id="c", label="Notes")])
     ctx = _Ops([callback_submenu])
     scope = ctx.identified()
     ctx.ops.set_menu(

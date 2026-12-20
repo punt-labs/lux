@@ -9978,3 +9978,44 @@ copied `list-frames.md` or `scene-table.md` (copies stopped in #692, DES-113), s
 neither is added. Skills are never copied.
 
 **Builds on.** DES-087, DES-088, DES-108, DES-113, punt-kit DES-027.
+
+## DES-121: The Bundled Beads Applet Is Removed
+
+**Status:** SHIPPED (PL-2316). Supersedes the bundled-beads part of DES-063.
+
+**Problem.** DES-063 (2026-08-01) made `lux-beads` the first bundled applet: a
+session-bound program, started by the plugin's session-start hook, that put a
+Beads entry in the Lux menu and showed the repository's issue board. The "Lux
+names" ruling of 2026-12-13 (decision D8) drops beads from Lux: the beads skill
+went in #692 and the applet still shipped.
+
+**Decision.**
+
+1. The bundled applet is removed: the `punt_lux.beads` package, the `lux-beads`
+   console script, the `lux beads` CLI verb, the board-ordering specs
+   (`docs/board_ordering*.tex` and their coverage notes), and their tests.
+2. The session-start hook no longer launches an applet. It deploys the `/lux`
+   command and cleans up older command copies, and nothing else. The
+   repo-enabled check no longer accepts `lux-beads` as proof that Lux is
+   installed.
+3. The launch diagnostics that existed only for the applet go too: the hidden
+   `lux hook applet-event` verb and `punt_lux.service.applet_event`. A plugin
+   version that still spawns `lux-beads` prints nothing at session start when the
+   program is missing: its launch is guarded by `command -v`, and its calls to the
+   removed verb send output to `/dev/null` with `|| true`, so an unknown verb is
+   silent.
+4. The applet support library in `punt-lux-client` (`AppletLeg`, `SessionWatch`,
+   `ServiceRunner` and the rest of `punt_lux.applets`) stays. Tool-owned applets
+   such as vox's music player use it. Its tests use a neutral stand-in service
+   in place of the beads one.
+5. Users who want the issue board run `bd` directly.
+
+**Why.** The applet served one tool Lux does not own, and the ruling says Lux
+does not ship it. The applet library is generic and has other users, so only the
+product on top of it goes.
+
+**Supersedes.** DES-063 decision 2's "session-bound applet (`lux-beads`)" and
+decision 3's "`lux-applets` ... beads first". Everything else in DES-063 holds:
+the tool surface is direct HTTP, and menu entries belong to applets.
+
+**Builds on.** DES-063, DES-087, the 2026-12-13 Lux names ruling (D8).

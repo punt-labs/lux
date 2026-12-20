@@ -19,7 +19,7 @@ from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.wire.model import TextElement
 from punt_lux.wire.model.messages.scene import SceneMessage
 
-_FRAME = "beads-lux"
+_FRAME = "notes-lux"
 
 
 def _manager_with_a_frame() -> SceneReplica:
@@ -27,11 +27,11 @@ def _manager_with_a_frame() -> SceneReplica:
     scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
     scenes.handle_framed_scene(
         SceneMessage(
-            id="beads-lux",
+            id="notes-lux",
             # A frame appears with its content: an empty push removes a scene.
             elements=[TextElement(id="t", content="Loading issues…")],
             frame_id=_FRAME,
-            title="Beads",
+            title="Notes",
         ),
         owner_fd=1,
     )
@@ -76,7 +76,7 @@ def test_minimize_then_raise_puts_the_frame_back_on_screen_with_its_content() ->
 
     assert commands.raise_it(frame_id=_FRAME) == {"frame_id": _FRAME, "raised": True}
     assert scenes.frames[_FRAME].is_on_screen is True
-    assert scenes.resolve_scene("beads-lux") is not None
+    assert scenes.resolve_scene("notes-lux") is not None
     assert scenes.consume_focus(_FRAME) is True
 
 
@@ -172,10 +172,10 @@ def test_collapsed_is_read_as_the_minimize_state() -> None:
 
 def _pushed(content: str) -> SceneMessage:
     return SceneMessage(
-        id="beads-lux",
+        id="notes-lux",
         elements=[TextElement(id="t", content=content)],
         frame_id=_FRAME,
-        title="Beads",
+        title="Notes",
     )
 
 

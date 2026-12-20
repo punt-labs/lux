@@ -1,6 +1,6 @@
 """Cancelling a call ends its own subprocess, and no other call's child.
 
-The stand-in ``bd`` is a script that records its start and then sleeps, so the
+The stand-in ``tool`` is a script that records its start and then sleeps, so the
 condition is the one a slow hosted database makes -- a child in flight -- without
 a database and without a clock to race.
 """
@@ -23,8 +23,8 @@ import pytest
 
 from punt_lux.applets.process_child import ProcessChild, ProcessLeash
 from punt_lux.applets.process_exit import ProcessCancelledError, ProcessExit
-from punt_lux.beads.bd_command import BdOutput, BdRun, BoardScope
 from punt_lux.kernel.programmer_error import ProgrammerError
+from tests.applets.tool_run import ToolRun
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -41,9 +41,9 @@ _EXITS_SOON = "import time; time.sleep(0.1)"
 
 
 def _silent_bd(directory: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Put a ``bd`` on PATH that signals it has started, then never answers."""
+    """Put a ``tool`` on PATH that signals it has started, then never answers."""
     started = directory / "started"
-    script = directory / "bd"
+    script = directory / "tool"
     script.write_text(f'#!/bin/sh\necho $$ > "{started}"\nexec sleep 60\n')
     script.chmod(0o755)
     monkeypatch.setenv("PATH", f"{directory}:/usr/bin:/bin")
@@ -53,10 +53,10 @@ def _silent_bd(directory: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def _bd_with_grandchild(
     directory: Path, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[Path, Path]:
-    """A ``bd`` whose child holds its pipes, so ending ``bd`` alone is not enough."""
+    """A ``tool`` whose child holds its pipes, so ending it alone is not enough."""
     started = directory / "started"
     grandchild = directory / "grandchild"
-    script = directory / "bd"
+    script = directory / "tool"
     script.write_text(
         f'#!/bin/sh\nsleep 60 &\necho $! > "{grandchild}"\n'
         f'echo $$ > "{started}"\nwait\n'
@@ -66,12 +66,8 @@ def _bd_with_grandchild(
     return started, grandchild
 
 
-def _scope() -> BoardScope:
-    return BoardScope.for_board(all_issues=False)
-
-
 def _await(path: Path) -> None:
-    """Block until the stand-in ``bd`` has announced it is running."""
+    """Block until the stand-in ``tool`` has announced it is running."""
     waiting = threading.Event()
     while not path.exists() and not waiting.wait(0.02):
         pass
@@ -192,7 +188,7 @@ def test_cancelling_ends_a_bd_that_never_answers(
 
     def work() -> None:
         try:
-            ProcessChild(_scope().argv(), leash).output(60)
+            ProcessChild(["tool", "list"], leash).output(60)
         except ProcessCancelledError as exc:
             outcome.append(exc)
 
@@ -214,7 +210,7 @@ def test_cancelling_reaches_a_grandchild_holding_the_pipes(
 
     def work() -> None:
         with pytest.raises(ProcessCancelledError):
-            ProcessChild(_scope().argv(), leash).output(60)
+            ProcessChild(["tool", "list"], leash).output(60)
 
     worker = _in_thread(work)
     _await(started)
@@ -233,7 +229,7 @@ def test_a_timeout_reaches_a_grandchild_holding_the_pipes(
 
     def work() -> None:
         try:
-            ProcessChild(_scope().argv(), ProcessLeash()).output(0.5)
+            ProcessChild(["tool", "list"], ProcessLeash()).output(0.5)
         except subprocess.TimeoutExpired as exc:
             raised.append(exc)
 
@@ -273,7 +269,7 @@ def test_a_run_under_a_cancelled_leash_never_waits_on_bd(
     leash.cancel()
 
     with leash.bound(), pytest.raises(ProcessCancelledError):
-        BdRun().completed(_scope())
+        ToolRun().completed()
 
 
 def test_a_run_cancelled_mid_flight_is_cancelled_not_a_bd_failure(
@@ -286,7 +282,7 @@ def test_a_run_cancelled_mid_flight_is_cancelled_not_a_bd_failure(
     def work() -> None:
         with leash.bound():
             try:
-                outcome.append(BdRun().completed(_scope()))
+                outcome.append(ToolRun().completed())
             except ProcessCancelledError as exc:
                 outcome.append(exc)
 
@@ -302,12 +298,12 @@ def test_a_run_cancelled_mid_flight_is_cancelled_not_a_bd_failure(
 def test_a_run_that_answers_is_its_output(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    script = tmp_path / "bd"
+    script = tmp_path / "tool"
     script.write_text('#!/bin/sh\necho "[]"\n')
     script.chmod(0o755)
     monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
 
-    assert isinstance(BdRun().completed(_scope()), BdOutput)
+    assert ToolRun().completed() == "[]\n"
 
 
 def test_a_cancelled_calls_ended_bd_is_logged_at_debug_not_as_a_failure(
@@ -316,10 +312,11 @@ def test_a_cancelled_calls_ended_bd_is_logged_at_debug_not_as_a_failure(
     started = _silent_bd(tmp_path, monkeypatch)
     leash = ProcessLeash()
 
+    def run_tool() -> None:
+        ToolRun().completed()
+
     async def serve_then_cancel() -> None:
-        job = asyncio.ensure_future(
-            leash.served(lambda: BdRun().completed(_scope()) and None)
-        )
+        job = asyncio.ensure_future(leash.served(run_tool))
         while not started.exists():
             await asyncio.sleep(0.02)
         job.cancel()
@@ -332,7 +329,7 @@ def test_a_cancelled_calls_ended_bd_is_logged_at_debug_not_as_a_failure(
     messages = [(r.levelno, r.getMessage()) for r in caplog.records]
     assert any(
         level == logging.DEBUG
-        and message.startswith("call was cancelled; child ended: bd list")
+        and message.startswith("call was cancelled; child ended: tool list")
         for level, message in messages
     )
     assert all(level < logging.WARNING for level, _ in messages)
@@ -365,10 +362,10 @@ def test_a_nonzero_exit_is_a_value_not_an_exception() -> None:
 def _bd_exiting_with_a_grandchild(
     directory: Path, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[Path, Path]:
-    """A ``bd`` that exits 0 at once, leaving a sleeping grandchild on its pipes."""
+    """A ``tool`` that exits 0 at once, leaving a sleeping grandchild on its pipes."""
     started = directory / "started"
     grandchild = directory / "grandchild"
-    script = directory / "bd"
+    script = directory / "tool"
     script.write_text(
         f'#!/bin/sh\nsleep 60 &\necho $! > "{grandchild}"\necho $$ > "{started}"\n'
         "exit 0\n"
@@ -395,14 +392,14 @@ def test_cancelling_reaches_a_grandchild_that_outlives_an_exited_bd(
 
     def work() -> None:
         try:
-            ProcessChild(_scope().argv(), leash).output(60)
+            ProcessChild(["tool", "list"], leash).output(60)
         except ProcessCancelledError as exc:
             outcome.append(exc)
 
     worker = _in_thread(work)
     _await(started)
     _await(grandchild)
-    # Give bd time to exit: the leader is a zombie, the grandchild holds the pipes.
+    # Give tool time to exit: the leader is a zombie, the grandchild holds the pipes.
     waiting = threading.Event()
     waiting.wait(0.3)
 

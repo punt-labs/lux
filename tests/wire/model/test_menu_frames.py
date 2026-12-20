@@ -13,10 +13,10 @@ _CONN = ConnectionId("c1")
 
 class TestACallbacksFrame:
     def test_a_registered_frame_is_scoped_to_the_owner(self) -> None:
-        callback = SessionCallback(id="beads", label="Beads", frame_id="beads-lux")
+        callback = SessionCallback(id="notes", label="Notes", frame_id="notes-lux")
 
         assert MenuFrames(_CONN).of(callback) == ConnectionScopedId.compose(
-            _CONN, "beads-lux"
+            _CONN, "notes-lux"
         )
 
     def test_no_registered_frame_opens_none(self) -> None:
@@ -25,7 +25,7 @@ class TestACallbacksFrame:
         assert MenuFrames(_CONN).of(callback) is None
 
     def test_the_same_local_frame_under_two_owners_never_collides(self) -> None:
-        callback = SessionCallback(id="beads", label="Beads", frame_id="beads-lux")
+        callback = SessionCallback(id="notes", label="Notes", frame_id="notes-lux")
 
         first = MenuFrames(ConnectionId("c1")).of(callback)
         second = MenuFrames(ConnectionId("c2")).of(callback)

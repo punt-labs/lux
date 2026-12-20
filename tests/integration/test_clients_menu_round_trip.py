@@ -54,7 +54,7 @@ if TYPE_CHECKING:
 
 pytestmark = pytest.mark.integration
 
-_BEADS = ConnectionId("beads-session")
+_NOTES = ConnectionId("notes-session")
 _VOXD = ConnectionId("voxd")
 _ZSPEC = ConnectionId("zspec-session")
 _ETHOS = ConnectionId("ethos-session")
@@ -150,7 +150,7 @@ class _Wired:
         command = (
             SessionCallback(id="music", label="Music")
             if connection_id == _VOXD
-            else SessionCallback(id="beads", label="Beads")
+            else SessionCallback(id="notes", label="Notes")
         )
         self._lifecycle.register_callback(connection_id, command, UNOBSERVED)
 
@@ -211,9 +211,9 @@ class _Wired:
 def _wired_with_two_clients() -> _Wired:
     wired = _Wired()
     wired.connect(
-        _BEADS,
+        _NOTES,
         ClientIdentity(
-            kind="applet", name="lux · lux · #4b97 · lux-beads", repo="/w/lux"
+            kind="applet", name="lux · lux · #4b97 · lux-notes", repo="/w/lux"
         ),
     )
     wired.connect(_VOXD, ClientIdentity(kind="app", name="voxd"))
@@ -237,7 +237,7 @@ def test_the_display_draws_what_the_hub_composed() -> None:
 
     assert imgui.labels_under() == ("Projects", "Services")
     assert imgui.labels_under("Projects") == ("lux",)
-    assert imgui.labels_under("Projects", "lux") == ("Beads",)
+    assert imgui.labels_under("Projects", "lux") == ("Notes",)
     assert imgui.labels_under("Services") == ("voxd",)
     assert imgui.labels_under("Services", "voxd") == ("Music",)
 
@@ -245,7 +245,7 @@ def test_the_display_draws_what_the_hub_composed() -> None:
 def test_a_client_with_commands_gets_no_details_entry() -> None:
     imgui = _wired_with_two_clients().draw()
 
-    assert imgui.labels_under("Projects", "lux") == ("Beads",)
+    assert imgui.labels_under("Projects", "lux") == ("Notes",)
     assert imgui.labels_under("Services", "voxd") == ("Music",)
 
 
@@ -267,7 +267,7 @@ def test_a_command_click_reaches_the_client_that_registered_it(
     wired.dispatch_sent(monkeypatch)
 
     assert wired.woken(_VOXD) == 1
-    assert wired.woken(_BEADS) == 0
+    assert wired.woken(_NOTES) == 0
 
 
 def test_a_program_entry_click_is_answered_by_the_hub_with_that_clients_state(

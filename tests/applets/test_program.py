@@ -123,7 +123,7 @@ def test_a_second_applet_for_one_session_never_connects(tmp_path: Path) -> None:
     taken the first's callbacks and flapped the menu entry. Not serving is the
     whole of it: the leg is what connects and what registers.
     """
-    path = tmp_path / "lux-beads-9.pid"
+    path = tmp_path / "lux-notes-9.pid"
     serving = SessionClaim(path)
     assert serving.take() is True  # this session's applet is already up
 
@@ -138,7 +138,7 @@ def test_a_second_applet_for_one_session_never_connects(tmp_path: Path) -> None:
 def test_the_applet_that_holds_the_claim_serves_normally(tmp_path: Path) -> None:
     """The claim gates the second start, not the first."""
     leg = _RecordingLeg()
-    claim = SessionClaim(tmp_path / "lux-beads-10.pid")
+    claim = SessionClaim(tmp_path / "lux-notes-10.pid")
     program = AppletProgram(claim, leg, _EndsAfterABeat())  # type: ignore[arg-type]  # structural stand-ins
 
     asyncio.run(asyncio.wait_for(program.run(), timeout=5))

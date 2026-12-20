@@ -95,4 +95,4 @@ def test_session_claim_rejects_an_owned_sessions_symlink(
     target.mkdir(mode=0o700)
     (root / "sessions").symlink_to(target, target_is_directory=True)
     with pytest.raises(PermissionError, match="session directory is not private"):
-        home.session_claim("lux-beads", 4321)
+        home.session_claim("lux-notes", 4321)

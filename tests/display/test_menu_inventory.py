@@ -24,8 +24,8 @@ _VOXD: dict[str, Any] = {
 _CLIENTS: dict[str, Any] = {
     "label": "Projects",
     "items": [
-        {"label": "lux", "items": [{"label": "Beads", "id": "c1\x1fbeads"}]},
-        {"label": "quarry", "items": [{"label": "Beads", "id": "c2\x1fbeads"}]},
+        {"label": "lux", "items": [{"label": "Notes", "id": "c1\x1fnotes"}]},
+        {"label": "quarry", "items": [{"label": "Notes", "id": "c2\x1fnotes"}]},
     ],
 }
 _AGENT_BAR: dict[str, Any] = {
@@ -63,8 +63,8 @@ class TestWhatIsHeld:
         inventory = _inventory(agent=[], session=[_CLIENTS])
 
         assert [(leaf.path, leaf.label) for leaf in inventory.leaves] == [
-            (("Projects", "lux"), "Beads"),
-            (("Projects", "quarry"), "Beads"),
+            (("Projects", "lux"), "Notes"),
+            (("Projects", "quarry"), "Notes"),
         ]
 
     def test_two_clients_sharing_a_label_are_told_apart_by_their_path(self) -> None:
@@ -101,8 +101,8 @@ class TestTheReport:
             "source": "agent",
         }
         assert report["menu_items"][2] == {
-            "id": "c1\x1fbeads",
-            "label": "Beads",
+            "id": "c1\x1fnotes",
+            "label": "Notes",
             "path": ["Projects", "lux"],
             "source": "session",
         }

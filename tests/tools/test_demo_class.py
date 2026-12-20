@@ -330,10 +330,3 @@ def test_client_package_handlers_are_interactive_by_path(demo: DemoClass) -> Non
 )
 def test_rendering_paths_match_in_any_source_root(demo: DemoClass, path: str) -> None:
     assert demo.classify(path).is_rendering
-
-
-def test_bundled_beads_board_is_rendering_with_no_reason(demo: DemoClass) -> None:
-    path = S + "beads/beads_board.py"
-    assert (ROOT / path).is_file()
-    verdict = demo.classify(path)
-    assert (verdict.kind, verdict.reasons) == ("rendering", ())

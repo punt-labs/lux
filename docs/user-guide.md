@@ -22,8 +22,8 @@ taking a screenshot, and fix it. Ask for changes the same way: "make the
 failing rows red", "add a column for the author".
 
 **Use the menu.** The **Projects** menu in the Lux window lists each repository
-with Claude Code sessions, and the entries they and their programs added, such
-as **Beads** for a session's issue board and **Z-Spec Tutorial** from z-spec.
+with Claude Code sessions, and the entries they and their programs added,
+such as **Z-Spec Tutorial** from z-spec.
 Programs that run on the machine rather than in a repository are under
 **Services**, such as **Music** from vox, and **New terminal** is under
 **Terminals**. Clicking an entry opens its frame.
@@ -85,7 +85,7 @@ To configure a session by hand and check the connection, see
 
 The **Projects** menu has one submenu per repository checkout. Every Claude
 Code session working in the same checkout on the same machine shares that
-submenu, and entries that read the same are numbered (**Beads**, **Beads (2)**).
+submenu, and entries that read the same are numbered (**Z-Spec Tutorial**, **Z-Spec Tutorial (2)**).
 Two checkouts that share a directory name, such as `~/work/lux` and
 `~/forks/lux`, are separate submenus numbered `lux` and `lux (2)`. A program
 with no repository is not a project. A machine-wide program such as vox's
@@ -103,18 +103,7 @@ connection to the background service open and handle clicks on their entries.
 vox's music player, z-spec's tutorial browser, and the terminal service are
 applets.
 
-`lux-beads` is the applet that ships with Lux. The plugin starts one for each
-session, in that session's repository. It:
-
-- adds the session's **Beads** entry
-- loads the repository's issue board, and shows it as soon as you click the
-  entry
-- reloads the board after each click and replaces it in place, without taking
-  focus
-- keeps showing the last board if a reload fails, and writes the reason to its
-  log
-- shows "Loading issues…" only if no board has loaded yet
-- exits when its session ends
+Lux ships no applet of its own: each tool brings its own.
 
 An agent can still add its own menus. Their items either raise one of the
 agent's frames or send the agent an event it reads on its next turn.
