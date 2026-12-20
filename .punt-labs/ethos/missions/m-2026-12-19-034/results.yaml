@@ -1,0 +1,20 @@
+results:
+    - mission: m-2026-12-19-034
+      round: 1
+      created_at: "2026-12-20T01:18:07Z"
+      author: gvr
+      verdict: pass
+      confidence: 0.8
+      files_changed: []
+      evidence:
+        - name: git grep -i beads in src packages plugin tools returns no hits
+          status: pass
+        - name: 'git grep -i beads over the whole tree: remaining hits are env and ignore files, concept docs, the removal test, DESIGN, CHANGELOG, and one stale line in docs/WORKFLOW.md'
+          status: pass
+        - name: 'old plugin hook path read from the diff: lux-beads launch is behind command -v, diagnostics go to /dev/null with || true, and lux hook applet-event is kept'
+          status: pass
+        - name: 'pytest on tests/test_beads_removed.py, tests/applets, tests/service, tests/cli and others: 13 passed, then one failure from the home-path guard because TMPDIR was not /tmp'
+          status: skip
+        - name: rerun with TMPDIR=/tmp was denied by the permission system, so the full suite was not run by the evaluator
+          status: skip
+      prose: 'ACCEPT. Findings. (1) Beads-only code: none left in src, packages, plugin or tools. The console script, the lux beads verb, the registry import, the session-start spawn, the layer-contract and demo_class entries, and the pyproject layer lists are all gone. (2) Old plugins: an old cached session-start hook that still runs finds no lux-beads binary, takes the missing branch, and runs lux hook applet-event missing in the background with output discarded and || true. That is silent, and it only works because service/applet_event.py and lux hook applet-event stay, so keeping them is right. The new session-start.sh still deploys lux.md and removes legacy commands, as DES-121 says. repo-enabled.sh now needs only lux on PATH, which is correct. (3) Tests: about 138 test functions went with removed code (tests/beads about 127, session_start 2, session_start_pid 8, demo_class 1, plus the applet-leak fixture in test_enablement); 6 were added in test_beads_removed.py. The applet tests were rewritten onto a neutral stand-in (ToolRun, _ToolService, lux-notes) and keep their assertions, for example cancellation ends only that call''s child and the next call runs normally. I sampled test_claim and test_runner and read the diffs; I did not read every rewritten file (test_leg, test_callback_hold, test_callback_menu). I did not run the full suite, so the count claim and the green claim rest on the worker''s make check. (4) DES-121 matches the diff: package, script, verb, board_ordering specs and hook spawn removed, applet library kept, supersedes the DES-063 beads parts. CLAUDE.md, README, user guide, reference, target.md and system.tex no longer present the applet as shipped. (5) OO: no new regressions visible. New test helpers are final classes with slots and __new__, and the ratchet baselines shrink. Notes, none blocking: docs/WORKFLOW.md line 331 still lists beads/ in the rendering definition although tools/demo_class.py dropped it; tests/applets/test_runner.py still has leftover names like _BdBoundService, _bd and _polling_bd; docs/library.md line 94 says follow-on beads, which means tracker issues and is unrelated; concept docs and navigation-mockup.html still say Beads, which is acceptable for non-shipping docs.'

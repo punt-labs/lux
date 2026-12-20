@@ -1,0 +1,581 @@
+results:
+    - mission: m-2026-12-19-033
+      round: 1
+      created_at: "2026-12-20T01:16:18Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 4
+          removed: 0
+        - path: .punt-labs/oo-ratchet/coupling-baseline.json
+          added: 1
+          removed: 204
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 4
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 47
+          removed: 451
+        - path: CHANGELOG.md
+          added: 8
+          removed: 0
+        - path: CLAUDE.md
+          added: 4
+          removed: 6
+        - path: DESIGN.md
+          added: 38
+          removed: 0
+        - path: docs/README.md
+          added: 0
+          removed: 1
+        - path: docs/architecture/system.tex
+          added: 9
+          removed: 12
+        - path: docs/architecture/target/target.md
+          added: 8
+          removed: 11
+        - path: docs/board_ordering.tex
+          added: 0
+          removed: 541
+        - path: docs/board_ordering_coverage.md
+          added: 0
+          removed: 252
+        - path: docs/board_ordering_current_buggy.tex
+          added: 0
+          removed: 312
+        - path: docs/board_ordering_gate_only_buggy.tex
+          added: 0
+          removed: 275
+        - path: docs/board_ordering_reread_only_buggy.tex
+          added: 0
+          removed: 209
+        - path: docs/display_restart_readiness_coverage.md
+          added: 1
+          removed: 1
+        - path: docs/frame-visibility-end-requests.tex
+          added: 1
+          removed: 1
+        - path: docs/frame-visibility-lifecycle.tex
+          added: 1
+          removed: 1
+        - path: docs/hub_replicator.tex
+          added: 1
+          removed: 1
+        - path: docs/library.md
+          added: 1
+          removed: 1
+        - path: docs/popup_lifecycle_coverage.md
+          added: 1
+          removed: 1
+        - path: docs/reference.md
+          added: 0
+          removed: 5
+        - path: docs/user-guide.md
+          added: 4
+          removed: 15
+        - path: packages/punt-lux-client/src/punt_lux/applets/__init__.py
+          added: 4
+          removed: 4
+        - path: packages/punt-lux-client/src/punt_lux/applets/claim.py
+          added: 1
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/applets/latency.py
+          added: 1
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/applets/leg.py
+          added: 3
+          removed: 3
+        - path: packages/punt-lux-client/src/punt_lux/applets/runner.py
+          added: 2
+          removed: 2
+        - path: packages/punt-lux-client/src/punt_lux/applets/single_flight.py
+          added: 1
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/applets/watch.py
+          added: 1
+          removed: 1
+        - path: packages/punt-lux-client/src/punt_lux/wire/model/compositions/table_composition.py
+          added: 1
+          removed: 1
+        - path: plugin/.claude-plugin/mcp-http.example.json
+          added: 1
+          removed: 1
+        - path: plugin/hooks/repo-enabled.sh
+          added: 1
+          removed: 1
+        - path: plugin/hooks/session-start.sh
+          added: 0
+          removed: 87
+        - path: plugin/skills/elements/SKILL.md
+          added: 1
+          removed: 1
+        - path: prfaq.tex
+          added: 12
+          removed: 12
+        - path: pyproject.toml
+          added: 0
+          removed: 29
+        - path: scripts/manual_smoke.py
+          added: 3
+          removed: 3
+        - path: src/punt_lux/beads/__init__.py
+          added: 0
+          removed: 3
+        - path: src/punt_lux/beads/_beads_payload.py
+          added: 0
+          removed: 141
+        - path: src/punt_lux/beads/applet.py
+          added: 0
+          removed: 34
+        - path: src/punt_lux/beads/applet_board.py
+          added: 0
+          removed: 87
+        - path: src/punt_lux/beads/bd_command.py
+          added: 0
+          removed: 135
+        - path: src/punt_lux/beads/beads_board.py
+          added: 0
+          removed: 132
+        - path: src/punt_lux/beads/beads_detail.py
+          added: 0
+          removed: 47
+        - path: src/punt_lux/beads/beads_load.py
+          added: 0
+          removed: 87
+        - path: src/punt_lux/beads/beads_result.py
+          added: 0
+          removed: 75
+        - path: src/punt_lux/beads/beads_service.py
+          added: 0
+          removed: 109
+        - path: src/punt_lux/beads/beads_source.py
+          added: 0
+          removed: 33
+        - path: src/punt_lux/beads/blank_board.py
+          added: 0
+          removed: 37
+        - path: src/punt_lux/beads/board_cache.py
+          added: 0
+          removed: 60
+        - path: src/punt_lux/beads/board_channel.py
+          added: 0
+          removed: 65
+        - path: src/punt_lux/beads/board_glass.py
+          added: 0
+          removed: 84
+        - path: src/punt_lux/beads/board_load.py
+          added: 0
+          removed: 88
+        - path: src/punt_lux/beads/board_order.py
+          added: 0
+          removed: 61
+        - path: src/punt_lux/beads/board_read.py
+          added: 0
+          removed: 51
+        - path: src/punt_lux/beads/board_run.py
+          added: 0
+          removed: 97
+        - path: src/punt_lux/beads/board_slot.py
+          added: 0
+          removed: 60
+        - path: src/punt_lux/beads/board_work.py
+          added: 0
+          removed: 69
+        - path: src/punt_lux/beads/browser.py
+          added: 0
+          removed: 28
+        - path: src/punt_lux/beads/built_board.py
+          added: 0
+          removed: 47
+        - path: src/punt_lux/beads/held_board.py
+          added: 0
+          removed: 101
+        - path: src/punt_lux/beads/launch.py
+          added: 0
+          removed: 106
+        - path: src/punt_lux/beads/loading_board.py
+          added: 0
+          removed: 35
+        - path: src/punt_lux/beads/no_board.py
+          added: 0
+          removed: 96
+        - path: src/punt_lux/beads/unreadable_board.py
+          added: 0
+          removed: 46
+        - path: src/punt_lux/cli/beads.py
+          added: 0
+          removed: 92
+        - path: src/punt_lux/cli/registry.py
+          added: 0
+          removed: 2
+        - path: src/punt_lux/display/menus/distinct_text.py
+          added: 2
+          removed: 2
+        - path: src/punt_lux/hub/callback_menu.py
+          added: 2
+          removed: 2
+        - path: src/punt_lux/hub/client_roster.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/hub/client_submenu.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/hub/item_labels.py
+          added: 2
+          removed: 2
+        - path: src/punt_lux/service/hooks.py
+          added: 8
+          removed: 9
+        - path: tests/CLAUDE.md
+          added: 3
+          removed: 4
+        - path: tests/applets/test_claim.py
+          added: 17
+          removed: 17
+        - path: tests/applets/test_identity.py
+          added: 18
+          removed: 18
+        - path: tests/applets/test_latency.py
+          added: 7
+          removed: 7
+        - path: tests/applets/test_leg.py
+          added: 72
+          removed: 55
+        - path: tests/applets/test_menu_entry.py
+          added: 5
+          removed: 5
+        - path: tests/applets/test_process_child.py
+          added: 23
+          removed: 26
+        - path: tests/applets/test_program.py
+          added: 2
+          removed: 2
+        - path: tests/applets/test_runner.py
+          added: 72
+          removed: 38
+        - path: tests/applets/tool_run.py
+          added: 23
+          removed: 0
+        - path: tests/beads/__init__.py
+          added: 0
+          removed: 0
+        - path: tests/beads/board_doubles.py
+          added: 0
+          removed: 269
+        - path: tests/beads/test_applet.py
+          added: 0
+          removed: 41
+        - path: tests/beads/test_beads_board.py
+          added: 0
+          removed: 54
+        - path: tests/beads/test_beads_cli.py
+          added: 0
+          removed: 720
+        - path: tests/beads/test_beads_detail.py
+          added: 0
+          removed: 75
+        - path: tests/beads/test_beads_e2e.py
+          added: 0
+          removed: 271
+        - path: tests/beads/test_beads_service.py
+          added: 0
+          removed: 499
+        - path: tests/beads/test_board_cache.py
+          added: 0
+          removed: 258
+        - path: tests/beads/test_board_channel.py
+          added: 0
+          removed: 69
+        - path: tests/beads/test_board_order.py
+          added: 0
+          removed: 78
+        - path: tests/beads/test_board_ordering.py
+          added: 0
+          removed: 1066
+        - path: tests/beads/test_board_slot.py
+          added: 0
+          removed: 208
+        - path: tests/beads/test_browser.py
+          added: 0
+          removed: 44
+        - path: tests/beads/test_imports.py
+          added: 0
+          removed: 93
+        - path: tests/beads/test_wire_scene.py
+          added: 0
+          removed: 68
+        - path: tests/characterization/build_corpus.py
+          added: 1
+          removed: 1
+        - path: tests/characterization/snapshots/register-callback-no-listen-leg.json
+          added: 2
+          removed: 2
+        - path: tests/cli/test_callback.py
+          added: 6
+          removed: 6
+        - path: tests/client/test_hub_client.py
+          added: 5
+          removed: 5
+        - path: tests/client/test_rest_transport.py
+          added: 3
+          removed: 3
+        - path: tests/client/test_ws_e2e.py
+          added: 4
+          removed: 4
+        - path: tests/display/replica/test_address_book.py
+          added: 5
+          removed: 5
+        - path: tests/display/replica/test_address_rendering.py
+          added: 2
+          removed: 2
+        - path: tests/display/replica/test_frame_heading.py
+          added: 2
+          removed: 2
+        - path: tests/display/replica/test_menu_replica.py
+          added: 16
+          removed: 16
+        - path: tests/display/replica/test_projects_tree.py
+          added: 7
+          removed: 7
+        - path: tests/display/replica/test_scene_replica.py
+          added: 1
+          removed: 1
+        - path: tests/display/replica/test_top_menus_agree.py
+          added: 3
+          removed: 3
+        - path: tests/display/test_frame_commands.py
+          added: 6
+          removed: 6
+        - path: tests/display/test_menu_inventory.py
+          added: 6
+          removed: 6
+        - path: tests/display/test_menu_wire.py
+          added: 13
+          removed: 13
+        - path: tests/display/test_paint_clock.py
+          added: 2
+          removed: 2
+        - path: tests/hub/test_callback_menu.py
+          added: 67
+          removed: 65
+        - path: tests/hub/test_callback_menu_replica_race.py
+          added: 1
+          removed: 1
+        - path: tests/hub/test_client_roster.py
+          added: 17
+          removed: 17
+        - path: tests/hub/test_hub_lifespan.py
+          added: 6
+          removed: 6
+        - path: tests/hub/test_item_labels.py
+          added: 15
+          removed: 15
+        - path: tests/hub/test_menu_group_key.py
+          added: 20
+          removed: 20
+        - path: tests/hub/test_named_sessions.py
+          added: 22
+          removed: 22
+        - path: tests/hub/test_project_key.py
+          added: 2
+          removed: 2
+        - path: tests/hub/test_project_labels.py
+          added: 1
+          removed: 1
+        - path: tests/hub/test_top_menus.py
+          added: 4
+          removed: 4
+        - path: tests/hub/test_ws_listen.py
+          added: 19
+          removed: 19
+        - path: tests/integration/test_clients_menu_round_trip.py
+          added: 7
+          removed: 7
+        - path: tests/kernel/test_home_paths.py
+          added: 1
+          removed: 1
+        - path: tests/live_luxd.py
+          added: 89
+          removed: 0
+        - path: tests/oo_coupling/test_layer_contract.py
+          added: 0
+          removed: 4
+        - path: tests/operations/test_callback_operations.py
+          added: 3
+          removed: 3
+        - path: tests/operations/test_client_details.py
+          added: 5
+          removed: 5
+        - path: tests/operations/test_client_details_port.py
+          added: 1
+          removed: 1
+        - path: tests/operations/test_display_control_operations.py
+          added: 1
+          removed: 1
+        - path: tests/operations/test_menu_operations.py
+          added: 1
+          removed: 1
+        - path: tests/operations/test_scene_operations.py
+          added: 2
+          removed: 2
+        - path: tests/operations/test_timing.py
+          added: 3
+          removed: 3
+        - path: tests/perf/test_scale_budget.py
+          added: 2
+          removed: 2
+        - path: tests/pty/test_terminal_ends.py
+          added: 1
+          removed: 1
+        - path: tests/pty/test_terminal_relay_live.py
+          added: 4
+          removed: 4
+        - path: tests/pty/test_terminal_scenes.py
+          added: 2
+          removed: 2
+        - path: tests/pty/test_terminal_windows.py
+          added: 1
+          removed: 1
+        - path: tests/pty/test_z_menu_hub_live.py
+          added: 8
+          removed: 8
+        - path: tests/rest/test_menu_routes.py
+          added: 5
+          removed: 5
+        - path: tests/rest/test_scene_routes.py
+          added: 1
+          removed: 40
+        - path: tests/service/test_display_paths.py
+          added: 3
+          removed: 3
+        - path: tests/service/test_enablement.py
+          added: 0
+          removed: 31
+        - path: tests/service/test_hooks.py
+          added: 3
+          removed: 4
+        - path: tests/service/test_session_start.py
+          added: 0
+          removed: 123
+        - path: tests/service/test_session_start_commands.py
+          added: 1
+          removed: 16
+        - path: tests/test_beads_removed.py
+          added: 40
+          removed: 0
+        - path: tests/test_display_partition.py
+          added: 8
+          removed: 8
+        - path: tests/test_headless_closure.py
+          added: 1
+          removed: 1
+        - path: tests/test_menu_model.py
+          added: 5
+          removed: 5
+        - path: tests/test_menu_projections.py
+          added: 10
+          removed: 10
+        - path: tests/test_protocol.py
+          added: 7
+          removed: 7
+        - path: tests/test_register_callback_tool.py
+          added: 7
+          removed: 7
+        - path: tests/test_session_start_pid.py
+          added: 0
+          removed: 305
+        - path: tests/tools/test_demo_class.py
+          added: 0
+          removed: 7
+        - path: tests/wire/model/test_applet_name_format.py
+          added: 4
+          removed: 4
+        - path: tests/wire/model/test_callback_hold.py
+          added: 52
+          removed: 52
+        - path: tests/wire/model/test_client_identity.py
+          added: 5
+          removed: 5
+        - path: tests/wire/model/test_client_lifecycle_callbacks.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_client_lifecycle_lock_order.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_client_session.py
+          added: 17
+          removed: 17
+        - path: tests/wire/model/test_hub_clients.py
+          added: 23
+          removed: 23
+        - path: tests/wire/model/test_hub_interaction_dispatch.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_id_separator.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_label_churn.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_label_revival.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_leg_writes.py
+          added: 5
+          removed: 5
+        - path: tests/wire/model/test_listener_slot.py
+          added: 13
+          removed: 13
+        - path: tests/wire/model/test_member_entries.py
+          added: 4
+          removed: 4
+        - path: tests/wire/model/test_menu_frames.py
+          added: 3
+          removed: 3
+        - path: tests/wire/model/test_menu_listing.py
+          added: 6
+          removed: 6
+        - path: tests/wire/model/test_menu_presence_model.py
+          added: 1
+          removed: 1
+        - path: tests/wire/model/test_projects_menu.py
+          added: 44
+          removed: 44
+        - path: tests/wire/model/test_scene_presentation.py
+          added: 22
+          removed: 22
+        - path: tests/wire/model/test_session_callback.py
+          added: 13
+          removed: 13
+        - path: tests/wire/model/test_session_write.py
+          added: 2
+          removed: 2
+        - path: tools/demo_class.py
+          added: 0
+          removed: 1
+        - path: tools/layer_contract.py
+          added: 0
+          removed: 3
+        - path: tools/prove_workspace_wheels.py
+          added: 1
+          removed: 1
+      evidence:
+        - name: 'tests/test_beads_removed.py fails on unfixed code: .tmp/beads-removed-fail.txt (5 failed, 1 passed)'
+          status: pass
+        - name: 'make check exit 0: .tmp/check-10.txt, 17203 passed, 2 skipped, 251 deselected'
+          status: pass
+        - name: 'make test-integration exit 0: .tmp/integration-1.txt, 212 passed, 17244 deselected'
+          status: pass
+        - name: 'demo stack screenshots show Lux, Windows, Help menus with no beads entry: .tmp/menu-idle.png, .tmp/menu-lux-open.png'
+          status: pass
+      open_questions:
+        - 'Kept service/applet_event.py and the lux hook applet-event CLI: the session-start hook no longer calls them, older cached hooks call them silently. Remove too?'
+        - Sample labels Beads became Notes (Alerts in the menu-sort tests) across tests; DESIGN.md does not settle the neutral name.
+        - tests/service/test_display_restart_end_to_end.py failed once under full-suite load (.tmp/check-9.txt) and passed alone and in check-10; looks like a timing flake.
+        - Ratchet audit lines were lost in my rebase conflict resolution (I kept main side); leader regenerated them in c4d78ecf.
+      prose: |
+        Removed the bundled beads applet: package, lux-beads script, lux beads verb, session-start spawn,
+        repo-enabled check, tests, board-ordering specs. Docs, DES-121 and CHANGELOG updated; system, prfaq and hub_replicator PDFs rebuilt.
+        Commits: 52aea287 removal with tests, 541dacd8 and c4d78ecf ratchet audit, 240b5c0d docs.
