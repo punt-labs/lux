@@ -1,6 +1,6 @@
 # ADR-0001: Use libghostty-vt as the terminal engine, not pyte
 
-- **Status:** Accepted
+- **Status:** SHIPPED (`src/punt_lux/terminal/ffi.py`)
 - **Date:** 2026-11-15
 - **Evidence:** `src/punt_lux/terminal/ffi.py`, `src/punt_lux/display/terminal/`
 

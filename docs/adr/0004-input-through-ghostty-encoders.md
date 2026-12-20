@@ -1,6 +1,6 @@
 # ADR-0004: Turn all input into bytes with Ghostty's own encoders
 
-- **Status:** Accepted
+- **Status:** SHIPPED (`src/punt_lux/display/terminal/input_events.py`)
 - **Date:** 2026-11-15
 - **Evidence:** `src/punt_lux/display/terminal/input.py`, `keymap.py`,
   `selection.py`

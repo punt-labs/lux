@@ -1,6 +1,6 @@
 # ADR-0002: Bind libghostty-vt with pyghostty, pinned exactly, behind one module
 
-- **Status:** Accepted
+- **Status:** SHIPPED (`pyproject.toml` pins `pyghostty==0.1.4`)
 - **Date:** 2026-11-15
 - **Evidence:** `src/punt_lux/terminal/ffi.py`
 
