@@ -93,9 +93,6 @@ Current — what the code does:
 - [architecture/display-server.tex](./architecture/display-server.tex) →
   [pdf](./architecture/display-server.pdf) — a Z model of the Display's frame
   handling; refinement tests hold the Display code to it.
-- [architecture/workspace-model.tex](./architecture/workspace-model.tex) →
-  [pdf](./architecture/workspace-model.pdf) — a Z model of frames, client
-  identity, the World menu and frame aggregation.
 - [architecture/navigation-mockup.html](./architecture/navigation-mockup.html)
   — three ways to find a window in the terminal menus.
 - [architecture/workspace-extraction.json](./architecture/workspace-extraction.json)
