@@ -19,12 +19,19 @@ use the terminal is in [the user guide](../user-guide.md#terminals).
 
 | ADR | Decision | Status |
 | --- | --- | --- |
-| [0001](0001-terminal-engine-libghostty-vt.md) | Use libghostty-vt as the terminal engine, not pyte | Accepted |
-| [0002](0002-python-binding-pyghostty.md) | Bind it with pyghostty, pinned exactly, behind one module | Accepted |
-| [0003](0003-bulk-row-decode.md) | Rebuild only dirty rows; decode each row in bulk with numpy | Accepted |
-| [0004](0004-input-through-ghostty-encoders.md) | Turn all input into bytes with Ghostty's encoders | Accepted |
-| [0005](0005-cell-geometry-from-glyph-advance.md) | Measure the cell from the glyph advance, not `calc_text_size` | Accepted |
-| [0007](0007-independent-terminal-owner-and-replicas.md) | Independent owner, replaceable replicas, credit/reset and lifecycle | Accepted; start policy is ADR-0008 |
-| [0008](0008-machine-enabled-terminal-menu-launcher.md) | Machine-installed owner registers the New terminal launcher, like voxd | Accepted |
+| [0001](0001-terminal-engine-libghostty-vt.md) | Use libghostty-vt as the terminal engine, not pyte | SHIPPED |
+| [0002](0002-python-binding-pyghostty.md) | Bind it with pyghostty, pinned exactly, behind one module | SHIPPED |
+| [0003](0003-bulk-row-decode.md) | Rebuild only dirty rows; decode each row in bulk with numpy | SHIPPED |
+| [0004](0004-input-through-ghostty-encoders.md) | Turn all input into bytes with Ghostty's encoders | SHIPPED |
+| [0005](0005-cell-geometry-from-glyph-advance.md) | Measure the cell from the glyph advance, not `calc_text_size` | SHIPPED |
+| [0007](0007-independent-terminal-owner-and-replicas.md) | Independent owner, replaceable replicas, credit/reset and lifecycle | PARTLY SUPERSEDED by ADR-0008 (start policy) |
+| [0008](0008-machine-enabled-terminal-menu-launcher.md) | Machine-installed owner registers the New terminal launcher, like voxd | SHIPPED |
+
+Statuses use the same set as `DESIGN.md`: ACCEPTED, SHIPPED, PROPOSED,
+SUPERSEDED, PARTLY SUPERSEDED and OBSOLETE. ADR-0006, the spike's
+Display-owned terminal sessions, is not in the tree; ADR-0007 and DES-106
+replaced its session lifetime. The
+status index for the `DES-NNN` series is at the top of
+[`DESIGN.md`](../../DESIGN.md#status-index).
 
 Each record has Context, Decision, Consequences and Alternatives.
