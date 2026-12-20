@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fidelity harness for docs/commit_on_idle_reconciliation.tex: the corrected
+# Fidelity harness for docs/specs/commit_on_idle_reconciliation.tex: the corrected
 # model passes every check, and each buggy variant violates its own invariant.
 set -euo pipefail
 
@@ -17,8 +17,8 @@ OUTPUT_DIR="${MODEL_OUTPUT_DIR:-$ROOT/.tmp}"
 mkdir -p "$OUTPUT_DIR"
 LOG_DIR="$(mktemp -d "$OUTPUT_DIR/commit-on-idle-model.XXXXXX")"
 echo "Verification logs: $LOG_DIR"
-MODEL="$ROOT/docs/commit_on_idle_reconciliation.tex"
-VARIANTS="$ROOT/docs/commit_on_idle_variants"
+MODEL="$ROOT/docs/specs/commit_on_idle_reconciliation.tex"
+VARIANTS="$ROOT/docs/specs/commit_on_idle_variants"
 
 fail() {
   echo "FAIL: $1" >&2

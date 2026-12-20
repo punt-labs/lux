@@ -1,7 +1,7 @@
 # Terminal session lifecycle
 
 Governed by DES-106 (the daemon's sessions) and DES-109 (what a frame's ×
-does). Formal model: [`docs/terminal_lifecycle.tex`](../terminal_lifecycle.tex), with
+does). Formal model: [`docs/specs/terminal_lifecycle.tex`](../specs/terminal_lifecycle.tex), with
 four fidelity variants beside it.
 
 ## Abstract
@@ -144,7 +144,7 @@ and starts nothing. There is no command to list or end single sessions.
 
 ## 7. Formal model
 
-[`docs/terminal_lifecycle.tex`](../terminal_lifecycle.tex). Reproduce every
+[`docs/specs/terminal_lifecycle.tex`](../specs/terminal_lifecycle.tex). Reproduce every
 result with `scripts/verify_terminal_model.sh` from the repo root (it runs fuzz
 on all four files, then
 `probcli FILE -model_check -nodead -p DEFAULT_SETSIZE 2 -goal '<predicate>'`;
@@ -229,7 +229,7 @@ when the lifecycle code changes.
 
 ### Releasing a replica on the shared connection
 
-[`docs/terminal_release.tex`](../terminal_release.tex) models one luxd-pty
+[`docs/specs/terminal_release.tex`](../specs/terminal_release.tex) models one luxd-pty
 connection shared by many replicas, each on its own channel, with the daemon's
 frames and attach replies in flight in one ordered stream. Its goals: R1, no
 unreleased replica is ever dropped because of a frame for another channel
@@ -244,7 +244,7 @@ that closes the channel but does not remember it as released
 behind the attach reply, so those frames reach the Display after a late reply
 was consumed. Reproduce with `scripts/verify_terminal_model.sh`.
 
-[`docs/terminal_reopen.tex`](../terminal_reopen.tex) adds the attach request
+[`docs/specs/terminal_reopen.tex`](../specs/terminal_reopen.tex) adds the attach request
 queue, the daemon's one-viewer-per-session rule (`ViewerBindings.add`
 rejects a second attach of a name on a peer, non-retryably) and the idle
 pump. Goals: F, no replica ends stuck `failed` (a reopened

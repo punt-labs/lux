@@ -1,7 +1,7 @@
 """D2: a menu owner's lease-lapse departure withdraws its bar from the registry.
 
 The Hub owns the agent menu bar keyed by the owning session (MO: ``menuOwner ⊆
-registered``, modelled in ``docs/menu_lifecycle.tex``). Before the fix, only the
+registered``, modelled in ``docs/specs/menu_lifecycle.tex``). Before the fix, only the
 graceful ``session_cleanup`` leg pruned a departed owner's bar; a lease-lapse
 departure (the timer's own sweep) left the registry entry standing, so a
 ``menuOwner`` outlived its ``registered`` session. The fix binds a

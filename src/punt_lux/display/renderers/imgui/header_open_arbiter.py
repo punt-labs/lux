@@ -30,7 +30,7 @@ This is the header's analogue of ``TabSelectionArbiter`` and
 against the Hub value to force-select and against it again to fire, so it needs
 a honoured slot beside its pending one, whereas a header compares against the
 effective value in both places and one slot serves. The discipline is
-model-checked in ``docs/header_toggle_reconciliation.tex``.
+model-checked in ``docs/specs/header_toggle_reconciliation.tex``.
 """
 
 from __future__ import annotations

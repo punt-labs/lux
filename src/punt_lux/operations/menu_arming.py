@@ -41,7 +41,7 @@ class MenuArming:
         click has somewhere to land), and the Hub's shared menu sink bound — so
         EVERY departure trigger (graceful disconnect or the lease timer) withdraws
         its bar, not only the graceful leg (MO: menuOwner ⊆ registered, modelled in
-        ``docs/menu_lifecycle.tex``). An anonymous session is refused, arming
+        ``docs/specs/menu_lifecycle.tex``). An anonymous session is refused, arming
         nothing.
         """
         deps = self._deps

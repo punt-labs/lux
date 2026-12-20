@@ -101,16 +101,18 @@ Current — what the code does:
 
 ## Formal specifications
 
-Each model is a Z specification under `docs/`, type-checked with `fuzz` and
-model-checked with ProB. The files follow one pattern:
+Each model is a Z specification in [specs/](./specs/), type-checked with
+`fuzz` and model-checked with ProB. The files in `specs/` follow one pattern:
 
 - `<model>.tex` — the specification; `<model>.pdf` beside it when built.
 - `<model>_<defect>_buggy.tex` (and `.pdf`) — a fidelity variant: the model
   with the fix removed, which must reproduce the defect the design closes.
 - `<model>_coverage.md` — the coverage audit mapping the model's test
   partitions to tests.
-- [verification/](./verification/) — recorded `fuzz` and ProB runs.
-- [commit_on_idle_variants/](./commit_on_idle_variants/) — fidelity variants
+- [specs/verification/](./specs/verification/) — recorded `fuzz` and ProB
+  runs.
+- [specs/commit_on_idle_variants/](./specs/commit_on_idle_variants/) —
+  fidelity variants
   of `commit_on_idle_reconciliation.tex` kept as patches.
 
 `make check-models` runs the checks that have a script: readiness, display

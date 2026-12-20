@@ -45,7 +45,7 @@ class _LockWatchingQueue(deque[AdmittedMessage]):
     ``get`` that finds the inbox AND the ``put`` that delivers into it, so a
     concurrent ``drop_session`` cannot pop the queue between the two and turn a
     false ``True`` delivery into an orphan (M1: ``¬(delivered ∧ lost)``, modelled
-    in ``docs/menu_lifecycle.tex``). The old code released the lock after the get
+    in ``docs/specs/menu_lifecycle.tex``). The old code released the lock after the get
     and put outside it -- observed here as ``locked() == False`` at append time.
     """
 
@@ -237,7 +237,7 @@ def test_stale_writer_after_reconnect_does_not_deliver_into_the_new_session() ->
     must not land in the reconnected session's live inbox; the currency
     check recognizes the staleness and drops the message instead of
     delivering it to the wrong recipient
-    (``docs/writer_publish_generation.tex``, WG2).
+    (``docs/specs/writer_publish_generation.tex``, WG2).
     """
     connection = ConnectionId("c-writer-stale-gen")
     topic = Topic("wg2.stale")

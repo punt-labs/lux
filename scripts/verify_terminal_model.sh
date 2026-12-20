@@ -45,7 +45,7 @@ fail() {
 check_model() {
   local model="$1" label="$2" expected="$3" goal="${4:-}" size="${5:-2}"
   local log="$LOG_DIR/${model%.tex}-$label.log"
-  local args=("docs/$model" -model_check -p DEFAULT_SETSIZE "$size")
+  local args=("docs/specs/$model" -model_check -p DEFAULT_SETSIZE "$size")
   if [[ -n "$goal" ]]; then
     args+=(-nodead -goal "$goal")
   fi
@@ -74,7 +74,7 @@ models=(
 )
 for model in "${models[@]}"; do
   log="$LOG_DIR/${model%.tex}-fuzz.log"
-  "$FUZZ" -t "docs/$model" >"$log" 2>&1 || fail "$model: fuzz failed" "$log"
+  "$FUZZ" -t "docs/specs/$model" >"$log" 2>&1 || fail "$model: fuzz failed" "$log"
   echo "PASS: $model fuzz"
 done
 
@@ -94,7 +94,7 @@ check_model terminal_lifecycle_swap_buggy.tex I6 found "$I6"
 check_ctl() {
   local model="$1" formula="$2" expected="$3"
   local log="$LOG_DIR/${model%.tex}-L1.log"
-  "$PROBCLI" "docs/$model" -p DEFAULT_SETSIZE 2 -ctlformula "$formula" >"$log" 2>&1 || true
+  "$PROBCLI" "docs/specs/$model" -p DEFAULT_SETSIZE 2 -ctlformula "$formula" >"$log" 2>&1 || true
   if [[ "$expected" == holds ]]; then
     grep -q '^CTL Formula TRUE' "$log" || fail "$model L1: expected the deadline property to hold" "$log"
   else
@@ -121,7 +121,7 @@ release_models=(
 )
 for model in "${release_models[@]}"; do
   log="$LOG_DIR/${model%.tex}-fuzz.log"
-  "$FUZZ" -t "docs/$model" >"$log" 2>&1 || fail "$model: fuzz failed" "$log"
+  "$FUZZ" -t "docs/specs/$model" >"$log" 2>&1 || fail "$model: fuzz failed" "$log"
   echo "PASS: $model fuzz"
 done
 check_model terminal_release.tex R1 'not found' "$R1"
@@ -143,7 +143,7 @@ reopen_models=(
 )
 for model in "${reopen_models[@]}"; do
   log="$LOG_DIR/${model%.tex}-fuzz.log"
-  "$FUZZ" -t "docs/$model" >"$log" 2>&1 || fail "$model: fuzz failed" "$log"
+  "$FUZZ" -t "docs/specs/$model" >"$log" 2>&1 || fail "$model: fuzz failed" "$log"
   echo "PASS: $model fuzz"
 done
 FF='failedCh/={}'
@@ -164,7 +164,7 @@ PP='G({CH1 : deferred & nameOf(CH1) /: ran(dom(dview |> {cancelled}) <| nameOf)}
 check_ltl() {
   local model="$1" formula="$2" expected="$3"
   local log="$LOG_DIR/${model%.tex}-P.log"
-  "$PROBCLI" "docs/$model" -p DEFAULT_SETSIZE 3 -ltlformula "$formula" >"$log" 2>&1 || true
+  "$PROBCLI" "docs/specs/$model" -p DEFAULT_SETSIZE 3 -ltlformula "$formula" >"$log" 2>&1 || true
   if [[ "$expected" == holds ]]; then
     grep -q '^LTL Formula TRUE' "$log" || fail "$model P: expected the progress property to hold" "$log"
   else
@@ -174,7 +174,7 @@ check_ltl() {
 }
 for model in terminal_reopen.tex terminal_reopen_nosend_buggy.tex terminal_reopen_drop_buggy.tex; do
   log="$LOG_DIR/${model%.tex}-fuzz.log"
-  "$FUZZ" -t "docs/$model" >"$log" 2>&1 || fail "$model: fuzz failed" "$log"
+  "$FUZZ" -t "docs/specs/$model" >"$log" 2>&1 || fail "$model: fuzz failed" "$log"
 done
 FAIR='WF(SendDeferred) & WF(Flush)'
 check_ltl terminal_reopen.tex "$FAIR => $PP" holds

@@ -526,7 +526,7 @@ Stated precisely, so the implementation and its tests have a checkable target:
 
 ### z-spec Assessment
 
-Invariants 1 and 2 above require z-spec models. They are modeled in `docs/crosshost_connection_lifecycle.tex` and `docs/crosshost_hubid_preemption.tex`, with the coverage audit in `docs/crosshost_transport_coverage.md`:
+Invariants 1 and 2 above require z-spec models. They are modeled in `docs/specs/crosshost_connection_lifecycle.tex` and `docs/specs/crosshost_hubid_preemption.tex`, with the coverage audit in `docs/specs/crosshost_transport_coverage.md`:
 
 - **Invariant 1** is a stateful-protocol safety property with a real interleaving. The connection’s own state — TCP connected, TLS handshaking, TLS verified awaiting `ConnectMessage`, identified with `HubId` verified, receiving content — is exactly the shape a z-spec trigger names. The concrete race a model-check should exhibit and then exclude: a non-blocking accept path that adds a socket to the client set before its TLS handshake or its `ConnectMessage` has actually completed, letting a `SceneMessage` arrive against an unverified or not-yet-identified connection.
 

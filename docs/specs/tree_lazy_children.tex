@@ -1,0 +1,252 @@
+%
+% tree_lazy_children.tex
+%
+% A Z specification of one lazily loaded tree folder: the request/response
+% exchange between a user opening the folder and the agent listing its children.
+%
+% Source of record:
+%   packages/punt-lux-client/src/punt_lux/wire/model/elements/tree_node.py
+%       -- TreeNode.children_state: loaded | unloaded
+%   src/punt_lux/display/renderers/imgui/tree.py
+%       -- ImGuiTreeRenderer._unloaded_node: an arrow with a loading hint
+%   plugin/skills/scene-files/SKILL.md
+%       -- the agent: answers each open with the folder's children
+%
+% Type-check:  fuzz -t docs/specs/tree_lazy_children.tex
+% Model-check (see Section "Verification" for the goal predicates):
+%   probcli docs/specs/tree_lazy_children.tex -model_check
+%   probcli docs/specs/tree_lazy_children.tex -model_check -nodead \
+%       -goal "spurious=ztrue"
+%   probcli docs/specs/tree_lazy_children.tex -model_check -nodead \
+%       -goal "open=ztrue & state=unloaded & pending=0"
+%
+% Formatting follows the fuzz house rules: \quad~ for continuation indent,
+% schema lines under 80 columns.
+%
+
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\begin{document}
+
+\title{The lux Lazy Tree Folder: a Z Specification}
+\author{Formal model of the open / ask / answer exchange}
+\date{December 2026}
+\maketitle
+
+% ============================================================
+\section{Introduction}
+% ============================================================
+
+A \texttt{tree} node may be \emph{unloaded}: a folder whose children the agent
+has not sent.  The Display never reads a file; it draws the folder as an arrow.
+When the user opens the folder, the open is reported to the agent as a node
+toggle, the agent lists the folder and patches the tree's \texttt{nodes} with the
+folder \emph{loaded}, and the Display shows the rows.
+
+The exchange is a small request/response machine with four hazards: the user may
+close the folder before the agent answers; the user may open it twice, so the
+agent owes two answers; the agent may re-send the whole tree with the folder
+unloaded again while it is open; and a click on a folder that is already loaded
+must not ask the agent anything.  This document models one folder and lets ProB
+enumerate every interleaving.
+
+The \texttt{open} flag is Hub-owned: a user toggle is reported to the Hub, which
+records it and tells the agent.  The model therefore holds one \texttt{open}, not
+a Display copy and a Hub copy.
+
+% ============================================================
+\section{Free Types and Constants}
+% ============================================================
+
+\begin{zed}
+  ZBOOL ::= ztrue | zfalse
+\end{zed}
+
+\begin{zed}
+  STATE ::= loaded | unloaded
+\end{zed}
+
+\texttt{STATE} is \texttt{TreeNode.children\_state}.
+
+\begin{zed}
+  MAXPEND == 2
+\end{zed}
+
+The number of unanswered asks saturates at \texttt{MAXPEND}.  Two is already the
+double-open case, and counting no higher keeps the state space finite without
+hiding any behaviour.
+
+% ============================================================
+\section{State}
+% ============================================================
+
+\begin{schema}{Folder}
+  open : ZBOOL \\
+  state : STATE \\
+  pending : 0 \upto MAXPEND \\
+  spurious : ZBOOL
+\end{schema}
+
+\texttt{open} is whether the folder is expanded.  \texttt{state} is whether its
+children have been sent.  \texttt{pending} is the number of opens the agent has
+been told about and has not answered.  \texttt{spurious} latches \texttt{ztrue}
+the moment the agent is asked about a folder that is not both opening and
+unloaded; it is bookkeeping for the invariant, not renderer state.
+
+\begin{schema}{Init}
+  Folder'
+\where
+  open' = zfalse \\
+  state' = unloaded \\
+  pending' = 0 \\
+  spurious' = zfalse
+\end{schema}
+
+% ============================================================
+\section{The User}
+% ============================================================
+
+\begin{axdef}
+  bump : 0 \upto MAXPEND \fun 0 \upto MAXPEND
+\where
+  \forall n : 0 \upto MAXPEND @
+\quad~  bump~n = \IF n < MAXPEND \THEN n + 1 \ELSE MAXPEND
+\end{axdef}
+
+\texttt{OpenAsk} is the user opening an unloaded folder: the agent is told, so
+one more answer is owed.  \texttt{OpenLoaded} opens a folder whose children are
+already here: nothing is asked.  \texttt{Close} closes the folder and asks
+nothing; any answer already owed stays owed.
+
+\begin{schema}{OpenAsk}
+  \Delta Folder
+\where
+  open = zfalse \\
+  state = unloaded \\
+  open' = ztrue \\
+  state' = state \\
+  pending' = bump~pending \\
+  spurious' = spurious
+\end{schema}
+
+\begin{schema}{OpenLoaded}
+  \Delta Folder
+\where
+  open = zfalse \\
+  state = loaded \\
+  open' = ztrue \\
+  state' = state \\
+  pending' = pending \\
+  spurious' = spurious
+\end{schema}
+
+\begin{schema}{Close}
+  \Delta Folder
+\where
+  open = ztrue \\
+  open' = zfalse \\
+  state' = state \\
+  pending' = pending \\
+  spurious' = spurious
+\end{schema}
+
+% ============================================================
+\section{The Agent}
+% ============================================================
+
+\texttt{Answer} is the agent listing the folder in reply to one open: the folder
+becomes loaded and one owed answer is discharged.  A second answer to a folder
+that is already loaded simply replaces its children, so it is the same
+operation.
+
+\begin{schema}{Answer}
+  \Delta Folder
+\where
+  pending > 0 \\
+  state' = loaded \\
+  pending' = pending - 1 \\
+  open' = open \\
+  spurious' = spurious
+\end{schema}
+
+\texttt{Replace} is the agent re-sending the whole tree with the folder
+\emph{unloaded} while the folder is open, for instance because it built the
+listing before it answered.  A folder that is open and unloaded would show
+``loading'' for ever unless someone owes an answer, so the Hub treats the
+replacement as a fresh open and asks again.  A replacement of a closed folder asks
+nothing.
+
+\begin{schema}{ReplaceUnloaded}
+  \Delta Folder
+\where
+  state' = unloaded \\
+  open' = open \\
+  pending' = \IF open = ztrue \THEN bump~pending \ELSE pending \\
+  spurious' = spurious
+\end{schema}
+
+\begin{schema}{ReplaceLoaded}
+  \Delta Folder
+\where
+  state' = loaded \\
+  open' = open \\
+  pending' = pending \\
+  spurious' = spurious
+\end{schema}
+
+% ============================================================
+\section{Invariants}
+\label{sec:inv}
+% ============================================================
+
+\begin{schema}{NoStuckLoading}
+  Folder
+\where
+  open = ztrue \land state = unloaded \implies pending > 0
+\end{schema}
+
+An open, unloaded folder shows ``loading''.  Someone must owe the answer, or the
+hint never clears: this is the property the \texttt{ReplaceUnloaded} re-ask
+exists to keep.
+
+\begin{schema}{NoSpuriousAsk}
+  Folder
+\where
+  spurious = zfalse
+\end{schema}
+
+The agent is asked only about a folder the user is opening that is unloaded.
+\texttt{spurious} is set by the buggy variants of Section~\ref{sec:fidelity};
+every operation above preserves it.
+
+% ============================================================
+\section{Verification}
+\label{sec:fidelity}
+% ============================================================
+
+The model is checked with ProB: the full state space is 12 states and 43
+transitions, with no deadlock (the user can always toggle) and neither goal in
+the file header reachable: no state is open, unloaded and owed nothing, and the
+agent is never asked about a folder that is not being opened unloaded.
+
+Each invariant is then shown to be live by a variant that breaks it
+(\texttt{docs/specs/tree\_lazy\_children\_stuck\_buggy.tex},
+\texttt{docs/specs/tree\_lazy\_children\_loaded\_ask\_buggy.tex}):
+
+\begin{enumerate}
+\item \emph{Stuck loading.}  \texttt{ReplaceUnloaded} leaves \texttt{pending}
+  alone, so the Hub does not re-ask.  ProB finds the goal
+  \texttt{open=ztrue \& state=unloaded \& pending=0} in the trace
+  \texttt{ReplaceLoaded}, \texttt{OpenLoaded}, \texttt{ReplaceUnloaded}: the
+  user opens a loaded folder, then the agent re-sends it unloaded, and the hint
+  never clears.
+\item \emph{Asking about a loaded folder.}  \texttt{OpenLoaded} bumps
+  \texttt{pending} and latches \texttt{spurious}.  ProB finds
+  \texttt{spurious=ztrue} in the trace \texttt{ReplaceLoaded},
+  \texttt{OpenLoaded}.
+\end{enumerate}
+
+\end{document}

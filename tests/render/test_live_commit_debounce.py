@@ -1,7 +1,7 @@
 """LiveCommitDebounce — the live input's debounce timer and dirty flag.
 
 Models ``Tick`` / ``LiveCommit`` / the ``quiet`` counter of
-``docs/commit_on_idle_reconciliation.tex``: a commit is due only after the
+``docs/specs/commit_on_idle_reconciliation.tex``: a commit is due only after the
 interval has elapsed since the last edit, and only while the buffer is dirty.
 """
 

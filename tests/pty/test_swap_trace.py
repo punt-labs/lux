@@ -1,4 +1,4 @@
-"""Replay of the terminal model's swap trace (docs/terminal_lifecycle.tex, I2).
+"""Replay of the terminal model's swap trace (docs/specs/terminal_lifecycle.tex, I2).
 
 Two terminals; one ends; a third starts; the Display reconnects. In the swap
 variant of the model names are reusable and a resume attaches by name alone, so

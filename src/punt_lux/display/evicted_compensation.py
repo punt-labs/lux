@@ -6,7 +6,7 @@ the display latched when it fired would then render forever against an unchanged
 Hub: a modal held shut, a table row held selected, a header held open. Eviction is
 behaviourally a rejection that never got said, and the reconciliation models give
 a rejection one meaning — clear the optimistic slot, and the next frame renders
-the Hub's value (``docs/header_toggle_reconciliation.tex``, invariants 4 and 5:
+the Hub's value (``docs/specs/header_toggle_reconciliation.tex``, invariants 4 and 5:
 the pending value is held only while a gesture is outstanding, and once no gesture
 is outstanding what is shown is the Hub's).
 

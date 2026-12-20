@@ -130,7 +130,7 @@ def ensure_writer(connection_id: ConnectionId, host: ClientHost) -> None:
             currently binds for this connection; if not, the put is skipped
             entirely rather than landing in the reconnected session's live
             inbox, and ``False`` reports the non-delivery to ``Hub.publish``'s
-            count. See ``docs/writer_publish_generation.tex`` (WG2).
+            count. See ``docs/specs/writer_publish_generation.tex`` (WG2).
             """
             with _inboxes_lock:
                 if not hub.writer_is_current(connection_id, _writer):
@@ -179,8 +179,8 @@ def offer(connection_id: ConnectionId, message: ObserverMessage) -> bool:
     inbox and then putting outside the lock would let a departure pop it in between
     and deliver into an orphan while still reporting ``True`` -- the false-delivery
     the menu-event M1 gate forbids (``not (delivered and lost)``, modelled in
-    ``docs/menu_lifecycle.tex``). ``_writer`` shares this atomicity (WG,
-    ``docs/writer_publish_generation.tex``).
+    ``docs/specs/menu_lifecycle.tex``). ``_writer`` shares this atomicity (WG,
+    ``docs/specs/writer_publish_generation.tex``).
     """
     with _inboxes_lock:
         inbox = _inboxes.get(connection_id)

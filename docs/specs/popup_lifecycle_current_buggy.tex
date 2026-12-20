@@ -1,0 +1,1003 @@
+%
+% popup_lifecycle_current_buggy.tex
+%
+% FIDELITY CONTROL for docs/popup_lifecycle.tex.  The popup lifecycle as it
+% stands on main plus e74ff504 and e26151c9: per-element open / dismissed /
+% displaced latches in WidgetState, the modal renderer's "is any other
+% popup open?" inference, the dialog renderer's "the popup vanished, so the
+% user closed it" inference, reset_dismissals on every scene replace, and a
+% close event that names the element id only.  It is expected to FAIL:
+% ProB must reproduce D3, D4, D5 and D7 as exact traces.  (D2, the
+% frame-remove survivor, was a widget-state lookup with the wrong Hub id;
+% with the lookup corrected the latches are retired on every removal path,
+% and that is what this file models.)
+%
+% Type-check:  fuzz -t docs/specs/popup_lifecycle_current_buggy.tex
+% Reproduce (goals; see docs/specs/popup_lifecycle_coverage.md):
+%   probcli docs/specs/popup_lifecycle_current_buggy.tex -model_check -nodead \
+%       -goal "falseClose/={}" -p DEFAULT_SETSIZE 2
+%   (likewise lost/={}, stuck/={}, resurrect/={}, wrongRemove/={})
+%
+% CARRIERS.  This file uses the three-element carrier below.  Its state
+% space, with the two message queues, is too large for ProB to exhaust, so
+% it is model-checked in three two-element projections, each obtained by
+% replacing the ELEM / SCENE free types and the three constants
+% (dialogs, sceneOf, sceneElems) in the Basic Types section:
+%   comp : ELEM ::= ma | mb;  SCENE ::= s1 | s2;  dialogs == empty;
+%          sceneOf == {ma->s1, mb->s2};  two modals in two scenes
+%          (competition for a level, D3, D7)
+%   nest : ELEM ::= ma | mb;  SCENE ::= s1;  dialogs == empty;
+%          sceneOf == {ma->s1, mb->s1};  a modal nested in a modal (D4)
+%   dlg  : ELEM ::= ma | dg;  SCENE ::= s1 | s2;  dialogs == {dg};
+%          sceneOf == {ma->s1, dg->s2};  a modal over a dialog (D5)
+% (dialogs == empty is written {e : ELEM | e /= e}.)  Section "Properties"
+% lists the goals; docs/specs/popup_lifecycle_coverage.md has the results.
+%
+
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+
+\begin{document}
+
+\title{The lux Popup Lifecycle, Current Design: a Z Specification (the buggy control)}
+\author{Modal and dialog popups under message delay}
+\date{December 2026}
+\maketitle
+
+\section{Introduction}
+
+A \texttt{modal} or \texttt{dialog} element is painted as an ImGui popup.
+Three parties hold a view of whether it is open: the Hub (the element is
+present), ImGui (a stack of open popups, one popup per level), and the
+Display's replica.  Hub and Display are separate processes: a push from the
+Hub and a close from the Display are \emph{messages}, each in a FIFO queue,
+and each may arrive after other things have happened.  The model has both
+queues, because one defect (D7, resurrection) exists only under delay.
+
+This file models that design faithfully so that ProB can exhibit its
+failures; the corrected design is in \texttt{docs/specs/popup\_lifecycle.tex}.
+Generation numbers exist here only as the model's identity of an
+incarnation; neither the Display nor the Hub consults them.
+
+\section{Basic Types}
+
+\begin{zed}
+  ELEM ::= ma | mb | dg \\
+  SCENE ::= s1 | s2 \\
+  LATCH ::= lClosed | lOpen | lDisp \\
+  FPHASE ::= fIdle | fRun
+\end{zed}
+
+\texttt{ma} and \texttt{mb} are modals and \texttt{dg} is a dialog: the
+smallest carrier that shows every defect (two modals for nesting and for
+competition for a level, a dialog for a modal pushed over a dialog).
+\texttt{LATCH} is the open latch: \texttt{lOpen}, \texttt{lClosed} and,
+for modals, \texttt{lDisp} (``displaced: wait'').  The dismiss latch is the
+set \texttt{dis}.
+
+\begin{zed}
+  dialogs == \{ dg \} \\
+  sceneOf == \{ ma \mapsto s1, mb \mapsto s1, dg \mapsto s2 \} \\
+  sceneElems == \{ s1 \mapsto \{ ma, mb \}, s2 \mapsto \{ dg \} \}
+\end{zed}
+
+\section{State}
+
+\begin{schema}{Sys}
+  hgen : ELEM \pfun 0 \upto 2 \\
+  hnext : ELEM \fun 0 \upto 2 \\
+  hpar : ELEM \pfun ELEM \\
+  wire : \seq (SCENE \cross (ELEM \pfun 0 \upto 2) \cross (ELEM \pfun ELEM)) \\
+  closes : \seq (ELEM \cross (0 \upto 2)) \\
+  held : \power ELEM \\
+  rgen : ELEM \fun 0 \upto 2 \\
+  parent : ELEM \pfun ELEM \\
+  latch : ELEM \fun LATCH \\
+  dis : \power ELEM \\
+  stk : \seq ELEM \\
+  pending : \power ELEM \\
+  rendered : \power ELEM \\
+  fphase : FPHASE \\
+  owed : \power ELEM \\
+  falseClose : \power ELEM \\
+  lost : \power ELEM \\
+  blindSeen : \power ELEM \\
+  stuck : \power ELEM \\
+  resurrect : \power ELEM \\
+  wrongRemove : \power ELEM \\
+  everShown : \power ELEM \\
+  everNested : \power ELEM
+\end{schema}
+
+\emph{Hub.}  \texttt{hgen} maps each open popup element to its
+\emph{generation}, a number the Hub assigns afresh at every show
+(\texttt{hnext} counts them; generations stop at 2 to keep the model
+finite); \texttt{hpar} is nesting.  \emph{Wire.}  \texttt{wire} carries the
+Hub's pushes, each a whole-scene snapshot (DES-035: whole-UI resend on
+change): the scene, its open popup elements with their generations, and
+their nesting; an empty content is a removal.  \texttt{closes} carries the
+Display's close events, each naming an element and the generation the
+Display holds for it.  \emph{Replica.}  \texttt{held}, \texttt{rgen},
+\texttt{parent} are the Display's copy.  Widget state is keyed by
+(Hub, scene) and is retired on every removal path (the corrected lookup);
+a single Hub is modelled, so the key is the scene.  \texttt{stk} is
+ImGui's open-popup stack, position $n$ being level $n-1$.
+\texttt{pending} and \texttt{rendered} drive one frame.
+
+The last ghosts are not state of any implementation; they record what the
+design did so that the properties are predicates.
+\texttt{owed}: the user dismissed the popup and the Display has not yet
+sent the close.  \texttt{falseClose}: a close sent that the user did not
+ask for (this includes a second close for one dismissal).
+\texttt{lost}: a dismissal still owed at the end of a frame.
+\texttt{stuck}: the Hub holds the popup open, its level is free and it owes
+no close, yet it did not paint in two consecutive frames.
+\texttt{resurrect}: a popup was painted while a close for that very
+generation was in flight.  \texttt{wrongRemove}: the Hub removed an
+element on a close that named a different generation, content the user
+never closed.
+\texttt{everShown} and \texttt{everNested} record history only so that a goal can single out one scenario.
+\begin{schema}{Init}
+  Sys'
+\where
+  hgen' = \emptyset \\
+  hnext' = \{ e : ELEM @ e \mapsto 0 \} \\
+  hpar' = \emptyset \\
+  wire' = \langle \rangle \\
+  closes' = \langle \rangle \\
+  held' = \emptyset \\
+  rgen' = \{ e : ELEM @ e \mapsto 0 \} \\
+  parent' = \emptyset \\
+  latch' = \{ e : ELEM @ e \mapsto lClosed \} \\
+  dis' = \emptyset \\
+  stk' = \langle \rangle \\
+  pending' = \emptyset \\
+  rendered' = \emptyset \\
+  fphase' = fIdle \\
+  owed' = \emptyset \\
+  falseClose' = \emptyset \\
+  lost' = \emptyset \\
+  blindSeen' = \emptyset \\
+  stuck' = \emptyset \\
+  resurrect' = \emptyset \\
+  wrongRemove' = \emptyset \\
+  everShown' = \emptyset \\
+  everNested' = \emptyset
+\end{schema}
+
+\section{Hub Operations}
+
+The Hub is a separate process: its operations need no frame and touch only
+its own state and the two queues.  Each change to a scene enqueues a whole
+snapshot of it.  Queues are bounded (three pushes) to keep the model
+finite.
+
+\texttt{HubShowTop} opens a popup element: a new generation, and a push.
+
+\begin{schema}{HubShowTop}
+  \Delta Sys \\
+  e? : ELEM
+\where
+  e? \notin \dom hgen \\
+  hnext~e? < 2 \\
+  \# wire < 3 \\
+  hnext' = hnext \oplus \{ e? \mapsto hnext~e? + 1 \} \\
+  hgen' = hgen \cup \{ e? \mapsto hnext~e? + 1 \} \\
+  wire' = wire \cat \langle (sceneOf~e?, (sceneElems~(sceneOf~e?)) \dres hgen', (sceneElems~(sceneOf~e?)) \dres hpar') \rangle \\
+  everShown' = everShown \cup \{ e? \} \\
+  hpar' = hpar \\
+  closes' = closes \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  latch' = latch \\
+  dis' = dis \\
+  stk' = stk \\
+  pending' = pending \\
+  rendered' = rendered \\
+  fphase' = fphase \\
+  owed' = owed \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove \\
+  everNested' = everNested
+\end{schema}
+
+A popup nested in the body of another popup of the same scene.
+
+\begin{schema}{HubShowNested}
+  \Delta Sys \\
+  e?, p? : ELEM
+\where
+  e? \notin \dom hgen \\
+  p? \in \dom hgen \\
+  e? \notin dialogs \\
+  p? \notin dialogs \\
+  p? \notin \dom hpar \\
+  sceneOf~e? = sceneOf~p? \\
+  hnext~e? < 2 \\
+  \# wire < 3 \\
+  hnext' = hnext \oplus \{ e? \mapsto hnext~e? + 1 \} \\
+  hgen' = hgen \cup \{ e? \mapsto hnext~e? + 1 \} \\
+  hpar' = hpar \cup \{ e? \mapsto p? \} \\
+  wire' = wire \cat \langle (sceneOf~e?, (sceneElems~(sceneOf~e?)) \dres hgen', (sceneElems~(sceneOf~e?)) \dres hpar') \rangle \\
+  everShown' = everShown \cup \{ e? \} \\
+  everNested' = everNested \cup \{ e? \} \\
+  closes' = closes \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  latch' = latch \\
+  dis' = dis \\
+  stk' = stk \\
+  pending' = pending \\
+  rendered' = rendered \\
+  fphase' = fphase \\
+  owed' = owed \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove
+\end{schema}
+
+An agent re-pushing a scene unchanged (same generations).
+
+\begin{schema}{HubReplace}
+  \Delta Sys \\
+  s? : SCENE
+\where
+  (sceneElems~s?) \cap \dom hgen \neq \emptyset \\
+  \# wire < 3 \\
+  wire' = wire \cat \langle (s?, (sceneElems~s?) \dres hgen', (sceneElems~s?) \dres hpar') \rangle \\
+  hgen' = hgen \\
+  hnext' = hnext \\
+  hpar' = hpar \\
+  closes' = closes \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  latch' = latch \\
+  dis' = dis \\
+  stk' = stk \\
+  pending' = pending \\
+  rendered' = rendered \\
+  fphase' = fphase \\
+  owed' = owed \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove \\
+  everShown' = everShown \\
+  everNested' = everNested
+\end{schema}
+
+An agent replaces a live scene with one that no longer holds the element (and its children), other popups of the scene remaining.
+
+\begin{schema}{HubDropElement}
+  \Delta Sys \\
+  e? : ELEM \\
+  gone : \power ELEM
+\where
+  e? \in \dom hgen \\
+  gone = \{ e? \} \cup \{ c : ELEM | (c \mapsto e?) \in hpar \} \\
+  ((sceneElems~(sceneOf~e?)) \setminus gone) \cap \dom hgen \neq \emptyset \\
+  \# wire < 3 \\
+  hgen' = gone \ndres hgen \\
+  hpar' = (gone \ndres hpar) \nrres gone \\
+  wire' = wire \cat \langle (sceneOf~e?, (sceneElems~(sceneOf~e?)) \dres hgen', (sceneElems~(sceneOf~e?)) \dres hpar') \rangle \\
+  hnext' = hnext \\
+  closes' = closes \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  latch' = latch \\
+  dis' = dis \\
+  stk' = stk \\
+  pending' = pending \\
+  rendered' = rendered \\
+  fphase' = fphase \\
+  owed' = owed \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove \\
+  everShown' = everShown \\
+  everNested' = everNested
+\end{schema}
+
+A frame removal, a scene removal and an empty push all reach the Display as an empty snapshot; the Display retires the scene's state the same way for each.
+
+\begin{schema}{HubRemoveScene}
+  \Delta Sys \\
+  s? : SCENE
+\where
+  (sceneElems~s?) \cap \dom hgen \neq \emptyset \\
+  \# wire < 3 \\
+  hgen' = (sceneElems~s?) \ndres hgen \\
+  hpar' = (sceneElems~s?) \ndres hpar \\
+  wire' = wire \cat \langle (s?, (sceneElems~s?) \dres hgen', (sceneElems~s?) \dres hpar') \rangle \\
+  hnext' = hnext \\
+  closes' = closes \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  latch' = latch \\
+  dis' = dis \\
+  stk' = stk \\
+  pending' = pending \\
+  rendered' = rendered \\
+  fphase' = fphase \\
+  owed' = owed \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove \\
+  everShown' = everShown \\
+  everNested' = everNested
+\end{schema}
+
+The Hub processes the head close.  The close names the element id only: an element present under that id is removed whatever incarnation the close was sent for.
+
+\begin{schema}{HubProcessClosePresent}
+  \Delta Sys \\
+  ce : ELEM \\
+  cg : 0 \upto 2 \\
+  gone : \power ELEM
+\where
+  closes \neq \langle \rangle \\
+  (ce, cg) = closes~1 \\
+  ce \in \dom hgen \\
+  gone = \{ ce \} \cup \{ c : ELEM | (c \mapsto ce) \in hpar \} \\
+  hgen' = gone \ndres hgen \\
+  hpar' = (gone \ndres hpar) \nrres gone \\
+  wire' = wire \cat \langle (sceneOf~ce, (sceneElems~(sceneOf~ce)) \dres hgen', (sceneElems~(sceneOf~ce)) \dres hpar') \rangle \\
+  closes' = \{ i : 1 \upto (\# closes - 1) @ i \mapsto closes~(i + 1) \} \\
+  wrongRemove' = wrongRemove \cup (\{ ce \} \setminus \{ x : \dom hgen | hgen~x = cg \}) \\
+  hnext' = hnext \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  latch' = latch \\
+  dis' = dis \\
+  stk' = stk \\
+  pending' = pending \\
+  rendered' = rendered \\
+  fphase' = fphase \\
+  owed' = owed \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  everShown' = everShown \\
+  everNested' = everNested
+\end{schema}
+
+\begin{schema}{HubProcessCloseAbsent}
+  \Delta Sys \\
+  ce : ELEM \\
+  cg : 0 \upto 2
+\where
+  closes \neq \langle \rangle \\
+  (ce, cg) = closes~1 \\
+  ce \notin \dom hgen \\
+  closes' = \{ i : 1 \upto (\# closes - 1) @ i \mapsto closes~(i + 1) \} \\
+  hgen' = hgen \\
+  hnext' = hnext \\
+  hpar' = hpar \\
+  wire' = wire \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  latch' = latch \\
+  dis' = dis \\
+  stk' = stk \\
+  pending' = pending \\
+  rendered' = rendered \\
+  fphase' = fphase \\
+  owed' = owed \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove \\
+  everShown' = everShown \\
+  everNested' = everNested
+\end{schema}
+
+\section{The Display Applies a Push}
+
+\texttt{DisplayRecv} applies the head snapshot between frames.  It sets the
+replica of the scene to the snapshot and drops from ImGui's stack every
+popup the push removes (assumption A1: ImGui forgets an unsubmitted popup).
+
+The latch store of a scene is created fresh when the scene is new to its
+frame (\texttt{WidgetStateStore.open}); a push to a scene already held
+discards the latches of the elements it drops (\texttt{retire\_elements})
+and \emph{clears every dismiss latch of the scene} (\texttt{reset\_dismissals}).
+Generations are not consulted.
+\begin{schema}{DisplayRecvFresh}
+  \Delta Sys \\
+  s : SCENE \\
+  c : ELEM \pfun 0 \upto 2 \\
+  n : ELEM \pfun ELEM \\
+  oldS : \power ELEM \\
+  retire : \power ELEM
+\where
+  fphase = fIdle \\
+  wire \neq \langle \rangle \\
+  (s, c, n) = wire~1 \\
+  oldS = (sceneElems~s) \cap held \\
+  oldS = \emptyset \\
+  retire = \emptyset \\
+  held' = (held \setminus sceneElems~s) \cup \dom c \\
+  rgen' = rgen \oplus c \\
+  parent' = ((sceneElems~s) \ndres parent) \cup n \\
+  wire' = \{ i : 1 \upto (\# wire - 1) @ i \mapsto wire~(i + 1) \} \\
+  latch' = latch \oplus ((sceneElems~s) \cross \{ lClosed \}) \\
+  dis' = dis \setminus sceneElems~s \\
+  hgen' = hgen \\
+  hnext' = hnext \\
+  hpar' = hpar \\
+  closes' = closes \\
+  stk' = stk \\
+  pending' = pending \\
+  rendered' = rendered \\
+  fphase' = fphase \\
+  owed' = owed \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove \\
+  everShown' = everShown \\
+  everNested' = everNested
+\end{schema}
+
+\begin{schema}{DisplayRecvReplace}
+  \Delta Sys \\
+  s : SCENE \\
+  c : ELEM \pfun 0 \upto 2 \\
+  n : ELEM \pfun ELEM \\
+  oldS : \power ELEM \\
+  retire : \power ELEM
+\where
+  fphase = fIdle \\
+  wire \neq \langle \rangle \\
+  (s, c, n) = wire~1 \\
+  oldS = (sceneElems~s) \cap held \\
+  oldS \neq \emptyset \\
+  retire = oldS \setminus \dom c \\
+  held' = (held \setminus sceneElems~s) \cup \dom c \\
+  rgen' = rgen \oplus c \\
+  parent' = ((sceneElems~s) \ndres parent) \cup n \\
+  wire' = \{ i : 1 \upto (\# wire - 1) @ i \mapsto wire~(i + 1) \} \\
+  latch' = latch \oplus (retire \cross \{ lClosed \}) \\
+  dis' = dis \setminus sceneElems~s \\
+  stk' = stk \filter (ELEM \setminus retire) \\
+  owed' = owed \setminus retire \\
+  hgen' = hgen \\
+  hnext' = hnext \\
+  hpar' = hpar \\
+  closes' = closes \\
+  pending' = pending \\
+  rendered' = rendered \\
+  fphase' = fphase \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove \\
+  everShown' = everShown \\
+  everNested' = everNested
+\end{schema}
+
+\section{The User}
+
+The close button or Escape.  Only the topmost popup is clickable (a modal
+blocks the background); ImGui pops it at once; one dismissal is handled per
+frame.  (Escape and the button differ only in which frame observes them, a
+distinction the frame granularity here does not need.)
+
+\begin{schema}{UserDismiss}
+  \Delta Sys
+\where
+  fphase = fIdle \\
+  owed = \emptyset \\
+  stk \neq \langle \rangle \\
+  stk' = (1 \upto (\# stk - 1)) \dres stk \\
+  owed' = \{ stk~(\# stk) \} \\
+  hgen' = hgen \\
+  hnext' = hnext \\
+  hpar' = hpar \\
+  wire' = wire \\
+  closes' = closes \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  latch' = latch \\
+  dis' = dis \\
+  pending' = pending \\
+  rendered' = rendered \\
+  fphase' = fphase \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove \\
+  everShown' = everShown \\
+  everNested' = everNested
+\end{schema}
+
+\section{The Frame}
+
+A frame begins by visiting every held element; there is no sweep.
+
+\begin{schema}{BeginFrame}
+  \Delta Sys
+\where
+  fphase = fIdle \\
+  fphase' = fRun \\
+  pending' = held \\
+  rendered' = \emptyset \\
+  hgen' = hgen \\
+  hnext' = hnext \\
+  hpar' = hpar \\
+  wire' = wire \\
+  closes' = closes \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  latch' = latch \\
+  dis' = dis \\
+  stk' = stk \\
+  owed' = owed \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove \\
+  everShown' = everShown \\
+  everNested' = everNested
+\end{schema}
+
+A frame visits each held element once, in any order (\texttt{pending} is a
+set, so ProB tries every order, hence every scene order).  A nested element
+is visited inside its parent's begin and end: only after its parent painted
+and before any other element.
+
+\texttt{EndFrame} takes the measurements.  An element is \emph{blind} when it
+is held, owes no close, awaits no Hub answer, did not paint, and its level
+is free.  Blind at two consecutive frame ends is \texttt{stuck}.
+\begin{schema}{EndFrame}
+  \Delta Sys \\
+  blindNow : \power ELEM
+\where
+  fphase = fRun \\
+  \forall e : pending @ \exists p : ELEM @ (e \mapsto p) \in parent \land p \notin pending \land p \notin rendered \\
+  blindNow = \{ x : held | x \notin owed \land x \notin dis \land x \notin rendered \land ((x \notin \dom parent \land stk = \langle \rangle) \lor (\exists y : ELEM @ (x \mapsto y) \in parent \land stk = \langle y \rangle \land y \in rendered)) \} \\
+  stuck' = stuck \cup (blindNow \cap blindSeen) \\
+  blindSeen' = blindNow \\
+  lost' = lost \cup owed \\
+  resurrect' = resurrect \cup \{ x : rendered | (x \mapsto rgen~x) \in \ran closes \} \\
+  fphase' = fIdle \\
+  pending' = \emptyset \\
+  rendered' = \emptyset \\
+  hgen' = hgen \\
+  hnext' = hnext \\
+  hpar' = hpar \\
+  wire' = wire \\
+  closes' = closes \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  latch' = latch \\
+  dis' = dis \\
+  stk' = stk \\
+  owed' = owed \\
+  falseClose' = falseClose \\
+  wrongRemove' = wrongRemove \\
+  everShown' = everShown \\
+  everNested' = everNested
+\end{schema}
+
+\section{The Modal Renderer}
+
+\texttt{ImGuiModalRenderer.begin}, branch by branch; \texttt{lv} is the
+element's ImGui level.  ``Open at its level'' is \texttt{is\_popup\_open(id)}.
+``Other open'' is \texttt{is\_popup\_open("", any\_popup\_id |
+any\_popup\_level)}: the stack is non-empty at any level, \emph{the modal's
+own parent included}.
+
+\begin{schema}{ModalPaint}
+  \Delta Sys \\
+  e? : ELEM \\
+  lv : 0 \upto 1
+\where
+  fphase = fRun \\
+  e? \in pending \cap (ELEM \setminus dialogs) \\
+  lv = \# (\{ e? \} \cap \dom parent) \\
+  (\forall p : ELEM | (e? \mapsto p) \in parent @ p \in rendered) \\
+  (\forall c : pending | c \neq e? \land c \in \dom parent @ parent~c \notin rendered) \\
+  \{ (lv + 1) \mapsto e? \} \subseteq stk \\
+  pending' = pending \setminus \{ e? \} \\
+  rendered' = rendered \cup \{ e? \} \\
+  latch' = latch \oplus \{ e? \mapsto lOpen \} \\
+  hgen' = hgen \\
+  hnext' = hnext \\
+  hpar' = hpar \\
+  wire' = wire \\
+  closes' = closes \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  dis' = dis \\
+  stk' = stk \\
+  fphase' = fphase \\
+  owed' = owed \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove \\
+  everShown' = everShown \\
+  everNested' = everNested
+\end{schema}
+
+Not open: dismissed (stay shut), or displaced with another popup still open (wait).
+
+\begin{schema}{ModalSkip}
+  \Delta Sys \\
+  e? : ELEM \\
+  lv : 0 \upto 1
+\where
+  fphase = fRun \\
+  e? \in pending \cap (ELEM \setminus dialogs) \\
+  lv = \# (\{ e? \} \cap \dom parent) \\
+  (\forall p : ELEM | (e? \mapsto p) \in parent @ p \in rendered) \\
+  (\forall c : pending | c \neq e? \land c \in \dom parent @ parent~c \notin rendered) \\
+  \{ (lv + 1) \mapsto e? \} \cap stk = \emptyset \\
+  (e? \in dis \lor (latch~e? = lDisp \land stk \neq \langle \rangle)) \\
+  pending' = pending \setminus \{ e? \} \\
+  hgen' = hgen \\
+  hnext' = hnext \\
+  hpar' = hpar \\
+  wire' = wire \\
+  closes' = closes \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  latch' = latch \\
+  dis' = dis \\
+  stk' = stk \\
+  rendered' = rendered \\
+  fphase' = fphase \\
+  owed' = owed \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove \\
+  everShown' = everShown \\
+  everNested' = everNested
+\end{schema}
+
+The popup vanished and another popup is open: the modal concludes it was displaced and waits.  \emph{A dismissal, if that is what happened, is lost.}
+
+\begin{schema}{ModalDisplaced}
+  \Delta Sys \\
+  e? : ELEM \\
+  lv : 0 \upto 1
+\where
+  fphase = fRun \\
+  e? \in pending \cap (ELEM \setminus dialogs) \\
+  lv = \# (\{ e? \} \cap \dom parent) \\
+  (\forall p : ELEM | (e? \mapsto p) \in parent @ p \in rendered) \\
+  (\forall c : pending | c \neq e? \land c \in \dom parent @ parent~c \notin rendered) \\
+  \{ (lv + 1) \mapsto e? \} \cap stk = \emptyset \\
+  e? \notin dis \\
+  latch~e? = lOpen \\
+  stk \neq \langle \rangle \\
+  pending' = pending \setminus \{ e? \} \\
+  latch' = latch \oplus \{ e? \mapsto lDisp \} \\
+  hgen' = hgen \\
+  hnext' = hnext \\
+  hpar' = hpar \\
+  wire' = wire \\
+  closes' = closes \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  dis' = dis \\
+  stk' = stk \\
+  rendered' = rendered \\
+  fphase' = fphase \\
+  owed' = owed \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove \\
+  everShown' = everShown \\
+  everNested' = everNested
+\end{schema}
+
+The popup vanished and nothing else is open: the modal concludes the user closed it and sends \texttt{ModalClosed}.  The close is correct exactly when the element is \texttt{owed}.
+
+\begin{schema}{ModalClose}
+  \Delta Sys \\
+  e? : ELEM \\
+  lv : 0 \upto 1
+\where
+  fphase = fRun \\
+  e? \in pending \cap (ELEM \setminus dialogs) \\
+  lv = \# (\{ e? \} \cap \dom parent) \\
+  (\forall p : ELEM | (e? \mapsto p) \in parent @ p \in rendered) \\
+  (\forall c : pending | c \neq e? \land c \in \dom parent @ parent~c \notin rendered) \\
+  \{ (lv + 1) \mapsto e? \} \cap stk = \emptyset \\
+  e? \notin dis \\
+  latch~e? = lOpen \\
+  stk = \langle \rangle \\
+  pending' = pending \setminus \{ e? \} \\
+  closes' = closes \cat \langle (e? \mapsto rgen~e?) \rangle \\
+  owed' = owed \setminus \{ e? \} \\
+  falseClose' = falseClose \cup (\{ e? \} \setminus owed) \\
+  latch' = latch \oplus \{ e? \mapsto lClosed \} \\
+  dis' = dis \cup \{ e? \} \\
+  hgen' = hgen \\
+  hnext' = hnext \\
+  hpar' = hpar \\
+  wire' = wire \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  stk' = stk \\
+  rendered' = rendered \\
+  fphase' = fphase \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove \\
+  everShown' = everShown \\
+  everNested' = everNested
+\end{schema}
+
+Not dismissed, never opened or displaced with a free level: open the popup at its level (closing that level and all above) and paint.
+
+\begin{schema}{ModalOpen}
+  \Delta Sys \\
+  e? : ELEM \\
+  lv : 0 \upto 1
+\where
+  fphase = fRun \\
+  e? \in pending \cap (ELEM \setminus dialogs) \\
+  lv = \# (\{ e? \} \cap \dom parent) \\
+  (\forall p : ELEM | (e? \mapsto p) \in parent @ p \in rendered) \\
+  (\forall c : pending | c \neq e? \land c \in \dom parent @ parent~c \notin rendered) \\
+  \{ (lv + 1) \mapsto e? \} \cap stk = \emptyset \\
+  e? \notin dis \\
+  (latch~e? = lClosed \lor (latch~e? = lDisp \land stk = \langle \rangle)) \\
+  pending' = pending \setminus \{ e? \} \\
+  rendered' = rendered \cup \{ e? \} \\
+  stk' = ((1 \upto lv) \dres stk) \cat \langle e? \rangle \\
+  latch' = latch \oplus \{ e? \mapsto lOpen \} \\
+  hgen' = hgen \\
+  hnext' = hnext \\
+  hpar' = hpar \\
+  wire' = wire \\
+  closes' = closes \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  dis' = dis \\
+  fphase' = fphase \\
+  owed' = owed \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove \\
+  everShown' = everShown \\
+  everNested' = everNested
+\end{schema}
+
+\section{The Dialog Renderer}
+
+\texttt{ImGuiDialogRenderer.begin} opens the popup whenever neither latch
+is set, and \texttt{end} treats ``was open and the popup did not show'' as a
+user close.  A dialog is always at level 0.
+
+\begin{schema}{DialogOpen}
+  \Delta Sys \\
+  e? : ELEM \\
+  lv : 0 \upto 1
+\where
+  fphase = fRun \\
+  e? \in pending \cap dialogs \\
+  lv = \# (\{ e? \} \cap \dom parent) \\
+  (\forall p : ELEM | (e? \mapsto p) \in parent @ p \in rendered) \\
+  (\forall c : pending | c \neq e? \land c \in \dom parent @ parent~c \notin rendered) \\
+  latch~e? = lClosed \\
+  e? \notin dis \\
+  pending' = pending \setminus \{ e? \} \\
+  rendered' = rendered \cup \{ e? \} \\
+  stk' = \langle e? \rangle \\
+  latch' = latch \oplus \{ e? \mapsto lOpen \} \\
+  hgen' = hgen \\
+  hnext' = hnext \\
+  hpar' = hpar \\
+  wire' = wire \\
+  closes' = closes \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  dis' = dis \\
+  fphase' = fphase \\
+  owed' = owed \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove \\
+  everShown' = everShown \\
+  everNested' = everNested
+\end{schema}
+
+\begin{schema}{DialogPaint}
+  \Delta Sys \\
+  e? : ELEM \\
+  lv : 0 \upto 1
+\where
+  fphase = fRun \\
+  e? \in pending \cap dialogs \\
+  lv = \# (\{ e? \} \cap \dom parent) \\
+  (\forall p : ELEM | (e? \mapsto p) \in parent @ p \in rendered) \\
+  (\forall c : pending | c \neq e? \land c \in \dom parent @ parent~c \notin rendered) \\
+  latch~e? = lOpen \\
+  \{ (lv + 1) \mapsto e? \} \subseteq stk \\
+  pending' = pending \setminus \{ e? \} \\
+  rendered' = rendered \cup \{ e? \} \\
+  hgen' = hgen \\
+  hnext' = hnext \\
+  hpar' = hpar \\
+  wire' = wire \\
+  closes' = closes \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  latch' = latch \\
+  dis' = dis \\
+  stk' = stk \\
+  fphase' = fphase \\
+  owed' = owed \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove \\
+  everShown' = everShown \\
+  everNested' = everNested
+\end{schema}
+
+\begin{schema}{DialogClose}
+  \Delta Sys \\
+  e? : ELEM \\
+  lv : 0 \upto 1
+\where
+  fphase = fRun \\
+  e? \in pending \cap dialogs \\
+  lv = \# (\{ e? \} \cap \dom parent) \\
+  (\forall p : ELEM | (e? \mapsto p) \in parent @ p \in rendered) \\
+  (\forall c : pending | c \neq e? \land c \in \dom parent @ parent~c \notin rendered) \\
+  latch~e? = lOpen \\
+  \{ (lv + 1) \mapsto e? \} \cap stk = \emptyset \\
+  pending' = pending \setminus \{ e? \} \\
+  closes' = closes \cat \langle (e? \mapsto rgen~e?) \rangle \\
+  owed' = owed \setminus \{ e? \} \\
+  falseClose' = falseClose \cup (\{ e? \} \setminus owed) \\
+  latch' = latch \oplus \{ e? \mapsto lClosed \} \\
+  dis' = dis \cup \{ e? \} \\
+  hgen' = hgen \\
+  hnext' = hnext \\
+  hpar' = hpar \\
+  wire' = wire \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  stk' = stk \\
+  rendered' = rendered \\
+  fphase' = fphase \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove \\
+  everShown' = everShown \\
+  everNested' = everNested
+\end{schema}
+
+\begin{schema}{DialogSkip}
+  \Delta Sys \\
+  e? : ELEM \\
+  lv : 0 \upto 1
+\where
+  fphase = fRun \\
+  e? \in pending \cap dialogs \\
+  lv = \# (\{ e? \} \cap \dom parent) \\
+  (\forall p : ELEM | (e? \mapsto p) \in parent @ p \in rendered) \\
+  (\forall c : pending | c \neq e? \land c \in \dom parent @ parent~c \notin rendered) \\
+  latch~e? = lClosed \\
+  e? \in dis \\
+  pending' = pending \setminus \{ e? \} \\
+  hgen' = hgen \\
+  hnext' = hnext \\
+  hpar' = hpar \\
+  wire' = wire \\
+  closes' = closes \\
+  held' = held \\
+  rgen' = rgen \\
+  parent' = parent \\
+  latch' = latch \\
+  dis' = dis \\
+  stk' = stk \\
+  rendered' = rendered \\
+  fphase' = fphase \\
+  owed' = owed \\
+  falseClose' = falseClose \\
+  lost' = lost \\
+  blindSeen' = blindSeen \\
+  stuck' = stuck \\
+  resurrect' = resurrect \\
+  wrongRemove' = wrongRemove \\
+  everShown' = everShown \\
+  everNested' = everNested
+\end{schema}
+
+\section{Properties}
+
+Each property is a predicate over the state; ProB searches for a state
+satisfying its negation.
+
+\begin{description}
+\item[NoFalseClose] $\mathit{falseClose} = \emptyset$.  A close reaches the
+  Hub only for a popup the user dismissed, and once per dismissal (a second
+  close for one dismissal is false, because \texttt{owed} is cleared by the
+  first).
+\item[NoLostClose] $\mathit{lost} = \emptyset$.  A dismissal is reported in
+  the next frame.
+\item[Progress] $\mathit{stuck} = \emptyset$.  A popup the Hub holds open,
+  whose level is free and which awaits no close, paints within two frames.
+\item[NoResurrection] $\mathit{resurrect} = \emptyset$.  A popup is never
+  painted while a close for its own generation is in flight.
+\item[NoWrongRemoval] $\mathit{wrongRemove} = \emptyset$.  The Hub never
+  removes content on a close that names a different incarnation.
+\item[Coherence] structural: the stack holds distinct held elements, popup
+  position equals nesting level, ``every latch value has an exit'':
+  an element not held has its latches clear.
+\end{description}
+
+\end{document}

@@ -1,6 +1,6 @@
 """The executable invariants of the menu-presence model, over seeded random walks.
 
-``docs/menu_presence.tex`` proves three invariants for a bounded carrier. This
+``docs/specs/menu_presence.tex`` proves three invariants for a bounded carrier. This
 walks the same operations against the real lifecycle, a recording marker and the
 production roster and label readers, and checks the same three after every step:
 

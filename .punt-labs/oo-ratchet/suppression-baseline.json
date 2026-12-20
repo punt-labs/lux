@@ -1,29 +1,22 @@
 {
-  "total": 171,
+  "total": 155,
   "by_category": {
-    "noqa": 22,
-    "type_ignore": 4,
+    "noqa": 20,
+    "type_ignore": 3,
     "pylint_disable": 0,
     "pyright_ignore": 4,
-    "file_level": 52,
-    "per_file_ignores": 89
+    "file_level": 51,
+    "per_file_ignores": 77
   },
   "by_file": {
     "packages/punt-lux-client/src/punt_lux/applets/process_child.py": {
       "noqa": 1
     },
-    "packages/punt-lux-client/src/punt_lux/wire/model/handlers/remote_dispatch.py": {
-      "noqa": 1
-    },
     "packages/punt-lux-client/src/punt_lux/wire/model/messages/unknown_message.py": {
       "noqa": 1
     },
-    "src/punt_lux/beads/_beads_payload.py": {
-      "type_ignore": 1
-    },
     "src/punt_lux/cli/__main__.py": {
-      "noqa": 1,
-      "pyright_ignore": 2,
+      "pyright_ignore": 1,
       "per_file_ignores": 3
     },
     "src/punt_lux/cli/hub.py": {
@@ -36,8 +29,9 @@
       "noqa": 1,
       "pyright_ignore": 1
     },
-    "src/punt_lux/display/client_queries.py": {
-      "file_level": 1
+    "src/punt_lux/cli/root_commands.py": {
+      "noqa": 1,
+      "pyright_ignore": 1
     },
     "src/punt_lux/display/cross_host_verification.py": {
       "noqa": 1
@@ -146,7 +140,6 @@
       "file_level": 1
     },
     "src/punt_lux/display/renderers/imgui/tree.py": {
-      "noqa": 1,
       "file_level": 1
     },
     "src/punt_lux/display/renderers/imgui/window.py": {
@@ -214,6 +207,9 @@
     "src/punt_lux/trust/aws_private_ca_provider.py": {
       "noqa": 1
     },
+    "src/punt_lux/tools/*.py": {
+      "per_file_ignores": 1
+    },
     "tools/*": {
       "per_file_ignores": 5
     },
@@ -223,14 +219,8 @@
     "tests/e2e/test_legacy_sweep.py": {
       "per_file_ignores": 3
     },
-    "demos/*": {
-      "per_file_ignores": 3
-    },
     "scripts/*": {
       "per_file_ignores": 5
-    },
-    "src/punt_lux/consent.py": {
-      "per_file_ignores": 1
     },
     "packages/punt-lux-client/src/punt_lux/kernel/runtime.py": {
       "per_file_ignores": 2
@@ -253,17 +243,8 @@
     "src/punt_lux/display/replica/menu_surfaces.py": {
       "per_file_ignores": 1
     },
-    "src/punt_lux/cli.py": {
-      "per_file_ignores": 3
-    },
-    "src/punt_lux/show.py": {
-      "per_file_ignores": 3
-    },
     "src/punt_lux/cli/*.py": {
       "per_file_ignores": 3
-    },
-    "src/punt_lux/beads/browser.py": {
-      "per_file_ignores": 1
     },
     "src/punt_lux/tools/server.py": {
       "per_file_ignores": 1
@@ -319,9 +300,6 @@
     "src/punt_lux/hub/element_index.py": {
       "per_file_ignores": 1
     },
-    "src/punt_lux/hub/builtin_callbacks.py": {
-      "per_file_ignores": 1
-    },
     "packages/punt-lux-client/src/punt_lux/wire/model/element_factory.py": {
       "per_file_ignores": 1
     },
@@ -330,10 +308,7 @@
     },
     "packages/punt-lux-client/src/punt_lux/wire/model/messages/scene_codec.py": {
       "per_file_ignores": 1
-    },
-    "packages/punt-lux-client/src/punt_lux/wire/model/messages/pickled_element_codec.py": {
-      "per_file_ignores": 1
     }
   },
-  "updated_at": "2026-11-23T22:55:17Z"
+  "updated_at": "2026-12-20T20:01:50Z"
 }

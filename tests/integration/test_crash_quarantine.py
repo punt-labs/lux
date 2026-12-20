@@ -1,6 +1,6 @@
 """Crash-loop quarantine end to end — real store, real worker, real operations.
 
-The runtime companion to ``docs/display_crash_loop.tex``: installs a scene
+The runtime companion to ``docs/specs/display_crash_loop.tex``: installs a scene
 the display dies painting, drives the real background
 ``HubReplicator`` (composing real ``CrashAttribution`` and ``RespawnBackoff``
 instances) over the real registry, link and dials against a display that acks at a swap,

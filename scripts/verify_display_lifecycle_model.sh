@@ -54,7 +54,7 @@ NO_CE='No counter ?-?example found'
 check_model() {
   local model="$1" label="$2" expected="$3" goal="${4:-}"
   local log="$LOG_DIR/${model%.tex}-$label.log"
-  local args=("docs/$model" -model_check -p DEFAULT_SETSIZE 2)
+  local args=("docs/specs/$model" -model_check -p DEFAULT_SETSIZE 2)
   if [[ -n "$goal" ]]; then
     args+=(-nodead -goal "$goal")
   fi
@@ -85,7 +85,7 @@ for model in display_lifecycle.tex display_lifecycle_sigterm_exit_ok_buggy.tex \
   display_lifecycle_restart_wrong_agent_buggy.tex \
   display_lifecycle_cleanup_live_buggy.tex; do
   log="$LOG_DIR/${model%.tex}-fuzz.log"
-  "$FUZZ" -t "docs/$model" >"$log" 2>&1 || fail "$model: fuzz failed" "$log"
+  "$FUZZ" -t "docs/specs/$model" >"$log" 2>&1 || fail "$model: fuzz failed" "$log"
   echo "PASS: $model fuzz"
 done
 
@@ -109,7 +109,7 @@ INV2_ACTUAL="$(awk '
   /socketStatus\x27[[:space:]]*(=|\\in)[[:space:]]*(\\\{[[:space:]]*)?sabsent|sabsent.*socketStatus\x27/ {
     print (name == "" ? "(outside-schema)" : name)
   }
-' docs/display_lifecycle.tex | sort -u | tr '\n' ' ' | sed 's/ $//')"
+' docs/specs/display_lifecycle.tex | sort -u | tr '\n' ' ' | sed 's/ $//')"
 [[ "$INV2_ACTUAL" == "$INV2_EXPECTED" ]] || {
   echo "FAIL: display_lifecycle.tex Invariant 2: operations assigning sabsent are '$INV2_ACTUAL', expected '$INV2_EXPECTED'" >&2
   exit 1

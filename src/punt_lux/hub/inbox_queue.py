@@ -11,7 +11,7 @@ The primitive is deliberately its own module, separate from the connection
 registry and Hub-writer wiring in :mod:`punt_lux.hub.inbox`: the registry
 owns *which* connection has an inbox, the inbox owns *what* a single connection's
 queue and parked waits do. The wait protocol is specified and model-checked in
-``docs/topic_recv_wait.tex``.
+``docs/specs/topic_recv_wait.tex``.
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ class BoundedInbox:
     handed a message gives it back, to the next parked wait or its place in the
     queue by publication order; ``close`` discards the queue and ends every parked
     wait. All of it runs under one lock, so each is atomic against every other
-    (``docs/topic_recv_wait.tex``, invariants I1 to I7).
+    (``docs/specs/topic_recv_wait.tex``, invariants I1 to I7).
 
     Lock discipline. The lock is a strict LEAF: every holder touches only the phase
     object's queue, waiters and logger, and acquires no other lock. Waking a waiter

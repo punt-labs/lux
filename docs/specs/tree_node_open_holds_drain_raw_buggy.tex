@@ -1,0 +1,655 @@
+% BUGGY VARIANT of tree_node_open_holds.tex: drain raw
+% Reproduces with:
+%   probcli docs/specs/tree_node_open_holds_drain_raw_buggy.tex -model_check -nodead \
+%       -goal "#b.(hold(b)/=nopending & unsent(b)/=flight(b))" -p DEFAULT_SETSIZE 2
+%
+%
+% tree_node_open_holds.tex
+%
+% A Z specification of the lux tree's per-branch open-state holds: the
+% optimistic value the Display keeps for a branch the user toggled, from the
+% click until the Hub has answered that toggle or the toggle is known lost.
+%
+% Source of record:
+%   src/punt_lux/display/replica/node_open_pending.py
+%       -- NodeOpenPending: hold / confirm / release / keep_only
+%   src/punt_lux/display/renderers/imgui/node_open_arbiter.py
+%       -- NodeOpenArbiter: effective_open / note_pending / drop_gone
+%   src/punt_lux/display/replica/widget_state.py
+%       -- WidgetState.reset_session_slots: the push clears every hold
+%   src/punt_lux/display/evictions.py
+%       -- Evictions.of: which lost interactions are compensated
+%   src/punt_lux/display/evicted_compensation.py
+%       -- NodeOpenCompensation: releases a lost toggle's branch
+%
+% Type-check:  fuzz -t docs/specs/tree_node_open_holds.tex
+% Model-check (2 branches; see Section "Verification"):
+%   probcli docs/specs/tree_node_open_holds.tex -model_check -p DEFAULT_SETSIZE 2
+%   probcli docs/specs/tree_node_open_holds.tex -model_check -nodead \
+%       -goal "#b.(b:answered & hold(b)/=nopending)" -p DEFAULT_SETSIZE 2
+%   probcli docs/specs/tree_node_open_holds.tex -model_check -nodead \
+%       -goal "#b.(b:lost & hold(b)/=nopending)" -p DEFAULT_SETSIZE 2
+%   probcli docs/specs/tree_node_open_holds.tex -model_check -nodead \
+%       -goal "flicker/={}" -p DEFAULT_SETSIZE 2
+%
+% Companion files reproduce the known defects, each one guard removed:
+%   tree_node_open_holds_push_keeps_buggy.tex   -- a push leaves holds standing
+%   tree_node_open_holds_push_clears_all_buggy.tex -- a push ends unsent holds
+%   tree_node_open_holds_one_per_group_buggy.tex -- evictions release one branch
+%   tree_node_open_holds_first_send_buggy.tex   -- the first of several sends marks the hold
+%
+% Formatting follows the fuzz house rules: \quad~ for continuation
+% indent (never \t1..\t9), schema lines under 80 columns.
+%
+
+\documentclass[a4paper,10pt,fleqn]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fuzz}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\begin{document}
+
+\title{The lux Tree Branch-Hold Discipline: a Z Specification}
+\author{Formal model of the hold, answer, and eviction lifecycle}
+\date{December 2026}
+\maketitle
+
+% ============================================================
+\section{Introduction}
+% ============================================================
+
+The Hub owns every tree branch's open state.  The Display writes that state
+into ImGui on every frame, and a user's click on a branch arrow reaches the Hub
+a round trip later.  Until the Hub answers, writing its old value back would
+snap the branch shut the frame after the click, so the Display keeps a
+\emph{hold} per branch: the open state that branch's toggle asked for.
+
+A hold is optimism, and optimism must end.  Two reviews found a hold that
+outlived the Hub's answer to its own toggle, and a third found one that
+outlived the toggle itself:
+
+\begin{itemize}
+  \item a hold on a branch that is not painted (its parent is collapsed) is
+    never confirmed frame by frame, so it stayed after the Hub answered;
+  \item two toggles the Hub answered with one coalesced push never showed the
+    Display the value the hold waited for;
+  \item a lost toggle's compensation released one branch, not the branch of
+    every toggle that was lost.
+\end{itemize}
+
+Every one is the same defect: a hold surviving what should end it.  The model
+states the lifecycle over two branches so ProB can enumerate every
+interleaving of clicks, deliveries, evictions, pushes and parent collapses.
+
+% ============================================================
+\section{Free Types and Constants}
+% ============================================================
+
+\begin{zed}
+  ZBOOL ::= ztrue | zfalse
+\end{zed}
+
+\begin{zed}
+  BR ::= ba | bb
+\end{zed}
+
+The two branches of one tree.  \texttt{bb} is the child that a collapsed
+parent hides; \texttt{ba} is always painted.
+
+\begin{zed}
+  PENDING ::= nopending | held \ldata ZBOOL \rdata
+\end{zed}
+
+\begin{axdef}
+  flip : ZBOOL \fun ZBOOL
+\where
+  flip(ztrue) = zfalse \\
+  flip(zfalse) = ztrue
+\end{axdef}
+
+\begin{axdef}
+  effective : ZBOOL \cross PENDING \fun ZBOOL
+\where
+  \forall h : ZBOOL @ effective(h, nopending) = h \\
+  \forall h, v : ZBOOL @ effective(h, held~v) = v
+\end{axdef}
+
+What a branch renders: the held value while one is outstanding, the Hub's
+value otherwise.
+
+\begin{axdef}
+  bump : PENDING \cross (0 \upto 2) \fun (0 \upto 2) \\
+  dec : (0 \upto 2) \fun (0 \upto 2) \\
+  tick : (0 \upto 3) \fun (0 \upto 3)
+\where
+  \forall n : 0 \upto 2 @ bump(nopending, n) = 1 \\
+  \forall v : ZBOOL; n : 0 \upto 1 @ bump(held~v, n) = n + 1 \\
+  \forall v : ZBOOL @ bump(held~v, 2) = 2 \\
+  dec(0) = 0 \\
+  \forall n : 1 \upto 2 @ dec(n) = n - 1 \\
+  \forall n : 0 \upto 2 @ tick(n) = n + 1 \\
+  tick(3) = 3
+\end{axdef}
+
+\texttt{bump} is the count after one more toggle (a fresh hold counts one),
+\texttt{dec} the count after one toggle leaves the buffer, \texttt{tick}
+the age after one tick, held at its cap.
+
+% ============================================================
+\section{State}
+% ============================================================
+
+\begin{schema}{Tree}
+  hub : BR \fun ZBOOL \\
+  hold : BR \fun PENDING \\
+  painted : \power BR \\
+  flight : BR \fun 0 \upto 2 \\
+  unsent : BR \fun 0 \upto 2 \\
+  age : BR \fun 0 \upto 3 \\
+  heard : \power BR \\
+  answered : \power BR \\
+  lost : \power BR \\
+  expired : \power BR \\
+  flicker : \power BR
+\end{schema}
+
+A key of \texttt{BR} stands for one branch \emph{in one Hub's frame}: two Hubs
+that show the same scene id each paint their own tree, so one node is two keys
+and a toggle belongs to exactly one of them.  \texttt{hub} is the Hub's open
+value per key and \texttt{hold} the Display's optimistic slot.
+\texttt{painted} is the set of keys a frame draws.  \texttt{flight(b)} counts
+the toggles of \texttt{b} still in the Display's buffer, and \texttt{unsent(b)}
+is the count the hold keeps of the same toggles; the two must stay equal while
+a hold exists.  \texttt{age(b)} counts ticks since \texttt{b}'s toggle was
+fired.  \texttt{heard} holds the keys whose last toggle the Display has sent
+but the Hub has not answered with a push, \texttt{answered} those it has
+answered, \texttt{lost} those whose toggle was evicted, \texttt{expired} those
+whose hold the time backstop ended.  No predicate sits in the schema: the
+invariants are absent so a violating state stays reachable.
+
+% ============================================================
+\section{Initialization}
+% ============================================================
+
+\begin{schema}{Init}
+  Tree'
+\where
+  hub' = \{ba \mapsto zfalse, bb \mapsto zfalse\} \\
+  hold' = \{ba \mapsto nopending, bb \mapsto nopending\} \\
+  painted' = BR \\
+  flight' = \{ba \mapsto 0, bb \mapsto 0\} \\
+  unsent' = \{ba \mapsto 0, bb \mapsto 0\} \\
+  age' = \{ba \mapsto 0, bb \mapsto 0\} \\
+  heard' = \emptyset \\
+  answered' = \emptyset \\
+  lost' = \emptyset \\
+  expired' = \emptyset \\
+  flicker' = \emptyset
+\end{schema}
+
+% ============================================================
+\section{Operations}
+% ============================================================
+
+\texttt{Click} is the user toggling a painted branch.  The branch asks for the
+opposite of what it renders, the hold records that value and counts the toggle,
+and the toggle is in flight.  A click starts a fresh toggle, so any earlier
+answer, loss or expiry recorded for the branch no longer speaks for it.
+
+\begin{schema}{Click}
+  \Delta Tree \\
+  b? : BR
+\where
+  b? \in painted \\
+  flight(b?) < 2 \\
+  hold' = hold \oplus \{b? \mapsto held~(flip(effective(hub(b?), hold(b?))))\} \\
+  flight' = flight \oplus \{b? \mapsto flight(b?) + 1\} \\
+  unsent' = unsent \oplus \{b? \mapsto bump(hold(b?), unsent(b?))\} \\
+  age' = age \oplus \{b? \mapsto 0\} \\
+  heard' = heard \setminus \{b?\} \\
+  answered' = answered \setminus \{b?\} \\
+  lost' = lost \setminus \{b?\} \\
+  expired' = expired \setminus \{b?\} \\
+  flicker' = flicker \setminus \{b?\} \\
+  hub' = hub \\
+  painted' = painted
+\end{schema}
+
+\texttt{Deliver} is the Display sending the oldest buffered toggle of \texttt{b?}
+to its Hub.  The send is noted against the key \texttt{m?}: the widget state
+the Display looks up for it.  A send that leaves more toggles buffered does not
+mark the branch heard; only the last one does.
+
+\begin{schema}{Deliver}
+  \Delta Tree \\
+  b? : BR \\
+  m? : BR
+\where
+  flight(b?) > 0 \\
+  m? = b? \\
+  flight' = flight \oplus \{b? \mapsto flight(b?) - 1\} \\
+  unsent' = unsent \oplus \{m? \mapsto dec(unsent(m?))\} \\
+  heard' = heard \cup \{x : \{m?\} | hold(x) \neq nopending \land unsent(x) > 0 \land dec(unsent(x)) = 0\} \\
+  hub' = hub \\
+  hold' = hold \\
+  painted' = painted \\
+  answered' = answered \\
+  lost' = lost \\
+  flicker' = flicker \\
+  age' = age \\
+  expired' = expired
+\end{schema}
+
+\texttt{Confirm} is a frame that paints a branch whose Hub value now equals
+its hold; the hold has done its work and is released, provided every toggle it
+counts has been sent.
+
+\begin{schema}{Confirm}
+  \Delta Tree \\
+  b? : BR
+\where
+  b? \in painted \\
+  hold(b?) = held~(hub(b?)) \\
+  hold' = hold \oplus \{b? \mapsto nopending\} \\
+  unsent(b?) = 0 \\
+  hub' = hub \\
+  painted' = painted \\
+  flight' = flight \\
+  heard' = heard \\
+  answered' = answered \\
+  lost' = lost \\
+  flicker' = flicker \\
+  unsent' = unsent \\
+  age' = age \\
+  expired' = expired
+\end{schema}
+
+\texttt{Push} is the Hub re-pushing the scene.  It carries the Hub's value
+for every branch, chosen freely: the Hub may agree with a toggle, disagree, or
+coalesce two changes so the Display never sees the intermediate value.  A push
+that follows the Display sending a branch's last toggle carries the Hub's
+decision on it, so that toggle is answered and its hold ends.  A push that
+arrives while a toggle is still in the Display's buffer cannot carry any
+decision on it: the hold stays, and \texttt{flicker} records any branch whose
+hold a push ended too early.
+
+\begin{schema}{Push}
+  \Delta Tree \\
+  h? : BR \fun ZBOOL
+\where
+  hub' = h? \\
+  \forall b : BR @ (b \in heard \implies hold'(b) = nopending) \\
+  \forall b : BR @ (b \notin heard \implies hold'(b) = hold(b)) \\
+  answered' = answered \cup heard \\
+  heard' = \emptyset \\
+  flicker' = flicker \cup \{b : BR | flight(b) > 0 \land hold(b) \neq nopending \land hold'(b) = nopending\} \\
+  painted' = painted \\
+  flight' = flight \\
+  lost' = lost \\
+  unsent' = unsent \\
+  age' = age \\
+  expired' = expired
+\end{schema}
+
+\texttt{Evict} is the Display's pending buffer giving up on a set of toggles
+that never reached the Hub, whether by age, overflow or the stale-event drain.
+No answer will come for them, so every lost toggle's hold must go: eviction is
+a rejection that never got said.
+
+\begin{schema}{Evict}
+  \Delta Tree \\
+  l? : \power BR
+\where
+  l? \neq \emptyset \\
+  \forall b : l? @ flight(b) > 0 \\
+  flight' = flight \oplus \{b : BR | b \in l? @ b \mapsto 0\} \\
+  unsent' = unsent \oplus \{b : BR | b \in l? @ b \mapsto 0\} \\
+  age' = age \oplus \{b : BR | b \in l? @ b \mapsto 0\} \\
+  lost' = lost \cup l? \\
+  \forall b : BR @ (b \in l? \implies hold'(b) = nopending) \\
+  \forall b : BR @ (b \notin l? \implies hold'(b) = hold(b)) \\
+  hub' = hub \\
+  painted' = painted \\
+  heard' = heard \\
+  answered' = answered \\
+  flicker' = flicker \\
+  expired' = expired
+\end{schema}
+
+\texttt{EvictOlder} is a superseded toggle leaving the buffer while a newer
+toggle of the same branch stays: it owes no revert, and is counted out.
+
+\begin{schema}{EvictOlder}
+  \Delta Tree \\
+  b? : BR
+\where
+  flight(b?) > 1 \\
+  flight' = flight \oplus \{b? \mapsto flight(b?) - 1\} \\
+  unsent' = unsent \oplus \{b? \mapsto dec(unsent(b?))\} \\
+  hub' = hub \\
+  hold' = hold \\
+  painted' = painted \\
+  heard' = heard \\
+  answered' = answered \\
+  lost' = lost \\
+  flicker' = flicker \\
+  age' = age \\
+  expired' = expired
+\end{schema}
+
+\texttt{DrainRaw} drops queued toggles without compensation: the buffer
+forgets them, the hold is not told.
+
+\begin{schema}{DrainRaw}
+  \Delta Tree \\
+  l? : \power BR
+\where
+  l? \neq \emptyset \\
+  \forall b : l? @ flight(b) > 0 \\
+  flight' = flight \oplus \{b : BR | b \in l? @ b \mapsto 0\} \\
+  hub' = hub \\
+  hold' = hold \\
+  painted' = painted \\
+  heard' = heard \\
+  answered' = answered \\
+  lost' = lost \\
+  flicker' = flicker \\
+  unsent' = unsent \\
+  age' = age \\
+  expired' = expired
+\end{schema}
+
+\texttt{Tick} is time passing.  The buffer evicts a toggle at the age 2 at the
+latest, so time cannot pass while a toggle is buffered at that age.
+
+\begin{schema}{Tick}
+  \Delta Tree
+\where
+  \forall b : BR @ flight(b) > 0 \implies age(b) < 2 \\
+  age' = \{b : BR @ b \mapsto tick(age(b))\} \\
+  hub' = hub \\
+  hold' = hold \\
+  painted' = painted \\
+  flight' = flight \\
+  heard' = heard \\
+  answered' = answered \\
+  lost' = lost \\
+  flicker' = flicker \\
+  unsent' = unsent \\
+  expired' = expired
+\end{schema}
+
+\texttt{Expire} is the backstop: a hold whose toggle still counts as buffered
+after the backstop bound is ended, on the premise that the buffer has by then
+sent or evicted the toggle.  The bound must exceed the buffer's, 2.
+
+\begin{schema}{Expire}
+  \Delta Tree \\
+  b? : BR
+\where
+  hold(b?) \neq nopending \\
+  unsent(b?) > 0 \\
+  age(b?) \geq 3 \\
+  hold' = hold \oplus \{b? \mapsto nopending\} \\
+  unsent' = unsent \oplus \{b? \mapsto 0\} \\
+  expired' = expired \cup \{b?\} \\
+  hub' = hub \\
+  painted' = painted \\
+  flight' = flight \\
+  heard' = heard \\
+  answered' = answered \\
+  lost' = lost \\
+  flicker' = flicker \\
+  age' = age
+\end{schema}
+
+\texttt{CollapseParent} hides \texttt{bb}; \texttt{ExpandParent} paints it
+again.  A hidden branch runs no renderer, so nothing confirms its hold.
+
+\begin{schema}{CollapseParent}
+  \Delta Tree
+\where
+  painted' = painted \setminus \{bb\} \\
+  hub' = hub \\
+  hold' = hold \\
+  flight' = flight \\
+  heard' = heard \\
+  answered' = answered \\
+  lost' = lost \\
+  flicker' = flicker \\
+  unsent' = unsent \\
+  age' = age \\
+  expired' = expired
+\end{schema}
+
+\begin{schema}{ExpandParent}
+  \Delta Tree
+\where
+  painted' = painted \cup \{bb\} \\
+  hub' = hub \\
+  hold' = hold \\
+  flight' = flight \\
+  heard' = heard \\
+  answered' = answered \\
+  lost' = lost \\
+  flicker' = flicker \\
+  unsent' = unsent \\
+  age' = age \\
+  expired' = expired
+\end{schema}
+
+\texttt{Frame} is a frame that changes nothing; it is enabled in every state,
+which is why the machine cannot deadlock.
+
+\begin{schema}{Frame}
+  \Xi Tree
+\end{schema}
+
+% ============================================================
+\section{Invariants}
+\label{sec:inv}
+% ============================================================
+
+\paragraph{Invariant 1 --- no hold survives the Hub's answer.}
+\[
+  \forall b : BR @ b \in answered \implies hold(b) = nopending.
+\]
+Once the Hub has answered a branch's toggle, the Hub's value is the value
+rendered, whatever it is.
+
+\paragraph{Invariant 2 --- no lost toggle leaves a hold.}
+\[
+  \forall b : BR @ b \in lost \implies hold(b) = nopending.
+\]
+A toggle that never reached the Hub will never be answered, so nothing may
+keep the branch held.
+
+\paragraph{Invariant 3 --- no flicker before the toggle is sent.}
+\[
+  flicker = \emptyset.
+\]
+A push that predates the toggle (an agent update landing between the click and
+the send) says nothing about it.  Ending the hold there flips the branch back to
+the Hub's old value, and the toggle's own push flips it again: the flicker the
+hold exists to stop.
+
+\paragraph{Invariant 5 --- the hold's count stays in step with the buffer.}
+\[
+  \forall b : BR @ (hold(b) \neq nopending \implies unsent(b) = flight(b))
+    \land (hold(b) = nopending \implies unsent(b) = 0).
+\]
+A count too high keeps a hold that no send can end; one too low ends it early
+and lets a later toggle start a hold that older toggles leaving then corrupt.
+The count must follow every way a toggle can enter or leave the buffer: a
+click, a send noted in the right Hub's state, an eviction, the stale-event
+drain, and a confirmation that waits for the sends.
+
+\paragraph{Invariant 6 --- the backstop never races the buffer.}
+\[
+  \forall b : BR @ b \in expired \implies flight(b) = 0.
+\]
+The backstop ends a hold only when its toggle has left the buffer; its bound
+is strictly greater than the buffer's.
+
+\paragraph{Invariant 4 --- deadlock freedom.}
+\texttt{Frame} is enabled in every state.
+
+% ============================================================
+\section{Verification}
+\label{sec:verify}
+% ============================================================
+
+\begin{verbatim}
+  fuzz -t docs/specs/tree_node_open_holds.tex
+
+  # Invariants 1, 2 and 3 (each must report: goal NOT found)
+  probcli docs/specs/tree_node_open_holds.tex -model_check -nodead \
+    -goal "#b.(b:answered & hold(b)/=nopending)" -p DEFAULT_SETSIZE 2
+  probcli docs/specs/tree_node_open_holds.tex -model_check -nodead \
+    -goal "#b.(b:lost & hold(b)/=nopending)" -p DEFAULT_SETSIZE 2
+
+  probcli docs/specs/tree_node_open_holds.tex -model_check -nodead \
+    -goal "flicker/={}" -p DEFAULT_SETSIZE 2
+
+  # Invariants 5 and 6 (each must report: goal NOT found)
+  probcli docs/specs/tree_node_open_holds.tex -model_check -nodead \\
+    -goal "#b.(hold(b)/=nopending & unsent(b)/=flight(b))" -p DEFAULT_SETSIZE 2
+  probcli docs/specs/tree_node_open_holds.tex -model_check -nodead \\
+    -goal "#b.(hold(b)=nopending & unsent(b)/=0)" -p DEFAULT_SETSIZE 2
+  probcli docs/specs/tree_node_open_holds.tex -model_check -nodead \\
+    -goal "#b.(b:expired & flight(b)>0)" -p DEFAULT_SETSIZE 2
+
+  # Invariant 4 (must report: no deadlock)
+  probcli docs/specs/tree_node_open_holds.tex -model_check -p DEFAULT_SETSIZE 2
+\end{verbatim}
+
+% ============================================================
+\section{Fidelity: reproducing the known defects}
+\label{sec:fidelity}
+% ============================================================
+
+Each defect is this specification with one rule changed; the invariant's
+negation then becomes reachable.  The companion files are
+\texttt{tree\_node\_open\_holds\_push\_keeps\_buggy.tex},
+\texttt{tree\_node\_open\_holds\_push\_clears\_all\_buggy.tex} and
+\texttt{tree\_node\_open\_holds\_one\_per\_group\_buggy.tex},
+\texttt{tree\_node\_open\_holds\_first\_send\_buggy.tex},
+\texttt{tree\_node\_open\_holds\_wrong\_hub\_buggy.tex},
+\texttt{tree\_node\_open\_holds\_refused\_click\_buggy.tex},
+\texttt{tree\_node\_open\_holds\_drain\_raw\_buggy.tex},
+\texttt{tree\_node\_open\_holds\_confirm\_early\_buggy.tex} and
+\texttt{tree\_node\_open\_holds\_backstop\_eq\_buggy.tex}.
+
+\paragraph{Defect (e) --- the first send of several marks the hold sent.}
+In the last companion \texttt{DeliverMore} adds the branch to \texttt{heard}.
+Three quick toggles, the first sent and two still buffered, then a push: the
+hold ends while the latest toggle is buffered.  The goal
+\texttt{flicker/=\{\}} is reached; the fixed model reaches no such state over
+9553 states.
+
+\paragraph{Defect (a) --- a hidden branch's hold survives the answer.}
+In the first companion \texttt{Push} keeps every hold
+(\texttt{hold' = hold}); only \texttt{Confirm}, which runs for painted
+branches, releases one.  The goal
+\texttt{bb:answered \& hold(bb)/=nopending \& bb/:painted} is found in ProB's
+shortest trace: \texttt{Click(bb)}, \texttt{Deliver(bb)},
+\texttt{Push(\{ba$\mapsto$ztrue, bb$\mapsto$ztrue\})}, \texttt{CollapseParent}.
+The branch is answered and still held, and nothing confirms it while its
+parent stays collapsed.  Under the intact \texttt{Push} the hold ends with the
+push.
+
+\paragraph{Defect (b) --- a coalesced push never shows the held value.}
+The same companion.  The goal
+\texttt{ba:answered \& hold(ba)/=nopending \& painted=BR} is found with every
+branch painted, where \texttt{Confirm} could run: after \texttt{Click(bb)} and
+\texttt{Push} the Hub value sits at \texttt{ztrue}; \texttt{Click(ba)} and
+\texttt{Deliver(ba)} follow, and a final
+\texttt{Push(\{ba$\mapsto$zfalse, bb$\mapsto$zfalse\})} carries a Hub value that
+differs from the held one.  \texttt{Confirm} needs the Hub value to equal the
+hold, so it never fires, and the hold stays against the Hub's answer for good.
+A Hub that changed a branch and changed it back before the Display looked
+produces exactly this push.
+
+\paragraph{Defect (c) --- a push ends a hold whose toggle was not yet sent.}
+In the second companion \texttt{Push} ends every hold, the rule that ended a
+hold on any push.  The goal \texttt{flicker/=\{\}} is found in four steps:
+\texttt{Click(ba)} and then \texttt{Push}.  The hold ends, the branch flips
+back to the Hub's old value, and the toggle's own push flips it again.  The
+intact \texttt{Push} ends only holds whose toggle was sent.
+
+\paragraph{Defect (d) --- evictions release one branch.}
+In the second companion \texttt{Evict} releases a single branch (the newest of
+the group), and none at all while another toggle of the same group is still in
+flight, which is what the grouping by gesture did.  The goal
+\texttt{\#b.(b:lost \& hold(b)/=nopending)} is found in five steps:
+\texttt{Click(bb)}, \texttt{Click(ba)}, \texttt{Evict(\{ba, bb\})} with
+representative \texttt{bb}.  One branch is released, the other is lost and
+still held.  The goal \texttt{ba:lost \& hold(ba)/=nopending \& flight(bb)>0}
+reaches the other case: \texttt{Push}, \texttt{Click(ba)}, \texttt{Click(bb)},
+\texttt{Evict(\{ba\})}.  The lost \texttt{ba} keeps its hold because
+\texttt{bb}, still in flight, shares its group.
+
+\paragraph{Defect (f) --- a send is noted against another Hub's hold.}
+Two Hubs that show the same scene id are two keys, one per frame.  In
+\texttt{wrong\_hub} the send is noted against \texttt{ba} whatever branch the
+toggle belongs to.  \texttt{Click(bb)}, \texttt{Deliver(bb,ba)} reaches a state
+where \texttt{bb} holds a toggle that was sent and never counted as sent: the
+hold waits for a send that already happened and ends only by the backstop.
+
+\paragraph{Defect (g) --- a toggle refused after its hold was written.}
+In \texttt{refused\_click} \texttt{ClickRefused} writes the hold and counts a
+toggle that is never queued.  One step reaches \texttt{unsent(b) /= flight(b)}.
+
+\paragraph{Defect (h) --- the stale-event drain forgets the hold.}
+In \texttt{drain\_raw} \texttt{DrainRaw} removes queued toggles from the buffer
+without telling the hold.  The count stays above the buffer for good: ProB's
+trace ends \texttt{DrainRaw(\{bb\})} with \texttt{bb} still counting a toggle
+that no longer exists.
+
+\paragraph{Defect (i) --- a confirmation releases a hold whose toggles are
+still buffered.}
+In \texttt{confirm\_early} \texttt{Confirm} zeroes the count while toggles are
+still buffered.  The next click starts a fresh hold counting one toggle against
+a buffer that holds two; the older toggles leaving then end it early.  The trace
+is eleven steps ending in \texttt{Confirm(ba)}, \texttt{Click(ba)}.
+
+\paragraph{Defect (j) --- the backstop races the buffer.}
+In \texttt{backstop\_eq} \texttt{Expire} fires at the age the buffer evicts
+(2).  \texttt{Click(ba)}, two ticks and \texttt{Expire(ba)} end the hold of a
+toggle that is still buffered; if the toggle is then sent, the branch snaps shut
+and reopens.  With the bound at 3, strictly greater than the buffer's, no
+expired key has a buffered toggle in any of the 9553 states.
+
+With every rule intact, all checks pass: the three goals return \emph{not
+found} and the deadlock check reports none.
+
+\paragraph{What the model leaves out.}  The Display knows when it wrote a
+toggle to the socket, not when the Hub handled it.  A push the Hub sent before
+it handled the toggle can still arrive after the Display wrote it, and ends the
+hold early.  Closing that gap needs an acknowledgement from the Hub, which the
+protocol does not carry; the model stops at what the Display can observe.
+
+% ============================================================
+\section{From the Model to the Code}
+% ============================================================
+
+\texttt{hold} is the \texttt{:node\_open\_pending} slot of \texttt{WidgetState},
+read and written by \texttt{NodeOpenPending}.  \texttt{Push} is
+\texttt{reset\_session\_slots}, which the slot takes part in.  \texttt{Confirm}
+is \texttt{NodeOpenPending.confirm}.  \texttt{Evict} is
+\texttt{NodeOpenCompensation.revert}, which releases the toggle's own branch;
+\texttt{Evictions.of} groups lost \texttt{node\_toggled} interactions per node
+id, so every lost toggle is compensated and no in-flight toggle of another
+branch can speak for it.
+\texttt{unsent} is \texttt{\_Hold.unsent}: \texttt{hold} counts one more,
+\texttt{NodeOpenCompensation.left} and \texttt{revert} count one out, and
+\texttt{Confirm} releases only a hold whose count is zero.  \texttt{Expire} is
+the stale test in \texttt{NodeOpenPending}, whose bound
+\texttt{ConnectionTiming.hold\_backstop} exceeds the buffer's
+\texttt{interaction\_max\_age}.  \texttt{DrainRaw} is the stale-element drain: it
+goes through \texttt{PendingInteractions.drain\_elements}, which returns
+\texttt{Evictions}, so the compensation sees every removed toggle.  Two Hubs are
+two keys because \texttt{NodeToggled} carries the Hub token of the frame that
+painted it.
+
+\end{document}

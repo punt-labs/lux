@@ -234,13 +234,13 @@ PROB_SETSIZE ?= 2
 PROB_MAXINT ?= 4
 PROB_TIMEOUT ?= 60000
 PROB_FLAGS = -p DEFAULT_SETSIZE $(PROB_SETSIZE) -p MAXINT $(PROB_MAXINT) -p TIME_OUT $(PROB_TIMEOUT)
-Z_SPECS = $(wildcard docs/*.tex)
+Z_SPECS = $(wildcard docs/specs/*.tex)
 
-fuzz: ## Type-check a Z spec with fuzz (usage: make fuzz SPEC=docs/foo.tex)
+fuzz: ## Type-check a Z spec with fuzz (usage: make fuzz SPEC=docs/specs/foo.tex)
 	@fuzz -t "$(SPEC)" > /dev/null
 	@echo "fuzz: $(SPEC) OK"
 
-prob: ## Animate and model-check a Z spec with ProB (usage: make prob SPEC=docs/foo.tex)
+prob: ## Animate and model-check a Z spec with ProB (usage: make prob SPEC=docs/specs/foo.tex)
 	@echo "--- init ---"
 	@$(PROBCLI) "$(SPEC)" -init $(PROB_FLAGS) 2>&1 | grep -v "^Promoting\|^Z op\|^% given\|fuzz AST\|^Writing"
 	@echo "--- animate ---"
@@ -259,6 +259,9 @@ LATEX_ARTIFACTS = *.aux *.log *.out *.bbl *.bcf *.blg *.run.xml *.fls \
                   docs/*.aux docs/*.log docs/*.out docs/*.bbl docs/*.bcf docs/*.blg \
                   docs/*.run.xml docs/*.fls docs/*.fdb_latexmk docs/*.synctex.gz \
                   docs/*.toc docs/*.fuzz docs/*.mf docs/fuzz.sty \
+                  docs/specs/*.aux docs/specs/*.log docs/specs/*.out \
+                  docs/specs/*.fls docs/specs/*.fdb_latexmk docs/specs/*.synctex.gz \
+                  docs/specs/*.toc docs/specs/*.fuzz docs/specs/*.mf docs/specs/fuzz.sty \
                   docs/architecture/*.aux docs/architecture/*.log \
                   docs/architecture/*.out docs/architecture/*.toc \
                   docs/architecture/*.fls docs/architecture/*.fdb_latexmk \

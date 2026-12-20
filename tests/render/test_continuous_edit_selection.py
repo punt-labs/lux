@@ -148,7 +148,7 @@ class TestArbiterPipelinedCommits:
     """Several commits in flight: the display stays on the last committed value.
 
     Models ``HubEcho`` retiring the head of the in-flight queue in
-    ``docs/commit_on_idle_reconciliation.tex``: an echo of an earlier commit must
+    ``docs/specs/commit_on_idle_reconciliation.tex``: an echo of an earlier commit must
     not drop the optimistic value of a later one.
     """
 
