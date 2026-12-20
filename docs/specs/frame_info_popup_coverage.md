@@ -1,8 +1,8 @@
 # Frame-Info Popup: Test-Partition Coverage Audit
 
-Companion to `docs/frame_info_popup.tex`. Derives the test partitions from the
+Companion to `docs/specs/frame_info_popup.tex`. Derives the test partitions from the
 Z operation schemas and maps each against the tests that cover it, the same way
-`docs/display_lifecycle_coverage.md` and `docs/frame_expiry_coverage.md` map their
+`docs/specs/display_lifecycle_coverage.md` and `docs/specs/frame_expiry_coverage.md` map their
 specs to code. The bar is that every partition is covered by a test that would
 fail if the behaviour changed, not merely that the model-check passed.
 
@@ -124,7 +124,7 @@ is not what guards the replace rule. The double test does.
 
 ## Model-check result
 
-Every state of the bounded model is visited (`docs/frame_info_popup.tex`,
+Every state of the bounded model is visited (`docs/specs/frame_info_popup.tex`,
 Section "Verification"):
 
 | carrier | states | transitions | I1 | I2 | I3 | I4 | I5 | deadlock |

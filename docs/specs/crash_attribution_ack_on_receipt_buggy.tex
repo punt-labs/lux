@@ -41,10 +41,10 @@
 % the innocent scene 2 is charged and the culprit is not.  A2, A3 and A4 hold
 % (each searched alone: no counter example, 35069 states).
 %
-% Type-check:  fuzz docs/crash_attribution_ack_on_receipt_buggy.tex
+% Type-check:  fuzz docs/specs/crash_attribution_ack_on_receipt_buggy.tex
 % Model-check (one negated goal at a time; the goals are those of
-% docs/crash_attribution.tex, Section Verification):
-%   probcli docs/crash_attribution_ack_on_receipt_buggy.tex -model_check -nodead -bf \
+% docs/specs/crash_attribution.tex, Section Verification):
+%   probcli docs/specs/crash_attribution_ack_on_receipt_buggy.tex -model_check -nodead -bf \
 %     -p MAX_OPERATIONS 200 -goal "<negated goal>"
 %
 \documentclass[a4paper,10pt,fleqn]{article}
@@ -54,7 +54,7 @@
 \begin{document}
 
 \title{Crash Attribution, the ack sent at receipt: a Control}
-\author{A fidelity control for docs/crash\_attribution.tex}
+\author{A fidelity control for docs/specs/crash\_attribution.tex}
 \date{October 2026}
 \maketitle
 

@@ -182,7 +182,7 @@ timeline.xctimeline
 /htmlcov/
 
 # LaTeX build artifacts (docs/ and any nested docs/ subdirectory, e.g. docs/architecture/)
-docs/fuzz.sty
+docs/**/fuzz.sty
 docs/**/*.mf
 docs/**/*.pk
 docs/**/*.tfm
@@ -195,9 +195,10 @@ docs/**/*.fdb_latexmk
 docs/**/*.fls
 docs/**/*.out
 docs/*.pdf
+docs/specs/*.pdf
 # Human-facing rendered spec (PDFs for people, source for tools) — tracked, linked from public writing
-!docs/display_lifecycle.pdf
-docs/*.synctex.gz
+!docs/specs/display_lifecycle.pdf
+docs/**/*.synctex.gz
 
 # IDEs
 

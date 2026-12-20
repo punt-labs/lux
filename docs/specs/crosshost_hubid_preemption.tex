@@ -19,9 +19,9 @@
 % HI4 there ("preemption scopes to the shared name") described the pre-W11
 % code and is corrected below.
 %
-% Type-check:  fuzz docs/crosshost_hubid_preemption.tex
+% Type-check:  fuzz docs/specs/crosshost_hubid_preemption.tex
 % Model-check (goal predicates in the Verification section):
-%   probcli docs/crosshost_hubid_preemption.tex -model_check -p DEFAULT_SETSIZE 3
+%   probcli docs/specs/crosshost_hubid_preemption.tex -model_check -p DEFAULT_SETSIZE 3
 %
 % Formatting follows the fuzz house rules: \quad~ for continuation indent,
 % schema lines under 80 columns, predicates broken at \land/\lor/\implies.
@@ -239,7 +239,7 @@ operation is always enabled.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz docs/crosshost_hubid_preemption.tex
+  fuzz docs/specs/crosshost_hubid_preemption.tex
 \end{verbatim}
 
 I1 is a state property, checked by asking ProB whether its negation is
@@ -248,7 +248,7 @@ every reachable state.  It returns \emph{goal not found} against
 \texttt{DEFAULT\_SETSIZE 3}:
 \begin{verbatim}
   # Invariant 1 (goal NOT found for the correct spec)
-  probcli docs/crosshost_hubid_preemption.tex -model_check -nodead \
+  probcli docs/specs/crosshost_hubid_preemption.tex -model_check -nodead \
     -goal "#(c1,c2).(c1 : live & c2 : live & not(c1 = c2) &
                      hubOf(c1) = hubOf(c2))" \
     -p DEFAULT_SETSIZE 3
@@ -259,7 +259,7 @@ operation (Section~\ref{sec:inv}), so any deadlock reported would be a
 model defect:
 \begin{verbatim}
   # Invariant 2 / deadlock freedom (no deadlock, all states visited)
-  probcli docs/crosshost_hubid_preemption.tex -model_check \
+  probcli docs/specs/crosshost_hubid_preemption.tex -model_check \
     -p DEFAULT_SETSIZE 3
 \end{verbatim}
 
@@ -269,14 +269,14 @@ hold only because the mechanism it guards is unreachable.  Both return
 \begin{verbatim}
   # W1: two different-HubId connections coexist -- preemption is not
   #     over-eager (goal FOUND)
-  probcli docs/crosshost_hubid_preemption.tex -model_check -nodead \
+  probcli docs/specs/crosshost_hubid_preemption.tex -model_check -nodead \
     -goal "#(c1,c2).(c1 : live & c2 : live & not(c1 = c2) &
                      not(hubOf(c1) = hubOf(c2)))" \
     -p DEFAULT_SETSIZE 3
 
   # W2: two different-HubId connections that share a NAME coexist --
   #     the coexistence the name-keyed variant destroys (goal FOUND)
-  probcli docs/crosshost_hubid_preemption.tex -model_check -nodead \
+  probcli docs/specs/crosshost_hubid_preemption.tex -model_check -nodead \
     -goal "#(c1,c2).(c1 : live & c2 : live & not(c1 = c2) &
                      not(hubOf(c1) = hubOf(c2)) &
                      nameOf(c1) = nameOf(c2))" \
@@ -290,7 +290,7 @@ hold only because the mechanism it guards is unreachable.  Both return
 
 A model that cannot reproduce the known defect proves nothing.  The buggy
 variant, kept as
-\texttt{docs/crosshost\_hubid\_preemption\_name\_keyed\_buggy.tex}, is the
+\texttt{docs/specs/crosshost\_hubid\_preemption\_name\_keyed\_buggy.tex}, is the
 pre-W11 design: preemption keys on \texttt{name}, not \texttt{HubId}.
 \texttt{Identify}'s preempted set becomes
 \begin{verbatim}
@@ -351,7 +351,7 @@ one, is authoritative for Invariant 2.
 % ============================================================
 
 Derived from the operations and invariants above, for audit against the
-test suite (see \texttt{docs/crosshost\_transport\_coverage.md}):
+test suite (see \texttt{docs/specs/crosshost\_transport\_coverage.md}):
 
 \begin{description}
   \item[Q1 --- a same-\texttt{HubId} reconnect preempts its predecessor.]

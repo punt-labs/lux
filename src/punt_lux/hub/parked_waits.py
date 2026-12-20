@@ -23,7 +23,7 @@ class ParkedWaits:
 
     Not thread-safe by itself: the owning inbox calls every method under its lock,
     which is what makes a hand-off, a deregistration and a close atomic against one
-    another (``docs/topic_recv_wait.tex``).
+    another (``docs/specs/topic_recv_wait.tex``).
     """
 
     _connection_id: ConnectionId

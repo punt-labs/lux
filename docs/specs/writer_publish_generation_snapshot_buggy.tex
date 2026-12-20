@@ -1,7 +1,7 @@
 %
 % writer_publish_generation_snapshot_buggy.tex
 %
-% FIDELITY CONTROL for docs/writer_publish_generation.tex, Part Two (WG2).
+% FIDELITY CONTROL for docs/specs/writer_publish_generation.tex, Part Two (WG2).
 %
 % Unlike the split control, this is NOT a hypothetical regression test for a
 % fix that has already shipped -- it is a model of `_writer` AS IT STANDS
@@ -20,7 +20,7 @@
 % whether capturedWriterGen still matches writerGen.
 %
 % Expected: WG2's negation is reachable.
-%   probcli docs/writer_publish_generation_snapshot_buggy.tex -model_check -nodead \
+%   probcli docs/specs/writer_publish_generation_snapshot_buggy.tex -model_check -nodead \
 %     -goal "genMismatch2 = fset" -p DEFAULT_SETSIZE 2
 %   => goal FOUND (witness: Arm;PublishSnapshot;Depart;Arm;PublishInvokeUnchecked
 %      -- a full same-identity reconnect completes entirely inside the

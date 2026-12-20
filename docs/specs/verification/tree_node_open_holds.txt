@@ -1,57 +1,57 @@
 tree_node_open_holds: fuzz and ProB (setsize 2)
 ===============================================
 
-$ fuzz -t docs/tree_node_open_holds.tex
+$ fuzz -t docs/specs/tree_node_open_holds.tex
 (type-check clean: no diagnostics)
 (exit 0)
 
-$ probcli docs/tree_node_open_holds.tex -model_check -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/tree_node_open_holds.tex -model_check -p DEFAULT_SETSIZE 2
 States analysed: 9553
 Transitions fired: 105774
 No counter example found. ALL states visited.
 (exit 0)
 
-$ probcli docs/tree_node_open_holds.tex -model_check -nodead -goal #b.(b:answered & hold(b)/=nopending) -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/tree_node_open_holds.tex -model_check -nodead -goal #b.(b:answered & hold(b)/=nopending) -p DEFAULT_SETSIZE 2
 States analysed: 9553
 Transitions fired: 105774
 No counter example found. ALL states visited.
 (exit 0)
 
-$ probcli docs/tree_node_open_holds.tex -model_check -nodead -goal #b.(b:lost & hold(b)/=nopending) -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/tree_node_open_holds.tex -model_check -nodead -goal #b.(b:lost & hold(b)/=nopending) -p DEFAULT_SETSIZE 2
 States analysed: 9553
 Transitions fired: 105774
 No counter example found. ALL states visited.
 (exit 0)
 
-$ probcli docs/tree_node_open_holds.tex -model_check -nodead -goal flicker/={} -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/tree_node_open_holds.tex -model_check -nodead -goal flicker/={} -p DEFAULT_SETSIZE 2
 States analysed: 9553
 Transitions fired: 105774
 No counter example found. ALL states visited.
 (exit 0)
 
-$ probcli docs/tree_node_open_holds.tex -model_check -nodead -goal #b.(hold(b)/=nopending & unsent(b)/=flight(b)) -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/tree_node_open_holds.tex -model_check -nodead -goal #b.(hold(b)/=nopending & unsent(b)/=flight(b)) -p DEFAULT_SETSIZE 2
 States analysed: 9553
 Transitions fired: 105774
 No counter example found. ALL states visited.
 (exit 0)
 
-$ probcli docs/tree_node_open_holds.tex -model_check -nodead -goal #b.(hold(b)=nopending & unsent(b)/=0) -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/tree_node_open_holds.tex -model_check -nodead -goal #b.(hold(b)=nopending & unsent(b)/=0) -p DEFAULT_SETSIZE 2
 States analysed: 9553
 Transitions fired: 105774
 No counter example found. ALL states visited.
 (exit 0)
 
-$ probcli docs/tree_node_open_holds.tex -model_check -nodead -goal #b.(b:expired & flight(b)>0) -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/tree_node_open_holds.tex -model_check -nodead -goal #b.(b:expired & flight(b)>0) -p DEFAULT_SETSIZE 2
 States analysed: 9553
 Transitions fired: 105774
 No counter example found. ALL states visited.
 (exit 0)
 
-$ fuzz -t docs/tree_node_open_holds_backstop_eq_buggy.tex
+$ fuzz -t docs/specs/tree_node_open_holds_backstop_eq_buggy.tex
 (type-check clean: no diagnostics)
 (exit 0)
 
-$ probcli docs/tree_node_open_holds_backstop_eq_buggy.tex -model_check -nodead -goal #b.(b:expired & flight(b)>0) -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/tree_node_open_holds_backstop_eq_buggy.tex -model_check -nodead -goal #b.(b:expired & flight(b)>0) -p DEFAULT_SETSIZE 2
 Found GOAL in state id 61
 States analysed: 10
 Transitions fired: 110
@@ -72,11 +72,11 @@ goal_found
 ! Total Errors: 1, Warnings:0
 (exit 0)
 
-$ fuzz -t docs/tree_node_open_holds_confirm_early_buggy.tex
+$ fuzz -t docs/specs/tree_node_open_holds_confirm_early_buggy.tex
 (type-check clean: no diagnostics)
 (exit 0)
 
-$ probcli docs/tree_node_open_holds_confirm_early_buggy.tex -model_check -nodead -goal #b.(hold(b)/=nopending & unsent(b)/=flight(b)) -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/tree_node_open_holds_confirm_early_buggy.tex -model_check -nodead -goal #b.(hold(b)/=nopending & unsent(b)/=flight(b)) -p DEFAULT_SETSIZE 2
 Found GOAL in state id 1186
 States analysed: 312
 Transitions fired: 3531
@@ -95,11 +95,11 @@ goal_found
 ! Total Errors: 1, Warnings:0
 (exit 0)
 
-$ fuzz -t docs/tree_node_open_holds_drain_raw_buggy.tex
+$ fuzz -t docs/specs/tree_node_open_holds_drain_raw_buggy.tex
 (type-check clean: no diagnostics)
 (exit 0)
 
-$ probcli docs/tree_node_open_holds_drain_raw_buggy.tex -model_check -nodead -goal #b.(hold(b)/=nopending & unsent(b)/=flight(b)) -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/tree_node_open_holds_drain_raw_buggy.tex -model_check -nodead -goal #b.(hold(b)/=nopending & unsent(b)/=flight(b)) -p DEFAULT_SETSIZE 2
 Found GOAL in state id 205
 States analysed: 45
 Transitions fired: 477
@@ -123,11 +123,11 @@ goal_found
 ! Total Errors: 1, Warnings:0
 (exit 0)
 
-$ fuzz -t docs/tree_node_open_holds_first_send_buggy.tex
+$ fuzz -t docs/specs/tree_node_open_holds_first_send_buggy.tex
 (type-check clean: no diagnostics)
 (exit 0)
 
-$ probcli docs/tree_node_open_holds_first_send_buggy.tex -model_check -nodead -goal flicker/={} -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/tree_node_open_holds_first_send_buggy.tex -model_check -nodead -goal flicker/={} -p DEFAULT_SETSIZE 2
 Found GOAL in state id 984
 States analysed: 263
 Transitions fired: 2820
@@ -153,11 +153,11 @@ goal_found
 ! Total Errors: 1, Warnings:0
 (exit 0)
 
-$ fuzz -t docs/tree_node_open_holds_one_per_group_buggy.tex
+$ fuzz -t docs/specs/tree_node_open_holds_one_per_group_buggy.tex
 (type-check clean: no diagnostics)
 (exit 0)
 
-$ probcli docs/tree_node_open_holds_one_per_group_buggy.tex -model_check -nodead -goal #b.(b:lost & hold(b)/=nopending) -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/tree_node_open_holds_one_per_group_buggy.tex -model_check -nodead -goal #b.(b:lost & hold(b)/=nopending) -p DEFAULT_SETSIZE 2
 Found GOAL in state id 262
 States analysed: 55
 Transitions fired: 621
@@ -179,11 +179,11 @@ goal_found
 ! Total Errors: 1, Warnings:0
 (exit 0)
 
-$ fuzz -t docs/tree_node_open_holds_push_clears_all_buggy.tex
+$ fuzz -t docs/specs/tree_node_open_holds_push_clears_all_buggy.tex
 (type-check clean: no diagnostics)
 (exit 0)
 
-$ probcli docs/tree_node_open_holds_push_clears_all_buggy.tex -model_check -nodead -goal flicker/={} -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/tree_node_open_holds_push_clears_all_buggy.tex -model_check -nodead -goal flicker/={} -p DEFAULT_SETSIZE 2
 Found GOAL in state id 12
 States analysed: 22
 Transitions fired: 242
@@ -199,11 +199,11 @@ goal_found
 ! Total Errors: 1, Warnings:0
 (exit 0)
 
-$ fuzz -t docs/tree_node_open_holds_push_keeps_buggy.tex
+$ fuzz -t docs/specs/tree_node_open_holds_push_keeps_buggy.tex
 (type-check clean: no diagnostics)
 (exit 0)
 
-$ probcli docs/tree_node_open_holds_push_keeps_buggy.tex -model_check -nodead -goal bb:answered & hold(bb)/=nopending & bb/:painted -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/tree_node_open_holds_push_keeps_buggy.tex -model_check -nodead -goal bb:answered & hold(bb)/=nopending & bb/:painted -p DEFAULT_SETSIZE 2
 Found GOAL in state id 216
 States analysed: 41
 Transitions fired: 456
@@ -221,11 +221,11 @@ goal_found
 ! Total Errors: 1, Warnings:0
 (exit 0)
 
-$ fuzz -t docs/tree_node_open_holds_refused_click_buggy.tex
+$ fuzz -t docs/specs/tree_node_open_holds_refused_click_buggy.tex
 (type-check clean: no diagnostics)
 (exit 0)
 
-$ probcli docs/tree_node_open_holds_refused_click_buggy.tex -model_check -nodead -goal #b.(hold(b)/=nopending & unsent(b)/=flight(b)) -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/tree_node_open_holds_refused_click_buggy.tex -model_check -nodead -goal #b.(hold(b)/=nopending & unsent(b)/=flight(b)) -p DEFAULT_SETSIZE 2
 Found GOAL in state id 35
 States analysed: 6
 Transitions fired: 76
@@ -241,11 +241,11 @@ goal_found
 ! Total Errors: 1, Warnings:0
 (exit 0)
 
-$ fuzz -t docs/tree_node_open_holds_wrong_hub_buggy.tex
+$ fuzz -t docs/specs/tree_node_open_holds_wrong_hub_buggy.tex
 (type-check clean: no diagnostics)
 (exit 0)
 
-$ probcli docs/tree_node_open_holds_wrong_hub_buggy.tex -model_check -nodead -goal #b.(hold(b)/=nopending & unsent(b)/=flight(b)) -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/tree_node_open_holds_wrong_hub_buggy.tex -model_check -nodead -goal #b.(hold(b)/=nopending & unsent(b)/=flight(b)) -p DEFAULT_SETSIZE 2
 Found GOAL in state id 34
 States analysed: 55
 Transitions fired: 608

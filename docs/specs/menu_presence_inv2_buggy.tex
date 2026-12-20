@@ -1,7 +1,7 @@
 %
 % menu_presence_inv2_buggy.tex
 %
-% FIDELITY CONTROL for docs/menu_presence.tex, defect INV-2.
+% FIDELITY CONTROL for docs/specs/menu_presence.tex, defect INV-2.
 %
 % Differs from menu_presence.tex in one rule: a step that revives a lapsed
 % session (Connect, Renew, AgentRecord and so Identify/Attach/ReadLoopRecord,
@@ -11,7 +11,7 @@
 % it live again repairs nothing: nobody marks its scenes.
 %
 % Expected: the P3 negation is REACHABLE.
-%   probcli docs/menu_presence_inv2_buggy.tex -model_check -nodead \
+%   probcli docs/specs/menu_presence_inv2_buggy.tex -model_check -nodead \
 %     -goal "(stale /\ (registered \ lapsed)) \ sdirty /= {}" \
 %     -p DEFAULT_SETSIZE 2
 % Trace: Connect(c1); Connect(c2); LeaseLapse(c1); DropGraceful(c2, {c1});

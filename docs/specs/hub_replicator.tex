@@ -10,10 +10,10 @@
 % Models the shipped replicator: the worker, its dirty signal, the store
 % lock, and the send recovery that heals a failed send.
 %
-% Type-check:  fuzz docs/hub_replicator.tex
+% Type-check:  fuzz docs/specs/hub_replicator.tex
 % Model-check (see the Verification section for the exact goal predicates):
-%   probcli docs/hub_replicator.tex -model_check -p DEFAULT_SETSIZE 2
-%   probcli docs/hub_replicator.tex -model_check -nodead \
+%   probcli docs/specs/hub_replicator.tex -model_check -p DEFAULT_SETSIZE 2
+%   probcli docs/specs/hub_replicator.tex -model_check -nodead \
 %       -goal "readLock = held & clientLock = held" -p DEFAULT_SETSIZE 2
 %
 % Formatting follows the fuzz house rules: \quad~ for continuation indent,
@@ -1319,7 +1319,7 @@ menu change; a re-mark keyed on \texttt{batchMenus} would leave the bar blank
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz docs/hub_replicator.tex
+  fuzz docs/specs/hub_replicator.tex
 \end{verbatim}
 
 I3, I4, I5, and I6 are state properties, checked by asking ProB whether their
@@ -1327,12 +1327,12 @@ negation is \emph{reachable}.  A goal reported \emph{not found} means the
 invariant holds on every reachable state:
 \begin{verbatim}
   # Invariant 3 (must report: goal NOT found)
-  probcli docs/hub_replicator.tex -model_check -nodead \
+  probcli docs/specs/hub_replicator.tex -model_check -nodead \
     -goal "readLock = held & clientLock = held" \
     -p DEFAULT_SETSIZE 2
 
   # Invariant 4 (must report: goal NOT found)
-  probcli docs/hub_replicator.tex -model_check -nodead \
+  probcli docs/specs/hub_replicator.tex -model_check -nodead \
     -goal "wphase = widle & dirty = {} &
            menusDirty = clear & storeLockMut = {} & shutting = clear &
            display = dup &
@@ -1340,12 +1340,12 @@ invariant holds on every reachable state:
     -p DEFAULT_SETSIZE 2
 
   # Invariant 5 (must report: goal NOT found)
-  probcli docs/hub_replicator.tex -model_check -nodead \
+  probcli docs/specs/hub_replicator.tex -model_check -nodead \
     -goal "wphase = wensure & display /= ddead" \
     -p DEFAULT_SETSIZE 2
 
   # Invariant 6 (must report: goal NOT found)
-  probcli docs/hub_replicator.tex -model_check -nodead \
+  probcli docs/specs/hub_replicator.tex -model_check -nodead \
     -goal "wphase = widle & dirty = {} &
            menusDirty = clear & storeLockMut = {} & shutting = clear &
            display = dup & menuShown = clear" \
@@ -1356,7 +1356,7 @@ I1 is corroborated by a reachability goal that must be \emph{not found} ---
 no state holds the client lock outside a scene or menu send:
 \begin{verbatim}
   # Invariant 1 (must report: goal NOT found)
-  probcli docs/hub_replicator.tex -model_check -nodead \
+  probcli docs/specs/hub_replicator.tex -model_check -nodead \
     -goal "clientLock = held & wphase /= wsend & wphase /= wmsend" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -1367,7 +1367,7 @@ write lock and can still commit --- the agent path is not blocked by
 display I/O:
 \begin{verbatim}
   # Invariant 2 (must report: goal FOUND)
-  probcli docs/hub_replicator.tex -model_check -nodead \
+  probcli docs/specs/hub_replicator.tex -model_check -nodead \
     -goal "display = dstuck & clientLock = held & storeLockMut /= {}" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -1376,7 +1376,7 @@ Deadlock freedom is the full-state-space check.  \texttt{Restart} keeps the
 model live, so any deadlock reported would be a genuine lock deadlock:
 \begin{verbatim}
   # Deadlock freedom (must report: no deadlock / no counterexample)
-  probcli docs/hub_replicator.tex -model_check -p DEFAULT_SETSIZE 2
+  probcli docs/specs/hub_replicator.tex -model_check -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
 The recovery-and-blanking behaviours and the menu leg must be reachable, or
@@ -1384,24 +1384,24 @@ their invariants would hold only because the machinery is dead.  Each of these
 witnesses must be \emph{found}:
 \begin{verbatim}
   # Generic cycle failure is reachable and restores its batch
-  probcli docs/hub_replicator.tex -model_check -nodead \
+  probcli docs/specs/hub_replicator.tex -model_check -nodead \
     -goal "wphase = wsend & batch /= {}" -p DEFAULT_SETSIZE 2
 
   # A cleared or emptied scene is sent as a blank
-  probcli docs/hub_replicator.tex -model_check -nodead \
+  probcli docs/specs/hub_replicator.tex -model_check -nodead \
     -goal "wphase = wsend & snapVal = vempty" \
     -p DEFAULT_SETSIZE 2
 
   # A cleared scene's blank reaches recovery (the drained re-mark is live)
-  probcli docs/hub_replicator.tex -model_check -nodead \
+  probcli docs/specs/hub_replicator.tex -model_check -nodead \
     -goal "wphase = wremark & drained /= {}" -p DEFAULT_SETSIZE 2
 
   # The menu send is reachable (the menu leg is live)
-  probcli docs/hub_replicator.tex -model_check -nodead \
+  probcli docs/specs/hub_replicator.tex -model_check -nodead \
     -goal "wphase = wmsend & batchMenus = set" -p DEFAULT_SETSIZE 2
 
   # A menu-carrying batch reaches recovery (the menu re-mark is live)
-  probcli docs/hub_replicator.tex -model_check -nodead \
+  probcli docs/specs/hub_replicator.tex -model_check -nodead \
     -goal "wphase = wremark & batchMenus = set" -p DEFAULT_SETSIZE 2
 \end{verbatim}
 

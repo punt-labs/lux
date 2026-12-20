@@ -1,7 +1,7 @@
 %
 % menu_presence_d1_buggy.tex
 %
-% FIDELITY CONTROL for docs/menu_presence.tex, defect D1 (and D2).
+% FIDELITY CONTROL for docs/specs/menu_presence.tex, defect D1 (and D2).
 %
 % Differs from menu_presence.tex in exactly one place: Identify records the
 % agent identity but does NOT raise the mark -- the shipped code before the
@@ -11,7 +11,7 @@
 % isolates the identify path.)
 %
 % Expected: P1's negation is REACHABLE.
-%   probcli docs/menu_presence_d1_buggy.tex -model_check -nodead \
+%   probcli docs/specs/menu_presence_d1_buggy.tex -model_check -nodead \
 %     -goal "dirty = fclear & (not((earns \ lapsed) <: shown) or not(shown <: earns))" \
 %     -p DEFAULT_SETSIZE 2
 % Trace: Identify(c) leaves earns = {c}, dirty = fclear, shown = {}.

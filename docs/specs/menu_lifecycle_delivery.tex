@@ -1,7 +1,7 @@
 %
 % menu_lifecycle_delivery.tex
 %
-% A refinement of docs/menu_lifecycle.tex along the ONE axis that model's
+% A refinement of docs/specs/menu_lifecycle.tex along the ONE axis that model's
 % delivery abstraction collapses: the fate of an enqueued-but-undrained menu
 % event across a session departure. It exists to adjudicate a round-6 review
 % challenge (PR #495, bead lux-m3xr) to the M1 "no false-positive delivery"
@@ -64,11 +64,11 @@
 % makes M1b's negation FOUND -- so the discard-before-cascade order the code
 % guarantees is shown to be load-bearing, not assumed.
 %
-% Type-check:  fuzz docs/menu_lifecycle_delivery.tex
+% Type-check:  fuzz docs/specs/menu_lifecycle_delivery.tex
 % Model-check:
-%   probcli docs/menu_lifecycle_delivery.tex -model_check -p DEFAULT_SETSIZE 3
+%   probcli docs/specs/menu_lifecycle_delivery.tex -model_check -p DEFAULT_SETSIZE 3
 % Safety goal (NOT found in this, the fixed, spec):
-%   probcli docs/menu_lifecycle_delivery.tex -model_check -nodead \
+%   probcli docs/specs/menu_lifecycle_delivery.tex -model_check -nodead \
 %     -goal "lostLive = fset" -p DEFAULT_SETSIZE 3
 %
 
@@ -420,7 +420,7 @@ the discard is the correct disposal of a click for a departed session.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz docs/menu_lifecycle_delivery.tex
+  fuzz docs/specs/menu_lifecycle_delivery.tex
 \end{verbatim}
 
 M1b is checked as the reachability of its negation. \emph{Not found} means no
@@ -428,7 +428,7 @@ reachable state discards an undrained event from a still-registered connection.
 
 \begin{verbatim}
   # M1b (goal NOT found in this, the fixed, spec)
-  probcli docs/menu_lifecycle_delivery.tex -model_check -nodead \
+  probcli docs/specs/menu_lifecycle_delivery.tex -model_check -nodead \
     -goal "lostLive = fset" \
     -p DEFAULT_SETSIZE 3
 \end{verbatim}
@@ -441,12 +441,12 @@ nothing lost to a live session.
   # offer-then-drop-discards, benign (goal FOUND):
   #   Connect(c); Arm(c); MenuDeliver(c); DepartRegistry(c); DepartInbox(c)
   #   leaves reported=ddelivered, registered empty, lostLive=fclear.
-  probcli docs/menu_lifecycle_delivery.tex -model_check -nodead \
+  probcli docs/specs/menu_lifecycle_delivery.tex -model_check -nodead \
     -goal "reported = ddelivered & registered = {} & lostLive = fclear" \
     -p DEFAULT_SETSIZE 3
 
   # the happy path -- delivered AND drained to a live recipient (goal FOUND)
-  probcli docs/menu_lifecycle_delivery.tex -model_check -nodead \
+  probcli docs/specs/menu_lifecycle_delivery.tex -model_check -nodead \
     -goal "reported = ddelivered & pending = {} & not(registered = {})" \
     -p DEFAULT_SETSIZE 3
 \end{verbatim}
@@ -454,14 +454,14 @@ nothing lost to a live session.
 Deadlock-freedom and the structural invariant over the reachable state space:
 
 \begin{verbatim}
-  probcli docs/menu_lifecycle_delivery.tex -model_check -p DEFAULT_SETSIZE 3
+  probcli docs/specs/menu_lifecycle_delivery.tex -model_check -p DEFAULT_SETSIZE 3
 \end{verbatim}
 
 The reorder control makes M1b's negation \emph{FOUND}:
 
 \begin{verbatim}
   # cascade legs in the wrong order -> live-recipient loss (goal FOUND)
-  probcli docs/menu_lifecycle_delivery_reorder_buggy.tex -model_check -nodead \
+  probcli docs/specs/menu_lifecycle_delivery_reorder_buggy.tex -model_check -nodead \
     -goal "lostLive = fset" \
     -p DEFAULT_SETSIZE 3
 \end{verbatim}

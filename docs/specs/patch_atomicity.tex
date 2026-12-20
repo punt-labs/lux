@@ -45,10 +45,10 @@
 %                                              a NESTED apply_patch of subset rows +
 %                                              projected selection).
 %
-% Type-check:  fuzz -t docs/patch_atomicity.tex
+% Type-check:  fuzz -t docs/specs/patch_atomicity.tex
 % Model-check (see Section "Verification" for the exact goal predicates):
-%   probcli docs/patch_atomicity.tex -model_check -p MAX_OPERATIONS 500
-%   probcli docs/patch_atomicity.tex -model_check -nodead -p MAX_OPERATIONS 500 \
+%   probcli docs/specs/patch_atomicity.tex -model_check -p MAX_OPERATIONS 500
+%   probcli docs/specs/patch_atomicity.tex -model_check -nodead -p MAX_OPERATIONS 500 \
 %     -goal "size(smode)=0 & (dataset/=extern or fields(ksel)/=externsel
 %            or msel/=externsel)"
 %
@@ -615,7 +615,7 @@ The three conjuncts capture the whole contract:
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz -t docs/patch_atomicity.tex
+  fuzz -t docs/specs/patch_atomicity.tex
 \end{verbatim}
 
 Invariant AT is checked by asking ProB whether its negation is \emph{reachable};
@@ -624,7 +624,7 @@ operation cap is raised because a single idle state offers many
 step-by-step-built outer patches:
 \begin{verbatim}
   # Invariant AT (must report: goal NOT found)
-  probcli docs/patch_atomicity.tex -model_check -nodead -p MAX_OPERATIONS 500 \
+  probcli docs/specs/patch_atomicity.tex -model_check -nodead -p MAX_OPERATIONS 500 \
     -goal "size(smode)=0 & (dataset/=extern or fields(ksel)/=externsel
            or msel/=externsel)"
 \end{verbatim}
@@ -632,7 +632,7 @@ step-by-step-built outer patches:
 Deadlock-freedom is the state-space search with no goal:
 \begin{verbatim}
   # Deadlock-freedom (must report: no deadlock, no error)
-  probcli docs/patch_atomicity.tex -model_check -p MAX_OPERATIONS 500
+  probcli docs/specs/patch_atomicity.tex -model_check -p MAX_OPERATIONS 500
 \end{verbatim}
 
 The carriers are concrete free types, so both searches are already exhaustive ---
@@ -680,10 +680,10 @@ $dataset$ becomes the subset \texttt{b} while the agent pushed \texttt{a} --- an
 it pushes another re-projection until the depth bound.  Two signals witness it:
 \begin{verbatim}
   # the observer folds its own subset in as the dataset
-  probcli docs/patch_atomicity.tex -model_check -nodead -p MAX_OPERATIONS 500 \
+  probcli docs/specs/patch_atomicity.tex -model_check -nodead -p MAX_OPERATIONS 500 \
     -goal "guard=on & dataset/=extern"                    (* found *)
   # the self-recursion, bounded only by the state space
-  probcli docs/patch_atomicity.tex -model_check -p MAX_OPERATIONS 500  (* deadlock *)
+  probcli docs/specs/patch_atomicity.tex -model_check -p MAX_OPERATIONS 500  (* deadlock *)
 \end{verbatim}
 
 \paragraph{Round 4 --- the rows-absorb reads the stale full selection.}
@@ -700,7 +700,7 @@ externsel$): the AT goal is \emph{found}.  The selection-first order still
 satisfies AT, so the reachability of the violation is precisely the
 order-dependence the round-4 fix removed:
 \begin{verbatim}
-  probcli docs/patch_atomicity.tex -model_check -nodead -p MAX_OPERATIONS 500 \
+  probcli docs/specs/patch_atomicity.tex -model_check -nodead -p MAX_OPERATIONS 500 \
     -goal "size(smode)=0 & fields(ksel)/=externsel"       (* found *)
 \end{verbatim}
 

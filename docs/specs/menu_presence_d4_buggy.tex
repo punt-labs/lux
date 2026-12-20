@@ -1,7 +1,7 @@
 %
 % menu_presence_d4_buggy.tex
 %
-% FIDELITY CONTROL for docs/menu_presence.tex, defect D4.
+% FIDELITY CONTROL for docs/specs/menu_presence.tex, defect D4.
 %
 % Differs from menu_presence.tex in exactly one place: Connect and Renew, the
 % contacts that renew a lease, do not treat the renewal of a LAPSED earning
@@ -15,7 +15,7 @@
 %
 % Expected: P1's negation is REACHABLE (conjunct (i): a live earning session
 % missing from the Display with no mark pending).
-%   probcli docs/menu_presence_d4_buggy.tex -model_check -nodead \
+%   probcli docs/specs/menu_presence_d4_buggy.tex -model_check -nodead \
 %     -goal "dirty = fclear & (not((earns \ lapsed) <: shown) or not(shown <: earns))" \
 %     -p DEFAULT_SETSIZE 2
 % Trace: Identify(c); LeaseLapse(c); Push; Renew(c) leaves earns = {c},

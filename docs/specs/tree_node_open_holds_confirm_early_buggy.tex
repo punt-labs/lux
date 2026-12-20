@@ -1,6 +1,6 @@
 % BUGGY VARIANT of tree_node_open_holds.tex: confirm early
 % Reproduces with:
-%   probcli docs/tree_node_open_holds_confirm_early_buggy.tex -model_check -nodead \
+%   probcli docs/specs/tree_node_open_holds_confirm_early_buggy.tex -model_check -nodead \
 %       -goal "#b.(hold(b)/=nopending & unsent(b)/=flight(b))" -p DEFAULT_SETSIZE 2
 %
 %
@@ -22,14 +22,14 @@
 %   src/punt_lux/display/evicted_compensation.py
 %       -- NodeOpenCompensation: releases a lost toggle's branch
 %
-% Type-check:  fuzz -t docs/tree_node_open_holds.tex
+% Type-check:  fuzz -t docs/specs/tree_node_open_holds.tex
 % Model-check (2 branches; see Section "Verification"):
-%   probcli docs/tree_node_open_holds.tex -model_check -p DEFAULT_SETSIZE 2
-%   probcli docs/tree_node_open_holds.tex -model_check -nodead \
+%   probcli docs/specs/tree_node_open_holds.tex -model_check -p DEFAULT_SETSIZE 2
+%   probcli docs/specs/tree_node_open_holds.tex -model_check -nodead \
 %       -goal "#b.(b:answered & hold(b)/=nopending)" -p DEFAULT_SETSIZE 2
-%   probcli docs/tree_node_open_holds.tex -model_check -nodead \
+%   probcli docs/specs/tree_node_open_holds.tex -model_check -nodead \
 %       -goal "#b.(b:lost & hold(b)/=nopending)" -p DEFAULT_SETSIZE 2
-%   probcli docs/tree_node_open_holds.tex -model_check -nodead \
+%   probcli docs/specs/tree_node_open_holds.tex -model_check -nodead \
 %       -goal "flicker/={}" -p DEFAULT_SETSIZE 2
 %
 % Companion files reproduce the known defects, each one guard removed:
@@ -477,27 +477,27 @@ is strictly greater than the buffer's.
 % ============================================================
 
 \begin{verbatim}
-  fuzz -t docs/tree_node_open_holds.tex
+  fuzz -t docs/specs/tree_node_open_holds.tex
 
   # Invariants 1, 2 and 3 (each must report: goal NOT found)
-  probcli docs/tree_node_open_holds.tex -model_check -nodead \
+  probcli docs/specs/tree_node_open_holds.tex -model_check -nodead \
     -goal "#b.(b:answered & hold(b)/=nopending)" -p DEFAULT_SETSIZE 2
-  probcli docs/tree_node_open_holds.tex -model_check -nodead \
+  probcli docs/specs/tree_node_open_holds.tex -model_check -nodead \
     -goal "#b.(b:lost & hold(b)/=nopending)" -p DEFAULT_SETSIZE 2
 
-  probcli docs/tree_node_open_holds.tex -model_check -nodead \
+  probcli docs/specs/tree_node_open_holds.tex -model_check -nodead \
     -goal "flicker/={}" -p DEFAULT_SETSIZE 2
 
   # Invariants 5 and 6 (each must report: goal NOT found)
-  probcli docs/tree_node_open_holds.tex -model_check -nodead \\
+  probcli docs/specs/tree_node_open_holds.tex -model_check -nodead \\
     -goal "#b.(hold(b)/=nopending & unsent(b)/=flight(b))" -p DEFAULT_SETSIZE 2
-  probcli docs/tree_node_open_holds.tex -model_check -nodead \\
+  probcli docs/specs/tree_node_open_holds.tex -model_check -nodead \\
     -goal "#b.(hold(b)=nopending & unsent(b)/=0)" -p DEFAULT_SETSIZE 2
-  probcli docs/tree_node_open_holds.tex -model_check -nodead \\
+  probcli docs/specs/tree_node_open_holds.tex -model_check -nodead \\
     -goal "#b.(b:expired & flight(b)>0)" -p DEFAULT_SETSIZE 2
 
   # Invariant 4 (must report: no deadlock)
-  probcli docs/tree_node_open_holds.tex -model_check -p DEFAULT_SETSIZE 2
+  probcli docs/specs/tree_node_open_holds.tex -model_check -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
 % ============================================================

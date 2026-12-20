@@ -1,7 +1,7 @@
 %
 % listener_lifecycle_perlink_lock_buggy.tex
 %
-% FIDELITY CONTROL for docs/listener_lifecycle.tex: one lock for the whole link: a request of any kind blocks every
+% FIDELITY CONTROL for docs/specs/listener_lifecycle.tex: one lock for the whole link: a request of any kind blocks every
 % other (Send waits for the link to be idle).  A liveness ping then waits out
 % its budget behind a slow query, and the liveness probe reports a healthy
 % display dead (starved).  L6 still holds: the per-type lock is for liveness,

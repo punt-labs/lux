@@ -5,7 +5,7 @@ parked waits and decides what a put, a take, a settled wait and a cancelled wait
 do; closing it discards the queue, ends every parked wait and yields the closed
 phase, which admits nothing and answers every wait with an error. Neither phase
 locks: the owning :class:`~punt_lux.hub.inbox_queue.BoundedInbox` calls them under
-its lock. The protocol is specified in ``docs/topic_recv_wait.tex``.
+its lock. The protocol is specified in ``docs/specs/topic_recv_wait.tex``.
 """
 
 from __future__ import annotations

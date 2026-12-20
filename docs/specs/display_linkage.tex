@@ -12,13 +12,13 @@
 % independently-tuned backoff curves, the interruptible wait (coordinated
 % through ClientRegistry._reconnected and NOT holding ClientRegistry._lock
 % across it), and DisplayLiveness's two-speed pacing.  It does not re-model the single-writer send/reap/reconnect/menu
-% discipline that docs/hub_replicator.tex already proves for one worker
+% discipline that docs/specs/hub_replicator.tex already proves for one worker
 % against one display; see the note below on why this is a separate
 % specification rather than an extension of that one.
 %
-% Type-check:  fuzz docs/display_linkage.tex
+% Type-check:  fuzz docs/specs/display_linkage.tex
 % Model-check (see the Verification section for the exact goal predicates):
-%   probcli docs/display_linkage.tex -model_check -p DEFAULT_SETSIZE 2
+%   probcli docs/specs/display_linkage.tex -model_check -p DEFAULT_SETSIZE 2
 %
 % Formatting follows the fuzz house rules established by hub_replicator.tex:
 % \quad~ for continuation indent, schema lines under 80 columns, predicates
@@ -53,7 +53,7 @@ all, and the coordination between the Hub's two independent threads that
 each dial the display.
 
 \paragraph{Why a new specification, not an extension of \texttt{hub\_replicator.tex}.}
-\texttt{docs/hub\_replicator.tex} already proves six invariants for the
+\texttt{docs/specs/hub\_replicator.tex} already proves six invariants for the
 Hub's \emph{single} background worker sending to \emph{one} display: no
 second writer, agent-path liveness, no lock cycle between the store lock and
 the client lock, no lost update across a reap or reconnect, no two live
@@ -202,7 +202,7 @@ adds or changes.  \texttt{ridle}: no cycle in flight, about to dial.
 failed to connect at all.  \texttt{rsending}: connected, about to deliver
 whatever is held.  \texttt{rhealing}: a connected-but-misbehaving delivery
 is being reaped/reconnected --- the machinery
-\texttt{docs/hub\_replicator.tex} already proves in full; here it is one
+\texttt{docs/specs/hub\_replicator.tex} already proves in full; here it is one
 atomic step, entered and left.
 
 \begin{zed}
@@ -220,7 +220,7 @@ values \S6.4 defines.
 % ============================================================
 
 The state is flat: one schema, exactly as
-\texttt{docs/display\_lifecycle.tex} and \texttt{docs/hub\_replicator.tex}
+\texttt{docs/specs/display\_lifecycle.tex} and \texttt{docs/specs/hub\_replicator.tex}
 require for ProB.  Its predicate carries only structural bookkeeping ---
 facts true by construction of every operation below, correct or buggy ---
 never one of the eight safety properties themselves, which must stay free
@@ -947,7 +947,7 @@ the shipped code, not merely of this specification.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz docs/display_linkage.tex
+  fuzz docs/specs/display_linkage.tex
 \end{verbatim}
 
 I1, I5, and I8's lock claim are state properties, checked as reachability
@@ -955,13 +955,13 @@ of the negation (\emph{goal NOT found} means the invariant holds
 everywhere reachable):
 \begin{verbatim}
   # Invariant 1 (must report: goal NOT found)
-  probcli docs/display_linkage.tex -model_check -nodead \
+  probcli docs/specs/display_linkage.tex -model_check -nodead \
     -goal "card({s | s : SCENE & s : live &
            not(s : dirty) & not(s : shown)}) > 0" \
     -p DEFAULT_SETSIZE 2
 
   # Invariant 8, the lock claim (must report: goal NOT found)
-  probcli docs/display_linkage.tex -model_check -nodead \
+  probcli docs/specs/display_linkage.tex -model_check -nodead \
     -goal "rphase = rwaitdisc & regLock = held" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -971,17 +971,17 @@ I2, I3, I5, and I7 are established by inspection of the operation schemas
 must be \emph{found} --- the mechanism is exercised, not dead:
 \begin{verbatim}
   # Invariant 2 corroboration (must report: goal FOUND)
-  probcli docs/display_linkage.tex -model_check -nodead \
+  probcli docs/specs/display_linkage.tex -model_check -nodead \
     -goal "card(dirty /\ shown) > 0" -p DEFAULT_SETSIZE 2
 
   # Invariant 3 corroboration -- both named prober speeds are live
-  probcli docs/display_linkage.tex -model_check -nodead \
+  probcli docs/specs/display_linkage.tex -model_check -nodead \
     -goal "lInterval = pdisc" -p DEFAULT_SETSIZE 2
-  probcli docs/display_linkage.tex -model_check -nodead \
+  probcli docs/specs/display_linkage.tex -model_check -nodead \
     -goal "lInterval = pconn" -p DEFAULT_SETSIZE 2
 
   # Invariant 7 corroboration (must report: goal FOUND)
-  probcli docs/display_linkage.tex -model_check -nodead \
+  probcli docs/specs/display_linkage.tex -model_check -nodead \
     -goal "discBackoff > 0 & wedgeBackoff > 0" -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
@@ -989,11 +989,11 @@ I4 and I6 are the two properties this design exists to fix, each checked as
 reachability that must be \emph{found} in the corrected model:
 \begin{verbatim}
   # Invariant 4 (must report: goal FOUND)
-  probcli docs/display_linkage.tex -model_check -nodead \
+  probcli docs/specs/display_linkage.tex -model_check -nodead \
     -goal "discBackoff = 3" -p DEFAULT_SETSIZE 2
 
   # Invariant 6 (must report: goal FOUND)
-  probcli docs/display_linkage.tex -model_check -nodead \
+  probcli docs/specs/display_linkage.tex -model_check -nodead \
     -goal "wokenEarly = set" -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
@@ -1005,13 +1005,13 @@ though neither is one of the eight named invariants in its own right:
   # RHeal corroboration -- a heal that must reconcile more than the
   # failed batch (some other live scene already believed shown) is
   # reachable (must report: goal FOUND)
-  probcli docs/display_linkage.tex -model_check -nodead \
+  probcli docs/specs/display_linkage.tex -model_check -nodead \
     -goal "rphase = rhealing & card(live \ dirty) > 0" -p DEFAULT_SETSIZE 2
 
   # LDialOkPingFail corroboration -- the liveness actor's own send-time
   # (ping) failure, distinct from a dial-time failure, is reachable
   # (must report: goal FOUND)
-  probcli docs/display_linkage.tex -model_check -nodead \
+  probcli docs/specs/display_linkage.tex -model_check -nodead \
     -goal "reachable = set & sendOk = clear & regLock = free" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -1030,7 +1030,7 @@ deadlock reported would be a genuine cyclic wait, not this model
 terminating:
 \begin{verbatim}
   # Deadlock freedom (must report: no deadlock / no counterexample)
-  probcli docs/display_linkage.tex -model_check -p DEFAULT_SETSIZE 2
+  probcli docs/specs/display_linkage.tex -model_check -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
 % ============================================================

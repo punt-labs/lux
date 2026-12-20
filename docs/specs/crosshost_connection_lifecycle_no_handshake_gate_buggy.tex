@@ -26,9 +26,9 @@
 %   subsection "Invariants", item 1, and subsection "Coexistence with the
 %   Local Fast Path" ("Two distinct gates, not one").
 %
-% Type-check:  fuzz docs/crosshost_connection_lifecycle_no_handshake_gate_buggy.tex
+% Type-check:  fuzz docs/specs/crosshost_connection_lifecycle_no_handshake_gate_buggy.tex
 % Model-check (goal predicates in the Verification section):
-%   probcli docs/crosshost_connection_lifecycle_no_handshake_gate_buggy.tex \
+%   probcli docs/specs/crosshost_connection_lifecycle_no_handshake_gate_buggy.tex \
 %       -model_check -p DEFAULT_SETSIZE 3
 %
 % Formatting follows the fuzz house rules: \quad~ for continuation indent,
@@ -365,7 +365,7 @@ verdict; its Fidelity section narrates the trace.
 Type-checking is a \texttt{fuzz} pass (this variant is well-typed --- the
 defect is semantic, not syntactic):
 \begin{verbatim}
-  fuzz docs/crosshost_connection_lifecycle_no_handshake_gate_buggy.tex
+  fuzz docs/specs/crosshost_connection_lifecycle_no_handshake_gate_buggy.tex
 \end{verbatim}
 
 \paragraph{I1's negation must be \emph{found} (Gate 1 bypassed).}
@@ -377,7 +377,7 @@ a not-yet-handshaken connection.  Trace: \texttt{Accept}(c);
 the mTLS handshake and SAN check bypassed.
 \begin{verbatim}
   # must be FOUND against this variant (NOT found against the correct spec)
-  probcli docs/crosshost_connection_lifecycle_no_handshake_gate_buggy.tex \
+  probcli docs/specs/crosshost_connection_lifecycle_no_handshake_gate_buggy.tex \
     -model_check -nodead \
     -goal "card({c | c : CONN & c : identified & not(c : handshook)}) > 0" \
     -p DEFAULT_SETSIZE 3
@@ -390,7 +390,7 @@ nothing about Gate 2 and must not be mistaken for a Gate 2
 counterexample.
 \begin{verbatim}
   # must remain NOT found -- ProcessScene still requires identified here
-  probcli docs/crosshost_connection_lifecycle_no_handshake_gate_buggy.tex \
+  probcli docs/specs/crosshost_connection_lifecycle_no_handshake_gate_buggy.tex \
     -model_check -nodead \
     -goal "card({c | c : CONN & c : served & not(c : identified)}) > 0" \
     -p DEFAULT_SETSIZE 3

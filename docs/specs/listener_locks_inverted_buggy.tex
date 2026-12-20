@@ -1,7 +1,7 @@
 %
 % listener_locks_inverted_buggy.tex
 %
-% FIDELITY CONTROL for docs/listener_locks.tex: the same model with one
+% FIDELITY CONTROL for docs/specs/listener_locks.tex: the same model with one
 % acquisition order inverted.  It must deadlock, and orderBroken must be
 % reachable.  A lock-order model whose control does not deadlock is too
 % abstract to trust.
@@ -101,10 +101,10 @@
 % send_scene (or a reader) holds lk and wants qu; showC holds qu and wants lk.
 % ProB finds the deadlock, with and without the wedge.
 %
-% Type-check:  fuzz docs/listener_locks_inverted_buggy.tex
-% Model-check: probcli docs/listener_locks_inverted_buggy.tex -model_check \
+% Type-check:  fuzz docs/specs/listener_locks_inverted_buggy.tex
+% Model-check: probcli docs/specs/listener_locks_inverted_buggy.tex -model_check \
 %                -p MAX_OPERATIONS 200 -card T 2
-%              probcli docs/listener_locks_inverted_buggy.tex -model_check \
+%              probcli docs/specs/listener_locks_inverted_buggy.tex -model_check \
 %                -nodead -bf -goal "orderBroken = fset" \
 %                -p MAX_OPERATIONS 200 -card T 2
 % Expected: a deadlock; the goal found.
@@ -414,10 +414,10 @@ a queue lock; a thread holding a request lock waits for the locks above it.
 The acquisition graph is acyclic, and the wedge adds no edge into the report.
 
 \begin{verbatim}
-  fuzz docs/listener_locks_inverted_buggy.tex
-  probcli docs/listener_locks_inverted_buggy.tex -model_check \
+  fuzz docs/specs/listener_locks_inverted_buggy.tex
+  probcli docs/specs/listener_locks_inverted_buggy.tex -model_check \
     -p MAX_OPERATIONS 200 -card T 2
-  probcli docs/listener_locks_inverted_buggy.tex -model_check -nodead -bf \
+  probcli docs/specs/listener_locks_inverted_buggy.tex -model_check -nodead -bf \
     -goal "orderBroken = fset" -p MAX_OPERATIONS 200 -card T 2
 \end{verbatim}
 

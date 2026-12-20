@@ -1,6 +1,6 @@
 # Client Calls: Test-Partition Coverage Audit
 
-Companion to `docs/client_calls.tex` and `docs/client_calls_locks.tex`, the
+Companion to `docs/specs/client_calls.tex` and `docs/specs/client_calls_locks.tex`, the
 models of the Hub's typed request to a provider client. Verify with `scripts/verify_client_calls_model.sh` (it is part of
 `make check-models`).
 

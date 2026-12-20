@@ -11,10 +11,10 @@ Fuzz accepts `pty_credit.tex`. With two viewers, ProB visits every reachable
 state for both goals and finds no counterexample:
 
 ```sh
-timeout 30 fuzz -t docs/pty_credit.tex
-timeout 120 probcli docs/pty_credit.tex -model_check \
+timeout 30 fuzz -t docs/specs/pty_credit.tex
+timeout 120 probcli docs/specs/pty_credit.tex -model_check \
   -p DEFAULT_SETSIZE 2 -goal '#v.(v:VIEW & available(v)+inflight(v)/=2)'
-timeout 120 probcli docs/pty_credit.tex -model_check \
+timeout 120 probcli docs/specs/pty_credit.tex -model_check \
   -p DEFAULT_SETSIZE 2 -goal 'unsafeTail/={}'
 ```
 

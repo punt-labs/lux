@@ -1,7 +1,7 @@
 # Display Linkage: Test-Partition Coverage Audit
 
-Companion to `docs/display_linkage.tex`, following the same format as
-`docs/hub_replicator_coverage.md` and `docs/connection_lease_reaping_coverage.md`.
+Companion to `docs/specs/display_linkage.tex`, following the same format as
+`docs/specs/hub_replicator_coverage.md` and `docs/specs/connection_lease_reaping_coverage.md`.
 The display-presence design is **implemented**: every "Expected covering
 test" below names the actual test that satisfies the partition. Three partitions have no dedicated covering test yet — L22 (the
 prober's independence from the replicator's own phase while both run
@@ -20,11 +20,11 @@ clean, all 8 invariants and deadlock-freedom holding, both mandatory
 fidelity controls and the bonus lock-holding control reproducing exactly as
 claimed — and additionally ran the deadlock check at `DEFAULT_SETSIZE 3`
 (this specification's own verification section stops at 2, per
-`docs/display_lifecycle.tex`'s and `docs/hub_replicator.tex`'s convention):
+`docs/specs/display_lifecycle.tex`'s and `docs/specs/hub_replicator.tex`'s convention):
 24,408 states, 223,921 transitions, no counterexample — no interleaving the
 larger carrier exposes that the smaller one did not. Verdict: **revise,
 light** — two invariants' prose overclaimed relative to what the untimed
-model actually discharges, corrected in `docs/display_linkage.tex`'s I6 and
+model actually discharges, corrected in `docs/specs/display_linkage.tex`'s I6 and
 I8 paragraphs and in design §12's own I6 (no model-structure change; every
 number above is unchanged by the revision).
 
@@ -42,7 +42,7 @@ control (c), and the registry/`StoreLock` two-lock ordering is deferred to
 
 ### Round 3 — qodo review on PR #465, two genuine model gaps
 
-`qodo-code-review` raised two findings against `docs/display_linkage.tex`
+`qodo-code-review` raised two findings against `docs/specs/display_linkage.tex`
 during PR review (findings #16 at line 616, `RHeal`; #18 at line 647,
 `LDialOk`/`LDialFail`). Both were adjudicated against the schemas and
 against `hub_replicator.tex`'s already-proven `Remark`/`Reconn` and the real
@@ -107,7 +107,7 @@ concerned design-prose drift, not this specification.
 | `RWaitTimeout` | `ClientRegistry.wait_for_reconnect(timeout, since_gen=...)` returning `False` |
 | `RSendCycle` | `_CycleOutcome.outcome = "clean"` — a real send succeeded, `_disconnected_backoff` and `_backoff` (wedge) both eligible to reset |
 | `RSendFail` | `_CycleOutcome.outcome = "recovered"` — a connected-but-misbehaving send, healed by `SendRecovery`; the wedge backoff (`HubReplicator._backoff`, 0.1s→2.0s) advances, never the disconnected one |
-| `RHeal` | `SendRecovery`'s reap/respawn/reconnect/re-mark — `docs/hub_replicator.tex`'s own `Reap`/`Ensure`/`Remark`/`Reconn`, entered and left as one step here, including `SendRecovery._remark`'s unconditional union of every live scene into the owed set |
+| `RHeal` | `SendRecovery`'s reap/respawn/reconnect/re-mark — `docs/specs/hub_replicator.tex`'s own `Reap`/`Ensure`/`Remark`/`Reconn`, entered and left as one step here, including `SendRecovery._remark`'s unconditional union of every live scene into the owed set |
 | `LDialOk` / `LDialFail` | `DisplayLiveness.check_once()`'s `_probe()` outcome when the failure is a dial-time one (`.get()` itself raises), paced by `_interval` (connected) or `_DISCONNECTED_PROBE_INTERVAL` (§6.4) |
 | `LDialOkPingFail` | `DisplayLiveness.check_once()`'s `_probe()` outcome when `.get()` succeeds but `.ping(...)` does not — `check_once()`'s `self._clients.drop()` on two consecutive such failures |
 
@@ -197,12 +197,12 @@ concerned design-prose drift, not this specification.
 | L8 | `tests/test_client_registry.py::test_get_does_not_reconnect_when_already_connected` — no duplicate re-mark | IMPLEMENTED |
 | L9 | `tests/wire/model/test_hub_replicator.py::test_the_disconnected_backoff_climbs_from_base_to_cap` — the delay sequence matches the 2s→120s curve | IMPLEMENTED |
 | L10 | `tests/wire/model/test_hub_replicator.py::test_the_disconnected_backoff_resets_on_a_clean_send_not_on_dial_success` | IMPLEMENTED |
-| L11 | (model-only; fidelity control (a), reproduced in `docs/display_linkage.tex` §Fidelity against a scratch variant, not a committed file) | MODEL-CHECKED |
+| L11 | (model-only; fidelity control (a), reproduced in `docs/specs/display_linkage.tex` §Fidelity against a scratch variant, not a committed file) | MODEL-CHECKED |
 | L12 | `tests/test_client_registry.py::test_wait_for_reconnect_wakes_promptly_on_a_concurrent_connect` and `::test_a_reconnect_landing_in_the_get_to_wait_gap_is_not_lost` (PR-465: the generation-counter race close) | IMPLEMENTED |
 | L13 | `tests/test_client_registry.py::test_a_wait_snapshotted_after_its_own_connect_waits_out_its_own_timeout` | IMPLEMENTED |
-| L14 | (model-only; fidelity control (b), reproduced in `docs/display_linkage.tex` §Fidelity against a scratch variant, not a committed file) | MODEL-CHECKED |
+| L14 | (model-only; fidelity control (b), reproduced in `docs/specs/display_linkage.tex` §Fidelity against a scratch variant, not a committed file) | MODEL-CHECKED |
 | L15 | `tests/test_client_registry.py::test_wait_for_reconnect_does_not_hold_the_registry_lock` — a concurrent `.get()` from another thread completes while the wait is in flight | IMPLEMENTED |
-| L16 | (model-only; bonus fidelity control (c), reproduced in `docs/display_linkage.tex` §Fidelity against a scratch variant, not a committed file) | MODEL-CHECKED |
+| L16 | (model-only; bonus fidelity control (c), reproduced in `docs/specs/display_linkage.tex` §Fidelity against a scratch variant, not a committed file) | MODEL-CHECKED |
 | L17 | `tests/wire/model/test_hub_replicator.py::test_a_dial_failure_drives_the_disconnected_branch_not_the_wedged_backoff` — `_back_off()` (the wedge-backoff sleep) is never invoked on the `disconnected` path | IMPLEMENTED |
 | L18 | `tests/wire/model/test_hub_replicator.py::test_a_wedged_display_is_reaped_respawned_and_repainted` et al. (wedge curve), contrasted with L9's disconnected curve — the wedge tests never touch `_disconnected_retry` | IMPLEMENTED |
 | L19 | `tests/wire/model/test_hub_replicator.py` — L9 and L18's tests run in the same module without cross-contamination (shared file, independent `HubReplicator` instances per test) | IMPLEMENTED |
@@ -215,9 +215,9 @@ concerned design-prose drift, not this specification.
 
 Three partitions (L11, L14, L16) have no code to test yet by construction —
 they are properties of the *model*, exercised against scratch buggy variants
-of `docs/display_linkage.tex` during this mission and reported in its
+of `docs/specs/display_linkage.tex` during this mission and reported in its
 §Fidelity section, never committed as separate files (following
-`docs/hub_replicator.tex`'s own precedent of describing its fidelity variants
+`docs/specs/hub_replicator.tex`'s own precedent of describing its fidelity variants
 in prose rather than as standing artifacts). They become real regression
 tests only if the implementation mission chooses to encode the *design*
 defects directly (e.g., a test that temporarily monkeypatches
@@ -228,7 +228,7 @@ closes them structurally.
 ## Merge-critical partitions
 
 The partitions an implementation must not ship without, mirroring
-`docs/hub_replicator_coverage.md`'s own §3:
+`docs/specs/hub_replicator_coverage.md`'s own §3:
 
 - **L6 — telling `disconnected` from `recovered`.** This is the entire
   reason `_CycleOutcome` becomes a three-way `Literal` (§6.1). Without it,
@@ -253,7 +253,7 @@ The partitions an implementation must not ship without, mirroring
 ## Implementer notes carried from evaluation
 
 Two points the model cannot enforce, so the implementation must get right
-on its own — both are stated in full in `docs/display_linkage.tex`'s Scope
+on its own — both are stated in full in `docs/specs/display_linkage.tex`'s Scope
 paragraph, restated here as coverage obligations rather than left only in
 prose:
 
@@ -280,7 +280,7 @@ prose:
   check ("did a reconnect already land past my snapshot?") and the park
   ("wake me when one does") are genuinely one atomic step — the real
   mechanism now MATCHES the model's abstraction instead of only
-  approximating it, so `docs/display_linkage.tex` needs no change. L12's
+  approximating it, so `docs/specs/display_linkage.tex` needs no change. L12's
   `test_a_reconnect_landing_in_the_get_to_wait_gap_is_not_lost` asserts the
   exact race is closed: a reconnect landing in that window returns promptly,
   not after the full backoff.

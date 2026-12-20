@@ -71,7 +71,7 @@ class WriterRegistry:
         side: a closure snapshotted long before it fires (``Hub.publish``'s
         snapshot-then-invoke fan-out) can ask, right before it acts, whether
         it is still the registration this connection currently answers to
-        (``docs/writer_publish_generation.tex``, WG2).
+        (``docs/specs/writer_publish_generation.tex``, WG2).
         """
         return self._writers.get(connection_id) == writer
 

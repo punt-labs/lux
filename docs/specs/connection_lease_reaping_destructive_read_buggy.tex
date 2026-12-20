@@ -7,13 +7,13 @@
 % ._sweep_locked does today on every call through named_sessions/
 % live_sessions/repos -- and leaves `owner` untouched, because none of
 % those six read call sites forwards the swept set to OwnerTracker. See
-% docs/connection_lease_reaping.tex, Section "H1 --- destructive-read-sweep",
+% docs/specs/connection_lease_reaping.tex, Section "H1 --- destructive-read-sweep",
 % for the full trace and the goal that must return FOUND against this
 % variant and NOT found against the fixed spec.
 %
-% Type-check:  fuzz docs/connection_lease_reaping_destructive_read_buggy.tex
+% Type-check:  fuzz docs/specs/connection_lease_reaping_destructive_read_buggy.tex
 % Model-check:
-%   probcli docs/connection_lease_reaping_destructive_read_buggy.tex \
+%   probcli docs/specs/connection_lease_reaping_destructive_read_buggy.tex \
 %       -model_check -nodead -goal "..." -p DEFAULT_SETSIZE 3
 %
 
@@ -34,7 +34,7 @@
 % ============================================================
 
 This is the fidelity control for H1 in
-\texttt{docs/connection\_lease\_reaping.tex}, not the design. It removes
+\texttt{docs/specs/connection\_lease\_reaping.tex}, not the design. It removes
 only \texttt{Read}'s non-destructiveness: a lapsed connection is still
 correctly dropped from \texttt{registered} the moment some caller reads
 through it, but every scene it owned is left exactly as it was --
@@ -261,7 +261,7 @@ directly: \texttt{Connect}(c1, i1); \texttt{Claim}(c1, s1);
 
 \begin{verbatim}
   # must be FOUND against this variant (NOT found against the fixed spec)
-  probcli docs/connection_lease_reaping_destructive_read_buggy.tex \
+  probcli docs/specs/connection_lease_reaping_destructive_read_buggy.tex \
     -model_check -nodead \
     -goal "#s.(#c.(s:SCENE & c:CONN & owner(s) = conn(c) &
                    not(c : registered)))" \
@@ -277,7 +277,7 @@ fixed spec:
   # must remain FOUND -- this variant does not touch Depart or
   # TransportDies, only what a read does to a lapsed connection's
   # registration
-  probcli docs/connection_lease_reaping_destructive_read_buggy.tex \
+  probcli docs/specs/connection_lease_reaping_destructive_read_buggy.tex \
     -model_check -nodead \
     -goal "#c.(c:CONN & c : dom(identity) & not(c : registered) &
                transport(c) = tdown)" \

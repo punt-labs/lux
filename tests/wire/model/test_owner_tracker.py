@@ -2,7 +2,7 @@
 
 ``require_ownership`` is what ``HubDisplay.apply`` gates ``SetProperty`` and
 ``RemoveElement`` on; ``release_all`` is what a reaped connection's ownership
-is cleared through (see ``docs/connection_lease_reaping.tex``'s ``Reap``).
+is cleared through (see ``docs/specs/connection_lease_reaping.tex``'s ``Reap``).
 """
 
 from __future__ import annotations

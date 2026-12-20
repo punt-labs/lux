@@ -7,7 +7,7 @@
 % Copilot review finding on PR #498 (bead lux-m3xr) against
 % inbox.py:92-93.
 %
-% WHY THIS MODEL EXISTS. `docs/menu_lifecycle.tex` proved D1: `offer`'s
+% WHY THIS MODEL EXISTS. `docs/specs/menu_lifecycle.tex` proved D1: `offer`'s
 % get-then-put across a released `_inboxes_lock` hold lets a `drop_session`
 % land in the window and produce a false "delivered" report. That fix --
 % get and put under one lock hold -- was applied to `offer` only. The
@@ -40,13 +40,13 @@
 % generation live at PUT time, not the one live when it started looking.
 %
 % Read first: src/punt_lux/hub/inbox.py (`inbox_for`, `_writer`,
-% `ensure_writer`, `drop_session`, `offer`), docs/menu_lifecycle.tex (D1,
-% the offer-path analogue this refines by scope), docs/connection_lease_reaping.tex
+% `ensure_writer`, `drop_session`, `offer`), docs/specs/menu_lifecycle.tex (D1,
+% the offer-path analogue this refines by scope), docs/specs/connection_lease_reaping.tex
 % (I6/I7, the coarse `hasWriter`/`inboxNonEmpty` boolean this sharpens
 % into an object generation).
 %
-% Type-check:  fuzz docs/writer_publish_generation.tex
-% Model-check: probcli docs/writer_publish_generation.tex -model_check -p DEFAULT_SETSIZE 3
+% Type-check:  fuzz docs/specs/writer_publish_generation.tex
+% Model-check: probcli docs/specs/writer_publish_generation.tex -model_check -p DEFAULT_SETSIZE 3
 % WG is a reachability check; see the Verification section for the exact
 % -goal predicates.
 %
@@ -103,8 +103,8 @@
 % the SAME `hub_display.write_lock()` hold `ensure_writer` uses, which is
 % what closes the registration race but not the snapshot race).
 %
-% Type-check:  fuzz docs/writer_publish_generation.tex
-% Model-check (WG2, this fixed spec): probcli docs/writer_publish_generation.tex
+% Type-check:  fuzz docs/specs/writer_publish_generation.tex
+% Model-check (WG2, this fixed spec): probcli docs/specs/writer_publish_generation.tex
 %   -model_check -nodead -goal "genMismatch2 = fset" -p DEFAULT_SETSIZE 2
 %   => NOT found. Against writer_publish_generation_snapshot_buggy.tex (the
 %   PRE-FIX code -- before the currency check landed, c7454787) the same
@@ -542,7 +542,7 @@ between a resolution and a put that are the same transition.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz docs/writer_publish_generation.tex
+  fuzz docs/specs/writer_publish_generation.tex
 \end{verbatim}
 
 WG is a safety property, checked by asking ProB whether its negation is
@@ -551,7 +551,7 @@ holds on every reachable state.
 
 \begin{verbatim}
   # WG (goal NOT found in this, the fixed, spec)
-  probcli docs/writer_publish_generation.tex -model_check -nodead \
+  probcli docs/specs/writer_publish_generation.tex -model_check -nodead \
     -goal "genMismatch = fset" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -561,7 +561,7 @@ putting at all:
 
 \begin{verbatim}
   # A connection has a live, current inbox (goal FOUND)
-  probcli docs/writer_publish_generation.tex -model_check -nodead \
+  probcli docs/specs/writer_publish_generation.tex -model_check -nodead \
     -goal "#c.(c : CONN & c : hasInbox)" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -570,14 +570,14 @@ Deadlock-freedom and the structural state invariant are checked by a full
 model-check over the reachable state space:
 
 \begin{verbatim}
-  probcli docs/writer_publish_generation.tex -model_check -p DEFAULT_SETSIZE 2
+  probcli docs/specs/writer_publish_generation.tex -model_check -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
 The fidelity control makes the negation \emph{FOUND}:
 
 \begin{verbatim}
   # Split: WG's negation FOUND against the split control, NOT found against fixed
-  probcli docs/writer_publish_generation_split_buggy.tex -model_check -nodead \
+  probcli docs/specs/writer_publish_generation_split_buggy.tex -model_check -nodead \
     -goal "genMismatch = fset" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -773,14 +773,14 @@ specific trace length.
 Type-checking is a \texttt{fuzz} pass, over the whole file (both parts share
 one state):
 \begin{verbatim}
-  fuzz docs/writer_publish_generation.tex
+  fuzz docs/specs/writer_publish_generation.tex
 \end{verbatim}
 
 WG2 is checked the same way WG is, by reachability of its negation:
 
 \begin{verbatim}
   # WG2 (goal NOT found in this, the fixed, spec)
-  probcli docs/writer_publish_generation.tex -model_check -nodead \
+  probcli docs/specs/writer_publish_generation.tex -model_check -nodead \
     -goal "genMismatch2 = fset" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -790,7 +790,7 @@ true of a model that never invokes a captured writer:
 
 \begin{verbatim}
   # A snapshot fires and lands correctly (goal FOUND)
-  probcli docs/writer_publish_generation.tex -model_check -nodead \
+  probcli docs/specs/writer_publish_generation.tex -model_check -nodead \
     -goal "snapPhase = snapidle & #c.(c : CONN & c : hasInbox)" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -800,7 +800,7 @@ operations, are checked by a full model-check over the reachable state
 space:
 
 \begin{verbatim}
-  probcli docs/writer_publish_generation.tex -model_check -p DEFAULT_SETSIZE 2
+  probcli docs/specs/writer_publish_generation.tex -model_check -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
 The snapshot control makes the negation \emph{FOUND}:
@@ -808,7 +808,7 @@ The snapshot control makes the negation \emph{FOUND}:
 \begin{verbatim}
   # Snapshot: WG2's negation FOUND against the snapshot control,
   # NOT found against fixed
-  probcli docs/writer_publish_generation_snapshot_buggy.tex -model_check -nodead \
+  probcli docs/specs/writer_publish_generation_snapshot_buggy.tex -model_check -nodead \
     -goal "genMismatch2 = fset" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}

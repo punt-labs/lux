@@ -5,14 +5,14 @@
 % single-owner preemption from HubIdentify: hubOwner still correctly
 % replaces (I3 stays intact -- this variant isolates I1/I2 from I3), but a
 % preempted predecessor's socket is never closed and its scenes are never
-% orphaned. See docs/hub_display_reconciliation.tex, Section "Fidelity:
+% orphaned. See docs/specs/hub_display_reconciliation.tex, Section "Fidelity:
 % reproducing the shipped defect", for the full trace and the invariant
 % checks that must return FOUND against this variant (and NOT found
 % against the correct spec).
 %
-% Type-check:  fuzz docs/hub_display_reconciliation_no_preemption_buggy.tex
+% Type-check:  fuzz docs/specs/hub_display_reconciliation_no_preemption_buggy.tex
 % Model-check:
-%   probcli docs/hub_display_reconciliation_no_preemption_buggy.tex \
+%   probcli docs/specs/hub_display_reconciliation_no_preemption_buggy.tex \
 %       -model_check -nodead -goal "..." -p DEFAULT_SETSIZE 3
 %
 % Scope: like the main spec, this control has one Hub, so a connection's
@@ -186,7 +186,7 @@ the shipped defect,'' reaches it directly:
 \texttt{SceneInstall}(old, s1).
 \begin{verbatim}
   # must be FOUND against this variant (NOT found against the correct spec)
-  probcli docs/hub_display_reconciliation_no_preemption_buggy.tex \
+  probcli docs/specs/hub_display_reconciliation_no_preemption_buggy.tex \
     -model_check -nodead \
     -goal "manifestDeclared = set &
            (card({s | s : SCENE_ID & s : dom(sceneOwner) &
@@ -205,7 +205,7 @@ its own and must not be mistaken for a multi-owner counterexample:
 \begin{verbatim}
   # must remain NOT found -- this variant does not touch hubOwner's
   # replace-not-union behaviour, so I3 is not the finding here
-  probcli docs/hub_display_reconciliation_no_preemption_buggy.tex \
+  probcli docs/specs/hub_display_reconciliation_no_preemption_buggy.tex \
     -model_check -nodead -goal "card(hubOwner) > 1" -p DEFAULT_SETSIZE 3
 \end{verbatim}
 

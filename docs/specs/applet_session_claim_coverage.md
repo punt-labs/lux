@@ -12,7 +12,7 @@ From the repository root:
 
 ```bash
 mkdir -p .tmp/applet-claim-model
-model=docs/applet_session_claim.tex
+model=docs/specs/applet_session_claim.tex
 legacy=.tmp/applet-claim-model/legacy.tex
 goal='phase(apfirst)=phserving & phase(apsecond)=phserving'
 sed 's/^CANONICAL == ztrue$/CANONICAL == zfalse/' "$model" > "$legacy"

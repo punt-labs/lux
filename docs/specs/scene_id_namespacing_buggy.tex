@@ -1,7 +1,7 @@
 %
 % scene_id_namespacing_buggy.tex
 %
-% FIDELITY CONTROL for docs/scene_id_namespacing.tex --- not the shipped
+% FIDELITY CONTROL for docs/specs/scene_id_namespacing.tex --- not the shipped
 % design. This model reproduces the pre-DES-086 defect: "composition
 % omitted", the exact bug vox hit running in two Claude Code sessions at once.
 % Where the shipped model composes the store key as the pair
@@ -12,8 +12,8 @@
 % file exists to prove that contrast, not to describe any code this repository
 % ships.
 %
-% Type-check:  fuzz -t docs/scene_id_namespacing_buggy.tex
-% Model-check: probcli docs/scene_id_namespacing_buggy.tex -model_check \
+% Type-check:  fuzz -t docs/specs/scene_id_namespacing_buggy.tex
+% Model-check: probcli docs/specs/scene_id_namespacing_buggy.tex -model_check \
 %                -goal "#(c1,c2,l).(c1:CONNECTION & c2:CONNECTION & \
 %                       l:LOCAL_ID & c1/=c2 & (l|->c1):everShownBy & \
 %                       l:dom(store) & store(l)/=c1)" \
@@ -29,7 +29,7 @@
 \begin{document}
 
 \title{lux Scene-Id Collision: the Pre-DES-086 Defect, Reproduced}
-\author{Fidelity control for docs/scene\_id\_namespacing.tex}
+\author{Fidelity control for docs/specs/scene\_id\_namespacing.tex}
 \date{August 2026}
 \maketitle
 
@@ -137,7 +137,7 @@ write'' --- restated in terms this model's history relation can express:
 $c_1$. In ProB:
 
 \begin{verbatim}
-probcli docs/scene_id_namespacing_buggy.tex -model_check \
+probcli docs/specs/scene_id_namespacing_buggy.tex -model_check \
   -goal "#(c1,c2,l).(c1:CONNECTION & c2:CONNECTION & l:LOCAL_ID & \
          c1/=c2 & (l|->c1):everShownBy & l:dom(store) & \
          store(l)/=c1)" \
@@ -149,7 +149,7 @@ $\mathit{Show}(c_1, l)$ then $\mathit{Show}(c_2, l)$ for any $c_1 \neq c_2$
 --- the exact vox scenario, two connections each calling \texttt{show(scene\_id=
 "music-player")} with nothing distinguishing their calls but which connection
 made them. The shipped model's identical-shaped goal $B_1$
-(docs/scene\_id\_namespacing.tex, Section~4) is unreachable over the same
+(docs/specs/scene\_id\_namespacing.tex, Section~4) is unreachable over the same
 bounded carrier; this file's $B$ is reachable in the minimum two steps. The
 contrast is the whole point: composing the connection into the key does not
 merely check for this collision and reject it --- it removes the shared

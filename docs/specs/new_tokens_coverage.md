@@ -1,8 +1,8 @@
 # Retry-Token Memory: Test-Partition Coverage Audit
 
-Companion to `docs/new_tokens.tex`, the model of the token memory in DES-107
+Companion to `docs/specs/new_tokens.tex`, the model of the token memory in DES-107
 (`DESIGN.md`, decision 4). It derives the test partitions from the Z operation
-schemas, as `docs/frame_expiry_coverage.md` does for frame expiry.
+schemas, as `docs/specs/frame_expiry_coverage.md` does for frame expiry.
 
 The code does not exist yet. Work unit 4 of DES-107 adds the `new` request's
 `token` and the daemon's 256-entry memory in `luxd-pty`. The "Covering test"

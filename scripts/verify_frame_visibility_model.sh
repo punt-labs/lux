@@ -22,8 +22,8 @@ OUTPUT_DIR="${MODEL_OUTPUT_DIR:-$ROOT/.tmp}"
 mkdir -p "$OUTPUT_DIR"
 LOG_DIR="$(mktemp -d "$OUTPUT_DIR/frame-visibility-model.XXXXXX")"
 echo "Verification logs: $LOG_DIR"
-MODEL="$ROOT/docs/frame-visibility-lifecycle.tex"
-SPLIT="$ROOT/docs/frame-visibility-end-requests.tex"
+MODEL="$ROOT/docs/specs/frame-visibility-lifecycle.tex"
+SPLIT="$ROOT/docs/specs/frame-visibility-end-requests.tex"
 
 fail() {
   echo "FAIL: $1" >&2

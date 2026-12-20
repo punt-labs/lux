@@ -4,7 +4,7 @@
 % A Z specification of how a dial is ENDED and SETTLED: the reader slot, the
 % listener's start and stop, the inline reader's last check and release, the
 % no-reader settle, the Hub's own end and its bound.  It refines the two
-% abstractions that docs/crash_attribution.tex makes (a "reader slot" that
+% abstractions that docs/specs/crash_attribution.tex makes (a "reader slot" that
 % someone holds, a "settle" that someone performs) to the granularity of the
 % code, because the final review rounds on the lux-ghhf branch found, again and
 % again, a path on which an ended dial is never settled or is settled undrained
@@ -34,7 +34,7 @@
 % reader_slot,dial_drain}.py.  Companions: crash_attribution.tex (what a capture
 % charges), listener_locks.tex (the lock order rq < sl < st < lk < qu).
 %
-% Type-check:  fuzz docs/dial_settlement.tex
+% Type-check:  fuzz docs/specs/dial_settlement.tex
 % Model-check: see the section Verification (one run at a time; each is a few
 %              seconds and well under a gigabyte).
 %
@@ -1039,17 +1039,17 @@ is stated with every count, because the breadth-first count and the default
 count differ.
 
 \begin{verbatim}
-  fuzz docs/dial_settlement.tex                       (clean)
+  fuzz docs/specs/dial_settlement.tex                       (clean)
   P="-p MAX_OPERATIONS 100000 -p MAX_INITIALISATIONS 100"
-  probcli docs/dial_settlement.tex -model_check -coverage $P          (deadlock, default mode)
-  probcli docs/dial_settlement.tex -model_check -nodead -bf $P \
+  probcli docs/specs/dial_settlement.tex -model_check -coverage $P          (deadlock, default mode)
+  probcli docs/specs/dial_settlement.tex -model_check -nodead -bf $P \
     -goal "s2bad = fset or s3bad = fset or s4bad = fset or s5bad = fset"
   S1a (timer-free; pwait counts as waiting, a stalled holder does not count):
-  probcli docs/dial_settlement.tex -model_check -nodead -bf $P \
+  probcli docs/specs/dial_settlement.tex -model_check -nodead -bf $P \
     -goal "current = fset & (ended /= nocause or hubreq = fset) &
            !a.(a : ACTOR => pc(a) : {pidle,pdone,rdone,rnone,pwait})"
   S1b (a stalled holder counts as stuck; a waiting asker is not):
-  probcli docs/dial_settlement.tex -model_check -nodead -bf $P \
+  probcli docs/specs/dial_settlement.tex -model_check -nodead -bf $P \
     -goal "current = fset & (ended /= nocause or hubreq = fset) &
            !a.(a : ACTOR => (pc(a) : {pidle,pdone,rdone,rnone} or
                 (blocked = fset & pc(a) : {rtop,iread})))"

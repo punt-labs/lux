@@ -19,10 +19,10 @@
 %                                    probe -> cleanup -> bind -> listen
 %                                    critical section under bind_lock
 %
-% Type-check:  fuzz -t docs/display_lifecycle.tex
+% Type-check:  fuzz -t docs/specs/display_lifecycle.tex
 % Model-check (see Section "Verification" for the exact goal predicates):
-%   probcli docs/display_lifecycle.tex -model_check -p DEFAULT_SETSIZE 2
-%   probcli docs/display_lifecycle.tex -model_check -nodead \
+%   probcli docs/specs/display_lifecycle.tex -model_check -p DEFAULT_SETSIZE 2
+%   probcli docs/specs/display_lifecycle.tex -model_check -nodead \
 %       -goal "card({a|a:AGENT & phase(a):{bound,listening,serving}})>1" \
 %       -p DEFAULT_SETSIZE 2
 %
@@ -745,7 +745,7 @@ failed agent is still waiting, which falsifies this equivalence.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz -t docs/display_lifecycle.tex
+  fuzz -t docs/specs/display_lifecycle.tex
 \end{verbatim}
 
 Invariants 1 and 3 are state properties, checked by asking ProB whether
@@ -753,12 +753,12 @@ their negation is \emph{reachable}.  A goal that is not found means the
 invariant holds on every reachable state:
 \begin{verbatim}
   # Invariant 1 (must report: goal NOT found)
-  probcli docs/display_lifecycle.tex -model_check -nodead \
+  probcli docs/specs/display_lifecycle.tex -model_check -nodead \
     -goal "card({a|a:AGENT & phase(a)=serving})>1" \
     -p DEFAULT_SETSIZE 2
 
   # Invariant 3 (must report: goal NOT found)
-  probcli docs/display_lifecycle.tex -model_check -nodead \
+  probcli docs/specs/display_lifecycle.tex -model_check -nodead \
     -goal "card({a|a:AGENT & phase(a):{bound,listening,serving}})>1" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -766,12 +766,12 @@ invariant holds on every reachable state:
 Invariants 6 and 7 are state properties too:
 \begin{verbatim}
   # Invariant 6 (must report: goal NOT found)
-  probcli docs/display_lifecycle.tex -model_check -nodead \
+  probcli docs/specs/display_lifecycle.tex -model_check -nodead \
     -goal "stopCause=sigtermStop & exitCode/=exitfail" \
     -p DEFAULT_SETSIZE 2
 
   # Invariant 7 (must report: goal NOT found)
-  probcli docs/display_lifecycle.tex -model_check -nodead \
+  probcli docs/specs/display_lifecycle.tex -model_check -nodead \
     -goal "stopCause=quitStop & exitCode/=exitok" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -779,7 +779,7 @@ Invariants 6 and 7 are state properties too:
 Invariant 8 is a state property too:
 \begin{verbatim}
   # Invariant 8 (must report: goal NOT found)
-  probcli docs/display_lifecycle.tex -model_check -nodead \
+  probcli docs/specs/display_lifecycle.tex -model_check -nodead \
     -goal "#a.(a:retired & phase(a)/=exited)" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -787,12 +787,12 @@ Invariant 8 is a state property too:
 Invariants 9 and 10 are state properties too:
 \begin{verbatim}
   # Invariant 9 (must report: goal NOT found)
-  probcli docs/display_lifecycle.tex -model_check -nodead \
+  probcli docs/specs/display_lifecycle.tex -model_check -nodead \
     -goal "exitCode=exitfail & !a.(a:AGENT => (phase(a)/=exited or a:retired))" \
     -p DEFAULT_SETSIZE 2
 
   # Invariant 10 (must report: goal NOT found)
-  probcli docs/display_lifecycle.tex -model_check -nodead \
+  probcli docs/specs/display_lifecycle.tex -model_check -nodead \
     -goal "(failed/={} & exitCode/=exitfail) or (failed={} & exitCode=exitfail)" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -802,7 +802,7 @@ a live socket that is unlinked leaves an agent still listening or serving
 without a listening socket, a state no correct operation reaches:
 \begin{verbatim}
   # Invariant 2 (must report: goal NOT found)
-  probcli docs/display_lifecycle.tex -model_check -nodead \
+  probcli docs/specs/display_lifecycle.tex -model_check -nodead \
     -goal "#a.(a:AGENT & phase(a):{listening,serving} & socketStatus/=slistening)" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -812,7 +812,7 @@ is exactly the five named in Invariant~2.
 Invariant 4 is the deadlock check over the full reachable state space:
 \begin{verbatim}
   # Invariant 4 (must report: no deadlock)
-  probcli docs/display_lifecycle.tex -model_check \
+  probcli docs/specs/display_lifecycle.tex -model_check \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
 

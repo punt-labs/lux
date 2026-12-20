@@ -1,6 +1,6 @@
 """A `new` carrying a token never launches twice while the daemon remembers it.
 
-One test per partition of ``docs/new_tokens_coverage.md``, with the memory scaled
+One test per partition of ``docs/specs/new_tokens_coverage.md``, with the memory scaled
 from 256 entries to 2 so that three launches reach the bound.
 """
 

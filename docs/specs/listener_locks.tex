@@ -1,7 +1,7 @@
 %
 % listener_locks.tex
 %
-% Companion to docs/listener_lifecycle.tex: the LOCK ORDER the fixed design
+% Companion to docs/specs/listener_lifecycle.tex: the LOCK ORDER the fixed design
 % requires, checked for deadlock-freedom.
 %
 % listener_lifecycle.tex makes each critical section one atomic step, so its
@@ -115,12 +115,12 @@
 % ledger/queue lock before lk.  A reader holds lk and wants qu; showC holds qu
 % and wants lk.  ProB finds the deadlock.
 %
-% Type-check:  fuzz docs/listener_locks.tex
-% Model-check: probcli docs/listener_locks.tex -model_check -coverage \
+% Type-check:  fuzz docs/specs/listener_locks.tex
+% Model-check: probcli docs/specs/listener_locks.tex -model_check -coverage \
 %                -p MAX_OPERATIONS 200 -card T 2
-%              probcli docs/listener_locks.tex -model_check -coverage \
+%              probcli docs/specs/listener_locks.tex -model_check -coverage \
 %                -p MAX_OPERATIONS 200 -card T 3
-%              probcli docs/listener_locks.tex -model_check -nodead -bf \
+%              probcli docs/specs/listener_locks.tex -model_check -nodead -bf \
 %                -goal "orderBroken = fset" -p MAX_OPERATIONS 200 -card T 3
 % Expected: no counter example, deadlocked 0, goal not found.
 %
@@ -468,12 +468,12 @@ a queue lock; a thread holding a request lock waits for the locks above it.
 The acquisition graph is acyclic, and the wedge adds no edge into the report.
 
 \begin{verbatim}
-  fuzz docs/listener_locks.tex
-  probcli docs/listener_locks.tex -model_check -coverage \
+  fuzz docs/specs/listener_locks.tex
+  probcli docs/specs/listener_locks.tex -model_check -coverage \
     -p MAX_OPERATIONS 200 -card T 2
-  probcli docs/listener_locks.tex -model_check -coverage \
+  probcli docs/specs/listener_locks.tex -model_check -coverage \
     -p MAX_OPERATIONS 200 -card T 3
-  probcli docs/listener_locks.tex -model_check -nodead -bf \
+  probcli docs/specs/listener_locks.tex -model_check -nodead -bf \
     -goal "orderBroken = fset" -p MAX_OPERATIONS 200 -card T 3
 \end{verbatim}
 

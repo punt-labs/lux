@@ -15,7 +15,7 @@ done
 mkdir -p "$ROOT/.tmp"
 LOG_DIR="$(mktemp -d "$ROOT/.tmp/readiness-model.XXXXXX")"
 echo "Verification logs: $LOG_DIR"
-MODEL="$ROOT/docs/display_restart_readiness.tex"
+MODEL="$ROOT/docs/specs/display_restart_readiness.tex"
 sed 's/^  RESETDIAL = ztrue/  RESETDIAL = zfalse/' "$MODEL" > "$LOG_DIR/no-reset.tex"
 sed 's/^  BOUNDWORK = ztrue/  BOUNDWORK = zfalse/' "$MODEL" > "$LOG_DIR/unbounded.tex"
 sed 's/^  SAMPLEBOUND = ztrue/  SAMPLEBOUND = zfalse/' "$MODEL" > "$LOG_DIR/receipt-credit.tex"

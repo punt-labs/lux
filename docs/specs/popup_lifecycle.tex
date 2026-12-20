@@ -1,11 +1,11 @@
 %
 % popup_lifecycle.tex  (GENERATED-FREE: edit by hand only with the mutation
-% checks in docs/popup_lifecycle_coverage.md in mind)
+% checks in docs/specs/popup_lifecycle_coverage.md in mind)
 %
 % The lux Display's popup lifecycle for `modal' and `dialog' elements, the
 % PROPOSED design: one popup arbiter, a per-show generation token set by
 % the Hub, and state retired on every removal path.  Its control is
-% docs/popup_lifecycle_current_buggy.tex (main + e74ff504 + e26151c9).
+% docs/specs/popup_lifecycle_current_buggy.tex (main + e74ff504 + e26151c9).
 %
 % Source of record for the current design:
 %   src/punt_lux/display/renderers/imgui/modal.py, dialog.py
@@ -17,12 +17,12 @@
 % scoped keys: widget state is keyed by (hub, scene)), DES-109 (a close is
 % a business event sent to the Hub by remote dispatch, D21).
 %
-% Type-check:  fuzz -t docs/popup_lifecycle.tex
+% Type-check:  fuzz -t docs/specs/popup_lifecycle.tex
 % Model-check (properties are goals, not state invariants: a Z operation
 % includes Sys', so an invariant in the state schema silently prunes the
 % violating transitions):
-%   probcli docs/popup_lifecycle.tex -model_check -p DEFAULT_SETSIZE 2
-%   probcli docs/popup_lifecycle.tex -model_check -nodead \
+%   probcli docs/specs/popup_lifecycle.tex -model_check -p DEFAULT_SETSIZE 2
+%   probcli docs/specs/popup_lifecycle.tex -model_check -nodead \
 %       -goal "falseClose/={} or lost/={} or stuck/={} or resurrect/={} or wrongRemove/={}" \
 %       -p DEFAULT_SETSIZE 2
 %
@@ -39,7 +39,7 @@
 %   dlg  : ELEM ::= ma | dg;  SCENE ::= s1 | s2;  dialogs == {dg};
 %          sceneOf == {ma->s1, dg->s2};  a modal over a dialog (D5)
 % (dialogs == empty is written {e : ELEM | e /= e}.)  Section "Properties"
-% lists the goals; docs/popup_lifecycle_coverage.md has the results.
+% lists the goals; docs/specs/popup_lifecycle_coverage.md has the results.
 %
 
 \documentclass[a4paper,10pt,fleqn]{article}

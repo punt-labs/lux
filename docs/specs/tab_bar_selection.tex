@@ -17,14 +17,14 @@
 %   src/punt_lux/display/replica/scene_replica.py
 %       -- SceneReplica._replace_scene_state: drives reset_session_slots on re-push
 %
-% Type-check:  fuzz -t docs/tab_bar_selection.tex
+% Type-check:  fuzz -t docs/specs/tab_bar_selection.tex
 % Model-check (see Section "Verification" for the exact goal predicates):
-%   probcli docs/tab_bar_selection.tex -model_check -p DEFAULT_SETSIZE 2
-%   probcli docs/tab_bar_selection.tex -model_check -nodead \
+%   probcli docs/specs/tab_bar_selection.tex -model_check -p DEFAULT_SETSIZE 2
+%   probcli docs/specs/tab_bar_selection.tex -model_check -nodead \
 %       -goal "spurious=ztrue" -p DEFAULT_SETSIZE 2
-%   probcli docs/tab_bar_selection.tex -model_check -nodead \
+%   probcli docs/specs/tab_bar_selection.tex -model_check -nodead \
 %       -goal "fires>1" -p DEFAULT_SETSIZE 2
-%   probcli docs/tab_bar_selection.tex -model_check -nodead \
+%   probcli docs/specs/tab_bar_selection.tex -model_check -nodead \
 %       -goal "honoured/={} & selected/=active & clicked=zfalse" \
 %       -p DEFAULT_SETSIZE 2
 %
@@ -475,7 +475,7 @@ fidelity traces for defects (b) and (c) are exactly echo-suppression failures.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz -t docs/tab_bar_selection.tex
+  fuzz -t docs/specs/tab_bar_selection.tex
 \end{verbatim}
 
 Invariants 1, 2, and 3 are state properties, checked by asking ProB whether
@@ -483,15 +483,15 @@ their negation is \emph{reachable}.  A goal that is not found means the
 invariant holds on every reachable state:
 \begin{verbatim}
   # Invariant 1 (must report: goal NOT found)
-  probcli docs/tab_bar_selection.tex -model_check -nodead \
+  probcli docs/specs/tab_bar_selection.tex -model_check -nodead \
     -goal "spurious=ztrue" -p DEFAULT_SETSIZE 2
 
   # Invariant 2 (must report: goal NOT found)
-  probcli docs/tab_bar_selection.tex -model_check -nodead \
+  probcli docs/specs/tab_bar_selection.tex -model_check -nodead \
     -goal "fires>1" -p DEFAULT_SETSIZE 2
 
   # Invariant 3 (must report: goal NOT found)
-  probcli docs/tab_bar_selection.tex -model_check -nodead \
+  probcli docs/specs/tab_bar_selection.tex -model_check -nodead \
     -goal "honoured/={} & selected/=active & clicked=zfalse" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -499,7 +499,7 @@ invariant holds on every reachable state:
 Invariant 4 is the deadlock check over the full reachable state space:
 \begin{verbatim}
   # Invariant 4 (must report: no deadlock, no invariant violation)
-  probcli docs/tab_bar_selection.tex -model_check -p DEFAULT_SETSIZE 2
+  probcli docs/specs/tab_bar_selection.tex -model_check -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
 The opened dimension adds the \texttt{FrameNotOpened} operation but no new goal:

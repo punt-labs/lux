@@ -14,9 +14,9 @@
 % display_crash_loop.tex.  See also display_crash_loop_earlyexit_buggy.tex,
 % the control for the stable-interval exit.
 %
-% Type-check:  fuzz -t docs/display_crash_loop_buggy.tex
+% Type-check:  fuzz -t docs/specs/display_crash_loop_buggy.tex
 % Model-check (must report: goal FOUND -- the loop):
-%   probcli docs/display_crash_loop_buggy.tex -model_check -nodead \
+%   probcli docs/specs/display_crash_loop_buggy.tex -model_check -nodead \
 %       -goal "crashes>1+(THRESHOLD-1)*card(crasher)" \
 %       -p DEFAULT_SETSIZE 2 -p MAX_INITIALISATIONS 20 -p MAXINT 8
 %
@@ -345,7 +345,7 @@ inherited by composition.  \texttt{Respawn} abstracts that verified pair.
 
 Type-checking is a \texttt{fuzz} pass on this variant:
 \begin{verbatim}
-  fuzz -t docs/display_crash_loop_buggy.tex
+  fuzz -t docs/specs/display_crash_loop_buggy.tex
 \end{verbatim}
 
 This file is a fidelity negative control, so its verification expectation is
@@ -354,7 +354,7 @@ found for \texttt{display\_crash\_loop.tex} must be FOUND here, with the
 deterministic crash-respawn loop as the counter-example trace:
 \begin{verbatim}
   # Buggy variant (must report: goal FOUND -- the loop)
-  probcli docs/display_crash_loop_buggy.tex -model_check -nodead \
+  probcli docs/specs/display_crash_loop_buggy.tex -model_check -nodead \
     -goal "crashes>1+(THRESHOLD-1)*card(crasher)" \
     -p DEFAULT_SETSIZE 2 -p MAX_INITIALISATIONS 20
 \end{verbatim}
@@ -403,10 +403,10 @@ reachability is the evidence that the \texttt{STABLE\_INTERVAL} $\geq$
 \texttt{ATTRIBUTION\_WINDOW} tie is load-bearing, not decorative:
 \begin{verbatim}
   # Both buggy variants (must report: goal FOUND)
-  probcli docs/display_crash_loop_buggy.tex -model_check -nodead \
+  probcli docs/specs/display_crash_loop_buggy.tex -model_check -nodead \
     -goal "crashes>1+(THRESHOLD-1)*card(crasher)" \
     -p DEFAULT_SETSIZE 2 -p MAX_INITIALISATIONS 20 -p MAXINT 8
-  probcli docs/display_crash_loop_earlyexit_buggy.tex -model_check -nodead \
+  probcli docs/specs/display_crash_loop_earlyexit_buggy.tex -model_check -nodead \
     -goal "crashes>1+(THRESHOLD-1)*card(crasher)" \
     -p DEFAULT_SETSIZE 2 -p MAX_INITIALISATIONS 20 -p MAXINT 8
 \end{verbatim}

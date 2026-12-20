@@ -106,7 +106,7 @@ class Hub:
         right before acting, so a stale invocation -- captured before a
         same-identity reconnect replaced the binding -- recognizes its own
         staleness and no-ops instead of touching the successor's state
-        (``docs/writer_publish_generation.tex``, WG2).
+        (``docs/specs/writer_publish_generation.tex``, WG2).
         """
         return self._writers.is_current(connection_id, writer)
 

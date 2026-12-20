@@ -16,12 +16,12 @@
 %   plugin/skills/scene-files/SKILL.md
 %       -- the agent: answers each open with the folder's children
 %
-% Type-check:  fuzz -t docs/tree_lazy_children_stuck_buggy.tex
+% Type-check:  fuzz -t docs/specs/tree_lazy_children_stuck_buggy.tex
 % Model-check (see Section "Verification" for the goal predicates):
-%   probcli docs/tree_lazy_children_stuck_buggy.tex -model_check
-%   probcli docs/tree_lazy_children_stuck_buggy.tex -model_check -nodead \
+%   probcli docs/specs/tree_lazy_children_stuck_buggy.tex -model_check
+%   probcli docs/specs/tree_lazy_children_stuck_buggy.tex -model_check -nodead \
 %       -goal "spurious=ztrue"
-%   probcli docs/tree_lazy_children_stuck_buggy.tex -model_check -nodead \
+%   probcli docs/specs/tree_lazy_children_stuck_buggy.tex -model_check -nodead \
 %       -goal "open=ztrue & state=unloaded & pending=0"
 %
 % Formatting follows the fuzz house rules: \quad~ for continuation indent,

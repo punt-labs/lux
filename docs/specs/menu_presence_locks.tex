@@ -1,7 +1,7 @@
 %
 % menu_presence_locks.tex
 %
-% Companion to docs/menu_presence.tex: the LOCK ORDER the fixed design
+% Companion to docs/specs/menu_presence.tex: the LOCK ORDER the fixed design
 % requires, checked for deadlock-freedom.
 %
 % menu_presence.tex makes every presence-changing registry transition one
@@ -48,8 +48,8 @@
 % registry then hold RegLock and want StoreLock, against ClientLifecycle's writers
 % that hold StoreLock and want RegLock: a cycle. ProB finds the deadlock.
 %
-% Type-check:  fuzz docs/menu_presence_locks.tex
-% Model-check: probcli docs/menu_presence_locks.tex -model_check \
+% Type-check:  fuzz docs/specs/menu_presence_locks.tex
+% Model-check: probcli docs/specs/menu_presence_locks.tex -model_check \
 %                -p DEFAULT_SETSIZE 2
 % Expected: no deadlock, no invariant violation (the fixed order).
 %
@@ -223,8 +223,8 @@ holder is at \texttt{pboth}, \texttt{pcboth} or \texttt{preg}, all of which
 release without waiting for anything.
 
 \begin{verbatim}
-  fuzz docs/menu_presence_locks.tex
-  probcli docs/menu_presence_locks.tex -model_check -p DEFAULT_SETSIZE 2
+  fuzz docs/specs/menu_presence_locks.tex
+  probcli docs/specs/menu_presence_locks.tex -model_check -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
 \end{document}

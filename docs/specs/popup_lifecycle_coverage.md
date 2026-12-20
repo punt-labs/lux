@@ -1,7 +1,7 @@
 # Popup Lifecycle: Model-Check Results and Test Partitions
 
-Companion to `docs/popup_lifecycle.tex` (proposed design) and
-`docs/popup_lifecycle_current_buggy.tex` (the design on main plus e74ff504 and
+Companion to `docs/specs/popup_lifecycle.tex` (proposed design) and
+`docs/specs/popup_lifecycle_current_buggy.tex` (the design on main plus e74ff504 and
 e26151c9, kept as the fidelity control). Builds on DES-035 (handler routing,
 whole-scene resend), DES-056 and DES-088 (frame and scene lifecycle; content
 and visibility are two axes), DES-086 (connection-scoped keys: widget state is
@@ -369,10 +369,10 @@ on demand so that a push can arrive after a dismiss.
 ## 6. Re-run
 
 ```text
-fuzz -t docs/popup_lifecycle.tex
-fuzz -t docs/popup_lifecycle_current_buggy.tex
-probcli docs/popup_lifecycle.tex -model_check -p DEFAULT_SETSIZE 2        # after substituting a config
-probcli docs/popup_lifecycle.tex -model_check -nodead \
+fuzz -t docs/specs/popup_lifecycle.tex
+fuzz -t docs/specs/popup_lifecycle_current_buggy.tex
+probcli docs/specs/popup_lifecycle.tex -model_check -p DEFAULT_SETSIZE 2        # after substituting a config
+probcli docs/specs/popup_lifecycle.tex -model_check -nodead \
     -goal "falseClose/={} or lost/={} or stuck/={} or resurrect/={} or wrongRemove/={}" \
     -p DEFAULT_SETSIZE 2
 ```

@@ -1,7 +1,7 @@
 %
 % listener_lifecycle_retire_split_buggy.tex
 %
-% FIDELITY CONTROL for docs/listener_lifecycle.tex, ruling R7: a retirement is
+% FIDELITY CONTROL for docs/specs/listener_lifecycle.tex, ruling R7: a retirement is
 % two steps (close_if_current marks the generation closed under the state lock;
 % shut then discards the sink), and delivery is not ordered against them.  The
 % reader loop tests only its stopping flag and ReplySink.deliver does not test
@@ -348,7 +348,7 @@ a socket an abandoned thread is still reading (L4a).
         for that budget, which is the starvation of L8 moved from the request
         lock to the socket lock.  That second half is a lock property,
         outside this model; the lock-order companion
-        (\texttt{docs/listener\_locks.tex}) carries it, as the reader
+        (\texttt{docs/specs/listener\_locks.tex}) carries it, as the reader
         program, \texttt{lk} alone for the \texttt{recv}.  The model does not model the inline path as such, only
         its ledger obligation.
     \end{enumerate}
@@ -1538,9 +1538,9 @@ the quiescent one lacks an enabled step}.  That check is trivial here:
 \texttt{Want} is enabled for every idle caller and \texttt{LockExpire} for every
 caller waiting for a lock, so no state is deadlocked and \texttt{deadlocked:0}
 proves nothing about the locks.  The lock order below is argued, not checked, in
-this file; it is checked in the companion \texttt{docs/listener\_locks.tex}, a
+this file; it is checked in the companion \texttt{docs/specs/listener\_locks.tex}, a
 lock-order model with an inverted control
-(\texttt{docs/listener\_locks\_inverted\_buggy.tex}), in the manner of
+(\texttt{docs/specs/listener\_locks\_inverted\_buggy.tex}), in the manner of
 \texttt{menu\_presence\_locks.tex}.  Deadlock-freedom of the fixed design is
 claimed by that companion alone.  The lock discipline the
 implementation owes the model:
@@ -1707,7 +1707,7 @@ reply is parked for a waiter of a generation already marked closed.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz docs/listener_lifecycle.tex
+  fuzz docs/specs/listener_lifecycle.tex
 \end{verbatim}
 
 \texttt{T} (readers) and \texttt{C} (callers) are given sets, and their sizes
@@ -1724,9 +1724,9 @@ deadlock detection on, and the disjunction of the negated invariants (in
 \texttt{listener\_lifecycle\_coverage.md}) as the goal.  A pass is ``no
 counter example, all states visited, \texttt{deadlocked:0}'':
 \begin{verbatim}
-  probcli docs/listener_lifecycle.tex -model_check -coverage -goal "<ALL>" \
+  probcli docs/specs/listener_lifecycle.tex -model_check -coverage -goal "<ALL>" \
     -p MAX_OPERATIONS 200 -card T 2 -card C 1
-  probcli docs/listener_lifecycle.tex -model_check -coverage -goal "<ALL>" \
+  probcli docs/specs/listener_lifecycle.tex -model_check -coverage -goal "<ALL>" \
     -p MAX_OPERATIONS 200 -card T 1 -card C 2
 \end{verbatim}
 Invariants are \emph{not} written into the state schema: ProB treats the

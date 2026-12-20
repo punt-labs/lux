@@ -1,6 +1,6 @@
 # Commit-on-Idle Reconciliation: Test-Partition Coverage Audit
 
-Companion to `docs/commit_on_idle_reconciliation.tex`. Partitions are derived
+Companion to `docs/specs/commit_on_idle_reconciliation.tex`. Partitions are derived
 from the Z operation schemas (TTF style) and mapped to the tests that cover them.
 A partition marked **rejected** is a state the schema's guard excludes; the test
 column then names the test that proves the code excludes it too, or says why none
@@ -95,7 +95,7 @@ Spec operation to code:
 The fidelity harness is `scripts/verify_commit_on_idle_model.sh`. It runs `fuzz -t`
 and ProB on the corrected model at set sizes 2 and 3 (every invariant not found, the
 `STUCK` reachability witness found, no deadlock, the drain and closed-window formulas true), then on eleven buggy
-variants, each a patch of the model in `docs/commit_on_idle_variants/`: no
+variants, each a patch of the model in `docs/specs/commit_on_idle_variants/`: no
 debounce, echo over live text, blur discards edit, a same-frame edit dropped at
 blur, retire on an unmoved Hub, no drain, idle only on the newest commit, an idle
 frame that does not count, a closed window that keeps the display, honour raw Hub

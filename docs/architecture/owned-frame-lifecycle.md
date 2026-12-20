@@ -1,6 +1,6 @@
 # Owner-ended frames: Lux owns the window lifecycle
 
-Extends DES-109 (PL-2244). Model: `docs/frame-visibility-lifecycle.tex`,
+Extends DES-109 (PL-2244). Model: `docs/specs/frame-visibility-lifecycle.tex`,
 section "What Lux Owns for an Owner-Ended Frame".
 
 ## The rule
@@ -393,7 +393,7 @@ not an application obligation.
 There are two Z models, checked in two runs, by one script
 (`scripts/verify_frame_visibility_model.sh`). Both type-check with fuzz.
 
-- **The split model, two frames.** `docs/frame-visibility-end-requests.tex`
+- **The split model, two frames.** `docs/specs/frame-visibility-end-requests.tex`
   has only the visibility and end-request operations (no owner components).
   With two frames and two scenes and no symmetry reduction, ProB explores
   313 states and 4,397 transitions: no deadlock, every operation covered,

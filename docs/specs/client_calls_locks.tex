@@ -1,7 +1,7 @@
 %
 % client_calls_locks.tex
 %
-% Companion to docs/client_calls.tex: the LOCK ORDER DES-107 requires of the
+% Companion to docs/specs/client_calls.tex: the LOCK ORDER DES-107 requires of the
 % Hub's request relay, checked for deadlock-freedom.  Same method as
 % docs/listener_locks.tex.
 %
@@ -63,7 +63,7 @@
 % holding the table lock.  client_calls_locks_wake_held_buggy.tex has the
 % lifecycle wake the waiter while holding the table lock.
 %
-% Type-check:  fuzz docs/client_calls_locks.tex
+% Type-check:  fuzz docs/specs/client_calls_locks.tex
 % Model-check: scripts/verify_client_calls_model.sh
 %
 \documentclass[a4paper,10pt,fleqn]{article}
@@ -395,7 +395,7 @@ waits holding nothing, and its wait ends at the deadline.  The acquisition
 graph is acyclic.
 
 \begin{verbatim}
-  fuzz docs/client_calls_locks.tex
+  fuzz docs/specs/client_calls_locks.tex
   scripts/verify_client_calls_model.sh
 \end{verbatim}
 

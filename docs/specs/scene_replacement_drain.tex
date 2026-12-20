@@ -17,12 +17,12 @@
 %   src/punt_lux/display/replica/scene_replica.py
 %       -- replacement, empty push, dismissal, frame close, frame move
 %
-% Type-check:  fuzz -t docs/scene_replacement_drain.tex
+% Type-check:  fuzz -t docs/specs/scene_replacement_drain.tex
 % Model-check (2 of each given set; see Section "Verification"):
-%   probcli docs/scene_replacement_drain.tex -model_check -p DEFAULT_SETSIZE 2
-%   probcli docs/scene_replacement_drain.tex -model_check -nodead \
+%   probcli docs/specs/scene_replacement_drain.tex -model_check -p DEFAULT_SETSIZE 2
+%   probcli docs/specs/scene_replacement_drain.tex -model_check -nodead \
 %       -goal "wrong/={}" -p DEFAULT_SETSIZE 2
-%   probcli docs/scene_replacement_drain.tex -model_check -nodead \
+%   probcli docs/specs/scene_replacement_drain.tex -model_check -nodead \
 %       -goal "queue-holds/={}" -p DEFAULT_SETSIZE 2
 %
 % Companion files reproduce the known defects, each one rule changed:
@@ -243,7 +243,7 @@ A click that outlives its element reaches the Hub against UI that is gone.
 state with two Hubs, two scene ids, two element ids and two frames.  The goals
 \texttt{wrong/=\{\}} and \texttt{queue-holds/=\{\}} return \emph{not found} and
 the deadlock check reports none.  The recorded output is in
-\texttt{docs/verification/scene\_replacement\_drain.txt}.
+\texttt{docs/specs/verification/scene\_replacement\_drain.txt}.
 
 Two companions reproduce the defects, each with one rule changed:
 \texttt{scene\_replacement\_drain\_plain\_click\_buggy.tex} (a click names no

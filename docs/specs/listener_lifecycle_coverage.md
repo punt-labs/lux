@@ -52,7 +52,7 @@ L7 and L8 are tautologies of the fixed specification: no fixed operation writes
 guards of `Send` and `LockExpire`, and the controls (`_lock_expiry`, `_perlink_lock`) are
 their evidence. The model's deadlock check is likewise trivial (`Want` is enabled for
 every idle caller, `LockExpire` for every caller waiting for a lock); the lock order is
-argued, and its model-checked companion (`docs/listener_locks.tex`, with an inverted
+argued, and its model-checked companion (`docs/specs/listener_locks.tex`, with an inverted
 control) is to come.
 
 ## Verification record
@@ -73,7 +73,7 @@ shape of the fixed design took the same 815678 transitions as without (before `S
 was pruned there; this was checked, not assumed.)
 
 ```text
-fuzz docs/listener_lifecycle.tex and the 18 control files          exit 0, no output
+fuzz docs/specs/listener_lifecycle.tex and the 18 control files          exit 0, no output
                                    (round 4: the fixed file and the two new controls
                                     re-run separately, each exit 0)
 
@@ -272,7 +272,7 @@ the path of every test file it cites, so the name check can tie a test to its fi
 |---|---|---|---|---|
 | W1 | a write that raises after its ledger entry was appended retires its generation (the entry is appended only after the write returns, under the socket lock); the next `show()` is answered by its own ack | Close; `_write_fail_keep` | `tests/wire/model/test_link_generations.py::TestAWriteThatRaises::test_it_retires_its_dial_and_the_next_scene_is_owed_on_the_new_one`; `::TestAnInterruptedWriteRetiresItsDial`; `tests/wire/model/test_display_connection.py::TestSend::test_a_scene_write_that_raises_owes_no_ack` | covered |
 | W2 | a reply whose routing raises is not skipped: its failure retires the generation; business events keep log-and-continue | BrokenOwn; `_route_skip` | `tests/wire/model/test_listener_thread.py::TestARaisingRoute::test_a_business_event_whose_handler_raises_costs_its_message_not_the_listener`, `::test_a_reply_whose_routing_raises_is_not_skipped_it_ends_the_dial` | covered |
-| W3 | the inline read path (no listener) pops the ledger for every ack it reads, interleaved ones included, applies M1 to M3, and reads under the generation's socket lock, never concurrently with another kind's `sendall` (an `SSLSocket`, DES-090, does not allow it) | the specification of RouteDeliver/RouteDrop/RouteDropAck for both paths; `_inline_skip`; the lock half is the companion `docs/listener_locks.tex` | `tests/wire/model/test_link_generations.py::TestAcksAreMatchedByPosition::test_without_a_listener_an_inline_read_settles_the_ledger_too`, `::TestOneSocketOneCallerAtATime::test_a_read_and_a_write_of_two_request_kinds_never_overlap_on_the_socket`, `::TestInlineReadingKeepsTheSocketLockShort`; `tests/wire/model/test_tls_generation.py::test_a_reply_larger_than_one_tls_record_is_read_whole_inline` | covered |
+| W3 | the inline read path (no listener) pops the ledger for every ack it reads, interleaved ones included, applies M1 to M3, and reads under the generation's socket lock, never concurrently with another kind's `sendall` (an `SSLSocket`, DES-090, does not allow it) | the specification of RouteDeliver/RouteDrop/RouteDropAck for both paths; `_inline_skip`; the lock half is the companion `docs/specs/listener_locks.tex` | `tests/wire/model/test_link_generations.py::TestAcksAreMatchedByPosition::test_without_a_listener_an_inline_read_settles_the_ledger_too`, `::TestOneSocketOneCallerAtATime::test_a_read_and_a_write_of_two_request_kinds_never_overlap_on_the_socket`, `::TestInlineReadingKeepsTheSocketLockShort`; `tests/wire/model/test_tls_generation.py::test_a_reply_larger_than_one_tls_record_is_read_whole_inline` | covered |
 
 ### Reporting (BrokenOwn, BrokenStale)
 
@@ -345,7 +345,7 @@ Each invariant's status is read from the rows that carry it.
 | L9 | the sink is bounded | F7a | covered |
 | L10 | no successor is closed by a predecessor's failure | X1 to X4 | covered |
 | L11 | a retired generation parks no reply for a waiter | X5 to X8 | covered |
-| D | the lock graph: one request lock per kind, then the state lock, then a queue lock; a report never takes a request lock; a caller waiting for a request lock holds nothing | `tests/wire/model/test_dial_model_lock_discipline.py` (no module the model reaches names what sits above its locks; the slot's lock is private and its one wait is the listener's claim; the state lock never takes or waits on the slot); `tests/wire/model/test_display_connection.py::TestTheStateLockNeverWaitsOnTheReaderSlot`; `tests/wire/model/test_link_generations.py::TestRegistryLocksAreNotHeldUnderTheModelsLocks`, `::TestTheRegistryNeverWaitsOnTheReaderSlot`, `::TestRequestLocks::test_a_liveness_ping_is_not_held_behind_a_slow_query` | covered; the full order is argued in `docs/listener_locks.tex` |
+| D | the lock graph: one request lock per kind, then the state lock, then a queue lock; a report never takes a request lock; a caller waiting for a request lock holds nothing | `tests/wire/model/test_dial_model_lock_discipline.py` (no module the model reaches names what sits above its locks; the slot's lock is private and its one wait is the listener's claim; the state lock never takes or waits on the slot); `tests/wire/model/test_display_connection.py::TestTheStateLockNeverWaitsOnTheReaderSlot`; `tests/wire/model/test_link_generations.py::TestRegistryLocksAreNotHeldUnderTheModelsLocks`, `::TestTheRegistryNeverWaitsOnTheReaderSlot`, `::TestRequestLocks::test_a_liveness_ping_is_not_held_behind_a_slow_query` | covered; the full order is argued in `docs/specs/listener_locks.tex` |
 
 ## Assumptions about the display
 

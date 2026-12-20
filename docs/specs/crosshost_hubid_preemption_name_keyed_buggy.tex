@@ -26,9 +26,9 @@
 % HI4 there ("preemption scopes to the shared name") described the pre-W11
 % code and is corrected below.
 %
-% Type-check:  fuzz docs/crosshost_hubid_preemption_name_keyed_buggy.tex
+% Type-check:  fuzz docs/specs/crosshost_hubid_preemption_name_keyed_buggy.tex
 % Model-check (goal predicates in the Verification section):
-%   probcli docs/crosshost_hubid_preemption_name_keyed_buggy.tex \
+%   probcli docs/specs/crosshost_hubid_preemption_name_keyed_buggy.tex \
 %       -model_check -p DEFAULT_SETSIZE 3
 %
 % Formatting follows the fuzz house rules: \quad~ for continuation indent,
@@ -266,7 +266,7 @@ each; its Fidelity section narrates the two traces.
 Type-checking is a \texttt{fuzz} pass (this variant is well-typed --- the
 defect is semantic, not syntactic):
 \begin{verbatim}
-  fuzz docs/crosshost_hubid_preemption_name_keyed_buggy.tex
+  fuzz docs/specs/crosshost_hubid_preemption_name_keyed_buggy.tex
 \end{verbatim}
 
 \paragraph{I1's negation must be \emph{found} (the double-owner).} Trace:
@@ -275,7 +275,7 @@ defect is semantic, not syntactic):
 \texttt{c1} and both stay live under \texttt{h1}.
 \begin{verbatim}
   # must be FOUND against this variant (NOT found against the correct spec)
-  probcli docs/crosshost_hubid_preemption_name_keyed_buggy.tex \
+  probcli docs/specs/crosshost_hubid_preemption_name_keyed_buggy.tex \
     -model_check -nodead \
     -goal "#(c1,c2).(c1 : live & c2 : live & not(c1 = c2) &
                      hubOf(c1) = hubOf(c2))" \
@@ -288,7 +288,7 @@ connections can never share a name --- even with distinct \texttt{HubId}s,
 both legitimate Hubs on different machines.
 \begin{verbatim}
   # must be NOT found against this variant (FOUND against the correct spec)
-  probcli docs/crosshost_hubid_preemption_name_keyed_buggy.tex \
+  probcli docs/specs/crosshost_hubid_preemption_name_keyed_buggy.tex \
     -model_check -nodead \
     -goal "#(c1,c2).(c1 : live & c2 : live & not(c1 = c2) &
                      not(hubOf(c1) = hubOf(c2)) &

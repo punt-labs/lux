@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify the topic_recv wait model (docs/topic_recv_wait.tex): every invariant
+# Verify the topic_recv wait model (docs/specs/topic_recv_wait.tex): every invariant
 # and deadlock freedom at set sizes 2 and 3, reachability of each operation, and
 # the five fidelity variants, each of which must violate an invariant. Each probcli
 # run is classified goal-found, no-goal or invalid (scripts/probcli_outcome.sh);
@@ -34,13 +34,13 @@ mkdir -p "$LOG_ROOT"
 LOG_DIR="$(mktemp -d "$LOG_ROOT/topic-recv-wait-model.XXXXXX")"
 echo "Verification logs: $LOG_DIR"
 
-MODEL=docs/topic_recv_wait.tex
+MODEL=docs/specs/topic_recv_wait.tex
 VARIANTS=(
-  docs/topic_recv_wait_orphan_buggy.tex
-  docs/topic_recv_wait_cancel_drops_buggy.tex
-  docs/topic_recv_wait_close_strands_buggy.tex
-  docs/topic_recv_wait_taken_cancel_buggy.tex
-  docs/topic_recv_wait_requeue_drops_buggy.tex
+  docs/specs/topic_recv_wait_orphan_buggy.tex
+  docs/specs/topic_recv_wait_cancel_drops_buggy.tex
+  docs/specs/topic_recv_wait_close_strands_buggy.tex
+  docs/specs/topic_recv_wait_taken_cancel_buggy.tex
+  docs/specs/topic_recv_wait_requeue_drops_buggy.tex
 )
 
 for spec in "$MODEL" "${VARIANTS[@]}"; do
@@ -167,9 +167,9 @@ fidelity() {
   prob_expect "$log" goal-found "$spec violates $name" || exit 1
   echo "fidelity reproduced: $spec violates $name"
 }
-fidelity docs/topic_recv_wait_orphan_buggy.tex I1 "$I1"
-fidelity docs/topic_recv_wait_cancel_drops_buggy.tex I1 "$I1"
-fidelity docs/topic_recv_wait_close_strands_buggy.tex I5 "$I5"
-fidelity docs/topic_recv_wait_taken_cancel_buggy.tex I1 "$I1"
-GOAL_SIZE=3 fidelity docs/topic_recv_wait_requeue_drops_buggy.tex I7 "$I7"
+fidelity docs/specs/topic_recv_wait_orphan_buggy.tex I1 "$I1"
+fidelity docs/specs/topic_recv_wait_cancel_drops_buggy.tex I1 "$I1"
+fidelity docs/specs/topic_recv_wait_close_strands_buggy.tex I5 "$I5"
+fidelity docs/specs/topic_recv_wait_taken_cancel_buggy.tex I1 "$I1"
+GOAL_SIZE=3 fidelity docs/specs/topic_recv_wait_requeue_drops_buggy.tex I7 "$I7"
 echo "topic_recv wait model: OK"

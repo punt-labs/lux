@@ -42,10 +42,10 @@
 % the display crashes painting it on the next dial; that dial's ledger holds only
 % scene 2, which is charged, and the culprit is not.  A2, A3 and A4 hold (30717 states).
 %
-% Type-check:  fuzz docs/crash_attribution_no_carry_buggy.tex
+% Type-check:  fuzz docs/specs/crash_attribution_no_carry_buggy.tex
 % Model-check (one negated goal at a time; the goals are those of
-% docs/crash_attribution.tex, Section Verification):
-%   probcli docs/crash_attribution_no_carry_buggy.tex -model_check -nodead -bf \
+% docs/specs/crash_attribution.tex, Section Verification):
+%   probcli docs/specs/crash_attribution_no_carry_buggy.tex -model_check -nodead -bf \
 %     -p MAX_OPERATIONS 200 -goal "<negated goal>"
 %
 \documentclass[a4paper,10pt,fleqn]{article}
@@ -55,7 +55,7 @@
 \begin{document}
 
 \title{Crash Attribution, T11 without T12: a Control}
-\author{A fidelity control for docs/crash\_attribution.tex}
+\author{A fidelity control for docs/specs/crash\_attribution.tex}
 \date{October 2026}
 \maketitle
 

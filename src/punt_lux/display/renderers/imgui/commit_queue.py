@@ -1,6 +1,6 @@
 """CommitQueue — the commits whose echoes have not landed, oldest first.
 
-The in-flight queue ``q`` of ``docs/commit_on_idle_reconciliation.tex``. The Hub
+The in-flight queue ``q`` of ``docs/specs/commit_on_idle_reconciliation.tex``. The Hub
 echoes a commit by taking its value, in order but possibly coalescing, so a Hub
 value equal to a queued commit retires that commit and every older one. Until
 the next echo the Hub is still on the value the window expects: the one it held

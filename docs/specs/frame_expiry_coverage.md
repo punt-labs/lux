@@ -1,8 +1,8 @@
 # Frame TTL Expiry: Test-Partition Coverage Audit
 
-Companion to `docs/frame_expiry.tex`. Derives the test partitions from the Z
+Companion to `docs/specs/frame_expiry.tex`. Derives the test partitions from the Z
 operation schemas and maps each against the test that covers it, the same way
-`docs/hub_replicator_coverage.md` and `docs/display_lifecycle_coverage.md` map
+`docs/specs/hub_replicator_coverage.md` and `docs/specs/display_lifecycle_coverage.md` map
 their specs to code. The bar is that every partition is covered by a test, not
 merely that the model-check passed.
 
@@ -45,7 +45,7 @@ lock), `src/punt_lux/hub/expiry_sweep.py` (the event-loop tick), and
 
 ## The safety invariant I1
 
-I1 — *a frame with a future deadline is always shown* (`docs/frame_expiry.tex`) —
+I1 — *a frame with a future deadline is always shown* (`docs/specs/frame_expiry.tex`) —
 is the property that requires `ReShow` to install the roots and arm the deadline
 as one atomic step under the store lock, and that requires *every* removal path
 (`Expire`, `Reclaim`) to disarm the deadline as it drops the roots.

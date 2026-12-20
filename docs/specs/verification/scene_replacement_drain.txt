@@ -1,54 +1,54 @@
 scene_replacement_drain: fuzz and ProB
 ======================================
 
-$ fuzz -t docs/scene_replacement_drain.tex
+$ fuzz -t docs/specs/scene_replacement_drain.tex
 (type-check clean: no diagnostics)
 (exit 0)
 
-$ fuzz -t docs/scene_replacement_drain_plain_click_buggy.tex
+$ fuzz -t docs/specs/scene_replacement_drain_plain_click_buggy.tex
 (type-check clean: no diagnostics)
 (exit 0)
 
-$ fuzz -t docs/scene_replacement_drain_move_drains_buggy.tex
+$ fuzz -t docs/specs/scene_replacement_drain_move_drains_buggy.tex
 (type-check clean: no diagnostics)
 (exit 0)
 
-$ probcli docs/scene_replacement_drain.tex -model_check -p MAX_OPERATIONS 200 -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/scene_replacement_drain.tex -model_check -p MAX_OPERATIONS 200 -p DEFAULT_SETSIZE 2
 ALL OPERATIONS COVERED
 States analysed: 83521
 Transitions fired: 2359858
 No counter example found. ALL states visited.
 (exit 0)
 
-$ probcli docs/scene_replacement_drain.tex -model_check -nodead -goal wrong/={} -p MAX_OPERATIONS 200 -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/scene_replacement_drain.tex -model_check -nodead -goal wrong/={} -p MAX_OPERATIONS 200 -p DEFAULT_SETSIZE 2
 ALL OPERATIONS COVERED
 States analysed: 83521
 Transitions fired: 2359858
 No counter example found. ALL states visited.
 (exit 0)
 
-$ probcli docs/scene_replacement_drain.tex -model_check -nodead -goal queue-holds/={} -p MAX_OPERATIONS 200 -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/scene_replacement_drain.tex -model_check -nodead -goal queue-holds/={} -p MAX_OPERATIONS 200 -p DEFAULT_SETSIZE 2
 ALL OPERATIONS COVERED
 States analysed: 83521
 Transitions fired: 2359858
 No counter example found. ALL states visited.
 (exit 0)
 
-$ probcli docs/scene_replacement_drain.tex -model_check -p MAX_OPERATIONS 200 -card HUB 3 -card SCENE 1 -card ELEM 2 -card FRAME 2 -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/scene_replacement_drain.tex -model_check -p MAX_OPERATIONS 200 -card HUB 3 -card SCENE 1 -card ELEM 2 -card FRAME 2 -p DEFAULT_SETSIZE 2
 ALL OPERATIONS COVERED
 States analysed: 4913
 Transitions fired: 106918
 No counter example found. ALL states visited.
 (exit 0)
 
-$ probcli docs/scene_replacement_drain.tex -model_check -nodead -goal wrong/={} or queue-holds/={} -p MAX_OPERATIONS 200 -card HUB 3 -card SCENE 1 -card ELEM 2 -card FRAME 2 -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/scene_replacement_drain.tex -model_check -nodead -goal wrong/={} or queue-holds/={} -p MAX_OPERATIONS 200 -card HUB 3 -card SCENE 1 -card ELEM 2 -card FRAME 2 -p DEFAULT_SETSIZE 2
 ALL OPERATIONS COVERED
 States analysed: 4913
 Transitions fired: 106918
 No counter example found. ALL states visited.
 (exit 0)
 
-$ probcli docs/scene_replacement_drain_plain_click_buggy.tex -model_check -nodead -bf -goal orphan/={} -p MAX_OPERATIONS 200 -card FRAME 1 -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/scene_replacement_drain_plain_click_buggy.tex -model_check -nodead -bf -goal orphan/={} -p MAX_OPERATIONS 200 -card FRAME 1 -p DEFAULT_SETSIZE 2
 Found GOAL in state id 280
 States analysed: 280
 Transitions fired: 4757
@@ -65,7 +65,7 @@ goal_found
 ! Total Errors: 1, Warnings:0
 (exit 0)
 
-$ probcli docs/scene_replacement_drain_move_drains_buggy.tex -model_check -nodead -goal wrong/={} -p MAX_OPERATIONS 200 -p DEFAULT_SETSIZE 2
+$ probcli docs/specs/scene_replacement_drain_move_drains_buggy.tex -model_check -nodead -goal wrong/={} -p MAX_OPERATIONS 200 -p DEFAULT_SETSIZE 2
 Found GOAL in state id 287
 States analysed: 30
 Transitions fired: 607

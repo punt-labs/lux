@@ -1,7 +1,7 @@
 %
 % topic_recv_wait_close_strands_buggy.tex
 %
-% FIDELITY VARIANT of docs/topic_recv_wait.tex: Close discards the queue and marks the inbox closed but does not end the
+% FIDELITY VARIANT of docs/specs/topic_recv_wait.tex: Close discards the queue and marks the inbox closed but does not end the
 % parked waits, so a parked wait outlives its session. Violates I5.
 % The negation of the named invariant must be reachable here (see
 % scripts/verify_topic_recv_wait_model.sh).
@@ -27,7 +27,7 @@
 % Read first: src/punt_lux/hub/inbox_queue.py, inbox.py (drop_session,
 % drain_inbox, ensure_writer), operations/pubsub.py (receive).
 %
-% Type-check:  fuzz docs/topic_recv_wait.tex
+% Type-check:  fuzz docs/specs/topic_recv_wait.tex
 % Model-check: scripts/verify_topic_recv_wait_model.sh
 %
 \documentclass[a4paper,10pt]{article}
@@ -461,7 +461,7 @@ selfLost' = selfLost \land fired' = fired
 \section{Verification}
 
 \begin{verbatim}
-  fuzz docs/topic_recv_wait.tex
+  fuzz docs/specs/topic_recv_wait.tex
   scripts/verify_topic_recv_wait_model.sh
 \end{verbatim}
 

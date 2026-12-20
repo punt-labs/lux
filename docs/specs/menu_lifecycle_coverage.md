@@ -1,7 +1,7 @@
 # Agent-Menu Lifecycle: Model-Check Result and Test-Partition Coverage
 
-Companion to `docs/menu_lifecycle.tex`, following the format of
-`docs/connection_lease_reaping_coverage.md`. The model is the merge gate for
+Companion to `docs/specs/menu_lifecycle.tex`, following the format of
+`docs/specs/connection_lease_reaping_coverage.md`. The model is the merge gate for
 three concurrency and lifecycle defect classes in the agent menu path, and the
 partitions below are the contract their tests cover.
 
@@ -33,7 +33,7 @@ paths:
   Hub store's write lock (`MenuOperations`' `write_lock`), so a departure
   cannot land between them and store a bar for an owner that has already left.
 
-The model refines `docs/connection_lease_reaping.tex`'s departure cascade:
+The model refines `docs/specs/connection_lease_reaping.tex`'s departure cascade:
 `DepartGraceful` and `DepartLapsed` sweep the **menu registry** and the
 **inbox** as cascade legs, exactly as that model sweeps scene ownership,
 subscriptions, and the writer binding. MO (below) is that model's "leaving the
@@ -168,8 +168,8 @@ classes.
 
 ## When to re-run
 
-Re-run `fuzz` and the `probcli` goal checks for both `docs/menu_lifecycle.tex`
-(M1 orphan-put, MO) and its companion `docs/menu_lifecycle_delivery.tex` (M1b
+Re-run `fuzz` and the `probcli` goal checks for both `docs/specs/menu_lifecycle.tex`
+(M1 orphan-put, MO) and its companion `docs/specs/menu_lifecycle_delivery.tex` (M1b
 live-recipient loss) whenever `inbox.py`'s `offer`/`drop_session`/
 `ensure_writer`, `menu_registry.py`'s `set_menus`/`drop_session`,
 `menu_event.py`'s `MenuEventRouter.deliver`, `operations/menus.py`'s

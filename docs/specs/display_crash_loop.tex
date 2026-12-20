@@ -25,9 +25,9 @@
 %   hub/hub_display.py -- quarantined state and QuarantineRecord on the
 %                                scene entry; excluded from replication
 %
-% Type-check:  fuzz -t docs/display_crash_loop.tex
+% Type-check:  fuzz -t docs/specs/display_crash_loop.tex
 % Model-check (see Section "Verification" for the exact goal predicates):
-%   probcli docs/display_crash_loop.tex -model_check -nodead \
+%   probcli docs/specs/display_crash_loop.tex -model_check -nodead \
 %       -goal "crashes>1+(THRESHOLD-1)*card(crasher)" \
 %       -p DEFAULT_SETSIZE 2 -p MAX_INITIALISATIONS 20
 %
@@ -392,7 +392,7 @@ inherited by composition.  \texttt{Respawn} abstracts that verified pair.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz -t docs/display_crash_loop.tex
+  fuzz -t docs/specs/display_crash_loop.tex
 \end{verbatim}
 
 Invariants 2 and 3 are state properties, checked by asking ProB whether their
@@ -400,12 +400,12 @@ negation is \emph{reachable}.  A goal that is not found means the invariant hold
 on every reachable state:
 \begin{verbatim}
   # Invariant 2 (must report: goal NOT found)
-  probcli docs/display_crash_loop.tex -model_check -nodead \
+  probcli docs/specs/display_crash_loop.tex -model_check -nodead \
     -goal "crashes>1+(THRESHOLD-1)*card(crasher)" \
     -p DEFAULT_SETSIZE 2 -p MAX_INITIALISATIONS 20
 
   # Invariant 3 (must report: goal NOT found)
-  probcli docs/display_crash_loop.tex -model_check -nodead \
+  probcli docs/specs/display_crash_loop.tex -model_check -nodead \
     -goal "quarantined - crasher /= {}" \
     -p DEFAULT_SETSIZE 2 -p MAX_INITIALISATIONS 20
 \end{verbatim}
@@ -416,7 +416,7 @@ state the loop settles into.  That this state is reachable is a positive goal Pr
 finds:
 \begin{verbatim}
   # Stable state reachable (must report: goal FOUND)
-  probcli docs/display_crash_loop.tex -model_check -nodead \
+  probcli docs/specs/display_crash_loop.tex -model_check -nodead \
     -goal "disp=up & mode=batching & crasher/={} & crasher<:quarantined" \
     -p DEFAULT_SETSIZE 2 -p MAX_INITIALISATIONS 20
 \end{verbatim}
@@ -425,10 +425,10 @@ Invariants 2 and 3 are re-confirmed at the next carrier size, to check they do n
 depend on there being only two scenes:
 \begin{verbatim}
   # Invariants 2 and 3 at setsize 3 (must report: goal NOT found)
-  probcli docs/display_crash_loop.tex -model_check -nodead \
+  probcli docs/specs/display_crash_loop.tex -model_check -nodead \
     -goal "crashes>1+(THRESHOLD-1)*card(crasher)" \
     -p DEFAULT_SETSIZE 3 -p MAX_INITIALISATIONS 40
-  probcli docs/display_crash_loop.tex -model_check -nodead \
+  probcli docs/specs/display_crash_loop.tex -model_check -nodead \
     -goal "quarantined - crasher /= {}" \
     -p DEFAULT_SETSIZE 3 -p MAX_INITIALISATIONS 40
 \end{verbatim}
@@ -479,10 +479,10 @@ reachability is the evidence that the \texttt{STABLE\_INTERVAL} $\geq$
 \texttt{ATTRIBUTION\_WINDOW} tie is load-bearing, not decorative:
 \begin{verbatim}
   # Both buggy variants (must report: goal FOUND)
-  probcli docs/display_crash_loop_buggy.tex -model_check -nodead \
+  probcli docs/specs/display_crash_loop_buggy.tex -model_check -nodead \
     -goal "crashes>1+(THRESHOLD-1)*card(crasher)" \
     -p DEFAULT_SETSIZE 2 -p MAX_INITIALISATIONS 20 -p MAXINT 8
-  probcli docs/display_crash_loop_earlyexit_buggy.tex -model_check -nodead \
+  probcli docs/specs/display_crash_loop_earlyexit_buggy.tex -model_check -nodead \
     -goal "crashes>1+(THRESHOLD-1)*card(crasher)" \
     -p DEFAULT_SETSIZE 2 -p MAX_INITIALISATIONS 20 -p MAXINT 8
 \end{verbatim}

@@ -1,6 +1,6 @@
 """The popup lifecycle through real ImGui: who opens, who dismissed, who forgets.
 
-One test per partition of ``docs/popup_lifecycle_coverage.md``, driven through
+One test per partition of ``docs/specs/popup_lifecycle_coverage.md``, driven through
 the production ``RenderLoop`` with a real ``HubId`` and real input
 (``tests/display/real_imgui_popups.py``). Each test states what the user and the
 Display could observe: what paints, what ImGui's stack holds, and which closes

@@ -56,7 +56,7 @@ errors_reported() {
 check_model() {
   local model="$1" label="$2" expected="$3" goal="${4:-}"
   local log="$LOG_DIR/${model%.tex}-$label.log"
-  local args=("docs/$model" -model_check -p DEFAULT_SETSIZE 2)
+  local args=("docs/specs/$model" -model_check -p DEFAULT_SETSIZE 2)
   if [[ -n "$goal" ]]; then
     args+=(-nodead -goal "$goal")
   fi
@@ -85,7 +85,7 @@ check_model() {
 check_ltl() {
   local model="$1" label="$2" expected="$3" formula="$4"
   local log="$LOG_DIR/${model%.tex}-$label.log"
-  nice -n 19 "$PROBCLI" "docs/$model" -p DEFAULT_SETSIZE 2 -ltlformula "$formula" >"$log" 2>&1 || true
+  nice -n 19 "$PROBCLI" "docs/specs/$model" -p DEFAULT_SETSIZE 2 -ltlformula "$formula" >"$log" 2>&1 || true
   if [[ "$expected" == holds ]]; then
     grep -q '^LTL Formula TRUE' "$log" || fail "$model $label: LTL formula does not hold" "$log"
   else
@@ -97,7 +97,7 @@ check_ltl() {
 check_ctl() {
   local model="$1" label="$2" formula="$3"
   local log="$LOG_DIR/${model%.tex}-$label.log"
-  nice -n 19 "$PROBCLI" "docs/$model" -p DEFAULT_SETSIZE 2 -ctlformula "$formula" >"$log" 2>&1 || true
+  nice -n 19 "$PROBCLI" "docs/specs/$model" -p DEFAULT_SETSIZE 2 -ctlformula "$formula" >"$log" 2>&1 || true
   grep -q '^CTL Formula TRUE' "$log" || fail "$model $label: CTL formula does not hold" "$log"
   echo "PASS: $model $label CTL holds"
 }
@@ -105,7 +105,7 @@ check_ctl() {
 check_enabled() {
   local model="$1" label="$2" formula="$3"
   local log="$LOG_DIR/${model%.tex}-$label.log"
-  nice -n 19 "$PROBCLI" "docs/$model" -p DEFAULT_SETSIZE 2 -ctlformula "$formula" >"$log" 2>&1 || true
+  nice -n 19 "$PROBCLI" "docs/specs/$model" -p DEFAULT_SETSIZE 2 -ctlformula "$formula" >"$log" 2>&1 || true
   grep -q '^CTL Formula TRUE' "$log" || fail "$model $label: operation never enabled" "$log"
   echo "PASS: $model $label reachable"
 }
@@ -117,7 +117,7 @@ for v in "${variants[@]}"; do
 done
 for model in "${models[@]}"; do
   log="$LOG_DIR/${model%.tex}-fuzz.log"
-  "$FUZZ" -t "docs/$model" >"$log" 2>&1 || fail "$model: fuzz failed" "$log"
+  "$FUZZ" -t "docs/specs/$model" >"$log" 2>&1 || fail "$model: fuzz failed" "$log"
   echo "PASS: $model fuzz"
 done
 

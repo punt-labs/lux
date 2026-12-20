@@ -22,7 +22,7 @@
 %   => offer holds regLock wanting boxLock, publish holds boxLock wanting regLock
 %      -- no operation enabled: DEADLOCK.
 %
-%   probcli docs/menu_lifecycle_bounded_inbox_deadlock_buggy.tex -model_check \
+%   probcli docs/specs/menu_lifecycle_bounded_inbox_deadlock_buggy.tex -model_check \
 %     -p DEFAULT_SETSIZE 2   => DEADLOCK found (a state with no enabled operation)
 %
 % Against the fixed spec the same model-check finds NO deadlock: the publish path

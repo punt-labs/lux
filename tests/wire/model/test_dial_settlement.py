@@ -1,4 +1,4 @@
-"""Dial settlement: one test per partition of ``docs/dial_settlement.tex``.
+"""Dial settlement: one test per partition of ``docs/specs/dial_settlement.tex``.
 
 An ended dial is settled by the holder of its reader slot, after a drain, and by
 nobody else but the bound. Each test forces the interleaving one control of the model

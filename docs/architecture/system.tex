@@ -2929,7 +2929,7 @@ by refinement tests.
 \toprule
 \textbf{Model} & \textbf{What it proves} \\
 \midrule
-\texttt{docs/hub\_replicator.tex} & The single-writer, two-lock replication
+\texttt{docs/specs/hub\_replicator.tex} & The single-writer, two-lock replication
   discipline.  Six invariants I1--I6: only the replicator writes to the
   Display (single writer); no mutator is ever blocked by display I/O
   (agent-path liveness); no thread holds the store lock and the send lock
@@ -2937,13 +2937,13 @@ by refinement tests.
   rest, including after a reap and respawn (no lost update); a respawn
   follows a kill (one display); and the menu bar is repainted before rest
   (menu durability). \\
-\texttt{docs/frame\_expiry.tex} & The re-show / expiry atomicity invariant:
+\texttt{docs/specs/frame\_expiry.tex} & The re-show / expiry atomicity invariant:
   a frame re-armed with a fresh TTL is never torn down by a stale deadline,
   because both the re-show and the sweep run under the one store lock.  The
   fidelity variant drops the atomicity and ProB reaches the exact bad state
   where a freshly re-shown frame has been torn down (Section
   \S\ref{sec:frames}). \\
-\texttt{docs/display\_lifecycle.tex} & The Display-singleton spawn
+\texttt{docs/specs/display\_lifecycle.tex} & The Display-singleton spawn
   lifecycle (DES-037/038): at most one Display exists across concurrent
   spawn attempts, and the lifecycle is deadlock-free. \\
 \texttt{docs/architecture/ display-server.tex} & The legacy display-server
@@ -2965,9 +2965,9 @@ the active tab.
 
 DES-090's no-content-before-verification and one-live-connection-per-Hub
 invariants now have companion models:
-\path{docs/crosshost_connection_lifecycle.tex} and
-\path{docs/crosshost_hubid_preemption.tex}, with fidelity controls and the
-coverage audit \path{docs/crosshost_transport_coverage.md}.
+\path{docs/specs/crosshost_connection_lifecycle.tex} and
+\path{docs/specs/crosshost_hubid_preemption.tex}, with fidelity controls and the
+coverage audit \path{docs/specs/crosshost_transport_coverage.md}.
 
 % ===================================================================
 \section{Test Architecture}

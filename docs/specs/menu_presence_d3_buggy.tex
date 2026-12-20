@@ -1,7 +1,7 @@
 %
 % menu_presence_d3_buggy.tex
 %
-% FIDELITY CONTROL for docs/menu_presence.tex, defect D3.
+% FIDELITY CONTROL for docs/specs/menu_presence.tex, defect D3.
 %
 % Differs from menu_presence.tex in exactly one place: ReadLoopRecord, the
 % per-frame HubClientRegistry.record(conn, identity) of ws_listen._read_loop,
@@ -10,14 +10,14 @@
 % mark and binds no sink.
 %
 % Expected: BOTH negations are REACHABLE.
-%   P1: probcli docs/menu_presence_d3_buggy.tex -model_check -nodead \
+%   P1: probcli docs/specs/menu_presence_d3_buggy.tex -model_check -nodead \
 %         -goal "dirty = fclear & (not((earns \ lapsed) <: shown) or not(shown <: earns))" \
 %         -p DEFAULT_SETSIZE 2
 %       Shortest trace: Attach(c); LeaseLapse(c); Push; ReadLoopRecord(c)
 %       (the frame revives a lapsed, unswept session and does not mark); the
 %       swept variant Attach(c); DropGraceful(c, {}); Push; ReadLoopRecord(c)
 %       also leaves earns = {c}, dirty = fclear, shown = {}.
-%   P2: probcli docs/menu_presence_d3_buggy.tex -model_check -nodead \
+%   P2: probcli docs/specs/menu_presence_d3_buggy.tex -model_check -nodead \
 %         -goal "#c.(c : CONN & ((c : earns & sinks(c) /= 1) or sinks(c) > 1 \
 %           or (c /: registered & sinks(c) /= 0)))" -p DEFAULT_SETSIZE 2
 %       The revived c earns presence with sinks(c) = 0: its next departure

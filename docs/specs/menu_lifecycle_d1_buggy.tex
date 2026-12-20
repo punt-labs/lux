@@ -1,7 +1,7 @@
 %
 % menu_lifecycle_d1_buggy.tex
 %
-% FIDELITY CONTROL for docs/menu_lifecycle.tex, defect D1.
+% FIDELITY CONTROL for docs/specs/menu_lifecycle.tex, defect D1.
 %
 % This spec differs from the fixed menu_lifecycle.tex in exactly one place:
 % MenuDeliver (the atomic get-then-put, the D1 fix) is replaced by the
@@ -12,7 +12,7 @@
 % "delivered" -- the false-positive delivery M1 forbids.
 %
 % Expected: M1's negation is reachable.
-%   probcli docs/menu_lifecycle_d1_buggy.tex -model_check -nodead \
+%   probcli docs/specs/menu_lifecycle_d1_buggy.tex -model_check -nodead \
 %     -goal "reported = ddelivered & lost = fset" -p DEFAULT_SETSIZE 3
 %   => goal FOUND (a witness through OfferBegin; DepartGraceful; OfferEnd).
 %

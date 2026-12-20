@@ -1,7 +1,7 @@
 %
 % menu_presence_redeclare_buggy.tex
 %
-% FIDELITY CONTROL for docs/menu_presence.tex, the M1 trap.
+% FIDELITY CONTROL for docs/specs/menu_presence.tex, the M1 trap.
 %
 % Differs from menu_presence.tex in exactly one place: Redeclare, a session
 % re-identifying as a non-agent, marks the menus only as MenuListing.change_to
@@ -12,7 +12,7 @@
 % swept, and its entry stays for good.
 %
 % Expected: the P1 negation is REACHABLE, and so is the live-ghost goal.
-%   probcli docs/menu_presence_redeclare_buggy.tex -model_check -nodead \
+%   probcli docs/specs/menu_presence_redeclare_buggy.tex -model_check -nodead \
 %     -goal "dirty = fclear & #c.(c : shown & c : registered & c /: lapsed & c /: earns)" \
 %     -p DEFAULT_SETSIZE 2
 % Trace: Identify(c); Push; LeaseLapse(c); Redeclare(c) leaves earns = {},

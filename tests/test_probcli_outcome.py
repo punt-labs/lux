@@ -119,7 +119,7 @@ def test_the_verifier_prints_the_fuzz_log_when_a_model_does_not_type_check(
     result = _run_verifier("/bin/false", tmp_path)
 
     assert result.returncode == 1
-    assert "FAIL: fuzz rejected docs/topic_recv_wait.tex" in result.stderr
+    assert "FAIL: fuzz rejected docs/specs/topic_recv_wait.tex" in result.stderr
 
 
 def test_the_verifier_keeps_its_logs_under_the_scratch_root(tmp_path: Path) -> None:

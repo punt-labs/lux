@@ -22,13 +22,13 @@ that a network peer will eventually return credit or deliver bytes.
 Type-check:
 
 ```sh
-timeout 30 fuzz -t docs/pty_attach.tex
+timeout 30 fuzz -t docs/specs/pty_attach.tex
 ```
 
 For each goal above:
 
 ```sh
-timeout 120 probcli docs/pty_attach.tex -model_check \
+timeout 120 probcli docs/specs/pty_attach.tex -model_check \
   -p DEFAULT_SETSIZE 2 -goal 'GOAL_FROM_TABLE'
 ```
 

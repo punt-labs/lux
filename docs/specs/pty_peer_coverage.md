@@ -4,10 +4,10 @@ Fuzz accepts `pty_peer.tex`. ProB visits all **49 states and 176 transitions**
 for both safety goals:
 
 ```sh
-timeout 30 fuzz -t docs/pty_peer.tex
-timeout 120 probcli docs/pty_peer.tex -model_check \
+timeout 30 fuzz -t docs/specs/pty_peer.tex
+timeout 120 probcli docs/specs/pty_peer.tex -model_check \
   -p DEFAULT_SETSIZE 2 -goal 'created /<: authorized'
-timeout 120 probcli docs/pty_peer.tex -model_check \
+timeout 120 probcli docs/specs/pty_peer.tex -model_check \
   -p DEFAULT_SETSIZE 2 -goal '#p.(p:created & phase(p)=accepted)'
 ```
 

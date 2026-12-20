@@ -20,7 +20,7 @@
 % load-bearing: reverse the legs and the loss becomes reachable.
 %
 % Expected: M1b's negation is reachable.
-%   probcli docs/menu_lifecycle_delivery_reorder_buggy.tex -model_check -nodead \
+%   probcli docs/specs/menu_lifecycle_delivery_reorder_buggy.tex -model_check -nodead \
 %     -goal "lostLive = fset" -p DEFAULT_SETSIZE 3
 %   => goal FOUND
 %      (Connect(c); Arm(c); MenuDeliver(c); DepartInboxFirst(c)).

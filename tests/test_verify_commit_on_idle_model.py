@@ -11,8 +11,8 @@ import pytest
 
 _ROOT = Path(__file__).resolve().parents[1]
 _SCRIPT = _ROOT / "scripts" / "verify_commit_on_idle_model.sh"
-_VARIANTS = _ROOT / "docs" / "commit_on_idle_variants"
-_MODEL = _ROOT / "docs" / "commit_on_idle_reconciliation.tex"
+_VARIANTS = _ROOT / "docs" / "specs" / "commit_on_idle_variants"
+_MODEL = _ROOT / "docs" / "specs" / "commit_on_idle_reconciliation.tex"
 _SAFE = (
     "printf 'No counter-example found. ALL states visited.\\n'\n"
     "printf '! Total Errors: 0, Warnings: 0\\n'\n"

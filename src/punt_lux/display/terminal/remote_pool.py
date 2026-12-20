@@ -83,7 +83,7 @@ class RemotePool:
 
         When no replica is left the idle connection is closed: the daemon frees
         every viewer bound to it when the socket drops, which also covers an
-        attach still queued or in flight (docs/terminal_reopen.tex, goal O).
+        attach still queued or in flight (docs/specs/terminal_reopen.tex, goal O).
         """
         for name in [n for n in self._sessions if n not in names]:
             self._drop(self._sessions.pop(name))

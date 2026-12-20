@@ -403,8 +403,8 @@ not the real mechanism.
 Purely sequential logic, single-element rendering, a data-format tweak do **not**
 need z-spec — a roundtrip or scene test suffices. z-spec is for the
 interleaving/state-machine class, where testing samples and model-checking
-proves. Reference model: `docs/display_lifecycle.tex` +
-`docs/display_lifecycle_coverage.md`. Toolchain: `/z-spec:setup` installs fuzz +
+proves. Reference model: `docs/specs/display_lifecycle.tex` +
+`docs/specs/display_lifecycle_coverage.md`. Toolchain: `/z-spec:setup` installs fuzz +
 probcli.
 
 ## Ethos & Delegation
@@ -525,7 +525,7 @@ Release scripts: `scripts/release-plugin.sh` (swap `lux-dev` → `lux`), `script
 **Decisions, specs, product:**
 
 - [`DESIGN.md`](DESIGN.md) — ADR log (over 100 entries, appended in order; terminal ADRs are under [`docs/adr/`](docs/adr/README.md)). **Consult it before proposing any design** — a design mission, a design review, or a naming/UX/architecture suggestion made directly to the operator. The ADR headings are the index: `grep '^## DES-' DESIGN.md`, pick every heading that touches the topic, read those entries in full, and cite the ones you built on (or supersede) in the proposal. A proposal that cites no ADR on a topic the log covers has skipped this step. Do not read the file start to finish; do not re-litigate a settled decision without new evidence. Append new ADRs at the end; do not reorganize existing ones.
-- [`docs/display_lifecycle.tex`](docs/display_lifecycle.tex) → [`docs/display_lifecycle.pdf`](docs/display_lifecycle.pdf) — the ProB-verified display-singleton lifecycle spec (DES-037/038); partition [coverage](docs/display_lifecycle_coverage.md). Keep the PDF in sync with the `.tex` (rebuild + commit together).
+- [`docs/specs/display_lifecycle.tex`](docs/specs/display_lifecycle.tex) → [`docs/specs/display_lifecycle.pdf`](docs/specs/display_lifecycle.pdf) — the ProB-verified display-singleton lifecycle spec (DES-037/038); partition [coverage](docs/specs/display_lifecycle_coverage.md). Keep the PDF in sync with the `.tex` (rebuild + commit together).
 - [`prfaq.tex`](prfaq.tex) → [`prfaq.pdf`](prfaq.pdf) — the Working Backwards PR/FAQ (product direction, hypothesis stage). Update when the change shifts product direction.
 - [`CHANGELOG.md`](CHANGELOG.md) — release history; add entries under `## [Unreleased]`.
 - [`README.md`](README.md) — user-facing overview; update when user-facing behavior changes.

@@ -1,7 +1,7 @@
 %
 % menu_presence_d6_buggy.tex
 %
-% FIDELITY CONTROL for docs/menu_presence.tex, defect D6.
+% FIDELITY CONTROL for docs/specs/menu_presence.tex, defect D6.
 %
 % Differs from menu_presence.tex in exactly one place: Attach binds a NEW sink
 % each time (ws_listen bound `lambda _: self._menus.mark_menus()`, a fresh
@@ -10,7 +10,7 @@
 % already established; the guard keeps the state space finite.
 %
 % Expected: P2's negation is REACHABLE (the "no more than one sink" conjunct).
-%   probcli docs/menu_presence_d6_buggy.tex -model_check -nodead \
+%   probcli docs/specs/menu_presence_d6_buggy.tex -model_check -nodead \
 %     -goal "#c.(c : CONN & ((c : earns & sinks(c) /= 1) or sinks(c) > 1 \
 %       or (c /: registered & sinks(c) /= 0)))" -p DEFAULT_SETSIZE 2
 % Trace: Attach(c); Attach(c) -- a reconnect of the same identity -- leaves

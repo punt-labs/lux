@@ -25,7 +25,7 @@
 % Read first: src/punt_lux/hub/inbox_queue.py, inbox.py (drop_session,
 % drain_inbox, ensure_writer), operations/pubsub.py (receive).
 %
-% Type-check:  fuzz docs/topic_recv_wait.tex
+% Type-check:  fuzz docs/specs/topic_recv_wait.tex
 % Model-check: scripts/verify_topic_recv_wait_model.sh
 %
 \documentclass[a4paper,10pt]{article}
@@ -478,7 +478,7 @@ selfLost' = selfLost \land fired' = fired
 \section{Verification}
 
 \begin{verbatim}
-  fuzz docs/topic_recv_wait.tex
+  fuzz docs/specs/topic_recv_wait.tex
   scripts/verify_topic_recv_wait_model.sh
 \end{verbatim}
 

@@ -17,10 +17,10 @@
 %   src/punt_lux/display/replica/scene_replica.py
 %       -- replacement, empty push, dismissal, frame close, frame move
 %
-% Type-check:  fuzz -t docs/scene_replacement_drain_plain_click_buggy.tex
+% Type-check:  fuzz -t docs/specs/scene_replacement_drain_plain_click_buggy.tex
 % Model-check (2 of each given set; see Section "Verification"):
-%   probcli docs/scene_replacement_drain_plain_click_buggy.tex -model_check -p DEFAULT_SETSIZE 2
-%   probcli docs/scene_replacement_drain_plain_click_buggy.tex -model_check -nodead \
+%   probcli docs/specs/scene_replacement_drain_plain_click_buggy.tex -model_check -p DEFAULT_SETSIZE 2
+%   probcli docs/specs/scene_replacement_drain_plain_click_buggy.tex -model_check -nodead \
 %       -goal "orphan/={}" -p DEFAULT_SETSIZE 2
 %
 % Formatting follows the fuzz house rules: \quad~ for continuation
@@ -280,6 +280,6 @@ kept, because the second Hub still shows an element of that id, so it stays
 queued for an element its own scene no longer shows.  When the second Hub drops
 the element in turn, the click is compared with the second Hub's scene and
 stays for an element no Hub shows at all.  The recorded output is in
-\texttt{docs/verification/scene\_replacement\_drain.txt}.
+\texttt{docs/specs/verification/scene\_replacement\_drain.txt}.
 
 \end{document}

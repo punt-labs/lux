@@ -23,36 +23,36 @@
 % belong to the registry), DES-090 (the cross-host dialer is per dial, so the
 % generation sits above the transport), DES-101 (one lifecycle step, one lock).
 %
-% Type-check:  fuzz docs/listener_lifecycle.tex
+% Type-check:  fuzz docs/specs/listener_lifecycle.tex
 % Model-check (deadlock-freedom, and the disjunction of the negated invariants
 % as the goal, so one run searches for a violation of any; two reader slots with
 % one caller, and one reader slot with two callers; see Verification for the
 % goal and for why the invariants are not conjuncts of the state schema):
-%   probcli docs/listener_lifecycle.tex -model_check -coverage -goal "<ALL>" \
+%   probcli docs/specs/listener_lifecycle.tex -model_check -coverage -goal "<ALL>" \
 %     -p MAX_OPERATIONS 200 -card T 2 -card C 1
-%   probcli docs/listener_lifecycle.tex -model_check -coverage -goal "<ALL>" \
+%   probcli docs/specs/listener_lifecycle.tex -model_check -coverage -goal "<ALL>" \
 %     -p MAX_OPERATIONS 200 -card T 1 -card C 2
 %
 % Fidelity controls (each differs from this file in the stated places only,
 % except the first four, which are the round-2 design and are single-caller):
-%   docs/listener_lifecycle_current_buggy.tex       the code as it stands
-%   docs/listener_lifecycle_production_buggy.tex    ... on the production paths
-%   docs/listener_lifecycle_gate_only_buggy.tex     the stopping flag as the fix
-%   docs/listener_lifecycle_stale_reply_buggy.tex   no timeout rule
-%   docs/listener_lifecycle_nowait_buggy.tex        round-2 design + unawaited send
-%   docs/listener_lifecycle_ack_key_only_buggy.tex  ack matched by scene id alone
-%   docs/listener_lifecycle_pong_unkeyed_buggy.tex  pong matched by kind alone
-%   docs/listener_lifecycle_query_plain_buggy.tex   no retire on a query timeout
-%   docs/listener_lifecycle_repeat_buggy.tex        a display that answers twice
-%   docs/listener_lifecycle_lose_buggy.tex          a display that loses an ack
-%   docs/listener_lifecycle_reader_restart_buggy.tex stop does not retire
-%   docs/listener_lifecycle_lock_expiry_buggy.tex   a lock-wait expiry retires
-%   docs/listener_lifecycle_perlink_lock_buggy.tex  one request lock per link
-%   docs/listener_lifecycle_write_fail_keep_buggy.tex a failed write keeps its ledger entry
-%   docs/listener_lifecycle_route_skip_buggy.tex    a raising route skips the reply
-%   docs/listener_lifecycle_inline_skip_buggy.tex   the inline path drops an ack unpopped
-%   docs/listener_lifecycle_registry_drop_buggy.tex drop() closes whatever is current (R1)
-%   docs/listener_lifecycle_retire_split_buggy.tex  delivery not ordered against retirement (R7)
+%   docs/specs/listener_lifecycle_current_buggy.tex       the code as it stands
+%   docs/specs/listener_lifecycle_production_buggy.tex    ... on the production paths
+%   docs/specs/listener_lifecycle_gate_only_buggy.tex     the stopping flag as the fix
+%   docs/specs/listener_lifecycle_stale_reply_buggy.tex   no timeout rule
+%   docs/specs/listener_lifecycle_nowait_buggy.tex        round-2 design + unawaited send
+%   docs/specs/listener_lifecycle_ack_key_only_buggy.tex  ack matched by scene id alone
+%   docs/specs/listener_lifecycle_pong_unkeyed_buggy.tex  pong matched by kind alone
+%   docs/specs/listener_lifecycle_query_plain_buggy.tex   no retire on a query timeout
+%   docs/specs/listener_lifecycle_repeat_buggy.tex        a display that answers twice
+%   docs/specs/listener_lifecycle_lose_buggy.tex          a display that loses an ack
+%   docs/specs/listener_lifecycle_reader_restart_buggy.tex stop does not retire
+%   docs/specs/listener_lifecycle_lock_expiry_buggy.tex   a lock-wait expiry retires
+%   docs/specs/listener_lifecycle_perlink_lock_buggy.tex  one request lock per link
+%   docs/specs/listener_lifecycle_write_fail_keep_buggy.tex a failed write keeps its ledger entry
+%   docs/specs/listener_lifecycle_route_skip_buggy.tex    a raising route skips the reply
+%   docs/specs/listener_lifecycle_inline_skip_buggy.tex   the inline path drops an ack unpopped
+%   docs/specs/listener_lifecycle_registry_drop_buggy.tex drop() closes whatever is current (R1)
+%   docs/specs/listener_lifecycle_retire_split_buggy.tex  delivery not ordered against retirement (R7)
 %
 % Round 4 (mission m-2026-10-25-003): the same defect class one layer up, a stale
 % party closing or feeding its successor.  Ruling R1 (the registry's drop(g)
@@ -379,7 +379,7 @@ a socket an abandoned thread is still reading (L4a).
         for that budget, which is the starvation of L8 moved from the request
         lock to the socket lock.  That second half is a lock property,
         outside this model; the lock-order companion
-        (\texttt{docs/listener\_locks.tex}) carries it, as the reader
+        (\texttt{docs/specs/listener\_locks.tex}) carries it, as the reader
         program, \texttt{lk} alone for the \texttt{recv}.  The model does not model the inline path as such, only
         its ledger obligation.
     \end{enumerate}
@@ -1569,9 +1569,9 @@ the quiescent one lacks an enabled step}.  That check is trivial here:
 \texttt{Want} is enabled for every idle caller and \texttt{LockExpire} for every
 caller waiting for a lock, so no state is deadlocked and \texttt{deadlocked:0}
 proves nothing about the locks.  The lock order below is argued, not checked, in
-this file; it is checked in the companion \texttt{docs/listener\_locks.tex}, a
+this file; it is checked in the companion \texttt{docs/specs/listener\_locks.tex}, a
 lock-order model with an inverted control
-(\texttt{docs/listener\_locks\_inverted\_buggy.tex}), in the manner of
+(\texttt{docs/specs/listener\_locks\_inverted\_buggy.tex}), in the manner of
 \texttt{menu\_presence\_locks.tex}.  Deadlock-freedom of the fixed design is
 claimed by that companion alone.  The lock discipline the
 implementation owes the model:
@@ -1738,7 +1738,7 @@ reply is parked for a waiter of a generation already marked closed.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz docs/listener_lifecycle.tex
+  fuzz docs/specs/listener_lifecycle.tex
 \end{verbatim}
 
 \texttt{T} (readers) and \texttt{C} (callers) are given sets, and their sizes
@@ -1755,9 +1755,9 @@ deadlock detection on, and the disjunction of the negated invariants (in
 \texttt{listener\_lifecycle\_coverage.md}) as the goal.  A pass is ``no
 counter example, all states visited, \texttt{deadlocked:0}'':
 \begin{verbatim}
-  probcli docs/listener_lifecycle.tex -model_check -coverage -goal "<ALL>" \
+  probcli docs/specs/listener_lifecycle.tex -model_check -coverage -goal "<ALL>" \
     -p MAX_OPERATIONS 200 -card T 2 -card C 1
-  probcli docs/listener_lifecycle.tex -model_check -coverage -goal "<ALL>" \
+  probcli docs/specs/listener_lifecycle.tex -model_check -coverage -goal "<ALL>" \
     -p MAX_OPERATIONS 200 -card T 1 -card C 2
 \end{verbatim}
 Round~4 added the goals \texttt{wrongDrop = fset} (L10) and \texttt{lateDeliver

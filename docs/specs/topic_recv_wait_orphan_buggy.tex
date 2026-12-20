@@ -1,7 +1,7 @@
 %
 % topic_recv_wait_orphan_buggy.tex
 %
-% FIDELITY VARIANT of docs/topic_recv_wait.tex: CancelParked leaves the cancelled wait registered (the first design,
+% FIDELITY VARIANT of docs/specs/topic_recv_wait.tex: CancelParked leaves the cancelled wait registered (the first design,
 % where a cancelled call kept its thread parked), so the next publish hands its
 % event to the dead wait. Violates I1.
 % The negation of the named invariant must be reachable here (see
@@ -28,7 +28,7 @@
 % Read first: src/punt_lux/hub/inbox_queue.py, inbox.py (drop_session,
 % drain_inbox, ensure_writer), operations/pubsub.py (receive).
 %
-% Type-check:  fuzz docs/topic_recv_wait.tex
+% Type-check:  fuzz docs/specs/topic_recv_wait.tex
 % Model-check: scripts/verify_topic_recv_wait_model.sh
 %
 \documentclass[a4paper,10pt]{article}
@@ -465,7 +465,7 @@ selfLost' = selfLost \land fired' = fired
 \section{Verification}
 
 \begin{verbatim}
-  fuzz docs/topic_recv_wait.tex
+  fuzz docs/specs/topic_recv_wait.tex
   scripts/verify_topic_recv_wait_model.sh
 \end{verbatim}
 

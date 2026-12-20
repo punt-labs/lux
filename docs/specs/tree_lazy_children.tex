@@ -12,12 +12,12 @@
 %   plugin/skills/scene-files/SKILL.md
 %       -- the agent: answers each open with the folder's children
 %
-% Type-check:  fuzz -t docs/tree_lazy_children.tex
+% Type-check:  fuzz -t docs/specs/tree_lazy_children.tex
 % Model-check (see Section "Verification" for the goal predicates):
-%   probcli docs/tree_lazy_children.tex -model_check
-%   probcli docs/tree_lazy_children.tex -model_check -nodead \
+%   probcli docs/specs/tree_lazy_children.tex -model_check
+%   probcli docs/specs/tree_lazy_children.tex -model_check -nodead \
 %       -goal "spurious=ztrue"
-%   probcli docs/tree_lazy_children.tex -model_check -nodead \
+%   probcli docs/specs/tree_lazy_children.tex -model_check -nodead \
 %       -goal "open=ztrue & state=unloaded & pending=0"
 %
 % Formatting follows the fuzz house rules: \quad~ for continuation indent,
@@ -233,8 +233,8 @@ the file header reachable: no state is open, unloaded and owed nothing, and the
 agent is never asked about a folder that is not being opened unloaded.
 
 Each invariant is then shown to be live by a variant that breaks it
-(\texttt{docs/tree\_lazy\_children\_stuck\_buggy.tex},
-\texttt{docs/tree\_lazy\_children\_loaded\_ask\_buggy.tex}):
+(\texttt{docs/specs/tree\_lazy\_children\_stuck\_buggy.tex},
+\texttt{docs/specs/tree\_lazy\_children\_loaded\_ask\_buggy.tex}):
 
 \begin{enumerate}
 \item \emph{Stuck loading.}  \texttt{ReplaceUnloaded} leaves \texttt{pending}

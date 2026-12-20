@@ -4,7 +4,7 @@ An ``input_text`` is ``on_commit`` (fire once on Enter or blur) or ``live`` (fir
 after each pause in typing). The renderer asks its gate two questions and holds
 no mode branch: whether to fire while the widget is still active, and whether
 deactivation after an edit fires. The model is ``Commit`` / ``LiveCommit`` /
-``BlurNoEdit`` of ``docs/commit_on_idle_reconciliation.tex``.
+``BlurNoEdit`` of ``docs/specs/commit_on_idle_reconciliation.tex``.
 """
 
 from __future__ import annotations

@@ -143,7 +143,7 @@ class MenuOperations:
         The admit-liveness check AND the registry store run under one hold of the
         Hub store's write lock, so a departure cannot interleave between the gate
         and the write and leave an orphaned owner's bar behind (MO: menuOwner ⊆
-        registered, modelled in ``docs/menu_lifecycle.tex``). The lock is
+        registered, modelled in ``docs/specs/menu_lifecycle.tex``). The lock is
         reentrant, so ``admit``'s own ``ensure_writer``/departure-sink binding
         nests fine; the push is flagged after the lock releases.
         """

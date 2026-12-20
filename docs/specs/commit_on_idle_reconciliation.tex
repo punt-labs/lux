@@ -72,23 +72,23 @@
 %       -- WidgetState: the per-scene shared CONTINUOUS_EDIT_* buffer/editing/
 %          commit-echo quad and its removal clear (discard_for)
 %
-% Test coverage: docs/commit_on_idle_reconciliation_coverage.md maps every
+% Test coverage: docs/specs/commit_on_idle_reconciliation_coverage.md maps every
 % operation partition to the tests that cover it.
 %
-% Type-check:  fuzz -t docs/commit_on_idle_reconciliation.tex
+% Type-check:  fuzz -t docs/specs/commit_on_idle_reconciliation.tex
 % Model-check (see Section "Verification" for the exact goal predicates):
-%   probcli docs/commit_on_idle_reconciliation.tex -model_check -p DEFAULT_SETSIZE 2
-%   probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+%   probcli docs/specs/commit_on_idle_reconciliation.tex -model_check -p DEFAULT_SETSIZE 2
+%   probcli docs/specs/commit_on_idle_reconciliation.tex -model_check -nodead \
 %       -goal "lost=ztrue" -p DEFAULT_SETSIZE 2
-%   probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+%   probcli docs/specs/commit_on_idle_reconciliation.tex -model_check -nodead \
 %       -goal "editing=ztrue & edited=zfalse" -p DEFAULT_SETSIZE 2
-%   probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+%   probcli docs/specs/commit_on_idle_reconciliation.tex -model_check -nodead \
 %       -goal "live=zfalse & fires>1" -p DEFAULT_SETSIZE 2
-%   probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+%   probcli docs/specs/commit_on_idle_reconciliation.tex -model_check -nodead \
 %       -goal "clobbered=ztrue" -p DEFAULT_SETSIZE 2
-%   probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+%   probcli docs/specs/commit_on_idle_reconciliation.tex -model_check -nodead \
 %       -goal "dropped=ztrue" -p DEFAULT_SETSIZE 2
-%   probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+%   probcli docs/specs/commit_on_idle_reconciliation.tex -model_check -nodead \
 %       -goal "early=ztrue" -p DEFAULT_SETSIZE 2
 %
 % Formatting follows the fuzz house rules: \quad~ for continuation
@@ -1104,7 +1104,7 @@ event --- a live commit with \texttt{quiet} below \texttt{DEBOUNCE} --- latches
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz -t docs/commit_on_idle_reconciliation.tex
+  fuzz -t docs/specs/commit_on_idle_reconciliation.tex
 \end{verbatim}
 
 Invariants 1, 2, 3, 4, 6, 7, 8, and the state predicate of 9 are state properties, checked by asking ProB
@@ -1113,46 +1113,46 @@ invariant holds on every reachable state.  The initial state chooses the commit
 mode, so each run covers both modes:
 \begin{verbatim}
   # Invariant 1 -- commit durability (must report: goal NOT found)
-  probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+  probcli docs/specs/commit_on_idle_reconciliation.tex -model_check -nodead \
     -goal "lost=ztrue" -p DEFAULT_SETSIZE 2
 
   # Invariant 2 -- honour discipline (must report: goal NOT found)
-  probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+  probcli docs/specs/commit_on_idle_reconciliation.tex -model_check -nodead \
     -goal "editing=ztrue & edited=zfalse" -p DEFAULT_SETSIZE 2
 
   # Invariant 3 -- no clobber (must report: goal NOT found)
-  probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+  probcli docs/specs/commit_on_idle_reconciliation.tex -model_check -nodead \
     -goal "clobbered=ztrue" -p DEFAULT_SETSIZE 2
 
   # Invariant 4 -- commit once, on-commit mode (must report: goal NOT found)
-  probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+  probcli docs/specs/commit_on_idle_reconciliation.tex -model_check -nodead \
     -goal "live=zfalse & fires>1" -p DEFAULT_SETSIZE 2
 
   # Invariant 6 -- no edit dropped (must report: goal NOT found)
-  probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+  probcli docs/specs/commit_on_idle_reconciliation.tex -model_check -nodead \
     -goal "dropped=ztrue" -p DEFAULT_SETSIZE 2
 
   # Invariant 7 -- debounce (must report: goal NOT found)
-  probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+  probcli docs/specs/commit_on_idle_reconciliation.tex -model_check -nodead \
     -goal "early=ztrue" -p DEFAULT_SETSIZE 2
 
   # Invariant 8 -- no early retirement (must report: goal NOT found)
-  probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+  probcli docs/specs/commit_on_idle_reconciliation.tex -model_check -nodead \
     -goal "card(hq)>card(q) or #i.(i:1..card(hq) & hq(i)/=q(card(q)-card(hq)+i))" \
     -p DEFAULT_SETSIZE 2
 
   # Invariant 9 -- a closed window honours the Hub (must report: CTL Formula TRUE)
-  probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+  probcli docs/specs/commit_on_idle_reconciliation.tex -model_check -nodead \
     -ctlformula "AG(({q=[] & hub/=disp & focused=zfalse & editing=zfalse}) \
 => EX[IdleHonour]{disp=hub})" -p DEFAULT_SETSIZE 2
 
   # Invariant 9 -- the stuck state is reachable (must report: goal FOUND)
-  probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+  probcli docs/specs/commit_on_idle_reconciliation.tex -model_check -nodead \
     -goal "hq=[] & q/=[] & hub=exp & hub/=last(q) & editing=zfalse" \
     -p DEFAULT_SETSIZE 2
 
   # Invariant 9 -- the window drains (must report: CTL Formula TRUE)
-  probcli docs/commit_on_idle_reconciliation.tex -model_check -nodead \
+  probcli docs/specs/commit_on_idle_reconciliation.tex -model_check -nodead \
     -ctlformula "AG(({q/=[] & hq=[] & hub=exp & editing=zfalse}) \
 => (EX[Idle]{idle>0} or EX[Drain]{q=[]}))" -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -1160,7 +1160,7 @@ mode, so each run covers both modes:
 Invariant 5 is the deadlock check over the full reachable state space:
 \begin{verbatim}
   # Invariant 5 -- deadlock freedom (must report: no deadlock, no violation)
-  probcli docs/commit_on_idle_reconciliation.tex -model_check -p DEFAULT_SETSIZE 2
+  probcli docs/specs/commit_on_idle_reconciliation.tex -model_check -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
 All return the same verdict at \texttt{DEFAULT\_SETSIZE 3}: the extra value

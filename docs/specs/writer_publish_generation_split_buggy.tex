@@ -14,7 +14,7 @@
 % (cross-generation delivery to the wrong recipient).
 %
 % Expected: WG's negation is reachable, by two distinct traces.
-%   probcli docs/writer_publish_generation_split_buggy.tex -model_check -nodead \
+%   probcli docs/specs/writer_publish_generation_split_buggy.tex -model_check -nodead \
 %     -goal "genMismatch = fset" -p DEFAULT_SETSIZE 2
 %   => goal FOUND (witnesses: Arm;WriterPutBegin;Depart;WriterPutEnd -- orphan
 %      loss; and Arm;WriterPutBegin;Depart;Arm;WriterPutEnd -- cross-generation

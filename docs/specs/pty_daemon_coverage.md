@@ -22,10 +22,10 @@ as permission to unlink. Same-UID processes remain the local trust boundary.
 ## Formal checks
 
 ```sh
-timeout 30 fuzz -t docs/pty_daemon.tex
-timeout 120 probcli docs/pty_daemon.tex -model_check -p DEFAULT_SETSIZE 2 \
+timeout 30 fuzz -t docs/specs/pty_daemon.tex
+timeout 120 probcli docs/specs/pty_daemon.tex -model_check -p DEFAULT_SETSIZE 2 \
   -goal 'card(claim)>1 or card(listeners)>1 or listeners /<: claim'
-timeout 120 probcli docs/pty_daemon.tex -model_check -p DEFAULT_SETSIZE 2 \
+timeout 120 probcli docs/specs/pty_daemon.tex -model_check -p DEFAULT_SETSIZE 2 \
   -goal 'unsafeStop=yes'
 ```
 

@@ -6,13 +6,13 @@ releases the PID, and signalling after that could target a reused PID.
 
 ## Model results
 
-`docs/pty_child.tex` type-checks with Fuzz. Both safety checks visit all
+`docs/specs/pty_child.tex` type-checks with Fuzz. Both safety checks visit all
 **28 states and 75 transitions**:
 
 ```sh
-timeout 30 fuzz -t docs/pty_child.tex
-timeout 120 probcli docs/pty_child.tex -model_check -goal 'gone:signals'
-timeout 120 probcli docs/pty_child.tex -model_check \
+timeout 30 fuzz -t docs/specs/pty_child.tex
+timeout 120 probcli docs/specs/pty_child.tex -model_check -goal 'gone:signals'
+timeout 120 probcli docs/specs/pty_child.tex -model_check \
   -goal 'tracked=no & life/=gone'
 ```
 

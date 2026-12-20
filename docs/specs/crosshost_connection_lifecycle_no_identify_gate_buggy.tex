@@ -26,9 +26,9 @@
 %   subsection "Invariants", item 1, and subsection "Coexistence with the
 %   Local Fast Path" ("Two distinct gates, not one").
 %
-% Type-check:  fuzz docs/crosshost_connection_lifecycle_no_identify_gate_buggy.tex
+% Type-check:  fuzz docs/specs/crosshost_connection_lifecycle_no_identify_gate_buggy.tex
 % Model-check (goal predicates in the Verification section):
-%   probcli docs/crosshost_connection_lifecycle_no_identify_gate_buggy.tex \
+%   probcli docs/specs/crosshost_connection_lifecycle_no_identify_gate_buggy.tex \
 %       -model_check -p DEFAULT_SETSIZE 3
 %
 % Formatting follows the fuzz house rules: \quad~ for continuation indent,
@@ -364,7 +364,7 @@ verdict; its Fidelity section narrates the trace.
 Type-checking is a \texttt{fuzz} pass (this variant is well-typed --- the
 defect is semantic, not syntactic):
 \begin{verbatim}
-  fuzz docs/crosshost_connection_lifecycle_no_identify_gate_buggy.tex
+  fuzz docs/specs/crosshost_connection_lifecycle_no_identify_gate_buggy.tex
 \end{verbatim}
 
 \paragraph{I2's negation must be \emph{found} (Gate 2 bypassed, the W1 gap).}
@@ -376,7 +376,7 @@ identified; \texttt{ProcessScene}(c).  A scene installed under a connection
 with no verified \texttt{HubId} to attribute it to.
 \begin{verbatim}
   # must be FOUND against this variant (NOT found against the correct spec)
-  probcli docs/crosshost_connection_lifecycle_no_identify_gate_buggy.tex \
+  probcli docs/specs/crosshost_connection_lifecycle_no_identify_gate_buggy.tex \
     -model_check -nodead \
     -goal "card({c | c : CONN & c : served & not(c : identified)}) > 0" \
     -p DEFAULT_SETSIZE 3
@@ -388,7 +388,7 @@ identified-but-not-handshaken state is reachable --- this variant proves
 nothing about Gate 1 and must not be mistaken for a Gate 1 counterexample.
 \begin{verbatim}
   # must remain NOT found -- Accept still gates readable on the handshake
-  probcli docs/crosshost_connection_lifecycle_no_identify_gate_buggy.tex \
+  probcli docs/specs/crosshost_connection_lifecycle_no_identify_gate_buggy.tex \
     -model_check -nodead \
     -goal "card({c | c : CONN & c : identified & not(c : handshook)}) > 0" \
     -p DEFAULT_SETSIZE 3

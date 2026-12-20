@@ -3567,7 +3567,7 @@ re-proposed as polling or as point-to-point.
 **Status:** ACCEPTED
 **Date:** 2026-07-04
 **Decided by:** the operator
-**Companion doc:** `docs/display_lifecycle.tex` (Z spec, ProB-verified) + `docs/display_lifecycle_coverage.md`
+**Companion doc:** `docs/specs/display_lifecycle.tex` (Z spec, ProB-verified) + `docs/specs/display_lifecycle_coverage.md`
 
 ### Problem
 
@@ -3625,7 +3625,7 @@ by four architectural commitments:
    other `OSError` fails loud.
 
 4. **The design is formally specified and model-checked (see DES-038),
-   not merely tested.** `docs/display_lifecycle.tex` is the source of
+   not merely tested.** `docs/specs/display_lifecycle.tex` is the source of
    truth for the invariants; the code refines it.
 
 ### Rationale
@@ -3678,7 +3678,7 @@ by four architectural commitments:
 
 - `src/punt_lux/paths.py` (`DisplayPaths`), `src/punt_lux/socket_server.py`
   (`SocketServer.setup`), `src/punt_lux/display/server.py` (`run()` guard).
-- `docs/display_lifecycle.tex` + `docs/display_lifecycle_coverage.md`.
+- `docs/specs/display_lifecycle.tex` + `docs/specs/display_lifecycle_coverage.md`.
 - Beads lux-w8t5 (liveness/reap) and lux-h29e (bind arbitration).
 
 ## DES-038: Formal Verification (Z + ProB) for Concurrency and State-Machine Defects
@@ -3760,8 +3760,8 @@ The full rule is codified as a standard in `CLAUDE.md`.
 
 ### References
 
-- `CLAUDE.md` §"Formal Verification (z-spec)"; `docs/display_lifecycle.tex`;
-  `docs/display_lifecycle_coverage.md`. Toolchain: `/z-spec:setup`.
+- `CLAUDE.md` §"Formal Verification (z-spec)"; `docs/specs/display_lifecycle.tex`;
+  `docs/specs/display_lifecycle_coverage.md`. Toolchain: `/z-spec:setup`.
 
 ## DES-039: Self-Validating Elements — Component-Appropriate `validate()`, Collect Across the Hierarchy, Return to the Agent
 
@@ -4149,7 +4149,7 @@ special case.
 **Status:** SHIPPED
 **Date:** 2026-07-05
 **Decided by:** the operator
-**Companion doc:** `docs/patch_application.tex` (regression artifact)
+**Companion doc:** `docs/specs/patch_application.tex` (regression artifact)
 **Applies:** DES-038 (formal verification for state-machine defects)
 **Implemented:** PR #241
 
@@ -4188,7 +4188,7 @@ were **silently dropped** and its stale ids were missed on scene replace.
 4. **A loop-level boundary backstop** at the display message handler
    (`except Exception`, log + continue — the PY-EH-6 system-boundary guard)
    contains any escape outside the expected rejection classes.
-5. **Formalized per DES-038.** `docs/patch_application.tex` is fuzz-clean and
+5. **Formalized per DES-038.** `docs/specs/patch_application.tex` is fuzz-clean and
    ProB-model-checked: crash-freedom, atomicity, validity-preservation, and
    batch-continuation all hold exhaustively (4445 states), deadlock-free, and
    the fidelity variants reproduce all four defects when a guard is removed.
@@ -4219,7 +4219,7 @@ lesson — formalize on the second repeat, not the fourth — is recorded.
 
 ### References
 
-- `docs/patch_application.tex`, DES-038, DES-039, PR #241.
+- `docs/specs/patch_application.tex`, DES-038, DES-039, PR #241.
 
 ## DES-044: End-to-End Business-Event-Loop Harness — In-Process, Boundary-Faithful Verification
 
@@ -4553,7 +4553,7 @@ the pipeline the ratified legacy `replace()` seam builds on.
 **Status:** ACCEPTED. The concrete mechanism implementing DES-046's
 "continuous, in-progress input is Display-local" for the non-atomic mutable
 kinds (`input_text`, `slider`, `color_picker`, `input_number`). Model:
-[`docs/commit_on_idle_reconciliation.tex`](docs/commit_on_idle_reconciliation.tex)
+[`docs/specs/commit_on_idle_reconciliation.tex`](docs/specs/commit_on_idle_reconciliation.tex)
 (ProB-verified).
 
 DES-046 draws the line — continuous input is Display-local so a whole-UI resend
@@ -4628,7 +4628,7 @@ committed value, commit-time-Hub value):
 
 ### References
 
-- [`docs/commit_on_idle_reconciliation.tex`](docs/commit_on_idle_reconciliation.tex)
+- [`docs/specs/commit_on_idle_reconciliation.tex`](docs/specs/commit_on_idle_reconciliation.tex)
   (the ProB-verified model + partition coverage), DES-046 (the locality
   principle this implements), DES-039 (the `validate()` boundary that discharges
   the NaN precondition); `docs/architecture/migration/slider-element-design.md` (removed; in git history),
@@ -4698,7 +4698,7 @@ abstraction.
   safety instead of re-deriving it. `input_number` was the first such reuse.
 - The non-atomic interleaving problem (agent-drive vs. user-edit on shared
   editable state) is **closed for the class**, not per widget.
-- `docs/commit_on_idle_reconciliation.tex`'s source-of-record names the shared
+- `docs/specs/commit_on_idle_reconciliation.tex`'s source-of-record names the shared
   module; its `fuzz` + five ProB goals are the merge gate whenever the arbiter
   or any carrier changes.
 
@@ -4707,7 +4707,7 @@ abstraction.
 - `docs/architecture/migration/continuous-edit-extraction-design.md` (removed; in git history),
   DES-048 (the mechanism unified here), `continuous_edit_selection.py` /
   `continuous_edit_accessors.py` (the shipped arbiter + accessors),
-  `docs/commit_on_idle_reconciliation.tex` (governs all carriers unchanged); bead
+  `docs/specs/commit_on_idle_reconciliation.tex` (governs all carriers unchanged); bead
   `lux-ld6y`, PR #253.
 
 ## DES-050: Value-Proportional Color Channels — Custom Rendering Where Stock ImGui Markers Are Labels
@@ -5244,7 +5244,7 @@ husks; scenes died with sessions; nothing had a TTL.
 sessions; every scene renders in a frame (frames-always, PR #280). The frame
 is the *user's* unit — it carries the close affordance and the optional
 TTL (`ttl_seconds`, enforced by an `ExpirySweep` on luxd's loop, modeled in
-`docs/frame_expiry.tex`). The scene is the *agent's* unit. The `window`
+`docs/specs/frame_expiry.tex`). The scene is the *agent's* unit. The `window`
 element is in-scene content and deliberately has **no** close affordance —
 closing content is the frame's job.
 
@@ -5872,7 +5872,7 @@ does not block it.
 **Status:** ACCEPTED, amended by DES-103 (operator ratification 2026-08-29); implements
 R8 of DES-065, bead `lux-mxvy.8`. Design note:
 `docs/design-des065-visibility.md` (removed; in git history). Formal model:
-`docs/frame-visibility-lifecycle.tex`, fuzz-clean and ProB
+`docs/specs/frame-visibility-lifecycle.tex`, fuzz-clean and ProB
 model-checked (95 states, 845 transitions, all operations covered),
 with a fidelity control that reaches every property the intact
 specification cannot.
@@ -6922,8 +6922,8 @@ deliberately kept out of `make check`; CI has no display to capture.
 
 **Status:** SHIPPED (bead `lux-81t3.1`, epic `lux-81t3`).
 Full design: `docs/architecture/display-presence-demand-driven.md` (removed; in git history).
-Formally verified: [`docs/display_linkage.tex`](docs/display_linkage.tex) +
-[coverage](docs/display_linkage_coverage.md) (ProB — 8 invariants + deadlock,
+Formally verified: [`docs/specs/display_linkage.tex`](docs/specs/display_linkage.tex) +
+[coverage](docs/specs/display_linkage_coverage.md) (ProB — 8 invariants + deadlock,
 setsize 2 and 3).
 
 **Problem.** After the display became a managed launchd/systemd service (not a
@@ -7335,8 +7335,8 @@ The design's tripwire (below) fired during implementation and review: the fixes
 introduced a new lock discipline (D3's `StoreLock → HubMenuRegistry._lock`) and
 review surfaced a cluster of departure/interleaving edges, so the change entered
 the concurrency class and z-spec became **required**, not optional. The
-regression artifact is [`docs/menu_lifecycle.tex`](docs/menu_lifecycle.tex) plus
-its companion [`docs/menu_lifecycle_delivery.tex`](docs/menu_lifecycle_delivery.tex)
+regression artifact is [`docs/specs/menu_lifecycle.tex`](docs/specs/menu_lifecycle.tex) plus
+its companion [`docs/specs/menu_lifecycle_delivery.tex`](docs/specs/menu_lifecycle_delivery.tex)
 and coverage note, `fuzz`-clean and ProB model-checked at `DEFAULT_SETSIZE 3`,
 deadlock-free. Invariants proven, each with a `_buggy` fidelity control that
 reproduces the exact defect when its guard is removed:
@@ -7673,7 +7673,7 @@ new interleaving, convergence by the existing dirty-then-fresh-read rule.
 evaluator rmh accepted). Bead `lux-ghhf`. Design:
 `docs/architecture/hub-display-narrowing.md` (removed; in git history).
 
-**Context.** The menu-presence fix (`docs/menu_presence.tex`) made every
+**Context.** The menu-presence fix (`docs/specs/menu_presence.tex`) made every
 change to who the Clients menu lists one `ClientLifecycle` step under the
 store lock. `HubDisplay` still fronted that step through eleven forwarding
 members. That pushed `hub_display.py` to LCOM 0.737 and 27 imports,
@@ -7736,7 +7736,7 @@ wide-facade debt and is a separate unit.
 lifecycle step too.** Review falsified the exception above. An applet earns
 its entry only by registering a callback, and that write ran under the
 registry lock alone, binding no departure sink, so a stalled applet's entry
-outlived its lease (P1 and P2 broken). The model (`docs/menu_presence.tex`,
+outlived its lease (P1 and P2 broken). The model (`docs/specs/menu_presence.tex`,
 jms, accepted by jra in round 2, with fidelity controls `inv1`, `inv1b`,
 `inv2` and `redeclare`) now covers the callback route, and the code follows
 it.
@@ -7799,8 +7799,8 @@ session's listed entries (below), and a second take of the write surface is a
 
 **Status:** PARTLY SUPERSEDED by DES-123 (the per-scene receipt rules);
 otherwise ACCEPTED (operator-ruled 2026-10-23, Option A; models accepted by jra:
-mission m-2026-10-23-024 for `docs/listener_lifecycle.tex`, mission
-m-2026-10-24-010 for `docs/listener_locks.tex`). Implementation mission
+mission m-2026-10-23-024 for `docs/specs/listener_lifecycle.tex`, mission
+m-2026-10-24-010 for `docs/specs/listener_locks.tex`). Implementation mission
 m-2026-10-24-009 (worker rmh, evaluator gvr). Bead `lux-ghhf`. Builds on
 DES-093 (redial and pacing stay in `ClientRegistry`), DES-090 (the
 generation sits above the transport, TLS or not) and DES-101 (a lifecycle
@@ -7857,7 +7857,7 @@ one. The defect class recurred across review rounds, so it was modelled
   nothing but a back-reference to it.
 - **Lock order:** request lock, then state lock, then `_lock`, then the
   reply-sink lock (a leaf). Proven deadlock-free at two and three threads in
-  `docs/listener_locks.tex`; the inverted control deadlocks. Two locks sit
+  `docs/specs/listener_locks.tex`; the inverted control deadlocks. Two locks sit
   above the model, `ClientRegistry._lock` and the store lock, and no model
   lock is held while taking either: a query's timeout retire is
   `close_if_current(g)` and never calls `ClientRegistry.drop()` under its
@@ -7882,7 +7882,7 @@ efferent-coupling cap.
 **Amendment (2026-10-25, final review round 4).** The review found the
 DES-102 defect class one layer up, and four gaps in the rules as written.
 These rulings bind the implementation; the registry and retirement rules
-are added to `docs/listener_lifecycle.tex`.
+are added to `docs/specs/listener_lifecycle.tex`.
 
 - **The registry closes only the dial that failed.** A caller that saw its
   dial fail passes that generation to `ClientRegistry.drop(g)`, which closes
@@ -7920,7 +7920,7 @@ are added to `docs/listener_lifecycle.tex`.
   pending death before each push and on its idle tick. A Hub-ended dial
   queues nothing, and an empty ledger (a deliberate stop while idle)
   charges nothing; a dial is charged at most once, and a later death on a
-  new dial is charged again. Modelled in `docs/crash_attribution.tex`
+  new dial is charged again. Modelled in `docs/specs/crash_attribution.tex`
   (A1, A1w, A2–A4, and a fidelity control per defect).
 - **An ack means a frame survived the scene.** The display installs a scene
   on receipt but holds its ack. It sends every held ack, in receipt order,
@@ -7971,7 +7971,7 @@ are added to `docs/listener_lifecycle.tex`.
   an ack on the next display's dial clears them first, that death goes
   unattributed.
 - **Settlement belongs to the holder of the reader slot; everyone else
-  asks.** Modelled in `docs/dial_settlement.tex` (S1-S5, a fidelity control
+  asks.** Modelled in `docs/specs/dial_settlement.tex` (S1-S5, a fidelity control
   per defect), after the end-and-capture race recurred across four review
   rounds. The slot hands its holder the only object that can settle.
   - A display or unresponsive end records its cause, and the first cause
@@ -8047,8 +8047,8 @@ three ratification decisions were ruled on 2026-08-15 (z-spec required;
 consolidate `SendRecovery._remark` onto the connect-success hook; sequence
 against `lux-mxvy` with a merge-time check). Design record:
 `docs/architecture/hub-display-reconciliation-design.md` (removed; in git history);
-model: `docs/hub_display_reconciliation.tex`. Its single-owner preemption was
-re-keyed onto `HubId` by DES-090 (W11, `docs/crosshost_hubid_preemption.tex`).
+model: `docs/specs/hub_display_reconciliation.tex`. Its single-owner preemption was
+re-keyed onto `HubId` by DES-090 (W11, `docs/specs/crosshost_hubid_preemption.tex`).
 
 **Problem.** `HubDisplay` is memory-only; killing `luxd` loses it entirely.
 The Display never learns anything died, so it keeps rendering the dead
@@ -8088,9 +8088,9 @@ business event).
 and ProB-verified in mission `m-2026-07-27-012` (gvr ACCEPT, PR #285),
 deferred by operator ruling 2026-07-27, then built. Design record:
 `docs/architecture/display-crash-quarantine.md` (removed; in git history);
-model: `docs/display_crash_loop.tex` with two fidelity controls. The
+model: `docs/specs/display_crash_loop.tex` with two fidelity controls. The
 attribution rules were later refined by DES-102's rulings T10 to T14
-(`docs/crash_attribution.tex`).
+(`docs/specs/crash_attribution.tex`).
 
 **Problem.** A scene valid at the Hub can still crash the Display's renderer.
 The scene stays live in `HubDisplay`, so every respawned Display receives it
@@ -8140,7 +8140,7 @@ scene is unchanged, so a timed retry re-enters the loop).
 mission `m-2026-08-16-006` (gvr; djb evaluated for security); all five
 decisions operator-ruled 2026-08-16: extract `ID_SEPARATOR`; namespace
 `frame_id` now; accept the `connection_for` CLI-identity residual as
-documented; z-spec required (`docs/scene_id_namespacing.tex`); `inspect_scene`
+documented; z-spec required (`docs/specs/scene_id_namespacing.tex`); `inspect_scene`
 composes on the caller's connection only, with no `owner=` override. Design
 record:
 `docs/architecture/scene-id-namespacing-design.md` (removed; in git history).
@@ -8640,7 +8640,7 @@ order and stop in reverse. The registry propagates worker failures without
 retry, rollback or alternate shutdown. The existing Display worker pair retains
 its start/stop order and expiry sweeps finish before worker shutdown.
 
-`docs/peripheral_registry_lifecycle.tex` models open/sealed composition,
+`docs/specs/peripheral_registry_lifecycle.tex` models open/sealed composition,
 uniqueness, registered-only binding, frozen wiring, complete lifecycle binding
 and forward/reverse dispatch independently of binding order. `make check-models`
 runs fuzz, exhaustive ProB safety and deadlock checks, and seven defect witnesses.
@@ -8692,7 +8692,7 @@ It now holds up to 16, each created on purpose.
   and then the session is removed and its label freed. A session that fails
   outside the pump gets the same treatment. A viewer that never acknowledges is
   abandoned after a 30 s grace (`FinishDeadlines`), so one hung Display cannot
-  pin one of the 16 slots. `docs/terminal_lifecycle.tex` models this, and its
+  pin one of the 16 slots. `docs/specs/terminal_lifecycle.tex` models this, and its
   fidelity variant without the deadline reproduces the pin.
 - **Watching is separate from viewing.** `watch` subscribes a connection to
   `created` and `ended` events from a bounded queue; a watcher that overflows
@@ -8833,7 +8833,7 @@ in flight.
      takes the table lock inside it. If it released the registry lock between
      the two, the provider's session could end in the gap and leave a call
      pending on a dead session, which breaks C4. The lock model
-     (`docs/client_calls_locks.tex`) checks this nesting.
+     (`docs/specs/client_calls_locks.tex`) checks this nesting.
 
    At most 8 calls are pending per provider; the ninth is refused at once
    (`rejected`, "provider busy") and never sent. A reply payload over 256 KiB
@@ -9013,12 +9013,12 @@ in flight.
 **Formal model.** Required: this is a stateful protocol with correlation ids,
 timeouts, supersession and disconnects, the class CLAUDE.md names, and
 DES-102's reply-matching defect recurred across review rounds before it was
-modelled. `docs/client_calls.tex` must cover: the registration map with
+modelled. `docs/specs/client_calls.tex` must cover: the registration map with
 same-connection replacement and refusal of a different connection; pending
 calls with the states in decision 3; the operations register, call, reply,
 refuse, timeout, session end and supersede; invariants C1 to C5; the lock
 order store, registry, table with a deadlock check at two and three threads
-(the style of `docs/listener_locks.tex`). Fidelity variants, each of which
+(the style of `docs/specs/listener_locks.tex`). Fidelity variants, each of which
 must fail on the named invariant:
 
 - `replay_on_reconnect_buggy`: pending calls survive a session end and are
@@ -9031,13 +9031,13 @@ must fail on the named invariant:
   this leg. The call completes with the forger's answer. Fails C2.
 - `no_deadline_buggy`: no timeout. A provider that never answers pins the
   waiter and one of its 8 slots forever, the shape of the pinned viewer slot
-  `docs/terminal_lifecycle.tex` reproduces without `FinishDeadlines`. Fails C5.
+  `docs/specs/terminal_lifecycle.tex` reproduces without `FinishDeadlines`. Fails C5.
 - `session_end_keeps_pending_buggy`: the lifecycle step ends the session and
   leaves its calls pending until the deadline. Fails C4's "same step".
 
 `ClientCalls` does not cover the daemon's token memory, which is its own stateful
 guarantee: a token that starts a launch must never start a second one while
-its entry is held. A second model, `docs/new_tokens.tex`, covers it: the entry
+its entry is held. A second model, `docs/specs/new_tokens.tex`, covers it: the entry
 per admitted launch, added before the process starts and bound to the session
 once it exists; the invariants that a held token never yields a second launch,
 that a launch refused before the process starts and a repeated token add no
@@ -9062,12 +9062,12 @@ which must fail on the named invariant:
 - `label_guard_buggy`: the retry guard is the label, which is freed on exit, so
   a launch that succeeded and exited launches again on retry.
 
-`docs/client_calls.tex` and `docs/client_calls_locks.tex` are written and
-model-checked in `make check-models`. `docs/new_tokens.tex` and its seven
+`docs/specs/client_calls.tex` and `docs/specs/client_calls_locks.tex` are written and
+model-checked in `make check-models`. `docs/specs/new_tokens.tex` and its seven
 fidelity variants are written and model-checked there too.
 
 **The reply a repeated token receives.** The same defect class, the answer a
-retried request gets, surfaced in three review rounds, so `docs/new_tokens.tex`
+retried request gets, surfaced in three review rounds, so `docs/specs/new_tokens.tex`
 also models the reply: its code, `rejected`, and its retryable flag. The model
 adds the launch record (`LaunchRecord` in the code), which names the process of
 a token's latest launch for as long as the daemon holds it: running, being
@@ -9133,12 +9133,12 @@ Unit 3's contract carries this requirement and its design review includes
 1. `ClientIdentity.host` on the wire (DES-103 decision 4, the cross-repo
    window with vox and z-spec). This design depends on it and does not
    redefine it.
-2. `docs/client_calls.tex`, its fidelity variants and the `check-models`
+2. `docs/specs/client_calls.tex`, its fidelity variants and the `check-models`
    entry.
 3. The three frames, `ClientCalls`, `service register` and `service ls`
    through `commands/` on all four doors, `LuxHubClient.on_request`, and the
    two new `OpErrorCode` values.
-4. `docs/new_tokens.tex`, its fidelity variants and the `check-models` entry,
+4. `docs/specs/new_tokens.tex`, its fidelity variants and the `check-models` entry,
    then the terminal helper's `on_request` handler and its registration from
    `on_connect`, with the gate check in the daemon, the daemon's failure
    `code` (including `fault`), and the `new` request's `token` with the
@@ -9378,7 +9378,7 @@ content behind (`demo-1252` sits in the Hub today with an empty owner list).
 
 **Formal model.** Required: the owned-content removal is a stateful protocol
 with a timer, reconnects and supersession, the class CLAUDE.md names. The frame
-lifecycle model (`docs/frame-visibility-lifecycle.tex`) is extended with the
+lifecycle model (`docs/specs/frame-visibility-lifecycle.tex`) is extended with the
 two properties, the departure-scheduled removal, the cancelling reconnect and
 the fixed period, and with the owner client's side of the owed-notice
 handshake: it receives the `ReadyFrame`, runs each end handler, acknowledges,
@@ -9819,12 +9819,12 @@ not shown, waiting, shown or closing.
 Widget state is keyed by Hub and scene; a lookup with the stub Hub id missed
 every scene a real Hub owned.
 
-**Evidence.** `docs/popup_lifecycle.tex` models the design with message delay
+**Evidence.** `docs/specs/popup_lifecycle.tex` models the design with message delay
 between Hub and Display. ProB finds no deadlock and no false, lost, stuck,
 resurrected or misdirected close in the two-modal, nested-modal and
 modal-with-dialog projections; a popup left closing with no answer coming
 counts as stuck. The model of the earlier design,
-`docs/popup_lifecycle_current_buggy.tex`, reproduces each defect the
+`docs/specs/popup_lifecycle_current_buggy.tex`, reproduces each defect the
 replaced code had:
 
 - two modals reopening each other while no close reached the Hub;
@@ -9833,7 +9833,7 @@ replaced code had:
 - a dismissed modal that repainted and sent a second close;
 - a stale close that removed a popup shown again later.
 
-`docs/popup_lifecycle_coverage.md` lists the test partitions. Each runs in
+`docs/specs/popup_lifecycle_coverage.md` lists the test partitions. Each runs in
 real headless ImGui through the production render loop.
 
 **Alternatives rejected.**
@@ -9970,7 +9970,7 @@ frame as Enter, Tab or a click-away is still sent.
 
 **Why.** A search box is the one field where Enter-or-blur commit is wrong, and
 a live commit puts several echoes in flight while the user is still typing. The
-model `docs/commit_on_idle_reconciliation.tex` was extended with the live mode
+model `docs/specs/commit_on_idle_reconciliation.tex` was extended with the live mode
 and an in-flight commit queue (replacing the single pending slot), and checked:
 `fuzz` clean; ProB finds no violation of invariants 1 to 7 or of deadlock freedom
 at set sizes 2 and 3. Five fidelity variants each reproduce their defect: no
@@ -10284,7 +10284,7 @@ old outcomes are evicted by the first show, refused show or `show_outcome`
 request under a new nonce, or when the reconnect grace of one of the identity's
 frames expires, not by a handshake (the handshake carries no nonce). Extends DES-109. Builds on
 DES-056, DES-065, DES-086, DES-088, DES-101, DES-114. Model:
-`docs/frame-visibility-lifecycle.tex`, section "What Lux Owns for an
+`docs/specs/frame-visibility-lifecycle.tex`, section "What Lux Owns for an
 Owner-Ended Frame". Recorded here from the design draft in
 `docs/architecture/owned-frame-lifecycle.md`.
 

@@ -12,9 +12,9 @@
 % with the lookup corrected the latches are retired on every removal path,
 % and that is what this file models.)
 %
-% Type-check:  fuzz -t docs/popup_lifecycle_current_buggy.tex
-% Reproduce (goals; see docs/popup_lifecycle_coverage.md):
-%   probcli docs/popup_lifecycle_current_buggy.tex -model_check -nodead \
+% Type-check:  fuzz -t docs/specs/popup_lifecycle_current_buggy.tex
+% Reproduce (goals; see docs/specs/popup_lifecycle_coverage.md):
+%   probcli docs/specs/popup_lifecycle_current_buggy.tex -model_check -nodead \
 %       -goal "falseClose/={}" -p DEFAULT_SETSIZE 2
 %   (likewise lost/={}, stuck/={}, resurrect/={}, wrongRemove/={})
 %
@@ -31,7 +31,7 @@
 %   dlg  : ELEM ::= ma | dg;  SCENE ::= s1 | s2;  dialogs == {dg};
 %          sceneOf == {ma->s1, dg->s2};  a modal over a dialog (D5)
 % (dialogs == empty is written {e : ELEM | e /= e}.)  Section "Properties"
-% lists the goals; docs/popup_lifecycle_coverage.md has the results.
+% lists the goals; docs/specs/popup_lifecycle_coverage.md has the results.
 %
 
 \documentclass[a4paper,10pt,fleqn]{article}
@@ -56,7 +56,7 @@ and each may arrive after other things have happened.  The model has both
 queues, because one defect (D7, resurrection) exists only under delay.
 
 This file models that design faithfully so that ProB can exhibit its
-failures; the corrected design is in \texttt{docs/popup\_lifecycle.tex}.
+failures; the corrected design is in \texttt{docs/specs/popup\_lifecycle.tex}.
 Generation numbers exist here only as the model's identity of an
 incarnation; neither the Display nor the Hub consults them.
 

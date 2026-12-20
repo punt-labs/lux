@@ -80,7 +80,7 @@ trace_len() {
 check_model() {
   local model="$1" label="$2" expected="$3" goal="${4:-}" size="${5:-2}"
   local log="$LOG_DIR/${model%.tex}-$label.log"
-  local args=("docs/$model" -model_check -p DEFAULT_SETSIZE "$size")
+  local args=("docs/specs/$model" -model_check -p DEFAULT_SETSIZE "$size")
   if [[ -n "$goal" ]]; then
     args+=(-nodead -goal "$goal")
   fi
@@ -107,7 +107,7 @@ check_model() {
 check_ctl() {
   local model="$1" formula="$2" expected="$3" label="${4:-ctl}"
   local log="$LOG_DIR/${model%.tex}-$label.log"
-  "$PROBCLI" "docs/$model" -p DEFAULT_SETSIZE 2 -ctlformula "$formula" >"$log" 2>&1 || true
+  "$PROBCLI" "docs/specs/$model" -p DEFAULT_SETSIZE 2 -ctlformula "$formula" >"$log" 2>&1 || true
   if [[ "$expected" == holds ]]; then
     grep -q '^CTL Formula TRUE' "$log" || fail "$model $label: expected the CTL formula to hold" "$log"
   else
@@ -121,7 +121,7 @@ check_ctl() {
 check_locks() {
   local model="$1" label="$2" expected="$3" threads="$4" goal="${5:-}"
   local log="$LOG_DIR/${model%.tex}-$label.log"
-  local args=("docs/$model" -model_check -p MAX_OPERATIONS 200 -card T "$threads")
+  local args=("docs/specs/$model" -model_check -p MAX_OPERATIONS 200 -card T "$threads")
   if [[ -n "$goal" ]]; then
     args+=(-nodead -bf -goal "$goal")
   else
@@ -185,7 +185,7 @@ lock_models=(
 )
 for model in "${state_models[@]}" "${lock_models[@]}"; do
   log="$LOG_DIR/${model%.tex}-fuzz.log"
-  "$FUZZ" -t "docs/$model" >"$log" 2>&1 || fail "$model: fuzz failed" "$log"
+  "$FUZZ" -t "docs/specs/$model" >"$log" 2>&1 || fail "$model: fuzz failed" "$log"
   echo "PASS: $model fuzz"
 done
 

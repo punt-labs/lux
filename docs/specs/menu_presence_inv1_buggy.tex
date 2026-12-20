@@ -1,7 +1,7 @@
 %
 % menu_presence_inv1_buggy.tex
 %
-% FIDELITY CONTROL for docs/menu_presence.tex, defect INV-1.
+% FIDELITY CONTROL for docs/specs/menu_presence.tex, defect INV-1.
 %
 % Differs from menu_presence.tex in exactly one place: RegisterCallback binds
 % no departure sink. This is ListenerLegs.register_callback (now PresenceWrites.register_callback) as it stood: the
@@ -12,10 +12,10 @@
 % so nothing marks the entry away and it lingers on the Display (P1 (ii)).
 %
 % Expected: the P2 negation AND the P1 negation are REACHABLE.
-%   probcli docs/menu_presence_inv1_buggy.tex -model_check -nodead \
+%   probcli docs/specs/menu_presence_inv1_buggy.tex -model_check -nodead \
 %     -goal "#c.(c : CONN & ((c : earns & sinks(c) /= 1) or sinks(c) > 1 \
 %       or (c /: registered & sinks(c) /= 0)))" -p DEFAULT_SETSIZE 2
-%   probcli docs/menu_presence_inv1_buggy.tex -model_check -nodead \
+%   probcli docs/specs/menu_presence_inv1_buggy.tex -model_check -nodead \
 %     -goal "dirty = fclear & (not((earns \ lapsed) <: shown) or not(shown <: earns))" \
 %     -p DEFAULT_SETSIZE 2
 % Trace (P2): AppletAttach(c); RegisterCallback(c).

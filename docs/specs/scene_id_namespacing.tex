@@ -27,7 +27,7 @@
 % unambiguously decomposable --- which is exactly what a Z pair already is by
 % construction, given a local_id that cannot itself carry the separator (the
 % \texttt{taint} predicate below models that guard). The fidelity control,
-% docs/scene_id_namespacing_buggy.tex, drops the connection component from the
+% docs/specs/scene_id_namespacing_buggy.tex, drops the connection component from the
 % key entirely --- "composition omitted", the pre-DES-086 defect --- and the
 % identical goal check that is unreachable here becomes reachable there.
 %
@@ -37,18 +37,18 @@
 % src/punt_lux/operations/scene_installer.py (the one choke point every scene
 % install passes through).
 %
-% Type-check:  fuzz -t docs/scene_id_namespacing.tex
-% Model-check: probcli docs/scene_id_namespacing.tex -model_check \
+% Type-check:  fuzz -t docs/specs/scene_id_namespacing.tex
+% Model-check: probcli docs/specs/scene_id_namespacing.tex -model_check \
 %                -p DEFAULT_SETSIZE 3 -p MAX_INITIALISATIONS 200
 %   Invariant 1 (collision-impossibility) and Invariant 3 (taint rejected
 %   before composition) are reachability goals, not state invariants (so the
 %   fidelity variant, which reuses the identical goal shape, can reach the bad
 %   state it is built to reproduce):
-%     probcli docs/scene_id_namespacing.tex -model_check \
+%     probcli docs/specs/scene_id_namespacing.tex -model_check \
 %       -goal "#(c1,c2,l).(c1:CONNECTION & c2:CONNECTION & l:LOCAL_ID & \
 %              c1/=c2 & (c1|->l):dom(store) & store(c1|->l)/=c1)" \
 %       -p DEFAULT_SETSIZE 3 -p MAX_INITIALISATIONS 200
-%     probcli docs/scene_id_namespacing.tex -model_check \
+%     probcli docs/specs/scene_id_namespacing.tex -model_check \
 %       -goal "#(c,l).(c:CONNECTION & l:LOCAL_ID & (c|->l):dom(store) & \
 %              taint(l)=tainted)" \
 %       -p DEFAULT_SETSIZE 3 -p MAX_INITIALISATIONS 200
@@ -255,7 +255,7 @@ I1 is checked as a reachability goal: the negating state
 different connection --- must be unreachable. In ProB:
 
 \begin{verbatim}
-probcli docs/scene_id_namespacing.tex -model_check \
+probcli docs/specs/scene_id_namespacing.tex -model_check \
   -goal "#(c1,c2,l).(c1:CONNECTION & c2:CONNECTION & l:LOCAL_ID & \
          c1/=c2 & (c1|->l):dom(store) & store(c1|->l)/=c1)" \
   -p DEFAULT_SETSIZE 3 -p MAX_INITIALISATIONS 200
@@ -278,7 +278,7 @@ I3 is checked the identical way: the negating state
 unreachable:
 
 \begin{verbatim}
-probcli docs/scene_id_namespacing.tex -model_check \
+probcli docs/specs/scene_id_namespacing.tex -model_check \
   -goal "#(c,l).(c:CONNECTION & l:LOCAL_ID & (c|->l):dom(store) & \
          taint(l)=tainted)" \
   -p DEFAULT_SETSIZE 3 -p MAX_INITIALISATIONS 200

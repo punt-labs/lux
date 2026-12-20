@@ -27,10 +27,10 @@
 %                                            inside a last-resort try/except that
 %                                            logs and still acks (residual guard)
 %
-% Type-check:  fuzz -t docs/patch_application.tex
+% Type-check:  fuzz -t docs/specs/patch_application.tex
 % Model-check (see Section "Verification" for the exact goal predicates):
-%   probcli docs/patch_application.tex -model_check -p DEFAULT_SETSIZE 2
-%   probcli docs/patch_application.tex -model_check -nodead \
+%   probcli docs/specs/patch_application.tex -model_check -p DEFAULT_SETSIZE 2
+%   probcli docs/specs/patch_application.tex -model_check -nodead \
 %       -goal "live=terminated" -p DEFAULT_SETSIZE 2
 %
 % Formatting follows the fuzz house rules: \quad~ for continuation indent
@@ -402,7 +402,7 @@ successor patch is processed on the next step.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz -t docs/patch_application.tex
+  fuzz -t docs/specs/patch_application.tex
 \end{verbatim}
 
 Each safety property is checked by asking ProB whether its negation is
@@ -410,19 +410,19 @@ Each safety property is checked by asking ProB whether its negation is
 every reachable state:
 \begin{verbatim}
   # Invariant CF (must report: goal NOT found)
-  probcli docs/patch_application.tex -model_check -nodead \
+  probcli docs/specs/patch_application.tex -model_check -nodead \
     -goal "live=terminated" -p DEFAULT_SETSIZE 2
 
   # Invariant AT (must report: goal NOT found)
-  probcli docs/patch_application.tex -model_check -nodead \
+  probcli docs/specs/patch_application.tex -model_check -nodead \
     -goal "partial /= {}" -p DEFAULT_SETSIZE 2
 
   # Invariant VP (must report: goal NOT found)
-  probcli docs/patch_application.tex -model_check -nodead \
+  probcli docs/specs/patch_application.tex -model_check -nodead \
     -goal "bad : ran(prim)" -p DEFAULT_SETSIZE 2
 
   # Invariant BC (must report: goal NOT found)
-  probcli docs/patch_application.tex -model_check -nodead \
+  probcli docs/specs/patch_application.tex -model_check -nodead \
     -goal "live=terminated & queue /= <>" -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
@@ -431,7 +431,7 @@ live by \texttt{Enqueue} while the batch has room and by an
 \texttt{ApplyX} while it is non-empty, so a correct design never deadlocks:
 \begin{verbatim}
   # Deadlock-freedom (must report: no deadlock, no invariant violation)
-  probcli docs/patch_application.tex -model_check -p DEFAULT_SETSIZE 2
+  probcli docs/specs/patch_application.tex -model_check -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
 % ============================================================

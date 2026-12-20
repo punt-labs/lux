@@ -1,7 +1,7 @@
 %
 % listener_lifecycle_lose_buggy.tex
 %
-% FIDELITY CONTROL for docs/listener_lifecycle.tex: the display may drop an ack it owed and keep the connection
+% FIDELITY CONTROL for docs/specs/listener_lifecycle.tex: the display may drop an ack it owed and keep the connection
 % (Lose).  This is the display as shipped: send_to_client returns False when a
 % send cannot complete before the frame deadline and nothing resends.  The ack
 % ledger counts: one lost ack skews every later position.  The fixed design

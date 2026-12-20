@@ -88,8 +88,8 @@
 % on the lease), DES-064 (the Projects menu), DES-067 (grouping), DES-094
 % (liveness is a heuristic), DES-098 (menu dispatch / MenuDepartureSink),
 % DES-099 and DES-100 (the connection rung; frame heading and label),
-% DES-101 (the lifecycle seam), docs/connection_lease_reaping.tex (the
-% departure cascade and its three paths; I1, I5, I7) and docs/menu_lifecycle.tex
+% DES-101 (the lifecycle seam), docs/specs/connection_lease_reaping.tex (the
+% departure cascade and its three paths; I1, I5, I7) and docs/specs/menu_lifecycle.tex
 % (MO: menuOwner within registered), and the code:
 % src/punt_lux/hub/client_lifecycle.py (ClientLifecycle.arrive,
 % identify, attach, renew, depart, depart_lapsed), presence_writes.py
@@ -102,8 +102,8 @@
 % (_attach_and_register_writer, _read_loop,
 % _teardown).
 %
-% Type-check:  fuzz docs/menu_presence.tex
-% Model-check: probcli docs/menu_presence.tex -model_check -p DEFAULT_SETSIZE 2
+% Type-check:  fuzz docs/specs/menu_presence.tex
+% Model-check: probcli docs/specs/menu_presence.tex -model_check -p DEFAULT_SETSIZE 2
 % The safety goals (P1, P2, P3) are reachability checks of their negations; see
 % the Verification section for the exact -goal predicates.
 %
@@ -816,7 +816,7 @@ the socket.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz docs/menu_presence.tex
+  fuzz docs/specs/menu_presence.tex
 \end{verbatim}
 
 P1, P2 and P3 are checked by asking ProB whether their negation is reachable. A
@@ -829,17 +829,17 @@ part of the recorded evidence.
 
 \begin{verbatim}
   # P1 (goal NOT found in this, the fixed, spec)
-  probcli docs/menu_presence.tex -model_check -nodead \
+  probcli docs/specs/menu_presence.tex -model_check -nodead \
     -goal "dirty = fclear & (not((earns \ lapsed) <: shown) or not(shown <: earns))" \
     -p DEFAULT_SETSIZE 2
 
   # P2 (goal NOT found in this, the fixed, spec)
-  probcli docs/menu_presence.tex -model_check -nodead \
+  probcli docs/specs/menu_presence.tex -model_check -nodead \
     -goal "#c.(c : CONN & ((c : earns & sinks(c) /= 1) or sinks(c) > 1 \
       or (c /: registered & sinks(c) /= 0)))" -p DEFAULT_SETSIZE 2
 
   # P3 (goal NOT found in this, the fixed, spec)
-  probcli docs/menu_presence.tex -model_check -nodead \
+  probcli docs/specs/menu_presence.tex -model_check -nodead \
     -goal "(stale /\ (registered \ lapsed)) \ sdirty /= {}" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -849,28 +849,28 @@ vacuously true of a model that never shows an entry or a stale label:
 
 \begin{verbatim}
   # an entry is shown with no mark pending (FOUND)
-  probcli docs/menu_presence.tex -model_check -nodead \
+  probcli docs/specs/menu_presence.tex -model_check -nodead \
     -goal "dirty = fclear & shown /= {}" -p DEFAULT_SETSIZE 2
 
   # the permitted lingering: a lapsed, unswept agent is still shown with no
   # mark pending (FOUND -- the honest cost of a lapse being time, not an event)
-  probcli docs/menu_presence.tex -model_check -nodead \
+  probcli docs/specs/menu_presence.tex -model_check -nodead \
     -goal "dirty = fclear & #c.(c : shown & c : lapsed)" \
     -p DEFAULT_SETSIZE 2
 
   # a live agent is shown, nothing lapsed, no mark pending (FOUND)
-  probcli docs/menu_presence.tex -model_check -nodead \
+  probcli docs/specs/menu_presence.tex -model_check -nodead \
     -goal "dirty = fclear & lapsed = {} & shown /= {} & earns = shown" \
     -p DEFAULT_SETSIZE 2
 
   # a callback-only applet is shown (FOUND)
-  probcli docs/menu_presence.tex -model_check -nodead \
+  probcli docs/specs/menu_presence.tex -model_check -nodead \
     -goal "dirty = fclear & #c.(c : shown & c : cbs & c /: agents)" \
     -p DEFAULT_SETSIZE 2
 
   # a lapsed survivor is stale with no scene mark pending (FOUND -- the cost
   # of a label read that ignores lapsed sessions)
-  probcli docs/menu_presence.tex -model_check -nodead \
+  probcli docs/specs/menu_presence.tex -model_check -nodead \
     -goal "sdirty = {} & #c.(c : stale & c : lapsed)" -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
@@ -882,7 +882,7 @@ reported, and the plain run does not verify it.  It is checked as a negated
 goal, like P1 to P3, and the goal is \emph{not found}:
 \begin{verbatim}
   # S, the structural invariant (goal NOT found in this, the fixed, spec)
-  probcli docs/menu_presence.tex -model_check -nodead \
+  probcli docs/specs/menu_presence.tex -model_check -nodead \
     -goal "not(agents <: registered) or not(cbs <: registered) or \
            not(lapsed <: registered) or not(sdirty <: registered) or \
            not(stale <: registered)" -p DEFAULT_SETSIZE 2
@@ -895,7 +895,7 @@ definition no operation constrains otherwise, is kept).
 
 Deadlock-freedom is not claimed here.  The deadlock check of
 \begin{verbatim}
-  probcli docs/menu_presence.tex -model_check -p DEFAULT_SETSIZE 2
+  probcli docs/specs/menu_presence.tex -model_check -p DEFAULT_SETSIZE 2
 \end{verbatim}
 proves nothing about this specification: \texttt{Connect} has no guard and is
 enabled in every state, so no state can be deadlocked.  Deadlock-freedom of the

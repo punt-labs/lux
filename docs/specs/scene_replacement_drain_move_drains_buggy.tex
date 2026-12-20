@@ -17,10 +17,10 @@
 %   src/punt_lux/display/replica/scene_replica.py
 %       -- replacement, empty push, dismissal, frame close, frame move
 %
-% Type-check:  fuzz -t docs/scene_replacement_drain_move_drains_buggy.tex
+% Type-check:  fuzz -t docs/specs/scene_replacement_drain_move_drains_buggy.tex
 % Model-check (2 of each given set; see Section "Verification"):
-%   probcli docs/scene_replacement_drain_move_drains_buggy.tex -model_check -p DEFAULT_SETSIZE 2
-%   probcli docs/scene_replacement_drain_move_drains_buggy.tex -model_check -nodead \
+%   probcli docs/specs/scene_replacement_drain_move_drains_buggy.tex -model_check -p DEFAULT_SETSIZE 2
+%   probcli docs/specs/scene_replacement_drain_move_drains_buggy.tex -model_check -nodead \
 %       -goal "wrong/={}" -p DEFAULT_SETSIZE 2
 %
 % Formatting follows the fuzz house rules: \quad~ for continuation
@@ -241,6 +241,6 @@ the user clicks it, and the scene moves to another frame.  The scene is taken
 out of its old frame, which discards its queued interactions, and only then
 installed in the new one: the element is still shown and its click is gone.  The
 recorded output is in
-\texttt{docs/verification/scene\_replacement\_drain.txt}.
+\texttt{docs/specs/verification/scene\_replacement\_drain.txt}.
 
 \end{document}

@@ -26,7 +26,8 @@ honour/defer/commit/echo control flow are carrier-agnostic: they use only the
 untyped ``WidgetState`` accessors and Python ``==``. The two carrier-typed
 touches — the buffer read (with its per-type miss policy) and the committed
 coercion — are delegated to an injected ``ValueAccessor[T]``. The general,
-data-independent model is ``docs/commit_on_idle_reconciliation.tex`` (ProB-verified).
+data-independent model is ``docs/specs/commit_on_idle_reconciliation.tex``
+(ProB-verified).
 """
 
 from __future__ import annotations

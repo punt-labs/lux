@@ -1,7 +1,7 @@
 %
 % menu_lifecycle_d2_buggy.tex
 %
-% FIDELITY CONTROL for docs/menu_lifecycle.tex, defect D2.
+% FIDELITY CONTROL for docs/specs/menu_lifecycle.tex, defect D2.
 %
 % This spec differs from the fixed menu_lifecycle.tex in exactly one place:
 % DepartLapsed does NOT sweep menuOwner. This is the shipped wiring -- the
@@ -11,7 +11,7 @@
 % entry still in menuOwner: an orphaned-owner menu, MO's violation.
 %
 % Expected: MO's negation is reachable.
-%   probcli docs/menu_lifecycle_d2_buggy.tex -model_check -nodead \
+%   probcli docs/specs/menu_lifecycle_d2_buggy.tex -model_check -nodead \
 %     -goal "#c.(c : CONN & c : menuOwner & not(c : registered))" \
 %     -p DEFAULT_SETSIZE 3
 %   => goal FOUND (Connect; Identify; SetMenu; LeaseLapse; DepartLapsed).

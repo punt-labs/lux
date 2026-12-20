@@ -44,7 +44,7 @@
 % _d3_buggy.tex), each of which makes the corresponding invariant's
 % negation FOUND when its guard/atomicity is removed.
 %
-% Read first: docs/connection_lease_reaping.tex (the departure cascade this refines;
+% Read first: docs/specs/connection_lease_reaping.tex (the departure cascade this refines;
 % I1/I5/I7), and the code: src/punt_lux/hub/inbox.py (offer,
 % drop_session, ensure_writer), menu_registry.py (set_menus, drop_session),
 % menu_event.py (MenuEventRouter.deliver), operations/menus.py
@@ -52,9 +52,9 @@
 % hub/hub_display.py (_depart, _depart_lapsed, drop_connection),
 % hub/departure_cascade.py, session_cleanup.py.
 %
-% Type-check:  fuzz docs/menu_lifecycle.tex
+% Type-check:  fuzz docs/specs/menu_lifecycle.tex
 % Model-check (deadlock-freedom + structural invariant over the state space):
-%   probcli docs/menu_lifecycle.tex -model_check -p DEFAULT_SETSIZE 3
+%   probcli docs/specs/menu_lifecycle.tex -model_check -p DEFAULT_SETSIZE 3
 % The safety goals (M1, MO) are reachability checks; see the Verification
 % section for the exact -goal predicates, following the same convention as
 % connection_lease_reaping.tex.
@@ -742,7 +742,7 @@ departure path regardless of what the click path reported.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz docs/menu_lifecycle.tex
+  fuzz docs/specs/menu_lifecycle.tex
 \end{verbatim}
 
 M1 and MO are safety properties, checked by asking ProB whether their
@@ -751,12 +751,12 @@ invariant holds on every reachable state.
 
 \begin{verbatim}
   # M1 (goal NOT found in this, the fixed, spec)
-  probcli docs/menu_lifecycle.tex -model_check -nodead \
+  probcli docs/specs/menu_lifecycle.tex -model_check -nodead \
     -goal "reported = ddelivered & lost = fset" \
     -p DEFAULT_SETSIZE 3
 
   # MO (goal NOT found in this, the fixed, spec)
-  probcli docs/menu_lifecycle.tex -model_check -nodead \
+  probcli docs/specs/menu_lifecycle.tex -model_check -nodead \
     -goal "#c.(c : CONN & c : menuOwner & not(c : registered))" \
     -p DEFAULT_SETSIZE 3
 \end{verbatim}
@@ -766,17 +766,17 @@ vacuously true of a model that can never deliver or store at all:
 
 \begin{verbatim}
   # A click is delivered to a live inbox (goal FOUND)
-  probcli docs/menu_lifecycle.tex -model_check -nodead \
+  probcli docs/specs/menu_lifecycle.tex -model_check -nodead \
     -goal "reported = ddelivered & lost = fclear" \
     -p DEFAULT_SETSIZE 3
 
   # A live, identified session owns a stored bar (goal FOUND)
-  probcli docs/menu_lifecycle.tex -model_check -nodead \
+  probcli docs/specs/menu_lifecycle.tex -model_check -nodead \
     -goal "#c.(c : CONN & c : menuOwner & c : registered)" \
     -p DEFAULT_SETSIZE 3
 
   # provider_gone is reachable (goal FOUND)
-  probcli docs/menu_lifecycle.tex -model_check -nodead \
+  probcli docs/specs/menu_lifecycle.tex -model_check -nodead \
     -goal "reported = dgone" \
     -p DEFAULT_SETSIZE 3
 \end{verbatim}
@@ -785,24 +785,24 @@ Deadlock-freedom and the structural state invariant are checked by a full
 model-check over the reachable state space:
 
 \begin{verbatim}
-  probcli docs/menu_lifecycle.tex -model_check -p DEFAULT_SETSIZE 3
+  probcli docs/specs/menu_lifecycle.tex -model_check -p DEFAULT_SETSIZE 3
 \end{verbatim}
 
 The fidelity controls make the negations \emph{FOUND}:
 
 \begin{verbatim}
   # D1: M1's negation FOUND against the D1 control, NOT found against fixed
-  probcli docs/menu_lifecycle_d1_buggy.tex -model_check -nodead \
+  probcli docs/specs/menu_lifecycle_d1_buggy.tex -model_check -nodead \
     -goal "reported = ddelivered & lost = fset" \
     -p DEFAULT_SETSIZE 3
 
   # D2: MO's negation FOUND against the D2 control, NOT found against fixed
-  probcli docs/menu_lifecycle_d2_buggy.tex -model_check -nodead \
+  probcli docs/specs/menu_lifecycle_d2_buggy.tex -model_check -nodead \
     -goal "#c.(c : CONN & c : menuOwner & not(c : registered))" \
     -p DEFAULT_SETSIZE 3
 
   # D3: MO's negation FOUND against the D3 control, NOT found against fixed
-  probcli docs/menu_lifecycle_d3_buggy.tex -model_check -nodead \
+  probcli docs/specs/menu_lifecycle_d3_buggy.tex -model_check -nodead \
     -goal "#c.(c : CONN & c : menuOwner & not(c : registered))" \
     -p DEFAULT_SETSIZE 3
 \end{verbatim}

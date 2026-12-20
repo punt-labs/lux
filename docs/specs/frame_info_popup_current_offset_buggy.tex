@@ -609,7 +609,7 @@ is enabled in every state, so a frame can always be rendered.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz -t docs/frame_info_popup.tex
+  fuzz -t docs/specs/frame_info_popup.tex
 \end{verbatim}
 
 Invariants 1--5 are checked by asking ProB whether the negation is
@@ -621,14 +621,14 @@ meaningless:
 \begin{verbatim}
   # Invariants 1-5 (each must report: No counter example found.
   #                 ALL states visited.)
-  probcli docs/frame_info_popup.tex -model_check -nodead \
+  probcli docs/specs/frame_info_popup.tex -model_check -nodead \
     -goal "i1 : bad" -p DEFAULT_SETSIZE 2 -p MAX_OPERATIONS 1000
   (and likewise i2, i3, i4, i5)
 \end{verbatim}
 
 Invariant 6 is the deadlock check over the full reachable state space:
 \begin{verbatim}
-  probcli docs/frame_info_popup.tex -model_check \
+  probcli docs/specs/frame_info_popup.tex -model_check \
     -p DEFAULT_SETSIZE 2 -p MAX_OPERATIONS 1000
 \end{verbatim}
 

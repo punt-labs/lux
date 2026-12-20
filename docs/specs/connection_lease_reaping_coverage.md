@@ -1,7 +1,7 @@
 # Connection-Lease Reaping: Test-Partition Coverage Audit
 
-Companion to `docs/connection_lease_reaping.tex`, following the same format as
-`docs/frame_expiry_coverage.md`. The partitions below name the behaviours a
+Companion to `docs/specs/connection_lease_reaping.tex`, following the same format as
+`docs/specs/frame_expiry_coverage.md`. The partitions below name the behaviours a
 test must exercise and the tests that exercise them against the real code.
 
 ## Spec-operation → code mapping
@@ -81,7 +81,7 @@ these looks complete and still misses the rest; TR1 exercises an otherwise-idle
 Hub, which none of the others does, and CC1 asserts the subscriptions, writer
 binding, and sinks, which TR1 does not.
 
-Trace lengths quoted in `docs/connection_lease_reaping.tex`'s Fidelity section
+Trace lengths quoted in `docs/specs/connection_lease_reaping.tex`'s Fidelity section
 are illustrative witnesses from a specific run, not a reproducible artifact:
 ProB's search order is not obliged to return the same trace on every
 invocation. The `FOUND`/`NOT found` verdict itself is deterministic and is what
@@ -89,7 +89,7 @@ the gate checks.
 
 ## The invariants, and how they are checked
 
-Checks run against `docs/connection_lease_reaping.tex` with `probcli` at
+Checks run against `docs/specs/connection_lease_reaping.tex` with `probcli` at
 `DEFAULT_SETSIZE 2`; the goal predicates are in the spec's Verification and
 Fidelity sections.
 
@@ -143,7 +143,7 @@ Fidelity sections.
   `cascadeFor = {}` guard; `NOT found` against the spec.
 
 Re-run `fuzz` and the `probcli` goal checks in
-`docs/connection_lease_reaping.tex`'s Verification and Fidelity sections
+`docs/specs/connection_lease_reaping.tex`'s Verification and Fidelity sections
 whenever `hub_clients.py`, `client_session.py`, `session_lease.py`,
 `owner_tracker.py`, `owner.py`, `client_lifecycle.py`, `departure_cascade.py`,
 `lease_reap_sweep.py`, `hub_display.py`'s `apply`, `hub.py`'s `on_disconnect`,

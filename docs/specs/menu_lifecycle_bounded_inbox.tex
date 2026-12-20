@@ -3,7 +3,7 @@
 %
 % A Z specification of the bounded per-connection Agent-Subscribe inbox and the
 % leaf lock that serializes its drop-oldest overflow -- the concurrency axis
-% docs/menu_lifecycle.tex and docs/menu_lifecycle_delivery.tex leave abstract.
+% docs/specs/menu_lifecycle.tex and docs/specs/menu_lifecycle_delivery.tex leave abstract.
 % Bead lux-wk3p (branch chore/lux-m3xr-quality-followups); reviews the leaf-lock
 % fix gvr is building for src/punt_lux/hub/inbox_queue.py's BoundedInbox.
 %
@@ -73,8 +73,8 @@
 % Read first: src/punt_lux/hub/inbox_queue.py (BoundedInbox.put,
 % _drop_oldest), inbox.py (offer -- put under _inboxes_lock; _writer -- put
 % under _inboxes_lock too, as of the round-3 fix below; inbox_for, drop_session,
-% inbox_depth_for, drain_inbox), and the companions docs/menu_lifecycle.tex (M1,
-% MO) and docs/menu_lifecycle_delivery.tex (M1b), whose delivery invariants this
+% inbox_depth_for, drain_inbox), and the companions docs/specs/menu_lifecycle.tex (M1,
+% MO) and docs/specs/menu_lifecycle_delivery.tex (M1b), whose delivery invariants this
 % change must not disturb (see the M1/M1b section below).
 %
 % ROUND 3 (Copilot review of PR #498, bead lux-wk3p round 3). The round-1 fix
@@ -97,9 +97,9 @@
 % direction, still no cycle -- but is now stated for two callers of that edge
 % instead of one.
 %
-% Type-check:  fuzz docs/menu_lifecycle_bounded_inbox.tex
+% Type-check:  fuzz docs/specs/menu_lifecycle_bounded_inbox.tex
 % Model-check (deadlock-freedom + the structural invariant over the state space):
-%   probcli docs/menu_lifecycle_bounded_inbox.tex -model_check -p DEFAULT_SETSIZE 2
+%   probcli docs/specs/menu_lifecycle_bounded_inbox.tex -model_check -p DEFAULT_SETSIZE 2
 % The safety goals (B1, B2) are reachability checks; see the Verification section.
 %
 
@@ -594,7 +594,7 @@ still pass with the bound and the lock in place.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz docs/menu_lifecycle_bounded_inbox.tex
+  fuzz docs/specs/menu_lifecycle_bounded_inbox.tex
 \end{verbatim}
 
 B1 and B2 are safety properties, checked by asking ProB whether their negation
@@ -603,12 +603,12 @@ reachable state.
 
 \begin{verbatim}
   # B1 -- bound integrity (goal NOT found in this, the fixed, spec)
-  probcli docs/menu_lifecycle_bounded_inbox.tex -model_check -nodead \
+  probcli docs/specs/menu_lifecycle_bounded_inbox.tex -model_check -nodead \
     -goal "depth > cap" \
     -p DEFAULT_SETSIZE 2
 
   # B2 -- drop minimality (goal NOT found in this, the fixed, spec)
-  probcli docs/menu_lifecycle_bounded_inbox.tex -model_check -nodead \
+  probcli docs/specs/menu_lifecycle_bounded_inbox.tex -model_check -nodead \
     -goal "spuriousDrop = fset" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -618,12 +618,12 @@ vacuously true of a model that can never fill or drain the inbox:
 
 \begin{verbatim}
   # the inbox reaches capacity (goal FOUND)
-  probcli docs/menu_lifecycle_bounded_inbox.tex -model_check -nodead \
+  probcli docs/specs/menu_lifecycle_bounded_inbox.tex -model_check -nodead \
     -goal "depth = cap" \
     -p DEFAULT_SETSIZE 2
 
   # both producers can hold the lock over the run, one at a time (goal FOUND)
-  probcli docs/menu_lifecycle_bounded_inbox.tex -model_check -nodead \
+  probcli docs/specs/menu_lifecycle_bounded_inbox.tex -model_check -nodead \
     -goal "boxLock = bpublish" \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
@@ -632,24 +632,24 @@ Deadlock-freedom and the structural state invariant are checked by a full
 model-check over the reachable state space (deadlock detection is on by default):
 
 \begin{verbatim}
-  probcli docs/menu_lifecycle_bounded_inbox.tex -model_check -p DEFAULT_SETSIZE 2
+  probcli docs/specs/menu_lifecycle_bounded_inbox.tex -model_check -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
 The fidelity controls make the negations \emph{FOUND}:
 
 \begin{verbatim}
   # No lock: B1's negation FOUND (overshoot)
-  probcli docs/menu_lifecycle_bounded_inbox_nolock_buggy.tex -model_check -nodead \
+  probcli docs/specs/menu_lifecycle_bounded_inbox_nolock_buggy.tex -model_check -nodead \
     -goal "depth > cap" \
     -p DEFAULT_SETSIZE 2
 
   # No lock: B2's negation FOUND (double-drop)
-  probcli docs/menu_lifecycle_bounded_inbox_nolock_buggy.tex -model_check -nodead \
+  probcli docs/specs/menu_lifecycle_bounded_inbox_nolock_buggy.tex -model_check -nodead \
     -goal "spuriousDrop = fset" \
     -p DEFAULT_SETSIZE 2
 
   # Reverse edge: the deadlock check FINDS a deadlock
-  probcli docs/menu_lifecycle_bounded_inbox_deadlock_buggy.tex -model_check \
+  probcli docs/specs/menu_lifecycle_bounded_inbox_deadlock_buggy.tex -model_check \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
 

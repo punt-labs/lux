@@ -1,7 +1,7 @@
 %
 % listener_lifecycle_reader_restart_buggy.tex
 %
-% FIDELITY CONTROL for docs/listener_lifecycle.tex: stop (joined or timed out) leaves the generation open, and
+% FIDELITY CONTROL for docs/specs/listener_lifecycle.tex: stop (joined or timed out) leaves the generation open, and
 % start may place a new reader on a generation that already had one (the round-2
 % design).  A reader that exits with a decoded, unrouted reply loses it; the
 % ack ledger then counts an ack that never arrives (Decision 9).

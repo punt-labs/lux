@@ -1,7 +1,7 @@
 %
 % menu_lifecycle_d3_buggy.tex
 %
-% FIDELITY CONTROL for docs/menu_lifecycle.tex, defect D3.
+% FIDELITY CONTROL for docs/specs/menu_lifecycle.tex, defect D3.
 %
 % This spec differs from the fixed menu_lifecycle.tex in exactly one place:
 % SetMenu (the atomic admit-then-store, the D3 fix) is replaced by the
@@ -13,7 +13,7 @@
 % already gone -- an orphaned-owner menu the departure will never revisit.
 %
 % Expected: MO's negation is reachable.
-%   probcli docs/menu_lifecycle_d3_buggy.tex -model_check -nodead \
+%   probcli docs/specs/menu_lifecycle_d3_buggy.tex -model_check -nodead \
 %     -goal "#c.(c : CONN & c : menuOwner & not(c : registered))" \
 %     -p DEFAULT_SETSIZE 3
 %   => goal FOUND (Connect; Identify; SetMenuAdmit; DepartGraceful; SetMenuStore).

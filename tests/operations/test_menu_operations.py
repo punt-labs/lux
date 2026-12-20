@@ -363,7 +363,7 @@ def test_set_menu_holds_the_write_lock_across_admit_and_store(
 
     Records the interleaving of the write lock's enter/exit against admit and
     set_menus. The store must land inside the hold so a departure cannot slip
-    between the gate and the write (MO, modelled in ``docs/menu_lifecycle.tex``);
+    between the gate and the write (MO, modelled in ``docs/specs/menu_lifecycle.tex``);
     the push must land after release. Fail-on-current if the store moves outside
     the ``with`` (``enter, admit, exit, set_menus``) or the push moves inside it.
     """

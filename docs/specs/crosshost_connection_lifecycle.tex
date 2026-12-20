@@ -23,9 +23,9 @@
 %   subsection "Invariants", item 1, and subsection "Coexistence with the
 %   Local Fast Path" ("Two distinct gates, not one").
 %
-% Type-check:  fuzz docs/crosshost_connection_lifecycle.tex
+% Type-check:  fuzz docs/specs/crosshost_connection_lifecycle.tex
 % Model-check (goal predicates in the Verification section):
-%   probcli docs/crosshost_connection_lifecycle.tex -model_check \
+%   probcli docs/specs/crosshost_connection_lifecycle.tex -model_check \
 %       -p DEFAULT_SETSIZE 3
 %
 % Formatting follows the fuzz house rules: \quad~ for continuation indent,
@@ -345,7 +345,7 @@ always enabled.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz docs/crosshost_connection_lifecycle.tex
+  fuzz docs/specs/crosshost_connection_lifecycle.tex
 \end{verbatim}
 
 I1 and I2 are state properties, checked by asking ProB whether their
@@ -355,13 +355,13 @@ found} against \texttt{DEFAULT\_SETSIZE 3}:
 \begin{verbatim}
   # Invariant 1: an identified-but-not-handshaken connection
   #              (goal NOT found for the correct spec)
-  probcli docs/crosshost_connection_lifecycle.tex -model_check -nodead \
+  probcli docs/specs/crosshost_connection_lifecycle.tex -model_check -nodead \
     -goal "card({c | c : CONN & c : identified & not(c : handshook)}) > 0" \
     -p DEFAULT_SETSIZE 3
 
   # Invariant 2: a served-but-not-identified connection
   #              (goal NOT found for the correct spec)
-  probcli docs/crosshost_connection_lifecycle.tex -model_check -nodead \
+  probcli docs/specs/crosshost_connection_lifecycle.tex -model_check -nodead \
     -goal "card({c | c : CONN & c : served & not(c : identified)}) > 0" \
     -p DEFAULT_SETSIZE 3
 \end{verbatim}
@@ -371,7 +371,7 @@ operation (Section~\ref{sec:inv}), so any deadlock reported would be a
 model defect:
 \begin{verbatim}
   # Invariant 3 / deadlock freedom (no deadlock, all states visited)
-  probcli docs/crosshost_connection_lifecycle.tex -model_check \
+  probcli docs/specs/crosshost_connection_lifecycle.tex -model_check \
     -p DEFAULT_SETSIZE 3
 \end{verbatim}
 
@@ -380,13 +380,13 @@ because the mechanism they guard is unreachable.  Both return \emph{goal
 found} for the correct spec:
 \begin{verbatim}
   # W1: content is actually processed (goal FOUND)
-  probcli docs/crosshost_connection_lifecycle.tex -model_check -nodead \
+  probcli docs/specs/crosshost_connection_lifecycle.tex -model_check -nodead \
     -goal "card(served) > 0" \
     -p DEFAULT_SETSIZE 3
 
   # W2: the between-gates window is reachable -- handshaken (Gate 1 done)
   #     but not yet identified (Gate 2 pending) (goal FOUND)
-  probcli docs/crosshost_connection_lifecycle.tex -model_check -nodead \
+  probcli docs/specs/crosshost_connection_lifecycle.tex -model_check -nodead \
     -goal "card({c | c : CONN & c : handshook & not(c : identified)}) > 0" \
     -p DEFAULT_SETSIZE 3
 \end{verbatim}
@@ -402,7 +402,7 @@ each surfaces its own invariant violation.
 
 \paragraph{Variant A --- handshake-before-accept removed (Gate 1).}
 Kept as
-\texttt{docs/crosshost\_connection\_lifecycle\_no\_handshake\_gate\_buggy.tex},
+\texttt{docs/specs/crosshost\_connection\_lifecycle\_no\_handshake\_gate\_buggy.tex},
 this is the concrete race the design names: an accept path that adds a
 socket to the reader set before its TLS handshake has completed.
 \texttt{Accept} becomes
@@ -424,7 +424,7 @@ handshake and its SAN check bypassed entirely.
 
 \paragraph{Variant B --- identify gate removed (Gate 2, the W1 gap).}
 Kept as
-\texttt{docs/crosshost\_connection\_lifecycle\_no\_identify\_gate\_buggy.tex},
+\texttt{docs/specs/crosshost\_connection\_lifecycle\_no\_identify\_gate\_buggy.tex},
 this is the shipped same-host gap W1 closes: a content handler that
 accepts a \msg{SceneMessage} from any readable fd, not only an identified
 one.  \texttt{ProcessScene}'s guard becomes
@@ -455,7 +455,7 @@ is why Invariant 1 of the design requires \emph{both}.
 % ============================================================
 
 Derived from the operations and invariants above, for audit against the
-test suite (see \texttt{docs/crosshost\_transport\_coverage.md}):
+test suite (see \texttt{docs/specs/crosshost\_transport\_coverage.md}):
 
 \begin{description}
   \item[R1 --- an accepted, un-handshaken connection is not readable.] A

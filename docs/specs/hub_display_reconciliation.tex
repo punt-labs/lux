@@ -16,9 +16,9 @@
 % longer live, never the scenes of another live Hub. The HubId-keyed
 % preemption of N Hubs is modelled in docs/crosshost_hubid_preemption.tex.
 %
-% Type-check:  fuzz docs/hub_display_reconciliation.tex
+% Type-check:  fuzz docs/specs/hub_display_reconciliation.tex
 % Model-check (see the Verification section for the exact goal predicates):
-%   probcli docs/hub_display_reconciliation.tex -model_check \
+%   probcli docs/specs/hub_display_reconciliation.tex -model_check \
 %       -p DEFAULT_SETSIZE 3
 %
 % Formatting follows the fuzz house rules: \quad~ for continuation indent,
@@ -401,7 +401,7 @@ old and new claimant are both live.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz docs/hub_display_reconciliation.tex
+  fuzz docs/specs/hub_display_reconciliation.tex
 \end{verbatim}
 
 I1, I2, and I3 are state properties, checked by asking ProB whether their
@@ -410,7 +410,7 @@ invariant holds on every reachable state.  All three were run and returned
 \emph{goal not found} against \texttt{DEFAULT\_SETSIZE 3}:
 \begin{verbatim}
   # Invariant 1 (goal NOT found)
-  probcli docs/hub_display_reconciliation.tex -model_check -nodead \
+  probcli docs/specs/hub_display_reconciliation.tex -model_check -nodead \
     -goal "manifestDeclared = set &
            (card({s | s : SCENE_ID & s : dom(sceneOwner) &
                  not(sceneOwner(s) = orphan) &
@@ -427,14 +427,14 @@ invariant holds on every reachable state.  All three were run and returned
   # for; it is run here as a sanity check on the algebra, not as the
   # falsifiable test -- Invariant 1's check above is what actually
   # distinguishes a correct HubIdentify from the fidelity variant)
-  probcli docs/hub_display_reconciliation.tex -model_check -nodead \
+  probcli docs/specs/hub_display_reconciliation.tex -model_check -nodead \
     -goal "card({s | s : SCENE_ID & s : dom(sceneOwner) &
                  card({c | c : CONNECTION_ID & sceneOwner(s) = conn(c) &
                        not(c : liveConns)}) > 0}) > 0" \
     -p DEFAULT_SETSIZE 3
 
   # Invariant 3 (goal NOT found)
-  probcli docs/hub_display_reconciliation.tex -model_check -nodead \
+  probcli docs/specs/hub_display_reconciliation.tex -model_check -nodead \
     -goal "card(hubOwner) > 1" \
     -p DEFAULT_SETSIZE 3
 \end{verbatim}
@@ -446,7 +446,7 @@ against \texttt{DEFAULT\_SETSIZE 3}, ProB visits every reachable state and
 reports no deadlock:
 \begin{verbatim}
   # Invariant 4 / deadlock freedom (no deadlock, all states visited)
-  probcli docs/hub_display_reconciliation.tex -model_check \
+  probcli docs/specs/hub_display_reconciliation.tex -model_check \
     -p DEFAULT_SETSIZE 3
 \end{verbatim}
 
@@ -458,7 +458,7 @@ hold only because the mechanism they protect is unreachable.  All three
 were run and returned \emph{goal found}:
 \begin{verbatim}
   # Preemption orphans a predecessor's scene (goal FOUND)
-  probcli docs/hub_display_reconciliation.tex -model_check -nodead \
+  probcli docs/specs/hub_display_reconciliation.tex -model_check -nodead \
     -goal "card(hubOwner) = 1 &
            card({s | s : SCENE_ID & s : dom(sceneOwner) &
                  sceneOwner(s) = orphan & not(s : manifested)}) = 0 &
@@ -468,7 +468,7 @@ were run and returned \emph{goal found}:
     -p DEFAULT_SETSIZE 3
 
   # A manifest establishes a single orphaned, still-manifested survivor
-  probcli docs/hub_display_reconciliation.tex -model_check -nodead \
+  probcli docs/specs/hub_display_reconciliation.tex -model_check -nodead \
     -goal "card(dom(sceneOwner)) = 1 &
            card({s | s : SCENE_ID & s : dom(sceneOwner) &
                  sceneOwner(s) = orphan}) = 1 &
@@ -476,7 +476,7 @@ were run and returned \emph{goal found}:
     -p DEFAULT_SETSIZE 3
 
   # An orphan survives because the manifest still names it
-  probcli docs/hub_display_reconciliation.tex -model_check -nodead \
+  probcli docs/specs/hub_display_reconciliation.tex -model_check -nodead \
     -goal "card({s | s : SCENE_ID & s : dom(sceneOwner) &
                  sceneOwner(s) = orphan & s : manifested}) > 0" \
     -p DEFAULT_SETSIZE 3
@@ -489,7 +489,7 @@ were run and returned \emph{goal found}:
 
 A model that cannot reproduce the known defect proves nothing.  The buggy
 variant, kept as
-\texttt{docs/hub\_display\_reconciliation\_no\_preemption\_buggy.tex},
+\texttt{docs/specs/hub\_display\_reconciliation\_no\_preemption\_buggy.tex},
 removes only the socket-eviction half of preemption from
 \texttt{HubIdentify}: \texttt{hubOwner} still correctly replaces (so I3
 stays intact --- this variant isolates I1/I2 from I3, rather than

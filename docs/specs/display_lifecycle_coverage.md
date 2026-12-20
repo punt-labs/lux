@@ -1,6 +1,6 @@
 # Display Lifecycle: Test-Partition Coverage Audit
 
-Companion to `docs/display_lifecycle.tex`. Derives the test partitions
+Companion to `docs/specs/display_lifecycle.tex`. Derives the test partitions
 (Test Template Framework style) from the Z operation schemas, then maps them
 against the existing tests in `tests/display/test_socket_server.py` and
 `tests/service/test_display_paths.py`. The bar is that the spec's partitions are covered by a

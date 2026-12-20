@@ -1,7 +1,7 @@
 # Bounded Agent-Subscribe Inbox: Model-Check Result and Test-Partition Coverage
 
-Companion to `docs/menu_lifecycle_bounded_inbox.tex`, following the format of
-`docs/menu_lifecycle_coverage.md`. This is a **modeling-mission** artifact
+Companion to `docs/specs/menu_lifecycle_bounded_inbox.tex`, following the format of
+`docs/specs/menu_lifecycle_coverage.md`. This is a **modeling-mission** artifact
 (bead `lux-wk3p`, branch `chore/lux-m3xr-quality-followups`): the model is the
 merge gate for the bounded-inbox leaf-lock fix gvr is building in parallel for
 `src/punt_lux/hub/inbox_queue.py`, and the partitions below are the

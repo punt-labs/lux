@@ -5,7 +5,7 @@ user pauses. This object owns the two facts that decision needs: whether the
 buffer holds an edit not yet committed, and whether the pause has lasted the
 debounce interval. They are one per-scene ``WidgetState`` slot, the time of the
 last uncommitted edit; its presence is the dirty flag. The model is the
-``Tick`` / ``LiveCommit`` pair of ``docs/commit_on_idle_reconciliation.tex``.
+``Tick`` / ``LiveCommit`` pair of ``docs/specs/commit_on_idle_reconciliation.tex``.
 """
 
 from __future__ import annotations

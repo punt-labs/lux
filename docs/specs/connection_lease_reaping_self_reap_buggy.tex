@@ -7,13 +7,13 @@
 % caller is swept by its own sweep exactly as HubDisplay._reap_and_release
 % sweeps every session -- caller included -- because HubDisplay.apply
 % never calls anything that renews the caller's own lease before it does.
-% See docs/connection_lease_reaping.tex, Section "H3 ---
+% See docs/specs/connection_lease_reaping.tex, Section "H3 ---
 % self-reap-without-renew", for the full trace and the goal that must
 % return FOUND against this variant and NOT found against the fixed spec.
 %
-% Type-check:  fuzz docs/connection_lease_reaping_self_reap_buggy.tex
+% Type-check:  fuzz docs/specs/connection_lease_reaping_self_reap_buggy.tex
 % Model-check:
-%   probcli docs/connection_lease_reaping_self_reap_buggy.tex \
+%   probcli docs/specs/connection_lease_reaping_self_reap_buggy.tex \
 %       -model_check -nodead -goal "..." -p DEFAULT_SETSIZE 3
 %
 
@@ -34,7 +34,7 @@
 % ============================================================
 
 This is the fidelity control for H3 in
-\texttt{docs/connection\_lease\_reaping.tex}, not the design. It removes
+\texttt{docs/specs/connection\_lease\_reaping.tex}, not the design. It removes
 only the self-protection \texttt{Claim} otherwise gives its own caller: no
 renewal before the sweep, and no exclusion of the caller from the set the
 sweep releases. \texttt{HubDisplay.apply} calls
@@ -257,7 +257,7 @@ in four steps and never calls \texttt{TransportDies} at all:
 
 \begin{verbatim}
   # must be FOUND against this variant (NOT found against the fixed spec)
-  probcli docs/connection_lease_reaping_self_reap_buggy.tex \
+  probcli docs/specs/connection_lease_reaping_self_reap_buggy.tex \
     -model_check -nodead \
     -goal "#s.(#c.(s:SCENE & c:CONN & owner(s) = conn(c) &
                    not(c : registered) & transport(c) = tup))" \
@@ -270,7 +270,7 @@ absent from \texttt{registered} while still owning a scene:
 
 \begin{verbatim}
   # must be FOUND against this variant (NOT found against the fixed spec)
-  probcli docs/connection_lease_reaping_self_reap_buggy.tex \
+  probcli docs/specs/connection_lease_reaping_self_reap_buggy.tex \
     -model_check -nodead \
     -goal "#s.(#c.(s:SCENE & c:CONN & owner(s) = conn(c) &
                    not(c : registered)))" \
@@ -284,7 +284,7 @@ fixed spec:
 
 \begin{verbatim}
   # must remain FOUND
-  probcli docs/connection_lease_reaping_self_reap_buggy.tex \
+  probcli docs/specs/connection_lease_reaping_self_reap_buggy.tex \
     -model_check -nodead \
     -goal "#c.(c:CONN & c : dom(identity) & not(c : registered) &
                transport(c) = tdown)" \

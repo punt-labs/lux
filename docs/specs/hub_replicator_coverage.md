@@ -1,8 +1,8 @@
 # Hub Replicator: Test-Partition Coverage Audit
 
-Companion to `docs/hub_replicator.tex`. Derives the test partitions (Test
+Companion to `docs/specs/hub_replicator.tex`. Derives the test partitions (Test
 Template Framework style) from the Z operation schemas, then maps them against
-the tests that cover them, exactly as `docs/display_lifecycle_coverage.md` maps
+the tests that cover them, exactly as `docs/specs/display_lifecycle_coverage.md` maps
 its spec to `tests/display/test_socket_server.py` and
 `tests/service/test_display_paths.py`. The worker, its dirty signal, and the
 store lock are covered by `tests/wire/model/test_hub_replicator.py`,

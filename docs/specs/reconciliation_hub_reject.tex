@@ -51,14 +51,14 @@
 %          Hub value moves off -- the branch that never fires under a rejected
 %          commit.
 %
-% Type-check:  fuzz -t docs/reconciliation_hub_reject.tex
+% Type-check:  fuzz -t docs/specs/reconciliation_hub_reject.tex
 % Model-check (see Section "Verification" for the exact goals):
-%   probcli docs/reconciliation_hub_reject.tex -model_check -p DEFAULT_SETSIZE 2
-%   probcli docs/reconciliation_hub_reject.tex -model_check -nodead \
+%   probcli docs/specs/reconciliation_hub_reject.tex -model_check -p DEFAULT_SETSIZE 2
+%   probcli docs/specs/reconciliation_hub_reject.tex -model_check -nodead \
 %       -goal "pending=ztrue & committed /: accepted" -p DEFAULT_SETSIZE 2
-%   probcli docs/reconciliation_hub_reject.tex -model_check -nodead \
+%   probcli docs/specs/reconciliation_hub_reject.tex -model_check -nodead \
 %       -goal "diverged=ztrue" -p DEFAULT_SETSIZE 2
-%   probcli docs/reconciliation_hub_reject.tex -model_check -nodead \
+%   probcli docs/specs/reconciliation_hub_reject.tex -model_check -nodead \
 %       -goal "editing=ztrue & edited=zfalse" -p DEFAULT_SETSIZE 2
 %
 % Formatting follows the fuzz house rules: \quad~ for continuation indent,
@@ -460,7 +460,7 @@ so a step is always enabled.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz -t docs/reconciliation_hub_reject.tex
+  fuzz -t docs/specs/reconciliation_hub_reject.tex
 \end{verbatim}
 
 Invariants 1 and 2 are state properties, checked by asking ProB whether their
@@ -468,22 +468,22 @@ negation is reachable.  A goal not found means the invariant holds on every
 reachable state:
 \begin{verbatim}
   # Invariant 1 -- convergence (must report: goal NOT found)
-  probcli docs/reconciliation_hub_reject.tex -model_check -nodead \
+  probcli docs/specs/reconciliation_hub_reject.tex -model_check -nodead \
     -goal "pending=ztrue & committed /: accepted" -p DEFAULT_SETSIZE 2
 
   # Invariant 2 -- rejection never occurs (must report: goal NOT found)
-  probcli docs/reconciliation_hub_reject.tex -model_check -nodead \
+  probcli docs/specs/reconciliation_hub_reject.tex -model_check -nodead \
     -goal "diverged=ztrue" -p DEFAULT_SETSIZE 2
 
   # Inherited coherence -- defer only after a real edit (must report: NOT found)
-  probcli docs/reconciliation_hub_reject.tex -model_check -nodead \
+  probcli docs/specs/reconciliation_hub_reject.tex -model_check -nodead \
     -goal "editing=ztrue & edited=zfalse" -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
 Invariant 3 is the deadlock check over the full reachable state space:
 \begin{verbatim}
   # Invariant 3 -- deadlock freedom (must report: no deadlock, no invariant viol.)
-  probcli docs/reconciliation_hub_reject.tex -model_check -p DEFAULT_SETSIZE 2
+  probcli docs/specs/reconciliation_hub_reject.tex -model_check -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
 All return the same verdict at \texttt{DEFAULT\_SETSIZE 3}: the extra value widens

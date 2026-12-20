@@ -16,7 +16,7 @@ OUTPUT_DIR="${MODEL_OUTPUT_DIR:-$ROOT/.tmp}"
 mkdir -p "$OUTPUT_DIR"
 LOG_DIR="$(mktemp -d "$OUTPUT_DIR/peripheral-registry-model.XXXXXX")"
 echo "Verification logs: $LOG_DIR"
-MODEL="$ROOT/docs/peripheral_registry_lifecycle.tex"
+MODEL="$ROOT/docs/specs/peripheral_registry_lifecycle.tex"
 for switch in UNIQUE REGISTERED FROZEN COMPLETE STARTORDER STOPORDER; do
   sed "s/^  $switch = ztrue/  $switch = zfalse/" "$MODEL" > "$LOG_DIR/$switch.tex"
 done

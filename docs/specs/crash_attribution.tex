@@ -56,19 +56,19 @@
 % companion model listener_lifecycle.tex (a dial's generation, its ledger and its
 % single end).
 %
-% Type-check:  fuzz docs/crash_attribution.tex
+% Type-check:  fuzz docs/specs/crash_attribution.tex
 % Model-check (deadlock-freedom; and the negated goals A1 to A4, see Verification):
-%   probcli docs/crash_attribution.tex -model_check -coverage -p MAX_OPERATIONS 200
-%   probcli docs/crash_attribution.tex -model_check -nodead -bf \
+%   probcli docs/specs/crash_attribution.tex -model_check -coverage -p MAX_OPERATIONS 200
+%   probcli docs/specs/crash_attribution.tex -model_check -nodead -bf \
 %     -p MAX_OPERATIONS 200 -goal "<A1 or A2 or A3 or A4>"
 %
 % Fidelity controls (each differs from this file in the stated places only):
-%   docs/crash_attribution_ack_on_receipt_buggy.tex  the ack is sent at receipt
+%   docs/specs/crash_attribution_ack_on_receipt_buggy.tex  the ack is sent at receipt
 %                                                    (the code before T11)
-%   docs/crash_attribution_no_carry_buggy.tex        T11 without T12
-%   docs/crash_attribution_inflight_ack_buggy.tex    capture without the drain
+%   docs/specs/crash_attribution_no_carry_buggy.tex        T11 without T12
+%   docs/specs/crash_attribution_inflight_ack_buggy.tex    capture without the drain
 % Design variant:
-%   docs/crash_attribution_inflight_ack_drain.tex    the drain made part of the
+%   docs/specs/crash_attribution_inflight_ack_drain.tex    the drain made part of the
 %                                                    capture, not a guard
 % T10-era controls (charge only on the replicator's own redial, charge the next
 % scene sent, charge a Hub-ended dial, charge a dial twice): see the coverage
@@ -1266,17 +1266,17 @@ a blame and charges the next scene sent.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz docs/crash_attribution.tex
+  fuzz docs/specs/crash_attribution.tex
 \end{verbatim}
 
 Deadlock-freedom, with every operation covered:
 \begin{verbatim}
-  probcli docs/crash_attribution.tex -model_check -coverage -p MAX_OPERATIONS 200
+  probcli docs/specs/crash_attribution.tex -model_check -coverage -p MAX_OPERATIONS 200
 \end{verbatim}
 The negated goals, one at a time for a control and as a disjunction for the
 design; a pass is ``no counter example, all states visited'':
 \begin{verbatim}
-  probcli docs/crash_attribution.tex -model_check -nodead -bf \
+  probcli docs/specs/crash_attribution.tex -model_check -nodead -bf \
     -p MAX_OPERATIONS 200 -goal "<A1 or A2 or A3 or A4>"
 \end{verbatim}
 where the goals, in B syntax, are

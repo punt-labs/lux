@@ -1,6 +1,6 @@
 # topic_recv wait: model partitions and the tests that cover them
 
-Model: `docs/topic_recv_wait.tex`. Run `scripts/verify_topic_recv_wait_model.sh`
+Model: `docs/specs/topic_recv_wait.tex`. Run `scripts/verify_topic_recv_wait_model.sh`
 to type-check it, model-check it at set sizes 2 and 3, and replay the four
 fidelity variants. Partitions below were derived by hand from the operation
 guards (the `z-spec:partition` skill is not available to this worker); each row

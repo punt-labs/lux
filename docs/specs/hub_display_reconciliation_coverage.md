@@ -1,9 +1,9 @@
 # Hub/Display Scene Reconciliation: Test-Partition Coverage Audit
 
-Companion to `docs/hub_display_reconciliation.tex`. Derives the test
+Companion to `docs/specs/hub_display_reconciliation.tex`. Derives the test
 partitions from the Z operation schemas — `HubIdentify`, `HubManifest`,
 `SceneInstall`, `ConnectionDrop` — and maps each against the tests that
-cover it, in the same style as `docs/hub_replicator_coverage.md`. The bar
+cover it, in the same style as `docs/specs/hub_replicator_coverage.md`. The bar
 is that the spec's partitions are each covered by a test, not merely that
 the model-check passed.
 
@@ -11,7 +11,7 @@ The spec has one Hub, so a connection's identity is a bare `CONNECTION_ID`.
 In the shipped code preemption is keyed on the connecting Hub's `HubId`
 (hostname and pid), never on the declared name, and the purge is scoped to the
 sending Hub; the `HubId`-keyed invariant over several Hubs is in
-`docs/crosshost_hubid_preemption.tex`. The partitions below name the shipped
+`docs/specs/crosshost_hubid_preemption.tex`. The partitions below name the shipped
 behaviour where it differs from the one-Hub model.
 
 Spec-operation → code mapping:
@@ -32,7 +32,7 @@ Spec-operation → code mapping:
 | HI1 | a `kind="hub"` identify with no predecessor holding the `HubId` | recorded; nothing preempted (the ordinary restart case — the old socket is already gone) |
 | HI2 | **a `kind="hub"` identify with a live predecessor holding the `HubId`** | **the predecessor is forcibly disconnected before the new one is recorded — at most one ever holds the identity (I3)** |
 | HI3 | a `kind="test"` identify | never preempts anything and is never itself preempted by a later hub identify |
-| HI4 | two `kind="hub"` identifies with different `HubId`s | neither preempts the other, even when they declare the same name; a reconnect under the same `HubId` preempts whatever name it declares (`docs/crosshost_hubid_preemption.tex`) |
+| HI4 | two `kind="hub"` identifies with different `HubId`s | neither preempts the other, even when they declare the same name; a reconnect under the same `HubId` preempts whatever name it declares (`docs/specs/crosshost_hubid_preemption.tex`) |
 | HI5 | preemption's scene reassignment | every scene the evicted predecessor owned becomes orphan, never removed |
 
 ### HubManifest(c?, m?) — the purge
@@ -90,7 +90,7 @@ Test files are under `tests/display/` unless a path says otherwise.
 | HM7 | `test_hub_reconciliation.py::TestHandleManifest::test_a_manifest_from_a_test_kind_fd_is_rejected_and_nothing_is_purged`; `test_hub_reconciliation.py::TestHandleManifest::test_a_manifest_from_an_unidentified_fd_is_rejected` | COVERED |
 | HM8 | `test_hub_reconciliation.py::TestHandleManifest::test_a_purge_that_leaves_the_frame_occupied_forgets_the_departed_owner` | COVERED |
 | SI1 | `test_hub_reconciliation.py::TestHandleConnect::test_a_kind_hub_identify_is_recorded` (every `SceneInstall`-adjacent test installs against a live fd) | COVERED |
-| SI2 | modelled and model-checked (`docs/hub_display_reconciliation.tex` I2; the fidelity control `docs/hub_display_reconciliation_no_preemption_buggy.tex` reproduces the violation). No direct unit test: the real guard is socket closure, which `integration/test_hub_display_reconciliation.py::test_a_restart_purges_the_dead_hubs_scene` exercises end to end over a real subprocess pair | COVERED (model-check and integration) |
+| SI2 | modelled and model-checked (`docs/specs/hub_display_reconciliation.tex` I2; the fidelity control `docs/specs/hub_display_reconciliation_no_preemption_buggy.tex` reproduces the violation). No direct unit test: the real guard is socket closure, which `integration/test_hub_display_reconciliation.py::test_a_restart_purges_the_dead_hubs_scene` exercises end to end over a real subprocess pair | COVERED (model-check and integration) |
 | CD1 | `test_hub_reconciliation.py::TestHandleConnect::test_a_hub_identify_with_no_predecessor_preempts_nothing` (indirectly: no owned scenes to reassign) | COVERED |
 | CD2 | `replica/test_frame_book.py::TestReassignScenesOf::test_orphans_when_no_owner_remains`; `replica/test_frame_book.py::TestReassignScenesOf::test_transfers_to_a_surviving_co_owner` | COVERED |
 | CD3 | `test_hub_reconciliation.py::TestHandleConnect::test_a_hub_identify_with_no_predecessor_preempts_nothing` | COVERED |

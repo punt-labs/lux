@@ -18,7 +18,7 @@
 %                                    set_state
 %
 % The visibility and end-request operations alone are also in
-% docs/frame-visibility-end-requests.tex, checked at two frames.
+% docs/specs/frame-visibility-end-requests.tex, checked at two frames.
 %
 % Verification is scripts/verify_frame_visibility_model.sh (make check-models).
 % It type-checks this file with fuzz, model-checks it with probcli, and runs
@@ -3292,7 +3292,7 @@ deterministic trace replays (Section~\ref{sec:fidelity}), not as goals.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz -t docs/frame-visibility-lifecycle.tex
+  fuzz -t docs/specs/frame-visibility-lifecycle.tex
 \end{verbatim}
 
 Invariants 1 to 4 are state properties, checked by asking ProB whether the
@@ -3300,20 +3300,20 @@ Invariants 1 to 4 are state properties, checked by asking ProB whether the
 invariant holds on every reachable state:
 \begin{verbatim}
   # Invariant 1
-  probcli docs/frame-visibility-lifecycle.tex -model_check -nodead \
+  probcli docs/specs/frame-visibility-lifecycle.tex -model_check -nodead \
     -goal "autoFocused /= {}" -p DEFAULT_SETSIZE 2
 
   # Invariant 2
-  probcli docs/frame-visibility-lifecycle.tex -model_check -nodead \
+  probcli docs/specs/frame-visibility-lifecycle.tex -model_check -nodead \
     -goal "tabStolen /= {}" -p DEFAULT_SETSIZE 2
 
   # Invariant 3
-  probcli docs/frame-visibility-lifecycle.tex -model_check -nodead \
+  probcli docs/specs/frame-visibility-lifecycle.tex -model_check -nodead \
     -goal "card({f|f:FRAME & f:frames & f:userDocked & vis(f)=vOnScreen})>0" \
     -p DEFAULT_SETSIZE 2
 
   # Invariant 4
-  probcli docs/frame-visibility-lifecycle.tex -model_check -nodead \
+  probcli docs/specs/frame-visibility-lifecycle.tex -model_check -nodead \
     -goal "not(endPending <: handler)" -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
@@ -3326,7 +3326,7 @@ written over the state components and bound variables only.
 Invariant~5 is the deadlock check over the full reachable state space, which
 is what \texttt{-model\_check} performs when no \texttt{-nodead} is given:
 \begin{verbatim}
-  probcli docs/frame-visibility-lifecycle.tex -model_check \
+  probcli docs/specs/frame-visibility-lifecycle.tex -model_check \
     -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
@@ -3346,7 +3346,7 @@ Section~\ref{sec:lux-owns} is not the bound that suits the visibility
 invariants.
 
 \emph{Run one: the split model, two frames.}  The visibility and end-request
-operations alone are in a second file, \texttt{docs/frame-visibility-end-requests.tex}
+operations alone are in a second file, \texttt{docs/specs/frame-visibility-end-requests.tex}
 (the operations of Sections ``Content Operations'' and ``Visibility
 Operations'' of this file, without the owner's components).  It is checked with
 two frames and two scenes and no symmetry reduction, so the exploration is
@@ -3617,7 +3617,7 @@ does not mistake silence for a claim.
     \texttt{End} may be repeated.
   \item \textbf{Scene content and element identity.}  A push carries an
     element tree, and replacing one retires the element ids it dropped.  That
-    is modelled in \texttt{docs/patch\_application.tex} and is orthogonal to
+    is modelled in \texttt{docs/specs/patch\_application.tex} and is orthogonal to
     visibility.
 \end{itemize}
 

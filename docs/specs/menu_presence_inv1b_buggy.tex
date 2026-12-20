@@ -1,7 +1,7 @@
 %
 % menu_presence_inv1b_buggy.tex
 %
-% FIDELITY CONTROL for docs/menu_presence.tex, the trap in INV-1's fix.
+% FIDELITY CONTROL for docs/specs/menu_presence.tex, the trap in INV-1's fix.
 %
 % Differs from menu_presence.tex in exactly one place: Detach and AppletAttach
 % (the two steps that withdraw callbacks) raise the menu mark only when the
@@ -12,7 +12,7 @@
 % now non-earning session fires no sink worth the name, and the entry stays.
 %
 % Expected: the P1 negation is REACHABLE.
-%   probcli docs/menu_presence_inv1b_buggy.tex -model_check -nodead \
+%   probcli docs/specs/menu_presence_inv1b_buggy.tex -model_check -nodead \
 %     -goal "dirty = fclear & (not((earns \ lapsed) <: shown) or not(shown <: earns))" \
 %     -p DEFAULT_SETSIZE 2
 % Trace: AppletAttach(c); RegisterCallback(c); Push; LeaseLapse(c); AppletAttach(c)

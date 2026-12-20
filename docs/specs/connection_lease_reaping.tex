@@ -35,9 +35,9 @@
 % inbox.py (ensure_writer, drop_session), lifecycle.py
 % (disconnect_connection), session_cleanup.py, and session_lease.py.
 %
-% Type-check:  fuzz docs/connection_lease_reaping.tex
+% Type-check:  fuzz docs/specs/connection_lease_reaping.tex
 % Model-check (see the Verification section for the exact goal predicates):
-%   probcli docs/connection_lease_reaping.tex -model_check -p DEFAULT_SETSIZE 3
+%   probcli docs/specs/connection_lease_reaping.tex -model_check -p DEFAULT_SETSIZE 3
 %
 % Formatting follows the fuzz house rules: schema lines under 80 columns,
 % predicates broken at \land/\lor/\implies.
@@ -1167,7 +1167,7 @@ argue away structurally as it does for every other pair.
 
 Type-checking is a \texttt{fuzz} pass:
 \begin{verbatim}
-  fuzz docs/connection_lease_reaping.tex
+  fuzz docs/specs/connection_lease_reaping.tex
 \end{verbatim}
 
 I2, I3, I5, and I6 are safety properties, checked by asking ProB whether
@@ -1176,13 +1176,13 @@ the invariant holds on every reachable state.
 
 \begin{verbatim}
   # I2 (goal NOT found in this, the fixed, spec)
-  probcli docs/connection_lease_reaping.tex -model_check -nodead \
+  probcli docs/specs/connection_lease_reaping.tex -model_check -nodead \
     -goal "#s.(#c.(s:SCENE & c:CONN & owner(s) = conn(c) &
                    not(c : registered)))" \
     -p DEFAULT_SETSIZE 3
 
   # I3 (goal NOT found in this, the fixed, spec)
-  probcli docs/connection_lease_reaping.tex -model_check -nodead \
+  probcli docs/specs/connection_lease_reaping.tex -model_check -nodead \
     -goal "#s.(#c.(#c2.(s:SCENE & c:CONN & c2:CONN &
                         c : registered & not(c2 : registered) &
                         c2 : dom(identity) & identity(c) = identity(c2) &
@@ -1190,19 +1190,19 @@ the invariant holds on every reachable state.
     -p DEFAULT_SETSIZE 3
 
   # I5 (identical goal to I2 -- I5's first conjunct; goal NOT found)
-  probcli docs/connection_lease_reaping.tex -model_check -nodead \
+  probcli docs/specs/connection_lease_reaping.tex -model_check -nodead \
     -goal "#s.(#c.(s:SCENE & c:CONN & owner(s) = conn(c) &
                    not(c : registered)))" \
     -p DEFAULT_SETSIZE 3
 
   # I6 (goal NOT found in this, the fixed, spec)
-  probcli docs/connection_lease_reaping.tex -model_check -nodead \
+  probcli docs/specs/connection_lease_reaping.tex -model_check -nodead \
     -goal "#s.(#c.(s:SCENE & c:CONN & owner(s) = conn(c) &
                    not(c : registered) & transport(c) = tup))" \
     -p DEFAULT_SETSIZE 3
 
   # I7 (goal NOT found in this, the fixed, spec)
-  probcli docs/connection_lease_reaping.tex -model_check -nodead \
+  probcli docs/specs/connection_lease_reaping.tex -model_check -nodead \
     -goal "#c.(c:CONN & not(c : registered) & not(c : cascadeFor) &
                (hasSubs(c) = fset or hasWriter(c) = fset or
                 inboxNonEmpty(c) = fset))" \
@@ -1233,7 +1233,7 @@ I1's mechanism is confirmed by reachability of its positive outcome:
 \begin{verbatim}
   # I1's chain completes (goal FOUND): a connection that connected, died,
   # and departed is outside registered with a dead transport
-  probcli docs/connection_lease_reaping.tex -model_check -nodead \
+  probcli docs/specs/connection_lease_reaping.tex -model_check -nodead \
     -goal "#c.(c:CONN & c : dom(identity) & not(c : registered) &
                transport(c) = tdown)" \
     -p DEFAULT_SETSIZE 3
@@ -1251,7 +1251,7 @@ carrier:
 
 \begin{verbatim}
   # goal FOUND even with only one connection in the whole carrier
-  probcli docs/connection_lease_reaping.tex -model_check -nodead \
+  probcli docs/specs/connection_lease_reaping.tex -model_check -nodead \
     -goal "#c.(c:CONN & c : dom(identity) & not(c : registered) &
                transport(c) = tdown)" \
     -p DEFAULT_SETSIZE 1
@@ -1284,7 +1284,7 @@ confirmed reachable:
 \begin{verbatim}
   # A live connection owns a scene a departed same-identity predecessor
   # used to own (goal FOUND).
-  probcli docs/connection_lease_reaping.tex -model_check -nodead \
+  probcli docs/specs/connection_lease_reaping.tex -model_check -nodead \
     -goal "#s.(#c.(#c2.(s:SCENE & c:CONN & c2:CONN & c : dom(identity) &
                         not(c = c2) & identity(c) = identity(c2) &
                         not(c : registered) & c2 : registered &
@@ -1308,7 +1308,7 @@ deadlock at \texttt{DEFAULT\_SETSIZE 2} (4,705 states, all visited) rather
 than resting on the structural argument alone:
 
 \begin{verbatim}
-  probcli docs/connection_lease_reaping.tex -model_check -p DEFAULT_SETSIZE 2
+  probcli docs/specs/connection_lease_reaping.tex -model_check -p DEFAULT_SETSIZE 2
 \end{verbatim}
 
 \texttt{DEFAULT\_SETSIZE 3} was attempted and did not finish within this
@@ -1338,7 +1338,7 @@ reproducing the register\_client-vs-reap hazard.
 \subsection{H1 --- destructive-read-sweep}
 \label{sec:fidelity-h1}
 
-\texttt{docs/connection\_lease\_reaping\_destructive\_read\_buggy.tex}
+\texttt{docs/specs/connection\_lease\_reaping\_destructive\_read\_buggy.tex}
 changes only \texttt{Read}: instead of \texttt{$\Xi$ ConnReg}, it sweeps a
 lapsed connection out of \texttt{registered} exactly as
 \texttt{HubClientRegistry.\_sweep\_locked} does today, and leaves
@@ -1392,7 +1392,7 @@ what it just removed.
 \subsection{H2 --- graceful-departure-without-release}
 \label{sec:fidelity-h2}
 
-\texttt{docs/connection\_lease\_reaping\_no\_release\_buggy.tex} changes
+\texttt{docs/specs/connection\_lease\_reaping\_no\_release\_buggy.tex} changes
 only \texttt{Depart}: it still removes \texttt{c?} from
 \texttt{registered}, but \texttt{owner} is left untouched -- the literal
 current behaviour of \texttt{HubDisplay.drop\_connection}, whose own
@@ -1439,7 +1439,7 @@ timeout path.
 \subsection{H3 --- self-reap-without-renew}
 \label{sec:fidelity-h3}
 
-\texttt{docs/connection\_lease\_reaping\_self\_reap\_buggy.tex} changes
+\texttt{docs/specs/connection\_lease\_reaping\_self\_reap\_buggy.tex} changes
 only \texttt{Claim}: it omits the self-renewal step and the
 \(c2 \neq c?\) exclusion from the sweep it performs, so the caller is
 swept by its own, ordinary sweep exactly as
@@ -1515,7 +1515,7 @@ whichever step first exposes a lapsed lease at the caller's own next
 \subsection{Cascade-incomplete --- round 3's own hole, reproduced}
 \label{sec:fidelity-cascade-incomplete}
 
-\texttt{docs/connection\_lease\_reaping\_cascade\_incomplete\_buggy.tex}
+\texttt{docs/specs/connection\_lease\_reaping\_cascade\_incomplete\_buggy.tex}
 changes only \texttt{TimedReapEnd} and \texttt{Claim}: both omit the three
 new \(\oplus\) terms, leaving \texttt{hasSubs}/\texttt{hasWriter}/
 \texttt{inboxNonEmpty} exactly as they were rather than clearing them to
@@ -1589,7 +1589,7 @@ in the trace at all -- isolating \texttt{Claim}'s share of the hole from
 \subsection{Reconnect-races-reap --- the register\_client-vs-reap hazard}
 \label{sec:fidelity-reconnect-race}
 
-\texttt{docs/connection\_lease\_reaping\_reconnect\_race\_buggy.tex}
+\texttt{docs/specs/connection\_lease\_reaping\_reconnect\_race\_buggy.tex}
 changes only \texttt{Connect} and \texttt{Renew}: both drop the
 \texttt{$cascadeFor = \emptyset$} guard this round adds, while every other
 schema -- including the \texttt{TimedReapBegin}/\texttt{TimedReapEnd}
