@@ -126,6 +126,10 @@ class _Buttons:
 
 
 class _Style:
+    frame_padding = SimpleNamespace(x=4.0)
+    item_inner_spacing = SimpleNamespace(x=4.0)
+    window_title_align = SimpleNamespace(x=0.5)
+
     @staticmethod
     def color_(name: str) -> str:
         return name
@@ -214,8 +218,15 @@ class _FakeImgui:
     def get_color_u32(self, name: str) -> int:
         return hash(name)
 
-    def calc_text_size(self, text: str) -> _Vec2:
-        return _Vec2(len(text) * 7.0, 13.0)
+    def calc_text_size(
+        self, text: str, *, hide_text_after_double_hash: bool = False
+    ) -> _Vec2:
+        shown = text.split("##", 1)[0] if hide_text_after_double_hash else text
+        return _Vec2(len(shown) * 7.0, 13.0)
+
+    @staticmethod
+    def get_font_size() -> float:
+        return 14.0
 
     def get_mouse_pos(self) -> _Vec2:
         return self._mouse

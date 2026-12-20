@@ -40,6 +40,17 @@ class FrameInfoGlyph:
         self._painter = GlyphPainter()
         return self
 
+    @classmethod
+    def reserved_width(cls, band: float) -> float:
+        """Return the width the disc and the close button take at the title bar's right.
+
+        The title text must end before this much of the window's right edge.
+
+        Args:
+            band: The title-bar height, which sizes the close button and the disc.
+        """
+        return band + cls._GAP + band * cls._SCALE
+
     def render(self, canvas: GlyphCanvas) -> GlyphReading:
         """Paint the glyph into the current window and read the mouse on it.
 

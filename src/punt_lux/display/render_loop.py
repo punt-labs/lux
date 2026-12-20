@@ -363,12 +363,12 @@ class RenderLoop:
         self, frame: Frame, imgui: Any, placement: FramePlacement
     ) -> tuple[Gesture, bool]:
         """Render a frame; return the window gesture the user made and hover state."""
-        placement.place(frame, imgui)
+        label = self._addressing.frame_window_label(frame)
+        placement.place(frame, imgui, label)
         if self._scenes.consume_focus(frame.frame_id):
             imgui.set_next_window_focus()
             logger.info("raise frame=%s applied", frame.frame_id)
         win_flags = self._resolve_frame_flags(frame, imgui)
-        label = self._addressing.frame_window_label(frame)
         # A close button only where the frame's declaration lets the user end
         # it; the collapse triangle always docks.
         p_open = True if frame.end_button.offered else None

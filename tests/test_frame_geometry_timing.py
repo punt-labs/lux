@@ -99,6 +99,25 @@ class _FakeImgui:
     def get_frame_height(self) -> float:
         return 20.0
 
+    @staticmethod
+    def get_font_size() -> float:
+        return 14.0
+
+    @staticmethod
+    def get_style() -> SimpleNamespace:
+        return SimpleNamespace(
+            frame_padding=SimpleNamespace(x=4.0),
+            item_inner_spacing=SimpleNamespace(x=4.0),
+            window_title_align=SimpleNamespace(x=0.5),
+        )
+
+    @staticmethod
+    def calc_text_size(
+        text: str, *, hide_text_after_double_hash: bool = False
+    ) -> SimpleNamespace:
+        shown = text.split("##", 1)[0] if hide_text_after_double_hash else text
+        return SimpleNamespace(x=8.0 * len(shown), y=14.0)
+
     def begin(
         self, _title: str, p_open: bool | None, _flags: int
     ) -> tuple[bool, bool | None]:
