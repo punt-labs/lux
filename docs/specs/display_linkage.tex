@@ -28,6 +28,7 @@
 \documentclass[a4paper,10pt,fleqn]{article}
 \usepackage[margin=1in]{geometry}
 \usepackage{fuzz}
+\usepackage{latexsym}
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
 
 \begin{document}
@@ -264,12 +265,12 @@ nothing for the Hub to decide here, only something to observe''), it is a
 derived classification of \texttt{(linked, live)}:
 \[
   Linkage(linked, live) \defs
-  \begin{cases}
+  \left\{\begin{array}{ll}
     \mathrm{DISCONNECTED} & linked = clear \land live = \emptyset \\
     \mathrm{HELD} & linked = clear \land live \neq \emptyset \\
     \mathrm{CONNECTED\_IDLE} & linked = set \land live = \emptyset \\
     \mathrm{CONNECTED\_ACTIVE} & linked = set \land live \neq \emptyset
-  \end{cases}
+  \end{array}\right.
 \]
 exactly \texttt{DisplayLinkage.classify}'s own four-way case split.  No
 invariant below needs to name a \texttt{Linkage} value directly; each is
@@ -602,8 +603,8 @@ step, entered only from \texttt{rhealing} and always eventually leaving
 it.  It is not, however, a pure passthrough on \texttt{dirty}.
 \texttt{hub\_replicator.tex}'s own \texttt{Remark} and \texttt{Reconn}
 both re-mark \emph{every live scene}, not merely the ones the failed
-batch carried --- \texttt{dirty' = (dirty \cup drained) \cup \{s : SCENE
-\mid store~s = vlive\}} in that spec's fuller carrier --- precisely
+batch carried --- $dirty' = (dirty \cup drained) \cup \{s : SCENE
+\mid store~s = vlive\}$ in that spec's fuller carrier --- precisely
 because the concrete recovery a heal performs is a fresh-process respawn
 as often as a same-process reconnect: \texttt{Ensure} brings up a display
 that shows nothing at all, so a live scene this model already believes
@@ -759,8 +760,8 @@ the same step (\texttt{WithdrawContent}); no operation ever adds to
 covered because it is still in \texttt{dirty}.
 
 \paragraph{I2 --- reconcile exactly once.}
-Restricted to the connect transition itself, \texttt{dirty' = dirty \cup
-live} under the guard \texttt{linked = clear} fires only inside
+Restricted to the connect transition itself, $dirty' = dirty \cup
+live$ under the guard \texttt{linked = clear} fires only inside
 \texttt{RDialOk} and \texttt{LDialOk} --- i.e.\ only on the step that
 turns the registry from disconnected to connected.  Because \texttt{linked}
 is one shared boolean, at most one of the two dialing operations can be
@@ -771,8 +772,8 @@ untouched by that reconcile.  The reconcile cannot be missed either,
 because it is not a separate pass triggered \emph{after} the transition:
 it is part of the same atomic step that performs the transition.
 
-\texttt{RHeal} performs the identical union \texttt{dirty' = dirty \cup
-live}, but unconditionally, from \texttt{rhealing}, with \texttt{linked}
+\texttt{RHeal} performs the identical union $dirty' = dirty \cup
+live$, but unconditionally, from \texttt{rhealing}, with \texttt{linked}
 passed through unchanged --- \texttt{set} throughout, by construction:
 \texttt{RSendFail} and \texttt{RHeal} both leave \texttt{linked}
 untouched, so a heal is never, in this model, also a disconnect.  The two
