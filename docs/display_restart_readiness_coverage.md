@@ -74,7 +74,7 @@ Paths below are relative to `tests/`.
 
 ## Fidelity and remaining limits
 
-Safety is checked as unreachable bad-state goals, following `board_ordering.tex`:
+Safety is checked as unreachable bad-state goals, following the unreachable-bad-state pattern of `display_lifecycle.tex`:
 putting safety into the state predicate would disable defective transitions and
 make a fidelity check meaningless. The verifier generates variants changing only
 one of `RESETDIAL`, `BOUNDWORK`, `SAMPLEBOUND`, `ACCEPTAFTER`, `MATCHHUBPID`,

@@ -362,7 +362,7 @@ on demand so that a push can arrive after a dismiss.
 | # | Partition | Expected |
 |---|---|---|
 | P1 | popup added by `scene_show` and by `scene_update` | same lifecycle |
-| P2 | applet-owned scene (`lux-beads` style) removed on session end | no close, no residue |
+| P2 | applet-owned scene removed on session end | no close, no residue |
 | P3 | Display restart with popups open, Hub re-pushes | all paint, zero closes |
 | P4 | the same element id from two Hubs | independent state (DES-086) |
 

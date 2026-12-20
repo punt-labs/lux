@@ -217,7 +217,7 @@ aggregate import graph; three distributions are published, as described below.
 | Hub | Authority: UI state, routing, handlers, app pub-sub, front doors | luxd; a user may run several, anywhere |
 | Peripheral | Device-local replica: renders state, returns input | the Display; an audio peripheral later |
 | Resource daemon | Owns durable resources independently of clients and peripherals | luxd-pty (persistent shells); may run anywhere |
-| Spoke | Publishes UI or state and receives events through a Hub | MCP agents, the `lux` CLI, applets such as lux-beads, external projects |
+| Spoke | Publishes UI or state and receives events through a Hub | MCP agents, the `lux` CLI, applets such as vox's music player, external projects |
 | Hub peering | Shares state between Hubs | reserved; see [Mesh](#mesh-reserved) |
 
 Processes share contracts and the public client SDK, never each other's
@@ -248,13 +248,13 @@ engine instead owns the top-level `punt_service` package.
 
 | Distribution | Physical ownership | Dependencies |
 |---|---|---|
-| `punt-lux` | Root `src/punt_lux`: product layers, Lux service policy and Beads | Exact synchronized client and service versions; full-product dependencies |
+| `punt-lux` | Root `src/punt_lux`: product layers, Lux service policy | Exact synchronized client and service versions; full-product dependencies |
 | `punt-lux-client` | `packages/punt-lux-client/src/punt_lux/{kernel,wire,client,applets}` | Pydantic, websockets, punt-observe |
 | `punt-service` | `packages/punt-service/src/punt_service` | Standard library only |
 
 All three use `uv_build` and one synchronized version. The entire small
 kernel ships with the client: no regular package is split between wheels.
-Generic applet helpers contain no Beads application code. Lux's concrete
+Generic applet helpers contain no product application code. Lux's concrete
 specs, readiness, identities, uv-tool ownership and logging policy stay in
 `punt_lux.service`; `punt_service.ServiceManager` accepts a product-owned
 disk-migration strategy and neutral `ServiceSpec` data.
@@ -274,7 +274,7 @@ The following table names source layers, not PyPI distributions.
 | lux-display | `punt_lux.display` | The Display peripheral: window, replica, menus, ImGui renderers, terminal view |
 | lux-pty | `punt_lux.pty` | luxd-pty: sessions, processes, viewers, stream server |
 | lux-cli | `punt_lux.cli` | The `lux` command, built on the client SDK and service lifecycle |
-| applets | `punt_lux.applets` | Generic spoke helpers built on the client SDK; Beads remains product-owned under `punt_lux.beads` |
+| applets | `punt_lux.applets` | Generic spoke helpers built on the client SDK; each tool owns its own applet |
 
 ### Layer rules
 
@@ -306,11 +306,9 @@ Where things live:
   `client/_rest_transport.py` is the private implementation. `ClientIdentity`
   and applet-name formatting belong to `wire.model`, so clients, applets and
   request models do not depend on Hub behavior.
-- The Beads applet lives in `punt_lux.beads`: the `lux-beads` program
-  (`beads/applet.py`), its service and source, the `bd` runner, and the board
-  that turns a load into a render request. The board builds requests from
-  `wire.operations`. Generic applet machinery (leg, claim, watch, board cache
-  and slots) stays in `punt_lux.applets`.
+- Applet machinery (leg, claim, watch, runner, single-flight) lives in
+  `punt_lux.applets`. Lux ships no applet of its own; each tool ships its own
+  (DES-121).
 - The PTY owner lives in `punt_lux.pty`, and its stream contracts in
   `wire.stream`. `pty.menu_projection` imports `OpError` from
   `wire.operations`. PTY control and stream frames use JSON and binary codecs,
@@ -366,8 +364,7 @@ baseline entry together cannot bypass the gate.
 | display | kernel, wire, trust, service, terminal |
 | pty | kernel, wire, trust, service, client, terminal |
 | applets | kernel, wire, trust, service, client |
-| beads | kernel, wire, trust, service, client, applets |
-| cli | kernel, wire, trust, service, client, applets, commands, beads |
+| cli | kernel, wire, trust, service, client, applets, commands |
 
 Display and pty may both use terminal's headless VT, but never each other.
 
