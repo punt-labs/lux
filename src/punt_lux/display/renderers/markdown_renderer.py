@@ -51,7 +51,7 @@ class MarkdownRenderer:
         if _rich_md is None:
             imgui.text_unformatted(elem.content)
             return
-        MarkdownWidth().reserve()
+        MarkdownWidth(elem.content).reserve()
         imgui.push_text_wrap_pos(0.0)
         try:
             with self._links.painting(elem, scene):

@@ -111,11 +111,6 @@ def test_headings_are_strictly_ranked_by_size() -> None:
     assert factors == sorted(set(factors), reverse=True)
 
 
-def test_h1_is_at_least_twice_the_body_size() -> None:
-    options = _options(MarkdownLinks.detached())
-    assert float(options.font_options.header_size_factors[0]) >= 2.0
-
-
 def test_the_installed_callback_routes_a_click_to_the_painted_element() -> None:
     elem, clicks = _doc()
     links = _links(_Browser(), _Errors())

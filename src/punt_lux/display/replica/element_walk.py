@@ -147,6 +147,17 @@ class SceneTreeWalk:
                 names |= self.terminal_sessions(element.child_elements())
         return names
 
+    def contains(self, elements: Sequence[object], kind: type) -> bool:
+        """Report whether any element in the trees is an instance of ``kind``."""
+        return any(
+            isinstance(element, kind)
+            or (
+                isinstance(element, HasChildElements)
+                and self.contains(element.child_elements(), kind)
+            )
+            for element in elements
+        )
+
     def find(self, elements: list[Element], target_id: str) -> ElementLocation | None:
         """Locate ``target_id`` within ``elements``, or return ``None``.
 

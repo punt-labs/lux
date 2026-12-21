@@ -36,6 +36,8 @@ class FramePlacement:
     _FILL: ClassVar[float] = 0.75
     _CASCADE_BASE: ClassVar[tuple[float, float]] = (30.0, 40.0)
     _CASCADE_STEP: ClassVar[tuple[float, float]] = (30.0, 30.0)
+    # Room left under a page-tall frame, so its bottom edge stays on screen.
+    _PAGE_MARGIN: ClassVar[float] = 16.0
     # Title bar plus a couple of content lines, in title-bar heights.
     _MIN_BANDS: ClassVar[tuple[float, float]] = (8.0, 4.0)
 
@@ -114,5 +116,17 @@ class FramePlacement:
                     min(max(self._MIN_BANDS[0] * band, title_floor), max_width),
                     self._MIN_BANDS[1] * band,
                 ),
-                (max_width, self.max_size[1]),
+                (max_width, self.max_height(frame)),
             )
+
+    def max_height(self, frame: Frame) -> float:
+        """Return the tallest a content-fit frame opens: a page reads top to bottom.
+
+        A frame holding markdown may use the whole work area below its cascade
+        slot; any other frame stops at ``max_size``.
+        """
+        if not FramePresentation.holds_markdown(frame):
+            return self.max_size[1]
+        slot_y = self._CASCADE_BASE[1] + frame.cascade_index * self._CASCADE_STEP[1]
+        work_height = self.max_size[1] / self._FILL
+        return max(self.max_size[1], work_height - slot_y - self._PAGE_MARGIN)

@@ -10,7 +10,6 @@ from punt_lux.display.fonts import FontLoader
 from punt_lux.display.idle_screen import render_idle
 from punt_lux.display.macos import set_regular_activation_policy
 from punt_lux.display.markdown_font import MarkdownFont
-from punt_lux.display.markdown_headers import MarkdownHeaders
 from punt_lux.display.markdown_links import MarkdownLinks
 from punt_lux.display.opaque_surfaces import OpaqueSurfaces
 from punt_lux.display.window_geometry_keeper import WindowGeometryKeeper
@@ -75,10 +74,10 @@ class DisplaySetup:
             rich_md = import_module("imgui_bundle.rich_md")
 
             options = rich_md.MarkdownOptions()
-            options.font_options.regular_size = FontLoader.BODY_SIZE
-            options.font_options.code_block_size_factor = 0.85
+            options.with_latex = True
+            options.subscripts = True
+            options.superscripts = True
             MarkdownFont().apply_to(options, hello_imgui.add_assets_search_path)
-            MarkdownHeaders().apply_to(options)
             self._links.install(options)
             addons.with_markdown_options = options
         except ImportError:

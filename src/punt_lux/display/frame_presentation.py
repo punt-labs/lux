@@ -7,6 +7,7 @@ from typing import Any, ClassVar, Literal
 from punt_lux.display.replica import Frame
 from punt_lux.display.replica.element_walk import SceneTreeWalk
 from punt_lux.display.terminal.frame_size import TerminalFrameSize
+from punt_lux.wire.model.elements.markdown import MarkdownElement
 
 type Gesture = Literal["none", "minimized", "ended"]
 
@@ -59,6 +60,14 @@ class FramePresentation:
         """Report whether any scene in ``frame`` shows a terminal."""
         walk = SceneTreeWalk()
         return any(walk.terminal_sessions(s.elements) for s in frame.scenes.values())
+
+    @staticmethod
+    def holds_markdown(frame: Frame) -> bool:
+        """Report whether any scene in ``frame`` shows a markdown block."""
+        walk = SceneTreeWalk()
+        return any(
+            walk.contains(s.elements, MarkdownElement) for s in frame.scenes.values()
+        )
 
     @staticmethod
     def is_content_fit(frame: Frame) -> bool:

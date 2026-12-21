@@ -69,9 +69,13 @@
 - The `markdown` element renders through `imgui_bundle.rich_md` (imgui-bundle
   1.93.101). Text is selectable and copyable (Ctrl+C, right-click menu), tables
   show per-column alignment, fenced code is syntax-highlighted, `#heading` links
-  scroll inside the element, and Ctrl+F searches. Body text matches the size of
-  a `text` element, and a markdown frame opens wide enough that a table does not
-  break inside words. An anchor that matches no heading still reaches the agent
+  scroll inside the element, and Ctrl+F searches. Markdown keeps `rich_md`'s own
+  typeface, size and spacing (Roboto, with DejaVu merged in for arrows, check
+  marks and maths signs), draws inline and display LaTeX, Mermaid diagrams,
+  callouts, task lists and `<details>`, and a markdown frame opens at a page's
+  reading width and as tall as its content up to the work area, so a table does
+  not break inside words and a long page needs no resize. A note of a few
+  short lines opens narrow. An anchor that matches no heading still reaches the agent
   as `link_clicked`.
 - punt-service: `ServiceManager` subclasses must pass `record=` (a `PidRecord`,
   the service's own pid record) to `ServiceManager.__new__`. `PidRecord`,

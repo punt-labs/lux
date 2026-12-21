@@ -36,9 +36,10 @@ you describe it.
  "content": "# Title\n\n## Section\n\n### Detail\n\nText with **bold**, *italic* and `code`.\n\n- one\n- two\n\n```python\nprint('hi')\n```"}
 ```
 
-Headings rank by size: H1 is twice the body text, H2 1.6 times, H3 1.3 times,
-H4 1.1 times. Body text is the same size as a `text` element beside it and wraps
-at the frame edge.
+The Display draws markdown in the `rich_md` style: a readable body face, ruled
+headings that rank by size, generous spacing, coloured links. A markdown frame
+opens at a page's reading width and as tall as its content, up to the work area,
+then scrolls; a note of a few short lines opens narrow.
 
 What the user sees and can do with it:
 
@@ -51,9 +52,8 @@ What the user sees and can do with it:
 | `- item`, `1. item`, `**bold**`, `*italic*`, `` `code` `` | Lists, bold, italic and inline code. |
 | Ctrl+F | Opens a find bar over the document. |
 
-The frame opens about 30 text lines wide, so a table of four or five short
-columns fits; wider tables scroll. Put several documents in a `tab_bar`, one `tab` per document, each
-holding one `markdown` element with its own `id`.
+Put several documents in a `tab_bar`, one `tab` per document, each holding one
+`markdown` element with its own `id`.
 
 ## Phase 2: Links
 

@@ -1,11 +1,4 @@
-"""The packaged DejaVu markdown font ships, covers the arrows, and wires rich_md.
-
-The rich_md text font lacks U+2192, so Markdown arrows render as boxes.
-The fix bundles DejaVu (which carries them) and points rich_md at it. These are
-structural guards — the visual confirmation is the demo gate — proving the files
-are in the installed layout, cover the glyphs, and that the markdown options route
-through the packaged base path.
-"""
+"""The packaged fallback font ships, covers the arrows, and is merged into rich_md."""
 
 from __future__ import annotations
 
@@ -27,6 +20,16 @@ _REQUIRED = (
     0x2191,  # ↑ upwards arrow
     0x2193,  # ↓ downwards arrow
     0x2014,  # — em dash
+    0x2713,  # ✓ check mark
+    0x2714,  # ✔ heavy check mark
+    0x2717,  # ✗ ballot x
+    0x2264,  # ≤ less-than or equal
+    0x2265,  # ≥ greater-than or equal
+    0x2248,  # ≈ almost equal
+    0x2211,  # ∑ n-ary summation
+    0x221A,  # √ square root
+    0x25CF,  # ● black circle
+    0x2022,  # • bullet
 )
 
 
@@ -58,68 +61,56 @@ def _cmap_codepoints(path: Path) -> set[int]:
         start = struct.unpack(
             ">H", data[start_off + seg * 2 : start_off + seg * 2 + 2]
         )[0]
-        for cp in range(start, min(end, 0x2300) + 1):
+        for cp in range(start, min(end, 0x2800) + 1):
             if cp != 0xFFFF:
                 points.add(cp)
     return points
 
 
-def test_the_four_weight_files_are_packaged() -> None:
-    files = MarkdownFont().weight_files()
-    assert len(files) == 4
-    for path in files:
-        assert path.is_file(), f"missing packaged weight: {path}"
+def test_the_fallback_file_is_packaged() -> None:
+    font = MarkdownFont()
+    assert (font.search_dir / font.fallback_asset).is_file()
 
 
 def test_the_license_ships_beside_the_fonts() -> None:
     assert (MarkdownFont().search_dir / "dejavu" / "LICENSE").is_file()
 
 
-def test_every_weight_covers_the_required_glyphs() -> None:
-    # The whole point: DejaVu carries the arrows rich_md's bundled font omits, and
-    # the dev-time subset must not have dropped them.
-    for path in MarkdownFont().weight_files():
-        points = _cmap_codepoints(path)
-        missing = [f"U+{cp:04X}" for cp in _REQUIRED if cp not in points]
-        assert not missing, f"{path.name} lacks {missing}"
-
-
-def test_base_path_names_the_packaged_weights() -> None:
-    # font_base_path + rich_md's suffixes must land on the packaged files.
+def test_the_fallback_covers_the_required_glyphs() -> None:
     font = MarkdownFont()
-    stem = font.search_dir / font.base_path
-    for suffix in ("Regular", "Bold", "BoldItalic", "RegularItalic"):
-        assert stem.with_name(f"DejaVu-{suffix}.ttf").is_file()
+    points = _cmap_codepoints(font.search_dir / font.fallback_asset)
+    missing = [f"U+{cp:04X}" for cp in _REQUIRED if cp not in points]
+    assert not missing, f"fallback lacks {missing}"
 
 
-def test_apply_to_routes_markdown_options_through_the_packaged_font() -> None:
+def test_apply_to_merges_the_fallback_and_keeps_rich_md_roboto() -> None:
     from imgui_bundle import rich_md
 
     registered: list[str] = []
     font = MarkdownFont()
     options = rich_md.MarkdownOptions()
+    default_base = options.font_options.font_base_path
     font.apply_to(options, registered.append)
-    assert options.font_options.font_base_path == font.base_path
+    assert list(options.font_options.merge_fonts) == [font.fallback_asset]
+    assert options.font_options.font_base_path == default_base
     assert registered == [str(font.search_dir)]
 
 
-def test_apply_to_degrades_to_the_default_font_when_a_weight_is_missing(
+def test_apply_to_leaves_options_alone_when_the_file_is_missing(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # A broken install (missing TTFs) must not override font_base_path onto absent
-    # files — that fails the load deep in the immapp runner and kills the display.
-    # Degrade to rich_md's default (tofu arrows) with a warning instead.
+    # A broken install must not point rich_md at an absent file: the load fails
+    # deep in the immapp runner and kills the display.
     from imgui_bundle import rich_md
 
     font = MarkdownFont()
-    font._dir = tmp_path  # empty — no weight files
+    font._dir = tmp_path
     options = rich_md.MarkdownOptions()
-    default_base = options.font_options.font_base_path
     registered: list[str] = []
 
     with caplog.at_level(logging.WARNING):
         font.apply_to(options, registered.append)
 
-    assert options.font_options.font_base_path == default_base
+    assert list(options.font_options.merge_fonts) == []
     assert registered == []
     assert any("missing" in record.getMessage() for record in caplog.records)

@@ -1,10 +1,4 @@
-"""Packaged DejaVu font for rich_md — the arrow coverage its own font lacks.
-
-rich_md renders markdown with its own bundled text font (a Roboto subset) and no
-symbol-merge hook, so glyphs outside that subset — the arrows among them — paint as
-tofu. DejaVu Sans carries them in one file; this module points rich_md at the
-packaged four-weight DejaVu through a HelloImGui asset search path.
-"""
+"""Glyph fallback for rich_md: the packaged DejaVu merged under its Roboto."""
 
 from __future__ import annotations
 
@@ -21,20 +15,13 @@ __all__ = ["MarkdownFont"]
 
 logger = logging.getLogger(__name__)
 
-# rich_md loads ``<base>-Regular.ttf`` and the -Bold / -BoldItalic / -RegularItalic
-# siblings; the packaged DejaVu files carry exactly those names.
-_WEIGHT_FILES: Final = (
-    "DejaVu-Regular.ttf",
-    "DejaVu-Bold.ttf",
-    "DejaVu-BoldItalic.ttf",
-    "DejaVu-RegularItalic.ttf",
-)
-# ``font_base_path`` is resolved relative to the registered search dir.
-_BASE_PATH: Final = "dejavu/DejaVu"
+# rich_md paints with its own Roboto; glyphs Roboto lacks (arrows, check marks,
+# math signs) fall through to this file, merged into every markdown font.
+_FALLBACK: Final = "dejavu/DejaVu-Regular.ttf"
 
 
 class MarkdownFont:
-    """The packaged DejaVu markdown font: its files and its rich_md wiring."""
+    """The fallback font's file and its rich_md wiring."""
 
     _dir: Path
     __slots__ = ("_dir",)
@@ -50,36 +37,23 @@ class MarkdownFont:
         return self._dir
 
     @property
-    def base_path(self) -> str:
-        """rich_md's ``font_base_path``, relative to :attr:`search_dir`."""
-        return _BASE_PATH
-
-    def weight_files(self) -> tuple[Path, ...]:
-        """Return the four weight files rich_md resolves under the base path."""
-        stem = self._dir / "dejavu"
-        return tuple(stem / name for name in _WEIGHT_FILES)
-
-    def _all_present(self) -> bool:
-        """Return whether every packaged weight file is on disk."""
-        return all(path.is_file() for path in self.weight_files())
+    def fallback_asset(self) -> str:
+        """The merge font's path, relative to :attr:`search_dir`."""
+        return _FALLBACK
 
     def apply_to(
         self, options: rich_md.MarkdownOptions, register: Callable[[str], None]
     ) -> None:
-        """Register the font dir via ``register`` and point ``options`` at its base.
+        """Register the font dir via ``register``; merge the fallback into ``options``.
 
         ``register`` is HelloImGui's ``add_assets_search_path``, injected so this
-        module needs no imgui-bundle import; both it and the base-path set must precede
-        ``InitializeMarkdown``, hence at ``AddOnsParams`` build time. A broken install
-        missing any weight is left on rich_md's default font (tofu arrows, warned)
-        rather than pointed at absent files — that would fail the load deep in the
-        immapp runner, uncatchable here, and kill the window.
+        module needs no imgui-bundle import. A missing file is left out (warned):
+        pointing rich_md at it would fail deep in the runner and kill the window.
         """
-        if not self._all_present():
+        if not (self._dir / _FALLBACK).is_file():
             logger.warning(
-                "packaged markdown fonts missing; leaving rich_md on its default "
-                "font -- markdown arrows may render as tofu"
+                "packaged fallback font missing; markdown arrows may render as tofu"
             )
             return
         register(str(self._dir))
-        options.font_options.font_base_path = self.base_path
+        options.font_options.merge_fonts = [_FALLBACK]
