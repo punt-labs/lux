@@ -27,7 +27,7 @@ from punt_lux.wire.model.link_interaction import LinkClicked
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from imgui_bundle import imgui_md
+    from imgui_bundle import rich_md
 
 SECRET = "token=hunter2"
 _SCENE = HubScopedKey(HubId("host-a", 1), "main")
@@ -95,8 +95,8 @@ def _doc(*, handled: bool = True) -> tuple[MarkdownElement, _Clicks]:
     return elem, clicks
 
 
-def _options(links: MarkdownLinks) -> imgui_md.MarkdownOptions:
-    options: imgui_md.MarkdownOptions | None = (
+def _options(links: MarkdownLinks) -> rich_md.MarkdownOptions:
+    options: rich_md.MarkdownOptions | None = (
         DisplaySetup.routing(links).addons().with_markdown_options
     )
     assert options is not None

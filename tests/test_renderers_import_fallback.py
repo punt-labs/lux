@@ -1,7 +1,7 @@
 """Regression: spinner/markdown renderers fall back when submodules are missing.
 
 The original ``_render_spinner`` / ``_render_markdown`` lazily imported
-``imspinner`` / ``imgui_md`` with ``try/except ImportError`` and degraded
+``imspinner`` / ``rich_md`` with ``try/except ImportError`` and degraded
 gracefully when the optional submodules were absent.  When the per-kind
 renderer classes split out, top-level imports replaced the lazy ones —
 a missing submodule then cascaded through ``element_renderer.py`` and
@@ -65,13 +65,13 @@ def test_spinner_renderer_imports_when_imspinner_missing(
     )
 
 
-def test_markdown_renderer_imports_when_imgui_md_missing(
+def test_markdown_renderer_imports_when_rich_md_missing(
     block_module: set[str],
 ) -> None:
-    block_module.add("imgui_md")
+    block_module.add("rich_md")
     mod = _reimport("punt_lux.display.renderers.markdown_renderer")
-    assert mod._imgui_md is None, (
-        "module-level imgui_md binding must be None when the submodule is "
+    assert mod._rich_md is None, (
+        "module-level rich_md binding must be None when the submodule is "
         "absent so MarkdownRenderer.render takes the text fallback"
     )
 
@@ -90,9 +90,9 @@ def test_spinner_module_reload_restores_real_binding() -> None:
 def test_markdown_module_reload_restores_real_binding() -> None:
     """After the blocked-import test, a fresh import sees the real submodule.
 
-    Skipped on environments where ``imgui_md`` is legitimately absent — that
+    Skipped on environments where ``rich_md`` is legitimately absent — that
     is the graceful-degradation contract under test in the sibling cases.
     """
-    pytest.importorskip("imgui_bundle.imgui_md")
+    pytest.importorskip("imgui_bundle.rich_md")
     mod = _reimport("punt_lux.display.renderers.markdown_renderer")
-    assert mod._imgui_md is not None
+    assert mod._rich_md is not None

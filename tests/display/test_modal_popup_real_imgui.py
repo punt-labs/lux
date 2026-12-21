@@ -16,6 +16,7 @@ import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display import RenderLoop
+from punt_lux.display.live_context import LiveContext
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.container_interaction import ModalClosed
 from punt_lux.wire.model.elements.dialog import DialogElement
@@ -102,9 +103,7 @@ class _Display:
 
     def popup_is_painted(self, name: str) -> bool:
         """Whether the popup window ``name`` was drawn in the last frame."""
-        return any(
-            w.name == name and w.was_active for w in imgui.get_current_context().windows
-        )
+        return any(w.name == name and w.was_active for w in LiveContext().windows)
 
     def frames(self, count: int) -> None:
         """Run ``count`` full render passes."""
@@ -138,8 +137,7 @@ class _Display:
     def modal_is_painted(self) -> bool:
         """Whether the modal's popup window was drawn in the last frame."""
         return any(
-            w.name == _MODAL_WINDOW and w.was_active
-            for w in imgui.get_current_context().windows
+            w.name == _MODAL_WINDOW and w.was_active for w in LiveContext().windows
         )
 
 
@@ -231,9 +229,7 @@ def test_close_button_click_fires_one_modal_closed(
 ) -> None:
     display.show_modal()
     display.frames(4)
-    window = next(
-        w for w in imgui.get_current_context().windows if w.name == _MODAL_WINDOW
-    )
+    window = next(w for w in LiveContext().windows if w.name == _MODAL_WINDOW)
     io = imgui.get_io()
     io.add_mouse_pos_event(window.pos.x + window.size.x - 14, window.pos.y + 10)
     display.frames(2)
@@ -246,9 +242,7 @@ def test_close_button_click_fires_one_modal_closed(
 
 
 def _click_close_button(display: _Display) -> None:
-    window = next(
-        w for w in imgui.get_current_context().windows if w.name == _MODAL_WINDOW
-    )
+    window = next(w for w in LiveContext().windows if w.name == _MODAL_WINDOW)
     io = imgui.get_io()
     io.add_mouse_pos_event(window.pos.x + window.size.x - 14, window.pos.y + 10)
     display.frames(2)

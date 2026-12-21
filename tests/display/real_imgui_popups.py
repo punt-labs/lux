@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Self, final
 from imgui_bundle import imgui
 
 from punt_lux.display import RenderLoop
+from punt_lux.display.live_context import LiveContext
 from punt_lux.wire.model import Element, SceneMessage, TextElement
 from punt_lux.wire.model.agent_factory import agent_element_factory
 from punt_lux.wire.model.container_interaction import ModalClosed
@@ -310,17 +311,14 @@ class RealImguiPopups:
     def _window(self, element_id: str) -> imgui.internal.Window:
         # ImGui keeps the name a window was created with; ``###id`` is its identity.
         suffix = f"###{element_id}"
-        named = [
-            w for w in imgui.get_current_context().windows if w.name.endswith(suffix)
-        ]
+        named = [w for w in LiveContext().windows if w.name.endswith(suffix)]
         return next((w for w in named if w.was_active), named[0])
 
     def painted(self, element_id: str) -> bool:
         """Whether ``element_id``'s popup was drawn in the last frame."""
         suffix = f"###{element_id}"
         return any(
-            w.name.endswith(suffix) and w.was_active
-            for w in imgui.get_current_context().windows
+            w.name.endswith(suffix) and w.was_active for w in LiveContext().windows
         )
 
     def widget_keys(self) -> set[str]:
@@ -331,10 +329,7 @@ class RealImguiPopups:
     def rendered(self, element_id: str) -> bool:
         """Whether ``element_id``'s popup window is active in the current frame."""
         suffix = f"###{element_id}"
-        return any(
-            w.name.endswith(suffix) and w.active
-            for w in imgui.get_current_context().windows
-        )
+        return any(w.name.endswith(suffix) and w.active for w in LiveContext().windows)
 
     @property
     def shown_count(self) -> int:
@@ -359,4 +354,4 @@ class RealImguiPopups:
     @property
     def stack_depth(self) -> int:
         """How many popups ImGui holds open."""
-        return len(imgui.get_current_context().open_popup_stack)
+        return LiveContext().open_popup_depth

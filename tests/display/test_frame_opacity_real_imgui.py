@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterator
 import pytest
 from imgui_bundle import imgui
 
+from punt_lux.display.live_context import LiveContext
 from punt_lux.display.setup import DisplaySetup
 
 _THEMES: dict[str, Callable[[], None]] = {
@@ -61,7 +62,7 @@ def test_no_background_frame_stays_transparent(context: None) -> None:
     imgui.set_next_window_pos(imgui.ImVec2(50.0, 50.0))
     imgui.set_next_window_size(imgui.ImVec2(200.0, 100.0))
     imgui.begin("ghost", None, imgui.WindowFlags_.no_background.value)
-    flags = imgui.get_current_context().current_window.flags
+    flags = LiveContext().current_window.flags
     imgui.end()
     imgui.end_frame()
     assert flags & imgui.WindowFlags_.no_background.value

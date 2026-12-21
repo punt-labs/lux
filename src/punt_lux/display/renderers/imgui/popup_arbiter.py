@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, ClassVar, Self, final
 
 from imgui_bundle import imgui
 
+from punt_lux.display.live_context import LiveContext
 from punt_lux.display.replica.popup_ledger import PopupLedger, PopupState
 from punt_lux.kernel.programmer_error import ProgrammerError
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
@@ -81,7 +82,7 @@ class PopupArbiter:
         dismissed. Anything above it left with it, and a popup replaced by
         another popup, or one nobody rendered lately, is only waiting.
         """
-        stack = [p.popup_id for p in imgui.get_current_context().open_popup_stack]
+        stack = LiveContext().open_popup_ids
         is_lowest_gone = True
         for slot in self._ledger.shown():
             if self._is_in_stack(slot, stack):
@@ -129,7 +130,7 @@ class PopupArbiter:
         # A dismissal earlier in this frame must be seen before it reads as a
         # displacement by the popup about to open.
         self._sweep()
-        level = len(imgui.get_current_context().begin_popup_stack)
+        level = LiveContext().begin_popup_depth
         if self._is_held_back(slot, level):
             return False
         imgui.open_popup(popup_name)
@@ -158,7 +159,7 @@ class PopupArbiter:
         same popup under another id scope: its native id changes, and the open
         popup must be opened again there.
         """
-        level = len(imgui.get_current_context().begin_popup_stack)
+        level = LiveContext().begin_popup_depth
         return slot.level == level and slot.popup_id == imgui.get_id(popup_name)
 
     def close_on_escape(self) -> None:
@@ -190,7 +191,7 @@ class PopupArbiter:
 
     @staticmethod
     def _level_is_held(level: int) -> bool:
-        return len(imgui.get_current_context().open_popup_stack) > level
+        return LiveContext().open_popup_depth > level
 
     @staticmethod
     def _is_in_stack(slot: PopupSlot, stack: list[int]) -> bool:

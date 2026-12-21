@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, final
 
 from imgui_bundle import imgui
 
+from punt_lux.display.live_context import LiveContext
 from punt_lux.display.renderers.imgui.leaf import LeafRenderer
 from punt_lux.display.renderers.imgui.log_filter import LogFilter
 from punt_lux.display.renderers.imgui.log_follow import LogFollow
@@ -108,7 +109,7 @@ class ImGuiLogRenderer(LeafRenderer[LogElement]):
     @staticmethod
     def _asks_for_width() -> bool:
         """Report whether no parent has given this view a width: it is in no table."""
-        return not imgui.get_current_context().current_table
+        return not LiveContext().is_in_table
 
     @staticmethod
     def _natural_width() -> float:

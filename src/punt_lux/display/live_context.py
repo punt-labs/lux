@@ -1,0 +1,80 @@
+"""The live Dear ImGui context, which every paint-path reader may assume exists."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Self, cast, final
+
+from imgui_bundle import imgui
+
+if TYPE_CHECKING:
+    from imgui_bundle.imgui.internal import Window
+
+__all__ = ["LiveContext"]
+
+
+@final
+class LiveContext:
+    """The current ImGui context's internal state, read during a frame.
+
+    imgui-bundle 1.93 types ``get_current_context()`` as optional. Painting runs
+    inside a frame, so a missing context is a programming error, raised here once
+    rather than checked at every reader.
+    """
+
+    __slots__ = ("_context",)
+
+    _context: imgui.internal.Context
+
+    def __new__(cls) -> Self:
+        context = imgui.get_current_context()
+        if context is None:
+            msg = "no ImGui context is current"
+            raise RuntimeError(msg)
+        self = super().__new__(cls)
+        self._context = context
+        return self
+
+    @property
+    def windows(self) -> list[Window]:
+        """Every window ImGui has created in this context."""
+        return list(self._context.windows)
+
+    @property
+    def current_window(self) -> Window:
+        """The window being built right now."""
+        # The binding yields None outside a frame, though the stub says Window.
+        window = cast("Window | None", self._context.current_window)
+        if window is None:
+            msg = "no ImGui window is being built"
+            raise RuntimeError(msg)
+        return window
+
+    @property
+    def hovered_window(self) -> Window | None:
+        # absence is the contract: the pointer may be over no window.
+        return self._context.hovered_window
+
+    @property
+    def hovered_id(self) -> int:
+        """The id of the item under the pointer, 0 for none."""
+        return self._context.hovered_id
+
+    @property
+    def open_popup_depth(self) -> int:
+        """How many popups are open."""
+        return len(self._context.open_popup_stack)
+
+    @property
+    def open_popup_ids(self) -> list[int]:
+        """The ids of the open popups, outermost first."""
+        return [popup.popup_id for popup in self._context.open_popup_stack]
+
+    @property
+    def begin_popup_depth(self) -> int:
+        """How many popups are being built, one per nested ``begin_popup``."""
+        return len(self._context.begin_popup_stack)
+
+    @property
+    def is_in_table(self) -> bool:
+        """Whether a table is being built."""
+        return bool(self._context.current_table)

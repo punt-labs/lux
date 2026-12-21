@@ -1,11 +1,11 @@
 """Where a clicked markdown link goes: the desktop browser, or the agent.
 
-imgui_md reports a click with the URL alone, from inside its paint call, so this
+rich_md reports a click with the URL alone, from inside its paint call, so this
 class remembers which markdown block is being painted. A web link opens
 in the browser; every other target (``mailto:``, a relative path, an anchor,
 ``file:``) is the agent's to answer and travels to the Hub as a
 ``LinkClicked`` interaction.
-Nothing here may raise: the call arrives from imgui_md's C++ callback.
+Nothing here may raise: the call arrives from rich_md's C++ callback.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from punt_lux.wire.model.identity import HubId
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-    from imgui_bundle import imgui_md
+    from imgui_bundle import rich_md
 
     from punt_lux.display.display_log import ErrorRecorder
     from punt_lux.wire.model.elements.markdown import MarkdownElement
@@ -102,6 +102,6 @@ class MarkdownLinks:
         logger.info("markdown %s: opening a web link", elem.id)
         self._browser.open(url, f"markdown:{elem.id}")
 
-    def install(self, options: imgui_md.MarkdownOptions) -> None:
-        """Point imgui_md's link callback at :meth:`open_link`."""
+    def install(self, options: rich_md.MarkdownOptions) -> None:
+        """Point rich_md's link callback at :meth:`open_link`."""
         options.callbacks.on_open_link = self.open_link

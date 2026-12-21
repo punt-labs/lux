@@ -1,7 +1,7 @@
-"""The packaged DejaVu markdown font ships, covers the arrows, and wires imgui_md.
+"""The packaged DejaVu markdown font ships, covers the arrows, and wires rich_md.
 
-The imgui_md text font lacks U+2192, so Markdown arrows render as boxes.
-The fix bundles DejaVu (which carries them) and points imgui_md at it. These are
+The rich_md text font lacks U+2192, so Markdown arrows render as boxes.
+The fix bundles DejaVu (which carries them) and points rich_md at it. These are
 structural guards — the visual confirmation is the demo gate — proving the files
 are in the installed layout, cover the glyphs, and that the markdown options route
 through the packaged base path.
@@ -19,7 +19,7 @@ from punt_lux.display.markdown_font import MarkdownFont
 if TYPE_CHECKING:
     import pytest
 
-# The glyphs imgui_md's own Roboto subset omits, which the packaged DejaVu must
+# The glyphs rich_md's own Roboto subset omits, which the packaged DejaVu must
 # carry — and which the dev-time subset (scripts/subset-markdown-fonts.sh) must keep.
 _REQUIRED = (
     0x2192,  # → rightwards arrow (the reported tofu)
@@ -76,7 +76,7 @@ def test_the_license_ships_beside_the_fonts() -> None:
 
 
 def test_every_weight_covers_the_required_glyphs() -> None:
-    # The whole point: DejaVu carries the arrows imgui_md's bundled font omits, and
+    # The whole point: DejaVu carries the arrows rich_md's bundled font omits, and
     # the dev-time subset must not have dropped them.
     for path in MarkdownFont().weight_files():
         points = _cmap_codepoints(path)
@@ -85,7 +85,7 @@ def test_every_weight_covers_the_required_glyphs() -> None:
 
 
 def test_base_path_names_the_packaged_weights() -> None:
-    # font_base_path + imgui_md's suffixes must land on the packaged files.
+    # font_base_path + rich_md's suffixes must land on the packaged files.
     font = MarkdownFont()
     stem = font.search_dir / font.base_path
     for suffix in ("Regular", "Bold", "BoldItalic", "RegularItalic"):
@@ -93,11 +93,11 @@ def test_base_path_names_the_packaged_weights() -> None:
 
 
 def test_apply_to_routes_markdown_options_through_the_packaged_font() -> None:
-    from imgui_bundle import imgui_md
+    from imgui_bundle import rich_md
 
     registered: list[str] = []
     font = MarkdownFont()
-    options = imgui_md.MarkdownOptions()
+    options = rich_md.MarkdownOptions()
     font.apply_to(options, registered.append)
     assert options.font_options.font_base_path == font.base_path
     assert registered == [str(font.search_dir)]
@@ -108,12 +108,12 @@ def test_apply_to_degrades_to_the_default_font_when_a_weight_is_missing(
 ) -> None:
     # A broken install (missing TTFs) must not override font_base_path onto absent
     # files — that fails the load deep in the immapp runner and kills the display.
-    # Degrade to imgui_md's default (tofu arrows) with a warning instead.
-    from imgui_bundle import imgui_md
+    # Degrade to rich_md's default (tofu arrows) with a warning instead.
+    from imgui_bundle import rich_md
 
     font = MarkdownFont()
     font._dir = tmp_path  # empty — no weight files
-    options = imgui_md.MarkdownOptions()
+    options = rich_md.MarkdownOptions()
     default_base = options.font_options.font_base_path
     registered: list[str] = []
 

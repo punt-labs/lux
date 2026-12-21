@@ -60,7 +60,7 @@ dependencies = [
 terminal = ["pyghostty==0.1.4"]  # headless PTY owner; no GPU dependencies
 
 display = [
-    "imgui-bundle==1.92.900",
+    "imgui-bundle==1.93.101",
     "Pillow>=12.3.0",
     "numpy>=2.0.0",
     "pyghostty==0.1.4",  # SPIKE: terminal element (exact pin: uses its _ffi layer)

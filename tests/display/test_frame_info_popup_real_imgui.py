@@ -20,6 +20,7 @@ import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display import RenderLoop
+from punt_lux.display.live_context import LiveContext
 from punt_lux.wire.model import SceneMessage, TextElement
 
 if TYPE_CHECKING:
@@ -112,19 +113,18 @@ class _HeadlessDisplay:
     @property
     def hovered_window_is_popup(self) -> bool:
         """Whether the topmost window under the mouse is an ImGui popup."""
-        hovered = imgui.get_current_context().hovered_window
-        # pybind yields None when nothing is hovered, though the stub says Window.
-        return bool(hovered) and hovered.name.startswith("##Popup")
+        hovered = LiveContext().hovered_window
+        return hovered is not None and hovered.name.startswith("##Popup")
 
     @property
     def popup_width(self) -> float:
         """The open popup window's current width."""
-        windows = imgui.get_current_context().windows
+        windows = LiveContext().windows
         return next(w for w in windows if w.name.startswith("##Popup")).size.x
 
     def _popup_window(self) -> imgui.internal.Window:
         """The open popup's ImGui window."""
-        windows = imgui.get_current_context().windows
+        windows = LiveContext().windows
         return next(w for w in windows if w.name.startswith("##Popup"))
 
     @property
@@ -150,7 +150,7 @@ class _HeadlessDisplay:
             at = start + offset
             self.move_mouse((at, fixed) if along_x else (fixed, at))
             self.frames(1)
-            if imgui.get_current_context().hovered_id == button_id:
+            if LiveContext().hovered_id == button_id:
                 hits.append(at)
             offset += 0.25
         return min(hits), max(hits) + 0.25
@@ -245,6 +245,7 @@ class _HeadlessDisplay:
     def glyph_centre(self, frame_id: str = _FRAME_ID) -> tuple[float, float]:
         """The title-bar glyph's centre, derived from the live window rect."""
         window = imgui.internal.find_window_by_name(self._window_name(frame_id))
+        assert window is not None, f"no window for frame {frame_id}"
         band = imgui.get_frame_height()
         glyph = band * 0.625
         high_x = window.pos.x + window.size.x - band - 4.0

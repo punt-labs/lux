@@ -72,16 +72,16 @@ class DisplaySetup:
         addons = immapp.AddOnsParams()
         addons.with_implot = True
         try:
-            imgui_md = import_module("imgui_bundle.imgui_md")
+            rich_md = import_module("imgui_bundle.rich_md")
 
-            options = imgui_md.MarkdownOptions()
+            options = rich_md.MarkdownOptions()
             options.font_options.regular_size = 13.0
             MarkdownFont().apply_to(options, hello_imgui.add_assets_search_path)
             MarkdownHeaders().apply_to(options)
             self._links.install(options)
             addons.with_markdown_options = options
         except ImportError:
-            logger.warning("imgui_md unavailable; markdown renders as plain text")
+            logger.warning("rich_md unavailable; markdown renders as plain text")
             addons.with_markdown = True
         return addons
 

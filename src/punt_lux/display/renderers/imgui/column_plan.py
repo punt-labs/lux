@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Self
 
 from imgui_bundle import imgui
 
+from punt_lux.display.live_context import LiveContext
 from punt_lux.display.renderers.imgui.column_sizing import ColumnSizing
 
 if TYPE_CHECKING:
@@ -78,7 +79,7 @@ class ColumnPlan:
     @staticmethod
     def _window_fits_content() -> bool:
         """Report whether the current window is sizing itself to its content."""
-        window = imgui.get_current_context().current_window
+        window = LiveContext().current_window
         always = int(imgui.WindowFlags_.always_auto_resize.value)
         return window.auto_fit_frames_x > 0 or bool(window.flags & always)
 

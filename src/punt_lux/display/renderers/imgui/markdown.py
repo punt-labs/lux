@@ -1,7 +1,7 @@
 # pyright: reportMissingModuleSource=false
 """ImGuiMarkdownRenderer — Renderer-Protocol adapter for ``MarkdownElement``.
 
-Paints through a per-paint ``MarkdownRenderer`` (which owns the ``imgui_md``
+Paints through a per-paint ``MarkdownRenderer`` (which owns the ``rich_md``
 graceful-degradation fallback). ``LeafRenderer`` adds the shared tooltip pass and
 records the leaf's rect; its ``measuring`` group spans every line the block
 paints, so the recorded rect covers the whole block, not just its last line.
