@@ -33,7 +33,10 @@ class MarkdownExtent:
 
     PROSE_EMS: ClassVar[float] = 0.47
     CODE_EMS: ClassVar[float] = 0.62
-    CELL_PADDING_EMS: ClassVar[float] = 1.1
+    # A cell's text is as wide as prose, and the bold header face is wider still;
+    # a column must fit its widest cell on one line.
+    CELL_EMS: ClassVar[float] = 0.56
+    CELL_PADDING_EMS: ClassVar[float] = 1.3
     GUTTER_EXTRA_CHARS: ClassVar[int] = 3
     DELIMITERS: ClassVar[dict[str, str]] = {"csv": ",", "tsv": "\t"}
 
@@ -110,7 +113,7 @@ class MarkdownExtent:
     @classmethod
     def columns_ems(cls, widest: Iterable[int]) -> float:
         """Return the width, in ems, of columns whose widest cells are this long."""
-        return sum(w * cls.PROSE_EMS + cls.CELL_PADDING_EMS for w in widest)
+        return sum(w * cls.CELL_EMS + cls.CELL_PADDING_EMS for w in widest)
 
     @staticmethod
     def _drawn(line: str) -> str:

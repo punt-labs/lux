@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from punt_lux.display import live_context, markdown_width
+from punt_lux.display.markdown_extent import MarkdownExtent
 from punt_lux.display.markdown_width import MarkdownWidth
 
 _FONT_SIZE = 17.6
@@ -108,3 +109,22 @@ def test_link_targets_and_markup_take_no_width() -> None:
         "![[note|Alias]] **bold** `x` <b>here</b> and more words"
     )
     assert marked.ems == plain.ems
+
+
+_SAME_DATA = (
+    "## Same data\n\nPipe:\n\n| name | age | city |\n|---|---:|---|\n"
+    "| Smith, John | 41 | Leeds |\n| Ada | 36 | London |\n\n"
+    'CSV:\n\n```csv\nname,age,city\n"Smith, John",41,Leeds\nAda,36,London\n```\n'
+)
+
+
+def test_a_table_is_reserved_room_for_its_widest_cells_on_one_line() -> None:
+    # Smith, John (11), age (3) and London (6) characters, as a column each.
+    needed = MarkdownExtent.columns_ems([11, 3, 6])
+    assert MarkdownWidth(_SAME_DATA).ems >= needed
+
+
+def test_the_pipe_table_and_the_csv_table_ask_for_the_same_width() -> None:
+    pipe = _SAME_DATA.split("CSV:")[0]
+    csv_table = '```csv\nname,age,city\n"Smith, John",41,Leeds\nAda,36,London\n```\n'
+    assert MarkdownWidth(pipe).ems == MarkdownWidth(csv_table).ems
