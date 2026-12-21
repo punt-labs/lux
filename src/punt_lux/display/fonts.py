@@ -9,7 +9,6 @@ from typing import ClassVar, Self, final
 
 logger = logging.getLogger(__name__)
 __all__ = ["FontLoader"]
-_FONT_SIZE = 16.0
 # ImGuiFreeTypeLoaderFlags_ForceAutoHint: FreeType's own hinter keeps stems crisp
 # where the font's native hinting blurs them at this size.
 _FORCE_AUTO_HINT = 1 << 2
@@ -20,6 +19,8 @@ class FontLoader:
     """Atlas loading backed by platform-specific candidate groups."""
 
     __slots__ = ()
+    # The primary font's size: markdown body text is painted at the same size.
+    BODY_SIZE: ClassVar[float] = 16.0
     # Primary, symbols, mathematical alphanumerics: first available in each.
     _CANDIDATES: ClassVar[dict[str, tuple[tuple[str, ...], ...]]] = {
         "Darwin": (
@@ -75,7 +76,7 @@ class FontLoader:
         params.inside_assets = False
         params.merge_to_last_font = is_merge
         params.font_config.font_loader_flags = _FORCE_AUTO_HINT
-        hello_imgui.load_font(path, _FONT_SIZE, params)
+        hello_imgui.load_font(path, FontLoader.BODY_SIZE, params)
         logger.info("Loaded %s font: %s", "symbol" if is_merge else "primary", path)
 
     @staticmethod

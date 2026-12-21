@@ -66,6 +66,13 @@
 
 ### Changed
 
+- The `markdown` element renders through `imgui_bundle.rich_md` (imgui-bundle
+  1.93.101). Text is selectable and copyable (Ctrl+C, right-click menu), tables
+  show per-column alignment, fenced code is syntax-highlighted, `#heading` links
+  scroll inside the element, and Ctrl+F searches. Body text matches the size of
+  a `text` element, and a markdown frame opens wide enough that a table does not
+  break inside words. An anchor that matches no heading still reaches the agent
+  as `link_clicked`.
 - punt-service: `ServiceManager` subclasses must pass `record=` (a `PidRecord`,
   the service's own pid record) to `ServiceManager.__new__`. `PidRecord`,
   `NoPidRecord` and `ServiceProcess` are now exported, and `pgrep_pid` is

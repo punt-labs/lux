@@ -70,18 +70,11 @@ class ColumnPlan:
         afterwards, and in any window of fixed size, it takes the room given
         (a zero width), so the columns share it in proportion to their needs.
         """
-        if not self._window_fits_content():
+        if not LiveContext().is_fitting_content:
             return 0.0
         line = imgui.get_text_line_height()
         padding = 2.0 * imgui.get_style().cell_padding.x * len(self.rows[row])
         return sum(self.needs[row]) * line + padding
-
-    @staticmethod
-    def _window_fits_content() -> bool:
-        """Report whether the current window is sizing itself to its content."""
-        window = LiveContext().current_window
-        always = int(imgui.WindowFlags_.always_auto_resize.value)
-        return window.auto_fit_frames_x > 0 or bool(window.flags & always)
 
     @property
     def total_ems(self) -> float:

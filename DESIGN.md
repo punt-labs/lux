@@ -10341,3 +10341,54 @@ without a nonce: a restarted owner's request 1 collides with the old process's.
 optional on the listen leg, and the Display wire (`PROTOCOL_VERSION`) is
 untouched. Vox: `on_connect` stops restoring content. Update callers that
 branch on `rejected` for an absent scene.
+
+## DES-125: The Markdown Element Renders Through `rich_md` on imgui-bundle 1.93
+
+**Status:** ACCEPTED. Builds on DES-001, DES-020, DES-042, DES-111. Supersedes
+the mechanism of DES-026 (the `regular_size = 13.0` compensation and the
+`render_unindented` call); DES-026's goal, body text that reads as large as a
+`text` element and wraps at the frame edge, still holds.
+
+**Problem.** The `markdown` element rendered through `imgui_md` on
+imgui-bundle 1.92.900: no text selection, tables without alignment or resizable
+columns, plain code blocks, anchors that did nothing. imgui-bundle 1.93 ships
+`imgui_bundle.rich_md` (`imgui_md` stays as an alias), which has all of them.
+
+**Decision.**
+
+1. imgui-bundle is pinned at `1.93.101`. `MarkdownRenderer` calls
+   `rich_md.render`; the import fallback to plain text keeps its place, bound to
+   `rich_md`. `MarkdownLinks` and `MarkdownHeaders` write into
+   `rich_md.MarkdownOptions`. The wire element, its JSON and its
+   `link_clicked` remote handler are unchanged (DES-111); the protocol version
+   does not move. A `#anchor` link that matches a heading of the element now
+   scrolls inside the Display and sends nothing; an anchor that matches no
+   heading still reaches the agent as `link_clicked`.
+2. **Body size.** The packaged DejaVu (DES-026's workaround for arrows missing
+   from Roboto) stays: rich_md's default font still paints `→` as tofu, and its
+   default face is Roboto. With DejaVu, the primary font's own face on Linux,
+   Roboto's smaller x-height no longer needs the 13 px compensation. Markdown
+   body text is `FontLoader.BODY_SIZE` (16 px, the primary font's size); code
+   blocks are 0.85 of it so a line fits.
+3. **Width.** A window that sizes to content has no width to wrap at, so wrapped
+   text collapsed it to its minimum and tables broke inside words.
+   `MarkdownWidth` reserves 30 text lines of width while the window is still
+   fitting; a frame the user sized is left alone.
+4. `LiveContext` is the one reader of ImGui's current context during a frame.
+   1.93 types `get_current_context()` as optional; a missing context is a
+   programming error raised there once.
+5. Selectable text, the right-click menu, Ctrl+F search, tables and highlighted
+   code are the library's defaults and stay on.
+
+**1.93 breaking changes audited.** Touched lux code: the optional
+`get_current_context()` and `find_window_by_name()` (type breakage, handled in
+`LiveContext` and tests); `table_get_sort_specs()` now declares its `Optional`,
+so the widening cast is gone. Searched and absent: `TextFilter.draw`,
+ImGuiColorTextEdit, shape renames (draw-list keywords checked against the 1.93
+stubs). Unchanged by construction: the terminal view reads the wheel inside a
+child window with `no_scroll_with_mouse` and `no_scrollbar`, so it owns the
+wheel; `begin_vertical` in `group.py` painted as before.
+
+**Impacts.** DES-026: superseded as above. Agents may send tables, fenced code
+with a language and heading anchors and see them rendered; the
+`scene-markdown` skill says so.

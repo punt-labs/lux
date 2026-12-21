@@ -75,7 +75,8 @@ class DisplaySetup:
             rich_md = import_module("imgui_bundle.rich_md")
 
             options = rich_md.MarkdownOptions()
-            options.font_options.regular_size = 13.0
+            options.font_options.regular_size = FontLoader.BODY_SIZE
+            options.font_options.code_block_size_factor = 0.85
             MarkdownFont().apply_to(options, hello_imgui.add_assets_search_path)
             MarkdownHeaders().apply_to(options)
             self._links.install(options)

@@ -50,6 +50,13 @@ class LiveContext:
         return window
 
     @property
+    def is_fitting_content(self) -> bool:
+        """Whether the window being built is sizing itself to its content."""
+        window = self.current_window
+        always = int(imgui.WindowFlags_.always_auto_resize.value)
+        return window.auto_fit_frames_x > 0 or bool(window.flags & always)
+
+    @property
     def hovered_window(self) -> Window | None:
         # absence is the contract: the pointer may be over no window.
         return self._context.hovered_window

@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Self
 
 from imgui_bundle import imgui
 
+from punt_lux.display.markdown_width import MarkdownWidth
 from punt_lux.wire.model.elements.markdown import MarkdownElement
 
 if TYPE_CHECKING:
@@ -50,6 +51,7 @@ class MarkdownRenderer:
         if _rich_md is None:
             imgui.text_unformatted(elem.content)
             return
+        MarkdownWidth().reserve()
         imgui.push_text_wrap_pos(0.0)
         try:
             with self._links.painting(elem, scene):
