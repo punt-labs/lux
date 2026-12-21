@@ -1,12 +1,12 @@
 {
-  "total": 155,
+  "total": 153,
   "by_category": {
     "noqa": 20,
     "type_ignore": 3,
     "pylint_disable": 0,
     "pyright_ignore": 4,
     "file_level": 51,
-    "per_file_ignores": 77
+    "per_file_ignores": 75
   },
   "by_file": {
     "packages/punt-lux-client/src/punt_lux/applets/process_child.py": {
@@ -222,9 +222,6 @@
     "scripts/*": {
       "per_file_ignores": 5
     },
-    "packages/punt-lux-client/src/punt_lux/kernel/runtime.py": {
-      "per_file_ignores": 2
-    },
     "src/punt_lux/service/config.py": {
       "per_file_ignores": 1
     },
@@ -310,5 +307,5 @@
       "per_file_ignores": 1
     }
   },
-  "updated_at": "2026-12-20T20:01:50Z"
+  "updated_at": "2026-12-21T00:44:56Z"
 }

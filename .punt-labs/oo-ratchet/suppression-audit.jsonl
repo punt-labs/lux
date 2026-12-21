@@ -61,3 +61,7 @@
 {"ts":"2026-11-23T22:55:17Z","total":171,"by_category":{"noqa":22,"type_ignore":4,"pylint_disable":0,"pyright_ignore":4,"file_level":52,"per_file_ignores":89}}
 {"ts":"2026-12-13T20:06:27Z","verdict":"relaxed","file":"src/punt_lux/tools/*.py","before":0,"after":1,"reason":"PL-2147: an MCP tool docstring is the tool description and must be one paragraph, because fastmcp sends only the first paragraph; D205 demands a blank line after the summary, so one per-file ignore replaces truncated descriptions on every tool","commit":"57432bc2"}
 {"ts":"2026-12-20T20:01:50Z","total":155,"by_category":{"noqa":20,"type_ignore":3,"pylint_disable":0,"pyright_ignore":4,"file_level":51,"per_file_ignores":77}}
+{"ts":"2026-12-20T23:58:21Z","total":153,"by_category":{"noqa":20,"type_ignore":3,"pylint_disable":0,"pyright_ignore":4,"file_level":51,"per_file_ignores":75}}
+{"ts":"2026-12-20T23:59:58Z","total":153,"by_category":{"noqa":20,"type_ignore":3,"pylint_disable":0,"pyright_ignore":4,"file_level":51,"per_file_ignores":75}}
+{"ts":"2026-12-21T00:01:36Z","total":153,"by_category":{"noqa":20,"type_ignore":3,"pylint_disable":0,"pyright_ignore":4,"file_level":51,"per_file_ignores":75}}
+{"ts":"2026-12-21T00:44:56Z","total":153,"by_category":{"noqa":20,"type_ignore":3,"pylint_disable":0,"pyright_ignore":4,"file_level":51,"per_file_ignores":75}}

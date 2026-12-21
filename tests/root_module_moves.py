@@ -17,7 +17,6 @@ MOVED_MODULES = {
             "polled_event",
             "progress_clock",
             "repo_root",
-            "runtime",
             "send_timeout",
             "socket_owner",
             "socket_writer",

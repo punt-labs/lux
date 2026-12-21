@@ -107,9 +107,3 @@ def test_issue_leaf_certificate_signs_with_the_underlying_ca() -> None:
     csr = CertificateSigningRequest.generate(_HOSTNAME, KeyPair.generate())
     leaf = provider.issue_leaf_certificate(csr)
     assert leaf.hostname == _HOSTNAME
-
-
-def test_issue_own_leaf_returns_an_identity_naming_the_hostname() -> None:
-    provider = PersonalCaProvider(CertificateAuthority.create())
-    identity = provider.issue_own_leaf(_HOSTNAME)
-    assert identity.hostname == _HOSTNAME

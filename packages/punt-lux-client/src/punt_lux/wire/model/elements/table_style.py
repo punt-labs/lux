@@ -248,10 +248,6 @@ class TableStyle:
         """Return ``column``'s alignment; columns past the list are ``left``."""
         return self.column_align[column] if column < len(self.column_align) else "left"
 
-    def color_of(self, column: int) -> str:
-        """Return ``column``'s text colour, or ``""`` for the theme default."""
-        return self.column_colors[column] if column < len(self.column_colors) else ""
-
     def cell_lookup(self) -> dict[tuple[str, int], CellStyle]:
         """Return the cell overrides keyed by ``(row_id, column)``."""
         return {(cell.row_id, cell.column): cell for cell in self.cell_styles}

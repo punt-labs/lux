@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.trust._facade import _TrustFacade
 from punt_lux.trust.ca_paths import CaPaths
 from punt_lux.trust.certificate_authority import CertificateAuthority
-from punt_lux.trust.enrolled_identity import EnrolledIdentity
 
 if TYPE_CHECKING:
     from punt_lux.trust.certificate_signing_request import CertificateSigningRequest
@@ -58,8 +57,3 @@ class PersonalCaProvider:
     def issue_leaf_certificate(self, csr: CertificateSigningRequest) -> LeafCertificate:
         """Sign *csr* with this CA, returning a leaf chaining to its root."""
         return self._ca.sign_csr(csr)
-
-    def issue_own_leaf(self, hostname: str) -> EnrolledIdentity:
-        """Issue the Display's own certificate without a remote CSR exchange."""
-        key_pair, leaf = self._ca.issue_leaf(hostname)
-        return EnrolledIdentity(key_pair, leaf)
