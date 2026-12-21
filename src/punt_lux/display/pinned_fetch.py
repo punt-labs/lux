@@ -120,7 +120,9 @@ class PinnedFetch:
             connection = http.client.HTTPSConnection(
                 host, port, timeout=self._limits.timeout
             )
-            sock = ssl.create_default_context().wrap_socket(sock, server_hostname=host)
+            context = ssl.create_default_context()
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
+            sock = context.wrap_socket(sock, server_hostname=host)
         else:
             connection = http.client.HTTPConnection(
                 host, port, timeout=self._limits.timeout
