@@ -381,7 +381,9 @@ class _Pipeline:
     def collect(self, sends: int, frame: str = "shared") -> str | None:
         """Replay the next ``sends`` pushes; return ``frame``'s owner connection."""
         target = self._cursor + sends
-        deadline = time.monotonic() + 3.0
+        # A hang guard, not a timing bound: the replicator thread sends within
+        # milliseconds when idle, but a loaded machine can stall it for seconds.
+        deadline = time.monotonic() + 30.0
         while self._sender.sent_count() < target:
             assert time.monotonic() < deadline, "the replicator never sent"
             time.sleep(0.005)
