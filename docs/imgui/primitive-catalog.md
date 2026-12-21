@@ -594,7 +594,7 @@ These are available via `GetWindowDrawList()`, `GetForegroundDrawList()`, or `Ge
 | **imspinner** | `imspinner` | Animated spinner/loading indicators (many styles) |
 | **imgui_toggle** | `imgui_toggle` | iOS-style toggle switches |
 | **imgui-command-palette** | `imgui-command-palette` | VS Code-style command palette (Ctrl+Shift+P) |
-| **imgui_md** | `imgui_md` | Markdown renderer (headings, bold, italic, code, links, images) |
+| **imgui_rich_md** | `rich_md` (alias `imgui_md`) | Markdown renderer (headings, bold, italic, tables, syntax-highlighted code, links, images, selectable text, search) |
 | **ImGuiColorTextEdit** | `ImGuiColorTextEdit` | Syntax-highlighted code editor widget |
 | **imgui_tex_inspect** | `imgui_tex_inspect` | Texture/image inspection tool |
 | **ImCoolBar** | `ImCoolBar` | macOS Dock-style icon bar with magnification |
@@ -673,9 +673,9 @@ Over 30 spinner styles including: circle, arc, ball, dots, pulse, bounce, fading
 | `BeginCoolBar` / `EndCoolBar` | macOS Dock-style bar container |
 | `CoolBarItem` | Individual item that magnifies on hover |
 
-### 4.9 imgui_md (Markdown)
+### 4.9 imgui_rich_md (Markdown)
 
-Renders Markdown directly in ImGui: headings (h1-h6), bold, italic, strikethrough, inline code, code blocks, links (clickable), images (inline), bullet lists, numbered lists, horizontal rules, and tables.
+`imgui_bundle.rich_md` (imgui-bundle 1.93; `imgui_md` stays as its alias) renders Markdown directly in ImGui: headings (h1-h6), bold, italic, strikethrough, inline code, bullet and numbered lists, horizontal rules, links (clickable, with `#anchor` links that scroll to a heading), images (inline), and tables with per-column alignment and resizable columns. Fenced code blocks are syntax-highlighted. Text is selectable and copyable (Ctrl+C, right-click menu), and Ctrl+F opens a find bar. Lux's `markdown` element renders through it (DES-125).
 
 ### 4.10 ImGuiColorTextEdit
 

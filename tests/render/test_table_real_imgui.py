@@ -14,7 +14,7 @@ from unittest.mock import MagicMock
 import pytest
 from imgui_bundle import imgui
 
-from punt_lux.display.markdown_links import MarkdownLinks
+from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.table import ImGuiTableRenderer
 from punt_lux.display.renderers.imgui.table_cell_painter import CellPainter
@@ -256,7 +256,7 @@ class TestWidthChangesKeepTheTable:
             first = imgui.get_content_region_avail().x
             imgui.table_next_column()
             ratios.append(imgui.get_content_region_avail().x / first)
-            specs = cast("imgui.TableSortSpecs | None", imgui.table_get_sort_specs())
+            specs = imgui.table_get_sort_specs()
             if len(ratios) == 2:
                 imgui.internal.table_set_column_sort_direction(
                     1, imgui.SortDirection.descending, False
@@ -514,7 +514,7 @@ class TestTableStateOwnership:
             first = imgui.get_content_region_avail().x
             imgui.table_next_column()
             ratios.append(imgui.get_content_region_avail().x / first)
-            specs = cast("imgui.TableSortSpecs | None", imgui.table_get_sort_specs())
+            specs = imgui.table_get_sort_specs()
             sorts.append(
                 (
                     specs.get_specs(0).column_index,
@@ -673,7 +673,7 @@ class TestHeaderClickDuringAWidthChange:
                 imgui.internal.table_set_column_sort_direction(column, direction, False)
 
         def paint_plain(self: TableRowPainter, pairs: object, num_cols: int) -> None:
-            specs = cast("imgui.TableSortSpecs | None", imgui.table_get_sort_specs())
+            specs = imgui.table_get_sort_specs()
             if specs is not None and specs.specs_count:
                 spec = specs.get_specs(0)
                 seen.append(
@@ -839,7 +839,7 @@ class TestSortFollowsTheColumnLabel:
         seen: list[tuple[int, bool]] = []
 
         def paint_plain(self: TableRowPainter, pairs: object, num_cols: int) -> None:
-            specs = cast("imgui.TableSortSpecs | None", imgui.table_get_sort_specs())
+            specs = imgui.table_get_sort_specs()
             seen.append(
                 (
                     specs.get_specs(0).column_index,
@@ -1226,7 +1226,7 @@ class TestRealMouseInput:
             first = imgui.get_content_region_avail().x
             imgui.table_next_column()
             ratios.append(imgui.get_content_region_avail().x / first)
-            specs = cast("imgui.TableSortSpecs | None", imgui.table_get_sort_specs())
+            specs = imgui.table_get_sort_specs()
             sorts.append(
                 (
                     specs.get_specs(0).column_index,
@@ -1339,7 +1339,7 @@ class TestTableInAContentFitFrame:
             popups=PopupLedger(),
             texture_cache=TextureCache(),
             emit=lambda _message: None,
-            markdown_links=MarkdownLinks.detached(),
+            markdown_host=MarkdownHost.detached(),
         )
         element = agent_element_factory().element_from_dict(scene)
         element.bind_renderer_factory(factory)

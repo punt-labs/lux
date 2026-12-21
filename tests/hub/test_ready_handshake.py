@@ -18,7 +18,7 @@ class TestReadyHandshake:
         with client, display:
             send_message(display, ReadyMessage())
             ready = ReadyHandshake.receive(client, "current-display", 1)
-            assert ready.version == "0.9"
+            assert ready.version == "0.10"
             assert client.fileno() != -1
 
     def test_an_empty_handshake_closes_the_socket(self) -> None:

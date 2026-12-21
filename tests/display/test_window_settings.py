@@ -29,7 +29,7 @@ class TestDefaults:
 
         assert settings.decorated is True
         assert settings.opacity == 1.0
-        assert settings.font_scale == 1.1
+        assert settings.font_scale == 1.0
         assert settings.current_theme == "imgui_colors_dark"
         assert settings.themes == []
 
@@ -127,7 +127,7 @@ class TestReports:
 
         assert settings.window_report() == {
             "opacity": 0.5,
-            "font_scale": 1.1,
+            "font_scale": 1.0,
             "decorated": True,
             "fps_idle": 9.0,
         }

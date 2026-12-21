@@ -14,8 +14,8 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 import pytest
-from imgui_bundle import imgui
 
+from punt_lux.display.live_context import LiveContext
 from tests.display.real_imgui_popups import OTHER_HUB, RealImguiPopups
 
 if TYPE_CHECKING:
@@ -614,7 +614,7 @@ def test_s6_a_title_change_on_an_open_popup_neither_closes_nor_hides_it(
 
     assert popups.painted("p")
     assert popups.closes == []
-    assert imgui.get_current_context().open_popup_stack
+    assert LiveContext().open_popup_depth
 
 
 # -- H: the remaining removal paths --------------------------------------------

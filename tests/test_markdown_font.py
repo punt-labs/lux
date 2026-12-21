@@ -1,25 +1,19 @@
-"""The packaged DejaVu markdown font ships, covers the arrows, and wires imgui_md.
-
-The imgui_md text font lacks U+2192, so Markdown arrows render as boxes.
-The fix bundles DejaVu (which carries them) and points imgui_md at it. These are
-structural guards — the visual confirmation is the demo gate — proving the files
-are in the installed layout, cover the glyphs, and that the markdown options route
-through the packaged base path.
-"""
+"""The packaged fallback font ships, covers the arrows, and is merged into rich_md."""
 
 from __future__ import annotations
 
 import logging
 import struct
 from pathlib import Path
-from typing import TYPE_CHECKING
 
+import pytest
+
+from punt_lux.display.fonts import FontLoader
 from punt_lux.display.markdown_font import MarkdownFont
+from punt_lux.display.packaged_fonts import PackagedFonts
+from punt_lux.wire.model.elements.markdown_option_groups import MarkdownSizes
 
-if TYPE_CHECKING:
-    import pytest
-
-# The glyphs imgui_md's own Roboto subset omits, which the packaged DejaVu must
+# The glyphs rich_md's own Roboto subset omits, which the packaged DejaVu must
 # carry — and which the dev-time subset (scripts/subset-markdown-fonts.sh) must keep.
 _REQUIRED = (
     0x2192,  # → rightwards arrow (the reported tofu)
@@ -27,11 +21,21 @@ _REQUIRED = (
     0x2191,  # ↑ upwards arrow
     0x2193,  # ↓ downwards arrow
     0x2014,  # — em dash
+    0x2713,  # ✓ check mark
+    0x2714,  # ✔ heavy check mark
+    0x2717,  # ✗ ballot x
+    0x2264,  # ≤ less-than or equal
+    0x2265,  # ≥ greater-than or equal
+    0x2248,  # ≈ almost equal
+    0x2211,  # ∑ n-ary summation
+    0x221A,  # √ square root
+    0x25CF,  # ● black circle
+    0x2022,  # • bullet
 )
 
 
 def _cmap_codepoints(path: Path) -> set[int]:
-    """Return the BMP codepoints a TrueType font's format-4 cmap maps."""
+    """Return the codepoints a TrueType font's Unicode cmap (format 12 or 4) maps."""
     data = path.read_bytes()
     assert data[:4] in (b"\x00\x01\x00\x00", b"true"), f"{path.name} is not a TTF"
     table_count = struct.unpack(">H", data[4:6])[0]
@@ -42,84 +46,131 @@ def _cmap_codepoints(path: Path) -> set[int]:
             cmap_off = struct.unpack(">I", data[record + 8 : record + 12])[0]
     assert cmap_off is not None, f"{path.name} has no cmap table"
     subtable_count = struct.unpack(">H", data[cmap_off + 2 : cmap_off + 4])[0]
-    fmt4_off = None
+    found: dict[int, int] = {}
     for i in range(subtable_count):
         rec = cmap_off + 4 + i * 8
         sub = cmap_off + struct.unpack(">I", data[rec + 4 : rec + 8])[0]
-        if struct.unpack(">H", data[sub : sub + 2])[0] == 4:
-            fmt4_off = sub
-    assert fmt4_off is not None, f"{path.name} has no format-4 cmap subtable"
-    seg_x2 = struct.unpack(">H", data[fmt4_off + 6 : fmt4_off + 8])[0]
-    end_off = fmt4_off + 14
-    start_off = end_off + seg_x2 + 2
+        found[struct.unpack(">H", data[sub : sub + 2])[0]] = sub
+    if 12 in found:
+        return _format12(data, found[12])
+    assert 4 in found, f"{path.name} has no format-12 or format-4 cmap subtable"
+    return _format4(data, found[4])
+
+
+def _format12(data: bytes, at: int) -> set[int]:
+    groups = struct.unpack(">I", data[at + 12 : at + 16])[0]
     points: set[int] = set()
-    for seg in range(seg_x2 // 2):
-        end = struct.unpack(">H", data[end_off + seg * 2 : end_off + seg * 2 + 2])[0]
-        start = struct.unpack(
-            ">H", data[start_off + seg * 2 : start_off + seg * 2 + 2]
-        )[0]
-        for cp in range(start, min(end, 0x2300) + 1):
-            if cp != 0xFFFF:
-                points.add(cp)
+    for group in range(groups):
+        start, end, _ = struct.unpack(">III", data[at + 16 + group * 12 :][:12])
+        points.update(range(start, end + 1))
     return points
 
 
-def test_the_four_weight_files_are_packaged() -> None:
-    files = MarkdownFont().weight_files()
-    assert len(files) == 4
-    for path in files:
-        assert path.is_file(), f"missing packaged weight: {path}"
+def _format4(data: bytes, at: int) -> set[int]:
+    segments = struct.unpack(">H", data[at + 6 : at + 8])[0] // 2
+    ends = struct.unpack(f">{segments}H", data[at + 14 :][: segments * 2])
+    starts = struct.unpack(
+        f">{segments}H", data[at + 16 + segments * 2 :][: segments * 2]
+    )
+    points: set[int] = set()
+    for start, end in zip(starts, ends, strict=True):
+        if start != 0xFFFF:
+            points.update(range(start, end + 1))
+    return points
+
+
+def test_the_fallback_file_is_packaged() -> None:
+    font = MarkdownFont()
+    assert (font.search_dir / PackagedFonts.FALLBACK).is_file()
 
 
 def test_the_license_ships_beside_the_fonts() -> None:
     assert (MarkdownFont().search_dir / "dejavu" / "LICENSE").is_file()
 
 
-def test_every_weight_covers_the_required_glyphs() -> None:
-    # The whole point: DejaVu carries the arrows imgui_md's bundled font omits, and
-    # the dev-time subset must not have dropped them.
-    for path in MarkdownFont().weight_files():
-        points = _cmap_codepoints(path)
-        missing = [f"U+{cp:04X}" for cp in _REQUIRED if cp not in points]
-        assert not missing, f"{path.name} lacks {missing}"
-
-
-def test_base_path_names_the_packaged_weights() -> None:
-    # font_base_path + imgui_md's suffixes must land on the packaged files.
+def test_the_fallback_covers_the_required_glyphs() -> None:
     font = MarkdownFont()
-    stem = font.search_dir / font.base_path
-    for suffix in ("Regular", "Bold", "BoldItalic", "RegularItalic"):
-        assert stem.with_name(f"DejaVu-{suffix}.ttf").is_file()
+    points = _cmap_codepoints(font.search_dir / PackagedFonts.FALLBACK)
+    missing = [f"U+{cp:04X}" for cp in _REQUIRED if cp not in points]
+    assert not missing, f"fallback lacks {missing}"
 
 
-def test_apply_to_routes_markdown_options_through_the_packaged_font() -> None:
-    from imgui_bundle import imgui_md
+# What the styles demo line and the Z-notation math (double-struck letters, which
+# live above U+FFFF) ask the fallback for.
+_SYMBOL_LINE = "Arrows → ← ↑ ↓, checks ✓ ✔ ✗, math ≤ ≥ ≈ ∑ √, bullets • ●."
+_MATH_BLOCK = "".join(
+    chr(cp)
+    for cp in (0x2115, 0x2124, 0x211A, 0x211D, 0x2102, 0x1D53D, 0x1D538, 0x1D539)
+)
+
+
+def test_the_fallback_covers_every_symbol_the_demos_use() -> None:
+    font = MarkdownFont()
+    points = _cmap_codepoints(font.search_dir / PackagedFonts.FALLBACK)
+    wanted = {ord(c) for c in _SYMBOL_LINE + _MATH_BLOCK if ord(c) > 0x7F}
+    missing = [f"U+{cp:04X}" for cp in sorted(wanted - points)]
+    assert not missing, f"fallback lacks {missing}"
+
+
+def test_apply_to_merges_the_fallback_and_points_rich_md_at_inter() -> None:
+    from imgui_bundle import rich_md
 
     registered: list[str] = []
     font = MarkdownFont()
-    options = imgui_md.MarkdownOptions()
-    font.apply_to(options, registered.append)
-    assert options.font_options.font_base_path == font.base_path
+    options = rich_md.MarkdownOptions()
+    font.apply_to(options, registered.append, MarkdownSizes())
+    assert list(options.font_options.merge_fonts) == [PackagedFonts.FALLBACK]
+    assert options.font_options.font_base_path == "inter/Inter"
     assert registered == [str(font.search_dir)]
 
 
-def test_apply_to_degrades_to_the_default_font_when_a_weight_is_missing(
+@pytest.mark.parametrize("face", ["Regular", "Bold", "RegularItalic", "BoldItalic"])
+def test_the_four_inter_faces_rich_md_reads_are_packaged(face: str) -> None:
+    path = MarkdownFont().search_dir / "inter" / f"Inter-{face}.ttf"
+    assert path.is_file()
+
+
+def test_the_packaged_inter_carries_its_licence() -> None:
+    licence = MarkdownFont().search_dir / "inter" / "LICENSE.txt"
+    assert "SIL OPEN FONT LICENSE Version 1.1" in licence.read_text(encoding="utf-8")
+
+
+def test_inter_covers_the_text_the_interface_draws() -> None:
+    points = _cmap_codepoints(MarkdownFont().search_dir / "inter" / "Inter-Regular.ttf")
+    # Latin with accents, Greek, Cyrillic, typographic quotes and dashes, euro.
+    wanted = {0x4C, 0x75, 0x78, 0xC0, 0xE9, 0xD6, 0xF1, 0x3A9, 0x3BB, 0x416, 0x434}
+    wanted |= {0x201C, 0x201D, 0x2013, 0x2014, 0x2026, 0x20AC, 0xD7}
+    assert wanted - points == set()
+
+
+def test_body_text_follows_the_interface_size_unless_the_element_sets_one() -> None:
+    from imgui_bundle import rich_md
+
+    options = rich_md.MarkdownOptions()
+    MarkdownFont().apply_to(options, lambda _dir: None, MarkdownSizes())
+    assert options.font_options.regular_size == FontLoader.BODY_SIZE
+    MarkdownFont().apply_to(
+        options, lambda _dir: None, MarkdownSizes(regular_size=20.0)
+    )
+    assert options.font_options.regular_size == 20.0
+
+
+def test_apply_to_leaves_options_alone_when_the_file_is_missing(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # A broken install (missing TTFs) must not override font_base_path onto absent
-    # files — that fails the load deep in the immapp runner and kills the display.
-    # Degrade to imgui_md's default (tofu arrows) with a warning instead.
-    from imgui_bundle import imgui_md
+    # A broken install must not point rich_md at an absent file: the load fails
+    # deep in the immapp runner and kills the display.
+    from imgui_bundle import rich_md
 
     font = MarkdownFont()
-    font._dir = tmp_path  # empty — no weight files
-    options = imgui_md.MarkdownOptions()
-    default_base = options.font_options.font_base_path
+    font._dir = tmp_path
+    options = rich_md.MarkdownOptions()
     registered: list[str] = []
 
     with caplog.at_level(logging.WARNING):
-        font.apply_to(options, registered.append)
+        font.apply_to(options, registered.append, MarkdownSizes())
 
-    assert options.font_options.font_base_path == default_base
+    assert list(options.font_options.merge_fonts) == []
+    assert options.font_options.font_base_path == "fonts/Roboto/Roboto"
     assert registered == []
     assert any("missing" in record.getMessage() for record in caplog.records)

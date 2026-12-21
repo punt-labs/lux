@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from punt_lux.display.markdown_links import MarkdownLinks
+from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.renderers.imgui.dialog import ImGuiDialogRenderer
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.popup_arbiter import PopupArbiter
@@ -39,7 +39,7 @@ def _factory() -> ImGuiRendererFactory:
         popups=PopupLedger(),
         texture_cache=TextureCache(),
         emit=_no_emit,
-        markdown_links=MarkdownLinks.detached(),
+        markdown_host=MarkdownHost.detached(),
     )
     factory._popups = arbiter
     return factory

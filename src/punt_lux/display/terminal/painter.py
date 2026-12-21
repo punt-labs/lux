@@ -42,9 +42,9 @@ class CellGrid:
         """Measure the cell from the font ImGui is using right now.
 
         Uses the glyph's real advance, not ``calc_text_size``: ImGui rounds
-        text sizes up to whole pixels, so under Lux's ``font_scale_main`` of
-        1.1 a 7.5 px Inconsolata cell measured as 8 px. Text was drawn at
-        7.5 px per column while the cursor and run starts used 8 px, a drift
+        text sizes up to whole pixels, so a fractional Inconsolata cell (7.7 px
+        at the terminal's 15.4 px) measured as 8 px. Text was drawn at
+        7.7 px per column while the cursor and run starts used 8 px, a drift
         of 0.5 px per column (cursor ~10 px off by column 20; ``ls -F``
         columns ragged).
         """

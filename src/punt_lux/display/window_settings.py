@@ -49,7 +49,7 @@ class WindowSettings:
             themes=(),
             decorated=True,
             opacity=1.0,
-            font_scale=1.1,
+            font_scale=1.0,
             current_theme="imgui_colors_dark",
         )
         return self

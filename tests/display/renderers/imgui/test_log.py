@@ -13,6 +13,7 @@ import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display import RenderLoop
+from punt_lux.display.live_context import LiveContext
 from punt_lux.display.renderers.imgui.log_palette import LogPalette
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.elements.button import ButtonElement
@@ -70,13 +71,13 @@ class _Screen:
         return int(imgui.get_io().metrics_render_vertices)
 
     def frame_window(self) -> imgui.internal.Window:
-        windows = imgui.get_current_context().windows
+        windows = LiveContext().windows
         return next(
             w for w in windows if w.name.startswith("logs##") and "/" not in w.name
         )
 
     def log_window(self) -> imgui.internal.Window:
-        windows = imgui.get_current_context().windows
+        windows = LiveContext().windows
         return next(w for w in windows if "##log_log" in w.name and w.was_active)
 
     def wheel_up_over(self, window: imgui.internal.Window) -> None:

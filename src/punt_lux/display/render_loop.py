@@ -147,7 +147,7 @@ class RenderLoop:
             texture_cache=self._textures,
             # Display-tier emit is a no-op; interactions route to the Hub.
             emit=lambda _msg: None,
-            markdown_links=self._setup.markdown_links,
+            markdown_host=self._setup.markdown_host,
         )
 
         # Register display-specific query handlers that need ImGui state.
@@ -384,7 +384,8 @@ class RenderLoop:
         frame.end_button.painted()
         if expanded:
             self._frame_info_button.render(frame, imgui)
-            self._render_frame_contents(frame, imgui)
+            with placement.item_width(frame, imgui):
+                self._render_frame_contents(frame, imgui)
         # Record the painted rect after contents lay out, so an auto-resized frame
         # captures its final size, not a stale one. Display-local, never Hub state.
         self._imgui_renderer_factory.geometry.record_frame(frame.frame_id)

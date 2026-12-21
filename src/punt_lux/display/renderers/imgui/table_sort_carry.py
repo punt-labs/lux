@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, cast, final
+from typing import TYPE_CHECKING, Self, final
 
 from imgui_bundle import imgui
 
@@ -57,9 +57,8 @@ class TableSortCarry:
     @staticmethod
     def live() -> SortSpecs:
         """Return ``(column_index, ascending)`` from ImGui's live sort specs."""
-        # The binding returns None when nothing is sorted (the stub omits the
-        # Optional), so widen before the guard rather than crash on ``.specs``.
-        sort_specs = cast("imgui.TableSortSpecs | None", imgui.table_get_sort_specs())
+        # None when nothing is sorted.
+        sort_specs = imgui.table_get_sort_specs()
         if sort_specs is None or sort_specs.specs_count == 0:
             return ()
         ascending = int(imgui.SortDirection.ascending)

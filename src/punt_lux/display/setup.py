@@ -9,11 +9,13 @@ from typing import TYPE_CHECKING, Any, Self
 from punt_lux.display.fonts import FontLoader
 from punt_lux.display.idle_screen import render_idle
 from punt_lux.display.macos import set_regular_activation_policy
-from punt_lux.display.markdown_font import MarkdownFont
-from punt_lux.display.markdown_headers import MarkdownHeaders
-from punt_lux.display.markdown_links import MarkdownLinks
+from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.opaque_surfaces import OpaqueSurfaces
 from punt_lux.display.window_geometry_keeper import WindowGeometryKeeper
+from punt_lux.wire.model.elements.markdown_option_groups import (
+    MarkdownDialect,
+    MarkdownSizes,
+)
 
 if TYPE_CHECKING:
     from punt_lux.display.display_log import ErrorRecorder
@@ -24,27 +26,27 @@ logger = logging.getLogger(__name__)
 class DisplaySetup:
     """Build native startup options; the coordinator only supplies callbacks.
 
-    Owns the markdown options, so it also owns where a clicked link goes.
+    Owns the markdown host, so it also owns where a click in markdown goes.
     """
 
-    _links: MarkdownLinks
+    _host: MarkdownHost
 
     def __new__(cls, record_error: ErrorRecorder) -> Self:
         self = super().__new__(cls)
-        self._links = MarkdownLinks.over_desktop(record_error)
+        self._host = MarkdownHost.over_desktop(record_error)
         return self
 
     @classmethod
-    def routing(cls, links: MarkdownLinks) -> Self:
-        """Return a setup that sends clicked markdown links to ``links``."""
+    def routing(cls, host: MarkdownHost) -> Self:
+        """Return a setup that sends clicks in rendered markdown to ``host``."""
         self = super().__new__(cls)
-        self._links = links
+        self._host = host
         return self
 
     @property
-    def markdown_links(self) -> MarkdownLinks:
-        """Return the router for links clicked in rendered markdown."""
-        return self._links
+    def markdown_host(self) -> MarkdownHost:
+        """Return the markdown services: click routing, image policy, contexts."""
+        return self._host
 
     @staticmethod
     def parameters() -> Any:
@@ -72,16 +74,14 @@ class DisplaySetup:
         addons = immapp.AddOnsParams()
         addons.with_implot = True
         try:
-            imgui_md = import_module("imgui_bundle.imgui_md")
+            import_module("imgui_bundle.rich_md")
 
-            options = imgui_md.MarkdownOptions()
-            options.font_options.regular_size = 13.0
-            MarkdownFont().apply_to(options, hello_imgui.add_assets_search_path)
-            MarkdownHeaders().apply_to(options)
-            self._links.install(options)
-            addons.with_markdown_options = options
+            addons.with_markdown_options = self._host.options(
+                MarkdownDialect(), MarkdownSizes(), hello_imgui.add_assets_search_path
+            )
+            self._host.install_downloader()
         except ImportError:
-            logger.warning("imgui_md unavailable; markdown renders as plain text")
+            logger.warning("rich_md unavailable; markdown renders as plain text")
             addons.with_markdown = True
         return addons
 

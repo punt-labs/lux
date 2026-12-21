@@ -191,7 +191,10 @@ Spinner:      {"kind": "spinner", "id": "sp1", "label": "Loading..."}
 ```text
 Markdown:     {"kind": "markdown", "id": "md1", "content": "# Title\n**bold**"}
               links to http(s) open in the browser; other links reach you as
-              link_clicked events when a publish handler is declared (see /lux:scene-markdown)
+              link_clicked events when a publish handler is declared; optional fields add
+              document mode, folding, wikilinks, heading clicks, type sizes, sub/superscripts,
+              image files/URLs and csv tables; scene_update takes each of those keys
+              (see /lux:scene-markdown)
 ```
 
 ### Canvas element

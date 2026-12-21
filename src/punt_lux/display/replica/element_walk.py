@@ -24,7 +24,7 @@ from punt_lux.wire.model.elements.terminal import TerminalElement
 from punt_lux.wire.model.validation_walk import HasChildElements
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
 __all__ = ["AbcNode", "ElementLocation", "ListSlot", "SceneTreeWalk"]
 
@@ -137,6 +137,10 @@ class SceneTreeWalk:
                 ids.extend(self.collect_ids(child))
         return ids
 
+    def ids_of(self, elements: Sequence[object]) -> frozenset[str]:
+        """Collect every element id in the trees, roots included."""
+        return frozenset(i for element in elements for i in self.collect_ids(element))
+
     def terminal_sessions(self, elements: Sequence[object]) -> set[str]:
         """Collect the session name of every terminal element in the trees."""
         names: set[str] = set()
@@ -146,6 +150,23 @@ class SceneTreeWalk:
             if isinstance(element, HasChildElements):
                 names |= self.terminal_sessions(element.child_elements())
         return names
+
+    def contains(self, elements: Sequence[object], kind: type) -> bool:
+        """Report whether any element in the trees is an instance of ``kind``."""
+        return self.any_where(elements, lambda element: isinstance(element, kind))
+
+    def any_where(
+        self, elements: Sequence[object], test: Callable[[object], bool]
+    ) -> bool:
+        """Report whether ``test`` holds for any element in the trees."""
+        return any(
+            test(element)
+            or (
+                isinstance(element, HasChildElements)
+                and self.any_where(element.child_elements(), test)
+            )
+            for element in elements
+        )
 
     def find(self, elements: list[Element], target_id: str) -> ElementLocation | None:
         """Locate ``target_id`` within ``elements``, or return ``None``.

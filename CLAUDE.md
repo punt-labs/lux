@@ -153,11 +153,11 @@ structural interface, the `Element` class from `wire.model.element`.
 `ConnectionId` and `ProgrammerError` live in kernel; protocol-aware display
 socket/process lifecycle belongs to `service.display_paths`. No alias module
 re-exports a symbol under a second path.
-Protocol version `0.9` (`PROTOCOL_VERSION` in `wire/model/messages/lifecycle.py`)
+Protocol version `0.10` (`PROTOCOL_VERSION` in `wire/model/messages/lifecycle.py`)
 requires scene elements as per-kind JSON with the `remote_handlers` table (no
 pickles, DES-111; a tree declares `node_toggled` and a markdown block
-`link_clicked` there), the two-state frame visibility, the frame generation on
-every scene, and a sequence number on every Hub-to-Display frame, which the
+`link_clicked`, `wikilink_clicked` and `heading_clicked` there), the two-state
+frame visibility, the frame generation on every scene, and a sequence number on every Hub-to-Display frame, which the
 Display answers with `AcceptedMessage` or `RejectedMessage`. A Display on a
 different protocol version must be restarted before it accepts scenes (on the
 operator's install the leader runs `make restart` from `main`; on a branch,

@@ -26,7 +26,7 @@ from unittest.mock import MagicMock
 import pytest
 from imgui_bundle import imgui
 
-from punt_lux.display.markdown_links import MarkdownLinks
+from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.split_pane import ImGuiSplitPaneRenderer
 from punt_lux.display.renderers.imgui.split_ratio_store import SplitRatioStore
@@ -608,6 +608,6 @@ class TestFactoryDispatch:
             popups=PopupLedger(),
             texture_cache=cast("TextureCache", MagicMock()),
             emit=lambda _payload: None,
-            markdown_links=MarkdownLinks.detached(),
+            markdown_host=MarkdownHost.detached(),
         )
         assert isinstance(factory(_split()), ImGuiSplitPaneRenderer)

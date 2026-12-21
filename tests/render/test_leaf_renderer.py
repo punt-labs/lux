@@ -27,7 +27,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from punt_lux.display.markdown_links import MarkdownLinks
+from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.renderers.imgui.bindings import ImGuiRendererBindings
 from punt_lux.display.renderers.imgui.collapsing_header import (
     ImGuiCollapsingHeaderRenderer,
@@ -85,7 +85,7 @@ def _adapter_class(adapter: Callable[..., Renderer]) -> type:
 
 _DISPATCHED_ADAPTERS: frozenset[type] = frozenset(
     _adapter_class(adapter)
-    for _, adapter in ImGuiRendererBindings.table(MarkdownLinks.detached())
+    for _, adapter in ImGuiRendererBindings.table(MarkdownHost.detached())
 )
 
 # Every dispatched adapter that is not an allowlisted container is a leaf and must

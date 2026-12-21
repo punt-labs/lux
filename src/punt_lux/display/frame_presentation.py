@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, ClassVar, Literal
 
 from punt_lux.display.replica import Frame
-from punt_lux.display.replica.element_walk import SceneTreeWalk
+from punt_lux.display.replica.frame_contents import FrameContents
 from punt_lux.display.terminal.frame_size import TerminalFrameSize
 
 type Gesture = Literal["none", "minimized", "ended"]
@@ -26,7 +26,7 @@ class FramePresentation:
     @staticmethod
     def flags(frame: Frame, imgui: Any) -> int:
         """Map frame flag names to an ImGui window flags bitmask."""
-        result = 0
+        result = FramePresentation.document_flags(frame, imgui)
         if not frame.hints.flags:
             return result
         for key, enabled in frame.hints.flags.items():
@@ -41,6 +41,18 @@ class FramePresentation:
         return result
 
     @staticmethod
+    def document_flags(frame: Frame, imgui: Any) -> int:
+        """Return the flags that keep a frame still around a markdown document.
+
+        A document scrolls itself, so the frame holding it must not grow a second
+        scrollbar beside the document's.
+        """
+        if not FrameContents(frame.scenes.values()).holds_document:
+            return 0
+        flags = imgui.WindowFlags_
+        return int(flags.no_scrollbar.value | flags.no_scroll_with_mouse.value)
+
+    @staticmethod
     def initial_size(frame: Frame, imgui: Any) -> tuple[float, float]:
         """Return the size ``frame`` opens at.
 
@@ -49,16 +61,10 @@ class FramePresentation:
         """
         if frame.initial_size:
             return float(frame.initial_size[0]), float(frame.initial_size[1])
-        if FramePresentation.holds_terminal(frame):
+        if FrameContents(frame.scenes.values()).holds_terminal:
             has_tabs = len(frame.scenes) > 1 and frame.hints.layout == "tab"
             return TerminalFrameSize.measure(imgui, has_tabs=has_tabs)
         return 0.0, 0.0
-
-    @staticmethod
-    def holds_terminal(frame: Frame) -> bool:
-        """Report whether any scene in ``frame`` shows a terminal."""
-        walk = SceneTreeWalk()
-        return any(walk.terminal_sessions(s.elements) for s in frame.scenes.values())
 
     @staticmethod
     def is_content_fit(frame: Frame) -> bool:
@@ -72,7 +78,7 @@ class FramePresentation:
         return (
             frame.initial_size is None
             and not flags.get("auto_resize")
-            and not FramePresentation.holds_terminal(frame)
+            and not FrameContents(frame.scenes.values()).holds_terminal
         )
 
     @staticmethod

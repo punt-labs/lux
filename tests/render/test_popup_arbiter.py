@@ -26,6 +26,7 @@ def test_a_popup_dismissed_inside_admit_does_not_reopen_in_the_same_call(
     )
     imgui.get_id.return_value = 99  # the popup now lands under another native id
     monkeypatch.setattr("punt_lux.display.renderers.imgui.popup_arbiter.imgui", imgui)
+    monkeypatch.setattr("punt_lux.display.live_context.imgui", imgui)
     ledger = PopupLedger()
     arbiter = PopupArbiter(ledger)
     arbiter.enter_scene(_SCENE)

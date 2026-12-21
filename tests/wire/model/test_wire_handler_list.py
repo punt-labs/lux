@@ -9,8 +9,9 @@ import pytest
 from punt_lux.wire.model.elements.markdown import MarkdownElement
 from punt_lux.wire.model.elements.wire_handler_list import WireHandlerList
 from punt_lux.wire.model.link_interaction import LinkClicked
-from punt_lux.wire.model.standalone_link_handler import (
-    build_standalone_link_handler_decoder,
+from punt_lux.wire.model.markdown_events import MarkdownEvent
+from punt_lux.wire.model.standalone_markdown_handler import (
+    build_standalone_markdown_handler_decoder,
 )
 
 
@@ -21,11 +22,11 @@ class _DiscardingSink:
         _ = (topic, payload)
 
 
-def _list() -> WireHandlerList[LinkClicked]:
+def _list() -> WireHandlerList[MarkdownEvent]:
     return WireHandlerList(
         kind="demo",
         event_types={"link_clicked": LinkClicked},
-        decoder=build_standalone_link_handler_decoder(_DiscardingSink()),
+        decoder=build_standalone_markdown_handler_decoder(_DiscardingSink()),
     )
 
 

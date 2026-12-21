@@ -512,11 +512,13 @@ including protocol-aware readiness checks, belongs to
 \modpath{service/display\_paths.py}. No module imports pickle
 (\texttt{tests/test\_no\_pickle\_import.py}, DES-111).
 
-The Hub-to-Display protocol version is \texttt{0.9}
+The Hub-to-Display protocol version is \texttt{0.10}
 (\texttt{PROTOCOL\_VERSION} in \modpath{wire/model/messages/lifecycle.py}).
 It requires scene elements as per-kind JSON with the \texttt{remote\_handlers}
-table, the two-state frame visibility, the frame generation on every scene,
-and a sequence number on every Hub-to-Display frame. A Display on a different
+table (a markdown block declares \texttt{link\_clicked}, \texttt{wikilink\_clicked}
+and \texttt{heading\_clicked} there), the two-state frame visibility, the frame
+generation on every scene, and a sequence number on every Hub-to-Display
+frame. A Display on a different
 version is refused before scenes are sent, with an error directing the
 operator to restart \texttt{luxd-display}.
 
@@ -814,7 +816,7 @@ which the group decoder turns back into a split pane.
 \texttt{basics}    & \elem{text}              & Content plus style
               (heading, caption, success, error, code); optional
               \field{color} hex string.  ABC. \\
-            & \elem{markdown}          & CommonMark via imgui\_md.  ABC. \\
+            & \elem{markdown}          & CommonMark via imgui\_bundle.rich\_md; optional \texttt{dialect}, \texttt{document}, \texttt{fold}, \texttt{sources}, \texttt{fenced} and click events \texttt{link\_clicked}, \texttt{wikilink\_clicked}, \texttt{heading\_clicked} (DES-126).  ABC. \\
             & \elem{image}             & File path or base64 data.  ABC. \\
             & \elem{separator}         & Visual divider.  ABC. \\
             & \elem{progress}          & Fraction bar with label.  ABC. \\
@@ -1505,8 +1507,9 @@ that historical execution path is not part of the current rendering API.
   \item \texttt{set\_process\_title("luxd-display")} in
     \modpath{display/luxd_display.py} names the renderer process in
     \texttt{ps} and \texttt{top}; \tool{luxd-hub} names the Hub.
-  \item Font discovery prefers Arial Unicode or Helvetica and merges Apple
-    Symbols and STIX Two Math for mathematical glyphs.
+  \item The interface and markdown draw in the bundled Inter at 13\,px; DejaVu
+    (bundled), Apple Symbols and STIX Two Math are merged for symbols and
+    mathematical glyphs.
   \item Socket paths stay within the $\sim$104-character \texttt{AF\_UNIX}
     limit; tests use \texttt{tempfile.mkdtemp(prefix="lux-")}.
 \end{itemize}
@@ -1514,8 +1517,9 @@ that historical execution path is not part of the current rendering API.
 \subsection{Linux}
 
 \begin{itemize}
-  \item Font discovery uses DejaVu Sans or Noto Sans and merges Noto Sans
-    Symbols2 and Noto Sans Math.
+  \item The interface and markdown draw in the bundled Inter at 14\,px (10.5\,pt
+    at 96 per inch); DejaVu (bundled), Noto Sans Symbols2 and Noto Sans Math
+    are merged for symbols and mathematical glyphs.
   \item Socket placement prefers \texttt{\$XDG\_RUNTIME\_DIR/lux/}.
   \item Window managers use the X11 window title (``Lux'').
 \end{itemize}

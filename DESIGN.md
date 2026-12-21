@@ -49,13 +49,13 @@ a separate series in [`docs/adr/README.md`](docs/adr/README.md).
 | DES-017 | Config State | SUPERSEDED by DES-108 |
 | DES-018 | Built-In Table Filtering | ACCEPTED |
 | DES-019 | Built-In Table Detail Panel | ACCEPTED |
-| DES-020 | SMP Font Coverage | ACCEPTED |
+| DES-020 | SMP Font Coverage | ACCEPTED, narrowed by DES-127 |
 | DES-021 | Tools Menu | SUPERSEDED by DES-058 |
 | DES-022 | Workspace Model | PARTLY SUPERSEDED by DES-088 |
 | DES-023 | Dependency Layering | ACCEPTED |
 | DES-024 | Table Row Select Event | ACCEPTED |
 | DES-025 | Frame Auto-Focus | SUPERSEDED by DES-065, DES-088 |
-| DES-026 | Markdown Font Size | ACCEPTED |
+| DES-026 | Markdown Font Size | SUPERSEDED by DES-127 |
 | DES-027 | Application Containment | SUPERSEDED by DES-063, DES-122 |
 | DES-028 | Screenshot Capture | SUPERSEDED by DES-104 |
 | DES-029 | Protocol Dataclasses | ACCEPTED |
@@ -141,6 +141,9 @@ a separate series in [`docs/adr/README.md`](docs/adr/README.md).
 | DES-122 | The Lux Core Ships Few Applets; Each Applet Is Its Own Package | ACCEPTED |
 | DES-123 | The Display's Connections Run on Their Own Thread | SHIPPED (crash attribution not built) |
 | DES-124 | Lux Owns the Lifecycle of an Owner-Ended Frame | SHIPPED |
+| DES-125 | The Markdown Element Renders Through `rich_md` | ACCEPTED, amended by DES-127 |
+| DES-126 | The Markdown Element Exposes What `rich_md` Exposes | ACCEPTED |
+| DES-127 | One Typeface and Size for the Interface and the Markdown Body | ACCEPTED |
 
 ---
 
@@ -10341,3 +10344,214 @@ without a nonce: a restarted owner's request 1 collides with the old process's.
 optional on the listen leg, and the Display wire (`PROTOCOL_VERSION`) is
 untouched. Vox: `on_connect` stops restoring content. Update callers that
 branch on `rejected` for an absent scene.
+
+## DES-125: The Markdown Element Renders Through `rich_md` on imgui-bundle 1.93
+
+**Status:** ACCEPTED. Builds on DES-001, DES-020, DES-042, DES-111. Supersedes
+the mechanism of DES-026 (the `regular_size = 13.0` compensation and the
+`render_unindented` call); DES-026's goal, body text that reads as large as a
+`text` element and wraps at the frame edge, still holds.
+
+**Problem.** The `markdown` element rendered through `imgui_md` on
+imgui-bundle 1.92.900: no text selection, tables without alignment or resizable
+columns, plain code blocks, anchors that did nothing. imgui-bundle 1.93 ships
+`imgui_bundle.rich_md` (`imgui_md` stays as an alias), which has all of them.
+
+**Decision.**
+
+1. imgui-bundle is pinned at `1.93.101`. `MarkdownRenderer` calls
+   `rich_md.render`; the import fallback to plain text keeps its place, bound to
+   `rich_md`. `MarkdownLinks` and `MarkdownHeaders` write into
+   `rich_md.MarkdownOptions`. The wire element, its JSON and its
+   `link_clicked` remote handler are unchanged (DES-111); the protocol version
+   does not move. A `#anchor` link that matches a heading of the element now
+   scrolls inside the Display and sends nothing; an anchor that matches no
+   heading still reaches the agent as `link_clicked`.
+2. **Body size.** The packaged DejaVu (DES-026's workaround for arrows missing
+   from Roboto) stays: rich_md's default font still paints `→` as tofu, and its
+   default face is Roboto. With DejaVu, the primary font's own face on Linux,
+   Roboto's smaller x-height no longer needs the 13 px compensation. Markdown
+   body text is `FontLoader.BODY_SIZE` (16 px, the primary font's size); code
+   blocks are 0.85 of it so a line fits.
+3. **Width.** A window that sizes to content has no width to wrap at, so wrapped
+   text collapsed it to its minimum and tables broke inside words.
+   `MarkdownWidth` reserves the width the content needs while the window is
+   still fitting (the widest block: a table's columns, a code line, the prose
+   page); a frame the user sized is left alone.
+4. `LiveContext` is the one reader of ImGui's current context during a frame.
+   1.93 types `get_current_context()` as optional; a missing context is a
+   programming error raised there once.
+5. Selectable text, the right-click menu, Ctrl+F search, tables and highlighted
+   code are the library's defaults and stay on.
+
+**1.93 breaking changes audited.** Touched lux code: the optional
+`get_current_context()` and `find_window_by_name()` (type breakage, handled in
+`LiveContext` and tests); `table_get_sort_specs()` now declares its `Optional`,
+so the widening cast is gone. Searched and absent: `TextFilter.draw`,
+ImGuiColorTextEdit, shape renames (draw-list keywords checked against the 1.93
+stubs). Unchanged by construction: the terminal view reads the wheel inside a
+child window with `no_scroll_with_mouse` and `no_scrollbar`, so it owns the
+wheel; `begin_vertical` in `group.py` painted as before.
+
+**Impacts.** DES-026: superseded as above. Agents may send tables, fenced code
+with a language and heading anchors and see them rendered; the
+`scene-markdown` skill says so.
+
+## DES-126: The Markdown Element Exposes What `rich_md` Exposes; File, Network and Click Features Are Off Until the Element Asks
+
+**Status:** ACCEPTED. Builds on DES-001, DES-020, DES-026, DES-042, DES-111 and
+DES-125. Amends DES-125: its "Body size" decision is replaced by the look
+below, and its "Selectable text … stay on" decision becomes the `selectable`
+field. Protocol `0.9` becomes `0.10`.
+
+**Problem.** The first `rich_md` rendering forced Lux's own sizes and a
+DejaVu face over the library, and the operator found it plain next to
+the library's own samples. The rule is now: whatever the binding exposes, an
+agent can use; the element looks like the library's tour.
+
+**Decision.**
+
+1. **Look.** `rich_md` paints its own typography (Roboto, spacing, heading
+   rules, link colours, code blocks with line numbers and copy, LaTeX, Mermaid,
+   admonitions, task lists, `<details>`). One DejaVu Regular subset
+   (`U+0000-024F, U+2000-23FF, U+2500-25FF, U+2700-27BF, U+2B00-2BFF,
+   U+1D400-1D7FF`) is merged only as a fallback for glyphs Roboto lacks: arrows,
+   check marks, math symbols and the double-struck letters DES-020 needed. A
+   markdown frame opens 44 em wide (24 em minimum for a short note) and as tall
+   as its content up to the work area, then scrolls. A markdown block keeps one
+   paragraph gap from the elements around it.
+2. **One optional field per capability group**, in a `MarkdownFeatures` value
+   beside the element (`dialect`, `document`, `fold`, `sources`, `fenced`,
+   `selectable`, `sizes`). Each group encodes only its non-default fields, so
+   every existing scene encodes byte for byte as before. Building the features
+   refuses a `document` together with `fold`, and a `files_root` that is not an
+   absolute directory (`/` is refused). `scene_update` accepts each key the agent
+   sent (`dialect`, `document`, `fold`, `sources`, `fenced`, `selectable`,
+   `sizes`), each replacing that one group; `document` and `fold` take `null` to
+   clear.
+3. **Three clicks reach the agent through `remote_handlers`** (DES-111):
+   `link_clicked` (`{href}`), `wikilink_clicked` (`{target}`) and
+   `heading_clicked` (`{level, text}`). The Display never runs agent logic
+   (D21). A wikilink nobody handles is recorded as a warning; a heading nobody
+   handles is silent. The click text is a private value kind: it reaches the
+   agent's handler and stays out of `event_ls`.
+4. **Reading the Display host from agent text is off by default.**
+   `sources.files_root` (an absolute directory) turns on image files and
+   `![[file]]` transclusion, only for paths inside that directory, with image
+   suffixes `.png .jpg .jpeg .gif .bmp`, text suffixes `.md .markdown .txt` and
+   the source files `rich_md` documents for embeds (`.py .c .cc .cpp .cxx .h .hh
+   .hpp .glsl .vert .frag .js .mjs`) and a 2 MB cap; symlinks out of the root,
+   `..` and absolute paths are refused. Agents are trusted with the choice of root (the image element already
+   reads any path an agent gives); markdown text alone can neither set nor widen
+   it, and `/` and the home directory themselves are refused as a root. With no
+   `files_root`, `![[file]]` stays literal text: `rich_md` reads nothing from the
+   Display's working directory (checked on the demo stack, in a list item too). `sources.image_urls` turns on image
+   downloads: `http` and `https` only, public addresses only, 8 MB, 10 s. The
+   host is resolved once per hop and the connection goes to the address that was
+   checked, so a DNS answer that changes afterwards cannot reach a private
+   service; up to three redirects are followed and each target is checked the
+   same way. A failed URL is tried again after 30 s, and a delivered image is
+   not kept. `rich_md`'s own
+   downloader, which fetched any URL for any block, is replaced; its own
+   renderer, which resolved embeds from the host's assets, is not called
+   (`render_raw` after Lux resolves embeds).
+5. **Contexts.** `rich_md` registers fenced-block renderers and options per
+   context, so a `MarkdownContexts` keeps one context per
+   `(dialect, fenced, sizes)` triple and makes it current while a block paints.
+6. **Nothing reads the disk or parses per frame, and every fault is recorded
+   once.** The text of a block (dedent and embeds) is resolved once per content;
+   which file an image path names, once per `(element, root, path)`; a `csv`/
+   `tsv` block is parsed once per source; a frame's kinds of contents are walked
+   once per set of scenes. A refused file (no `files_root`, outside it,
+   unsupported type, not found), an image URL without `image_urls`, a failed
+   download, an unparseable table and an option this build lacks (formulas,
+   image downloads) each reach `error_ls` once per element and subject, never
+   once per frame. A fault that rich_md's callback could raise (file, decode,
+   handler) is recorded and never escapes into the paint call.
+7. **A frame around a markdown document has no scrollbar of its own**: the
+   document pane scrolls, the window does not.
+8. **Protocol `0.10`.** A Display that predates `wikilink_clicked` and
+   `heading_clicked` refuses a scene that declares them, so the version is
+   bumped; `PROTOCOL_VERSION`, `CLAUDE.md` and `system.tex` state it.
+
+**Capability matrix** (binding: `imgui_bundle/rich_md.pyi`, 1.93.101).
+
+| Capability | Status |
+|---|---|
+| Tables, code, LaTeX, Mermaid, admonitions, task lists, `<details>`, strikethrough, `==highlight==`, `<kbd>`, underline, autolinks, anchors | On by default |
+| Selectable text, right-click menu | On by default; `selectable: false` turns selection off |
+| Subscript `~x~`, superscript `^x^`, hard line breaks | Field `dialect.subscripts`, `dialect.superscripts`, `dialect.hard_breaks` |
+| LaTeX, autolinks, `==highlight==` switches | Field `dialect.latex`, `dialect.autolinks`, `dialect.highlight` |
+| Wikilinks `[[target]]` | Field `dialect.wikilinks`; event `wikilink_clicked` |
+| Folding headings | Field `dialect.headings` (`plain`, `foldable`, `folded`: opens with every heading folded) and `dialect.foldable_min_level`; one switch, also used by document mode |
+| Document mode: contents panel and Ctrl+F search | Field `document` (`toc`, `toc_min_headings`, `toc_max_level`, `narrow_width`, `search`, `scroll_animation`, `scroll_animation_seconds`, `scroll_anchoring`, `lines`) |
+| Fold-to-first-paragraph (`<!--more-->`) | Field `fold` (`start_folded`, `fold_on_click_elsewhere`, `animation_seconds`) |
+| Type sizes | Field `sizes` (`regular_size`, `header_size_factors`, `code_size_factor`, `code_block_size_factor`); sizes only, never a font path |
+| Not exposed: `document_heading` | It gives a section made of *widgets* its heading; a markdown element holds no widgets. A heading in the text is already a document heading |
+| Not exposed: `render_text_as_link` | A markdown link `[text](url)` is the same thing and reaches the agent as `link_clicked` |
+| `<center>` | Works inside the markdown text; no field. Rich_md puts its own paragraph gap around centred text |
+| `<details>` | On by default, with `<summary>` on its own line: `<details>` and `<summary>…</summary>` written on one line are not parsed as a section by `rich_md` and show the body only |
+| Not exposed: `render_mermaid` | Fenced ```` ```mermaid ```` blocks already render; no separate call is needed |
+| Not exposed: `can_use_child_windows` | A Python callable, used with `on_html_div` |
+| Not exposed: `set_assets_folder` | Not used: Lux resolves embeds from `files_root` and calls `render_raw` |
+| Not exposed: `last_render_headings` | Host-side introspection of the last render; the agent learns of a heading from `heading_clicked` |
+| Not exposed: `render_file`, `render_this_file` | Covered by `![[file]]` embeds under `files_root` |
+| Replaced: `set_download_function` | Lux installs its own pinned downloader, which fetches only public addresses |
+| Not exposed: `render_mermaid` | Fenced mermaid blocks already render; no separate call is needed |
+| Not exposed: `can_use_child_windows` | A Python callable, used with `on_html_div` |
+| Not exposed: `set_assets_folder` | Not used: Lux resolves embeds from `files_root` and calls `render_raw` |
+| Not exposed: `last_render_headings` | Host-side introspection of the last render; the agent learns of a heading from `heading_clicked` |
+| Not exposed: `render_file`, `render_this_file` | Covered by `![[file]]` embeds under `files_root` |
+| Replaced: `set_download_function` | Lux installs its own pinned downloader, which fetches only public addresses |
+| `.svg` and `.webp` images | Not decoded by `rich_md` (the image loader shows its broken-image icon), so they are not in the image suffix list |
+| Heading clicks | Event `heading_clicked`; the binding has no click callback, only `MarkdownCallbacks.on_heading(level, text)` after a heading is drawn, so Lux hit-tests the pointer against the heading band |
+| Image files | Field `sources.files_root` |
+| Image URLs | Field `sources.image_urls` |
+| Transclusion `![[file]]` | Field `sources.files_root` |
+| Custom fenced blocks | Field `fenced` (`csv`, `tsv` tables); a closed list, because a fenced-block renderer is Python code |
+| Not exposed: `MarkdownFontOptions.merge_fonts` paths and base font path | Host-level; a path from agent text would load a file into the font atlas |
+| Not exposed: `on_html_div`, `on_html_span` | The binding takes Python callables; an agent cannot send one |
+| Not exposed: `on_context_menu` | The binding takes a Python callable |
+| Not exposed: a `HostServices` setter | The `.pyi` declares no setter for it |
+
+**Rejected.** Exposing a path field for fonts, because it moves host file reads
+into agent text. Keeping protocol `0.9`: an older Display refuses an unknown
+handler event, so a scene that declares one must not reach it.
+
+**Impacts.** DES-125: amended as above. DES-026: stays superseded. Agents read
+the matrix, with a JSON example per field, in the `scene-markdown` skill.
+
+## DES-127: One Typeface and Size for the Interface and the Markdown Body: Inter at 10.5 pt, No Hidden Zoom
+
+**Status.** Accepted. Supersedes DES-026's markdown sizes and its 1.1 interface
+zoom; narrows DES-020; amends DES-125's font choice.
+
+**Context.** A frame mixing text elements, a table and a markdown element drew in
+two faces at two sizes: the interface in the system font at 16 px scaled by a
+hidden 1.1 `font_scale_main` (17.6 px), markdown in `rich_md`'s Roboto at 16 px.
+DES-026 chose the 1.1 zoom and a 13 px markdown size to match a font whose
+x-height differed; DES-125 then took `FontLoader.BODY_SIZE` for the body and kept
+Roboto. DES-020 rejected bundling a font to keep the install small and rely on
+the system.
+
+**Decision.**
+
+1. Interface text and markdown body use Inter, bundled in four faces (Regular,
+   Bold, Italic, Bold Italic), under the SIL Open Font License with its licence
+   file beside them, subset to Latin, Greek, Cyrillic and common symbols
+   (`scripts/subset-markdown-fonts.sh`). Bold and italic are real faces.
+2. The size is 10.5 pt: 14 px on Linux (96 per inch), 13 on macOS (72 per inch,
+   points drawn as pixels). `FontLoader.BODY_SIZES` holds both.
+3. The default `font_scale` is 1.0. The terminal keeps its pixel size: its font
+   size is 15.4 px, which at the old 1.1 zoom drew at 14 px, so it looks as it did.
+4. Markdown headings keep `rich_md`'s ratios; code spans and blocks keep the
+   monospace face; DejaVu stays merged as the symbol fallback. `sizes.regular_size`
+   is optional: absent, the body follows the interface size.
+5. DES-020 narrows to: Lux bundles OFL text fonts; emoji, mathematics and East
+   Asian scripts stay on system fonts.
+
+**Rejected.** Keeping the zoom and scaling markdown to match (two sizes that must
+move together); Roboto for markdown only (two faces in one frame).
+
+**Impacts.** DES-026: its sizes and zoom are replaced. DES-125: markdown body
+size and face as above. The `scene-markdown` skill and `system.tex` state them.

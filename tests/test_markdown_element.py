@@ -190,7 +190,9 @@ class TestLevel5Introspection:
         resp = _inspect(_server(), MarkdownElement(id="md1", content="# Hi"))
         props = _record(resp, "md1")["props"]
         assert isinstance(props, dict)
-        assert props == {"content": "# Hi", "tooltip": None}
+        assert (props["content"], props["tooltip"]) == ("# Hi", None)
+        assert props["selectable"] is True
+        assert props["document"] is None
 
 
 # -- patch path -------------------------------------------------------------

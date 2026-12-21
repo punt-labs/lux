@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
-from punt_lux.display.markdown_links import MarkdownLinks
+from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.modal import ImGuiModalRenderer
 from punt_lux.display.renderers.imgui.popup_arbiter import PopupArbiter
@@ -34,7 +34,7 @@ def _requested_min_width(monkeypatch: pytest.MonkeyPatch, title: str) -> float:
         popups=PopupLedger(),
         texture_cache=TextureCache(),
         emit=_no_emit,
-        markdown_links=MarkdownLinks.detached(),
+        markdown_host=MarkdownHost.detached(),
     )
     factory._popups = arbiter
 

@@ -1,0 +1,41 @@
+mission_id: m-2026-12-21-001
+status: escalated
+type: implement
+created_at: "2026-12-21T14:54:08Z"
+updated_at: "2026-12-21T16:22:50Z"
+closed_at: "2026-12-21T16:22:50Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-21T14:54:08Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2220
+write_set:
+    - pyproject.toml
+    - uv.lock
+    - src/punt_lux/
+    - tests/
+    - plugin/skills/scene-markdown/
+    - plugin/skills/elements/
+    - DESIGN.md
+    - CHANGELOG.md
+    - README.md
+    - docs/
+    - .punt-labs/oo-ratchet/
+success_criteria:
+    - imgui-bundle is pinned to 1.93.x in pyproject.toml and uv.lock, and every 1.93 breaking change that touches lux code is handled (TextFilter.draw signature, shape-drawing renames, stack-layout semantics, wheel ownership for custom widgets, ImGuiColorTextEdit renames, table_get_sort_specs Optional, render() stripping common indentation)
+    - 'The markdown element renders through rich_md: text is selectable and copyable, a markdown table renders with alignment, a fenced code block is syntax-highlighted; each is shown in demo-stack screenshots with a realistic document and no hand-set frame_size'
+    - 'Link routing and heading sizes from PR 702 keep working: web links open in the browser, every other link reaches the agent as link_clicked, headings stay ranked by size; their tests pass, and new tests are written first for any behaviour that changes'
+    - Markdown body text matches the size of neighbouring text elements and wraps at the frame edge; no clipped text, overlap or large empty space in the screenshots
+    - plugin/skills/scene-markdown documents what the new renderer supports; CHANGELOG Unreleased has an entry; a new ADR appended to DESIGN.md records the renderer change and supersedes DES-026 where it no longer holds; docs/architecture/system.tex and any doc naming imgui_md is corrected
+    - TMPDIR=/tmp make check and TMPDIR=/tmp make test-integration both exit 0 with logs saved under .tmp/, ratchet files written only by make update-oo / make update-coupling, one commit per logical step
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Upgrade imgui-bundle from 1.92.900 to 1.93.x (latest 1.93.101) and render the markdown element through imgui_bundle.rich_md in place of imgui_md. Governing ADRs: DES-001 (imgui-bundle), DES-020 (font merge), DES-026 (markdown font size via imgui_md options; this work supersedes it with a new ADR appended to DESIGN.md), DES-042 (Element.render paint path, per-kind adapters), DES-111 (per-kind JSON, remote_handlers link_clicked). No wire change: the markdown element JSON and its link_clicked remote handler stay as they are. The worker decides what to create, split or extract. Fonts and themes projects are out of scope: body text must look the same size and face as today beside other elements.'

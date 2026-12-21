@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
 from punt_lux.display.geometry_capture import GeometryCapture
-from punt_lux.display.markdown_links import MarkdownLinks
+from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.modal import ImGuiModalRenderer
 from punt_lux.display.renderers.imgui.popup_arbiter import PopupArbiter
@@ -70,7 +70,7 @@ def _factory(popups: MagicMock) -> ImGuiRendererFactory:
         popups=PopupLedger(),
         texture_cache=TextureCache(),
         emit=lambda _msg: None,
-        markdown_links=MarkdownLinks.detached(),
+        markdown_host=MarkdownHost.detached(),
     )
     factory._popups = cast("PopupArbiter", popups)
     return factory

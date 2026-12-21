@@ -229,6 +229,14 @@ class _FakeImgui:
     def get_font_size() -> float:
         return 14.0
 
+    @staticmethod
+    def push_item_width(_width: float) -> None:
+        """Accept the item width a content-fit frame fixes."""
+
+    @staticmethod
+    def pop_item_width() -> None:
+        """Accept the matching pop."""
+
     def get_mouse_pos(self) -> _Vec2:
         return self._mouse
 

@@ -14,6 +14,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from punt_lux.display import live_context
 from punt_lux.display.render_loop import RenderLoop
 from punt_lux.display.renderers.imgui import column_plan, group as group_module
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
@@ -697,6 +698,7 @@ class TestColumnsBlockPainting:
         fake.begin_table.return_value = True
         fake.table_setup_column.side_effect = RuntimeError("setup failed")
         monkeypatch.setattr(column_plan, "imgui", fake)
+        monkeypatch.setattr(live_context, "imgui", fake)
         monkeypatch.setattr(group_module, "imgui", fake)
         factory = _server()._imgui_renderer_factory
         renderer = ImGuiColumnsGroupRenderer(_stack_group("columns"), factory)
@@ -719,6 +721,7 @@ class TestColumnsBlockPainting:
         fake.begin_table.return_value = True
         fake.end_table.side_effect = RuntimeError("end_table failed")
         monkeypatch.setattr(column_plan, "imgui", fake)
+        monkeypatch.setattr(live_context, "imgui", fake)
         monkeypatch.setattr(group_module, "imgui", fake)
         factory = _server()._imgui_renderer_factory
         renderer = ImGuiColumnsGroupRenderer(_stack_group("columns"), factory)
@@ -739,6 +742,7 @@ class TestColumnsBlockPainting:
         fake.table_setup_column.side_effect = RuntimeError("setup failed")
         fake.end_table.side_effect = RuntimeError("end_table failed")
         monkeypatch.setattr(column_plan, "imgui", fake)
+        monkeypatch.setattr(live_context, "imgui", fake)
         monkeypatch.setattr(group_module, "imgui", fake)
         factory = _server()._imgui_renderer_factory
         renderer = ImGuiColumnsGroupRenderer(_stack_group("columns"), factory)

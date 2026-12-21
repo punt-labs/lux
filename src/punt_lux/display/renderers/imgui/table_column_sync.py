@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Self, cast, final
 
 from imgui_bundle import imgui
 
+from punt_lux.display.fonts import FontLoader
 from punt_lux.display.renderers.imgui.table_sort_carry import TableSortCarry
 from punt_lux.display.replica.table_state import TableState
 from punt_lux.display.replica.table_states import TableStates
@@ -98,7 +99,8 @@ class TableColumnSync:
         reset_has_run = (
             self._table.is_reset_pending and not self._reset_is_armed_this_frame()
         )
-        self._sort.header_row(columns, reset_has_run=reset_has_run)
+        with FontLoader.header_face():
+            self._sort.header_row(columns, reset_has_run=reset_has_run)
         if reset_has_run:
             self._table.reset_ran()
 

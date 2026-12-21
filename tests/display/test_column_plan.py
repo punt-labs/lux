@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from punt_lux.display import live_context
 from punt_lux.display.renderers.imgui import column_plan
 from punt_lux.display.renderers.imgui.column_plan import ColumnCursor, ColumnPlan
 from punt_lux.display.renderers.imgui.column_sizing import ColumnSizing
@@ -69,6 +70,7 @@ def test_a_table_whose_column_setup_raises_is_still_closed(
     fake.end_table.side_effect = end_table
     fake.table_setup_column.side_effect = setup_column
     monkeypatch.setattr(column_plan, "imgui", fake)
+    monkeypatch.setattr(live_context, "imgui", fake)
     cursor = ColumnCursor(ColumnPlan.of([_STRETCH] * 40, 32), "t")
 
     with pytest.raises(RuntimeError, match="column setup failed"):

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from punt_lux.display.markdown_links import MarkdownLinks
+from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.text import ImGuiTextRenderer
 from punt_lux.display.replica.popup_ledger import PopupLedger
@@ -41,7 +41,7 @@ def test_decoded_text_routes_to_imgui_text_renderer() -> None:
         popups=PopupLedger(),
         texture_cache=TextureCache(),
         emit=_emit,
-        markdown_links=MarkdownLinks.detached(),
+        markdown_host=MarkdownHost.detached(),
     )
     elem = agent_element_factory().element_from_dict(
         {"kind": "text", "id": "t1", "content": "Hello"}

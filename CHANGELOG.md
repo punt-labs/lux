@@ -4,6 +4,28 @@
 
 ### Added
 
+- A markdown element now takes the options `rich_md` exposes: `dialect`
+  (subscripts, superscripts, hard breaks, wikilinks, `headings` plain, foldable
+  or opening folded, and switches for LaTeX, autolinks and highlight), `document`
+  (contents panel, Ctrl+F search, narrow width, scroll animation and anchoring),
+  `fold` (first paragraph with a "More..." control and its animation), `sizes`
+  (body size, heading factors, code factors; never a font file), `sources`
+  (`files_root` for image files and `![[file]]` embeds, `image_urls` for image
+  downloads), `fenced` (`csv`/`tsv` blocks as tables) and `selectable`.
+  `scene_update` takes each of those keys. Clicks on a `[[wikilink]]` and on a
+  heading reach the agent as `wikilink_clicked` and `heading_clicked`, beside
+  `link_clicked`. Image files, embeds and image URLs are off unless the element
+  asks, and stay inside the directory it names; downloads connect to the public
+  address they checked and re-check up to three redirects. A refused file, a failed
+  download or an unparseable table reaches `error_ls` once. A frame around a
+  document has no scrollbar of its own. Scenes that set none of these encode as
+  before. The protocol version is `0.10`: a Display on `0.9` must be restarted.
+  The capability matrix is in DES-126 and the `scene-markdown` skill.
+- Markdown paints in `rich_md`'s own look (its typography, spacing, heading rules,
+  code line numbers and copy button, LaTeX, Mermaid, admonitions, task lists),
+  with a DejaVu subset only as a glyph fallback. A markdown frame opens at reading
+  width and as tall as its content up to the work area, and keeps a paragraph gap
+  from neighbouring elements.
 - `demo-stack list` prints every demo stack on the machine (root, age, Hub URL,
   and whether each recorded process is alive), whichever checkout started it.
   `demo-stack stop --root <dir>` and `stop --all` stop stacks found that way,
@@ -66,6 +88,23 @@
 
 ### Changed
 
+- Interface text and markdown share one typeface and size: Inter (bundled, SIL OFL, four
+  faces) at 10.5 pt, 14 px on Linux and 13 on macOS. The hidden 1.1 interface zoom is
+  gone (`font_scale` defaults to 1.0) and the terminal keeps its look. A markdown
+  `sizes.regular_size` now defaults to the interface size. A markdown frame is as wide
+  as its content: a small table, a short code block or a two-line note no longer
+  gets a page-wide frame, and a csv or tsv table looks like a pipe table.
+- The `markdown` element renders through `imgui_bundle.rich_md` (imgui-bundle
+  1.93.101). Text is selectable and copyable (Ctrl+C, right-click menu), tables
+  show per-column alignment, fenced code is syntax-highlighted, `#heading` links
+  scroll inside the element, and Ctrl+F searches. Markdown keeps `rich_md`'s own
+  typeface, size and spacing (Roboto, with DejaVu merged in for arrows, check
+  marks and maths signs), draws inline and display LaTeX, Mermaid diagrams,
+  callouts, task lists and `<details>`, and a markdown frame opens at a page's
+  reading width and as tall as its content up to the work area, so a table does
+  not break inside words and a long page needs no resize. A note of a few
+  short lines opens narrow. An anchor that matches no heading still reaches the agent
+  as `link_clicked`.
 - punt-service: `ServiceManager` subclasses must pass `record=` (a `PidRecord`,
   the service's own pid record) to `ServiceManager.__new__`. `PidRecord`,
   `NoPidRecord` and `ServiceProcess` are now exported, and `pgrep_pid` is

@@ -1,12 +1,12 @@
 {
-  "total": 153,
+  "total": 151,
   "by_category": {
     "noqa": 20,
     "type_ignore": 3,
     "pylint_disable": 0,
     "pyright_ignore": 4,
     "file_level": 51,
-    "per_file_ignores": 75
+    "per_file_ignores": 73
   },
   "by_file": {
     "packages/punt-lux-client/src/punt_lux/applets/process_child.py": {
@@ -65,8 +65,7 @@
       "noqa": 1
     },
     "src/punt_lux/display/query_dispatcher.py": {
-      "noqa": 1,
-      "per_file_ignores": 1
+      "noqa": 1
     },
     "src/punt_lux/display/renderers/_arrow.py": {
       "file_level": 1
@@ -234,17 +233,26 @@
     "src/punt_lux/display/fonts.py": {
       "per_file_ignores": 1
     },
-    "src/punt_lux/display/replica/menu_replica.py": {
+    "src/punt_lux/display/replica/menu_surfaces.py": {
       "per_file_ignores": 1
     },
-    "src/punt_lux/display/replica/menu_surfaces.py": {
+    "src/punt_lux/display/markdown_body.py": {
+      "per_file_ignores": 1
+    },
+    "src/punt_lux/display/markdown_contexts.py": {
+      "per_file_ignores": 1
+    },
+    "src/punt_lux/display/markdown_images.py": {
+      "per_file_ignores": 1
+    },
+    "src/punt_lux/display/image_downloads.py": {
+      "per_file_ignores": 1
+    },
+    "src/punt_lux/display/markdown_texts.py": {
       "per_file_ignores": 1
     },
     "src/punt_lux/cli/*.py": {
       "per_file_ignores": 3
-    },
-    "src/punt_lux/tools/server.py": {
-      "per_file_ignores": 1
     },
     "src/punt_lux/rest/identity.py": {
       "per_file_ignores": 1
@@ -252,14 +260,11 @@
     "src/punt_lux/hub/ws_transport.py": {
       "per_file_ignores": 1
     },
-    "src/punt_lux/tools/__init__.py": {
-      "per_file_ignores": 1
-    },
     "packages/punt-lux-client/src/punt_lux/wire/model/elements/*.py": {
       "per_file_ignores": 1
     },
     "src/punt_lux/service/__init__.py": {
-      "per_file_ignores": 3
+      "per_file_ignores": 2
     },
     "packages/punt-service/src/punt_service/_backends.py": {
       "per_file_ignores": 2
@@ -297,15 +302,9 @@
     "src/punt_lux/hub/element_index.py": {
       "per_file_ignores": 1
     },
-    "packages/punt-lux-client/src/punt_lux/wire/model/element_factory.py": {
-      "per_file_ignores": 1
-    },
-    "packages/punt-lux-client/src/punt_lux/wire/model/elements/dialog_codec.py": {
-      "per_file_ignores": 1
-    },
     "packages/punt-lux-client/src/punt_lux/wire/model/messages/scene_codec.py": {
       "per_file_ignores": 1
     }
   },
-  "updated_at": "2026-12-21T00:44:56Z"
+  "updated_at": "2026-12-21T23:01:40Z"
 }
