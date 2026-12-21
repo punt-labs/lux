@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING, ClassVar, Self, final
 
 from imgui_bundle import imgui
 
+from punt_lux.display.fonts import FontLoader
+
 if TYPE_CHECKING:
     from punt_lux.wire.model.elements.markdown_option_groups import MarkdownSizes
     from punt_lux.wire.model.heading_interaction import HeadingLevel
@@ -30,7 +32,8 @@ class HeadingHit:
 
     def __new__(cls, level: HeadingLevel, sizes: MarkdownSizes) -> Self:
         self = super().__new__(cls)
-        self._size = sizes.regular_size * sizes.header_size_factors[level - 1]
+        body = sizes.body_px(FontLoader.BODY_SIZE)
+        self._size = body * sizes.header_size_factors[level - 1]
         return self
 
     def clicked(self) -> bool:

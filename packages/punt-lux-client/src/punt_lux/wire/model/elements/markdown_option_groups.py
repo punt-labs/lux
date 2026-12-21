@@ -212,22 +212,28 @@ class MarkdownFold(_OptionGroup):
 class MarkdownSizes(_OptionGroup):
     """The type sizes of the markdown, the font files staying rich_md's own.
 
-    ``regular_size`` is the body size in pixels; ``header_size_factors`` scale
-    it for headings 1 to 6; ``code_size_factor`` scales inline code and, while
-    ``code_block_size_factor`` is negative, code blocks too.
+    ``regular_size`` is the body size in pixels, the interface's own size when
+    absent; ``header_size_factors`` scale it for headings 1 to 6;
+    ``code_size_factor`` scales inline code and, while ``code_block_size_factor``
+    is negative, code blocks too.
     """
 
-    regular_size: float = 16.0
+    # None: follow the interface text, whose size the Display host decides.
+    regular_size: float | None = None
     header_size_factors: tuple[float, ...] = _HEADER_FACTORS
     code_size_factor: float = 1.0
     code_block_size_factor: float = -1.0
+
+    def body_px(self, interface_px: float) -> float:
+        """Return the body size in pixels, ``interface_px`` when none was asked."""
+        return interface_px if self.regular_size is None else self.regular_size
 
     @classmethod
     def from_wire(cls, raw: object) -> Self:
         """Decode the ``sizes`` object, refusing an unknown or mistyped option."""
         wire = GroupWire("sizes", raw)
         sizes = cls(
-            regular_size=wire.number("regular_size", default=16.0, low=6.0, high=96.0),
+            regular_size=wire.maybe_number("regular_size", low=6.0, high=96.0),
             header_size_factors=wire.numbers(
                 "header_size_factors", default=_HEADER_FACTORS, low=0.5, high=4.0
             ),

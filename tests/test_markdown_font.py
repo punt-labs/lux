@@ -5,13 +5,13 @@ from __future__ import annotations
 import logging
 import struct
 from pathlib import Path
-from typing import TYPE_CHECKING
 
+import pytest
+
+from punt_lux.display.fonts import FontLoader
 from punt_lux.display.markdown_font import MarkdownFont
+from punt_lux.display.packaged_fonts import PackagedFonts
 from punt_lux.wire.model.elements.markdown_option_groups import MarkdownSizes
-
-if TYPE_CHECKING:
-    import pytest
 
 # The glyphs rich_md's own Roboto subset omits, which the packaged DejaVu must
 # carry — and which the dev-time subset (scripts/subset-markdown-fonts.sh) must keep.
@@ -35,7 +35,7 @@ _REQUIRED = (
 
 
 def _cmap_codepoints(path: Path) -> set[int]:
-    """Return the codepoints a TrueType font's format-12 (full Unicode) cmap maps."""
+    """Return the codepoints a TrueType font's Unicode cmap (format 12 or 4) maps."""
     data = path.read_bytes()
     assert data[:4] in (b"\x00\x01\x00\x00", b"true"), f"{path.name} is not a TTF"
     table_count = struct.unpack(">H", data[4:6])[0]
@@ -46,25 +46,42 @@ def _cmap_codepoints(path: Path) -> set[int]:
             cmap_off = struct.unpack(">I", data[record + 8 : record + 12])[0]
     assert cmap_off is not None, f"{path.name} has no cmap table"
     subtable_count = struct.unpack(">H", data[cmap_off + 2 : cmap_off + 4])[0]
-    fmt12_off = None
+    found: dict[int, int] = {}
     for i in range(subtable_count):
         rec = cmap_off + 4 + i * 8
         sub = cmap_off + struct.unpack(">I", data[rec + 4 : rec + 8])[0]
-        if struct.unpack(">H", data[sub : sub + 2])[0] == 12:
-            fmt12_off = sub
-    assert fmt12_off is not None, f"{path.name} has no format-12 cmap subtable"
-    groups = struct.unpack(">I", data[fmt12_off + 12 : fmt12_off + 16])[0]
+        found[struct.unpack(">H", data[sub : sub + 2])[0]] = sub
+    if 12 in found:
+        return _format12(data, found[12])
+    assert 4 in found, f"{path.name} has no format-12 or format-4 cmap subtable"
+    return _format4(data, found[4])
+
+
+def _format12(data: bytes, at: int) -> set[int]:
+    groups = struct.unpack(">I", data[at + 12 : at + 16])[0]
     points: set[int] = set()
     for group in range(groups):
-        at = fmt12_off + 16 + group * 12
-        start, end, _ = struct.unpack(">III", data[at : at + 12])
+        start, end, _ = struct.unpack(">III", data[at + 16 + group * 12 :][:12])
         points.update(range(start, end + 1))
+    return points
+
+
+def _format4(data: bytes, at: int) -> set[int]:
+    segments = struct.unpack(">H", data[at + 6 : at + 8])[0] // 2
+    ends = struct.unpack(f">{segments}H", data[at + 14 :][: segments * 2])
+    starts = struct.unpack(
+        f">{segments}H", data[at + 16 + segments * 2 :][: segments * 2]
+    )
+    points: set[int] = set()
+    for start, end in zip(starts, ends, strict=True):
+        if start != 0xFFFF:
+            points.update(range(start, end + 1))
     return points
 
 
 def test_the_fallback_file_is_packaged() -> None:
     font = MarkdownFont()
-    assert (font.search_dir / font.fallback_asset).is_file()
+    assert (font.search_dir / PackagedFonts.FALLBACK).is_file()
 
 
 def test_the_license_ships_beside_the_fonts() -> None:
@@ -73,7 +90,7 @@ def test_the_license_ships_beside_the_fonts() -> None:
 
 def test_the_fallback_covers_the_required_glyphs() -> None:
     font = MarkdownFont()
-    points = _cmap_codepoints(font.search_dir / font.fallback_asset)
+    points = _cmap_codepoints(font.search_dir / PackagedFonts.FALLBACK)
     missing = [f"U+{cp:04X}" for cp in _REQUIRED if cp not in points]
     assert not missing, f"fallback lacks {missing}"
 
@@ -89,23 +106,53 @@ _MATH_BLOCK = "".join(
 
 def test_the_fallback_covers_every_symbol_the_demos_use() -> None:
     font = MarkdownFont()
-    points = _cmap_codepoints(font.search_dir / font.fallback_asset)
+    points = _cmap_codepoints(font.search_dir / PackagedFonts.FALLBACK)
     wanted = {ord(c) for c in _SYMBOL_LINE + _MATH_BLOCK if ord(c) > 0x7F}
     missing = [f"U+{cp:04X}" for cp in sorted(wanted - points)]
     assert not missing, f"fallback lacks {missing}"
 
 
-def test_apply_to_merges_the_fallback_and_keeps_rich_md_roboto() -> None:
+def test_apply_to_merges_the_fallback_and_points_rich_md_at_inter() -> None:
     from imgui_bundle import rich_md
 
     registered: list[str] = []
     font = MarkdownFont()
     options = rich_md.MarkdownOptions()
-    default_base = options.font_options.font_base_path
     font.apply_to(options, registered.append, MarkdownSizes())
-    assert list(options.font_options.merge_fonts) == [font.fallback_asset]
-    assert options.font_options.font_base_path == default_base
+    assert list(options.font_options.merge_fonts) == [PackagedFonts.FALLBACK]
+    assert options.font_options.font_base_path == "inter/Inter"
     assert registered == [str(font.search_dir)]
+
+
+@pytest.mark.parametrize("face", ["Regular", "Bold", "RegularItalic", "BoldItalic"])
+def test_the_four_inter_faces_rich_md_reads_are_packaged(face: str) -> None:
+    path = MarkdownFont().search_dir / "inter" / f"Inter-{face}.ttf"
+    assert path.is_file()
+
+
+def test_the_packaged_inter_carries_its_licence() -> None:
+    licence = MarkdownFont().search_dir / "inter" / "LICENSE.txt"
+    assert "SIL OPEN FONT LICENSE Version 1.1" in licence.read_text(encoding="utf-8")
+
+
+def test_inter_covers_the_text_the_interface_draws() -> None:
+    points = _cmap_codepoints(MarkdownFont().search_dir / "inter" / "Inter-Regular.ttf")
+    # Latin with accents, Greek, Cyrillic, typographic quotes and dashes, euro.
+    wanted = {0x4C, 0x75, 0x78, 0xC0, 0xE9, 0xD6, 0xF1, 0x3A9, 0x3BB, 0x416, 0x434}
+    wanted |= {0x201C, 0x201D, 0x2013, 0x2014, 0x2026, 0x20AC, 0xD7}
+    assert wanted - points == set()
+
+
+def test_body_text_follows_the_interface_size_unless_the_element_sets_one() -> None:
+    from imgui_bundle import rich_md
+
+    options = rich_md.MarkdownOptions()
+    MarkdownFont().apply_to(options, lambda _dir: None, MarkdownSizes())
+    assert options.font_options.regular_size == FontLoader.BODY_SIZE
+    MarkdownFont().apply_to(
+        options, lambda _dir: None, MarkdownSizes(regular_size=20.0)
+    )
+    assert options.font_options.regular_size == 20.0
 
 
 def test_apply_to_leaves_options_alone_when_the_file_is_missing(
@@ -124,5 +171,6 @@ def test_apply_to_leaves_options_alone_when_the_file_is_missing(
         font.apply_to(options, registered.append, MarkdownSizes())
 
     assert list(options.font_options.merge_fonts) == []
+    assert options.font_options.font_base_path == "fonts/Roboto/Roboto"
     assert registered == []
     assert any("missing" in record.getMessage() for record in caplog.records)

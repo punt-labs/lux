@@ -88,6 +88,12 @@
 
 ### Changed
 
+- Interface text and markdown share one typeface and size: Inter (bundled, SIL OFL, four
+  faces) at 10.5 pt, 14 px on Linux and 13 on macOS. The hidden 1.1 interface zoom is
+  gone (`font_scale` defaults to 1.0) and the terminal keeps its look. A markdown
+  `sizes.regular_size` now defaults to the interface size. A markdown frame is as wide
+  as its content: a small table, a short code block or a two-line note no longer
+  gets a page-wide frame, and a csv or tsv table looks like a pipe table.
 - The `markdown` element renders through `imgui_bundle.rich_md` (imgui-bundle
   1.93.101). Text is selectable and copyable (Ctrl+C, right-click menu), tables
   show per-column alignment, fenced code is syntax-highlighted, `#heading` links

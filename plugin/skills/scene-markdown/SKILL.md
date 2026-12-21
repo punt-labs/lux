@@ -160,7 +160,7 @@ alone in a `scene_update`; it replaces that group and leaves the others.
 | Headings the user can fold, or that open folded | `dialect.headings`: `"plain"`, `"foldable"`, `"folded"` (and `foldable_min_level`) |
 | A long document with a contents panel and Ctrl+F search | `document` (`toc`, `toc_min_headings`, `toc_max_level`, `narrow_width`, `search`, `scroll_animation`, `scroll_animation_seconds`, `scroll_anchoring`, `lines`) |
 | Only the first paragraph, with a "More..." control | `fold` (`start_folded`, `fold_on_click_elsewhere`, `animation_seconds`) |
-| Bigger or smaller text | `sizes` (`regular_size`, `header_size_factors`, `code_size_factor`, `code_block_size_factor`) |
+| Bigger or smaller text | `sizes` (`regular_size` in pixels, default the interface size: Inter at 14 px on Linux, 13 on macOS; `header_size_factors`, `code_size_factor`, `code_block_size_factor`) |
 | Know which heading was clicked | a `heading_clicked` handler |
 | Images from the user's disk, or `![[file]]` embeds | `sources.files_root` |
 | Images from a web URL | `sources.image_urls` |

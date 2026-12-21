@@ -22,7 +22,7 @@ __all__ = ["TerminalFont"]
 
 logger = logging.getLogger(__name__)
 
-SIZE = 14.0  # px before Lux's font_scale_main
+SIZE = 15.4  # px before Lux's font_scale_main; 14 px at the 1.1 zoom Lux once applied
 _FREETYPE_LOAD_COLOR = 1 << 8  # ImGuiFreeTypeLoaderFlags_LoadColor (imgui_freetype.h)
 
 _MONO = Path(imgui_bundle.__path__[0]) / "assets/fonts/Inconsolata-Medium.ttf"

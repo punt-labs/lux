@@ -1507,8 +1507,9 @@ that historical execution path is not part of the current rendering API.
   \item \texttt{set\_process\_title("luxd-display")} in
     \modpath{display/luxd_display.py} names the renderer process in
     \texttt{ps} and \texttt{top}; \tool{luxd-hub} names the Hub.
-  \item Font discovery prefers Arial Unicode or Helvetica and merges Apple
-    Symbols and STIX Two Math for mathematical glyphs.
+  \item The interface and markdown draw in the bundled Inter at 13\,px; DejaVu
+    (bundled), Apple Symbols and STIX Two Math are merged for symbols and
+    mathematical glyphs.
   \item Socket paths stay within the $\sim$104-character \texttt{AF\_UNIX}
     limit; tests use \texttt{tempfile.mkdtemp(prefix="lux-")}.
 \end{itemize}
@@ -1516,8 +1517,9 @@ that historical execution path is not part of the current rendering API.
 \subsection{Linux}
 
 \begin{itemize}
-  \item Font discovery uses DejaVu Sans or Noto Sans and merges Noto Sans
-    Symbols2 and Noto Sans Math.
+  \item The interface and markdown draw in the bundled Inter at 14\,px (10.5\,pt
+    at 96 per inch); DejaVu (bundled), Noto Sans Symbols2 and Noto Sans Math
+    are merged for symbols and mathematical glyphs.
   \item Socket placement prefers \texttt{\$XDG\_RUNTIME\_DIR/lux/}.
   \item Window managers use the X11 window title (``Lux'').
 \end{itemize}

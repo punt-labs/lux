@@ -19,8 +19,14 @@ class FontLoader:
     """Atlas loading backed by platform-specific candidate groups."""
 
     __slots__ = ()
-    # The primary font's size: markdown body text is painted at the same size.
-    BODY_SIZE: ClassVar[float] = 16.0
+    # Interface text and markdown body: 10.5 pt, which is 14 px at Linux's 96 per
+    # inch; macOS draws points as pixels, so it takes 13.
+    BODY_SIZES: ClassVar[dict[str, float]] = {"Darwin": 13.0, "Linux": 14.0}
+    BODY_SIZE: ClassVar[float] = BODY_SIZES.get(platform.system(), BODY_SIZES["Linux"])
+    _FONTS: ClassVar[Path] = Path(__file__).parent / "fonts"
+    # Inter, the interface and markdown face, and the DejaVu glyphs it lacks.
+    INTER: ClassVar[Path] = _FONTS / "inter" / "Inter-Regular.ttf"
+    SYMBOLS: ClassVar[Path] = _FONTS / "dejavu" / "DejaVu-Regular.ttf"
     # Primary, symbols, mathematical alphanumerics: first available in each.
     _CANDIDATES: ClassVar[dict[str, tuple[tuple[str, ...], ...]]] = {
         "Darwin": (
@@ -88,9 +94,10 @@ class FontLoader:
     def _find(self) -> tuple[str | None, list[str]]:
         """Choose the first existing font from each platform candidate group."""
         candidates = self._CANDIDATES.get(platform.system(), self._CANDIDATES["Linux"])
-        primary = self._first_existing(*candidates[0])
+        primary = self._first_existing(str(self.INTER), *candidates[0])
         extras = [self._first_existing(*group) for group in candidates[1:]]
-        return primary, [path for path in extras if path is not None]
+        symbols = self._first_existing(str(self.SYMBOLS))
+        return primary, [path for path in [symbols, *extras] if path is not None]
 
     @staticmethod
     def _first_existing(*candidates: str) -> str | None:

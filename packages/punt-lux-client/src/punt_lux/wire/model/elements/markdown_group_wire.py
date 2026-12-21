@@ -61,6 +61,13 @@ class GroupWire:
             raise self._wrong(name, f"a number from {low} to {high}", raw)
         return float(raw)
 
+    def maybe_number(self, name: str, *, low: float, high: float) -> float | None:
+        """Return the number ``name`` within ``low..high``, or ``None`` if absent."""
+        if self._left.get(name) is None:
+            self._left.pop(name, None)
+            return None
+        return self.number(name, default=low, low=low, high=high)
+
     def numbers(
         self,
         name: str,

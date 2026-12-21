@@ -63,3 +63,25 @@ def test_every_ui_font_is_loaded_with_forced_auto_hinting() -> None:
     ):
         FontLoader().load()
     assert flags == [FORCE_AUTO_HINT] * 2
+
+
+def test_interface_and_markdown_body_are_10_5_points_in_pixels_per_platform() -> None:
+    # 10.5 pt at 96 per inch on Linux; macOS draws points as pixels.
+    assert FontLoader.BODY_SIZES == {"Darwin": 13.0, "Linux": 14.0}
+    assert FontLoader.BODY_SIZES["Linux"] == 10.5 * 96 / 72
+
+
+@pytest.mark.parametrize("system", ["Darwin", "Linux"])
+def test_the_interface_face_is_the_packaged_inter_with_dejavu_symbols_merged(
+    system: str,
+) -> None:
+    with patch("platform.system", return_value=system):
+        primary, merged = FontLoader()._find()
+    assert primary == str(FontLoader.INTER)
+    assert merged[0] == str(FontLoader.SYMBOLS)
+
+
+def test_the_terminal_font_keeps_its_pixel_size_without_the_old_zoom() -> None:
+    from punt_lux.display.terminal.font import SIZE
+
+    assert pytest.approx(14.0 * 1.1) == SIZE * 1.0

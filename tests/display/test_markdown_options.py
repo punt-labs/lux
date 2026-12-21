@@ -7,6 +7,7 @@ from typing import Literal, cast
 import pytest
 from imgui_bundle import rich_md
 
+from punt_lux.display.fonts import FontLoader
 from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.setup import DisplaySetup
 from punt_lux.wire.model.elements.markdown_option_groups import (
@@ -43,10 +44,10 @@ def test_the_default_dialect_matches_rich_md_own_defaults() -> None:
     )
 
 
-def test_body_text_keeps_rich_md_own_size_and_headings() -> None:
+def test_body_text_takes_the_interface_size_and_rich_md_headings() -> None:
     fonts = _options().font_options
     defaults = rich_md.MarkdownFontOptions()
-    assert fonts.regular_size == defaults.regular_size
+    assert fonts.regular_size == FontLoader.BODY_SIZE
     assert list(fonts.header_size_factors) == list(defaults.header_size_factors)
 
 

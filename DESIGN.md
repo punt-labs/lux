@@ -49,13 +49,13 @@ a separate series in [`docs/adr/README.md`](docs/adr/README.md).
 | DES-017 | Config State | SUPERSEDED by DES-108 |
 | DES-018 | Built-In Table Filtering | ACCEPTED |
 | DES-019 | Built-In Table Detail Panel | ACCEPTED |
-| DES-020 | SMP Font Coverage | ACCEPTED |
+| DES-020 | SMP Font Coverage | ACCEPTED, narrowed by DES-127 |
 | DES-021 | Tools Menu | SUPERSEDED by DES-058 |
 | DES-022 | Workspace Model | PARTLY SUPERSEDED by DES-088 |
 | DES-023 | Dependency Layering | ACCEPTED |
 | DES-024 | Table Row Select Event | ACCEPTED |
 | DES-025 | Frame Auto-Focus | SUPERSEDED by DES-065, DES-088 |
-| DES-026 | Markdown Font Size | ACCEPTED |
+| DES-026 | Markdown Font Size | SUPERSEDED by DES-127 |
 | DES-027 | Application Containment | SUPERSEDED by DES-063, DES-122 |
 | DES-028 | Screenshot Capture | SUPERSEDED by DES-104 |
 | DES-029 | Protocol Dataclasses | ACCEPTED |
@@ -141,6 +141,9 @@ a separate series in [`docs/adr/README.md`](docs/adr/README.md).
 | DES-122 | The Lux Core Ships Few Applets; Each Applet Is Its Own Package | ACCEPTED |
 | DES-123 | The Display's Connections Run on Their Own Thread | SHIPPED (crash attribution not built) |
 | DES-124 | Lux Owns the Lifecycle of an Owner-Ended Frame | SHIPPED |
+| DES-125 | The Markdown Element Renders Through `rich_md` | ACCEPTED, amended by DES-127 |
+| DES-126 | The Markdown Element Exposes What `rich_md` Exposes | ACCEPTED |
+| DES-127 | One Typeface and Size for the Interface and the Markdown Body | ACCEPTED |
 
 ---
 
@@ -10372,8 +10375,9 @@ columns, plain code blocks, anchors that did nothing. imgui-bundle 1.93 ships
    blocks are 0.85 of it so a line fits.
 3. **Width.** A window that sizes to content has no width to wrap at, so wrapped
    text collapsed it to its minimum and tables broke inside words.
-   `MarkdownWidth` reserves 30 text lines of width while the window is still
-   fitting; a frame the user sized is left alone.
+   `MarkdownWidth` reserves the width the content needs while the window is
+   still fitting (the widest block: a table's columns, a code line, the prose
+   page); a frame the user sized is left alone.
 4. `LiveContext` is the one reader of ImGui's current context during a frame.
    1.93 types `get_current_context()` as optional; a missing context is a
    programming error raised there once.
@@ -10516,3 +10520,38 @@ handler event, so a scene that declares one must not reach it.
 
 **Impacts.** DES-125: amended as above. DES-026: stays superseded. Agents read
 the matrix, with a JSON example per field, in the `scene-markdown` skill.
+
+## DES-127: One Typeface and Size for the Interface and the Markdown Body: Inter at 10.5 pt, No Hidden Zoom
+
+**Status.** Accepted. Supersedes DES-026's markdown sizes and its 1.1 interface
+zoom; narrows DES-020; amends DES-125's font choice.
+
+**Context.** A frame mixing text elements, a table and a markdown element drew in
+two faces at two sizes: the interface in the system font at 16 px scaled by a
+hidden 1.1 `font_scale_main` (17.6 px), markdown in `rich_md`'s Roboto at 16 px.
+DES-026 chose the 1.1 zoom and a 13 px markdown size to match a font whose
+x-height differed; DES-125 then took `FontLoader.BODY_SIZE` for the body and kept
+Roboto. DES-020 rejected bundling a font to keep the install small and rely on
+the system.
+
+**Decision.**
+
+1. Interface text and markdown body use Inter, bundled in four faces (Regular,
+   Bold, Italic, Bold Italic), under the SIL Open Font License with its licence
+   file beside them, subset to Latin, Greek, Cyrillic and common symbols
+   (`scripts/subset-markdown-fonts.sh`). Bold and italic are real faces.
+2. The size is 10.5 pt: 14 px on Linux (96 per inch), 13 on macOS (72 per inch,
+   points drawn as pixels). `FontLoader.BODY_SIZES` holds both.
+3. The default `font_scale` is 1.0. The terminal keeps its pixel size: its font
+   size is 15.4 px, which at the old 1.1 zoom drew at 14 px, so it looks as it did.
+4. Markdown headings keep `rich_md`'s ratios; code spans and blocks keep the
+   monospace face; DejaVu stays merged as the symbol fallback. `sizes.regular_size`
+   is optional: absent, the body follows the interface size.
+5. DES-020 narrows to: Lux bundles OFL text fonts; emoji, mathematics and East
+   Asian scripts stay on system fonts.
+
+**Rejected.** Keeping the zoom and scaling markdown to match (two sizes that must
+move together); Roboto for markdown only (two faces in one frame).
+
+**Impacts.** DES-026: its sizes and zoom are replaced. DES-125: markdown body
+size and face as above. The `scene-markdown` skill and `system.tex` state them.
