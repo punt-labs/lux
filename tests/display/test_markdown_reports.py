@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from imgui_bundle import imgui
+from imgui_bundle import imgui, rich_md
 
 from punt_lux.display.fenced_rows import FencedRows
 from punt_lux.display.fenced_tables import FencedTable
@@ -266,6 +266,27 @@ def imgui_frame() -> Iterator[None]:
     imgui.destroy_context()
 
 
+class _Support:
+    """A fenced table's host, recording what it is told."""
+
+    def __init__(self, broken: list[tuple[str, str]]) -> None:
+        self._broken = broken
+
+    def broken(self, kind: str, block_id: str) -> None:
+        self._broken.append((kind, block_id))
+
+    def guarding(self) -> AbstractContextManager[None]:
+        return nullcontext()
+
+    def bold_face(self) -> rich_md.SizedFont:
+        # rich_md's faces exist only once its renderer is initialised; the
+        # frame's own face stands in for the bold one.
+        face = rich_md.SizedFont()
+        face.font = imgui.get_font()
+        face.size = imgui.get_font_size()
+        return face
+
+
 _TOO_BIG = "a," + "x" * 200_000 + "\n"
 
 
@@ -273,9 +294,7 @@ def test_a_csv_that_does_not_parse_is_reported_once_and_parsed_once(
     imgui_frame: None,
 ) -> None:
     broken: list[tuple[str, str]] = []
-    draw = FencedTable.drawing(
-        "csv", lambda kind, ident: broken.append((kind, ident)), nullcontext
-    )
+    draw = FencedTable.drawing("csv", _Support(broken))
     for _ in range(4):
         draw(_TOO_BIG)
     assert [kind for kind, _ in broken] == ["csv"]
@@ -287,9 +306,7 @@ def test_a_source_that_does_not_parse_is_marked_broken() -> None:
 
 def test_the_parsed_tables_are_bounded(imgui_frame: None) -> None:
     broken: list[tuple[str, str]] = []
-    draw = FencedTable.drawing(
-        "csv", lambda kind, ident: broken.append((kind, ident)), nullcontext
-    )
+    draw = FencedTable.drawing("csv", _Support(broken))
     for number in range(FencedTable.KEPT + 10):
         draw(f"a\n{number}\n")
     assert broken == []
@@ -304,11 +321,15 @@ def test_a_row_longer_than_the_header_draws_and_raises_nothing(
     imgui_frame: None,
 ) -> None:
     broken: list[tuple[str, str]] = []
-    draw = FencedTable.drawing(
-        "csv", lambda kind, ident: broken.append((kind, ident)), nullcontext
-    )
+    draw = FencedTable.drawing("csv", _Support(broken))
     draw("name,age\nSmith, John,41\nAda,36,\n")
     assert broken == []
+
+
+def test_a_numeric_column_is_known_and_weighted_by_its_widest_cell() -> None:
+    rows = FencedRows("name,age\nAda,36\nGrace Hopper,85\n", "csv")
+    assert [rows.is_numeric(0), rows.is_numeric(1)] == [False, True]
+    assert (rows.weight(0), rows.weight(1)) == (len("Grace Hopper"), len("age"))
 
 
 def test_a_source_that_parses_is_not_reported() -> None:

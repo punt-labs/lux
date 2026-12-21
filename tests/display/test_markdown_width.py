@@ -57,22 +57,43 @@ def test_a_window_the_user_sized_gets_nothing(
     assert fake.dummy.call_count == 0
 
 
-def test_a_note_of_short_lines_asks_for_less_than_a_page() -> None:
-    assert (
-        MarkdownWidth("Two short lines.\nStill short.").ems
-        == MarkdownWidth.NOTE_MIN_EMS
-    )
+def test_a_note_of_short_lines_asks_for_the_least() -> None:
+    assert MarkdownWidth("Two.\nShort.").ems == MarkdownWidth.NOTE_MIN_EMS
 
 
-def test_a_table_or_code_block_asks_for_the_whole_page() -> None:
-    assert MarkdownWidth("| a | b |\n|---|---|").ems == MarkdownWidth.PREFERRED_EMS
-    assert MarkdownWidth("```py\nx = 1\n```").ems == MarkdownWidth.PREFERRED_EMS
+def test_a_small_table_asks_for_its_columns_not_a_page() -> None:
+    ems = MarkdownWidth("| name | age |\n|---|---:|\n| Ada | 36 |\n").ems
+    assert ems < MarkdownWidth.PREFERRED_EMS / 2
+
+
+def test_a_small_csv_block_asks_for_its_columns_not_a_page() -> None:
+    ems = MarkdownWidth("```csv\nname,age\nAda,36\n```").ems
+    assert ems < MarkdownWidth.PREFERRED_EMS / 2
+
+
+def test_a_table_with_wide_cells_asks_for_more() -> None:
+    narrow = MarkdownWidth("| a | b |\n|---|---|\n| x | y |\n").ems
+    wide = MarkdownWidth("| a | b |\n|---|---|\n| " + "x" * 30 + " | y |\n").ems
+    assert wide > narrow
+
+
+def test_a_short_code_block_asks_for_its_longest_line_and_a_gutter() -> None:
+    ems = MarkdownWidth("```py\nx = 1\nreturn 3.14159 * r * r\n```").ems
+    assert MarkdownWidth.NOTE_MIN_EMS < ems < MarkdownWidth.PREFERRED_EMS / 2
 
 
 def test_long_prose_asks_for_the_whole_page() -> None:
     assert MarkdownWidth(_PAGE).ems == MarkdownWidth.PREFERRED_EMS
 
 
+def test_lines_of_one_paragraph_run_together() -> None:
+    assert MarkdownWidth("x" * 30 + "\n" + "x" * 30).ems > MarkdownWidth("x" * 30).ems
+
+
 def test_a_line_between_note_and_page_asks_in_proportion() -> None:
     ems = MarkdownWidth("x" * 60).ems
     assert MarkdownWidth.NOTE_MIN_EMS < ems < MarkdownWidth.PREFERRED_EMS
+
+
+def test_a_document_keeps_its_document_width() -> None:
+    assert MarkdownWidth("x", has_contents=True).ems == MarkdownWidth.DOCUMENT_EMS

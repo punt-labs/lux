@@ -61,6 +61,28 @@ class FencedRows:
         """Return the first row."""
         return self._rows[0]
 
+    def weight(self, column: int) -> int:
+        """Return the width of ``column``'s widest cell, in characters."""
+        cells = [self._cell(row, column) for row in self._rows]
+        return max(map(len, cells))
+
+    def is_numeric(self, column: int) -> bool:
+        """Return whether every body cell of ``column`` parses as a number."""
+        cells = [self._cell(row, column) for row in self._rows[1:]]
+        return bool(cells) and all(self._is_number(cell) for cell in cells)
+
+    @staticmethod
+    def _cell(row: list[str], column: int) -> str:
+        return row[column] if column < len(row) else ""
+
+    @staticmethod
+    def _is_number(cell: str) -> bool:
+        try:
+            float(cell)
+        except ValueError:
+            return False
+        return True
+
     def body(self) -> list[list[str]]:
         """Return the rows after the header, each cut or padded to its width."""
         width = self.columns

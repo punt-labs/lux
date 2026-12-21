@@ -47,7 +47,7 @@ class MarkdownContexts:
 
     _options: ContextOptions
     _reports: MarkdownReports
-    _tables: BrokenTables
+    _tables: FencedSupport
     _default: rich_md.Context | None  # unknown until the first block paints
     _made: dict[ContextKey, rich_md.Context]
     __slots__ = ("_default", "_made", "_options", "_reports", "_tables")
@@ -62,7 +62,7 @@ class MarkdownContexts:
         self = super().__new__(cls)
         self._options = ContextOptions(font, links, images)
         self._reports = reports
-        self._tables = BrokenTables(links, reports)
+        self._tables = FencedSupport(links, reports)
         self._default = None
         self._made = {}
         return self
@@ -138,15 +138,15 @@ class MarkdownContexts:
         rich_md.set_current_context(context)
         for kind in fenced:
             rich_md.register_fenced_block_renderer(
-                kind, FencedTable.drawing(kind, self._tables, self._tables.guarding)
+                kind, FencedTable.drawing(kind, self._tables)
             )
         self._made[key] = context
         return context
 
 
 @final
-class BrokenTables:
-    """Records a fenced block that did not parse, for the block being painted."""
+class FencedSupport:
+    """A fenced table's host: reports, guard and bold face, for the block painting."""
 
     _links: MarkdownLinks
     _reports: MarkdownReports
@@ -158,7 +158,7 @@ class BrokenTables:
         self._reports = reports
         return self
 
-    def __call__(self, kind: FencedKind, block_id: str) -> None:
+    def broken(self, kind: FencedKind, block_id: str) -> None:
         """Warn once that the ``kind`` block ``block_id`` could not be parsed."""
         elem = self._links.active
         if elem is not None:
@@ -172,3 +172,10 @@ class BrokenTables:
         if elem is None:
             return nullcontext()
         return self._reports.guarding(elem.id, "drawing a table")
+
+    @staticmethod
+    def bold_face() -> rich_md.SizedFont:
+        """Return the face rich_md draws bold text in."""
+        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
+
+        return rich_md.get_font(rich_md.MarkdownFontSpec(bold_=True))
