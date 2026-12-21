@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -150,6 +151,71 @@ def test_which_file_an_image_names_is_worked_out_once(tmp_path: Path) -> None:
     assert [e[1] for e in sink.entries] == ["markdown file 'missing.png' was not found"]
 
 
+def test_an_image_written_after_it_was_missing_is_found_when_the_scene_returns(
+    tmp_path: Path,
+) -> None:
+    images, links = _images(_Sink())
+    elem = MarkdownElement(
+        id="doc",
+        content="x",
+        features=MarkdownFeatures(sources=MarkdownSources(files_root=str(tmp_path))),
+    )
+    with _painting(links, elem):
+        assert images._file(elem, "late.png") is None
+        (tmp_path / "late.png").write_bytes(b"\x89PNG")
+        found = images._file(elem, "late.png")
+    assert found == tmp_path / "late.png"
+
+
+def test_a_refusal_by_policy_is_kept_until_the_scene_returns(tmp_path: Path) -> None:
+    images, links = _images(_Sink())
+    elem = MarkdownElement(
+        id="doc",
+        content="x",
+        features=MarkdownFeatures(sources=MarkdownSources(files_root=str(tmp_path))),
+    )
+    with _painting(links, elem):
+        assert images._file(elem, "../x.png") is None
+        assert images._file(elem, "notes.txt") is None
+    assert len(images._found) == 2
+    images.forget(frozenset({"doc"}))
+    assert len(images._found) == 0
+
+
+def test_an_embed_written_after_it_was_missing_is_read_when_the_scene_returns(
+    tmp_path: Path,
+) -> None:
+    reports, sink = _reports()
+    texts = MarkdownTexts(reports)
+    target = tmp_path / "late.md"
+    elem = MarkdownElement(
+        id="doc",
+        content=f"![[{target}]]",
+        features=MarkdownFeatures(sources=MarkdownSources(files_root=str(tmp_path))),
+    )
+    assert "late.md" in texts.of(elem)
+    target.write_text("# Arrived\n", encoding="utf-8")
+    assert "Arrived" not in texts.of(elem)
+    texts.forget(frozenset({"doc"}))
+    reports.forget(frozenset({"doc"}))
+    assert "Arrived" in texts.of(elem)
+    assert len([e for e in sink.entries if "late.md" in e[1]]) == 1
+
+
+def test_a_returning_scene_lets_a_fault_be_recorded_again() -> None:
+    reports, sink = _reports()
+    reports.warn_once("a.png", "m", "doc")
+    reports.warn_once("a.png", "m", "other")
+    reports.forget(frozenset({"doc"}))
+    reports.warn_once("a.png", "m", "doc")
+    reports.warn_once("a.png", "m", "other")
+    assert [e[2] for e in sink.entries] == [
+        "markdown:doc",
+        "markdown:other",
+        "markdown:doc",
+    ]
+
+
 # -- embeds and fenced blocks -------------------------------------------------
 
 
@@ -207,7 +273,9 @@ def test_a_csv_that_does_not_parse_is_reported_once_and_parsed_once(
     imgui_frame: None,
 ) -> None:
     broken: list[tuple[str, str]] = []
-    draw = FencedTable.drawing("csv", lambda kind, ident: broken.append((kind, ident)))
+    draw = FencedTable.drawing(
+        "csv", lambda kind, ident: broken.append((kind, ident)), nullcontext
+    )
     for _ in range(4):
         draw(_TOO_BIG)
     assert [kind for kind, _ in broken] == ["csv"]
@@ -219,9 +287,27 @@ def test_a_source_that_does_not_parse_is_marked_broken() -> None:
 
 def test_the_parsed_tables_are_bounded(imgui_frame: None) -> None:
     broken: list[tuple[str, str]] = []
-    draw = FencedTable.drawing("csv", lambda kind, ident: broken.append((kind, ident)))
+    draw = FencedTable.drawing(
+        "csv", lambda kind, ident: broken.append((kind, ident)), nullcontext
+    )
     for number in range(FencedTable.KEPT + 10):
         draw(f"a\n{number}\n")
+    assert broken == []
+
+
+def test_a_row_longer_than_the_header_is_cut_to_the_header() -> None:
+    rows = FencedRows("name,age\nSmith, John,41\nAda,36,\n", "csv")
+    assert rows.body() == [["Smith", " John"], ["Ada", "36"]]
+
+
+def test_a_row_longer_than_the_header_draws_and_raises_nothing(
+    imgui_frame: None,
+) -> None:
+    broken: list[tuple[str, str]] = []
+    draw = FencedTable.drawing(
+        "csv", lambda kind, ident: broken.append((kind, ident)), nullcontext
+    )
+    draw("name,age\nSmith, John,41\nAda,36,\n")
     assert broken == []
 
 

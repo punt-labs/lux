@@ -18,6 +18,7 @@ from punt_lux.display.renderers.imgui.streaming_bindings import (
     ImGuiStreamingBindings,
 )
 from punt_lux.display.renderers.tooltip_painter import TooltipPainter
+from punt_lux.display.replica.element_walk import SceneTreeWalk
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
@@ -35,6 +36,7 @@ __all__ = ["ImGuiRendererFactory"]
 
 # One stateless painter serves every element's shared hover-tooltip pass.
 _TOOLTIP = TooltipPainter()
+_WALK = SceneTreeWalk()
 
 
 class ImGuiRendererFactory:
@@ -53,6 +55,7 @@ class ImGuiRendererFactory:
     # Built with the factory, at Display startup, so a binding whose bar signature
     # cannot be read fails there rather than on the first bar plot painted.
     _arrival: SceneArrival
+    _markdown: MarkdownHost
 
     def __new__(
         cls,
@@ -74,6 +77,7 @@ class ImGuiRendererFactory:
         )
         self._geometry = GeometryCapture()
         self._arrival = SceneArrival(PlotAudit(BarSeriesPlotter()))
+        self._markdown = markdown_host
         return self
 
     @property
@@ -136,6 +140,7 @@ class ImGuiRendererFactory:
         for elem in msg.elements:
             elem.bind_renderer_factory(self)
             elem.wrap_handlers_for_remote(send)
+        self._markdown.forget(_WALK.ids_of(msg.elements))
         self._arrival.scene(msg)
 
     @property

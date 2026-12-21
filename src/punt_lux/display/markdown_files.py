@@ -65,6 +65,23 @@ class MarkdownFiles:
         """Return the file an image name refers to, or None when it may not be read."""
         return self._allowed(self._root / name, self.IMAGE_SUFFIXES, name)
 
+    @classmethod
+    def is_barred(cls, root: str, name: str) -> bool:
+        """Return whether an image ``name`` under ``root`` is barred by policy.
+
+        Policy bars a file wherever it is; absence is not a bar, since the file
+        may be written later.
+        """
+        base = Path(root).resolve()
+        try:
+            resolved = (base / name).resolve()
+        except (OSError, ValueError):
+            return True
+        return bool(
+            cls._where(resolved, base)
+            or resolved.suffix.lower() not in cls.IMAGE_SUFFIXES
+        )
+
     def text(self, path: str) -> str | None:
         """Return the text of ``path`` (an embed target), or None when unreadable."""
         found = self._allowed(Path(path), self.TEXT_SUFFIXES, path)

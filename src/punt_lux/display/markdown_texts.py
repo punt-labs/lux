@@ -6,6 +6,7 @@ import textwrap
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, Self, final
 
+from punt_lux.display.element_cache import ElementCache
 from punt_lux.display.markdown_files import MarkdownFiles
 
 if TYPE_CHECKING:
@@ -13,8 +14,6 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.elements.markdown import MarkdownElement
 
 __all__ = ["MarkdownTexts"]
-
-type TextKey = tuple[str, str, str]
 
 
 @final
@@ -27,7 +26,7 @@ class MarkdownTexts:
     """
 
     _reports: MarkdownReports
-    _made: dict[TextKey, str]
+    _made: ElementCache[str]
     __slots__ = ("_made", "_reports")
 
     LIMIT: ClassVar[int] = 64
@@ -35,19 +34,20 @@ class MarkdownTexts:
     def __new__(cls, reports: MarkdownReports) -> Self:
         self = super().__new__(cls)
         self._reports = reports
-        self._made = {}
+        self._made = ElementCache(self.LIMIT)
         return self
 
     def of(self, elem: MarkdownElement) -> str:
         """Return the text ``elem`` paints."""
         root = elem.features.sources.files_root
         key = (elem.id, elem.content, root)
-        found = self._made.get(key)
-        if found is None:
-            found = self._made[key] = self._resolved(self._reports, elem, root)
-            if len(self._made) > self.LIMIT:
-                del self._made[next(iter(self._made))]
-        return found
+        if key not in self._made:
+            self._made.put(key, self._resolved(self._reports, elem, root))
+        return self._made[key]
+
+    def forget(self, elem_ids: frozenset[str]) -> None:
+        """Drop the texts of ``elem_ids``, so the next paint reads its embeds again."""
+        self._made.forget(elem_ids)
 
     @staticmethod
     def _resolved(reports: MarkdownReports, elem: MarkdownElement, root: str) -> str:

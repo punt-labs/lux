@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, ClassVar, Self, final
 from urllib.parse import urlsplit
 
+from punt_lux.display.element_cache import ElementCache
 from punt_lux.display.markdown_files import MarkdownFiles
 
 if TYPE_CHECKING:
@@ -18,8 +19,6 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.elements.markdown import MarkdownElement
 
 __all__ = ["MarkdownImages"]
-
-type ImageKey = tuple[str, str, str]
 
 
 @final
@@ -35,7 +34,7 @@ class MarkdownImages:
     _links: MarkdownLinks
     _downloads: ImageDownloads
     _reports: MarkdownReports
-    _found: dict[ImageKey, Path | None]  # None: the path may not be read
+    _found: ElementCache[Path | None]  # None: the path may not be read
     __slots__ = ("_downloads", "_found", "_links", "_reports")
 
     KEPT: ClassVar[int] = 256
@@ -50,7 +49,7 @@ class MarkdownImages:
         self._links = links
         self._downloads = downloads
         self._reports = reports
-        self._found = {}
+        self._found = ElementCache(self.KEPT)
         return self
 
     def load(self, path: str) -> rich_md.MarkdownImage | None:
@@ -92,6 +91,10 @@ class MarkdownImages:
             )
         return result
 
+    def forget(self, elem_ids: frozenset[str]) -> None:
+        """Drop the files found for ``elem_ids``, so a file written since is seen."""
+        self._found.forget(elem_ids)
+
     def install_downloader(self) -> None:
         """Replace rich_md's own downloader, which fetches any URL for any block."""
         from imgui_bundle import rich_md  # optional extra, absent on stripped builds
@@ -102,18 +105,31 @@ class MarkdownImages:
         """Return the file ``path`` names below the block's root, or None."""
         root = elem.features.sources.files_root
         key = (elem.id, root, path)
-        if key not in self._found:
-            self._found[key] = self._read_allowed(elem, root, path)
-            if len(self._found) > self.KEPT:
-                del self._found[next(iter(self._found))]
-        return self._found[key]
+        if key in self._found:
+            return self._found[key]
+        found = self._read_allowed(self._reports, elem, root, path)
+        if self._is_settled(root, path, found):
+            self._found.put(key, found)
+        return found
 
-    def _read_allowed(self, elem: MarkdownElement, root: str, path: str) -> Path | None:
+    @staticmethod
+    def _is_settled(root: str, path: str, found: Path | None) -> bool:
+        """Return whether the answer holds until the scene returns.
+
+        A file that is merely absent may be written later, so its answer does
+        not; a file found, or one policy bars, stays so.
+        """
+        return bool(root) and (found is not None or MarkdownFiles.is_barred(root, path))
+
+    @staticmethod
+    def _read_allowed(
+        reports: MarkdownReports, elem: MarkdownElement, root: str, path: str
+    ) -> Path | None:
         if not root:
-            self._reports.warn_once(
+            reports.warn_once(
                 path,
                 f"image {path!r} not shown: the element has no sources.files_root",
                 elem.id,
             )
             return None
-        return MarkdownFiles(root, self._reports, elem.id).image(path)
+        return MarkdownFiles(root, reports, elem.id).image(path)

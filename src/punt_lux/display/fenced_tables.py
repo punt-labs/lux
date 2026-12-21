@@ -10,6 +10,7 @@ from punt_lux.display.fenced_rows import FencedRows
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from contextlib import AbstractContextManager
 
     from punt_lux.wire.model.elements.markdown_features import FencedKind
 
@@ -30,12 +31,15 @@ class FencedTable:
 
     @classmethod
     def drawing(
-        cls, kind: FencedKind, on_broken: Callable[[FencedKind, str], None]
+        cls,
+        kind: FencedKind,
+        on_broken: Callable[[FencedKind, str], None],
+        guard: Callable[[], AbstractContextManager[None]],
     ) -> Callable[[str], None]:
         """Return the function rich_md calls with the source of each ``kind`` block.
 
         The last few distinct sources stay parsed; ``on_broken`` is told when a
-        source does not parse.
+        source does not parse and every draw runs inside ``guard``.
         """
         parsed: dict[str, FencedRows] = {}
 
@@ -46,7 +50,8 @@ class FencedTable:
                     on_broken(kind, parsed[source].block_id)
                 if len(parsed) > cls.KEPT:
                     del parsed[next(iter(parsed))]
-            cls._draw(parsed[source])
+            with guard():
+                cls._draw(parsed[source])
 
         return draw_block
 

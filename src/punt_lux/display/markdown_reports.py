@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from collections import OrderedDict
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, ClassVar, Self, final
+
+from punt_lux.display.element_cache import ElementCache
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
@@ -25,7 +26,7 @@ class MarkdownReports:
     """
 
     _record: ErrorRecorder
-    _seen: OrderedDict[str, None]
+    _seen: ElementCache[None]
     __slots__ = ("_record", "_seen")
 
     LIMIT: ClassVar[int] = 500
@@ -42,7 +43,7 @@ class MarkdownReports:
     def __new__(cls, record_error: ErrorRecorder) -> Self:
         self = super().__new__(cls)
         self._record = record_error
-        self._seen = OrderedDict()
+        self._seen = ElementCache(self.LIMIT)
         return self
 
     @classmethod
@@ -56,13 +57,15 @@ class MarkdownReports:
 
     def warn_once(self, about: str, message: str, elem_id: str) -> None:
         """Record ``message`` for markdown ``elem_id`` unless ``about`` was reported."""
-        key = f"{elem_id}\x00{about}"
+        key = (elem_id, about)
         if key in self._seen:
             return
-        self._seen[key] = None
-        if len(self._seen) > self.LIMIT:
-            self._seen.popitem(last=False)
+        self._seen.put(key, None)
         self._record("warning", message, f"markdown:{elem_id}")
+
+    def forget(self, elem_ids: frozenset[str]) -> None:
+        """Let the faults of ``elem_ids`` be recorded again, as a new scene arrived."""
+        self._seen.forget(elem_ids)
 
     def attempt[T](
         self, elem_id: str, doing: str, work: Callable[[], T], fallback: T

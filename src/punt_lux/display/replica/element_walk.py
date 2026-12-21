@@ -137,6 +137,10 @@ class SceneTreeWalk:
                 ids.extend(self.collect_ids(child))
         return ids
 
+    def ids_of(self, elements: Sequence[object]) -> frozenset[str]:
+        """Collect every element id in the trees, roots included."""
+        return frozenset(i for element in elements for i in self.collect_ids(element))
+
     def terminal_sessions(self, elements: Sequence[object]) -> set[str]:
         """Collect the session name of every terminal element in the trees."""
         names: set[str] = set()

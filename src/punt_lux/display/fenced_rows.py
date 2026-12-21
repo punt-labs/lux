@@ -62,6 +62,6 @@ class FencedRows:
         return self._rows[0]
 
     def body(self) -> list[list[str]]:
-        """Return the rows after the header, each padded to the header's width."""
+        """Return the rows after the header, each cut or padded to its width."""
         width = self.columns
-        return [row + [""] * (width - len(row)) for row in self._rows[1:]]
+        return [row[:width] + [""] * (width - len(row)) for row in self._rows[1:]]

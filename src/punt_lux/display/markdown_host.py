@@ -39,11 +39,13 @@ class MarkdownHost:
     _contexts: MarkdownContexts
     _texts: MarkdownTexts
     _folds: HeadingFolds
-    __slots__ = ("_contexts", "_folds", "_images", "_links", "_texts")
+    _reports: MarkdownReports
+    __slots__ = ("_contexts", "_folds", "_images", "_links", "_reports", "_texts")
 
     def __new__(cls, links: MarkdownLinks, reports: MarkdownReports) -> Self:
         self = super().__new__(cls)
         self._links = links
+        self._reports = reports
         self._images = MarkdownImages(links, ImageDownloads(), reports)
         self._contexts = MarkdownContexts(links, self._images, MarkdownFont(), reports)
         self._texts = MarkdownTexts(reports)
@@ -68,6 +70,12 @@ class MarkdownHost:
             self._contexts.using(elem.features, elem.id),
         ):
             MarkdownBody(elem, self._texts, self._folds).paint()
+
+    def forget(self, elem_ids: frozenset[str]) -> None:
+        """Drop what was learned about ``elem_ids``: a scene for them just arrived."""
+        self._texts.forget(elem_ids)
+        self._images.forget(elem_ids)
+        self._reports.forget(elem_ids)
 
     def options(
         self,

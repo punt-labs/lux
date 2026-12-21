@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from typing import TYPE_CHECKING, Self, final
 
 from punt_lux.display.context_options import ContextOptions
@@ -14,6 +14,7 @@ from punt_lux.wire.model.elements.markdown_option_groups import (
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
+    from contextlib import AbstractContextManager
 
     from imgui_bundle import rich_md
 
@@ -137,7 +138,7 @@ class MarkdownContexts:
         rich_md.set_current_context(context)
         for kind in fenced:
             rich_md.register_fenced_block_renderer(
-                kind, FencedTable.drawing(kind, self._tables)
+                kind, FencedTable.drawing(kind, self._tables, self._tables.guarding)
             )
         self._made[key] = context
         return context
@@ -164,3 +165,10 @@ class BrokenTables:
             self._reports.warn_once(
                 f"table:{block_id}", f"a {kind} block could not be parsed", elem.id
             )
+
+    def guarding(self) -> AbstractContextManager[None]:
+        """Return a guard that records a fault in drawing a table, once."""
+        elem = self._links.active
+        if elem is None:
+            return nullcontext()
+        return self._reports.guarding(elem.id, "drawing a table")
