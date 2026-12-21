@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, fields
 from pathlib import Path
-from typing import TYPE_CHECKING, Final, Literal, Self, cast, final
+from typing import TYPE_CHECKING, Final, Literal, Self, cast
 
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
 from punt_lux.wire.model.elements.markdown_group_wire import GroupWire
@@ -33,16 +33,16 @@ _SCROLLS: Final[tuple[ScrollAnimation, ...]] = ("follow_system", "always", "neve
 _HEADER_FACTORS: Final = (1.42, 1.33, 1.24, 1.15, 1.10, 1.05)
 
 
-@final
-class _Changed:
-    """The fields of an option group that differ from their defaults, as JSON."""
+class _OptionGroup:
+    """What every option group shares: encoding the fields that differ from defaults."""
 
-    @staticmethod
-    def of(value: DataclassInstance) -> dict[str, object]:
-        """Return ``value``'s non-default fields; a tuple becomes a list."""
+    __slots__ = ()
+
+    def to_dict(self) -> dict[str, object]:
+        """Return the options that differ from the defaults; a tuple becomes a list."""
         out: dict[str, object] = {}
-        for spec in fields(value):
-            current = getattr(value, spec.name)
+        for spec in fields(cast("DataclassInstance", self)):
+            current = getattr(self, spec.name)
             if current != spec.default:
                 out[spec.name] = (
                     list(cast("tuple[object, ...]", current))
@@ -53,7 +53,7 @@ class _Changed:
 
 
 @dataclass(frozen=True, slots=True)
-class MarkdownDialect:
+class MarkdownDialect(_OptionGroup):
     """What the markdown parser recognises.
 
     ``wikilinks`` turns ``[[target]]`` and ``[[target|label]]`` into links whose
@@ -77,10 +77,6 @@ class MarkdownDialect:
         """Whether headings carry a fold arrow."""
         return self.headings != "plain"
 
-    def to_dict(self) -> dict[str, object]:
-        """Return the options that differ from the defaults."""
-        return _Changed.of(self)
-
     @classmethod
     def from_wire(cls, raw: object) -> Self:
         """Decode the ``dialect`` object, refusing an unknown or mistyped option."""
@@ -103,7 +99,7 @@ class MarkdownDialect:
 
 
 @dataclass(frozen=True, slots=True)
-class MarkdownDocument:
+class MarkdownDocument(_OptionGroup):
     """Show the markdown as a document: a contents panel and Ctrl+F search.
 
     ``lines`` is the document's height in text lines when its frame sizes to
@@ -121,10 +117,6 @@ class MarkdownDocument:
     scroll_animation_seconds: float = 0.3
     scroll_anchoring: bool = True
     lines: int = 30
-
-    def to_dict(self) -> dict[str, object]:
-        """Return the options that differ from the defaults."""
-        return _Changed.of(self)
 
     @classmethod
     def from_wire(cls, raw: object) -> Self:
@@ -150,30 +142,36 @@ class MarkdownDocument:
 
 
 @dataclass(frozen=True, slots=True)
-class MarkdownSources:
+class MarkdownSources(_OptionGroup):
     """What the Display host may read for the markdown, off until named.
 
-    ``files_root`` is an absolute directory on the Display host, never ``/``:
+    ``files_root`` is an absolute directory on the Display host:
     images given as paths and ``![[file]]`` embeds are read from below it and
-    nowhere else. ``image_urls`` lets the Display download ``http(s)`` images.
+    nowhere else. A root that holds the home directory (``/``, ``/home``) is
+    refused. ``image_urls`` lets the Display download ``http(s)`` images.
     """
 
     files_root: str = ""
     image_urls: bool = False
 
     def __post_init__(self) -> None:
-        """Refuse a root that is relative, ``/`` or the home directory itself."""
+        """Refuse a root that is relative, climbs with ``..``, or holds the home."""
         root = self.files_root
-        if root and (root[0] != "/" or root.rstrip("/") in ("", str(Path.home()))):
+        if root and not self._is_narrow(Path(root)):
             msg = (
                 f"markdown sources.files_root {root!r} must be an absolute "
-                "directory other than / or the home directory"
+                "directory with no '..', other than / or one that holds the "
+                "home directory"
             )
             raise ElementWireContext.refusal(msg)
 
-    def to_dict(self) -> dict[str, object]:
-        """Return the options that differ from the defaults."""
-        return _Changed.of(self)
+    @staticmethod
+    def _is_narrow(root: Path) -> bool:
+        return (
+            root.is_absolute()
+            and ".." not in root.parts
+            and not Path.home().is_relative_to(root)
+        )
 
     @classmethod
     def from_wire(cls, raw: object) -> Self:
@@ -188,16 +186,12 @@ class MarkdownSources:
 
 
 @dataclass(frozen=True, slots=True)
-class MarkdownFold:
+class MarkdownFold(_OptionGroup):
     """Fold the text to its first paragraph, or to a ``<!--more-->`` line."""
 
     start_folded: bool = False
     fold_on_click_elsewhere: bool = False
     animation_seconds: float = 0.25
-
-    def to_dict(self) -> dict[str, object]:
-        """Return the options that differ from the defaults."""
-        return _Changed.of(self)
 
     @classmethod
     def from_wire(cls, raw: object) -> Self:
@@ -215,7 +209,7 @@ class MarkdownFold:
 
 
 @dataclass(frozen=True, slots=True)
-class MarkdownSizes:
+class MarkdownSizes(_OptionGroup):
     """The type sizes of the markdown, the font files staying rich_md's own.
 
     ``regular_size`` is the body size in pixels; ``header_size_factors`` scale
@@ -227,10 +221,6 @@ class MarkdownSizes:
     header_size_factors: tuple[float, ...] = _HEADER_FACTORS
     code_size_factor: float = 1.0
     code_block_size_factor: float = -1.0
-
-    def to_dict(self) -> dict[str, object]:
-        """Return the sizes that differ from the defaults."""
-        return _Changed.of(self)
 
     @classmethod
     def from_wire(cls, raw: object) -> Self:

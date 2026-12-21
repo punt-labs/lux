@@ -284,3 +284,30 @@ def test_a_files_root_of_the_home_directory_is_refused(
     monkeypatch.setenv("HOME", str(tmp_path))
     with pytest.raises(ValueError, match="other than"):
         MarkdownFeatures(sources=MarkdownSources(files_root=str(tmp_path) + suffix))
+
+
+@pytest.mark.parametrize("root", ["/..", "/tmp/..", "/home/../etc", "/a/b/.."])
+def test_a_files_root_with_a_dot_dot_is_refused(root: str) -> None:
+    with pytest.raises(ValueError, match="other than"):
+        MarkdownFeatures(sources=MarkdownSources(files_root=root))
+
+
+def test_a_files_root_that_holds_the_home_directory_is_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    home = tmp_path / "users" / "me"
+    home.mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    for root in ("/", str(tmp_path), str(tmp_path / "users"), str(home) + "/."):
+        with pytest.raises(ValueError, match="other than"):
+            MarkdownFeatures(sources=MarkdownSources(files_root=root))
+
+
+def test_a_files_root_beside_the_home_directory_is_accepted(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    home = tmp_path / "users" / "me"
+    home.mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    docs = tmp_path / "srv" / "docs"
+    assert MarkdownSources(files_root=str(docs)).files_root == str(docs)

@@ -94,8 +94,18 @@ class MarkdownFiles:
     @classmethod
     def _reason(cls, resolved: Path, root: Path, suffixes: frozenset[str]) -> str:
         """Return why ``resolved`` may not be read, or ``""`` when it may."""
+        return cls._where(resolved, root) or cls._what(resolved, suffixes)
+
+    @staticmethod
+    def _where(resolved: Path, root: Path) -> str:
+        if Path.home().is_relative_to(root):
+            return "is refused: sources.files_root holds the home directory"
         if not resolved.is_relative_to(root):
             return "is outside sources.files_root"
+        return ""
+
+    @classmethod
+    def _what(cls, resolved: Path, suffixes: frozenset[str]) -> str:
         if resolved.suffix.lower() not in suffixes:
             return "is not a supported file type"
         if not resolved.is_file():

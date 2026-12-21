@@ -10487,6 +10487,18 @@ agent can use; the element looks like the library's tour.
 | Not exposed: `render_text_as_link` | A markdown link `[text](url)` is the same thing and reaches the agent as `link_clicked` |
 | `<center>` | Works inside the markdown text; no field. Rich_md puts its own paragraph gap around centred text |
 | `<details>` | On by default, with `<summary>` on its own line: `<details>` and `<summary>…</summary>` written on one line are not parsed as a section by `rich_md` and show the body only |
+| Not exposed: `render_mermaid` | Fenced ```` ```mermaid ```` blocks already render; no separate call is needed |
+| Not exposed: `can_use_child_windows` | A Python callable, used with `on_html_div` |
+| Not exposed: `set_assets_folder` | Not used: Lux resolves embeds from `files_root` and calls `render_raw` |
+| Not exposed: `last_render_headings` | Host-side introspection of the last render; the agent learns of a heading from `heading_clicked` |
+| Not exposed: `render_file`, `render_this_file` | Covered by `![[file]]` embeds under `files_root` |
+| Replaced: `set_download_function` | Lux installs its own pinned downloader, which fetches only public addresses |
+| Not exposed: `render_mermaid` | Fenced mermaid blocks already render; no separate call is needed |
+| Not exposed: `can_use_child_windows` | A Python callable, used with `on_html_div` |
+| Not exposed: `set_assets_folder` | Not used: Lux resolves embeds from `files_root` and calls `render_raw` |
+| Not exposed: `last_render_headings` | Host-side introspection of the last render; the agent learns of a heading from `heading_clicked` |
+| Not exposed: `render_file`, `render_this_file` | Covered by `![[file]]` embeds under `files_root` |
+| Replaced: `set_download_function` | Lux installs its own pinned downloader, which fetches only public addresses |
 | `.svg` and `.webp` images | Not decoded by `rich_md` (the image loader shows its broken-image icon), so they are not in the image suffix list |
 | Heading clicks | Event `heading_clicked`; the binding has no click callback, only `MarkdownCallbacks.on_heading(level, text)` after a heading is drawn, so Lux hit-tests the pointer against the heading band |
 | Image files | Field `sources.files_root` |

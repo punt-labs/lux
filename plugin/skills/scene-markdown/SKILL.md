@@ -227,6 +227,16 @@ patches=[{"id": "doc", "set": {"document": null, "dialect": {"headings": "foldab
 - Widgets between sections of one document: a markdown element holds text only.
   Put a `markdown` element, a button and the next `markdown` element in a `group`.
 - Your own fenced block kinds beyond `csv` and `tsv`: a renderer is code.
+- A separate Mermaid call: a fenced mermaid block already renders.
+- Rendering a file by path: write `![[file]]` with `sources.files_root`.
+- Reading back which headings were drawn: you learn of a clicked heading from `heading_clicked`.
+- Your own image downloader or assets folder: the Display uses its own, which fetches
+  only public addresses and reads files only from `files_root`.
+- A separate Mermaid call: a fenced ```` ```mermaid ```` block already renders.
+- Rendering a file by path: write `![[file]]` with `sources.files_root`.
+- Reading back which headings were drawn: you learn of a clicked heading from `heading_clicked`.
+- Your own image downloader or assets folder: the Display uses its own, which fetches
+  only public addresses and reads files only from `files_root`.
 
 ### The three clicks
 
@@ -257,7 +267,8 @@ What `topic_recv` returns for each, as `event:<topic>:<json>`:
 
 `sources.files_root` and `sources.image_urls` make the Display read its own disk or
 open a network connection because of text you wrote. Both are off unless you set
-them. `files_root` must be an absolute directory other than `/`; only images
+them. `files_root` must be an absolute directory with no `..` that does not hold the
+Display's home directory (so not `/` or `/home`); only images
 (`.png .jpg .jpeg .gif .bmp`, up to 2 MB) and text (`.md .markdown .txt` and the
 source files `.py .c .cc .cpp .cxx .h .hh .hpp .glsl .vert .frag .js .mjs`) inside it are
 read, never through `..`, an absolute path or a symlink out. `image_urls` fetches

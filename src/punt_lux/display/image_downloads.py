@@ -96,13 +96,18 @@ class ImageDownloads:
 
     MAX_BYTES: ClassVar[int] = 8_000_000
     TIMEOUT_SECONDS: ClassVar[float] = 10.0
+    TOTAL_SECONDS: ClassVar[float] = 30.0
     BACKOFF_SECONDS: ClassVar[float] = _Fetches.BACKOFF_SECONDS
     KEPT: ClassVar[int] = _Fetches.KEPT
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
         self._fetches = _Fetches(
-            PinnedFetch(timeout=cls.TIMEOUT_SECONDS, limit=cls.MAX_BYTES)
+            PinnedFetch(
+                timeout=cls.TIMEOUT_SECONDS,
+                total=cls.TOTAL_SECONDS,
+                limit=cls.MAX_BYTES,
+            )
         )
         return self
 

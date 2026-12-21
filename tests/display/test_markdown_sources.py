@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import http.server
 import socket
+import threading
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -57,16 +59,38 @@ def _answering(
     return resolve
 
 
-def _redirecting(_fetch: PinnedFetch, _url: str) -> _Redirect:
-    return _Redirect("http://b/")
-
-
 def _giving_bytes(_fetch: PinnedFetch, _url: str) -> bytes:
     return b"bytes"
 
 
 def _giving_nothing(_fetch: PinnedFetch, _url: str) -> bytes:
     return b""
+
+
+def test_a_root_that_holds_the_home_directory_reads_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "users" / "me"
+    home.mkdir(parents=True)
+    (tmp_path / "chart.png").write_bytes(b"png")
+    monkeypatch.setenv("HOME", str(home))
+    recorded = _Recorded()
+    files = recorded.files(tmp_path)
+    assert [files.image("chart.png"), files.image("chart.png")] == [None, None]
+    refusal = (
+        "markdown file 'chart.png' is refused: "
+        "sources.files_root holds the home directory"
+    )
+    assert [e[1] for e in recorded.entries] == [refusal]
+
+
+def test_a_symlink_to_the_filesystem_root_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    link = tmp_path / "everything"
+    link.symlink_to("/")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    assert _Recorded().files(link).text("/etc/hostname") is None
 
 
 def test_an_image_below_the_root_is_found(root: Path) -> None:
@@ -158,7 +182,7 @@ def test_a_download_of_a_non_public_or_non_web_url_fails_without_connecting(
     url: str,
 ) -> None:
     with pytest.raises(ValueError, match=r"only http|not a public"):
-        PinnedFetch(timeout=1.0, limit=10).get(url)
+        PinnedFetch(timeout=1.0, total=5.0, limit=10).get(url)
 
 
 def test_the_connection_goes_to_the_address_that_was_checked(
@@ -178,7 +202,7 @@ def test_the_connection_goes_to_the_address_that_was_checked(
 
     monkeypatch.setattr(socket, "create_connection", refuse)
     with pytest.raises(OSError):
-        PinnedFetch(timeout=1.0, limit=10).get("http://rebind.example/a.png")
+        PinnedFetch(timeout=1.0, total=5.0, limit=10).get("http://rebind.example/a.png")
     assert connected == [("93.184.216.34", 80)]
 
 
@@ -191,34 +215,111 @@ class _Redirect:
     def getheader(self, _name: str) -> str:
         return self.place
 
+
+class _Connection:
+    """A connection that records being closed."""
+
+    def __init__(self) -> None:
+        self.sock = None
+        self.is_closed = False
+
     def close(self) -> None:
-        return None
+        self.is_closed = True
+
+
+def _connecting(_fetch: PinnedFetch, _url: str, _deadline: float) -> _Connection:
+    return _Connection()
 
 
 def test_a_redirect_to_a_private_address_is_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    real = PinnedFetch._once
+    real = PinnedFetch._connect
     calls: list[str] = []
 
-    def once(self: PinnedFetch, url: str) -> object:
+    def connect(self: PinnedFetch, url: str, deadline: float) -> object:
         calls.append(url)
         if len(calls) == 1:
-            return _Redirect("http://10.0.0.5/inside.png")
-        return real(self, url)
+            return _Connection()
+        return real(self, url, deadline)
 
-    monkeypatch.setattr(PinnedFetch, "_once", once)
+    monkeypatch.setattr(PinnedFetch, "_connect", connect)
+    monkeypatch.setattr(PinnedFetch, "_reply", staticmethod(_redirect_to_private))
     with pytest.raises(ValueError, match="not a public address"):
-        PinnedFetch(timeout=1.0, limit=10).get("http://a.example/a.png")
+        PinnedFetch(timeout=1.0, total=5.0, limit=10).get("http://a.example/a.png")
     assert calls == ["http://a.example/a.png", "http://10.0.0.5/inside.png"]
+
+
+def _redirect_to_private(_connection: object, _url: str) -> _Redirect:
+    return _Redirect("http://10.0.0.5/inside.png")
+
+
+def _redirect_again(_connection: object, _url: str) -> _Redirect:
+    return _Redirect("http://a/")
 
 
 def test_more_than_three_redirects_are_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(PinnedFetch, "_once", _redirecting)
+    monkeypatch.setattr(PinnedFetch, "_connect", _connecting)
+    monkeypatch.setattr(PinnedFetch, "_reply", staticmethod(_redirect_again))
     with pytest.raises(ValueError, match="too many redirects"):
-        PinnedFetch(timeout=1.0, limit=10).get("http://a/")
+        PinnedFetch(timeout=1.0, total=5.0, limit=10).get("http://a/")
+
+
+def test_every_connection_is_closed_even_when_the_reply_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    made: list[_Connection] = []
+
+    def connect(_fetch: PinnedFetch, _url: str, _deadline: float) -> _Connection:
+        made.append(_Connection())
+        return made[-1]
+
+    monkeypatch.setattr(PinnedFetch, "_connect", connect)
+    monkeypatch.setattr(PinnedFetch, "_reply", staticmethod(_redirect_again))
+    with pytest.raises(ValueError, match="too many redirects"):
+        PinnedFetch(timeout=1.0, total=5.0, limit=10).get("http://a/")
+    assert [c.is_closed for c in made] == [True] * 4
+
+
+def _loopback(_host: str, _port: int) -> str:
+    return "127.0.0.1"
+
+
+class _Drip(http.server.BaseHTTPRequestHandler):
+    """Answers at once, then sends the body a byte at a time, slowly."""
+
+    def do_GET(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Length", "1000")
+        self.end_headers()
+        for _ in range(1000):
+            self.wfile.write(b"x")
+            self.wfile.flush()
+            time.sleep(0.1)
+
+    def log_message(self, format: str, *args: object) -> None:
+        return None
+
+
+def test_a_slow_drip_body_ends_at_the_total_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Drip)
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(PinnedFetch, "_public_address", staticmethod(_loopback))
+    started = time.monotonic()
+    try:
+        with pytest.raises((ValueError, TimeoutError)):
+            PinnedFetch(timeout=5.0, total=0.6, limit=10_000).get(
+                f"http://localhost:{server.server_port}/a.png"
+            )
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert time.monotonic() - started < 3.0
 
 
 def _settled(downloads: ImageDownloads, url: str) -> rich_md.MarkdownDownloadResult:
