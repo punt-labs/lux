@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Final, Literal, Self, cast
 
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
@@ -11,6 +11,7 @@ from punt_lux.wire.model.elements.markdown_option_groups import (
     MarkdownDialect,
     MarkdownDocument,
     MarkdownFold,
+    MarkdownSizes,
     MarkdownSources,
 )
 
@@ -36,30 +37,29 @@ class MarkdownFeatures:
     sources: MarkdownSources = field(default_factory=MarkdownSources)
     fenced: tuple[FencedKind, ...] = ()
     selectable: bool = True
+    sizes: MarkdownSizes = field(default_factory=MarkdownSizes)
 
     def __post_init__(self) -> None:
-        """Refuse a document that also folds, and a files root that is not absolute."""
+        """Refuse a document that also folds."""
         if self.document is not None and self.fold is not None:
             msg = "markdown 'document' and 'fold' cannot be combined"
-            raise ElementWireContext.refusal(msg)
-        root = self.sources.files_root
-        if root[:1] not in ("", "/"):
-            msg = f"markdown sources.files_root {root!r} must be absolute"
             raise ElementWireContext.refusal(msg)
 
     def to_dict(self) -> dict[str, object]:
         """Return the wire fields that differ from the defaults."""
-        out: dict[str, object] = {}
-        if self.dialect != MarkdownDialect():
-            out["dialect"] = self.dialect.to_dict()
+        # A group encodes {} when it holds only defaults and is then left out;
+        # document and fold are present-or-absent, so an empty one still counts.
+        groups = {
+            "dialect": self.dialect.to_dict(),
+            "sources": self.sources.to_dict(),
+            "sizes": self.sizes.to_dict(),
+            "fenced": list(self.fenced),
+        }
+        out: dict[str, object] = {key: wire for key, wire in groups.items() if wire}
         if self.document is not None:
             out["document"] = self.document.to_dict()
         if self.fold is not None:
             out["fold"] = self.fold.to_dict()
-        if self.sources != MarkdownSources():
-            out["sources"] = self.sources.to_dict()
-        if self.fenced:
-            out["fenced"] = list(self.fenced)
         if not self.selectable:
             out["selectable"] = False
         return out
@@ -73,18 +73,41 @@ class MarkdownFeatures:
         raw = cast("Mapping[str, object]", value)
         return cls(
             dialect=MarkdownDialect.from_wire(raw.get("dialect", {})),
-            document=(
-                None
-                if raw.get("document") is None
-                else MarkdownDocument.from_wire(raw["document"])
-            ),
-            fold=(
-                None if raw.get("fold") is None else MarkdownFold.from_wire(raw["fold"])
-            ),
+            document=cls._document(raw.get("document")),
+            fold=cls._fold(raw.get("fold")),
             sources=MarkdownSources.from_wire(raw.get("sources", {})),
             fenced=cls._fenced(raw.get("fenced", [])),
             selectable=cls._selectable(raw.get("selectable", True)),
+            sizes=MarkdownSizes.from_wire(raw.get("sizes", {})),
         )
+
+    def with_dialect(self, value: object) -> Self:
+        """Return these features with the dialect replaced from a wire object."""
+        return replace(self, dialect=MarkdownDialect.from_wire(value))
+
+    def with_document(self, value: object) -> Self:
+        """Return these features with the document replaced; ``None`` clears it."""
+        return replace(self, document=self._document(value))
+
+    def with_fold(self, value: object) -> Self:
+        """Return these features with the fold replaced; ``None`` clears it."""
+        return replace(self, fold=self._fold(value))
+
+    def with_sources(self, value: object) -> Self:
+        """Return these features with the sources replaced from a wire object."""
+        return replace(self, sources=MarkdownSources.from_wire(value))
+
+    def with_fenced(self, value: object) -> Self:
+        """Return these features with the fenced block kinds replaced."""
+        return replace(self, fenced=self._fenced(value))
+
+    def with_selectable(self, value: object) -> Self:
+        """Return these features with text selection switched."""
+        return replace(self, selectable=self._selectable(value))
+
+    def with_sizes(self, value: object) -> Self:
+        """Return these features with the type sizes replaced from a wire object."""
+        return replace(self, sizes=MarkdownSizes.from_wire(value))
 
     @property
     def has_contents(self) -> bool:
@@ -100,7 +123,16 @@ class MarkdownFeatures:
             "sources": asdict(self.sources),
             "fenced": list(self.fenced),
             "selectable": self.selectable,
+            "sizes": asdict(self.sizes),
         }
+
+    @staticmethod
+    def _document(raw: object) -> MarkdownDocument | None:
+        return None if raw is None else MarkdownDocument.from_wire(raw)
+
+    @staticmethod
+    def _fold(raw: object) -> MarkdownFold | None:
+        return None if raw is None else MarkdownFold.from_wire(raw)
 
     @classmethod
     def _fenced(cls, raw: object) -> tuple[FencedKind, ...]:

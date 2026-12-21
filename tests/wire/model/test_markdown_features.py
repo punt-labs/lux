@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
+from pathlib import Path
 from typing import cast
 
 import pytest
@@ -14,6 +15,7 @@ from punt_lux.wire.model.elements.markdown_option_groups import (
     MarkdownDialect,
     MarkdownDocument,
     MarkdownFold,
+    MarkdownSizes,
     MarkdownSources,
 )
 
@@ -26,20 +28,29 @@ _FULL: dict[str, object] = {
         "superscripts": True,
         "highlight": False,
         "wikilinks": True,
-        "foldable_headings": True,
+        "headings": "folded",
         "foldable_min_level": 3,
     },
     "document": {
         "toc": False,
         "toc_min_headings": 5,
         "toc_max_level": 2,
+        "narrow_width": 30,
         "search": False,
-        "foldable_headings": True,
+        "scroll_animation": "never",
+        "scroll_animation_seconds": 0.5,
+        "scroll_anchoring": False,
         "lines": 40,
     },
     "sources": {"files_root": "/srv/docs", "image_urls": True},
     "fenced": ["csv", "tsv"],
     "selectable": False,
+    "sizes": {
+        "regular_size": 18,
+        "header_size_factors": [2, 1.8, 1.6, 1.4, 1.2, 1],
+        "code_size_factor": 0.9,
+        "code_block_size_factor": 0.8,
+    },
 }
 
 
@@ -72,15 +83,18 @@ def test_every_group_round_trips() -> None:
         superscripts=True,
         highlight=False,
         wikilinks=True,
-        foldable_headings=True,
+        headings="folded",
         foldable_min_level=3,
     )
     assert elem.features.document == MarkdownDocument(
         toc=False,
         toc_min_headings=5,
         toc_max_level=2,
+        narrow_width=30.0,
         search=False,
-        foldable_headings=True,
+        scroll_animation="never",
+        scroll_animation_seconds=0.5,
+        scroll_anchoring=False,
         lines=40,
     )
     assert elem.features.sources == MarkdownSources(
@@ -88,12 +102,24 @@ def test_every_group_round_trips() -> None:
     )
     assert elem.features.fenced == ("csv", "tsv")
     assert elem.features.selectable is False
+    assert elem.features.sizes == MarkdownSizes(
+        regular_size=18.0,
+        header_size_factors=(2.0, 1.8, 1.6, 1.4, 1.2, 1.0),
+        code_size_factor=0.9,
+        code_block_size_factor=0.8,
+    )
 
 
 def test_the_fold_group_round_trips() -> None:
-    wire = _wire(fold={"start_folded": True, "fold_on_click_elsewhere": True})
+    wire = _wire(
+        fold={
+            "start_folded": True,
+            "fold_on_click_elsewhere": True,
+            "animation_seconds": 0.0,
+        }
+    )
     assert _round_trip(wire).features.fold == MarkdownFold(
-        start_folded=True, fold_on_click_elsewhere=True
+        start_folded=True, fold_on_click_elsewhere=True, animation_seconds=0.0
     )
 
 
@@ -121,6 +147,14 @@ def test_only_the_options_that_differ_are_encoded() -> None:
         ({"dialect": {"foldable_min_level": True}}, "must be an integer"),
         ({"dialect": "wiki"}, "'dialect' must be an object"),
         ({"document": {"lines": 3}}, "integer from 8 to 200"),
+        ({"document": {"scroll_animation": "fast"}}, "one of"),
+        ({"document": {"narrow_width": "wide"}}, "must be a number"),
+        ({"document": {"scroll_animation_seconds": 99}}, "a number from"),
+        ({"dialect": {"headings": "open"}}, "one of"),
+        ({"dialect": {"foldable_headings": True}}, "has no option"),
+        ({"sizes": {"header_size_factors": [1, 2]}}, "a list of 6 numbers"),
+        ({"sizes": {"regular_size": 500}}, "a number from"),
+        ({"fold": {"animation_seconds": -1}}, "a number from"),
         ({"sources": {"files_root": 7}}, "'sources.files_root' must be a string"),
         ({"fold": {"start_folded": 1}}, "'fold.start_folded' must be a boolean"),
         ({"fenced": "csv"}, "'fenced' must be a list"),
@@ -140,9 +174,10 @@ def test_document_and_fold_cannot_be_combined() -> None:
         MarkdownElement.from_dict(_wire(document={}, fold={}))
 
 
-def test_a_relative_files_root_is_refused() -> None:
-    with pytest.raises(ValueError, match="must be absolute"):
-        MarkdownElement.from_dict(_wire(sources={"files_root": "docs"}))
+@pytest.mark.parametrize("root", ["docs", "/"])
+def test_a_files_root_that_is_not_an_absolute_directory_is_refused(root: str) -> None:
+    with pytest.raises(ValueError, match="must be an absolute directory"):
+        MarkdownElement.from_dict(_wire(sources={"files_root": root}))
 
 
 def test_a_default_built_features_value_is_the_plain_one() -> None:
@@ -177,3 +212,75 @@ def test_only_a_document_with_its_contents_panel_has_contents(
     extra: dict[str, object], expected: bool
 ) -> None:
     assert MarkdownElement.from_dict(_wire(**extra)).features.has_contents is expected
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "expected"),
+    [
+        (
+            "dialect",
+            {"wikilinks": True},
+            MarkdownFeatures(dialect=MarkdownDialect(wikilinks=True)),
+        ),
+        (
+            "document",
+            {"toc": False},
+            MarkdownFeatures(document=MarkdownDocument(toc=False)),
+        ),
+        (
+            "fold",
+            {"start_folded": True},
+            MarkdownFeatures(fold=MarkdownFold(start_folded=True)),
+        ),
+        (
+            "sources",
+            {"image_urls": True},
+            MarkdownFeatures(sources=MarkdownSources(image_urls=True)),
+        ),
+        ("fenced", ["csv"], MarkdownFeatures(fenced=("csv",))),
+        ("selectable", False, MarkdownFeatures(selectable=False)),
+        (
+            "sizes",
+            {"regular_size": 20},
+            MarkdownFeatures(sizes=MarkdownSizes(regular_size=20.0)),
+        ),
+    ],
+)
+def test_scene_update_accepts_each_key_the_agent_sent(
+    key: str, value: object, expected: MarkdownFeatures
+) -> None:
+    elem = MarkdownElement(id="a", content="x")
+    elem.apply_patch({key: value})
+    assert elem.features == expected
+    assert elem.to_dict()[key] == value
+
+
+def test_a_patch_clears_the_document_with_null() -> None:
+    elem = MarkdownElement(
+        id="a", content="x", features=MarkdownFeatures(document=MarkdownDocument())
+    )
+    elem.apply_patch({"document": None})
+    assert elem.features.document is None
+
+
+def test_a_patch_that_breaks_a_rule_is_refused_and_changes_nothing() -> None:
+    elem = MarkdownElement(
+        id="a", content="x", features=MarkdownFeatures(document=MarkdownDocument())
+    )
+    with pytest.raises(ValueError, match="cannot be combined"):
+        elem.apply_patch({"fold": {}})
+    assert elem.features.fold is None
+
+
+def test_the_features_key_is_no_longer_a_patch_key() -> None:
+    with pytest.raises((ValueError, KeyError, TypeError)):
+        MarkdownElement(id="a", content="x").apply_patch({"features": {}})
+
+
+@pytest.mark.parametrize("suffix", ["", "/"])
+def test_a_files_root_of_the_home_directory_is_refused(
+    suffix: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    with pytest.raises(ValueError, match="other than"):
+        MarkdownFeatures(sources=MarkdownSources(files_root=str(tmp_path) + suffix))

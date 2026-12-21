@@ -246,7 +246,10 @@
       "per_file_ignores": 1
     },
     "src/punt_lux/display/image_downloads.py": {
-      "per_file_ignores": 2
+      "per_file_ignores": 1
+    },
+    "src/punt_lux/display/markdown_texts.py": {
+      "per_file_ignores": 1
     },
     "src/punt_lux/cli/*.py": {
       "per_file_ignores": 3
@@ -303,5 +306,5 @@
       "per_file_ignores": 1
     }
   },
-  "updated_at": "2026-12-21T17:36:40Z"
+  "updated_at": "2026-12-21T18:38:07Z"
 }

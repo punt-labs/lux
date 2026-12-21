@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from punt_lux.display.markdown_font import MarkdownFont
+from punt_lux.wire.model.elements.markdown_option_groups import MarkdownSizes
 
 if TYPE_CHECKING:
     import pytest
@@ -101,7 +102,7 @@ def test_apply_to_merges_the_fallback_and_keeps_rich_md_roboto() -> None:
     font = MarkdownFont()
     options = rich_md.MarkdownOptions()
     default_base = options.font_options.font_base_path
-    font.apply_to(options, registered.append)
+    font.apply_to(options, registered.append, MarkdownSizes())
     assert list(options.font_options.merge_fonts) == [font.fallback_asset]
     assert options.font_options.font_base_path == default_base
     assert registered == [str(font.search_dir)]
@@ -120,7 +121,7 @@ def test_apply_to_leaves_options_alone_when_the_file_is_missing(
     registered: list[str] = []
 
     with caplog.at_level(logging.WARNING):
-        font.apply_to(options, registered.append)
+        font.apply_to(options, registered.append, MarkdownSizes())
 
     assert list(options.font_options.merge_fonts) == []
     assert registered == []

@@ -12,7 +12,10 @@ from punt_lux.display.macos import set_regular_activation_policy
 from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.opaque_surfaces import OpaqueSurfaces
 from punt_lux.display.window_geometry_keeper import WindowGeometryKeeper
-from punt_lux.wire.model.elements.markdown_option_groups import MarkdownDialect
+from punt_lux.wire.model.elements.markdown_option_groups import (
+    MarkdownDialect,
+    MarkdownSizes,
+)
 
 if TYPE_CHECKING:
     from punt_lux.display.display_log import ErrorRecorder
@@ -73,10 +76,10 @@ class DisplaySetup:
         try:
             import_module("imgui_bundle.rich_md")
 
-            addons.with_markdown_options = self._host.contexts.options(
-                MarkdownDialect(), hello_imgui.add_assets_search_path
+            addons.with_markdown_options = self._host.options(
+                MarkdownDialect(), MarkdownSizes(), hello_imgui.add_assets_search_path
             )
-            self._host.images.install_downloader()
+            self._host.install_downloader()
         except ImportError:
             logger.warning("rich_md unavailable; markdown renders as plain text")
             addons.with_markdown = True

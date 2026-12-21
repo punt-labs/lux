@@ -180,3 +180,14 @@ def test_the_subscriber_receives_what_was_clicked(
     ((got_topic, payload),) = sink.received
     assert got_topic == topic
     assert expected.items() <= payload.items()
+
+
+@pytest.mark.parametrize("number", [0, 7, -1])
+def test_a_heading_level_outside_one_to_six_is_refused(number: int) -> None:
+    with pytest.raises(ValueError, match="1 to 6"):
+        HeadingClicked.level_of(number)
+
+
+@pytest.mark.parametrize("number", [1, 2, 3, 4, 5, 6])
+def test_a_heading_level_one_to_six_is_accepted(number: int) -> None:
+    assert HeadingClicked.level_of(number) == number

@@ -10,13 +10,17 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import ClassVar, Literal, Self
+from typing import ClassVar, Final, Literal, Self
 
 from punt_lux.wire.model.event_payload import EventPayload
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 from punt_lux.wire.model.wire_value import WireValue
 
-__all__ = ["HeadingClicked"]
+__all__ = ["HeadingClicked", "HeadingLevel"]
+
+type HeadingLevel = Literal[1, 2, 3, 4, 5, 6]
+
+_LEVELS: Final[tuple[HeadingLevel, ...]] = (1, 2, 3, 4, 5, 6)
 
 
 @dataclass(frozen=True, slots=True, init=False)
@@ -26,7 +30,7 @@ class HeadingClicked:
     scene_id: SceneId
     element_id: ElementId
     owner_id: ClientId
-    level: int
+    level: HeadingLevel
     text: str
     hub_token: str  # the Hub the Display addresses it to; "" off the Display
     kind: ClassVar[Literal["heading_clicked"]] = "heading_clicked"
@@ -37,7 +41,7 @@ class HeadingClicked:
         scene_id: SceneId,
         element_id: ElementId,
         owner_id: ClientId,
-        level: int,
+        level: HeadingLevel,
         text: str,
         hub_token: str = "",
     ) -> Self:
@@ -67,9 +71,20 @@ class HeadingClicked:
             scene_id=scene_id,
             element_id=element_id,
             owner_id=owner_id,
-            level=payload.field("level").as_int("a heading level (integer)"),
+            level=cls.level_of(
+                payload.field("level").as_int("a heading level (integer)")
+            ),
             text=payload.field("text").as_str("a heading text (string)"),
         )
+
+    @staticmethod
+    def level_of(number: int) -> HeadingLevel:
+        """Return ``number`` as a heading level, raising ``ValueError`` outside 1-6."""
+        for level in _LEVELS:
+            if level == number:
+                return level
+        msg = f"a heading level is 1 to 6, got {number}"
+        raise ValueError(msg)
 
     def to_wire_value(self) -> object:
         """Return the wire value a heading click sends: its level and text."""

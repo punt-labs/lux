@@ -1,0 +1,67 @@
+"""The parsed rows of one fenced ``csv`` or ``tsv`` block."""
+
+from __future__ import annotations
+
+import csv
+import io
+import itertools
+from typing import TYPE_CHECKING, ClassVar, Self, final
+
+if TYPE_CHECKING:
+    from punt_lux.wire.model.elements.markdown_features import FencedKind
+
+__all__ = ["FencedRows"]
+
+
+@final
+class FencedRows:
+    """The rows of one block; the first is the header.
+
+    A block of a thousand rows or more keeps its first thousand. A source that
+    does not parse has no rows and says so.
+    """
+
+    _rows: list[list[str]]
+    _is_broken: bool
+    _id: str
+    __slots__ = ("_id", "_is_broken", "_rows")
+
+    DELIMITERS: ClassVar[dict[FencedKind, str]] = {"csv": ",", "tsv": "\t"}
+    MAX_ROWS: ClassVar[int] = 1000
+
+    def __new__(cls, source: str, kind: FencedKind) -> Self:
+        self = super().__new__(cls)
+        self._id = f"{hash(source) & 0xFFFFFFFF:x}"
+        reader = csv.reader(io.StringIO(source), delimiter=cls.DELIMITERS[kind])
+        try:
+            rows = list(itertools.islice(reader, cls.MAX_ROWS + 1))
+        except csv.Error:
+            self._rows, self._is_broken = [], True
+        else:
+            self._rows, self._is_broken = [row for row in rows if row], False
+        return self
+
+    @property
+    def block_id(self) -> str:
+        """Return the short id of the source, stable for equal sources."""
+        return self._id
+
+    @property
+    def is_broken(self) -> bool:
+        """Return whether the source failed to parse."""
+        return self._is_broken
+
+    @property
+    def columns(self) -> int:
+        """Return the number of columns: the header's."""
+        return len(self._rows[0]) if self._rows else 0
+
+    @property
+    def header(self) -> list[str]:
+        """Return the first row."""
+        return self._rows[0]
+
+    def body(self) -> list[list[str]]:
+        """Return the rows after the header, each padded to the header's width."""
+        width = self.columns
+        return [row + [""] * (width - len(row)) for row in self._rows[1:]]

@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, ClassVar, Protocol
 
 from punt_lux.display.link_target import LinkTarget
-from punt_lux.wire.model.heading_interaction import HeadingClicked
+from punt_lux.wire.model.heading_interaction import HeadingClicked, HeadingLevel
 from punt_lux.wire.model.ids import ClientId, ElementId, SceneId
 from punt_lux.wire.model.link_interaction import LinkClicked
 from punt_lux.wire.model.wikilink_interaction import WikilinkClicked
@@ -22,14 +22,21 @@ DISPLAY_OWNER = ClientId("__display__")
 
 
 class MarkdownClick(Protocol):
-    """One click on a markdown block that may go to its agent."""
+    """One click on a markdown block that may go to its agent.
+
+    ``warns_when_unheard`` says whether a click no handler hears is a fault worth
+    recording: a link or wikilink the agent should have answered, but not a
+    heading, which with no handler is just a heading.
+    """
+
+    warns_when_unheard: ClassVar[bool]
 
     def reaches(self, elem: MarkdownElement) -> bool:
         """Return whether ``elem`` declares a handler and the click can be sent."""
         ...
 
     def fault(self, elem: MarkdownElement) -> str:
-        """Return why the click went nowhere, or ``""`` when silence is normal."""
+        """Return why the click went nowhere."""
         ...
 
     def event(self, elem_id: str, scene: HubScopedKey) -> MarkdownEvent:
@@ -42,6 +49,7 @@ class LinkClick:
     """A click on a link the browser does not take: a relative path or an anchor."""
 
     href: str
+    warns_when_unheard: ClassVar[bool] = True
 
     def reaches(self, elem: MarkdownElement) -> bool:
         """Return whether ``elem`` declares ``link_clicked`` and the href fits."""
@@ -75,6 +83,7 @@ class WikilinkClick:
     """A click on a ``[[wikilink]]``."""
 
     target: str
+    warns_when_unheard: ClassVar[bool] = True
 
     def reaches(self, elem: MarkdownElement) -> bool:
         """Return whether ``elem`` declares ``wikilink_clicked``."""
@@ -102,17 +111,17 @@ class WikilinkClick:
 class HeadingClick:
     """A click on a heading of ``level`` (1 to 6) whose text is ``text``."""
 
-    level: int
+    level: HeadingLevel
     text: str
+    warns_when_unheard: ClassVar[bool] = False
 
     def reaches(self, elem: MarkdownElement) -> bool:
         """Return whether ``elem`` declares ``heading_clicked``."""
         return elem.handler_count(HeadingClicked) > 0
 
     def fault(self, elem: MarkdownElement) -> str:
-        """Return ``""``: a heading nobody listens to is a plain heading."""
-        _ = elem
-        return ""
+        """Return the description of a heading click no handler hears."""
+        return f"heading clicked on markdown '{elem.id}' which declares no handler"
 
     def event(self, elem_id: str, scene: HubScopedKey) -> HeadingClicked:
         """Return the ``heading_clicked`` event for this heading."""

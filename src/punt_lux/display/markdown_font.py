@@ -11,6 +11,8 @@ if TYPE_CHECKING:
 
     from imgui_bundle import rich_md
 
+    from punt_lux.wire.model.elements.markdown_option_groups import MarkdownSizes
+
 __all__ = ["MarkdownFont"]
 
 logger = logging.getLogger(__name__)
@@ -42,18 +44,26 @@ class MarkdownFont:
         return _FALLBACK
 
     def apply_to(
-        self, options: rich_md.MarkdownOptions, register: Callable[[str], None]
+        self,
+        options: rich_md.MarkdownOptions,
+        register: Callable[[str], None],
+        sizes: MarkdownSizes,
     ) -> None:
-        """Register the font dir via ``register``; merge the fallback into ``options``.
+        """Set the type sizes; register the font dir and merge the fallback.
 
         ``register`` is HelloImGui's ``add_assets_search_path``, injected so this
         module needs no imgui-bundle import. A missing file is left out (warned):
         pointing rich_md at it would fail deep in the runner and kill the window.
         """
+        font = options.font_options
+        font.regular_size = sizes.regular_size
+        font.header_size_factors[:] = sizes.header_size_factors
+        font.code_size_factor = sizes.code_size_factor
+        font.code_block_size_factor = sizes.code_block_size_factor
         if not (self._dir / _FALLBACK).is_file():
             logger.warning(
                 "packaged fallback font missing; markdown arrows may render as tofu"
             )
             return
         register(str(self._dir))
-        options.font_options.merge_fonts = [_FALLBACK]
+        font.merge_fonts = [_FALLBACK]

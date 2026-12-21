@@ -20,13 +20,13 @@ from punt_lux.display.browser_opener import BrowserOpener
 from punt_lux.display.heading_hit import HeadingHit
 from punt_lux.display.link_target import LinkTarget
 from punt_lux.display.markdown_clicks import HeadingClick, LinkClick, WikilinkClick
+from punt_lux.display.markdown_reports import MarkdownReports
+from punt_lux.wire.model.heading_interaction import HeadingClicked
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
 
 if TYPE_CHECKING:
     from collections.abc import Generator
-
-    from imgui_bundle import rich_md
 
     from punt_lux.display.display_log import ErrorRecorder
     from punt_lux.wire.model.elements.markdown import MarkdownElement
@@ -44,10 +44,17 @@ class MarkdownLinks:
     # genuinely optional: no block is being painted between frames.
     _active: MarkdownElement | None
     _scene: HubScopedKey
-    __slots__ = ("_active", "_agent", "_browser", "_scene")
+    _reports: MarkdownReports
+    __slots__ = ("_active", "_agent", "_browser", "_reports", "_scene")
 
-    def __new__(cls, browser: BrowserOpener, agent: AgentLinkDelivery) -> Self:
+    def __new__(
+        cls,
+        browser: BrowserOpener,
+        agent: AgentLinkDelivery,
+        reports: MarkdownReports,
+    ) -> Self:
         self = super().__new__(cls)
+        self._reports = reports
         self._browser = browser
         self._agent = agent
         self._active = None
@@ -55,9 +62,15 @@ class MarkdownLinks:
         return self
 
     @classmethod
-    def over_desktop(cls, record_error: ErrorRecorder) -> Self:
+    def over_desktop(
+        cls, record_error: ErrorRecorder, reports: MarkdownReports
+    ) -> Self:
         """Return links that open web links in the desktop browser."""
-        return cls(BrowserOpener.desktop(record_error), AgentLinkDelivery(record_error))
+        return cls(
+            BrowserOpener.desktop(record_error),
+            AgentLinkDelivery(record_error),
+            reports,
+        )
 
     @classmethod
     def detached(cls) -> Self:
@@ -69,6 +82,7 @@ class MarkdownLinks:
         return cls(
             BrowserOpener(lambda _url: False, discard, lambda _work: None),
             AgentLinkDelivery(discard),
+            MarkdownReports.detached(),
         )
 
     @contextmanager
@@ -96,6 +110,10 @@ class MarkdownLinks:
         if elem is None:
             logger.warning("link clicked outside any markdown block")
             return
+        with self._reports.guarding(elem.id, "delivering a link click"):
+            self._route(elem, href)
+
+    def _route(self, elem: MarkdownElement, href: str) -> None:
         target = LinkTarget(href)
         try:
             url = target.browser_url()
@@ -112,8 +130,10 @@ class MarkdownLinks:
 
     def open_wikilink(self, target: str) -> None:
         """Send a clicked ``[[wikilink]]`` target to the agent."""
-        if self._active is not None:
-            self._agent.deliver(self._active, WikilinkClick(target), self._scene)
+        elem = self._active
+        if elem is not None:
+            with self._reports.guarding(elem.id, "delivering a wikilink click"):
+                self._agent.deliver(elem, WikilinkClick(target), self._scene)
 
     def heading_painted(self, level: int, text: str) -> None:
         """Send the heading just painted to the agent if the user clicked it.
@@ -121,12 +141,9 @@ class MarkdownLinks:
         rich_md calls this after each heading, so the last item is the heading.
         """
         elem = self._active
-        if elem is not None and HeadingHit(level).clicked():
-            self._agent.deliver(elem, HeadingClick(level, text), self._scene)
-
-    def install(self, options: rich_md.MarkdownOptions, *, wikilinks: bool) -> None:
-        """Point rich_md's click callbacks here; wikilinks parse only when asked."""
-        options.callbacks.on_open_link = self.open_link
-        options.callbacks.on_heading = self.heading_painted
-        if wikilinks:
-            options.callbacks.on_wiki_link = self.open_wikilink
+        if elem is None:
+            return
+        with self._reports.guarding(elem.id, "delivering a heading click"):
+            known = HeadingClicked.level_of(level)
+            if HeadingHit(known, elem.features.sizes).clicked():
+                self._agent.deliver(elem, HeadingClick(known, text), self._scene)

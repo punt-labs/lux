@@ -10398,7 +10398,7 @@ with a language and heading anchors and see them rendered; the
 **Status:** ACCEPTED. Builds on DES-001, DES-020, DES-026, DES-042, DES-111 and
 DES-125. Amends DES-125: its "Body size" decision is replaced by the look
 below, and its "Selectable text … stay on" decision becomes the `selectable`
-field. Protocol `0.9` is unchanged.
+field. Protocol `0.9` becomes `0.10`.
 
 **Problem.** The first `rich_md` rendering forced Lux's own sizes and a
 DejaVu face over the library, and the operator found it plain next to
@@ -10418,9 +10418,13 @@ agent can use; the element looks like the library's tour.
    paragraph gap from the elements around it.
 2. **One optional field per capability group**, in a `MarkdownFeatures` value
    beside the element (`dialect`, `document`, `fold`, `sources`, `fenced`,
-   `selectable`). Each group encodes only its non-default fields, so every
-   existing scene encodes byte for byte as before. `validate()` refuses a
-   `document` together with `fold`, and a `files_root` that is not absolute.
+   `selectable`, `sizes`). Each group encodes only its non-default fields, so
+   every existing scene encodes byte for byte as before. Building the features
+   refuses a `document` together with `fold`, and a `files_root` that is not an
+   absolute directory (`/` is refused). `scene_update` accepts each key the agent
+   sent (`dialect`, `document`, `fold`, `sources`, `fenced`, `selectable`,
+   `sizes`), each replacing that one group; `document` and `fold` take `null` to
+   clear.
 3. **Three clicks reach the agent through `remote_handlers`** (DES-111):
    `link_clicked` (`{href}`), `wikilink_clicked` (`{target}`) and
    `heading_clicked` (`{level, text}`). The Display never runs agent logic
@@ -10430,16 +10434,41 @@ agent can use; the element looks like the library's tour.
 4. **Reading the Display host from agent text is off by default.**
    `sources.files_root` (an absolute directory) turns on image files and
    `![[file]]` transclusion, only for paths inside that directory, with image
-   suffixes `.png .jpg .jpeg .gif .bmp`, text suffixes `.md .markdown .txt`
-   and a 2 MB cap; symlinks out of the root, `..` and absolute paths are
-   refused. `sources.image_urls` turns on image downloads: `http` and `https`
-   only, public addresses only, no redirects, 8 MB, 10 s. `rich_md`'s own
+   suffixes `.png .jpg .jpeg .gif .bmp`, text suffixes `.md .markdown .txt` and
+   the source files `rich_md` documents for embeds (`.py .c .cc .cpp .cxx .h .hh
+   .hpp .glsl .vert .frag .js .mjs`) and a 2 MB cap; symlinks out of the root,
+   `..` and absolute paths are refused. Agents are trusted with the choice of root (the image element already
+   reads any path an agent gives); markdown text alone can neither set nor widen
+   it, and `/` and the home directory themselves are refused as a root. With no
+   `files_root`, `![[file]]` stays literal text: `rich_md` reads nothing from the
+   Display's working directory (checked on the demo stack, in a list item too). `sources.image_urls` turns on image
+   downloads: `http` and `https` only, public addresses only, 8 MB, 10 s. The
+   host is resolved once per hop and the connection goes to the address that was
+   checked, so a DNS answer that changes afterwards cannot reach a private
+   service; up to three redirects are followed and each target is checked the
+   same way. A failed URL is tried again after 30 s, and a delivered image is
+   not kept. `rich_md`'s own
    downloader, which fetched any URL for any block, is replaced; its own
    renderer, which resolved embeds from the host's assets, is not called
    (`render_raw` after Lux resolves embeds).
 5. **Contexts.** `rich_md` registers fenced-block renderers and options per
-   context, so a `MarkdownContexts` keeps one context per `(dialect, fenced)`
-   pair and makes it current while a block paints.
+   context, so a `MarkdownContexts` keeps one context per
+   `(dialect, fenced, sizes)` triple and makes it current while a block paints.
+6. **Nothing reads the disk or parses per frame, and every fault is recorded
+   once.** The text of a block (dedent and embeds) is resolved once per content;
+   which file an image path names, once per `(element, root, path)`; a `csv`/
+   `tsv` block is parsed once per source; a frame's kinds of contents are walked
+   once per set of scenes. A refused file (no `files_root`, outside it,
+   unsupported type, not found), an image URL without `image_urls`, a failed
+   download, an unparseable table and an option this build lacks (formulas,
+   image downloads) each reach `error_ls` once per element and subject, never
+   once per frame. A fault that rich_md's callback could raise (file, decode,
+   handler) is recorded and never escapes into the paint call.
+7. **A frame around a markdown document has no scrollbar of its own**: the
+   document pane scrolls, the window does not.
+8. **Protocol `0.10`.** A Display that predates `wikilink_clicked` and
+   `heading_clicked` refuses a scene that declares them, so the version is
+   bumped; `PROTOCOL_VERSION`, `CLAUDE.md` and `system.tex` state it.
 
 **Capability matrix** (binding: `imgui_bundle/rich_md.pyi`, 1.93.101).
 
@@ -10450,9 +10479,15 @@ agent can use; the element looks like the library's tour.
 | Subscript `~x~`, superscript `^x^`, hard line breaks | Field `dialect.subscripts`, `dialect.superscripts`, `dialect.hard_breaks` |
 | LaTeX, autolinks, `==highlight==` switches | Field `dialect.latex`, `dialect.autolinks`, `dialect.highlight` |
 | Wikilinks `[[target]]` | Field `dialect.wikilinks`; event `wikilink_clicked` |
-| Folding headings | Field `dialect.foldable_headings` (+ `foldable_min_level`); also `document.foldable_headings` |
-| Document mode: contents panel and Ctrl+F search | Field `document` (`toc`, `toc_min_headings`, `toc_max_level`, `search`, `lines`) |
-| Fold-to-first-paragraph (`<!--more-->`) | Field `fold` (`start_folded`, `fold_on_click_elsewhere`) |
+| Folding headings | Field `dialect.headings` (`plain`, `foldable`, `folded`: opens with every heading folded) and `dialect.foldable_min_level`; one switch, also used by document mode |
+| Document mode: contents panel and Ctrl+F search | Field `document` (`toc`, `toc_min_headings`, `toc_max_level`, `narrow_width`, `search`, `scroll_animation`, `scroll_animation_seconds`, `scroll_anchoring`, `lines`) |
+| Fold-to-first-paragraph (`<!--more-->`) | Field `fold` (`start_folded`, `fold_on_click_elsewhere`, `animation_seconds`) |
+| Type sizes | Field `sizes` (`regular_size`, `header_size_factors`, `code_size_factor`, `code_block_size_factor`); sizes only, never a font path |
+| Not exposed: `document_heading` | It gives a section made of *widgets* its heading; a markdown element holds no widgets. A heading in the text is already a document heading |
+| Not exposed: `render_text_as_link` | A markdown link `[text](url)` is the same thing and reaches the agent as `link_clicked` |
+| `<center>` | Works inside the markdown text; no field. Rich_md puts its own paragraph gap around centred text |
+| `<details>` | On by default, with `<summary>` on its own line: `<details>` and `<summary>…</summary>` written on one line are not parsed as a section by `rich_md` and show the body only |
+| `.svg` and `.webp` images | Not decoded by `rich_md` (the image loader shows its broken-image icon), so they are not in the image suffix list |
 | Heading clicks | Event `heading_clicked`; the binding has no click callback, only `MarkdownCallbacks.on_heading(level, text)` after a heading is drawn, so Lux hit-tests the pointer against the heading band |
 | Image files | Field `sources.files_root` |
 | Image URLs | Field `sources.image_urls` |
@@ -10464,9 +10499,8 @@ agent can use; the element looks like the library's tour.
 | Not exposed: a `HostServices` setter | The `.pyi` declares no setter for it |
 
 **Rejected.** Exposing a path field for fonts, because it moves host file reads
-into agent text. A protocol version bump: every field is optional and encodes
-only when set, and the new handler event names are declared only by an agent
-that wants them.
+into agent text. Keeping protocol `0.9`: an older Display refuses an unknown
+handler event, so a scene that declares one must not reach it.
 
 **Impacts.** DES-125: amended as above. DES-026: stays superseded. Agents read
 the matrix, with a JSON example per field, in the `scene-markdown` skill.

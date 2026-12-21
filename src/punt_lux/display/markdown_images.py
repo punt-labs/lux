@@ -2,17 +2,24 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, ClassVar, Self, final
+from urllib.parse import urlsplit
 
 from punt_lux.display.markdown_files import MarkdownFiles
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from imgui_bundle import rich_md
 
     from punt_lux.display.image_downloads import ImageDownloads
     from punt_lux.display.markdown_links import MarkdownLinks
+    from punt_lux.display.markdown_reports import MarkdownReports
+    from punt_lux.wire.model.elements.markdown import MarkdownElement
 
 __all__ = ["MarkdownImages"]
+
+type ImageKey = tuple[str, str, str]
 
 
 @final
@@ -21,47 +28,92 @@ class MarkdownImages:
 
     An image path is read only from below the block's ``files_root``; an
     ``http(s)`` URL is downloaded only when the block set ``image_urls``. A block
-    that names neither shows no image: the rest of its text still paints.
+    that names neither shows no image, the rest of its text still paints, and
+    the reason is recorded once. Which file a path names is worked out once.
     """
 
     _links: MarkdownLinks
     _downloads: ImageDownloads
-    __slots__ = ("_downloads", "_links")
+    _reports: MarkdownReports
+    _found: dict[ImageKey, Path | None]  # None: the path may not be read
+    __slots__ = ("_downloads", "_found", "_links", "_reports")
 
-    def __new__(cls, links: MarkdownLinks, downloads: ImageDownloads) -> Self:
+    KEPT: ClassVar[int] = 256
+
+    def __new__(
+        cls,
+        links: MarkdownLinks,
+        downloads: ImageDownloads,
+        reports: MarkdownReports,
+    ) -> Self:
         self = super().__new__(cls)
         self._links = links
         self._downloads = downloads
+        self._reports = reports
+        self._found = {}
         return self
 
     def load(self, path: str) -> rich_md.MarkdownImage | None:
         """Return the image ``path`` names for the block being painted, or None."""
-        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
-
         elem = self._links.active
         if elem is None:
             return None
-        sources = elem.features.sources
+        return self._reports.attempt(
+            elem.id, "loading an image", lambda: self._image(elem, path), None
+        )
+
+    def _image(self, elem: MarkdownElement, path: str) -> rich_md.MarkdownImage | None:
+        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
+
         if rich_md.is_web_url(path):
-            return rich_md.on_image_default(path) if sources.image_urls else None
-        if not sources.files_root:
+            if elem.features.sources.image_urls:
+                return rich_md.on_image_default(path)
+            self._reports.warn_once(
+                path, "image URL not shown: sources.image_urls is off", elem.id
+            )
             return None
-        found = MarkdownFiles(sources.files_root).image(path)
+        found = self._file(elem, path)
         return None if found is None else rich_md.on_image_default(str(found))
 
     def download(self, url: str) -> rich_md.MarkdownDownloadResult:
         """Return the state of a URL image, refusing a block that did not ask."""
-        elem = self._links.active
-        if elem is not None and elem.features.sources.image_urls:
-            return self._downloads.download(url)
-        return self._downloads.refuse()
+        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
 
-    def install(self, options: rich_md.MarkdownOptions) -> None:
-        """Route rich_md's image callback here."""
-        options.callbacks.on_image = self.load
+        elem = self._links.active
+        if elem is None or not elem.features.sources.image_urls:
+            return self._downloads.refuse()
+        result = self._downloads.download(url)
+        if result.status == rich_md.MarkdownDownloadStatus.failed:
+            self._reports.warn_once(
+                url,
+                f"image from {urlsplit(url).hostname} not shown: "
+                f"{result.error_message}",
+                elem.id,
+            )
+        return result
 
     def install_downloader(self) -> None:
         """Replace rich_md's own downloader, which fetches any URL for any block."""
         from imgui_bundle import rich_md  # optional extra, absent on stripped builds
 
         rich_md.set_download_function(self.download)
+
+    def _file(self, elem: MarkdownElement, path: str) -> Path | None:
+        """Return the file ``path`` names below the block's root, or None."""
+        root = elem.features.sources.files_root
+        key = (elem.id, root, path)
+        if key not in self._found:
+            self._found[key] = self._read_allowed(elem, root, path)
+            if len(self._found) > self.KEPT:
+                del self._found[next(iter(self._found))]
+        return self._found[key]
+
+    def _read_allowed(self, elem: MarkdownElement, root: str, path: str) -> Path | None:
+        if not root:
+            self._reports.warn_once(
+                path,
+                f"image {path!r} not shown: the element has no sources.files_root",
+                elem.id,
+            )
+            return None
+        return MarkdownFiles(root, self._reports, elem.id).image(path)

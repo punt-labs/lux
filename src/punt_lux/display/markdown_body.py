@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
-import textwrap
-from pathlib import Path
 from typing import TYPE_CHECKING, Self, final
 
 from imgui_bundle import imgui
 
 from punt_lux.display.live_context import LiveContext
-from punt_lux.display.markdown_files import MarkdownFiles
 
 if TYPE_CHECKING:
+    from punt_lux.display.heading_folds import HeadingFolds
+    from punt_lux.display.markdown_texts import MarkdownTexts
     from punt_lux.wire.model.elements.markdown import MarkdownElement
 
 __all__ = ["MarkdownBody"]
@@ -19,18 +18,20 @@ __all__ = ["MarkdownBody"]
 
 @final
 class MarkdownBody:
-    """The text of a block and the rich_md call that paints it.
-
-    Embeds (``![[file]]``) are replaced only when the block named a
-    ``files_root``, and only with files from below it.
-    """
+    """The text of a block and the rich_md call that paints it."""
 
     _elem: MarkdownElement
-    __slots__ = ("_elem",)
+    _texts: MarkdownTexts
+    _folds: HeadingFolds
+    __slots__ = ("_elem", "_folds", "_texts")
 
-    def __new__(cls, elem: MarkdownElement) -> Self:
+    def __new__(
+        cls, elem: MarkdownElement, texts: MarkdownTexts, folds: HeadingFolds
+    ) -> Self:
         self = super().__new__(cls)
         self._elem = elem
+        self._texts = texts
+        self._folds = folds
         return self
 
     def paint(self) -> None:
@@ -38,30 +39,18 @@ class MarkdownBody:
         from imgui_bundle import rich_md  # optional extra, absent on stripped builds
 
         features = self._elem.features
-        text = self._text()
+        text = self._texts.of(self._elem)
         if features.document is not None:
             self._document(text)
         elif features.fold is not None:
             options = rich_md.FoldingTextOptions()
             options.start_folded = features.fold.start_folded
             options.fold_on_click_elsewhere = features.fold.fold_on_click_elsewhere
+            options.animation_seconds = features.fold.animation_seconds
             rich_md.render_folding(self._elem.id, text, options)
         else:
             rich_md.render_raw(text)
-
-    def _text(self) -> str:
-        """Return the source with its common indent removed and its embeds resolved."""
-        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
-
-        text = textwrap.dedent(self._elem.content)
-        root = self._elem.features.sources.files_root
-        if not root:
-            return text
-        # An embed must name a file beside or below a document, so the text is
-        # given a (never read) name inside the root.
-        return rich_md.resolve_transclusions(
-            text, MarkdownFiles(root).text, str(Path(root) / "document.md"), root
-        )
+            self._fold_headings()
 
     @staticmethod
     def _fitted_height(lines: int) -> float:
@@ -69,6 +58,13 @@ class MarkdownBody:
         if LiveContext().is_fitting_content:
             return lines * imgui.get_text_line_height_with_spacing()
         return 0.0
+
+    def _fold_headings(self) -> None:
+        """Fold every foldable heading when the block opens folded."""
+        from imgui_bundle import rich_md  # optional extra, absent on stripped builds
+
+        if self._folds.is_due(self._elem):
+            rich_md.fold_all_headings(folded=True)
 
     def _document(self, text: str) -> None:
         """Paint the text as a document: contents panel, search, scrolling."""
@@ -81,8 +77,13 @@ class MarkdownBody:
         options.toc = settings.toc
         options.toc_min_headings = settings.toc_min_headings
         options.toc_max_level = settings.toc_max_level
+        options.narrow_width = settings.narrow_width
         options.search = settings.search
-        options.foldable_headings = settings.foldable_headings
+        options.scroll_animation = rich_md.ScrollAnimation[settings.scroll_animation]
+        options.scroll_animation_seconds = settings.scroll_animation_seconds
+        options.scroll_anchoring = settings.scroll_anchoring
+        options.foldable_headings = self._elem.features.dialect.is_foldable
         height = self._fitted_height(settings.lines)
         with rich_md.document(self._elem.id, imgui.ImVec2(0.0, height), options):
             rich_md.render_raw(text)
+            self._fold_headings()

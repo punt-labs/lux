@@ -2,22 +2,28 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import Literal, cast
 
+import pytest
 from imgui_bundle import rich_md
 
 from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.setup import DisplaySetup
-from punt_lux.wire.model.elements.markdown_option_groups import MarkdownDialect
+from punt_lux.wire.model.elements.markdown_option_groups import (
+    MarkdownDialect,
+    MarkdownSizes,
+)
 
 
-def _options(dialect: MarkdownDialect | None = None) -> rich_md.MarkdownOptions:
+def _options(
+    dialect: MarkdownDialect | None = None, sizes: MarkdownSizes | None = None
+) -> rich_md.MarkdownOptions:
     host = MarkdownHost.detached()
     if dialect is None:
         addons = DisplaySetup.routing(host).addons()
         assert addons.with_markdown_options is not None
         return cast("rich_md.MarkdownOptions", addons.with_markdown_options)
-    return host.contexts.options(dialect, lambda _dir: None)
+    return host.options(dialect, sizes or MarkdownSizes(), lambda _dir: None)
 
 
 def test_math_is_on_by_default() -> None:
@@ -53,7 +59,7 @@ def test_every_dialect_option_reaches_rich_md() -> None:
             subscripts=True,
             superscripts=True,
             highlight=False,
-            foldable_headings=True,
+            headings="foldable",
             foldable_min_level=3,
         )
     )
@@ -73,3 +79,28 @@ def test_wikilinks_are_parsed_only_when_the_dialect_asks() -> None:
     asked = _options(MarkdownDialect(wikilinks=True)).callbacks.on_wiki_link
     default = _options(MarkdownDialect()).callbacks.on_wiki_link
     assert (asked is None, default is None) == (False, True)
+
+
+def test_every_size_reaches_rich_md() -> None:
+    sizes = MarkdownSizes(
+        regular_size=20.0,
+        header_size_factors=(2.0, 1.8, 1.6, 1.4, 1.2, 1.0),
+        code_size_factor=0.8,
+        code_block_size_factor=0.7,
+    )
+    fonts = _options(MarkdownDialect(), sizes).font_options
+    assert (
+        fonts.regular_size,
+        list(fonts.header_size_factors),
+        fonts.code_size_factor,
+        fonts.code_block_size_factor,
+    ) == pytest.approx((20.0, [2.0, 1.8, 1.6, 1.4, 1.2, 1.0], 0.8, 0.7))
+
+
+@pytest.mark.parametrize(
+    ("headings", "foldable"), [("plain", False), ("foldable", True), ("folded", True)]
+)
+def test_headings_fold_arrows_follow_the_dialect(
+    headings: Literal["plain", "foldable", "folded"], foldable: bool
+) -> None:
+    assert _options(MarkdownDialect(headings=headings)).foldable_headings is foldable

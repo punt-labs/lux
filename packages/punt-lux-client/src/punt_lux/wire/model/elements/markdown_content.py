@@ -38,9 +38,33 @@ class MarkdownContent:
         """Return this content with the tooltip replaced."""
         return replace(self, tooltip=PatchField("tooltip").as_optional_str(value))
 
-    def with_features(self, value: object) -> Self:
-        """Return this content with every feature replaced from a wire object."""
-        return replace(self, features=MarkdownFeatures.from_wire(value))
+    def with_dialect(self, value: object) -> Self:
+        """Return this content with the ``dialect`` feature replaced."""
+        return replace(self, features=self.features.with_dialect(value))
+
+    def with_document(self, value: object) -> Self:
+        """Return this content with the ``document`` feature replaced."""
+        return replace(self, features=self.features.with_document(value))
+
+    def with_fold(self, value: object) -> Self:
+        """Return this content with the ``fold`` feature replaced."""
+        return replace(self, features=self.features.with_fold(value))
+
+    def with_sources(self, value: object) -> Self:
+        """Return this content with the ``sources`` feature replaced."""
+        return replace(self, features=self.features.with_sources(value))
+
+    def with_fenced(self, value: object) -> Self:
+        """Return this content with the ``fenced`` feature replaced."""
+        return replace(self, features=self.features.with_fenced(value))
+
+    def with_selectable(self, value: object) -> Self:
+        """Return this content with the ``selectable`` feature replaced."""
+        return replace(self, features=self.features.with_selectable(value))
+
+    def with_sizes(self, value: object) -> Self:
+        """Return this content with the ``sizes`` feature replaced."""
+        return replace(self, features=self.features.with_sizes(value))
 
     def resolved(self) -> Mapping[str, object]:
         """Return the full resolved state, including defaulted fields."""

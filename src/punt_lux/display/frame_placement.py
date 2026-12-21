@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Self
 from punt_lux.display.content_fits import ContentFits
 from punt_lux.display.frame_presentation import FramePresentation
 from punt_lux.display.frame_tiling import FrameTiling
+from punt_lux.display.replica.frame_contents import FrameContents
 from punt_lux.display.title_bar_floor import TitleBarFloor
 
 if TYPE_CHECKING:
@@ -125,7 +126,7 @@ class FramePlacement:
         A frame holding markdown may use the whole work area below its cascade
         slot; any other frame stops at ``max_size``.
         """
-        if not FramePresentation.holds_markdown(frame):
+        if not FrameContents(frame.scenes.values()).holds_markdown:
             return self.max_size[1]
         slot_y = self._CASCADE_BASE[1] + frame.cascade_index * self._CASCADE_STEP[1]
         work_height = self.max_size[1] / self._FILL

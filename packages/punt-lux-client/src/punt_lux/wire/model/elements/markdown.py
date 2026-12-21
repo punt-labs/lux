@@ -96,9 +96,33 @@ class MarkdownElement(MarkdownClickHost, Element):
         """Return the optional capabilities this block turns on."""
         return self._shown.features
 
-    def _set_features(self, value: object) -> None:
-        """Replace every feature at once (used by ``Element.apply_patch``)."""
-        self._shown = self._shown.with_features(value)
+    def _set_dialect(self, value: object) -> None:
+        """Replace the ``dialect`` feature (used by ``Element.apply_patch``)."""
+        self._shown = self._shown.with_dialect(value)
+
+    def _set_document(self, value: object) -> None:
+        """Replace the ``document`` feature (used by ``Element.apply_patch``)."""
+        self._shown = self._shown.with_document(value)
+
+    def _set_fold(self, value: object) -> None:
+        """Replace the ``fold`` feature (used by ``Element.apply_patch``)."""
+        self._shown = self._shown.with_fold(value)
+
+    def _set_sources(self, value: object) -> None:
+        """Replace the ``sources`` feature (used by ``Element.apply_patch``)."""
+        self._shown = self._shown.with_sources(value)
+
+    def _set_fenced(self, value: object) -> None:
+        """Replace the ``fenced`` feature (used by ``Element.apply_patch``)."""
+        self._shown = self._shown.with_fenced(value)
+
+    def _set_selectable(self, value: object) -> None:
+        """Replace the ``selectable`` feature (used by ``Element.apply_patch``)."""
+        self._shown = self._shown.with_selectable(value)
+
+    def _set_sizes(self, value: object) -> None:
+        """Replace the ``sizes`` feature (used by ``Element.apply_patch``)."""
+        self._shown = self._shown.with_sizes(value)
 
     def _set_content(self, value: object) -> None:
         """Replace the markdown source (used by ``Element.apply_patch``)."""

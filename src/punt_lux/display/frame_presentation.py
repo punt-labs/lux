@@ -5,9 +5,8 @@ from __future__ import annotations
 from typing import Any, ClassVar, Literal
 
 from punt_lux.display.replica import Frame
-from punt_lux.display.replica.element_walk import SceneTreeWalk
+from punt_lux.display.replica.frame_contents import FrameContents
 from punt_lux.display.terminal.frame_size import TerminalFrameSize
-from punt_lux.wire.model.elements.markdown import MarkdownElement
 
 type Gesture = Literal["none", "minimized", "ended"]
 
@@ -48,27 +47,10 @@ class FramePresentation:
         A document scrolls itself, so the frame holding it must not grow a second
         scrollbar beside the document's.
         """
-        if not FramePresentation.holds_document(frame):
+        if not FrameContents(frame.scenes.values()).holds_document:
             return 0
         flags = imgui.WindowFlags_
         return int(flags.no_scrollbar.value | flags.no_scroll_with_mouse.value)
-
-    @staticmethod
-    def holds_document(frame: Frame) -> bool:
-        """Report whether any scene in ``frame`` shows a markdown document."""
-        walk = SceneTreeWalk()
-        return any(
-            walk.any_where(s.elements, FramePresentation._is_document)
-            for s in frame.scenes.values()
-        )
-
-    @staticmethod
-    def _is_document(element: object) -> bool:
-        """Report whether ``element`` is markdown in document mode."""
-        return (
-            isinstance(element, MarkdownElement)
-            and element.features.document is not None
-        )
 
     @staticmethod
     def initial_size(frame: Frame, imgui: Any) -> tuple[float, float]:
@@ -79,24 +61,10 @@ class FramePresentation:
         """
         if frame.initial_size:
             return float(frame.initial_size[0]), float(frame.initial_size[1])
-        if FramePresentation.holds_terminal(frame):
+        if FrameContents(frame.scenes.values()).holds_terminal:
             has_tabs = len(frame.scenes) > 1 and frame.hints.layout == "tab"
             return TerminalFrameSize.measure(imgui, has_tabs=has_tabs)
         return 0.0, 0.0
-
-    @staticmethod
-    def holds_terminal(frame: Frame) -> bool:
-        """Report whether any scene in ``frame`` shows a terminal."""
-        walk = SceneTreeWalk()
-        return any(walk.terminal_sessions(s.elements) for s in frame.scenes.values())
-
-    @staticmethod
-    def holds_markdown(frame: Frame) -> bool:
-        """Report whether any scene in ``frame`` shows a markdown block."""
-        walk = SceneTreeWalk()
-        return any(
-            walk.contains(s.elements, MarkdownElement) for s in frame.scenes.values()
-        )
 
     @staticmethod
     def is_content_fit(frame: Frame) -> bool:
@@ -110,7 +78,7 @@ class FramePresentation:
         return (
             frame.initial_size is None
             and not flags.get("auto_resize")
-            and not FramePresentation.holds_terminal(frame)
+            and not FrameContents(frame.scenes.values()).holds_terminal
         )
 
     @staticmethod

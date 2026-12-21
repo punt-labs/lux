@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
-from typing import ClassVar, Self, final
+from typing import TYPE_CHECKING, ClassVar, Self, final
 
 from imgui_bundle import imgui
+
+if TYPE_CHECKING:
+    from punt_lux.wire.model.elements.markdown_option_groups import MarkdownSizes
+    from punt_lux.wire.model.heading_interaction import HeadingLevel
 
 __all__ = ["HeadingHit"]
 
@@ -21,14 +25,12 @@ class HeadingHit:
     _size: float
     __slots__ = ("_size",)
 
-    # Level 1 to 6 sizes in px: rich_md's regular size times its header factors.
-    SIZES: ClassVar[tuple[float, ...]] = (22.7, 21.3, 19.8, 18.4, 17.6, 16.8)
     _LINE: ClassVar[float] = 1.25
     _RULE_MAX_HEIGHT: ClassVar[float] = 2.0
 
-    def __new__(cls, level: int) -> Self:
+    def __new__(cls, level: HeadingLevel, sizes: MarkdownSizes) -> Self:
         self = super().__new__(cls)
-        self._size = cls.SIZES[min(max(level, 1), len(cls.SIZES)) - 1]
+        self._size = sizes.regular_size * sizes.header_size_factors[level - 1]
         return self
 
     def clicked(self) -> bool:

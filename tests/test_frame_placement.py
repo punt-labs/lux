@@ -71,9 +71,8 @@ def _placement() -> FramePlacement:
 
 
 def _frame(*elements: object) -> Frame:
-    stand_in = SimpleNamespace(
-        cascade_index=0, scenes={"s": SimpleNamespace(elements=list(elements))}
-    )
+    scene = SimpleNamespace(elements=list(elements))
+    stand_in = SimpleNamespace(cascade_index=0, scenes={"s": scene})
     return cast("Frame", stand_in)
 
 

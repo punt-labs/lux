@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-import ipaddress
-import socket
 import threading
-import urllib.request
+import time
+from collections import OrderedDict
 from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Self, final
-from urllib.parse import urlsplit
+
+from punt_lux.display.pinned_fetch import PinnedFetch
 
 if TYPE_CHECKING:
     from imgui_bundle import rich_md
@@ -16,11 +17,66 @@ if TYPE_CHECKING:
 __all__ = ["ImageDownloads"]
 
 
-class _NoRedirects(urllib.request.HTTPRedirectHandler):
-    """Refuse redirects: the address checked is the address fetched."""
+@dataclass(slots=True)
+class _Fetch:
+    """One URL's download: its future, and when it was seen to fail."""
 
-    def redirect_request(self, *_args: object, **_kwargs: object) -> None:
-        return None
+    future: Future[bytes]
+    failed_at: float | None = None  # None while running or after success
+
+
+@final
+class _Fetches:
+    """The URLs being fetched, failed or remembered, and the workers that fetch."""
+
+    _pool: ThreadPoolExecutor
+    _table: OrderedDict[str, _Fetch]
+    _lock: threading.Lock
+    _fetch: PinnedFetch
+    __slots__ = ("_fetch", "_lock", "_pool", "_table")
+
+    BACKOFF_SECONDS: ClassVar[float] = 30.0
+    KEPT: ClassVar[int] = 256
+
+    def __new__(cls, fetch: PinnedFetch) -> Self:
+        self = super().__new__(cls)
+        self._pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="md-image")
+        self._table = OrderedDict()
+        self._lock = threading.Lock()
+        self._fetch = fetch
+        return self
+
+    def poll(self, url: str) -> Future[bytes]:
+        """Return the download of ``url``, noting when it was seen to fail.
+
+        A delivered image is dropped from the table; a failure stays until its
+        backoff has passed.
+        """
+        with self._lock:
+            fetch = self._current(url)
+            if fetch.future.done():
+                if fetch.future.exception() is None:
+                    del self._table[url]
+                elif fetch.failed_at is None:
+                    fetch.failed_at = time.monotonic()
+            return fetch.future
+
+    def close(self) -> None:
+        """Stop accepting fetches; running ones finish on their own."""
+        self._pool.shutdown(wait=False, cancel_futures=True)
+
+    def _current(self, url: str) -> _Fetch:
+        """Return the fetch of ``url``, starting one if none ran or a failure aged."""
+        fetch = self._table.get(url)
+        if fetch is None or (
+            fetch.failed_at is not None
+            and time.monotonic() - fetch.failed_at > self.BACKOFF_SECONDS
+        ):
+            fetch = _Fetch(self._pool.submit(self._fetch.get, url))
+            self._table[url] = fetch
+            while len(self._table) > self.KEPT:
+                self._table.popitem(last=False)
+        return fetch
 
 
 @final
@@ -29,50 +85,45 @@ class ImageDownloads:
 
     The first ask starts a fetch in a worker thread and answers *downloading*; a
     later ask answers *ready* with the bytes, or *failed* with the reason. Only
-    ``http`` and ``https`` URLs whose host resolves to a public address are
-    fetched, so an agent's markdown cannot make the Display host reach its own
-    or its neighbours' private services. A fetch takes at most ``MAX_BYTES`` and
-    ``TIMEOUT_SECONDS``.
+    ``http`` and ``https`` URLs whose host resolves to public addresses are
+    fetched, up to three redirects, each checked again. The bytes are handed over
+    once and dropped, so the table holds no images; a failed URL may be tried
+    again after ``BACKOFF_SECONDS``, and at most ``KEPT`` URLs are remembered.
     """
 
-    _pool: ThreadPoolExecutor
-    _fetches: dict[str, Future[bytes]]
-    _lock: threading.Lock
-    __slots__ = ("_fetches", "_lock", "_pool")
+    _fetches: _Fetches
+    __slots__ = ("_fetches",)
 
     MAX_BYTES: ClassVar[int] = 8_000_000
     TIMEOUT_SECONDS: ClassVar[float] = 10.0
+    BACKOFF_SECONDS: ClassVar[float] = _Fetches.BACKOFF_SECONDS
+    KEPT: ClassVar[int] = _Fetches.KEPT
 
     def __new__(cls) -> Self:
         self = super().__new__(cls)
-        self._pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="md-image")
-        self._fetches = {}
-        self._lock = threading.Lock()
+        self._fetches = _Fetches(
+            PinnedFetch(timeout=cls.TIMEOUT_SECONDS, limit=cls.MAX_BYTES)
+        )
         return self
 
     def download(self, url: str) -> rich_md.MarkdownDownloadResult:
-        """Return the state of the download of ``url``, starting it on first ask."""
+        """Return the state of the download of ``url``, starting it when due."""
         from imgui_bundle import rich_md  # optional extra, absent on stripped builds
 
         result = rich_md.MarkdownDownloadResult()
-        with self._lock:
-            fetch = self._fetches.get(url)
-            if fetch is None:
-                fetch = self._pool.submit(self.fetch, url)
-                self._fetches[url] = fetch
-        if not fetch.done():
+        future = self._fetches.poll(url)
+        if not future.done():
             result.status = rich_md.MarkdownDownloadStatus.downloading
-            return result
-        failure = fetch.exception()
-        if failure is not None:
+        elif (failure := future.exception()) is not None:
             result.status = rich_md.MarkdownDownloadStatus.failed
-            result.error_message = str(failure)
-            return result
-        result.fill_from_bytes(fetch.result())
-        result.status = rich_md.MarkdownDownloadStatus.ready
+            result.error_message = str(failure) or type(failure).__name__
+        else:
+            result.fill_from_bytes(future.result())
+            result.status = rich_md.MarkdownDownloadStatus.ready
         return result
 
-    def refuse(self) -> rich_md.MarkdownDownloadResult:
+    @staticmethod
+    def refuse() -> rich_md.MarkdownDownloadResult:
         """Return the answer for an element that did not turn image downloads on."""
         from imgui_bundle import rich_md  # optional extra, absent on stripped builds
 
@@ -83,29 +134,4 @@ class ImageDownloads:
 
     def close(self) -> None:
         """Stop accepting fetches; running ones finish on their own."""
-        self._pool.shutdown(wait=False, cancel_futures=True)
-
-    @classmethod
-    def fetch(cls, url: str) -> bytes:
-        """Fetch ``url`` or raise ``ValueError`` saying why it may not be."""
-        parts = urlsplit(url)
-        if parts.scheme not in ("http", "https") or not parts.hostname:
-            msg = "only http and https image URLs are fetched"
-            raise ValueError(msg)
-        cls._require_public(parts.hostname)
-        request = urllib.request.Request(url, headers={"User-Agent": "lux-display"})
-        opener = urllib.request.build_opener(_NoRedirects)
-        with opener.open(request, timeout=cls.TIMEOUT_SECONDS) as reply:
-            data: bytes = reply.read(cls.MAX_BYTES + 1)
-        if len(data) > cls.MAX_BYTES:
-            msg = "image is too large"
-            raise ValueError(msg)
-        return data
-
-    @staticmethod
-    def _require_public(host: str) -> None:
-        """Raise ``ValueError`` unless every address ``host`` resolves to is public."""
-        for info in socket.getaddrinfo(host, None):
-            if not ipaddress.ip_address(info[4][0]).is_global:
-                msg = "image host is not a public address"
-                raise ValueError(msg)
+        self._fetches.close()

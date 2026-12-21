@@ -15,7 +15,6 @@ from typing import TYPE_CHECKING, Self
 
 from imgui_bundle import imgui
 
-from punt_lux.display.markdown_body import MarkdownBody
 from punt_lux.display.markdown_gap import MarkdownGap
 from punt_lux.display.markdown_width import MarkdownWidth
 from punt_lux.wire.model.elements.markdown import MarkdownElement
@@ -60,11 +59,7 @@ class MarkdownRenderer:
         imgui.push_text_wrap_pos(0.0)
         _rich_md.push_selectable_text(features.selectable)
         try:
-            with (
-                self._host.links.painting(elem, scene),
-                self._host.contexts.using(features.dialect, features.fenced),
-            ):
-                MarkdownBody(elem).paint()
+            self._host.paint(elem, scene)
         finally:
             _rich_md.pop_selectable_text()
             imgui.pop_text_wrap_pos()

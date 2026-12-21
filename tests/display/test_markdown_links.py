@@ -13,6 +13,7 @@ from punt_lux.display.browser_opener import BrowserOpener
 from punt_lux.display.markdown_clicks import HeadingClick
 from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.markdown_links import MarkdownLinks
+from punt_lux.display.markdown_reports import MarkdownReports
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.display.replica.table_states import TableStates
@@ -21,7 +22,10 @@ from punt_lux.display.setup import DisplaySetup
 from punt_lux.display.texture_cache import TextureCache
 from punt_lux.wire.model.addressed_event import AddressedEvent
 from punt_lux.wire.model.elements.markdown import MarkdownElement
-from punt_lux.wire.model.elements.markdown_option_groups import MarkdownDialect
+from punt_lux.wire.model.elements.markdown_option_groups import (
+    MarkdownDialect,
+    MarkdownSizes,
+)
 from punt_lux.wire.model.heading_interaction import HeadingClicked
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
@@ -88,7 +92,9 @@ def _inline(work: Callable[[], None]) -> None:
 
 def _links(browser: _Browser, errors: _Errors) -> MarkdownLinks:
     return MarkdownLinks(
-        BrowserOpener(browser, errors, _inline), AgentLinkDelivery(errors)
+        BrowserOpener(browser, errors, _inline),
+        AgentLinkDelivery(errors),
+        MarkdownReports(errors),
     )
 
 
@@ -102,7 +108,9 @@ def _doc(*, handled: bool = True) -> tuple[MarkdownElement, _Clicks]:
 
 def _options(links: MarkdownLinks) -> rich_md.MarkdownOptions:
     options: rich_md.MarkdownOptions | None = (
-        DisplaySetup.routing(MarkdownHost(links)).addons().with_markdown_options
+        DisplaySetup.routing(MarkdownHost(links, MarkdownReports.detached()))
+        .addons()
+        .with_markdown_options
     )
     assert options is not None
     return options
@@ -235,6 +243,7 @@ def test_the_browser_is_not_called_on_the_painting_thread() -> None:
     links = MarkdownLinks(
         BrowserOpener(browser, _Errors(), BrowserOpener.on_daemon_thread),
         AgentLinkDelivery(_Errors()),
+        MarkdownReports.detached(),
     )
     with links.painting(elem, _SCENE):
         links.open_link("https://example.com/")
@@ -286,7 +295,9 @@ def test_a_thread_that_cannot_start_is_recorded_without_the_href() -> None:
     errors = _Errors()
     elem, _ = _doc()
     links = MarkdownLinks(
-        BrowserOpener(_Browser(), errors, _refusing_start), AgentLinkDelivery(errors)
+        BrowserOpener(_Browser(), errors, _refusing_start),
+        AgentLinkDelivery(errors),
+        MarkdownReports(errors),
     )
     with links.painting(elem, _SCENE):
         links.open_link(f"https://example.com/?{SECRET}")
@@ -404,9 +415,10 @@ def test_a_wikilink_nobody_handles_is_recorded() -> None:
 
 def test_the_wikilink_callback_is_installed_only_for_a_dialect_that_asks() -> None:
     links = _links(_Browser(), _Errors())
-    host = MarkdownHost(links)
-    plain = host.contexts.options(MarkdownDialect(), lambda _dir: None)
-    wiki = host.contexts.options(MarkdownDialect(wikilinks=True), lambda _dir: None)
+    host = MarkdownHost(links, MarkdownReports.detached())
+    sizes = MarkdownSizes()
+    plain = host.options(MarkdownDialect(), sizes, lambda _dir: None)
+    wiki = host.options(MarkdownDialect(wikilinks=True), sizes, lambda _dir: None)
     assert (
         plain.callbacks.on_wiki_link is None,
         wiki.callbacks.on_wiki_link is None,

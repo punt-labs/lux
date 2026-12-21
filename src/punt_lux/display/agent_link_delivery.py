@@ -37,6 +37,5 @@ class AgentLinkDelivery:
         if click.reaches(elem):
             elem.fire(click.event(elem.id, scene))
             return
-        message = click.fault(elem)
-        if message:
-            self._record_error("warning", message, f"markdown:{elem.id}")
+        if click.warns_when_unheard:
+            self._record_error("warning", click.fault(elem), f"markdown:{elem.id}")

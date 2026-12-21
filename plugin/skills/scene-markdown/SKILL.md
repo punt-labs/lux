@@ -126,19 +126,41 @@ Then replace the element's text with `scene_update` (or show a new scene) so the
 user sees the result of the click. Never leave a clicked relative link without a
 visible response.
 
+## Markdown the Display understands
+
+Write these in `content`; nothing needs turning on unless a later section says so.
+
+| You want | Write |
+|---|---|
+| Callout box | `> [!NOTE]` then `> text` on the next line (also `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`) |
+| Task list | `- [ ] open` and `- [x] done` |
+| Formula | `$E = mc^2$` inline, `$$ ... $$` on its own lines |
+| Diagram | a fenced block ```` ```mermaid ```` |
+| Centred text | `<center>text</center>` |
+| Highlight, underline, keys | `==marked==`, `<u>under</u>`, `<kbd>Ctrl</kbd>` |
+| Collapsible section | `<details>` on one line, `<summary>Title</summary>` on the next, a blank line, the body, `</details>`. Writing `<details><summary>` on one line shows the body with no title |
+| Subscript, superscript | `H~2~O`, `x^2^` (need `dialect.subscripts` / `dialect.superscripts`) |
+| Link to a note by name | `[[Release plan]]` or `[[Release plan\|the plan]]` (needs `dialect.wikilinks`) |
+| Another file, whole or in part | `![[intro.md]]`, `![[circle.py]]`, `![[circle.cpp#Area]]` on a line of its own (needs `sources.files_root`) |
+| An image from disk or the web | `![chart](chart.png)`, `![logo](https://example.com/a.png)` (need `sources.files_root` / `sources.image_urls`; `.png .jpg .jpeg .gif .bmp` only, not `.svg` or `.webp`) |
+| A table from CSV | a fenced block ```` ```csv ```` or ```` ```tsv ```` (needs `fenced`) |
+| Stop at a point, with "More..." | `<!--more-->` (needs `fold`) |
+
 ## Capabilities an element can ask for
 
 Everything below is optional. Omit a field and the element looks and behaves as
-before. Each group is a JSON object on the element.
+before. Each group is a JSON object on the element, and you can send any group
+alone in a `scene_update`; it replaces that group and leaves the others.
 
 | You want | Field |
 |---|---|
-| Subscript `H~2~O`, superscript `x^2^`, hard line breaks | `dialect` |
-| Turn LaTeX, autolinks or `==highlight==` off | `dialect` |
+| Subscript `H~2~O`, superscript `x^2^`, hard line breaks | `dialect.subscripts`, `dialect.superscripts`, `dialect.hard_breaks` |
+| Turn LaTeX, autolinks or `==highlight==` off | `dialect.latex`, `dialect.autolinks`, `dialect.highlight` |
 | `[[wikilinks]]` that send you the target | `dialect.wikilinks` + a `wikilink_clicked` handler |
-| Headings the user can fold | `dialect.foldable_headings` |
-| A long document with a contents panel and Ctrl+F search | `document` |
-| Only the first paragraph, with a "More..." control | `fold` |
+| Headings the user can fold, or that open folded | `dialect.headings`: `"plain"`, `"foldable"`, `"folded"` (and `foldable_min_level`) |
+| A long document with a contents panel and Ctrl+F search | `document` (`toc`, `toc_min_headings`, `toc_max_level`, `narrow_width`, `search`, `scroll_animation`, `scroll_animation_seconds`, `scroll_anchoring`, `lines`) |
+| Only the first paragraph, with a "More..." control | `fold` (`start_folded`, `fold_on_click_elsewhere`, `animation_seconds`) |
+| Bigger or smaller text | `sizes` (`regular_size`, `header_size_factors`, `code_size_factor`, `code_block_size_factor`) |
 | Know which heading was clicked | a `heading_clicked` handler |
 | Images from the user's disk, or `![[file]]` embeds | `sources.files_root` |
 | Images from a web URL | `sources.image_urls` |
@@ -149,18 +171,19 @@ before. Each group is a JSON object on the element.
 {"kind": "markdown", "id": "doc", "content": "# Notes\n\nH~2~O and x^2^, see [[Release plan]].",
  "dialect": {"subscripts": true, "superscripts": true, "wikilinks": true,
              "hard_breaks": false, "latex": true, "autolinks": true, "highlight": true,
-             "foldable_headings": true, "foldable_min_level": 2}}
+             "headings": "foldable", "foldable_min_level": 2}}
 ```
 
 ```json
 {"kind": "markdown", "id": "doc", "content": "...",
- "document": {"toc": true, "toc_min_headings": 3, "toc_max_level": 3, "search": true,
-              "foldable_headings": false, "lines": 30}}
+ "document": {"toc": true, "toc_min_headings": 3, "toc_max_level": 3, "narrow_width": 40,
+              "search": true, "scroll_animation": "follow_system",
+              "scroll_animation_seconds": 0.3, "scroll_anchoring": true, "lines": 30}}
 ```
 
 ```json
 {"kind": "markdown", "id": "post", "content": "Intro paragraph.\n\n<!--more-->\n\nThe rest.",
- "fold": {"start_folded": true, "fold_on_click_elsewhere": false}}
+ "fold": {"start_folded": true, "fold_on_click_elsewhere": false, "animation_seconds": 0.25}}
 ```
 
 ```json
@@ -173,8 +196,37 @@ before. Each group is a JSON object on the element.
  "fenced": ["csv"], "selectable": true}
 ```
 
-`document` and `fold` together are refused. `document` and `dialect.foldable_headings`
-are separate switches; `document.foldable_headings` folds inside document mode.
+```json
+{"kind": "markdown", "id": "big", "content": "# Big text",
+ "sizes": {"regular_size": 19, "header_size_factors": [1.8, 1.5, 1.3, 1.2, 1.1, 1.0],
+           "code_size_factor": 0.9, "code_block_size_factor": -1}}
+```
+
+`document` and `fold` together are refused. `dialect.headings` is the one switch
+for folding headings, in a document or not; `"folded"` opens with every heading
+folded.
+
+### Changing an element
+
+`scene_update` takes the same keys you sent: `content`, `tooltip`, `dialect`,
+`document`, `fold`, `sources`, `fenced`, `selectable`, `sizes`. Each replaces
+that group whole. `document` and `fold` accept `null` to clear them.
+
+```json
+patches=[{"id": "doc", "set": {"document": null, "dialect": {"headings": "foldable"}}}]
+```
+
+### Not available
+
+`rich_md` has no way to take these from JSON, or does not support them:
+
+- A custom font file or glyph set (a path from agent text would load a file into
+  the Display's font atlas). Sizes are available; the typeface is not.
+- `.svg` and `.webp` images: `rich_md` shows its broken-image icon.
+- Your own HTML handlers or context menu: they are Python callables.
+- Widgets between sections of one document: a markdown element holds text only.
+  Put a `markdown` element, a button and the next `markdown` element in a `group`.
+- Your own fenced block kinds beyond `csv` and `tsv`: a renderer is code.
 
 ### The three clicks
 
@@ -201,12 +253,19 @@ What `topic_recv` returns for each, as `event:<topic>:<json>`:
 
 `event_ls` shows that the click happened but not its text.
 
-### Safety
+### Safety and errors
 
 `sources.files_root` and `sources.image_urls` make the Display read its own disk or
 open a network connection because of text you wrote. Both are off unless you set
-them. `files_root` must be an absolute directory; only images (`.png .jpg .jpeg
-.gif .bmp`, up to 2 MB) and text (`.md .markdown .txt`) inside it are read, never
-through `..`, an absolute path or a symlink out. `image_urls` fetches only public
-`http`/`https` addresses, follows no redirects, and stops at 8 MB. Set them only for
-content you trust, and never copy a path or URL from untrusted text into them.
+them. `files_root` must be an absolute directory other than `/`; only images
+(`.png .jpg .jpeg .gif .bmp`, up to 2 MB) and text (`.md .markdown .txt` and the
+source files `.py .c .cc .cpp .cxx .h .hh .hpp .glsl .vert .frag .js .mjs`) inside it are
+read, never through `..`, an absolute path or a symlink out. `image_urls` fetches
+only public `http`/`https` addresses, follows at most three redirects (each
+checked), and stops at 8 MB. Set them only for content you trust, and never copy
+a path or URL from untrusted text into them.
+
+When something you asked for is not shown, `error_ls` says why, once per element
+and path: no `files_root`, a path outside it, an unsupported or missing file, an
+image URL without `image_urls`, a failed download, a table that does not parse,
+or an option the Display build lacks. Check it when an image or embed is missing.

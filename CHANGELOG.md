@@ -5,15 +5,21 @@
 ### Added
 
 - A markdown element now takes the options `rich_md` exposes: `dialect`
-  (subscripts, superscripts, hard breaks, wikilinks, foldable headings, and
-  switches for LaTeX, autolinks and highlight), `document` (contents panel and
-  Ctrl+F search), `fold` (first paragraph with a "More..." control), `sources`
+  (subscripts, superscripts, hard breaks, wikilinks, `headings` plain, foldable
+  or opening folded, and switches for LaTeX, autolinks and highlight), `document`
+  (contents panel, Ctrl+F search, narrow width, scroll animation and anchoring),
+  `fold` (first paragraph with a "More..." control and its animation), `sizes`
+  (body size, heading factors, code factors; never a font file), `sources`
   (`files_root` for image files and `![[file]]` embeds, `image_urls` for image
-  downloads), `fenced` (`csv`/`tsv` blocks as tables) and `selectable`. Clicks on
-  a `[[wikilink]]` and on a heading reach the agent as `wikilink_clicked` and
-  `heading_clicked`, beside `link_clicked`. Image files, embeds and image URLs
-  are off unless the element asks, and stay inside the directory it names. Scenes
-  that set none of these encode as before; the protocol version is unchanged.
+  downloads), `fenced` (`csv`/`tsv` blocks as tables) and `selectable`.
+  `scene_update` takes each of those keys. Clicks on a `[[wikilink]]` and on a
+  heading reach the agent as `wikilink_clicked` and `heading_clicked`, beside
+  `link_clicked`. Image files, embeds and image URLs are off unless the element
+  asks, and stay inside the directory it names; downloads connect to the public
+  address they checked and re-check up to three redirects. A refused file, a failed
+  download or an unparseable table reaches `error_ls` once. A frame around a
+  document has no scrollbar of its own. Scenes that set none of these encode as
+  before. The protocol version is `0.10`: a Display on `0.9` must be restarted.
   The capability matrix is in DES-126 and the `scene-markdown` skill.
 - Markdown paints in `rich_md`'s own look (its typography, spacing, heading rules,
   code line numbers and copy button, LaTeX, Mermaid, admonitions, task lists),
