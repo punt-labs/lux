@@ -28,11 +28,6 @@ def test_hostname_reads_back_the_san() -> None:
     assert leaf.hostname == _HOSTNAME
 
 
-def test_is_expired_is_false_for_a_freshly_signed_leaf() -> None:
-    leaf = _signed_leaf()
-    assert leaf.is_expired() is False
-
-
 def test_not_valid_before_backdates_for_clock_skew() -> None:
     leaf = _signed_leaf()
     skew = datetime.now(UTC) - leaf.not_valid_before

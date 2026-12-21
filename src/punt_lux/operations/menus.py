@@ -173,10 +173,6 @@ class MenuOperations:
         """
         self._registry.drop_session(connection_id)
 
-    @staticmethod
-    def _not_found(label: str) -> OpError:
-        return OpError(code="not_found", reason=f"menu {label!r} not found")
-
     def _push(self) -> None:
         """Flag the change; the replicator reads the registry fresh at send time."""
         self._replicator.mark_menus()

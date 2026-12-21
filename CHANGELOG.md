@@ -93,6 +93,8 @@
   `bd` directly for the issue board. The applet support library
   (`punt_lux.applets`) stays for tool-owned applets such as vox's music player
   (PL-2316, DES-121).
+- The unused `punt_lux.kernel.runtime` module (`CodeExecutor`, `RenderContext`,
+  which ran agent-supplied Python) is removed from `punt-lux-client`.
 
 ## [0.37.0] - 2026-12-16
 

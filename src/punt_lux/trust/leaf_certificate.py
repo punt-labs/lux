@@ -6,7 +6,7 @@ Trust Fork" derives a connection's verified hostname from this material.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Self, final
 
@@ -76,10 +76,6 @@ class LeafCertificate:
     def not_valid_after(self) -> datetime:
         """Return the certificate's expiry, timezone-aware (UTC)."""
         return self._certificate.not_valid_after_utc
-
-    def is_expired(self) -> bool:
-        """Return whether this certificate has expired as of now."""
-        return datetime.now(UTC) >= self._certificate.not_valid_after_utc
 
     @property
     def hostname(self) -> str:
