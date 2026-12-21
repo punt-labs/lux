@@ -173,7 +173,7 @@ class WindowElement(Element):
         decoder = JsonWindowDecoder(decode_element=dispatch.from_dict, element_cls=cls)
         return cast("Self", decoder.decode(d))
 
-    # -- introspection (Inspectable) ---------------------------------------
+    # -- introspection -----------------------------------------------------
 
     def resolved_props(self) -> Mapping[str, object]:
         """Return the full resolved state, including composed chrome."""

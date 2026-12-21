@@ -1,11 +1,9 @@
 """Empty-id rejection at the shared decode boundary.
 
-A non-anonymous ABC element with an empty id passed Hub decode (``require_str``
-accepts ``""``) and then crashed the dual-write pump's anonymous-id synthesis
-(``_with_unique_id`` cannot ``dataclasses.replace`` an ABC). ``require_id``
-rejects the empty id at decode, so no such element reaches the pump. The one
-anonymous-capable kind, ``separator``, decodes its id with ``optional_str`` and
-is unaffected.
+``require_str`` accepts ``""``, so a non-anonymous ABC element with an empty id
+would pass decode and collide in the Hub store. ``require_id`` rejects the
+empty id at decode. The one anonymous-capable kind, ``separator``, decodes its
+id with ``optional_str`` and is unaffected.
 """
 
 from __future__ import annotations

@@ -297,7 +297,7 @@ class ModalElement(Element):
             raise PatchValueError(f"modal {modal.id!r}: {cls._NO_WINDOW_IN_MODAL}")
         return modal
 
-    # -- introspection (Inspectable) ---------------------------------------
+    # -- introspection -----------------------------------------------------
 
     def resolved_props(self) -> Mapping[str, object]:
         """Return the full resolved state, including the model-derived open flag."""

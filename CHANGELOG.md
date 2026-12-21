@@ -98,8 +98,9 @@
 - Unused `punt-lux-client` modules under `punt_lux.wire.model`: `event`
   (`ElementAdded`, `ElementRemoved`, `ElementUpdated`), `snapshot`,
   `subscription`, `inspectable`, `anonymizable`, `codec_protocols` and
-  `_typing`, plus `MessageRegistry.serializers`, `AbcRegistry.leaf_kinds`,
-  `EventHandlerHost.remove_handler`.
+  `_typing`, plus `MessageRegistry.serializers`,
+  `AbcElementRegistry.leaf_kinds`, `EventHandlerHost.remove_handler`,
+  `DrawCommandDecoder.registered_kinds` and `HubScopedStore.purge_hub_not_in`.
 
 ## [0.37.0] - 2026-12-16
 

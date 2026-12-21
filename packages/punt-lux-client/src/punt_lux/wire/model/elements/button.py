@@ -212,7 +212,7 @@ class ButtonElement(Element):
         )
         return cast("Self", decoder.decode(d))
 
-    # -- introspection (Inspectable) ---------------------------------------
+    # -- introspection -----------------------------------------------------
 
     def resolved_props(self) -> Mapping[str, object]:
         """Return the full resolved state, including defaulted fields."""

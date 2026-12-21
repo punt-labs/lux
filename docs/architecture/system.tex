@@ -571,8 +571,8 @@ behavior:
     template method and is never overridden; a composite overrides
     \texttt{\_children()} to return its children, and a leaf inherits the
     empty default.
-  \item \textbf{Handler registry.}  \texttt{add\_handler},
-    \texttt{remove\_handler}, and \texttt{fire} key handlers by
+  \item \textbf{Handler registry.}  \texttt{add\_handler} and
+    \texttt{fire} key handlers by
     \texttt{Event} subclass.  \texttt{fire} snapshots the bucket so a
     handler that mutates the registry mid-dispatch cannot affect the
     in-flight call.

@@ -258,20 +258,6 @@ class HubScopedStore[V]:
             if key.hub == hub:
                 yield key.local, value
 
-    def purge_hub_not_in(
-        self, hub: HubId, still_named: frozenset[str]
-    ) -> list[V]:
-        """Drop every entry this Hub owns whose local id is absent
-        from “still_named“ -- the manifest-purge operation, scoped to
-        one Hub's own entries by construction, so a second live Hub's
-        entries are never candidates."""
-        stale = [
-            key
-            for key in self._entries
-            if key.hub == hub and key.local not in still_named
-        ]
-        return [self._entries.pop(key) for key in stale]
-
     def drop_hub(self, hub: HubId) -> list[V]:
         """Retire every entry a Hub owned, on disconnect."""
         stale = [key for key in self._entries if key.hub == hub]
@@ -300,7 +286,7 @@ The same-host Hub-to-Display leg is a Unix domain socket (mode `0700`), and the 
 
 3. **Scene-less interaction dispatch names one target.** A menu-bar or World-panel click carries no `scene_id`. A broadcast to every connected client assumes exactly one Hub is listening. With more than one Hub connected, a broadcast delivers every Hub’s menu click to every Hub, and because `CallbackInvocation`’s connection id is only unique within the originating Hub, a stray click is a live misrouting risk, not merely wasted work. Once callback menus are stored per-`HubId` (point 2), the Display already knows which Hub contributed a given `CallbackInvocation` at menu-composition time; that `HubId` threads through to interaction delivery so it names its one target fd, and menu-sourced events have no broadcast fallback.
 
-4. **Manifest purge is scoped by the sending Hub.** A purge rule that disowns any scene that is neither owned by the identifying fd nor named in the sending manifest sweeps an orphan left by a *prior* connection’s death, but under multi-Hub the same predicate also disowns a *second, live* Hub’s own scenes: Hub B’s manifest names only Hub B’s scenes, so every scene Hub A owns is, from Hub B’s manifest handling’s point of view, “neither owned by the identifying fd nor named in the manifest” — a cross-Hub data-loss hazard. **The purge predicate is scoped by the sending Hub’s own `HubId`: a manifest disowns only scenes that Hub owned and does not name, never another live Hub’s.**
+4. **Manifest purge is scoped by the sending Hub.** A purge rule that disowns any scene that is neither owned by the identifying fd nor named in the sending manifest sweeps an orphan left by a *prior* connection’s death, but under multi-Hub the same predicate also disowns a *second, live* Hub’s own scenes: Hub B’s manifest names only Hub B’s scenes, so every scene Hub A owns is, from Hub B’s manifest handling’s point of view, “neither owned by the identifying fd nor named in the manifest” — a cross-Hub data-loss hazard. **The purge predicate is scoped by the sending Hub’s own `HubId`: a manifest disowns only scenes that Hub owned and does not name, never another live Hub’s.** `ManifestPurge` (`punt_lux/display/replica/manifest_purge.py`) computes the candidates — the sending Hub’s scenes its manifest omits, plus every scene owned by a Hub that is no longer live — and `PurgeSweep` (`punt_lux/display/replica/purge_sweep.py`) removes each one from the frame that still holds it.
 
 5. **Connect, same-host: no new logic.** A new same-host Hub process opens a new socket connection and sends its own `ConnectMessage`; the accept loop requires no change. Connect, cross-host, is out of this section’s scope — “Cross-Host Transport and Trust”. Once a remote Hub’s connection is established and authenticated there, points 1–3 and the per-kind treatment above apply identically; there is no second version of the addressing model for the cross-host case.
 
