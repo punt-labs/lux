@@ -46,10 +46,6 @@ class PtyServer:
         return self
 
     @property
-    def client_count(self) -> int:
-        return len(self._clients.readers)
-
-    @property
     def session_count(self) -> int:
         return len(self._core.describe())
 

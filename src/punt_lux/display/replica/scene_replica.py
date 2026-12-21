@@ -91,11 +91,6 @@ class SceneReplica:
         return len(self._book)
 
     @property
-    def frame_count(self) -> int:
-        """Every Hub's own frame count; a collision never undercounts it here."""
-        return len(self._book)
-
-    @property
     def is_empty(self) -> bool:
         return not len(self._book)
 
@@ -279,9 +274,6 @@ class SceneReplica:
     def frame_ids(self) -> frozenset[str]:
         return frozenset(self._book.frames)
 
-    def hub_ids(self) -> frozenset[HubId]:
-        return frozenset(f.hub for f in self._book.frames.values())
-
     def scene_ids(self) -> frozenset[str]:
         return frozenset(self._book.scene_to_frame)
 
@@ -311,13 +303,6 @@ class SceneReplica:
         if hub is None:
             return self._widget_state.of_scene(scene_id)
         return self._widget_state.get(HubScopedKey(hub, scene_id))
-
-    def widget_snapshot(
-        self, scene_id: str, hub: HubId = _NO_HUB
-    ) -> dict[str, WireScalar] | None:
-        """Return the curated widget state, or ``None`` for an untracked scene."""
-        state = self.widget_state_for(scene_id, hub)
-        return state.observable_snapshot() if state is not None else None
 
     def all_widget_snapshots(self) -> dict[str, dict[str, WireScalar]]:
         """Return every tracked scene's curated widget-state snapshot, keyed by id."""

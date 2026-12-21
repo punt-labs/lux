@@ -164,11 +164,6 @@ class MenuOperations:
         menus.extend(self._callback_menus.callback_menus())
         return MenuList(menus=menus)
 
-    def get_menu(self, label: str) -> Menu | OpError:
-        """Return the one menu named ``label``, or a ``not_found`` error."""
-        matches = filter(lambda m: m.label == label, self.list_menus().menus)
-        return next(matches, self._not_found(label))
-
     def drop_session(self, connection_id: ConnectionId) -> None:
         """Prune the departed session's bar; the caller re-pushes.
 

@@ -30,11 +30,6 @@ class TableRowSelection:
         self._display_ids = display_ids
         return self
 
-    @property
-    def item_count(self) -> int:
-        """Return the number of rows in the current display order."""
-        return len(self._display_ids)
-
     def ids_for(self, selected_indices: frozenset[int]) -> frozenset[str]:
         """Return the row ids for a set of display-order indices."""
         return frozenset(

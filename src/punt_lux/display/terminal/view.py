@@ -307,6 +307,4 @@ class TerminalView:
         self._render_ms = value
 
 
-THEME_FG = TerminalTheme.FG
-THEME_BG = TerminalTheme.BG
 ANSI16 = TerminalTheme.ANSI16

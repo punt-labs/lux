@@ -81,10 +81,6 @@ class LeafCertificate:
         """Return whether this certificate has expired as of now."""
         return datetime.now(UTC) >= self._certificate.not_valid_after_utc
 
-    def is_expired_as_of(self, at: datetime) -> bool:
-        """Return whether this certificate is expired as of *at* (test hook)."""
-        return at >= self._certificate.not_valid_after_utc
-
     @property
     def hostname(self) -> str:
         """Return the only certified SAN DNS name."""

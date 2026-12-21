@@ -1272,21 +1272,6 @@ class TestFramesOnlyInvariant:
         assert resolved is mgr.frames["f1"].scenes["s1"]
 
 
-class TestWidgetSnapshot:
-    def test_returns_the_scenes_curated_widget_state(self) -> None:
-        mgr, _ = _make_manager()
-        mgr.handle_framed_scene(_make_scene(scene_id="s1"), owner_fd=10)
-        state = mgr.widget_state_for("s1")
-        assert state is not None
-        state.set("checkbox1", value=True)
-
-        assert mgr.widget_snapshot("s1") == {"checkbox1": True}
-
-    def test_returns_none_for_an_untracked_scene(self) -> None:
-        mgr, _ = _make_manager()
-        assert mgr.widget_snapshot("ghost") is None
-
-
 class TestAllWidgetSnapshots:
     def test_returns_every_tracked_scenes_snapshot_keyed_by_id(self) -> None:
         mgr, _ = _make_manager()

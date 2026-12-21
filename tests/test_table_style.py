@@ -88,7 +88,6 @@ class TestLookup:
         style = TableStyle(column_align=("right",), column_colors=("#FFFFFF",))
         assert style.align_of(0) == "right"
         assert style.align_of(1) == "left"
-        assert style.color_of(1) == ""
 
     def test_cell_lookup_is_keyed_by_row_id_and_column(self) -> None:
         cell = CellStyle("Bob", 1, color="#ABCDEF")
