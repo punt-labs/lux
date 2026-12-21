@@ -58,7 +58,9 @@ def test_a_window_the_user_sized_gets_nothing(
 
 
 def test_a_note_of_short_lines_asks_for_the_least() -> None:
-    assert MarkdownWidth("Two.\nShort.").ems == MarkdownWidth.NOTE_MIN_EMS
+    ems = MarkdownWidth("Hi.").ems
+    assert ems == MarkdownWidth.NOTE_MIN_EMS
+    assert ems < MarkdownWidth("Two.\nShort.").ems
 
 
 def test_a_small_table_asks_for_its_columns_not_a_page() -> None:
@@ -97,3 +99,12 @@ def test_a_line_between_note_and_page_asks_in_proportion() -> None:
 
 def test_a_document_keeps_its_document_width() -> None:
     assert MarkdownWidth("x", has_contents=True).ems == MarkdownWidth.DOCUMENT_EMS
+
+
+def test_link_targets_and_markup_take_no_width() -> None:
+    plain = MarkdownWidth("see the docs and Alias bold x here and more words")
+    marked = MarkdownWidth(
+        "see [the docs](https://example.com/a/very/long/path/to/page) and "
+        "![[note|Alias]] **bold** `x` <b>here</b> and more words"
+    )
+    assert marked.ems == plain.ems

@@ -10,6 +10,13 @@ from typing import ClassVar, final
 
 __all__ = ["MarkdownExtent"]
 
+# What is drawn is the text: link targets, wikilink brackets, emphasis and code
+# marks and tags take no width of their own.
+_LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
+_WIKI = re.compile(r"!?\[\[([^\]|]*)(?:\|([^\]]*))?\]\]")
+_MARKS = re.compile(
+    r"[*_`~=]+|</?[a-zA-Z][^>]*>|^\s*(?:[-*+]|\d+\.)\s+|^\s*>+\s*|^#+\s*"
+)
 _RULE = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
 
 
@@ -100,14 +107,21 @@ class MarkdownExtent:
         ]
         return sum(w * cls.PROSE_EMS + cls.CELL_PADDING_EMS for w in widest)
 
+    @staticmethod
+    def _drawn(line: str) -> str:
+        """Return the text of ``line`` as drawn, without its markup."""
+        plain = _LINK.sub(r"\1", line)
+        plain = _WIKI.sub(lambda m: m.group(2) or m.group(1), plain)
+        return _MARKS.sub("", plain).strip()
+
     @classmethod
     def _prose(cls, lines: list[str]) -> float:
         """Return the width of the longest paragraph, its lines run together."""
         longest = 0
         current = 0
         for line in lines:
-            text = line.strip()
-            starts_block = text.startswith(("#", "-", "*", ">", "1."))
+            starts_block = line.strip().startswith(("#", "-", "*", ">", "1."))
+            text = cls._drawn(line)
             current = len(text) if starts_block or not text else current + 1 + len(text)
             longest = max(longest, current)
         return longest * cls.PROSE_EMS

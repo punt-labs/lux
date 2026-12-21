@@ -5,13 +5,49 @@ from __future__ import annotations
 import logging
 import platform
 from pathlib import Path
-from typing import ClassVar, Self, final
+from types import TracebackType
+from typing import TYPE_CHECKING, ClassVar, Self, final
+
+if TYPE_CHECKING:
+    from contextlib import AbstractContextManager
+
+    from imgui_bundle import imgui
 
 logger = logging.getLogger(__name__)
 __all__ = ["FontLoader"]
 # ImGuiFreeTypeLoaderFlags_ForceAutoHint: FreeType's own hinter keeps stems crisp
 # where the font's native hinting blurs them at this size.
 _FORCE_AUTO_HINT = 1 << 2
+
+
+class _BoldFace:
+    """Push a face for a ``with`` block when there is one; pop it on the way out."""
+
+    __slots__ = ("_face",)
+
+    _face: imgui.ImFont | None
+
+    def __new__(cls, face: imgui.ImFont | None) -> Self:
+        self = super().__new__(cls)
+        self._face = face
+        return self
+
+    def __enter__(self) -> None:
+        from imgui_bundle import imgui
+
+        if self._face is not None:
+            imgui.push_font(self._face, FontLoader.BODY_SIZE)
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        from imgui_bundle import imgui
+
+        if self._face is not None:
+            imgui.pop_font()
 
 
 @final
@@ -27,6 +63,9 @@ class FontLoader:
     # Inter, the interface and markdown face, and the DejaVu glyphs it lacks.
     INTER: ClassVar[Path] = _FONTS / "inter" / "Inter-Regular.ttf"
     SYMBOLS: ClassVar[Path] = _FONTS / "dejavu" / "DejaVu-Regular.ttf"
+    BOLD: ClassVar[Path] = _FONTS / "inter" / "Inter-Bold.ttf"
+    # The bold face of the interface, for table headers; None until loaded.
+    bold: ClassVar[imgui.ImFont | None] = None
     # Primary, symbols, mathematical alphanumerics: first available in each.
     _CANDIDATES: ClassVar[dict[str, tuple[tuple[str, ...], ...]]] = {
         "Darwin": (
@@ -71,6 +110,7 @@ class FontLoader:
             self._load_font(primary, is_merge=False)
             for path in merge_fonts:
                 self._load_font(path, is_merge=True)
+            FontLoader.bold = self._load_bold()
         self._load_terminal_font()
 
     @staticmethod
@@ -84,6 +124,23 @@ class FontLoader:
         params.font_config.font_loader_flags = _FORCE_AUTO_HINT
         hello_imgui.load_font(path, FontLoader.BODY_SIZE, params)
         logger.info("Loaded %s font: %s", "symbol" if is_merge else "primary", path)
+
+    @staticmethod
+    def header_face() -> AbstractContextManager[None]:
+        """Draw what follows in Inter Bold, or unchanged when it is not loaded."""
+        return _BoldFace(FontLoader.bold)
+
+    @staticmethod
+    def _load_bold() -> imgui.ImFont | None:
+        """Load Inter Bold as its own face; ``None`` when it is not packaged."""
+        from imgui_bundle import hello_imgui
+
+        if not FontLoader.BOLD.is_file():
+            return None
+        params = hello_imgui.FontLoadingParams()
+        params.inside_assets = False
+        params.font_config.font_loader_flags = _FORCE_AUTO_HINT
+        return hello_imgui.load_font(str(FontLoader.BOLD), FontLoader.BODY_SIZE, params)
 
     @staticmethod
     def _load_terminal_font() -> None:

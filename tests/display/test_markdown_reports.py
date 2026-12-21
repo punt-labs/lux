@@ -314,7 +314,7 @@ def test_the_parsed_tables_are_bounded(imgui_frame: None) -> None:
 
 def test_a_row_longer_than_the_header_is_cut_to_the_header() -> None:
     rows = FencedRows("name,age\nSmith, John,41\nAda,36,\n", "csv")
-    assert rows.body() == [["Smith", " John"], ["Ada", "36"]]
+    assert rows.body() == [["Smith", "John"], ["Ada", "36"]]
 
 
 def test_a_row_longer_than_the_header_draws_and_raises_nothing(
@@ -364,3 +364,8 @@ def test_an_embed_without_a_files_root_stays_literal_text(
 
 def test_a_row_shorter_than_the_header_is_padded() -> None:
     assert FencedRows("a,b,c\n1\n", "csv").body() == [["1", "", ""]]
+
+
+def test_csv_cells_are_trimmed_of_surrounding_whitespace() -> None:
+    rows = FencedRows("name, age\nAda, 41\n", "csv")
+    assert rows.is_numeric(1)

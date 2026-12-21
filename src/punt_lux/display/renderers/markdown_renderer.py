@@ -63,4 +63,3 @@ class MarkdownRenderer:
         finally:
             _rich_md.pop_selectable_text()
             imgui.pop_text_wrap_pos()
-        gap.below()

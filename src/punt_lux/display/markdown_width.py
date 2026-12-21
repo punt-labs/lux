@@ -33,7 +33,7 @@ class MarkdownWidth:
     # A document adds its contents panel beside the page.
     DOCUMENT_EMS: ClassVar[float] = 64.0
     # The least any block asks for, so a one-word note is not a sliver.
-    NOTE_MIN_EMS: ClassVar[float] = 10.0
+    NOTE_MIN_EMS: ClassVar[float] = 3.0
 
     def __new__(cls, content: str, *, has_contents: bool = False) -> Self:
         self = super().__new__(cls)

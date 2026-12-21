@@ -38,8 +38,14 @@ class FencedRows:
         except csv.Error:
             self._rows, self._is_broken = [], True
         else:
-            self._rows, self._is_broken = [row for row in rows if row], False
+            self._rows = cls._trimmed(rows)
+            self._is_broken = False
         return self
+
+    @staticmethod
+    def _trimmed(rows: list[list[str]]) -> list[list[str]]:
+        """Return the non-empty rows with surrounding whitespace cut from each cell."""
+        return [[cell.strip() for cell in row] for row in filter(None, rows)]
 
     @property
     def block_id(self) -> str:

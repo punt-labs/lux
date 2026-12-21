@@ -27,7 +27,8 @@ def test_terminal_font_loads_with_or_without_a_system_ui_font(
     ):
         FontLoader().load()
     load_terminal.assert_called_once_with()
-    assert load_ui.call_count == (0 if primary is None else 1)
+    # the primary face and Inter Bold for table headers
+    assert load_ui.call_count == (0 if primary is None else 2)
 
 
 def test_ui_fallbacks_load_before_the_independent_terminal_font() -> None:
@@ -47,7 +48,7 @@ def test_ui_fallbacks_load_before_the_independent_terminal_font() -> None:
         ),
     ):
         FontLoader().load()
-    assert events == ["ui.ttf", "symbols.ttf", "mono"]
+    assert events == ["ui.ttf", "symbols.ttf", str(FontLoader.BOLD), "mono"]
 
 
 def test_every_ui_font_is_loaded_with_forced_auto_hinting() -> None:
@@ -62,7 +63,7 @@ def test_every_ui_font_is_loaded_with_forced_auto_hinting() -> None:
         patch.object(FontLoader, "_load_terminal_font"),
     ):
         FontLoader().load()
-    assert flags == [FORCE_AUTO_HINT] * 2
+    assert flags == [FORCE_AUTO_HINT] * 3
 
 
 def test_interface_and_markdown_body_are_10_5_points_in_pixels_per_platform() -> None:
