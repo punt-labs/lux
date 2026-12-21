@@ -1,0 +1,42 @@
+mission_id: m-2026-12-21-002
+status: closed
+type: implement
+created_at: "2026-12-21T16:23:03Z"
+updated_at: "2026-12-21T23:03:20Z"
+closed_at: "2026-12-21T23:03:20Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-21T16:23:03Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2220
+write_set:
+    - pyproject.toml
+    - uv.lock
+    - src/punt_lux/
+    - packages/punt-lux-client/src/punt_lux/
+    - tests/
+    - plugin/skills/scene-markdown/
+    - plugin/skills/elements/
+    - DESIGN.md
+    - CHANGELOG.md
+    - README.md
+    - docs/
+    - .punt-labs/oo-ratchet/
+success_criteria:
+    - 'Look: a Lux markdown frame, at the default frame with no frame_size, is as good-looking as rich_md''s tour when compared side by side: rich_md''s own font family, body size, line and paragraph spacing, heading rules, coloured links, code block with line numbers, highlighting and copy button; glyph coverage (arrows, check marks, math) is solved by merging fallback fonts into rich_md''s fonts, not by replacing them; the frame opens at a page reading width and as tall as its content up to the display work area'
+    - 'Parity: every capability in imgui_bundle.rich_md''s Python binding works in a Lux markdown element and an agent can reach it: text styles, selection and right-click menu, tables with alignment and resizable columns, code, images, inline and display LaTeX, Mermaid, admonitions, task lists, details, folding headings, center, document mode with table of contents and Ctrl+F search, wikilinks, heading callbacks, custom fenced blocks, transclusion, font merging; a capability matrix in the ADR and in plugin/skills/scene-markdown has one row per capability saying how an agent turns it on, and names with proof from rich_md.pyi anything the binding does not expose'
+    - 'Wire: new markdown-element fields are typed (Literal, no str-with-comment, no gratuitous Optional), default to today''s behaviour so existing JSON stays valid, live on the element class and its codec, and have round-trip tests written first; wikilink and heading clicks reach the agent through remote_handlers as link_clicked does; the protocol version is not bumped without the leader''s decision'
+    - 'Safety: reading image files, downloading image URLs and transcluding files happen on the Display host, so each is off by default and turned on only by an explicit element field; the report lists every code path that reads a file or the network from agent-supplied text'
+    - 'Proof: one demo scene per feature group plus a tour scene reproducing rich_md''s Solar System page, each shot at the default frame, Read by the worker and compared against the reference; link_clicked, a wikilink click and a heading click are each driven on the demo stack and shown in demo_stack events; tests per capability that can be asserted without pixels'
+    - TMPDIR=/tmp make check and TMPDIR=/tmp make test-integration both exit 0 with logs under .tmp/, ratchet files written only by make update-oo / make update-coupling, one commit per logical step, look-and-default-on features committed before the wire extension
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: 'Round 2 of PL-2220, on branch feat/pl-2220-rich-md after commits 8cc126eb and 76cefedf. Operator ruling 2026-12-21: ''Everything they can do, we have to be able to do and expose'', and rich_md''s own samples are the visual bar; Lux''s first rich_md screenshots were rejected as ugly. This ruling overrides the earlier criterion that markdown body text match Lux text elements and overrides ''no wire change''. Governing ADRs: DES-001, DES-020, DES-026, DES-042, DES-111, DES-125 (written in round 1; amend or supersede it). Reference shots: .tmp/claude-1000/s/331950258990/scratchpad/richmd-samples/tour.png and readme_dark.png under the main checkout. The worker decides what to create, split or extract.'

@@ -1,0 +1,22 @@
+results:
+    - mission: m-2026-12-21-002
+      round: 1
+      created_at: "2026-12-21T18:06:01Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.8
+      files_changed: []
+      evidence:
+        - name: make check exit 0, 17232 passed, 2 skipped (.tmp/r2-check-10.log)
+          status: pass
+        - name: make test-integration exit 0, 212 passed (.tmp/r2-integ-3.log)
+          status: pass
+        - name: demo shots read; tour-doc one scrollbar, fold, structure, mix, styles (.tmp/r2-*.png)
+          status: pass
+      open_questions:
+        - Five new per-file ruff ignores (PLC0415, S310) for lazy rich_md imports were offset by deleting seven stale ones, net -2; the leader may want rich_md injected instead.
+        - The click on a heading fold arrow via xdotool did not fold; the arrow shows on hover.
+      prose: |
+        Commits 2823fe51 (look, page-tall frames) and 67c2be3b (markdown options, wikilink
+        and heading clicks, MarkdownContent, document-frame scrolling, DES-126 matrix,
+        skills, CHANGELOG, system.tex and pdf). Details are in the report to the leader.
