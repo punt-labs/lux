@@ -1,7 +1,6 @@
 """Renderer + RendererFactory + Emit Protocols.
 
-Render-side structural contracts. Wire-side codec contracts live next
-door in ``codec_protocols.py`` (PY-OO-2: one concept per module).
+Render-side structural contracts.
 """
 
 from __future__ import annotations

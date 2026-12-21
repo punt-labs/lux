@@ -2,8 +2,7 @@
 
 The dispatch surface lives on the Element ABC:
 
-- ``add_handler(event_type, handler)`` / ``remove_handler(event_type, handler)``
-  register and deregister per-type callbacks.
+- ``add_handler(event_type, handler)`` registers per-type callbacks.
 - ``fire(event)`` invokes every handler registered for ``type(event)``
   against a snapshot of the handler list so mutations during dispatch
   cannot affect the in-flight call.
@@ -89,22 +88,6 @@ def test_fire_dispatches_in_registration_order() -> None:
     elem.add_handler(_Click, lambda _e: order.append("third"))
     elem.fire(_Click(button="left"))
     assert order == ["first", "second", "third"]
-
-
-def test_remove_handler_drops_subsequent_dispatches() -> None:
-    elem = _Leaf()
-    seen: list[_Click] = []
-    handler = seen.append
-    elem.add_handler(_Click, handler)
-    elem.remove_handler(_Click, handler)
-    elem.fire(_Click(button="left"))
-    assert seen == []
-
-
-def test_remove_handler_is_a_noop_for_unregistered_handler() -> None:
-    elem = _Leaf()
-    elem.remove_handler(_Click, lambda _e: None)
-    elem.fire(_Click(button="left"))  # must not raise
 
 
 def test_handler_mutating_registry_during_fire_does_not_affect_in_flight_call() -> None:

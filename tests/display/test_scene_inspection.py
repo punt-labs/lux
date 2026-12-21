@@ -37,7 +37,6 @@ from tests.display.inline_connections import feed, identify
 if TYPE_CHECKING:
     from punt_lux.wire.model import QueryResponse
     from punt_lux.wire.model.elements.element_union import Element
-    from punt_lux.wire.model.inspectable import Inspectable
 
 
 def _server() -> RenderLoop:
@@ -101,7 +100,7 @@ def test_scene_inspection_keeps_elements_array_and_adds_paths() -> None:
 _NON_PROP_PARAMS = frozenset({"renderer_factory", "emit", "id"})
 
 
-def _constructor_prop_fields(cls: type[Inspectable]) -> set[str]:
+def _constructor_prop_fields(cls: type[Element]) -> set[str]:
     """Return the keyword-only constructor params that are resolved props."""
     return {
         name
@@ -110,7 +109,7 @@ def _constructor_prop_fields(cls: type[Inspectable]) -> set[str]:
     }
 
 
-def _setter_fields(cls: type[Inspectable]) -> set[str]:
+def _setter_fields(cls: type[Element]) -> set[str]:
     """Return the patch-settable fields, one per ``_set_<field>`` method."""
     return {n.removeprefix("_set_") for n in dir(cls) if n.startswith("_set_")}
 
@@ -127,7 +126,7 @@ def _setter_fields(cls: type[Inspectable]) -> set[str]:
     ],
     ids=["text", "button", "checkbox", "dialog", "tree", "plot"],
 )
-def test_resolved_props_covers_the_settable_surface(element: Inspectable) -> None:
+def test_resolved_props_covers_the_settable_surface(element: Element) -> None:
     """Every constructor/patch-settable field must appear in resolved_props.
 
     The keys are derived from the element's own constructor signature and

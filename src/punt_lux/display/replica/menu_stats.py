@@ -25,11 +25,6 @@ class MenuStats:
     callback_menu_count: int
     live_hub_count: int
 
-    @property
-    def total_menu_count(self) -> int:
-        """The total submenu count across agent and callback menus."""
-        return self.agent_menu_count + self.callback_menu_count
-
     @classmethod
     def compute(
         cls,

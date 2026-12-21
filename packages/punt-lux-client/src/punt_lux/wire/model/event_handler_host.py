@@ -64,20 +64,6 @@ class EventHandlerHost:
         bucket = self._handlers.setdefault(cast("type[Event]", event_type), [])
         bucket.append(cast("Handler[Event]", handler))
 
-    def remove_handler[E: Event](
-        self, event_type: type[E], handler: Handler[E]
-    ) -> None:
-        """Deregister a handler for ``event_type``. No-op if not present."""
-        bucket = self._handlers.get(cast("type[Event]", event_type))
-        if bucket is None:
-            return
-        try:
-            bucket.remove(cast("Handler[Event]", handler))
-        except ValueError:
-            return
-        if not bucket:
-            del self._handlers[cast("type[Event]", event_type)]
-
     @trace
     def fire(self, event: Event) -> None:
         """Dispatch ``event`` to every handler registered for its type.

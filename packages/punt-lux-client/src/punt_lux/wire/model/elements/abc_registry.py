@@ -53,11 +53,6 @@ class AbcElementRegistry:
         return frozenset(self._specs)
 
     @property
-    def leaf_kinds(self) -> frozenset[str]:
-        """Return the kinds decoded on the leaf path (no child recursion)."""
-        return frozenset(k for k, s in self._specs.items() if not s.is_container)
-
-    @property
     def container_kinds(self) -> frozenset[str]:
         """Return the conditionally-ABC container kinds."""
         return frozenset(k for k, s in self._specs.items() if s.is_container)
