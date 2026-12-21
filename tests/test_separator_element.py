@@ -2,8 +2,7 @@
 
 A display-only leaf: a divider with an optional ``tooltip``, no children and no
 interaction (Level 4 is N/A). Separator is the one anonymous-capable kind — it
-may arrive with an empty id, which the wire omits and the dual-write pump
-re-stamps through the ``Anonymizable`` capability. Levels 3 and 5 drive the real
+may arrive with an empty id, which the wire omits. Levels 3 and 5 drive the real
 Hub/Display boundary — the pickle scene wire and the ``RenderLoop``
 receive/rebind path — never a stub.
 """
@@ -20,7 +19,6 @@ from punt_lux.display.render_loop import RenderLoop
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.agent_factory import agent_element_factory
-from punt_lux.wire.model.anonymizable import Anonymizable
 from punt_lux.wire.model.elements import GroupElement, SeparatorElement
 from punt_lux.wire.model.encoder_factory import JsonEncoderFactory
 from punt_lux.wire.model.messages import message_from_dict, message_to_dict
@@ -116,20 +114,12 @@ class TestSelfValidation:
         assert ElementTreeValidator().validate_tree([SeparatorElement(id="s1")]).ok
 
 
-# -- the anonymous-id capability --------------------------------------------
-
-
-class TestAnonymizable:
-    def test_separator_is_anonymizable(self) -> None:
-        assert isinstance(SeparatorElement(), Anonymizable)
-
-    def test_with_synthesized_id_returns_a_restamped_copy(self) -> None:
+class TestWithSynthesizedId:
+    def test_returns_a_restamped_copy(self) -> None:
         anon = SeparatorElement(tooltip="hr")
         stamped = anon.with_synthesized_id("separator:2")
-        # The copy carries the new id and preserves the tooltip.
         assert stamped.id == "separator:2"
         assert stamped.tooltip == "hr"
-        # The original is untouched so the wire/renderer view keeps its empty id.
         assert anon.id == ""
         assert stamped is not anon
 

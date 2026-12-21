@@ -128,11 +128,6 @@ class DrawCommandDecoder:
         ctx = WireContext.for_indexed(kind.value, index)
         return factory(d, ctx=ctx)
 
-    @property
-    def registered_kinds(self) -> frozenset[DrawCommandKind]:
-        """Return the set of registered wire kinds."""
-        return frozenset(self._factories)
-
     def _unknown_kind_error(
         self, pre_ctx: WireContext, raw_kind: str
     ) -> PatchValueError:

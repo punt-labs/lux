@@ -95,6 +95,12 @@
   (PL-2316, DES-121).
 - The unused `punt_lux.kernel.runtime` module (`CodeExecutor`, `RenderContext`,
   which ran agent-supplied Python) is removed from `punt-lux-client`.
+- Unused `punt-lux-client` modules under `punt_lux.wire.model`: `event`
+  (`ElementAdded`, `ElementRemoved`, `ElementUpdated`), `snapshot`,
+  `subscription`, `inspectable`, `anonymizable`, `codec_protocols` and
+  `_typing`, plus `MessageRegistry.serializers`,
+  `AbcElementRegistry.leaf_kinds`, `EventHandlerHost.remove_handler`,
+  `DrawCommandDecoder.registered_kinds` and `HubScopedStore.purge_hub_not_in`.
 
 ## [0.37.0] - 2026-12-16
 

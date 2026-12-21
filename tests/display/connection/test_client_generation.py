@@ -29,15 +29,15 @@ class TestGenerationMint:
 
     def test_the_mint_never_hands_out_the_orphan(self) -> None:
         mint = GenerationMint()
-        assert not any(mint.next().is_orphan for _ in range(50))
+        assert ClientGeneration.orphan() not in {mint.next() for _ in range(50)}
 
 
 class TestClientGeneration:
-    def test_orphan_is_reserved(self) -> None:
-        assert ClientGeneration.orphan().is_orphan
+    def test_orphan_is_one_fixed_value(self) -> None:
+        assert ClientGeneration.orphan() == ClientGeneration.orphan()
 
     def test_a_minted_generation_is_not_the_orphan(self) -> None:
-        assert not GenerationMint().next().is_orphan
+        assert GenerationMint().next() != ClientGeneration.orphan()
 
     def test_equal_values_are_equal_and_hashable(self) -> None:
         assert {ClientGeneration(3), ClientGeneration(3)} == {ClientGeneration(3)}

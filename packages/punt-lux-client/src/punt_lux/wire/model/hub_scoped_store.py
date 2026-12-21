@@ -125,19 +125,6 @@ class HubScopedStore[V]:
         """
         return {key.local: value for key, value in self._entries.items()}
 
-    def purge_hub_not_in(self, hub: HubId, still_named: frozenset[str]) -> list[V]:
-        """Drop this Hub's entries absent from the retained ID set.
-
-        The manifest-purge operation, scoped to one Hub's own entries by
-        construction, so a second live Hub's entries are never candidates.
-        """
-        stale = [
-            key
-            for key in self._entries
-            if key.hub == hub and key.local not in still_named
-        ]
-        return [self._entries.pop(key) for key in stale]
-
     def drop_hub(self, hub: HubId) -> list[V]:
         """Retire every entry a Hub owned, on disconnect."""
         stale = [key for key in self._entries if key.hub == hub]

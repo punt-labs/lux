@@ -145,7 +145,7 @@ class TextElement(Element):
         # so narrow back to ``Self`` for the Protocol contract.
         return cast("Self", decoder.decode(d))
 
-    # -- introspection (Inspectable) ---------------------------------------
+    # -- introspection -----------------------------------------------------
 
     def resolved_props(self) -> Mapping[str, object]:
         """Return the full resolved state, including defaulted fields."""

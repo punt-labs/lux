@@ -8,9 +8,7 @@ interaction — so it overrides none of the render-template hooks and inherits
 the empty ``validate()`` default (a divider has no invalid state).
 
 Separator is the one anonymous-capable kind: it may arrive with an empty id
-(``SeparatorElement()``), which the wire codec omits. It therefore implements
-``Anonymizable`` so the dual-write pump can ask it for an id-stamped copy
-rather than route it through ``dataclasses.replace`` (an ABC leaf cannot).
+(``SeparatorElement()``), which the wire codec omits.
 
 The codec body lives in ``separator_codec.py`` (``JsonSeparatorEncoder`` /
 ``JsonSeparatorDecoder``); ``to_dict`` and ``from_dict`` remain on the class
@@ -85,11 +83,11 @@ class SeparatorElement(Element):
         self._tooltip = PatchField("tooltip").as_optional_str(value)
 
     def with_synthesized_id(self, new_id: str) -> Self:
-        """Return a copy carrying ``new_id`` — the ``Anonymizable`` capability.
+        """Return a copy carrying ``new_id``; the original is unchanged.
 
-        A leaf has no handlers, observers, or children to carry over, so a
-        fresh construction preserving the injected DI is a faithful copy. The
-        original stays untouched so the wire/renderer view keeps its empty id.
+        A separator has no handlers, observers, or children, so a fresh
+        construction with the same renderer factory, emitter, and tooltip is
+        a faithful copy.
         """
         return type(self)(
             renderer_factory=self._renderer_factory,

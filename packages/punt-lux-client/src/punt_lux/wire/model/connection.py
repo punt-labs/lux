@@ -1,10 +1,9 @@
 """Line-delimited JSON over Unix sockets — the wire transport.
 
-``LineSocket`` is the bytes-on-the-wire layer; ``Decoder``/``Encoder``
-sit on top. One ``LineSocket`` owns one full-duplex conversation. Reads
-are single-threaded (one reader per socket); sends are serialized via an
-internal lock so multiple producers can share one connection. The
-in-memory paired-queue variant lives in ``in_memory_connection.py``
+``LineSocket`` is the bytes-on-the-wire layer. One ``LineSocket`` owns one
+full-duplex conversation. Reads are single-threaded (one reader per socket);
+sends are serialized via an internal lock so multiple producers can share one
+connection. The in-memory paired-queue variant lives in ``in_memory_connection.py``
 (PY-OO-2: one concept per module); both expose the same ``send_line``
 / ``iter_lines`` / ``close`` shape so consumers don't branch on backend.
 Consumed by tests only; ``DisplayLink`` keeps its existing

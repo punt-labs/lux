@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from itertools import pairwise
 from typing import TYPE_CHECKING, cast
 
 from punt_lux.display.markdown_headers import MarkdownHeaders
@@ -23,14 +22,6 @@ class _Options:
 
     def __init__(self) -> None:
         self.font_options = _FontOptions()
-
-
-def test_the_ladder_is_h1_through_h6_multiples_of_the_body_size() -> None:
-    assert MarkdownHeaders().size_factors == (2.0, 1.6, 1.3, 1.1, 1.05, 1.0)
-
-
-def test_a_lower_level_is_never_larger_than_the_level_above() -> None:
-    assert all(a >= b for a, b in pairwise(MarkdownHeaders().size_factors))
 
 
 def test_apply_to_writes_each_factor_at_its_level() -> None:

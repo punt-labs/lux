@@ -82,8 +82,3 @@ class MessageRegistry:
     def registered_types(self) -> frozenset[str]:
         """Return the set of registered type strings."""
         return frozenset(self._codecs)
-
-    @property
-    def serializers(self) -> dict[type, _Serializer]:
-        """Return the serializer mapping (read-only copy)."""
-        return dict(self._serializers)

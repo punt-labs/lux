@@ -266,7 +266,7 @@ class SliderElement(Element):
         """Return the value SceneReplica mirrors into WidgetState after a patch."""
         return self._value
 
-    # -- introspection (Inspectable) ---------------------------------------
+    # -- introspection -----------------------------------------------------
 
     def resolved_props(self) -> Mapping[str, object]:
         """Return the full resolved state, including defaulted fields."""

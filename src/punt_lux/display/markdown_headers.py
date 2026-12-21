@@ -22,11 +22,6 @@ class MarkdownHeaders:
     def __new__(cls) -> Self:
         return super().__new__(cls)
 
-    @property
-    def size_factors(self) -> tuple[float, ...]:
-        """Return the H1..H6 multiples of the body size."""
-        return _SIZE_FACTORS
-
     def apply_to(self, options: imgui_md.MarkdownOptions) -> None:
         """Write the ladder into ``options``.
 

@@ -29,11 +29,6 @@ class ClientGeneration:
         """Return the reserved generation of a scene whose owner left."""
         return cls(_ORPHAN_VALUE)
 
-    @property
-    def is_orphan(self) -> bool:
-        """Whether this is the reserved generation no connection ever holds."""
-        return self.value == _ORPHAN_VALUE
-
     def __str__(self) -> str:
         return str(self.value)
 

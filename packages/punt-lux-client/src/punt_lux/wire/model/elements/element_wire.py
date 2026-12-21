@@ -81,11 +81,10 @@ class ElementWireContext:
     def require_id(self, d: Mapping[str, object], field: str = "id") -> str:
         """Return ``d[field]`` as a NON-empty str; raise on missing/empty/wrong type.
 
-        A non-anonymous element must carry a real identity. An empty ``id``
-        passes ``require_str`` but then collides in the Hub store and crashes
-        the dual-write pump's anonymous-id synthesis — a path only the
-        ``Anonymizable`` ``separator`` (which decodes its id with ``optional_str``)
-        may reach. Every other kind rejects an empty id here, at the boundary.
+        A non-anonymous element must carry a real identity: an empty ``id``
+        passes ``require_str`` but would collide in the Hub store, so it is
+        rejected here, at the boundary. Only ``separator`` decodes its id with
+        ``optional_str`` and may be anonymous.
         """
         value = self.require_str(d, field)
         if not value:

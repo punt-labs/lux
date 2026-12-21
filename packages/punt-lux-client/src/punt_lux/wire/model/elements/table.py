@@ -342,7 +342,7 @@ class TableElement(Element):
         """
         return cast("Self", decode_table_from_dict(cls, d))
 
-    # -- introspection (Inspectable) ---------------------------------------
+    # -- introspection -----------------------------------------------------
 
     def resolved_props(self) -> Mapping[str, object]:
         """Return the full resolved state, including the selection view-state."""

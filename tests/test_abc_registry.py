@@ -131,11 +131,6 @@ class TestDefaultRegistryContract:
     def test_container_kinds_match_names(self) -> None:
         assert DEFAULT_ABC_REGISTRY.container_kinds == AbcKindNames.ABC_CONTAINER_KINDS
 
-    def test_leaf_and_container_partition_all_kinds(self) -> None:
-        registry = DEFAULT_ABC_REGISTRY
-        assert registry.leaf_kinds | registry.container_kinds == registry.all_kinds
-        assert not (registry.leaf_kinds & registry.container_kinds)
-
     def test_abc_types_one_per_kind(self) -> None:
         registry = DEFAULT_ABC_REGISTRY
         assert len(registry.abc_types) == len(registry.all_kinds)
@@ -143,7 +138,6 @@ class TestDefaultRegistryContract:
     def test_dialog_is_a_leaf(self) -> None:
         # Dialog decodes its child Buttons itself, so it dispatches on the leaf
         # path even though it holds children.
-        assert "dialog" in DEFAULT_ABC_REGISTRY.leaf_kinds
         assert "dialog" not in DEFAULT_ABC_REGISTRY.container_kinds
 
 
