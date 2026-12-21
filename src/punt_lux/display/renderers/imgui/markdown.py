@@ -17,7 +17,7 @@ from punt_lux.display.renderers.markdown_renderer import MarkdownRenderer
 from punt_lux.wire.model.elements.markdown import MarkdownElement
 
 if TYPE_CHECKING:
-    from punt_lux.display.markdown_links import MarkdownLinks
+    from punt_lux.display.markdown_host import MarkdownHost
     from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 
 __all__ = ["ImGuiMarkdownRenderer"]
@@ -27,28 +27,28 @@ __all__ = ["ImGuiMarkdownRenderer"]
 class ImGuiMarkdownRenderer(LeafRenderer[MarkdownElement]):
     """Paint a MarkdownElement via MarkdownRenderer + the shared tooltip pass."""
 
-    __slots__ = ("_links",)
+    __slots__ = ("_host",)
 
-    _links: MarkdownLinks
+    _host: MarkdownHost
 
     def __new__(
         cls,
         elem: MarkdownElement,
         factory: ImGuiRendererFactory,
         *,
-        links: MarkdownLinks,
+        host: MarkdownHost,
     ) -> Self:
         self = super().__new__(cls, elem, factory)
-        self._links = links
+        self._host = host
         return self
 
     @classmethod
     def bound_to(
-        cls, links: MarkdownLinks
+        cls, host: MarkdownHost
     ) -> Callable[[MarkdownElement, ImGuiRendererFactory], Self]:
-        """Return the ``(elem, factory)`` adapter that routes clicks to ``links``."""
-        return lambda elem, factory: cls(elem, factory, links=links)
+        """Return the ``(elem, factory)`` adapter that routes clicks to ``host``."""
+        return lambda elem, factory: cls(elem, factory, host=host)
 
     def _paint_widget(self) -> None:
         """Render the markdown block."""
-        MarkdownRenderer(self._links).render(self._elem, self._factory.popups.scene)
+        MarkdownRenderer(self._host).render(self._elem, self._factory.popups.scene)

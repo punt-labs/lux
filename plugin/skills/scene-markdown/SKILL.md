@@ -125,3 +125,88 @@ Decide what the target is before reading anything:
 Then replace the element's text with `scene_update` (or show a new scene) so the
 user sees the result of the click. Never leave a clicked relative link without a
 visible response.
+
+## Capabilities an element can ask for
+
+Everything below is optional. Omit a field and the element looks and behaves as
+before. Each group is a JSON object on the element.
+
+| You want | Field |
+|---|---|
+| Subscript `H~2~O`, superscript `x^2^`, hard line breaks | `dialect` |
+| Turn LaTeX, autolinks or `==highlight==` off | `dialect` |
+| `[[wikilinks]]` that send you the target | `dialect.wikilinks` + a `wikilink_clicked` handler |
+| Headings the user can fold | `dialect.foldable_headings` |
+| A long document with a contents panel and Ctrl+F search | `document` |
+| Only the first paragraph, with a "More..." control | `fold` |
+| Know which heading was clicked | a `heading_clicked` handler |
+| Images from the user's disk, or `![[file]]` embeds | `sources.files_root` |
+| Images from a web URL | `sources.image_urls` |
+| ```` ```csv ```` / ```` ```tsv ```` blocks as tables | `fenced` |
+| Text the user cannot select | `selectable: false` |
+
+```json
+{"kind": "markdown", "id": "doc", "content": "# Notes\n\nH~2~O and x^2^, see [[Release plan]].",
+ "dialect": {"subscripts": true, "superscripts": true, "wikilinks": true,
+             "hard_breaks": false, "latex": true, "autolinks": true, "highlight": true,
+             "foldable_headings": true, "foldable_min_level": 2}}
+```
+
+```json
+{"kind": "markdown", "id": "doc", "content": "...",
+ "document": {"toc": true, "toc_min_headings": 3, "toc_max_level": 3, "search": true,
+              "foldable_headings": false, "lines": 30}}
+```
+
+```json
+{"kind": "markdown", "id": "post", "content": "Intro paragraph.\n\n<!--more-->\n\nThe rest.",
+ "fold": {"start_folded": true, "fold_on_click_elsewhere": false}}
+```
+
+```json
+{"kind": "markdown", "id": "plan", "content": "![chart](chart.png)\n\n![[intro.md]]",
+ "sources": {"files_root": "/home/me/project/docs", "image_urls": false}}
+```
+
+```json
+{"kind": "markdown", "id": "data", "content": "```csv\nname,qty\nbolt,4\n```",
+ "fenced": ["csv"], "selectable": true}
+```
+
+`document` and `fold` together are refused. `document` and `dialect.foldable_headings`
+are separate switches; `document.foldable_headings` folds inside document mode.
+
+### The three clicks
+
+Declare a handler per click you want. Each publishes to a topic you subscribe to.
+
+```json
+{"kind": "markdown", "id": "notes", "content": "...",
+ "handlers": [
+   {"event": "link_clicked", "factory": "noop",
+    "wrap": [{"decorator": "publish", "topics": ["n.link"]}]},
+   {"event": "wikilink_clicked", "factory": "noop",
+    "wrap": [{"decorator": "publish", "topics": ["n.wiki"]}]},
+   {"event": "heading_clicked", "factory": "noop",
+    "wrap": [{"decorator": "publish", "topics": ["n.head"]}]}]}
+```
+
+What `topic_recv` returns for each, as `event:<topic>:<json>`:
+
+```json
+{"kind": "link_clicked", "scene_id": "docs", "element_id": "notes", "href": "docs/guide.md"}
+{"kind": "wikilink_clicked", "scene_id": "docs", "element_id": "notes", "target": "Release plan"}
+{"kind": "heading_clicked", "scene_id": "docs", "element_id": "notes", "level": 2, "text": "Usage"}
+```
+
+`event_ls` shows that the click happened but not its text.
+
+### Safety
+
+`sources.files_root` and `sources.image_urls` make the Display read its own disk or
+open a network connection because of text you wrote. Both are off unless you set
+them. `files_root` must be an absolute directory; only images (`.png .jpg .jpeg
+.gif .bmp`, up to 2 MB) and text (`.md .markdown .txt`) inside it are read, never
+through `..`, an absolute path or a symlink out. `image_urls` fetches only public
+`http`/`https` addresses, follows no redirects, and stops at 8 MB. Set them only for
+content you trust, and never copy a path or URL from untrusted text into them.

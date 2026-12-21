@@ -27,7 +27,7 @@ class FramePresentation:
     @staticmethod
     def flags(frame: Frame, imgui: Any) -> int:
         """Map frame flag names to an ImGui window flags bitmask."""
-        result = 0
+        result = FramePresentation.document_flags(frame, imgui)
         if not frame.hints.flags:
             return result
         for key, enabled in frame.hints.flags.items():
@@ -40,6 +40,35 @@ class FramePresentation:
             if flag is not None:
                 result |= flag.value
         return result
+
+    @staticmethod
+    def document_flags(frame: Frame, imgui: Any) -> int:
+        """Return the flags that keep a frame still around a markdown document.
+
+        A document scrolls itself, so the frame holding it must not grow a second
+        scrollbar beside the document's.
+        """
+        if not FramePresentation.holds_document(frame):
+            return 0
+        flags = imgui.WindowFlags_
+        return int(flags.no_scrollbar.value | flags.no_scroll_with_mouse.value)
+
+    @staticmethod
+    def holds_document(frame: Frame) -> bool:
+        """Report whether any scene in ``frame`` shows a markdown document."""
+        walk = SceneTreeWalk()
+        return any(
+            walk.any_where(s.elements, FramePresentation._is_document)
+            for s in frame.scenes.values()
+        )
+
+    @staticmethod
+    def _is_document(element: object) -> bool:
+        """Report whether ``element`` is markdown in document mode."""
+        return (
+            isinstance(element, MarkdownElement)
+            and element.features.document is not None
+        )
 
     @staticmethod
     def initial_size(frame: Frame, imgui: Any) -> tuple[float, float]:

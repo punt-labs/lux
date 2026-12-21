@@ -23,7 +23,7 @@ from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from punt_lux.display.markdown_links import MarkdownLinks
+    from punt_lux.display.markdown_host import MarkdownHost
     from punt_lux.display.replica.popup_ledger import PopupLedger
     from punt_lux.display.replica.widget_state import WidgetState
     from punt_lux.display.texture_cache import TextureCache
@@ -61,7 +61,7 @@ class ImGuiRendererFactory:
         popups: PopupLedger,
         texture_cache: TextureCache,
         emit: Emit,
-        markdown_links: MarkdownLinks,
+        markdown_host: MarkdownHost,
     ) -> Self:
         self = super().__new__(cls)
         self._widget_state = widget_state
@@ -69,7 +69,7 @@ class ImGuiRendererFactory:
         self._texture_cache = texture_cache
         self._emit = emit
         self._dispatch = (
-            *ImGuiRendererBindings.table(markdown_links),
+            *ImGuiRendererBindings.table(markdown_host),
             *ImGuiStreamingBindings.table(),
         )
         self._geometry = GeometryCapture()

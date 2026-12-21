@@ -14,7 +14,7 @@ from unittest.mock import MagicMock
 import pytest
 from imgui_bundle import imgui
 
-from punt_lux.display.markdown_links import MarkdownLinks
+from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.table import ImGuiTableRenderer
 from punt_lux.display.renderers.imgui.table_cell_painter import CellPainter
@@ -1339,7 +1339,7 @@ class TestTableInAContentFitFrame:
             popups=PopupLedger(),
             texture_cache=TextureCache(),
             emit=lambda _message: None,
-            markdown_links=MarkdownLinks.detached(),
+            markdown_host=MarkdownHost.detached(),
         )
         element = agent_element_factory().element_from_dict(scene)
         element.bind_renderer_factory(factory)

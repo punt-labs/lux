@@ -7,13 +7,17 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Final, Literal, Self
 
+from punt_lux.wire.model.heading_interaction import HeadingClicked
 from punt_lux.wire.model.link_interaction import LinkClicked
+from punt_lux.wire.model.wikilink_interaction import WikilinkClicked
 
 __all__ = ["RemoteEventHandlerInvocation"]
 
 # Kinds whose value is author-written text the shared interaction log must not
 # hold: any session reads that log through ``event_ls``.
-_PRIVATE_VALUE_KINDS: Final = frozenset({LinkClicked.kind})
+_PRIVATE_VALUE_KINDS: Final = frozenset(
+    {LinkClicked.kind, WikilinkClicked.kind, HeadingClicked.kind}
+)
 
 _Register = Callable[
     [str, type, Callable[..., dict[str, Any]], Callable[[dict[str, Any]], Any]],

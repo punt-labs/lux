@@ -1,10 +1,11 @@
-"""Where a clicked markdown link goes: the desktop browser, or the agent.
+"""Where a click in rendered markdown goes: the desktop browser, or the agent.
 
 rich_md reports a click with the URL alone, from inside its paint call, so this
 class remembers which markdown block is being painted. A web link opens
 in the browser; every other target (``mailto:``, a relative path, an anchor,
 ``file:``) is the agent's to answer and travels to the Hub as a
-``LinkClicked`` interaction.
+``LinkClicked`` interaction. A ``[[wikilink]]`` and a clicked heading travel
+the same way as ``WikilinkClicked`` and ``HeadingClicked``.
 Nothing here may raise: the call arrives from rich_md's C++ callback.
 """
 
@@ -16,7 +17,9 @@ from typing import TYPE_CHECKING, Self
 
 from punt_lux.display.agent_link_delivery import AgentLinkDelivery
 from punt_lux.display.browser_opener import BrowserOpener
+from punt_lux.display.heading_hit import HeadingHit
 from punt_lux.display.link_target import LinkTarget
+from punt_lux.display.markdown_clicks import HeadingClick, LinkClick, WikilinkClick
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
 
@@ -97,11 +100,33 @@ class MarkdownLinks:
         try:
             url = target.browser_url()
         except ValueError:
-            self._agent.deliver(elem, target, self._scene)
+            self._agent.deliver(elem, LinkClick(href), self._scene)
             return
         logger.info("markdown %s: opening a web link", elem.id)
         self._browser.open(url, f"markdown:{elem.id}")
 
-    def install(self, options: rich_md.MarkdownOptions) -> None:
-        """Point rich_md's link callback at :meth:`open_link`."""
+    @property
+    def active(self) -> MarkdownElement | None:
+        """Return the block being painted; absence means none is, between frames."""
+        return self._active
+
+    def open_wikilink(self, target: str) -> None:
+        """Send a clicked ``[[wikilink]]`` target to the agent."""
+        if self._active is not None:
+            self._agent.deliver(self._active, WikilinkClick(target), self._scene)
+
+    def heading_painted(self, level: int, text: str) -> None:
+        """Send the heading just painted to the agent if the user clicked it.
+
+        rich_md calls this after each heading, so the last item is the heading.
+        """
+        elem = self._active
+        if elem is not None and HeadingHit(level).clicked():
+            self._agent.deliver(elem, HeadingClick(level, text), self._scene)
+
+    def install(self, options: rich_md.MarkdownOptions, *, wikilinks: bool) -> None:
+        """Point rich_md's click callbacks here; wikilinks parse only when asked."""
         options.callbacks.on_open_link = self.open_link
+        options.callbacks.on_heading = self.heading_painted
+        if wikilinks:
+            options.callbacks.on_wiki_link = self.open_wikilink

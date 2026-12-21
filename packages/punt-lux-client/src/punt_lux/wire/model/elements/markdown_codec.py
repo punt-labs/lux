@@ -17,8 +17,12 @@ from typing import TYPE_CHECKING, Self
 
 from punt_lux.wire.model.elements._util import strip_none
 from punt_lux.wire.model.elements.element_wire import ElementWireContext
+from punt_lux.wire.model.elements.markdown_features import MarkdownFeatures
 from punt_lux.wire.model.elements.wire_handler_list import WireHandlerList
+from punt_lux.wire.model.heading_interaction import HeadingClicked
 from punt_lux.wire.model.link_interaction import LinkClicked
+from punt_lux.wire.model.markdown_events import MarkdownEvent
+from punt_lux.wire.model.wikilink_interaction import WikilinkClicked
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -29,9 +33,13 @@ if TYPE_CHECKING:
 
 __all__ = ["JsonMarkdownDecoder", "JsonMarkdownEncoder"]
 
-# The one wire-event name a MarkdownElement understands; an unknown name raises
-# rather than installing on the link bucket.
-_MARKDOWN_EVENT_TYPES: dict[str, type[LinkClicked]] = {"link_clicked": LinkClicked}
+# The wire-event names a MarkdownElement understands; an unknown name raises
+# rather than installing on a bucket.
+_MARKDOWN_EVENT_TYPES: dict[str, type[MarkdownEvent]] = {
+    LinkClicked.kind: LinkClicked,
+    WikilinkClicked.kind: WikilinkClicked,
+    HeadingClicked.kind: HeadingClicked,
+}
 
 
 class JsonMarkdownDecoder:
@@ -47,7 +55,7 @@ class JsonMarkdownDecoder:
     _rf: RendererFactory
     _emit: Emit
     _cls: type[MarkdownElement]
-    _handlers: WireHandlerList[LinkClicked]
+    _handlers: WireHandlerList[MarkdownEvent]
 
     def __new__(
         cls,
@@ -55,7 +63,7 @@ class JsonMarkdownDecoder:
         renderer_factory: RendererFactory,
         emit: Emit,
         element_cls: type[MarkdownElement],
-        handler_decoder: HandlerDecoder[LinkClicked],
+        handler_decoder: HandlerDecoder[MarkdownEvent],
     ) -> Self:
         self = super().__new__(cls)
         self._rf = renderer_factory
@@ -75,6 +83,7 @@ class JsonMarkdownDecoder:
             id=ctx.require_id(raw),
             content=ctx.require_str(raw, "content"),
             tooltip=ctx.optional_nullable_str(raw, "tooltip"),
+            features=MarkdownFeatures.from_wire(raw),
         )
         self._handlers.install(elem, raw)
         return elem
@@ -83,8 +92,8 @@ class JsonMarkdownDecoder:
 class JsonMarkdownEncoder:
     """Encode a ``MarkdownElement`` to its JSON-compatible wire dict.
 
-    Stateless. ``tooltip`` is omitted when absent; ``content`` is always
-    emitted.
+    Stateless. ``tooltip`` is omitted when absent and each feature group when it
+    still has its defaults; ``content`` is always emitted.
     """
 
     __slots__ = ()
@@ -100,5 +109,6 @@ class JsonMarkdownEncoder:
                 "id": elem.id,
                 "content": elem.content,
                 "tooltip": elem.tooltip,
+                **elem.features.to_dict(),
             }
         )

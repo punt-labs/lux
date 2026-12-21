@@ -10,6 +10,8 @@ import pytest
 
 from punt_lux.display.agent_link_delivery import AgentLinkDelivery
 from punt_lux.display.browser_opener import BrowserOpener
+from punt_lux.display.markdown_clicks import HeadingClick
+from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.markdown_links import MarkdownLinks
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.replica.popup_ledger import PopupLedger
@@ -19,10 +21,13 @@ from punt_lux.display.setup import DisplaySetup
 from punt_lux.display.texture_cache import TextureCache
 from punt_lux.wire.model.addressed_event import AddressedEvent
 from punt_lux.wire.model.elements.markdown import MarkdownElement
+from punt_lux.wire.model.elements.markdown_option_groups import MarkdownDialect
+from punt_lux.wire.model.heading_interaction import HeadingClicked
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
 from punt_lux.wire.model.interaction import ButtonClicked
 from punt_lux.wire.model.link_interaction import LinkClicked
+from punt_lux.wire.model.wikilink_interaction import WikilinkClicked
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -97,7 +102,7 @@ def _doc(*, handled: bool = True) -> tuple[MarkdownElement, _Clicks]:
 
 def _options(links: MarkdownLinks) -> rich_md.MarkdownOptions:
     options: rich_md.MarkdownOptions | None = (
-        DisplaySetup.routing(links).addons().with_markdown_options
+        DisplaySetup.routing(MarkdownHost(links)).addons().with_markdown_options
     )
     assert options is not None
     return options
@@ -292,7 +297,7 @@ def test_a_thread_that_cannot_start_is_recorded_without_the_href() -> None:
 
 def test_a_renderer_factory_requires_its_markdown_links() -> None:
     build = cast("Callable[..., object]", ImGuiRendererFactory)
-    with pytest.raises(TypeError, match="markdown_links"):
+    with pytest.raises(TypeError, match="markdown_host"):
         build(
             widget_state=WidgetState(TableStates()),
             popups=PopupLedger(),
@@ -357,3 +362,80 @@ class TestLinkClickIsAddressedToThePaintingHub:
         event = self._click_in(HubScopedKey(HubId("host-b", 2), "main"))
 
         assert isinstance(event, AddressedEvent)
+
+
+class _Wikilinks:
+    """Collect the targets a wikilink handler hears."""
+
+    def __init__(self) -> None:
+        self.targets: list[str] = []
+
+    def __call__(self, event: WikilinkClicked) -> None:
+        self.targets.append(event.target)
+
+
+def test_a_wikilink_click_reaches_the_painted_elements_handler() -> None:
+    elem = MarkdownElement(id="doc", content="x")
+    heard = _Wikilinks()
+    elem.add_handler(WikilinkClicked, heard)
+    links = _links(_Browser(), _Errors())
+    with links.painting(elem, _SCENE):
+        links.open_wikilink("Project Plan")
+    assert heard.targets == ["Project Plan"]
+
+
+def test_a_wikilink_nobody_handles_is_recorded() -> None:
+    errors = _Errors()
+    elem = MarkdownElement(id="doc", content="x")
+    links = _links(_Browser(), errors)
+    with links.painting(elem, _SCENE):
+        links.open_wikilink("Project Plan")
+    assert errors.entries == [
+        (
+            "warning",
+            (
+                "wikilink clicked on markdown 'doc' which declares no "
+                "wikilink_clicked handler"
+            ),
+            "markdown:doc",
+        )
+    ]
+
+
+def test_the_wikilink_callback_is_installed_only_for_a_dialect_that_asks() -> None:
+    links = _links(_Browser(), _Errors())
+    host = MarkdownHost(links)
+    plain = host.contexts.options(MarkdownDialect(), lambda _dir: None)
+    wiki = host.contexts.options(MarkdownDialect(wikilinks=True), lambda _dir: None)
+    assert (
+        plain.callbacks.on_wiki_link is None,
+        wiki.callbacks.on_wiki_link is None,
+    ) == (
+        True,
+        False,
+    )
+
+
+class _Headings:
+    """Collect the (level, text) pairs a heading handler hears."""
+
+    def __init__(self) -> None:
+        self.heard: list[tuple[int, str]] = []
+
+    def __call__(self, event: HeadingClicked) -> None:
+        self.heard.append((event.level, event.text))
+
+
+def test_a_clicked_heading_reaches_the_elements_handler() -> None:
+    elem = MarkdownElement(id="doc", content="x")
+    heard = _Headings()
+    elem.add_handler(HeadingClicked, heard)
+    AgentLinkDelivery(_Errors()).deliver(elem, HeadingClick(2, "Usage"), _SCENE)
+    assert heard.heard == [(2, "Usage")]
+
+
+def test_a_clicked_heading_nobody_handles_is_not_an_error() -> None:
+    errors = _Errors()
+    elem = MarkdownElement(id="doc", content="x")
+    AgentLinkDelivery(errors).deliver(elem, HeadingClick(2, "Usage"), _SCENE)
+    assert errors.entries == []

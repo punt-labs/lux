@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING, Self
 from punt_lux.wire.model.standalone_button_handler import (
     build_standalone_button_handler_decoder,
 )
-from punt_lux.wire.model.standalone_link_handler import (
-    build_standalone_link_handler_decoder,
+from punt_lux.wire.model.standalone_markdown_handler import (
+    build_standalone_markdown_handler_decoder,
 )
 from punt_lux.wire.model.standalone_row_selection_handler import (
     build_standalone_row_selection_handler_decoder,
@@ -76,7 +76,7 @@ class ActionLeafKinds:
                 codec=KindCodec(
                     MarkdownElement, JsonMarkdownDecoder, JsonMarkdownEncoder().encode
                 ),
-                handler_builder=build_standalone_link_handler_decoder,
+                handler_builder=build_standalone_markdown_handler_decoder,
             ),
             LeafKindSpec(
                 kind="table",

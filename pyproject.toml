@@ -224,16 +224,17 @@ ignore = [
 "src/punt_lux/service/config.py" = ["S607"]
 "src/punt_lux/service/hooks.py" = ["S607"]
 "src/punt_lux/display/render_loop.py" = ["PLC0415"]
-"src/punt_lux/display/query_dispatcher.py" = ["PLC0415"]
 "src/punt_lux/display/fonts.py" = ["PLC0415"]
-"src/punt_lux/display/replica/menu_replica.py" = ["PLC0415"]
 "src/punt_lux/display/replica/menu_surfaces.py" = ["PLC0415"]
 "src/punt_lux/display/gl_texture.py" = ["PLC0415"]
 "src/punt_lux/display/idle_screen.py" = ["PLC0415"]
+"src/punt_lux/display/markdown_body.py" = ["PLC0415"]
+"src/punt_lux/display/markdown_contexts.py" = ["PLC0415"]
+"src/punt_lux/display/markdown_images.py" = ["PLC0415"]
+"src/punt_lux/display/image_downloads.py" = ["PLC0415", "S310"]
 "src/punt_lux/display/macos.py" = ["PLC0415"]
 "src/punt_lux/cli/*.py" = ["T20", "FBT", "PLC0415"]
 "src/punt_lux/hub/luxd.py" = ["PLC0415"]
-"src/punt_lux/tools/server.py" = ["PLC0415"]
 # FastAPI resolves the resolve_scope dependency's annotations at runtime to inject
 # Request/Response, so these are runtime imports despite being annotation-only (TC002).
 "src/punt_lux/rest/identity.py" = ["TC002"]
@@ -241,13 +242,12 @@ ignore = [
 # hint at registration to know it is the socket rather than a query parameter, so
 # WebSocket is a runtime import here even though it appears only in an annotation.
 "src/punt_lux/hub/ws_transport.py" = ["TC002"]
-"src/punt_lux/tools/__init__.py" = ["PLC0415"]
 # Element classes use `id` as a keyword/field name throughout the protocol —
 # it matches the wire format ({"kind":"text","id":...}), the spike, and 55+
 # existing call sites. Shadowing the builtin is the established convention
 # for this directory; A002 is suppressed for wire/model/elements/ only.
 "packages/punt-lux-client/src/punt_lux/wire/model/elements/*.py" = ["A002"]
-"src/punt_lux/service/__init__.py" = ["S603", "S607", "PLC0415"]
+"src/punt_lux/service/__init__.py" = ["S603", "S607"]
 "packages/punt-service/src/punt_service/_backends.py" = ["S603", "S607"]
 "packages/punt-service/src/punt_service/_backend_launchd.py" = ["S603", "S607", "PLC0415"]
 "packages/punt-service/src/punt_service/_backend_systemd.py" = ["S603", "S607"]
@@ -261,8 +261,6 @@ ignore = [
 "packages/punt-lux-client/src/punt_lux/wire/model/event_handler_host.py" = ["PLC0415"]
 "src/punt_lux/hub/hub_interaction_dispatch.py" = ["PLC0415"]
 "src/punt_lux/hub/element_index.py" = ["PLC0415"]
-"packages/punt-lux-client/src/punt_lux/wire/model/element_factory.py" = ["PLC0415"]
-"packages/punt-lux-client/src/punt_lux/wire/model/elements/dialog_codec.py" = ["PLC0415"]
 # Lazy import of SceneMessage inside decode() breaks a codec↔message cycle
 "packages/punt-lux-client/src/punt_lux/wire/model/messages/scene_codec.py" = ["PLC0415"]
 

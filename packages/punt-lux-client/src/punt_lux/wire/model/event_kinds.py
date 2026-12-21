@@ -24,4 +24,6 @@ type EventKind = Literal[
     "node_selected",
     "node_toggled",
     "link_clicked",
+    "wikilink_clicked",
+    "heading_clicked",
 ]

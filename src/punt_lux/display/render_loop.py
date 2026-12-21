@@ -147,7 +147,7 @@ class RenderLoop:
             texture_cache=self._textures,
             # Display-tier emit is a no-op; interactions route to the Hub.
             emit=lambda _msg: None,
-            markdown_links=self._setup.markdown_links,
+            markdown_host=self._setup.markdown_host,
         )
 
         # Register display-specific query handlers that need ImGui state.

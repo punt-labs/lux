@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from punt_lux.display.markdown_links import MarkdownLinks
+from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.renderers.imgui.factory import ImGuiRendererFactory
 from punt_lux.display.renderers.imgui.progress import (
     _SHADOW_COLOR,
@@ -56,7 +56,7 @@ def _paint(monkeypatch: pytest.MonkeyPatch, fraction: float, label: str) -> Magi
         popups=PopupLedger(),
         texture_cache=TextureCache(),
         emit=_no_emit,
-        markdown_links=MarkdownLinks.detached(),
+        markdown_host=MarkdownHost.detached(),
     )
     elem = ProgressElement(id="p", fraction=fraction, label=label)
     ImGuiProgressRenderer(elem, factory)._paint_widget()

@@ -24,7 +24,7 @@ from punt_lux.wire.model.elements.terminal import TerminalElement
 from punt_lux.wire.model.validation_walk import HasChildElements
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
 __all__ = ["AbcNode", "ElementLocation", "ListSlot", "SceneTreeWalk"]
 
@@ -149,11 +149,17 @@ class SceneTreeWalk:
 
     def contains(self, elements: Sequence[object], kind: type) -> bool:
         """Report whether any element in the trees is an instance of ``kind``."""
+        return self.any_where(elements, lambda element: isinstance(element, kind))
+
+    def any_where(
+        self, elements: Sequence[object], test: Callable[[object], bool]
+    ) -> bool:
+        """Report whether ``test`` holds for any element in the trees."""
         return any(
-            isinstance(element, kind)
+            test(element)
             or (
                 isinstance(element, HasChildElements)
-                and self.contains(element.child_elements(), kind)
+                and self.any_where(element.child_elements(), test)
             )
             for element in elements
         )

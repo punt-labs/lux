@@ -15,11 +15,13 @@ from typing import TYPE_CHECKING, Self
 
 from imgui_bundle import imgui
 
+from punt_lux.display.markdown_body import MarkdownBody
+from punt_lux.display.markdown_gap import MarkdownGap
 from punt_lux.display.markdown_width import MarkdownWidth
 from punt_lux.wire.model.elements.markdown import MarkdownElement
 
 if TYPE_CHECKING:
-    from punt_lux.display.markdown_links import MarkdownLinks
+    from punt_lux.display.markdown_host import MarkdownHost
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 __all__ = ["MarkdownRenderer"]
@@ -38,23 +40,32 @@ else:
 
 
 class MarkdownRenderer:
-    """Render a MarkdownElement using rich_md.render."""
+    """Render a MarkdownElement using the rich_md context its dialect asks for."""
 
-    _links: MarkdownLinks
+    _host: MarkdownHost
 
-    def __new__(cls, links: MarkdownLinks) -> Self:
+    def __new__(cls, host: MarkdownHost) -> Self:
         self = super().__new__(cls)
-        self._links = links
+        self._host = host
         return self
 
     def render(self, elem: MarkdownElement, scene: HubScopedKey) -> None:
         if _rich_md is None:
             imgui.text_unformatted(elem.content)
             return
-        MarkdownWidth(elem.content).reserve()
+        features = elem.features
+        MarkdownWidth(elem.content, has_contents=features.has_contents).reserve()
+        gap = MarkdownGap()
+        gap.above()
         imgui.push_text_wrap_pos(0.0)
+        _rich_md.push_selectable_text(features.selectable)
         try:
-            with self._links.painting(elem, scene):
-                _rich_md.render(elem.content)
+            with (
+                self._host.links.painting(elem, scene),
+                self._host.contexts.using(features.dialect, features.fenced),
+            ):
+                MarkdownBody(elem).paint()
         finally:
+            _rich_md.pop_selectable_text()
             imgui.pop_text_wrap_pos()
+        gap.below()

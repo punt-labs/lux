@@ -1,7 +1,7 @@
-"""Standalone ``HandlerDecoder[LinkClicked]`` builder for MarkdownElement.
+"""Standalone ``HandlerDecoder[MarkdownEvent]`` builder for MarkdownElement.
 
 A markdown block has no parent model, so the factory registry holds only
-``noop``: the click exists to fire a decorator such as ``publish``, which binds
+``noop``: a click exists to fire a decorator such as ``publish``, which binds
 to whatever ``PublishSink`` the caller supplies.
 """
 
@@ -13,29 +13,29 @@ from typing import TYPE_CHECKING
 from punt_lux.wire.model.event_protocol import Handler
 from punt_lux.wire.model.handler_decoder import FactoryRegistry, HandlerDecoder
 from punt_lux.wire.model.handlers import DecoratorRegistry
-from punt_lux.wire.model.link_interaction import LinkClicked
+from punt_lux.wire.model.markdown_events import MarkdownEvent
 
 if TYPE_CHECKING:
     from punt_lux.wire.model.handlers.publish_sink import PublishSink
 
-__all__ = ["build_standalone_link_handler_decoder"]
+__all__ = ["build_standalone_markdown_handler_decoder"]
 
 
-class _NoopLinkHandler:
-    """Serializable no-op handler for ``LinkClicked``."""
+class _NoopMarkdownHandler:
+    """Serializable no-op handler for a markdown click."""
 
-    def __call__(self, _event: LinkClicked) -> None:
+    def __call__(self, _event: MarkdownEvent) -> None:
         return None
 
 
-def build_standalone_link_handler_decoder(
+def build_standalone_markdown_handler_decoder(
     sink: PublishSink,
-) -> HandlerDecoder[LinkClicked]:
+) -> HandlerDecoder[MarkdownEvent]:
     """Return the noop-only ``HandlerDecoder`` for a MarkdownElement."""
-    factories: FactoryRegistry[LinkClicked] = FactoryRegistry()
+    factories: FactoryRegistry[MarkdownEvent] = FactoryRegistry()
 
-    def _build_noop(_params: Mapping[str, object]) -> Handler[LinkClicked]:
-        return _NoopLinkHandler()
+    def _build_noop(_params: Mapping[str, object]) -> Handler[MarkdownEvent]:
+        return _NoopMarkdownHandler()
 
     factories.register("noop", _build_noop)
     return HandlerDecoder(factories=factories, decorators=DecoratorRegistry(sink=sink))

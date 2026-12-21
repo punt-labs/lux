@@ -34,7 +34,7 @@ _REQUIRED = (
 
 
 def _cmap_codepoints(path: Path) -> set[int]:
-    """Return the BMP codepoints a TrueType font's format-4 cmap maps."""
+    """Return the codepoints a TrueType font's format-12 (full Unicode) cmap maps."""
     data = path.read_bytes()
     assert data[:4] in (b"\x00\x01\x00\x00", b"true"), f"{path.name} is not a TTF"
     table_count = struct.unpack(">H", data[4:6])[0]
@@ -45,25 +45,19 @@ def _cmap_codepoints(path: Path) -> set[int]:
             cmap_off = struct.unpack(">I", data[record + 8 : record + 12])[0]
     assert cmap_off is not None, f"{path.name} has no cmap table"
     subtable_count = struct.unpack(">H", data[cmap_off + 2 : cmap_off + 4])[0]
-    fmt4_off = None
+    fmt12_off = None
     for i in range(subtable_count):
         rec = cmap_off + 4 + i * 8
         sub = cmap_off + struct.unpack(">I", data[rec + 4 : rec + 8])[0]
-        if struct.unpack(">H", data[sub : sub + 2])[0] == 4:
-            fmt4_off = sub
-    assert fmt4_off is not None, f"{path.name} has no format-4 cmap subtable"
-    seg_x2 = struct.unpack(">H", data[fmt4_off + 6 : fmt4_off + 8])[0]
-    end_off = fmt4_off + 14
-    start_off = end_off + seg_x2 + 2
+        if struct.unpack(">H", data[sub : sub + 2])[0] == 12:
+            fmt12_off = sub
+    assert fmt12_off is not None, f"{path.name} has no format-12 cmap subtable"
+    groups = struct.unpack(">I", data[fmt12_off + 12 : fmt12_off + 16])[0]
     points: set[int] = set()
-    for seg in range(seg_x2 // 2):
-        end = struct.unpack(">H", data[end_off + seg * 2 : end_off + seg * 2 + 2])[0]
-        start = struct.unpack(
-            ">H", data[start_off + seg * 2 : start_off + seg * 2 + 2]
-        )[0]
-        for cp in range(start, min(end, 0x2800) + 1):
-            if cp != 0xFFFF:
-                points.add(cp)
+    for group in range(groups):
+        at = fmt12_off + 16 + group * 12
+        start, end, _ = struct.unpack(">III", data[at : at + 12])
+        points.update(range(start, end + 1))
     return points
 
 
@@ -80,6 +74,23 @@ def test_the_fallback_covers_the_required_glyphs() -> None:
     font = MarkdownFont()
     points = _cmap_codepoints(font.search_dir / font.fallback_asset)
     missing = [f"U+{cp:04X}" for cp in _REQUIRED if cp not in points]
+    assert not missing, f"fallback lacks {missing}"
+
+
+# What the styles demo line and the Z-notation math (double-struck letters, which
+# live above U+FFFF) ask the fallback for.
+_SYMBOL_LINE = "Arrows → ← ↑ ↓, checks ✓ ✔ ✗, math ≤ ≥ ≈ ∑ √, bullets • ●."
+_MATH_BLOCK = "".join(
+    chr(cp)
+    for cp in (0x2115, 0x2124, 0x211A, 0x211D, 0x2102, 0x1D53D, 0x1D538, 0x1D539)
+)
+
+
+def test_the_fallback_covers_every_symbol_the_demos_use() -> None:
+    font = MarkdownFont()
+    points = _cmap_codepoints(font.search_dir / font.fallback_asset)
+    wanted = {ord(c) for c in _SYMBOL_LINE + _MATH_BLOCK if ord(c) > 0x7F}
+    missing = [f"U+{cp:04X}" for cp in sorted(wanted - points)]
     assert not missing, f"fallback lacks {missing}"
 
 

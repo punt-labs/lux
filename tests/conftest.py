@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, Self, cast
 
 import pytest
 
-from punt_lux.display.markdown_links import MarkdownLinks
+from punt_lux.display.markdown_host import MarkdownHost
 from punt_lux.display.replica.table_states import TableStates
 from punt_lux.hub.suspect_book import SuspectBook
 from punt_lux.wire.model.element_factory import JsonElementFactory
@@ -175,7 +175,7 @@ def real_imgui_factory() -> ImGuiRendererFactory:
         popups=PopupLedger(),
         texture_cache=TextureCache(),
         emit=_no_emit,
-        markdown_links=MarkdownLinks.detached(),
+        markdown_host=MarkdownHost.detached(),
     )
 
 

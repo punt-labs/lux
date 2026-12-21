@@ -64,7 +64,7 @@ from punt_lux.wire.model.elements.window import WindowElement
 from punt_lux.wire.model.renderer import Renderer
 
 if TYPE_CHECKING:
-    from punt_lux.display.markdown_links import MarkdownLinks
+    from punt_lux.display.markdown_host import MarkdownHost
 
 
 class ImGuiRendererBindings:
@@ -72,12 +72,12 @@ class ImGuiRendererBindings:
 
     @classmethod
     def table(
-        cls, links: MarkdownLinks
+        cls, host: MarkdownHost
     ) -> tuple[tuple[type, Callable[..., Renderer]], ...]:
         """Return the adapters; every one is called as ``(elem, factory)``.
 
-        The markdown adapter is bound to ``links`` here, so the factory never
-        carries link routing.
+        The markdown adapter is bound to ``host`` here, so the factory never
+        carries markdown services.
         """
         return (
             (TextElement, ImGuiTextRenderer),
@@ -94,7 +94,7 @@ class ImGuiRendererBindings:
             (CollapsingHeaderElement, ImGuiCollapsingHeaderRenderer),
             (TabBarElement, ImGuiTabBarRenderer),
             (ProgressElement, ImGuiProgressRenderer),
-            (MarkdownElement, ImGuiMarkdownRenderer.bound_to(links)),
+            (MarkdownElement, ImGuiMarkdownRenderer.bound_to(host)),
             (SpinnerElement, ImGuiSpinnerRenderer),
             (TerminalElement, ImGuiTerminalRenderer),  # SPIKE
             (SeparatorElement, ImGuiSeparatorRenderer),

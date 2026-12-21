@@ -4,6 +4,22 @@
 
 ### Added
 
+- A markdown element now takes the options `rich_md` exposes: `dialect`
+  (subscripts, superscripts, hard breaks, wikilinks, foldable headings, and
+  switches for LaTeX, autolinks and highlight), `document` (contents panel and
+  Ctrl+F search), `fold` (first paragraph with a "More..." control), `sources`
+  (`files_root` for image files and `![[file]]` embeds, `image_urls` for image
+  downloads), `fenced` (`csv`/`tsv` blocks as tables) and `selectable`. Clicks on
+  a `[[wikilink]]` and on a heading reach the agent as `wikilink_clicked` and
+  `heading_clicked`, beside `link_clicked`. Image files, embeds and image URLs
+  are off unless the element asks, and stay inside the directory it names. Scenes
+  that set none of these encode as before; the protocol version is unchanged.
+  The capability matrix is in DES-126 and the `scene-markdown` skill.
+- Markdown paints in `rich_md`'s own look (its typography, spacing, heading rules,
+  code line numbers and copy button, LaTeX, Mermaid, admonitions, task lists),
+  with a DejaVu subset only as a glyph fallback. A markdown frame opens at reading
+  width and as tall as its content up to the work area, and keeps a paragraph gap
+  from neighbouring elements.
 - `demo-stack list` prints every demo stack on the machine (root, age, Hub URL,
   and whether each recorded process is alive), whichever checkout started it.
   `demo-stack stop --root <dir>` and `stop --all` stop stacks found that way,
