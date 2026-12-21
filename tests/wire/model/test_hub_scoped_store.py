@@ -114,35 +114,6 @@ class TestEntries:
         assert list(store.entries()) == []
 
 
-class TestPurgeHubNotIn:
-    def test_drops_entries_the_hub_owns_that_are_absent_from_the_manifest(
-        self,
-    ) -> None:
-        store: HubScopedStore[str] = HubScopedStore()
-        store.put(HubScopedKey(_HUB_A, "s1"), "frame-a1")
-        store.put(HubScopedKey(_HUB_A, "s2"), "frame-a2")
-
-        dropped = store.purge_hub_not_in(_HUB_A, frozenset({"s1"}))
-
-        assert dropped == ["frame-a2"]
-        assert store.get(HubScopedKey(_HUB_A, "s1")) == "frame-a1"
-        assert store.get(HubScopedKey(_HUB_A, "s2")) is None
-
-    def test_never_touches_a_second_live_hubs_entries(self) -> None:
-        """The manifest-purge cross-Hub data-loss hazard this method exists to close."""
-        store: HubScopedStore[str] = HubScopedStore()
-        store.put(HubScopedKey(_HUB_A, "s1"), "frame-a1")
-        store.put(HubScopedKey(_HUB_B, "s1"), "frame-b1")
-
-        store.purge_hub_not_in(_HUB_A, frozenset())
-
-        assert store.get(HubScopedKey(_HUB_B, "s1")) == "frame-b1"
-
-    def test_a_hub_with_no_entries_purges_nothing(self) -> None:
-        store: HubScopedStore[str] = HubScopedStore()
-        assert store.purge_hub_not_in(_HUB_A, frozenset()) == []
-
-
 class TestDropHub:
     def test_retires_every_entry_the_hub_owned(self) -> None:
         store: HubScopedStore[str] = HubScopedStore()

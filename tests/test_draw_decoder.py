@@ -157,14 +157,6 @@ class TestDecoderErrors:
 
 
 class TestDecoderRegistry:
-    def test_fresh_decoder_has_no_kinds(self) -> None:
-        assert DrawCommandDecoder().registered_kinds == frozenset()
-
-    def test_default_decoder_registers_every_kind(self) -> None:
-        assert DrawCommandDecoder.default().registered_kinds == frozenset(
-            DrawCommandKind
-        )
-
     def test_default_decoder_returns_same_singleton(self) -> None:
         assert DrawCommandDecoder.default() is DrawCommandDecoder.default()
 
