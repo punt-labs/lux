@@ -9,10 +9,13 @@ from typing import TYPE_CHECKING, Any, ClassVar, Self
 from punt_lux.display.content_fits import ContentFits
 from punt_lux.display.frame_presentation import FramePresentation
 from punt_lux.display.frame_tiling import FrameTiling
+from punt_lux.display.item_width import ItemWidth
 from punt_lux.display.replica.frame_contents import FrameContents
 from punt_lux.display.title_bar_floor import TitleBarFloor
 
 if TYPE_CHECKING:
+    from contextlib import AbstractContextManager
+
     from punt_lux.display.replica import Frame
 
 __all__ = ["FramePlacement"]
@@ -90,6 +93,16 @@ class FramePlacement:
             self._cap_fitted_size(frame, imgui, title)
         imgui.set_next_window_pos((x, y), cond)
         imgui.set_next_window_size((width, height), cond)
+
+    @staticmethod
+    def item_width(frame: Frame, imgui: Any) -> AbstractContextManager[None]:
+        """Fix the width of inputs and combos in a content-fit frame.
+
+        ImGui's default is a share of the window's width, which a window that sizes
+        to its content has not settled on: the frame was fitted to inputs of one
+        width and then drew them wider, pushing their labels past its edge.
+        """
+        return ItemWidth(frame, imgui)
 
     def keep_fitted(self, frame: Frame, imgui: Any) -> None:
         """Keep a content-fit frame sized to its content; call right after ``begin``."""

@@ -7,6 +7,8 @@ import io
 import itertools
 from typing import TYPE_CHECKING, ClassVar, Self, final
 
+from punt_lux.display.markdown_extent import MarkdownExtent
+
 if TYPE_CHECKING:
     from punt_lux.wire.model.elements.markdown_features import FencedKind
 
@@ -71,6 +73,10 @@ class FencedRows:
         """Return the width of ``column``'s widest cell, in characters."""
         cells = [self._cell(row, column) for row in self._rows]
         return max(map(len, cells))
+
+    def width_ems(self) -> float:
+        """Return the width, in ems, the columns need."""
+        return MarkdownExtent.columns_ems(map(self.weight, range(len(self._rows[0]))))
 
     def is_numeric(self, column: int) -> bool:
         """Return whether every body cell of ``column`` parses as a number."""

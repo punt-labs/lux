@@ -104,6 +104,14 @@ class _FakeImgui:
         return 14.0
 
     @staticmethod
+    def push_item_width(_width: float) -> None:
+        """Accept the item width a content-fit frame fixes."""
+
+    @staticmethod
+    def pop_item_width() -> None:
+        """Accept the matching pop."""
+
+    @staticmethod
     def get_style() -> SimpleNamespace:
         return SimpleNamespace(
             frame_padding=SimpleNamespace(x=4.0),

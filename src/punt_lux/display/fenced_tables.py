@@ -55,8 +55,20 @@ class FencedTable:
     def _draw(cls, rows: FencedRows, support: TableSupport) -> None:
         if rows.is_broken:
             imgui.text_disabled("table could not be parsed")
-        elif rows.columns and imgui.begin_table(
-            f"##fenced_{rows.block_id}", rows.columns, cls.FLAGS
+        elif rows.columns:
+            cls._table(rows, support)
+
+    @classmethod
+    def _table(cls, rows: FencedRows, support: TableSupport) -> None:
+        # A table takes the width its columns need, left at the text margin, and
+        # no more than the frame offers.
+        wanted = imgui.get_font_size() * rows.width_ems()
+        width = min(wanted, imgui.get_content_region_avail().x)
+        if imgui.begin_table(
+            f"##fenced_{rows.block_id}",
+            rows.columns,
+            cls.FLAGS,
+            imgui.ImVec2(width, 0.0),
         ):
             try:
                 cls._fill(rows, support.bold_face())

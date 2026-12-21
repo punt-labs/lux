@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import re
+from collections.abc import Iterable
 from functools import cache
 from typing import ClassVar, final
 
@@ -101,10 +102,14 @@ class MarkdownExtent:
     @classmethod
     def _table(cls, rows: list[list[str]]) -> float:
         columns = max(map(len, rows), default=0)
-        widest = [
+        return cls.columns_ems(
             max((len(row[c]) for row in rows if c < len(row)), default=0)
             for c in range(columns)
-        ]
+        )
+
+    @classmethod
+    def columns_ems(cls, widest: Iterable[int]) -> float:
+        """Return the width, in ems, of columns whose widest cells are this long."""
         return sum(w * cls.PROSE_EMS + cls.CELL_PADDING_EMS for w in widest)
 
     @staticmethod
