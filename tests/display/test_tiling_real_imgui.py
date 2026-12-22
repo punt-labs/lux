@@ -155,3 +155,25 @@ def test_the_chip_is_absent_while_the_pointer_is_in_the_tile_body(
     display.frames(4)
 
     assert "frame_chip" not in _hovered_window_name()
+
+
+def test_a_click_on_the_chip_title_leaves_typing_with_the_tile(
+    display: RealImguiPopups,
+) -> None:
+    display.show_input("fa")
+    display.frames(3)
+    tile = display.frame_window("fa")
+    io = imgui.get_io()
+    io.add_mouse_pos_event(tile.pos.x + tile.size.x - 6, tile.pos.y + 6)
+    display.frames(4)
+    chip = next(w for w in LiveContext().windows if "frame_chip" in w.name)
+    assert display.focused_window_name().endswith("\x1ffa")
+
+    io.add_mouse_pos_event(chip.pos.x + 8, chip.pos.y + chip.size.y / 2)
+    display.frames(2)
+    io.add_mouse_button_event(0, True)
+    display.frames(2)
+    io.add_mouse_button_event(0, False)
+    display.frames(4)
+
+    assert display.focused_window_name().endswith("\x1ffa")

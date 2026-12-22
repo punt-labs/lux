@@ -72,7 +72,10 @@ class _Imgui:
         tile_width: float = 400.0,
         pressed: str = "",
         hovered: Any = _TILE,
+        released: bool = False,
     ) -> None:
+        self._released = released
+        self.focused: list[str] = []
         self._pointer = pointer
         self._hovered = hovered
         self._tile_width = tile_width
@@ -140,6 +143,15 @@ class _Imgui:
     def same_line(self) -> None:
         return None
 
+    def is_window_hovered(self) -> bool:
+        return self._hovered is not None and self._hovered.name == "##frame_chip"
+
+    def is_mouse_released(self, _button: int) -> bool:
+        return self._released
+
+    def set_window_focus(self, name: str) -> None:
+        self.focused.append(name)
+
     def small_button(self, label: str) -> bool:
         self.buttons.append(label)
         return label == self._pressed
@@ -153,8 +165,15 @@ def _paint(
     tile_width: float = 400.0,
     pressed: str = "",
     hovered: Any = _TILE,
+    released: bool = False,
 ) -> tuple[str, _Imgui]:
-    imgui = _Imgui(pointer, tile_width=tile_width, pressed=pressed, hovered=hovered)
+    imgui = _Imgui(
+        pointer,
+        tile_width=tile_width,
+        pressed=pressed,
+        hovered=hovered,
+        released=released,
+    )
     chip = FrameChip(cast("Any", imgui), LuxTheme.minimal())
     return chip.paint(title, offers_end=offers_end), imgui
 
@@ -242,3 +261,13 @@ def test_the_pointer_on_the_chip_itself_keeps_the_chip_shown() -> None:
 
 def test_a_child_window_of_the_tile_under_the_pointer_shows_the_chip() -> None:
     assert _paint(_STRIP, hovered=_TILE_CHILD)[1].buttons == [_DASH, _CROSS]
+
+
+def test_releasing_the_button_on_the_chip_gives_focus_back_to_its_tile() -> None:
+    _, imgui = _paint(_STRIP, hovered=_window("##frame_chip"), released=True)
+    assert imgui.focused == [_TILE.name]
+
+
+def test_the_chip_takes_no_focus_back_without_a_click_on_it() -> None:
+    _, imgui = _paint(_STRIP, hovered=_TILE, released=True)
+    assert imgui.focused == []

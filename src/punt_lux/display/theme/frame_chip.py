@@ -68,7 +68,8 @@ class FrameChip:
             imgui.ImVec2(origin.x + tile_width - width - inset, origin.y + inset)
         )
         imgui.set_next_window_size(imgui.ImVec2(width, height))
-        return self._window(shown, labels, pad)
+        tile_name = str(imgui.internal.get_current_window().name)
+        return self._window(shown, labels, pad, tile_name)
 
     def _is_wanted(self, low: Any, high: Any) -> bool:
         """Return whether the pointer is in the strip ``low``..``high`` on our window.
@@ -88,7 +89,9 @@ class FrameChip:
             hovered.name == self._NAME or hovered.root_window == tile.root_window
         )
 
-    def _window(self, title: str, labels: tuple[str, ...], pad: float) -> Gesture:
+    def _window(
+        self, title: str, labels: tuple[str, ...], pad: float, tile_name: str
+    ) -> Gesture:
         imgui = self._imgui
         theme = self._theme
         flags = imgui.WindowFlags_
@@ -122,10 +125,22 @@ class FrameChip:
             imgui.same_line()
             if imgui.small_button(label):
                 gesture = "ended" if label == self._END else "minimized"
+        self._hand_focus_back(tile_name)
         imgui.end()
         imgui.pop_style_color(3)
         imgui.pop_style_var(4)
         return gesture
+
+    def _hand_focus_back(self, tile_name: str) -> None:
+        """Give keyboard focus back to the tile when a click ends on the chip.
+
+        ImGui focuses any window a press lands on; the chip is only an overlay,
+        so focus returns to the tile that owns it once the button lifts. Call
+        inside the chip's window.
+        """
+        imgui = self._imgui
+        if imgui.is_window_hovered() and imgui.is_mouse_released(0):
+            imgui.set_window_focus(tile_name)
 
     def _button_width(self, label: str) -> float:
         imgui = self._imgui
