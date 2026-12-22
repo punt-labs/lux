@@ -31,7 +31,7 @@ window.
 ## Quick Start
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/punt-labs/lux/97daf2e9/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/punt-labs/lux/423bdf3d/install.sh | sh
 ```
 
 Restart Claude Code. The Lux window opens, and from then on you can ask the
@@ -78,7 +78,7 @@ claude plugin install lux@punt-labs
 Download the installer:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/punt-labs/lux/97daf2e9/install.sh -o install.sh
+curl -fsSL https://raw.githubusercontent.com/punt-labs/lux/423bdf3d/install.sh -o install.sh
 ```
 
 Print its checksum:
