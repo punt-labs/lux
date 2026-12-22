@@ -103,6 +103,19 @@ test('only a private local Lux PNG is previewable; revalidate after RPC', async 
   await assert.rejects(preview(path, 80, 24))
 })
 
+test('relative Display socket never causes a read from the terminal working directory', async t => {
+  const original = process.env.LUX_SOCKET
+  process.env.LUX_SOCKET = 'run/display.sock'
+  t.after(() => {
+    if (original === undefined) delete process.env.LUX_SOCKET
+    else process.env.LUX_SOCKET = original
+  })
+  const result = await capture('run/screenshots/lux-screenshot-abcd1234.png')
+  assert.equal(result.error, false)
+  assert.equal(result.preview, undefined)
+  assert.match(result.history, /preview unavailable/)
+})
+
 test('remote capture succeeds even if the terminal cannot preview it', async () => {
   const result = await capture('/remote/private/screenshots/lux-screenshot-123abc_d.png')
   assert.equal(result.error, false)

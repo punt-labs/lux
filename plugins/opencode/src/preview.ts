@@ -19,8 +19,9 @@ function directory() {
 }
 
 export function remoteCapture(path: string) {
-  return isAbsolute(path) && path === join(dirname(path), basename(path)) &&
-    basename(dirname(path)) === 'screenshots' && dirname(path) !== directory() &&
+  // A relative path belongs to the Display's working directory, not the TUI's.
+  return (!isAbsolute(path) || dirname(path) !== directory()) &&
+    path === join(dirname(path), basename(path)) && basename(dirname(path)) === 'screenshots' &&
     /^lux-screenshot-[a-z0-9_]{8}\.png$/.test(basename(path))
 }
 
