@@ -43,6 +43,7 @@ class WindowPlacement:
     max_size: tuple[float, float]
     fits: ContentFits
     frames: Sequence[Frame]
+    is_tiling: bool = False
     focus_target: HubScopedKey | None = None  # PY-TS-14 OK: absence is no claim
     selected: HubScopedKey | None = None  # PY-TS-14 OK: absence is no selection
     theme: LuxTheme = dataclasses.field(default_factory=LuxTheme.minimal)
@@ -63,6 +64,7 @@ class WindowPlacement:
         placements: Mapping[HubScopedKey, Placement],
         frames: Sequence[Frame],
         fits: ContentFits,
+        is_tiling: bool = False,
         focus_target: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no claim
         selected: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no selection
     ) -> Self:
@@ -80,6 +82,7 @@ class WindowPlacement:
             ),
             fits=fits,
             frames=frames,
+            is_tiling=is_tiling,
             focus_target=focus_target,
             selected=selected,
         )
@@ -155,13 +158,25 @@ class WindowPlacement:
         return int(cond.value)
 
     def window_flags(self, frame: Frame, imgui: Any) -> int:
-        """Return the flags the layout adds: a tile has no title bar, move or size."""
+        """Return the flags the layout adds: a tile has no title bar, move or size.
+
+        While tiling is on no frame window docks or takes a dock: the layout alone
+        places frames, so ImGui's snap targets must not offer another way.
+        """
+        docking = self._docking_flags(imgui)
         if self._is_tile(frame):
             flags = imgui.WindowFlags_
             return int(
-                flags.no_move.value | flags.no_resize.value | flags.no_title_bar.value
+                flags.no_move.value
+                | flags.no_resize.value
+                | flags.no_title_bar.value
+                | docking
             )
-        return self._owner_flags(frame, imgui)
+        return self._owner_flags(frame, imgui) | docking
+
+    def _docking_flags(self, imgui: Any) -> int:
+        """Return ImGui's no-docking flag while tiling is on, else nothing."""
+        return int(imgui.WindowFlags_.no_docking.value) if self.is_tiling else 0
 
     def _owner_flags(self, frame: Frame, imgui: Any) -> int:
         """Return the flag that keeps a float from rising when focus is only for keys.

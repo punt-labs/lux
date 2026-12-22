@@ -83,3 +83,29 @@ def test_a_float_the_user_resized_keeps_that_size_across_tile_and_float(
     _tile_then_float(display)
 
     assert _size(display) == resized
+
+
+def test_no_frame_window_takes_part_in_docking_while_tiling_is_on(
+    display: RealImguiPopups,
+) -> None:
+    _show_player(display)
+    display.show_text("tile")
+    display.frames(8)
+    no_docking = imgui.WindowFlags_.no_docking.value
+
+    assert [
+        display.frame_window("player").flags & no_docking,
+        display.frame_window("tile").flags & no_docking,
+    ] == [no_docking, no_docking]
+
+
+def test_frame_windows_dock_again_when_tiling_is_off(
+    display: RealImguiPopups,
+) -> None:
+    _show_player(display)
+    display.layout.set_tiling(on=False)
+    display.frames(8)
+
+    assert (
+        not display.frame_window("player").flags & imgui.WindowFlags_.no_docking.value
+    )

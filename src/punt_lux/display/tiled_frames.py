@@ -124,6 +124,7 @@ class TiledFrames:
             placements=placements,
             frames=self._shown(frames, placements),
             fits=self._fits,
+            is_tiling=self._layout.is_tiling,
             focus_target=self._driver.focus_for(imgui),
             selected=self._layout.selected,
         )
