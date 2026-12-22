@@ -10596,6 +10596,14 @@ external revocation. Neither installation nor discovery enables a checkout.
 and the [installed plugin tests](plugins/opencode/README.md#verify) cover
 independent owners, late completions, native commands and real Display clicks.
 
+**OpenCode command names (DES-113, DES-120).** Claude Code qualifies a
+command or skill with `lux:`. OpenCode uses `lux/` and offers no colon
+aliases. Both use the Markdown files in `plugin/commands` and `plugin/skills`.
+OpenCode registers deterministic operations in the terminal so they run
+once under the conversation owner without prompting the model. A short
+history entry records the outcome. Skills attach instructions to a model
+turn. The bare `/lux` keeps its activation and status role.
+
 ## DES-129: The Display Tiles Its Frames the Way Omarchy Does, Driven From the Keyboard
 
 **Status.** Accepted by operator rulings of 2026-12-21 (PL-2402). Units (a) tiling, (b) keys and
