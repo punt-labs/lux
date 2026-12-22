@@ -1,0 +1,66 @@
+results:
+    - mission: m-2026-12-22-022
+      round: 1
+      created_at: "2026-12-22T21:14:39Z"
+      author: opencode
+      verdict: pass
+      confidence: 0.88
+      files_changed:
+        - path: .github/workflows/opencode.yml
+          added: 26
+          removed: 0
+        - path: .github/workflows/release.yml
+          added: 4
+          removed: 0
+        - path: README.md
+          added: 30
+          removed: 0
+        - path: install.sh
+          added: 94
+          removed: 69
+        - path: plugins/devin/mcp.json
+          added: 5
+          removed: 0
+        - path: plugins/opencode/test/host/open-code.mjs
+          added: 5
+          removed: 1
+        - path: plugins/skills/lux/SKILL.md
+          added: 22
+          removed: 0
+        - path: plugins/test/bootstrap.test.mjs
+          added: 48
+          removed: 0
+        - path: plugins/test/bundle.test.mjs
+          added: 13
+          removed: 0
+        - path: plugins/test/install.test.mjs
+          added: 148
+          removed: 0
+        - path: src/punt_lux/cli/plugin.py
+          added: 42
+          removed: 40
+        - path: src/punt_lux/installation/__init__.py
+          added: 3
+          removed: 0
+        - path: src/punt_lux/installation/bundle.py
+          added: 91
+          removed: 0
+        - path: src/punt_lux/installation/host.py
+          added: 154
+          removed: 0
+        - path: src/punt_lux/installation/transaction.py
+          added: 162
+          removed: 0
+        - path: tools/opencode_release.py
+          added: 76
+          removed: 0
+      evidence:
+        - name: make check 17,717 passed, two skips
+          status: pass
+        - name: Eleven bootstrap and host tests including rollback and selective removal
+          status: pass
+        - name: 'Clean-home wheel: real Claude, Pi, OpenCode; signed-out Devin and simulated local manager'
+          status: pass
+        - name: Installed OpenCode direct and Code Mode with Xvfb
+          status: pass
+      prose: Real authenticated Devin installation requires a separate logged-in test account.

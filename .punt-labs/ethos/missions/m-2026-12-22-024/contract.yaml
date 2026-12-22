@@ -1,0 +1,35 @@
+mission_id: m-2026-12-22-024
+status: closed
+type: implement
+created_at: "2026-12-22T20:39:39Z"
+updated_at: "2026-12-22T21:15:45Z"
+closed_at: "2026-12-22T21:15:45Z"
+leader: claude
+worker: opencode
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-22T20:39:39Z"
+    hash: a2e034c4e74041274b9bb797df5f5ab92c12c900b8018b2c6b1d65076f8719b8
+inputs:
+    ticket: PL-2393
+write_set:
+    - src/punt_lux/cli/root_commands.py
+    - src/punt_lux/service/opencode_doctor.py
+    - src/punt_lux/service/opencode_probe.mjs
+    - tools/opencode_doctor_smoke.py
+    - docs/opencode-doctor.md
+success_criteria:
+    - Diagnose OpenCode independently, with a real host inventory and an isolated smoke test using temporary homes.
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries:
+        - id: 09dfaff71ba32e38995f7459fe05a1ee
+          round: 1
+          created_at: "2026-12-22T21:14:48Z"
+          author: opencode
+          recommendation: stop
+context: 'budget.minutes: 60. First commit within 30 minutes. No activation, permission or project changes. Shared tests/ and OO baseline updates require release of the display mission.'

@@ -1,0 +1,29 @@
+results:
+    - mission: m-2026-12-22-024
+      round: 1
+      created_at: "2026-12-22T21:14:39Z"
+      author: opencode
+      verdict: pass
+      confidence: 0.88
+      files_changed:
+        - path: docs/opencode-doctor.md
+          added: 25
+          removed: 0
+        - path: src/punt_lux/cli/root_commands.py
+          added: 30
+          removed: 12
+        - path: src/punt_lux/service/opencode_doctor.py
+          added: 58
+          removed: 0
+        - path: src/punt_lux/service/opencode_probe.mjs
+          added: 88
+          removed: 0
+        - path: tools/opencode_doctor_smoke.py
+          added: 52
+          removed: 0
+      evidence:
+        - name: make check 17,714 passed, two skips
+          status: pass
+        - name: 'lux doctor --host opencode: 18 passed; smoke test rejected missing CLI and conflicting configuration'
+          status: pass
+      prose: Conversation-only permissions and attribution are reported as manual checks. No events consumed.
