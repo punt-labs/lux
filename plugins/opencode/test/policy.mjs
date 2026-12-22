@@ -21,9 +21,10 @@ const home = join(root, 'home')
 const repo = join(root, 'checkout')
 const other = join(root, 'linked')
 const location = { directory: join(repo, 'src') }
-const plugin = fileURLToPath(new URL('../', import.meta.url))
+const plugin = process.env.LUX_TEST_PLUGIN ?? fileURLToPath(new URL('../', import.meta.url))
 const env = { HOME: home, PATH: process.env.PATH, OPENCODE_DISABLE_MODELS_FETCH: '1',
   LUX_OPENCODE_URL: url.href, PUNT_TELEMETRY: 'off' }
+if (process.env.LUX_TEST_SOCKET) env.LUX_SOCKET = process.env.LUX_TEST_SOCKET
 const git = (...args) => execFileSync('git', args, { env, cwd: root })
 const hub = await connect(url)
 
@@ -53,20 +54,59 @@ async function terminal(id) {
   tmux('new-session', '-d', '-x', '150', '-y', '40', 'opencode', '--standalone', '--session', id)
   try {
     await until(() => screen().includes('ctrl+p') && screen().includes('Connected'), 'terminal and MCP')
-    for (const [name, expected] of [['status', 'integration: off'], ['enable', 'integration: enabled'],
-      ['ping', 'pong rtt='], ['disable', 'integration: off']]) {
+    async function submit(name, args) {
       tmux('send-keys', '/lux')
       await until(() => screen().includes('Show or change Lux'), 'Lux completion')
       tmux('send-keys', '/' + name)
-      await until(() => screen().split('/lux/' + name).length > 2, `/${name} completion`)
+      await until(() => screen().split('\n').filter(line => !line.includes('Manager ·') && line.includes('/lux/' + name)).length >= 2,
+        `/${name} completion`)
       tmux('send-keys', 'Enter')
-      if (name === 'enable' || name === 'disable') {
-        await until(() => screen().split('/lux/' + name).length === 2, `/${name} argument prompt`)
-        tmux('send-keys', 'local', 'Enter')
+      if (args !== undefined) {
+        await until(() => screen().split('\n').filter(line => !line.includes('Manager ·') && line.includes('/lux/' + name)).length === 1,
+          `/${name} argument prompt`)
+        if (args) tmux('send-keys', '-l', args)
+        tmux('send-keys', 'Enter')
       }
+    }
+    for (const [name, expected] of [['status', 'integration: off'], ['enable', 'integration: enabled'],
+      ['ping', 'pong rtt=']]) {
+      await submit(name, name === 'enable' ? 'local' : undefined)
       await until(() => screen().includes(expected), `${name} result`)
       console.log(`Native /lux/${name}:`, screen().split('\n').find(line => line.includes(expected)).trim())
     }
+    const scenes = async () => JSON.parse((await hub.call('scene_ls', {}, AbortSignal.timeout(15000))).content[0].text).scenes
+    const ownScene = async () => (await scenes()).find(scene => scene.local_id === 'native-test' &&
+      scene.owners.some(o => o.identity?.repo === repo))
+    await submit('scene-show', 'native-test [{"kind":"text", "id":"note", "content":"First message"}] frame_lifetime=owned')
+    await until(ownScene, 'native scene')
+    await until(() => screen().includes('Manager · /lux/scene-show'), 'show entry')
+    await submit('scene-update', 'native-test [{"id":"note", "set":{"content":"Revised message"}}]')
+    await until(() => screen().includes('Manager · /lux/scene-update'), 'accepted patch')
+    await submit('scene-inspect', 'native-test')
+    await until(() => screen().includes('Revised message'), 'inspected content')
+    tmux('send-keys', 'Escape')
+    await until(() => !screen().includes('Revised message'), 'close inspection')
+    if (env.LUX_SOCKET) {
+      await submit('display-screenshot')
+      await until(() => screen().includes('Painted frame') && screen().includes('PNG'), 'screenshot preview')
+      console.log('Verified native painted-frame preview')
+      tmux('send-keys', 'Enter')
+      await until(() => !screen().includes('Painted frame'), 'close preview')
+    }
+    await submit('scene-clear', 'native-test')
+    await until(async () => !await ownScene(), 'scene clear')
+    await until(() => screen().includes('Manager · /lux/scene-clear'), 'clear entry')
+    console.log('TUI show, JSON update, inspected revised content and cleared the same scene')
+    await submit('topic-subscribe', 'temporary')
+    await until(() => screen().includes('Subscribed.'), 'subscription')
+    await submit('topic-recv', '60')
+    await until(() => screen().includes('Waiting for a Lux event'), 'receive')
+    tmux('send-keys', 'Escape')
+    await until(() => screen().includes('wait cancelled'), 'cancel receive')
+    console.log('Escape cancelled a 60-second topic receive')
+    await submit('disable', 'local')
+    await until(async () => screen().includes('Manager · /lux/disable') && !(await owners()).length, 'disable')
+    console.log('Native /lux/disable: integration: off')
   } catch (error) {
     console.error(screen())
     throw error
@@ -138,7 +178,7 @@ async function exercise(client) {
   await until(async () => !(await owners()).length, 'disable cleanup')
   assert.equal(await readFile(join(repo, '.claude/settings.local.json'), 'utf8'), '{}')
   console.log('Delete and disable removed all owned sessions. Claude settings unchanged.')
-  return b
+  return (await client.session.create({ location, permissions })).id
 }
 
 let child

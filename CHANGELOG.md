@@ -11,6 +11,11 @@
   above tiled frames, even after a tile is clicked or selected by key; floats
   that overlap keep the order you focused them in.
 
+- OpenCode includes all 28 Lux command definitions and 12 skills. Type
+  `/lux/` for completion. Native operations such as `/lux/scene-show` run
+  without a model turn. The terminal shows compact results and previews
+  local screenshots in grayscale. Claude Code keeps its `/lux:` names.
+
 - Native OpenCode support for separate Lux forms, menus and event inboxes
   per conversation. Use `/lux/status`, `/lux/enable`, `/lux/disable` and
   `/lux/ping` in the terminal. The `enablement` tool accepts

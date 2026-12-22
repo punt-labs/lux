@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import test from 'node:test'
+import type { Plugin, Skill } from '@opencode/plugin'
+import { registerSkills } from '../src/skills.ts'
+import { skills } from '../src/skills.generated.ts'
+
+test('the packaged catalog matches all canonical skills and their references', () => {
+  execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/skills.mjs', import.meta.url)), '--check'])
+  assert.deepEqual(skills.map(s => s.name), ['elements', 'scene-chart', 'scene-dashboard',
+    'scene-data-explorer', 'scene-files', 'scene-form', 'scene-list', 'scene-log',
+    'scene-markdown', 'scene-progress', 'scene-table', 'scene-tree'].map(name => `lux/${name}`))
+  for (const { name, description, content } of skills) {
+    assert.ok(description.length && content.startsWith(`# /${name} `))
+    assert.doesNotMatch(description + content, /lux:|lux-dev|mcp__|allowed-tools:|\$ARGUMENTS/)
+    for (const [ref] of `${description} ${content}`.matchAll(/lux\/[\w-]+/g)) {
+      assert.ok(skills.some(s => s.name === ref), `Unknown skill ${ref}`)
+    }
+  }
+  const reference = skills.find(s => s.name === 'lux/elements')!.content
+  for (const field of ['layout', 'children', 'columns', 'patches', 'filter', 'owner_asked', 'frame_end']) {
+    assert.ok(reference.includes(field), `Missing ${field}`)
+  }
+})
+
+test('an existing ID or slash name blocks registration before any additions', async () => {
+  const added: Skill.Info[] = []
+  let existing: Skill.Info[] = []
+  const ctx = { command: { transform: () => {} }, skill: { transform: (apply: (editor: unknown) => void) => apply({
+    list: () => existing, add: (s: Skill.Info) => added.push(s),
+  }) } } as unknown as Plugin.Context
+  await registerSkills(ctx)
+  assert.equal(added.length, 12)
+  const last = added.at(-1)!
+  const first = added[0]!
+  added.length = 0
+  for (const collision of [{ ...last, id: 'other' }, { ...last, name: 'other' }]) {
+    existing = [collision as Skill.Info]
+    await assert.rejects(registerSkills(ctx), /lux\/scene-tree/)
+    assert.deepEqual(added, [])
+  }
+  existing = [{ ...first, name: 'unrelated', id: 'unrelated' } as Skill.Info]
+  await registerSkills(ctx)
+  assert.deepEqual(added.map(s => s.name), skills.map(s => s.name))
+})
