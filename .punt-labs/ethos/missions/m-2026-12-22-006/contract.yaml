@@ -1,0 +1,140 @@
+mission_id: m-2026-12-22-006
+status: closed
+type: implement
+created_at: "2026-12-22T08:13:54Z"
+updated_at: "2026-12-22T08:36:55Z"
+closed_at: "2026-12-22T08:36:55Z"
+leader: claude
+worker: dna
+evaluator:
+    handle: edt
+    pinned_at: "2026-12-22T08:13:54Z"
+    hash: b72dfa0977f3461929144298f5c813ec89b7b8b713903547a9985845dc107990
+inputs:
+    ticket: PL-2402
+    files:
+        - DESIGN.md
+        - docs/WORKFLOW.md
+        - Makefile
+        - tests/CLAUDE.md
+        - src/punt_lux/display/selection_look.py
+        - src/punt_lux/display/tiled_frames.py
+        - src/punt_lux/display/window_placement.py
+write_set:
+    - src/punt_lux/display/
+    - tests/
+    - docs/architecture/system.tex
+    - CHANGELOG.md
+    - README.md
+    - .punt-labs/oo-ratchet/
+    - .layer-baseline.json
+    - .layer-audit.jsonl
+success_criteria:
+    - 'A tiled frame has no title bar and a 2 px border: bright on the selected tile, dim on the others, shown by screenshot 1'
+    - A tile can be closed with the mouse from the hover chip, proven by a test and screenshot 2
+    - Floating frames keep their title bars, shown by screenshot 4
+    - LuxTheme holds every colour and size as typed values with no imgui import; ImGuiStyleWriter is the only writer of imgui style
+    - The idle screen code is unchanged
+    - Static stages, check-oo, check-coupling and focused display tests exit 0 at the final commit, with output files cited; ratchet audit lines are appended only by the make update targets
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 3
+round_decisions:
+    version: 1
+    entries:
+        - id: 77dea1a0e06533a20f50de48777d7035
+          round: 1
+          created_at: "2026-12-22T08:26:18Z"
+          author: claude
+          recommendation: continue
+        - id: 65d0ee97e204b13b8f7d0b30079113e6
+          round: 2
+          created_at: "2026-12-22T08:30:21Z"
+          author: claude
+          recommendation: continue
+        - id: 811cfd35674f82aaf0c189ba4276754a
+          round: 3
+          created_at: "2026-12-22T08:36:52Z"
+          author: claude
+          recommendation: continue
+context: |
+    IMPLEMENTATION MISSION: unit (c) of DES-129, "Theme and chrome". Read DES-129 in full
+    first (the last record in DESIGN.md, section 7 and "Implementation units"). It is the
+    specification; where this text and DES-129 differ, DES-129 wins. Units (a) tiling and
+    (b) keys are on this branch and working; do not change what they do.
+
+    What a user gets: tiled frames look like Omarchy/Hyprland windows. No title bar on a
+    tile. A 2 px border on every tile: bright on the selected tile (Omarchy's active
+    colour, rgba(33ccffee) to rgba(00ff99ee); a single solid 33ccff is acceptable), dim
+    rgba(595959aa) on the others. Square corners. Gaps stay as they are (10 px outer, 10
+    px between tiles). The frame that owns the keyboard, when it is not the selected one,
+    carries the input_owner_mark from DES-129. With the title bar gone, the title, the
+    info button, close, full screen and float are on the hover chip DES-129 describes,
+    shown while the pointer is in the tile. Floating frames (Tile Frames off) keep their
+    title bars. The idle logo stays exactly as it is: no logic hides, moves or dims it.
+
+    PRIORITY ORDER. 1: no title bar plus the two border colours, and a way to close a
+    tile with the mouse (the chip's close button). That is the merge bar. 2: the rest of
+    the chip (title, info, full screen, float). 3: input_owner_mark. Stop after 1 if 2
+    or 3 would not look right tonight; say so.
+
+    No needless complexity (operator ruling): do not add hide, suppress or special-case
+    logic to tidy how an existing feature looks beside the new one.
+
+    OO rules in scope, cited from .claude/rules/python-*.md:
+    - PY-OO-5 classes own data and behaviour.
+      BEFORE: BORDER = (0.2, 0.8, 1.0, 0.93) at module level, read by three renderers
+      AFTER:  @dataclass(frozen=True, slots=True) class LuxTheme: border_size: int;
+              active_border: Rgba; inactive_border: Rgba; ... and class TileBorder paints
+              from it; class ImGuiStyleWriter is the only writer of imgui style
+    - Composition over inheritance (PY-IC-1). No str field with a comment listing values:
+      Literal or Enum (PY-TS-8). Reduce `| None` (PY-TS-14).
+    - LuxTheme and its values are plain Python with no imgui import.
+    - render_loop.py must not gain an import; its efferent coupling cannot be blessed.
+    - Nothing on the per-frame render path may log.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities: which object
+    owns what, who depends on what. The OO and coupling ratchet numbers are signals of
+    that design, never targets. A change that moves a number without improving
+    responsibilities - a grab-bag class, a bundle of collaborators handed out for callers
+    to reach through, a second facade forwarding to the first - is rejected even when the
+    gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl, .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than make update-oo /
+    make update-coupling. Running rebaseline --file (a bless) at all - it is the leader's
+    act alone, under DES-096/097. Restoring any file from git (git show REV:path > path,
+    checkout --, restore, reset, stash), rm, clean, or switching branches. Pushing, or
+    touching a PR. Calling MCP tools. Piping a gate through head, tail, or grep.
+    make restart, make reload, and lux display ... - they touch the operator's live
+    display.
+
+    Look as you code. When the work changes what the Display paints, run the demo stack
+    from your own worktree (uv run --extra display python -m tools.demo_stack
+    start|show <scene.json>|screenshot <abs.png>|stop), show the scene an agent would
+    send - realistic data, no hand-set frame_size - and read the screenshot after every
+    change. Iterate until a user would find it clean: no clipped text, no large empty
+    space, no overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the number, do not
+    bless, do not commit. Report the design and the numbers to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file under .tmp/; cite
+    the file and its final summary line. A commit is made only after that file shows
+    exit 0. The evaluator and the leader re-run it; a report that disagrees with their
+    run rejects the work.
+
+    Also. Never prefix a command with bash or bash -c. One command per shell call: no
+    &&, ||, ;, pipes or $(). Gates run as `TMPDIR=/tmp nice make ...`, in the background.
+    Work only in the worktree and on the branch the leader's spawn message names. One
+    commit per logical step. First commit within 30 minutes: LuxTheme, TileBorder and
+    title-bar-less tiles with their tests. budget.minutes: 120.
+
+    Demo screenshots under the worktree's .tmp/: (1) three tiled frames, one selected,
+    no title bars; (2) pointer over a tile showing the chip; (3) two terminals opened
+    with Ctrl+Shift+Return; (4) Tile Frames off, floating frames with title bars.

@@ -1,0 +1,147 @@
+schema_version: 1
+branch_head: 5a576fd57f4f428fc9873383f6e77dd00fd8090e
+base: 18e9b946d861d37ab65aa88898017298393aa717
+missions:
+    - m-2026-12-22-006
+associations:
+    - mission: m-2026-12-22-006
+      delegation: d-2026-12-22-009
+records:
+    - path: .punt-labs/ethos/missions/m-2026-12-22-006/contract.yaml
+      sha256: 9bc50aad1967b9f2d312f270c349759d322bd86c7d8946f4d8ca58facc15aba6
+    - path: .punt-labs/ethos/missions/m-2026-12-22-006/corrections.yaml
+      sha256: f9efb71c298724bb1be2e9588f05f433f2c196a828f2f7443e06952b516c5a36
+    - path: .punt-labs/ethos/missions/m-2026-12-22-006/delegations/d-2026-12-22-009/record.yaml
+      sha256: a0fb4c269100f45c8ae81432995b3ed2d06f85bd653e6641f56e4e00a8c12f0a
+    - path: .punt-labs/ethos/missions/m-2026-12-22-006/results.yaml
+      sha256: 035d68829ab28dc5d2772a8abefc981cfc4c627a2b05b89761317fb90073bb4f
+summaries:
+    - mission: m-2026-12-22-006
+      sha256: ecb8fe5fd8c7d5b7ffa81cac98bd0346121a198ae79d7f97868ec38d6798affe
+sources:
+    - path: src/punt_lux/display/theme/frame_chip.py
+      blob: a5fa40dcc0a03db4ce1bfe40f51c0ddc4caa4db1
+      ranges:
+        - start: 29
+          end: 29
+          candidates: []
+          evidence:
+            commit: 5a576fd57f4f428fc9873383f6e77dd00fd8090e
+            path: src/punt_lux/display/theme/frame_chip.py
+            line: 29
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 85
+          end: 85
+          candidates: []
+          evidence:
+            commit: 5a576fd57f4f428fc9873383f6e77dd00fd8090e
+            path: src/punt_lux/display/theme/frame_chip.py
+            line: 85
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 86
+          end: 86
+          candidates: []
+          evidence:
+            commit: 5a576fd57f4f428fc9873383f6e77dd00fd8090e
+            path: src/punt_lux/display/theme/frame_chip.py
+            line: 86
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 109
+          end: 109
+          candidates: []
+          evidence:
+            commit: 5a576fd57f4f428fc9873383f6e77dd00fd8090e
+            path: src/punt_lux/display/theme/frame_chip.py
+            line: 109
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+    - path: tests/display/theme/test_frame_chip.py
+      blob: a1359226e9cfd007a504633438e62c73c9fc77fc
+      ranges:
+        - start: 47
+          end: 47
+          candidates: []
+          evidence:
+            commit: 5a576fd57f4f428fc9873383f6e77dd00fd8090e
+            path: tests/display/theme/test_frame_chip.py
+            line: 47
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 48
+          end: 48
+          candidates: []
+          evidence:
+            commit: 5a576fd57f4f428fc9873383f6e77dd00fd8090e
+            path: tests/display/theme/test_frame_chip.py
+            line: 48
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 49
+          end: 49
+          candidates: []
+          evidence:
+            commit: 5a576fd57f4f428fc9873383f6e77dd00fd8090e
+            path: tests/display/theme/test_frame_chip.py
+            line: 49
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 50
+          end: 50
+          candidates: []
+          evidence:
+            commit: 5a576fd57f4f428fc9873383f6e77dd00fd8090e
+            path: tests/display/theme/test_frame_chip.py
+            line: 50
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 170
+          end: 170
+          candidates: []
+          evidence:
+            commit: 5a576fd57f4f428fc9873383f6e77dd00fd8090e
+            path: tests/display/theme/test_frame_chip.py
+            line: 170
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 193
+          end: 193
+          candidates: []
+          evidence:
+            commit: 5a576fd57f4f428fc9873383f6e77dd00fd8090e
+            path: tests/display/theme/test_frame_chip.py
+            line: 193
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 194
+          end: 194
+          candidates: []
+          evidence:
+            commit: 5a576fd57f4f428fc9873383f6e77dd00fd8090e
+            path: tests/display/theme/test_frame_chip.py
+            line: 194
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 195
+          end: 195
+          candidates: []
+          evidence:
+            commit: 5a576fd57f4f428fc9873383f6e77dd00fd8090e
+            path: tests/display/theme/test_frame_chip.py
+            line: 195
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 196
+          end: 196
+          candidates: []
+          evidence:
+            commit: 5a576fd57f4f428fc9873383f6e77dd00fd8090e
+            path: tests/display/theme/test_frame_chip.py
+            line: 196
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 197
+          end: 197
+          candidates: []
+          evidence:
+            commit: 5a576fd57f4f428fc9873383f6e77dd00fd8090e
+            path: tests/display/theme/test_frame_chip.py
+            line: 197
+          unknown: branch trailers do not establish one selected mission/delegation tuple
+        - start: 198
+          end: 198
+          candidates: []
+          evidence:
+            commit: 5a576fd57f4f428fc9873383f6e77dd00fd8090e
+            path: tests/display/theme/test_frame_chip.py
+            line: 198
+          unknown: branch trailers do not establish one selected mission/delegation tuple
