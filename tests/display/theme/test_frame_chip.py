@@ -44,7 +44,10 @@ class _Imgui:
         no_nav=_flag(),
     )
     StyleVar_ = SimpleNamespace(
-        window_padding=_flag(), window_border_size=_flag(), window_rounding=_flag()
+        window_padding=_flag(),
+        window_min_size=_flag(),
+        window_border_size=_flag(),
+        window_rounding=_flag(),
     )
     Col_ = SimpleNamespace(border=_flag(), window_bg=_flag(), text=_flag())
 
@@ -164,7 +167,7 @@ def test_a_frame_that_cannot_be_ended_has_no_cross() -> None:
 
 def test_every_style_pushed_is_popped() -> None:
     _, imgui = _paint(_STRIP)
-    assert imgui.pushed == imgui.popped == 6
+    assert imgui.pushed == imgui.popped == 7
 
 
 def test_the_chip_sits_at_the_tiles_top_right_inside_its_border() -> None:
@@ -187,3 +190,9 @@ def test_a_long_title_is_elided_so_the_chip_never_outgrows_a_narrow_tile() -> No
 
 def test_a_title_that_fits_is_not_elided() -> None:
     assert _paint(_STRIP, title="Build")[1].texts == ["Build"]
+
+
+def test_the_chip_is_one_text_line_tall_with_a_little_padding() -> None:
+    _, imgui = _paint(_STRIP)
+    assert imgui.size is not None
+    assert imgui.size[1] == 14.0 + 2.0 * (2.0 + 1.0)

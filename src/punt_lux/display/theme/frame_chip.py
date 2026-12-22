@@ -26,7 +26,7 @@ class FrameChip:
     _DOCK = "\u2013##chip_dock"
     _END = "\u00d7##chip_end"
     _ELLIPSIS = "\u2026"
-    _PAD_Y = 3.0
+    _PAD_Y = 2.0
     _EDGE = 1.0
 
     _imgui: Any  # imgui_bundle ships no type stubs
@@ -82,6 +82,8 @@ class FrameChip:
             | flags.no_nav.value
         )
         imgui.push_style_var(imgui.StyleVar_.window_padding.value, (pad, self._PAD_Y))
+        # ImGui's default minimum window size would make the chip taller than a line.
+        imgui.push_style_var(imgui.StyleVar_.window_min_size.value, (1.0, 1.0))
         imgui.push_style_var(imgui.StyleVar_.window_border_size.value, self._EDGE)
         imgui.push_style_var(imgui.StyleVar_.window_rounding.value, theme.rounding)
         imgui.push_style_color(
@@ -104,7 +106,7 @@ class FrameChip:
                 gesture = "ended" if label == self._END else "minimized"
         imgui.end()
         imgui.pop_style_color(3)
-        imgui.pop_style_var(3)
+        imgui.pop_style_var(4)
         return gesture
 
     def _button_width(self, label: str) -> float:
