@@ -18,6 +18,12 @@ function directory() {
   return join(XDG_RUNTIME_DIR ? join(XDG_RUNTIME_DIR, 'lux') : `/tmp/lux-${USER ?? 'unknown'}`, 'screenshots')
 }
 
+export function remoteCapture(path: string) {
+  return isAbsolute(path) && path === join(dirname(path), basename(path)) &&
+    basename(dirname(path)) === 'screenshots' && dirname(path) !== directory() &&
+    /^lux-screenshot-[a-z0-9_]{8}\.png$/.test(basename(path))
+}
+
 async function readCapture(path: string) {
   const dir = directory()
   const uid = process.getuid?.()

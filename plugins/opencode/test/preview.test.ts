@@ -103,6 +103,14 @@ test('only a private local Lux PNG is previewable; revalidate after RPC', async 
   await assert.rejects(preview(path, 80, 24))
 })
 
+test('remote capture succeeds even if the terminal cannot preview it', async () => {
+  const result = await capture('/remote/private/screenshots/lux-screenshot-123abc_d.png')
+  assert.equal(result.error, false)
+  assert.match(result.history, /Captured.*preview unavailable/)
+  assert.equal(result.preview, undefined)
+  assert.doesNotMatch(JSON.stringify(result), /private/)
+})
+
 test('capture diagnostics distinguish busy, late, remote, missing and offline without leaking paths', async () => {
   for (const [message, reason] of [['a screenshot is already waiting for the next frame', /busy/i],
     ['error: timeout', /may still/i], ['not running', /not running/i], ['/remote/private.png', /local/i],

@@ -58,6 +58,7 @@ function options(tokens: string[]): Args {
 }
 
 export function usage(verb: Verb): string {
+  if (verb === 'scene-ls') return '/lux/scene-ls [want_visibility=true]'
   const hint = verb === 'topic-recv' ? '[timeout_seconds=0..60]' : verb === 'status' ? '[repo]' : catalog[verb].hint
   return `/lux/${verb} ${hint}`.trim()
 }
@@ -92,7 +93,7 @@ export function parse(verb: Verb, input: string): Args {
       case 'event-ls': case 'error-ls':
         if (!first) return {}
         if (!/^\d+$/.test(first)) throw Error()
-        return { count: z.int().positive().parse(Number(first)) }
+        return { count: z.int().nonnegative().parse(Number(first)) }
       case 'topic-recv': {
         if (!first) return {}
         const value = first.replace(/^timeout_seconds=/, '')

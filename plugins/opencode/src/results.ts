@@ -1,7 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { Plugin } from '@opencode/plugin'
 import { stripVTControlCharacters } from 'node:util'
-import { preview } from './preview.ts'
+import { preview, remoteCapture } from './preview.ts'
 import { catalog } from './commands.generated.ts'
 
 export interface FormattedResult {
@@ -62,11 +62,15 @@ export async function formatResult(name: string, result: CallToolResult): Promis
     }
     const block = result.content[0]
     if (result.content.length !== 1 || block?.type !== 'text' || block.text !== text) return failure('Invalid capture reply.')
+    const unavailable = 'Captured the next painted frame. Local preview unavailable.'
+    if (remoteCapture(text)) return { text: unavailable, error: false, summary: unavailable, history: unavailable }
     try { await preview(text) }
     catch (cause) {
-      return failure((cause as NodeJS.ErrnoException).code === 'ENOENT'
-        ? 'Capture missing on this host. Check the Display host.'
-        : 'Cannot preview locally. The PNG may be remote, unsafe or unsupported.')
+      if ((cause as NodeJS.ErrnoException).code === 'ENOENT') {
+        const message = 'Captured the next painted frame. PNG missing on this host.'
+        return { text: message, error: false, summary: message, history: unavailable }
+      }
+      return failure('Cannot preview locally. The PNG may be unsafe or unsupported.')
     }
     const summary = 'Captured the next painted frame.'
     return { text: summary, summary, history: summary, error: false, preview: text }

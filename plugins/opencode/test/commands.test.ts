@@ -3,7 +3,19 @@ import assert from 'node:assert/strict'
 import { command, operation, verbs } from '../src/rpc.ts'
 import { readdirSync } from 'node:fs'
 import { catalog } from '../src/commands.generated.ts'
-import type { Verb } from '../src/arguments.ts'
+import { usage, type Verb } from '../src/arguments.ts'
+
+test('scene listing advertises its optional visibility argument', () => {
+  assert.match(usage('scene-ls'), / want_visibility| \[want_visibility/)
+  assert.deepEqual(operation(command('lux/scene-ls', 'want_visibility=true')).args, { want_visibility: true })
+})
+
+test('event and error queries allow a zero count', () => {
+  for (const verb of ['event-ls', 'error-ls']) {
+    assert.deepEqual(operation(command(`lux/${verb}`, '0')).args, { count: 0 })
+    assert.throws(() => command(`lux/${verb}`, '-1'))
+  }
+})
 
 test('a native scene command accepts a complete JSON array and frame options', () => {
   const input = 'report [{"id":"t", "kind":"text", "content":"A ] quote \\" here"}] title="Build status" frame_size=[480, 320]'
