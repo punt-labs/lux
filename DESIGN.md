@@ -11016,5 +11016,17 @@ markdown still tile; only the sender knows a frame is a panel.
    the floating set; it records which members are self-sized.
 4. Toggling such a frame to tiled and back to floating gives it the ordinary
    60 percent seed.
+5. Floating frames, both kinds (floating by default and floated by key), are
+   always above every tile in the front-to-back order, even when a tile was
+   just clicked or selected by key or arrived after the float. Overlapping
+   floats keep an order among themselves: the one last focused is in front, as
+   ImGui orders them. After every frame has begun, `WindowPlacement.raise_floats`
+   lifts each float above the tiles, back to front by focus order. ImGui's
+   `no_bring_to_front_on_focus` flag was tried and rejected: on a tile it
+   leaves the window behind the docking host, so a new tile is never painted.
+   A full-screen tile hides every other frame, floats included, as DES-129
+   section 3 already has it. With tiling off every frame is free and nothing
+   changes. Hover focus (`TileLayout` selecting the tile under the pointer) is
+   unchanged; it too leaves the floats in front.
 
 Builds on DES-129 sections 1 and 3.

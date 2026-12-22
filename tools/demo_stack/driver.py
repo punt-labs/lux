@@ -97,6 +97,13 @@ class StackDriver:
             self._await_event(before, done, expect_element)
         return done
 
+    def move(self, x: int, y: int) -> str:
+        """Move the pointer to (x, y) in the Display window without pressing."""
+        window, title = self.window()
+        self._run(["xdotool", "mousemove", "--window", window, str(x), str(y)])
+        time.sleep(CLICK_SETTLE)
+        return f"moved to ({x}, {y}) in window {window} {title!r}"
+
     def _press(self) -> None:
         """Press and release button 1; release even if the press or wait failed."""
         try:

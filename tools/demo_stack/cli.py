@@ -56,6 +56,7 @@ class StackCli:
             "scenes": self._scenes,
             "events": self._events,
             "screenshot": self._screenshot,
+            "move": self._move,
             "click": self._click,
             "click-element": self._click_element,
             "key": self._key,
@@ -124,6 +125,10 @@ class StackCli:
 
     def _screenshot(self) -> None:
         print(self._driver().screenshot(self._args.out))
+
+    def _move(self) -> None:
+        args = self._args
+        print(self._driver().move(args.x, args.y))
 
     def _click(self) -> None:
         args = self._args

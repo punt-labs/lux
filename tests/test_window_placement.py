@@ -24,7 +24,9 @@ _HUB = HubId.stub()
 class _Calls:
     """A scripted ImGui that records the placement calls and flag values."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self, display_order: tuple[str, ...] = ("back", "front", "tile")
+    ) -> None:
         self.calls: list[tuple[str, object, object]] = []
         self.Cond_ = SimpleNamespace(
             always=SimpleNamespace(value=1), first_use_ever=SimpleNamespace(value=4)
@@ -34,6 +36,23 @@ class _Calls:
             no_resize=SimpleNamespace(value=2),
             no_title_bar=SimpleNamespace(value=1),
         )
+        self.raised: list[str] = []
+        self.windows = {
+            name: SimpleNamespace(name=name, focus_order=order)
+            for name, order in (("tile", 9), ("back", 2), ("front", 5))
+        }
+        self.internal = SimpleNamespace(
+            find_window_by_name=self.windows.get,
+            bring_window_to_display_front=self._raise,
+        )
+        self._display_order = display_order
+
+    def get_current_context(self) -> SimpleNamespace:
+        """Return a context whose windows run back to front."""
+        return SimpleNamespace(windows=[self.windows[n] for n in self._display_order])
+
+    def _raise(self, window: SimpleNamespace) -> None:
+        self.raised.append(str(window.name))
 
     def set_next_window_pos(self, pos: object, cond: object) -> None:
         self.calls.append(("pos", pos, cond))
@@ -128,6 +147,46 @@ def test_a_fitted_frame_is_pinned_to_its_cell() -> None:
 def test_a_tile_is_neither_moved_nor_resized_and_has_no_title_bar() -> None:
     placement = _placement({_key(): Placement(Mode.TILED, Rect(0, 0, 1, 1))})
     assert placement.window_flags(_frame(), cast("Any", _Calls())) == 4 | 2 | 1
+
+
+def _raised_after(
+    tile_mode: Mode,
+    float_placement: Placement,
+    display_order: tuple[str, ...] = ("back", "front", "tile"),
+) -> list[str]:
+    """Return the windows lifted to the front, in order, for tile/back/front."""
+    placements = {
+        HubScopedKey(_HUB, "tile"): Placement(tile_mode, Rect(0, 0, 1, 1)),
+        HubScopedKey(_HUB, "back"): float_placement,
+        HubScopedKey(_HUB, "front"): float_placement,
+    }
+    frames = [
+        cast("Frame", SimpleNamespace(hub=_HUB, frame_id=name))
+        for name in ("tile", "front", "back")
+    ]
+    imgui = _Calls(display_order)
+    _placement(placements).raise_floats(
+        cast("Any", imgui), frames, lambda f: f.frame_id
+    )
+    return imgui.raised
+
+
+@pytest.mark.parametrize("tile_mode", [Mode.TILED, Mode.FULLSCREEN])
+def test_floats_are_lifted_above_a_tile_that_was_just_focused(
+    tile_mode: Mode,
+) -> None:
+    floating = Placement(Mode.FLOATING, Rect(0, 0, 1, 1))
+    assert _raised_after(tile_mode, floating) == ["back", "front"]
+
+
+def test_floats_already_above_every_tile_are_left_alone() -> None:
+    floating = Placement(Mode.FLOATING, Rect(0, 0, 1, 1))
+    order = ("tile", "back", "front")
+    assert _raised_after(Mode.TILED, floating, order) == []
+
+
+def test_floats_by_default_are_lifted_above_tiles_too() -> None:
+    assert _raised_after(Mode.TILED, Placement.free()) == ["back", "front"]
 
 
 def test_a_free_or_floating_frame_adds_no_flags() -> None:
