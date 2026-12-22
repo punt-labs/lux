@@ -19,7 +19,7 @@ function registration() {
   const endpoint = new URL(process.env.LUX_OPENCODE_URL ?? 'http://127.0.0.1:8430/mcp')
   const conflict = sources.some(({ info }) => {
     const existing = (info?.mcp?.servers ?? info?.mcp)?.lux
-    return existing && (existing.disabled || existing.type !== 'remote' ||
+    return existing && !existing.disabled && (existing.type !== 'remote' ||
       existing.url !== endpoint.href || existing.headers || existing.oauth)
   })
   report(!conflict, 'OpenCode configuration', 'remove the manual Lux MCP entry before enabling the native plugin')

@@ -181,6 +181,9 @@ when its marketplace offers the matching release. Without a Lux receipt it
 remains user-owned: use `claude plugin uninstall lux@punt-labs --scope user`
 to remove it. Claude updates run last because its marketplace cannot restore
 an arbitrary prior version. If verification fails, check `claude plugin list`.
+Lux 0.38.0 also accepts the Claude marketplace plugin at 0.37.0. Both use
+the same HTTP MCP tools and checkout settings. Set `LUX_NO_PLUGIN=1` for
+CLI-only setup, or `0` for normal selection. Other values fail before setup.
 These receipts and their lock belong to the user across all checkouts,
 including installations outside Git. Ethos stores repository audit data
 separately. If a host manager is unavailable, automatic removal keeps its

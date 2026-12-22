@@ -29,7 +29,8 @@ selection=${LUX_PLUGINS-}
 explicit=0
 automatic=0
 dry=0
-legacy=${LUX_NO_PLUGIN:-0}
+legacy=${LUX_NO_PLUGIN-0}
+case "$legacy" in 0|1) ;; *) invalid 'Set LUX_NO_PLUGIN to 0 or 1' ;; esac
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --plugins|--plugins=*)

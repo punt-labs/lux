@@ -26,6 +26,7 @@ test('invalid or conflicting selections fail before side effects', () => {
     assert.equal(run(['--plugins', value]).status, 2)
   }
   assert.equal(run(['--no-plugin', '--plugins=pi']).status, 2)
+  assert.equal(run([], {LUX_NO_PLUGIN:'yes'}).status, 2)
 })
 
 test('old wheel keeps automatic Claude setup but rejects explicit unsupported hosts', t => {

@@ -76,7 +76,10 @@ class Transaction:
         cls, plugins: str | None, *, removing: bool, no_plugin: bool = False
     ) -> Self:
         """Resolve host defaults once before probing the environment."""
-        if no_plugin or os.getenv("LUX_NO_PLUGIN") == "1":
+        legacy = os.getenv("LUX_NO_PLUGIN", "0")
+        if legacy not in ("0", "1"):
+            raise ValueError("Set LUX_NO_PLUGIN to 0 or 1")
+        if no_plugin or legacy == "1":
             if plugins not in (None, "none"):
                 raise ValueError("Conflicting plugin selections")
             return cls("none", removing, automatic=False)

@@ -24,6 +24,9 @@ function home(t) {
 test('CLI only, dry run and invalid requests never register a plugin', t => {
   const { ok, run, link } = home(t)
   ok('install', '--plugins', 'none')
+  const { env } = home(t)
+  env.LUX_NO_PLUGIN='yes'
+  assert.notEqual(spawnSync(cli,['install','--dry-run'],{env,cwd:env.HOME}).status,0)
   assert.match(ok('install', '--plugins', 'opencode', '--dry-run'), /opencode/i)
   for (const bad of ['', 'opencode,none', 'pi,pi', 'unknown']) assert.notEqual(run('install','--plugins', bad).status, 0)
   assert.equal(existsSync(link), false)

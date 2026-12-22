@@ -66,6 +66,13 @@ class Host:
                 return item
         return {}
 
+    @staticmethod
+    def _compatible(installed: object) -> bool:
+        # The Claude package is published separately. These two releases use
+        # the same direct HTTP MCP tools and checkout markers.
+        release = version("punt-lux")
+        return installed == release or (release == "0.38.0" and installed == "0.37.0")
+
     def _require_release(self) -> None:
         """Refuse an unpinned marketplace update before changing Claude's plugin."""
         markets = json.loads(self.run("plugin", "marketplace", "list", "--json"))
@@ -75,9 +82,7 @@ class Host:
             path = Path(market["installLocation"]) / ".claude-plugin/marketplace.json"
             catalog = json.loads(path.read_bytes())
             for item in catalog["plugins"]:
-                if item.get("name") == "lux" and item.get("version") == version(
-                    "punt-lux"
-                ):
+                if item.get("name") == "lux" and self._compatible(item.get("version")):
                     return
         raise RuntimeError(
             "Claude: matching Lux release unavailable; kept installed version"
@@ -87,7 +92,7 @@ class Host:
         entry = self._claude_entry()
         if entry.get("enabled") is not True:
             raise RuntimeError("Claude: enable lux@punt-labs before retrying")
-        if entry.get("version") == version("punt-lux"):
+        if self._compatible(entry.get("version")):
             return
         if upgrade:
             self.run("plugin", "marketplace", "update", "punt-labs")

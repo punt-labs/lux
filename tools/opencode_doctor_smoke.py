@@ -19,7 +19,12 @@ def check() -> None:
         claude = root / "claude"
         claude.write_text("#!/bin/sh\n: > claude-called\nexit 1\n")
         claude.chmod(0o755)
-        for reason in ("OpenCode CLI", "manual Lux MCP", "OpenCode registration"):
+        for reason in (
+            "OpenCode CLI",
+            "manual Lux MCP",
+            "OpenCode registration",
+            "disabled entry",
+        ):
             result = subprocess.run(
                 [cli, "doctor", "--host", "opencode"],
                 cwd=root,
@@ -29,7 +34,8 @@ def check() -> None:
                 check=False,
                 timeout=40,
             )
-            if result.returncode != 1 or reason not in result.stdout:
+            expected = "OpenCode registration" if reason == "disabled entry" else reason
+            if result.returncode != 1 or expected not in result.stdout:
                 raise AssertionError(f"Expected diagnostic: {reason}")
             if "secret-example" in result.stdout + result.stderr:
                 raise AssertionError("Leaked configuration")
@@ -40,6 +46,11 @@ def check() -> None:
             if (root / ".punt-labs/local/lux/enabled").exists():
                 raise AssertionError("Probe enabled a checkout")
             host = root / "opencode"
+            if reason == "OpenCode registration":
+                host.write_text(
+                    host.read_text().replace('"oauth":false', '"disabled":true')
+                )
+                continue
             if "manual" in reason:
                 host.write_text(
                     host.read_text().replace(
