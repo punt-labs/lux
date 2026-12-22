@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict'
+import { chmod, link, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import test from 'node:test'
+import { crc32, deflateSync } from 'node:zlib'
+import { formatResult } from '../src/results.ts'
+import { preview } from '../src/preview.ts'
+import { present } from '../src/presentation.ts'
+import type { Plugin } from '@opencode/plugin/tui'
+
+function chunk(type: string, data: Buffer) {
+  const bytes = Buffer.concat([Buffer.alloc(4), Buffer.from(type), data, Buffer.alloc(4)])
+  bytes.writeUInt32BE(data.length)
+  bytes.writeUInt32BE(crc32(bytes.subarray(4, -4)), bytes.length - 4)
+  return bytes
+}
+
+function png(width = 2) {
+  const header = Buffer.from('00000002000000010806000000', 'hex')
+  header.writeUInt32BE(width)
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header),
+    chunk('IDAT', deflateSync(Buffer.from('01000000ffffffff00', 'hex'))), chunk('IEND', Buffer.alloc(0))])
+}
+
+const capture = (text: string, isError = false) => formatResult('display_screenshot', {
+  content: [{ type: 'text', text }], isError,
+})
+
+test('only a private local Lux PNG is previewable; revalidate after RPC', async t => {
+  const root = await mkdtemp(join(process.cwd(), '.capture-'))
+  const original = process.env.LUX_SOCKET
+  process.env.LUX_SOCKET = join(root, 'display.sock')
+  t.after(async () => {
+    if (original === undefined) delete process.env.LUX_SOCKET
+    else process.env.LUX_SOCKET = original
+    await rm(root, { recursive: true })
+  })
+  const dir = join(root, 'screenshots')
+  await mkdir(dir, { mode: 0o700 })
+  const path = join(dir, 'lux-screenshot-123abc_d.png')
+  await writeFile(path, png(), { mode: 0o600 })
+  const { preview: file, ...result } = await capture(path)
+  assert.equal(file, path)
+  assert.equal(result.error, false)
+  assert.ok(!JSON.stringify(result).includes(root))
+  assert.match(await preview(path, 22, 10), /2 × 1.*\n █/)
+  const alerts: string[] = []
+  const route = { type: 'session', sessionID: 'a' }
+  const ctx = { renderer: { width: 80, height: 24 }, ui: { router: { current: () => route },
+    dialog: { alert: ({ message }: { message: string }) => alerts.push(message) } } } as unknown as Plugin.Context
+  const formatted = await capture(path)
+  await present(ctx, formatted, 'a')
+  assert.deepEqual(alerts, ['2 × 1 PNG\n █'])
+  const pending = present(ctx, formatted, 'a')
+  route.sessionID = 'b'
+  await pending
+  assert.equal(alerts.length, 1)
+  assert.match((await capture(join(dir, 'lux-screenshot-abcd1234.png'))).text, /missing/)
+  const alias = join(dir, 'lux-screenshot-abcdefgh.png')
+  await symlink(path, alias)
+  for (const bad of [alias, `${dir}/../screenshots/lux-screenshot-123abc_d.png`, `${path}\nother`,
+    join(root, 'lux-screenshot-123abc_d.png'), join(dir, 'missing.png')]) {
+    const failed = await capture(bad)
+    assert.equal(failed.error, true)
+    assert.ok(!JSON.stringify(failed).includes(root))
+  }
+  await chmod(path, 0o644)
+  assert.equal((await capture(path)).preview, undefined)
+  await present(ctx, formatted, 'b')
+  assert.match(alerts.at(-1)!, /no longer available/)
+  assert.ok(!alerts.join('').includes(root))
+  await chmod(path, 0o600)
+  for (const data of [Buffer.from('private'), png(50000), png().subarray(0, -1)]) {
+    await writeFile(path, data)
+    assert.equal((await capture(path)).preview, undefined)
+    await assert.rejects(preview(path, 80, 24))
+  }
+  await writeFile(path, png())
+  await link(path, join(root, 'other.png'))
+  await assert.rejects(preview(path, 80, 24))
+})
+
+test('capture diagnostics distinguish busy, late, remote, missing and offline without leaking paths', async () => {
+  for (const [message, reason] of [['a screenshot is already waiting for the next frame', /busy/i],
+    ['error: timeout', /may still/i], ['not running', /not running/i], ['/remote/private.png', /local/i],
+    ['error: cannot write /private', /failed/i]] as const) {
+    const result = await capture(message, !message.startsWith('/'))
+    assert.equal(result.error, true)
+    assert.match(result.text, reason)
+    assert.doesNotMatch(JSON.stringify(result), /private/)
+  }
+})

@@ -1,5 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import type { Plugin } from '@opencode/plugin'
 import { stripVTControlCharacters } from 'node:util'
+import { preview } from './preview.ts'
 
 export interface FormattedResult {
   text: string
@@ -50,7 +52,24 @@ export async function formatResult(name: string, result: CallToolResult): Promis
   try { detail = details(result) }
   catch { return failure('Malformed Lux response.') }
   const { text, error } = detail
-  if (name === 'display_screenshot') return failure('Screenshot preview unavailable.')
+  if (name === 'display_screenshot') {
+    if (error) {
+      if (/already waiting|busy/i.test(text)) return failure('Display busy: a capture is already waiting for a frame.')
+      if (/timeout|timed out/i.test(text)) return failure('Capture timed out. The PNG may still arrive. Check before retrying.')
+      if (/not running/i.test(text)) return failure('The Display is not running.')
+      return failure('Screenshot failed. Check the Display and its screenshot directory.')
+    }
+    const block = result.content[0]
+    if (result.content.length !== 1 || block?.type !== 'text' || block.text !== text) return failure('Invalid capture reply.')
+    try { await preview(text) }
+    catch (cause) {
+      return failure((cause as NodeJS.ErrnoException).code === 'ENOENT'
+        ? 'Capture missing on this host. Check the Display host.'
+        : 'Cannot preview locally. The PNG may be remote, unsafe or unsupported.')
+    }
+    const summary = 'Captured the next painted frame.'
+    return { text: summary, summary, history: summary, error: false, preview: text }
+  }
   if (!text) return failure('No readable result from Lux.')
   if (error) return failure(text)
   const brief = confirmation(name, text)
@@ -58,4 +77,42 @@ export async function formatResult(name: string, result: CallToolResult): Promis
   const status = (name === 'status' || name === 'enablement') && state ? `integration: ${state}` : undefined
   const summary = brief ?? status ?? `${label} completed`
   return { text: brief ?? text, error: false, summary, history: `${label}: ${brief ?? status ?? 'completed'}` }
+}
+
+export function operation(tool: unknown) {
+  if (typeof tool !== 'string' || !/^lux[._]/.test(tool)) return
+  const name = tool.slice(4)
+  return operations.has(name) ? name : undefined
+}
+
+// The TUI receives the outer execute event for Code Mode. Report which Lux
+// calls it included, without inferring a nested outcome from the outer result.
+export function registerActivity(ctx: Plugin.Context) {
+  return ctx.tool.hook('execute.after', event => {
+    if (event.status !== 'completed') return
+    const { metadata, content } = event.result
+    const name = operation(event.tool)
+    const calls: unknown = metadata?.toolCalls
+    const nested = event.tool === 'execute' && Array.isArray(calls)
+      ? [...new Set(calls.map(call => operation(call?.tool)).filter(Boolean))] : []
+    if (!name && !nested.length) return
+    const text = typeof content === 'string' ? content : content?.find(block => block.type === 'text')?.text ?? ''
+    const accepted = name && /^scene_(table|show|update)$/.test(name) && text.startsWith('shown:')
+    const failed = /^(error:|timeout$|not running$)/i.test(text) || event.result.output?.kind === 'error'
+    const luxActivity = name ? { name, accepted, failed } : { name: nested[0], nested: true, count: nested.length }
+    event.result = { ...event.result, metadata: { ...metadata, luxActivity } }
+  })
+}
+
+export function activityMessage(value: unknown) {
+  if (!value || typeof value !== 'object' || !('name' in value) || typeof value.name !== 'string' ||
+      !operations.has(value.name)) return
+  const label = value.name.replaceAll('_', ' ')
+  if ('nested' in value && value.nested) {
+    const more = 'count' in value && typeof value.count === 'number' && value.count > 1 ? ` + ${value.count - 1} more` : ''
+    return { message: `Code Mode called ${label}${more}`, error: false }
+  }
+  if ('failed' in value && value.failed) return { message: `${label} failed. See tool details.`, error: true }
+  const message = 'accepted' in value && value.accepted ? 'Hub accepted the scene.' : `${label} completed`
+  return { message, error: false }
 }
