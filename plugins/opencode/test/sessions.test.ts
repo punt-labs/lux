@@ -272,6 +272,24 @@ test('a pending disable does not admit a new conversation into the same checkout
   finally { release.resolve(); await disable; await sessions.close() }
 })
 
+test('an approved disable blocks new calls during connect and releases on connection failure', async () => {
+  const connecting = Promise.withResolvers<void>()
+  const failed = Promise.withResolvers<Hub>()
+  const { sessions, invoke } = fixture({ connect: async identity => {
+    if (!identity) { connecting.resolve(); return failed.promise }
+    return { async call() { return { content: [] } }, async close() {} }
+  } })
+  const pending = invoke('ses_A', 'enablement', { action: 'disable' })
+  await connecting.promise
+  try { await assert.rejects(invoke('ses_B'), /activation/) }
+  finally {
+    failed.reject(Error('Hub unavailable'))
+    await assert.rejects(pending, /Hub unavailable/)
+  }
+  await invoke('ses_B')
+  await sessions.close()
+})
+
 test('a lost connection fails the pending form, without replaying a write on recovery', async () => {
   let attempts = 0
   let closed = 0

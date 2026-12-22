@@ -159,7 +159,7 @@ export class Sessions {
     }
     try {
       await this.#host.authorize(id, operation, signal, manager)
-      if (await verify() !== repo) throw new Refusal('Checkout changed during authorization.')
+      if (!admin && await verify() !== repo) throw new Refusal('Checkout changed during authorization.')
     } catch (error) {
       if (!owner.opening && owner.approvals === 1) {
         owner.unwatch?.()
@@ -170,15 +170,16 @@ export class Sessions {
       if (!admin) owner.approvals--
     }
     if (admin) {
-      const hub = await this.#host.connect()
-      let changing = false
+      const changing = name === 'enablement'
+      if (changing) {
+        if (this.#changing.has(repo)) throw new Refusal('Lux activation is already changing.')
+        this.#changing.add(repo)
+      }
+      let hub: Hub | undefined
       try {
+        if (await verify() !== repo) throw new Refusal('Checkout changed during authorization.')
+        hub = await this.#host.connect()
         if (await verify() !== repo) throw new Refusal('Checkout changed during connection.')
-        if (name === 'enablement') {
-          if (this.#changing.has(repo)) throw new Refusal('Lux activation is already changing.')
-          this.#changing.add(repo)
-          changing = true
-        }
         const before = [...this.#owners]
         const result = await hub.call(name, { ...args, repo }, signal)
         if (name === 'enablement' && args.action === 'disable' && !result.isError &&
@@ -187,7 +188,7 @@ export class Sessions {
         return result
       } finally {
         if (changing) this.#changing.delete(repo)
-        await hub.close()
+        await hub?.close()
       }
     }
     owner.waiting++
