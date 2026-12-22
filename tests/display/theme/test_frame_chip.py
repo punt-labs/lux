@@ -22,11 +22,25 @@ def _flag() -> Any:
     return SimpleNamespace(value=1)
 
 
+def _window(name: str, root: Any = None) -> Any:
+    window = SimpleNamespace(name=name, root_window=root)
+    if root is None:
+        window.root_window = window
+    return window
+
+
+_TILE = _window("tile")
+_TILE_CHILD = _window("tile/child", _TILE)
+_CHIP = _window("##frame_chip")
+_FLOATING = _window("floating")
+_MENU = _window("##Menu_00")
+
+
 class _Internal:
     """The ``imgui.internal`` calls the chip makes to keep itself above its tile."""
 
-    def get_current_window(self) -> None:
-        return None
+    def get_current_window(self) -> Any:
+        return _TILE
 
     def bring_window_to_display_front(self, _window: object) -> None:
         return None
@@ -52,9 +66,15 @@ class _Imgui:
     Col_ = SimpleNamespace(border=_flag(), window_bg=_flag(), text=_flag())
 
     def __init__(
-        self, pointer: Point, *, tile_width: float = 400.0, pressed: str = ""
+        self,
+        pointer: Point,
+        *,
+        tile_width: float = 400.0,
+        pressed: str = "",
+        hovered: Any = _TILE,
     ) -> None:
         self._pointer = pointer
+        self._hovered = hovered
         self._tile_width = tile_width
         self._pressed = pressed
         self.internal = _Internal()
@@ -64,6 +84,9 @@ class _Imgui:
         self.buttons: list[str] = []
         self.pushed = 0
         self.popped = 0
+
+    def get_current_context(self) -> Any:
+        return SimpleNamespace(hovered_window=self._hovered)
 
     def get_style(self) -> Any:
         return SimpleNamespace(
@@ -129,8 +152,9 @@ def _paint(
     offers_end: bool = True,
     tile_width: float = 400.0,
     pressed: str = "",
+    hovered: Any = _TILE,
 ) -> tuple[str, _Imgui]:
-    imgui = _Imgui(pointer, tile_width=tile_width, pressed=pressed)
+    imgui = _Imgui(pointer, tile_width=tile_width, pressed=pressed, hovered=hovered)
     chip = FrameChip(cast("Any", imgui), LuxTheme.minimal())
     return chip.paint(title, offers_end=offers_end), imgui
 
@@ -196,3 +220,25 @@ def test_the_chip_is_one_text_line_tall_with_a_little_padding() -> None:
     _, imgui = _paint(_STRIP)
     assert imgui.size is not None
     assert imgui.size[1] == 14.0 + 2.0 * (2.0 + 1.0)
+
+
+def test_a_window_over_the_strip_keeps_the_chip_hidden() -> None:
+    _, imgui = _paint(_STRIP, hovered=_FLOATING)
+    assert imgui.buttons == []
+    assert imgui.size is None
+
+
+def test_a_menu_popup_over_the_strip_keeps_the_chip_hidden() -> None:
+    assert _paint(_STRIP, hovered=_MENU)[1].buttons == []
+
+
+def test_nothing_hovered_keeps_the_chip_hidden() -> None:
+    assert _paint(_STRIP, hovered=None)[1].buttons == []
+
+
+def test_the_pointer_on_the_chip_itself_keeps_the_chip_shown() -> None:
+    assert _paint(_STRIP, hovered=_CHIP)[1].buttons == [_DASH, _CROSS]
+
+
+def test_a_child_window_of_the_tile_under_the_pointer_shows_the_chip() -> None:
+    assert _paint(_STRIP, hovered=_TILE_CHILD)[1].buttons == [_DASH, _CROSS]

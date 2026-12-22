@@ -16,10 +16,12 @@ class FrameChip:
     """A small chip over a tile's top-right corner: title, dock and end buttons.
 
     It shows only while the pointer is in the tile's top strip, a band the height
-    of the chip along the tile's top edge, so it covers content only when the user
-    reaches for it. It is its own small undecorated ImGui window above the tile,
-    so what lies under it, a table header or a scroll area, gets neither hover nor
-    click. Its title is elided so the chip never grows wider than the tile.
+    of the chip along the tile's top edge, and the window under the pointer is the
+    tile or the chip, so it covers content only when the user reaches for it and
+    never over a menu or a floating frame. It is its own small undecorated ImGui
+    window above the tile, so what lies under it, a table header or a scroll area,
+    gets neither hover nor click. Its title is elided so the chip never grows wider
+    than the tile.
     """
 
     _NAME = "##frame_chip"
@@ -57,9 +59,7 @@ class FrameChip:
         tile_width = imgui.get_window_width()
         inset = self._theme.border_size
         strip_high = imgui.ImVec2(origin.x + tile_width, origin.y + inset + height)
-        if not imgui.is_mouse_hovering_rect(
-            imgui.ImVec2(origin.x, origin.y), strip_high
-        ):
+        if not self._is_wanted(imgui.ImVec2(origin.x, origin.y), strip_high):
             return "none"
         frame = 2.0 * (pad + self._EDGE)
         shown = self._elided(title, tile_width - 2.0 * inset - frame - buttons)
@@ -69,6 +69,24 @@ class FrameChip:
         )
         imgui.set_next_window_size(imgui.ImVec2(width, height))
         return self._window(shown, labels, pad)
+
+    def _is_wanted(self, low: Any, high: Any) -> bool:
+        """Return whether the pointer is in the strip ``low``..``high`` on our window.
+
+        The strip test is geometry alone, so a menu, a combo list or a floating
+        frame lying over the strip must keep the chip away: the window ImGui
+        found under the pointer on the last frame decides.
+        """
+        imgui = self._imgui
+        if not imgui.is_mouse_hovering_rect(low, high):
+            return False
+        hovered = imgui.get_current_context().hovered_window
+        if hovered is None:
+            return False
+        tile = imgui.internal.get_current_window()
+        return bool(
+            hovered.name == self._NAME or hovered.root_window == tile.root_window
+        )
 
     def _window(self, title: str, labels: tuple[str, ...], pad: float) -> Gesture:
         imgui = self._imgui
