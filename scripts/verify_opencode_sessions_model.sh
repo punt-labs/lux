@@ -23,13 +23,28 @@ out=${MODEL_OUTPUT_DIR:-$ROOT/.tmp}
 mkdir -p "$out"
 LOG_DIR=$(mktemp -d "$out/opencode-sessions.XXXXXX")
 echo "Verification logs: $LOG_DIR"
-cp "$ROOT/docs/specs/opencode_sessions.tex" "$LOG_DIR/model.tex"
+# ProB needs one flat state and Init per run. Type-check the complete source
+# as well as the two projections and their independently generated mutants.
+source_tex="$ROOT/docs/specs/opencode_sessions.tex"
+cp "$source_tex" "$LOG_DIR/source.tex"
+sed '/^% Begin lifecycle/,/^% End lifecycle/d' "$source_tex" > "$LOG_DIR/model.tex"
+sed -e '/^% Begin registry/,/^% End registry/d' -e 's/{StartLifecycle}/{Init}/' \
+  "$source_tex" > "$LOG_DIR/lifecycle.tex"
 sed 's/peer \\mapsto peer/peer \\mapsto oldA/' "$LOG_DIR/model.tex" > "$LOG_DIR/shared.tex"
 sed '/^live.*cup/s/\(.*\) (\(.*\) \\cap current)/\1 \2/' "$LOG_DIR/model.tex" > "$LOG_DIR/late.tex"
 sed '/^t? .*asking .*cap current/s/ \\cap current//' "$LOG_DIR/model.tex" > "$LOG_DIR/permission.tex"
 sed '/^live.*setminus .*t?/s/t?/nextA/' "$LOG_DIR/model.tex" > "$LOG_DIR/cleanup.tex"
 sed '/^closing.*cup .*live/s/ .*cup .*$/ = closing \\\\/' "$LOG_DIR/model.tex" > "$LOG_DIR/leak.tex"
-for name in model shared late permission cleanup leak; do
+life="$LOG_DIR/lifecycle.tex"
+sed '/^setting=restored .*implies/d' "$life" > "$LOG_DIR/epoch.tex"
+sed '/^targets? =/s/ \\cap snapshot//' "$life" > "$LOG_DIR/snapshot.tex"
+sed '/^renewed.*cup/s/(\(.*\) \\cap leased)/\1/' "$life" > "$LOG_DIR/expired.tex"
+sed '/^due.*setminus/s/ \\setminus .*$/ \\\\/' "$life" > "$LOG_DIR/noreset.tex"
+sed '/^socket.*e?.*writer/s/=writer/=\\emptyset/' "$life" > "$LOG_DIR/steal.tex"
+sed '/^socket.*e?.*writer/s/{e?/{prior/' "$life" > "$LOG_DIR/unpaired.tex"
+sed '/^writer.*emptyset .*event/s/=absent/=event/' "$life" > "$LOG_DIR/orphan.tex"
+for name in source model shared late permission cleanup leak lifecycle \
+  epoch snapshot expired noreset steal unpaired orphan; do
   log="$LOG_DIR/$name-fuzz.log"
   (cd "$LOG_DIR" && bounded "$FUZZ" -t "./$name.tex") > "$log" 2>&1 || fail "$name fuzz" "$log"
   echo "PASS: $name fuzz"
@@ -59,3 +74,29 @@ check_model 3 "$model" lifetime 'not found' \
 check_model 3 "$model" coalesced found 'oldA:joined & peer:live'
 check_model 3 "$model" delivered found 'oldA:received & peer:live'
 check_model 3 "$model" replacement found 'oldA:closing & nextA:live'
+
+epoch='setting=restored & prior:http'
+snapshot='fresh:removed'
+expired='prior:renewed & prior:socket & prior/:leased'
+noreset='renewed /\ due /= {}'
+steal='event=diverted'
+unpaired='prior:socket & fresh:http'
+orphan='event=waiting & prior:socket & prior/:leased'
+check_model 3 "$LOG_DIR/epoch.tex" epoch-fidelity found "$epoch"
+check_model 3 "$LOG_DIR/snapshot.tex" snapshot-fidelity found "$snapshot"
+check_model 3 "$LOG_DIR/expired.tex" expired-fidelity found "$expired"
+check_model 3 "$LOG_DIR/noreset.tex" noreset-fidelity found "$noreset"
+check_model 3 "$LOG_DIR/steal.tex" steal-fidelity found "$steal"
+check_model 3 "$LOG_DIR/unpaired.tex" unpaired-fidelity found "$unpaired"
+check_model 3 "$LOG_DIR/orphan.tex" orphan-fidelity found "$orphan"
+
+check_model 3 "$life" lifecycle-deadlock 'not found'
+grep -q 'ALL OPERATIONS COVERED' "$LOG_DIR/lifecycle-deadlock.log" || fail 'coverage' "$LOG_DIR/lifecycle-deadlock.log"
+ownership='socket <: http & leased <: http & card(http)<=1 & writer=leased'
+lease='due <: leased & renewed <: leased & (event/=absent => leased/={})'
+check_model 3 "$life" lifecycle-safety 'not found' \
+  "($epoch) or ($snapshot) or ($expired) or ($noreset) or ($steal) or ($unpaired) or ($orphan) or not($ownership & $lease)"
+check_model 3 "$life" pending-restored found 'prior:pending & fresh:http'
+check_model 3 "$life" delayed-off found 'prior:snapshot & fresh:socket & event=delivered'
+check_model 3 "$life" lapsed found 'prior:renewing & prior:socket & prior/:leased'
+check_model 3 "$life" heartbeat-delivery found 'fresh:renewed & event=delivered'
