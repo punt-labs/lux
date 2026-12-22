@@ -93,6 +93,8 @@ export async function preview(path: string, columns = 0, rows = 0): Promise<stri
     const bottom = Math.floor((y + 1) * height / h)
     const top = Math.floor(y * height / h)
     const sums = new Float64Array(w)
+    const light = new Uint8Array(w)
+    const dark = new Uint8Array(w).fill(255)
     for (let row = top; row < bottom; row++) {
       const start = row * stride
       const filter = pixels[start]!
@@ -105,12 +107,20 @@ export async function preview(path: string, columns = 0, rows = 0): Promise<stri
       }
       for (let x = 0; x < width; x++) {
         const i = start + 1 + x * 4
-        sums[Math.floor(x * w / width)]! += (pixels[i]! + 2 * pixels[i + 1]! + pixels[i + 2]!) / 4
+        const column = Math.floor(x * w / width)
+        const tone = (pixels[i]! + 2 * pixels[i + 1]! + pixels[i + 2]!) / 4
+        sums[column]! += tone
+        light[column] = Math.max(light[column]!, tone)
+        dark[column] = Math.min(dark[column]!, tone)
       }
     }
     lines.push(Array.from(sums, (sum, x) => {
       const count = (bottom - top) * (Math.ceil((x + 1) * width / w) - Math.ceil(x * width / w))
-      return ' .:░▒▓█'[Math.round(sum * 6 / (255 * count))]
+      // Preserve thin highlights on dark canvases and ink on light ones.
+      // A straight average loses borders and small text entirely at 4K.
+      const mean = sum / count
+      const edge = mean < 128 ? light[x]! : dark[x]!
+      return ' .:░▒▓█'[Math.round((mean + edge) * 3 / 255)]
     }).join(''))
   }
   return lines.join('\n')

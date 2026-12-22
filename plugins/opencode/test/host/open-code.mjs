@@ -16,6 +16,7 @@ function reply(body, response, turns) {
   const result = body.messages.slice(i + 1).find(m => m.role === 'tool')
   const delta = { role: 'assistant' }
   if (turn && !result && !turn.sent) {
+    if (turn.skill) turn.attached = JSON.stringify(body.messages).includes(`# /${turn.skill} `)
     turn.sent = true
     turn.names = body.tools.map(t => t.function.name)
     delta.tool_calls = [{ index: 0, type: 'function', id: `call_${key}`,
@@ -90,7 +91,7 @@ export async function withHost({ root, url, plugin, direct }, run) {
     async function session(title, effect = 'allow') {
       const permissions = [{ action: plugin ? 'lux' : '*', resource: '*', effect }]
       const { id } = await client.session.create({ title, location, permissions }, { signal: AbortSignal.timeout(90000) })
-      async function call(tool, args = {}, interrupt) {
+      async function call(tool, args = {}, interrupt, skill) {
         // The deliberate idle-lease wait and provider startup must not
         // consume the next turn's tool execution deadline.
         const signal = AbortSignal.timeout(90000)
@@ -98,8 +99,10 @@ export async function withHost({ root, url, plugin, direct }, run) {
         const turn = direct ? { name: `lux_${tool}`, args } : {
           name: 'execute', args: { code: `return await tools.lux.${tool}(${JSON.stringify(args)})` },
         }
+        turn.skill = skill
         turns.set(text, turn)
-        await client.session.prompt({ sessionID: id, text }, { signal })
+        if (skill) await client.session.command({ sessionID: id, name: skill, text }, { signal })
+        else await client.session.prompt({ sessionID: id, text }, { signal })
         if (interrupt) {
           await interrupt()
           await client.session.interrupt({ sessionID: id }, { signal })
@@ -108,6 +111,7 @@ export async function withHost({ root, url, plugin, direct }, run) {
         }
         await client.experimental.session.wait({ sessionID: id }, { signal })
         assert.ok(turn.names?.includes(turn.name), `${turn.name} missing from ${turn.names}`)
+        if (skill) assert.ok(turn.attached, `Provider did not see /${skill}`)
         assert.equal(typeof turn.output, 'string', `No ${tool} result in ${title}'s transcript`)
         if (!direct && turn.output.startsWith('{')) {
           const { result } = JSON.parse(turn.output)

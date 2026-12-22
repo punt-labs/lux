@@ -2,6 +2,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { Plugin } from '@opencode/plugin'
 import { stripVTControlCharacters } from 'node:util'
 import { preview } from './preview.ts'
+import { catalog } from './commands.generated.ts'
 
 export interface FormattedResult {
   text: string
@@ -12,10 +13,7 @@ export interface FormattedResult {
 }
 
 // Only fixed operation names and known outcomes may enter synthetic history.
-const operations = new Set(`ping status enablement scene_show scene_update scene_table scene_clear scene_clear_all
-  scene_ls scene_inspect display_info display_screenshot topic_publish topic_recv topic_subscribe topic_unsubscribe
-  session_ls session_identify frame_ls frame_end frame_remove menu_ls menu_set event_ls error_ls show_outcome
-  callback_pending callback_register`.split(/\s+/))
+const operations = new Set<string>([...Object.values(catalog).map(entry => entry.tool), 'scene_table', 'show_outcome'])
 
 function confirmation(name: string, text: string) {
   if (/^scene_(show|table|update)$/.test(name) && text.startsWith('shown:')) return 'Hub accepted the scene.'
@@ -36,6 +34,9 @@ function details(result: CallToolResult) {
   const raw = clean(result.content.map(block => block?.type === 'text' && typeof block.text === 'string'
     ? block.text : '').join('\n'))
   let data = result.structuredContent
+  if (data && Object.keys(data).length === 1 && data.result && typeof data.result === 'object' && !Array.isArray(data.result)) {
+    data = data.result as Record<string, unknown>
+  }
   // FastMCP wraps scalar results in {result: ...}; structured tools return objects directly.
   if (data && Object.keys(data).length === 1 && typeof data.result === 'string') data = undefined
   if (!data && /^[{[]/.test(raw) && !result.isError) data = JSON.parse(raw)

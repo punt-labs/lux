@@ -50,6 +50,11 @@ export class Sessions {
 
   constructor(host: Host) { this.#host = host }
 
+  label(id: string): string | undefined {
+    const owner = this.#owners.get(id)
+    return owner?.established && owner.repo ? identity(id, owner.repo, owner).name : undefined
+  }
+
   async remove(id: string): Promise<void> {
     await Promise.all([this.#retire(this.#owners, id), this.#retire(this.#admin, id)])
   }

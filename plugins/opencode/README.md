@@ -14,12 +14,12 @@ to the `plugins` list in `~/.config/opencode/opencode.json` or the project's
 
 ```json
 {
-  "plugins": ["/path/to/lux/plugins/opencode"],
-  "skills": ["/path/to/lux/plugin/skills"]
+  "plugins": ["/path/to/lux/plugins/opencode"]
 }
 ```
 
-Remove any manual `lux` entry from `mcp.servers` before loading the plugin.
+The package includes all 12 skills. Remove any separate Lux skills path and
+manual `lux` entry from `mcp.servers` before loading the plugin.
 The plugin discovers tools from the Hub, then routes each call using the
 conversation ID OpenCode supplies. A bare HTTP entry can share an inbox
 across conversations even with `pool: false`. Check `opencode plugin list`
@@ -38,7 +38,17 @@ the default is Code Mode.
   for a deliberate change to shared checkout policy. Local markers must be
   ignored by Git. The same checkout markers apply to Claude Code. OpenCode
   leaves Claude's permission files and guides alone.
-- `/lux/ping` checks the Display. Commands run without a model turn.
+- `/lux/ping` checks the Display. Type `/lux/` for completion. The 28 native
+  operations run without a model turn. OpenCode saves a short result for
+  the conversation. Escape cancels a pending `/lux/topic-recv 60`.
+- Try `/lux/scene-show report [{"kind":"text","id":"msg","content":"Build ready"}]`,
+  then `/lux/scene-inspect report` and `/lux/scene-clear report`.
+  `/lux/display-screenshot` previews the whole Display as grayscale text
+  when the terminal can read the private PNG on the same machine.
+- Skills such as `/lux/scene-dashboard` and `/lux/scene-form` start a model
+  turn with the skill instructions and your request. Claude Code keeps its
+  `/lux:` names. Regenerate the package from `plugin/commands` and
+  `plugin/skills` with `npm run commands` and `npm run skills`.
 - OpenCode checks the `lux` permission against the operation name, such as
   `display_screenshot`, or an activation request such as `enablement enable
   local`. Screenshots capture the **whole** Display. The roster, scene list
@@ -63,7 +73,8 @@ assumes a trusted local OpenCode service and Hub.
 ## Verify
 
 From the repository root run `uv sync --locked --extra display`. In this
-directory run `npm run check`, `npm test`, and `npm run test:installed`.
+directory run `npm run check`, `npm test`, `npm run test:skills` and
+`npm run test:installed -- --tui`. Terminal checks require tmux.
 The installed check needs Linux, Xvfb, xdotool, ImageMagick and OpenCode on
 PATH. It packs the plugin and uses a temporary home, a scripted model, real
 OpenCode sessions and an independent MCP client. Screenshots go to
@@ -77,7 +88,7 @@ an explicit Lux MCP configuration. It uses no personal API key or account.
 For the native terminal and lifecycle check, start a private stack with
 `uv run --extra display python -m tools.demo_stack start` at the repo root.
 Set `LUX_OPENCODE_URL` to its printed Hub URL with `/mcp` appended. From
-this directory run `npm run test:policy` with tmux installed. This also
+this directory run `npm run test:native` and `npm run test:policy`. This also
 tests permission refusals with and without feedback. Stop the stack from
 the root with `uv run --extra display python -m tools.demo_stack stop`.
 

@@ -31,9 +31,21 @@ export function command(name: string, input = ''): Action {
   return request
 }
 
+const sessionID = z.string().regex(/^ses_[\w-]{1,124}$/)
+export const selection = z.enum(['scene', 'frame', 'topic'])
+export type Selection = z.infer<typeof selection>
+export const response = z.strictObject({
+  text: z.string(), error: z.boolean(), summary: z.string(), history: z.string(),
+  preview: z.string().optional(), unsaved: z.boolean().optional(),
+})
+export type Response = z.infer<typeof response>
+
 export const Lux = Rpc.define({ id: 'lux', events: {}, methods: {
   run: {
-    input: z.strictObject({ sessionID: z.string().regex(/^ses_[\w-]{1,124}$/), action }),
-    output: z.strictObject({ text: z.string(), error: z.boolean() }),
+    input: z.strictObject({ sessionID, action }), output: response,
+  },
+  choices: {
+    input: z.strictObject({ sessionID, kind: selection }),
+    output: z.strictObject({ names: z.array(z.string()), error: z.string().optional() }),
   },
 } })

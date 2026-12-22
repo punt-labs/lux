@@ -22,6 +22,29 @@ function png(width = 2) {
     chunk('IDAT', deflateSync(Buffer.from('01000000ffffffff00', 'hex'))), chunk('IEND', Buffer.alloc(0))])
 }
 
+test('a thin bright frame on the dark Lux canvas remains visible in a thumbnail', async t => {
+  const root = await mkdtemp(join(process.cwd(), '.capture-'))
+  const original = process.env.LUX_SOCKET
+  process.env.LUX_SOCKET = join(root, 'display.sock')
+  t.after(async () => {
+    if (original === undefined) delete process.env.LUX_SOCKET
+    else process.env.LUX_SOCKET = original
+    await rm(root, { recursive: true })
+  })
+  const dir = join(root, 'screenshots')
+  await mkdir(dir, { mode: 0o700 })
+  const path = join(dir, 'lux-screenshot-123abc_d.png')
+  const header = Buffer.from('00000100000000400806000000', 'hex')
+  const body = Buffer.alloc(1025 * 64)
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 256; x++) {
+    body.writeUInt32BE(x === 64 ? 0x00dfffff : 0x232426ff, 1025 * y + 1 + x * 4)
+  }
+  await writeFile(path, Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header),
+    chunk('IDAT', deflateSync(body)), chunk('IEND', Buffer.alloc(0))]), { mode: 0o600 })
+  const row = (await preview(path, 12, 6)).split('\n')[1]!
+  assert.notEqual(row[3], row[0])
+})
+
 const capture = (text: string, isError = false) => formatResult('display_screenshot', {
   content: [{ type: 'text', text }], isError,
 })
