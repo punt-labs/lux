@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
+import time
 from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
+from urllib.parse import quote
 
 from punt_lux.service.doctor_checks import CheckReporter
 from punt_lux.service.doctor_report import FAIL, OK, OPTIONAL
@@ -36,23 +39,65 @@ class OpenCodeDoctor:
         else:
             self.check(OK, "Checkout enabled")
         try:
-            self._probe(node)
-        except (OSError, subprocess.TimeoutExpired):
+            self._probe(node, host)
+        except (OSError, subprocess.SubprocessError, ValueError):
             self.check(FAIL, "OpenCode unavailable. Check opencode plugin list.")
 
-    def _probe(self, node: str) -> None:
-        script = Path(__file__).with_name("opencode_probe.mjs")
+    @staticmethod
+    def _run(binary: str, args: list[str], payload: str = "") -> str:
+        if not Path(binary).is_absolute():
+            raise ValueError("Expected an absolute executable path")
         result = subprocess.run(  # noqa: S603
-            [node, str(script), version("punt-lux")],
+            [binary, *args],
             capture_output=True,
             text=True,
-            timeout=65,
-            stdin=subprocess.DEVNULL,
-            check=False,
+            timeout=18,
+            input=payload,
+            check=True,
         )
-        if result.returncode or not result.stdout.strip():
-            self.check(FAIL, "OpenCode probe failed. Check Node and opencode api.")
-            return
-        for line in result.stdout.splitlines():
+        return result.stdout.strip()
+
+    def _registry(self, host: str, operation: str) -> str:
+        header = "x-opencode-directory:" + quote(str(Path.cwd()), safe="")
+        deadline = time.monotonic() + 6
+        while True:
+            raw = self._run(host, ["api", operation, "-H", header])
+            if operation not in ("plugin.list", "mcp.list"):
+                return raw
+            if self._ready(raw) or time.monotonic() >= deadline:
+                return raw
+            time.sleep(0.2)
+
+    @staticmethod
+    def _ready(raw: str) -> bool:
+        response = json.loads(raw)
+        if isinstance(response, list):
+            return True
+        for row in response.get("data", []):
+            if row.get("id", row.get("name")) == "lux":
+                status = row.get("state", row.get("status", {}))
+                return status.get("status") in {
+                    "active",
+                    "connected",
+                    "failed",
+                    "disabled",
+                }
+        return False
+
+    def _probe(self, node: str, host: str) -> None:
+        script = Path(__file__).with_name("opencode_probe.mjs")
+        operations = (
+            "config.get",
+            "plugin.list",
+            "skill.list",
+            "command.list",
+            "mcp.list",
+        )
+        data = {name: self._registry(host, name) for name in operations}
+        data["version"] = self._run(host, ["--version"])
+        output = self._run(node, [str(script), version("punt-lux")], json.dumps(data))
+        if not output:
+            raise ValueError("No OpenCode diagnostics")
+        for line in output.splitlines():
             mark, _, message = line.partition(" ")
             self.check({"ok": OK, "fail": FAIL, "info": OPTIONAL}[mark], message)

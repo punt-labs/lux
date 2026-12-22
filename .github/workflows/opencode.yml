@@ -26,14 +26,24 @@ jobs:
         with:
           python-version: '3.13'
       - run: |
-          npm install -g @opencode/cli@2.6.4 @earendil-works/pi-coding-agent@1.9.0
-          uv sync --locked
-          .venv/bin/python tools/opencode_doctor_smoke.py
+          npm install -g --ignore-scripts @opencode/cli@2.6.4 @earendil-works/pi-coding-agent@1.9.0
+          platform=$(node -p 'process.platform + "-" + process.arch')
+          npm_root=$(npm root -g)
+          export PATH="$npm_root/@opencode/cli/node_modules/@opencode/cli-$platform/bin:$PATH"
+          opencode --version
+          uv sync --locked --no-build --no-install-workspace
           node --test plugins/test/bundle.test.mjs
-          uv build --wheel --package punt-lux
-          uv venv .tmp/wheel
-          uv pip install --python .tmp/wheel/bin/python dist/punt_lux-*.whl ./packages/punt-lux-client ./packages/punt-service
-          LUX_TEST_CLI=.tmp/wheel/bin/lux node --test plugins/test/bootstrap.test.mjs plugins/test/install.test.mjs
+          uv build --wheel --all-packages
+          python - <<'PY' > dist/wheels.txt
+          from hashlib import file_digest
+          from pathlib import Path
+          for wheel in Path('dist').glob('*.whl'):
+              with wheel.open('rb') as f:
+                  print(f"{wheel.resolve().as_uri()} --hash=sha256:{file_digest(f, 'sha256').hexdigest()}")
+          PY
+          uv pip install --no-build --no-deps --require-hashes -r dist/wheels.txt
+          .venv/bin/python tools/opencode_doctor_smoke.py
+          node --test plugins/test/bootstrap.test.mjs plugins/test/install.test.mjs
 
   installed:
     runs-on: ubuntu-latest

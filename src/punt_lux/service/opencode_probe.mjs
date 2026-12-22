@@ -1,36 +1,20 @@
 // Only fixed diagnostic text crosses stdout. Host configuration can contain secrets.
-import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { setTimeout as delay } from 'node:timers/promises'
 
 const [, , version] = process.argv
 if (process.argv.length !== 3 || !/^\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?$/.test(version)) process.exit(2)
 const report = (ok, label, repair) => console.log(ok ? `ok ${label}` : `fail ${label}: ${repair}`)
 const info = message => console.log(`info ${message}`)
-const run = (...args) => execFileSync('opencode', args, {
-  encoding: 'utf8', timeout: 10000, maxBuffer: 8388608, stdio: ['ignore','pipe','pipe'],
-}).trim()
+const registry = JSON.parse(readFileSync(0, 'utf8'))
 function api(name) {
-  const response = JSON.parse(run('api', name, '-H', `x-opencode-directory:${encodeURIComponent(process.cwd())}`))
+  const response = JSON.parse(registry[name])
   if (Array.isArray(response)) return response
   if (response.location?.directory !== process.cwd()) throw Error('Wrong location')
   return response.data
 }
 
-// A cold server answers registry reads while it is still loading plugins.
-// Bound retries and never retry mutations or an explicit failure.
-async function registry(name, ready) {
-  const deadline = Date.now() + 6000
-  let rows = api(name)
-  while (!ready(rows) && Date.now() < deadline) {
-    await delay(200)
-    rows = api(name)
-  }
-  return rows
-}
-
-async function registration() {
+function registration() {
   const sources = api('config.get')
   const endpoint = new URL(process.env.LUX_OPENCODE_URL ?? 'http://127.0.0.1:8430/mcp')
   const conflict = sources.some(({ info }) => {
@@ -40,8 +24,7 @@ async function registration() {
   })
   report(!conflict, 'OpenCode configuration', 'remove the manual Lux MCP entry before enabling the native plugin')
   if (conflict) return false
-  const loaded = await registry('plugin.list', rows => rows.some(p => p.id === 'lux' && ['active','failed'].includes(p.state.status)))
-  const plugins = loaded.filter(plugin => plugin.id === 'lux')
+  const plugins = api('plugin.list').filter(plugin => plugin.id === 'lux')
   const plugin = plugins[0]
   const active = plugins.length === 1 && plugin.state.status === 'active'
   report(active, 'OpenCode registration', 'run lux install --plugins opencode and /reload')
@@ -60,8 +43,7 @@ async function registration() {
   const commands = new Set(api('command.list').map(c => c.name))
   report(skills.length === 12 && skills.some(s => s.name === 'lux/elements') && skills.every(s => commands.has(s.name)),
     '12 OpenCode skills and slash commands', 'remove duplicate Lux skills paths and /reload')
-  const inventory = await registry('mcp.list', rows => rows.some(s => s.name === 'lux' && ['connected','failed','disabled'].includes(s.status.status)))
-  const servers = inventory.filter(s => s.name === 'lux')
+  const servers = api('mcp.list').filter(s => s.name === 'lux')
   const connected = servers.length === 1 && servers[0].status.status === 'connected'
   report(connected, 'OpenCode Lux MCP connection', 'check opencode mcp list and lux hub status')
   info('Permissions: OpenCode asks per operation. Check the lux policy in this conversation.')
@@ -103,8 +85,8 @@ async function hub() {
 }
 
 try {
-  report(/^(?:opencode )?v?2\.6\.4$/.test(run('--version')), 'OpenCode compatibility', 'use the tested OpenCode 2.6.4 release')
-  if (await registration()) await hub().catch(()=>report(false,'Lux endpoint','check LUX_OPENCODE_URL and lux hub status'))
+  report(/^(?:opencode )?v?2\.6\.4$/.test(registry.version), 'OpenCode compatibility', 'use the tested OpenCode 2.6.4 release')
+  if (registration()) await hub().catch(()=>report(false,'Lux endpoint','check LUX_OPENCODE_URL and lux hub status'))
 } catch {
   report(false, 'OpenCode registry', 'check opencode plugin list, the package files and /reload')
 }
