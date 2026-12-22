@@ -51,12 +51,20 @@ class Shortcut:
             raise ValueError(msg)
         return cls(text, Chord(key, modifiers), only.pop() if only else None)
 
+    @classmethod
+    def shown(cls, text: str, platform: Platform) -> str:
+        """Return ``text`` as a menu shows it; an unreadable one stays as sent."""
+        try:
+            return cls.parse(text).label(platform)
+        except ValueError:
+            return text
+
     def binds_on(self, platform: Platform) -> bool:
         """Return whether a press of this chord can fire the item on ``platform``."""
         return self.only_on is None or self.only_on is platform
 
     def label(self, platform: Platform) -> str:
         """Return the text a menu shows beside the item."""
-        if self.chord.modifiers == {Modifier.LUX} and self.only_on is None:
+        if self.chord.modifiers == frozenset({Modifier.LUX}) and self.only_on is None:
             return self.chord.label(platform)
         return self.text

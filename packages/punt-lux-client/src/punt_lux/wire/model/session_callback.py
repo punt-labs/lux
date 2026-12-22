@@ -89,6 +89,13 @@ class SessionCallback(BaseModel):
     # absent = no owned frame; present must be non-blank and separator-free,
     # same as ConnectionScopedId.compose.
     frame_id: str | None = Field(default=None, pattern=NONBLANK_FRAME_ID)
+    # The chord that fires this command, as a menu item spells it ("Mod+Return").
+    shortcut: str = ""
+
+    @property
+    def menu_shortcut(self) -> str | None:  # PY-TS-14 OK: a menu item may have none
+        """The shortcut as a menu item carries it: absent, not empty."""
+        return self.shortcut or None
 
     @field_validator("id")
     @classmethod

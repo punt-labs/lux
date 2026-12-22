@@ -24,8 +24,9 @@ from typing import TYPE_CHECKING, Any, Self, final
 from punt_lux.display.menus.wire_decode import WireMenuDecoder
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterator, Sequence
 
+    from punt_lux.display.keys.key_map import MenuBinding
     from punt_lux.display.menus.entries import MenuEntry
     from punt_lux.display.menus.menu_click import MenuHandlers
     from punt_lux.display.menus.wire import WireMenu
@@ -66,6 +67,11 @@ class Submenu:
     def entries(self) -> tuple[MenuEntry, ...]:
         """Return the entries under this menu, in display order."""
         return self._entries
+
+    def bindings(self) -> Iterator[MenuBinding]:
+        """Yield every shortcut under this menu, at any depth, with its action."""
+        for entry in self._entries:
+            yield from entry.bindings()
 
     def render(self, imgui: Any, id_suffix: str = "") -> bool:
         """Render the menu, reporting any entry activation.

@@ -50,6 +50,7 @@ class MemberEntries:
                 id=CallbackInvocation(member.connection_id, callback.id).menu_id,
                 label=callback.label,
                 frame_id=frames.of(callback),
+                shortcut=callback.menu_shortcut,
             )
             for callback in member.callbacks
         ]

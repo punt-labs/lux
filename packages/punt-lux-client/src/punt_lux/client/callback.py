@@ -27,14 +27,20 @@ class CallbackAccessor:
         return self
 
     async def register(
-        self, callback_id: str, label: str, frame_id: str | None = None
+        self,
+        callback_id: str,
+        label: str,
+        frame_id: str | None = None,
+        shortcut: str = "",
     ) -> Ok | OpError:
         """Register a menu callback for this session.
 
         Args:
             frame_id: Applet-only frame to raise locally on click. Omit for
                 agent callbacks that only notify the listener.
+            shortcut: The chord that fires the command, as a menu spells it
+                (``Mod+Return``); empty for none.
         """
         return await asyncio.to_thread(
-            self._rest.register_callback, callback_id, label, frame_id
+            self._rest.register_callback, callback_id, label, frame_id, shortcut
         )

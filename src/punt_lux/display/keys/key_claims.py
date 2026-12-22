@@ -22,6 +22,11 @@ class KeyClaims:
         self._claimed = set()
         return self
 
+    @classmethod
+    def shared(cls) -> KeyClaims:
+        """Return the Display's one set of claims, which its terminals consult."""
+        return _SHARED
+
     def begin_frame(self) -> None:
         """Forget last frame's claims."""
         self._claimed.clear()
@@ -38,3 +43,6 @@ class KeyClaims:
     def any_claimed(self) -> bool:
         """Return whether any chord was consumed this frame."""
         return bool(self._claimed)
+
+
+_SHARED = KeyClaims()

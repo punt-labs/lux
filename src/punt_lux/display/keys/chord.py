@@ -62,4 +62,4 @@ class Chord:
     def _modifier_label(modifier: Modifier, platform: Platform) -> str:
         if modifier is Modifier.LUX:
             return "Cmd" if platform is Platform.MAC else "Ctrl+Shift"
-        return modifier.value.capitalize()
+        return modifier.name.capitalize()

@@ -20,6 +20,7 @@ from typing import Self
 
 from imgui_bundle import ImVec2, imgui
 
+from punt_lux.display.keys.key_claims import KeyClaims
 from punt_lux.display.live_context import LiveContext
 from punt_lux.display.terminal.buffer import (
     Input,
@@ -177,7 +178,9 @@ class TerminalView:
 
     # -- keyboard ------------------------------------------------------------
     def _handle_keys(self) -> None:
-        """Clipboard and scrollback shortcuts first; everything else to the program."""
+        """Chords the Display claimed stay with it; clipboard and scrollback next."""
+        if KeyClaims.shared().any_claimed:
+            return
         if self._clipboard_shortcut():
             return
         io = imgui.get_io()

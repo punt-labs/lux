@@ -43,6 +43,7 @@ from punt_lux.wire.model import RemoteEventHandlerInvocation, SceneMessage
 
 if TYPE_CHECKING:
     from punt_lux.display.connection.arrivals import SceneArrived
+    from punt_lux.display.keys.key_dispatch import KeyDispatch
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.replica.retired_elements import RetiredElements
     from punt_lux.display.window_lifecycle import WindowLifecycle
@@ -67,6 +68,7 @@ class RenderLoop:
     _frame_info_button: FrameInfoButton
     _content_fits: ContentFits
     _tiles: TiledFrames
+    _keys: KeyDispatch
     _body: FrameBody
     _settings: WindowSettings
     _test_auto_click: bool
@@ -124,11 +126,13 @@ class RenderLoop:
                 on_fit_all=self._request_fit_all,
                 is_tiling=lambda: self._tiles.is_tiling,
                 on_toggle_tiling=self._tiles.toggle_tiling,
+                on_tile_action=self._tiles.apply,
                 on_raise_frame=self._raise_frame,
                 on_open_performance=self._smoothness.open_window,
                 chrome=WindowChrome(),
             ),
         )
+        self._keys = DisplaySetup.keys(self._tiles, self._menus)
         self._frame_info_button = FrameInfoButton(
             frame_for=self._scenes.frame, facts_for=self._scenes.owner_facts_for
         )
@@ -338,6 +342,7 @@ class RenderLoop:
 
         DisplaySetup.background(imgui)
         self._imgui_renderer_factory.popups.begin_frame()
+        self._keys.run()
 
         # World menu: background click to toggle, floating panel.
         self._menus.check_world_menu_background_click(imgui)

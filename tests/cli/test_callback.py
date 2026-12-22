@@ -27,7 +27,11 @@ class _CallbackClient:
         return self
 
     def register_callback(
-        self, callback_id: str, label: str, frame_id: str | None = None
+        self,
+        callback_id: str,
+        label: str,
+        frame_id: str | None = None,
+        shortcut: str = "",
     ) -> Ok:
         self.calls.append((callback_id, label, frame_id))
         return Ok()

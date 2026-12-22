@@ -18,6 +18,7 @@ from punt_lux.wire.model.identity import HubId
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
+    from punt_lux.display.menus.model import Submenu
     from punt_lux.display.menus.wire import WireMenu
     from punt_lux.display.replica.frame import Frame
     from punt_lux.display.replica.menu_stats import MenuStats
@@ -110,6 +111,14 @@ class MenuReplica:
                 *self._own.chrome_sections(),
             ]
         )
+
+    def hub_sections(self) -> list[Submenu]:
+        """Return the menus the Hubs sent, decoded for their clicks."""
+        decoder = HubMenuDecoder(self._emit_event, self._on_raise_frame)
+        return [
+            *self._projects_bar.sections(self._menus.callback_menus),
+            *decoder.agent(self._menus.agent_by_hub()),
+        ]
 
     def show_menus(self) -> None:
         """Render the menu bar; the ImGui runner's per-frame callback."""

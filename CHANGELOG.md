@@ -4,6 +4,14 @@
 
 ### Added
 
+- Tile keys. Ctrl+Shift+Return (Cmd+Return on macOS) opens a new terminal,
+  Ctrl+Shift+W closes the selected tile, and Ctrl+Shift+arrows move the
+  selection. Ctrl+Shift+Home/End/PageUp/PageDown swap tiles, J toggles the
+  split, F full screen, T float. A terminal never receives a claimed chord, and
+  still receives plain Ctrl+C and every other key; C and V under the modifier
+  stay the terminal's copy and paste. The Windows menu lists each action with its
+  chord. A callback registration may carry a `shortcut` (`Mod+Return`), which the
+  Display binds to the menu item.
 - Frames tile. A new frame splits the selected tile, side by side when the tile is
   wider than tall and stacked otherwise, and takes the selection, shown by a
   bright border. Closing a tile gives its space to its neighbour. The pointer

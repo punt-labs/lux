@@ -36,6 +36,7 @@ if TYPE_CHECKING:
     )
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.replica.frame import Frame
+    from punt_lux.display.tiling.tile_action import TileAction
     from punt_lux.display.window_chrome import WindowChromeCommands
     from punt_lux.wire.model.identity import HubId
 
@@ -74,6 +75,7 @@ class OwnMenus:
         on_fit_all: Callable[[], None],
         is_tiling: Callable[[], bool],
         on_toggle_tiling: Callable[[], None],
+        on_tile_action: Callable[[TileAction], None],
         on_raise_frame: Callable[[str, HubId], None],
         on_open_performance: Callable[[], None],
         chrome: WindowChromeCommands,
@@ -88,6 +90,7 @@ class OwnMenus:
             on_fit_all=on_fit_all,
             is_tiling=is_tiling,
             on_toggle_tiling=on_toggle_tiling,
+            on_tile_action=on_tile_action,
             on_raise_frame=on_raise_frame,
             chrome=chrome,
         )

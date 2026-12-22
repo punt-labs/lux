@@ -12,9 +12,9 @@ from punt_lux.display.keys.shortcut import Shortcut
 from punt_lux.display.tiling.tile_action import TileAction
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Callable, Iterable, Mapping
 
-__all__ = ["KeyMap", "MenuFire", "MenuShortcut", "Unbound"]
+__all__ = ["KeyMap", "MenuBinding", "MenuFire", "MenuShortcut", "Unbound"]
 
 
 class Unbound(Enum):
@@ -29,6 +29,14 @@ class MenuShortcut:
 
     item_key: str
     shortcut: str
+
+
+@dataclass(frozen=True, slots=True)
+class MenuBinding:
+    """A Hub menu item's shortcut together with the action a click on it runs."""
+
+    shortcut: MenuShortcut
+    action: Callable[[], None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,6 +107,12 @@ class KeyMap:
                 continue
             bindings[chord] = MenuFire(item.item_key)
         return type(self)(self._platform, bindings)
+
+    @staticmethod
+    def shortcut_text(action: TileAction) -> str:
+        """Return ``action``'s chord as a menu item spells a shortcut: ``Mod+W``."""
+        key = next(k for k, a in _DISPLAY_BINDINGS.items() if a is action)
+        return f"Mod+{key}"
 
     def resolve(self, chord: Chord) -> TileAction | MenuFire | Unbound:
         """Return what ``chord`` does."""

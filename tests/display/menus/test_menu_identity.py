@@ -294,6 +294,7 @@ class TestWindowsMenuReopenIdentity:
             on_fit_all=ignore,
             is_tiling=lambda: False,
             on_toggle_tiling=ignore,
+            on_tile_action=ignore,
             on_raise_frame=ignore,
             chrome=FakeChrome(),
         )
@@ -324,6 +325,7 @@ class TestWindowsMenuReopenIdentity:
             on_fit_all=ignore,
             is_tiling=lambda: False,
             on_toggle_tiling=ignore,
+            on_tile_action=ignore,
             on_raise_frame=ignore,
             chrome=FakeChrome(),
         )
@@ -361,6 +363,7 @@ class TestWindowsMenuListsEveryHubsDockedFrame:
             on_fit_all=ignore,
             is_tiling=lambda: False,
             on_toggle_tiling=ignore,
+            on_tile_action=ignore,
             on_raise_frame=lambda frame_id, hub: raised.append((frame_id, hub)),
             chrome=FakeChrome(),
         )
