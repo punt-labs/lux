@@ -10559,8 +10559,8 @@ size and face as above. The `scene-markdown` skill and `system.tex` state them.
 ## DES-128: The Display Tiles Its Frames the Way Omarchy Does, Driven From the Keyboard
 
 **Status.** Accepted by operator rulings of 2026-12-21 (PL-2402). Design only;
-no code yet. Mockups: `Split-4`, `Focus-pick`, `Mixed`, `Full` and `Today` in
-the PL-2402 mission artifacts. Builds on DES-006, DES-013, DES-022, DES-042,
+no code yet. Mockups: the artifact "Lux tiling mockup", linked from PL-2402
+(screens `Split-4`, `Focus-pick`, `Mixed`, `Full` and `Today`). Builds on DES-006, DES-013, DES-022, DES-042,
 DES-056, DES-059, DES-065, DES-088, DES-103, DES-109, DES-123, DES-127 and
 terminal ADR-0004, ADR-0006, ADR-0007. Replaces DES-103 decision 10 and one
 line of ADR-0006 (below); amends DES-022 D1, DES-103 decision 6 and DES-065's
@@ -10596,8 +10596,10 @@ SHIFT+arrows, J, F, T. Omarchy's modifier is Super; the operator later ruled
 every keyboard and through remote desktop and is the modifier Lux already uses
 for terminal copy and paste. Omarchy's letters are unchanged. On macOS, Cmd
 stands in for Ctrl+Shift, as the terminal clipboard chords already do. Swap
-cannot be Ctrl+Shift+Shift+arrows, so it is Ctrl+Shift+Alt+arrows (Cmd+Alt on
-macOS).
+cannot be Ctrl+Shift+Shift+arrows, and GNOME on the operator's desktop binds
+Ctrl+Shift+Alt+arrows (move window between workspaces and monitors; verified
+with `gsettings`), so swap is Ctrl+Shift+Home, End, PageUp and PageDown
+(left, right, up, down; Cmd with the same four keys on macOS).
 
 ### Decision
 
@@ -10694,7 +10696,13 @@ Responsibilities, stated by question:
   accept keyboard input (ruling 7): then `FocusRing.input_owner(accepts)` is the
   most recently selected frame that does, so typing in a terminal continues
   while an agent's table is selected. A terminal paints its filled cursor only
-  while it is the input owner.
+  while it is the input owner. **The input owner is always visible:** when it
+  differs from the selected frame, its tile carries its own mark, the theme
+  value `input_owner_mark` (a 1 px inner line in the active border's first
+  colour; §7). Selected shows the bright border, input owner shows the mark,
+  and one tile that is both shows the border alone. Test:
+  `tests/display/theme/test_tile_border.py::test_input_owner_mark_only_when_it_differs_from_selected`
+  and `test_tile_layout.py::test_input_owner_is_last_accepting_frame`.
 - *Pointer focus.* The pointer moves selection (`follow_mouse 1`) only when the
   pointer moved this frame, no mouse button is held, and no popup or menu is
   open. A stationary pointer never reclaims focus after a key moved it, as in
@@ -10706,8 +10714,10 @@ Responsibilities, stated by question:
   ever makes one" (DES-065 R8's focus clause); DES-065's other clause stands,
   because an agent push still never shows, raises or focuses the Display
   *window*. This is a frame-level focus change inside the window the user has
-  open. **Open question for the operator**, with a recommendation, in the
-  mission result: whether an agent-opened frame should take focus.
+  open. **Open question for the operator:** whether an agent-opened frame
+  should take focus. The recommendation, which stands until the operator
+  answers: keep Omarchy's behaviour, where every new window takes focus
+  (`focus_on_activate true`).
 
 **5. Behaviour.**
 
@@ -10715,14 +10725,15 @@ Responsibilities, stated by question:
 |---|---|---|---|
 | Open | `exec` terminal; new window splits the focused one, lands right/below, takes focus | Same; the key fires the Hub's `Terminals ▸ New ▸ shell` item through its `shortcut`; the frame arrives from the Hub like any frame and `TileLayout.sync` inserts it. Every new frame, terminal or agent's, takes focus (ruling 5) | `tests/display/tiling/test_split_tree.py::test_insert_splits_focused_right_or_below`; `test_tile_layout.py::test_new_frame_takes_focus` |
 | Split shape | Side by side when the focused window is wider than tall, else stacked | Same, by the focused tile's rect | `test_split_tree.py::test_split_orientation_follows_tile_aspect` |
-| Close | `killactive`; sibling takes the space | `Ctrl+Shift+W` runs the focused frame's end action through `Frame.end_request()` (× semantics, DES-109); a frame whose end action is `none` docks instead. The tile leaves the tree and the sibling takes the space. Omarchy has no "dock"; Lux has one (DES-103) | `test_split_tree.py::test_remove_gives_space_to_sibling`; `test_tile_layout.py::test_close_runs_end_action_else_docks` |
+| Close | `killactive`; sibling takes the space | `Ctrl+Shift+W` takes exactly the path × takes: the focused frame's end action through `Frame.end_request()` (DES-109), with whatever confirmation DES-109 gives ×. DES-109 decision 2 gives none ("There is no confirm step"; its alternatives reject a confirm), so on a terminal with a running process the key ends it at once: the Hub relays the end to the terminal helper, which kills the shell. A frame whose end action is `none` docks instead. The tile leaves the tree and the sibling takes the space. Omarchy has no "dock"; Lux has one (DES-103) | `test_split_tree.py::test_remove_gives_space_to_sibling`; `test_tile_layout.py::test_close_runs_end_action_else_docks` |
 | Move focus | `movefocus l/r/u/d`; nothing at an edge | `Ctrl+Shift+arrow` selects the nearest tile in that direction among tiles overlapping the selected one on the other axis; ties go to the most recently selected. Nothing at an edge. Hyprland's own tie-break is internal; this one is pinned by test | `test_split_tree.py::test_neighbour_*`; `test_focus_ring.py::test_tie_goes_to_most_recent` |
-| Swap | `swapwindow l/r/u/d`; the moved window keeps focus | `Ctrl+Shift+Alt+arrow` swaps the selected leaf with its neighbour; selection stays on the moved frame. The chord differs from Omarchy's only because Shift is already in the modifier | `test_split_tree.py::test_swap_exchanges_leaves`; `test_tile_layout.py::test_swap_keeps_selection` |
+| Swap | `swapwindow l/r/u/d`; the moved window keeps focus | `Ctrl+Shift+Home/End/PageUp/PageDown` (left/right/up/down) swaps the selected leaf with its neighbour; selection stays on the moved frame. The chord differs from Omarchy's (Super+Shift+arrows) because Shift is already in the modifier, and GNOME takes the Alt form (`Ctrl+Shift+Alt+arrows`) on the operator's desktop so it never reaches Lux | `test_split_tree.py::test_swap_exchanges_leaves`; `test_tile_layout.py::test_swap_keeps_selection` |
 | Toggle split | `layoutmsg togglesplit`; flips the parent node | `Ctrl+Shift+J` flips the orientation of the selected tile's parent node; no-op for a single tile | `test_split_tree.py::test_toggle_split_flips_parent_only` |
-| Full screen | `fullscreen, 0`; again restores | `Ctrl+Shift+F` toggles. While full, move, swap, toggle-split and float are ignored; the full-screen frame closing exits full screen. Omarchy opens a new window behind a full-screen one; Lux leaves full screen for it (ruling 5) | `test_tile_layout.py::test_fullscreen_toggle_restores_tiles`; `test_new_frame_exits_fullscreen` |
-| Float toggle | `togglefloating`; window leaves the tile tree, keeps a floating rect | `Ctrl+Shift+T` moves the selected frame out of the tree (sibling takes the space) and paints it floating; again re-inserts it as a new frame (splits the selected tile). Not persisted | `test_tile_layout.py::test_float_toggle_round_trip` |
+| Full screen | `fullscreen, 0`; again restores | `Ctrl+Shift+F`, the chip's full-screen button, or Windows ▸ Full Screen toggles. While full, move, swap, toggle-split and float are ignored; the full-screen frame closing exits full screen. Omarchy opens a new window behind a full-screen one; Lux leaves full screen for it (ruling 5) | `test_tile_layout.py::test_fullscreen_toggle_restores_tiles`; `test_new_frame_exits_fullscreen` |
+| Float toggle | `togglefloating`; window leaves the tile tree, keeps a floating rect | `Ctrl+Shift+T`, the chip's float button, or Windows ▸ Float moves the selected frame out of the tree (sibling takes the space) and paints it floating; again re-inserts it as a new frame (splits the selected tile). Not persisted | `test_tile_layout.py::test_float_toggle_round_trip` |
 | Pointer focus | `follow_mouse 1`; focus follows pointer movement | As Omarchy, plus: not while a button is held or a popup is open (ImGui popups would otherwise lose their frame) | `test_focus_ring.py::test_pointer_moves_selection_only_on_motion`; `test_pointer_ignored_with_popup` |
-| Resize on border | `resize_on_border false` | Same: no border resize. Tile sizes change only by insert and remove; there is no ratio drag | `test_split_tree.py::test_ratio_is_fixed` |
+| Resize on border | `resize_on_border false` | Same: no border resize | `test_split_tree.py::test_ratio_is_fixed` |
+| Resize tiles | Omarchy resizes tiles from the keyboard with `resizeactive` bindings in its Hyprland bindings file. The exact binding is **not quoted here**: this round had no copy of the file and no network, and it is not to be written from memory. The follow-up that adds resize quotes it from the file | **Departure:** the first step ships every split at a fixed ratio of 0.5, so tile sizes change only by insert and remove. Reason: the operator asked for a modest first step. Follow-up, not designed here: a resize chord and a ratio on the split node, with the tree's `rects` reading it | `test_split_tree.py::test_ratio_is_fixed` |
 | Tiling off | Not in Omarchy | Windows ▸ `Tile Frames` switch (checked = on, default on). Off gives back today's floating frames, title bars, cascade and Fit All; frames keep their tree membership so turning it on restores the layout | `test_tile_layout.py::test_tiling_off_returns_floating_placement` |
 
 **6. Keys.** The Lux modifier is **Ctrl+Shift** held together on Linux and
@@ -10737,10 +10748,10 @@ Quit stays a label off macOS.
 
 | Chord (Linux / macOS) | Owner | Does | A focused terminal still receives it? |
 |---|---|---|---|
-| `Ctrl+Shift+Return` / `Cmd+Return` | Hub-owned menu item, fired through the existing `shortcut` field | `Terminals ▸ New ▸ shell` (the local machine's shell when several machines offer one) | Never |
+| `Ctrl+Shift+Return` / `Cmd+Return` | Hub-owned menu item, fired through the existing `shortcut` field | `Terminals ▸ New ▸ shell` on the machine the Display runs on; when that machine offers no shell the chord is bound to nothing | Never |
 | `Ctrl+Shift+W` / `Cmd+W` | Display | `TileAction.CLOSE` | Never |
 | `Ctrl+Shift+←↑→↓` / `Cmd+←↑→↓` | Display | `FOCUS_LEFT/UP/RIGHT/DOWN` | Never |
-| `Ctrl+Shift+Alt+←↑→↓` / `Cmd+Alt+←↑→↓` | Display | `SWAP_LEFT/UP/RIGHT/DOWN` | Never |
+| `Ctrl+Shift+Home/End/PageUp/PageDown` / `Cmd+Home/End/PageUp/PageDown` | Display | `SWAP_LEFT/RIGHT/UP/DOWN` | Never |
 | `Ctrl+Shift+J` / `Cmd+J` | Display | `TOGGLE_SPLIT` | Never |
 | `Ctrl+Shift+F` / `Cmd+F` | Display | `TOGGLE_FULLSCREEN` | Never |
 | `Ctrl+Shift+T` / `Cmd+T` | Display | `TOGGLE_FLOAT` | Never |
@@ -10751,9 +10762,10 @@ A focused terminal never receives the seven chords above the clipboard row:
 `KeyClaims` removes them before the terminal polls its keyboard, and they are
 not encoded as input. The reserved clipboard row is enforced by a test that
 fails when `KeyMap` or a Hub item binds `C` or `V` under the Lux modifier.
-Programs that use `Ctrl+Shift+arrows` (word selection in some editors) or
-`Ctrl+Shift+T/W` lose them while a Lux terminal is focused; that is the price
-of the ruled modifier.
+Programs that use `Ctrl+Shift+arrows` (word selection in some editors),
+`Ctrl+Shift+Home/End/PageUp/PageDown` or `Ctrl+Shift+T/W` lose them while a Lux
+terminal is focused; that is the price of the ruled modifier. Shift+PageUp and
+Shift+PageDown (terminal scrollback) are not Lux chords and still reach it.
 
 The Display owns six bindings because tiling is its feature (ruling 3). The one
 Hub-owned binding exists because opening a terminal is the Hub's menu item; the
@@ -10775,6 +10787,7 @@ applies them and Windows ▸ theme keeps the other named themes selectable.
 | `rounding` | 0 (windows, children, frames, popups, scrollbars, tabs) |
 | `active_border` | gradient `#33CCFF` → `#00FF99`, 45° (Omarchy's stock; the implementer matches the mockup by eye) |
 | `inactive_border` | `#595959` at 67 % alpha |
+| `input_owner_mark` | 1 px inner line in the first colour of `active_border`, on the input owner's tile only when it is not the selected tile (§4) |
 | `window_background` | the existing dark Lux background, as in the mockups |
 | `title_bar` | none: `no_title_bar` on every frame window; `no_collapse`, `no_scrollbar` unchanged |
 | `font` | Inter 10.5 pt, `font_scale 1.0` (DES-127), unchanged |
@@ -10786,21 +10799,40 @@ list's multicolour rect. Per-frame work is a handful of draw calls and no loggin
 way to close, move and be identified, and the existing glyph code already treats
 a `no_title_bar` frame as having nowhere to host the info disc
 (`glyph_set.py`). `FrameChip` is that host: a small chip over the tile's
-top-right corner, painted **only while the pointer is in the tile and has moved
-in the last 1.5 s**, holding the frame's title (with its session label, DES-100),
-the info glyph, – (dock) and × (end, only when `end_button.offered`, DES-109).
-It is not a title bar: it takes no space from content and is absent in the
-mockups because they show a resting pointer. *Identify:* the chip, the border
-(selected is bright), and the Windows menu, which still lists frames by title.
-*Close:* × on the chip, or `Ctrl+Shift+W`. *Move:* drag the chip onto another tile to
-swap the two (tiled) or drag it anywhere (floating); the Lux modifier plus left-drag does the
-same from anywhere in the tile, as Omarchy's `movewindow` mouse binding does.
-the Lux modifier plus right-drag resizes a floating frame, as `resizewindow` does; tiled
-frames do not resize (`resize_on_border false`).
+top-right corner, painted **whenever the pointer is inside the tile**, and
+hidden only while keys are being typed into that tile's terminal (a keystroke
+reached it this frame, and the pointer has not moved since). It stays while the
+pointer is over the chip itself. It holds the frame's title (with its session
+label, DES-100), the info glyph, a full-screen button, a float button, –
+(dock) and × (end, only when `end_button.offered`, DES-109). It is not a title
+bar: it takes no space from content and is absent in the mockups because they
+show a resting pointer outside every tile.
+
+*Mouse reach for every action (ruling 8).* Every tile action has a mouse path
+and a visible key. Close and dock are on the chip (× and –), full screen and
+float are chip buttons, and each of close, move focus, swap, toggle split, full
+screen and float also appears in the Windows menu with its chord as the
+shortcut label (`Ctrl+Shift+W`; `Cmd+W` on macOS), so a mouse user reaches all
+of them and a keyboard user finds the keys there. Focus moves by pointer.
+`Terminals ▸ New` already shows its chord through the same `shortcut` field.
+Windows-menu items that move focus or swap are dim when there is no neighbour
+that way.
+
+*Identify:* the chip, the border (selected is bright), and the Windows menu,
+which still lists frames by title. *Close:* × on the chip, or `Ctrl+Shift+W`.
+*Move:* drag the chip onto another tile to swap the two (tiled) or drag it
+anywhere (floating). The Lux modifier plus left-drag does the same from
+anywhere in the tile, after Hyprland's `movewindow` mouse bind. The Lux
+modifier plus right-drag resizes a floating frame, after `resizewindow`; tiled
+frames do not resize (`resize_on_border false`). The unit that builds these
+quotes Omarchy's own mouse binds from its bindings file first; this record did
+not read them.
 
 **8. What the old model keeps.** The dock bar and – dock stay (DES-103). The
-Windows menu keeps Collapse All, Expand All, Clear All and Reset Size; Fit All
-is dim while tiling is on. `FrameVisibility` stays two states. Layout is not
+Windows menu keeps Collapse All, Expand All, Clear All and Reset Size, and
+gains Tile Frames, Close, Focus Left/Right/Up/Down, Swap Left/Right/Up/Down,
+Toggle Split, Full Screen and Float, each with its chord as the shortcut
+label; Fit All is dim while tiling is on. `FrameVisibility` stays two states. Layout is not
 persisted across Display restarts, as DES-022 said of floating layout.
 
 ### Replaces and reopens
@@ -10854,3 +10886,64 @@ persisted across Display restarts, as DES-022 said of floating layout.
   region exactly once, selection is always a live frame or none, and the
   full-screen frame is always the selected one.
 - Every visible unit ships with a demo-stack screenshot of the unit's own build.
+
+### Implementation units
+
+Three units, each ending in a state a user can see. Each ships under its own
+branch with `make check` green and a screenshot read back from the unit's own
+demo stack (`uv run --extra display python -m tools.demo_stack start|show|
+key|screenshot`). Names fixed by this record are the contract between them:
+`TileAction` members, `Direction`, `HubScopedKey`, `Rect`, and the `LuxTheme`
+field names in §7.
+
+**(a) Tiling core, selection focus, keyboard acceptance.** Write set:
+`src/punt_lux/display/tiling/` (`SplitTree`, `Direction`, `FocusRing`,
+`TileLayout`, `TileAction`), `src/punt_lux/display/keyboard_acceptance.py`;
+edits to `display/render_loop.py` (shrinks), `display/replica/frame_book.py`,
+`display/terminal/view.py` (filled cursor only for the input owner),
+`display/menus/windows_menu.py` and `own_menus.py` (Tile Frames switch);
+`frame_placement.py`, `frame_tiling.py` and `replica/focus_request.py` are
+deleted. Tests: `tests/display/tiling/test_split_tree.py`, `test_focus_ring.py`,
+`test_tile_layout.py` (every row of §5 that is not a key or theme row, plus
+randomised insert/remove/swap/toggle/float/full-screen sequences),
+`tests/display/test_keyboard_acceptance.py` (covers every name in
+`AbcKindNames.MIGRATED_ABC_KINDS`). Screenshot: four terminals opened from the
+Terminals menu tile as in `Split-4`; a table an agent shows splits the selected
+tile and takes the selection (`Mixed`); typing afterwards still reaches the
+terminal; Tile Frames off returns the floating look of `Today`. Default theme.
+
+**(b) Keys.** Write set: `src/punt_lux/display/keys/` (`Chord`, `Shortcut`,
+`KeyMap`, `KeyClaims`, `ImGuiChords`); edits to `display/terminal/clipboard.py`
+(asks `ImGuiChords` for the modifier), `display/terminal/view.py` (drops
+claimed keys), `src/punt_lux/pty/menu_entry.py` (`Mod+Return` on the built-in
+shell launcher), `display/menus/windows_menu.py` (the chord-labelled items of
+§8), `display/render_loop.py` (one call per frame). Tests:
+`tests/display/keys/test_chord.py`, `test_shortcut.py`, `test_key_map.py` (every
+row of the §6 table; no binding on C or V), `test_key_claims.py`,
+`tests/display/terminal/test_clipboard.py`,
+`tests/pty/test_menu_entry_shortcut.py`. Screenshot: `demo_stack key
+ctrl+shift+Return` opens a terminal and the frame appears; the Windows menu
+open, showing the chords; a plain Ctrl+C typed into a terminal still arrives.
+
+**(c) Theme and chrome.** Write set: `src/punt_lux/display/theme/`
+(`LuxTheme`, `ImGuiStyleWriter`, `TileBorder`, `FrameChip`); edits to
+`display/window_settings.py`, `display/menus/own_menus.py` (the theme list),
+`display/setup.py`, `display/menus/glyph_set.py` and `frame_info_button.py` (the
+chip hosts the glyph), `display/renderers/imgui/window.py`. Tests:
+`tests/display/theme/test_lux_theme.py` (values), `test_imgui_style_writer.py`
+(against the scripted ImGui stand-in), `test_tile_border.py` (including
+`test_input_owner_mark_only_when_it_differs_from_selected`), `test_frame_chip.py`
+(shows whenever the pointer is inside the tile, hides while typing into that
+tile's terminal, stays under the pointer; × only when `end_button.offered`).
+Screenshot: the `Split-4` scene in the minimal theme, the chip on a hovered
+tile, and a tile carrying the input-owner mark beside a selected table.
+
+**Concurrency.** All three can start at once, which is the repo's three-unit
+cap. (b) needs from (a) only the `TileAction` names and an action sink, both
+fixed here, so it merges alone with the new-terminal chord, claims, clipboard
+and labels working; the Windows-menu tile items and the six tile chords take
+effect when (a) merges, a few lines in `render_loop.py` done by whichever
+merges second. Until then the sink declines the tile actions, so `KeyClaims`
+claims nothing for those chords and a terminal keeps receiving them. (c) needs from (a) the selected frame, the input owner and the
+tile rects, so it can be built beside (a) but merges after it: a title-less
+frame in today's floating layout would have no way to be moved or closed.
