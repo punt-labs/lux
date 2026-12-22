@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import type { Tool } from '@modelcontextprotocol/sdk/types.js'
 import { Refusal, type Sessions } from './sessions.ts'
+import { version } from './version.ts'
 
 const request = z.object({ jsonrpc: z.literal('2.0'), id: z.union([z.string(), z.number()]),
   method: z.string(), params: z.unknown().optional() })
@@ -20,7 +21,7 @@ export async function dispatch(raw: unknown, catalog: Catalog, sessions: Session
   switch (method) {
     case 'initialize': return { ...reply, result: {
       protocolVersion: '2025-06-18', capabilities: { tools: {} },
-      serverInfo: { name: 'lux', version: '0.37.0' }, instructions: catalog.instructions,
+      serverInfo: { name: 'lux', version }, instructions: catalog.instructions,
     } }
     case 'ping': return { ...reply, result: {} }
     case 'tools/list': return { ...reply, result: { tools: catalog.tools } }

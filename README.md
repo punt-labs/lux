@@ -187,8 +187,8 @@ separately. If a host manager is unavailable, automatic removal keeps its
 receipt for a later retry. The OpenCode link can be removed without its CLI.
 
 To build from a checkout, run `uv sync --locked`, then
-`uv run python tools/opencode_release.py 0.37.0` and `uv build --wheel --package punt-lux`.
-Use the version in `pyproject.toml` for your checkout. The builder uses npm
+`uv run python tools/opencode_release.py` and `uv build --wheel --package punt-lux`.
+The builder reads the version from `pyproject.toml` and uses npm
 to install locked production dependencies with lifecycle scripts disabled.
 
 ### OpenCode

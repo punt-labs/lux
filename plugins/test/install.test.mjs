@@ -6,6 +6,7 @@ import { resolve, join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 
 const cli = resolve(process.env.LUX_TEST_CLI ?? '.venv/bin/lux')
+const version = readFileSync('pyproject.toml','utf8').match(/^version = "([^"]+)"/m)[1]
 function home(t) {
   const dir = mkdtempSync(join(tmpdir(), 'lux-plugins-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
@@ -70,7 +71,7 @@ test('Devin stays local and Claude uses only the user marketplace', t => {
   manager(dir,env,'devin',`
 case "$*" in
   'auth status') echo 'Logged in' ;;
-  'plugins list') if [ -f devin-source ]; then echo "lux 0.37.0 $(cat devin-source)"; fi ;;
+  'plugins list') if [ -f devin-source ]; then echo "lux ${version} $(cat devin-source)"; fi ;;
   'plugins install '*' --local --yes') test -f "$3/.devin-plugin/plugin.json"; test -f "$3/.mcp.json"; echo "$3" > devin-source ;;
   'plugins remove lux --local') rm devin-source ;;
   *) exit 2 ;;
@@ -79,7 +80,7 @@ esac`)
 case "$*" in
   'plugin marketplace list --json') echo '[]' ;;
   'plugin marketplace add https://github.com/punt-labs/claude-plugins.git') : ;;
-  'plugin list --json') if [ -f claude-source ]; then echo '[{"id":"lux@punt-labs","scope":"user","enabled":true,"version":"0.37.0"}]'; else echo '[]'; fi ;;
+  'plugin list --json') if [ -f claude-source ]; then echo '[{"id":"lux@punt-labs","scope":"user","enabled":true,"version":"${version}"}]'; else echo '[]'; fi ;;
   'plugin install lux@punt-labs --scope user') touch claude-source ;;
   'plugin uninstall lux@punt-labs --scope user --keep-data') rm claude-source ;;
   *) exit 2 ;;
@@ -105,7 +106,6 @@ test('failure in a later manager rolls back an earlier registration', t => {
 
 test('legacy Claude registrations are verified, disabled plugins fail, managed releases upgrade',t=>{
   const {dir,env,ok,run}=home(t)
-  const version=readFileSync('pyproject.toml','utf8').match(/^version = "([^"]+)"/m)[1]
   const receipt=join(dir,'.local/share/punt-labs/lux/registrations/claude')
   manager(dir,env,'claude',`case "$*" in
     'plugin list --json') cat state ;;
