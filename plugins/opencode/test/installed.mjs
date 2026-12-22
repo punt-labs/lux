@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { withControl } from './host/control.mjs'
+import { withClaude } from './host/claude.mjs'
 import { withHost } from './host/open-code.mjs'
 
 const repo = resolve(import.meta.dirname, '../../..')
@@ -90,7 +91,8 @@ async function inspect(s, owner, state = 'ready') {
 }
 
 async function native({ session, markers, cwd, version }, url, mode, root) {
-  await withControl(url, cwd, async c => {
+  const control = process.argv.includes('--claude') ? withClaude : withControl
+  await control(url, cwd, async c => {
     const [a, b] = await Promise.all(['Alpha', 'Beta'].map(name => session(name)))
     assert.notEqual(a.id, b.id)
     const participants = [[a, 'Alpha'], [b, 'Beta'], [c, 'Claude']]

@@ -69,6 +69,11 @@ PATH. It packs the plugin and uses a temporary home, a scripted model, real
 OpenCode sessions and an independent MCP client. Screenshots go to
 `.tmp/opencode/` under the repository root.
 
+To run Claude Code itself as the third participant, use
+`npm run test:installed -- --claude`. This optional check runs the CLI in
+bare mode with a disposable home, a scripted loopback model provider and
+an explicit Lux MCP configuration. It uses no personal API key or account.
+
 For the native terminal and lifecycle check, start a private stack with
 `uv run --extra display python -m tools.demo_stack start` at the repo root.
 Set `LUX_OPENCODE_URL` to its printed Hub URL with `/mcp` appended. From
