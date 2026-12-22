@@ -1,0 +1,33 @@
+results:
+    - mission: m-2026-12-22-002
+      round: 1
+      created_at: "2026-12-22T04:48:36Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.97
+      files_changed:
+        - path: .github/workflows/opencode.yml
+          added: 42
+          removed: 0
+        - path: plugins/opencode/test/host/control.mjs
+          added: 25
+          removed: 0
+        - path: plugins/opencode/test/host/open-code.mjs
+          added: 123
+          removed: 0
+        - path: plugins/opencode/test/installed.mjs
+          added: 178
+          removed: 0
+      evidence:
+        - name: 'Raw HTTP negative control: Alpha inspected Beta''s form and took Beta''s Submit click. Beta received none.'
+          status: pass
+        - name: LUX_PLUGIN_SOURCE=<repo>/.tmp/oc-native/plugins/opencode node --experimental-strip-types plugins/opencode/test/installed.mjs passed twice in direct and Code Mode with Node 22.23.2 and OpenCode 2.6.4.
+          status: pass
+        - name: Inspected private Xvfb screenshots .tmp/opencode/raw.png, .tmp/opencode/direct.png and .tmp/opencode/code.png.
+          status: pass
+        - name: 'make check: 17348 passed, 2 skipped, 251 deselected. Pyright: 0 errors, 48 warnings.'
+          status: pass
+        - name: actionlint .github/workflows/opencode.yml and git diff --cached --check
+          status: pass
+      prose: |
+        Fixture f21e85aadd9104c56536e122a90b3aea678ce0d6 against a6b76b53 exercised two real OpenCode conversations in one private checkout with a scripted provider. The Claude-style control used an independent MCP SDK client. The plugin was packed from the companion worktree. Same-name scenes and frames retained independent patches and checkbox state. Only Alpha received Submit. Explicitly clearing Alpha's detached scene and deleting its conversation preserved Beta and Claude. Permission denial and checkout disablement refused writes. Local CI workflow lint passed. Hosted CI and Qodo review were not verified.
