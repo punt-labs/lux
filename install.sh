@@ -15,8 +15,7 @@ ok()   { printf '  %b✓%b %s\n' "$GREEN" "$NC" "$1"; }
 warn() { printf '  %b!%b %s\n' "$YELLOW" "$NC" "$1"; }
 fail() { printf '  %b✗%b %s\n' "$YELLOW" "$NC" "$1"; exit 1; }
 
-MARKETPLACE_REPO="punt-labs/claude-plugins"
-MARKETPLACE_NAME="punt-labs"
+MARKETPLACE_REPO="https://github.com/punt-labs/claude-plugins.git"
 PLUGIN_NAME="lux"
 PACKAGE="punt-lux"
 EXTRAS="display"
@@ -25,18 +24,72 @@ BINARY="lux"
 
 # --- Step 1: Prerequisites ---
 
-info "Checking prerequisites..."
-
-if command -v claude >/dev/null 2>&1; then
-  ok "claude CLI found"
-else
-  fail "'claude' CLI not found. Install Claude Code first: https://docs.anthropic.com/en/docs/claude-code"
+invalid() { printf 'install.sh: %s\n' "$1" >&2; exit 2; }
+selection=${LUX_PLUGINS-}
+explicit=0
+automatic=0
+dry=0
+legacy=${LUX_NO_PLUGIN-0}
+case "$legacy" in 0|1) ;; *) invalid 'Set LUX_NO_PLUGIN to 0 or 1' ;; esac
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --plugins|--plugins=*)
+      [ "$explicit" = 0 ] || invalid 'Specify --plugins only once'
+      explicit=1
+      if [ "$1" = --plugins ]; then
+        shift
+        [ "$#" -gt 0 ] || invalid 'Expected a plugin list'
+        selection=$1
+      else
+        selection=${1#--plugins=}
+      fi ;;
+    --no-plugin) legacy=1 ;;
+    --dry-run) dry=1 ;;
+    --non-interactive) export GIT_TERMINAL_PROMPT=0 UV_NO_PROGRESS=1 ;;
+    -h|--help)
+      printf '%s\n' 'install.sh [--plugins claude,pi,opencode,devin|none] [--no-plugin] [--dry-run] [--non-interactive]'
+      exit 0 ;;
+    *) invalid "Unknown option: $1" ;;
+  esac
+  shift
+done
+if [ "$legacy" = 1 ]; then
+  if [ "$explicit" = 1 ] && [ "$selection" != none ]; then invalid 'Conflicting plugin selections'; fi
+  selection=none
+fi
+if [ -z "$selection" ]; then
+  automatic=1
+  if [ "$explicit" = 1 ] || [ -n "${LUX_PLUGINS+x}" ]; then invalid 'Empty plugin list'; fi
+  for host in claude pi opencode devin; do
+    if command -v "$host" >/dev/null 2>&1; then selection=${selection:+$selection,}$host; fi
+  done
+  selection=${selection:-none}
+elif [ "$selection" != none ]; then
+  remaining=$selection,
+  seen=,
+  while [ -n "$remaining" ]; do
+    host=${remaining%%,*}
+    remaining=${remaining#*,}
+    case "$host" in claude|pi|opencode|devin) ;; *) invalid "Unknown plugin: $host" ;; esac
+    case "$seen" in *",$host,"*) invalid "Duplicate plugin: $host" ;; esac
+    seen=$seen$host,
+  done
+fi
+if [ "$dry" = 1 ]; then
+  info "Lux $VERSION · plugins: $selection"
+  info 'Dry run: no changes. Host eligibility is checked during installation.'
+  exit 0
 fi
 
-if command -v git >/dev/null 2>&1; then
-  ok "git found"
-else
-  fail "'git' not found. Install git first: https://git-scm.com/downloads"
+info "Checking prerequisites..."
+
+if [ "$selection" != none ]; then
+  remaining=$selection,
+  while [ -n "$remaining" ]; do
+    host=${remaining%%,*}
+    remaining=${remaining#*,}
+    command -v "$host" >/dev/null 2>&1 || fail "Selected host $host is missing"
+  done
 fi
 
 # --- Step 2: uv ---
@@ -92,14 +145,21 @@ info "Installing $PACKAGE..."
 uv tool install --force $PYTHON_FLAG "${PACKAGE}[${EXTRAS}]==${VERSION}" || fail "Failed to install ${PACKAGE}[${EXTRAS}]==${VERSION}"
 ok "$PACKAGE installed"
 
-if ! command -v "$BINARY" >/dev/null 2>&1; then
-  export PATH="$HOME/.local/bin:$PATH"
-  if ! command -v "$BINARY" >/dev/null 2>&1; then
-    fail "$PACKAGE installed but '$BINARY' not found on PATH"
-  fi
-fi
-
-ok "$BINARY $(command -v "$BINARY")"
+bin_dir=$(uv tool dir --bin) || fail 'Cannot locate uv tool executables'
+case "$bin_dir" in /*) ;; *) fail 'Expected an absolute uv tool directory' ;; esac
+BINARY=$bin_dir/lux
+[ -x "$BINARY" ] || fail "Missing $BINARY"
+ok "$BINARY"
+help=$(NO_COLOR=1 "$BINARY" install --help </dev/null) || fail 'Lux CLI could not start'
+case "$help:$selection" in
+  *--plugins*:*|*:claude|*:none) ;;
+  *)
+    if [ "$automatic" = 0 ]; then
+      fail 'This release only supports Claude Code. Install a Lux wheel with --plugins support.'
+    fi
+    case ",$selection," in *,claude,*) selection=claude ;; *) selection=none ;; esac
+    warn "Older Lux wheel: limiting automatic plugin selection to $selection." ;;
+esac
 
 # --- Step 5: Register luxd service ---
 # 'hub install' is idempotent under launchd — it compares the plist it would
@@ -133,10 +193,12 @@ fi
 
 # --- Step 5b: Register the display service ---
 
+if [ "$selection" != none ]; then
 info "Registering display service..."
 "$BINARY" display install || fail "Failed to register display service -- the window will not appear until it runs"
 if [ "$display_was_running" = "1" ]; then
   "$BINARY" display restart || fail "Failed to restart the display -- the running window still holds the previous bytecode"
+fi
 fi
 
 # --- Step 6: Health-check luxd ---
@@ -155,60 +217,40 @@ if [ $_i -eq 10 ]; then
   warn "luxd did not respond after 20s -- the plugin's HTTP endpoint may be unavailable until it starts"
 fi
 
-# --- Step 7: Register marketplace ---
+# Older published wheels only know the Claude marketplace command.
+case "$help" in
+  *--plugins*)
+    if [ "$automatic" = 1 ]; then
+      "$BINARY" install --non-interactive </dev/null
+    else
+      "$BINARY" install --plugins "$selection" --non-interactive </dev/null
+    fi ;;
+  *) if [ "$selection" = claude ]; then
+       if ! claude plugin marketplace list </dev/null | grep -q 'punt-labs'; then
+         claude plugin marketplace add "$MARKETPLACE_REPO" </dev/null
+       fi
+       "$BINARY" install </dev/null
+     fi ;;
+esac
 
-info "Registering Punt Labs marketplace..."
-
-if claude plugin marketplace list < /dev/null 2>/dev/null | grep -q "$MARKETPLACE_NAME"; then
-  ok "marketplace already registered"
-  claude plugin marketplace update "$MARKETPLACE_NAME" < /dev/null 2>/dev/null || true
-else
-  claude plugin marketplace add "$MARKETPLACE_REPO" < /dev/null || fail "Failed to register marketplace"
-  ok "marketplace registered"
-fi
-
-# --- Step 8: SSH fallback for plugin install ---
-
-# claude plugin install clones via SSH (git@github.com:...).
-# Users without SSH keys need an HTTPS fallback.
-NEED_HTTPS_REWRITE=0
-cleanup_https_rewrite() {
-  if [ "$NEED_HTTPS_REWRITE" = "1" ]; then
-    git config --global --unset url."https://github.com/".insteadOf 2>/dev/null || true
-    NEED_HTTPS_REWRITE=0
-  fi
-}
-trap cleanup_https_rewrite EXIT INT TERM
-
-if ! ssh -n -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o ConnectTimeout=5 -T git@github.com 2>&1 | grep -q "successfully authenticated"; then
-  warn "SSH auth to GitHub unavailable, using HTTPS fallback"
-  git config --global url."https://github.com/".insteadOf "git@github.com:"
-  NEED_HTTPS_REWRITE=1
-fi
-
-# --- Step 9: Install or upgrade plugin ---
-
-info "Installing $PLUGIN_NAME plugin..."
-
-claude plugin uninstall "${PLUGIN_NAME}@${MARKETPLACE_NAME}" < /dev/null 2>/dev/null || true
-if ! claude plugin install "${PLUGIN_NAME}@${MARKETPLACE_NAME}" < /dev/null; then
-  cleanup_https_rewrite
-  fail "Failed to install $PLUGIN_NAME"
-fi
-if ! claude plugin list < /dev/null 2>/dev/null | grep -q "$PLUGIN_NAME@$MARKETPLACE_NAME"; then
-  cleanup_https_rewrite
-  fail "$PLUGIN_NAME install reported success but plugin not found"
-fi
-ok "$PLUGIN_NAME plugin installed"
-
-cleanup_https_rewrite
+set --
+case "$help" in
+  *--plugins*)
+    case ",$selection," in
+      *,claude,*,opencode,*|*,opencode,*,claude,*|*,claude,opencode,*|*,opencode,claude,*) host=both ;;
+      *,opencode,*) host=opencode ;;
+      *,claude,*) host=claude ;;
+      *) host=none ;;
+    esac
+    set -- --host "$host" ;;
+esac
 
 # --- Step 10: Verify ---
 
 info "Verifying installation..."
 printf '\n'
 "$BINARY" version || true
-if ! "$BINARY" doctor; then
+if ! "$BINARY" doctor "$@"; then
   fail "lux doctor reported a failed check above; fix it and run lux doctor again"
 fi
 printf '\n'
@@ -216,5 +258,6 @@ printf '\n'
 # --- Done ---
 
 printf '%b%b%s is ready!%b\n\n' "$GREEN" "$BOLD" "$PLUGIN_NAME" "$NC"
-printf 'Restart Claude Code to activate the plugin.\n'
-printf 'The Lux display window opens automatically when agents send visual output.\n\n'
+if [ "${selection:-none}" != none ]; then
+  printf 'Restart selected hosts to activate Lux: %s\n' "$selection"
+fi

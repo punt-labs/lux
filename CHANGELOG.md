@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- Select local Claude Code, Pi, OpenCode and Devin integrations with
+  `lux install --plugins`, preview with `--dry-run`, and remove selected
+  registrations with `lux uninstall --plugins`. Use `lux doctor --host opencode`
+  to check the current checkout independently of Claude Code.
+
 ## [0.38.0] - 2026-12-22
 
 ### Added

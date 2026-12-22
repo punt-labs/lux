@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import sys
+from importlib import import_module
 from pathlib import Path
+from typing import TYPE_CHECKING, Literal
 
 import typer
 
@@ -18,6 +20,9 @@ from punt_lux.cli.registry import PLUGIN_ID
 from punt_lux.cli.repo_enablement import RepoCommands
 from punt_lux.service.hooks import emit, handle_session_start
 from punt_lux.service.repo_activation import Checkout
+
+if TYPE_CHECKING:
+    from punt_lux.service.doctor_checks import CheckReporter
 
 
 class RootCommands:
@@ -67,6 +72,7 @@ class RootCommands:
     def doctor(
         socket: str | None = typer.Option(None, "--socket", "-s", help="Socket path"),
         *,
+        host: Literal["claude", "opencode", "both", "none"] = "claude",
         # Accepted for surface parity; verbose/quiet not currently distinguished
         # in this command, and its output has no JSON payload yet.
         json_out: JsonFlag = False,
@@ -74,13 +80,23 @@ class RootCommands:
         quiet: QuietFlag = False,
     ) -> None:
         """Check installation health."""
-        from punt_lux.service.display_foreground import DisplayForeground
-        from punt_lux.service.display_paths import DisplayPaths
-        from punt_lux.service.doctor_checks import EnvironmentChecks
-        from punt_lux.service.doctor_report import FAIL, OK, OPTIONAL, DoctorReport
+        from punt_lux.service.doctor_report import OPTIONAL, DoctorReport
 
         OutputFlags(json_out=json_out, verbose=verbose, quiet=quiet).apply_logging()
         _check = DoctorReport()
+        RootCommands._environment(_check, socket)
+        RootCommands._hosts(_check, host)
+        _check(OPTIONAL, RepoCommands.status_line(), required=False)
+        if not quiet:
+            print(_check.render())
+        raise typer.Exit(code=int(_check.failed > 0))
+
+    @staticmethod
+    def _environment(_check: CheckReporter, socket: str | None) -> None:
+        from punt_lux.service.display_foreground import DisplayForeground
+        from punt_lux.service.display_paths import DisplayPaths
+        from punt_lux.service.doctor_checks import EnvironmentChecks
+        from punt_lux.service.doctor_report import FAIL, OK, OPTIONAL
 
         # Python version
         v = sys.version_info
@@ -94,9 +110,8 @@ class RootCommands:
 
         # imgui-bundle (part of display extras)
         try:
-            from imgui_bundle import (
-                imgui,  # noqa: F401  # pyright: ignore[reportUnusedImport]
-            )
+            import_module("imgui_bundle")
+            import_module("imgui_bundle.imgui")
 
             _check(OK, "imgui-bundle installed")
         except ImportError:
@@ -120,9 +135,12 @@ class RootCommands:
         else:
             _check(OPTIONAL, f"Display server not running at {path}", required=False)
 
-        checks.plugin()
-        _check(OPTIONAL, RepoCommands.status_line(), required=False)
+    @staticmethod
+    def _hosts(_check: CheckReporter, host: str) -> None:
+        from punt_lux.service.doctor_checks import EnvironmentChecks
+        from punt_lux.service.opencode_doctor import OpenCodeDoctor
 
-        if not quiet:
-            print(_check.render())
-        raise typer.Exit(code=int(_check.failed > 0))
+        if host in ("claude", "both"):
+            EnvironmentChecks(_check, PLUGIN_ID).plugin()
+        if host in ("opencode", "both"):
+            OpenCodeDoctor(_check).report()

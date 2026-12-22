@@ -2,6 +2,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { CallToolResultSchema, type CallToolResult, type Tool } from '@modelcontextprotocol/sdk/types.js'
 import { listen, type Identity } from './listener.ts'
+import { version } from './version.ts'
 
 export type Args = Record<string, unknown>
 export interface Hub {
@@ -20,7 +21,7 @@ export function endpoint(address = process.env.LUX_OPENCODE_URL ?? 'http://127.0
 }
 
 export async function connect(url: URL, identity?: Identity): Promise<Hub & { catalog(): Promise<{ tools: Tool[], instructions?: string }> }> {
-  const client = new Client({ name: 'lux-opencode', version: '0.37.0' })
+  const client = new Client({ name: 'lux-opencode', version })
   const listener = identity && await listen(url, identity)
   const transport = new StreamableHTTPClientTransport(listener?.mcp ?? url, {
     fetch: (input, init) => {
