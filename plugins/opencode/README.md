@@ -72,6 +72,11 @@ OpenCode sessions and an independent MCP client. Screenshots go to
 For the native terminal and lifecycle check, start a private stack with
 `uv run --extra display python -m tools.demo_stack start` at the repo root.
 Set `LUX_OPENCODE_URL` to its printed Hub URL with `/mcp` appended. From
-this directory run `node --experimental-strip-types test/policy.mjs --tui`
-with tmux installed. Stop the stack from the root with
-`uv run --extra display python -m tools.demo_stack stop`.
+this directory run `npm run test:policy` with tmux installed. This also
+tests permission refusals with and without feedback. Stop the stack from
+the root with `uv run --extra display python -m tools.demo_stack stop`.
+
+`npm run test:recovery` starts its own short-lived private Hub. It parks a
+real receive, interrupts it, checks idle lease renewal, restarts the Hub
+with a pending form, reloads OpenCode and checks cleanup after a host crash.
+No model account is needed.

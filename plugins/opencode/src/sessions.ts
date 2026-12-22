@@ -6,9 +6,10 @@ import type { Identity } from './listener.ts'
 
 export interface Host {
   verify(id: string, admin: boolean): Promise<string>
-  authorize(id: string, operation: string, signal: AbortSignal): Promise<void>
+  authorize(id: string, operation: string, signal: AbortSignal, manager: boolean): Promise<void>
   connect(identity?: Identity): Promise<Hub>
   active?(root: string): Promise<boolean>
+  monitor?(root: string, revoke: () => void): () => void
 }
 
 export class Refusal extends Error {}
@@ -17,10 +18,14 @@ class Owner {
   readonly stop = new AbortController()
   readonly generation = randomUUID()
   repo?: string
+  approvals = 0
+  unwatch?: () => void
+  get active() { return this.approvals > 0 || this.opening !== undefined }
   // A single in-flight handshake per owner; never serialize a publish behind recv.
   opening?: Promise<Hub>
 
   async close(): Promise<void> {
+    this.unwatch?.()
     this.stop.abort()
     const hub = await this.opening?.catch(() => undefined)
     await hub?.close()
@@ -35,14 +40,19 @@ function identity(id: string, repo: string, owner: Owner): Identity {
 export class Sessions {
   readonly #host: Host
   readonly #owners = new Map<string, Owner>()
+  readonly #admin = new Map<string, Owner>()
   #closed = false
   #watch?: ReturnType<typeof setTimeout>
 
   constructor(host: Host) { this.#host = host }
 
   async remove(id: string): Promise<void> {
-    const owner = this.#owners.get(id)
-    this.#owners.delete(id)
+    await Promise.all([this.#retire(this.#owners, id), this.#retire(this.#admin, id)])
+  }
+
+  async #retire(map: Map<string, Owner>, id: string): Promise<void> {
+    const owner = map.get(id)
+    map.delete(id)
     await owner?.close()
   }
 
@@ -53,30 +63,29 @@ export class Sessions {
     const active = this.#host.active
     this.#watch = setTimeout(async () => {
       try {
-        const snapshot = [...this.#owners].filter(([, owner]) => owner.opening)
+        const snapshot = [...this.#owners].filter(([, owner]) => owner.active)
         for (const root of new Set(snapshot.map(([, owner]) => owner.repo))) {
           if (!root || await active(root).catch(() => false)) continue
-          await Promise.all(snapshot.map(async ([id, owner]) => {
-            if (owner.repo === root && this.#owners.get(id) === owner) await this.remove(id)
-          }))
+          await this.#revoke(root, snapshot)
         }
       } finally {
         this.#watch = undefined
-        if ([...this.#owners.values()].some(owner => owner.opening)) this.#watchPolicy()
+        if ([...this.#owners.values()].some(owner => owner.active)) this.#watchPolicy()
       }
     }, 1000)
     this.#watch.unref()
   }
 
-  async revoke(repo: string): Promise<void> {
-    await Promise.all([...this.#owners].filter(([, owner]) => owner.repo === repo)
-      .map(([id]) => this.remove(id)))
+  async #revoke(repo: string, snapshot: [string, Owner][]): Promise<void> {
+    await Promise.all(snapshot.map(async ([id, owner]) => {
+      if (owner.repo === repo && this.#owners.get(id) === owner) await this.#retire(this.#owners, id)
+    }))
   }
 
   async close(): Promise<void> {
     this.#closed = true
     clearTimeout(this.#watch)
-    await Promise.all([...this.#owners.keys()].map(id => this.remove(id)))
+    await Promise.all([...new Set([...this.#owners.keys(), ...this.#admin.keys()])].map(id => this.remove(id)))
   }
 
   async #open(id: string, repo: string, owner: Owner): Promise<Hub> {
@@ -93,13 +102,14 @@ export class Sessions {
     }
   }
 
-  async call(id: string, name: string, args: Args, cancel: AbortSignal): Promise<CallToolResult> {
+  async call(id: string, name: string, args: Args, cancel: AbortSignal, manager = false): Promise<CallToolResult> {
     if (this.#closed || !/^ses_[\w-]{1,124}$/.test(id)) throw new Refusal('Inactive OpenCode conversation.')
     cancel.throwIfAborted()
-    const owner = this.#owners.get(id) ?? new Owner()
-    this.#owners.set(id, owner)
-    const signal = AbortSignal.any([cancel, owner.stop.signal])
     const admin = name === 'status' || name === 'enablement'
+    const map = admin ? this.#admin : this.#owners
+    const owner = map.get(id) ?? new Owner()
+    map.set(id, owner)
+    const signal = AbortSignal.any([cancel, owner.stop.signal])
     const verify = async () => {
       const repo = await this.#host.verify(id, admin)
       signal.throwIfAborted()
@@ -107,12 +117,13 @@ export class Sessions {
     }
     const repo = await verify()
     if (owner.repo && owner.repo !== repo) {
-      if (this.#owners.get(id) === owner) await this.remove(id)
+      if (map.get(id) === owner) await this.#retire(map, id)
       throw new Refusal('Checkout changed. Start a fresh Lux session.')
     }
     owner.repo = repo
     if (args.repo != null && args.repo !== repo) throw new Refusal('Lux requires the active checkout.')
     if (name === 'enablement') {
+      if (args.clear_opt_out || args.opt_out) throw new Refusal('Change project opt-out policy explicitly with the Lux CLI.')
       if ((args.action !== 'enable' && args.action !== 'disable') ||
           (args.scope != null && args.scope !== 'project' && args.scope !== 'local')) {
         throw new Refusal('Expected enable or disable with local or project scope.')
@@ -135,20 +146,46 @@ export class Sessions {
       args = declaration
     }
     const operation = name === 'enablement' ? `enablement ${args.action} ${args.scope ?? 'local'}` : name
-    await this.#host.authorize(id, operation, signal)
-    if (await verify() !== repo) throw new Refusal('Checkout changed during authorization.')
+    if (!admin) {
+      owner.unwatch ??= this.#host.monitor?.(repo, () => {
+        if (map.get(id) === owner) void this.#retire(map, id).catch(() => console.warn('Lux: checkout cleanup failed.'))
+      })
+      owner.approvals++
+      this.#watchPolicy()
+    }
+    try {
+      await this.#host.authorize(id, operation, signal, manager)
+      if (await verify() !== repo) throw new Refusal('Checkout changed during authorization.')
+    } catch (error) {
+      if (!owner.opening && owner.approvals === 1) {
+        owner.unwatch?.()
+        owner.unwatch = undefined
+      }
+      throw error
+    } finally {
+      if (!admin) owner.approvals--
+    }
     if (admin) {
       const hub = await this.#host.connect()
       try {
         if (await verify() !== repo) throw new Refusal('Checkout changed during connection.')
+        const before = [...this.#owners]
         const result = await hub.call(name, { ...args, repo }, signal)
-        if (!result.isError && result.content.some(block => block.type === 'text' &&
-          block.text.startsWith('Lux repo integration: off'))) await this.revoke(repo)
+        if (name === 'enablement' && args.action === 'disable' && !result.isError &&
+            result.content.some(block => block.type === 'text' && block.text.startsWith('Lux repo integration: off')) &&
+            !await this.#host.active?.(repo)) await this.#revoke(repo, before)
         return result
       } finally { await hub.close() }
     }
     try {
-      owner.opening ??= this.#open(id, repo, owner)
+      owner.opening ??= this.#open(id, repo, owner).catch(error => {
+        // An aborted waiter may already have gone away. Never cache a failed
+        // handshake, even if all callers were cancelled while it was opening.
+        if (this.#owners.get(id) === owner) this.#owners.delete(id)
+        owner.unwatch?.()
+        owner.stop.abort()
+        throw error
+      })
       this.#watchPolicy()
       const hub = await owner.opening
       if (await verify() !== repo) throw new Refusal('Checkout changed during connection.')
@@ -157,7 +194,7 @@ export class Sessions {
       return result
     } catch (error) {
       if (signal.aborted) throw error
-      if (this.#owners.get(id) === owner) await this.remove(id)
+      if (this.#owners.get(id) === owner) await this.#retire(this.#owners, id)
       if (error instanceof Refusal) throw error
       throw new Refusal('Lux connection lost. Delivery is uncertain. Check state before retrying; the next call opens a fresh session. Re-subscribe and recover any lost form explicitly.')
     }

@@ -27,7 +27,23 @@ async function until(probe, label) {
 async function start(home, seconds) {
   const run = join(home, 'run')
   await mkdir(run, { recursive: true, mode: 0o700 })
-  const bootstrap = `from punt_lux.hub import mcp_transport, luxd\nmcp_transport.SESSION_IDLE_TIMEOUT_SECONDS = ${seconds}\nluxd.main()`
+  const bootstrap = `
+from pathlib import Path
+from punt_lux.hub import mcp_transport, luxd, session_lease
+from punt_lux.hub.inbox_queue import WaitCall
+mcp_transport.SESSION_IDLE_TIMEOUT_SECONDS = ${seconds}
+session_lease._TTL_BY_KIND['mcp-session'] = 22.0
+original = WaitCall.run
+async def observe(self, timeout):
+    if timeout == 60:
+        Path('parked').touch()
+    try:
+        return await original(self, timeout)
+    finally:
+        if timeout == 60:
+            Path('released').touch()
+WaitCall.run = observe
+luxd.main()`
   child = spawn(join(repo, '.venv/bin/python'), ['-c', bootstrap, '--port', String(port)], {
     cwd: home, env: { HOME: home, XDG_RUNTIME_DIR: run, LUX_SOCKET: join(run, 'isolated.sock'),
       PUNT_TELEMETRY: 'off', PATH: process.env.PATH }, stdio: ['ignore', 'ignore', 'inherit'],
@@ -58,11 +74,21 @@ async function exercise({ session, client, location, crash }) {
     elements: [{ kind: 'input_text', id: 'answer', label: 'Answer', value: 'in progress' }] }
   assert.match(await a.call('scene_show', form), /shown:pending/)
   assert.match(await a.call('scene_inspect', scene), /in progress/)
-  await a.call('topic_recv', { timeout_seconds: 60 }, true)
+  const observed = name => readFile(join(root, 'original', name)).then(() => true, () => false)
+  await a.call('topic_recv', { timeout_seconds: 60 }, () => until(() => observed('parked'), 'Hub parked receive'))
+  await until(() => observed('released'), 'Hub cancelled receive')
   assert.match(await a.call('scene_inspect', scene), /in progress/)
   assert.equal(await a.call('topic_publish', topic), 'delivered:1')
   assert.match(await a.call('topic_recv', { timeout_seconds: 2 }), /event:form.reconnect/)
+  assert.equal(await a.call('topic_recv'), 'none')
   console.log('Interrupt retained the form and subscription in the same conversation')
+  // The registry sweeps every 15s. Cross the shortened 22s lease and two
+  // sweep boundaries, with no MCP requests to refresh this client.
+  await delay(32000)
+  assert.equal(await a.call('topic_publish', topic), 'delivered:1')
+  assert.match(await a.call('topic_recv'), /event:form.reconnect/)
+  assert.match(await a.call('scene_inspect', scene), /in progress/)
+  console.log('Idle conversation retained its form and subscription beyond the Hub lease')
   await stop()
   await start(join(root, 'replacement'), 5)
   const uncertain = await a.call('scene_update', { ...scene, patches: [{ id: 'answer', set: { value: 'late' } }] })

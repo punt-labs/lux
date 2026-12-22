@@ -15,7 +15,7 @@
     "check": "tsc --noEmit",
     "test": "node --experimental-strip-types --test test/*.test.ts",
     "test:installed": "node --experimental-strip-types test/installed.mjs",
-    "test:policy": "node --experimental-strip-types test/policy.mjs --tui",
+    "test:policy": "node --experimental-strip-types test/policy.mjs --tui && node --experimental-strip-types test/permission.mjs",
     "test:recovery": "node --experimental-strip-types test/recovery.mjs"
   },
   "dependencies": {

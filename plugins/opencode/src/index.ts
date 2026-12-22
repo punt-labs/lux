@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { Plugin } from '@opencode/plugin'
 import { serve } from './bridge.ts'
-import { active, checkout } from './checkout.ts'
+import { active, checkout, monitor } from './checkout.ts'
 import { connect, endpoint } from './hub.ts'
 import { Lux } from './rpc.ts'
 import { Refusal, Sessions } from './sessions.ts'
@@ -15,6 +15,7 @@ export default Plugin.define({
     const stop = new AbortController()
     const sessions = new Sessions({
       active,
+      monitor,
       connect: identity => connect(url, identity),
       async verify(sessionID, admin) {
         const session = await ctx.session.get({ sessionID })
@@ -24,12 +25,11 @@ export default Plugin.define({
         }
         const root = await checkout(directory)
         if (!admin && !await active(root)) {
-          await sessions.revoke(root)
           throw new Refusal('Lux is off in this checkout. Use /lux/enable to opt in.')
         }
         return root
       },
-      async authorize(sessionID, operation, signal) {
+      async authorize(sessionID, operation, signal, manager) {
         const token = randomUUID()
         const cancel = async () => {
           const prompts = await ctx.permission.list({ sessionID })
@@ -40,7 +40,16 @@ export default Plugin.define({
         signal.addEventListener('abort', abort, { once: true })
         try {
           await ctx.permission.assert({ sessionID, action: 'lux', resources: [operation], metadata: { token } })
-        } catch { throw new Refusal('OpenCode denied the Lux operation.') }
+        } catch (error) {
+          if (error instanceof Error && error.name === 'Tool.Error') throw new Refusal(error.message)
+          if (error instanceof Error && error.name === 'Permission.DeclinedError') {
+            // The stdio boundary cannot throw into OpenCode's tool runner.
+            // End the requesting turn before returning a protocol error.
+            if (!manager && !signal.aborted) await ctx.session.interrupt({ sessionID, resume: false })
+            throw new Refusal('OpenCode declined this Lux request.')
+          }
+          throw new Refusal('Lux cannot verify OpenCode permissions. No operation was sent.')
+        }
         finally { signal.removeEventListener('abort', abort) }
       },
     })
@@ -58,7 +67,7 @@ export default Plugin.define({
           const [name, args] = 'scope' in action
             ? ['enablement', { action: action.verb, scope: action.scope }] as const : [action.verb, {}] as const
           try {
-            const result = await sessions.call(sessionID, name, args, signal)
+            const result = await sessions.call(sessionID, name, args, signal, true)
             const text = result.content.map(block => block.type === 'text' ? block.text : '').join('\n')
             return { text, error: Boolean(result.isError || text.startsWith('error:')) }
           } catch (error) {
@@ -82,6 +91,7 @@ export default Plugin.define({
           types: ['session.deleted', 'session.archived', 'session.moved'] })) {
           await sessions.remove(event.data.sessionID)
         }
+        if (!stop.signal.aborted) throw Error('OpenCode lifecycle ended')
       })().catch(async () => {
         if (stop.signal.aborted) return
         console.warn('Lux: OpenCode lifecycle unavailable. Reload the plugin.')

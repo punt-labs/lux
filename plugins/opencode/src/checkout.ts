@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { watch, type FSWatcher } from 'node:fs'
 import { lstat, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -33,4 +34,30 @@ export async function active(root: string): Promise<boolean> {
   }
   return !await present('lux/opt-out') && !await present('local/lux/disabled') &&
     (await present('lux/enabled') || await present('local/lux/enabled'))
+}
+
+// Watch parent directories so atomic renames and short-lived opt-outs retire
+// the old generation even if the final marker looks unchanged. A missing
+// directory is covered by the watch on its closest existing ancestor.
+export function monitor(root: string, revoke: () => void): () => void {
+  const watches: FSWatcher[] = []
+  const close = () => { for (const w of watches.splice(0)) w.close() }
+  const targets = [
+    ['', ['.punt-labs']], ['.punt-labs', ['local', 'lux']], ['.punt-labs/local', ['lux']],
+    ['.punt-labs/lux', ['enabled', 'opt-out']], ['.punt-labs/local/lux', ['enabled', 'disabled']],
+  ] as const
+  for (const [subdir, markers] of targets) {
+    try {
+      const watcher = watch(join(root, subdir), { persistent: false }, (_, filename) => {
+        if (!filename || markers.some(name => name === filename)) revoke()
+      })
+      watcher.once('error', revoke)
+      watches.push(watcher)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
+      close()
+      throw new Refusal('Cannot monitor Lux checkout activation.')
+    }
+  }
+  return close
 }

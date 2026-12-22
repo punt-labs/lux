@@ -32,6 +32,14 @@ export async function listen(endpoint: URL, identity: Identity) {
     const key = await opened.promise
     const mcp = new URL(endpoint)
     mcp.searchParams.set('session_key', key)
+    // Same cadence as LuxHubClient. WebSocket pings and the HTTP GET stream
+    // do not renew the Hub's independent client registration.
+    const renewal = setInterval(() => {
+      if (socket.readyState !== WebSocket.OPEN) return
+      socket.send('{"kind":"renew"}', error => { if (error) socket.terminate() })
+    }, 15000)
+    renewal.unref()
+    socket.once('close', () => clearInterval(renewal))
     socket.on('message', data => {
       // Persistent applets own business callbacks. Never run arbitrary
       // service requests on behalf of a conversation.

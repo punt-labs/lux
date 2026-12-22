@@ -134,12 +134,104 @@ test('disabling one checkout cannot revoke a sibling in another root', async () 
   await sessions.close()
 })
 
-test('an unsuccessful disable leaves the existing session intact', async () => {
-  const { invoke, sessions } = fixture()
+for (const isError of [true, false]) test(`a failed disable (isError=${isError}) retains the session`, async () => {
+  let count = 0
+  const failure = { content: [{ type: 'text' as const, text: 'error: Personal path must be ignored' }], isError }
+  const { invoke, sessions } = fixture({ connect: async () => {
+    const generation = ++count
+    return { async call(name) { return name === 'enablement' ? failure : { content: [], structuredContent: { generation } } },
+      async close() {} }
+  } })
   const original = await invoke()
-  await invoke('ses_A', 'enablement', { action: 'disable' })
+  assert.deepEqual(await invoke('ses_A', 'enablement', { action: 'disable' }), failure)
   assert.deepEqual(await invoke(), original)
   await sessions.close()
+})
+
+test('project activation cannot erase or set explicit opt-out policy', async () => {
+  const { records, invoke } = fixture()
+  await assert.rejects(invoke('ses_A', 'enablement', { action: 'enable', scope: 'project', clear_opt_out: true }))
+  await assert.rejects(invoke('ses_A', 'enablement', { action: 'disable', scope: 'project', opt_out: true }))
+  assert.deepEqual(records, [])
+})
+
+test('first permission outstanding at external disable cannot authorize after re-enable', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const asked = Promise.withResolvers<void>()
+  const reply = Promise.withResolvers<void>()
+  let enabled = true
+  const { invoke, records, sessions } = fixture({
+    active: async () => enabled,
+    authorize: async () => { asked.resolve(); await reply.promise },
+  })
+  const pending = invoke()
+  await asked.promise
+  enabled = false
+  t.mock.timers.tick(1500)
+  await new Promise(resolve => setImmediate(resolve))
+  enabled = true
+  reply.resolve()
+  await assert.rejects(pending)
+  assert.deepEqual(records, [])
+  await sessions.close()
+})
+
+test('late off response cannot retire a fresh generation in the same checkout', async () => {
+  const reply = Promise.withResolvers<void>()
+  const waiting = Promise.withResolvers<void>()
+  let last = 0
+  const { sessions, invoke } = fixture({ connect: async () => {
+    const generation = ++last
+    return { async call(name) {
+      if (name === 'status') {
+        waiting.resolve(); await reply.promise
+        return { content: [{ type: 'text' as const, text: 'Lux repo integration: off' }] }
+      }
+      return { content: [], structuredContent: { generation } }
+    }, async close() {} }
+  } })
+  const pending = invoke('ses_A', 'status')
+  await waiting.promise
+  const original = await invoke('ses_B')
+  reply.resolve()
+  await pending
+  assert.deepEqual(await invoke('ses_B'), original)
+  await sessions.close()
+})
+
+test('a cancelled failed handshake does not poison the next call', async () => {
+  const opening = Promise.withResolvers<Hub>()
+  const started = Promise.withResolvers<void>()
+  let attempts = 0
+  const { sessions, invoke, cancel } = fixture({ connect: async () => {
+    if (++attempts === 1) { started.resolve(); return opening.promise }
+    return { async call() { return { content: [] } }, async close() {} }
+  } })
+  const pending = invoke()
+  await started.promise
+  cancel.abort()
+  opening.reject(Error('Connection failed'))
+  await assert.rejects(pending)
+  await sessions.call('ses_A', 'ping', {}, new AbortController().signal)
+  assert.equal(attempts, 2)
+  await sessions.close()
+})
+
+test('the next authorization still has a policy watch after cancellation', async () => {
+  let watching = false
+  const { sessions, invoke, cancel } = fixture({
+    monitor: () => { watching = true; return () => { watching = false } },
+    authorize: async (_, __, signal) => {
+      assert.equal(watching, true)
+      cancel.abort()
+      signal.throwIfAborted()
+    },
+  })
+  await assert.rejects(invoke())
+  assert.equal(watching, false)
+  await sessions.call('ses_A', 'ping', {}, new AbortController().signal)
+  await sessions.close()
+  assert.equal(watching, false)
 })
 
 test('a lost connection fails the pending form, without replaying a write on recovery', async () => {

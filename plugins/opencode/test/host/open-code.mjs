@@ -91,7 +91,7 @@ export async function withHost({ root, url, plugin, direct }, run) {
     async function session(title, effect = 'allow') {
       const permissions = [{ action: plugin ? 'lux' : '*', resource: '*', effect }]
       const { id } = await client.session.create({ title, location, permissions }, { signal })
-      async function call(tool, args = {}, interrupt = false) {
+      async function call(tool, args = {}, interrupt) {
         const text = `lux-turn-${turns.size}`
         const turn = direct ? { name: `lux_${tool}`, args } : {
           name: 'execute', args: { code: `return await tools.lux.${tool}(${JSON.stringify(args)})` },
@@ -99,7 +99,7 @@ export async function withHost({ root, url, plugin, direct }, run) {
         turns.set(text, turn)
         await client.session.prompt({ sessionID: id, text }, { signal })
         if (interrupt) {
-          while (!turn.sent) await delay(50, undefined, { signal })
+          await interrupt()
           await client.session.interrupt({ sessionID: id }, { signal })
           await client.experimental.session.wait({ sessionID: id }, { signal })
           return
