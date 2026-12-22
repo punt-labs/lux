@@ -35,6 +35,7 @@ class _Calls:
             no_move=SimpleNamespace(value=4),
             no_resize=SimpleNamespace(value=2),
             no_title_bar=SimpleNamespace(value=1),
+            no_bring_to_front_on_focus=SimpleNamespace(value=8192),
         )
         self.raised: list[str] = []
         self.windows = {
@@ -183,6 +184,34 @@ def test_floats_already_above_every_tile_are_left_alone() -> None:
     floating = Placement(Mode.FLOATING, Rect(0, 0, 1, 1))
     order = ("tile", "back", "front")
     assert _raised_after(Mode.TILED, floating, order) == []
+
+
+def test_lifted_floats_keep_the_order_they_already_have() -> None:
+    floating = Placement(Mode.FLOATING, Rect(0, 0, 1, 1))
+    order = ("front", "back", "tile")
+    assert _raised_after(Mode.TILED, floating, order) == ["front", "back"]
+
+
+def _float_flags(*, focus: str | None, selected: str | None) -> int:
+    key = None if focus is None else HubScopedKey(_HUB, focus)
+    chosen = None if selected is None else HubScopedKey(_HUB, selected)
+    placement = WindowPlacement.for_pass(
+        SimpleNamespace(x=2000.0, y=1000.0),
+        placements={},
+        frames=(),
+        fits=ContentFits(),
+        focus_target=key,
+        selected=chosen,
+    )
+    return placement.window_flags(_frame(), cast("Any", _Calls()))
+
+
+def test_a_float_holding_focus_only_for_keys_is_not_raised_by_it() -> None:
+    assert _float_flags(focus="f1", selected="other") == 8192
+
+
+def test_a_float_that_is_selected_takes_focus_and_comes_to_the_front() -> None:
+    assert _float_flags(focus="f1", selected="f1") == 0
 
 
 def test_floats_by_default_are_lifted_above_tiles_too() -> None:

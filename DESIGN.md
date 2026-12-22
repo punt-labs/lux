@@ -11027,6 +11027,9 @@ markdown still tile; only the sender knows a frame is a panel.
    A full-screen tile hides every other frame, floats included, as DES-129
    section 3 already has it. With tiling off every frame is free and nothing
    changes. Hover focus (`TileLayout` selecting the tile under the pointer) is
-   unchanged; it too leaves the floats in front.
+   unchanged; it too leaves the floats in front. A float that is not the
+   selected frame but is given window focus so typed keys reach it (the input
+   owner) takes that focus without rising, so a newly arrived float opens in
+   front of the older one that owns the keys.
 
 Builds on DES-129 sections 1 and 3.
