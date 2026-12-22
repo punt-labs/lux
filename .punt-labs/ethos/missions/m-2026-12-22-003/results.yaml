@@ -1,0 +1,31 @@
+results:
+    - mission: m-2026-12-22-003
+      round: 1
+      created_at: "2026-12-22T04:58:04Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.96
+      files_changed:
+        - path: Makefile
+          added: 2
+          removed: 1
+        - path: docs/specs/opencode_sessions.tex
+          added: 357
+          removed: 0
+        - path: docs/specs/opencode_sessions_coverage.md
+          added: 103
+          removed: 0
+        - path: scripts/verify_opencode_sessions_model.sh
+          added: 102
+          removed: 0
+      evidence:
+        - name: 'scripts/verify_opencode_sessions_model.sh: fuzz accepted source, both projections and 12 mutants. All 12 defect traces and 7 positive traces reached. ProB 1.15.1 exhausted 2848 registry states and 231 lifecycle states without deadlock or safety violations in a 117-second focused run. Logs: .tmp/opencode-sessions.wp516e'
+          status: pass
+        - name: 'make lint: Ruff, doc checks, formatting, Markdown and plugin references passed'
+          status: pass
+        - name: shellcheck -x scripts/verify_opencode_sessions_model.sh
+          status: pass
+        - name: git diff --check and git diff --numstat a6b76b53..HEAD
+          status: pass
+      prose: |
+        Branch test/lux-opencode-model at 823a52e647318784611f28df15a2741c80b0700e. Separate bounded projections cover concurrent owners and a single owner through external disable, delayed callbacks, lease expiry, renewal and paired WebSocket and HTTP delivery. Their full product and live plugin behavior are outside this proof. The leader owns make check on the combined branch.
