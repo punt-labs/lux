@@ -1,0 +1,165 @@
+results:
+    - mission: m-2026-12-22-007
+      round: 1
+      created_at: "2026-12-22T15:09:54Z"
+      author: rmh
+      verdict: escalate
+      confidence: 0.9
+      files_changed:
+        - path: CHANGELOG.md
+          added: 5
+          removed: 0
+        - path: DESIGN.md
+          added: 31
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/operations/render.py
+          added: 3
+          removed: 0
+        - path: plugin/skills/elements/SKILL.md
+          added: 5
+          removed: 1
+        - path: src/punt_lux/display/frame_presentation.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/replica_frame_port.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/tiling/frame_modes.py
+          added: 16
+          removed: 1
+        - path: src/punt_lux/display/tiling/frame_port.py
+          added: 4
+          removed: 0
+        - path: src/punt_lux/display/tiling/tile_layout.py
+          added: 3
+          removed: 0
+        - path: tests/display/tiling/test_frame_modes.py
+          added: 8
+          removed: 0
+        - path: tests/display/tiling/test_tile_layout.py
+          added: 58
+          removed: 0
+        - path: tests/wire/operations/test_operation_models.py
+          added: 20
+          removed: 0
+      evidence:
+        - name: 'red: 6 new tests fail on unfixed code (.tmp/red.txt)'
+          status: pass
+        - name: 'green: tests/display and tests/wire/operations pass (.tmp/green.txt)'
+          status: pass
+        - name: demo stack screenshots .tmp/shot-tiles.png shot-float.png shot-toggled.png shot-resent.png
+          status: pass
+        - name: 'make check (.tmp/check.txt, exit 2): check-oo regressed max_complexity'
+          status: fail
+      open_questions:
+        - 'OO ratchet: replica_frame_port.py max_complexity 2 to 3 and frame_modes.py max_complexity 5 to 6. Leader decides; no commit made, no bless.'
+      prose: |
+        Work is uncommitted in the float-flag worktree. Stopped on the ratchet
+        regression per the standing contract. lint, type and full tests have not
+        run under make check because check-oo is its first step.
+    - mission: m-2026-12-22-007
+      round: 2
+      created_at: "2026-12-22T16:13:33Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 2
+          removed: 0
+        - path: .punt-labs/oo-ratchet/coupling-baseline.json
+          added: 5
+          removed: 5
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 8
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 28
+          removed: 34
+        - path: CHANGELOG.md
+          added: 5
+          removed: 0
+        - path: DESIGN.md
+          added: 31
+          removed: 0
+        - path: packages/punt-lux-client/src/punt_lux/wire/operations/render.py
+          added: 3
+          removed: 0
+        - path: plugin/skills/elements/SKILL.md
+          added: 5
+          removed: 1
+        - path: src/punt_lux/display/frame_presentation.py
+          added: 5
+          removed: 5
+        - path: src/punt_lux/display/menus/glyph_set.py
+          added: 1
+          removed: 1
+        - path: src/punt_lux/display/replica/frame.py
+          added: 8
+          removed: 6
+        - path: src/punt_lux/display/replica/frame_book.py
+          added: 10
+          removed: 3
+        - path: src/punt_lux/display/replica/window_hints.py
+          added: 13
+          removed: 42
+        - path: src/punt_lux/display/replica_frame_port.py
+          added: 10
+          removed: 10
+        - path: src/punt_lux/display/tiling/frame_modes.py
+          added: 21
+          removed: 2
+        - path: src/punt_lux/display/tiling/frame_port.py
+          added: 4
+          removed: 0
+        - path: src/punt_lux/display/tiling/tile_layout.py
+          added: 3
+          removed: 0
+        - path: src/punt_lux/display/title_bar_floor.py
+          added: 1
+          removed: 1
+        - path: tests/display/replica/test_window_hints.py
+          added: 9
+          removed: 11
+        - path: tests/display/test_frame_info_button.py
+          added: 3
+          removed: 2
+        - path: tests/display/test_glyph_set.py
+          added: 3
+          removed: 5
+        - path: tests/display/test_item_width.py
+          added: 1
+          removed: 1
+        - path: tests/display/test_title_bar_floor.py
+          added: 1
+          removed: 1
+        - path: tests/display/tiling/test_frame_modes.py
+          added: 8
+          removed: 0
+        - path: tests/display/tiling/test_tile_layout.py
+          added: 58
+          removed: 0
+        - path: tests/rest/test_scene_routes.py
+          added: 17
+          removed: 0
+        - path: tests/test_display_partition.py
+          added: 6
+          removed: 6
+        - path: tests/wire/operations/test_operation_models.py
+          added: 20
+          removed: 0
+      evidence:
+        - name: 'red: 6 new tests fail on unfixed code (.tmp/red.txt)'
+          status: pass
+        - name: make check exit 0, 17706 passed (.tmp/check14.txt)
+          status: pass
+        - name: make test-integration exit 0, 212 passed (.tmp/integration.txt)
+          status: pass
+        - name: demo stack screenshots .tmp/shot-tiles.png shot-float.png shot-toggled.png shot-resent.png
+          status: pass
+        - name: ratchet audit append-only; verdicts pass plus two leader blesses
+          status: pass
+      prose: |
+        Commit 4b25aaa2. REST route test reads the Hub's stored presentation. MCP
+        scene_show passes frame_flags into the same RenderRequest.parse, covered by
+        the RenderRequest round-trip tests; no separate MCP test.

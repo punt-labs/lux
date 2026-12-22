@@ -447,3 +447,20 @@ def test_list_clients_reports_the_hosts_and_matches_the_library_read() -> None:
     assert isinstance(body["hub_host"], str)
     assert body["hub_host"]
     assert ClientList.model_validate(body).clients[0].client_hosts == ("127.0.0.1",)
+
+
+def test_render_carries_the_floating_frame_flag_through_the_route() -> None:
+    factory = HubStoreFactory(GraceSetting(GracePeriod.default()))
+    client = make_client(factory=factory)
+    resp = client.put(
+        "/scenes/panel",
+        json={
+            "scene_id": "panel",
+            "elements": [_TEXT],
+            "frame": {"flags": {"floating": True}},
+        },
+    )
+    assert resp.status_code == 200
+    flags = factory.display.frames.presentation_for(_scoped("panel")).frame_flags
+    assert flags is not None
+    assert flags["floating"] is True

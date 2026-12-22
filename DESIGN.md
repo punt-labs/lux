@@ -10987,3 +10987,49 @@ merges second. Until then the sink declines the tile actions, so `KeyClaims`
 claims nothing for those chords and a terminal keeps receiving them. (c) needs from (a) the selected frame, the input owner and the
 tile rects, so it can be built beside (a) but merges after it: a title-less
 frame in today's floating layout would have no way to be moved or closed.
+
+## DES-130: A Frame May Declare Itself Floating by Default
+
+**Status.** Accepted by operator ruling of 2026-12-22 (PL-2405). Amends DES-129
+section 1 ("nothing crosses the wire") and section 3 ("Floating").
+
+**Problem.** Since DES-129 every frame tiles, so a small control panel that is
+used and dismissed quickly (the Vox panel) is stretched to a tile. Terminals and
+markdown still tile; only the sender knows a frame is a panel.
+
+**Decision.**
+
+1. One boolean frame flag, `floating`, default false, beside `no_resize` and
+   `auto_resize` in `FrameFlags` and in `frame.hints.flags` on the Display.
+   Unknown flags are ignored on both sides, so `PROTOCOL_VERSION` does not
+   change. This is the one thing about layout that crosses the wire, and it is a
+   default, not a position.
+2. The Display reads the flag once, when the frame first arrives
+   (`TileLayout._arrive`, through `FramePort.floats_by_default`). A frame so
+   marked joins `FrameModes`' floating set instead of the split tree. After that
+   Ctrl+Shift+T is the only thing that changes it; a re-sent scene is not an
+   arrival and never moves a frame the user tiled.
+3. A floating-by-default frame opens as a free window: its declared size, or
+   fitted to its content, not the 60 percent seed of a frame floated by key. It
+   keeps its title bar, can be moved, and sits above the tiles. It splits no
+   tile, so existing tiles are unchanged. `FrameModes` stays the single owner of
+   the floating set; it records which members are self-sized.
+4. Toggling such a frame to tiled and back to floating gives it the ordinary
+   60 percent seed.
+5. Floating frames, both kinds (floating by default and floated by key), are
+   always above every tile in the front-to-back order, even when a tile was
+   just clicked or selected by key or arrived after the float. Overlapping
+   floats keep an order among themselves: the one last focused is in front, as
+   ImGui orders them. After every frame has begun, `WindowPlacement.raise_floats`
+   lifts each float above the tiles, back to front by focus order. ImGui's
+   `no_bring_to_front_on_focus` flag was tried and rejected: on a tile it
+   leaves the window behind the docking host, so a new tile is never painted.
+   A full-screen tile hides every other frame, floats included, as DES-129
+   section 3 already has it. With tiling off every frame is free and nothing
+   changes. Hover focus (`TileLayout` selecting the tile under the pointer) is
+   unchanged; it too leaves the floats in front. A float that is not the
+   selected frame but is given window focus so typed keys reach it (the input
+   owner) takes that focus without rising, so a newly arrived float opens in
+   front of the older one that owns the keys.
+
+Builds on DES-129 sections 1 and 3.

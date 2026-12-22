@@ -419,6 +419,9 @@ class RenderLoop:
                 minimized_frames.append(frame.frame_id)
             elif result == "ended":
                 self._emit_event(frame.end_request())
+        placement.raise_floats(
+            imgui, placement.frames, self._addressing.frame_window_label
+        )
         for fid in minimized_frames:
             sm.minimize(fid)
         # Dock bar for docked frames.

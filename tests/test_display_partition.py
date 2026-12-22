@@ -1220,7 +1220,7 @@ class TestFrameSizeAndFlagsPartitions:
         sock = _sock(fd=10)
         _register_hub(server, sock)
         feed(server, sock, _framed_scene("s1", "f1", frame_size=(400, 200)))
-        assert server._scenes.frames["f1"].initial_size == (400, 200)
+        assert server._scenes.frames["f1"].hints.initial_size == (400, 200)
 
     def test_frame_size_none_by_default(self):
         """Frames without frame_size have initial_size=None."""
@@ -1228,7 +1228,7 @@ class TestFrameSizeAndFlagsPartitions:
         sock = _sock(fd=10)
         _register_hub(server, sock)
         feed(server, sock, _framed_scene("s1", "f1"))
-        assert server._scenes.frames["f1"].initial_size is None
+        assert server._scenes.frames["f1"].hints.initial_size is None
 
     def test_frame_flags_stored(self):
         """frame_flags from SceneMessage are stored on the _Frame."""
@@ -1239,13 +1239,13 @@ class TestFrameSizeAndFlagsPartitions:
         feed(server, sock, _framed_scene("s1", "f1", frame_flags=flags))
         assert server._scenes.frames["f1"].hints.flags == flags
 
-    def test_frame_flags_none_by_default(self):
-        """Frames without frame_flags have flags=None."""
+    def test_frame_flags_empty_by_default(self):
+        """Frames without frame_flags have empty flags."""
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
         feed(server, sock, _framed_scene("s1", "f1"))
-        assert server._scenes.frames["f1"].hints.flags is None
+        assert server._scenes.frames["f1"].hints.flags == {}
 
     def test_frame_size_only_set_on_creation(self):
         """Subsequent scenes to the same frame don't overwrite initial_size."""
@@ -1255,7 +1255,7 @@ class TestFrameSizeAndFlagsPartitions:
         feed(server, sock, _framed_scene("s1", "f1", frame_size=(400, 200)))
         feed(server, sock, _framed_scene("s2", "f1", frame_size=(800, 600)))
         # initial_size is set at frame creation time, not updated
-        assert server._scenes.frames["f1"].initial_size == (400, 200)
+        assert server._scenes.frames["f1"].hints.initial_size == (400, 200)
 
     def test_frame_flags_update_on_subsequent_scene(self):
         """Subsequent scenes to the same frame update flags."""

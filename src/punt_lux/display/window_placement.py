@@ -17,7 +17,7 @@ from punt_lux.display.title_bar_floor import TitleBarFloor
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Callable, Iterable, Mapping, Sequence
     from contextlib import AbstractContextManager
 
     from punt_lux.display.content_fits import ContentFits
@@ -161,7 +161,78 @@ class WindowPlacement:
             return int(
                 flags.no_move.value | flags.no_resize.value | flags.no_title_bar.value
             )
+        return self._owner_flags(frame, imgui)
+
+    def _owner_flags(self, frame: Frame, imgui: Any) -> int:
+        """Return the flag that keeps a float from rising when focus is only for keys.
+
+        A float that is not the selected frame but holds focus so typed keys reach
+        it must not come in front of the float that was selected or arrived.
+        """
+        if self._holds_focus_for_keys(frame):
+            return int(imgui.WindowFlags_.no_bring_to_front_on_focus.value)
         return 0
+
+    def _holds_focus_for_keys(self, frame: Frame) -> bool:
+        key = HubScopedKey(frame.hub, frame.frame_id)
+        return key == self.focus_target and key != self.selected
+
+    def raise_floats(
+        self, imgui: Any, frames: Sequence[Frame], label: Callable[[Frame], str]
+    ) -> None:
+        """Bring every floating frame above every tile, keeping their own order.
+
+        Call after all frames have begun. Focusing a tile raises it above the
+        floats, and ImGui's own no-raise flag would send a new tile behind the
+        docking host, so the floats are lifted instead, in the order they already
+        have: only a click or an arrival reorders them.
+        """
+        rank = self._display_ranks(imgui)
+        for window in self._floats_to_lift(imgui, rank, frames, label):
+            imgui.internal.bring_window_to_display_front(window)
+
+    def _floats_to_lift(
+        self,
+        imgui: Any,
+        rank: dict[str, int],
+        frames: Sequence[Frame],
+        label: Callable[[Frame], str],
+    ) -> list[Any]:
+        """Return the floats to lift back to front: all of them if a tile covers one.
+
+        Lifting only then leaves a popup that sits above its float alone.
+        """
+        floats = self._ranks(rank, filter(self._is_float, frames), label)
+        tiles = self._ranks(rank, filter(self._is_tile, frames), label)
+        if max(tiles, default=-1) > min(floats, default=0):
+            return self._floats_back_to_front(imgui, rank, frames, label)
+        return []
+
+    @staticmethod
+    def _display_ranks(imgui: Any) -> dict[str, int]:
+        """Return each window's place in ImGui's back-to-front order, by name."""
+        windows = imgui.get_current_context().windows
+        return {str(w.name): i for i, w in enumerate(windows)}
+
+    @staticmethod
+    def _ranks(
+        rank: dict[str, int], frames: Iterable[Frame], label: Callable[[Frame], str]
+    ) -> list[int]:
+        return [rank[label(f)] for f in frames]
+
+    def _floats_back_to_front(
+        self,
+        imgui: Any,
+        rank: dict[str, int],
+        frames: Sequence[Frame],
+        label: Callable[[Frame], str],
+    ) -> list[Any]:
+        """Return the floating frames' windows in the order ImGui draws them."""
+        names = sorted(map(label, filter(self._is_float, frames)), key=rank.__getitem__)
+        return [imgui.internal.find_window_by_name(name) for name in names]
+
+    def _is_float(self, frame: Frame) -> bool:
+        return not self._is_tile(frame)
 
     def has_title_bar(self, frame: Frame) -> bool:
         """Return whether ``frame`` shows a title bar; a tile has none."""

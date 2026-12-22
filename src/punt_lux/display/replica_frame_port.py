@@ -10,7 +10,7 @@ from punt_lux.display.tiling.frame_port import FramePort
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from punt_lux.display.replica import Frame, SceneReplica
+    from punt_lux.display.replica import SceneReplica
     from punt_lux.wire.model import RemoteEventHandlerInvocation
     from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
@@ -44,27 +44,27 @@ class ReplicaFramePort(FramePort):
 
     def accepts_keys(self, frame: HubScopedKey) -> bool:
         """Return whether the frame holds an element that reads typed keys."""
-        held = self._held(frame)
+        held = self._scenes.frame(frame.local, frame.hub)
         return held is not None and self._acceptance.accepts_frame(held)
 
     def can_end(self, frame: HubScopedKey) -> bool:
         """Return whether the frame's declaration lets the user end it."""
-        held = self._held(frame)
+        held = self._scenes.frame(frame.local, frame.hub)
         return held is not None and held.end_button.offered
+
+    def floats_by_default(self, frame: HubScopedKey) -> bool:
+        """Return whether the frame's flags carry ``floating``."""
+        held = self._scenes.frame(frame.local, frame.hub)
+        return held is not None and held.hints.flags.get("floating", False)
 
     def end(self, frame: HubScopedKey) -> None:
         """Ask the Hub to end the frame, as its close button does."""
-        held = self._held(frame)
+        held = self._scenes.frame(frame.local, frame.hub)
         if held is not None:
             self._emit(held.end_request())
 
     def dock(self, frame: HubScopedKey) -> None:
         """Put the frame away in the dock."""
-        held = self._held(frame)
+        held = self._scenes.frame(frame.local, frame.hub)
         if held is not None:
             held.minimize()
-
-    def _held(
-        self, frame: HubScopedKey
-    ) -> Frame | None:  # PY-TS-14 OK: a departed frame is absent
-        return self._scenes.frame(frame.local, frame.hub)

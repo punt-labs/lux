@@ -71,3 +71,11 @@ def test_tiling_is_on_until_turned_off() -> None:
     assert modes.is_tiling is True
     modes.set_tiling(on=False)
     assert modes.is_tiling is False
+
+
+def test_a_frame_floated_by_default_is_free_to_open_at_its_own_size() -> None:
+    modes = FrameModes()
+    frame = HubScopedKey(HubId.stub(), "panel")
+    modes.float_by_default(frame)
+    placement = modes.placement(frame, None, Rect(0, 0, 1000, 600), {})
+    assert placement.mode is Mode.FREE

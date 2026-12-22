@@ -46,6 +46,9 @@ class FakePort:
     def dock(self, frame: HubScopedKey) -> None:
         self.docked.append(frame)
 
+    def floats_by_default(self, frame: HubScopedKey) -> bool:
+        return False
+
 
 def layout_of(*frames: HubScopedKey, port: FakePort | None = None) -> TileLayout:
     layout = TileLayout(port or FakePort(), Gaps.none())
@@ -400,3 +403,58 @@ def test_close_still_ends_a_frame_while_tiling_is_off() -> None:
     layout.set_tiling(on=False)
     layout.apply(TileAction.CLOSE)
     assert port.ended == [B]
+
+
+class FloatingPort(FakePort):
+    """A port whose frames in ``floaters`` declare the floating flag."""
+
+    def __init__(self, floaters: set[HubScopedKey]) -> None:
+        super().__init__()
+        self.floaters = floaters
+
+    def floats_by_default(self, frame: HubScopedKey) -> bool:
+        return frame in self.floaters
+
+
+def test_a_frame_declaring_floating_arrives_floating_and_tiles_are_unchanged() -> None:
+    layout = layout_of(A, B)
+    before = layout.rects
+    port = FloatingPort({C})
+    layout = TileLayout(port, Gaps.none())
+    shown = [A, B]
+    layout.sync(shown, REGION)
+    tiles = layout.rects
+    layout.sync([A, B, C], REGION)
+    assert layout.placement(C).mode is Mode.FREE
+    assert layout.rects == tiles == before
+
+
+def test_a_frame_without_the_flag_tiles() -> None:
+    layout = TileLayout(FloatingPort(set()), Gaps.none())
+    layout.sync([A, B], REGION)
+    assert layout.placement(B).mode is Mode.TILED
+
+
+def test_the_flag_is_read_once_so_a_tiled_frame_stays_tiled() -> None:
+    layout = TileLayout(FloatingPort({A}), Gaps.none())
+    layout.sync([A], REGION)
+    layout.select(A)
+    layout.apply(TileAction.TOGGLE_FLOAT)
+    assert layout.placement(A).mode is Mode.TILED
+    layout.sync([A], REGION)
+    assert layout.placement(A).mode is Mode.TILED
+
+
+def test_toggle_float_still_floats_a_default_floating_frame_back_to_tiled() -> None:
+    layout = TileLayout(FloatingPort({A}), Gaps.none())
+    layout.sync([A], REGION)
+    layout.apply(TileAction.TOGGLE_FLOAT)
+    assert layout.placement(A).mode is Mode.TILED
+
+
+def test_a_tiled_frame_arriving_after_a_floater_splits_the_last_tile() -> None:
+    layout = TileLayout(FloatingPort({B}), Gaps.none())
+    layout.sync([A, B], REGION)
+    layout.sync([A, B, C], REGION)
+    assert layout.placement(A).mode is Mode.TILED
+    assert layout.placement(C).mode is Mode.TILED

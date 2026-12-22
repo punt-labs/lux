@@ -1,0 +1,32 @@
+results:
+    - mission: m-2026-12-22-014
+      round: 1
+      created_at: "2026-12-22T17:15:54Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: src/punt_lux/display/window_placement.py
+          added: 0
+          removed: 0
+        - path: src/punt_lux/display/render_loop.py
+          added: 0
+          removed: 0
+        - path: tests/test_window_placement.py
+          added: 0
+          removed: 0
+        - path: DESIGN.md
+          added: 0
+          removed: 0
+        - path: CHANGELOG.md
+          added: 0
+          removed: 0
+      evidence:
+        - name: 'pytest tests/test_window_placement.py (before: .tmp/float-test-fail.txt, after: .tmp/float-test-pass.txt, 47 passed)'
+          status: pass
+        - name: TMPDIR=/tmp nice make check, 17710 passed (.tmp/check.txt)
+          status: pass
+        - name: TMPDIR=/tmp nice make test-integration, 212 passed (.tmp/integration.txt)
+          status: pass
+      prose: |
+        Commit 77d6c930. no_bring_to_front_on_focus was rejected: a tile with it is never painted (falls behind the docking host). WindowPlacement.raise_floats lifts floats above tiles after all frames begin, only when a tile is drawn above a float, ordered by focus so overlapping floats keep their order. Hover focus is unchanged. demo_stack gained a move command (tools/demo_stack, outside the write set, authorized by the leader). Counts above are not declared exactly; do not use --verify.

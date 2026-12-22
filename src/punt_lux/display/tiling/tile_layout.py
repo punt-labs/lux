@@ -202,6 +202,9 @@ class TileLayout:
         self._ring.select(frame)
         self._modes.set_full(on=False)
         self._focus_request = frame
+        if self._port.floats_by_default(frame):
+            self._modes.float_by_default(frame)
+            return
         self._tree.insert(self._split_target(frame), frame, self._region, self._gaps)
 
     def _split_target(self, new: HubScopedKey) -> HubScopedKey:

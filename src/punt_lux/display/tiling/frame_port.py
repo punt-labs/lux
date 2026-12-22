@@ -21,6 +21,10 @@ class FramePort(Protocol):
         """Return whether ``frame`` declares an end action."""
         ...
 
+    def floats_by_default(self, frame: HubScopedKey) -> bool:
+        """Return whether ``frame``'s sender declared it floating."""
+        ...
+
     def end(self, frame: HubScopedKey) -> None:
         """Ask the frame's owner to end it."""
         ...

@@ -14,7 +14,7 @@ from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
 
 
-def _frame(flags: dict[str, bool] | None) -> Frame:
+def _frame(flags: dict[str, bool]) -> Frame:
     return Frame(
         hub=HubId.stub(),
         frame_id="f1",
@@ -27,10 +27,8 @@ def _frame(flags: dict[str, bool] | None) -> Frame:
     )
 
 
-@pytest.mark.parametrize(
-    "flags", [None, {}, {"no_resize": True}, {"no_title_bar": False}]
-)
-def test_a_frame_with_a_title_bar_gets_the_disc(flags: dict[str, bool] | None) -> None:
+@pytest.mark.parametrize("flags", [{}, {"no_resize": True}, {"no_title_bar": False}])
+def test_a_frame_with_a_title_bar_gets_the_disc(flags: dict[str, bool]) -> None:
     assert isinstance(GlyphSet().for_frame(_frame(flags)), FrameInfoGlyph)
 
 
