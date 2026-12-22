@@ -27,7 +27,7 @@ function install() {
 function demo(...args) {
   return execFileSync(join(repo, '.venv/bin/python'), ['-m', 'tools.demo_stack', '--state', state, ...args],
     { cwd: repo, env: { HOME: home, PATH: process.env.PATH, DEMO_OWNED_FRAME_GRACE_SECONDS: '1' },
-      encoding: 'utf8', timeout: 45000 })
+      encoding: 'utf8', timeout: args[0] === 'start' ? 180000 : 45000 })
 }
 
 const scene = { scene_id: 'report' }

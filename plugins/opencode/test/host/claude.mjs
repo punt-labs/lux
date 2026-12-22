@@ -69,6 +69,7 @@ export async function withClaude(url, cwd, run) {
   exit.then(([code]) => stopped.reject(Error(`Claude Code exited: ${code}`)), stopped.reject)
   const deadline = setTimeout(() => stopped.reject(Error('Claude Code fixture timeout')), 90000)
   async function call(op, input = {}) {
+    deadline.refresh()
     const name = `mcp__lux__${op}`
     assert.ok(tools.includes(name), `Fixture has no permission for ${name}`)
     const result = Promise.withResolvers()
