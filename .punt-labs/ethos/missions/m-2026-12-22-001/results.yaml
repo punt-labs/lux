@@ -1,0 +1,146 @@
+results:
+    - mission: m-2026-12-22-001
+      round: 1
+      created_at: "2026-12-22T04:33:18Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: DESIGN.md
+          added: 299
+          removed: 0
+        - path: docs/adr/0006-terminal-element-and-sessions.md
+          added: 4
+          removed: 2
+      evidence:
+        - name: 'DES-128 appended after DES-127 in DESIGN.md: objects, behaviour table, key table, theme, interim focus rule, replaced lines'
+          status: pass
+        - name: 'make check in the worktree with TMPDIR=/tmp, exit 0, last line: 17348 passed, 2 skipped, 251 deselected in 1067.29s; log ~/Coding/punt-labs/.tmp/claude-1000/-~-Coding-punt-labs-lux/f394ba9d-fe85-4188-850b-f869f71e6f40/tasks/bxfw1u617.output'
+          status: pass
+      open_questions:
+        - 'Should a frame an agent opens take focus? Either (a) every new frame takes focus (the interim rule, matches Omarchy focus_on_activate and the Mixed mockup), or (b) only a frame with keyboard input takes focus and others are placed but left unselected. Recommendation: (b), because ruling 7 already says a no-keyboard frame need not take input focus, and (a) makes every agent table steal the Super-key target. DES-128 designs to (a) until answered; switching is one predicate in TileLayout.sync.'
+        - 'When several machines offer a built-in shell, which one does Ctrl+Shift+Return open? Recommendation: the machine the Display runs on; no key if that machine offers none.'
+      prose: |
+        DES-128 is the one new record. It amends terminal ADR-0006's no-global-keys line and
+        withdraws DES-103 decision 10. The modifier is Ctrl+Shift (Cmd on macOS) per the
+        operator's later ruling; it is one named value, KeyMap.LUX_MODIFIER. Swap is
+        Ctrl+Shift+Alt+arrows (Cmd+Alt on macOS). Ctrl+Shift+C and Ctrl+Shift+V stay the terminal
+        clipboard chords; a test fails if any binding uses them. A focused terminal never
+        receives the seven Lux chords. ImGuiChords becomes the one place that tests whether the
+        modifier is held, and ClipboardActions asks it instead of repeating the test. No Z model is needed: the layout, focus ring and key map
+        run only on the Display render thread (DES-123), so there is no interleaving, no lock and
+        no protocol with a counterpart. The invariants (tile rects cover the region once; selection
+        is a live frame or none; the full-screen frame is the selected one) are checked by
+        randomised operation-sequence tests in unit 1. The recurrence rule has not fired.
+
+        Shared contract between units (fixed here so wave 1 can run at once): the TileAction enum
+        members CLOSE, FOCUS_LEFT, FOCUS_UP, FOCUS_RIGHT, FOCUS_DOWN, SWAP_LEFT, SWAP_UP,
+        SWAP_RIGHT, SWAP_DOWN, TOGGLE_SPLIT, TOGGLE_FULLSCREEN, TOGGLE_FLOAT; Direction; frame
+        identity HubScopedKey; rectangles wire.model.geometry.Rect; LuxTheme field names from the
+        DES-128 theme table.
+
+        Units. Each ends mergeable with make check green, its tests, and a demo-stack
+        screenshot read back from the unit's own worktree (uv run --extra display python -m
+        tools.demo_stack start|show|screenshot).
+
+        UNIT 1 - Tiling core (first commit: four terminals tile instead of overlapping).
+        Write set: new src/punt_lux/display/tiling/{__init__,direction,split_tree,focus_ring,tile_action,tile_layout}.py;
+        edit src/punt_lux/display/render_loop.py (shrink: placement and focus calls move to
+        TileLayout), frame_placement.py and frame_tiling.py (folded into TileLayout, then deleted),
+        replica/focus_request.py (replaced by FocusRing, deleted), replica/frame_book.py,
+        menus/windows_menu.py and menus/own_menus.py (Tile Frames switch; Fit All dim while on).
+        Tests: tests/display/tiling/test_split_tree.py, test_focus_ring.py, test_tile_layout.py
+        (the behaviour-table tests plus randomised sequences). Demo: open 1, 2, 3, 4 terminals via
+        demo_stack, screenshot compared with Split-4.png; dock one and screenshot the reflow; Tile
+        Frames off screenshot shows floating frames. Defaults to the existing theme until unit 3.
+        Runs at once with units 2 and 3.
+
+        UNIT 2 - Keys (first commit: Ctrl+Shift+Return opens a terminal).
+        Write set: new src/punt_lux/display/keys/{__init__,chord,shortcut,key_map,key_claims,imgui_chords}.py;
+        edit display/menus/entries.py and menus/wire.py only if item ids must be exposed to the
+        KeyMap; edit display/terminal/view.py (drop keys KeyClaims holds; no focus-model change)
+        and display/terminal/clipboard.py (ask ImGuiChords for the modifier);
+        edit src/punt_lux/pty/menu_entry.py (shortcut Mod+Return on the built-in shell launcher);
+        edit display/render_loop.py (call ImGuiChords and KeyMap once per frame, hand TileAction to
+        an ActionSink Protocol that unit 1's TileLayout satisfies; until unit 1 merges the sink
+        is a no-op for tile actions and the Hub item fires). Tests: tests/display/keys/test_chord.py,
+        test_shortcut.py (Mod, Cmd, Ctrl parsing and per-platform binding), test_key_map.py
+        (reserved bindings win collisions; table of every key in the DES-128 key table; no binding
+        uses C or V under the Lux modifier), test_key_claims.py (a terminal never sees the seven
+        chords), tests/display/terminal/test_clipboard.py (Ctrl+Shift+C/V still copy and paste),
+        tests/pty/test_menu_entry_shortcut.py. Demo: demo_stack key ctrl+shift+Return opens a
+        terminal; screenshot; a plain Ctrl+C typed into a terminal still arrives.
+        Runs at once with units 1 and 3; its tile-action wiring completes when unit 1 merges
+        (a few lines in render_loop.py, done by whichever merges second).
+
+        UNIT 3 - Minimal theme and chrome (first commit: borders, gaps, no title bars).
+        Write set: new src/punt_lux/display/theme/{__init__,lux_theme,imgui_style_writer,tile_border,frame_chip}.py;
+        edit display/window_settings.py and menus/own_menus.py (Lux Minimal added to the theme
+        list, default), display/setup.py, display/menus/glyph_set.py and menus/frame_info_button.py
+        (host the info glyph in FrameChip), display/renderers/imgui/window.py. Tests:
+        tests/display/theme/test_lux_theme.py (values), test_imgui_style_writer.py against a
+        scripted imgui stand-in, test_frame_chip.py (chip shows only on recent pointer motion;
+        x only when end_button.offered; hit tests), test_tile_border.py. Demo: screenshot of
+        Split-4-style scene and of a hover over a tile showing the chip. Reads frame rects and a
+        selected flag through small arguments, so it needs nothing from unit 1; with unit 1 absent
+        it styles today's floating frames. Runs at once with units 1 and 2.
+
+        UNIT 4 - Focus semantics (after unit 1 merges; first commit: typing continues in the
+        terminal while an agent's table is selected).
+        Write set: new src/punt_lux/display/keyboard_acceptance.py; edit tiling/focus_ring.py and
+        tiling/tile_layout.py (input_owner, pointer focus), display/terminal/view.py (cursor
+        filled only for the input owner; click focus kept), display/render_loop.py,
+        display/renderers/imgui/popup_arbiter.py only if popup-open detection needs it. Tests:
+        tests/display/test_keyboard_acceptance.py (covers every name in
+        AbcKindNames.MIGRATED_ABC_KINDS), tests/display/tiling/test_pointer_focus.py (motion
+        only, no button held, no popup open, stationary pointer never reclaims), test_input_owner.
+        Demo: terminal plus an agent table via demo_stack show; Mixed.png-style screenshot; type
+        after the table opens and show the terminal received it; move the pointer and show
+        selection following it.
+        Starts after unit 1; units 2 and 3 may still be in flight.
+
+        Wave plan: wave 1 is units 1, 2, 3 (three in flight, the repo cap); wave 2 is unit 4.
+    - mission: m-2026-12-22-001
+      round: 2
+      created_at: "2026-12-22T04:49:26Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.75
+      files_changed:
+        - path: DESIGN.md
+          added: 123
+          removed: 30
+        - path: docs/adr/0006-terminal-element-and-sessions.md
+          added: 4
+          removed: 3
+      evidence:
+        - name: 'npx markdownlint-cli2 on DESIGN.md and docs/adr/0006-terminal-element-and-sessions.md (worktree paths): Summary: 0 issues in 0 files'
+          status: pass
+        - name: commit c962d715 on feat/pl-2402-keyboard-tiling, docs only; full make check left to the leader per the round-2 message
+          status: pass
+      open_questions:
+        - 'Omarchy''s exact resizeactive keyboard binding and its mouse binds (movewindow, resizewindow) are NOT quoted in DES-128: this round had no local copy of Omarchy''s bindings file and no network (curl denied), and the message said not to use memory. The record says so in the Resize row and in section 7. Please supply the file or a quote; the follow-up that adds resize needs it.'
+        - Whether an agent-opened frame should take focus remains the operator's open question; the record states the recommendation (keep Omarchy's behaviour, every new frame takes focus).
+      prose: |
+        All eight round-2 changes are in DES-128 (commit c962d715).
+        1 Swap is Ctrl+Shift+Home/End/PageUp/PageDown (left/right/up/down), Cmd+same on macOS;
+        GNOME's Alt form is named as the reason in the Swap row, the facts paragraph and section 6.
+        2 Interim focus rule stands, marked as the operator's open question with the recommendation.
+        3 Input owner has its own mark, the theme value input_owner_mark, in sections 4 and 7,
+        with named tests.
+        4 Chip shows whenever the pointer is in the tile, hides only while typing into that
+        tile's terminal, stays under the pointer; the 1.5 s timer is gone.
+        5 Chip buttons for full screen and float; the Windows menu lists every tile action with
+        its chord as the shortcut label.
+        6 Resize row added: fixed 0.5 ratio as a stated departure, follow-up named, Omarchy's
+        binding not quoted (see open_questions).
+        7 Close row: Ctrl+Shift+W takes exactly the path x takes. DES-109 decision 2 gives no
+        confirm, so a terminal with a running process is ended at once and its shell killed.
+        8 New "Implementation units" section: (a) tiling core with selection focus and
+        KeyboardAcceptance and the input-owner rule, (b) keys, (c) theme and chrome, each with
+        write set, tests and screenshot. All three start at once; (b) merges alone for the new
+        terminal chord and labels and gains the tile chords when (a) merges; (c) is built beside
+        (a) but merges after it.
+        Also fixed: the two lower-case sentence starts, the ADR-0006 line wrap, the mockup
+        artifact name ("Lux tiling mockup", linked from PL-2402), and the which-machine row
+        (the machine the Display runs on; no binding if it offers no shell).

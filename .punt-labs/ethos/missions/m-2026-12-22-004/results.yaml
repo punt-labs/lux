@@ -1,0 +1,270 @@
+results:
+    - mission: m-2026-12-22-004
+      round: 1
+      created_at: "2026-12-22T06:49:29Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 14
+          removed: 0
+        - path: .punt-labs/oo-ratchet/coupling-baseline.json
+          added: 138
+          removed: 33
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 27
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 202
+          removed: 58
+        - path: CHANGELOG.md
+          added: 8
+          removed: 0
+        - path: docs/architecture/system.tex
+          added: 7
+          removed: 1
+        - path: src/punt_lux/display/frame_body.py
+          added: 84
+          removed: 0
+        - path: src/punt_lux/display/frame_placement.py
+          added: 0
+          removed: 146
+        - path: src/punt_lux/display/frame_tiling.py
+          added: 0
+          removed: 62
+        - path: src/punt_lux/display/keyboard_acceptance.py
+          added: 102
+          removed: 0
+        - path: src/punt_lux/display/layout_driver.py
+          added: 79
+          removed: 0
+        - path: src/punt_lux/display/live_context.py
+          added: 11
+          removed: 0
+        - path: src/punt_lux/display/menus/own_menus.py
+          added: 4
+          removed: 0
+        - path: src/punt_lux/display/menus/windows_menu.py
+          added: 21
+          removed: 2
+        - path: src/punt_lux/display/render_loop.py
+          added: 35
+          removed: 95
+        - path: src/punt_lux/display/replica/focus_request.py
+          added: 0
+          removed: 55
+        - path: src/punt_lux/display/replica/frame_book.py
+          added: 13
+          removed: 22
+        - path: src/punt_lux/display/replica/scene_replica.py
+          added: 3
+          removed: 10
+        - path: src/punt_lux/display/replica_frame_port.py
+          added: 70
+          removed: 0
+        - path: src/punt_lux/display/selection_look.py
+          added: 49
+          removed: 0
+        - path: src/punt_lux/display/terminal/view.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/tiled_frames.py
+          added: 167
+          removed: 0
+        - path: src/punt_lux/display/tiling/__init__.py
+          added: 5
+          removed: 0
+        - path: src/punt_lux/display/tiling/direction.py
+          added: 55
+          removed: 0
+        - path: src/punt_lux/display/tiling/fit_grid.py
+          added: 55
+          removed: 0
+        - path: src/punt_lux/display/tiling/focus_ring.py
+          added: 90
+          removed: 0
+        - path: src/punt_lux/display/tiling/frame_port.py
+          added: 30
+          removed: 0
+        - path: src/punt_lux/display/tiling/gaps.py
+          added: 42
+          removed: 0
+        - path: src/punt_lux/display/tiling/placement.py
+          added: 43
+          removed: 0
+        - path: src/punt_lux/display/tiling/split_nodes.py
+          added: 212
+          removed: 0
+        - path: src/punt_lux/display/tiling/split_tree.py
+          added: 148
+          removed: 0
+        - path: src/punt_lux/display/tiling/tile_action.py
+          added: 24
+          removed: 0
+        - path: src/punt_lux/display/tiling/tile_layout.py
+          added: 271
+          removed: 0
+        - path: src/punt_lux/display/window_placement.py
+          added: 220
+          removed: 0
+        - path: tests/display/menus/test_menu_identity.py
+          added: 6
+          removed: 0
+        - path: tests/display/real_imgui_popups.py
+          added: 33
+          removed: 1
+        - path: tests/display/renderers/imgui/test_log.py
+          added: 1
+          removed: 0
+        - path: tests/display/replica/test_focus_request.py
+          added: 0
+          removed: 83
+        - path: tests/display/replica/test_frame_book.py
+          added: 17
+          removed: 39
+        - path: tests/display/replica/test_menu_replica.py
+          added: 4
+          removed: 1
+        - path: tests/display/replica/test_scene_replica.py
+          added: 33
+          removed: 33
+        - path: tests/display/test_frame_commands.py
+          added: 28
+          removed: 12
+        - path: tests/display/test_frame_info_button.py
+          added: 17
+          removed: 15
+        - path: tests/display/test_frame_info_popup_real_imgui.py
+          added: 1
+          removed: 0
+        - path: tests/display/test_frame_size_real_imgui.py
+          added: 7
+          removed: 10
+        - path: tests/display/test_frame_stack_layout.py
+          added: 5
+          removed: 5
+        - path: tests/display/test_frame_title_width_real_imgui.py
+          added: 3
+          removed: 4
+        - path: tests/display/test_group_columns_real_imgui.py
+          added: 1
+          removed: 0
+        - path: tests/display/test_keyboard_acceptance.py
+          added: 84
+          removed: 0
+        - path: tests/display/test_terminal_frame_size.py
+          added: 3
+          removed: 4
+        - path: tests/display/test_tiled_frames.py
+          added: 94
+          removed: 0
+        - path: tests/display/test_tiling_real_imgui.py
+          added: 82
+          removed: 0
+        - path: tests/display/tiling/test_fit_grid.py
+          added: 44
+          removed: 0
+        - path: tests/display/tiling/test_focus_ring.py
+          added: 108
+          removed: 0
+        - path: tests/display/tiling/test_split_tree.py
+          added: 244
+          removed: 0
+        - path: tests/display/tiling/test_tile_layout.py
+          added: 361
+          removed: 0
+        - path: tests/menu_doubles.py
+          added: 2
+          removed: 0
+        - path: tests/operations/test_log_operations.py
+          added: 1
+          removed: 0
+        - path: tests/pty/test_mouse_capture.py
+          added: 11
+          removed: 0
+        - path: tests/test_display_partition.py
+          added: 7
+          removed: 14
+        - path: tests/test_frame_geometry_timing.py
+          added: 17
+          removed: 18
+        - path: tests/test_frame_placement.py
+          added: 0
+          removed: 86
+        - path: tests/test_frame_tiling.py
+          added: 0
+          removed: 66
+        - path: tests/test_window_placement.py
+          added: 148
+          removed: 0
+      evidence:
+        - name: commits 7bbb0443 and 4b3e31b3
+          status: pass
+        - name: 'full make test: 17500 passed, 1 timing test since marked slow (.tmp/test-full-1.txt)'
+          status: pass
+        - name: 'make test-integration: 212 passed (.tmp/integration-1.txt)'
+          status: pass
+        - name: static stages exit 0 (.tmp/static-7.txt)
+          status: pass
+        - name: focused display, partition, geometry, pty, log tests on final tree (.tmp/focused-6.txt)
+          status: pass
+        - name: screenshots .tmp/shot-1.png to shot-4.png read back
+          status: pass
+      open_questions:
+        - full make check not run on the final tree; leader runs it. tiled_frames.py LCOM is 0.633 against the 0.418 in the local baseline; update-coupling refuses it, check-coupling exits 0
+        - 'DES-128 departures accepted by the leader: neighbours returns ties, apply takes a frame port, terminal focus claim, no ImGui focus for key-less new tiles, tiling off leaves frames in place'
+    - mission: m-2026-12-22-004
+      round: 2
+      created_at: "2026-12-22T07:02:24Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: .punt-labs/oo-ratchet/coupling-audit.jsonl
+          added: 1
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-audit.jsonl
+          added: 3
+          removed: 0
+        - path: .punt-labs/oo-ratchet/oo-baseline.json
+          added: 9
+          removed: 9
+        - path: src/punt_lux/display/layout_driver.py
+          added: 36
+          removed: 5
+        - path: src/punt_lux/display/render_loop.py
+          added: 10
+          removed: 7
+        - path: src/punt_lux/display/tiled_frames.py
+          added: 20
+          removed: 33
+        - path: tests/display/real_imgui_popups.py
+          added: 17
+          removed: 0
+        - path: tests/display/test_frame_info_button.py
+          added: 12
+          removed: 14
+        - path: tests/display/test_tiled_frames.py
+          added: 4
+          removed: 1
+        - path: tests/display/test_tiling_real_imgui.py
+          added: 27
+          removed: 0
+        - path: tests/test_frame_geometry_timing.py
+          added: 14
+          removed: 12
+      evidence:
+        - name: 'lost click: new real-ImGui test fails on 4b3e31b3 (.tmp/r2-1-fail.txt), passes on f2a2e7d5 (.tmp/r2-1-pass.txt)'
+          status: pass
+        - name: 'hidden frames: new test fails on 4b3e31b3 (.tmp/r2-2-fail.txt), passes on f2a2e7d5 (.tmp/r2-2-pass.txt)'
+          status: pass
+        - name: 'demo stack, owner.json then clicks.json: click-element notify succeeds, box checked in .tmp/r2-checked.png'
+          status: pass
+        - name: static stages exit 0 (.tmp/static-8.txt); focused display, partition, geometry, pty, render tests exit 0 (.tmp/focused-7.txt)
+          status: pass
+        - name: make check-coupling exit 0; render_loop.py efferent coupling stays 27, LCOM improved
+          status: pass
+      open_questions:
+        - update-coupling refuses render_loop.py and tiled_frames.py LCOM against the baseline my round-1 commit wrote; check-coupling against main exits 0. Full make check not run; leader runs it.
+        - The lambda at render_loop.py:102 is unchanged; it did not fall out of this change.

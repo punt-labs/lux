@@ -1,0 +1,148 @@
+mission_id: m-2026-12-22-004
+status: closed
+type: implement
+created_at: "2026-12-22T04:51:03Z"
+updated_at: "2026-12-22T07:03:03Z"
+closed_at: "2026-12-22T07:03:03Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-22T04:51:03Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2402
+    files:
+        - DESIGN.md
+        - docs/WORKFLOW.md
+        - Makefile
+        - tests/CLAUDE.md
+        - src/punt_lux/display/render_loop.py
+        - src/punt_lux/display/frame_placement.py
+        - src/punt_lux/display/frame_tiling.py
+        - src/punt_lux/display/replica/focus_request.py
+        - src/punt_lux/display/replica/frame_book.py
+        - src/punt_lux/display/terminal/view.py
+write_set:
+    - src/punt_lux/display/
+    - tests/
+    - docs/architecture/system.tex
+    - CHANGELOG.md
+    - .punt-labs/oo-ratchet/
+    - .layer-baseline.json
+    - .layer-audit.jsonl
+success_criteria:
+    - SplitTree, Direction, FocusRing, TileLayout, TileAction and KeyboardAcceptance exist under src/punt_lux/display/ with no imgui import, each with the one responsibility DES-128 gives it
+    - Every non-key, non-theme row of the DES-128 section 5 table has the passing test the record names, and the randomised sequence test passes
+    - frame_placement.py, frame_tiling.py and replica/focus_request.py are gone with no shim, and render_loop.py has fewer lines than at the start
+    - On the demo stack a new frame splits the selected tile, takes the selection, and closing a tile gives its space to the sibling; the four screenshots are in the result and show no overlap, clipping or empty cell
+    - Typed keys reach the most recently selected frame that accepts keyboard input while a frame that does not is selected, proven by a test
+    - Windows > Tile Frames off restores floating frames, proven by a test and screenshot 4
+    - TMPDIR=/tmp make check and TMPDIR=/tmp make test-integration exit 0 at the final commit, with output files cited; ratchet audit lines are appended only by the make update targets
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 26ecba4be2e82463388d4b032af3787e
+          round: 1
+          created_at: "2026-12-22T06:54:21Z"
+          author: claude
+          recommendation: continue
+context: |
+    IMPLEMENTATION MISSION: unit (a) of DES-128, "Tiling core, selection focus, keyboard
+    acceptance". Read DES-128 in full first (the last record in DESIGN.md, including its
+    "Implementation units" section). It is the specification; where this text and DES-128
+    differ, DES-128 wins. Units (b) keys and (c) theme and chrome are NOT yours: build no
+    key handling, no Chord or KeyMap, no LuxTheme, no chip, no border painting.
+
+    What a user gets from this unit, with the default theme and no new keys: frames tile
+    automatically in the dwindle layout (a new frame splits the selected tile, right when
+    the tile is wider than tall, else below; closing or docking gives the space to the
+    sibling); every new frame takes the selection; typing keeps going to the most recently
+    selected frame that accepts keyboard input; a click or pointer motion selects a tile;
+    Windows > Tile Frames (default on) turns tiling off and gives back today's floating
+    frames, cascade and Fit All. Until unit (c) lands, tiles keep ImGui's title bar; the
+    selected tile must still be visibly distinct using existing ImGui style colours.
+
+    TileLayout exposes `apply(action: TileAction)` for every TileAction member in DES-128
+    (close, focus x4, swap x4, toggle split, full screen, float), fully tested, even
+    though nothing calls it from a key yet: unit (b) binds keys to it. Expose the selected
+    frame, the input owner and the tile rects for unit (c). The names TileAction,
+    Direction, SplitTree, FocusRing, TileLayout, KeyboardAcceptance are fixed by DES-128.
+
+    OO rules in scope, cited from .claude/rules/python-*.md:
+    - PY-OO-5 classes own data and behaviour.
+      BEFORE: def tile_rects(tree: dict, region: Rect) -> dict[HubScopedKey, Rect]
+      AFTER:  class SplitTree: def rects(self, region: Rect, gaps: ...) -> ...
+    - Families share via Protocol, not a base class. Composition over inheritance (PY-IC-1).
+    - No str field with a comment listing values: use Literal or an Enum (PY-TS-8).
+    - Reduce `| None` (PY-TS-14): model "no selection" and "leaf or split" as discriminated
+      types, not Optionals scattered through callers.
+    - The tiling objects are plain Python with no imgui import. render_loop.py must end
+      smaller than it starts.
+    - Nothing on the per-frame render path may log.
+
+    Tests first. Every row of DES-128 section 5 that is not a key or theme row gets the
+    test the record names, plus the randomised operation-sequence test (tile rects cover
+    the region exactly once; selection is a live frame or none; the full-screen frame is
+    the selected one). The keyboard-acceptance table test must cover every name in
+    AbcKindNames.MIGRATED_ABC_KINDS. Existing tests of the modules you delete or rewrite
+    are rewritten for the new objects, never just removed: the test count must not fall.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities: which object
+    owns what, who depends on what. The OO and coupling ratchet numbers are signals of
+    that design, never targets. A change that moves a number without improving
+    responsibilities - a grab-bag class, a bundle of collaborators handed out for callers
+    to reach through, a second facade forwarding to the first - is rejected even when the
+    gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl, .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than make update-oo /
+    make update-coupling. Running rebaseline --file (a bless) at all - it is the leader's
+    act alone, under DES-096/097. Restoring any file from git (git show REV:path > path,
+    checkout --, restore, reset, stash), rm, clean, or switching branches. Pushing, or
+    touching a PR. Calling MCP tools. Piping a gate through head, tail, or grep.
+    make restart, make reload, and lux display ... - they touch the operator's live
+    display.
+
+    Look as you code. When the work changes what the Display paints, run the demo stack
+    from your own worktree (uv run --extra display python -m tools.demo_stack
+    start|show <scene.json>|screenshot <abs.png>|stop), show the scene an agent would
+    send - realistic data, no hand-set frame_size - and read the screenshot after every
+    change. Iterate until a user would find it clean: no clipped text, no large empty
+    space, no overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the number, do not
+    bless, do not commit. Report the design and the numbers to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file under .tmp/; cite
+    the file and its final summary line. A commit is made only after that file shows
+    exit 0. The evaluator and the leader re-run it; a report that disagrees with their
+    run rejects the work.
+
+    Also. Deleting a module this unit replaces is done with `git rm`, which is allowed
+    for frame_placement.py, frame_tiling.py and replica/focus_request.py only. Never
+    prefix a command with bash or bash -c. One command per shell call: no &&, ||, ;,
+    pipes or $(). Run gates as `TMPDIR=/tmp make check` and `TMPDIR=/tmp make
+    test-integration`, in the background. Work only in
+    <repo>/.claude/worktrees/pl-2402 on branch
+    feat/pl-2402-keyboard-tiling. One commit per logical step. First commit within 30
+    minutes: SplitTree with its tests is a good first commit. budget.minutes: 180.
+
+    Screenshots required in the result, absolute paths under the worktree's .tmp/:
+    1. four frames tiled as in the mockup screen Split-4 (terminals if the demo stack
+       can open them, otherwise four realistic agent scenes: tables and markdown);
+    2. after a fifth frame, an agent's table, splits the selected tile and is selected;
+    3. after one tile is closed, the sibling filling the space;
+    4. Tile Frames off: the floating frames of today.
+    Mockup PNGs for reference:
+    <repo>/.tmp/claude-1000/s/331950258990/scratchpad/lux-tiling/out/Split-4.png
+    <repo>/.tmp/claude-1000/s/331950258990/scratchpad/lux-tiling/out/Mixed.png
+    <repo>/.tmp/claude-1000/s/331950258990/scratchpad/lux-tiling/out/Close-back.png

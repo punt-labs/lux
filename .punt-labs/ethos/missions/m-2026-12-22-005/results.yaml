@@ -1,0 +1,85 @@
+results:
+    - mission: m-2026-12-22-005
+      round: 1
+      created_at: "2026-12-22T07:41:14Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: src/punt_lux/display/keys/chord.py
+          added: 65
+          removed: 0
+        - path: src/punt_lux/display/keys/key_map.py
+          added: 149
+          removed: 0
+        - path: src/punt_lux/display/keys/key_dispatch.py
+          added: 119
+          removed: 0
+        - path: src/punt_lux/display/keys/imgui_chords.py
+          added: 78
+          removed: 0
+        - path: src/punt_lux/display/menus/windows_menu.py
+          added: 35
+          removed: 0
+        - path: src/punt_lux/display/terminal/view.py
+          added: 4
+          removed: 1
+        - path: CHANGELOG.md
+          added: 8
+          removed: 0
+      evidence:
+        - name: 'make lint type check-comments check-docstrings check-suppressions check-layers check-oo check-coupling: .tmp/static.txt, final line exit 0'
+          status: pass
+        - name: 'focused pytest tests/display tests/pty tests/hub tests/client tests/wire tests/operations tests/rest: .tmp/focused.txt, final line exit 0'
+          status: pass
+        - name: 'demo-stack screenshots 1-5 read: .tmp/s1-two-terminals.png s2-focus-left.png s3-closed.png s4-windows-menu.png s5-ctrl-c.png'
+          status: pass
+        - name: 'full make check and make test-integration: not run by worker, leader runs them on the commit'
+          status: pass
+      open_questions:
+        - 'Not built as written in DES-128 section 6: dimming Focus/Swap items without a neighbour; Terminals New shell submenu (direct New terminal item); KeyClaims is reached through KeyClaims.shared().'
+        - 'Out-of-write-set edits accepted by the leader: optional shortcut on callback registration through the client package, hub/member_entries.py and pty/menu_projection.py; no PROTOCOL_VERSION or wire kind change.'
+      prose: |
+        Commits: the first commit (Chord, Shortcut, KeyMap, KeyClaims) and e47131f9 (tile keys, Windows menu chords, Hub shortcuts). make check-coupling passes against main; make update-coupling refuses stale branch-local LCOM on windows_menu.py, render_loop.py and tiled_frames.py.
+    - mission: m-2026-12-22-005
+      round: 2
+      created_at: "2026-12-22T08:02:58Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.8
+      files_changed:
+        - path: src/punt_lux/display/keys/imgui_chords.py
+          added: 8
+          removed: 2
+        - path: src/punt_lux/display/keys/key_map.py
+          added: 7
+          removed: 5
+        - path: src/punt_lux/display/keys/shortcut.py
+          added: 25
+          removed: 1
+        - path: src/punt_lux/display/keys/shortcut_index.py
+          added: 11
+          removed: 2
+        - path: src/punt_lux/display/tiling/tile_layout.py
+          added: 22
+          removed: 9
+        - path: src/punt_lux/display/menus/windows_menu.py
+          added: 1
+          removed: 0
+        - path: tools/demo_stack/driver.py
+          added: 22
+          removed: 1
+      evidence:
+        - name: 'static stages incl. check-oo and check-coupling: .tmp/static5.txt, final line exit 0'
+          status: pass
+        - name: 'pytest tests/display tests/tools: .tmp/focused5.txt, final line exit 0'
+          status: pass
+        - name: 'demo stack: 12 of 12 ctrl+shift+Up presses carried the Lux modifier with unmodified product code; ctrl+shift+w closed a selected non-terminal frame (.tmp/w-after.png); terminals via luxd-pty .tmp/r2-s1.png r2-s2.png r2-s3.png'
+          status: pass
+        - name: 'full make check and make test-integration: not run by worker; leader runs them on 5db3dc6e'
+          status: pass
+      open_questions:
+        - 'Terminal asks KeyClaims about the specific chord instead of skipping key handling when any chord is claimed: not done, needs key-polling rework.'
+        - New tests were not run against unfixed code (stash forbidden); they passed on the fixed code.
+      prose: |
+        Commit 5db3dc6e. Close chord defect: cause was Ctrl+Shift released before the key reached ImGui in the demo tool, so the product was correct; demo_stack key now holds modifiers (keydown, pause, key, pause, keyup). A, B, C, D, E and the identity compare in ShortcutIndex are in, each with a test. A layout-level test shows the close chord sends the same end request as the x button.

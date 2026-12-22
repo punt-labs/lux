@@ -1,0 +1,143 @@
+mission_id: m-2026-12-22-005
+status: closed
+type: implement
+created_at: "2026-12-22T07:03:07Z"
+updated_at: "2026-12-22T08:13:44Z"
+closed_at: "2026-12-22T08:13:44Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-22T07:03:07Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2402
+    files:
+        - DESIGN.md
+        - docs/WORKFLOW.md
+        - Makefile
+        - tests/CLAUDE.md
+        - docs/adr/0004-input-through-ghostty-encoders.md
+        - src/punt_lux/display/terminal/clipboard.py
+        - src/punt_lux/display/terminal/view.py
+        - src/punt_lux/pty/menu_entry.py
+write_set:
+    - src/punt_lux/display/
+    - src/punt_lux/pty/menu_entry.py
+    - tools/demo_stack/
+    - tests/
+    - docs/architecture/system.tex
+    - CHANGELOG.md
+    - README.md
+    - .punt-labs/oo-ratchet/
+    - .layer-baseline.json
+    - .layer-audit.jsonl
+success_criteria:
+    - Chord, Shortcut, KeyMap and KeyClaims exist under src/punt_lux/display/keys/ with no imgui import; ImGuiChords is the only reader of imgui key state for chords, and the terminal clipboard asks it for the modifier
+    - On the demo stack Ctrl+Shift+Return opens a terminal, Ctrl+Shift+W closes the selected frame and Ctrl+Shift+arrows move the selection, shown by screenshots 1 to 3
+    - A focused terminal does not receive a claimed chord and does receive plain Ctrl+C and every unclaimed key, proven by tests and screenshot 5
+    - No binding uses C or V under the Lux modifier, proven by a test that fails if one does
+    - The Windows menu lists the tile actions with their chords as shortcut labels, shown by screenshot 4
+    - TMPDIR=/tmp nice make check and TMPDIR=/tmp nice make test-integration exit 0 at the final commit, with output files cited; ratchet audit lines are appended only by the make update targets
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 6046921b83f8d05efe40fe4c1465d91f
+          round: 1
+          created_at: "2026-12-22T07:43:02Z"
+          author: claude
+          recommendation: continue
+context: |
+    IMPLEMENTATION MISSION: unit (b) of DES-128, "Keys". Read DES-128 in full first (the
+    last record in DESIGN.md, sections 5, 6, 8 and "Implementation units"). It is the
+    specification; where this text and DES-128 differ, DES-128 wins. Unit (a), tiling
+    core, is already on this branch: TileLayout.apply(TileAction) exists and is tested.
+    Unit (c), theme and chrome, is NOT yours: no LuxTheme, no chip, no border painting.
+
+    What a user gets from this unit: Ctrl+Shift+Return opens a terminal (it fires the
+    Hub's Terminals > New > shell menu item through the item's existing shortcut field,
+    set to Mod+Return in the luxd-pty menu entry); Ctrl+Shift+W closes the selected frame
+    (the path the x button takes); Ctrl+Shift+arrows move the selection; and, if they
+    fall out of the same KeyMap without extra design, Ctrl+Shift+Home/End/PageUp/PageDown
+    swap, Ctrl+Shift+J toggles the split, Ctrl+Shift+F full screen, Ctrl+Shift+T float.
+    The Windows menu lists each tile action with its chord as the shortcut label. A
+    focused terminal never receives a claimed chord and still receives every other key,
+    including plain Ctrl+C. Ctrl+Shift+C and Ctrl+Shift+V stay the terminal's copy and
+    paste. On macOS, Cmd stands in for Ctrl+Shift.
+
+    PRIORITY ORDER. The first three keys (new terminal, close, move focus) are the
+    merge bar. Build and prove them first, end to end on the demo stack. The other four
+    actions ship only if they need no more than a KeyMap row and a test each.
+
+    OO rules in scope, cited from .claude/rules/python-*.md:
+    - PY-OO-5 classes own data and behaviour.
+      BEFORE: def is_lux_chord(io) -> bool, called from the terminal view and render loop
+      AFTER:  class KeyMap: def resolve(self, chord: Chord) -> TileAction | MenuFire | ...
+              class ImGuiChords: the one place that reads imgui key state
+    - Families share via Protocol, not a base class. Composition over inheritance (PY-IC-1).
+    - No str field with a comment listing values: use Literal or an Enum (PY-TS-8).
+    - Reduce `| None` (PY-TS-14): "no binding" is a discriminated value, not None threaded
+      through callers.
+    - Chord, Shortcut, KeyMap and KeyClaims are plain Python with no imgui import; only
+      ImGuiChords touches imgui. The modifier is one named value, KeyMap.LUX_MODIFIER.
+    - render_loop.py gains one call per frame at most and must not grow otherwise.
+    - Nothing on the per-frame render path may log.
+
+    Tests first: every row of the DES-128 section 6 table; a test that fails when any
+    binding uses C or V under the Lux modifier; a test that a claimed chord is not
+    encoded to the terminal and an unclaimed one is.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities: which object
+    owns what, who depends on what. The OO and coupling ratchet numbers are signals of
+    that design, never targets. A change that moves a number without improving
+    responsibilities - a grab-bag class, a bundle of collaborators handed out for callers
+    to reach through, a second facade forwarding to the first - is rejected even when the
+    gate goes green.
+
+    Forbidden. Writing .punt-labs/oo-ratchet/oo-baseline.json,
+    .punt-labs/oo-ratchet/oo-audit.jsonl, .punt-labs/oo-ratchet/coupling-baseline.json, or
+    .punt-labs/oo-ratchet/coupling-audit.jsonl by any means other than make update-oo /
+    make update-coupling. Running rebaseline --file (a bless) at all - it is the leader's
+    act alone, under DES-096/097. Restoring any file from git (git show REV:path > path,
+    checkout --, restore, reset, stash), rm, clean, or switching branches. Pushing, or
+    touching a PR. Calling MCP tools. Piping a gate through head, tail, or grep.
+    make restart, make reload, and lux display ... - they touch the operator's live
+    display.
+
+    Look as you code. When the work changes what the Display paints, run the demo stack
+    from your own worktree (uv run --extra display python -m tools.demo_stack
+    start|show <scene.json>|screenshot <abs.png>|stop), show the scene an agent would
+    send - realistic data, no hand-set frame_size - and read the screenshot after every
+    change. Iterate until a user would find it clean: no clipped text, no large empty
+    space, no overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the number, do not
+    bless, do not commit. Report the design and the numbers to the leader, who decides.
+
+    Evidence, not claims. Run make check with output saved to a file under .tmp/; cite
+    the file and its final summary line. A commit is made only after that file shows
+    exit 0. The evaluator and the leader re-run it; a report that disagrees with their
+    run rejects the work.
+
+    Also. Never prefix a command with bash or bash -c. One command per shell call: no
+    &&, ||, ;, pipes or $(). Run gates as `TMPDIR=/tmp nice make check` and `TMPDIR=/tmp nice make
+    test-integration`, in the background. Work only in the worktree and on the branch
+    the leader's spawn message names. One commit per logical step. First commit within
+    30 minutes: Chord and KeyMap with their tests. budget.minutes: 150.
+
+    Demo, driven with the demo stack's own key command (uv run --extra display python -m
+    tools.demo_stack key <chord>), screenshots under the worktree's .tmp/:
+    1. after Ctrl+Shift+Return twice: two terminals tiled, the second selected;
+    2. after Ctrl+Shift+Left: the first selected;
+    3. after Ctrl+Shift+W: one terminal filling the window;
+    4. the Windows menu open, showing the chords;
+    5. text typed after a plain Ctrl+C in a terminal, showing the terminal still got it.
+    If the demo stack's key command cannot send a chord, extending tools/demo_stack is in
+    scope; say so in the result.
