@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from punt_lux.display.keys.key_map import MenuShortcut
 from punt_lux.display.keys.shortcut_index import ShortcutIndex
 from punt_lux.display.menus.entries import MenuItem, MenuSeparator
@@ -31,6 +33,24 @@ def _menus(fired: list[str]) -> _Menus:
 def test_only_items_with_a_shortcut_are_indexed() -> None:
     index = ShortcutIndex(_menus([]))
     assert index.shortcuts() == (MenuShortcut("New terminal##t", "Mod+Return"),)
+
+
+def test_a_disabled_item_with_a_shortcut_is_not_indexed() -> None:
+    fired: list[str] = []
+    off = MenuItem(
+        "Close##c", lambda: fired.append("close"), shortcut="Mod+W", enabled=False
+    )
+    on = MenuItem("Open##o", lambda: fired.append("open"), shortcut="Mod+O")
+    index = ShortcutIndex(_Menus([Submenu("File", [off, on])]))
+    assert index.shortcuts() == (MenuShortcut("Open##o", "Mod+O"),)
+
+
+def test_a_disabled_item_cannot_fire_by_key() -> None:
+    off = MenuItem("Close##c", lambda: None, shortcut="Mod+W", enabled=False)
+    index = ShortcutIndex(_Menus([Submenu("File", [off])]))
+    index.shortcuts()
+    with pytest.raises(KeyError):
+        index.fire("Close##c")
 
 
 def test_fire_runs_the_items_action() -> None:

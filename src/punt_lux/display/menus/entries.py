@@ -99,12 +99,18 @@ class MenuItem:
         )
 
     def bindings(self) -> Iterator[MenuBinding]:
-        """Yield this item's shortcut with its action, when it declared one.
+        """Yield this item's shortcut with its action, when it is enabled.
 
-        The key is the label with its ``##`` salt, unique to one Hub's item.
+        A disabled item yields nothing, so its key chord cannot fire it. The key
+        is the label with its ``##`` salt, unique to one Hub's item.
         """
-        if self._shortcut:
+        if self._is_bindable:
             yield MenuBinding(MenuShortcut(self._label, self._shortcut), self._activate)
+
+    @property
+    def _is_bindable(self) -> bool:
+        """Return whether a key chord may fire this item: enabled, with a shortcut."""
+        return self._enabled and bool(self._shortcut)
 
     @property
     def label(self) -> str:

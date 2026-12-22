@@ -3746,3 +3746,5 @@
 {"ts":"2026-12-22T08:09:50Z","commit":"119d4af5","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-22T08:20:13Z","commit":"ca2c49d8","source":null,"files_scored":1315,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/display/tiling/tile_layout.py":{"avg_complexity":[2.25,2.29],"module_size":[178.0,181.0]}},"removed":[]}
 {"ts":"2026-12-22T08:20:14Z","commit":"ca2c49d8","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-22T08:48:48Z","commit":"94b6294e","source":null,"files_scored":1315,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/display/menus/entries.py":{"avg_params":[1.23,1.14],"avg_complexity":[1.23,1.29],"module_size":[84.0,87.0]}},"removed":[]}
+{"ts":"2026-12-22T08:48:51Z","commit":"94b6294e","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
