@@ -19,6 +19,7 @@ class Mode(Enum):
     FULLSCREEN = "fullscreen"
     FLOATING = "floating"
     HIDDEN = "hidden"
+    RETURNING = "returning"
 
 
 @dataclass(frozen=True, slots=True)

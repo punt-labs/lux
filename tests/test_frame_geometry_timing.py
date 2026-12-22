@@ -24,6 +24,8 @@ from punt_lux.display.replica.frame import Frame
 from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.frame_generation import FrameGeneration
+from punt_lux.wire.model.geometry import Rect
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
 from tests.geometry_doubles import fake_imgui_internal
 
@@ -39,7 +41,13 @@ _PLACEMENT = WindowPlacement(
 
 
 def _make_server() -> RenderLoop:
-    return RenderLoop("/tmp/test-lux-frame-timing.sock")
+    """Return a render loop whose layout already places the frame ``_frame`` builds."""
+    server = RenderLoop("/tmp/test-lux-frame-timing.sock")
+    frame = _frame()
+    server._tiles._layout.sync(
+        [HubScopedKey(frame.hub, frame.frame_id)], Rect(0.0, 0.0, 1000.0, 800.0)
+    )
+    return server
 
 
 def _frame(end_action: EndAction = "hub_remove") -> Frame:

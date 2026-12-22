@@ -272,7 +272,12 @@ class WindowPlacement:
 
         A tile or full-screen frame takes the size its rect gives it.
         """
-        if self.of(frame).mode in (Mode.FREE, Mode.FLOATING, Mode.FITTED):
+        if self.of(frame).mode in (
+            Mode.FREE,
+            Mode.FLOATING,
+            Mode.FITTED,
+            Mode.RETURNING,
+        ):
             self.fits.follow(frame, imgui.internal.get_current_window(), imgui)
 
     def _place_free(self, frame: Frame, imgui: Any, title: str) -> None:

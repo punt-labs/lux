@@ -79,6 +79,11 @@
 
 ### Fixed
 
+- A frame that floats by default and is sized to its content (Vox's music
+  player) no longer comes back taller than its content, with an empty band
+  below it, after Ctrl+Shift+T tiles it and Ctrl+Shift+T floats it again. It
+  returns at the size it last floated at, including a size you dragged it to.
+
 - `lux display restart` no longer reports a failure when the Display came
   back behind a hidden or idle window. An idle Display paints, and so answers
   the Hub, about once a second; each readiness check now waits 2.5 s instead

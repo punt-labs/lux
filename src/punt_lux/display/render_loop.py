@@ -379,6 +379,7 @@ class RenderLoop:
             flags=self._resolve_frame_flags(frame, imgui),
         )
         placement.keep_fitted(frame, imgui)
+        self._tiles.painted(frame, imgui, is_open=expanded)
         hovered = imgui.is_window_hovered(
             imgui.HoveredFlags_.root_and_child_windows.value
         )

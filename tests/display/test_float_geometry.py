@@ -1,0 +1,73 @@
+"""FloatGeometry: the rect a frame last floated at, and when it returns from a tile."""
+
+from __future__ import annotations
+
+from punt_lux.display.float_geometry import FloatGeometry
+from punt_lux.display.tiling.placement import Mode, Placement
+from punt_lux.wire.model.geometry import Rect
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
+from punt_lux.wire.model.identity import HubId
+
+_HUB = HubId("hub.example.com", 4242)
+_A = HubScopedKey(_HUB, "a")
+_B = HubScopedKey(_HUB, "b")
+_RECT = Rect(10.0, 20.0, 300.0, 200.0)
+_SEED = Rect(1.0, 2.0, 3.0, 4.0)
+_TILE = Placement(Mode.TILED, Rect(0.0, 0.0, 900.0, 700.0))
+_FLOATING = Placement(Mode.FLOATING, _SEED)
+_FREE = Placement.free()
+
+
+def _tile_then_float(geometry: FloatGeometry, floating: Placement) -> Placement:
+    geometry.decide(_A, _TILE)
+    return geometry.decide(_A, floating)
+
+
+def test_a_frame_returns_to_its_rect_once_after_it_painted_as_a_tile() -> None:
+    geometry = FloatGeometry()
+    geometry.remember(_A, _RECT, is_open=True)
+
+    returned = _tile_then_float(geometry, _FREE)
+
+    assert returned == Placement(Mode.RETURNING, _RECT)
+    assert geometry.decide(_A, _FREE) == _FREE
+
+
+def test_a_key_floated_frame_that_never_floated_returns_to_its_seed() -> None:
+    assert _tile_then_float(FloatGeometry(), _FLOATING) == Placement(
+        Mode.RETURNING, _SEED
+    )
+
+
+def test_a_free_frame_that_never_floated_is_left_to_its_first_use() -> None:
+    assert _tile_then_float(FloatGeometry(), _FREE) == _FREE
+
+
+def test_a_frame_that_never_tiled_is_left_alone() -> None:
+    assert FloatGeometry().decide(_A, _FLOATING) == _FLOATING
+
+
+def test_the_last_painted_rect_is_the_one_restored() -> None:
+    geometry = FloatGeometry()
+    geometry.remember(_A, Rect(0.0, 0.0, 1.0, 1.0), is_open=True)
+    geometry.remember(_A, _RECT, is_open=True)
+
+    assert _tile_then_float(geometry, _FREE).rect == _RECT
+
+
+def test_a_collapsed_frames_title_bar_is_not_remembered_as_its_size() -> None:
+    geometry = FloatGeometry()
+    geometry.remember(_A, _RECT, is_open=True)
+    geometry.remember(_A, Rect(10.0, 20.0, 300.0, 19.0), is_open=False)
+
+    assert _tile_then_float(geometry, _FREE).rect == _RECT
+
+
+def test_keep_only_forgets_the_frames_that_left() -> None:
+    geometry = FloatGeometry()
+    geometry.remember(_A, _RECT, is_open=True)
+    geometry.decide(_A, _TILE)
+
+    geometry.keep_only([_B])
+
+    assert _tile_then_float(geometry, _FREE) == _FREE
