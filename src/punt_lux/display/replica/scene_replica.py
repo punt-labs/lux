@@ -60,9 +60,10 @@ class SceneReplica:
         on_scene_replaced: OnSceneReplacedFn,
         popups: PopupLedger,
         on_terminals_held: _OnTerminalsHeldFn = lambda _names: None,
+        on_frame_raised: Callable[[HubScopedKey], None] = lambda _key: None,
     ) -> Self:
         self = super().__new__(cls)
-        self._book = FrameBook()
+        self._book = FrameBook(on_frame_raised)
         self._popups = popups
         self._widget_state = WidgetStateStore(popups)
         self._compensator = EvictionCompensator(
@@ -115,20 +116,12 @@ class SceneReplica:
     def scene_to_owner(self) -> Mapping[str, int]:
         return self._book.scene_to_owner
 
-    def request_focus(self, frame_id: str) -> None:
-        """Mark ``frame_id`` to take window focus on its next render."""
-        self._book.request_focus(frame_id)
-
-    def consume_focus(self, frame_id: str) -> bool:
-        """Return whether ``frame_id`` was awaiting focus, clearing the request."""
-        return self._book.consume_focus(frame_id)
-
     def minimize(self, frame_id: str) -> None:
         """Dock the named frame. No-op if it is gone."""
         self._book.minimize(frame_id)
 
     def raise_frame(self, frame_id: str, hub: HubId = _NO_HUB) -> bool:
-        """Restore the named frame in its Hub's scope and focus it; report if held."""
+        """Restore the named frame in its Hub's scope and raise it; report if held."""
         return self._book.restore(frame_id, hub)
 
     def on_screen_frames(self) -> list[Frame]:

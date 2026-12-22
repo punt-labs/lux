@@ -9,11 +9,11 @@ import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display.content_fits import ContentFits
-from punt_lux.display.frame_placement import FramePlacement
 from punt_lux.display.frame_presentation import FramePresentation
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.terminal.frame_size import TerminalFrameSize
 from punt_lux.display.terminal.painter import CellGrid
+from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model import GroupElement, SceneMessage, TextElement
 from punt_lux.wire.model.elements.terminal import TerminalElement
 from punt_lux.wire.model.frame_generation import FrameGeneration
@@ -104,9 +104,8 @@ def _settled_size(
     frame: Frame, grid: tuple[float, float], frames: int
 ) -> tuple[float, float]:
     """Run real frames in which the terminal's grid fills ``grid`` (cols x rows)."""
-    placement = FramePlacement(
-        fitting=False,
-        tile_layout={},
+    placement = WindowPlacement(
+        placements={},
         max_size=_MAX_SIZE,
         fits=ContentFits(),
         frames=(),

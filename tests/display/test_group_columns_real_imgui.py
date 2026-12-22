@@ -47,6 +47,7 @@ class _Rect(NamedTuple):
 @pytest.fixture
 def display(monkeypatch: pytest.MonkeyPatch) -> Iterator[RealImguiPopups]:
     popups = RealImguiPopups(monkeypatch)
+    popups.untile()
     implot.create_context()
     yield popups
     implot.destroy_context()

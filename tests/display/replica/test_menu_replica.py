@@ -342,6 +342,8 @@ class TestFrameItems:
         _manager().render_bar(imgui)
 
         assert imgui.labels_under("Windows") == (
+            "Tile Frames",
+            *TILE_ACTIONS,
             "Collapse All",
             "Expand All",
             "Fit All",
@@ -349,6 +351,22 @@ class TestFrameItems:
             "Clear All",
             "Reset Size",
         )
+
+
+TILE_ACTIONS = (
+    "Close",
+    "Focus Left",
+    "Focus Right",
+    "Focus Up",
+    "Focus Down",
+    "Swap Left",
+    "Swap Right",
+    "Swap Up",
+    "Swap Down",
+    "Toggle Split",
+    "Full Screen",
+    "Float",
+)
 
 
 class TestTheDockedFrameList:
@@ -368,6 +386,8 @@ class TestTheDockedFrameList:
         _manager(get_frames=lambda: frames).render_bar(imgui)
 
         assert imgui.labels_under("Windows") == (
+            "Tile Frames",
+            *TILE_ACTIONS,
             "Collapse All",
             "Expand All",
             "Fit All",
@@ -387,7 +407,7 @@ class TestTheDockedFrameList:
 
         _manager(get_frames=lambda: frames).render_bar(imgui)
 
-        assert imgui.labels_under("Windows")[4:6] == ("Music", "Notes")
+        assert imgui.labels_under("Windows")[17:19] == ("Music", "Notes")
 
     def test_the_list_is_absent_when_nothing_is_docked(self) -> None:
         """No docked frames, no rule and no entries — the menu does not grow."""
@@ -397,6 +417,8 @@ class TestTheDockedFrameList:
         _manager(get_frames=lambda: frames).render_bar(imgui)
 
         assert imgui.labels_under("Windows") == (
+            "Tile Frames",
+            *TILE_ACTIONS,
             "Collapse All",
             "Expand All",
             "Fit All",

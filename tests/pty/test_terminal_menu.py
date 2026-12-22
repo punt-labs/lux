@@ -56,7 +56,9 @@ def test_registration_names_the_entry_and_starts_no_shell() -> None:
     daemon = FakeDaemon()
     projection, client = MenuDoubles.projection(daemon)
     asyncio.run(projection.connected())
-    client.callback.register.assert_awaited_once_with("terminal", "New terminal")
+    client.callback.register.assert_awaited_once_with(
+        "terminal", "New terminal", shortcut="Mod+Return"
+    )
     assert daemon.started == []
 
 

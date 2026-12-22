@@ -12,10 +12,15 @@ pytest.importorskip("pyghostty")
 
 from imgui_bundle import ImVec2, imgui
 
+from punt_lux.display.live_context import LiveContext
 from punt_lux.display.terminal.buffer import TerminalBuffer
 from punt_lux.display.terminal.input import MouseFrame
 from punt_lux.display.terminal.painter import CellGrid, Painter
 from punt_lux.display.terminal.view import TerminalView
+
+
+def _bare_context(cls: type[LiveContext]) -> LiveContext:
+    return object.__new__(cls)
 
 
 @pytest.fixture
@@ -49,6 +54,12 @@ def pointer(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     monkeypatch.setattr(imgui, "is_window_hovered", lambda: state.hovered)
     monkeypatch.setattr(imgui, "is_window_focused", lambda: False)
     monkeypatch.setattr(imgui, "set_window_focus", Mock())
+    monkeypatch.setattr(
+        LiveContext,
+        "__new__",
+        _bare_context,  # no ImGui context here
+    )
+    monkeypatch.setattr(LiveContext, "focus_is_on_root_of_current", False)
     monkeypatch.setattr(imgui, "get_cursor_screen_pos", lambda: ImVec2(0, 0))
     monkeypatch.setattr(imgui, "get_content_region_avail", lambda: ImVec2(200, 40))
     monkeypatch.setattr(imgui, "dummy", Mock())

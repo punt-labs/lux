@@ -11,6 +11,22 @@
   Claude Code settings. The Hub supports WebSocket listeners that leave
   subscribed events in the owner's MCP inbox.
 
+- Tile keys. Ctrl+Shift+Return (Cmd+Return on macOS) opens a new terminal,
+  Ctrl+Shift+W closes the selected tile, and Ctrl+Shift+arrows move the
+  selection. Ctrl+Shift+Home/End/PageUp/PageDown swap tiles, J toggles the
+  split, F full screen, T float. A terminal never receives a claimed chord, and
+  still receives plain Ctrl+C and every other key; C and V under the modifier
+  stay the terminal's copy and paste. The Windows menu lists each action with its
+  chord. A callback registration may carry a `shortcut` (`Mod+Return`), which the
+  Display binds to the menu item.
+- Frames tile. A new frame splits the selected tile, side by side when the tile is
+  wider than tall and stacked otherwise, and takes the selection, shown by a
+  bright border. Closing a tile gives its space to its neighbour. The pointer
+  selects a tile when it moves onto it or clicks it. Typed keys reach the most
+  recently selected frame that reads them (a terminal, an input, a table), even
+  while a frame that does not read keys is selected. Windows > Tile Frames turns
+  tiling off, which leaves every frame floating and movable again; Fit All applies
+  to floating frames only.
 - A markdown element now takes the options `rich_md` exposes: `dialect`
   (subscripts, superscripts, hard breaks, wikilinks, `headings` plain, foldable
   or opening folded, and switches for LaTeX, autolinks and highlight), `document`

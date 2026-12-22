@@ -20,6 +20,8 @@ from typing import Self
 
 from imgui_bundle import ImVec2, imgui
 
+from punt_lux.display.keys.key_claims import KeyClaims
+from punt_lux.display.live_context import LiveContext
 from punt_lux.display.terminal.buffer import (
     Input,
     MouseFrame,
@@ -145,6 +147,10 @@ class TerminalView:
         hovered = imgui.is_window_hovered()
         if hovered and imgui.is_mouse_clicked(imgui.MouseButton_.left):
             imgui.set_window_focus()
+        # A frame the layout focused for its terminal's sake gives focus to the
+        # window as a whole: the terminal takes it from there, on the next frame.
+        if LiveContext().focus_is_on_root_of_current:
+            imgui.set_window_focus()
         focused = imgui.is_window_focused()
         if focused and (hovered or not imgui.is_mouse_clicked(imgui.MouseButton_.left)):
             self._handle_keys()
@@ -172,7 +178,9 @@ class TerminalView:
 
     # -- keyboard ------------------------------------------------------------
     def _handle_keys(self) -> None:
-        """Clipboard and scrollback shortcuts first; everything else to the program."""
+        """Chords the Display claimed stay with it; clipboard and scrollback next."""
+        if KeyClaims.shared().any_claimed:
+            return
         if self._clipboard_shortcut():
             return
         io = imgui.get_io()

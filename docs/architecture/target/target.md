@@ -157,7 +157,7 @@ different axes of it (DES-088):
 | Axis | Owned by | Moved by | Held in |
 |---|---|---|---|
 | **Content** — does this scene id exist? | the client, via the Hub | `show()`, `update()`, an empty push, a manifest purge, a frame TTL | replicated: `FrameBook.scene_to_frame`, `Frame.scenes` |
-| **Visibility** — where is this frame? | the user, at the Display | the close and collapse buttons, a dock pill, `raise_frame`, Expand/Collapse/Fit All | Display-local: `Frame.visibility`, `Frame.active_tab`, `FocusRequest`, `Frame.cascade_index` |
+| **Visibility** — where is this frame? | the user, at the Display | the close and collapse buttons, a dock pill, `raise_frame`, Expand/Collapse/Fit All | Display-local: `Frame.visibility`, `Frame.active_tab`, the `TileLayout` selection, `Frame.cascade_index` |
 
 The rule that separates them is that a content event never writes visibility
 and a visibility event never writes content. It is why a frame the user

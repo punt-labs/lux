@@ -24,6 +24,8 @@ class TerminalProjection:
     """
 
     _ENTRY_ID: ClassVar[str] = "terminal"
+    # The Lux modifier plus Return, which the Display spells for its platform.
+    _SHORTCUT: ClassVar[str] = "Mod+Return"
     _clients: TerminalClients
     _daemon: DaemonExchange
     _callback: str
@@ -41,7 +43,7 @@ class TerminalProjection:
         an existing frame locally, and a repeat click would never reach here.
         """
         result = await self._clients.client().callback.register(
-            self._callback, "New terminal"
+            self._callback, "New terminal", shortcut=self._SHORTCUT
         )
         if isinstance(result, OpError):
             logger.warning(

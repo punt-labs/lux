@@ -1,0 +1,220 @@
+"""WindowPlacement -- where each frame's ImGui window goes in one render pass."""
+
+from __future__ import annotations
+
+import dataclasses
+from contextlib import nullcontext
+from typing import TYPE_CHECKING, Any, ClassVar, Self
+
+from punt_lux.display.frame_presentation import FramePresentation
+from punt_lux.display.item_width import ItemWidth
+from punt_lux.display.replica.frame_contents import FrameContents
+from punt_lux.display.selection_look import SelectionLook
+from punt_lux.display.tiling.placement import Mode, Placement
+from punt_lux.display.title_bar_floor import TitleBarFloor
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+    from contextlib import AbstractContextManager
+
+    from punt_lux.display.content_fits import ContentFits
+    from punt_lux.display.replica import Frame
+
+__all__ = ["WindowPlacement"]
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class WindowPlacement:
+    """The layout's answer for every frame in one render pass, and how to apply it.
+
+    A tiled or full-screen frame, and a frame a Fit All pass fitted, is pinned to
+    its rect every frame. A floating frame takes its seed rect on first use only,
+    and any frame the layout leaves free takes a cascade slot offset from the
+    previous one on first use only, so the user's own moves and resizes stick.
+    A frame that declares no size opens at its content's size, capped at
+    ``max_size`` (it scrolls past that).
+    """
+
+    placements: Mapping[HubScopedKey, Placement]
+    max_size: tuple[float, float]
+    fits: ContentFits
+    frames: Sequence[Frame]
+    focus_target: HubScopedKey | None = None  # PY-TS-14 OK: absence is no claim
+    selected: HubScopedKey | None = None  # PY-TS-14 OK: absence is no selection
+
+    _FILL: ClassVar[float] = 0.75
+    _CASCADE_BASE: ClassVar[tuple[float, float]] = (30.0, 40.0)
+    _CASCADE_STEP: ClassVar[tuple[float, float]] = (30.0, 30.0)
+    # Room left under a page-tall frame, so its bottom edge stays on screen.
+    _PAGE_MARGIN: ClassVar[float] = 16.0
+    # Title bar plus a couple of content lines, in title-bar heights.
+    _MIN_BANDS: ClassVar[tuple[float, float]] = (8.0, 4.0)
+
+    @classmethod
+    def for_pass(
+        cls,
+        region: Any,  # imgui.ImVec2 -- imgui_bundle ships no type stubs
+        *,
+        placements: Mapping[HubScopedKey, Placement],
+        frames: Sequence[Frame],
+        fits: ContentFits,
+        focus_target: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no claim
+        selected: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no selection
+    ) -> Self:
+        """Build the placement of one render pass over ``frames``.
+
+        A frame opens at most ``_FILL`` of the content ``region``, never below a
+        floor of 400 by 300.
+        """
+        fits.keep_only(f.frame_id for f in frames)
+        return cls(
+            placements=placements,
+            max_size=(
+                max(400.0, region.x * cls._FILL),
+                max(300.0, region.y * cls._FILL),
+            ),
+            fits=fits,
+            frames=frames,
+            focus_target=focus_target,
+            selected=selected,
+        )
+
+    def of(self, frame: Frame) -> Placement:
+        """Return how the layout places ``frame``; free when it does not."""
+        return self.placements.get(
+            HubScopedKey(frame.hub, frame.frame_id), Placement.free()
+        )
+
+    def begin(
+        self,
+        frame: Frame,
+        imgui: Any,
+        label: str,
+        *,
+        p_open: bool | None,  # PY-TS-14 OK: ImGui's None means no close button
+        flags: int,
+    ) -> tuple[bool, bool]:
+        """Place ``frame``, take focus if claimed, and begin its window.
+
+        A tile or full-screen frame also gets the layout's flags and the border
+        that tells the selected tile from the others.
+        """
+        self.place(frame, imgui, label)
+        self._claim_focus(frame, imgui)
+        flags |= self.window_flags(frame, imgui)
+        if self.of(frame).mode in (Mode.TILED, Mode.FULLSCREEN):
+            return self._begin_marked(frame, imgui, (label, p_open, flags))
+        expanded, still_open = imgui.begin(label, p_open, flags)
+        return expanded, still_open
+
+    def _claim_focus(self, frame: Frame, imgui: Any) -> None:
+        """Focus the next window when the layout claims focus for ``frame``."""
+        if HubScopedKey(frame.hub, frame.frame_id) == self.focus_target:
+            imgui.set_next_window_focus()
+
+    def _begin_marked(
+        self, frame: Frame, imgui: Any, args: tuple[str, bool | None, int]
+    ) -> tuple[bool, bool]:
+        """Begin a tile's window under the border that marks selection."""
+        is_selected = HubScopedKey(frame.hub, frame.frame_id) == self.selected
+        with SelectionLook(imgui, is_selected=is_selected):
+            expanded, still_open = imgui.begin(*args)
+        return expanded, still_open
+
+    def place(self, frame: Frame, imgui: Any, title: str) -> None:
+        """Set the next window's position and size for ``frame``.
+
+        Args:
+            frame: The frame about to be painted.
+            imgui: The ImGui module, or its scripted stand-in.
+            title: The window label ImGui will draw; text after ``##`` is hidden.
+        """
+        placement = self.of(frame)
+        if placement.mode is Mode.FREE:
+            self._place_free(frame, imgui, title)
+            return
+        cond = self._cond(placement.mode, imgui)
+        rect = placement.rect
+        imgui.set_next_window_pos((rect.x, rect.y), cond)
+        imgui.set_next_window_size((rect.width, rect.height), cond)
+
+    @staticmethod
+    def _cond(mode: Mode, imgui: Any) -> int:
+        """Return when the layout's rect applies: every frame, or first use only.
+
+        A floating frame is only seeded, so the user's moves and resizes stick.
+        """
+        cond = (
+            imgui.Cond_.first_use_ever if mode is Mode.FLOATING else imgui.Cond_.always
+        )
+        return int(cond.value)
+
+    def window_flags(self, frame: Frame, imgui: Any) -> int:
+        """Return the ImGui flags the layout adds: a tile is neither moved nor sized."""
+        if self.of(frame).mode in (Mode.TILED, Mode.FULLSCREEN):
+            flags = imgui.WindowFlags_
+            return int(flags.no_move.value | flags.no_resize.value)
+        return 0
+
+    def item_width(self, frame: Frame, imgui: Any) -> AbstractContextManager[None]:
+        """Fix the width of inputs and combos in a content-fit frame.
+
+        A tile or full-screen frame keeps ImGui's width, a share of the window, so
+        an input and its label fit the tile the layout gave it.
+
+        ImGui's default is a share of the window's width, which a window that sizes
+        to its content has not settled on: the frame was fitted to inputs of one
+        width and then drew them wider, pushing their labels past its edge.
+        """
+        if self.of(frame).mode in (Mode.TILED, Mode.FULLSCREEN):
+            return nullcontext()
+        return ItemWidth(frame, imgui)
+
+    def keep_fitted(self, frame: Frame, imgui: Any) -> None:
+        """Keep a content-fit frame sized to its content; call right after ``begin``.
+
+        A tile or full-screen frame takes the size its rect gives it.
+        """
+        if self.of(frame).mode in (Mode.FREE, Mode.FLOATING, Mode.FITTED):
+            self.fits.follow(frame, imgui.internal.get_current_window(), imgui)
+
+    def _place_free(self, frame: Frame, imgui: Any, title: str) -> None:
+        cond = imgui.Cond_.first_use_ever.value
+        x = self._CASCADE_BASE[0] + frame.cascade_index * self._CASCADE_STEP[0]
+        y = self._CASCADE_BASE[1] + frame.cascade_index * self._CASCADE_STEP[1]
+        width, height = FramePresentation.initial_size(frame, imgui)
+        self._cap_fitted_size(frame, imgui, title)
+        imgui.set_next_window_pos((x, y), cond)
+        imgui.set_next_window_size((width, height), cond)
+
+    def _cap_fitted_size(self, frame: Frame, imgui: Any, title: str) -> None:
+        """Bound a frame that fits its content: its title bar below, ``max_size`` above.
+
+        The floor keeps the collapse arrow, whole title, info glyph and close
+        button from crowding when the content is tiny; past the cap the frame
+        scrolls, and a title wider than the cap is clipped before the glyph.
+        """
+        if FramePresentation.is_content_fit(frame):
+            band = imgui.get_frame_height()
+            max_width = self.max_size[0]
+            title_floor = TitleBarFloor(imgui).minimum_width(frame, title, max_width)
+            imgui.set_next_window_size_constraints(
+                (
+                    min(max(self._MIN_BANDS[0] * band, title_floor), max_width),
+                    self._MIN_BANDS[1] * band,
+                ),
+                (max_width, self.max_height(frame)),
+            )
+
+    def max_height(self, frame: Frame) -> float:
+        """Return the tallest a content-fit frame opens: a page reads top to bottom.
+
+        A frame holding markdown may use the whole work area below its cascade
+        slot; any other frame stops at ``max_size``.
+        """
+        if not FrameContents(frame.scenes.values()).holds_markdown:
+            return self.max_size[1]
+        slot_y = self._CASCADE_BASE[1] + frame.cascade_index * self._CASCADE_STEP[1]
+        work_height = self.max_size[1] / self._FILL
+        return max(self.max_size[1], work_height - slot_y - self._PAGE_MARGIN)

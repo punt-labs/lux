@@ -17,10 +17,11 @@ from typing import TYPE_CHECKING, Self
 
 from punt_lux.display import RenderLoop
 from punt_lux.display.content_fits import ContentFits
-from punt_lux.display.frame_placement import FramePlacement
+from punt_lux.display.frame_body import FrameBody
 from punt_lux.display.geometry_capture import GeometryCapture
 from punt_lux.display.menus.frame_info_button import FrameInfoButton
 from punt_lux.display.replica.frame import Frame
+from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
@@ -32,8 +33,8 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.frame_ending import EndAction
 
 _DEFAULT_SIZE = (800.0, 600.0)
-_PLACEMENT = FramePlacement(
-    fitting=False, tile_layout={}, max_size=_DEFAULT_SIZE, fits=ContentFits(), frames=()
+_PLACEMENT = WindowPlacement(
+    placements={}, max_size=_DEFAULT_SIZE, fits=ContentFits(), frames=()
 )
 
 
@@ -163,7 +164,7 @@ def _spy(monkeypatch: pytest.MonkeyPatch, server: RenderLoop, order: list[str]) 
     def record_frame(_self: object, _fid: str) -> None:
         order.append("record")
 
-    monkeypatch.setattr(server, "_render_frame_contents", render_contents)
+    monkeypatch.setattr(FrameBody, "render", render_contents)
     monkeypatch.setattr(FrameInfoButton, "render", render_info_button)
     monkeypatch.setattr(server, "_resolve_frame_flags", resolve_flags)
     monkeypatch.setattr(GeometryCapture, "record_frame", record_frame)

@@ -12,9 +12,9 @@ import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display.content_fits import ContentFits
-from punt_lux.display.frame_placement import FramePlacement
 from punt_lux.display.menus.frame_info_glyph import FrameInfoGlyph
 from punt_lux.display.replica.frame import Frame
+from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
 
@@ -54,9 +54,8 @@ def _settled_width(title: str, content: tuple[float, float], align: float) -> fl
     """
     imgui.get_style().window_title_align = imgui.ImVec2(align, 0.5)
     frame = _frame()
-    placement = FramePlacement(
-        fitting=False,
-        tile_layout={},
+    placement = WindowPlacement(
+        placements={},
         max_size=_MAX_SIZE,
         fits=ContentFits(),
         frames=(),

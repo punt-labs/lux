@@ -1,0 +1,84 @@
+"""FrameBody -- paints the scenes inside one frame as a page, tabs or a stack."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Self, final
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from punt_lux.display.replica import Frame, SceneReplica
+
+__all__ = ["FrameBody"]
+
+
+@final
+class FrameBody:
+    """Lay a frame's scenes out by its layout hint: one page, tabs, or a stack.
+
+    The scene itself is painted by the callback; this object owns only the
+    arrangement and the tab close gesture.
+    """
+
+    _scenes: SceneReplica
+    _paint_scene: Callable[[Frame, str], None]
+    __slots__ = ("_paint_scene", "_scenes")
+
+    def __new__(
+        cls,
+        scenes: SceneReplica,
+        paint_scene: Callable[[Frame, str], None],
+    ) -> Self:
+        """Build a body that paints each scene through ``paint_scene``."""
+        self = super().__new__(cls)
+        self._scenes = scenes
+        self._paint_scene = paint_scene
+        return self
+
+    def render(self, frame: Frame, imgui: Any) -> None:
+        """Paint the scenes of ``frame``.
+
+        A frame holding one scene shows it directly; several show as tabs, one at a
+        time (the default), or stacked under collapsing headers (``"stack"``).
+        """
+        if not frame.scenes:
+            return
+        if len(frame.scenes) == 1:
+            self._paint_scene(frame, frame.scene_order[0])
+        elif frame.hints.layout == "stack":
+            self.render_stack(frame, imgui)
+        else:
+            self.render_tabs(frame, imgui)
+
+    def render_tabs(self, frame: Frame, imgui: Any) -> None:
+        """Paint a multi-scene frame as tabs."""
+        if not imgui.begin_tab_bar(f"##frame_tabs_{frame.frame_id}"):
+            return
+        closed_tabs: list[str] = []
+        for scene_id in list(frame.scene_order):
+            label = frame.scenes[scene_id].title or scene_id
+            closable = True
+            selected, tab_open = imgui.begin_tab_item(f"{label}##{scene_id}", closable)
+            if selected:
+                frame.active_tab = scene_id
+                self._paint_scene(frame, scene_id)
+                imgui.end_tab_item()
+            if tab_open is not None and not tab_open:
+                closed_tabs.append(scene_id)
+        imgui.end_tab_bar()
+        for sid in closed_tabs:
+            self._scenes.departure.of_dismissal(frame, sid)
+
+    def render_stack(self, frame: Frame, imgui: Any) -> None:
+        """Paint a multi-scene frame as vertically stacked collapsing headers.
+
+        A stack has no per-scene close affordance: its scenes are live data feeds
+        managed programmatically, not dismissed by the user.
+        """
+        for scene_id in list(frame.scene_order):
+            label = frame.scenes[scene_id].title or scene_id
+            flags = imgui.TreeNodeFlags_.default_open.value
+            if imgui.collapsing_header(f"{label}##{scene_id}", flags=flags):
+                imgui.push_id(scene_id)
+                self._paint_scene(frame, scene_id)
+                imgui.pop_id()

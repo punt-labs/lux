@@ -26,16 +26,20 @@ class RegisterCallbackRequest(BaseModel):
 
     callback: SessionCallback
 
-    def rest_args(self) -> tuple[str, str, str | None]:
+    def rest_args(self) -> tuple[str, str, str | None, str]:
         """Return this callback's fields as the low-level transport's bare args."""
-        return self.callback.id, self.callback.label, self.callback.frame_id
+        callback = self.callback
+        return callback.id, callback.label, callback.frame_id, callback.shortcut
 
     @classmethod
     def parse(cls, raw: CallbackFields) -> RegisterCallbackRequest | OpError:
         """Validate ``raw``, or return an ``OpError`` instead of raising."""
         try:
             callback = SessionCallback(
-                id=raw.callback_id, label=raw.label, frame_id=raw.frame_id
+                id=raw.callback_id,
+                label=raw.label,
+                frame_id=raw.frame_id,
+                shortcut=raw.shortcut,
             )
         except ValidationError as exc:
             return OpError.from_validation(exc)

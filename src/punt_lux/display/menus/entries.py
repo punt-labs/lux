@@ -12,8 +12,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Protocol, Self, final, runtime_checkable
 
+from punt_lux.display.keys.chord import Platform
+from punt_lux.display.keys.key_map import MenuBinding, MenuShortcut
+from punt_lux.display.keys.shortcut import Shortcut
+
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
 __all__ = ["MenuEntry", "MenuItem", "MenuSeparator"]
 
@@ -24,6 +28,10 @@ class MenuEntry(Protocol):
 
     def render(self, imgui: Any) -> bool:
         """Render this entry and return whether the user activated it."""
+        ...
+
+    def bindings(self) -> Iterator[MenuBinding]:
+        """Yield each shortcut at or under this entry, with the action it fires."""
         ...
 
 
@@ -90,6 +98,20 @@ class MenuItem:
             enabled=self._enabled,
         )
 
+    def bindings(self) -> Iterator[MenuBinding]:
+        """Yield this item's shortcut with its action, when it is enabled.
+
+        A disabled item yields nothing, so its key chord cannot fire it. The key
+        is the label with its ``##`` salt, unique to one Hub's item.
+        """
+        if self._is_bindable:
+            yield MenuBinding(MenuShortcut(self._label, self._shortcut), self._activate)
+
+    @property
+    def _is_bindable(self) -> bool:
+        """Return whether a key chord may fire this item: enabled, with a shortcut."""
+        return self._enabled and bool(self._shortcut)
+
     @property
     def label(self) -> str:
         """Return the visible text: before any ``##`` salt, ZWSP guards removed."""
@@ -98,7 +120,10 @@ class MenuItem:
     def render(self, imgui: Any) -> bool:
         """Render the item, running its action when the user clicks it."""
         clicked, _ = imgui.menu_item(
-            self._label, self._shortcut, self._checked, self._enabled
+            self._label,
+            Shortcut.shown(self._shortcut, Platform.current()),
+            self._checked,
+            self._enabled,
         )
         if clicked:
             self._activate()
@@ -114,6 +139,10 @@ class MenuSeparator:
     """A rule between groups of items."""
 
     __slots__ = ()
+
+    def bindings(self) -> Iterator[MenuBinding]:
+        """Yield nothing: a rule has no shortcut."""
+        return iter(())
 
     def render(self, imgui: Any) -> bool:
         """Draw the rule. A separator can never be activated."""

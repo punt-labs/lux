@@ -92,6 +92,17 @@ def _make_manager(
     return mgr, stale_calls
 
 
+def _manager_with_raises() -> tuple[SceneReplica, list[HubScopedKey]]:
+    """Create a SceneReplica that records every frame it announces as raised."""
+    raised: list[HubScopedKey] = []
+    mgr = SceneReplica(
+        popups=PopupLedger(),
+        on_scene_replaced=lambda _ids: None,
+        on_frame_raised=raised.append,
+    )
+    return mgr, raised
+
+
 class TestEmptyPushIsRemoval:
     """An empty element push is a scene removal — the intended semantics.
 
@@ -336,7 +347,7 @@ class TestHandleSceneReplace:
 class TestHandleFramedScene:
     def test_frame_created_with_scene(self) -> None:
         """A SceneMessage with frame_id creates a Frame containing the scene."""
-        mgr, _ = _make_manager()
+        mgr, raised = _manager_with_raises()
         scene = _make_scene(frame_id="f1", frame_title="My Frame")
 
         mgr.handle_framed_scene(scene, owner_fd=10)
@@ -351,11 +362,11 @@ class TestHandleFramedScene:
         # N1: born on screen, and that is all. A push is a notification, not a
         # window-raise, so nothing asks for focus.
         assert frame.is_on_screen is True
-        assert mgr.consume_focus("f1") is False
+        assert HubScopedKey(HubId.stub(), "f1") not in raised
 
     def test_second_scene_joins_frame(self) -> None:
         """A second scene with the same frame_id is added to the frame."""
-        mgr, _ = _make_manager()
+        mgr, raised = _manager_with_raises()
         s1 = _make_scene(scene_id="s1", frame_id="f1", frame_title="Frame")
         s2 = _make_scene(scene_id="s2", frame_id="f1")
 
@@ -370,7 +381,7 @@ class TestHandleFramedScene:
         # are all left where they were.
         assert frame.is_on_screen is True
         assert frame.active_tab == "s1"
-        assert mgr.consume_focus("f1") is False
+        assert HubScopedKey(HubId.stub(), "f1") not in raised
 
 
 # -------------------------------------------------------------------
@@ -461,16 +472,6 @@ class TestDisposeFrame:
         mgr, _ = _make_manager()
         stale_ids = mgr.dispose_frame("no-such-frame")
         assert stale_ids == []
-
-    def test_focus_frame_cleared(self) -> None:
-        """If the disposed frame was focused, its focus request is cleared."""
-        mgr, _ = _make_manager()
-        mgr.handle_framed_scene(_make_scene(scene_id="s1", frame_id="f1"), owner_fd=10)
-        mgr.request_focus("f1")
-
-        mgr.dispose_frame("f1")
-
-        assert mgr.consume_focus("f1") is False
 
     def test_a_docked_frame_is_disposed_like_any_other(self) -> None:
         """D7 — the husk rule ignores visibility, so a docked frame is not a leak.
@@ -656,18 +657,18 @@ class TestAPushNeverWritesVisibility:
 
     def test_a_replace_leaves_a_docked_frame_docked(self) -> None:
         """R2."""
-        mgr, _ = _make_manager()
+        mgr, raised = _manager_with_raises()
         mgr.handle_framed_scene(_make_scene(frame_id="f1"), owner_fd=10)
         mgr.minimize("f1")
 
         mgr.handle_framed_scene(_make_scene(frame_id="f1"), owner_fd=10)
 
         assert mgr.frames["f1"].is_docked is True
-        assert mgr.consume_focus("f1") is False
+        assert HubScopedKey(HubId.stub(), "f1") not in raised
 
     def test_a_label_moving_resend_leaves_a_docked_frame_docked(self) -> None:
         """DES-088: a label is content; it never moves placement or visibility."""
-        mgr, _ = _make_manager()
+        mgr, raised = _manager_with_raises()
         mgr.handle_framed_scene(
             _make_scene(frame_id="f1", frame_scope_label="lux (2)"), owner_fd=10
         )
@@ -682,7 +683,7 @@ class TestAPushNeverWritesVisibility:
         assert frame.heading.scope_label == "lux"
         assert frame.is_docked is True
         assert (frame.cascade_index, frame.active_tab) == (cascade, tab)
-        assert mgr.consume_focus("f1") is False
+        assert HubScopedKey(HubId.stub(), "f1") not in raised
 
     def test_a_push_after_a_minimize_is_a_repeat_not_an_arrival(self) -> None:
         """R5 — bug B's mechanism, and the one assertion that cannot pass by accident.
@@ -692,7 +693,7 @@ class TestAPushNeverWritesVisibility:
         called ``forget_scene``, this push would take the ``is_new`` branch and
         the frame would come back on screen.
         """
-        mgr, _ = _make_manager()
+        mgr, raised = _manager_with_raises()
         mgr.handle_framed_scene(_make_scene(scene_id="s1", frame_id="f1"), owner_fd=10)
         frame = mgr.frames["f1"]
         mgr.minimize("f1")
@@ -701,45 +702,45 @@ class TestAPushNeverWritesVisibility:
 
         assert frame.is_docked is True
         assert frame.scene_order == ["s1"], "the id was re-added, so it read as new"
-        assert mgr.consume_focus("f1") is False
+        assert HubScopedKey(HubId.stub(), "f1") not in raised
 
     def test_a_new_scene_leaves_a_docked_frame_docked(self) -> None:
         """N3 — the partition that used to assert the opposite by name."""
-        mgr, _ = _make_manager()
+        mgr, raised = _manager_with_raises()
         mgr.handle_framed_scene(_make_scene(scene_id="s1", frame_id="f1"), 10)
         mgr.minimize("f1")
 
         mgr.handle_framed_scene(_make_scene(scene_id="s2", frame_id="f1"), 10)
 
         assert mgr.frames["f1"].is_docked is True
-        assert mgr.consume_focus("f1") is False
+        assert HubScopedKey(HubId.stub(), "f1") not in raised
         assert mgr.frames["f1"].active_tab == "s1"
         assert "s2" in mgr.frames["f1"].scenes, "the scene still arrived, unseen"
 
     def test_a_replace_leaves_the_foreground_frame_focused(self) -> None:
         """F3 — no content event ever leaves a focus request, whoever held it."""
-        mgr, _ = _make_manager()
+        mgr, raised = _manager_with_raises()
         mgr.handle_framed_scene(_make_scene(scene_id="board", frame_id="f1"), 10)
         mgr.handle_framed_scene(_make_scene(scene_id="notes", frame_id="f2"), 10)
         mgr.raise_frame("f2")  # the user put f2 in front
 
         mgr.handle_framed_scene(_make_scene(scene_id="board", frame_id="f1"), 10)
 
-        assert mgr.consume_focus("f1") is False
-        assert mgr.consume_focus("f2") is True
+        assert HubScopedKey(HubId.stub(), "f1") not in raised
+        assert HubScopedKey(HubId.stub(), "f2") in raised
 
     def test_no_push_ever_leaves_a_focus_request(self) -> None:
         """F3 over the whole cross product: new frame, new scene, and repeat alike."""
-        mgr, _ = _make_manager()
+        mgr, raised = _manager_with_raises()
 
         mgr.handle_framed_scene(_make_scene(scene_id="s1", frame_id="f1"), 10)
-        assert mgr.consume_focus("f1") is False
+        assert HubScopedKey(HubId.stub(), "f1") not in raised
 
         mgr.handle_framed_scene(_make_scene(scene_id="s2", frame_id="f1"), 10)
-        assert mgr.consume_focus("f1") is False
+        assert HubScopedKey(HubId.stub(), "f1") not in raised
 
         mgr.handle_framed_scene(_make_scene(scene_id="s1", frame_id="f1"), 10)
-        assert mgr.consume_focus("f1") is False
+        assert HubScopedKey(HubId.stub(), "f1") not in raised
 
     def test_a_replace_leaves_the_tab_the_user_picked(self) -> None:
         """R4."""
@@ -777,7 +778,7 @@ class TestAPushNeverWritesVisibility:
 
     def test_a_scene_moving_frames_writes_neither_frames_visibility(self) -> None:
         """R6 — a content-to-content relocation is still a content event."""
-        mgr, _ = _make_manager()
+        mgr, raised = _manager_with_raises()
         mgr.handle_framed_scene(_make_scene(scene_id="keep", frame_id="f1"), 10)
         mgr.handle_framed_scene(_make_scene(scene_id="s1", frame_id="f1"), 10)
         mgr.handle_framed_scene(_make_scene(scene_id="other", frame_id="f2"), 10)
@@ -788,15 +789,14 @@ class TestAPushNeverWritesVisibility:
 
         assert mgr.frames["f1"].is_docked is True
         assert mgr.frames["f2"].is_docked is True
-        assert mgr.consume_focus("f2") is False
+        assert HubScopedKey(HubId.stub(), "f2") not in raised
 
     def test_a_raise_survives_the_next_background_push(self) -> None:
         """A6 — the push does not undo the gesture, in either direction."""
-        mgr, _ = _make_manager()
+        mgr, _raised = _manager_with_raises()
         mgr.handle_framed_scene(_make_scene(scene_id="s1", frame_id="f1"), 10)
         mgr.minimize("f1")
         mgr.raise_frame("f1")
-        mgr.consume_focus("f1")
 
         mgr.handle_framed_scene(_make_scene(scene_id="s1", frame_id="f1"), 10)
 

@@ -1,6 +1,6 @@
 """A frame with no declared size opens at its content size, through real ImGui.
 
-The check places a frame with ``FramePlacement`` and runs real ImGui frames, so
+The check places a frame with ``WindowPlacement`` and runs real ImGui frames, so
 the size read back is the one ImGui settled on, with no call stubbed.
 """
 
@@ -12,8 +12,8 @@ import pytest
 from imgui_bundle import imgui
 
 from punt_lux.display.content_fits import ContentFits
-from punt_lux.display.frame_placement import FramePlacement
 from punt_lux.display.replica.frame import Frame
+from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
 
@@ -47,8 +47,8 @@ def _frame(initial_size: tuple[int, int] | None = None) -> Frame:
 
 def _settled_size(frame: Frame, content: tuple[float, float]) -> tuple[float, float]:
     """Place ``frame``, fill it with a ``content``-sized dummy, return its size."""
-    placement = FramePlacement(
-        fitting=False, tile_layout={}, max_size=_MAX_SIZE, fits=ContentFits(), frames=()
+    placement = WindowPlacement(
+        placements={}, max_size=_MAX_SIZE, fits=ContentFits(), frames=()
     )
     size = (0.0, 0.0)
     for _ in range(_FRAMES):
@@ -86,9 +86,8 @@ def _size_after(
     fits: ContentFits | None = None,
 ) -> tuple[float, float]:
     """Run ``frames`` real frames of ``content`` through the render loop's calls."""
-    placement = FramePlacement(
-        fitting=False,
-        tile_layout={},
+    placement = WindowPlacement(
+        placements={},
         max_size=_MAX_SIZE,
         fits=fits or ContentFits(),
         frames=(),
@@ -145,9 +144,7 @@ def _frames(
     count: int,
 ) -> tuple[float, float, float, float]:
     """Run ``count`` frames; return the window's ``(x, y, width, height)``."""
-    placement = FramePlacement(
-        fitting=False, tile_layout={}, max_size=_MAX_SIZE, fits=fits, frames=()
-    )
+    placement = WindowPlacement(placements={}, max_size=_MAX_SIZE, fits=fits, frames=())
     rect = (0.0, 0.0, 0.0, 0.0)
     for _ in range(count):
         imgui.new_frame()

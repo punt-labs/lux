@@ -28,7 +28,11 @@ class CallbackConvenienceOps(Protocol):
     """
 
     def register_callback(
-        self, callback_id: str, label: str, frame_id: str | None = None
+        self,
+        callback_id: str,
+        label: str,
+        frame_id: str | None = None,
+        shortcut: str = "",
     ) -> Ok | OpError:
         """Register a menu callback; ``frame_id`` is applet-only.
 

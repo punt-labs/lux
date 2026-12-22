@@ -1,0 +1,116 @@
+mission_id: m-2026-12-22-001
+status: closed
+type: implement
+created_at: "2026-12-22T03:48:22Z"
+updated_at: "2026-12-22T04:49:55Z"
+closed_at: "2026-12-22T04:49:55Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: dna
+    pinned_at: "2026-12-22T03:48:22Z"
+    hash: d9ae4148f9847e81853c70bcb0f5dcbc137a386531e69b32ea1ef48a18e97a1f
+inputs:
+    ticket: PL-2402
+    files:
+        - DESIGN.md
+        - docs/adr/0004-input-through-ghostty-encoders.md
+        - docs/adr/0006-terminal-element-and-sessions.md
+        - docs/adr/0007-independent-terminal-owner-and-replicas.md
+        - docs/architecture/target/target.md
+        - docs/architecture/target/ui-model.md
+        - docs/WORKFLOW.md
+write_set:
+    - DESIGN.md
+    - docs/adr/
+success_criteria:
+    - DESIGN.md gains one new decision record at the end, numbered after the current last one, that states the decision, cites every record it builds on, and says which lines of DES-103 and terminal ADR-0006 it replaces or reopens
+    - 'The record names each object and its one responsibility: which object owns the split tree, which owns focus history, which owns the key map, which decides whether a frame accepts keyboard input, and which owns the theme values'
+    - A behaviour table covers open, close, move focus, swap, toggle split, full screen, float toggle and pointer focus; each row gives the Omarchy behaviour, the Lux behaviour, and the test that proves it
+    - A key table lists every key, says whether it fires a Hub-owned menu item through the existing shortcut field or a Display-owned action, and says which keys a focused terminal still receives
+    - The theme section gives named style values for the minimal look and answers how a mouse-only user closes, moves and identifies a frame that has no title bar
+    - The record states the interim focus rule for agent-opened frames and marks the question as open for the operator
+    - The mission result lists at most four independent implementation units; each has its own write set, its unit tests, its demo-stack screenshot check, and ends in a mergeable state; the result says which units can run at once
+    - The result states whether any part is in the concurrency or state-machine class that needs a Z model, with the reason
+    - make check passes in the worktree with output saved to a file under .tmp and its last line cited
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: 67265270c39c63670e07d7b3f561c034
+          round: 1
+          created_at: "2026-12-22T04:45:29Z"
+          author: claude
+          recommendation: continue
+context: |
+    DESIGN MISSION. Output: one new decision record appended to DESIGN.md, plus the
+    implementation units with their write sets in your mission result. No source code.
+
+    Problem. Lux terminals are hard to use. Frames float and overlap, a terminal takes
+    keys only after a click, and no key opens, closes or moves between frames. The
+    operator wants the Python display to behave as Omarchy's window manager does
+    (Hyprland, dwindle layout). Mouse use stays; keys and tiling are added.
+
+    Operator rulings, 2026-12-21. These are fixed. Do not reopen them.
+    1. Do exactly what Omarchy does, to avoid ambiguity.
+    2. Layout is dwindle: a new frame splits the tile that has focus. Not main plus stack.
+    3. Tiling and keyboard shortcuts are Display features, not Hub features.
+    4. A new theme is expected, so that Lux is as minimal visually as Omarchy.
+    5. DES-103 decision 10 (a frame the user opens takes focus, a frame an agent opens
+       never does) is withdrawn as a rule and is an open question again. Until the
+       operator answers it, every new frame takes focus.
+    6. Focus is not a security topic.
+    7. A frame with no keyboard input need not take input focus, even if it has buttons.
+    8. Mouse navigation is kept.
+
+    Omarchy facts, read from its Hyprland config files.
+    - general: layout dwindle, gaps_in 5, gaps_out 10, border_size 2, resize_on_border false.
+    - decoration: rounding 0. Bright gradient border on the active window, grey on the rest.
+      No title bars.
+    - dwindle: preserve_split true, force_split 2 (the new window lands right or below).
+      The split is side by side when the focused window is wider than tall, else top and
+      bottom. Closing a window gives its space to its sibling.
+    - input: follow_mouse 1 (the pointer moves focus). misc: focus_on_activate true.
+    - keys: SUPER+RETURN terminal, SUPER+W close, SUPER+arrows move focus,
+      SUPER+SHIFT+arrows swap, SUPER+J toggle split, SUPER+F full screen, SUPER+T float.
+    - On macOS, Cmd stands in for Super. GNOME on the operator's desktop leaves all of
+      the keys above unbound, so they reach Lux.
+
+    Mockup, drawn to these rules. Read the PNGs first; they are the visual target.
+    <repo>/.tmp/claude-1000/s/331950258990/scratchpad/lux-tiling/out/Split-4.png
+    <repo>/.tmp/claude-1000/s/331950258990/scratchpad/lux-tiling/out/Focus-pick.png
+    <repo>/.tmp/claude-1000/s/331950258990/scratchpad/lux-tiling/out/Mixed.png
+    <repo>/.tmp/claude-1000/s/331950258990/scratchpad/lux-tiling/out/Full.png
+    <repo>/.tmp/claude-1000/s/331950258990/scratchpad/lux-tiling/out/Today.png
+
+    Decision records that bound the work. Read each in full and cite the ones you build
+    on or supersede: DES-006, DES-013, DES-022, DES-056, DES-065, DES-088, DES-103,
+    DES-109, DES-124, and terminal ADR-0004, ADR-0006, ADR-0007. ADR-0006 says Lux binds
+    no global keys of its own; this work replaces that line. Menu items already carry a
+    shortcut field from the wire to the menu draw call, and nothing acts on it today.
+
+    Constraints.
+    - The layout, the focus rules and the key map must be plain objects with no ImGui
+      call in them, so they carry over to the Rust display unchanged in meaning.
+    - A switch in the Windows menu turns tiling off and gives back floating frames.
+    - Nothing on the per-frame render path may log.
+    - Good SOLID object design stated as responsibilities: which object owns what, who
+      depends on what. Classes own data and behaviour (PY-OO-5); no str field with a
+      comment listing values, use Literal (PY-TS-8); reduce Optional (PY-TS-14).
+      BEFORE: def tile_rects(frames: list[Frame], region: Rect) -> dict[str, Rect]
+      AFTER:  class SplitTree: def insert(self, focused: FrameId, new: FrameId) -> None;
+              def remove(self, frame: FrameId) -> None; def rects(self, region: Rect) -> ...
+    - You choose which modules to create, split or extract. Do not grow an existing large
+      module when a new one is the right home.
+
+    Forbidden. Restoring any file from git (git show REV:path > path, checkout --,
+    restore, reset, stash), rm, clean, or switching branches. Pushing, or touching a PR.
+    Calling MCP tools. Piping a gate through head, tail, or grep. make restart,
+    make reload, and lux display commands: they touch the operator's live display.
+    Never prefix a command with bash or bash -c. One command per shell call.
+
+    Work only in <repo>/.claude/worktrees/pl-2402 on branch
+    feat/pl-2402-keyboard-tiling. Commit locally, first commit within 30 minutes.
