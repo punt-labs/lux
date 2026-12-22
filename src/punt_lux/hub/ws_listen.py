@@ -223,7 +223,13 @@ class HubListenSession:
         return True
 
     def end_calls(self) -> None:
-        """CallProvider: resolve every call pending on this session as lost."""
+        """Retire this session's push writer and calls on displacement.
+
+        The lifecycle invokes this under the store lock when a new listener
+        takes the slot. An inbox listener needs the writer free before ready,
+        even when the displaced socket is still unwinding its read loop.
+        """
+        self._hub.release_writer(self._conn, self.deliver_event)
         self._calls.end_session(self._ticket)
 
     def relay(
@@ -390,5 +396,4 @@ class HubListenSession:
         invalidates the model this design was checked against.
         """
         self._lifecycle.detach(self._conn, self)
-        self._hub.release_writer(self._conn, self.deliver_event)
-        self._calls.end_session(self._ticket)
+        self.end_calls()

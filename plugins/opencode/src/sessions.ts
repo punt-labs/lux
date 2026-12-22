@@ -19,6 +19,8 @@ class Owner {
   readonly generation = randomUUID()
   repo?: string
   approvals = 0
+  waiting = 0
+  established = false
   unwatch?: () => void
   get active() { return this.approvals > 0 || this.opening !== undefined }
   // A single in-flight handshake per owner; never serialize a publish behind recv.
@@ -41,6 +43,7 @@ export class Sessions {
   readonly #host: Host
   readonly #owners = new Map<string, Owner>()
   readonly #admin = new Map<string, Owner>()
+  readonly #changing = new Set<string>()
   #closed = false
   #watch?: ReturnType<typeof setTimeout>
 
@@ -113,6 +116,7 @@ export class Sessions {
     const verify = async () => {
       const repo = await this.#host.verify(id, admin)
       signal.throwIfAborted()
+      if (!admin && this.#changing.has(repo)) throw new Refusal('Lux activation is changing. Check /lux/status.')
       return repo
     }
     const repo = await verify()
@@ -167,16 +171,33 @@ export class Sessions {
     }
     if (admin) {
       const hub = await this.#host.connect()
+      let changing = false
       try {
         if (await verify() !== repo) throw new Refusal('Checkout changed during connection.')
+        if (name === 'enablement') {
+          if (this.#changing.has(repo)) throw new Refusal('Lux activation is already changing.')
+          this.#changing.add(repo)
+          changing = true
+        }
         const before = [...this.#owners]
         const result = await hub.call(name, { ...args, repo }, signal)
         if (name === 'enablement' && args.action === 'disable' && !result.isError &&
             result.content.some(block => block.type === 'text' && block.text.startsWith('Lux repo integration: off')) &&
             !await this.#host.active?.(repo)) await this.#revoke(repo, before)
         return result
-      } finally { await hub.close() }
+      } finally {
+        if (changing) this.#changing.delete(repo)
+        await hub.close()
+      }
     }
+    owner.waiting++
+    const abandon = () => {
+      owner.waiting--
+      if (!owner.established && !owner.waiting && map.get(id) === owner) {
+        void this.#retire(map, id).catch(() => console.warn('Lux: abandoned handshake cleanup failed.'))
+      }
+    }
+    cancel.addEventListener('abort', abandon, { once: true })
     try {
       owner.opening ??= this.#open(id, repo, owner).catch(error => {
         // An aborted waiter may already have gone away. Never cache a failed
@@ -189,6 +210,8 @@ export class Sessions {
       this.#watchPolicy()
       const hub = await owner.opening
       if (await verify() !== repo) throw new Refusal('Checkout changed during connection.')
+      signal.throwIfAborted()
+      owner.established = true
       const result = await hub.call(name, args, signal)
       signal.throwIfAborted()
       return result
@@ -197,6 +220,9 @@ export class Sessions {
       if (this.#owners.get(id) === owner) await this.#retire(this.#owners, id)
       if (error instanceof Refusal) throw error
       throw new Refusal('Lux connection lost. Delivery is uncertain. Check state before retrying; the next call opens a fresh session. Re-subscribe and recover any lost form explicitly.')
+    } finally {
+      cancel.removeEventListener('abort', abandon)
+      if (!cancel.aborted) owner.waiting--
     }
   }
 }

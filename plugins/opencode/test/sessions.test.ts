@@ -234,6 +234,44 @@ test('the next authorization still has a policy watch after cancellation', async
   assert.equal(watching, false)
 })
 
+test('only the last cancelled waiter retires a new opening', async () => {
+  for (const sibling of [false, true]) {
+    const ready = Promise.withResolvers<Hub>()
+    const started = Promise.withResolvers<void>()
+    const calls: string[] = []
+    const { invoke, cancel, sessions } = fixture({ connect: () => { started.resolve(); return ready.promise } })
+    const first = invoke()
+    await started.promise
+    const second = sibling && sessions.call('ses_A', 'ping', {}, new AbortController().signal)
+    await new Promise(resolve => setImmediate(resolve))
+    cancel.abort()
+    ready.resolve({
+      async call(name) { calls.push(name); return { content: [] } },
+      async close() { calls.push('closed') },
+    })
+    await assert.rejects(first)
+    if (second) await second
+    assert.deepEqual(calls, sibling ? ['session_identify', 'ping'] : ['closed'])
+    await sessions.close()
+  }
+})
+
+test('a pending disable does not admit a new conversation into the same checkout', async () => {
+  const arrived = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  const { invoke, sessions } = fixture({ connect: async () => ({
+    async call(name) {
+      if (name === 'enablement') { arrived.resolve(); await release.promise }
+      return { content: [] }
+    },
+    async close() {},
+  }) })
+  const disable = invoke('ses_A', 'enablement', { action: 'disable' })
+  await arrived.promise
+  try { await assert.rejects(invoke('ses_B'), /activation/) }
+  finally { release.resolve(); await disable; await sessions.close() }
+})
+
 test('a lost connection fails the pending form, without replaying a write on recovery', async () => {
   let attempts = 0
   let closed = 0

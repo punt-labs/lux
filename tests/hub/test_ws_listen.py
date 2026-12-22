@@ -234,6 +234,19 @@ def test_a_reaped_inbox_listener_cannot_revive_the_old_owner() -> None:
         assert closed.value.code == 1008
 
 
+def test_inbox_takeover_retires_the_old_socket_writer_before_ready() -> None:
+    """A lingering socket must not get the new MCP subscriber's events."""
+    wired = _wired()
+    with wired.client.websocket_connect("/ws", headers=dict(_AGENT_HEADERS)) as old:
+        old.receive_json()
+        assert wired.hub.has_writer(_AGENT_CONN)
+        with wired.client.websocket_connect(
+            "/ws", headers=dict(_AGENT_HEADERS), subprotocols=["lux.mcp-inbox"]
+        ) as new:
+            new.receive_json()
+            assert not wired.hub.has_writer(_AGENT_CONN)
+
+
 def test_an_unidentified_handshake_is_refused() -> None:
     client = _wired().client
     with pytest.raises(WebSocketDisconnect), client.websocket_connect("/ws") as ws:

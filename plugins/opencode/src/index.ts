@@ -1,10 +1,10 @@
-import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { Plugin } from '@opencode/plugin'
 import { serve } from './bridge.ts'
 import { active, checkout, monitor } from './checkout.ts'
 import { connect, endpoint } from './hub.ts'
 import { Lux } from './rpc.ts'
+import { authorize } from './permission.ts'
 import { Refusal, Sessions } from './sessions.ts'
 
 export default Plugin.define({
@@ -29,29 +29,7 @@ export default Plugin.define({
         }
         return root
       },
-      async authorize(sessionID, operation, signal, manager) {
-        const token = randomUUID()
-        const cancel = async () => {
-          const prompts = await ctx.permission.list({ sessionID })
-          const prompt = prompts.find(p => p.action === 'lux' && p.metadata?.token === token)
-          if (prompt) await ctx.permission.reply({ sessionID, requestID: prompt.id, decision: 'reject' })
-        }
-        const abort = () => { void cancel().catch(() => console.warn('Lux: permission cancellation failed.')) }
-        signal.addEventListener('abort', abort, { once: true })
-        try {
-          await ctx.permission.assert({ sessionID, action: 'lux', resources: [operation], metadata: { token } })
-        } catch (error) {
-          if (error instanceof Error && error.name === 'Tool.Error') throw new Refusal(error.message)
-          if (error instanceof Error && error.name === 'Permission.DeclinedError') {
-            // The stdio boundary cannot throw into OpenCode's tool runner.
-            // End the requesting turn before returning a protocol error.
-            if (!manager && !signal.aborted) await ctx.session.interrupt({ sessionID, resume: false })
-            throw new Refusal('OpenCode declined this Lux request.')
-          }
-          throw new Refusal('Lux cannot verify OpenCode permissions. No operation was sent.')
-        }
-        finally { signal.removeEventListener('abort', abort) }
-      },
+      authorize: (id, operation, signal, manager) => authorize(ctx, id, operation, signal, manager),
     })
     const server = await serve(sessions, async () => {
       const hub = await connect(url)
