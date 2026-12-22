@@ -1,0 +1,32 @@
+results:
+    - mission: m-2026-12-22-010
+      round: 1
+      created_at: "2026-12-22T15:57:25Z"
+      author: mdm
+      verdict: pass
+      confidence: 0.96
+      files_changed:
+        - path: plugins/opencode/scripts/skills.mjs
+          added: 34
+          removed: 0
+        - path: plugins/opencode/src/skills.generated.ts
+          added: 63
+          removed: 0
+        - path: plugins/opencode/src/skills.ts
+          added: 30
+          removed: 0
+        - path: plugins/opencode/test/skills.mjs
+          added: 150
+          removed: 0
+        - path: plugins/opencode/test/skills.test.ts
+          added: 46
+          removed: 0
+      evidence:
+        - name: 'npm ci --ignore-scripts --no-fund, npm run check, npm test: 30 passed, generator --check and git diff --check passed'
+          status: pass
+        - name: 'OpenCode 2.6.4 private host: 12 native skill definitions and 12 commands with full bodies received by loopback provider, including linked worktrees, direct and installed plugin'
+          status: pass
+        - name: Terminal /lux/elements changed from No matching commands to Probe complete; provider received prompt and skill body
+          status: pass
+      prose: |
+        Commits b6f6b611 and 3706af66. Temporary source copy wired registerSkills(ctx) in setup for npm pack --ignore-scripts and direct tests. Leader handles final entry point, demo, CI, docs and full gates.
