@@ -166,6 +166,7 @@ format: ## Auto-format code
 	uv run ruff check --fix .
 
 build: ## Build wheel and sdist
+	uv run --locked python tools/opencode_release.py
 	rm -rf dist/
 	uv build --all-packages
 	uvx twine check dist/*

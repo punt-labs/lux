@@ -151,6 +151,41 @@ decides how to lay it out, and you can ask for changes the same way. Programs
 that add their own windows are in the Lux window's menus: vox's music player
 under **Services**, a new terminal under **Terminals**.
 
+### Select local hosts
+
+The multi-host installer requires a Lux wheel built with plugin bundles.
+The pinned Quick Start above installs the published Claude Code release.
+Check `lux install --help` for `--plugins` before using these commands.
+
+```bash
+lux install --dry-run
+lux install --plugins opencode,pi
+lux install --plugins claude,devin --non-interactive
+lux uninstall --plugins pi
+```
+
+Omit `--plugins` to detect the host CLIs on PATH. Use `--plugins none` or
+`--no-plugin` for CLI only. `LUX_PLUGINS` supplies a default selection.
+Devin needs `devin auth login` and uses local scope. Pi installs a Lux CLI
+skill. Claude uses the Punt Labs marketplace. OpenCode loads a versioned
+server and terminal plugin from its user plugin directory. Restart each
+selected host after installation. Enable a checkout separately with `lux enable`.
+See [OpenCode diagnostics](docs/opencode-doctor.md) for health checks and recovery.
+
+The installer keeps receipts in `~/.local/share/punt-labs/lux/registrations`
+and refuses conflicting manual registrations. It rolls back earlier plugin
+changes if a later manager fails. CLI and service updates are separate.
+`lux uninstall` removes managed registrations and retains cached versions.
+These receipts and their lock belong to the user across all checkouts,
+including installations outside Git. Ethos stores repository audit data
+separately. If a host manager is unavailable, automatic removal keeps its
+receipt for a later retry. The OpenCode link can be removed without its CLI.
+
+To build from a checkout, run `uv sync --locked`, then
+`uv run python tools/opencode_release.py 0.37.0` and `uv build --wheel --package punt-lux`.
+Use the version in `pyproject.toml` for your checkout. The builder uses npm
+to install locked production dependencies with lifecycle scripts disabled.
+
 ### OpenCode
 
 The [native OpenCode plugin](plugins/opencode/README.md) gives each

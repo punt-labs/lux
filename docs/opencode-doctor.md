@@ -1,0 +1,25 @@
+# Diagnose Lux in OpenCode
+
+Run `lux doctor --host opencode` in the affected checkout. This selects
+OpenCode independently of Claude Code. Use `--host both` for both integrations,
+or `--host none` for local CLI and Display checks. The default is `claude`.
+
+The probe reads the OpenCode registry for the current directory. It checks
+the plugin version against the CLI, the server, terminal and RPC features,
+packaged commands, registered skills, MCP connection and Hub tool catalog.
+It opens a temporary connection to the loopback Hub and pings the Display.
+Set `LUX_OPENCODE_URL` in both environments for a non-default endpoint.
+
+- **No plugin:** Install the matching release with `lux install --plugins opencode`
+  and reload OpenCode. Keep one registration. Remove a manual Lux MCP entry
+  only after checking who owns it.
+- **Upgrade:** Install matching CLI and plugin versions together. To roll back,
+  reinstall the previous version and repeat the host installation.
+- **Disabled checkout:** Use `/lux/enable` if you want to opt in. The diagnostic
+  does not grant permissions or change activation.
+- **Attribution:** Run `/lux/ping` then `/lux/session-ls` in the conversation
+  to check the active owner. Permission prompts belong to the conversation.
+- **Events:** `/lux/topic-recv` takes one queued event. The diagnostic leaves
+  the queue alone. Use Escape to cancel a timed receive.
+- **Display unavailable:** Check `lux display status` independently of `lux hub status`.
+  A working Hub alone cannot paint a scene.

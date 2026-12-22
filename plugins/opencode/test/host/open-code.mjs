@@ -61,7 +61,11 @@ export async function withHost({ root, url, plugin, direct }, run) {
   let child
   try {
     const baseURL = `http://127.0.0.1:${provider.address().port}/v1`
-    const config = plugin ? { plugins: [plugin] } : { mcp: { servers: {
+    const wheel = plugin && process.env.LUX_TEST_CLI
+    if (wheel) {
+      execFileSync(wheel, ['install', '--plugins', 'opencode', '--non-interactive'], { ...options, timeout: 90000 })
+    }
+    const config = wheel ? {} : plugin ? { plugins: [plugin] } : { mcp: { servers: {
       lux: { type: 'remote', url, oauth: false, protocol: 'legacy', codemode: !direct },
     } } }
     writeFileSync(join(cwd, 'opencode.json'), JSON.stringify({ ...config, model: 'probe/test',

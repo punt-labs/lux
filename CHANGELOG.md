@@ -11,6 +11,11 @@
   above tiled frames, even after a tile is clicked or selected by key; floats
   that overlap keep the order you focused them in.
 
+- Select local Claude Code, Pi, OpenCode and Devin integrations with
+  `lux install --plugins`, preview with `--dry-run`, and remove selected
+  registrations with `lux uninstall --plugins`. Use `lux doctor --host opencode`
+  to check the current checkout independently of Claude Code.
+
 - OpenCode includes all 28 Lux command definitions and 12 skills. Type
   `/lux/` for completion. Native operations such as `/lux/scene-show` run
   without a model turn. The terminal shows compact results and previews
