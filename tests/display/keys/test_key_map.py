@@ -1,0 +1,118 @@
+"""KeyMap: every row of DES-128 section 6, and the reserved clipboard keys."""
+
+from __future__ import annotations
+
+import pytest
+
+from punt_lux.display.keys.chord import Chord, Modifier, Platform
+from punt_lux.display.keys.key_map import KeyMap, MenuFire, MenuShortcut, Unbound
+from punt_lux.display.tiling.tile_action import TileAction
+
+NEW_TERMINAL = MenuShortcut("pty:new:shell", "Mod+Return")
+
+
+@pytest.fixture(params=list(Platform))
+def key_map(request: pytest.FixtureRequest) -> KeyMap:
+    return KeyMap.standard(request.param)
+
+
+@pytest.mark.parametrize(
+    ("key", "action"),
+    [
+        ("W", TileAction.CLOSE),
+        ("Left", TileAction.FOCUS_LEFT),
+        ("Up", TileAction.FOCUS_UP),
+        ("Right", TileAction.FOCUS_RIGHT),
+        ("Down", TileAction.FOCUS_DOWN),
+        ("Home", TileAction.SWAP_LEFT),
+        ("End", TileAction.SWAP_RIGHT),
+        ("PageUp", TileAction.SWAP_UP),
+        ("PageDown", TileAction.SWAP_DOWN),
+        ("J", TileAction.TOGGLE_SPLIT),
+        ("F", TileAction.TOGGLE_FULLSCREEN),
+        ("T", TileAction.TOGGLE_FLOAT),
+    ],
+)
+def test_display_owned_chord_resolves_to_its_tile_action(
+    key_map: KeyMap, key: str, action: TileAction
+) -> None:
+    assert key_map.resolve(Chord.lux(key)) is action
+
+
+def test_every_tile_action_has_a_chord(key_map: KeyMap) -> None:
+    assert set(key_map.bindings.values()) == set(TileAction)
+
+
+def test_hub_item_with_mod_return_fires_on_lux_return(key_map: KeyMap) -> None:
+    mapped = key_map.with_menu([NEW_TERMINAL])
+    assert mapped.resolve(Chord.lux("Return")) == MenuFire("pty:new:shell")
+
+
+@pytest.mark.parametrize(
+    "chord",
+    [
+        Chord("C", frozenset({Modifier.CTRL})),
+        Chord("Tab"),
+        Chord("W", frozenset({Modifier.CTRL})),
+        Chord("W", frozenset({Modifier.LUX, Modifier.ALT})),
+        Chord("PageUp", frozenset({Modifier.SHIFT})),
+        Chord("Left", frozenset({Modifier.LUX, Modifier.SHIFT})),
+    ],
+)
+def test_unclaimed_chords_resolve_to_nothing(key_map: KeyMap, chord: Chord) -> None:
+    assert key_map.resolve(chord) is Unbound.NOTHING
+
+
+def test_no_display_binding_uses_c_or_v_under_the_lux_modifier(
+    key_map: KeyMap,
+) -> None:
+    taken = {
+        chord.key
+        for chord in key_map.bindings
+        if KeyMap.LUX_MODIFIER in chord.modifiers
+    }
+    assert not taken & {"C", "V"}
+
+
+@pytest.mark.parametrize("key", ["C", "V"])
+def test_hub_item_cannot_bind_c_or_v_under_the_lux_modifier(
+    key_map: KeyMap, key: str
+) -> None:
+    mapped = key_map.with_menu([MenuShortcut("copy", f"Mod+{key}")])
+    assert mapped.resolve(Chord.lux(key)) is Unbound.NOTHING
+
+
+@pytest.mark.parametrize("key", ["C", "V"])
+def test_building_a_map_with_a_c_or_v_binding_raises(key: str) -> None:
+    with pytest.raises(ValueError, match="terminal's"):
+        KeyMap(Platform.OTHER, {Chord.lux(key): TileAction.CLOSE})
+
+
+def test_hub_item_cannot_take_a_display_chord(key_map: KeyMap) -> None:
+    mapped = key_map.with_menu([MenuShortcut("steal", "Mod+W")])
+    assert mapped.resolve(Chord.lux("W")) is TileAction.CLOSE
+
+
+def test_first_hub_item_keeps_a_contested_chord(key_map: KeyMap) -> None:
+    mapped = key_map.with_menu(
+        [MenuShortcut("first", "Mod+K"), MenuShortcut("second", "Mod+K")]
+    )
+    assert mapped.resolve(Chord.lux("K")) == MenuFire("first")
+
+
+def test_literal_cmd_item_binds_on_mac_only() -> None:
+    items = [MenuShortcut("quit", "Cmd+Q")]
+    mac = KeyMap.standard(Platform.MAC).with_menu(items)
+    other = KeyMap.standard(Platform.OTHER).with_menu(items)
+    assert mac.resolve(Chord.lux("Q")) == MenuFire("quit")
+    assert other.resolve(Chord.lux("Q")) is Unbound.NOTHING
+
+
+def test_unreadable_item_shortcut_binds_nothing(key_map: KeyMap) -> None:
+    mapped = key_map.with_menu([MenuShortcut("odd", "Hyper+X")])
+    assert mapped.bindings == key_map.bindings
+
+
+def test_keys_lists_only_bound_key_names(key_map: KeyMap) -> None:
+    assert "Return" in key_map.with_menu([NEW_TERMINAL]).keys
+    assert "Return" not in key_map.keys
