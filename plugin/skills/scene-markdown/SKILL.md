@@ -38,8 +38,8 @@ you describe it.
 
 The Display draws markdown in the `rich_md` style: a readable body face, ruled
 headings that rank by size, generous spacing, coloured links. A markdown frame
-opens at a page's reading width and as tall as its content, up to the work area,
-then scrolls; a note of a few short lines opens narrow.
+opens as wide as its content needs, up to a page's reading width, and as tall as
+its content, up to the work area, then scrolls.
 
 What the user sees and can do with it:
 
@@ -228,11 +228,6 @@ patches=[{"id": "doc", "set": {"document": null, "dialect": {"headings": "foldab
   Put a `markdown` element, a button and the next `markdown` element in a `group`.
 - Your own fenced block kinds beyond `csv` and `tsv`: a renderer is code.
 - A separate Mermaid call: a fenced mermaid block already renders.
-- Rendering a file by path: write `![[file]]` with `sources.files_root`.
-- Reading back which headings were drawn: you learn of a clicked heading from `heading_clicked`.
-- Your own image downloader or assets folder: the Display uses its own, which fetches
-  only public addresses and reads files only from `files_root`.
-- A separate Mermaid call: a fenced ```` ```mermaid ```` block already renders.
 - Rendering a file by path: write `![[file]]` with `sources.files_root`.
 - Reading back which headings were drawn: you learn of a clicked heading from `heading_clicked`.
 - Your own image downloader or assets folder: the Display uses its own, which fetches
