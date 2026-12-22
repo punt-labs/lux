@@ -4,7 +4,8 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { active, checkout } from '../src/checkout.ts'
+import { active, checkout, monitor } from '../src/checkout.ts'
+import { setTimeout as delay } from 'node:timers/promises'
 
 test('linked checkout does not inherit another worktree’s activation', async t => {
   const root = await mkdtemp(join(tmpdir(), 'lux-policy-'))
@@ -49,4 +50,24 @@ test('dangling opt-out cannot fall through to an enabled marker', async t => {
   await writeFile(join(root, '.punt-labs/lux/enabled'), '')
   await symlink(join(root, 'absent'), join(root, '.punt-labs/lux/opt-out'))
   await assert.rejects(active(root), /activation/)
+})
+
+test('new local settings for another tool leave a project owner live and monitored', async t => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'lux-policy-')))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  await mkdir(join(root, '.punt-labs/lux'), { recursive: true })
+  await writeFile(join(root, '.punt-labs/lux/enabled'), '')
+  let revoked = false
+  const close = monitor(root, () => { revoked = true })
+  t.after(close)
+  await mkdir(join(root, '.punt-labs/local/biff'), { recursive: true })
+  await delay(100)
+  assert.equal(revoked, false)
+  await mkdir(join(root, '.punt-labs/local/lux'))
+  await writeFile(join(root, '.punt-labs/local/lux/display.local.md'), 'display: on')
+  await delay(100)
+  assert.equal(revoked, false)
+  await writeFile(join(root, '.punt-labs/local/lux/disabled'), '')
+  for (let i = 0; !revoked && i < 50; i++) await delay(20)
+  assert.equal(revoked, true)
 })

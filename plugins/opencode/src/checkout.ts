@@ -41,23 +41,34 @@ export async function active(root: string): Promise<boolean> {
 // directory is covered by the watch on its closest existing ancestor.
 export function monitor(root: string, revoke: () => void): () => void {
   const watches: FSWatcher[] = []
-  const close = () => { for (const w of watches.splice(0)) w.close() }
+  let closed = false
+  const clear = () => { for (const w of watches.splice(0)) w.close() }
+  const close = () => { closed = true; clear() }
   const targets = [
     ['', ['.punt-labs']], ['.punt-labs', ['local', 'lux']], ['.punt-labs/local', ['lux']],
     ['.punt-labs/lux', ['enabled', 'opt-out']], ['.punt-labs/local/lux', ['enabled', 'disabled']],
   ] as const
-  for (const [subdir, markers] of targets) {
-    try {
-      const watcher = watch(join(root, subdir), { persistent: false }, (_, filename) => {
-        if (!filename || markers.some(name => name === filename)) revoke()
-      })
-      watcher.once('error', revoke)
-      watches.push(watcher)
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
-      close()
-      throw new Refusal('Cannot monitor Lux checkout activation.')
+  function attach() {
+    for (const [subdir, markers] of targets) {
+      try {
+        const watcher = watch(join(root, subdir), { persistent: false }, (_, filename) => {
+          if (closed || (filename && !markers.some(name => name === filename))) return
+          if (filename && subdir.endsWith('/lux')) return revoke()
+          // Other tools also create .punt-labs/local. Re-arm the newly
+          // reachable directories and check actual policy before retiring.
+          clear()
+          try { attach() } catch { revoke(); return }
+          void active(root).then(enabled => { if (!enabled && !closed) revoke() }, revoke)
+        })
+        watcher.once('error', revoke)
+        watches.push(watcher)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
+        close()
+        throw new Refusal('Cannot monitor Lux checkout activation.')
+      }
     }
   }
+  attach()
   return close
 }
