@@ -4,10 +4,11 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-const [, , binary, version] = process.argv
+const [, , version] = process.argv
+if (process.argv.length !== 3 || !/^\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?$/.test(version)) process.exit(2)
 const report = (ok, label, repair) => console.log(ok ? `ok ${label}` : `fail ${label}: ${repair}`)
 const info = message => console.log(`info ${message}`)
-const run = (...args) => execFileSync(binary, args, {
+const run = (...args) => execFileSync('opencode', args, {
   encoding: 'utf8', timeout: 10000, maxBuffer: 8388608, stdio: ['ignore','pipe','pipe'],
 }).trim()
 function api(name) {

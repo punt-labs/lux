@@ -42,7 +42,9 @@ class _Change:
     def apply(self, undo: ExitStack) -> None:
         if self.previous == self.target:
             if self.target:
-                self.host.verify(self.target, managed=self.receipt.exists())
+                # Older Lux installs used this same user-scope marketplace ID.
+                # Upgrade through Claude without claiming ownership for removal.
+                self.host.verify(self.target, upgrade=True)
             return
         if self.previous:
             self.host.remove(self.previous)

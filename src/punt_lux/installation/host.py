@@ -66,16 +66,34 @@ class Host:
                 return item
         return {}
 
-    def _check_claude(self, *, managed: bool) -> None:
+    def _require_release(self) -> None:
+        """Refuse an unpinned marketplace update before changing Claude's plugin."""
+        markets = json.loads(self.run("plugin", "marketplace", "list", "--json"))
+        for market in markets:
+            if market.get("name") != "punt-labs":
+                continue
+            path = Path(market["installLocation"]) / ".claude-plugin/marketplace.json"
+            catalog = json.loads(path.read_bytes())
+            for item in catalog["plugins"]:
+                if item.get("name") == "lux" and item.get("version") == version(
+                    "punt-lux"
+                ):
+                    return
+        raise RuntimeError(
+            "Claude: matching Lux release unavailable; kept installed version"
+        )
+
+    def _check_claude(self, *, upgrade: bool) -> None:
         entry = self._claude_entry()
         if entry.get("enabled") is not True:
             raise RuntimeError("Claude: enable lux@punt-labs before retrying")
         if entry.get("version") == version("punt-lux"):
             return
-        if managed:
+        if upgrade:
             self.run("plugin", "marketplace", "update", "punt-labs")
+            self._require_release()
             self.run("plugin", "update", "lux@punt-labs", "--scope", "user")
-            self._check_claude(managed=False)
+            self._check_claude(upgrade=False)
             return
         raise RuntimeError(
             "Claude: check the version with claude plugin update lux@punt-labs"
@@ -177,12 +195,12 @@ class Host:
         else:
             self.run("plugin", "uninstall", target, "--scope", "user", "--keep-data")
 
-    def verify(self, target: str, *, managed: bool = False) -> None:
+    def verify(self, target: str, *, upgrade: bool = False) -> None:
         """Require native discovery after registration."""
         if not self.inventory(target):
             raise RuntimeError(f"{self.name} did not register Lux")
         if self.name == "claude":
-            self._check_claude(managed=managed)
+            self._check_claude(upgrade=upgrade)
         if self.name == "opencode":
             listing = self.run("plugin", "list", "--standalone")
             if str(Bundle(self.name).link) not in listing:

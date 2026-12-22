@@ -36,14 +36,14 @@ class OpenCodeDoctor:
         else:
             self.check(OK, "Checkout enabled")
         try:
-            self._probe(node, host)
+            self._probe(node)
         except (OSError, subprocess.TimeoutExpired):
             self.check(FAIL, "OpenCode unavailable. Check opencode plugin list.")
 
-    def _probe(self, node: str, host: str) -> None:
+    def _probe(self, node: str) -> None:
         script = Path(__file__).with_name("opencode_probe.mjs")
         result = subprocess.run(  # noqa: S603
-            [node, str(script), host, version("punt-lux")],
+            [node, str(script), version("punt-lux")],
             capture_output=True,
             text=True,
             timeout=65,

@@ -176,6 +176,11 @@ The installer keeps receipts in `~/.local/share/punt-labs/lux/registrations`
 and refuses conflicting manual registrations. It rolls back earlier plugin
 changes if a later manager fails. CLI and service updates are separate.
 `lux uninstall` removes managed registrations and retains cached versions.
+An older user-level `lux@punt-labs` installation can update through Claude
+when its marketplace offers the matching release. Without a Lux receipt it
+remains user-owned: use `claude plugin uninstall lux@punt-labs --scope user`
+to remove it. Claude updates run last because its marketplace cannot restore
+an arbitrary prior version. If verification fails, check `claude plugin list`.
 These receipts and their lock belong to the user across all checkouts,
 including installations outside Git. Ethos stores repository audit data
 separately. If a host manager is unavailable, automatic removal keeps its

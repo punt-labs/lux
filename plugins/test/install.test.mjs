@@ -109,16 +109,34 @@ test('legacy Claude registrations are verified, disabled plugins fail, managed r
   const receipt=join(dir,'.local/share/punt-labs/lux/registrations/claude')
   manager(dir,env,'claude',`case "$*" in
     'plugin list --json') cat state ;;
+    'plugin marketplace list --json') cat markets ;;
     'plugin marketplace update punt-labs') touch updated ;;
     'plugin update lux@punt-labs --scope user') cp current state ;;
     *) exit 2 ;;
   esac`)
   const entry=(v,enabled=true)=>JSON.stringify([{id:'lux@punt-labs',scope:'user',version:v,enabled}])
+  mkdirSync(join(dir,'.claude-plugin'))
+  writeFileSync(join(dir,'markets'),JSON.stringify([{name:'punt-labs',installLocation:dir}]))
+  const catalog=v=>writeFileSync(join(dir,'.claude-plugin/marketplace.json'),JSON.stringify({plugins:[{name:'lux',version:v}]}))
+  catalog(version)
   writeFileSync(join(dir,'state'),entry(version))
   writeFileSync(join(dir,'current'),entry(version))
   ok('install','--plugins','claude')
   assert.equal(existsSync(receipt),false)
+  writeFileSync(join(dir,'state'),entry('0.1.0'))
+  catalog('0.2.0')
+  assert.notEqual(run('install','--plugins','claude').status,0)
+  assert.equal(readFileSync(join(dir,'state'),'utf8'),entry('0.1.0'))
+  catalog(version)
+  ok('install','--plugins','claude')
+  assert.equal(readFileSync(join(dir,'state'),'utf8'),entry(version))
+  assert.equal(existsSync(receipt),false)
   writeFileSync(receipt,'lux@punt-labs')
+  catalog('0.2.0')
+  writeFileSync(join(dir,'state'),entry('0.1.0'))
+  assert.notEqual(run('install','--plugins','claude').status,0)
+  assert.equal(readFileSync(join(dir,'state'),'utf8'),entry('0.1.0'))
+  catalog(version)
   writeFileSync(join(dir,'state'),entry(version,false))
   assert.notEqual(run('install','--plugins','claude').status,0)
   writeFileSync(join(dir,'state'),entry('0.1.0'))
