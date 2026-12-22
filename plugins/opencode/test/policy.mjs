@@ -26,11 +26,10 @@ const env = { HOME: home, PATH: process.env.PATH, OPENCODE_DISABLE_MODELS_FETCH:
   LUX_OPENCODE_URL: url.href, PUNT_TELEMETRY: 'off' }
 const git = (...args) => execFileSync('git', args, { env, cwd: root })
 const hub = await connect(url)
-const timeout = AbortSignal.timeout(90000)
 
 async function until(probe, label) {
-  for (let attempt = 0; attempt < 100; ++attempt) {
-    timeout.throwIfAborted()
+  const deadline = AbortSignal.timeout(60000)
+  while (!deadline.aborted) {
     const result = await probe()
     if (result) return result
     await delay(100)
@@ -39,7 +38,7 @@ async function until(probe, label) {
 }
 
 async function owners() {
-  const result = await hub.call('session_ls', {}, timeout)
+  const result = await hub.call('session_ls', {}, AbortSignal.timeout(15000))
   const { clients } = JSON.parse(result.content[0].text)
   return clients.filter(row => row.identity?.repo === repo && row.identity.agent === 'opencode')
     .map(row => row.connection_id).sort()
@@ -53,7 +52,7 @@ async function terminal(id) {
   const screen = () => tmux('capture-pane', '-p')
   tmux('new-session', '-d', '-x', '150', '-y', '40', 'opencode', '--standalone', '--session', id)
   try {
-    await until(() => screen().includes('ctrl+p'), 'terminal')
+    await until(() => screen().includes('ctrl+p') && screen().includes('Connected'), 'terminal and MCP')
     for (const [name, expected] of [['status', 'integration: off'], ['enable', 'integration: enabled'],
       ['ping', 'pong rtt='], ['disable', 'integration: off']]) {
       tmux('send-keys', '/lux')
@@ -82,7 +81,7 @@ async function exercise(client) {
     await until(async () => (await client.plugin.list({ location: where })).data.some(p =>
       p.id === 'lux' && p.state.status === 'active'), 'location plugin')
     const action = ['disable', 'enable'].includes(verb) ? { verb, scope: 'local' } : { verb }
-    const reply = await rpc.run({ sessionID, action }, { location: where, signal: timeout })
+    const reply = await rpc.run({ sessionID, action }, { location: where, signal: AbortSignal.timeout(60000) })
       .catch(error => { throw Error(`${verb} in ${where.directory}: ${error.message}`) })
     return reply.text
   }

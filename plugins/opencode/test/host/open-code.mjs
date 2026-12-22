@@ -69,10 +69,10 @@ export async function withHost({ root, url, plugin, direct }, run) {
     child = spawn('opencode', ['serve', '--hostname', '127.0.0.1', '--port', '0'], options)
     let output = ''
     for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => { output += chunk })
-    const signal = AbortSignal.timeout(90000)
+    const startup = AbortSignal.timeout(90000)
     while (!output.match(/server password \S+/) || !output.match(/http:\/\/127\.0\.0\.1:\d+/)) {
       assert.equal(child.exitCode, null, 'private server exited during startup')
-      await delay(50, undefined, { signal })
+      await delay(50, undefined, { signal: startup })
     }
     const baseUrl = output.match(/http:\/\/127\.0\.0\.1:\d+/)[0]
     const password = output.match(/server password (\S+)/)[1]
@@ -80,18 +80,20 @@ export async function withHost({ root, url, plugin, direct }, run) {
       Authorization: `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`,
     } })
     const location = { directory: cwd }
-    for (let n = 0; n < 100; n++) {
-      const plugins = (await client.plugin.list({ location }, { signal })).data
+    for (;;) {
+      const plugins = (await client.plugin.list({ location }, { signal: startup })).data
       const active = !plugin || plugins.some(p => p.id === 'lux' && p.state.status === 'active')
-      const lux = (await client.mcp.list({ location }, { signal })).data.find(s => s.name === 'lux')
+      const lux = (await client.mcp.list({ location }, { signal: startup })).data.find(s => s.name === 'lux')
       if (active && lux?.status.status === 'connected') break
-      assert.ok(n < 99, `Plugins: ${plugins.map(p => `${p.id}:${p.state.status}`)}, MCP: ${lux?.status.status}`)
-      await delay(100, undefined, { signal })
+      await delay(100, undefined, { signal: startup })
     }
     async function session(title, effect = 'allow') {
       const permissions = [{ action: plugin ? 'lux' : '*', resource: '*', effect }]
-      const { id } = await client.session.create({ title, location, permissions }, { signal })
+      const { id } = await client.session.create({ title, location, permissions }, { signal: AbortSignal.timeout(90000) })
       async function call(tool, args = {}, interrupt) {
+        // The deliberate idle-lease wait and provider startup must not
+        // consume the next turn's tool execution deadline.
+        const signal = AbortSignal.timeout(90000)
         const text = `lux-turn-${turns.size}`
         const turn = direct ? { name: `lux_${tool}`, args } : {
           name: 'execute', args: { code: `return await tools.lux.${tool}(${JSON.stringify(args)})` },
@@ -113,7 +115,7 @@ export async function withHost({ root, url, plugin, direct }, run) {
         }
         return turn.output
       }
-      return { id, call, remove: () => client.session.remove({ sessionID: id }, { signal }) }
+      return { id, call, remove: () => client.session.remove({ sessionID: id }, { signal: AbortSignal.timeout(90000) }) }
     }
     async function crash() {
       const exit = once(child, 'exit')
