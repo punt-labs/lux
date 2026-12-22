@@ -67,18 +67,7 @@ def test_a_float_the_user_resized_keeps_that_size_across_tile_and_float(
     display: RealImguiPopups,
 ) -> None:
     _show_player(display)
-    window = display.frame_window("player")
-    grip = (window.pos.x + window.size.x - 4, window.pos.y + window.size.y - 4)
-    io = imgui.get_io()
-    io.add_mouse_pos_event(*grip)
-    display.frames(2)
-    io.add_mouse_button_event(0, True)
-    display.frames(2)
-    io.add_mouse_pos_event(grip[0] + 120, grip[1] + 90)
-    display.frames(3)
-    io.add_mouse_button_event(0, False)
-    display.frames(3)
-    resized = _size(display)
+    resized = _resize_by_hand(display, "player")
 
     _tile_then_float(display)
 
