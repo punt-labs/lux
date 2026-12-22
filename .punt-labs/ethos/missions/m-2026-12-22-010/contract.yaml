@@ -1,0 +1,35 @@
+mission_id: m-2026-12-22-010
+status: closed
+type: implement
+created_at: "2026-12-22T15:42:24Z"
+updated_at: "2026-12-22T20:10:19Z"
+closed_at: "2026-12-22T20:10:19Z"
+leader: claude
+worker: mdm
+evaluator:
+    handle: rop
+    pinned_at: "2026-12-22T15:42:24Z"
+    hash: a2e034c4e74041274b9bb797df5f5ab92c12c900b8018b2c6b1d65076f8719b8
+inputs:
+    ticket: PL-2396
+write_set:
+    - plugins/opencode/src/skills.ts
+    - plugins/opencode/src/skills.generated.ts
+    - plugins/opencode/scripts/skills.mjs
+    - plugins/opencode/test/skills.test.ts
+    - plugins/opencode/test/skills.mjs
+success_criteria:
+    - 'Expose all 12 canonical skills under native /lux/ names from installed package. budget.minutes: 90. first commit within 30 minutes.'
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries:
+        - id: 07c85f9842b44c3664e9a0b1d4f6ba1f
+          round: 1
+          created_at: "2026-12-22T15:57:30Z"
+          author: mdm
+          recommendation: stop
+context: Native TypeScript plugin only. JS test tooling. Use nice -n 12 for all checks.

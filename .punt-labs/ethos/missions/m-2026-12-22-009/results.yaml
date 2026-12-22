@@ -1,0 +1,30 @@
+results:
+    - mission: m-2026-12-22-009
+      round: 1
+      created_at: "2026-12-22T15:51:43Z"
+      author: dna
+      verdict: pass
+      confidence: 0.88
+      files_changed:
+        - path: plugins/opencode/src/presentation.ts
+          added: 89
+          removed: 0
+        - path: plugins/opencode/src/preview.ts
+          added: 117
+          removed: 0
+        - path: plugins/opencode/src/results.ts
+          added: 118
+          removed: 0
+        - path: plugins/opencode/test/preview.test.ts
+          added: 92
+          removed: 0
+        - path: plugins/opencode/test/results.test.ts
+          added: 142
+          removed: 0
+      evidence:
+        - name: nice -n 12 npm run check (tsc --noEmit)
+          status: pass
+        - name: nice -n 12 npm test (38/38, including 10 new tests)
+          status: pass
+      prose: |
+        Missing modules initially failed. Additional long status and failed activity tests failed 2/8 then passed 8/8. PNG previews use plain text grayscale and no external viewer. TUI hooks and direct/Code Mode metadata were exercised with test doubles. Leader owns entry point wiring, integration, full make check and review.
