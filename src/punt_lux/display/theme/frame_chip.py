@@ -17,14 +17,17 @@ class FrameChip:
 
     It shows only while the pointer is in the tile's top strip, a band the height
     of the chip along the tile's top edge, so it covers content only when the user
-    reaches for it. It takes no space from content and paints on the foreground
-    draw list, so a table or scroll area inside the tile cannot cover it. Its
-    buttons are hit-tested here against the pointer, not submitted as ImGui items,
-    for the same reason.
+    reaches for it. It is its own small undecorated ImGui window above the tile,
+    so what lies under it, a table header or a scroll area, gets neither hover nor
+    click. Its title is elided so the chip never grows wider than the tile.
     """
 
-    _DOCK = "\u2013"
-    _END = "\u00d7"
+    _NAME = "##frame_chip"
+    _DOCK = "\u2013##chip_dock"
+    _END = "\u00d7##chip_end"
+    _ELLIPSIS = "\u2026"
+    _PAD_Y = 3.0
+    _EDGE = 1.0
 
     _imgui: Any  # imgui_bundle ships no type stubs
     _theme: LuxTheme
@@ -38,54 +41,85 @@ class FrameChip:
         return self
 
     def paint(self, title: str, *, offers_end: bool) -> Gesture:
-        """Paint the chip if the pointer is in the strip; return the button clicked."""
+        """Show the chip over the current window if the pointer is in its strip.
+
+        Returns ``ended`` or ``minimized`` when a button was pressed.
+        """
         imgui = self._imgui
-        pad = imgui.get_style().frame_padding.x
-        height = imgui.get_font_size() + 2.0 * pad
+        style = imgui.get_style()
+        pad = style.frame_padding.x
+        spacing = style.item_spacing.x
         labels = (self._DOCK, self._END) if offers_end else (self._DOCK,)
-        title_w = imgui.calc_text_size(title).x
-        width = title_w + (height + pad) * len(labels) + 2.0 * pad
+        buttons = sum(self._button_width(label) for label in labels)
+        buttons += spacing * len(labels)
+        height = imgui.get_font_size() + 2.0 * (self._PAD_Y + self._EDGE)
         origin = imgui.get_window_pos()
+        tile_width = imgui.get_window_width()
         inset = self._theme.border_size
-        left = origin.x + imgui.get_window_width() - width - inset
-        top = origin.y + inset
-        strip_low = imgui.ImVec2(origin.x, origin.y)
-        strip_high = imgui.ImVec2(origin.x + imgui.get_window_width(), top + height)
-        if not imgui.is_mouse_hovering_rect(strip_low, strip_high):
+        strip_high = imgui.ImVec2(origin.x + tile_width, origin.y + inset + height)
+        if not imgui.is_mouse_hovering_rect(
+            imgui.ImVec2(origin.x, origin.y), strip_high
+        ):
             return "none"
-        draw = imgui.get_foreground_draw_list()
-        draw.add_rect_filled(
-            imgui.ImVec2(left, top),
-            imgui.ImVec2(left + width, top + height),
-            imgui.get_color_u32(self._theme.chip_background.as_tuple()),
+        frame = 2.0 * (pad + self._EDGE)
+        shown = self._elided(title, tile_width - 2.0 * inset - frame - buttons)
+        width = frame + imgui.calc_text_size(shown).x + buttons
+        imgui.set_next_window_pos(
+            imgui.ImVec2(origin.x + tile_width - width - inset, origin.y + inset)
         )
-        text = imgui.get_color_u32(self._theme.chip_text.as_tuple())
-        draw.add_text(imgui.ImVec2(left + pad, top + pad), text, title)
+        imgui.set_next_window_size(imgui.ImVec2(width, height))
+        return self._window(shown, labels, pad)
+
+    def _window(self, title: str, labels: tuple[str, ...], pad: float) -> Gesture:
+        imgui = self._imgui
+        theme = self._theme
+        flags = imgui.WindowFlags_
+        mask = (
+            flags.no_decoration.value
+            | flags.no_move.value
+            | flags.no_saved_settings.value
+            | flags.no_focus_on_appearing.value
+            | flags.no_nav.value
+        )
+        imgui.push_style_var(imgui.StyleVar_.window_padding.value, (pad, self._PAD_Y))
+        imgui.push_style_var(imgui.StyleVar_.window_border_size.value, self._EDGE)
+        imgui.push_style_var(imgui.StyleVar_.window_rounding.value, theme.rounding)
+        imgui.push_style_color(
+            imgui.Col_.border.value, theme.inactive_border.as_tuple()
+        )
+        imgui.push_style_color(
+            imgui.Col_.window_bg.value, theme.chip_background.as_tuple()
+        )
+        imgui.push_style_color(imgui.Col_.text.value, theme.chip_text.as_tuple())
+        imgui.begin(self._NAME, None, mask)
+        # A click on the tile raises it over the chip; the chip takes its place back.
+        imgui.internal.bring_window_to_display_front(
+            imgui.internal.get_current_window()
+        )
+        imgui.text(title)
         gesture: Gesture = "none"
-        button_left = left + pad + title_w + pad
         for label in labels:
-            if self._button(button_left, top, height, label):
+            imgui.same_line()
+            if imgui.small_button(label):
                 gesture = "ended" if label == self._END else "minimized"
-            button_left += height + pad
+        imgui.end()
+        imgui.pop_style_color(3)
+        imgui.pop_style_var(3)
         return gesture
 
-    def _button(self, left: float, top: float, size: float, label: str) -> bool:
-        """Draw one square button; return whether the pointer pressed it this frame."""
+    def _button_width(self, label: str) -> float:
         imgui = self._imgui
-        low = imgui.ImVec2(left, top)
-        high = imgui.ImVec2(left + size, top + size)
-        hovered = bool(imgui.is_mouse_hovering_rect(low, high))
-        draw = imgui.get_foreground_draw_list()
-        if hovered:
-            draw.add_rect_filled(
-                low,
-                high,
-                imgui.get_color_u32(self._theme.active_border.as_tuple()),
-            )
-        glyph = imgui.calc_text_size(label)
-        draw.add_text(
-            imgui.ImVec2(left + (size - glyph.x) / 2, top + (size - glyph.y) / 2),
-            imgui.get_color_u32(self._theme.chip_text.as_tuple()),
-            label,
+        shown = label.split("##")[0]
+        return float(
+            imgui.calc_text_size(shown).x + 2.0 * imgui.get_style().frame_padding.x
         )
-        return hovered and bool(imgui.is_mouse_clicked(0))
+
+    def _elided(self, title: str, room: float) -> str:
+        """Return ``title``, cut with an ellipsis to fit ``room`` pixels."""
+        imgui = self._imgui
+        if imgui.calc_text_size(title).x <= room:
+            return title
+        cut = title
+        while cut and imgui.calc_text_size(cut + self._ELLIPSIS).x > room:
+            cut = cut[:-1]
+        return cut + self._ELLIPSIS

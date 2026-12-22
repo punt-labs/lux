@@ -45,7 +45,7 @@ class LuxTheme:
             rounding=0.0,
             active_border=Rgba(0.2, 0.8, 1.0, 0.93),
             inactive_border=Rgba(0.35, 0.35, 0.35, 0.67),
-            chip_background=Rgba(0.08, 0.09, 0.11, 0.92),
+            chip_background=Rgba(0.08, 0.09, 0.11, 1.0),
             chip_text=Rgba(0.85, 0.87, 0.9, 1.0),
         )
 
