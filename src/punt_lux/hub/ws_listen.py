@@ -255,9 +255,16 @@ class HubListenSession:
                 raw = await self._ws.receive_text()
             except WebSocketDisconnect:
                 return
-            self._lifecycle.identify(self._conn, self._identity, self._client_host)
+            # Departure ends the ticket under this same lock. A paired
+            # listener must never renew a retired MCP inbox. Ordinary SDK
+            # listeners keep their established revival behavior.
+            with self._lifecycle.exclusive():
+                if self._inbox and self._ticket.ended:
+                    break
+                self._lifecycle.identify(self._conn, self._identity, self._client_host)
             if not await self._consume(raw):
                 return
+        await self._ws.close(code=1008, reason="Lux session expired")
 
     async def _consume(self, raw: str) -> bool:
         """Apply one client frame, closing on oversized or misrouted input."""

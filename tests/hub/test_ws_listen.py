@@ -203,7 +203,7 @@ def test_inbox_listener_keeps_topic_delivery_on_mcp() -> None:
     """A listener for frame lifetime must leave the MCP inbox writer intact."""
     wired = _wired()
     with wired.client.websocket_connect(
-        "/ws", headers=_AGENT_HEADERS, subprotocols=["lux.mcp-inbox"]
+        "/ws", headers=dict(_AGENT_HEADERS), subprotocols=["lux.mcp-inbox"]
     ) as ws:
         assert str(ws.accepted_subprotocol) == "lux.mcp-inbox"
         assert ws.receive_json()["connection_id"] == str(_AGENT_CONN)
@@ -213,6 +213,25 @@ def test_inbox_listener_keeps_topic_delivery_on_mcp() -> None:
         with pytest.raises(WebSocketDisconnect) as closed:
             ws.receive_json()
         assert closed.value.code == 1002
+
+
+def test_a_reaped_inbox_listener_cannot_revive_the_old_owner() -> None:
+    """Renewing after a sweep must force a fresh pair and fresh subscriptions."""
+    clock = _Clock()
+    wired = _wired(clock)
+    with wired.client.websocket_connect(
+        "/ws", headers=dict(_AGENT_HEADERS), subprotocols=["lux.mcp-inbox"]
+    ) as ws:
+        ws.receive_json()
+        clock.advance(_FAR_FUTURE)
+        assert _AGENT_CONN in wired.lifecycle.depart_lapsed(frozenset())
+        ws.send_json(_RENEW)
+        # An invalid frame also closes an unguarded socket, bounding the test.
+        ws.send_text("bad")
+        with pytest.raises(WebSocketDisconnect) as closed:
+            ws.receive_json()
+        assert wired.clients.session_of(_AGENT_CONN) is None
+        assert closed.value.code == 1008
 
 
 def test_an_unidentified_handshake_is_refused() -> None:
