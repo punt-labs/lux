@@ -133,7 +133,9 @@ def test_env_points_every_lux_path_into_the_stack_root(
 ) -> None:
     monkeypatch.setenv("LUX_SOCKET", "/run/user/1000/lux/display.sock")
     monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
+    monkeypatch.setenv("DEMO_OWNED_FRAME_GRACE_SECONDS", "1")
     env = StackState(tmp_path, ":7", 1234).env()
+    assert env["LUX_OWNED_FRAME_GRACE_SECONDS"] == "1"
     assert env["HOME"] == str(tmp_path / "home")
     assert env["LUX_SOCKET"] == str(tmp_path / "run" / "display.sock")
     assert env["XDG_RUNTIME_DIR"] == str(tmp_path / "run")

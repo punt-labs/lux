@@ -4,6 +4,13 @@
 
 ### Added
 
+- Native OpenCode support for separate Lux forms, menus and event inboxes
+  per conversation. Use `/lux/status`, `/lux/enable`, `/lux/disable` and
+  `/lux/ping` in the terminal. The `enablement` tool accepts
+  `integration: "opencode"` to change checkout markers independently of
+  Claude Code settings. The Hub supports WebSocket listeners that leave
+  subscribed events in the owner's MCP inbox.
+
 - A markdown element now takes the options `rich_md` exposes: `dialect`
   (subscripts, superscripts, hard breaks, wikilinks, `headings` plain, foldable
   or opening folded, and switches for LaTeX, autolinks and highlight), `document`

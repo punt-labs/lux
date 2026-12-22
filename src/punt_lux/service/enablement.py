@@ -22,16 +22,99 @@ from punt_lux.service.repo_activation import (
 logger = logging.getLogger(__name__)
 
 type Action = Literal["enable", "disable"]
+type Integration = Literal["claude", "opencode"]
+
+
+@dataclass(frozen=True, slots=True)
+class _ActivationMarkers:
+    """Own the checkout policy shared by both hosts."""
+
+    checkout: Checkout
+    scope: Scope
+
+    @property
+    def directory(self) -> Path:
+        """Return the selected marker directory."""
+        return self.checkout.root / (SHARED if self.scope == "project" else PERSONAL)
+
+    @property
+    def enabled(self) -> Path:
+        """Return the marker that opts this scope in."""
+        return self.directory / "enabled"
+
+    @property
+    def muted(self) -> Path:
+        """Return the local override for a shared checkout."""
+        return self.checkout.root / PERSONAL / "disabled"
+
+    @property
+    def _opt_out(self) -> Path:
+        return self.checkout.root / SHARED / "opt-out"
+
+    @property
+    def inherited(self) -> bool:
+        """Report whether local activation inherits the project's policy."""
+        shared = self.checkout.root / SHARED / "enabled"
+        return self.scope == "local" and shared.exists()
+
+    def validate(self, *, changes_policy: bool) -> None:
+        """Reject changes outside this checkout and scope."""
+        if changes_policy and self.scope != "project":
+            msg = "Opt-out changes require --scope project"
+            raise ValueError(msg)
+        if self.checkout.root == Path.home().resolve():
+            msg = "The home directory contains user-global Claude settings"
+            raise ValueError(msg)
+        for path in (self.enabled, self.muted, self._opt_out):
+            if path.resolve() != path:
+                msg = f"Lux activation marker must not follow symlinks: {path}"
+                raise ValueError(msg)
+
+    def require_consent(self, *, clear_opt_out: bool) -> None:
+        """Refuse implicit removal of an explicit opt-out."""
+        if self._opt_out.exists() and not clear_opt_out:
+            msg = (
+                f"Lux opted out by {self._opt_out}; use --scope project --clear-opt-out"
+            )
+            raise ValueError(msg)
+
+    def unmute(self) -> None:
+        """Remove only a private local override."""
+        if self.muted.exists(follow_symlinks=False):
+            self.checkout.require_private(self.muted)
+            self.muted.unlink(missing_ok=True)
+
+    def enable(self, batch: EnablementFiles.WriteBatch, *, clear_opt_out: bool) -> None:
+        """Opt in, preserving any shared policy on local enable."""
+        if not self.inherited:
+            batch.mark(self.enabled)
+        if self.scope == "local":
+            self.unmute()
+        if clear_opt_out:
+            self._opt_out.unlink(missing_ok=True)
+
+    def disable(self, batch: EnablementFiles.WriteBatch, *, opt_out: bool) -> None:
+        """Mute inherited activation or withdraw this scope's marker."""
+        if self.inherited:
+            batch.mark(self.muted)
+        if opt_out:
+            batch.mark(self._opt_out)
+        self.enabled.unlink(missing_ok=True)
 
 
 @dataclass(frozen=True, slots=True)
 class Enablement:
     checkout: Checkout
     scope: Scope
+    integration: Integration = "claude"
+
+    @property
+    def _markers(self) -> _ActivationMarkers:
+        return _ActivationMarkers(self.checkout, self.scope)
 
     @property
     def directory(self) -> Path:
-        return self.checkout.root / (SHARED if self.scope == "project" else PERSONAL)
+        return self._markers.directory
 
     @property
     def imports(self) -> ClaudeImport:
@@ -48,48 +131,43 @@ class Enablement:
         opt_out: bool = False,
         clear_opt_out: bool = False,
     ) -> ActivationState:
-        if (opt_out or clear_opt_out) and self.scope != "project":
-            msg = "Opt-out changes require --scope project"
-            raise ValueError(msg)
-        if self.checkout.root == Path.home().resolve():
-            msg = "The home directory contains user-global Claude settings"
-            raise ValueError(msg)
+        self._markers.validate(changes_policy=opt_out or clear_opt_out)
+        if action == "enable":
+            self._markers.require_consent(clear_opt_out=clear_opt_out)
+        if self.integration == "opencode":
+            return self._markers_only(
+                action, opt_out=opt_out, clear_opt_out=clear_opt_out
+            )
         if action == "enable":
             notice = self._enable(refresh=refresh, clear_opt_out=clear_opt_out)
             return replace(self.checkout.state(), notice=notice)
         notice = self._disable(opt_out=opt_out)
         return replace(self.checkout.state(), notice=notice)
 
-    @property
-    def _opting_out(self) -> Path:
-        return self.checkout.root / SHARED / "opt-out"
-
-    @property
-    def _muted(self) -> Path:
-        return self.checkout.root / PERSONAL / "disabled"
-
-    @property
-    def _inherits_shared(self) -> bool:
-        enabled = self.checkout.root / SHARED / "enabled"
-        return self.scope == "local" and enabled.exists()
+    def _markers_only(
+        self, action: Action, *, opt_out: bool, clear_opt_out: bool
+    ) -> ActivationState:
+        markers = self._markers
+        if self.scope == "local":
+            self.checkout.require_private(markers.enabled, markers.muted)
+        with EnablementFiles.WriteBatch.writes() as batch:
+            if action == "enable":
+                markers.enable(batch, clear_opt_out=clear_opt_out)
+            else:
+                markers.disable(batch, opt_out=opt_out)
+        if action == "enable":
+            self._migrate_display()
+        return self.checkout.state()
 
     def _enable(self, *, refresh: bool, clear_opt_out: bool) -> str | None:
-        opting_out = self._opting_out
-        if opting_out.exists() and not clear_opt_out:
-            msg = f"Lux opted out by {opting_out}; use --scope project --clear-opt-out"
-            raise ValueError(msg)
-        if self._inherits_shared:
+        if self._markers.inherited:
             return self._enable_inherited(refresh=refresh)
         guide = self._guide
         self._check_personal_paths(guide)
         content = guide.prepare(refresh=refresh)
         with self._files.integration(add=True) as batch:
             guide.deposit(content, batch=batch)
-            batch.mark(self.directory / "enabled")
-            if self.scope == "local":
-                self._unmute()
-            if clear_opt_out:
-                opting_out.unlink(missing_ok=True)
+            self._markers.enable(batch, clear_opt_out=clear_opt_out)
         self._migrate_display()
         return batch.notice
 
@@ -97,7 +175,7 @@ class Enablement:
         with self._files.retirement(self._settings_paths) as batch:
             if refresh:
                 self._refresh_local_guide(batch)
-            self._unmute()
+            self._markers.unmute()
         return batch.notice
 
     def _refresh_local_guide(self, batch: EnablementFiles.WriteBatch) -> None:
@@ -105,17 +183,13 @@ class Enablement:
         if not self.imports.references(guide.guide):
             batch.note("No active local Lux guide to refresh; guide files unchanged.")
             return
-        self.checkout.require_private(*guide.paths, self._muted)
+        self.checkout.require_private(*guide.paths, self._markers.muted)
         guide.deposit(guide.prepare(refresh=True), batch=batch)
 
     def _disable(self, *, opt_out: bool) -> str | None:
         self._check_personal_paths()
         with self._files.integration(add=False) as batch:
-            if self._inherits_shared:
-                batch.mark(self._muted)
-            if opt_out:
-                batch.mark(self._opting_out)
-            (self.directory / "enabled").unlink(missing_ok=True)
+            self._markers.disable(batch, opt_out=opt_out)
         return batch.notice
 
     def _migrate_display(self) -> None:
@@ -124,18 +198,12 @@ class Enablement:
         except (OSError, ValueError) as exc:
             logger.warning("Could not migrate the legacy display preference: %s", exc)
 
-    def _unmute(self) -> None:
-        muted = self._muted
-        if muted.exists(follow_symlinks=False):
-            self.checkout.require_private(muted)
-            muted.unlink()
-
     def _check_personal_paths(self, guide: VendoredGuide | None = None) -> None:
         if self.scope == "project":
             return
         host = self.imports.host
         hosts = (host.path, host.lock_path, *self._settings_paths)
-        markers = (self.directory / "enabled", self._muted)
+        markers = (self._markers.enabled, self._markers.muted)
         guide_paths = () if guide is None else guide.paths
         self.checkout.require_private(*hosts, *markers, *guide_paths)
 

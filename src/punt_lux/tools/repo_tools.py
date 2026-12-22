@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from punt_lux.service.display_mode_store import DisplayModeStore
-from punt_lux.service.enablement import Action, Enablement
+from punt_lux.service.enablement import Action, Enablement, Integration
 from punt_lux.service.repo_activation import Checkout, Scope
 from punt_lux.tools.repo_gate import RepoGate
 from punt_lux.tools.server import mcp as mcp
@@ -24,13 +24,15 @@ class _RepoTools:
         refresh: bool = False,
         opt_out: bool = False,
         clear_opt_out: bool = False,
+        integration: Integration = "claude",
     ) -> str:
         """Explicitly enable or disable Lux integration in repo, your absolute project
         path. action is "enable" or "disable"; scope is "local" (default, your
         checkout) or "project" (the team's reviewed policy). refresh, with enable,
         re-deposits the integration files; clear_opt_out, with enable, removes an
         earlier opt-out; opt_out, with disable, records that you decline Lux.
-        Returns a description of the change, or "error: ..." text.
+        Set integration to "opencode" for markers only, leaving Claude settings
+        unchanged. Returns status or an error.
         """
         try:
             checkout = _RepoTools._checkout(repo)
@@ -38,7 +40,7 @@ class _RepoTools:
                 return "error: refresh and clear_opt_out require enable"
             if opt_out and action != "disable":
                 return "error: opt_out requires disable"
-            result = Enablement(checkout, scope).apply(
+            result = Enablement(checkout, scope, integration).apply(
                 action, refresh=refresh, opt_out=opt_out, clear_opt_out=clear_opt_out
             )
         except (OSError, ValueError) as exc:
@@ -55,6 +57,10 @@ class _RepoTools:
             checkout = _RepoTools._checkout(repo)
         except ValueError as exc:
             return f"error: {exc}"
+        return _RepoTools._report(checkout, repo)
+
+    @staticmethod
+    def _report(checkout: Checkout, repo: str) -> str:
         mode = DisplayModeStore(repo).read()
         line = checkout.state().describe()
         if isinstance(mode, OpError):

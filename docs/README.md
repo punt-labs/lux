@@ -163,6 +163,8 @@ Connections, listeners and menus:
 - `menu_presence`, `menu_presence_locks` — which sessions earn a Projects-menu
   entry.
 - `writer_publish_generation` — no session-writer put crosses a generation.
+- [OpenCode sessions](specs/opencode_sessions_coverage.md) — conversation
+  ownership, permission races and event delivery across reconnects.
 - `applet_session_claim` — one applet serves a session.
 - `topic_recv_wait` — a `topic_recv` wait and the events it takes.
 
