@@ -11029,6 +11029,9 @@ markdown still tile; only the sender knows a frame is a panel.
    frame floats" holds: content size stays content size and a size the user set
    by hand stays theirs. `FloatGeometry` owns the remembered rects; a frame that
    never floated takes its seed or declared size.
+   While tiling is on, frame windows take no ImGui dock targets (`no_docking`
+   on every frame window), so a floating frame cannot be snapped into another
+   frame as a tab or split; with tiling off docking is unchanged.
 5. Floating frames, both kinds (floating by default and floated by key), are
    always above every tile in the front-to-back order, even when a tile was
    just clicked or selected by key or arrived after the float. Overlapping
