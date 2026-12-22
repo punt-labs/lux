@@ -165,6 +165,12 @@ plugin sends `integration: "opencode"` to the `enablement` tool to leave
 Claude Code permissions and guides untouched. Set `LUX_OPENCODE_URL` in
 the OpenCode server environment for a different loopback Hub endpoint.
 
+Type `/lux/` for command and skill completion. OpenCode uses
+`/lux/scene-show` where Claude Code uses `/lux:scene-show`. Both hosts
+share the same 28 command definitions and 12 skills. In OpenCode, native
+operations run immediately and skills such as `/lux/scene-form` ask the
+model to build the scene. The plugin includes the skills.
+
 ## Commands
 
 You rarely need to type anything. These commands help when something looks

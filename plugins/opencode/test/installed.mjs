@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { withControl } from './host/control.mjs'
 import { withClaude } from './host/claude.mjs'
 import { withHost } from './host/open-code.mjs'
+import { visualSkills } from './host/visual-skills.mjs'
 
 const repo = resolve(import.meta.dirname, '../../..')
 const artifacts = join(repo, '.tmp/opencode')
@@ -174,20 +175,32 @@ async function exercise(mode, plugin) {
   try {
     const { hub_port, root } = JSON.parse(readFileSync(state, 'utf8'))
     const url = `http://127.0.0.1:${hub_port}/mcp`
+    if (mode === 'terminal') {
+      execFileSync(process.execPath, ['--experimental-strip-types', 'test/policy.mjs', '--tui'], {
+        cwd: join(repo, 'plugins/opencode'), stdio: 'inherit', timeout: 240000,
+        env: { HOME: home, PATH: process.env.PATH, LUX_TEST_PLUGIN: plugin,
+          LUX_OPENCODE_URL: url, LUX_TEST_SOCKET: join(root, 'run/display.sock') },
+      })
+      return
+    }
     // OpenCode discovers config up to the filesystem root. Keep the project
     // outside the developer checkout in the demo stack's private directory.
     await withHost({ root: join(root, mode), url, plugin, direct: mode !== 'code' },
-      plugin ? host => native(host, url, mode, root) : raw)
+      mode === 'skills' ? host => visualSkills(host, demo, artifacts) : plugin ? host => native(host, url, mode, root) : raw)
   } finally {
     demo('stop')
   }
 }
 
 try {
-  await exercise('raw')
+  if (!process.argv.includes('--visual-only')) await exercise('raw')
   const plugin = install()
-  await exercise('direct', plugin)
-  await exercise('code', plugin)
+  if (!process.argv.includes('--visual-only')) {
+    await exercise('direct', plugin)
+    await exercise('code', plugin)
+    if (process.argv.includes('--tui')) await exercise('terminal', plugin)
+  }
+  await exercise('skills', plugin)
 } finally {
   rmSync(home, { recursive: true, force: true })
 }
