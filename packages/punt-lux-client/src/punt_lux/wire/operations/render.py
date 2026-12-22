@@ -37,6 +37,9 @@ class FrameFlags(BaseModel):
     no_title_bar: bool = False
     no_background: bool = False
     no_scrollbar: bool = False
+    # Not an ImGui flag: the Display reads it once, on the frame's arrival, to
+    # float the frame instead of tiling it (DES-130).
+    floating: bool = False
 
 
 class FrameSpec(BaseModel):

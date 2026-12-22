@@ -366,3 +366,23 @@ def test_display_state_snapshot_round_trips_through_json() -> None:
 
     assert restored == snapshot
     assert dumped["kind"] == "ok"
+
+
+def test_floating_flag_round_trips_to_the_frame_flags_the_display_gets() -> None:
+    request = RenderRequest.parse(
+        {"scene_id": "s", "elements": [], "frame": {"flags": {"floating": True}}}
+    )
+    assert isinstance(request, RenderRequest)
+    flags = request.presentation().frame_flags
+    assert flags is not None
+    assert flags["floating"] is True
+
+
+def test_floating_flag_defaults_to_false() -> None:
+    request = RenderRequest.parse(
+        {"scene_id": "s", "elements": [], "frame": {"flags": {"no_resize": True}}}
+    )
+    assert isinstance(request, RenderRequest)
+    flags = request.presentation().frame_flags
+    assert flags is not None
+    assert flags["floating"] is False

@@ -46,7 +46,7 @@ class TitleBarFloor:
             title: The window label ImGui draws; text after ``##`` is hidden.
             cap: The widest the frame may open.
         """
-        if (frame.hints.flags or {}).get("no_title_bar", False):
+        if frame.hints.flags.get("no_title_bar", False):
             return 0.0
         imgui = self._imgui
         style = imgui.get_style()

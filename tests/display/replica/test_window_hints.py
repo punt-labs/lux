@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 from punt_lux.display.replica.window_hints import WindowHints
 
 
-def test_defaults_are_none_size_none_flags_tab_layout() -> None:
+def test_defaults_are_none_size_empty_flags_tab_layout() -> None:
     hints = WindowHints()
     assert hints.initial_size is None
-    assert hints.flags is None
+    assert hints.flags == {}
     assert hints.layout == "tab"
 
 
@@ -21,13 +23,9 @@ def test_constructor_arguments_are_read_back() -> None:
     assert hints.layout == "stack"
 
 
-def test_flags_setter_replaces_the_stored_dict() -> None:
-    hints = WindowHints()
-    hints.flags = {"auto_resize": True}
-    assert hints.flags == {"auto_resize": True}
-
-
-def test_layout_setter_replaces_the_stored_mode() -> None:
+def test_replace_gives_new_hints_and_leaves_the_old_untouched() -> None:
     hints = WindowHints(layout="tab")
-    hints.layout = "stack"
-    assert hints.layout == "stack"
+    changed = dataclasses.replace(hints, flags={"auto_resize": True}, layout="stack")
+    assert changed.flags == {"auto_resize": True}
+    assert changed.layout == "stack"
+    assert hints.layout == "tab"

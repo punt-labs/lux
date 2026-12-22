@@ -4,6 +4,11 @@
 
 ### Added
 
+- Floating by default. A frame sent with the `floating` frame flag opens as a
+  small floating window at its declared or content size, above the tiles,
+  instead of taking a tile. Use it for control panels such as Vox's. The flag
+  is read once; Ctrl+Shift+T still toggles any frame.
+
 - Native OpenCode support for separate Lux forms, menus and event inboxes
   per conversation. Use `/lux/status`, `/lux/enable`, `/lux/disable` and
   `/lux/ping` in the terminal. The `enablement` tool accepts

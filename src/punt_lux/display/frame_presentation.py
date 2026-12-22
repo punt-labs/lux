@@ -33,7 +33,7 @@ class FramePresentation:
             if not enabled:
                 continue
             attr = FramePresentation._FLAG_MAP.get(key)
-            if attr is None:
+            if attr is None:  # includes ``floating``, which is not a window flag
                 continue
             flag = getattr(imgui.WindowFlags_, attr, None)
             if flag is not None:
@@ -59,8 +59,8 @@ class FramePresentation:
         A declared size is used as given. A terminal frame opens at 132 by 40
         cells; any other frame gets ``(0, 0)``, which lets ImGui fit its content.
         """
-        if frame.initial_size:
-            return float(frame.initial_size[0]), float(frame.initial_size[1])
+        if size := frame.hints.initial_size:
+            return float(size[0]), float(size[1])
         if FrameContents(frame.scenes.values()).holds_terminal:
             has_tabs = len(frame.scenes) > 1 and frame.hints.layout == "tab"
             return TerminalFrameSize.measure(imgui, has_tabs=has_tabs)
@@ -74,9 +74,9 @@ class FramePresentation:
         every frame with no user resize, so neither is bounded by the cap. A
         terminal sizes its grid to the frame, so its content cannot size the frame.
         """
-        flags = frame.hints.flags or {}
+        flags = frame.hints.flags
         return (
-            frame.initial_size is None
+            frame.hints.initial_size is None
             and not flags.get("auto_resize")
             and not FrameContents(frame.scenes.values()).holds_terminal
         )

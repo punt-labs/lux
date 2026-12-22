@@ -5,6 +5,7 @@ Scene placement is a composed :class:`SceneIndex`, not this class's own state.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from itertools import chain, count
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Self, final
@@ -12,6 +13,7 @@ from typing import TYPE_CHECKING, Self, final
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.display.replica.scene_index import SceneIndex
+from punt_lux.display.replica.window_hints import NO_FLAGS
 from punt_lux.wire.model.identity import HubId, HubScopedKey, HubScopedStore
 
 if TYPE_CHECKING:
@@ -126,7 +128,7 @@ class FrameBook:
             visibility=FrameVisibility.ON_SCREEN,
             cascade_index=self._next_cascade_index(),
             initial_size=msg.frame_size,
-            flags=msg.frame_flags,
+            flags=self._declared_flags(msg),
             layout=msg.frame_layout or "tab",
             scope_label=msg.frame_scope_label,
             end_action=msg.frame_end_action,
@@ -136,13 +138,18 @@ class FrameBook:
         return frame
 
     @staticmethod
+    def _declared_flags(msg: SceneMessage) -> Mapping[str, bool]:
+        """Return the flags the scene declares, none when it declares none."""
+        return msg.frame_flags or NO_FLAGS
+
+    @staticmethod
     def _adopt_presentation(frame: Frame, msg: SceneMessage) -> None:
         """Apply supplied frame presentation fields without resetting omitted ones."""
         frame.heading.adopt(msg.frame_title, msg.frame_scope_label)
         if msg.frame_flags is not None:
-            frame.hints.flags = msg.frame_flags
+            frame.hints = replace(frame.hints, flags=msg.frame_flags)
         if msg.frame_layout is not None:
-            frame.hints.layout = msg.frame_layout
+            frame.hints = replace(frame.hints, layout=msg.frame_layout)
         frame.end_button.adopt(msg.frame_end_action, msg.frame_generation)
 
     def hub_count(self) -> int:

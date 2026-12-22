@@ -59,7 +59,7 @@ def _frame(*, flags: dict[str, bool] | None = None, closable: bool = True) -> Fr
         owner_fds=set(),
         scenes={},
         scene_order=[],
-        flags=flags,
+        flags=flags or {},
         end_action="hub_remove" if closable else "none",
         generation=FrameGeneration.never_shown(),
     )

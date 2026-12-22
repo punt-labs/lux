@@ -11,7 +11,7 @@ from punt_lux.display.replica import Frame
 def _frame(*, fits: bool) -> Frame:
     frame = MagicMock(spec=Frame)
     frame.hints.flags = {} if fits else {"auto_resize": True}
-    frame.initial_size = None
+    frame.hints.initial_size = None
     frame.scenes = {}
     return frame
 

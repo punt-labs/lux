@@ -48,5 +48,5 @@ class GlyphSet:
 
     def for_frame(self, frame: Frame) -> FrameInfoGlyph | AbsentGlyph:
         """Return the disc for a frame with a title bar, else the absent glyph."""
-        flags = frame.hints.flags or {}
+        flags = frame.hints.flags
         return self._absent if flags.get("no_title_bar", False) else self._drawn

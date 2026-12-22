@@ -8,10 +8,12 @@ from punt_lux.display.replica.frame_end_button import FrameEndButton
 from punt_lux.display.replica.frame_heading import FrameHeading
 from punt_lux.display.replica.frame_placement import FramePlacement
 from punt_lux.display.replica.frame_visibility import FrameVisibility
-from punt_lux.display.replica.window_hints import WindowHints
+from punt_lux.display.replica.window_hints import NO_FLAGS, WindowHints
 from punt_lux.wire.model import SceneMessage
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from punt_lux.wire.model import RemoteEventHandlerInvocation
     from punt_lux.wire.model.frame_ending import EndAction
     from punt_lux.wire.model.frame_generation import FrameGeneration
@@ -62,7 +64,7 @@ class Frame:
         visibility: FrameVisibility = FrameVisibility.ON_SCREEN,
         cascade_index: int = 0,
         initial_size: tuple[int, int] | None = None,
-        flags: dict[str, bool] | None = None,
+        flags: Mapping[str, bool] = NO_FLAGS,
         layout: Literal["tab", "stack"] = "tab",
         scope_label: str | None = None,  # PY-TS-14: absence is the contract
         end_action: EndAction = "hub_remove",
@@ -95,13 +97,13 @@ class Frame:
         return self._placement.cascade_index
 
     @property
-    def initial_size(self) -> tuple[int, int] | None:
-        return self._hints.initial_size
-
-    @property
     def hints(self) -> WindowHints:
         """The window's ImGui creation hints: flags and layout."""
         return self._hints
+
+    @hints.setter
+    def hints(self, value: WindowHints) -> None:
+        self._hints = value
 
     @property
     def end_button(self) -> FrameEndButton:
