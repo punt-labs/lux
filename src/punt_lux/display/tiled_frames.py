@@ -16,11 +16,11 @@ from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
-    from contextlib import AbstractContextManager
 
     from punt_lux.display.content_fits import ContentFits
     from punt_lux.display.replica import Frame, SceneReplica
     from punt_lux.display.replica.address_rendering import AddressRendering
+    from punt_lux.display.tiling.tile_action import TileAction
     from punt_lux.wire.model import RemoteEventHandlerInvocation
 
 __all__ = ["TiledFrames"]
@@ -41,8 +41,7 @@ class TiledFrames:
     _scenes: SceneReplica
     _fits: ContentFits
     _fit_pending: bool
-    _pass: WindowPlacement
-    __slots__ = ("_driver", "_fit_pending", "_fits", "_layout", "_pass", "_scenes")
+    __slots__ = ("_driver", "_fit_pending", "_fits", "_layout", "_scenes")
 
     def __new__(
         cls,
@@ -57,9 +56,6 @@ class TiledFrames:
         self._scenes = scenes
         self._fits = fits
         self._fit_pending = False
-        self._pass = WindowPlacement(
-            placements={}, max_size=(0.0, 0.0), fits=fits, frames=()
-        )
         return self
 
     @property
@@ -81,6 +77,10 @@ class TiledFrames:
         """Turn tiling on or off; frames keep their place in the tree either way."""
         self._layout.set_tiling(on=on)
 
+    def apply(self, action: TileAction) -> None:
+        """Do what ``action`` asks to the selected frame."""
+        self._layout.apply(action)
+
     def toggle_tiling(self) -> None:
         """Flip tiling, as the Windows menu does."""
         self.set_tiling(on=not self.is_tiling)
@@ -93,7 +93,7 @@ class TiledFrames:
         """Select ``frame``, which a menu or the Hub brought forward."""
         self._layout.select(frame)
 
-    def pass_for(self, frames: Sequence[Frame], imgui: Any) -> WindowPlacement:
+    def begin_pass(self, frames: Sequence[Frame], imgui: Any) -> WindowPlacement:
         """Reconcile the layout with ``frames`` and place each of them for this pass."""
         region = imgui.get_content_region_avail()
         bounds = self._bounds(
@@ -104,39 +104,26 @@ class TiledFrames:
         keys = [HubScopedKey(f.hub, f.frame_id) for f in frames]
         self._layout.sync(keys, bounds)
         cells = self._fit_cells(keys, bounds)
+        placements = {k: cells.get(k) or self._layout.placement(k) for k in keys}
         return WindowPlacement.for_pass(
             region,
-            placements={k: cells.get(k) or self._layout.placement(k) for k in keys},
-            frames=frames,
+            placements=placements,
+            frames=self._shown(frames, placements),
             fits=self._fits,
             focus_target=self._driver.focus_for(imgui),
             selected=self._layout.selected,
         )
 
-    def begin_pass(self, frames: Sequence[Frame], imgui: Any) -> Sequence[Frame]:
-        """Start a render pass and return the frames to paint, in order."""
-        self._pass = self.pass_for(frames, imgui)
-        return self._pass.frames
-
-    def begin(
-        self,
-        frame: Frame,
-        imgui: Any,
-        label: str,
-        *,
-        p_open: bool | None,  # PY-TS-14 OK: ImGui's None means no close button
-        flags: int,
-    ) -> tuple[bool, bool]:
-        """Place ``frame`` and begin its ImGui window for the current pass."""
-        return self._pass.begin(frame, imgui, label, p_open=p_open, flags=flags)
-
-    def keep_fitted(self, frame: Frame, imgui: Any) -> None:
-        """Hold a content-fit frame to the size its content asks for."""
-        self._pass.keep_fitted(frame, imgui)
-
-    def item_width(self, frame: Frame, imgui: Any) -> AbstractContextManager[None]:
-        """Return the item-width scope for ``frame``'s body in the current pass."""
-        return self._pass.item_width(frame, imgui)
+    @staticmethod
+    def _shown(
+        frames: Sequence[Frame], placements: dict[HubScopedKey, Placement]
+    ) -> list[Frame]:
+        """Drop the frames a full-screen frame hides: they are not begun at all."""
+        return [
+            f
+            for f in frames
+            if placements[HubScopedKey(f.hub, f.frame_id)].mode is not Mode.HIDDEN
+        ]
 
     def paint_dock(
         self, imgui: Any, addressing: AddressRendering, *, any_frame_hovered: bool

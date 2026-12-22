@@ -46,6 +46,7 @@ if TYPE_CHECKING:
     from punt_lux.display.replica.address_rendering import AddressRendering
     from punt_lux.display.replica.retired_elements import RetiredElements
     from punt_lux.display.window_lifecycle import WindowLifecycle
+    from punt_lux.display.window_placement import WindowPlacement
     from punt_lux.wire.model.identity import HubId, HubScopedKey
 
 logger = logging.getLogger(__name__)
@@ -357,20 +358,22 @@ class RenderLoop:
 
     _resolve_frame_flags = staticmethod(FramePresentation.flags)
 
-    def _render_single_frame(self, frame: Frame, imgui: Any) -> tuple[Gesture, bool]:
+    def _render_single_frame(
+        self, frame: Frame, imgui: Any, placement: WindowPlacement
+    ) -> tuple[Gesture, bool]:
         """Render a frame; return the window gesture the user made and hover state."""
         label = self._addressing.frame_window_label(frame)
         # A close button only where the frame's declaration lets the user end
         # it; the collapse triangle always docks.
         p_open = True if frame.end_button.offered else None
-        expanded, still_open = self._tiles.begin(
+        expanded, still_open = placement.begin(
             frame,
             imgui,
             label,
             p_open=p_open,
             flags=self._resolve_frame_flags(frame, imgui),
         )
-        self._tiles.keep_fitted(frame, imgui)
+        placement.keep_fitted(frame, imgui)
         hovered = imgui.is_window_hovered(
             imgui.HoveredFlags_.root_and_child_windows.value
         )
@@ -381,7 +384,7 @@ class RenderLoop:
         frame.end_button.painted()
         if expanded:
             self._frame_info_button.render(frame, imgui)
-            with self._tiles.item_width(frame, imgui):
+            with placement.item_width(frame, imgui):
                 self._body.render(frame, imgui)
         # Record the painted rect after contents lay out, so an auto-resized frame
         # captures its final size, not a stale one. Display-local, never Hub state.
@@ -393,12 +396,12 @@ class RenderLoop:
         """Render each frame as an ImGui inner window, placed by the tile layout."""
         sm = self._scenes
         frames = sm.on_screen_frames()
-        painted = self._tiles.begin_pass(frames, imgui)
+        placement = self._tiles.begin_pass(frames, imgui)
 
         minimized_frames: list[str] = []
         any_frame_hovered = False
-        for frame in painted:
-            result, hovered = self._render_single_frame(frame, imgui)
+        for frame in placement.frames:
+            result, hovered = self._render_single_frame(frame, imgui, placement)
             any_frame_hovered = any_frame_hovered or hovered
             if hovered:
                 self._tiles.select_under_pointer(frame, imgui)

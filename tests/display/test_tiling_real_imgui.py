@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import pytest
 from imgui_bundle import imgui
 
+from punt_lux.display.tiling.tile_action import TileAction
 from tests.display.real_imgui_popups import RealImguiPopups
 
 if TYPE_CHECKING:
@@ -80,3 +81,29 @@ def test_tiling_off_frees_the_frames_to_move_and_resize(
     display.frames(3)
 
     assert not display.frame_window("fa").flags & pinned
+
+
+def test_a_click_on_a_checkbox_in_a_tile_that_is_not_the_input_owner_toggles_it(
+    display: RealImguiPopups,
+) -> None:
+    display.show_input("fa")
+    display.show_checkbox("fb")
+    display.frames(5)
+
+    display.click_in("fb", dx=20, dy=40)
+
+    assert [e.element_id for e in display.queued] == ["fb-box"]
+
+
+def test_a_frame_hidden_behind_a_full_screen_frame_is_not_begun(
+    display: RealImguiPopups,
+) -> None:
+    display.show_text("fa")
+    display.show_text("fb")
+    display.frames(4)
+
+    display.layout.apply(TileAction.TOGGLE_FULLSCREEN)
+    display.frames(3)
+
+    assert display.frame_window("fb").active
+    assert not display.frame_window("fa").active

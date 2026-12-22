@@ -101,6 +101,23 @@ class RealImguiPopups:
         field = InputTextElement(id=f"{frame}-input", label="name")
         self._push(frame, field)
 
+    def show_checkbox(self, frame: str) -> None:
+        """Push a scene with one checkbox, id ``<frame>-box``, into ``frame``."""
+        self.show_wire(
+            frame, {"kind": "checkbox", "id": f"{frame}-box", "label": "notify"}
+        )
+
+    def click_in(self, frame: str, *, dx: float, dy: float) -> None:
+        """Press and release the left button at an offset from ``frame``'s corner."""
+        window = self.frame_window(frame)
+        io = imgui.get_io()
+        io.add_mouse_pos_event(window.pos.x + dx, window.pos.y + dy)
+        self.frames(2)
+        io.add_mouse_button_event(0, True)
+        self.frames(2)
+        io.add_mouse_button_event(0, False)
+        self.frames(3)
+
     @staticmethod
     def key(frame: str) -> HubScopedKey:
         """Return the layout's key for ``frame`` on the display's Hub."""

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Self, final
+from typing import TYPE_CHECKING, Any, ClassVar, Self, final
 
 from punt_lux.display.tiling.placement import Mode
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
@@ -18,13 +18,19 @@ __all__ = ["LayoutDriver"]
 class LayoutDriver:
     """Read the pointer and popups from ImGui to steer the layout's selection."""
 
+    _CLAIM_PASSES: ClassVar[int] = 2
+
     _layout: TileLayout
-    __slots__ = ("_layout",)
+    _claimed: tuple[HubScopedKey | None, HubScopedKey | None]  # (owner, selected)
+    _claims_left: int
+    __slots__ = ("_claimed", "_claims_left", "_layout")
 
     def __new__(cls, layout: TileLayout) -> Self:
         """Build a driver for ``layout``."""
         self = super().__new__(cls)
         self._layout = layout
+        self._claimed = (None, None)
+        self._claims_left = 0
         return self
 
     def focus_for(
@@ -34,8 +40,10 @@ class LayoutDriver:
 
         A newly selected frame takes it once when that does something, and waits
         while a popup is open. While a frame that cannot read keys is selected, the
-        input owner holds it so typed keys still reach it. The owner's claim waits
-        while a button is down, so it never steals the click in progress.
+        input owner holds it so typed keys still reach it. The owner claims it once
+        when the owner or the selection changes, not on every pass: a claim lands on
+        the clicked window's release frame and clears its active widget. It also
+        waits while a button is down or was just released.
         """
         if self._popup_open(imgui):
             return None
@@ -44,9 +52,32 @@ class LayoutDriver:
         if requested is not None and self._wants_window_focus(requested):
             return requested
         if not self._layout.is_tiling or owner == self._layout.selected:
+            self._claimed = (owner, self._layout.selected)
+            self._claims_left = 0
             return None
-        if imgui.is_mouse_down(0):
+        return self._owner_claim(owner, imgui)
+
+    def _owner_claim(
+        self,
+        owner: HubScopedKey | None,
+        imgui: Any,  # PY-TS-14 OK: no frame may read keys
+    ) -> HubScopedKey | None:  # PY-TS-14 OK: absence is no focus to assert
+        """Claim focus for ``owner`` on the two passes after a change.
+
+        The second pass lets a window ImGui focused on its own first appearance
+        hand focus back.
+        """
+        key = (owner, self._layout.selected)
+        if key != self._claimed:
+            self._claimed = key
+            self._claims_left = self._CLAIM_PASSES
+        if (
+            self._claims_left == 0
+            or imgui.is_mouse_down(0)
+            or imgui.is_mouse_released(0)
+        ):
             return None
+        self._claims_left -= 1
         return owner
 
     def select_under_pointer(self, frame: Frame, imgui: Any) -> None:

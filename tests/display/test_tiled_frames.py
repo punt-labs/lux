@@ -31,6 +31,9 @@ class _Imgui:
     def is_mouse_down(self, _button: int) -> bool:
         return False
 
+    def is_mouse_released(self, _button: int) -> bool:
+        return False
+
     PopupFlags_ = SimpleNamespace(any_popup_id=SimpleNamespace(value=0))
 
 
@@ -47,7 +50,7 @@ def _tiles(*names: str) -> tuple[TiledFrames, SceneReplica]:
 
 
 def _pass(tiles: TiledFrames, scenes: SceneReplica) -> Any:
-    return tiles.pass_for(scenes.on_screen_frames(), cast("Any", _Imgui()))
+    return tiles.begin_pass(scenes.on_screen_frames(), cast("Any", _Imgui()))
 
 
 def _key(name: str) -> HubScopedKey:
