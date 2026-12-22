@@ -76,7 +76,7 @@ class TestStackLayoutOuterWalk:
         server = _make_server()
         frame, elements = _stack_frame(["s1", "s2", "s3"])
 
-        server._render_frame_stack(frame, FakeStackImgui(open_scene_ids=set()))
+        server._body.render_stack(frame, FakeStackImgui(open_scene_ids=set()))
 
         for elem in elements.values():
             elem.render.assert_not_called()
@@ -84,9 +84,9 @@ class TestStackLayoutOuterWalk:
     def test_opening_one_exposes_it_on_the_next_frame(self) -> None:
         server = _make_server()
         frame, elements = _stack_frame(["s1", "s2", "s3"])
-        server._render_frame_stack(frame, FakeStackImgui(open_scene_ids=set()))
+        server._body.render_stack(frame, FakeStackImgui(open_scene_ids=set()))
 
-        server._render_frame_stack(frame, FakeStackImgui(open_scene_ids={"s2"}))
+        server._body.render_stack(frame, FakeStackImgui(open_scene_ids={"s2"}))
 
         elements["s1"].render.assert_not_called()
         elements["s2"].render.assert_called_once()
@@ -95,9 +95,9 @@ class TestStackLayoutOuterWalk:
     def test_toggling_closed_again_stops_rendering_it(self) -> None:
         server = _make_server()
         frame, elements = _stack_frame(["s1", "s2", "s3"])
-        server._render_frame_stack(frame, FakeStackImgui(open_scene_ids={"s2"}))
+        server._body.render_stack(frame, FakeStackImgui(open_scene_ids={"s2"}))
         elements["s2"].render.assert_called_once()
 
-        server._render_frame_stack(frame, FakeStackImgui(open_scene_ids=set()))
+        server._body.render_stack(frame, FakeStackImgui(open_scene_ids=set()))
 
         elements["s2"].render.assert_called_once()  # unchanged — no second call

@@ -164,23 +164,13 @@ class TestPlacementMaps:
 
 
 class TestPopFrame:
-    def test_pop_returns_frame_and_clears_focus_when_it_held_it(self) -> None:
+    def test_pop_returns_the_frame_and_removes_it(self) -> None:
         book = FrameBook()
         book.ensure(_scene(), owner_fd=10)
-        book.request_focus("f1")
         popped = book.pop_frame("f1")
         assert popped is not None
         assert popped.frame_id == "f1"
         assert "f1" not in book.frames
-        assert book.consume_focus("f1") is False  # focus cleared with the frame
-
-    def test_pop_keeps_focus_on_a_different_frame(self) -> None:
-        book = FrameBook()
-        book.ensure(_scene(scene_id="s1"), owner_fd=10)
-        book.ensure(_scene(scene_id="s2", frame_id="f2"), owner_fd=10)
-        book.request_focus("f2")
-        book.pop_frame("f1")
-        assert book.consume_focus("f2") is True  # f2 still awaits focus
 
     def test_pop_absent_frame_is_none(self) -> None:
         assert FrameBook().pop_frame("ghost") is None
@@ -201,26 +191,10 @@ class TestFramedScenesAndClear:
         book.ensure(_scene(), owner_fd=10)
         book.set_frame(_key("s1"), "f1")
         book.record_owner(_key("s1"), 10)
-        book.request_focus("f1")
         book.clear()
         assert not book.frames
         assert not book.scene_to_frame
         assert not book.scene_to_owner
-        assert book.consume_focus("f1") is False  # focus dropped by clear
-
-
-class TestConsumeFocus:
-    def test_consume_is_one_shot(self) -> None:
-        book = FrameBook()
-        book.request_focus("f1")
-        assert book.consume_focus("f1") is True  # awaited focus, now cleared
-        assert book.consume_focus("f1") is False  # not again
-
-    def test_consume_of_an_unfocused_frame_is_false(self) -> None:
-        book = FrameBook()
-        book.request_focus("f1")
-        assert book.consume_focus("f2") is False  # f2 never requested
-        assert book.consume_focus("f1") is True  # f1's request still stands
 
 
 class TestMinimize:
@@ -238,8 +212,8 @@ class TestBornOnScreen:
     """A frame is born on screen, and that is the whole of the birth policy.
 
     The one place a content event may set a visibility, sound because there is
-    no prior value to override. Being born on screen is not a raise: no focus is
-    asked for, and no other frame is disturbed (partition N1).
+    no prior value to override. Being born on screen is not a raise: it is not
+    announced as raised, and no other frame is disturbed (partition N1).
     """
 
     def test_a_new_frame_is_on_screen(self) -> None:
@@ -247,10 +221,11 @@ class TestBornOnScreen:
         frame = book.ensure(_scene(), owner_fd=10)
         assert frame.is_on_screen is True
 
-    def test_a_new_frame_asks_for_no_focus(self) -> None:
-        book = FrameBook()
+    def test_a_new_frame_is_not_announced_as_raised(self) -> None:
+        raised: list[HubScopedKey] = []
+        book = FrameBook(raised.append)
         book.ensure(_scene(), owner_fd=10)
-        assert book.consume_focus("f1") is False
+        assert raised == []
 
     def test_a_new_frame_leaves_another_frames_visibility_alone(self) -> None:
         book = FrameBook()
@@ -275,26 +250,29 @@ class TestBornOnScreen:
 class TestRestore:
     """Restoring is one gesture, and it works from every visibility."""
 
-    def test_restores_a_docked_frame_and_asks_for_focus(self) -> None:
-        book = FrameBook()
+    def test_restores_a_docked_frame_and_announces_it(self) -> None:
+        raised: list[HubScopedKey] = []
+        book = FrameBook(raised.append)
         book.ensure(_scene(), owner_fd=10)
         book.minimize("f1")
 
         assert book.restore("f1") is True
         assert book.frames["f1"].is_on_screen is True
-        assert book.consume_focus("f1") is True
+        assert raised == [HubScopedKey(HubId.stub(), "f1")]
 
     def test_restores_a_frame_that_is_already_on_screen(self) -> None:
-        book = FrameBook()
+        raised: list[HubScopedKey] = []
+        book = FrameBook(raised.append)
         book.ensure(_scene(), owner_fd=10)
 
         assert book.restore("f1") is True
-        assert book.consume_focus("f1") is True
+        assert raised == [HubScopedKey(HubId.stub(), "f1")]
 
     def test_restoring_a_frame_the_book_does_not_hold_is_false(self) -> None:
-        book = FrameBook()
+        raised: list[HubScopedKey] = []
+        book = FrameBook(raised.append)
         assert book.restore("ghost") is False
-        assert book.consume_focus("ghost") is False
+        assert raised == []
 
     def test_a_scoped_restore_reopens_only_its_own_hubs_frame(self) -> None:
         # Two Hubs each hold a frame under the same

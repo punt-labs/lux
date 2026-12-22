@@ -296,7 +296,13 @@ Display       & \modpath{display/}               & The ImGui render loop
                 \texttt{render\_loop.py}, the \texttt{ConnectionThread} in
                 \texttt{connection/} that owns every socket (DES-123),
                 per-kind adapters in
-                \texttt{renderers/imgui/}, replicated menus in
+                \texttt{renderers/imgui/}, the dwindle tile layout in
+                \texttt{tiling/} (\texttt{TileLayout} composing a
+                \texttt{SplitTree} and a \texttt{FocusRing}; a new frame
+                splits the selected tile, a closed tile gives its space to its
+                sibling, and typed keys go to the most recently selected frame
+                that reads them, per \texttt{KeyboardAcceptance}),
+                replicated menus in
                 \texttt{replica/menu\_replica.py}, \texttt{idle\_screen.py}, and
                 \texttt{texture\_cache.py}. \\
 MCP tools     & \modpath{tools/}                 & Thin adapters over the

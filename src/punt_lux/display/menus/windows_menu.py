@@ -42,6 +42,8 @@ class WindowsMenu:
     _addressing: AddressRendering
     _on_clear_all: Callable[[], None]
     _on_fit_all: Callable[[], None]
+    _is_tiling: Callable[[], bool]
+    _on_toggle_tiling: Callable[[], None]
     _on_raise_frame: Callable[[str, HubId], None]
     _chrome: WindowChromeCommands
     __slots__ = (
@@ -49,9 +51,11 @@ class WindowsMenu:
         "_chrome",
         "_get_docked",
         "_get_frames",
+        "_is_tiling",
         "_on_clear_all",
         "_on_fit_all",
         "_on_raise_frame",
+        "_on_toggle_tiling",
     )
 
     def __new__(
@@ -62,6 +66,8 @@ class WindowsMenu:
         addressing: AddressRendering,
         on_clear_all: Callable[[], None],
         on_fit_all: Callable[[], None],
+        is_tiling: Callable[[], bool],
+        on_toggle_tiling: Callable[[], None],
         on_raise_frame: Callable[[str, HubId], None],
         chrome: WindowChromeCommands,
     ) -> Self:
@@ -71,6 +77,8 @@ class WindowsMenu:
         self._addressing = addressing
         self._on_clear_all = on_clear_all
         self._on_fit_all = on_fit_all
+        self._is_tiling = is_tiling
+        self._on_toggle_tiling = on_toggle_tiling
         self._on_raise_frame = on_raise_frame
         self._chrome = chrome
         return self
@@ -90,8 +98,15 @@ class WindowsMenu:
         )
 
     def _layout_items(self, frames: list[Frame]) -> list[MenuItem]:
-        """Build the three bulk-layout commands, each dim when it has no work."""
+        """Build the bulk-layout commands, each dim when it has no work.
+
+        Fit All lays floating frames out, so it is dim while tiling already places
+        every frame.
+        """
         return [
+            MenuItem.toggle(
+                "Tile Frames", self._on_toggle_tiling, checked=self._is_tiling()
+            ),
             MenuItem(
                 "Collapse All",
                 self._collapse_all,
@@ -102,8 +117,12 @@ class WindowsMenu:
                 self._expand_all,
                 enabled=any(not frame.is_on_screen for frame in frames),
             ),
-            MenuItem("Fit All", self._on_fit_all, enabled=bool(frames)),
+            MenuItem("Fit All", self._on_fit_all, enabled=self._can_fit(frames)),
         ]
+
+    def _can_fit(self, frames: list[Frame]) -> bool:
+        """Return whether Fit All has floating frames to lay out."""
+        return bool(frames) and not self._is_tiling()
 
     def _docked_entries(self) -> list[MenuSeparator | MenuItem]:
         """Return one entry per docked frame under a rule, or nothing if none are.

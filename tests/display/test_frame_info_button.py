@@ -17,10 +17,10 @@ from typing import TYPE_CHECKING, Self
 
 from punt_lux.display import RenderLoop
 from punt_lux.display.content_fits import ContentFits
-from punt_lux.display.frame_placement import FramePlacement
 from punt_lux.display.geometry_capture import GeometryCapture
 from punt_lux.display.menus.frame_info_glyph import FrameInfoGlyph
 from punt_lux.display.replica.frame import Frame
+from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model import SceneMessage, TextElement
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
@@ -30,8 +30,8 @@ if TYPE_CHECKING:
     import pytest
 
 _DEFAULT_SIZE = (800.0, 600.0)
-_PLACEMENT = FramePlacement(
-    fitting=False, tile_layout={}, max_size=_DEFAULT_SIZE, fits=ContentFits(), frames=()
+_PLACEMENT = WindowPlacement(
+    placements={}, max_size=_DEFAULT_SIZE, fits=ContentFits(), frames=()
 )
 
 # Matches _render_single_frame's window geometry below: pos (100, 100),
@@ -44,7 +44,9 @@ _EXPECTED_ANCHOR = (463.5, 103.75)
 
 
 def _make_server() -> RenderLoop:
-    return RenderLoop("/tmp/test-lux-frame-info-button.sock")
+    server = RenderLoop("/tmp/test-lux-frame-info-button.sock")
+    server._tiles._pass = _PLACEMENT  # the pass these frames are painted in
+    return server
 
 
 def _frame() -> Frame:
@@ -275,7 +277,7 @@ def test_the_button_is_drawn_on_an_expanded_frame(
     server = _make_server()
     fake = _FakeImgui(expanded=True, clicked=False)
 
-    server._render_single_frame(_frame(), fake, _PLACEMENT)
+    server._render_single_frame(_frame(), fake)
 
     assert fake.draw.rects  # the glyph's background was painted
     assert fake.draw.texts  # and its label
@@ -290,7 +292,7 @@ def test_the_disc_is_painted_where_the_title_floor_reserves_it(
     window_right = fake.get_window_pos().x + fake.get_window_size().x
     band = fake.get_frame_height()
 
-    server._render_single_frame(_frame(), fake, _PLACEMENT)
+    server._render_single_frame(_frame(), fake)
 
     low_x = fake.draw.rects[0][0]
     assert low_x == window_right - FrameInfoGlyph.reserved_width(band)
@@ -303,7 +305,7 @@ def test_the_button_is_not_drawn_on_a_collapsed_frame(
     server = _make_server()
     fake = _FakeImgui(expanded=False, clicked=False)
 
-    server._render_single_frame(_frame(), fake, _PLACEMENT)
+    server._render_single_frame(_frame(), fake)
 
     assert not fake.draw.rects  # collapsed -- no contents, no button
     assert not fake.draw.texts
@@ -318,7 +320,7 @@ def test_clicking_the_button_opens_the_popup_at_the_anchor(
     _adopt_owner_facts(server, rows)
     fake = _FakeImgui(expanded=True, clicked=True, mouse=_ON_BUTTON)
 
-    server._render_single_frame(_frame(), fake, _PLACEMENT)
+    server._render_single_frame(_frame(), fake)
 
     assert server._frame_info_button.popup.is_open
     assert server._frame_info_button.popup.spawn_pos == _EXPECTED_ANCHOR
@@ -332,7 +334,7 @@ def test_a_drag_that_ends_on_the_button_does_not_open_the_popup(
     server = _make_server()
     fake = _FakeImgui(expanded=True, clicked=True, mouse=_ON_BUTTON, drag=(40.0, 12.0))
 
-    server._render_single_frame(_frame(), fake, _PLACEMENT)
+    server._render_single_frame(_frame(), fake)
 
     assert not server._frame_info_button.popup.is_open
 
@@ -344,7 +346,7 @@ def test_a_click_off_the_button_does_not_open_the_popup(
     server = _make_server()
     fake = _FakeImgui(expanded=True, clicked=True, mouse=_OFF_BUTTON)
 
-    server._render_single_frame(_frame(), fake, _PLACEMENT)
+    server._render_single_frame(_frame(), fake)
 
     assert not server._frame_info_button.popup.is_open
 
@@ -358,7 +360,7 @@ def test_a_frame_with_no_owner_facts_still_opens_an_explanatory_popup(
     server = _make_server()
     fake = _FakeImgui(expanded=True, clicked=True, mouse=_ON_BUTTON)
 
-    server._render_single_frame(_frame(), fake, _PLACEMENT)
+    server._render_single_frame(_frame(), fake)
 
     assert server._frame_info_button.popup.is_open
     assert server._frame_info_button.popup.rows == (("Owner", "unknown"),)
@@ -374,7 +376,7 @@ def test_a_resolved_but_empty_result_is_not_treated_as_unknown(
     _adopt_owner_facts(server, ())
     fake = _FakeImgui(expanded=True, clicked=True, mouse=_ON_BUTTON)
 
-    server._render_single_frame(_frame(), fake, _PLACEMENT)
+    server._render_single_frame(_frame(), fake)
 
     assert server._frame_info_button.popup.rows == ()
 
@@ -387,7 +389,7 @@ def test_a_click_on_the_button_of_an_occluded_frame_does_not_open_the_popup(
     server = _make_server()
     fake = _FakeImgui(expanded=True, clicked=True, mouse=_ON_BUTTON, occluded=True)
 
-    server._render_single_frame(_frame(), fake, _PLACEMENT)
+    server._render_single_frame(_frame(), fake)
 
     assert not server._frame_info_button.popup.is_open
 
@@ -401,7 +403,7 @@ def test_a_frame_without_a_title_bar_draws_no_glyph(
     frame = _frame()
     frame.hints.flags = {"no_title_bar": True}
 
-    server._render_single_frame(frame, fake, _PLACEMENT)
+    server._render_single_frame(frame, fake)
 
     assert not fake.draw.rects
     assert not fake.draw.texts
@@ -416,6 +418,6 @@ def test_a_click_where_a_title_barless_frames_glyph_would_be_opens_nothing(
     frame = _frame()
     frame.hints.flags = {"no_title_bar": True}
 
-    server._render_single_frame(frame, fake, _PLACEMENT)
+    server._render_single_frame(frame, fake)
 
     assert not server._frame_info_button.popup.is_open

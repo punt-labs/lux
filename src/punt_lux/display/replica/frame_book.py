@@ -9,14 +9,13 @@ from itertools import chain, count
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Self, final
 
-from punt_lux.display.replica.focus_request import FocusRequest
 from punt_lux.display.replica.frame import Frame
 from punt_lux.display.replica.frame_visibility import FrameVisibility
 from punt_lux.display.replica.scene_index import SceneIndex
 from punt_lux.wire.model.identity import HubId, HubScopedKey, HubScopedStore
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Mapping
+    from collections.abc import Callable, Iterator, Mapping
 
     from punt_lux.wire.model import SceneMessage
 
@@ -34,14 +33,18 @@ class FrameBook:
     """
 
     _frames: HubScopedStore[Frame]
-    _focus: FocusRequest
+    _on_raised: Callable[[HubScopedKey], None]
     _scene_index: SceneIndex
-    __slots__ = ("_focus", "_frames", "_scene_index")
+    __slots__ = ("_frames", "_on_raised", "_scene_index")
 
-    def __new__(cls) -> Self:
+    def __new__(
+        cls,
+        on_raised: Callable[[HubScopedKey], None] = lambda _key: None,
+    ) -> Self:
+        """Build an empty book; ``on_raised`` hears each frame brought forward."""
         self = super().__new__(cls)
         self._frames = HubScopedStore()
-        self._focus = FocusRequest()
+        self._on_raised = on_raised
         self._scene_index = SceneIndex()
         return self
 
@@ -148,14 +151,6 @@ class FrameBook:
     def __len__(self) -> int:
         return len(self._frames)
 
-    def request_focus(self, frame_id: str) -> None:
-        """Mark ``frame_id`` to take window focus on its next render."""
-        self._focus.ask(frame_id)
-
-    def consume_focus(self, frame_id: str) -> bool:
-        """Return whether ``frame_id`` was awaiting focus, spending the request."""
-        return self._focus.consume(frame_id)
-
     def minimize(self, frame_id: str) -> None:
         """Dock a named frame if it exists in the flattened view.
 
@@ -167,7 +162,7 @@ class FrameBook:
             frame.minimize()
 
     def restore(self, frame_id: str, hub: HubId = _NO_HUB) -> bool:
-        """Bring an existing frame forward and request focus within the named Hub.
+        """Bring an existing frame forward and announce it, within the named Hub.
 
         A named Hub scopes the lookup to its own frames, so a callback item never
         reopens another Hub's identically-named frame; ``_NO_HUB`` keeps the flattened
@@ -181,7 +176,7 @@ class FrameBook:
         if frame is None:
             return False
         frame.restore()
-        self._focus.ask(frame_id)
+        self._on_raised(HubScopedKey(frame.hub, frame.frame_id))
         return True
 
     def reassign_scenes_of(self, departed_fd: int, orphan_fd: int) -> None:
@@ -219,16 +214,12 @@ class FrameBook:
         self._scene_index.forget_scenes_of_frame(frame_id, hub)
 
     def pop_frame(self, frame_id: str, hub: HubId = _NO_HUB) -> Frame | None:
-        """Remove and return a frame, clearing focus if it held it."""
-        frame = self._frames.remove(HubScopedKey(hub, frame_id))
-        if frame is not None:
-            self._focus.release(frame_id)
-        return frame
+        """Remove and return a frame."""
+        return self._frames.remove(HubScopedKey(hub, frame_id))
 
     def clear(self) -> None:
         """Drop every frame and its scene placement maps."""
         self._frames = HubScopedStore()
-        self._focus.clear()
         self._scene_index.clear()
 
     def _next_cascade_index(self) -> int:

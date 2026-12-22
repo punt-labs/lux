@@ -20,6 +20,7 @@ from typing import Self
 
 from imgui_bundle import ImVec2, imgui
 
+from punt_lux.display.live_context import LiveContext
 from punt_lux.display.terminal.buffer import (
     Input,
     MouseFrame,
@@ -144,6 +145,10 @@ class TerminalView:
         self._fit(int(avail.x / grid.cell_w), int(avail.y / grid.cell_h))
         hovered = imgui.is_window_hovered()
         if hovered and imgui.is_mouse_clicked(imgui.MouseButton_.left):
+            imgui.set_window_focus()
+        # A frame the layout focused for its terminal's sake gives focus to the
+        # window as a whole: the terminal takes it from there, on the next frame.
+        if LiveContext().focus_is_on_root_of_current:
             imgui.set_window_focus()
         focused = imgui.is_window_focused()
         if focused and (hovered or not imgui.is_mouse_clicked(imgui.MouseButton_.left)):

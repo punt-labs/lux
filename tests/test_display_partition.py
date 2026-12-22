@@ -1187,7 +1187,7 @@ class TestNoPushEverTakesFocus:
         sock = _sock(fd=10)
         _register_hub(server, sock)
         feed(server, sock, _framed_scene("s1", "f1"))
-        assert server._scenes.consume_focus("f1") is False
+        assert server._tiles.selected is None
 
     def test_a_new_scene_leaves_a_docked_frame_docked(self):
         """N3 — the partition that used to assert the opposite."""
@@ -1198,7 +1198,7 @@ class TestNoPushEverTakesFocus:
         server._scenes.minimize("f1")
         feed(server, sock, _framed_scene("s2", "f1"))
         assert server._scenes.frames["f1"].is_docked is True
-        assert server._scenes.consume_focus("f1") is False
+        assert server._tiles.selected is None
 
     def test_repushed_scene_leaves_a_docked_frame_docked(self):
         """R2 — replacing a scene repaints in place: a frame put away stays away."""
@@ -1415,7 +1415,7 @@ class TestTabCloseDisposes:
         feed(server, sock, _framed_scene("s1", "f1", TextElement(id="t1", content="A")))
         frame = server._scenes.frames["f1"]
 
-        server._render_frame_tabs(frame, _TabBarClosingOneTab("s1"))
+        server._body.render_tabs(frame, _TabBarClosingOneTab("s1"))
 
         assert "f1" not in server._scenes.frames
         assert "s1" not in server._scenes.scene_to_frame
@@ -1432,7 +1432,7 @@ class TestTabCloseDisposes:
             )
         frame = server._scenes.frames["f1"]
 
-        server._render_frame_tabs(frame, _TabBarClosingOneTab("s1"))
+        server._body.render_tabs(frame, _TabBarClosingOneTab("s1"))
 
         assert "f1" in server._scenes.frames
         assert server._scenes.resolve_scene("s1") is None
@@ -1459,7 +1459,7 @@ class TestTabCloseForgetsTheDepartedOwner:
             )
         frame = server._scenes.frames["f1"]
 
-        server._render_frame_tabs(frame, _TabBarClosingOneTab("s1"))
+        server._body.render_tabs(frame, _TabBarClosingOneTab("s1"))
 
         assert server._scenes.owner_facts_for("f1") is None
 
@@ -1476,7 +1476,7 @@ class TestFrameVisibilityPartitions:
         assert server._scenes.frames["f1"].is_on_screen is True
 
     def test_fit_all_undocks_every_docked_frame(self):
-        """_apply_fit_all() brings the dock back on screen to be tiled."""
+        """_request_fit_all() brings the dock back on screen to be fitted."""
         server = _server()
         sock = _sock(fd=10)
         _register_hub(server, sock)
@@ -1484,16 +1484,9 @@ class TestFrameVisibilityPartitions:
         feed(server, sock, _framed_scene("s2", "f2"))
         server._scenes.minimize("f1")
         server._scenes.minimize("f2")
-        server._fit_all_frames = True
-        result = server._apply_fit_all()
-        assert result is True
+        server._request_fit_all()
         assert server._scenes.frames["f1"].is_on_screen is True
         assert server._scenes.frames["f2"].is_on_screen is True
-
-    def test_fit_all_noop_when_not_requested(self):
-        """_apply_fit_all() returns False when no fit was requested."""
-        server = _server()
-        assert server._apply_fit_all() is False
 
     def test_clear_all_disposes_every_frame_whatever_its_visibility(self):
         """D5 — Clear All means the content is gone, not that it was put away."""

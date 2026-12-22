@@ -4,6 +4,14 @@
 
 ### Added
 
+- Frames tile. A new frame splits the selected tile, side by side when the tile is
+  wider than tall and stacked otherwise, and takes the selection, shown by a
+  bright border. Closing a tile gives its space to its neighbour. The pointer
+  selects a tile when it moves onto it or clicks it. Typed keys reach the most
+  recently selected frame that reads them (a terminal, an input, a table), even
+  while a frame that does not read keys is selected. Windows > Tile Frames turns
+  tiling off, which leaves every frame floating and movable again; Fit All applies
+  to floating frames only.
 - A markdown element now takes the options `rich_md` exposes: `dialect`
   (subscripts, superscripts, hard breaks, wikilinks, `headings` plain, foldable
   or opening folded, and switches for LaTeX, autolinks and highlight), `document`

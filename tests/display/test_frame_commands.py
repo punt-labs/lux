@@ -17,14 +17,29 @@ from punt_lux.display.frame_commands import FrameCommands
 from punt_lux.display.replica import SceneReplica
 from punt_lux.display.replica.popup_ledger import PopupLedger
 from punt_lux.wire.model import TextElement
+from punt_lux.wire.model.hub_id import HubId
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.messages.scene import SceneMessage
 
 _FRAME = "notes-lux"
 
 
+# The frames the manager under test announced as raised, newest manager only.
+_RAISED: list[HubScopedKey] = []
+
+
+def _was_raised() -> bool:
+    return HubScopedKey(HubId.stub(), _FRAME) in _RAISED
+
+
 def _manager_with_a_frame() -> SceneReplica:
     """A scene manager holding one frame, the way a pushed scene leaves it."""
-    scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
+    _RAISED.clear()
+    scenes = SceneReplica(
+        popups=PopupLedger(),
+        on_scene_replaced=lambda _ids: None,
+        on_frame_raised=_RAISED.append,
+    )
     scenes.handle_framed_scene(
         SceneMessage(
             id="notes-lux",
@@ -38,12 +53,13 @@ def _manager_with_a_frame() -> SceneReplica:
     return scenes
 
 
-def test_a_pushed_scene_leaves_no_focus_request_behind() -> None:
+def test_a_pushed_scene_announces_no_raise() -> None:
     """The premise every raise test below rests on: a push is not a raise."""
-    assert _manager_with_a_frame().consume_focus(_FRAME) is False
+    _manager_with_a_frame()
+    assert not _was_raised()
 
 
-def test_raising_a_docked_frame_restores_it_and_asks_for_focus() -> None:
+def test_raising_a_docked_frame_restores_it_and_announces_it() -> None:
     """One gesture, not two: focus alone would leave the frame in the dock."""
     scenes = _manager_with_a_frame()
     scenes.minimize(_FRAME)
@@ -52,10 +68,10 @@ def test_raising_a_docked_frame_restores_it_and_asks_for_focus() -> None:
 
     assert answer == {"frame_id": _FRAME, "raised": True}
     assert scenes.frames[_FRAME].is_on_screen is True
-    assert scenes.consume_focus(_FRAME) is True
+    assert _was_raised()
 
 
-def test_raising_an_on_screen_frame_asks_for_focus() -> None:
+def test_raising_an_on_screen_frame_announces_it() -> None:
     """A frame behind others is raised by putting it in front, and nothing else."""
     scenes = _manager_with_a_frame()
 
@@ -63,7 +79,7 @@ def test_raising_an_on_screen_frame_asks_for_focus() -> None:
 
     assert answer == {"frame_id": _FRAME, "raised": True}
     assert scenes.frames[_FRAME].is_on_screen is True
-    assert scenes.consume_focus(_FRAME) is True
+    assert _was_raised()
 
 
 def test_minimize_then_raise_puts_the_frame_back_on_screen_with_its_content() -> None:
@@ -77,7 +93,7 @@ def test_minimize_then_raise_puts_the_frame_back_on_screen_with_its_content() ->
     assert commands.raise_it(frame_id=_FRAME) == {"frame_id": _FRAME, "raised": True}
     assert scenes.frames[_FRAME].is_on_screen is True
     assert scenes.resolve_scene("notes-lux") is not None
-    assert scenes.consume_focus(_FRAME) is True
+    assert _was_raised()
 
 
 def test_raising_a_frame_that_is_not_up_is_an_answer_not_an_error() -> None:
@@ -132,7 +148,7 @@ def test_setting_state_carries_no_focus_of_its_own() -> None:
 
     FrameCommands(scenes).set_state(frame_id=_FRAME, minimized=False)
 
-    assert scenes.consume_focus(_FRAME) is False
+    assert not _was_raised()
 
 
 class TestSetState:
@@ -186,7 +202,7 @@ def test_menu_click_raises_docked_frame() -> None:
 
     assert scenes.raise_frame(_FRAME) is True
     assert scenes.frames[_FRAME].is_on_screen is True
-    assert scenes.consume_focus(_FRAME) is True
+    assert _was_raised()
 
 
 def test_update_keeps_docked_frame_docked() -> None:
@@ -197,7 +213,7 @@ def test_update_keeps_docked_frame_docked() -> None:
     scenes.handle_framed_scene(_pushed("Updated issues"), owner_fd=1)
 
     assert scenes.frames[_FRAME].is_docked is True
-    assert scenes.consume_focus(_FRAME) is False
+    assert not _was_raised()
 
 
 def test_reconnect_refresh_keeps_docked_frame_docked() -> None:
@@ -208,4 +224,4 @@ def test_reconnect_refresh_keeps_docked_frame_docked() -> None:
     scenes.handle_framed_scene(_pushed("Loading issues…"), owner_fd=2)
 
     assert scenes.frames[_FRAME].is_docked is True
-    assert scenes.consume_focus(_FRAME) is False
+    assert not _was_raised()

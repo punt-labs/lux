@@ -840,6 +840,8 @@ def make_menu_replica(**overrides: Any) -> MenuReplica:
         "addressing": AddressRendering(),
         "on_clear_all": ignore,
         "on_fit_all": ignore,
+        "is_tiling": lambda: False,
+        "on_toggle_tiling": ignore,
         "on_raise_frame": ignore,
         "on_open_performance": ignore,
         "chrome": FakeChrome(),

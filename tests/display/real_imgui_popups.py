@@ -12,7 +12,7 @@ dialog's model. Delivery to the Hub is asserted in
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, Self, cast, final
 
 from imgui_bundle import imgui
 
@@ -23,7 +23,9 @@ from punt_lux.wire.model.agent_factory import agent_element_factory
 from punt_lux.wire.model.container_interaction import ModalClosed
 from punt_lux.wire.model.dialog_interaction import DialogClosed
 from punt_lux.wire.model.elements.dialog import DialogElement
+from punt_lux.wire.model.elements.input_text import InputTextElement
 from punt_lux.wire.model.elements.modal import ModalElement
+from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 from punt_lux.wire.model.identity import HubId
 
 if TYPE_CHECKING:
@@ -31,6 +33,7 @@ if TYPE_CHECKING:
 
     import pytest
 
+    from punt_lux.display.tiled_frames import TiledFrames
     from punt_lux.wire.model import RemoteEventHandlerInvocation
     from punt_lux.wire.model.element_abc import Element as AbcElement
 
@@ -87,6 +90,35 @@ class RealImguiPopups:
 
         monkeypatch.setattr(ModalElement, "fire", record_modal)
         monkeypatch.setattr(DialogElement, "fire", record_dialog)
+
+    @property
+    def layout(self) -> TiledFrames:
+        """The production tiling the display paints by."""
+        return self._server._tiles
+
+    def show_input(self, frame: str) -> None:
+        """Push a scene with a text input into ``frame``: it reads typed keys."""
+        field = InputTextElement(id=f"{frame}-input", label="name")
+        self._push(frame, field)
+
+    @staticmethod
+    def key(frame: str) -> HubScopedKey:
+        """Return the layout's key for ``frame`` on the display's Hub."""
+        return HubScopedKey(_HUB, frame)
+
+    def frame_window(self, frame: str) -> imgui.internal.Window:
+        """Return ``frame``'s ImGui window, matched by its ``##`` identity."""
+        named = [w for w in LiveContext().windows if w.name.endswith(f"\x1f{frame}")]
+        return named[0]
+
+    def focused_window_name(self) -> str:
+        """Return the name of the window that holds ImGui's keyboard focus."""
+        window = cast("imgui.internal.Window | None", LiveContext()._context.nav_window)
+        return window.name if window is not None else ""
+
+    def untile(self) -> None:
+        """Float the frames, so their geometry is their content's, not a tile's."""
+        self._server._tiles.set_tiling(on=False)
 
     def destroy(self) -> None:
         """Tear the ImGui context down."""

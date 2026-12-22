@@ -14,6 +14,7 @@ class Mode(Enum):
     """How a frame is placed this pass."""
 
     FREE = "free"
+    FITTED = "fitted"
     TILED = "tiled"
     FULLSCREEN = "fullscreen"
     FLOATING = "floating"
@@ -24,8 +25,8 @@ class Mode(Enum):
 class Placement:
     """A frame's mode and the rect that goes with it.
 
-    ``rect`` is the tile, the whole region (full screen) or the seed rect of a
-    floating frame; a free or hidden frame has no rect of the layout's.
+    ``rect`` is the tile, the whole region (full screen), the Fit All cell or the
+    seed rect of a floating frame; a free or hidden frame has no rect of the layout's.
     """
 
     mode: Mode

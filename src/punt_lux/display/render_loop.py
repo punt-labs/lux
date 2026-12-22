@@ -17,9 +17,8 @@ from punt_lux.display.arrival_applier import ArrivalApplier
 from punt_lux.display.auto_click import AutoClicker
 from punt_lux.display.client_queries import ClientQueries
 from punt_lux.display.content_fits import ContentFits
-from punt_lux.display.dock_bar import DockBar
+from punt_lux.display.frame_body import FrameBody
 from punt_lux.display.frame_intake import FrameIntake
-from punt_lux.display.frame_placement import FramePlacement
 from punt_lux.display.frame_presentation import FramePresentation, Gesture
 from punt_lux.display.frame_smoothness import FrameSmoothness
 from punt_lux.display.frame_turn import FrameTurn
@@ -35,6 +34,7 @@ from punt_lux.display.replica.menu_replica import MenuReplica, OwnMenus
 from punt_lux.display.setup import DisplaySetup
 from punt_lux.display.terminal.activity import TerminalActivity
 from punt_lux.display.texture_cache import TextureCache
+from punt_lux.display.tiled_frames import TiledFrames
 from punt_lux.display.window_chrome import WindowChrome
 from punt_lux.display.window_settings import WindowSettings
 from punt_lux.kernel.tracing import trace
@@ -65,7 +65,8 @@ class RenderLoop:
     _menus: MenuReplica
     _frame_info_button: FrameInfoButton
     _content_fits: ContentFits
-    _fit_all_frames: bool
+    _tiles: TiledFrames
+    _body: FrameBody
     _settings: WindowSettings
     _test_auto_click: bool
     _current_scene: HubScopedKey | None  # None outside any scene's paint
@@ -98,14 +99,17 @@ class RenderLoop:
             popups=popups,
             on_scene_replaced=self._drain_stale_events,
             on_terminals_held=TerminalActivity.retain,
+            on_frame_raised=lambda key: self._tiles.raised(key),
         )
+        self._body = FrameBody(self._scenes, self._render_framed_scene)
         # Inline import keeps this off efferent coupling.
         from punt_lux.display.replica.address_rendering import AddressRendering
 
         self._addressing = AddressRendering()
         self._settings = WindowSettings()
-        self._fit_all_frames = False
         self._smoothness = FrameSmoothness.standard()
+        self._content_fits = ContentFits()
+        self._tiles = TiledFrames(self._scenes, self._emit_event, self._content_fits)
         self._menus = MenuReplica(
             emit_event=self._emit_event,
             on_raise_frame=self._raise_frame,
@@ -117,12 +121,13 @@ class RenderLoop:
                 addressing=self._addressing,
                 on_clear_all=self._clear_all,
                 on_fit_all=self._request_fit_all,
+                is_tiling=lambda: self._tiles.is_tiling,
+                on_toggle_tiling=self._tiles.toggle_tiling,
                 on_raise_frame=self._raise_frame,
                 on_open_performance=self._smoothness.open_window,
                 chrome=WindowChrome(),
             ),
         )
-        self._content_fits = ContentFits()
         self._frame_info_button = FrameInfoButton(
             frame_for=self._scenes.frame, facts_for=self._scenes.owner_facts_for
         )
@@ -250,8 +255,10 @@ class RenderLoop:
         self._scenes.raise_frame(frame_id, hub)
 
     def _request_fit_all(self) -> None:
-        """Request a fit-all layout from the menu."""
-        self._fit_all_frames = True
+        """Undock every frame and lay the floating ones into the Fit All grid."""
+        for frame in self._scenes.docked_frames():
+            frame.restore()
+        self._tiles.request_fit_all()
 
     def _on_exit(self) -> None:
         """Release graphics resources before the window closes."""
@@ -350,30 +357,20 @@ class RenderLoop:
 
     _resolve_frame_flags = staticmethod(FramePresentation.flags)
 
-    def _apply_fit_all(self) -> bool:
-        """Undock every frame and tile them."""
-        if not self._fit_all_frames:
-            return False
-        self._fit_all_frames = False
-        for frame in self._scenes.docked_frames():
-            frame.restore()
-        return True
-
-    def _render_single_frame(
-        self, frame: Frame, imgui: Any, placement: FramePlacement
-    ) -> tuple[Gesture, bool]:
+    def _render_single_frame(self, frame: Frame, imgui: Any) -> tuple[Gesture, bool]:
         """Render a frame; return the window gesture the user made and hover state."""
         label = self._addressing.frame_window_label(frame)
-        placement.place(frame, imgui, label)
-        if self._scenes.consume_focus(frame.frame_id):
-            imgui.set_next_window_focus()
-            logger.info("raise frame=%s applied", frame.frame_id)
-        win_flags = self._resolve_frame_flags(frame, imgui)
         # A close button only where the frame's declaration lets the user end
         # it; the collapse triangle always docks.
         p_open = True if frame.end_button.offered else None
-        expanded, still_open = imgui.begin(label, p_open, win_flags)
-        placement.keep_fitted(frame, imgui)
+        expanded, still_open = self._tiles.begin(
+            frame,
+            imgui,
+            label,
+            p_open=p_open,
+            flags=self._resolve_frame_flags(frame, imgui),
+        )
+        self._tiles.keep_fitted(frame, imgui)
         hovered = imgui.is_window_hovered(
             imgui.HoveredFlags_.root_and_child_windows.value
         )
@@ -384,8 +381,8 @@ class RenderLoop:
         frame.end_button.painted()
         if expanded:
             self._frame_info_button.render(frame, imgui)
-            with placement.item_width(frame, imgui):
-                self._render_frame_contents(frame, imgui)
+            with self._tiles.item_width(frame, imgui):
+                self._body.render(frame, imgui)
         # Record the painted rect after contents lay out, so an auto-resized frame
         # captures its final size, not a stale one. Display-local, never Hub state.
         self._imgui_renderer_factory.geometry.record_frame(frame.frame_id)
@@ -393,22 +390,18 @@ class RenderLoop:
         return "none", hovered
 
     def _render_frames(self, imgui: Any) -> None:
-        """Render each frame as an ImGui inner window."""
+        """Render each frame as an ImGui inner window, placed by the tile layout."""
         sm = self._scenes
-        region = imgui.get_content_region_avail()
-        placement = FramePlacement.for_pass(
-            region,
-            fitting=self._apply_fit_all(),
-            frames=sm.on_screen_frames(),
-            fits=self._content_fits,
-            imgui=imgui,
-        )
+        frames = sm.on_screen_frames()
+        painted = self._tiles.begin_pass(frames, imgui)
 
         minimized_frames: list[str] = []
         any_frame_hovered = False
-        for frame in placement.frames:
-            result, hovered = self._render_single_frame(frame, imgui, placement)
+        for frame in painted:
+            result, hovered = self._render_single_frame(frame, imgui)
             any_frame_hovered = any_frame_hovered or hovered
+            if hovered:
+                self._tiles.select_under_pointer(frame, imgui)
             if result == "minimized":
                 minimized_frames.append(frame.frame_id)
             elif result == "ended":
@@ -416,62 +409,9 @@ class RenderLoop:
         for fid in minimized_frames:
             sm.minimize(fid)
         # Dock bar for docked frames.
-        DockBar(imgui, sm, self._addressing).render(any_frame_hovered=any_frame_hovered)
-
-    def _render_frame_contents(self, frame: Frame, imgui: Any) -> None:
-        """Render scenes inside a frame.
-
-        Layout modes:
-        - ``"tab"`` (default): multiple scenes as tabs, one visible at a time.
-        - ``"stack"``: all scenes stacked vertically with collapsing headers.
-        """
-        if not frame.scenes:
-            return
-        if len(frame.scenes) == 1:
-            scene_id = frame.scene_order[0]
-            self._render_framed_scene(frame, scene_id)
-            return
-        if frame.hints.layout == "stack":
-            self._render_frame_stack(frame, imgui)
-        else:
-            self._render_frame_tabs(frame, imgui)
-
-    def _render_frame_tabs(self, frame: Frame, imgui: Any) -> None:
-        """Render multi-scene frame as tabs."""
-        if imgui.begin_tab_bar(f"##frame_tabs_{frame.frame_id}"):
-            closed_tabs: list[str] = []
-            for scene_id in list(frame.scene_order):
-                scene = frame.scenes[scene_id]
-                label = scene.title or scene_id
-                closable = True
-                selected, tab_open = imgui.begin_tab_item(
-                    f"{label}##{scene_id}", closable
-                )
-                if selected:
-                    frame.active_tab = scene_id
-                    self._render_framed_scene(frame, scene_id)
-                    imgui.end_tab_item()
-                if tab_open is not None and not tab_open:
-                    closed_tabs.append(scene_id)
-            imgui.end_tab_bar()
-            for sid in closed_tabs:
-                self._scenes.departure.of_dismissal(frame, sid)
-
-    def _render_frame_stack(self, frame: Frame, imgui: Any) -> None:
-        """Render multi-scene frame as vertically stacked collapsing headers.
-
-        Unlike tab layout, stack layout has no per-scene close affordance.
-        Scenes represent live data feeds (e.g. per-repo status) and are
-        managed programmatically, not dismissed by the user.
-        """
-        for scene_id in list(frame.scene_order):
-            scene = frame.scenes[scene_id]
-            label = scene.title or scene_id
-            flags = imgui.TreeNodeFlags_.default_open.value
-            if imgui.collapsing_header(f"{label}##{scene_id}", flags=flags):
-                imgui.push_id(scene_id)
-                self._render_framed_scene(frame, scene_id)
-                imgui.pop_id()
+        self._tiles.paint_dock(
+            imgui, self._addressing, any_frame_hovered=any_frame_hovered
+        )
 
     def _render_framed_scene(self, frame: Frame, scene_id: str) -> None:
         """Render a scene's elements inside a frame."""

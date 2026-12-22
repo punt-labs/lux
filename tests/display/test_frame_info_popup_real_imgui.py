@@ -57,6 +57,7 @@ class _HeadlessDisplay:
         io.config_flags |= imgui.ConfigFlags_.docking_enable.value
         io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
         self._server = RenderLoop("/tmp/test-lux-frame-info-real.sock")
+        self._server._tiles.set_tiling(on=False)  # these frames float
         self._frames_run = 0
         self._foreground_vertices = 0
         self._foreign_popup_pos = None

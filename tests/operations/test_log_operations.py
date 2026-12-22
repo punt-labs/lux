@@ -132,6 +132,7 @@ def _nested_log(count: int) -> tuple[HubDisplay, SceneOperations]:
     return store, ops
 
 
+@pytest.mark.slow
 def test_an_append_to_a_nested_big_log_is_not_re_serialized_in_full() -> None:
     store, ops = _nested_log(50_000)
     request = UpdateRequest.parse(

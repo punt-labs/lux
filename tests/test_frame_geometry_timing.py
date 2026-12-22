@@ -17,10 +17,11 @@ from typing import TYPE_CHECKING, Self
 
 from punt_lux.display import RenderLoop
 from punt_lux.display.content_fits import ContentFits
-from punt_lux.display.frame_placement import FramePlacement
+from punt_lux.display.frame_body import FrameBody
 from punt_lux.display.geometry_capture import GeometryCapture
 from punt_lux.display.menus.frame_info_button import FrameInfoButton
 from punt_lux.display.replica.frame import Frame
+from punt_lux.display.window_placement import WindowPlacement
 from punt_lux.wire.model import SceneMessage
 from punt_lux.wire.model.frame_generation import FrameGeneration
 from punt_lux.wire.model.identity import HubId
@@ -32,13 +33,15 @@ if TYPE_CHECKING:
     from punt_lux.wire.model.frame_ending import EndAction
 
 _DEFAULT_SIZE = (800.0, 600.0)
-_PLACEMENT = FramePlacement(
-    fitting=False, tile_layout={}, max_size=_DEFAULT_SIZE, fits=ContentFits(), frames=()
+_PLACEMENT = WindowPlacement(
+    placements={}, max_size=_DEFAULT_SIZE, fits=ContentFits(), frames=()
 )
 
 
 def _make_server() -> RenderLoop:
-    return RenderLoop("/tmp/test-lux-frame-timing.sock")
+    server = RenderLoop("/tmp/test-lux-frame-timing.sock")
+    server._tiles._pass = _PLACEMENT  # the pass these frames are painted in
+    return server
 
 
 def _frame(end_action: EndAction = "hub_remove") -> Frame:
@@ -163,7 +166,7 @@ def _spy(monkeypatch: pytest.MonkeyPatch, server: RenderLoop, order: list[str]) 
     def record_frame(_self: object, _fid: str) -> None:
         order.append("record")
 
-    monkeypatch.setattr(server, "_render_frame_contents", render_contents)
+    monkeypatch.setattr(FrameBody, "render", render_contents)
     monkeypatch.setattr(FrameInfoButton, "render", render_info_button)
     monkeypatch.setattr(server, "_resolve_frame_flags", resolve_flags)
     monkeypatch.setattr(GeometryCapture, "record_frame", record_frame)
@@ -177,7 +180,7 @@ def test_expanded_frame_records_after_contents_before_end(
     _spy(monkeypatch, server, order)
     fake = _FakeImgui(expanded=True, docked=False, order=order)
 
-    result, _hovered = server._render_single_frame(_frame(), fake, _PLACEMENT)
+    result, _hovered = server._render_single_frame(_frame(), fake)
 
     assert result == "none"
     # The contents lay out first, then the final rect is recorded, then the
@@ -193,7 +196,7 @@ def test_docked_collapsed_frame_records_before_end(
     _spy(monkeypatch, server, order)
     fake = _FakeImgui(expanded=False, docked=True, order=order)
 
-    result, _hovered = server._render_single_frame(_frame(), fake, _PLACEMENT)
+    result, _hovered = server._render_single_frame(_frame(), fake)
 
     assert result == "none"
     # A docked-but-collapsed frame paints no contents but still records its tab
@@ -209,7 +212,7 @@ def test_an_endable_frame_is_drawn_with_a_close_button(
     _spy(monkeypatch, server, order)
     fake = _FakeImgui(expanded=True, docked=False, order=order)
 
-    server._render_single_frame(_frame(), fake, _PLACEMENT)
+    server._render_single_frame(_frame(), fake)
 
     assert fake.offered_close is True
 
@@ -222,7 +225,7 @@ def test_a_none_frame_is_drawn_without_a_close_button(
     _spy(monkeypatch, server, order)
     fake = _FakeImgui(expanded=True, docked=False, order=order, pressed_close=True)
 
-    result, _hovered = server._render_single_frame(_frame("none"), fake, _PLACEMENT)
+    result, _hovered = server._render_single_frame(_frame("none"), fake)
 
     assert fake.offered_close is None
     assert result == "none"
@@ -236,7 +239,7 @@ def test_pressing_close_reports_ended_and_paints_nothing(
     _spy(monkeypatch, server, order)
     fake = _FakeImgui(expanded=True, docked=False, order=order, pressed_close=True)
 
-    result, _hovered = server._render_single_frame(_frame(), fake, _PLACEMENT)
+    result, _hovered = server._render_single_frame(_frame(), fake)
 
     assert result == "ended"
     assert order == ["end"]
@@ -250,7 +253,7 @@ def test_collapsing_an_undocked_frame_reports_minimized(
     _spy(monkeypatch, server, order)
     fake = _FakeImgui(expanded=False, docked=False, order=order)
 
-    result, _hovered = server._render_single_frame(_frame(), fake, _PLACEMENT)
+    result, _hovered = server._render_single_frame(_frame(), fake)
 
     assert result == "minimized"
     assert order == ["end"]
@@ -271,14 +274,12 @@ def test_a_close_pressed_after_a_replacement_arrived_names_the_drawn_generation(
     replacement = FrameGeneration(boot="b", serial=2)
     frame.end_button.adopt("hub_remove", drawn)
     server._render_single_frame(
-        frame, _FakeImgui(expanded=True, docked=False, order=order), _PLACEMENT
+        frame, _FakeImgui(expanded=True, docked=False, order=order)
     )
     frame.end_button.adopt("hub_remove", replacement)
 
     result, _hovered = server._render_single_frame(
-        frame,
-        _FakeImgui(expanded=True, docked=False, order=order, pressed_close=True),
-        _PLACEMENT,
+        frame, _FakeImgui(expanded=True, docked=False, order=order, pressed_close=True)
     )
 
     assert result == "ended"
@@ -304,9 +305,7 @@ def test_a_close_pressed_on_a_frame_never_drawn_names_never_shown(
     )
 
     result, _hovered = server._render_single_frame(
-        frame,
-        _FakeImgui(expanded=True, docked=False, order=order, pressed_close=True),
-        _PLACEMENT,
+        frame, _FakeImgui(expanded=True, docked=False, order=order, pressed_close=True)
     )
 
     assert result == "ended"
