@@ -74,8 +74,10 @@ Lux's rules apply too:
 - It works inside the real Lux display. Two terminals ran at once, each with
   its own shell; dock and undock work. With `top` running: about 52 fps at 14%
   of one core, on an overloaded machine.
-- Lux binds no global keys of its own (only Enter in text inputs and Escape in
-  modals), so the terminal gets every key while it has focus.
+- Lux binds the chords listed in DES-128 §6, all behind the Lux modifier
+  (Ctrl+Shift, or Cmd on macOS): new terminal, close, move focus, swap, toggle split, full screen
+  and float. A focused terminal receives every other key. DES-128 replaces the
+  earlier rule that Lux binds no keys of its own.
 - **The spike's main limitation:** sessions die whenever the Display restarts
   (crash, upgrade, `lux display stop`). That conflicts with the target design,
   where Lux holds content while no Display is connected (DES-093).
