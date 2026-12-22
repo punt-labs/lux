@@ -16,6 +16,21 @@ _MODIFIER_WORDS = {
     "alt": Modifier.ALT,
     "shift": Modifier.SHIFT,
 }
+# Key names as a chord spells them, found by their lowercase.
+_KEY_NAMES = {
+    name.lower(): name
+    for name in (
+        "Return",
+        "Left",
+        "Right",
+        "Up",
+        "Down",
+        "Home",
+        "End",
+        "PageUp",
+        "PageDown",
+    )
+}
 # A literal ``Cmd+`` or ``Ctrl+`` binds only where that key exists.
 _PLATFORM_OF_WORD = {"cmd": Platform.MAC, "ctrl": Platform.OTHER}
 
@@ -49,7 +64,15 @@ class Shortcut:
         if len(only) > 1:
             msg = f"shortcut binds on no platform: {text!r}"
             raise ValueError(msg)
-        return cls(text, Chord(key, modifiers), only.pop() if only else None)
+        chord = Chord(cls._key_name(key), modifiers)
+        return cls(text, chord, only.pop() if only else None)
+
+    @staticmethod
+    def _key_name(key: str) -> str:
+        """Return ``key`` as a chord spells it: ``c`` is ``C``."""
+        if len(key) == 1:
+            return key.upper()
+        return _KEY_NAMES.get(key.lower(), key)
 
     @classmethod
     def shown(cls, text: str, platform: Platform) -> str:

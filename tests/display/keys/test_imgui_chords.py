@@ -83,3 +83,36 @@ def test_unknown_key_name_is_never_pressed(io: imgui.IO) -> None:
     pressed = ImGuiChords().pressed({"NoSuchKey"})
     imgui.render()
     assert pressed == ()
+
+
+def test_a_held_key_is_one_press(io: imgui.IO) -> None:
+    chords = ImGuiChords()
+    _hold(io, imgui.Key.mod_ctrl, imgui.Key.mod_shift)
+    io.add_key_event(imgui.Key.w, True)
+    seen = 0
+    for _ in range(4):
+        io.delta_time = 1.0  # long enough that a held key would auto-repeat
+        imgui.new_frame()
+        seen += len(chords.pressed({"W"}))
+        imgui.render()
+    assert seen == 1
+
+
+def test_no_chord_is_read_while_a_text_field_is_edited(io: imgui.IO) -> None:
+    _hold(io, imgui.Key.mod_ctrl, imgui.Key.mod_shift)
+    io.add_key_event(imgui.Key.left_arrow, True)
+    imgui.new_frame()
+    io.want_text_input = True
+    pressed = ImGuiChords().pressed({"Left"})
+    imgui.render()
+    assert pressed == ()
+
+
+def test_chords_are_read_when_no_text_field_is_edited(io: imgui.IO) -> None:
+    _hold(io, imgui.Key.mod_ctrl, imgui.Key.mod_shift)
+    io.add_key_event(imgui.Key.left_arrow, True)
+    imgui.new_frame()
+    io.want_text_input = False
+    pressed = ImGuiChords().pressed({"Left"})
+    imgui.render()
+    assert pressed == (Chord.lux("Left"),)

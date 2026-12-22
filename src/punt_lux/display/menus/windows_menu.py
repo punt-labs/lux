@@ -151,6 +151,7 @@ class WindowsMenu:
                 label,
                 partial(self._on_tile_action, action),
                 shortcut=KeyMap.shortcut_text(action),
+                enabled=self._is_tiling() or action is TileAction.CLOSE,
             )
             for label, action in _TILE_COMMANDS
         ]

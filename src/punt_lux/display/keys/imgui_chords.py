@@ -64,10 +64,16 @@ class ImGuiChords:
 
     def pressed(self, names: Iterable[str]) -> tuple[Chord, ...]:
         """Return a chord for each named key pressed this frame."""
-        keys = [(name, self._imgui_key(name)) for name in sorted(names)]
-        down = [name for name, key in keys if key and imgui.is_key_pressed(key)]
-        if not down:
+        if imgui.get_io().want_text_input:
+            # Ctrl+Shift+arrows and the like are the text field's to edit with.
             return ()
+        keys = [(name, self._imgui_key(name)) for name in sorted(names)]
+        # Once per press: a held key's repeats are not new chords.
+        down = [
+            name
+            for name, key in keys
+            if key and imgui.is_key_pressed(key, repeat=False)
+        ]
         modifiers = self.modifiers()
         return tuple(Chord(name, modifiers) for name in down)
 

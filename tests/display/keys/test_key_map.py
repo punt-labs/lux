@@ -116,3 +116,22 @@ def test_unreadable_item_shortcut_binds_nothing(key_map: KeyMap) -> None:
 def test_keys_lists_only_bound_key_names(key_map: KeyMap) -> None:
     assert "Return" in key_map.with_menu([NEW_TERMINAL]).keys
     assert "Return" not in key_map.keys
+
+
+@pytest.mark.parametrize("text", ["A", "Ctrl+C", "Ctrl+Q", "Shift+Return", "Alt+X"])
+def test_a_shortcut_without_the_lux_modifier_stays_a_label(
+    key_map: KeyMap, text: str
+) -> None:
+    mapped = key_map.with_menu([MenuShortcut("item", text)])
+    assert mapped.bindings == key_map.bindings
+
+
+def test_mod_return_binds_on_every_platform(key_map: KeyMap) -> None:
+    mapped = key_map.with_menu([NEW_TERMINAL])
+    assert mapped.resolve(Chord.lux("Return")) == MenuFire("pty:new:shell")
+
+
+@pytest.mark.parametrize("text", ["Mod+c", "Mod+C", "Mod+v"])
+def test_a_reserved_key_stays_a_label_in_any_case(key_map: KeyMap, text: str) -> None:
+    mapped = key_map.with_menu([MenuShortcut("copy", text)])
+    assert mapped.bindings == key_map.bindings

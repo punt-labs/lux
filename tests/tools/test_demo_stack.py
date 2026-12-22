@@ -798,3 +798,15 @@ def test_a_failed_save_whose_cleanup_also_fails_names_the_leftover_temp(
         StackState(tmp_path / "root").save(tmp_path / "state.json")
     (leftover,) = tmp_path.glob(".state.json.*.tmp")
     assert any(str(leftover) in note for note in caught.value.__notes__)
+
+
+def test_key_holds_modifiers_down_around_the_key() -> None:
+    command = StackDriver.key_command("ctrl+shift+w")
+    assert command[:4] == ["xdotool", "keydown", "ctrl", "shift"]
+    assert command[command.index("key") + 1] == "w"
+    assert command[-2:] == ["ctrl", "shift"]
+    assert command.index("keyup") > command.index("key")
+
+
+def test_a_bare_key_is_a_plain_press() -> None:
+    assert StackDriver.key_command("Escape") == ["xdotool", "key", "Escape"]

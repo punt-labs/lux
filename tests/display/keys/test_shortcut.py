@@ -49,3 +49,15 @@ def test_other_modifiers_parse() -> None:
 def test_unreadable_shortcut_raises(text: str) -> None:
     with pytest.raises(ValueError, match="shortcut"):
         Shortcut.parse(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "key"),
+    [("Mod+return", "Return"), ("Mod+c", "C"), ("Mod+pageup", "PageUp")],
+)
+def test_the_key_name_is_canonical(text: str, key: str) -> None:
+    assert Shortcut.parse(text).chord.key == key
+
+
+def test_two_spellings_of_one_chord_are_equal() -> None:
+    assert Shortcut.parse("Mod+return").chord == Shortcut.parse("Mod+Return").chord

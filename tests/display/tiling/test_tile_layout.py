@@ -359,3 +359,22 @@ def _assert_invariants(layout: TileLayout, live: list[HubScopedKey]) -> None:
                 and a.y < b.y + b.height - 1e-6
                 and b.y < a.y + a.height - 1e-6
             )
+
+
+def test_tile_actions_other_than_close_do_nothing_while_tiling_is_off() -> None:
+    layout = layout_of(A, B)
+    layout.set_tiling(on=False)
+    before = layout.selected
+    for action in TileAction:
+        if action is not TileAction.CLOSE:
+            layout.apply(action)
+    assert (layout.selected, layout.is_tiling) == (before, False)
+    assert layout.is_full_screen is False
+
+
+def test_close_still_ends_a_frame_while_tiling_is_off() -> None:
+    port = FakePort(ends=True)
+    layout = layout_of(A, B, port=port)
+    layout.set_tiling(on=False)
+    layout.apply(TileAction.CLOSE)
+    assert port.ended == [B]

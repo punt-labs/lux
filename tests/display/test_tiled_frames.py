@@ -9,7 +9,12 @@ from punt_lux.display.content_fits import ContentFits
 from punt_lux.display.replica import PopupLedger, SceneReplica
 from punt_lux.display.tiled_frames import TiledFrames
 from punt_lux.display.tiling.placement import Mode
-from punt_lux.wire.model import SceneMessage, TextElement
+from punt_lux.display.tiling.tile_action import TileAction
+from punt_lux.wire.model import (
+    RemoteEventHandlerInvocation,
+    SceneMessage,
+    TextElement,
+)
 from punt_lux.wire.model.hub_id import HubId
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
 
@@ -95,3 +100,33 @@ def test_tiles_stop_above_the_dock_bar_when_a_frame_is_docked() -> None:
     scenes.minimize("b")
     cell = _pass(tiles, scenes).placements[_key("a")].rect
     assert cell.y + cell.height <= 20.0 + 600.0 - 28.0
+
+
+def _closable(
+    name: str, emitted: list[RemoteEventHandlerInvocation]
+) -> tuple[TiledFrames, SceneReplica]:
+    scenes = SceneReplica(popups=PopupLedger(), on_scene_replaced=lambda _ids: None)
+    msg = SceneMessage(
+        id=f"s-{name}",
+        elements=[TextElement(id=f"t-{name}", content="x")],
+        frame_id=name,
+        frame_end_action="hub_remove",
+    )
+    scenes.handle_framed_scene(msg, owner_fd=1, hub=_HUB)
+    return TiledFrames(scenes, emitted.append, ContentFits()), scenes
+
+
+def test_the_close_chord_sends_the_end_request_the_close_button_sends() -> None:
+    emitted: list[RemoteEventHandlerInvocation] = []
+    tiles, scenes = _closable("a", emitted)
+    _pass(tiles, scenes)
+    tiles.apply(TileAction.CLOSE)
+    frame = scenes.frame("a", _HUB)
+    assert frame is not None
+    (sent,) = emitted
+    expected = frame.end_request()
+    assert (sent.action, sent.scene_id, sent.hub_token) == (
+        expected.action,
+        expected.scene_id,
+        expected.hub_token,
+    )

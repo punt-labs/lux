@@ -8,17 +8,17 @@ from punt_lux.display.menus.entries import MenuItem
 from punt_lux.display.menus.windows_menu import WindowsMenu
 from punt_lux.display.replica.address_rendering import AddressRendering
 from punt_lux.display.tiling.tile_action import TileAction
-from tests.menu_doubles import FakeChrome, ignore
+from tests.menu_doubles import FakeChrome, FakeImGui, ignore
 
 
-def _windows(applied: list[TileAction]) -> WindowsMenu:
+def _windows(applied: list[TileAction], *, tiling: bool = True) -> WindowsMenu:
     return WindowsMenu(
         get_frames=dict,
         get_docked=list,
         addressing=AddressRendering(),
         on_clear_all=ignore,
         on_fit_all=ignore,
-        is_tiling=lambda: True,
+        is_tiling=lambda: tiling,
         on_toggle_tiling=ignore,
         on_tile_action=applied.append,
         on_raise_frame=ignore,
@@ -52,3 +52,17 @@ def test_every_tile_action_has_a_menu_item() -> None:
 def test_swap_is_listed_under_its_home_end_chord() -> None:
     item = _items([])["Swap Left"]
     assert Shortcut.shown(_shortcut(item), Platform.OTHER) == "Ctrl+Shift+Home"
+
+
+def test_tile_items_except_close_are_dim_while_tiling_is_off() -> None:
+    imgui = FakeImGui()
+    _windows([], tiling=False).section().render(imgui)
+    assert imgui.line("Close").enabled is True
+    assert imgui.line("Focus Left").enabled is False
+    assert imgui.line("Full Screen").enabled is False
+
+
+def test_tile_items_are_live_while_tiling_is_on() -> None:
+    imgui = FakeImGui()
+    _windows([]).section().render(imgui)
+    assert imgui.line("Focus Left").enabled is True

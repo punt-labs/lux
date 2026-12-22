@@ -134,13 +134,14 @@ class KeyMap:
             shortcut = Shortcut.parse(item.shortcut)
         except ValueError:
             return None
+        chord = shortcut.chord
         if not shortcut.binds_on(self._platform):
             return None
-        if shortcut.chord.key in self.RESERVED_KEYS and self.LUX_MODIFIER in (
-            shortcut.chord.modifiers
-        ):
+        if self.LUX_MODIFIER not in chord.modifiers:
             return None
-        return shortcut.chord
+        if chord.key in self.RESERVED_KEYS:
+            return None
+        return chord
 
     @classmethod
     def _refuse_reserved(cls, chord: Chord) -> None:

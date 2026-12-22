@@ -161,11 +161,31 @@ class StackDriver:
         window, title = self.window()
         before = self._newest_event() if expect_event else None
         self._run(["xdotool", "windowfocus", "--sync", window])
-        self._run(["xdotool", "key", name])
+        self._run(self.key_command(name))
         done = f"pressed {name} in window {window} {title!r}"
         if expect_event:
             self._await_event(before, done, "")
         return done
+
+    @staticmethod
+    def key_command(name: str) -> list[str]:
+        """Return the xdotool command: modifiers down, a pause, the key, a pause, up."""
+        *mods, key = name.split("+")
+        if not mods:
+            return ["xdotool", "key", key]
+        return [
+            "xdotool",
+            "keydown",
+            *mods,
+            "sleep",
+            "0.05",
+            "key",
+            key,
+            "sleep",
+            "0.05",
+            "keyup",
+            *mods,
+        ]
 
     def _newest_event(self) -> tuple[float, str, str] | None:
         """Return the newest event's identity, or None when there are none yet."""

@@ -178,15 +178,21 @@ class TileLayout:
     def apply(self, action: TileAction) -> None:
         """Do what ``action`` asks to the selected frame; ignore what cannot apply."""
         frame = self.selected
-        if frame is None:
+        if frame is None or not self._allows(action):
             return
         if action is TileAction.CLOSE:
             self._close(frame)
         elif action is TileAction.TOGGLE_FULLSCREEN:
             self._is_full = not self._is_full
-        elif self._is_full:
-            return
-        elif action in self._FOCUS:
+        elif not self._is_full:
+            self._arrange(frame, action)
+        self._rects = self._tree.rects(self._region, self._gaps)
+
+    # -- internals -----------------------------------------------------------
+
+    def _arrange(self, frame: HubScopedKey, action: TileAction) -> None:
+        """Move focus, swap, split or float ``frame`` as ``action`` asks."""
+        if action in self._FOCUS:
             self._focus(frame, self._FOCUS[action])
         elif action in self._SWAP:
             self._swap(frame, self._SWAP[action])
@@ -194,9 +200,10 @@ class TileLayout:
             self._tree.toggle_split(frame)
         elif action is TileAction.TOGGLE_FLOAT:
             self._toggle_float(frame)
-        self._rects = self._tree.rects(self._region, self._gaps)
 
-    # -- internals -----------------------------------------------------------
+    def _allows(self, action: TileAction) -> bool:
+        """Return whether ``action`` runs now: all of them tiled, only Close not."""
+        return self._is_tiling or action is TileAction.CLOSE
 
     def _select(self, frame: HubScopedKey) -> None:
         if self._is_full and frame != self.selected:

@@ -55,13 +55,20 @@ class ShortcutIndex:
 
     def shortcuts(self) -> tuple[MenuShortcut, ...]:
         """Return each Hub item's shortcut, indexing again when the menus changed."""
-        signature = (self._menus.callback_menus, self._menus.agent_menus)
-        if signature != self._signature:
+        signature = (self._menus.callback_menus, *self._menus.agent_menus)
+        if not self._same_as_last(signature):
             self._signature = signature
             bindings = [b for s in self._menus.hub_sections() for b in s.bindings()]
             self._actions = {b.shortcut.item_key: b.action for b in bindings}
             self._shortcuts = tuple(b.shortcut for b in bindings)
         return self._shortcuts
+
+    def _same_as_last(self, signature: tuple[object, ...]) -> bool:
+        """Return whether ``signature`` holds the very menus last indexed."""
+        last = self._signature
+        return len(signature) == len(last) and all(
+            a is b for a, b in zip(signature, last, strict=True)
+        )
 
     def fire(self, item_key: str) -> None:
         """Fire the item ``item_key`` as a click on it would."""
