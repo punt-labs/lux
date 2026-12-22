@@ -90,7 +90,7 @@ def test_a_click_on_a_checkbox_in_a_tile_that_is_not_the_input_owner_toggles_it(
     display.show_checkbox("fb")
     display.frames(5)
 
-    display.click_in("fb", dx=20, dy=40)
+    display.click_in("fb", dx=20, dy=18)
 
     assert [e.element_id for e in display.queued] == ["fb-box"]
 
@@ -107,3 +107,17 @@ def test_a_frame_hidden_behind_a_full_screen_frame_is_not_begun(
 
     assert display.frame_window("fb").active
     assert not display.frame_window("fa").active
+
+
+def test_a_tile_has_no_title_bar_and_a_floating_frame_keeps_its_own(
+    display: RealImguiPopups,
+) -> None:
+    display.show_text("fa")
+    display.frames(3)
+    no_title = imgui.WindowFlags_.no_title_bar.value
+    assert display.frame_window("fa").flags & no_title
+
+    display.layout.set_tiling(on=False)
+    display.frames(3)
+
+    assert not display.frame_window("fa").flags & no_title

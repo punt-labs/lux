@@ -388,9 +388,14 @@ class RenderLoop:
             return gesture, hovered
         frame.end_button.painted()
         if expanded:
-            self._frame_info_button.render(frame, imgui)
+            if placement.has_title_bar(frame):
+                self._frame_info_button.render(frame, imgui)
             with placement.item_width(frame, imgui):
                 self._body.render(frame, imgui)
+        chip = placement.paint_chip(frame, imgui, label.split("##")[0])
+        if chip != "none":
+            imgui.end()
+            return chip, hovered
         # Record the painted rect after contents lay out, so an auto-resized frame
         # captures its final size, not a stale one. Display-local, never Hub state.
         self._imgui_renderer_factory.geometry.record_frame(frame.frame_id)
