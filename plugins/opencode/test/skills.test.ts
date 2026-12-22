@@ -27,7 +27,7 @@ test('the packaged catalog matches all canonical skills and their references', (
 test('an existing ID or slash name blocks registration before any additions', async () => {
   const added: Skill.Info[] = []
   let existing: Skill.Info[] = []
-  const ctx = { skill: { transform: (apply: (editor: unknown) => void) => apply({
+  const ctx = { command: { transform: () => {} }, skill: { transform: (apply: (editor: unknown) => void) => apply({
     list: () => existing, add: (s: Skill.Info) => added.push(s),
   }) } } as unknown as Plugin.Context
   await registerSkills(ctx)

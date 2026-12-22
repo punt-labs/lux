@@ -14,4 +14,17 @@ export async function registerSkills(ctx: Plugin.Context): Promise<void> {
       editor.add({ id: Skill.ID.make(name), name: Skill.Name.make(name), path, description, content })
     }
   })
+  // OpenCode 2.6 lists skills and slash commands separately. Attach the native
+  // skill to the user's prompt so its body stays in one place.
+  await ctx.command.transform(editor => {
+    for (const { name, description } of skills) {
+      editor.add({ name, description, async execute({ sessionID, prompt, delivery }) {
+        const attachments = prompt.skills ?? []
+        await ctx.session.prompt({ sessionID, delivery, ...prompt,
+          text: prompt.text || `Use /${name}`,
+          skills: attachments.some(s => s.id === name) ? attachments : [...attachments, { id: name }],
+        })
+      } })
+    }
+  })
 }
