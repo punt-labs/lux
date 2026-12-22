@@ -1,4 +1,4 @@
-"""TileLayout -- the tree, the selection, the floating set and the full-screen frame."""
+"""TileLayout -- the tree, the selection and the frame modes."""
 
 from __future__ import annotations
 
@@ -6,8 +6,9 @@ from typing import TYPE_CHECKING, ClassVar, Self
 
 from punt_lux.display.tiling.direction import Direction
 from punt_lux.display.tiling.focus_ring import FocusRing
+from punt_lux.display.tiling.frame_modes import FrameModes
 from punt_lux.display.tiling.gaps import Gaps
-from punt_lux.display.tiling.placement import Mode, Placement
+from punt_lux.display.tiling.placement import Placement
 from punt_lux.display.tiling.split_tree import SplitTree
 from punt_lux.display.tiling.tile_action import TileAction
 from punt_lux.wire.model.geometry import Rect
@@ -41,26 +42,19 @@ class TileLayout:
         TileAction.SWAP_RIGHT: Direction.RIGHT,
         TileAction.SWAP_DOWN: Direction.DOWN,
     }
-    # A floating frame first appears centred at this share of the region.
-    _FLOAT_SHARE: ClassVar[float] = 0.6
-    _FLOAT_STEP: ClassVar[float] = 30.0
 
     _port: FramePort
     _gaps: Gaps
     _tree: SplitTree
     _ring: FocusRing
-    _floating: list[HubScopedKey]
-    _is_full: bool
-    _is_tiling: bool
+    _modes: FrameModes
     _region: Rect
     _rects: dict[HubScopedKey, Rect]
     _focus_request: HubScopedKey | None  # PY-TS-14 OK: absence is the contract
     __slots__ = (
-        "_floating",
         "_focus_request",
         "_gaps",
-        "_is_full",
-        "_is_tiling",
+        "_modes",
         "_port",
         "_rects",
         "_region",
@@ -76,9 +70,7 @@ class TileLayout:
         self._gaps = Gaps.minimal() if gaps is None else gaps
         self._tree = SplitTree()
         self._ring = FocusRing()
-        self._floating = []
-        self._is_full = False
-        self._is_tiling = True
+        self._modes = FrameModes()
         self._region = Rect(0.0, 0.0, 0.0, 0.0)
         self._rects = {}
         self._focus_request = None
@@ -106,24 +98,16 @@ class TileLayout:
     @property
     def is_tiling(self) -> bool:
         """Return whether frames are tiled (else floating, as before)."""
-        return self._is_tiling
+        return self._modes.is_tiling
 
     @property
     def is_full_screen(self) -> bool:
         """Return whether the selected frame fills the region."""
-        return self._is_full
+        return self._modes.is_full
 
     def placement(self, frame: HubScopedKey) -> Placement:
         """Return how ``frame`` is placed this pass."""
-        if not self._is_tiling:
-            return Placement.free()
-        if self._is_full:
-            if frame == self.selected:
-                return Placement(Mode.FULLSCREEN, self._region)
-            return Placement.hidden()
-        if frame in self._floating:
-            return Placement(Mode.FLOATING, self._float_seed(frame))
-        return Placement(Mode.TILED, self._rects[frame])
+        return self._modes.placement(frame, self.selected, self._region, self._rects)
 
     def take_focus_request(
         self,
@@ -136,7 +120,7 @@ class TileLayout:
 
     def set_tiling(self, *, on: bool) -> None:
         """Turn tiling on or off; the tree is kept either way."""
-        self._is_tiling = on
+        self._modes.set_tiling(on=on)
 
     def select(self, frame: HubScopedKey) -> None:
         """Select ``frame`` on a user's or a menu's request; it takes window focus."""
@@ -153,7 +137,7 @@ class TileLayout:
         popup_open: bool,
     ) -> None:
         """Let the pointer move selection to ``frame`` under the ring's rules."""
-        if self._is_full:
+        if self._modes.is_full:
             return
         self._ring.pointer_over(
             frame, moved=moved, button_held=button_held, popup_open=popup_open
@@ -183,8 +167,8 @@ class TileLayout:
         if action is TileAction.CLOSE:
             self._close(frame)
         elif action is TileAction.TOGGLE_FULLSCREEN:
-            self._is_full = not self._is_full
-        elif not self._is_full:
+            self._modes.toggle_full()
+        elif not self._modes.is_full:
             self._arrange(frame, action)
         self._rects = self._tree.rects(self._region, self._gaps)
 
@@ -203,17 +187,17 @@ class TileLayout:
 
     def _allows(self, action: TileAction) -> bool:
         """Return whether ``action`` runs now: all of them tiled, only Close not."""
-        return self._is_tiling or action is TileAction.CLOSE
+        return self._modes.is_tiling or action is TileAction.CLOSE
 
     def _select(self, frame: HubScopedKey) -> None:
-        if self._is_full and frame != self.selected:
-            self._is_full = False
+        if frame != self.selected:
+            self._modes.set_full(on=False)
         self._ring.select(frame)
         self._focus_request = frame
 
     def _arrive(self, frame: HubScopedKey) -> None:
         self._ring.select(frame)
-        self._is_full = False
+        self._modes.set_full(on=False)
         self._focus_request = frame
         self._tree.insert(self._split_target(frame), frame, self._region, self._gaps)
 
@@ -224,12 +208,11 @@ class TileLayout:
 
     def _forget(self, frame: HubScopedKey) -> None:
         self._tree.remove(frame)
-        if frame in self._floating:
-            self._floating.remove(frame)
+        self._modes.forget(frame)
         was_selected = frame == self.selected
         self._ring.forget(frame)
         if was_selected:
-            self._is_full = False
+            self._modes.set_full(on=False)
             self._focus_request = self.selected
 
     def _close(self, frame: HubScopedKey) -> None:
@@ -256,23 +239,9 @@ class TileLayout:
             self._tree.swap(frame, target)
 
     def _toggle_float(self, frame: HubScopedKey) -> None:
-        if frame in self._floating:
-            self._floating.remove(frame)
+        if self._modes.toggle_float(frame):
+            self._tree.remove(frame)
+        else:
             self._tree.insert(
                 self._split_target(frame), frame, self._region, self._gaps
             )
-        else:
-            self._tree.remove(frame)
-            self._floating.append(frame)
-
-    def _float_seed(self, frame: HubScopedKey) -> Rect:
-        region = self._region
-        width = region.width * self._FLOAT_SHARE
-        height = region.height * self._FLOAT_SHARE
-        shift = self._floating.index(frame) * self._FLOAT_STEP
-        return Rect(
-            region.x + (region.width - width) / 2.0 + shift,
-            region.y + (region.height - height) / 2.0 + shift,
-            width,
-            height,
-        )
