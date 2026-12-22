@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { withControl } from './host/control.mjs'
 import { withHost } from './host/open-code.mjs'
 
 const repo = resolve(import.meta.dirname, '../../..')
@@ -9,6 +11,18 @@ const artifacts = join(repo, '.tmp/opencode')
 mkdirSync(artifacts, { recursive: true })
 const home = mkdtempSync(join(artifacts, 'private-'))
 const state = join(home, 'stack.json')
+function install() {
+  const source = resolve(process.env.LUX_PLUGIN_SOURCE ?? join(import.meta.dirname, '..'))
+  const npm = (...args) => execFileSync('npm', args, {
+    cwd: home, env: { HOME: home, PATH: process.env.PATH, npm_config_cache: join(artifacts, 'cache') },
+    encoding: 'utf8', timeout: 180000,
+  })
+  const [{ filename, name, version }] = JSON.parse(npm('pack', source, '--json', '--ignore-scripts'))
+  assert.equal(name, '@punt-labs/lux-opencode')
+  npm('install', '--prefix', home, '--prefer-offline', '--ignore-scripts', '--no-audit', '--no-fund', join(home, filename))
+  console.log(`Installed ${name}@${version} under Node ${process.version}`)
+  return join(home, 'node_modules', name)
+}
 function demo(...args) {
   return execFileSync(join(repo, '.venv/bin/python'), ['-m', 'tools.demo_stack', '--state', state, ...args],
     { cwd: repo, env: { HOME: home, PATH: process.env.PATH }, encoding: 'utf8', timeout: 45000 })
@@ -20,6 +34,7 @@ function form(owner) {
   return { ...scene, frame_id: 'review', frame_title: `${owner} review`,
     elements: [
       { kind: 'text', id: 'status', content: `${owner} pending` },
+      { kind: 'checkbox', id: 'approved', label: 'Approve' },
       { kind: 'button', id: 'submit', label: `Submit ${owner}`,
         publish: { topic, payload: { owner } } },
     ] }
@@ -31,25 +46,133 @@ async function raw({ session, version }) {
   await Promise.all([a, b].map(async s => assert.match(await s.call('topic_subscribe', { topic }), /subscribed:/)))
   assert.match(await a.call('scene_show', form('Alpha')), /shown:report/)
   assert.match(await b.call('scene_show', form('Beta')), /shown:report/)
-  const tree = await a.call('scene_inspect', { ...scene, want_geometry: true })
-  assert.match(tree, /Beta pending/)
-  const { rect } = JSON.parse(tree).geometry.elements.submit
+  const tree = await inspect(a, 'Beta', 'pending')
   demo('screenshot', join(artifacts, 'raw.png'))
-  demo('click', Math.round(rect.x + rect.width / 2), Math.round(rect.y + rect.height / 2), '--expect-event')
-  assert.match(await a.call('topic_recv', { timeout_seconds: 2 }), /Beta/)
-  assert.match(await b.call('topic_recv'), /none/)
+  click(tree)
+  assert.match(await a.call('topic_recv', { timeout_seconds: 2 }), /^event:form\.submit\.probe:.*Beta/)
+  assert.equal(await b.call('topic_recv'), 'none')
   console.log(`${version} raw HTTP: Alpha inspected Beta's form and took Beta's click; Beta received none`)
 }
 
-try {
+function click(tree, id = 'submit') {
+  const { rect } = tree.geometry.elements[id]
+  demo('click', Math.round(rect.x + rect.width / 2), Math.round(rect.y + rect.height / 2), '--expect-event')
+}
+
+// Lux cascades new windows. Drag each exposed title bar clear of its peers
+// before capturing pixels or clicking controls. Use only the private X server.
+function arrange(trees) {
+  const { display } = JSON.parse(readFileSync(state, 'utf8'))
+  const x = (...args) => execFileSync('xdotool', args, {
+    env: { HOME: home, PATH: process.env.PATH, DISPLAY: display }, encoding: 'utf8', timeout: 5000,
+  }).trim()
+  const window = x('search', '--onlyvisible', '--name', 'Lux')
+  assert.match(window, /^\d+$/)
+  for (const [i, tree] of trees.entries()) {
+    const { rect } = tree.geometry.elements.status
+    x('mousemove', '--window', window, Math.round(rect.x + 56), Math.round(rect.y - 18),
+      'sleep', '0.15', 'mousedown', '1', 'sleep', '0.15', 'mousemove', '--window', window,
+      130 + i * 350, 290, 'sleep', '0.15', 'mouseup', '1', 'sleep', '0.15')
+  }
+}
+
+async function inspect(s, owner, state = 'ready') {
+  const deadline = Date.now() + 8000
+  do {
+    const text = await s.call('scene_inspect', { ...scene, want_geometry: true })
+    assert.ok(text.includes(`${owner} ${state}`), `Expected ${owner}'s ${state} form`)
+    const tree = JSON.parse(text)
+    if (tree.geometry.elements?.submit && tree.geometry.elements.approved) return tree
+    await delay(100)
+  } while (Date.now() < deadline)
+  assert.fail(`No painted geometry for ${owner}`)
+}
+
+async function native({ session, markers, cwd, version }, url, mode, root) {
+  await withControl(url, cwd, async c => {
+    const [a, b] = await Promise.all(['Alpha', 'Beta'].map(name => session(name)))
+    assert.notEqual(a.id, b.id)
+    const participants = [[a, 'Alpha'], [b, 'Beta'], [c, 'Claude']]
+    await Promise.all(participants.map(async ([s, owner]) => {
+      assert.match(await s.call('topic_subscribe', { topic }), /subscribed:form.submit.probe/)
+      assert.match(await s.call('scene_show', form(owner)), /shown:report/)
+      const patches = [{ id: 'status', set: { content: `${owner} ready` } }]
+      assert.match(await s.call('scene_update', { ...scene, patches }), /shown:report/)
+    }))
+    const frames = async () => JSON.parse(await c.call('scene_ls')).frames.map(f => f.title).sort()
+    assert.deepEqual(await frames(), ['Alpha review', 'Beta review', 'Claude review'])
+    const trees = []
+    for (const [s, owner] of participants) trees.push(await inspect(s, owner))
+    arrange(trees)
+    const alpha = await inspect(a, 'Alpha')
+    const path = await a.call('display_screenshot')
+    assert.ok(path.startsWith(join(root, 'run/screenshots/lux-screenshot-')), 'Expected private Display capture')
+    const png = readFileSync(path)
+    assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+    writeFileSync(join(artifacts, `${mode}.png`), png)
+    click(alpha, 'approved')
+    click(alpha)
+    // A competing reader polls first, just as in the negative control.
+    for (const s of [b, c]) assert.equal(await s.call('topic_recv', { timeout_seconds: 0.2 }), 'none')
+    assert.match(await a.call('topic_recv', { timeout_seconds: 2 }), /^event:form\.submit\.probe:.*Alpha/)
+    assert.equal(await a.call('topic_recv'), 'none')
+    for (const [s, owner] of participants) {
+      const tree = await inspect(s, owner)
+      assert.equal(tree.elements.find(e => e.id === 'approved').resolved_props.value, s === a)
+    }
+    // HTTP MCP frames are detached. Clear the scene explicitly, then verify
+    // deletion via the Hub's connection roster, independent of frame lifetime.
+    const roster = async () => JSON.parse(await c.call('session_ls')).clients
+    const subscribed = clients => clients.filter(client => client.subscribed_topics.includes(topic))
+      .map(client => client.connection_id)
+    const before = subscribed(await roster())
+    assert.equal(new Set(before).size, 3)
+    const { frames: allFrames, scenes } = JSON.parse(await c.call('scene_ls'))
+    const [key] = allFrames.find(f => f.title === 'Alpha review').scene_ids
+    const [owner] = scenes.find(s => s.scene_id === key).owners
+    assert.ok(before.includes(owner.connection_id))
+    assert.equal(await a.call('scene_clear', scene), 'cleared')
+    assert.deepEqual(await frames(), ['Beta review', 'Claude review'])
+    await a.remove()
+    const connected = clients => clients.some(client => client.connection_id === owner.connection_id)
+    for (let n = 0; n < 40 && connected(await roster()); n++) await delay(100)
+    const remaining = await roster()
+    assert.ok(!connected(remaining), 'Deleted session still connected')
+    const after = subscribed(remaining)
+    assert.equal(after.length, 2)
+    assert.ok(before.every(id => after.includes(id) === (id !== owner.connection_id)), 'Wrong session removed')
+    await inspect(b, 'Beta')
+    await inspect(c, 'Claude')
+    const denied = await session('Denied', 'deny')
+    assert.match(await denied.call('scene_show', form('Restricted')), /denied/i)
+    assert.deepEqual(await frames(), ['Beta review', 'Claude review'])
+    writeFileSync(join(markers, 'disabled'), '')
+    assert.match(await b.call('scene_show', form('Disabled')), /Lux is off/i)
+    rmSync(join(markers, 'disabled'))
+    assert.ok(!(await frames()).includes('Disabled review'))
+    console.log(`${version} ${mode}: Alpha alone received Submit; deleting Alpha preserved Beta and Claude; deny and disable refused`)
+  })
+}
+
+async function exercise(mode, plugin) {
   demo('start')
   try {
-    const { hub_port } = JSON.parse(readFileSync(state, 'utf8'))
+    const { hub_port, root } = JSON.parse(readFileSync(state, 'utf8'))
     const url = `http://127.0.0.1:${hub_port}/mcp`
-    await withHost({ root: join(home, 'raw'), url, direct: true }, raw)
+    // OpenCode discovers config up to the filesystem root. Keep the project
+    // outside the developer checkout in the demo stack's private directory.
+    await withHost({ root: join(root, mode), url, plugin, direct: mode !== 'code' },
+      plugin ? host => native(host, url, mode, root) : raw)
   } finally {
     demo('stop')
   }
+}
+
+try {
+  await exercise('raw')
+  const plugin = install()
+  await exercise('direct', plugin)
+  await exercise('code', plugin)
 } finally {
   rmSync(home, { recursive: true, force: true })
 }

@@ -79,9 +79,18 @@ export async function withHost({ root, url, plugin, direct }, run) {
     const client = OpenCode.make({ baseUrl, headers: {
       Authorization: `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`,
     } })
+    const location = { directory: cwd }
+    for (let n = 0; n < 100; n++) {
+      const plugins = (await client.plugin.list({ location }, { signal })).data
+      const active = !plugin || plugins.some(p => p.id === 'lux' && p.state.status === 'active')
+      const lux = (await client.mcp.list({ location }, { signal })).data.find(s => s.name === 'lux')
+      if (active && lux?.status.status === 'connected') break
+      assert.ok(n < 99, `Plugins: ${plugins.map(p => `${p.id}:${p.state.status}`)}, MCP: ${lux?.status.status}`)
+      await delay(100, undefined, { signal })
+    }
     async function session(title, effect = 'allow') {
       const permissions = [{ action: plugin ? 'lux' : '*', resource: '*', effect }]
-      const { id } = await client.session.create({ title, location: { directory: cwd }, permissions }, { signal })
+      const { id } = await client.session.create({ title, location, permissions }, { signal })
       async function call(tool, args = {}) {
         const text = `lux-turn-${turns.size}`
         const turn = direct ? { name: `lux_${tool}`, args } : {
@@ -92,9 +101,13 @@ export async function withHost({ root, url, plugin, direct }, run) {
         await client.experimental.session.wait({ sessionID: id }, { signal })
         assert.ok(turn.names?.includes(turn.name), `${turn.name} missing from ${turn.names}`)
         assert.equal(typeof turn.output, 'string', `No ${tool} result in ${title}'s transcript`)
+        if (!direct && turn.output.startsWith('{')) {
+          const { result } = JSON.parse(turn.output)
+          if (result !== undefined) return typeof result === 'string' ? result : JSON.stringify(result)
+        }
         return turn.output
       }
-      return { id, call }
+      return { id, call, remove: () => client.session.remove({ sessionID: id }, { signal }) }
     }
     await run({ session, cwd, markers, version })
   } finally {
