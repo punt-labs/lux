@@ -10595,6 +10595,7 @@ external revocation. Neither installation nor discovery enables a checkout.
 **Proof.** [Bounded model and partitions](docs/specs/opencode_sessions_coverage.md)
 and the [installed plugin tests](plugins/opencode/README.md#verify) cover
 independent owners, late completions, native commands and real Display clicks.
+
 ## DES-129: The Display Tiles Its Frames the Way Omarchy Does, Driven From the Keyboard
 
 **Status.** Accepted by operator rulings of 2026-12-21 (PL-2402). Units (a) tiling and (b) keys are built;
