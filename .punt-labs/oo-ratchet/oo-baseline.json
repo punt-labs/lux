@@ -7758,8 +7758,8 @@
     "encapsulation_ratio": 1.0,
     "avg_params": 0.86,
     "max_complexity": 7.0,
-    "avg_complexity": 1.86,
-    "module_size": 332.0,
+    "avg_complexity": 1.95,
+    "module_size": 337.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
@@ -9445,16 +9445,6 @@
     "public_attr_violations": 0.0,
     "future_annotations": 1.0
   },
-  "src/punt_lux/display/selection_look.py": {
-    "encapsulation_ratio": 1.0,
-    "avg_params": 1.67,
-    "max_complexity": 2.0,
-    "avg_complexity": 1.33,
-    "module_size": 32.0,
-    "init_violations": 0.0,
-    "public_attr_violations": 0.0,
-    "future_annotations": 1.0
-  },
   "src/punt_lux/display/sent_interaction_notice.py": {
     "encapsulation_ratio": 1.0,
     "avg_params": 1.0,
@@ -9865,6 +9855,46 @@
     "module_size": 63.0,
     "public_attr_violations": 0.0
   },
+  "src/punt_lux/display/theme/__init__.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.0,
+    "max_complexity": 0.0,
+    "avg_complexity": 0.0,
+    "module_size": 2.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/display/theme/frame_chip.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 2.0,
+    "max_complexity": 4.0,
+    "avg_complexity": 3.0,
+    "module_size": 114.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/display/theme/lux_theme.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 0.33,
+    "max_complexity": 2.0,
+    "avg_complexity": 1.33,
+    "module_size": 35.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
+  "src/punt_lux/display/theme/tile_border.py": {
+    "encapsulation_ratio": 1.0,
+    "avg_params": 2.0,
+    "max_complexity": 1.0,
+    "avg_complexity": 1.0,
+    "module_size": 36.0,
+    "init_violations": 0.0,
+    "public_attr_violations": 0.0,
+    "future_annotations": 1.0
+  },
   "src/punt_lux/display/tiled_frames.py": {
     "encapsulation_ratio": 1.0,
     "avg_params": 1.33,
@@ -10037,10 +10067,10 @@
   },
   "src/punt_lux/display/window_placement.py": {
     "encapsulation_ratio": 1.0,
-    "avg_params": 2.69,
+    "avg_params": 2.5,
     "max_complexity": 2.0,
-    "avg_complexity": 1.77,
-    "module_size": 136.0,
+    "avg_complexity": 1.69,
+    "module_size": 152.0,
     "init_violations": 0.0,
     "public_attr_violations": 0.0,
     "future_annotations": 1.0

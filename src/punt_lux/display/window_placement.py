@@ -9,7 +9,9 @@ from typing import TYPE_CHECKING, Any, ClassVar, Self
 from punt_lux.display.frame_presentation import FramePresentation
 from punt_lux.display.item_width import ItemWidth
 from punt_lux.display.replica.frame_contents import FrameContents
-from punt_lux.display.selection_look import SelectionLook
+from punt_lux.display.theme.frame_chip import FrameChip
+from punt_lux.display.theme.lux_theme import LuxTheme
+from punt_lux.display.theme.tile_border import TileBorder
 from punt_lux.display.tiling.placement import Mode, Placement
 from punt_lux.display.title_bar_floor import TitleBarFloor
 from punt_lux.wire.model.hub_scoped_key import HubScopedKey
@@ -19,6 +21,7 @@ if TYPE_CHECKING:
     from contextlib import AbstractContextManager
 
     from punt_lux.display.content_fits import ContentFits
+    from punt_lux.display.frame_presentation import Gesture
     from punt_lux.display.replica import Frame
 
 __all__ = ["WindowPlacement"]
@@ -42,6 +45,7 @@ class WindowPlacement:
     frames: Sequence[Frame]
     focus_target: HubScopedKey | None = None  # PY-TS-14 OK: absence is no claim
     selected: HubScopedKey | None = None  # PY-TS-14 OK: absence is no selection
+    theme: LuxTheme = dataclasses.field(default_factory=LuxTheme.minimal)
 
     _FILL: ClassVar[float] = 0.75
     _CASCADE_BASE: ClassVar[tuple[float, float]] = (30.0, 40.0)
@@ -118,7 +122,7 @@ class WindowPlacement:
     ) -> tuple[bool, bool]:
         """Begin a tile's window under the border that marks selection."""
         is_selected = HubScopedKey(frame.hub, frame.frame_id) == self.selected
-        with SelectionLook(imgui, is_selected=is_selected):
+        with TileBorder(imgui, self.theme, is_selected=is_selected):
             expanded, still_open = imgui.begin(*args)
         return expanded, still_open
 
@@ -151,11 +155,32 @@ class WindowPlacement:
         return int(cond.value)
 
     def window_flags(self, frame: Frame, imgui: Any) -> int:
-        """Return the ImGui flags the layout adds: a tile is neither moved nor sized."""
-        if self.of(frame).mode in (Mode.TILED, Mode.FULLSCREEN):
+        """Return the flags the layout adds: a tile has no title bar, move or size."""
+        if self._is_tile(frame):
             flags = imgui.WindowFlags_
-            return int(flags.no_move.value | flags.no_resize.value)
+            return int(
+                flags.no_move.value | flags.no_resize.value | flags.no_title_bar.value
+            )
         return 0
+
+    def has_title_bar(self, frame: Frame) -> bool:
+        """Return whether ``frame`` shows a title bar; a tile has none."""
+        return not self._is_tile(frame)
+
+    def _is_tile(self, frame: Frame) -> bool:
+        return self.of(frame).mode in (Mode.TILED, Mode.FULLSCREEN)
+
+    def paint_chip(self, frame: Frame, imgui: Any, title: str) -> Gesture:
+        """Paint the tile's chip if the pointer is in its strip; return its gesture.
+
+        Call inside the tile's window, after its content. A floating frame keeps
+        its title bar and has no chip.
+        """
+        if not self._is_tile(frame):
+            return "none"
+        return FrameChip(imgui, self.theme).paint(
+            title, offers_end=frame.end_button.offered
+        )
 
     def item_width(self, frame: Frame, imgui: Any) -> AbstractContextManager[None]:
         """Fix the width of inputs and combos in a content-fit frame.

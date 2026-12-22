@@ -30,7 +30,9 @@ class _Calls:
             always=SimpleNamespace(value=1), first_use_ever=SimpleNamespace(value=4)
         )
         self.WindowFlags_ = SimpleNamespace(
-            no_move=SimpleNamespace(value=4), no_resize=SimpleNamespace(value=2)
+            no_move=SimpleNamespace(value=4),
+            no_resize=SimpleNamespace(value=2),
+            no_title_bar=SimpleNamespace(value=1),
         )
 
     def set_next_window_pos(self, pos: object, cond: object) -> None:
@@ -123,9 +125,9 @@ def test_a_fitted_frame_is_pinned_to_its_cell() -> None:
     assert imgui.calls[0] == ("pos", (4, 4), 1)
 
 
-def test_a_tile_is_neither_moved_nor_resized() -> None:
+def test_a_tile_is_neither_moved_nor_resized_and_has_no_title_bar() -> None:
     placement = _placement({_key(): Placement(Mode.TILED, Rect(0, 0, 1, 1))})
-    assert placement.window_flags(_frame(), cast("Any", _Calls())) == 4 | 2
+    assert placement.window_flags(_frame(), cast("Any", _Calls())) == 4 | 2 | 1
 
 
 def test_a_free_or_floating_frame_adds_no_flags() -> None:
@@ -146,3 +148,27 @@ def test_a_tile_keeps_imguis_item_width() -> None:
     with placement.item_width(_frame(), cast("Any", imgui)):
         pass
     assert pushes == []
+
+
+class _Chip(_Calls):
+    """A scripted ImGui that fails if the chip draws anything."""
+
+    def get_style(self) -> object:
+        raise AssertionError("a floating frame has no chip")
+
+
+def _offering(frame: Frame) -> Frame:
+    cast("Any", frame).end_button = SimpleNamespace(offered=True)
+    return frame
+
+
+def test_a_floating_frame_has_no_chip_and_keeps_its_title_bar() -> None:
+    floating = _placement({_key(): Placement(Mode.FLOATING, Rect(0, 0, 1, 1))})
+    frame = _offering(_frame())
+    assert floating.has_title_bar(frame)
+    assert floating.paint_chip(frame, cast("Any", _Chip()), "t") == "none"
+
+
+def test_a_tile_has_no_title_bar() -> None:
+    tiled = _placement({_key(): Placement(Mode.TILED, Rect(0, 0, 1, 1))})
+    assert not tiled.has_title_bar(_frame())

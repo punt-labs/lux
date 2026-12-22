@@ -11,6 +11,10 @@
   Claude Code settings. The Hub supports WebSocket listeners that leave
   subscribed events in the owner's MCP inbox.
 
+- Minimal tiles. A tiled frame has no title bar: a 2 px border, bright on the
+  selected tile and dim on the others, with square corners. Moving the pointer
+  into the top strip of a tile shows a small chip with the frame's title, a dock
+  button and a close button. Floating frames keep their title bars.
 - Tile keys. Ctrl+Shift+Return (Cmd+Return on macOS) opens a new terminal,
   Ctrl+Shift+W closes the selected tile, and Ctrl+Shift+arrows move the
   selection. Ctrl+Shift+Home/End/PageUp/PageDown swap tiles, J toggles the

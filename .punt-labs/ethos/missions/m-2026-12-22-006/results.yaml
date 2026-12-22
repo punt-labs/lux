@@ -1,0 +1,89 @@
+results:
+    - mission: m-2026-12-22-006
+      round: 1
+      created_at: "2026-12-22T08:25:52Z"
+      author: dna
+      verdict: escalate
+      confidence: 0.9
+      files_changed: []
+      evidence:
+        - name: focused display tests (tests/display, test_window_placement, test_window_chrome, test_frame_geometry_timing) after fixing one test's click offset
+          status: pass
+        - name: 'make lint (after DESIGN.md blank line fix), make type, make check-layers, make check-coupling (PASS: [redacted-secret] regressions)'
+          status: pass
+        - name: 'make check-oo: no regression on any touched file; update-oo REFUSED window_placement.py max_complexity 2 -> 3'
+          status: fail
+        - name: 'screenshots: .tmp/shot1-tiles.png (3 tiles, no title bars, bright selected border), .tmp/shot2-chip-table.png (chip over table tile), .tmp/shot2-closed-by-chip.png (tile closed by mouse click on the chip cross)'
+          status: pass
+      open_questions:
+        - 'window_placement.py max_complexity rises 2 -> 3 (paint_chip: tile check plus hover check). Allow a bless, or move the chip''s visibility decision into its own object (FrameChip decides hover itself)?'
+      prose: |
+        Step 1 is built and works on the demo stack but is NOT committed, because
+        make update-oo refused window_placement.py (max_complexity 2 -> 3). Per the
+        contract I stopped and did not extract a class to move the number. Staged,
+        uncommitted: theme/lux_theme.py (LuxTheme, Rgba, no imgui import),
+        theme/tile_border.py (replaces selection_look.py), theme/frame_chip.py
+        (hover chip: title, dash = dock, cross = end; painted on the foreground draw
+        list and hit-tested by hand so a table inside the tile cannot cover or eat it),
+        WindowPlacement adds no_title_bar for tiles and paint_chip, render_loop calls
+        placement.paint_chip (no new import). The info glyph is skipped on tiles for
+        now (it would paint over content); step 2 moves it onto the chip.
+        oo-audit.jsonl and oo-baseline.json were modified by the tool run and now hold
+        a "fail" line; leader decides whether to restore them.
+        Also edited DESIGN.md: one blank line before the DES-129 heading, which
+        markdownlint (make lint) rejected. Not in the write set.
+        Left out: info/full-screen/float buttons on the chip, input_owner_mark,
+        ImGuiStyleWriter, gradient border (solid colour), screenshots 3 and 4.
+    - mission: m-2026-12-22-006
+      round: 2
+      created_at: "2026-12-22T08:29:23Z"
+      author: dna
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/theme/frame_chip.py
+          added: 77
+          removed: 0
+        - path: src/punt_lux/display/window_placement.py
+          added: 30
+          removed: 14
+      evidence:
+        - name: 'focused tests: tests/display/theme, tests/test_window_placement.py, tests/display/test_tiling_real_imgui.py'
+          status: pass
+        - name: 'make check-oo before update: no regression (only baseline out of date); make update-oo and make update-coupling run once each, audit lines verdict pass'
+          status: pass
+        - name: make type (after test typing fix, mypy on tests/display/theme clean), make check-layers, make check-coupling
+          status: pass
+        - name: 'make lint: only failure is DESIGN.md:10598 MD022 (blank line before DES-129 heading), left out per leader'
+          status: fail
+        - name: 'screenshots in worktree .tmp: r2-body-no-chip.png, r2-strip-chip.png, r2-terminals.png'
+          status: pass
+      prose: |
+        Committed 2595b25f. FrameChip now decides its own visibility: the pointer must be in
+        the tile's top strip (chip height along the top edge). WindowPlacement.paint_chip is
+        back to one branch, so window_placement.py max_complexity stays at 2 and no bless was needed.
+        Not done: screenshot 4 (Tile Frames off), the rest of the chip, input_owner_mark.
+    - mission: m-2026-12-22-006
+      round: 3
+      created_at: "2026-12-22T08:35:47Z"
+      author: dna
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/theme/frame_chip.py
+          added: 96
+          removed: 46
+      evidence:
+        - name: 'failing first: test_content_under_the_chip_is_not_hovered_while_the_chip_shows failed (hovered window was the tile); passes after the chip became its own window'
+          status: pass
+        - name: pytest tests/display/theme tests/test_window_placement.py tests/display/test_tiling_real_imgui.py
+          status: pass
+        - name: make check-coupling PASS no regressions; make check-oo no regression; update-oo and update-coupling run once each; pyright and mypy clean on touched tests
+          status: pass
+        - name: 'screenshots in worktree .tmp: r3-strip-table.png, r3-over-chip.png, r3-closed.png, r3-narrow.png'
+          status: pass
+      prose: |
+        Committed 725e5cf5. The chip is a small undecorated ImGui window; it raises itself
+        over its tile each frame it shows. Title elided to the tile width, 1 px inactive-border edge,
+        opaque background. Not covered: elision on a real narrow tile (unit test only), the one-frame
+        hover on a header before the chip window exists. DESIGN.md MD022 lint failure still excluded.

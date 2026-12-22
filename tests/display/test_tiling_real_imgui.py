@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
 from imgui_bundle import imgui
 
+from punt_lux.display.live_context import LiveContext
 from punt_lux.display.tiling.tile_action import TileAction
 from tests.display.real_imgui_popups import RealImguiPopups
 
@@ -90,7 +91,7 @@ def test_a_click_on_a_checkbox_in_a_tile_that_is_not_the_input_owner_toggles_it(
     display.show_checkbox("fb")
     display.frames(5)
 
-    display.click_in("fb", dx=20, dy=40)
+    display.click_in("fb", dx=20, dy=18)
 
     assert [e.element_id for e in display.queued] == ["fb-box"]
 
@@ -107,3 +108,72 @@ def test_a_frame_hidden_behind_a_full_screen_frame_is_not_begun(
 
     assert display.frame_window("fb").active
     assert not display.frame_window("fa").active
+
+
+def test_a_tile_has_no_title_bar_and_a_floating_frame_keeps_its_own(
+    display: RealImguiPopups,
+) -> None:
+    display.show_text("fa")
+    display.frames(3)
+    no_title = imgui.WindowFlags_.no_title_bar.value
+    assert display.frame_window("fa").flags & no_title
+
+    display.layout.set_tiling(on=False)
+    display.frames(3)
+
+    assert not display.frame_window("fa").flags & no_title
+
+
+def _hovered_window_name() -> str:
+    window = cast("imgui.internal.Window | None", LiveContext()._context.hovered_window)
+    return window.name if window is not None else ""
+
+
+def test_content_under_the_chip_is_not_hovered_while_the_chip_shows(
+    display: RealImguiPopups,
+) -> None:
+    display.show_input("fa")
+    display.frames(3)
+    tile = display.frame_window("fa")
+    io = imgui.get_io()
+    io.add_mouse_pos_event(tile.pos.x + tile.size.x - 6, tile.pos.y + 6)
+
+    display.frames(4)
+
+    assert "frame_chip" in _hovered_window_name()
+
+
+def test_the_chip_is_absent_while_the_pointer_is_in_the_tile_body(
+    display: RealImguiPopups,
+) -> None:
+    display.show_input("fa")
+    display.frames(3)
+    tile = display.frame_window("fa")
+    io = imgui.get_io()
+    io.add_mouse_pos_event(tile.pos.x + tile.size.x - 6, tile.pos.y + tile.size.y / 2)
+
+    display.frames(4)
+
+    assert "frame_chip" not in _hovered_window_name()
+
+
+def test_a_click_on_the_chip_title_leaves_typing_with_the_tile(
+    display: RealImguiPopups,
+) -> None:
+    display.show_input("fa")
+    display.frames(3)
+    tile = display.frame_window("fa")
+    io = imgui.get_io()
+    io.add_mouse_pos_event(tile.pos.x + tile.size.x - 6, tile.pos.y + 6)
+    display.frames(4)
+    chip = next(w for w in LiveContext().windows if "frame_chip" in w.name)
+    assert display.focused_window_name().endswith("\x1ffa")
+
+    io.add_mouse_pos_event(chip.pos.x + 8, chip.pos.y + chip.size.y / 2)
+    display.frames(2)
+    io.add_mouse_button_event(0, True)
+    display.frames(2)
+    io.add_mouse_button_event(0, False)
+    display.frames(4)
+
+    assert display.focused_window_name().endswith("\x1ffa")

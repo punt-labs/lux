@@ -10598,8 +10598,8 @@ independent owners, late completions, native commands and real Display clicks.
 
 ## DES-129: The Display Tiles Its Frames the Way Omarchy Does, Driven From the Keyboard
 
-**Status.** Accepted by operator rulings of 2026-12-21 (PL-2402). Units (a) tiling and (b) keys are built;
-unit (c), theme and chrome, is not. Mockups: the artifact "Lux tiling mockup", linked from PL-2402
+**Status.** Accepted by operator rulings of 2026-12-21 (PL-2402). Units (a) tiling, (b) keys and
+(c) theme and chrome are built. Mockups: the artifact "Lux tiling mockup", linked from PL-2402
 (screens `Split-4`, `Focus-pick`, `Mixed`, `Full` and `Today`). Builds on DES-006, DES-013, DES-022, DES-042,
 DES-056, DES-059, DES-065, DES-088, DES-103, DES-109, DES-123, DES-127 and
 terminal ADR-0004, ADR-0006, ADR-0007. Replaces DES-103 decision 10 and one
