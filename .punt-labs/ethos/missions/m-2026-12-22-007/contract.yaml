@@ -1,0 +1,77 @@
+mission_id: m-2026-12-22-007
+status: closed
+type: implement
+created_at: "2026-12-22T15:03:24Z"
+updated_at: "2026-12-22T16:29:35Z"
+closed_at: "2026-12-22T16:29:35Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-22T15:03:24Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2405
+    references:
+        - DESIGN.md
+        - docs/WORKFLOW.md
+write_set:
+    - src/punt_lux/
+    - packages/punt-lux-client/src/punt_lux/
+    - tests/
+    - plugin/skills/
+    - DESIGN.md
+    - CHANGELOG.md
+    - docs/
+    - .punt-labs/oo-ratchet/
+success_criteria:
+    - A test that fails first shows a frame arriving with flags.floating true is placed floating and the tiles are unchanged; a frame without it tiles.
+    - A test shows the flag is read once, so a re-sent scene does not re-float a frame the user tiled with the toggle.
+    - A floating-by-default frame opens at its declared size or content fit, proven by a test and by a demo-stack screenshot of a small panel beside two tiled terminals.
+    - The flag round-trips through FrameFlags and the REST and MCP show paths, with a test.
+    - make check exits 0, output saved under .tmp/. budget.minutes 90. First commit within 30 minutes.
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 2
+round_decisions:
+    version: 1
+    entries:
+        - id: bcbb9e9bd6e5ada53e5b0e8bf416993f
+          round: 1
+          created_at: "2026-12-22T15:30:27Z"
+          author: claude
+          recommendation: continue
+context: |
+    Since keyboard tiling (DES-129), every frame tiles. Small control panels that
+    are used and dismissed quickly (the Vox panel) are stretched by a tile. A
+    frame's sender must be able to mark the frame as floating by default.
+
+    Operator rulings 2026-12-22: floating by default is an option on a frame, not
+    a global mode. Terminals tile. Markdown display tiles. Small control panels
+    float. Ctrl+Shift+T still toggles any frame either way.
+
+    Settled design (DES-129 sections 1 and 3 bound it; cite them):
+    - One new boolean frame flag named `floating`, default False, beside
+      `no_resize` and `auto_resize`. It travels as the other frame flags do
+      (FrameFlags in wire/operations/render.py, to the Display as
+      frame.hints.flags). Unknown flags are ignored on both sides today, so there
+      is no PROTOCOL_VERSION change.
+    - In the Display, a frame that first appears with the flag set goes into the
+      floating set instead of the split tree. The flag is a default read once on
+      arrival: after that Ctrl+Shift+T is the only thing that changes it, and a
+      later scene update on the same frame must not move a frame the user tiled
+      back to floating.
+    - A floating frame opens at its declared size, or fitted to its content when
+      it declares none, never at the 60 percent share used for a frame the user
+      floated by key. It keeps its title bar, can be moved, sits above tiles.
+    - A floating-by-default frame arriving does not take the tile of the selected
+      frame and leaves the existing tiles unchanged.
+    - OO rules in scope: PY-OO-5 (behavior on the class that owns the data),
+      PY-TS-8 (Literal, not str with a comment), PY-TS-14 (justify every
+      Optional). The floating set is owned by FrameModes; do not add a second
+      owner.
+    - Append a short ADR at the end of DESIGN.md (next DES number) recording the
+      flag and that it amends DES-129 section 1's "nothing crosses the wire".
+      Update CHANGELOG.md Unreleased and the lux:elements skill reference
+      (plugin/skills) where frame flags are listed.
