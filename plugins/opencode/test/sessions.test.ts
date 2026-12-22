@@ -290,6 +290,40 @@ test('an approved disable blocks new calls during connect and releases on connec
   await sessions.close()
 })
 
+test('a failed disable cannot evict an established owner at its final checkout check', async () => {
+  const validating = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  const connecting = Promise.withResolvers<void>()
+  const failure = Promise.withResolvers<Hub>()
+  let checks = 0
+  let opened = 0
+  let closed = 0
+  const { invoke, sessions } = fixture({
+    verify: async (_id, admin) => {
+      if (!admin && ++checks === 6) { validating.resolve(); await resume.promise }
+      return '/repo'
+    },
+    connect: async identity => {
+      if (!identity) { connecting.resolve(); return failure.promise }
+      opened++
+      return { async call() { return { content: [] } }, async close() { closed++ } }
+    },
+  })
+  await invoke('ses_B')
+  const live = invoke('ses_B')
+  await validating.promise
+  const disable = invoke('ses_A', 'enablement', { action: 'disable' })
+  await connecting.promise
+  resume.resolve()
+  await assert.rejects(live, /activation/)
+  failure.reject(Error('Hub unavailable'))
+  await assert.rejects(disable, /Hub unavailable/)
+  assert.equal(closed, 0)
+  await invoke('ses_B')
+  assert.equal(opened, 1)
+  await sessions.close()
+})
+
 test('a lost connection fails the pending form, without replaying a write on recovery', async () => {
   let attempts = 0
   let closed = 0

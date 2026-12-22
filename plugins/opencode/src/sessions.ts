@@ -13,6 +13,7 @@ export interface Host {
 }
 
 export class Refusal extends Error {}
+class ActivationPending extends Refusal {}
 
 class Owner {
   readonly stop = new AbortController()
@@ -116,7 +117,7 @@ export class Sessions {
     const verify = async () => {
       const repo = await this.#host.verify(id, admin)
       signal.throwIfAborted()
-      if (!admin && this.#changing.has(repo)) throw new Refusal('Lux activation is changing. Check /lux/status.')
+      if (!admin && this.#changing.has(repo)) throw new ActivationPending('Lux activation is changing. Check /lux/status.')
       return repo
     }
     const repo = await verify()
@@ -217,7 +218,9 @@ export class Sessions {
       signal.throwIfAborted()
       return result
     } catch (error) {
-      if (signal.aborted) throw error
+      // A policy edit in flight pauses dispatch. Only actual revocation
+      // should tear down an established owner and its form subscriptions.
+      if (signal.aborted || (error instanceof ActivationPending && owner.established)) throw error
       if (this.#owners.get(id) === owner) await this.#retire(this.#owners, id)
       if (error instanceof Refusal) throw error
       throw new Refusal('Lux connection lost. Delivery is uncertain. Check state before retrying; the next call opens a fresh session. Re-subscribe and recover any lost form explicitly.')
