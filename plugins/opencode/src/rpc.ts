@@ -1,19 +1,34 @@
 import { Rpc } from '@opencode/plugin/rpc'
 import { z } from 'zod'
+import { catalog } from './commands.generated.ts'
+import { parse, type Verb } from './arguments.ts'
+import type { Args } from './hub.ts'
 
+export const verbs = Object.keys(catalog).filter((key): key is Verb => key !== 'lux')
 const action = z.union([
-  z.strictObject({ verb: z.enum(['status', 'ping']) }),
+  z.strictObject({ verb: z.enum(verbs), input: z.string().max(1_048_576).optional() }),
   z.strictObject({ verb: z.enum(['enable', 'disable']), scope: z.enum(['local', 'project']) }),
 ])
 
-export function command(name: string, input = ''): z.infer<typeof action> {
+export type Action = z.infer<typeof action>
+
+export function operation(request: Action): { name: string, args: Args } {
+  if ('scope' in request) return { name: 'enablement', args: { action: request.verb, scope: request.scope } }
+  return { name: catalog[request.verb].tool, args: parse(request.verb, request.input ?? '') }
+}
+
+export function command(name: string, input = ''): Action {
+  if (name !== 'lux' && !name.startsWith('lux/')) throw Error('Unknown Lux command')
   const words = input.trim().split(/\s+/).filter(Boolean)
-  const verb = name === 'lux' ? words.shift() ?? 'status' : name.replace(/^lux\//, '')
-  if ((verb === 'status' || verb === 'ping') && !words.length) return { verb }
+  const verb = name === 'lux' ? words.shift() ?? 'status' : name.slice(4)
+  if (name === 'lux' && (verb === 'status' || verb === 'ping') && !words.length) return { verb }
   if ((verb === 'enable' || verb === 'disable') && words.length < 2) {
     return action.parse({ verb, scope: words[0] ?? 'local' })
   }
-  throw Error('Expected status, ping, enable or disable')
+  if (name === 'lux' || verb === 'lux' || !Object.hasOwn(catalog, verb)) throw Error('Expected /lux [status|enable|disable]')
+  const request = action.parse({ verb, ...(input.trim() && { input: input.trim() }) })
+  operation(request)
+  return request
 }
 
 export const Lux = Rpc.define({ id: 'lux', events: {}, methods: {

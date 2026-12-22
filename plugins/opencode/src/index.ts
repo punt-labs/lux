@@ -3,7 +3,7 @@ import { Plugin } from '@opencode/plugin'
 import { serve } from './bridge.ts'
 import { active, checkout, monitor } from './checkout.ts'
 import { connect, endpoint } from './hub.ts'
-import { Lux } from './rpc.ts'
+import { Lux, operation } from './rpc.ts'
 import { authorize } from './permission.ts'
 import { Refusal, Sessions } from './sessions.ts'
 
@@ -42,9 +42,9 @@ export default Plugin.define({
     try {
       await ctx.rpc.register(Lux, {
         async run({ sessionID, action }, { signal }) {
-          const [name, args] = 'scope' in action
-            ? ['enablement', { action: action.verb, scope: action.scope }] as const : [action.verb, {}] as const
           try {
+            const { name, args } = operation(action)
+            if (name === 'display_info' && args.part === 'mode') args.repo = await checkout(directory)
             const result = await sessions.call(sessionID, name, args, signal, true)
             const text = result.content.map(block => block.type === 'text' ? block.text : '').join('\n')
             return { text, error: Boolean(result.isError || text.startsWith('error:')) }

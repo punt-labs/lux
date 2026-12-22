@@ -1,11 +1,12 @@
 import { Plugin } from '@opencode/plugin/tui'
 import type { KeymapCommand } from '@opencode/plugin/tui/context'
-import { command, Lux } from './rpc.ts'
+import { command, Lux, verbs } from './rpc.ts'
+import { catalog } from './commands.generated.ts'
+import { usage } from './arguments.ts'
 
 const entries = [
   ['lux', 'Show or change Lux checkout integration', true],
-  ['lux/status', 'Show checkout activation and display preference', false],
-  ['lux/ping', 'Ping the Lux Display', false],
+  ...verbs.map(verb => [`lux/${verb}`, catalog[verb].title, verb !== 'status' && usage(verb).includes(' ')] as const),
   ['lux/enable', 'Enable Lux in this checkout (local or project)', true],
   ['lux/disable', 'Disable Lux in this checkout (local or project)', true],
 ] as const
@@ -27,10 +28,13 @@ export default Plugin.define({
         if (!sessionID) return warn('Open an OpenCode conversation first.')
         let action
         try { action = command(name, input) }
-        catch { return warn('Usage: /lux/status, /lux/ping, /lux/enable or /lux/disable [local|project]') }
+        catch {
+          const verb = verbs.find(id => `lux/${id}` === name)
+          return warn(verb ? `Usage: ${usage(verb)}` : 'Usage: /lux/status, /lux/ping, /lux/enable or /lux/disable [local|project]')
+        }
         try {
           const result = await rpc.run({ sessionID, action }, {
-            location: ctx.location ?? ctx.data.location.default(), signal: AbortSignal.timeout(60000),
+            location: ctx.location ?? ctx.data.location.default(), signal: AbortSignal.timeout(85000),
           })
           if (current() === sessionID) ctx.ui.toast.show({ title: 'Lux', message: result.text,
             variant: result.error ? 'error' : 'info', duration: 6500 })
