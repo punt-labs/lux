@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { crc32, deflateSync } from 'node:zlib'
 import { formatResult } from '../src/results.ts'
-import { preview } from '../src/preview.ts'
+import { expectedDirectory, preview } from '../src/preview.ts'
 import { present } from '../src/presentation.ts'
 import type { Plugin } from '@opencode/plugin/tui'
 
@@ -15,9 +15,10 @@ function chunk(type: string, data: Buffer) {
   return bytes
 }
 
-function png(width = 2) {
+function png(width = 2, height = 1) {
   const header = Buffer.from('00000002000000010806000000', 'hex')
   header.writeUInt32BE(width)
+  header.writeUInt32BE(height, 4)
   return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header),
     chunk('IDAT', deflateSync(Buffer.from('01000000ffffffff00', 'hex'))), chunk('IEND', Buffer.alloc(0))])
 }
@@ -47,6 +48,13 @@ test('a thin bright frame on the dark Lux canvas remains visible in a thumbnail'
 
 const capture = (text: string, isError = false) => formatResult('display_screenshot', {
   content: [{ type: 'text', text }], isError,
+})
+
+test('macOS expands only the system aliases for screenshot directories', () => {
+  assert.equal(expectedDirectory('/var/folders/x/screenshots', 'darwin'), '/private/var/folders/x/screenshots')
+  assert.equal(expectedDirectory('/tmp/screenshots', 'darwin'), '/private/tmp/screenshots')
+  assert.equal(expectedDirectory('/var/folders/x/screenshots', 'linux'), '/var/folders/x/screenshots')
+  assert.equal(expectedDirectory('/various/screenshots', 'darwin'), '/various/screenshots')
 })
 
 test('only a private local Lux PNG is previewable; revalidate after RPC', async t => {
@@ -93,6 +101,12 @@ test('only a private local Lux PNG is previewable; revalidate after RPC', async 
   assert.match(alerts.at(-1)!, /no longer available/)
   assert.ok(!alerts.join('').includes(root))
   await chmod(path, 0o600)
+  await writeFile(path, png(6016, 3384))
+  const large = await capture(path)
+  assert.equal(large.error, false)
+  assert.equal(large.preview, undefined)
+  assert.match(large.history, /Captured.*preview unavailable/)
+  assert.match(large.text, /size limit/)
   for (const data of [Buffer.from('private'), png(50000), png().subarray(0, -1)]) {
     await writeFile(path, data)
     assert.equal((await capture(path)).preview, undefined)

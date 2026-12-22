@@ -1,7 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { Plugin } from '@opencode/plugin'
 import { stripVTControlCharacters } from 'node:util'
-import { preview, remoteCapture } from './preview.ts'
+import { preview, PreviewTooLarge, remoteCapture } from './preview.ts'
 import { catalog } from './commands.generated.ts'
 
 export interface FormattedResult {
@@ -66,6 +66,10 @@ export async function formatResult(name: string, result: CallToolResult): Promis
     if (remoteCapture(text)) return { text: unavailable, error: false, summary: unavailable, history: unavailable }
     try { await preview(text) }
     catch (cause) {
+      if (cause instanceof PreviewTooLarge) {
+        const message = 'Captured the next painted frame. PNG exceeds the local preview size limit.'
+        return { text: message, error: false, summary: message, history: unavailable }
+      }
       if ((cause as NodeJS.ErrnoException).code === 'ENOENT') {
         const message = 'Captured the next painted frame. PNG missing on this host.'
         return { text: message, error: false, summary: message, history: unavailable }

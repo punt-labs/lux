@@ -7,6 +7,13 @@ import { crc32, inflate } from 'node:zlib'
 const decompress = promisify(inflate)
 const maxBytes = 64 * 1024 * 1024
 
+export class PreviewTooLarge extends Error {}
+
+export function expectedDirectory(dir: string, platform = process.platform) {
+  // Only allow the two macOS system aliases. Reject redirects below them.
+  return platform === 'darwin' ? dir.replace(/^\/(tmp|var)\//, '/private/$1/') : dir
+}
+
 function requireValid(condition: boolean): asserts condition {
   if (!condition) throw Error('Invalid Lux capture.')
 }
@@ -32,14 +39,13 @@ async function readCapture(path: string) {
     /^lux-screenshot-[a-z0-9_]{8}\.png$/.test(basename(path)))
   const folder = await lstat(dir)
   requireValid(folder.isDirectory() && folder.uid === uid && !(folder.mode & 0o077))
-  // macOS resolves /tmp through /private/tmp. Reject redirects below that root.
-  const expected = process.platform === 'darwin' ? dir.replace(/^\/tmp\//, '/private/tmp/') : dir
-  requireValid(await realpath(dir) === expected)
+  requireValid(await realpath(dir) === expectedDirectory(dir))
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
   try {
     const stat = await file.stat()
     requireValid(stat.isFile() && stat.uid === uid && stat.nlink === 1 && !(stat.mode & 0o077) &&
-      stat.size >= 57 && stat.size <= maxBytes)
+      stat.size >= 57)
+    if (stat.size > maxBytes) throw new PreviewTooLarge()
     const bytes = Buffer.alloc(stat.size)
     let offset = 0
     while (offset < bytes.length) {
@@ -56,7 +62,8 @@ async function decode(bytes: Buffer) {
   requireValid(bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a')
   const width = bytes.readUInt32BE(16), height = bytes.readUInt32BE(20)
   const stride = width * 4 + 1
-  requireValid(width > 0 && height > 0 && width <= 16384 && height <= 16384 && stride * height <= maxBytes)
+  requireValid(width > 0 && height > 0 && width <= 16384 && height <= 16384)
+  if (stride * height > maxBytes) throw new PreviewTooLarge()
   const chunks: Buffer[] = []
   let offset = 8
   while (true) {
