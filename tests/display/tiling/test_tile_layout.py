@@ -286,6 +286,28 @@ def test_pointer_motion_selects_a_tile() -> None:
     assert layout.selected == A
 
 
+def test_pointer_selection_takes_window_focus() -> None:
+    layout = layout_of(A, B)
+    layout.take_focus_request()
+    layout.pointer_over(A, moved=True, button_held=False, popup_open=False)
+    assert layout.take_focus_request() == A
+
+
+def test_pointer_over_the_selected_tile_requests_no_focus() -> None:
+    layout = layout_of(A, B)
+    layout.take_focus_request()
+    layout.pointer_over(B, moved=True, button_held=False, popup_open=False)
+    assert layout.take_focus_request() is None
+
+
+def test_pointer_held_or_still_requests_no_focus() -> None:
+    layout = layout_of(A, B)
+    layout.take_focus_request()
+    layout.pointer_over(A, moved=False, button_held=False, popup_open=False)
+    layout.pointer_over(A, moved=True, button_held=True, popup_open=False)
+    assert layout.take_focus_request() is None
+
+
 def test_pointer_is_ignored_in_fullscreen() -> None:
     layout = layout_of(A, B)
     layout.apply(TileAction.TOGGLE_FULLSCREEN)

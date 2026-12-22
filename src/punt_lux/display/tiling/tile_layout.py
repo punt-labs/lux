@@ -139,9 +139,12 @@ class TileLayout:
         """Let the pointer move selection to ``frame`` under the ring's rules."""
         if self._modes.is_full:
             return
+        before = self.selected
         self._ring.pointer_over(
             frame, moved=moved, button_held=button_held, popup_open=popup_open
         )
+        if self.selected != before:
+            self._focus_request = self.selected
 
     def sync(self, on_screen: Sequence[HubScopedKey], region: Rect) -> None:
         """Reconcile with the frames on screen, in arrival order.
