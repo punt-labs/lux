@@ -28,7 +28,7 @@ async function native() {
   const { connect } = await import('../src/hub.ts')
   const { execFileSync } = await import('node:child_process')
   const repo = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
-  return new Sessions({ verify: async () => repo, authorize: async () => {}, connect: () => connect(endpoint) })
+  return new Sessions({ verify: async () => repo, authorize: async () => {}, connect: identity => connect(endpoint, identity) })
 }
 
 const sessions = process.argv.includes('--shared') ? await shared() : await native()

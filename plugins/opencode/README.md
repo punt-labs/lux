@@ -1,0 +1,77 @@
+# Lux for OpenCode
+
+OpenCode conversations in the same checkout can display forms with the same
+name. Each receives its own clicks. The plugin supports OpenCode 2.6.4 with
+Node 22.23 or later on a trusted, single-user machine. Use the Hub and Display
+from the same Lux build. An older Hub without the `lux.mcp-inbox` WebSocket
+subprotocol cannot host the plugin's owned frames.
+
+## Load from source
+
+Run `npm ci` in `plugins/opencode`. Add the absolute path to this directory
+to the `plugins` list in `~/.config/opencode/opencode.json` or the project's
+`opencode.json`. Keep any other entries. For example:
+
+```json
+{
+  "plugins": ["/path/to/lux/plugins/opencode"],
+  "skills": ["/path/to/lux/plugin/skills"]
+}
+```
+
+Remove any manual `lux` entry from `mcp.servers` before loading the plugin.
+The plugin discovers tools from the Hub, then routes each call using the
+conversation ID OpenCode supplies. A bare HTTP entry can share an inbox
+across conversations even with `pool: false`. Check `opencode plugin list`
+and `opencode mcp list` for Lux. Use `/reload` after rebuilding the package.
+Remove the added configuration entries to unload it.
+
+The default endpoint is `http://127.0.0.1:8430/mcp`. Set `LUX_OPENCODE_URL`
+on the OpenCode server for another loopback port. Query parameters and
+credentials are refused. Set `LUX_OPENCODE_DIRECT=1` for direct tools;
+the default is Code Mode.
+
+## Use in a conversation
+
+- `/lux` and `/lux/status` report the checkout and display preference.
+- `/lux/enable` and `/lux/disable` default to `local`. Use `project` only
+  for a deliberate change to shared checkout policy. Local markers must be
+  ignored by Git. The same checkout markers apply to Claude Code. OpenCode
+  leaves Claude's permission files and guides alone.
+- `/lux/ping` checks the Display. Commands run without a model turn.
+- OpenCode checks the `lux` permission against the operation name, such as
+  `display_screenshot`, or an activation request such as `enablement enable
+  local`. Screenshots capture the **whole** Display. The roster, scene list
+  and menu list describe the shared Hub. Reserve those permissions for
+  conversations allowed to see that information.
+
+For a temporary form, specify `frame_lifetime: "owned"`. Closing the
+conversation releases its listener. The Hub removes owned frames after its
+grace period (five minutes by default). A `detached` frame, the default,
+stays visible until it is ended or expires. Use `menu_set` and `topic_recv`
+for agent menus. Callback and service registration and owner-handled frame
+endings require a service application.
+
+Forking creates an independent owner. Archive, delete, move or plugin
+shutdown releases the old owner. Restore and reconnect start fresh. A
+connection failure can lose queued input. Check what remains before retrying
+a write. Re-subscribe before showing a new form and ask for confirmation if
+the original submission is uncertain. An abrupt crash can leave a lease
+until the Hub expires it. A conversation ID is a routing value; the plugin
+assumes a trusted local OpenCode service and Hub.
+
+## Verify
+
+From the repository root run `uv sync --locked --extra display`. In this
+directory run `npm run check`, `npm test`, and `npm run test:installed`.
+The installed check needs Linux, Xvfb, xdotool, ImageMagick and OpenCode on
+PATH. It packs the plugin and uses a temporary home, a scripted model, real
+OpenCode sessions and an independent MCP client. Screenshots go to
+`.tmp/opencode/` under the repository root.
+
+For the native terminal and lifecycle check, start a private stack with
+`uv run --extra display python -m tools.demo_stack start` at the repo root.
+Set `LUX_OPENCODE_URL` to its printed Hub URL with `/mcp` appended. From
+this directory run `node --experimental-strip-types test/policy.mjs --tui`
+with tmux installed. Stop the stack from the root with
+`uv run --extra display python -m tools.demo_stack stop`.

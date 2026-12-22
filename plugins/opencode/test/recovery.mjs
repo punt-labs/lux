@@ -1,0 +1,96 @@
+// Real OpenCode, private Hub and no operator Display. Only the idle duration
+// and model are controlled; the transport, lifetime callbacks and store are real.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { withHost } from './host/open-code.mjs'
+
+const root = await mkdtemp('/tmp/lux-recover-')
+const repo = resolve(import.meta.dirname, '../../..')
+const plugin = resolve(import.meta.dirname, '..')
+const scene = { scene_id: 'pending' }
+const topic = { topic: 'form.reconnect' }
+let child
+let port = 0
+
+async function until(probe, label) {
+  for (let i = 0; i < 200; ++i) {
+    if (await probe()) return
+    await delay(100)
+  }
+  throw Error(`Timeout: ${label}`)
+}
+
+async function start(home, seconds) {
+  const run = join(home, 'run')
+  await mkdir(run, { recursive: true, mode: 0o700 })
+  const bootstrap = `from punt_lux.hub import mcp_transport, luxd\nmcp_transport.SESSION_IDLE_TIMEOUT_SECONDS = ${seconds}\nluxd.main()`
+  child = spawn(join(repo, '.venv/bin/python'), ['-c', bootstrap, '--port', String(port)], {
+    cwd: home, env: { HOME: home, XDG_RUNTIME_DIR: run, LUX_SOCKET: join(run, 'isolated.sock'),
+      PUNT_TELEMETRY: 'off', PATH: process.env.PATH }, stdio: ['ignore', 'ignore', 'inherit'],
+  })
+  await until(async () => {
+    assert.equal(child.exitCode, null, 'Hub exited')
+    try {
+      const bound = Number(await readFile(join(home, '.punt-labs/lux/hub.port'), 'utf8'))
+      if (!bound) return false
+      if (port) assert.equal(bound, port)
+      port = bound
+      return true
+    } catch (error) { if (error.code !== 'ENOENT') throw error }
+  }, 'private Hub')
+}
+
+async function stop() {
+  if (!child || child.exitCode !== null || child.signalCode) return
+  const exit = once(child, 'exit')
+  child.kill('SIGKILL') // Only the child created here, to reproduce a Hub crash.
+  await exit
+}
+
+async function exercise({ session, client, location, crash }) {
+  const a = await session('Owner')
+  await a.call('topic_subscribe', topic)
+  const form = { ...scene, frame_id: 'form', frame_lifetime: 'owned',
+    elements: [{ kind: 'input_text', id: 'answer', label: 'Answer', value: 'in progress' }] }
+  assert.match(await a.call('scene_show', form), /shown:pending/)
+  assert.match(await a.call('scene_inspect', scene), /in progress/)
+  await a.call('topic_recv', { timeout_seconds: 60 }, true)
+  assert.match(await a.call('scene_inspect', scene), /in progress/)
+  assert.equal(await a.call('topic_publish', topic), 'delivered:1')
+  assert.match(await a.call('topic_recv', { timeout_seconds: 2 }), /event:form.reconnect/)
+  console.log('Interrupt retained the form and subscription in the same conversation')
+  await stop()
+  await start(join(root, 'replacement'), 5)
+  const uncertain = await a.call('scene_update', { ...scene, patches: [{ id: 'answer', set: { value: 'late' } }] })
+  assert.match(uncertain, /Delivery is uncertain/)
+  assert.match(await a.call('scene_inspect', scene), /not_found/)
+  console.log('Hub crash with pending form: explicit connection loss, no replay, fresh owner sees not_found')
+  assert.match(await a.call('topic_subscribe', topic), /subscribed/)
+  assert.match(await a.call('scene_show', form), /shown:pending/)
+  await client.location.reload({ location })
+  await until(async () => (await client.mcp.list({ location })).data.some(server =>
+    server.name === 'lux' && server.status.status === 'connected'), 'reload')
+  assert.match(await a.call('topic_recv'), /never subscribed|session ended/)
+  console.log('OpenCode reload discarded the old subscription')
+  assert.match(await a.call('topic_subscribe', topic), /subscribed/)
+  assert.equal(await a.call('topic_recv'), 'none')
+  const count = async () => (await (await fetch(`http://127.0.0.1:${port}/health`)).json()).sessions
+  assert.equal(await count(), 1)
+  // An open SDK GET counts as activity. Only a vanished host stops renewing.
+  await crash()
+  await until(async () => await count() === 0, 'MCP idle expiry')
+  console.log('OpenCode crash: Hub reaped the vanished session after the test idle timeout')
+}
+
+try {
+  await start(join(root, 'original'), 1800)
+  await withHost({ root: join(root, 'host'), plugin, direct: true,
+    url: `http://127.0.0.1:${port}/mcp` }, exercise)
+} finally {
+  await stop()
+  await rm(root, { recursive: true, force: true })
+}

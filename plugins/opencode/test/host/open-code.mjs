@@ -91,13 +91,19 @@ export async function withHost({ root, url, plugin, direct }, run) {
     async function session(title, effect = 'allow') {
       const permissions = [{ action: plugin ? 'lux' : '*', resource: '*', effect }]
       const { id } = await client.session.create({ title, location, permissions }, { signal })
-      async function call(tool, args = {}) {
+      async function call(tool, args = {}, interrupt = false) {
         const text = `lux-turn-${turns.size}`
         const turn = direct ? { name: `lux_${tool}`, args } : {
           name: 'execute', args: { code: `return await tools.lux.${tool}(${JSON.stringify(args)})` },
         }
         turns.set(text, turn)
         await client.session.prompt({ sessionID: id, text }, { signal })
+        if (interrupt) {
+          while (!turn.sent) await delay(50, undefined, { signal })
+          await client.session.interrupt({ sessionID: id }, { signal })
+          await client.experimental.session.wait({ sessionID: id }, { signal })
+          return
+        }
         await client.experimental.session.wait({ sessionID: id }, { signal })
         assert.ok(turn.names?.includes(turn.name), `${turn.name} missing from ${turn.names}`)
         assert.equal(typeof turn.output, 'string', `No ${tool} result in ${title}'s transcript`)
@@ -109,7 +115,12 @@ export async function withHost({ root, url, plugin, direct }, run) {
       }
       return { id, call, remove: () => client.session.remove({ sessionID: id }, { signal }) }
     }
-    await run({ session, cwd, markers, version })
+    async function crash() {
+      const exit = once(child, 'exit')
+      child.kill('SIGKILL')
+      await exit
+    }
+    await run({ session, cwd, markers, version, client, location, crash })
   } finally {
     provider.close()
     provider.closeAllConnections()

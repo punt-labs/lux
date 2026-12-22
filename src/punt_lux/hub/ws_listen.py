@@ -30,7 +30,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, ClassVar, Self, final
 
 from pydantic import ValidationError
 from starlette.websockets import WebSocket, WebSocketDisconnect
@@ -83,11 +83,13 @@ class HubListenSession:
     connection's Hub pub-sub writer. Both hop onto the loop and enqueue a frame.
     """
 
+    INBOX: ClassVar[str] = "lux.mcp-inbox"
     _ws: WebSocket
     # Where the socket came from, read once at accept: the connection never moves.
     _client_host: ClientHost
     _conn: ConnectionId
     _identity: ClientIdentity
+    _inbox: bool
     _hub: Hub
     _lifecycle: ClientLifecycle
     _router: CallbackRouter
@@ -101,6 +103,7 @@ class HubListenSession:
         "_conn",
         "_hub",
         "_identity",
+        "_inbox",
         "_lifecycle",
         "_loop",
         "_outbound",
@@ -118,6 +121,8 @@ class HubListenSession:
         lifecycle: ClientLifecycle,
         router: CallbackRouter,
         calls: ClientCalls,
+        *,
+        inbox: bool = False,
     ) -> Self:
         """Bind the listen session to its registry and connection state."""
         self = super().__new__(cls)
@@ -125,6 +130,7 @@ class HubListenSession:
         self._client_host = ClientHost.of_connection(ws)
         self._conn = conn
         self._identity = identity
+        self._inbox = inbox
         self._hub = hub
         self._lifecycle = lifecycle
         self._router = router
@@ -154,7 +160,10 @@ class HubListenSession:
         discover the fault, not repair it), and when an agent attaches: it is
         listed with no entries.
         """
-        await self._ws.accept()
+        if self._inbox:
+            await self._ws.accept(subprotocol=self.INBOX)
+        else:
+            await self._ws.accept()
         self._loop = asyncio.get_running_loop()
         try:
             self._attach_and_register_writer()
@@ -174,7 +183,10 @@ class HubListenSession:
         """
         with self._lifecycle.exclusive():
             self._lifecycle.attach(self._conn, self._identity, self, self._client_host)
-            self._hub.register_writer(self._conn, self.deliver_event)
+            # Paired MCP callers subscribe via topic_subscribe. Its inbox owns
+            # the writer; the socket supplies the live leg for owned frames.
+            if not self._inbox:
+                self._hub.register_writer(self._conn, self.deliver_event)
 
     async def _pump(self) -> None:
         """Run until the peer goes away or the writer can no longer send.
@@ -244,21 +256,32 @@ class HubListenSession:
             except WebSocketDisconnect:
                 return
             self._lifecycle.identify(self._conn, self._identity, self._client_host)
-            size = len(raw.encode())
-            if size > self._calls.MAX_FRAME_BYTES:
-                logger.info("listen client sent an oversized frame; closing")
-                await self._ws.close(code=_MESSAGE_TOO_BIG)
+            if not await self._consume(raw):
                 return
-            try:
-                frame = ClientFrames.validate_json(raw)
-            except ValidationError as error:
-                logger.info(
-                    "listen client sent a malformed frame; closing (fields: %s)",
-                    self._failed_fields(error),
-                )
-                await self._ws.close(code=_PROTOCOL_ERROR)
-                return
-            self._apply(frame, size)
+
+    async def _consume(self, raw: str) -> bool:
+        """Apply one client frame, closing on oversized or misrouted input."""
+        size = len(raw.encode())
+        if size > self._calls.MAX_FRAME_BYTES:
+            logger.info("listen client sent an oversized frame; closing")
+            await self._ws.close(code=_MESSAGE_TOO_BIG)
+            return False
+        try:
+            frame = ClientFrames.validate_json(raw)
+        except ValidationError as error:
+            logger.info(
+                "listen client sent a malformed frame; closing (fields: %s)",
+                self._failed_fields(error),
+            )
+            await self._ws.close(code=_PROTOCOL_ERROR)
+            return False
+        if isinstance(frame, RenewFrame):
+            return True  # Receipt already renewed the lease.
+        if self._inbox and isinstance(frame, SubscribeFrame):
+            await self._ws.close(code=_PROTOCOL_ERROR)
+            return False
+        self._apply(frame, size)
+        return True
 
     @staticmethod
     def _failed_fields(error: ValidationError) -> str:
@@ -275,31 +298,20 @@ class HubListenSession:
 
     def _apply(
         self,
-        frame: SubscribeFrame | RenewFrame | ReplyFrame | RefusalFrame | AckEndFrame,
+        frame: SubscribeFrame | ReplyFrame | RefusalFrame | AckEndFrame,
         size: int,
     ) -> None:
-        """Act on one parsed client frame — subscribe, renew, or answer a request."""
+        """Apply a subscription, a relayed answer or an end acknowledgement."""
         match frame:
             case SubscribeFrame():
-                self._subscribe(frame)
-            case RenewFrame():
-                pass  # the lease renewal already happened on receipt
-            case ReplyFrame() | RefusalFrame():
-                self._answer(frame, size)
+                for topic in frame.topics:
+                    self._hub.subscribe(self._conn, Topic(topic))
+            case ReplyFrame():
+                self._calls.reply(self._ticket, frame, size)
+            case RefusalFrame():
+                self._calls.refuse(self._ticket, frame)
             case AckEndFrame():
                 self._lifecycle.apply_ack(self._conn, frame)
-
-    def _subscribe(self, frame: SubscribeFrame) -> None:
-        """Subscribe this connection to each topic the client named."""
-        for topic in frame.topics:
-            self._hub.subscribe(self._conn, Topic(topic))
-
-    def _answer(self, frame: ReplyFrame | RefusalFrame, size: int) -> None:
-        """Resolve the relayed call the client's reply or refusal answers."""
-        if isinstance(frame, ReplyFrame):
-            self._calls.reply(self._ticket, frame, size)
-        else:
-            self._calls.refuse(self._ticket, frame)
 
     async def _write_loop(self) -> None:
         """Drain the outbound queue to the socket until the peer or a cancel ends it.

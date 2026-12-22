@@ -4,11 +4,20 @@ import { createInterface } from 'node:readline'
 
 const pending = new Map()
 const lines = createInterface({ input: process.stdin })
-lines.on('close', () => { for (const req of pending.values()) req.destroy() })
+lines.on('close', () => {
+  for (const req of pending.values()) req.destroy()
+  pending.clear()
+})
 lines.on('line', line => {
   let message
   try { message = JSON.parse(line) } catch { return }
-  if (message?.method === 'notifications/cancelled') pending.get(message.params?.requestId)?.destroy()
+  if (message?.method === 'notifications/cancelled') {
+    const id = message.params?.requestId
+    const req = pending.get(id)
+    pending.delete(id)
+    req?.destroy()
+    return
+  }
   if (message?.id == null || !message.method) return
   const { id } = message
   const req = request({ socketPath: process.argv[2], method: 'POST', agent: false })

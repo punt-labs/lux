@@ -14,16 +14,20 @@
   "scripts": {
     "check": "tsc --noEmit",
     "test": "node --experimental-strip-types --test test/*.test.ts",
-    "test:installed": "node --experimental-strip-types test/installed.mjs"
+    "test:installed": "node --experimental-strip-types test/installed.mjs",
+    "test:policy": "node --experimental-strip-types test/policy.mjs --tui",
+    "test:recovery": "node --experimental-strip-types test/recovery.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",
     "@opencode/plugin": "2.6.4",
+    "ws": "8.23.4",
     "zod": "^4.3.6"
   },
   "devDependencies": {
     "@opencode/client": "2.6.4",
     "@types/node": "^22",
+    "@types/ws": "8.18.2",
     "typescript": "^5.9.3"
   }
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -39,5 +39,14 @@ test('a symlink cannot borrow enablement from a different checkout', async t => 
   await mkdir(join(root, 'other/lux'), { recursive: true })
   await writeFile(join(root, 'other/lux/enabled'), '')
   await symlink(join(root, 'other'), join(root, '.punt-labs'))
+  await assert.rejects(active(root), /activation/)
+})
+
+test('dangling opt-out cannot fall through to an enabled marker', async t => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'lux-policy-')))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  await mkdir(join(root, '.punt-labs/lux'), { recursive: true })
+  await writeFile(join(root, '.punt-labs/lux/enabled'), '')
+  await symlink(join(root, 'absent'), join(root, '.punt-labs/lux/opt-out'))
   await assert.rejects(active(root), /activation/)
 })

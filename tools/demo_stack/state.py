@@ -137,6 +137,8 @@ class StackState:
             for k, v in os.environ.items()
             if not k.startswith(("LUX_", "WAYLAND", "XAUTH"))
         }
+        if grace := env.pop("DEMO_OWNED_FRAME_GRACE_SECONDS", None):
+            env["LUX_OWNED_FRAME_GRACE_SECONDS"] = grace
         env.update(
             HOME=str(self.home),
             XDG_RUNTIME_DIR=str(self.run_dir),

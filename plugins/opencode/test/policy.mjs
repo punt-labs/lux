@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -124,6 +124,11 @@ async function exercise(client) {
   await client.session.remove({ sessionID: a })
   await until(async () => !(await owners()).length, 'delete cleanup')
   await client.session.update({ sessionID: b, permissions })
+  assert.match(await run(b, 'ping'), /^pong/)
+  const disabled = join(repo, '.punt-labs/local/lux/disabled')
+  await writeFile(disabled, '')
+  await until(async () => !(await owners()).length, 'external disable with an idle conversation')
+  await unlink(disabled)
   assert.match(await run(b, 'ping'), /^pong/)
   assert.match(await run(b, 'disable'), /integration: off/)
   assert.match(await run(b, 'ping'), /off in this checkout/)

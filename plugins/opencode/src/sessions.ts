@@ -1,18 +1,22 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { hostname } from 'node:os'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { Args, Hub } from './hub.ts'
+import type { Identity } from './listener.ts'
 
 export interface Host {
   verify(id: string, admin: boolean): Promise<string>
   authorize(id: string, operation: string, signal: AbortSignal): Promise<void>
-  connect(): Promise<Hub>
+  connect(identity?: Identity): Promise<Hub>
+  active?(root: string): Promise<boolean>
 }
 
 export class Refusal extends Error {}
 
 class Owner {
   readonly stop = new AbortController()
+  readonly generation = randomUUID()
+  repo?: string
   // A single in-flight handshake per owner; never serialize a publish behind recv.
   opening?: Promise<Hub>
 
@@ -23,8 +27,8 @@ class Owner {
   }
 }
 
-function identity(id: string, repo: string) {
-  const label = createHash('sha256').update(id).digest('hex').slice(0, 10)
+function identity(id: string, repo: string, owner: Owner): Identity {
+  const label = createHash('sha256').update(id).update(owner.generation).digest('hex').slice(0, 16)
   return { kind: 'mcp-session', name: `OpenCode ${label}`, host: hostname(), repo, agent: 'opencode' }
 }
 
@@ -32,6 +36,7 @@ export class Sessions {
   readonly #host: Host
   readonly #owners = new Map<string, Owner>()
   #closed = false
+  #watch?: ReturnType<typeof setTimeout>
 
   constructor(host: Host) { this.#host = host }
 
@@ -41,20 +46,45 @@ export class Sessions {
     await owner?.close()
   }
 
-  async reset(): Promise<void> {
-    await Promise.all([...this.#owners.keys()].map(id => this.remove(id)))
+  // The CLI or another location can withdraw a checkout while an agent is
+  // idle or parked in recv. Check only local markers, never consume an event.
+  #watchPolicy(): void {
+    if (this.#watch || this.#closed || !this.#host.active) return
+    const active = this.#host.active
+    this.#watch = setTimeout(async () => {
+      try {
+        const snapshot = [...this.#owners].filter(([, owner]) => owner.opening)
+        for (const root of new Set(snapshot.map(([, owner]) => owner.repo))) {
+          if (!root || await active(root).catch(() => false)) continue
+          await Promise.all(snapshot.map(async ([id, owner]) => {
+            if (owner.repo === root && this.#owners.get(id) === owner) await this.remove(id)
+          }))
+        }
+      } finally {
+        this.#watch = undefined
+        if ([...this.#owners.values()].some(owner => owner.opening)) this.#watchPolicy()
+      }
+    }, 1000)
+    this.#watch.unref()
+  }
+
+  async revoke(repo: string): Promise<void> {
+    await Promise.all([...this.#owners].filter(([, owner]) => owner.repo === repo)
+      .map(([id]) => this.remove(id)))
   }
 
   async close(): Promise<void> {
     this.#closed = true
-    await this.reset()
+    clearTimeout(this.#watch)
+    await Promise.all([...this.#owners.keys()].map(id => this.remove(id)))
   }
 
   async #open(id: string, repo: string, owner: Owner): Promise<Hub> {
-    const hub = await this.#host.connect()
+    const declaration = identity(id, repo, owner)
+    const hub = await this.#host.connect(declaration)
     try {
       owner.stop.signal.throwIfAborted()
-      const result = await hub.call('session_identify', identity(id, repo), owner.stop.signal)
+      const result = await hub.call('session_identify', declaration, owner.stop.signal)
       if (result.isError) throw new Refusal('Lux could not identify this OpenCode conversation.')
       return hub
     } catch (error) {
@@ -76,10 +106,15 @@ export class Sessions {
       return repo
     }
     const repo = await verify()
+    if (owner.repo && owner.repo !== repo) {
+      if (this.#owners.get(id) === owner) await this.remove(id)
+      throw new Refusal('Checkout changed. Start a fresh Lux session.')
+    }
+    owner.repo = repo
     if (args.repo != null && args.repo !== repo) throw new Refusal('Lux requires the active checkout.')
     if (name === 'enablement') {
-      if (!['enable', 'disable'].includes(String(args.action)) ||
-          !['local', 'project'].includes(String(args.scope ?? 'local'))) {
+      if ((args.action !== 'enable' && args.action !== 'disable') ||
+          (args.scope != null && args.scope !== 'project' && args.scope !== 'local')) {
         throw new Refusal('Expected enable or disable with local or project scope.')
       }
       args = { ...args, scope: args.scope ?? 'local', integration: 'opencode' }
@@ -89,8 +124,11 @@ export class Sessions {
     if (name === 'frame_end' && (typeof args.frame_id !== 'string' || args.frame_id.includes('\x1f'))) {
       throw new Refusal('Use a local frame ID belonging to this conversation.')
     }
+    if (name === 'callback_register' || name === 'service_register' || args.frame_end_action === 'owner') {
+      throw new Refusal('This operation needs an applet with a service listener. For agent menus use menu_set and topic_recv.')
+    }
     if (name === 'session_identify') {
-      const declaration = identity(id, repo)
+      const declaration = identity(id, repo, owner)
       if (Object.entries(args).some(([key, value]) => value != null && value !== Reflect.get(declaration, key))) {
         throw new Refusal('OpenCode manages the Lux identity for this conversation.')
       }
@@ -104,12 +142,15 @@ export class Sessions {
       try {
         if (await verify() !== repo) throw new Refusal('Checkout changed during connection.')
         const result = await hub.call(name, { ...args, repo }, signal)
-        if (name === 'enablement' && args.action === 'disable' && !result.isError) await this.reset()
+        if (!result.isError && result.content.some(block => block.type === 'text' &&
+          block.text.startsWith('Lux repo integration: off'))) await this.revoke(repo)
         return result
       } finally { await hub.close() }
     }
     try {
-      const hub = await (owner.opening ??= this.#open(id, repo, owner))
+      owner.opening ??= this.#open(id, repo, owner)
+      this.#watchPolicy()
+      const hub = await owner.opening
       if (await verify() !== repo) throw new Refusal('Checkout changed during connection.')
       const result = await hub.call(name, args, signal)
       signal.throwIfAborted()

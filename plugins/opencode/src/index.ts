@@ -14,7 +14,8 @@ export default Plugin.define({
     const url = endpoint()
     const stop = new AbortController()
     const sessions = new Sessions({
-      connect: () => connect(url),
+      active,
+      connect: identity => connect(url, identity),
       async verify(sessionID, admin) {
         const session = await ctx.session.get({ sessionID })
         if (session.time.archived || session.location.directory !== directory ||
@@ -23,7 +24,7 @@ export default Plugin.define({
         }
         const root = await checkout(directory)
         if (!admin && !await active(root)) {
-          await sessions.reset()
+          await sessions.revoke(root)
           throw new Refusal('Lux is off in this checkout. Use /lux/enable to opt in.')
         }
         return root

@@ -25,7 +25,8 @@ function install() {
 }
 function demo(...args) {
   return execFileSync(join(repo, '.venv/bin/python'), ['-m', 'tools.demo_stack', '--state', state, ...args],
-    { cwd: repo, env: { HOME: home, PATH: process.env.PATH }, encoding: 'utf8', timeout: 45000 })
+    { cwd: repo, env: { HOME: home, PATH: process.env.PATH, DEMO_OWNED_FRAME_GRACE_SECONDS: '1' },
+      encoding: 'utf8', timeout: 45000 })
 }
 
 const scene = { scene_id: 'report' }
@@ -94,13 +95,18 @@ async function native({ session, markers, cwd, version }, url, mode, root) {
     assert.notEqual(a.id, b.id)
     const participants = [[a, 'Alpha'], [b, 'Beta'], [c, 'Claude']]
     await Promise.all(participants.map(async ([s, owner]) => {
+      const menus = [{ label: owner, items: [{ label: 'Run', id: 'run' }] }]
+      assert.equal(await s.call('menu_set', { menus }), 'ok')
       assert.match(await s.call('topic_subscribe', { topic }), /subscribed:form.submit.probe/)
-      assert.match(await s.call('scene_show', form(owner)), /shown:report/)
+      const lifetime = s === c ? 'detached' : 'owned'
+      assert.match(await s.call('scene_show', { ...form(owner), frame_lifetime: lifetime }), /shown:report/)
       const patches = [{ id: 'status', set: { content: `${owner} ready` } }]
       assert.match(await s.call('scene_update', { ...scene, patches }), /shown:report/)
     }))
     const frames = async () => JSON.parse(await c.call('scene_ls')).frames.map(f => f.title).sort()
     assert.deepEqual(await frames(), ['Alpha review', 'Beta review', 'Claude review'])
+    const menus = await c.call('menu_ls')
+    for (const [, name] of participants) assert.ok(menus.includes(name), `Missing menu for ${name}: ${menus}`)
     const trees = []
     for (const [s, owner] of participants) trees.push(await inspect(s, owner))
     arrange(trees)
@@ -120,8 +126,9 @@ async function native({ session, markers, cwd, version }, url, mode, root) {
       const tree = await inspect(s, owner)
       assert.equal(tree.elements.find(e => e.id === 'approved').resolved_props.value, s === a)
     }
-    // HTTP MCP frames are detached. Clear the scene explicitly, then verify
-    // deletion via the Hub's connection roster, independent of frame lifetime.
+    demo('screenshot', join(artifacts, `${mode}-submitted.png`))
+    // Leave Alpha's owned frame on screen. Closing the conversation must
+    // remove it without an explicit scene_clear, preserving both siblings.
     const roster = async () => JSON.parse(await c.call('session_ls')).clients
     const subscribed = clients => clients.filter(client => client.subscribed_topics.includes(topic))
       .map(client => client.connection_id)
@@ -131,8 +138,6 @@ async function native({ session, markers, cwd, version }, url, mode, root) {
     const [key] = allFrames.find(f => f.title === 'Alpha review').scene_ids
     const [owner] = scenes.find(s => s.scene_id === key).owners
     assert.ok(before.includes(owner.connection_id))
-    assert.equal(await a.call('scene_clear', scene), 'cleared')
-    assert.deepEqual(await frames(), ['Beta review', 'Claude review'])
     await a.remove()
     const connected = clients => clients.some(client => client.connection_id === owner.connection_id)
     for (let n = 0; n < 40 && connected(await roster()); n++) await delay(100)
@@ -141,16 +146,24 @@ async function native({ session, markers, cwd, version }, url, mode, root) {
     const after = subscribed(remaining)
     assert.equal(after.length, 2)
     assert.ok(before.every(id => after.includes(id) === (id !== owner.connection_id)), 'Wrong session removed')
+    for (let n = 0; n < 60 && (await frames()).includes('Alpha review'); n++) await delay(100)
+    assert.deepEqual(await frames(), ['Beta review', 'Claude review'])
+    const survivingMenus = await c.call('menu_ls')
+    assert.ok(!survivingMenus.includes('Alpha') && survivingMenus.includes('Beta') && survivingMenus.includes('Claude'))
     await inspect(b, 'Beta')
     await inspect(c, 'Claude')
+    demo('screenshot', join(artifacts, `${mode}-after-delete.png`))
     const denied = await session('Denied', 'deny')
     assert.match(await denied.call('scene_show', form('Restricted')), /denied/i)
     assert.deepEqual(await frames(), ['Beta review', 'Claude review'])
+    assert.equal(await b.call('scene_clear_all'), 'cleared')
+    assert.deepEqual(await frames(), ['Claude review'])
+    await inspect(c, 'Claude')
     writeFileSync(join(markers, 'disabled'), '')
     assert.match(await b.call('scene_show', form('Disabled')), /Lux is off/i)
     rmSync(join(markers, 'disabled'))
     assert.ok(!(await frames()).includes('Disabled review'))
-    console.log(`${version} ${mode}: Alpha alone received Submit; deleting Alpha preserved Beta and Claude; deny and disable refused`)
+    console.log(`${version} ${mode}: 3 distinct owners used report/review/run and ${topic}. Alpha alone received Submit; deletion retired Alpha’s menu and owned frame. Beta clear-all preserved Claude. Deny and disable refused.`)
   })
 }
 

@@ -500,6 +500,18 @@ def test_personal_write_refuses_tracked_and_symlinked_hosts(checkout: Checkout) 
     assert host.read_text() == "tracked by mistake\n"
 
 
+def test_opencode_activation_migrates_the_existing_display_preference(
+    checkout: Checkout,
+) -> None:
+    legacy = checkout.root / LEGACY_CONFIG_PATH
+    legacy.parent.mkdir()
+    original = '---\ndisplay: "y"\n---\n'
+    legacy.write_text(original)
+    Enablement(checkout, "local", "opencode").apply("enable")
+    assert (checkout.root / DEFAULT_CONFIG_PATH).is_file()
+    assert legacy.read_text() == original
+
+
 def test_display_migrates_to_local_and_worktree_writes_main_checkout(
     checkout: Checkout, tmp_path_factory: pytest.TempPathFactory
 ) -> None:

@@ -1891,3 +1891,5 @@
 {"ts":"2026-12-21T22:40:48Z","commit":"98768897","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-21T23:01:37Z","commit":"27832733","source":null,"files_scored":1291,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
 {"ts":"2026-12-21T23:01:39Z","commit":"27832733","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}
+{"ts":"2026-12-22T04:38:35Z","commit":"0c64227b","source":null,"files_scored":1291,"files_improved":1,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{"src/punt_lux/hub/ws_listen.py":{"max_lcom":[0.438,0.385],"avg_lcom":[0.438,0.385]}}}
+{"ts":"2026-12-22T04:38:37Z","commit":"0c64227b","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","reason":null,"deltas":{}}

@@ -199,6 +199,22 @@ def test_the_handshake_readies_the_shared_connection_id() -> None:
         }
 
 
+def test_inbox_listener_keeps_topic_delivery_on_mcp() -> None:
+    """A listener for frame lifetime must leave the MCP inbox writer intact."""
+    wired = _wired()
+    with wired.client.websocket_connect(
+        "/ws", headers=_AGENT_HEADERS, subprotocols=["lux.mcp-inbox"]
+    ) as ws:
+        assert str(ws.accepted_subprotocol) == "lux.mcp-inbox"
+        assert ws.receive_json()["connection_id"] == str(_AGENT_CONN)
+        wired.clients.require_listener(_AGENT_CONN)
+        assert not wired.hub.has_writer(_AGENT_CONN)
+        ws.send_json({"kind": "subscribe", "topics": ["test"]})
+        with pytest.raises(WebSocketDisconnect) as closed:
+            ws.receive_json()
+        assert closed.value.code == 1002
+
+
 def test_an_unidentified_handshake_is_refused() -> None:
     client = _wired().client
     with pytest.raises(WebSocketDisconnect), client.websocket_connect("/ws") as ws:

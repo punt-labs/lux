@@ -107,7 +107,7 @@ test('deny alternate origins, redirects via query and shared session keys', () =
 test('disable requests are scoped, marker-only and terminate live sessions', async () => {
   const calls: unknown[] = []
   const { invoke } = fixture({ connect: async () => ({
-    async call(name, args) { calls.push([name, args]); return { content: [] } },
+    async call(name, args) { calls.push([name, args]); return { content: [{type:'text', text:'Lux repo integration: off'}] } },
     async close() { calls.push('closed') },
   }) })
   await invoke()
@@ -115,4 +115,47 @@ test('disable requests are scoped, marker-only and terminate live sessions', asy
   assert.deepEqual(calls.slice(2), [
     ['enablement', { action: 'disable', repo: '/repo', integration: 'opencode', scope: 'local' }], 'closed', 'closed',
   ])
+})
+
+test('disabling one checkout cannot revoke a sibling in another root', async () => {
+  const { invoke, sessions } = fixture({ verify: async id => id === 'ses_B' ? '/linked' : '/repo',
+    connect: (() => {
+      let serial = 0
+      return async () => {
+        const generation = ++serial
+        return { async call() { return { content: [{ type: 'text' as const, text: 'Lux repo integration: off' }],
+          structuredContent: { generation } } }, async close() {} }
+      }
+    })(),
+  })
+  const original = await invoke('ses_B')
+  await invoke('ses_A', 'enablement', { action: 'disable' })
+  assert.deepEqual(await invoke('ses_B'), original)
+  await sessions.close()
+})
+
+test('an unsuccessful disable leaves the existing session intact', async () => {
+  const { invoke, sessions } = fixture()
+  const original = await invoke()
+  await invoke('ses_A', 'enablement', { action: 'disable' })
+  assert.deepEqual(await invoke(), original)
+  await sessions.close()
+})
+
+test('a lost connection fails the pending form, without replaying a write on recovery', async () => {
+  let attempts = 0
+  let closed = 0
+  const { sessions, invoke } = fixture({ connect: async () => ({
+    async call(name) {
+      if (name === 'scene_show') { attempts++; throw Error('Lost HTTP reply') }
+      return { content: [] }
+    },
+    async close() { closed++ },
+  }) })
+  await assert.rejects(invoke('ses_A', 'scene_show'), /Delivery is uncertain/)
+  assert.equal(closed, 1)
+  await invoke()
+  await sessions.close()
+  assert.equal(attempts, 1)
+  assert.equal(closed, 2)
 })

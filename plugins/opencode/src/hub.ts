@@ -1,6 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { CallToolResultSchema, type CallToolResult, type Tool } from '@modelcontextprotocol/sdk/types.js'
+import { listen, type Identity } from './listener.ts'
 
 export type Args = Record<string, unknown>
 export interface Hub {
@@ -18,9 +19,10 @@ export function endpoint(address = process.env.LUX_OPENCODE_URL ?? 'http://127.0
   return url
 }
 
-export async function connect(url: URL): Promise<Hub & { catalog(): Promise<{ tools: Tool[], instructions?: string }> }> {
+export async function connect(url: URL, identity?: Identity): Promise<Hub & { catalog(): Promise<{ tools: Tool[], instructions?: string }> }> {
   const client = new Client({ name: 'lux-opencode', version: '0.37.0' })
-  const transport = new StreamableHTTPClientTransport(url, {
+  const listener = identity && await listen(url, identity)
+  const transport = new StreamableHTTPClientTransport(listener?.mcp ?? url, {
     fetch: (input, init) => {
       const timeout = init?.method === 'DELETE' ? 3000 : 75000
       const signal = AbortSignal.timeout(timeout)
@@ -29,6 +31,7 @@ export async function connect(url: URL): Promise<Hub & { catalog(): Promise<{ to
     },
   })
   async function close(): Promise<void> {
+    listener?.close()
     try { await transport.terminateSession() }
     catch { console.warn('Lux: could not confirm session cleanup; the Hub lease will expire.') }
     finally { await client.close() }
@@ -52,6 +55,7 @@ export async function connect(url: URL): Promise<Hub & { catalog(): Promise<{ to
       return { tools, instructions: client.getInstructions() }
     },
     async call(name, args, signal) {
+      if (listener) signal = AbortSignal.any([signal, listener.lost])
       signal.throwIfAborted()
       return client.request({ method: 'tools/call', params: { name, arguments: args } },
         CallToolResultSchema, { signal, timeout: 70000 })

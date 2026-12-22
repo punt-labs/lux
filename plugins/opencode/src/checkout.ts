@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { realpath, stat } from 'node:fs/promises'
+import { lstat, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { Refusal } from './sessions.ts'
@@ -21,7 +21,7 @@ export async function active(root: string): Promise<boolean> {
   async function present(marker: string) {
     try {
       const path = join(root, '.punt-labs', marker)
-      if (await realpath(path) !== path || !(await stat(path)).isFile()) {
+      if (!(await lstat(path)).isFile() || await realpath(path) !== path) {
         throw new Refusal('Invalid Lux checkout activation marker.')
       }
       return true

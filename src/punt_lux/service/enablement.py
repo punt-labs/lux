@@ -155,6 +155,8 @@ class Enablement:
                 markers.enable(batch, clear_opt_out=clear_opt_out)
             else:
                 markers.disable(batch, opt_out=opt_out)
+        if action == "enable":
+            self._migrate_display()
         return self.checkout.state()
 
     def _enable(self, *, refresh: bool, clear_opt_out: bool) -> str | None:
