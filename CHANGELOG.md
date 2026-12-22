@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-22
+
 ### Added
 
 - Floating by default. A frame sent with the `floating` frame flag opens as a
