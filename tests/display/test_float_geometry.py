@@ -39,8 +39,8 @@ def test_a_key_floated_frame_that_never_floated_returns_to_its_seed() -> None:
     )
 
 
-def test_a_free_frame_that_never_floated_is_left_to_its_first_use() -> None:
-    assert _tile_then_float(FloatGeometry(), _FREE) == _FREE
+def test_a_free_frame_that_was_a_tile_and_never_floated_is_placed_free_again() -> None:
+    assert _tile_then_float(FloatGeometry(), _FREE).mode is Mode.FREE_AGAIN
 
 
 def test_a_frame_that_never_tiled_is_left_alone() -> None:
@@ -70,4 +70,4 @@ def test_keep_only_forgets_the_frames_that_left() -> None:
 
     geometry.keep_only([_B])
 
-    assert _tile_then_float(geometry, _FREE) == _FREE
+    assert _tile_then_float(geometry, _FREE).mode is Mode.FREE_AGAIN

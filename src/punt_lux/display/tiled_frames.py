@@ -113,7 +113,7 @@ class TiledFrames:
         )
         keys = [HubScopedKey(f.hub, f.frame_id) for f in frames]
         self._layout.sync(keys, bounds)
-        self._floats.keep_only(keys)
+        self._forget_departed(frames)
         cells = self._fit_cells(keys, bounds)
         placements = {
             k: self._floats.decide(k, cells.get(k) or self._layout.placement(k))
@@ -139,6 +139,16 @@ class TiledFrames:
             for f in frames
             if placements[HubScopedKey(f.hub, f.frame_id)].mode is not Mode.HIDDEN
         ]
+
+    def _forget_departed(self, frames: Sequence[Frame]) -> None:
+        """Forget what a frame that is gone left behind; a docked frame is not gone.
+
+        A frame in the dock bar comes back at the size the user gave it, so what
+        the Display remembers of its size outlives its time there.
+        """
+        held = [*frames, *self._scenes.docked_frames()]
+        self._floats.keep_only(HubScopedKey(f.hub, f.frame_id) for f in held)
+        self._fits.keep_only(f.frame_id for f in held)
 
     def painted(self, frame: Frame, imgui: Any, *, is_open: bool) -> None:
         """Remember where a floating ``frame`` painted, for when it floats after a tile.

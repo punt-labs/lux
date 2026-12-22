@@ -11027,8 +11027,11 @@ markdown still tile; only the sender knows a frame is a panel.
    seed). A tile pins the window, so ImGui keeps the tile's rect; the layout
    applies the remembered rect once, so DES-129's "they apply again when the
    frame floats" holds: content size stays content size and a size the user set
-   by hand stays theirs. `FloatGeometry` owns the remembered rects; a frame that
-   never floated takes its seed or declared size.
+   by hand stays theirs. `FloatGeometry` owns the remembered rects, and keeps a
+   docked frame's, since the dock bar restores it; a frame that never floated
+   takes its seed. A frame that was a tile and is freed by turning tiling off
+   takes the placement a new free frame gets (cascade slot, declared or content
+   size), once, because ImGui kept the tile's rect.
    While tiling is on, frame windows take no ImGui dock targets (`no_docking`
    on every frame window), so a floating frame cannot be snapped into another
    frame as a tab or split; with tiling off docking is unchanged.

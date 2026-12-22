@@ -83,6 +83,9 @@
   player) no longer comes back taller than its content, with an empty band
   below it, after Ctrl+Shift+T tiles it and Ctrl+Shift+T floats it again. It
   returns at the size it last floated at, including a size you dragged it to.
+  A frame you resized and then minimized to the dock bar keeps that size when it
+  comes back, and a tiled frame freed by turning tiling off takes its content
+  size instead of keeping its tile's.
 
 - `lux display restart` no longer reports a failure when the Display came
   back behind a hidden or idle window. An idle Display paints, and so answers

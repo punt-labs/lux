@@ -109,3 +109,59 @@ def test_frame_windows_dock_again_when_tiling_is_off(
     assert (
         not display.frame_window("player").flags & imgui.WindowFlags_.no_docking.value
     )
+
+
+def _resize_by_hand(display: RealImguiPopups, frame: str) -> tuple[float, float]:
+    """Drag ``frame``'s corner grip, as the user does; return its new size."""
+    window = display.frame_window(frame)
+    grip = (window.pos.x + window.size.x - 4, window.pos.y + window.size.y - 4)
+    io = imgui.get_io()
+    io.add_mouse_pos_event(*grip)
+    display.frames(2)
+    io.add_mouse_button_event(0, True)
+    display.frames(2)
+    io.add_mouse_pos_event(grip[0] + 120, grip[1] + 90)
+    display.frames(3)
+    io.add_mouse_button_event(0, False)
+    display.frames(3)
+    window = display.frame_window(frame)
+    return round(window.size.x), round(window.size.y)
+
+
+def test_a_float_sized_by_hand_keeps_its_size_through_the_dock_bar(
+    display: RealImguiPopups,
+) -> None:
+    display.show_text("plain")
+    display.frames(4)
+    display.layout.apply(TileAction.TOGGLE_FLOAT)
+    display.frames(6)
+    resized = _resize_by_hand(display, "plain")
+    display.layout.apply(TileAction.TOGGLE_FLOAT)
+    display.frames(4)
+
+    display._server._scenes.minimize("plain")
+    display.frames(4)
+    display._server._scenes.raise_frame("plain", display.key("plain").hub)
+    display.frames(6)
+    display.layout.apply(TileAction.TOGGLE_FLOAT)
+    display.frames(8)
+
+    window = display.frame_window("plain")
+    assert (round(window.size.x), round(window.size.y)) == resized
+
+
+def test_a_tile_freed_by_turning_tiling_off_takes_its_free_size(
+    display: RealImguiPopups,
+) -> None:
+    display.show_text("plain")
+    display.frames(6)
+    display.layout.set_tiling(on=False)
+    display.show_text("ref")
+    display.frames(8)
+
+    assert _frame_size(display, "plain") == _frame_size(display, "ref")
+
+
+def _frame_size(display: RealImguiPopups, frame: str) -> tuple[float, float]:
+    window = display.frame_window(frame)
+    return round(window.size.x), round(window.size.y)

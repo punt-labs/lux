@@ -68,7 +68,7 @@ class FloatGeometry:
             return Placement(Mode.RETURNING, rect)
         if placement.mode is Mode.FLOATING:
             return Placement(Mode.RETURNING, placement.rect)
-        return placement
+        return Placement(Mode.FREE_AGAIN, placement.rect)
 
     def keep_only(self, frames: Iterable[HubScopedKey]) -> None:
         """Forget every frame not in ``frames``."""

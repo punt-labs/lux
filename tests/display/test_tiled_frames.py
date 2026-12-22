@@ -86,6 +86,7 @@ def test_fit_all_leaves_tiles_alone_while_tiling_is_on() -> None:
     tiles.request_fit_all()
     assert _pass(tiles, scenes).placements[_key("a")].mode is Mode.TILED
     tiles.set_tiling(on=False)
+    assert _pass(tiles, scenes).placements[_key("a")].mode is Mode.FREE_AGAIN
     assert _pass(tiles, scenes).placements[_key("a")].mode is Mode.FREE
 
 
