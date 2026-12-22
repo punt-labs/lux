@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict'
+import { execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { OpenCode } from '@opencode/client'
+
+// Only the provider is scripted. A turn ends when OpenCode sends the tool
+// result back to the model. Ignore title generation and earlier turns.
+function reply(body, response, turns) {
+  const i = body.messages.findLastIndex(m => m.role === 'user')
+  const key = JSON.stringify(body.messages[i] ?? '').match(/lux-turn-\d+/)?.[0]
+  const turn = body.tools?.length && turns.get(key)
+  const result = body.messages.slice(i + 1).find(m => m.role === 'tool')
+  const delta = { role: 'assistant' }
+  if (turn && !result && !turn.sent) {
+    turn.sent = true
+    turn.names = body.tools.map(t => t.function.name)
+    delta.tool_calls = [{ index: 0, type: 'function', id: `call_${key}`,
+      function: { name: turn.name, arguments: JSON.stringify(turn.args) } }]
+  } else {
+    if (turn && result) turn.output = result.content
+    delta.content = 'complete'
+  }
+  response.writeHead(200, { 'Content-Type': 'text/event-stream' })
+  for (const choice of [{ delta, finish_reason: null },
+    { delta: {}, finish_reason: delta.tool_calls ? 'tool_calls' : 'stop' }]) {
+    const chunk = { id: `response_${key}`, object: 'chat.completion.chunk', created: 1,
+      model: body.model, choices: [{ index: 0, ...choice }] }
+    response.write(`data: ${JSON.stringify(chunk)}\n\n`)
+  }
+  response.end('data: [DONE]\n\n')
+}
+
+export async function withHost({ root, url, plugin, direct }, run) {
+  const cwd = join(root, 'checkout')
+  const markers = join(cwd, '.punt-labs/local/lux')
+  mkdirSync(markers, { recursive: true })
+  writeFileSync(join(markers, 'enabled'), '')
+  const env = { PATH: process.env.PATH, HOME: root, OPENCODE_DISABLE_MODELS_FETCH: '1',
+    PROBE_API_KEY: 'fake', LUX_OPENCODE_URL: url }
+  if (direct) env.LUX_OPENCODE_DIRECT = '1'
+  const options = { cwd, env }
+  execFileSync('git', ['init', '-q'], options)
+  execFileSync('git', ['-c', 'user.name=Probe', '-c', 'user.email=probe@example.invalid',
+    'commit', '-qm', 'Initial', '--allow-empty'], options)
+  const version = execFileSync('opencode', ['--version'], options).toString().trim()
+  assert.match(version, /\bv?2\.6\.4\b/)
+  const turns = new Map()
+  const provider = createServer(async (req, res) => {
+    if (req.url !== '/v1/chat/completions') return res.writeHead(404).end()
+    let data = ''
+    for await (const chunk of req) data += chunk
+    reply(JSON.parse(data), res, turns)
+  })
+  provider.listen(0, '127.0.0.1')
+  await once(provider, 'listening')
+  let child
+  try {
+    const baseURL = `http://127.0.0.1:${provider.address().port}/v1`
+    const config = plugin ? { plugins: [plugin] } : { mcp: { servers: {
+      lux: { type: 'remote', url, oauth: false, protocol: 'legacy', codemode: !direct },
+    } } }
+    writeFileSync(join(cwd, 'opencode.json'), JSON.stringify({ ...config, model: 'probe/test',
+      providers: { probe: { name: 'Probe', package: '@opencode/ai/providers/openai-compatible',
+        env: ['PROBE_API_KEY'], settings: { baseURL }, models: { test: { name: 'Test' } } } } }))
+    child = spawn('opencode', ['serve', '--hostname', '127.0.0.1', '--port', '0'], options)
+    let output = ''
+    for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => { output += chunk })
+    const signal = AbortSignal.timeout(90000)
+    while (!output.match(/server password \S+/) || !output.match(/http:\/\/127\.0\.0\.1:\d+/)) {
+      assert.equal(child.exitCode, null, 'private server exited during startup')
+      await delay(50, undefined, { signal })
+    }
+    const baseUrl = output.match(/http:\/\/127\.0\.0\.1:\d+/)[0]
+    const password = output.match(/server password (\S+)/)[1]
+    const client = OpenCode.make({ baseUrl, headers: {
+      Authorization: `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`,
+    } })
+    async function session(title, effect = 'allow') {
+      const permissions = [{ action: plugin ? 'lux' : '*', resource: '*', effect }]
+      const { id } = await client.session.create({ title, location: { directory: cwd }, permissions }, { signal })
+      async function call(tool, args = {}) {
+        const text = `lux-turn-${turns.size}`
+        const turn = direct ? { name: `lux_${tool}`, args } : {
+          name: 'execute', args: { code: `return await tools.lux.${tool}(${JSON.stringify(args)})` },
+        }
+        turns.set(text, turn)
+        await client.session.prompt({ sessionID: id, text }, { signal })
+        await client.experimental.session.wait({ sessionID: id }, { signal })
+        assert.ok(turn.names?.includes(turn.name), `${turn.name} missing from ${turn.names}`)
+        assert.equal(typeof turn.output, 'string', `No ${tool} result in ${title}'s transcript`)
+        return turn.output
+      }
+      return { id, call }
+    }
+    await run({ session, cwd, markers, version })
+  } finally {
+    provider.close()
+    provider.closeAllConnections()
+    if (child?.pid && child.exitCode === null && !child.signalCode) {
+      const exit = once(child, 'exit')
+      child.kill()
+      setTimeout(() => child.kill('SIGKILL'), 3000).unref()
+      await exit
+    }
+  }
+}
