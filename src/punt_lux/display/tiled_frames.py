@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Self, final
 
 from punt_lux.display.dock_bar import DOCK_BAR_HEIGHT, DockBar
+from punt_lux.display.float_geometry import FloatGeometry
 from punt_lux.display.layout_driver import LayoutDriver
 from punt_lux.display.replica_frame_port import ReplicaFramePort
 from punt_lux.display.tiling.fit_grid import FitGrid
@@ -40,8 +41,16 @@ class TiledFrames:
     _driver: LayoutDriver
     _scenes: SceneReplica
     _fits: ContentFits
+    _floats: FloatGeometry
     _fit_pending: bool
-    __slots__ = ("_driver", "_fit_pending", "_fits", "_layout", "_scenes")
+    __slots__ = (
+        "_driver",
+        "_fit_pending",
+        "_fits",
+        "_floats",
+        "_layout",
+        "_scenes",
+    )
 
     def __new__(
         cls,
@@ -55,6 +64,7 @@ class TiledFrames:
         self._driver = LayoutDriver(self._layout)
         self._scenes = scenes
         self._fits = fits
+        self._floats = FloatGeometry()
         self._fit_pending = False
         return self
 
@@ -103,13 +113,18 @@ class TiledFrames:
         )
         keys = [HubScopedKey(f.hub, f.frame_id) for f in frames]
         self._layout.sync(keys, bounds)
+        self._forget_departed(frames)
         cells = self._fit_cells(keys, bounds)
-        placements = {k: cells.get(k) or self._layout.placement(k) for k in keys}
+        placements = {
+            k: self._floats.decide(k, cells.get(k) or self._layout.placement(k))
+            for k in keys
+        }
         return WindowPlacement.for_pass(
             region,
             placements=placements,
             frames=self._shown(frames, placements),
             fits=self._fits,
+            is_tiling=self._layout.is_tiling,
             focus_target=self._driver.focus_for(imgui),
             selected=self._layout.selected,
         )
@@ -124,6 +139,31 @@ class TiledFrames:
             for f in frames
             if placements[HubScopedKey(f.hub, f.frame_id)].mode is not Mode.HIDDEN
         ]
+
+    def _forget_departed(self, frames: Sequence[Frame]) -> None:
+        """Forget what a frame that is gone left behind; a docked frame is not gone.
+
+        A frame in the dock bar comes back at the size the user gave it, so what
+        the Display remembers of its size outlives its time there.
+        """
+        held = [*frames, *self._scenes.docked_frames()]
+        self._floats.keep_only(HubScopedKey(f.hub, f.frame_id) for f in held)
+        self._fits.keep_only(f.frame_id for f in held)
+
+    def painted(self, frame: Frame, imgui: Any, *, is_open: bool) -> None:
+        """Remember where a floating ``frame`` painted, for when it floats after a tile.
+
+        Call right after the frame's ``begin``; a tile's rect is the layout's, not
+        the frame's own, so it is not remembered.
+        """
+        key = HubScopedKey(frame.hub, frame.frame_id)
+        if self._layout.placement(key).mode in (Mode.FREE, Mode.FLOATING):
+            pos, size = imgui.get_window_pos(), imgui.get_window_size()
+            self._floats.remember(
+                key,
+                Rect(pos.x, pos.y, size.x, size.y),
+                is_open=is_open,
+            )
 
     def paint_dock(
         self, imgui: Any, addressing: AddressRendering, *, any_frame_hovered: bool

@@ -1,0 +1,111 @@
+mission_id: m-2026-12-22-015
+status: closed
+type: implement
+created_at: "2026-12-22T19:23:55Z"
+updated_at: "2026-12-22T21:22:26Z"
+closed_at: "2026-12-22T21:22:26Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-22T19:23:55Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    ticket: PL-2409
+    references:
+        - DESIGN.md
+        - docs/WORKFLOW.md
+write_set:
+    - src/punt_lux/display/
+    - tests/display/
+    - tests/
+    - .punt-labs/oo-ratchet/
+    - CHANGELOG.md
+    - DESIGN.md
+success_criteria:
+    - A floating-by-default, content-sized frame tiled and floated again returns at its content size; the after screenshot shows no empty band
+    - A frame resized by hand while floating keeps that size across tile and float, proven by a test
+    - A regression test fails on the unfixed code and passes after; both outputs recorded
+    - TMPDIR=/tmp nice make check and make test-integration exit 0, output files cited
+    - Ratchet files changed only through make update-oo / make update-coupling, append-only, all verdicts pass
+    - Result cites DES-129 and DES-130 and reports the cause of the gap above the transport buttons
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    PROBLEM (PL-2409). A frame that floats by default and is sized to its
+    content (Vox's music player: a header, four transport buttons and a
+    28-row album table) is tiled with Ctrl+Shift+T and floated again with
+    Ctrl+Shift+T. It comes back taller than its content, with an empty band
+    below the table. A user sees wasted space that was not there before the
+    frame was tiled. Also check the empty gap between the "2 of 12" line and
+    the transport buttons: find whether Lux or the scene makes it, and fix
+    it only if Lux does.
+
+    GOVERNING ADRS (read in full, cite in the result): DES-129 (tiling;
+    section 3 "Floating" and "Declared sizes and flags are ignored while a
+    frame is tiled ... They apply again when the frame floats") and DES-130
+    (frames that float by default). The fix must make DES-129's "apply
+    again" true. A frame the user resized by hand while floating keeps that
+    size across tile and float.
+
+    This is a bug fix: quick pipeline. You decide which objects change.
+    State the responsibility of each object you touch.
+
+    TIME BOX: 60 minutes. First commit within 30 minutes. One commit per
+    logical step.
+
+    TDD: first a test that fails on today's code; record its failing output
+    and its passing output in the result.
+
+    STANDING WORKER CONTRACT (docs/WORKFLOW.md, verbatim):
+
+    Goal. Good SOLID object-oriented design, stated as responsibilities:
+    which object owns what, who depends on what. The OO and coupling ratchet
+    numbers are *signals* of that design, never targets. A change that moves
+    a number without improving responsibilities — a grab-bag class, a bundle
+    of collaborators handed out for callers to reach through, a second facade
+    forwarding to the first — is rejected even when the gate goes green.
+
+    Forbidden. Writing `.punt-labs/oo-ratchet/oo-baseline.json`,
+    `.punt-labs/oo-ratchet/oo-audit.jsonl`,
+    `.punt-labs/oo-ratchet/coupling-baseline.json`, or
+    `.punt-labs/oo-ratchet/coupling-audit.jsonl` by any means other than
+    `make update-oo` / `make update-coupling`. Running `rebaseline --file`
+    (a bless) at all — it is the leader's act alone, under DES-096/097.
+    Restoring any file from git (`git show REV:path > path`, `checkout --`,
+    `restore`, `reset`, `stash`), `rm`, `clean`, or switching branches.
+    Pushing, or touching a PR. Calling MCP tools. Piping a gate through
+    `head`, `tail`, or `grep`. `make restart`, `make reload`, and
+    `lux display ...` — they touch the operator's live display.
+
+    Look as you code. When the work changes what the Display paints, run
+    the demo stack from your own worktree (`uv run --extra display python
+    -m tools.demo_stack start|show <scene.json>|screenshot <abs.png>|stop`),
+    show the scene an agent would send — realistic data, no hand-set
+    `frame_size` — and read the screenshot after every change. Iterate until
+    a user would find it clean: no clipped text, no large empty space, no
+    overlap, aligned and readable. Only then run the gates. Report the final
+    screenshot paths.
+
+    On any ratchet regression: stop. Do not extract a class to move the
+    number, do not bless, do not commit. Report the design and the numbers
+    to the leader, who decides.
+
+    Evidence, not claims. Run `make check` with output saved to a file under
+    `.tmp/`; cite the file and its final summary line. A commit is made only
+    after that file shows exit 0. The evaluator and the leader re-run it; a
+    report that disagrees with their run rejects the work.
+
+    ALSO: every gate runs as `TMPDIR=/tmp nice make check` and
+    `TMPDIR=/tmp nice make test-integration`. One command per shell call,
+    no `bash -c`. Work only in
+    <repo>/.claude/worktrees/float-refit
+    on branch fix/float-refit. Stop the demo stack when done. Take a before
+    screenshot (today's code, after tile then float) and an after screenshot,
+    both under .tmp/ in the worktree, driving Ctrl+Shift+T with
+    `demo_stack key`.

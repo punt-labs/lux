@@ -1,0 +1,65 @@
+results:
+    - mission: m-2026-12-22-015
+      round: 1
+      created_at: "2026-12-22T20:40:45Z"
+      author: rmh
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: src/punt_lux/display/float_geometry.py
+          added: 77
+          removed: 0
+        - path: src/punt_lux/display/tiled_frames.py
+          added: 32
+          removed: 2
+        - path: src/punt_lux/display/window_placement.py
+          added: 24
+          removed: 4
+        - path: src/punt_lux/display/render_loop.py
+          added: 1
+          removed: 0
+        - path: src/punt_lux/display/tiling/placement.py
+          added: 1
+          removed: 0
+        - path: tests/display/test_float_refit_real_imgui.py
+          added: 111
+          removed: 0
+        - path: tests/display/test_float_geometry.py
+          added: 73
+          removed: 0
+        - path: tests/display/test_frame_info_button.py
+          added: 9
+          removed: 1
+        - path: tests/test_frame_geometry_timing.py
+          added: 9
+          removed: 1
+        - path: DESIGN.md
+          added: 7
+          removed: 2
+        - path: CHANGELOG.md
+          added: 5
+          removed: 0
+      evidence:
+        - name: 'failing before the fix: .tmp/float-refit-fail.txt (2 failed: 364x345 vs 170x207) and .tmp/dock-fail.txt (1 failed)'
+          status: pass
+        - name: 'make check exit 0, commit 1: .tmp/check10.txt (17723 passed, 2 skipped)'
+          status: pass
+        - name: 'make test-integration exit 0, commit 1: .tmp/integration1.txt (212 passed)'
+          status: pass
+        - name: 'make check exit 0, commit 2: .tmp/check12.txt (17725 passed, 2 skipped)'
+          status: pass
+        - name: 'make test-integration exit 0, commit 2: .tmp/integration2.txt (212 passed)'
+          status: pass
+        - name: 'screenshots: .tmp/before.png, .tmp/after.png, .tmp/float-beside-tile.png'
+          status: pass
+      open_questions:
+        - Collapsed-frame rule is covered by a unit test only; a collapsed frame docks in Lux and stops painting, so no real-ImGui scenario exists.
+        - 'No mid-drag screenshot: demo_stack has move/click but no drag; docking is proven by real-ImGui window-flag tests.'
+      prose: |
+        ADRs: DES-129 (apply again) and DES-130 (item 4 amended: a frame returns to its last floating rect, not the 60 percent seed).
+        Cause: a tile pins its window to the tile's rect every pass; ImGui keeps that rect, so when the frame floats again the first-use size and seed no longer apply.
+        Objects: FloatGeometry owns the last floating rect and decides once per return from a tile (Mode.RETURNING); TiledFrames owns it, decides placements in begin_pass and records the painted rect in painted() by asking its own layout for the mode; WindowPlacement has no new import, applies RETURNING like any rect and adds no_docking while tiling is on (is_tiling from TiledFrames).
+        Real render path: render_loop._render_frames calls begin_pass (layout.sync of every on-screen frame), then _render_single_frame (one caller) only for frames of that pass, so painted() never sees an unsynced frame. The KeyError came only from tests that skip the pass (test_frame_info_button, test_frame_geometry_timing); their _make_server now syncs the frame.
+        Gap between "2 of 12" and the transport buttons: in the realistic scene it is ImGui's normal item spacing, so Lux makes no extra gap; a larger gap in Vox's scene would come from what the scene sends (empty text or spacer).
+        Ratchet: files written only by make update-oo and make update-coupling; leader blessed tiled_frames efferent and float_geometry LCOM. The coupling audit holds refused fail lines from update runs.
+        Slip: I used rm once on my own untracked debug test file.

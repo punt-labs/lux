@@ -11022,8 +11022,19 @@ markdown still tile; only the sender knows a frame is a panel.
    keeps its title bar, can be moved, and sits above the tiles. It splits no
    tile, so existing tiles are unchanged. `FrameModes` stays the single owner of
    the floating set; it records which members are self-sized.
-4. Toggling such a frame to tiled and back to floating gives it the ordinary
-   60 percent seed.
+4. Toggling such a frame to tiled and back to floating returns it to the rect
+   it last painted floating (amended 2026-12-22, PL-2409; it was the 60 percent
+   seed). A tile pins the window, so ImGui keeps the tile's rect; the layout
+   applies the remembered rect once, so DES-129's "they apply again when the
+   frame floats" holds: content size stays content size and a size the user set
+   by hand stays theirs. `FloatGeometry` owns the remembered rects, and keeps a
+   docked frame's, since the dock bar restores it; a frame that never floated
+   takes its seed. A frame that was a tile and is freed by turning tiling off
+   takes the placement a new free frame gets (cascade slot, declared or content
+   size), once, because ImGui kept the tile's rect.
+   While tiling is on, frame windows take no ImGui dock targets (`no_docking`
+   on every frame window), so a floating frame cannot be snapped into another
+   frame as a tab or split; with tiling off docking is unchanged.
 5. Floating frames, both kinds (floating by default and floated by key), are
    always above every tile in the front-to-back order, even when a tile was
    just clicked or selected by key or arrived after the float. Overlapping

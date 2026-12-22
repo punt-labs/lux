@@ -14,11 +14,13 @@ class Mode(Enum):
     """How a frame is placed this pass."""
 
     FREE = "free"
+    FREE_AGAIN = "free_again"
     FITTED = "fitted"
     TILED = "tiled"
     FULLSCREEN = "fullscreen"
     FLOATING = "floating"
     HIDDEN = "hidden"
+    RETURNING = "returning"
 
 
 @dataclass(frozen=True, slots=True)

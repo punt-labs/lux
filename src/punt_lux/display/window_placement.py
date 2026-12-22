@@ -43,6 +43,7 @@ class WindowPlacement:
     max_size: tuple[float, float]
     fits: ContentFits
     frames: Sequence[Frame]
+    is_tiling: bool = False
     focus_target: HubScopedKey | None = None  # PY-TS-14 OK: absence is no claim
     selected: HubScopedKey | None = None  # PY-TS-14 OK: absence is no selection
     theme: LuxTheme = dataclasses.field(default_factory=LuxTheme.minimal)
@@ -63,6 +64,7 @@ class WindowPlacement:
         placements: Mapping[HubScopedKey, Placement],
         frames: Sequence[Frame],
         fits: ContentFits,
+        is_tiling: bool = False,
         focus_target: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no claim
         selected: HubScopedKey | None = None,  # PY-TS-14 OK: absence is no selection
     ) -> Self:
@@ -71,7 +73,6 @@ class WindowPlacement:
         A frame opens at most ``_FILL`` of the content ``region``, never below a
         floor of 400 by 300.
         """
-        fits.keep_only(f.frame_id for f in frames)
         return cls(
             placements=placements,
             max_size=(
@@ -80,6 +81,7 @@ class WindowPlacement:
             ),
             fits=fits,
             frames=frames,
+            is_tiling=is_tiling,
             focus_target=focus_target,
             selected=selected,
         )
@@ -135,8 +137,10 @@ class WindowPlacement:
             title: The window label ImGui will draw; text after ``##`` is hidden.
         """
         placement = self.of(frame)
-        if placement.mode is Mode.FREE:
-            self._place_free(frame, imgui, title)
+        if placement.mode in (Mode.FREE, Mode.FREE_AGAIN):
+            self._place_free(
+                frame, imgui, title, is_again=placement.mode is Mode.FREE_AGAIN
+            )
             return
         cond = self._cond(placement.mode, imgui)
         rect = placement.rect
@@ -155,13 +159,25 @@ class WindowPlacement:
         return int(cond.value)
 
     def window_flags(self, frame: Frame, imgui: Any) -> int:
-        """Return the flags the layout adds: a tile has no title bar, move or size."""
+        """Return the flags the layout adds: a tile has no title bar, move or size.
+
+        While tiling is on no frame window docks or takes a dock: the layout alone
+        places frames, so ImGui's snap targets must not offer another way.
+        """
+        docking = self._docking_flags(imgui)
         if self._is_tile(frame):
             flags = imgui.WindowFlags_
             return int(
-                flags.no_move.value | flags.no_resize.value | flags.no_title_bar.value
+                flags.no_move.value
+                | flags.no_resize.value
+                | flags.no_title_bar.value
+                | docking
             )
-        return self._owner_flags(frame, imgui)
+        return self._owner_flags(frame, imgui) | docking
+
+    def _docking_flags(self, imgui: Any) -> int:
+        """Return ImGui's no-docking flag while tiling is on, else nothing."""
+        return int(imgui.WindowFlags_.no_docking.value) if self.is_tiling else 0
 
     def _owner_flags(self, frame: Frame, imgui: Any) -> int:
         """Return the flag that keeps a float from rising when focus is only for keys.
@@ -272,11 +288,24 @@ class WindowPlacement:
 
         A tile or full-screen frame takes the size its rect gives it.
         """
-        if self.of(frame).mode in (Mode.FREE, Mode.FLOATING, Mode.FITTED):
+        if self.of(frame).mode in (
+            Mode.FREE,
+            Mode.FREE_AGAIN,
+            Mode.FLOATING,
+            Mode.FITTED,
+            Mode.RETURNING,
+        ):
             self.fits.follow(frame, imgui.internal.get_current_window(), imgui)
 
-    def _place_free(self, frame: Frame, imgui: Any, title: str) -> None:
-        cond = imgui.Cond_.first_use_ever.value
+    def _place_free(
+        self, frame: Frame, imgui: Any, title: str, *, is_again: bool
+    ) -> None:
+        """Place a free frame at its cascade slot and declared or content size.
+
+        A frame opening for the first time takes them on first use only; one freed
+        after being a tile takes them once, always, since ImGui kept the tile's rect.
+        """
+        cond = (imgui.Cond_.always if is_again else imgui.Cond_.first_use_ever).value
         x = self._CASCADE_BASE[0] + frame.cascade_index * self._CASCADE_STEP[0]
         y = self._CASCADE_BASE[1] + frame.cascade_index * self._CASCADE_STEP[1]
         width, height = FramePresentation.initial_size(frame, imgui)
