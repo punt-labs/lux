@@ -1,0 +1,66 @@
+mission_id: m-2026-12-22-014
+status: closed
+type: implement
+created_at: "2026-12-22T16:31:39Z"
+updated_at: "2026-12-22T17:46:08Z"
+closed_at: "2026-12-22T17:46:08Z"
+leader: claude
+worker: rmh
+evaluator:
+    handle: gvr
+    pinned_at: "2026-12-22T16:31:39Z"
+    hash: 818c8ae9dc925762c25e56cf942c558177246821d30508790af22629e6206541
+inputs:
+    references:
+        - DESIGN.md
+        - src/punt_lux/display/window_placement.py
+write_set:
+    - src/punt_lux/display/
+    - tests/
+    - DESIGN.md
+    - CHANGELOG.md
+    - .punt-labs/oo-ratchet/
+success_criteria:
+    - 'A test that fails on the current branch code: a tile''s window flags include the no-raise flag and a floating or free frame''s do not; failing and passing output saved under .tmp/.'
+    - 'Demo-stack screenshots, read by the worker: (1) a floating panel overlapping a tile stays on top after the tile is clicked (demo_stack click) and after the tile is selected by key; (2) two overlapping floating frames, the clicked one in front; (3) a tile arriving after the float does not cover it. Paths reported.'
+    - make check and make test-integration exit 0, outputs under .tmp/; ratchet files updated only via make update targets and staged with the commit.
+    - Budget 60 minutes; first commit within 30 minutes.
+budget:
+    rounds: 2
+    reflection_after_each: true
+current_round: 1
+round_decisions:
+    version: 1
+    entries: []
+context: |
+    Operator ruling 2026-12-22 (PL-2405, same branch feat/floating-by-default):
+    floating frames are always above tiled frames in the front-to-back order, and
+    overlapping floating frames keep an order among themselves (the one clicked
+    or focused comes to the front, as ImGui does today).
+
+    Today a tile is an ordinary ImGui window, so clicking or keyboard-selecting a
+    tile raises it above a floating frame that overlaps it. Found by reading:
+    WindowPlacement.window_flags adds no_move, no_resize and no_title_bar for a
+    tile (Mode.TILED or FULLSCREEN) but nothing that stops the raise. ImGui's
+    no_bring_to_front_on_focus window flag is the likely mechanism; confirm it on
+    the demo stack, including that a tile arriving after a float does not cover
+    it and that a full-screen tile (Ctrl+Shift+F) still sits below floats or
+    behaves sensibly (say which, with a screenshot). Floating frames here means
+    both kinds: floating by default (Placement.free) and floated by key
+    (Mode.FLOATING). With tiling off every frame is free and nothing changes.
+
+    Amend DES-130 in DESIGN.md with the rule (append a numbered point; do not
+    reorganize) and add a CHANGELOG line. Cite DES-129 section 3 and DES-130.
+
+    OO rules: PY-OO-5 (the flag belongs with the other tile flags the placement
+    owns), PY-TS-8, no new class for this.
+
+    STANDING WORKER CONTRACT: docs/WORKFLOW.md "standing worker contract" applies
+    verbatim; read it there before starting (Goal, Forbidden, Look as you code,
+    On any ratchet regression: stop, Evidence not claims). In addition: one
+    command per shell call (no &&, ||, ;, pipes, $()); never prefix with bash;
+    gates run as `TMPDIR=/tmp nice make check` and `TMPDIR=/tmp nice make
+    test-integration` with output saved under .tmp/; no push, no MCP tools, no
+    stash/reset/checkout --/clean/rm/branch switch; no bless. Demo stack keys go
+    only through `python -m tools.demo_stack key` (its own Xvfb display), never
+    xdotool on DISPLAY :0.
