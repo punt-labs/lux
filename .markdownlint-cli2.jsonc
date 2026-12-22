@@ -1,3 +1,3 @@
 {
-  "ignores": [".claude/", ".punt-labs/", ".venv/", ".tmp/", ".worktrees/", "CLAUDE.local.md"]
+  "ignores": [".claude/", ".punt-labs/", ".venv/", ".tmp/", ".worktrees/", "CLAUDE.local.md", "plugins/opencode/node_modules/"]
 }

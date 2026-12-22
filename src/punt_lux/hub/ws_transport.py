@@ -102,8 +102,15 @@ class HubListenTransport:
             self._lifecycle,
             self._router,
             self._calls,
+            inbox=self._uses_inbox(websocket, identity),
         )
         await session.run()
+
+    @staticmethod
+    def _uses_inbox(websocket: WebSocket, identity: ClientIdentity) -> bool:
+        """Negotiate a listen leg that leaves topic delivery to MCP."""
+        offered = websocket.scope.get("subprotocols", ())
+        return identity.kind == "mcp-session" and HubListenSession.INBOX in offered
 
     @staticmethod
     def _identity_of(declaration: dict[str, object] | None) -> ClientIdentity | None:

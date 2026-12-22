@@ -1,4 +1,4 @@
-"""KeyMap: every row of DES-128 section 6, and the reserved clipboard keys."""
+"""KeyMap: every row of DES-129 section 6, and the reserved clipboard keys."""
 
 from __future__ import annotations
 

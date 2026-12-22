@@ -10556,10 +10556,49 @@ move together); Roboto for markdown only (two faces in one frame).
 **Impacts.** DES-026: its sizes and zoom are replaced. DES-125: markdown body
 size and face as above. The `scene-markdown` skill and `system.tex` state them.
 
-## DES-128: The Display Tiles Its Frames the Way Omarchy Does, Driven From the Keyboard
+## DES-128: One Lux owner per OpenCode conversation
 
-**Status.** Accepted by operator rulings of 2026-12-21 (PL-2402). Design only;
-no code yet. Mockups: the artifact "Lux tiling mockup", linked from PL-2402
+**Problem.** OpenCode 2.6.4 sends calls from multiple conversations over one
+MCP connection. The Hub assigns an owner at initialization. In the installed
+test Alpha could read Beta's form and take its Submit event. Disabling pooling
+between directories still left both conversations in the same checkout.
+
+**Decision.** The native plugin uses the OpenCode conversation ID in tool
+metadata to look up the calling session. It verifies the project, directory,
+checkout activation and host permission. Only the trusted local host supplies
+the ID. A caller cannot set a Hub key or substitute an agent or repository.
+This is the single-user trust model of DES-057 and DES-094. The Hub remains
+the authority over all UI state and menu delivery (DES-086, DES-098).
+
+One private local adapter per OpenCode location carries tool requests to the
+server plugin. For each conversation, the plugin opens a WebSocket listener
+and uses its ready message's connection ID for one stateful HTTP MCP client.
+The listener negotiates `lux.mcp-inbox`: it supplies the live owner required
+by DES-109, but leaves the topic writer to `topic_subscribe`. Subscribing on
+that WebSocket is a protocol error. Ordinary listeners keep their push writer.
+There is no per-conversation proxy process. Other clients retain direct HTTP
+(DES-063). The Display protocol is unchanged.
+
+Concurrent callers share the opening promise only within that generation.
+An interrupted call cancels its own request. Moving, archiving, deleting or
+disabling retires the affected owners. A fork or restored session starts a
+new generation. Ordinary shutdown closes both transports. Lost owners follow
+Hub lease and frame grace policy. Reconnection starts fresh and reports
+uncertain delivery instead of replaying tool calls. Detached frames survive.
+
+OpenCode commands use `/lux/` with slash separators. Claude Code keeps the
+DES-113 and DES-120 naming. Both share DES-108 checkout markers. Native
+activation leaves Claude settings and guides untouched. The plugin reads
+the current markers on dispatch and watches active checkout policy for
+external revocation. Neither installation nor discovery enables a checkout.
+
+**Proof.** [Bounded model and partitions](docs/specs/opencode_sessions_coverage.md)
+and the [installed plugin tests](plugins/opencode/README.md#verify) cover
+independent owners, late completions, native commands and real Display clicks.
+## DES-129: The Display Tiles Its Frames the Way Omarchy Does, Driven From the Keyboard
+
+**Status.** Accepted by operator rulings of 2026-12-21 (PL-2402). Units (a) tiling and (b) keys are built;
+unit (c), theme and chrome, is not. Mockups: the artifact "Lux tiling mockup", linked from PL-2402
 (screens `Split-4`, `Focus-pick`, `Mixed`, `Full` and `Today`). Builds on DES-006, DES-013, DES-022, DES-042,
 DES-056, DES-059, DES-065, DES-088, DES-103, DES-109, DES-123, DES-127 and
 terminal ADR-0004, ADR-0006, ADR-0007. Replaces DES-103 decision 10 and one

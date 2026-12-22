@@ -151,6 +151,20 @@ decides how to lay it out, and you can ask for changes the same way. Programs
 that add their own windows are in the Lux window's menus: vox's music player
 under **Services**, a new terminal under **Terminals**.
 
+### OpenCode
+
+The [native OpenCode plugin](plugins/opencode/README.md) gives each
+conversation its own Lux connection, including when two conversations run in
+the same directory. Install it from this checkout alongside a matching Lux
+Hub. A manually configured shared HTTP connection can mix up forms and
+clicks between conversations.
+
+Use `/lux` or `/lux/status` to check activation, `/lux/enable` and
+`/lux/disable` to change it, and `/lux/ping` to check the Display. The
+plugin sends `integration: "opencode"` to the `enablement` tool to leave
+Claude Code permissions and guides untouched. Set `LUX_OPENCODE_URL` in
+the OpenCode server environment for a different loopback Hub endpoint.
+
 ## Commands
 
 You rarely need to type anything. These commands help when something looks

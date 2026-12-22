@@ -1,0 +1,357 @@
+\documentclass{article}
+\usepackage{fuzz}
+\begin{document}
+% Begin registry
+\section{OpenCode conversation lifetimes}
+Each ticket names a conversation and its generation. A move or reconnect
+replaces oldA by nextA. A fork starts as a separate conversation peer,
+even in the same checkout. The function route names the Hub MCP session
+used by a ticket. One event from oldA suffices to observe a wrong reader.
+
+\begin{zed}
+TICKET ::= oldA | nextA | peer \\
+CAUSE ::= move | reconnect | archive | delete | disable | shutdown
+\end{zed}
+
+\begin{schema}{Sessions}
+current, asking, opening, live, busy, joined : \power TICKET \\
+closing, connected, queued, received : \power TICKET \\
+route : TICKET \fun TICKET
+\end{schema}
+
+\begin{schema}{Init}
+Sessions'
+\where
+current' = \{oldA, peer\} \\
+asking' = \emptyset \\ opening' = \emptyset \\ live' = \emptyset \\
+busy' = \emptyset \\ joined' = \emptyset \\ closing' = \emptyset \\
+connected' = \emptyset \\ queued' = \emptyset \\ received' = \emptyset \\
+route' = \{oldA \mapsto oldA, nextA \mapsto nextA, peer \mapsto peer\}
+\end{schema}
+
+\section{Admission and asynchronous completions}
+Ask captures a valid session before awaiting directory and checkout
+permission. Deny includes failed validation. A second authorized call can
+join an open in progress. Busy represents pending calls as a group.
+
+\begin{schema}{Ask}
+\Delta Sessions \\ t? : TICKET
+\where
+t? \in current \setminus asking \\
+asking' = asking \cup \{t?\} \\
+connected'=connected \\
+current'=current \\ opening'=opening \\ live'=live \\ busy'=busy \\
+joined'=joined \\ closing'=closing \\ queued'=queued \\
+received'=received \\ route'=route
+\end{schema}
+
+\begin{schema}{Deny}
+\Delta Sessions \\ t? : TICKET
+\where
+t? \in asking \\
+asking' = asking \setminus \{t?\} \\
+connected'=connected \\
+current'=current \\ opening'=opening \\ live'=live \\ busy'=busy \\
+joined'=joined \\ closing'=closing \\ queued'=queued \\
+received'=received \\ route'=route
+\end{schema}
+
+\begin{schema}{Grant}
+\Delta Sessions \\ t? : TICKET
+\where
+t? \in asking \cap current \\
+asking' = asking \setminus \{t?\} \\
+opening' = opening \cup (\{t?\} \setminus live) \\
+joined' = joined \cup (\{t?\} \cap opening) \\
+busy' = busy \cup \{t?\} \\
+connected'=connected \\
+current'=current \\ live'=live \\ closing'=closing \\
+queued'=queued \\ received'=received \\ route'=route
+\end{schema}
+
+An invalidated open can still resolve. Only a current result may be
+published. A late result goes directly to termination. Connected counts
+physical transports independently of the active registry.
+\begin{schema}{Opened}
+\Delta Sessions \\ t? : TICKET
+\where
+t? \in opening \\
+opening' = opening \setminus \{t?\} \\
+connected' = connected \cup \{t?\} \\
+joined' = joined \setminus \{t?\} \\
+live' = live \cup (\{t?\} \cap current) \\
+closing' = closing \cup (\{t?\} \setminus current) \\
+current'=current \\ asking'=asking \\ busy'=busy \\
+queued'=queued \\ received'=received \\ route'=route
+\end{schema}
+
+\begin{schema}{Complete}
+\Delta Sessions \\ t? : TICKET
+\where
+t? \in busy \cap live \\
+busy' = busy \setminus \{t?\} \\
+connected'=connected \\
+current'=current \\ asking'=asking \\ opening'=opening \\ live'=live \\
+joined'=joined \\ closing'=closing \\ queued'=queued \\
+received'=received \\ route'=route
+\end{schema}
+
+\section{Event delivery}
+\begin{schema}{QueueA}
+\Delta Sessions
+\where
+oldA \in live \\ queued = \emptyset \\ received = \emptyset \\
+queued' = \{route~oldA\} \\
+connected'=connected \\
+current'=current \\ asking'=asking \\ opening'=opening \\ live'=live \\
+busy'=busy \\ joined'=joined \\ closing'=closing \\
+received'=received \\ route'=route
+\end{schema}
+
+\begin{schema}{Receive}
+\Delta Sessions \\ t? : TICKET
+\where
+t? \in live \cap busy \\ route~t? \in queued \\
+received' = \{t?\} \\ queued'=\emptyset \\
+connected'=connected \\
+current'=current \\ asking'=asking \\ opening'=opening \\ live'=live \\
+busy'=busy \\ joined'=joined \\ closing'=closing \\ route'=route
+\end{schema}
+
+\section{Invalidation}
+Remove active bindings and abort pending calls synchronously. Asking
+and opening retain only callbacks which can still return. Deferred cleanup
+uses the retired ticket. A shutdown or global disable affects both owners.
+\begin{schema}{Invalidate}
+\Delta Sessions \\ why? : CAUSE \\ t? : TICKET \\ retire? : \power TICKET
+\where
+t? \in current \\
+((why? \in \{shutdown, disable\} \land retire? = current) \lor \\
+\quad (why? \notin \{shutdown, disable\} \land retire? = \{t?\})) \\
+((why? \in \{move,reconnect\} \land t? = oldA \land \\
+\quad current' = (current \setminus retire?) \cup \{nextA\}) \lor \\
+\quad (why? \notin \{move,reconnect\} \land \\
+\quad current' = current \setminus retire?)) \\
+busy' = busy \setminus retire? \\ joined' = joined \setminus retire? \\
+closing' = closing \cup (live \cap retire?) \\
+connected'=connected \\
+live' = live \setminus retire? \\
+queued' = queued \setminus (route \limg retire? \rimg) \\
+asking'=asking \\ opening'=opening \\ received'=received \\ route'=route
+\end{schema}
+
+\begin{schema}{Terminated}
+\Delta Sessions \\ t? : TICKET
+\where
+t? \in closing \\
+closing' = closing \setminus \{t?\} \\
+connected' = connected \setminus \{t?\} \\
+live' = live \setminus \{t?\} \\
+current'=current \\ asking'=asking \\ opening'=opening \\ busy'=busy \\
+joined'=joined \\ queued'=queued \\ received'=received \\ route'=route
+\end{schema}
+
+Only a fully drained shutdown may stutter.
+\begin{schema}{Stopped}
+\Xi Sessions
+\where
+current \cup asking \cup opening \cup closing \cup connected = \emptyset
+\end{schema}
+% End registry
+% Begin lifecycle
+\section{External settings, paired transports and Hub lease}
+This projection follows A across two enablement epochs. It collapses the
+registry's successful grant and open into one step. The permission request
+exists even before A has a registry entry. A status read captures the
+disabled epoch; its callback can arrive after a fresh pair has opened.
+
+\begin{zed}
+EPOCH ::= prior | fresh \\
+SETTING ::= enabled | disabled | restored \\
+EVENT ::= absent | waiting | delivered | diverted
+\end{zed}
+
+\begin{schema}{Lifecycle}
+setting : SETTING \\
+pending, snapshot, http, socket, leased, due, renewing : \power EPOCH \\
+renewed, removed, writer : \power EPOCH \\
+event : EVENT
+\end{schema}
+
+\begin{schema}{StartLifecycle}
+Lifecycle'
+\where
+setting'=enabled \\ pending'=\emptyset \\ snapshot'=\emptyset \\
+http'=\emptyset \\ socket'=\emptyset \\ leased'=\emptyset \\
+due'=\emptyset \\ renewing'=\emptyset \\ renewed'=\emptyset \\
+removed'=\emptyset \\ writer'=\emptyset \\ event'=absent
+\end{schema}
+
+\begin{schema}{RequestFirst}
+\Delta Lifecycle \\ e? : EPOCH
+\where
+(setting=enabled \land e?=prior) \lor (setting=restored \land e?=fresh) \\
+e? \notin pending \cup http \\
+pending'=pending \cup \{e?\} \\
+setting'=setting \\ snapshot'=snapshot \\ http'=http \\ socket'=socket \\
+leased'=leased \\ due'=due \\ renewing'=renewing \\ renewed'=renewed \\
+removed'=removed \\ writer'=writer \\ event'=event
+\end{schema}
+
+\begin{schema}{FirstGrant}
+\Delta Lifecycle \\ e? : EPOCH
+\where
+e? \in pending \\ setting \neq disabled \\
+setting=restored \implies e?=fresh \\
+pending'=pending \setminus \{e?\} \\
+http'=http \cup \{e?\} \\ leased'=leased \cup \{e?\} \\
+writer'=writer \cup \{e?\} \\
+setting'=setting \\ snapshot'=snapshot \\ socket'=socket \\
+due'=due \\ renewing'=renewing \\ renewed'=renewed \\
+removed'=removed \\ event'=event
+\end{schema}
+
+\begin{schema}{RejectOld}
+\Delta Lifecycle
+\where
+setting \neq enabled \\ prior \in pending \\
+pending'=pending \setminus \{prior\} \\
+setting'=setting \\ snapshot'=snapshot \\ http'=http \\ socket'=socket \\
+leased'=leased \\ due'=due \\ renewing'=renewing \\ renewed'=renewed \\
+removed'=removed \\ writer'=writer \\ event'=event
+\end{schema}
+
+\begin{schema}{ExternalOff}
+\Delta Lifecycle
+\where
+setting=enabled \\ setting'=disabled \\
+pending'=pending \\ snapshot'=snapshot \\ http'=http \\ socket'=socket \\
+leased'=leased \\ due'=due \\ renewing'=renewing \\ renewed'=renewed \\
+removed'=removed \\ writer'=writer \\ event'=event
+\end{schema}
+
+\begin{schema}{ReadOff}
+\Delta Lifecycle
+\where
+setting=disabled \\ prior \in http \\ snapshot=\emptyset \\
+snapshot'=http \\
+setting'=setting \\ pending'=pending \\ http'=http \\ socket'=socket \\
+leased'=leased \\ due'=due \\ renewing'=renewing \\ renewed'=renewed \\
+removed'=removed \\ writer'=writer \\ event'=event
+\end{schema}
+
+\begin{schema}{EnableAgain}
+\Delta Lifecycle
+\where
+setting=disabled \\ setting'=restored \\
+pending'=pending \\ snapshot'=snapshot \\ renewing'=renewing \\
+http'=\emptyset \\ socket'=\emptyset \\ leased'=\emptyset \\
+due'=\emptyset \\ renewed'=\emptyset \\ writer'=\emptyset \\
+removed'=removed \\ event'=absent
+\end{schema}
+
+Removed records the actual targets of the delayed callback. Empty targets
+leave even a queued event alone.
+\begin{schema}{ApplyOff}
+\Delta Lifecycle \\ targets? : \power EPOCH
+\where
+snapshot \neq \emptyset \\
+targets? = http \cap snapshot \\
+removed'=targets? \\ snapshot'=\emptyset \\
+http'=http \setminus targets? \\ socket'=socket \setminus targets? \\
+leased'=leased \setminus targets? \\ due'=due \setminus targets? \\
+writer'=writer \setminus targets? \\ renewed'=renewed \setminus targets? \\
+(targets?=\emptyset \land event'=event) \lor \\
+\quad (targets? \neq \emptyset \land event'=absent) \\
+setting'=setting \\ pending'=pending \\ renewing'=renewing
+\end{schema}
+
+\section{Lease and delivery}
+The paired WebSocket carries renewal traffic. Writer records which HTTP
+MCP inbox owns the event writer. Pairing must preserve that registration.
+Time can pass while a renewal is in flight. Expiry
+removes Hub resources independently of either connected transport.
+\begin{schema}{Pair}
+\Delta Lifecycle \\ e? : EPOCH
+\where
+e? \in http \cap leased \\ socket=\emptyset \\
+socket'=\{e?\} \\ writer'=writer \\
+setting'=setting \\ pending'=pending \\ snapshot'=snapshot \\ http'=http \\
+leased'=leased \\ due'=due \\ renewing'=renewing \\ renewed'=renewed \\
+removed'=removed \\ event'=event
+\end{schema}
+
+\begin{schema}{Age}
+\Delta Lifecycle
+\where
+leased \neq \emptyset \\ due=\emptyset \\ due'=leased \\
+setting'=setting \\ pending'=pending \\ snapshot'=snapshot \\ http'=http \\
+socket'=socket \\ leased'=leased \\ renewing'=renewing \\ renewed'=\emptyset \\
+removed'=removed \\ writer'=writer \\ event'=event
+\end{schema}
+
+\begin{schema}{Heartbeat}
+\Delta Lifecycle \\ e? : EPOCH
+\where
+e? \in socket \cap due \\ e? \notin renewing \\
+renewing'=renewing \cup \{e?\} \\
+setting'=setting \\ pending'=pending \\ snapshot'=snapshot \\ http'=http \\
+socket'=socket \\ leased'=leased \\ due'=due \\ renewed'=renewed \\
+removed'=removed \\ writer'=writer \\ event'=event
+\end{schema}
+
+\begin{schema}{Renew}
+\Delta Lifecycle \\ e? : EPOCH
+\where
+e? \in renewing \\
+renewing'=renewing \setminus \{e?\} \\
+renewed'=renewed \cup (\{e?\} \cap leased) \\
+due'=due \setminus \{e?\} \\
+setting'=setting \\ pending'=pending \\ snapshot'=snapshot \\ http'=http \\
+socket'=socket \\ leased'=leased \\ removed'=removed \\
+writer'=writer \\ event'=event
+\end{schema}
+
+\begin{schema}{Expire}
+\Delta Lifecycle
+\where
+due \neq \emptyset \\
+leased'=\emptyset \\ due'=\emptyset \\ renewed'=\emptyset \\
+writer'=\emptyset \\ event'=absent \\
+setting'=setting \\ pending'=pending \\ snapshot'=snapshot \\ http'=http \\
+socket'=socket \\ renewing'=renewing \\ removed'=removed
+\end{schema}
+
+\begin{schema}{Publish}
+\Delta Lifecycle
+\where
+leased \neq \emptyset \\ event=absent \\
+(writer=leased \land event'=waiting) \lor \\
+\quad (writer \neq leased \land socket=leased \land event'=diverted) \\
+setting'=setting \\ pending'=pending \\ snapshot'=snapshot \\ http'=http \\
+socket'=socket \\ leased'=leased \\ due'=due \\ renewing'=renewing \\
+renewed'=renewed \\ removed'=removed \\ writer'=writer
+\end{schema}
+
+\begin{schema}{ReadInbox}
+\Delta Lifecycle
+\where
+event=waiting \\ http \cap leased \neq \emptyset \\ event'=delivered \\
+setting'=setting \\ pending'=pending \\ snapshot'=snapshot \\ http'=http \\
+socket'=socket \\ leased'=leased \\ due'=due \\ renewing'=renewing \\
+renewed'=renewed \\ removed'=removed \\ writer'=writer
+\end{schema}
+
+After expiry the plugin detects the loss and discards both legs. Registry
+reconnect covers opening a replacement with a fresh transport identity.
+\begin{schema}{DropExpired}
+\Delta Lifecycle
+\where
+http \neq \emptyset \\ leased=\emptyset \\
+http'=\emptyset \\ socket'=\emptyset \\ renewing'=renewing \setminus http \\
+setting'=setting \\ pending'=pending \\ snapshot'=snapshot \\
+leased'=leased \\ due'=due \\ renewed'=renewed \\ removed'=removed \\
+writer'=writer \\ event'=event
+\end{schema}
+% End lifecycle
+\end{document}
