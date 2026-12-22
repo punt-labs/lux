@@ -4,6 +4,7 @@ import { command, Lux, verbs, type Selection } from './rpc.ts'
 import { catalog } from './commands.generated.ts'
 import { usage, type Verb } from './arguments.ts'
 import { present, registerActivityUI } from './presentation.ts'
+import { options, pick } from './controls.ts'
 
 const entries = [
   ['lux', 'Show or change Lux checkout integration', true],
@@ -55,7 +56,7 @@ export default Plugin.define({
         pending.abort()
       },
     }] }))
-    ctx.keymap.layer(() => ({ mode: 'global', commands: entries.map(([name, title, acceptsArgs]): KeymapCommand => ({
+    const commands = entries.map(([name, title, acceptsArgs]): KeymapCommand => ({
       id: name.replace('/', '.'), title, group: 'Lux', palette: true,
       description: verbs.find(v => `lux/${v}` === name) ? usage(name.slice(4) as Verb) : title,
       slash: { name, ...(acceptsArgs ? { arguments: true } : {}) },
@@ -97,7 +98,15 @@ export default Plugin.define({
           if (wait && waits.get(sessionID) === wait) waits.delete(sessionID)
         }
       },
-    })) }))
+    }))
+    commands.push({ id: 'lux.controls', title: 'Open Lux controls', group: 'Lux', palette: true,
+      slash: { name: 'lux/' }, async run() {
+        if (!current()) return warn('Open an OpenCode conversation first.')
+        const verb = await pick(current, () => ctx.ui.dialog.select<Verb>({ title: 'Lux controls',
+          placeholder: 'Search Lux commands', options }))
+        if (verb) ctx.keymap.dispatch(`lux.${verb}`)
+      } })
+    ctx.keymap.layer(() => ({ mode: 'global', commands }))
     return () => {
       for (const wait of waits.values()) wait.abort()
       waits.clear()

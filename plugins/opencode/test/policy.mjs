@@ -54,6 +54,20 @@ async function terminal(id) {
   tmux('new-session', '-d', '-x', '150', '-y', '40', 'opencode', '--standalone', '--session', id)
   try {
     await until(() => screen().includes('ctrl+p') && screen().includes('Connected'), 'terminal and MCP')
+    async function picker() {
+      tmux('send-keys', '/lux')
+      await until(() => screen().includes('Show or change Lux'), 'Lux command completion')
+      tmux('send-keys', '/')
+      await until(() => screen().includes('/lux/'), 'picker completion')
+      tmux('send-keys', 'Enter')
+      await until(() => screen().includes('Lux controls') && screen().includes('Search Lux'), 'native picker')
+    }
+    await picker()
+    tmux('send-keys', 'Down', 'Escape')
+    await until(() => !screen().includes('Search Lux'), 'dismiss picker')
+    assert.equal((await owners()).length, 0)
+    assert.ok(!screen().includes('Manager ·'))
+    console.log('Native /lux/ picker opens and cancels without a command or owner')
     async function submit(name, args) {
       tmux('send-keys', '/lux')
       await until(() => screen().includes('Show or change Lux'), 'Lux completion')
