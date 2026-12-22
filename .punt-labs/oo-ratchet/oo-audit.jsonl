@@ -3680,3 +3680,5 @@
 {"ts":"2026-12-21T23:01:34Z","commit":"27832733","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
 {"ts":"2026-12-21T23:16:14Z","commit":"afd5f6fa","source":null,"files_scored":1291,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/display/pinned_fetch.py":{"module_size":[117.0,119.0]}},"removed":[]}
 {"ts":"2026-12-21T23:16:15Z","commit":"afd5f6fa","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}
+{"ts":"2026-12-22T04:16:33Z","commit":"047741f5","source":null,"files_scored":1291,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{"src/punt_lux/service/enablement.py":{"avg_params":[0.62,0.79],"avg_complexity":[2.31,2.17],"module_size":[129.0,174.0]},"src/punt_lux/tools/repo_tools.py":{"avg_params":[2.67,2.75],"avg_complexity":[4.0,3.25],"module_size":[52.0,56.0]}},"removed":[]}
+{"ts":"2026-12-22T04:16:35Z","commit":"047741f5","source":null,"files_scored":23,"files_improved":0,"files_regressed":0,"verdict":"pass","deltas":{},"removed":[]}

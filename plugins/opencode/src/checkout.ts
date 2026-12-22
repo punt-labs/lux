@@ -19,7 +19,13 @@ export async function checkout(directory: string): Promise<string> {
 
 export async function active(root: string): Promise<boolean> {
   async function present(marker: string) {
-    try { await stat(join(root, '.punt-labs', marker)); return true }
+    try {
+      const path = join(root, '.punt-labs', marker)
+      if (await realpath(path) !== path || !(await stat(path)).isFile()) {
+        throw new Refusal('Invalid Lux checkout activation marker.')
+      }
+      return true
+    }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
       throw new Refusal('Cannot read Lux checkout activation.')

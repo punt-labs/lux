@@ -103,3 +103,16 @@ test('deny alternate origins, redirects via query and shared session keys', () =
     assert.throws(() => endpoint(url))
   }
 })
+
+test('disable requests are scoped, marker-only and terminate live sessions', async () => {
+  const calls: unknown[] = []
+  const { invoke } = fixture({ connect: async () => ({
+    async call(name, args) { calls.push([name, args]); return { content: [] } },
+    async close() { calls.push('closed') },
+  }) })
+  await invoke()
+  await invoke('ses_A', 'enablement', { action: 'disable', integration: 'claude' })
+  assert.deepEqual(calls.slice(2), [
+    ['enablement', { action: 'disable', repo: '/repo', integration: 'opencode', scope: 'local' }], 'closed', 'closed',
+  ])
+})

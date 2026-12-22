@@ -376,7 +376,7 @@ def test_inherited_local_enable_holds_the_settings_lock_for_the_whole_batch(
     )
     held: list[bool] = []
 
-    def probe(_self: Enablement) -> None:
+    def probe(_self: object) -> None:
         with local.lock_path.open("w") as other:
             try:
                 fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -385,7 +385,7 @@ def test_inherited_local_enable_holds_the_settings_lock_for_the_whole_batch(
             else:
                 held.append(False)
 
-    monkeypatch.setattr(Enablement, "_unmute", probe)
+    monkeypatch.setattr("punt_lux.service.enablement._ActivationMarkers.unmute", probe)
     Enablement(checkout, "local").apply("enable")
     assert held == [True]
 
@@ -686,6 +686,65 @@ def test_parallel_and_reversed_enable_order_produce_identical_imports(
             b.result()
         results.append(host.path.read_bytes())
     assert results == [b"\n".join([b"notes", old_guide, lux, other, b""])] * 2
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("anyio_backend", ["asyncio"])
+async def test_opencode_rejects_a_marker_directory_outside_the_checkout(
+    checkout: Checkout, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    outside = tmp_path_factory.mktemp("elsewhere")
+    (checkout.root / ".punt-labs").symlink_to(outside, target_is_directory=True)
+    async with Client(mcp) as client:
+        result = await client.call_tool(
+            "enablement",
+            {
+                "repo": str(checkout.root),
+                "scope": "project",
+                "action": "enable",
+                "integration": "opencode",
+            },
+        )
+    assert "error:" in str(result.data)
+    assert not list(outside.iterdir())
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("anyio_backend", ["asyncio"])
+async def test_native_activation_preserves_claude_files(checkout: Checkout) -> None:
+    """Change markers through MCP without granting or removing Claude permissions."""
+    settings = checkout.root / ".claude/settings.local.json"
+    settings.parent.mkdir()
+    settings.write_text('{"permissions":{"allow":["Read"]}}\n')
+    original = settings.read_bytes()
+    args = {"repo": str(checkout.root), "integration": "opencode"}
+    async with Client(mcp) as client:
+        for action, enabled in (("enable", True), ("disable", False)):
+            await client.call_tool("enablement", {**args, "action": action})
+            assert checkout.state().enabled is enabled
+            assert settings.read_bytes() == original
+            assert not (checkout.root / "CLAUDE.local.md").exists()
+            assert not (checkout.root / PERSONAL / "CLAUDE.md").exists()
+        project = {**args, "scope": "project"}
+        await client.call_tool("enablement", {**project, "action": "enable"})
+        assert checkout.state().enabled
+        assert not (checkout.root / "CLAUDE.md").exists()
+        assert not (settings.parent / "settings.json").exists()
+        await client.call_tool("enablement", {**args, "action": "disable"})
+        assert not checkout.state().enabled
+        assert (checkout.root / SHARED / "enabled").exists()
+        await client.call_tool("enablement", {**args, "action": "enable"})
+        assert checkout.state().enabled
+        await client.call_tool(
+            "enablement", {**project, "action": "disable", "opt_out": True}
+        )
+        result = await client.call_tool("enablement", {**args, "action": "enable"})
+        assert "opted out" in str(result.data)
+        assert not checkout.state().enabled
+        await client.call_tool(
+            "enablement", {**project, "action": "enable", "clear_opt_out": True}
+        )
+        assert checkout.state().enabled
 
 
 @pytest.mark.anyio

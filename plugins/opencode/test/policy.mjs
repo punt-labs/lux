@@ -1,0 +1,170 @@
+// Use an isolated demo Hub and private OpenCode home, including for the CLI.
+import assert from 'node:assert/strict'
+import { execFileSync, spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { once } from 'node:events'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
+import { OpenCode } from '@opencode/client'
+import { connect, endpoint } from '../src/hub.ts'
+import { Lux } from '../src/rpc.ts'
+
+const url = endpoint(process.env.LUX_OPENCODE_URL)
+assert.equal(url.hostname, '127.0.0.1')
+assert.ok(url.port && url.port !== '8430', 'Set LUX_OPENCODE_URL to the private demo stack')
+const parent = tmpdir().startsWith('/tmp/') ? tmpdir() : '/tmp'
+const root = await realpath(await mkdtemp(join(parent, 'lux-policy-')))
+const home = join(root, 'home')
+const repo = join(root, 'checkout')
+const other = join(root, 'linked')
+const location = { directory: join(repo, 'src') }
+const plugin = fileURLToPath(new URL('../', import.meta.url))
+const env = { HOME: home, PATH: process.env.PATH, OPENCODE_DISABLE_MODELS_FETCH: '1',
+  LUX_OPENCODE_URL: url.href, PUNT_TELEMETRY: 'off' }
+const git = (...args) => execFileSync('git', args, { env, cwd: root })
+const hub = await connect(url)
+const timeout = AbortSignal.timeout(90000)
+
+async function until(probe, label) {
+  for (let attempt = 0; attempt < 100; ++attempt) {
+    timeout.throwIfAborted()
+    const result = await probe()
+    if (result) return result
+    await delay(100)
+  }
+  throw Error(`Timed out waiting for ${label}`)
+}
+
+async function owners() {
+  const result = await hub.call('session_ls', {}, timeout)
+  const { clients } = JSON.parse(result.content[0].text)
+  return clients.filter(row => row.identity?.repo === repo && row.identity.agent === 'opencode')
+    .map(row => row.connection_id).sort()
+}
+
+async function terminal(id) {
+  const socket = `lux-${randomUUID()}`
+  const tmux = (...args) => execFileSync('tmux', ['-L', socket, '-f', '/dev/null', ...args], {
+    env: { ...env, TERM: 'xterm-256color' }, cwd: location.directory, encoding: 'utf8',
+  })
+  const screen = () => tmux('capture-pane', '-p')
+  tmux('new-session', '-d', '-x', '150', '-y', '40', 'opencode', '--standalone', '--session', id)
+  try {
+    await until(() => screen().includes('ctrl+p'), 'terminal')
+    for (const [name, expected] of [['status', 'integration: off'], ['enable', 'integration: enabled'],
+      ['ping', 'pong rtt='], ['disable', 'integration: off']]) {
+      tmux('send-keys', '/lux')
+      await until(() => screen().includes('Show or change Lux'), 'Lux completion')
+      tmux('send-keys', '/' + name)
+      await until(() => screen().split('/lux/' + name).length > 2, `/${name} completion`)
+      tmux('send-keys', 'Enter')
+      if (name === 'enable' || name === 'disable') {
+        await until(() => screen().split('/lux/' + name).length === 2, `/${name} argument prompt`)
+        tmux('send-keys', 'local', 'Enter')
+      }
+      await until(() => screen().includes(expected), `${name} result`)
+      console.log(`Native /lux/${name}:`, screen().split('\n').find(line => line.includes(expected)).trim())
+    }
+  } catch (error) {
+    console.error(screen())
+    throw error
+  } finally { tmux('kill-server') }
+}
+
+async function exercise(client) {
+  const rpc = client.rpc(Lux)
+  await until(async () => (await client.plugin.list({ location })).data.some(p =>
+    p.id === 'lux' && p.state.status === 'active'), 'plugin')
+  const run = async (sessionID, verb, where = location) => {
+    await until(async () => (await client.plugin.list({ location: where })).data.some(p =>
+      p.id === 'lux' && p.state.status === 'active'), 'location plugin')
+    const action = ['disable', 'enable'].includes(verb) ? { verb, scope: 'local' } : { verb }
+    const reply = await rpc.run({ sessionID, action }, { location: where, signal: timeout })
+      .catch(error => { throw Error(`${verb} in ${where.directory}: ${error.message}`) })
+    return reply.text
+  }
+  const permissions = [{ action: 'lux', resource: '*', effect: 'allow' }]
+  const a = (await client.session.create({ location, permissions })).id
+  const b = (await client.session.create({ location, permissions: [...permissions,
+    { action: 'lux', resource: 'ping', effect: 'deny' }] })).id
+  assert.match(await run(a, 'status'), /integration: off/)
+  assert.match(await run(a, 'ping'), /off in this checkout/)
+  assert.match(await run(a, 'enable'), /integration: enabled/)
+  assert.match(await run(b, 'ping'), /denied/)
+  assert.deepEqual(await owners(), [])
+  assert.match(await run(a, 'ping'), /^pong/)
+  const first = await owners()
+  assert.equal(first.length, 1)
+  console.log('Off checkout and denied ping created no owner. Local enable and authorized ping:', first)
+  await client.session.shell({ sessionID: a, command: 'pwd' })
+  const fork = (await client.session.fork({ sessionID: a })).id
+  await client.session.update({ sessionID: fork, permissions })
+  assert.match(await run(fork, 'ping'), /^pong/)
+  const both = await owners()
+  assert.equal(both.length, 2)
+  await client.session.update({ sessionID: fork, archived: true })
+  await until(async () => (await owners()).length === 1, 'archive cleanup')
+  assert.deepEqual(await owners(), first)
+  assert.match(await run(fork, 'ping'), /Inactive/)
+  await client.session.update({ sessionID: fork, archived: false })
+  assert.match(await run(fork, 'ping'), /^pong/)
+  const resumed = await owners()
+  assert.equal(resumed.length, 2)
+  assert.notDeepEqual(resumed, both)
+  console.log('Fork, archive, restore: original owner unchanged, restored owner fresh:', both, resumed)
+  await client.session.move({ sessionID: fork, directory: other })
+  await until(async () => (await owners()).length === 1, 'move cleanup')
+  assert.deepEqual(await owners(), first)
+  assert.match(await run(fork, 'ping', { directory: other }), /off in this checkout/)
+  assert.match(await run(a, 'ping'), /^pong/)
+  console.log('Move to disabled linked worktree refused. Original still responds.')
+  await client.session.remove({ sessionID: a })
+  await until(async () => !(await owners()).length, 'delete cleanup')
+  await client.session.update({ sessionID: b, permissions })
+  assert.match(await run(b, 'ping'), /^pong/)
+  assert.match(await run(b, 'disable'), /integration: off/)
+  assert.match(await run(b, 'ping'), /off in this checkout/)
+  await until(async () => !(await owners()).length, 'disable cleanup')
+  assert.equal(await readFile(join(repo, '.claude/settings.local.json'), 'utf8'), '{}')
+  console.log('Delete and disable removed all owned sessions. Claude settings unchanged.')
+  return b
+}
+
+let child
+try {
+  await mkdir(join(home, '.config/opencode'), { recursive: true })
+  await writeFile(join(home, '.config/opencode/opencode.json'), JSON.stringify({ plugins: [plugin] }))
+  git('init', '-q', repo)
+  await mkdir(location.directory)
+  await mkdir(join(repo, '.claude'))
+  await writeFile(join(repo, '.claude/settings.local.json'), '{}')
+  await writeFile(join(repo, '.gitignore'), '.punt-labs/local/\n')
+  git('-C', repo, 'add', '.gitignore')
+  git('-C', repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'test')
+  git('-C', repo, 'worktree', 'add', '-q', '--detach', other)
+  child = spawn('opencode', ['serve', '--hostname', '127.0.0.1', '--port', '0'], { cwd: location.directory, env })
+  let output = ''
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', data => { output += data })
+  const baseUrl = await until(() => output.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0], 'private server')
+  const password = await until(() => output.match(/server password (\S+)/)?.[1], 'private login')
+  const id = await exercise(OpenCode.make({ baseUrl, headers: {
+    Authorization: `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`,
+  } }))
+  if (process.argv.includes('--tui')) {
+    const exit = once(child, 'exit')
+    child.kill()
+    await exit
+    await terminal(id)
+  }
+} finally {
+  if (child && child.exitCode === null && child.signalCode === null) {
+    const exit = once(child, 'exit')
+    child.kill()
+    await exit
+  }
+  await hub.close()
+  await rm(root, { recursive: true, force: true })
+}

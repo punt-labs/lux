@@ -77,6 +77,13 @@ export class Sessions {
     }
     const repo = await verify()
     if (args.repo != null && args.repo !== repo) throw new Refusal('Lux requires the active checkout.')
+    if (name === 'enablement') {
+      if (!['enable', 'disable'].includes(String(args.action)) ||
+          !['local', 'project'].includes(String(args.scope ?? 'local'))) {
+        throw new Refusal('Expected enable or disable with local or project scope.')
+      }
+      args = { ...args, scope: args.scope ?? 'local', integration: 'opencode' }
+    }
     // frame_end also accepts a global ID from frame_ls. Agents may only
     // close their own local names, even when they can see the shared roster.
     if (name === 'frame_end' && (typeof args.frame_id !== 'string' || args.frame_id.includes('\x1f'))) {
@@ -96,7 +103,9 @@ export class Sessions {
       const hub = await this.#host.connect()
       try {
         if (await verify() !== repo) throw new Refusal('Checkout changed during connection.')
-        return await hub.call(name, { ...args, repo }, signal)
+        const result = await hub.call(name, { ...args, repo }, signal)
+        if (name === 'enablement' && args.action === 'disable' && !result.isError) await this.reset()
+        return result
       } finally { await hub.close() }
     }
     try {

@@ -4,6 +4,7 @@ import { Plugin } from '@opencode/plugin'
 import { serve } from './bridge.ts'
 import { active, checkout } from './checkout.ts'
 import { connect, endpoint } from './hub.ts'
+import { Lux } from './rpc.ts'
 import { Refusal, Sessions } from './sessions.ts'
 
 export default Plugin.define({
@@ -51,6 +52,19 @@ export default Plugin.define({
       await Promise.all([server.close(), sessions.close()])
     }
     try {
+      await ctx.rpc.register(Lux, {
+        async run({ sessionID, action }, { signal }) {
+          const [name, args] = 'scope' in action
+            ? ['enablement', { action: action.verb, scope: action.scope }] as const : [action.verb, {}] as const
+          try {
+            const result = await sessions.call(sessionID, name, args, signal)
+            const text = result.content.map(block => block.type === 'text' ? block.text : '').join('\n')
+            return { text, error: Boolean(result.isError || text.startsWith('error:')) }
+          } catch (error) {
+            return { text: error instanceof Refusal ? error.message : 'Lux unavailable. Check lux doctor.', error: true }
+          }
+        },
+      })
       await ctx.mcp.transform(editor => {
         const existing = editor.get('lux')
         if (existing?.disabled) return
